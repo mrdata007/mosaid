@@ -96,6 +96,29 @@ docker stop erp-pg     # --rm removes the container
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
+### Plan 3 migration numbers — shifted by one from Task 9 on
+
+`0027_block1_review_fixes` is a review fix, not a plan task, so **every later Plan 3 task file is one number higher than the plan says**:
+
+| Plan 3 task | Plan says | Use |
+|---|---|---|
+| Task 9 (sales documents) | `0027_sales_documents` | **`0028_sales_documents`** |
+| Task 10 (invoices) | `0028_invoices` | **`0029_invoices`** |
+| Task 11 (cash) | `0029_cash` | **`0030_cash`** |
+| Task 12 (payments) | `0030_payments` | **`0031_payments`** |
+| Task 13 (expenses, TVA summary) | `0031_expenses_and_vat_summary` | **`0032_expenses_and_vat_summary`** |
+
+Before creating a file, check the last number in `migrations/` and take the next one.
+
+`0027_block1_review_fixes` (review of 0020–0023):
+
+- `assign_run_to_project` checks the run's **current** project too: a run on a closed / cancelled project cannot be moved off it (`project_closed`); its costs stay where they are.
+- Manual `reverse_stock_movement` refuses a movement whose project is closed / cancelled (`project_closed`). Document cancel functions (they call `_reverse_stock_movement`) keep their own rules.
+- **Expired batches** [decision 2026-11-17]: FEFO (`suggest_batches`, `confirm_material_usage`) skips batches with `expiry_date < app.today()` (expiring today is still usable). Good stock short but good + expired would cover it -> `needs_check` / `expired_only`, nothing posted; short even with the expired stock -> `insufficient_stock` as before. A batch set by hand on the draft is used as given (no expiry check).
+- Public `post_stock_movement`: `source_type` must match `^[a-z0-9_]{1,40}$` (checked raw: no trim, no case folding) and not be in `app._system_source_types()`; else `invalid_movement` (NULL too). Tabs, newlines, NBSP, zero-width and full-width look-alikes are refused. **Later plans: manual source labels must be plain lower-case ASCII.**
+- `close_production_run` refuses a `damaged` location for finished goods (`invalid_movement`).
+- Tests: `test/block1-review-fixes.test.ts`.
+
 ## Access: roles and permissions (0012–0014, 0017)
 
 Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company has its own roles; each role holds a set of permission codes. The CEO (owner) creates, copies, renames and ticks roles and assigns people.
