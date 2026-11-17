@@ -22,6 +22,8 @@ interface Fixture {
   project: string;
   supplier: string;
   receipt: string;
+  customer: string;
+  deliveryNote: string;
 }
 
 interface Probe {
@@ -141,6 +143,19 @@ export const MATRIX: readonly Probe[] = [
     run: (q, f) => q(`SELECT app.create_purchase_order($1, '[]'::jsonb)`, [f.supplier]),
   },
   { code: 'purchases.post', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.post_receipt($1)', [f.receipt]) },
+  { code: 'sales.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM quotes') },
+  {
+    code: 'sales.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.create_quote($1, '[]'::jsonb)`, [f.customer]),
+  },
+  {
+    code: 'sales.post',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q('SELECT app.post_delivery_note($1)', [f.deliveryNote]),
+  },
 ];
 
 let t: TestDb;
@@ -198,7 +213,17 @@ beforeAll(async () => {
       ]),
     )
   )[0]!.id;
-  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt };
+  // A draft quote (sales.view reads it) and a draft delivery note of 1 WOOD (sales.post posts it).
+  await t.asUser(owner, (q) => q(`SELECT app.create_quote($1, '[]'::jsonb)`, [partners.customer]));
+  const deliveryNote = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>('SELECT app.create_delivery_note($1, $2::jsonb)::text AS id', [
+        partners.customer,
+        JSON.stringify([{ item_id: cat.wood, qty: 1 }]),
+      ]),
+    )
+  )[0]!.id;
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote };
 });
 
 afterAll(async () => {

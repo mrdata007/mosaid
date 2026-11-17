@@ -20,6 +20,10 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['stock_movements', 'vat_centimes'],
   ['projects', 'sale_vat_centimes'],
   ['companies', 'cost_basis'],
+  // Plan 3 (0028): a quote made from the estimate keeps the cost and the margin asked; read through
+  // app.quote_margin (costs.view).
+  ['quotes', 'estimate_cost_centimes'],
+  ['quotes', 'margin_bp'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
@@ -210,14 +214,19 @@ describe('sensitive columns', () => {
     expect(rows.filter((r) => !r.guarded)).toEqual([]);
     // run_step_totals (0021): frozen labour per run, SELECT policy costs.view.
     // Plan 3: purchase_order_lines, receipt_lines (0025), supplier_invoice_lines, supplier_invoices
-    // (0026) — SELECT policy purchases.view.
+    // (0026) — SELECT policy purchases.view. quotes, quote_lines, sales_orders, sales_order_lines
+    // (0028) — SELECT policy sales.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'item_costs',
       'project_budget_lines',
       'project_budgets',
       'purchase_order_lines',
+      'quote_lines',
+      'quotes',
       'receipt_lines',
       'run_step_totals',
+      'sales_order_lines',
+      'sales_orders',
       'supplier_invoice_lines',
       'supplier_invoices',
     ]);

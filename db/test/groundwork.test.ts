@@ -40,7 +40,7 @@ describe('movement types (0018)', () => {
 describe('template roles from template_role_permissions (0019)', () => {
   // Counts: 13 / 14 at Task 1; each later task adds its own template rows (0024: partners.view and
   // partners.edit on office and admin; 0025: purchases.draft on office, the four purchases codes
-  // on admin).
+  // on admin; 0028: the three sales codes on office and admin).
   it('a company seeded after the migration: 8 roles; office = TEMPLATE_ROLES.office (13 + later), admin 14 + later, owner 0 rows', async () => {
     const roles = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [A.companyId]),
@@ -57,8 +57,8 @@ describe('template roles from template_role_permissions (0019)', () => {
       ).map((r) => r.c);
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
-    expect(office.length).toBe(13 + 3);
-    expect((await codes('admin')).length).toBe(14 + 6);
+    expect(office.length).toBe(13 + 6);
+    expect((await codes('admin')).length).toBe(14 + 9);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);

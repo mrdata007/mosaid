@@ -51,6 +51,10 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'purchases.view', requires: ['purchase_prices.view', 'partners.view'], shopSafe: false },
   { code: 'purchases.manage', requires: ['purchases.view'], shopSafe: false },
   { code: 'purchases.post', requires: ['purchases.manage', 'stock.post'], shopSafe: false },
+  // Plan 3 (0028): quotes, sales orders, delivery notes (and invoices, 0029).
+  { code: 'sales.view', requires: ['sale_prices.view', 'partners.view'], shopSafe: false },
+  { code: 'sales.manage', requires: ['sales.view'], shopSafe: false },
+  { code: 'sales.post', requires: ['sales.manage', 'stock.post'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -88,9 +92,13 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'purchases.view',
     'purchases.manage',
     'purchases.post',
+    'sales.view',
+    'sales.manage',
+    'sales.post',
   ],
-  office: [...OFFICE, 'partners.view', 'partners.edit', 'purchases.draft'],
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check'],
+  // Office = sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
+  office: [...OFFICE, 'partners.view', 'partners.edit', 'purchases.draft', 'sales.view', 'sales.manage', 'sales.post'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view'],
   worker: ['production.draft'],
   warehouse: ['production.draft', 'stock.view_movements', 'purchases.draft'],
   rep: ['production.draft'],
