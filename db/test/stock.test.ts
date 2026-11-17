@@ -293,14 +293,45 @@ describe('stock ledger and CMUP', () => {
         expect(rows[0]?.n, `${role}: ${sql}`).toBe(0);
       }
     }
+    // Batch-tracked items in both companies, with one batch each (for the foreign-batch case).
+    const tracked = async (companyId: string, piece: string, code: string): Promise<{ item: string; batch: string }> =>
+      t.asAdmin(async (q) => {
+        const item = (
+          await q<{ id: string }>(
+            `INSERT INTO items (company_id, code, name, photo_path, base_unit_id, tracks_batches) VALUES ($1, $2, $2, 'g.jpg', $3, true) RETURNING id::text AS id`,
+            [companyId, code, piece],
+          )
+        )[0]!.id;
+        const batch = (
+          await q<{ id: string }>(
+            `INSERT INTO batches (company_id, item_id, batch_number) VALUES ($1, $2, 'X-1') RETURNING id::text AS id`,
+            [companyId, item],
+          )
+        )[0]!.id;
+        return { item, batch };
+      });
+    const resinA = await tracked(A.companyId, cA.piece, 'RESIN');
+    const resinB = await tracked(B.companyId, cB.piece, 'RESIN');
+
     const before = await snapshot();
-    await expect(post(ctx(B, 'office'), cA.wood, cB.warehouse, 'receipt', '1', 100)).rejects.toThrow();
-    await expect(post(ctx(B, 'office'), cB.wood, cA.warehouse, 'receipt', '1', 100)).rejects.toThrow();
-    await expect(post(ctx(B, 'office'), cA.wood, cA.warehouse, 'issue_production', '1', null)).rejects.toThrow();
+    // Foreign item, location or batch -> invalid_movement, never a raw foreign-key error.
+    await expect(post(ctx(B, 'office'), cA.wood, cB.warehouse, 'receipt', '1', 100)).rejects.toThrow('invalid_movement');
+    await expect(post(ctx(B, 'office'), cB.wood, cA.warehouse, 'receipt', '1', 100)).rejects.toThrow('invalid_movement');
+    await expect(post(ctx(B, 'office'), cA.wood, cA.warehouse, 'issue_production', '1', null)).rejects.toThrow('invalid_movement');
+    await expect(post(ctx(B, 'office'), resinB.item, cB.warehouse, 'receipt', '1', 100, resinA.batch)).rejects.toThrow('invalid_movement');
     await expect(
       t.asUser(ctx(B, 'office'), (q) => q('SELECT app.transfer_stock($1, $2, $3, NULL, 1)', [cA.wood, cA.warehouse, cA.vehicle])),
-    ).rejects.toThrow();
+    ).rejects.toThrow('invalid_movement');
     expect(await snapshot()).toBe(before);
+    // Another company's project id -> invalid_movement as well.
+    const bProject = (
+      await t.asUser(ctx(B, 'office'), (q) => q<{ id: string }>(`SELECT app.create_project('Projet B', 'b.jpg')::text AS id`))
+    )[0]!.id;
+    await expect(
+      t.asUser(office(), (q) =>
+        q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'test', NULL, $3)`, [cA.wood, cA.warehouse, bProject]),
+      ),
+    ).rejects.toThrow('invalid_movement');
   });
 
   it('low_stock_items: WOOD min 30, total 25 -> listed; receipt 5 -> 30 -> not listed', async () => {
@@ -378,7 +409,7 @@ describe('stock ledger and CMUP', () => {
         ]),
       )
     )[0]!.id;
-    await expect(post(office(), bolt, cA.warehouse, 'receipt', '1', 100, screwBatch)).rejects.toThrow(/foreign key/);
+    await expect(post(office(), bolt, cA.warehouse, 'receipt', '1', 100, screwBatch)).rejects.toThrow('invalid_movement');
 
     // Issue per batch respects the batch level.
     await expect(post(office(), bolt, cA.warehouse, 'issue_production', '6', null, early)).rejects.toThrow('insufficient_stock');

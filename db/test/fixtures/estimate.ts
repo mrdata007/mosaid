@@ -9,6 +9,7 @@
 // | R4  | 1   | 9    | 100   | 300    | 300    |  abnormal
 import { seedCatalog, seedProduction, type SeededCatalog, type SeededProduction } from '../../src/seed.js';
 import type { TestDb, UserCtx } from '../../src/testing.js';
+import { acceptPendingSteps } from './steps.js';
 
 export interface EstimateFixture {
   product: string;
@@ -94,6 +95,8 @@ export async function seedEstimateFixture(
     await ev(production.s1, production.e1, 'finish', at(r.s1));
     await ev(production.s2, production.e2, 'start', at(0));
     await ev(production.s2, production.e2, 'finish', at(r.s2));
+    // Fixed past dates arrive more than 12 h late -> past_event; the office accepts them.
+    await acceptPendingSteps(t, office, run);
 
     for (const [item, qty] of [
       [catalog.wood, r.wood],

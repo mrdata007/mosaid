@@ -11,6 +11,7 @@ import {
   type SeededProduction,
 } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { acceptPendingSteps } from './fixtures/steps.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -202,7 +203,7 @@ describe('production runs', () => {
     expect(rows.map((r) => r.number)).toEqual([1, 2]);
     expect(rows.every((r) => r.year === r.this_year && r.status === 'open')).toBe(true);
     await expect(createRun(worker(), pA.product, '2')).rejects.toThrow('forbidden_role');
-    await expect(createRun(office(), pA.product, '0')).rejects.toThrow();
+    await expect(createRun(office(), pA.product, '0')).rejects.toThrow('invalid_event');
   });
 });
 
@@ -210,6 +211,9 @@ describe('step events', () => {
   it('worker: start S1 by E1 08:00, finish 09:00 -> run_step_minutes 60, labour 6000', async () => {
     firstEventId = await event(worker(), R1, pA.s1, pA.e1, 'start', '2026-03-02T08:00:00+01:00');
     await event(worker(), R1, pA.s1, pA.e1, 'finish', '2026-03-02T09:00:00+01:00');
+    // Fixed March dates reach the server months late -> past_event, not counted until accepted.
+    expect(await minutes(owner(), R1)).toEqual([]);
+    expect(await acceptPendingSteps(t, office(), R1)).toBe(2);
     expect(await minutes(owner(), R1)).toEqual([{ step_id: pA.s1, employee_id: pA.e1, minutes: 60, labour_centimes: 6000 }]);
   });
 
@@ -235,6 +239,7 @@ describe('step events', () => {
     await event(worker(), rb, pA.s2, pA.e1, 'start', '2026-03-03T09:00:00+01:00');
     await event(worker(), ra, pA.s1, pA.e1, 'finish', '2026-03-03T10:00:00+01:00');
     await event(worker(), rb, pA.s2, pA.e1, 'finish', '2026-03-03T11:00:00+01:00');
+    await acceptPendingSteps(t, office());
     expect(await minutes(owner(), ra)).toEqual([{ step_id: pA.s1, employee_id: pA.e1, minutes: 90, labour_centimes: 9000 }]);
     expect(await minutes(owner(), rb)).toEqual([{ step_id: pA.s2, employee_id: pA.e1, minutes: 90, labour_centimes: 9000 }]);
   });
@@ -254,6 +259,7 @@ describe('step events', () => {
     await event(worker(), r, pA.s1, pA.e2, 'start', '2026-03-06T08:00:00+01:00');
     const id = await event(worker(), r, pA.s1, pA.e2, 'start', '2026-03-06T08:10:00+01:00');
     await event(worker(), r, pA.s1, pA.e2, 'finish', '2026-03-06T09:00:00+01:00');
+    await acceptPendingSteps(t, office(), r);
     const rows = await t.asAdmin((q) => q<{ check_reason: string }>('SELECT check_reason FROM step_events WHERE id = $1', [id]));
     expect(rows[0]!.check_reason).toBe('already_started');
     // The interval runs from the first start: 60 min at 4000/h = 4000.
@@ -269,6 +275,7 @@ describe('step events', () => {
       q<{ n: number }>(`SELECT app.auto_pause_open_steps('2026-03-05T18:00:00+01:00') AS n`),
     );
     expect(n[0]!.n).toBe(1);
+    await acceptPendingSteps(t, office(), R2);
     const s1 = (await minutes(owner(), R2)).find((r) => r.step_id === pA.s1);
     expect(s1).toEqual({ step_id: pA.s1, employee_id: pA.e2, minutes: 120, labour_centimes: 8000 });
     expect((await runRow(R2)).needs_check).toBe(true);
@@ -401,10 +408,12 @@ describe('material usage', () => {
   });
 
   it('ai_photo without photo_path (or without proposal) -> rejected; with a logged proposal, confirm marks it confirmed', async () => {
-    await expect(propose(worker(), { run: R1, item: cA.wood, unit: cA.piece, qty: '1', source: 'ai_photo' })).rejects.toThrow();
+    await expect(propose(worker(), { run: R1, item: cA.wood, unit: cA.piece, qty: '1', source: 'ai_photo' })).rejects.toThrow(
+      'invalid_event',
+    );
     await expect(
       propose(worker(), { run: R1, item: cA.wood, unit: cA.piece, qty: '1', source: 'ai_photo', photo: 'photos/u1.jpg' }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('invalid_event');
 
     const logged = await t.asUser(worker(), (q) =>
       q<{ id: string }>(
@@ -580,5 +589,180 @@ describe('cross-company', () => {
       );
       expect(rows[0]!.n, sql).toBe(0);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Review fixes (0011). Companies C and D on their own, so nothing here touches the A state above.
+// ---------------------------------------------------------------------------------------------
+
+describe('review fixes: late events and long intervals wait for the office', () => {
+  let C: SeededCompany;
+  let pC: SeededProduction;
+  const cOffice = (): UserCtx => ctx(C, 'office');
+  const cOwner = (): UserCtx => ctx(C, 'owner');
+  const cWorker = (): UserCtx => ctx(C, 'worker');
+  const HOUR = 3_600_000;
+  const iso = (ms: number): string => new Date(ms).toISOString();
+
+  beforeAll(async () => {
+    C = await seedCompany(t, 'Atelier C');
+    await seedCatalog(t, C.companyId);
+    pC = await seedProduction(t, C.companyId);
+  });
+
+  async function reasonOf(id: string): Promise<{ needs_check: boolean; check_reason: string | null }> {
+    const rows = await t.asAdmin((q) =>
+      q<{ needs_check: boolean; check_reason: string | null }>('SELECT needs_check, check_reason FROM step_events WHERE id = $1', [id]),
+    );
+    return rows[0]!;
+  }
+  const decide = (c: UserCtx, id: string, accept: boolean): Promise<unknown> =>
+    t.asUser(c, (q) => q('SELECT app.decide_step_event($1, $2)', [id, accept]));
+
+  it("probe: start 10 days ago, finish now -> 'past_event' + 'long_interval', not counted, run not closable", async () => {
+    const r = await createRun(cOffice(), pC.product, '1');
+    const now = Date.now() - 1000;
+    const start = await event(cWorker(), r, pC.s1, pC.e2, 'start', iso(now - 10 * 24 * HOUR));
+    const finish = await event(cWorker(), r, pC.s1, pC.e2, 'finish', iso(now));
+    expect(await reasonOf(start)).toEqual({ needs_check: true, check_reason: 'past_event' });
+    expect(await reasonOf(finish)).toEqual({ needs_check: true, check_reason: 'long_interval' });
+    expect(await minutes(cOwner(), r)).toEqual([]);
+    await expect(t.asUser(cOffice(), (q) => q('SELECT app.close_production_run($1)', [r]))).rejects.toThrow('run_not_closable');
+
+    // Worker and checker cannot decide; office accepts the start only -> still not counted.
+    await expect(decide(cWorker(), start, true)).rejects.toThrow('forbidden_role');
+    await expect(decide(ctx(C, 'checker'), start, true)).rejects.toThrow('forbidden_role');
+    await decide(cOffice(), start, true);
+    expect(await reasonOf(start)).toEqual({ needs_check: false, check_reason: 'past_event' });
+    expect(await minutes(cOwner(), r)).toEqual([]);
+    await expect(decide(cOffice(), start, true)).rejects.toThrow('already_decided');
+
+    // Accepting the finish too -> 10 days = 14400 min at 4000/h = 960000.
+    await decide(cOwner(), finish, true);
+    expect(await minutes(cOwner(), r)).toEqual([{ step_id: pC.s1, employee_id: pC.e2, minutes: 14400, labour_centimes: 960000 }]);
+    await t.asUser(cOffice(), (q) => q('SELECT app.close_production_run($1)', [r]));
+  });
+
+  it("a short interval sent 13 h late -> both 'past_event'; rejecting the start keeps it out, run closable", async () => {
+    const r = await createRun(cOffice(), pC.product, '1');
+    const now = Date.now();
+    const start = await event(cWorker(), r, pC.s1, pC.e1, 'start', iso(now - 14 * HOUR));
+    const finish = await event(cWorker(), r, pC.s1, pC.e1, 'finish', iso(now - 13 * HOUR));
+    expect((await reasonOf(start)).check_reason).toBe('past_event');
+    expect((await reasonOf(finish)).check_reason).toBe('past_event');
+    await decide(cOffice(), start, false);
+    await decide(cOffice(), finish, true);
+    expect(await minutes(cOwner(), r)).toEqual([]);
+    await t.asUser(cOffice(), (q) => q('SELECT app.close_production_run($1)', [r]));
+  });
+
+  it('11 h sent on time -> no flag, counted at once (660 min at 6000/h = 66000)', async () => {
+    const r = await createRun(cOffice(), pC.product, '1');
+    const now = Date.now() - 1000;
+    const s = await event(cWorker(), r, pC.s2, pC.e1, 'start', iso(now - 11 * HOUR));
+    const f = await event(cWorker(), r, pC.s2, pC.e1, 'finish', iso(now));
+    expect(await reasonOf(s)).toEqual({ needs_check: false, check_reason: null });
+    expect(await reasonOf(f)).toEqual({ needs_check: false, check_reason: null });
+    expect(await minutes(cOwner(), r)).toEqual([{ step_id: pC.s2, employee_id: pC.e1, minutes: 660, labour_centimes: 66000 }]);
+  });
+
+  it('auto_pause closing an interval longer than 12 h -> long_interval, not counted until accepted (780 min, 52000)', async () => {
+    const r = await createRun(cOffice(), pC.product, '1');
+    // Own employee (4000/h), so no overlap with the intervals above.
+    const e3 = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(
+          `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, 'E3', 'e3.jpg', 4000) RETURNING id::text AS id`,
+          [C.companyId],
+        ),
+      )
+    )[0]!.id;
+    const now = Date.now() - 1000;
+    await event(cWorker(), r, pC.s1, e3, 'start', iso(now - 11 * HOUR));
+    const n = await t.asUser(cOffice(), (q) =>
+      q<{ n: number }>('SELECT app.auto_pause_open_steps($1::timestamptz) AS n', [iso(now + 2 * HOUR)]),
+    );
+    expect(n[0]!.n).toBe(1);
+    const pause = await t.asAdmin((q) =>
+      q<{ id: string; needs_check: boolean; check_reason: string | null }>(
+        `SELECT id::text, needs_check, check_reason FROM step_events WHERE run_id = $1 AND kind = 'auto_pause'`,
+        [r],
+      ),
+    );
+    expect(pause[0]).toMatchObject({ needs_check: true, check_reason: 'long_interval' });
+    expect(await minutes(cOwner(), r)).toEqual([]);
+    await decide(cOffice(), pause[0]!.id, true);
+    expect(await minutes(cOwner(), r)).toEqual([{ step_id: pC.s1, employee_id: e3, minutes: 780, labour_centimes: 52000 }]);
+  });
+
+  it('deciding an event that does not wait (no flag, no_open_start) -> invalid_event; other company -> not_found', async () => {
+    const r = await createRun(cOffice(), pC.product, '1');
+    const plain = await event(cWorker(), r, pC.s1, pC.e1, 'start', iso(Date.now() - 1000));
+    const orphan = await event(cWorker(), r, pC.s2, pC.e1, 'finish', iso(Date.now() - 1000));
+    expect((await reasonOf(orphan)).check_reason).toBe('no_open_start');
+    await expect(decide(cOffice(), plain, true)).rejects.toThrow('invalid_event');
+    await expect(decide(cOffice(), orphan, true)).rejects.toThrow('invalid_event');
+    await expect(decide(ctx(A, 'office'), plain, true)).rejects.toThrow('not_found');
+  });
+});
+
+describe('review fixes: safe usage drafts and AI log caps', () => {
+  let D: SeededCompany;
+  let cD: SeededCatalog;
+  let pD: SeededProduction;
+  let run: string;
+  const dOffice = (): UserCtx => ctx(D, 'office');
+  const dWorker = (): UserCtx => ctx(D, 'worker');
+
+  beforeAll(async () => {
+    D = await seedCompany(t, 'Atelier D');
+    cD = await seedCatalog(t, D.companyId);
+    pD = await seedProduction(t, D.companyId);
+    run = await createRun(dOffice(), pD.product, '1');
+  });
+
+  async function proposeD(qty: string): Promise<string> {
+    const rows = await t.asUser(dWorker(), (q) =>
+      q<{ id: string }>(
+        `SELECT app.propose_material_usage($1, $2, $3, $4, $5::numeric, 'used', 'tap_count', $6)::text AS id`,
+        [crypto.randomUUID(), run, cD.wood, cD.piece, qty, pD.e1],
+      ),
+    );
+    return rows[0]!.id;
+  }
+
+  it("qty 0.0004 (rounds to 0) and -5 -> stored as needs_check 'invalid_qty', no error, nothing posted", async () => {
+    for (const qty of ['0.0004', '-5']) {
+      const u = await proposeD(qty);
+      expect(await usage(u), qty).toMatchObject({ status: 'needs_check', check_reason: 'invalid_qty', stock_movement_id: null });
+      const sent = await t.asAdmin((q) => q<{ s: string }>('SELECT sent_qty::text AS s FROM material_usages WHERE id = $1', [u]));
+      expect(sent[0]!.s).toBe(qty);
+    }
+    const moves = await t.asAdmin((q) =>
+      q<{ n: number }>('SELECT count(*)::int AS n FROM stock_movements WHERE company_id = $1', [D.companyId]),
+    );
+    expect(moves[0]!.n).toBe(0);
+  });
+
+  it('confirming an invalid_qty line without a valid quantity -> invalid_quantity; the office may reject it', async () => {
+    const u = await proposeD('0.0004');
+    await expect(confirm(dOffice(), u)).rejects.toThrow('invalid_quantity');
+    await expect(confirm(dOffice(), u, '0')).rejects.toThrow('invalid_quantity');
+    await reject(dOffice(), u);
+    expect((await usage(u)).status).toBe('rejected');
+  });
+
+  const logAi = (cost: string, payload: string): Promise<unknown> =>
+    t.asUser(dWorker(), (q) =>
+      q(`SELECT app.log_ai_proposal('material_count', 'p.jpg', 'test-model', 10, 10, $1::bigint, $2::jsonb)`, [cost, payload]),
+    );
+
+  it('log_ai_proposal: output over 64 KB or cost outside 0..10,000,000 -> invalid_event; the limits themselves pass', async () => {
+    await expect(logAi('1', JSON.stringify({ text: 'a'.repeat(70_000) }))).rejects.toThrow('invalid_event');
+    await expect(logAi('-1', '{}')).rejects.toThrow('invalid_event');
+    await expect(logAi('10000001', '{}')).rejects.toThrow('invalid_event');
+    await logAi('0', '{}');
+    await logAi('10000000', JSON.stringify({ text: 'a'.repeat(60_000) }));
   });
 });

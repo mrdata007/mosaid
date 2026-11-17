@@ -101,6 +101,43 @@ describe('RLS meta', () => {
     expect(bad).toEqual([]);
   });
 
+  // A view runs as its owner (app_owner, which bypasses RLS) unless security_invoker = true.
+  // Such a view must filter the company itself, so its text must call app.current_company_id().
+  it('every view in app / public is security_invoker = true or references app.current_company_id()', async () => {
+    const views = await t.asAdmin(async (q) => {
+      // Empty search_path: pg_get_viewdef then writes every function with its schema.
+      await q(`SET LOCAL search_path = ''`);
+      return q<{ name: string; invoker: boolean; def: string }>(`
+        SELECT n.nspname || '.' || c.relname AS name,
+               coalesce(c.reloptions @> ARRAY['security_invoker=true'], false) AS invoker,
+               pg_get_viewdef(c.oid) AS def
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname IN ('app', 'public') AND c.relkind IN ('v', 'm')
+         ORDER BY 1`);
+    });
+    expect(views.map((v) => v.name)).toEqual(
+      expect.arrayContaining(['public.employee_costs', 'public.item_cmup', 'public.project_sale_prices', 'public.stock_movement_values']),
+    );
+    const bad = views.filter((v) => !v.invoker && !/\bapp\.current_company_id\(\)/.test(v.def)).map((v) => v.name);
+    expect(bad).toEqual([]);
+  });
+
+  it('the view guard catches a view that neither runs as invoker nor filters the company', async () => {
+    const def = await t.asAdmin(async (q) => {
+      await q(`CREATE VIEW public.zz_leaky AS SELECT id FROM public.companies`);
+      await q(`SET LOCAL search_path = ''`);
+      const rows = await q<{ invoker: boolean; def: string }>(
+        `SELECT coalesce(c.reloptions @> ARRAY['security_invoker=true'], false) AS invoker, pg_get_viewdef(c.oid) AS def
+           FROM pg_class c WHERE c.oid = 'public.zz_leaky'::regclass`,
+      );
+      await q('DROP VIEW public.zz_leaky');
+      return rows[0]!;
+    });
+    expect(def.invoker).toBe(false);
+    expect(/\bapp\.current_company_id\(\)/.test(def.def)).toBe(false);
+  });
+
   it('app_user: no BYPASSRLS, owns no table, no DELETE or TRUNCATE on any table, nothing on schema_migrations', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ bypass: boolean; owned: number; deletable: string[] | null; migrations: boolean }>(`

@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedEstimateFixture, useAndConfirm, type EstimateFixture } from './fixtures/estimate.js';
+import { acceptPendingSteps } from './fixtures/steps.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -293,6 +294,7 @@ describe('project actuals (company C, clean numbers)', () => {
     await ev(cProd.s1, cProd.e1, 'finish', at(300));
     await ev(cProd.s2, cProd.e2, 'start', at(0));
     await ev(cProd.s2, cProd.e2, 'finish', at(600));
+    await acceptPendingSteps(t, office, run); // fixed past dates -> past_event until accepted
 
     expect(await actuals(ctx(C, 'owner'), PRJC)).toEqual({
       materials_centimes: 207000,
@@ -326,7 +328,9 @@ describe('project actuals (company C, clean numbers)', () => {
     expect(move[0]).toMatchObject({ v: '-46000', p: null });
     expect((await actuals(ctx(C, 'owner'), PRJC)).materials_centimes).toBe(207000);
 
-    await t.asUser(office, (q) => q('SELECT app.assign_run_to_project($1, $2)', [run, PRJC]));
+    // Owner only [review fix 0011]: office -> forbidden_role.
+    await expect(t.asUser(office, (q) => q('SELECT app.assign_run_to_project($1, $2)', [run, PRJC]))).rejects.toThrow('forbidden_role');
+    await t.asUser(ctx(C, 'owner'), (q) => q('SELECT app.assign_run_to_project($1, $2)', [run, PRJC]));
     expect(await actuals(ctx(C, 'owner'), PRJC)).toMatchObject({ materials_centimes: 253000, total_cost_centimes: 323000 });
     const after = await t.asAdmin((q) =>
       q<{ mp: string | null; rp: string | null }>(
@@ -386,9 +390,9 @@ describe('project visibility and isolation', () => {
     expect(await t.asUser(office, (q) => q('SELECT id FROM projects WHERE id = $1', [PRJ]))).toEqual([]);
     expect(await t.asUser(office, (q) => q('SELECT id FROM project_sale_prices WHERE id = $1', [PRJ]))).toEqual([]);
     await expect(t.asUser(office, (q) => q('SELECT app.accept_project($1, 1)', [PRJ]))).rejects.toThrow('not_found');
-    await expect(t.asUser(office, (q) => q('SELECT app.assign_run_to_project($1, $2)', [fx.runIds[0], PRJ]))).rejects.toThrow(
-      'not_found',
-    );
+    await expect(
+      t.asUser(ctx(B, 'owner'), (q) => q('SELECT app.assign_run_to_project($1, $2)', [fx.runIds[0], PRJ])),
+    ).rejects.toThrow('not_found');
     await expect(actuals(ctx(B, 'owner'), PRJ)).rejects.toThrow('not_found');
     await expect(totals(ctx(B, 'owner'), PRJ)).rejects.toThrow('not_found');
     await expect(
@@ -397,15 +401,18 @@ describe('project visibility and isolation', () => {
     // A's own office cannot point a run at B's world either: a project id from another company.
     const bProject = await createProject(ctx(B, 'office'), 'Projet B');
     await expect(
-      t.asUser(ctx(A, 'office'), (q) => q('SELECT app.assign_run_to_project($1, $2)', [fx.runIds[0], bProject])),
+      t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.assign_run_to_project($1, $2)', [fx.runIds[0], bProject])),
     ).rejects.toThrow('not_found');
     await expect(newRun(fx.office, fx.product, '1', bProject)).rejects.toThrow();
   });
 
-  it('worker cannot accept or assign (forbidden_role)', async () => {
+  it('worker cannot accept or assign; office cannot assign (owner only) -> forbidden_role', async () => {
     await expect(t.asUser(ctx(A, 'worker'), (q) => q('SELECT app.accept_project($1, 1)', [PRJ]))).rejects.toThrow('forbidden_role');
     await expect(
       t.asUser(ctx(A, 'worker'), (q) => q('SELECT app.assign_run_to_project($1, $2)', [fx.runIds[0], PRJ])),
+    ).rejects.toThrow('forbidden_role');
+    await expect(
+      t.asUser(ctx(A, 'office'), (q) => q('SELECT app.assign_run_to_project($1, $2)', [fx.runIds[0], PRJ])),
     ).rejects.toThrow('forbidden_role');
   });
 

@@ -11,7 +11,7 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after Task 9): 13 files passed, 1 skipped; 145 tests passed, 1 skipped. `tsc` clean.
+Last full run (2026-11-17, after the review fixes 0011): 13 files passed, 1 skipped; 155 tests passed, 1 skipped. `tsc` clean.
 
 **Skipped on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20). It needs real Postgres 16 (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. It must pass once before the pilot.
 
@@ -62,16 +62,25 @@ With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. 
 | `0008_estimate` | Plan Task 7 (plan said 0007): `app.estimate_product_cost` / `app.estimate_product_lines`, owner only, deterministic SQL |
 | `0009_projects` | Plan Task 8 (plan said 0008): projects, budget frozen on acceptance, actuals (materials, labour, gross margin), project FK on `production_runs` / `stock_movements` |
 | `0010_audit` | Plan Task 9 (plan said 0009): `audit_log` + `app.audit_row()` trigger on the core records, append-only, owner-only reading |
+| `0011_review_fixes` | After Sonnet QA + Fable review: late / long step events wait for a decision, owner-only run reassignment, safe usage drafts, foreign ids in stock -> `invalid_movement`, AI log caps |
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
 **Cost visibility (owner only):** `item_costs`, view `item_cmup`, view `stock_movement_values`, `app.item_last_purchase_price`, `app.company_overhead_bp`. Office / checker / warehouse see movement quantities (`stock_movements` without `value_centimes`); every member sees `stock_levels`.
+
+**Money rule** [Call, Ali / accountant to confirm]: every cost and value column (`*_centimes` on movements, item costs, budgets, labour, sale prices) is stored **excluding recoverable TVA (HT)**. Companies that cannot recover TVA: [Verify] with the accountant before the pilot (they may need TTC costs).
+
+**Rounding:** view `item_cmup` returns the CMUP as an **unrounded** `numeric` (centimes per base unit). Anything that shows or stores it rounds **half-up to whole centimes** at that point; posted movement values are already rounded by `app.post_stock_movement`.
+
+**Trust model:** the API connects as a login role and, per request, runs only **fixed, parameterised queries** as `app_user` (`SET LOCAL ROLE app_user` + `set_config(..., true)`, see `src/testing.ts`). It never runs raw SQL sent by a client. The database **trusts** `app.user_id`, `app.company_id` and `app.device_id` as set by the API (it checks membership and role, not who set them). Device revocation and invites belong to the login plan.
 
 **Extra error codes** beyond the plan list: `last_owner`, `invalid_movement`, `not_found` (row missing or in another company), `invalid_event` (bad draft input, e.g. a device sending `auto_pause`), `invalid_quantity` (estimate asked for a quantity of 0 or less).
 
 ## Production memory (0007) — choices worth knowing
 
 - **Step time** comes from the phone clock (`device_at`); `server_at` is kept beside it. A phone more than 5 minutes ahead of the server gives `check_reason = 'clock_ahead'` (still counted, flagged).
+- **Late or long events wait for a decision (0011):** `device_at` more than 12 h before `server_at` -> `past_event`; an event closing an interval longer than 12 h (finish or `auto_pause`) -> `long_interval`. Stored with `needs_check`, kept in the start / finish order, but an interval touching a waiting event is **not counted** in minutes or labour. Owner / office decide with `app.decide_step_event(id, accept)` (`decision`, `decided_by`, `decided_at`; `needs_check` goes false, the reason stays). An interval over 12 h counts only once its closing event is accepted; a rejected event leaves the order. A run with a waiting event cannot be closed. Probe test: start 10 days ago + finish now -> nothing counted until both are accepted.
+- Reason order (first that applies): `run_closed`, `no_open_start`, `already_started`, `past_event`, `long_interval`, `clock_ahead`.
 - **Draft checks** (stored, never dropped): `run_closed`, `no_open_start`, `already_started` (a second start while one is open — not in the plan, added) are left out of the time maths; `clock_ahead` is counted.
 - **Overlap split:** one employee's overlapping intervals (any runs) share each slice of time evenly.
 - **Labour** = minutes × hourly cost copied onto the `start` event; later cost changes do not rewrite history. `app.run_step_minutes` has labour, so it is **owner only**.
@@ -79,6 +88,8 @@ Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NN
 - **AI log** (`ai_proposals`): owner only. Rejecting a usage line also marks its AI proposal `rejected`.
 - **Checker writes nothing**, so checker cannot send step events or usage drafts either (plan said "any role").
 - Confirming usage on a batch-tracked item fails with `invalid_movement` for now: the draft has no batch picker yet.
+- **Usage drafts never fail on the quantity (0011):** a quantity that is NULL, <= 0, rounds to 0 at 3 decimals, or is too big is stored as `needs_check` / `invalid_qty`, with what the device sent in `sent_qty` / `sent_unit_id` (`proposed_qty_base` is then the rounded value or 0). The office rejects it or confirms with a quantity; confirming with no valid quantity -> `invalid_quantity`. `ai_photo` without photo or proposal -> `invalid_event`.
+- **AI log caps (0011):** `app.log_ai_proposal` rejects a payload (model output) over 64 KB, `cost_micro_usd` outside 0..10,000,000, negative tokens or a blank kind / model with `invalid_event`.
 
 ## Estimate (0008) — choices worth knowing
 
@@ -91,7 +102,7 @@ Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NN
 
 ## Projects (0009) — choices worth knowing
 
-- **Owner only** for budgets and actuals [Ali 2026-11-17] — the plan said owner / office / checker. `project_budgets`, `project_budget_lines`, `app.add_estimate_to_budget`, `app.project_budget_totals`, `app.project_actuals`: owner only. `app.create_project`, `app.accept_project`, `app.assign_run_to_project`: owner / office.
+- **Owner only** for budgets and actuals [Ali 2026-11-17] — the plan said owner / office / checker. `project_budgets`, `project_budget_lines`, `app.add_estimate_to_budget`, `app.project_budget_totals`, `app.project_actuals`: owner only. `app.create_project`, `app.accept_project`: owner / office. `app.assign_run_to_project`: **owner only** since 0011 (it moves costs between projects).
 - `projects` rows: every member (workers pick a job by photo), but column `sale_price_centimes` is not granted; owner / office / checker read it through view `project_sale_prices`. [Call: hiding the sale price from shop roles is not in the plan.]
 - **Budget = a copy of the estimate** (`app.estimate_product_lines` + one `overhead` line from `app.estimate_product_cost`; nothing recomputed). Several products can be added to one draft budget. No included run or a missing price → `no_estimate`.
 - **Frozen on acceptance:** `accept_project` sets the sale price on project and budget, `status 'accepted'`, `frozen_at`. After that a trigger raises `budget_frozen` on any insert / update / delete of budget rows, for every role incl. `app_owner`. Before that the owner may edit line amounts or add lines by hand.
@@ -109,3 +120,20 @@ Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NN
 - **Append-only for everyone:** `app_user` has SELECT only; a trigger raises `immutable_row` on UPDATE / DELETE / TRUNCATE even for `app_owner`.
 - **Owner only** reads it [Ali 2026-11-17] — the plan said owner / office / checker.
 - Old and new rows carry cost columns (e.g. `hourly_cost_centimes`, `value_centimes`); fine because only the owner can read the log.
+
+## Stock: foreign ids (0011)
+
+`app.post_stock_movement` and `app.transfer_stock` answer `invalid_movement` (never a raw foreign-key error) for an item, location, batch or project of another company, and for a batch of another item.
+
+## Views guard
+
+`test/rls-meta.test.ts` fails on any view in schema `app` or `public` that is neither `security_invoker = true` nor calls `app.current_company_id()` in its definition (a view otherwise runs as `app_owner`, which bypasses RLS).
+
+## Plan 3 to-do (from the review)
+
+- Value-only revaluation movements and reversal movements (the ledger is append-only; corrections go through new rows).
+- Freeze minutes and labour per run when it is closed (today they are recomputed from the events on every read).
+- Batch split (FEFO, `app.suggest_batches`) when confirming usage of a batch-tracked item.
+- `close_project` / `cancel_project` functions, and block new runs / reassignment onto closed or cancelled projects.
+- Invoice numbering: the year comes from the invoice date; no backdating into a year already numbered.
+- Redacted audit view for the accountant (no wage or cost columns they should not see).
