@@ -38,3 +38,20 @@ TEST_DATABASE_URL=postgres://postgres:dev@localhost:54329/postgres npx vitest ru
 ```
 
 With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. It migrates the database it is given, so point it at a fresh, throw-away database. Roles are cluster-wide; `0001` creates them only if missing.
+
+## Migrations so far
+
+| File | What |
+|---|---|
+| `0001_roles_and_context` | `app_owner` / `app_user`, schema `app`, session readers |
+| `0002_tenancy` | companies, users, memberships, devices, `current_company_id` / `current_role` / `require_role` |
+| `0003_numbering` | gap-free `document_counters` + `app.next_document_number` |
+| `0004_owner_guards` | review fixes: `companies.overhead_bp` owner-only (`app.company_overhead_bp()` / `app.set_company_overhead_bp()`), last active owner can't be removed / demoted / deactivated (`last_owner`) |
+| `0005_catalog` | Plan Task 4 (plan said 0004): units, items, conversions, locations, batches, `app.to_base_qty` |
+| `0006_stock` | Plan Task 5 (plan said 0005): ledger, levels, CMUP, transfers, low stock, FEFO |
+
+Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
+
+**Cost visibility (owner only):** `item_costs`, view `item_cmup`, view `stock_movement_values`, `app.item_last_purchase_price`, `app.company_overhead_bp`. Office / checker / warehouse see movement quantities (`stock_movements` without `value_centimes`); every member sees `stock_levels`.
+
+**Extra error codes** beyond the plan list: `last_owner`, `invalid_movement`.

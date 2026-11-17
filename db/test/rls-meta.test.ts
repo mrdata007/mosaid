@@ -60,6 +60,9 @@ describe('RLS meta', () => {
         'item_unit_conversions',
         'locations',
         'batches',
+        'stock_movements',
+        'stock_levels',
+        'item_costs',
       ]),
     );
   });
