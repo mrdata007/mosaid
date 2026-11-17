@@ -1,0 +1,155 @@
+// Cell value parsing. Money is integer centimes (MAD); never summed as floats.
+// A cell is what the CSV / XLSX readers give: string, number, boolean, Date or null.
+
+export type Cell = string | number | boolean | Date | null;
+
+export type MoneyResult = { ok: true; centimes: number } | { ok: false; reason: string };
+export type DateResult = { ok: true; date: string } | { ok: false; reason: string };
+
+const SPACES = /[\s   ]/g;
+const CURRENCY = /(mad|dhs?|dirhams?|د\.م\.?)$/i;
+
+/** Trimmed text with inner whitespace collapsed; blank -> null. Numbers / booleans as text. */
+export function text(v: Cell): string | null {
+  if (v === null) return null;
+  if (v instanceof Date) return isoDate(v);
+  const s = String(v).replace(/[\s  ]+/g, ' ').trim();
+  return s === '' ? null : s;
+}
+
+/**
+ * Amount -> centimes. Strings: spaces / NBSP thousands, "DH" / "MAD" suffix, minus or (brackets).
+ * Both ',' and '.' present: the last one is the decimal mark. Only one kind: decimal mark when it
+ * is used once and followed by 1-2 digits (or none); groups of exactly 3 after it are ambiguous
+ * ("1,234" = 1.234 or 1234?) and refused. Number cells: at most 2 decimals.
+ */
+export function parseMoney(v: Cell): MoneyResult {
+  if (v === null || typeof v === 'boolean' || v instanceof Date) return { ok: false, reason: 'not_a_number' };
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) return { ok: false, reason: 'not_a_number' };
+    const c = Math.round(v * 100);
+    if (Math.abs(v * 100 - c) > 1e-6 || !Number.isSafeInteger(c)) return { ok: false, reason: 'more_than_2_decimals' };
+    return { ok: true, centimes: c === 0 ? 0 : c };
+  }
+  let s = v.replace(SPACES, '');
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) {
+    neg = true;
+    s = s.slice(1, -1);
+  }
+  s = s.replace(CURRENCY, '');
+  if (s.startsWith('-')) {
+    neg = !neg;
+    s = s.slice(1);
+  }
+  if (!/^[0-9.,]+$/.test(s) || !/[0-9]/.test(s)) return { ok: false, reason: 'not_a_number' };
+
+  let intPart: string;
+  let frac = '';
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    const dec = lastComma > lastDot ? ',' : '.';
+    const thou = dec === ',' ? '.' : ',';
+    const at = s.lastIndexOf(dec);
+    intPart = s.slice(0, at);
+    frac = s.slice(at + 1);
+    if (intPart.includes(dec) || !/^\d{1,3}([.,]\d{3})*$/.test(intPart) || intPart.split(thou).length < 2) {
+      return { ok: false, reason: 'not_a_number' };
+    }
+    intPart = intPart.split(thou).join('');
+  } else if (lastComma >= 0 || lastDot >= 0) {
+    const mark = lastComma >= 0 ? ',' : '.';
+    const parts = s.split(mark);
+    if (parts.length === 2 && (parts[1] ?? '').length <= 2) {
+      intPart = parts[0] ?? '';
+      frac = parts[1] ?? '';
+    } else if (parts.length > 2 && /^\d{1,3}$/.test(parts[0] ?? '') && parts.slice(1).every((p) => /^\d{3}$/.test(p))) {
+      intPart = parts.join('');
+    } else {
+      return { ok: false, reason: 'ambiguous_amount' };
+    }
+  } else {
+    intPart = s;
+  }
+  if (!/^\d*$/.test(intPart) || !/^\d{0,2}$/.test(frac)) return { ok: false, reason: 'not_a_number' };
+  const c = Number(intPart || '0') * 100 + Number((frac + '00').slice(0, 2));
+  if (!Number.isSafeInteger(c)) return { ok: false, reason: 'too_large' };
+  return { ok: true, centimes: neg && c !== 0 ? -c : c };
+}
+
+function isoDate(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function validYmd(y: number, m: number, d: number): string | null {
+  if (y < 1900 || y > 2999 || m < 1 || m > 12 || d < 1) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return isoDate(dt);
+}
+
+/** YYYY-MM-DD[ time], DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, or a Date cell (read as UTC). */
+export function parseDate(v: Cell): DateResult {
+  if (v instanceof Date) {
+    return Number.isNaN(v.getTime()) ? { ok: false, reason: 'not_a_date' } : { ok: true, date: isoDate(v) };
+  }
+  const s = text(v);
+  if (s === null) return { ok: false, reason: 'not_a_date' };
+  let m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(s);
+  let out: string | null = null;
+  if (m) out = validYmd(Number(m[1]), Number(m[2]), Number(m[3]));
+  else {
+    m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?: .*)?$/.exec(s);
+    if (m) out = validYmd(Number(m[3]), Number(m[2]), Number(m[1]));
+  }
+  return out ? { ok: true, date: out } : { ok: false, reason: 'not_a_date' };
+}
+
+const TRUE_WORDS = new Set(['true', 'vrai', '1', 'oui', 'yes', 'x', 'societe', 'company', 'entreprise']);
+const FALSE_WORDS = new Set(['false', 'faux', '0', 'non', 'no', 'particulier', 'individu', 'individuel', 'person', 'personne']);
+
+export function fold(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function parseBool(v: Cell): boolean | null {
+  if (typeof v === 'boolean') return v;
+  const s = text(v);
+  if (s === null) return null;
+  const f = fold(s);
+  if (TRUE_WORDS.has(f)) return true;
+  if (FALSE_WORDS.has(f)) return false;
+  return null;
+}
+
+export interface IceResult {
+  ice: string | null;
+  warning?: 'ice_format' | 'ice_padded';
+}
+
+/**
+ * ICE = 15 digits [Verify with the accountant: check digit, other forms], same rule as
+ * app.is_valid_ice. Spaces, dots and dashes are dropped. A number cell (XLSX) loses leading zeros:
+ * it is padded back to 15 digits with the warning ice_padded.
+ */
+export function normalizeIce(v: Cell): IceResult {
+  if (typeof v === 'number' && Number.isSafeInteger(v) && v > 0) {
+    const s = String(v);
+    if (s.length === 15) return { ice: s };
+    if (s.length < 15) return { ice: s.padStart(15, '0'), warning: 'ice_padded' };
+    return { ice: null, warning: 'ice_format' };
+  }
+  const s = text(v);
+  if (s === null) return { ice: null };
+  const digits = s.replace(/[\s.\-]/g, '');
+  if (/^\d{15}$/.test(digits)) return { ice: digits };
+  return { ice: null, warning: 'ice_format' };
+}

@@ -1,0 +1,6 @@
+id,name,is_company,vat,street,city,phone,email
+__export__.res_partner_201_s1,Fournisseur Bois Fictif SARL,True,999999999000101,"Route Test, km 3",Casablanca,+212 500-000101,bois@example.invalid
+__export__.res_partner_202_s2,Quincaillerie Exemple,True,999999999000102,Rue des Essais,Agadir,,
+__export__.res_partner_203_s3,Transport Démo,True,7654321,,Agadir,,
+__export__.res_partner_201_s1,Fournisseur Bois Fictif SARL (doublon),True,,,,,
+__export__.res_partner_101_f1a1,Société Fictive Alpha SARL,True,999999999000001,"12, Rue Imaginaire",Casablanca,,
