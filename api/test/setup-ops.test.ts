@@ -1,0 +1,365 @@
+// Plan 4 Task 4: people and setup operations through the API, plus the delegated account admin.
+//   - explicit cases (create a person, phone_taken, draft_only_role, items need a photo, steps order)
+//   - shop probe: EVERY registry op as a shop-phone session -> only ops flagged `shop` succeed; the
+//     rest get forbidden_role from the database or 401 pin_required (stepUp)
+//   - matrix: EVERY registry op for EVERY template role -> allowed / denied exactly as the entry's
+//     declared guard says (the answer comes from the database; the API checks nothing itself)
+//   - round trip with real logins: an admin (users.manage) adds a person, enrols her phone, resets
+//     her PIN, and is refused when touching the owner
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
+import { ROLES, seedCatalog, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
+import type { DbPool } from '../src/db.js';
+import type { Session, SessionResolver } from '../src/executor.js';
+import type { Guard } from '../src/op-registry.js';
+import { REGISTRY } from '../src/registry/index.js';
+import { buildServer } from '../src/server.js';
+import { authApp, codeFor, enrolAndLogin, newSecret, ownerPhone, post, type AuthApp } from './auth-helpers.js';
+import { bearer, poolFor, testConfig } from './helpers.js';
+
+let t: TestDb;
+let A: SeededCompany;
+let B: SeededCompany;
+let cat: SeededCatalog;
+let prod: SeededProduction;
+let shopUser = '';
+let run = '';
+let pool: DbPool;
+let app: ReturnType<typeof buildServer>;
+
+// token -> context. 'fresh' tokens had their PIN checked just now; 'stale' ones 10 minutes ago.
+const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
+const sessions: SessionResolver = async (_conn, token) => {
+  const c = contexts.get(token);
+  if (!c) return null;
+  return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) };
+};
+const tok = (c: SeededCompany, role: Role, fresh = true): string => {
+  const k = `${c.companyId}.${role}.${fresh}`;
+  contexts.set(k, { ctx: { userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId, isShop: false }, fresh });
+  return k;
+};
+const SHOP = 'shop-token';
+
+const ownerCtx = (): UserCtx => ({ userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId });
+const asOwner = async (sql: string, params: unknown[] = []): Promise<string> => {
+  const rows = await t.asUser(ownerCtx(), (q) => q<{ id: string }>(sql, params));
+  return rows[0]!.id;
+};
+
+let phoneSeq = 30_000_000;
+const newPhone = () => `+2126${String(phoneSeq++).padStart(8, '0')}`;
+const uniq = () => randomUUID().slice(0, 8);
+
+async function op(name: string, token: string, payload: object = {}) {
+  const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+  return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string } };
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+  B = await seedCompany(t, 'Atelier B');
+  cat = await seedCatalog(t, A.companyId);
+  await seedCatalog(t, B.companyId);
+  prod = await seedProduction(t, A.companyId);
+  await seedProduction(t, B.companyId);
+  await t.asAdmin(async (q) => {
+    const u = await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop A', true) RETURNING id::text AS id`);
+    shopUser = u[0]!.id;
+    await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, shopUser, A.roleIds.worker]);
+  });
+  contexts.set(SHOP, { ctx: { userId: shopUser, companyId: A.companyId, deviceId: A.deviceId, isShop: true }, fresh: false });
+  await asOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);
+  run = await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]);
+  pool = poolFor(t, 4);
+  app = buildServer({ db: pool, config: testConfig(), sessions });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+  await t.db.close();
+});
+
+// ---------------------------------------------------------------------------------------------
+// A valid body for every op (fixtures made as the owner, through the real functions).
+// ---------------------------------------------------------------------------------------------
+
+const member = (roleId = A.roleIds.worker) =>
+  asOwner('SELECT app.create_member($1, $2, $3, $4)::text AS id', [`P ${uniq()}`, newPhone(), roleId, 'file:face']);
+const role = () => asOwner('SELECT app.create_role($1)::text AS id', [`R ${uniq()}`]);
+const usage = () =>
+  t
+    .asUser({ userId: A.userIds.worker, companyId: A.companyId }, (q) =>
+      q<{ id: string }>(`SELECT app.propose_material_usage($1, $2, $3, $4, 1, 'used', 'tap_count', $5)::text AS id`, [
+        randomUUID(),
+        run,
+        cat.wood,
+        cat.piece,
+        prod.e1,
+      ]),
+    )
+    .then((r) => r[0]!.id);
+
+const BODIES: Record<string, () => Promise<object>> = {
+  'me.permissions': async () => ({}),
+  'me.company': async () => ({}),
+  'devices.list': async () => ({}),
+  'devices.revoke': async () => {
+    const u = await member();
+    const d = await t.asAdmin((q) =>
+      q<{ id: string }>(`INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by) VALUES ($1, 'p', $2, $3) RETURNING id::text AS id`, [
+        A.companyId,
+        u,
+        A.userIds.owner,
+      ]),
+    );
+    return { deviceId: d[0]!.id };
+  },
+  'people.list': async () => ({}),
+  'people.create': async () => ({ displayName: 'Nouvelle', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: 'file:f' }),
+  'people.create_shop': async () => ({ label: `Atelier ${uniq()}`, roleId: A.roleIds.worker }),
+  'people.set_active': async () => ({ userId: await member(), active: false }),
+  'people.set_role': async () => ({ userId: await member(), roleId: A.roleIds.rep }),
+  'people.reset_pin': async () => ({ userId: await member() }),
+  'people.unlock': async () => ({ userId: await member() }),
+  'roles.list': async () => ({}),
+  'roles.assignable': async () => ({}),
+  'roles.create': async () => ({ name: `R ${uniq()}` }),
+  'roles.rename': async () => ({ roleId: await role(), name: `R ${uniq()}` }),
+  'roles.set_permissions': async () => ({ roleId: await role(), codes: ['production.draft'] }),
+  'roles.set_active': async () => ({ roleId: await role(), active: false }),
+  'employees.faces': async () => ({}),
+  'employees.list': async () => ({}),
+  'employees.save': async () => ({ displayName: 'E', facePhotoPath: 'file:e' }),
+  'employees.set_wage': async () => ({ employeeId: prod.e2, hourlyCostCentimes: 5000 }),
+  'units.list': async () => ({}),
+  'units.save': async () => ({ code: `u-${uniq()}` }),
+  'items.list': async () => ({}),
+  'items.save': async () => ({ baseUnitId: cat.piece, photoPath: 'file:i' }),
+  'locations.list': async () => ({}),
+  'locations.save': async () => ({ kind: 'vehicle', name: `V ${uniq()}` }),
+  'products.list': async () => ({}),
+  'products.save': async () => ({ name: 'Table', photoPath: 'file:t' }),
+  'products.save_steps': async () => ({
+    productId: await asOwner(`SELECT app.save_product('{"name": "X", "photo_path": "file:x"}'::jsonb)::text AS id`),
+    steps: [{ name: 'S', photoPath: 'file:s' }],
+  }),
+  'stock.post': async () => ({ itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 }),
+  'runs.open': async () => ({}),
+  'runs.create': async () => ({ productId: prod.product, quantity: 1 }),
+  'runs.close': async () => ({ runId: await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]) }),
+  'runs.set_abnormal': async () => ({ runId: run, abnormal: false }),
+  'steps.record': async () => ({
+    clientEventId: randomUUID(),
+    runId: run,
+    stepId: prod.s1,
+    employeeId: prod.e1,
+    kind: 'start',
+    deviceAt: new Date().toISOString(),
+  }),
+  'steps.decide': async () => {
+    const id = await t
+      .asUser({ userId: A.userIds.worker, companyId: A.companyId }, (q) =>
+        q<{ id: string }>(`SELECT app.record_step_event($1, $2, $3, $4, 'start', now() - interval '13 hours')::text AS id`, [
+          randomUUID(),
+          run,
+          prod.s2,
+          prod.e2,
+        ]),
+      )
+      .then((r) => r[0]!.id);
+    return { eventId: id, accept: false };
+  },
+  'usages.to_confirm': async () => ({}),
+  'usages.propose': async () => ({
+    clientEventId: randomUUID(),
+    runId: run,
+    itemId: cat.wood,
+    unitId: cat.piece,
+    qty: 1,
+    direction: 'used',
+    employeeId: prod.e1,
+  }),
+  'usages.confirm': async () => ({ usageId: await usage() }),
+  'usages.reject': async () => ({ usageId: await usage() }),
+  'usages.reverse': async () => {
+    const u = await usage();
+    await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));
+    return { usageId: u, reason: 'probe' };
+  },
+};
+
+function allowedFor(r: Role, g: Guard): boolean {
+  const held = TEMPLATE_ROLES[r];
+  if (g === 'member') return true;
+  if (g === 'owner') return r === 'owner';
+  if (g === 'users_admin') return held.includes('users.manage');
+  return held.includes(g.permission);
+}
+
+describe('every op has a body and a guard', () => {
+  it('BODIES covers the registry exactly', () => {
+    expect(Object.keys(BODIES).sort()).toEqual([...REGISTRY.keys()].sort());
+  });
+
+  it('every op open to any member is flagged shop (the shop phone may call it)', () => {
+    for (const e of REGISTRY.values()) if (e.guard === 'member') expect([e.op.name, e.op.shop]).toEqual([e.op.name, true]);
+  });
+});
+
+describe('Task 4 cases through the API', () => {
+  it("owner: people.create Fatima on ventes -> id; same phone again -> 409 phone_taken; rh -> 403 forbidden_role", async () => {
+    const phone = newPhone();
+    const body = { displayName: 'Fatima', phone, roleId: A.roleIds.ventes, facePhotoPath: 'file:fatima' };
+    const r = await op('people.create', tok(A, 'owner'), body);
+    expect(r.status).toBe(200);
+    const id = (r.body.data as { id: string }).id;
+    const list = await op('people.list', tok(A, 'owner'));
+    expect((list.body.data as { userId: string; roleId: string; hasPin: boolean }[]).find((p) => p.userId === id)).toMatchObject({
+      roleId: A.roleIds.ventes,
+      hasPin: false,
+    });
+    expect(await op('people.create', tok(A, 'owner'), body)).toEqual({ status: 409, body: { code: 'phone_taken' } });
+    expect(await op('people.create', tok(A, 'rh'), { ...body, phone: newPhone() })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  });
+
+  it('people and role changes need a fresh PIN: 10 minutes old -> 401 pin_required', async () => {
+    const body = { displayName: 'X', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: 'file:x' };
+    expect(await op('people.create', tok(A, 'owner', false), body)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await op('roles.create', tok(A, 'owner', false), { name: 'Y' })).toEqual({ status: 401, body: { code: 'pin_required' } });
+    for (const e of REGISTRY.values()) {
+      if (e.op.name.startsWith('people.') || e.op.name.startsWith('roles.')) {
+        expect([e.op.name, e.op.stepUp]).toEqual([e.op.name, !e.op.name.endsWith('.list') && e.op.name !== 'roles.assignable']);
+      }
+    }
+  });
+
+  it('people.create_shop on a non-draft role -> 400 draft_only_role', async () => {
+    expect(await op('people.create_shop', tok(A, 'owner'), { label: 'Atelier', roleId: A.roleIds.ventes })).toEqual({
+      status: 400,
+      body: { code: 'draft_only_role' },
+    });
+  });
+
+  it('items.save: no photo -> 400 invalid_event; with photo -> id; worker -> 403; B office on A item -> 404', async () => {
+    expect(await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece })).toEqual({ status: 400, body: { code: 'invalid_event' } });
+    const r = await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece, photoPath: 'file:vis' });
+    expect(r.status).toBe(200);
+    const id = (r.body.data as { id: string }).id;
+    const items = (await op('items.list', SHOP)).body.data as { id: string; code: string; qtyBase: string }[];
+    expect(items.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
+    expect(await op('items.save', tok(A, 'worker'), { id, name: 'x' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('items.save', tok(B, 'office'), { id, name: 'x' })).toEqual({ status: 404, body: { code: 'not_found' } });
+    // A key outside the contract never reaches the database.
+    expect(await op('items.save', tok(A, 'office'), { id, price: 1 })).toEqual({ status: 400, body: { code: 'invalid_input' } });
+  });
+
+  it('products.save_steps reorders 3 steps and deactivates a removed one; products.list shows it', async () => {
+    const p = ((await op('products.save', tok(A, 'office'), { name: 'Chaise', photoPath: 'file:c' })).body.data as { id: string }).id;
+    const first = await op('products.save_steps', tok(A, 'office'), {
+      productId: p,
+      steps: [
+        { name: 'Couper', photoPath: 'file:1' },
+        { name: 'Poncer', photoPath: 'file:2' },
+        { name: 'Peindre', photoPath: 'file:3' },
+      ],
+    });
+    const [s1, s2, s3] = (first.body.data as { stepIds: string[] }).stepIds as [string, string, string];
+    const again = await op('products.save_steps', tok(A, 'office'), { productId: p, steps: [{ id: s3 }, { id: s1 }] });
+    expect(again).toEqual({ status: 200, body: { data: { stepIds: [s3, s1] } } });
+    const list = (await op('products.list', SHOP)).body.data as { id: string; steps: { id: string; position: number; active: boolean }[] }[];
+    expect(list.find((x) => x.id === p)!.steps.map((s) => [s.id, s.position, s.active])).toEqual([
+      [s3, 1, true],
+      [s1, 2, true],
+      [s2, 3, false],
+    ]);
+  });
+});
+
+describe('shop probe: every registry op as the shop phone', () => {
+  it('only ops flagged shop succeed; every other op -> 403 forbidden_role (database) or 401 pin_required', async () => {
+    const got: Record<string, string> = {};
+    const want: Record<string, string> = {};
+    for (const e of REGISTRY.values()) {
+      const r = await op(e.op.name, SHOP, await BODIES[e.op.name]!());
+      got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
+      want[e.op.name] = e.op.shop ? 'ok' : e.op.stepUp ? '401 pin_required' : '403 forbidden_role';
+    }
+    expect(got).toEqual(want);
+  });
+});
+
+describe('matrix through the API: every op x every template role = its declared guard', () => {
+  for (const r of ROLES) {
+    it(`role ${r}`, async () => {
+      const got: Record<string, string> = {};
+      const want: Record<string, string> = {};
+      for (const e of REGISTRY.values()) {
+        const res = await op(e.op.name, tok(A, r), await BODIES[e.op.name]!());
+        // A refusal by the guard is forbidden_role; anything else means the guard let it through
+        // (it may still be a business answer such as run_closed). A bad body or a bug would show here.
+        expect([e.op.name, res.status === 500 || res.body.code === 'invalid_input']).toEqual([e.op.name, false]);
+        got[e.op.name] = res.status === 403 && res.body.code === 'forbidden_role' ? 'deny' : 'allow';
+        want[e.op.name] = allowedFor(r, e.guard) ? 'allow' : 'deny';
+      }
+      expect(got).toEqual(want);
+    });
+  }
+});
+
+describe('delegated admin round trip with real logins', () => {
+  let h: AuthApp;
+  let authPool: DbPool;
+
+  beforeAll(async () => {
+    authPool = poolFor(t, 4);
+    h = await authApp(authPool);
+  });
+
+  afterAll(async () => {
+    await h.app.close();
+    await authPool.end();
+  });
+
+  it('admin adds a person, enrols her phone, resets her PIN (new PIN on next login), and cannot touch the owner', async () => {
+    const owner = await ownerPhone(t, h.app, A.companyId, A.userIds.owner, '483920');
+    const admin = await enrolAndLogin(h.app, await codeFor(h.app, owner.token!, A.userIds.admin), '702418');
+    const call = (name: string, payload: object, token = admin.token!) => post(h.app, `/v1/op/${name}`, payload, token);
+
+    const created = await call('people.create', { displayName: 'Nadia', phone: newPhone(), roleId: A.roleIds.magasin, facePhotoPath: 'file:nadia' });
+    expect(created.status).toBe(200);
+    const nadiaId = (created.body.data as { id: string }).id;
+    const nadia = await enrolAndLogin(h.app, await codeFor(h.app, admin.token!, nadiaId), '591736');
+    expect((await call('me.permissions', {}, nadia.token)).body.data).toEqual(['production.draft', 'purchases.draft', 'stock.view_movements']);
+
+    expect(await call('people.reset_pin', { userId: nadiaId })).toEqual({ status: 200, body: { data: { phones: 1 } } });
+    expect((await call('me.permissions', {}, nadia.token)).status).toBe(401);
+    expect(await post(h.app, '/v1/auth/login', { deviceSecret: nadia.secret, pin: '591736' })).toEqual({ status: 401, body: { code: 'new_pin_required' } });
+    expect((await post(h.app, '/v1/auth/pin', { deviceSecret: nadia.secret, pin: '820461' })).status).toBe(200);
+    expect((await post(h.app, '/v1/auth/login', { deviceSecret: nadia.secret, pin: '820461' })).status).toBe(200);
+    // Another phone's secret never gets new_pin_required.
+    expect(await post(h.app, '/v1/auth/login', { deviceSecret: newSecret(), pin: '820461' })).toEqual({ status: 401, body: { code: 'invalid_login' } });
+
+    const refused = { status: 403, body: { code: 'forbidden_role' } };
+    expect(await call('people.set_role', { userId: A.userIds.owner, roleId: A.roleIds.worker })).toEqual(refused);
+    expect(await call('people.reset_pin', { userId: A.userIds.owner })).toEqual(refused);
+    expect(await call('people.set_active', { userId: A.userIds.owner, active: false })).toEqual(refused);
+    expect(await call('devices.revoke', { deviceId: owner.deviceId })).toEqual(refused);
+    expect(await post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.owner, isShop: false, label: 'x' }, admin.token)).toEqual(refused);
+    expect(await call('people.set_role', { userId: nadiaId, roleId: A.roleIds.owner })).toEqual(refused);
+    expect(await call('people.set_role', { userId: A.userIds.admin, roleId: A.roleIds.finance })).toEqual(refused);
+    expect(await call('roles.set_permissions', { roleId: A.roleIds.admin, codes: ['costs.view'] })).toEqual(refused);
+    // The owner still works.
+    expect((await call('me.permissions', {}, owner.token)).status).toBe(200);
+    // No PIN, secret or token in any log line.
+    const logs = h.logs.join('\n');
+    for (const s of [owner.secret, owner.token!, admin.secret, admin.token!, nadia.secret, '591736', '820461', '702418']) {
+      expect(logs).not.toContain(s);
+    }
+  });
+});

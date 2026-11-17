@@ -125,6 +125,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     const r = rows[0];
     if (!r || r.locked) {
       await pins.dummy();
+      // 0039: after a PIN reset this phone may choose a new PIN. Only the holder of this phone's
+      // secret learns it (the same answer /v1/auth/pin would give him); no attempt was counted.
+      if (!r) {
+        const fresh = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.pin_context($1)', [secretHash]));
+        if (fresh.length > 0) return reply.code(401).send({ code: 'new_pin_required' });
+      }
       return invalidLogin(reply);
     }
     // 2. Compare. 3. Report; a session only when the database accepts.

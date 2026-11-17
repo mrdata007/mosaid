@@ -10,7 +10,21 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 
 // An op is a read when its name starts with one of these; everything else is a write.
 const READ_PREFIXES = ['me.', 'devices.list'];
-const isRead = (name: string) => READ_PREFIXES.some((p) => name.startsWith(p));
+// Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
+const READ_OPS = new Set([
+  'people.list',
+  'roles.list',
+  'roles.assignable',
+  'employees.faces',
+  'employees.list',
+  'units.list',
+  'items.list',
+  'locations.list',
+  'products.list',
+  'runs.open',
+  'usages.to_confirm',
+]);
+const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 
 const all = [...REGISTRY.values(), ...INTERNAL_REGISTRY.values()];
 

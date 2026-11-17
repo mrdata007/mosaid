@@ -107,6 +107,8 @@ docker stop erp-pg     # --rm removes the container
 | `0035_plan3_final_fixes` | Final review fixes (Sonnet Block 4 + Fable): advance payments and status-as-of in the aging, payment status history, cancel an expense, cleared cheque may bounce, customer / supplier credit, `invoicing_live` switch, frozen `display_number` |
 | `0036_departments_and_pricing` | Ali's decisions 2026-11-17: department role templates (no `office` for new companies, `warehouse` -> `magasin`), prices typed without VAT for new companies, invoice number format locked once live, VAT months that never change after the fact |
 | `0037_admin_without_costs` | admin template without stock value or profit (no costs.view / costs.edit / stock_value.view / audit.view / stock.correct); untouched 0036 admin roles trimmed, CEO-edited ones kept |
+| `0038_auth` | Plan 4 Task 3: login — schema `auth` (credentials, phone secrets, one-time enrolment codes, sessions, append-only `auth.events`), role `app_auth`, lockout after 5 wrong PINs counted before the comparison, owner functions `create_enrolment` / `revoke_device` / `list_devices` |
+| `0039_people_and_setup` | Plan 4 Task 4 + delegated account admin: permission `users.manage` (admin template), people functions (`create_member`, `create_shop_account`, `set_member_active`, `reset_pin`, `unlock_member`, `list_members`, `list_assignable_roles`; `set_member_role` / `create_enrolment` / `revoke_device` / `list_devices` restated), setup writes as functions (`save_unit`, `save_item`, `save_location`, `save_product`, `save_product_steps`, `save_employee`), guarded reads (`list_employees`, `usages_to_confirm`, `open_runs`) |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
@@ -210,7 +212,7 @@ Before creating a file, check the last number in `migrations/` and take the next
 Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company has its own roles; each role holds a set of permission codes. The CEO (owner) creates, copies, renames and ticks roles and assigns people.
 
 - **Owner has everything.** The owner role (`is_owner`) holds every code and has no `role_permissions` rows, so it can never be incomplete. It cannot be deleted, deactivated, made draft-only or lose `is_owner` (`owner_role_locked`). The last active owner cannot be removed (`last_owner`).
-- **Only owners manage roles and people** (hard-wired to `app.is_owner()`, not a permission, so nobody can tick rights for himself).
+- **Only owners edit roles** (hard-wired to `app.is_owner()`, not a permission, so nobody can tick rights for himself). **People** are managed by owners and, since 0039, by a holder of `users.manage` within limits (see "Delegated account admin" below).
 - **Shop phones are draft-only.** A `users.is_shop_account` member must be on a `draft_only` role, and a draft-only role holds only shop-safe codes (`production.draft`, `stock.view_movements`) (`draft_only_role`).
 - **`requires`:** ticking a code adds what it needs, transitively. E.g. `costs.view` adds wages, purchase and sale prices; `production.confirm` adds `stock.post` (0017: confirming usage posts stock).
 - Default deny: unknown code, inactive role, no role, no membership -> no access. A change applies on the user's next request.
@@ -218,7 +220,7 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
   | Template (name) | Codes (requires included) |
   |---|---|
-  | `admin` | every code of the catalogue except stock value and profit (0037): no costs.view / costs.edit / stock_value.view / audit.view / stock.correct (39 of 44); not owner: roles / members, invoicing switch and number format stay the owner's |
+  | `admin` | every code of the catalogue except stock value and profit (0037): no costs.view / costs.edit / stock_value.view / audit.view / stock.correct (40 of 45, with `users.manage` from 0039); not owner: role editing, invoicing switch and number format stay the owner's |
   | `achats` (Achats) | purchases.draft / view / manage / post, purchase_prices.view, partners.view, supplier_payments.view / record, stock.post, stock.view_movements |
   | `ventes` (Ventes) | sales.view / manage / post (quotes, orders, delivery notes, invoices, credit notes), sale_prices.view, partners.view / edit, payments.view / record, stock.post, stock.view_movements; no costs.view |
   | `finance` (Finance) | cash.view / manage (incl. bank balance), payments.view / record (incl. allocations), supplier_payments.view / record, expenses.draft / view / confirm (confirm, reject, cancel), vat.view, costs.view; required: sales.view, purchases.view, sale_prices.view, purchase_prices.view, partners.view, wages.view, employees.view |
@@ -312,6 +314,37 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 ## Stock: foreign ids (0011)
 
 `app.post_stock_movement` and `app.transfer_stock` answer `invalid_movement` (never a raw foreign-key error) for an item, location, batch or project of another company, and for a batch of another item.
+
+## Plan 4: login, people, set-up (0038–0039)
+
+**Login (0038).** Schema `auth`, owned by `app_owner`, readable by nobody: `credentials` (phone number, PIN hash + salt made by the API with scrypt and a pepper the database never sees, failed count, lock), `device_secrets` (SHA-256 of each phone's secret), `enrolments` (SHA-256 of one-time codes, 10 minutes), `sessions` (SHA-256 of tokens, 12 h), `events` (append-only: ids, kinds and times, never a hash). Role `app_auth` may only execute the `auth.*` login functions; `app_user` cannot see the schema. The attempt is counted **before** the API compares the PIN; 5 wrong -> locked; a locked person's sessions stop.
+
+**Delegated account admin (0039)** [DECISIONS 2026-11-17, "like Google Admin"; limits are Claude's call]:
+
+- New code `users.manage` (no `requires`, not shop-safe). In the **admin template** for new companies; the owner holds it implicitly. **Existing companies' admin roles are not changed** (no migration widens a right); the CEO ticks it.
+- A holder may: add people (`create_member`: user + membership + phone, no PIN yet; `create_shop_account`), deactivate / reactivate them in this company (`set_member_active`, ends their sessions), reset a PIN (`reset_pin`: PIN cleared, sessions end, the person's phones of this company may choose a new PIN — login answers `new_pin_required`), unlock (`unlock_member`, PIN kept), make phone codes and revoke phones (`create_enrolment`, `revoke_device`, `list_devices`), give an existing role (`set_member_role`), and read `list_members` / `list_assignable_roles`.
+- Limits, in the database, for a holder who is not an owner (`forbidden_role`):
+  1. never acts on a person on the owner role, never gives the owner role;
+  2. never gives a role holding a code he does not hold himself;
+  3. never acts on a person whose role holds a code he does not hold (a phone code or a PIN reset for a stronger account would be a take-over of that account);
+  4. role editing (`create_role`, `rename_role`, `set_role_permissions`, `set_role_active`, `list_roles`) stays owner-only.
+- `reset_pin` is refused (`forbidden_role`) for a person who is also a member of another company (one PIN serves every company), for the owner too; `invalid_event` for a shop account.
+- Every action is written to `auth.events` with `by_user_id` (and `role_id` for `member_created`, `shop_account_created`, `role_assigned`). New kinds: `member_created`, `shop_account_created`, `member_deactivated`, `member_reactivated`, `pin_reset`, `role_assigned`; `unlocked` now also has a `by_user_id`. `memberships` and `enrolled_devices` stay in the audit log as before.
+- Direct table writes to `memberships` stay owner-only by policy (the API never uses them).
+
+**Set-up writes (0039).** Every write the registry holds is one `app.*` call. `save_unit`, `save_item`, `save_location`, `save_product`, `save_product_steps` (`catalog.edit`) and `save_employee` (`employees.edit`) take `jsonb` with fixed keys: an unknown key -> `invalid_event`; `id` absent or null = create; a key present = set it, absent = unchanged. Items and products need a photo; an item without a code gets the next `IT-nnnn` (name = code); an item's base unit cannot change once it has stock movements (`invalid_event`). `save_product_steps` takes the steps in their new order; a step left out is deactivated and moved after the list, never deleted. The wage never goes through `save_employee` (key refused): it stays `app.set_employee_hourly_cost` (`wages.edit`). The direct table grants of 0005 / 0007 are unchanged (later hardening).
+
+**Reads (0039).** `list_employees` (`employees.view`) and `usages_to_confirm` (`production.confirm`) raise `forbidden_role`, so a shop phone is refused rather than given an empty list. `open_runs` (any member): open runs with the product's active steps in order and who is on each step now.
+
+**Error codes added in 0039:**
+
+| Code | When |
+|---|---|
+| `phone_taken` | `create_member` with a phone number another person already has (any company) |
+| `code_taken` | `save_unit` / `save_item` with a code already used in the company |
+| `forbidden_role` | also: a `users.manage` holder outside his limits (owner, owner role, a role or person holding a code he lacks), or `reset_pin` on a member of another company |
+
+API-only codes (in `contract/src/errors.ts`, not raised by the database): `invalid_code`, `invalid_login`, `weak_pin`, `pin_not_allowed` (0038), `new_pin_required` (login after a PIN reset, 0039).
 
 ## Views guard
 

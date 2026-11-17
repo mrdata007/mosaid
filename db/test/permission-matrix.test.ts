@@ -193,6 +193,8 @@ export const MATRIX: readonly Probe[] = [
   { code: 'expenses.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM expenses') },
   { code: 'expenses.confirm', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.reject_expense($1)', [f.expense]) },
   { code: 'vat.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.vat_summary(2026, 1)') },
+  // Plan 4 (0039)
+  { code: 'users.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.list_members()') },
 ];
 
 let t: TestDb;

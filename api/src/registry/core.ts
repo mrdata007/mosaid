@@ -7,6 +7,7 @@ export const CORE_ENTRIES = [
   registerOp(mePermissions, {
     sql: `SELECT app.my_permissions() AS codes`,
     params: () => [],
+    guard: 'member',
     map: (rows) => (rows[0]?.codes as string[] | undefined) ?? [],
   }),
   registerOp(meCompany, {
@@ -14,6 +15,7 @@ export const CORE_ENTRIES = [
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
     params: () => [],
+    guard: 'member',
     map: (rows) => {
       const r = rows[0];
       if (!r) throw new ApiError(403, 'not_member');

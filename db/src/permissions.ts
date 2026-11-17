@@ -68,6 +68,10 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'expenses.view', requires: [], shopSafe: false },
   { code: 'expenses.confirm', requires: ['expenses.view'], shopSafe: false },
   { code: 'vat.view', requires: ['sales.view', 'purchases.view', 'expenses.view'], shopSafe: false },
+  // Plan 4 (0039): delegated account admin [DECISIONS 2026-11-17, "like Google Admin"]. Add people,
+  // deactivate them, reset PINs, unlock, phone codes and revocations, give an existing role — never
+  // on an owner, never a role or a person holding a code the holder lacks. Role editing stays owner-only.
+  { code: 'users.manage', requires: [], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);

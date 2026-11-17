@@ -117,11 +117,12 @@ describe('enrolment', () => {
     });
   });
 
-  it('non-owner asking for a code -> 403 forbidden_role (from the database)', async () => {
-    const admin = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.admin)), keep('702418'));
-    keep(admin.token!);
-    keep(admin.secret);
-    const r = await post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.rh, isShop: false, label: 'x' }, admin.token);
+  // 0039: a users.manage holder (admin template) may make codes within its limits (setup-ops.test.ts).
+  it('a role without users.manage asking for a code -> 403 forbidden_role (from the database)', async () => {
+    const rh = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.rh)), keep('702418'));
+    keep(rh.token!);
+    keep(rh.secret);
+    const r = await post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.worker, isShop: false, label: 'x' }, rh.token);
     expect(r).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });
 });
@@ -338,7 +339,7 @@ describe('logs', () => {
 });
 
 describe('create-company and reset-owner (server commands)', () => {
-  it('create-company -> owner phone -> PIN -> login -> all 44 codes; locked owner -> reset-owner -> new phone works', async () => {
+  it('create-company -> owner phone -> PIN -> login -> all 45 codes; locked owner -> reset-owner -> new phone works', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
@@ -350,7 +351,7 @@ describe('create-company and reset-owner (server commands)', () => {
     expect((await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('274910') })).status).toBe(200);
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274910' });
     const token = keep(String(l.body.token));
-    expect(((await permissions(token)).body.data as string[]).length).toBe(44);
+    expect(((await permissions(token)).body.data as string[]).length).toBe(45);
 
     for (let i = 0; i < 5; i++) await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274911' });
     expect((await permissions(token)).status).toBe(401);
@@ -363,7 +364,7 @@ describe('create-company and reset-owner (server commands)', () => {
     const fresh = await enrolAndLogin(h.app, code, keep('630418'));
     keep(fresh.secret);
     keep(fresh.token!);
-    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(44);
+    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(45);
   });
 
   it('adminEnrolment refuses a user outside the company', async () => {

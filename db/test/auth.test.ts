@@ -152,8 +152,9 @@ describe('0038 auth: who can touch what', () => {
 });
 
 describe('0038 auth: enrolment', () => {
-  it('non-owner calling app.create_enrolment -> forbidden_role', async () => {
-    for (const role of ['admin', 'rh', 'worker'] as const) {
+  // 0039: users.manage (admin template) may make codes too, within its limits (people-and-setup.test.ts).
+  it('a role without users.manage calling app.create_enrolment -> forbidden_role', async () => {
+    for (const role of ['rh', 'worker', 'ventes', 'finance'] as const) {
       await expect(
         t.asUser({ userId: A.userIds[role], companyId: A.companyId }, (q) =>
           q('SELECT app.create_enrolment($1, false, $2, $3)', [A.userIds.ventes, 'p', sha(rnd())]),
@@ -304,7 +305,7 @@ describe('0038 auth: sessions end when the person or the phone does', () => {
 
     await expect(t.asUser(owner(B), (q) => q('SELECT app.revoke_device($1)', [deviceId]))).rejects.toThrow(/not_found/);
     await expect(
-      t.asUser({ userId: A.userIds.admin, companyId: A.companyId }, (q) => q('SELECT app.revoke_device($1)', [deviceId])),
+      t.asUser({ userId: A.userIds.rh, companyId: A.companyId }, (q) => q('SELECT app.revoke_device($1)', [deviceId])),
     ).rejects.toThrow(/forbidden_role/);
     expect(await context(token)).toHaveLength(1);
 
@@ -343,8 +344,8 @@ describe('0038 auth: sessions end when the person or the phone does', () => {
     expect(await context(t2)).toEqual([]);
   });
 
-  it('list_devices is owner only and shows only the company devices', async () => {
-    await expect(t.asUser({ userId: A.userIds.admin, companyId: A.companyId }, (q) => q('SELECT * FROM app.list_devices()'))).rejects.toThrow(
+  it('list_devices is owner / users.manage only and shows only the company devices', async () => {
+    await expect(t.asUser({ userId: A.userIds.rh, companyId: A.companyId }, (q) => q('SELECT * FROM app.list_devices()'))).rejects.toThrow(
       /forbidden_role/,
     );
     const rows = await t.asUser(owner(B), (q) => q<{ id: string }>('SELECT id::text FROM app.list_devices()'));

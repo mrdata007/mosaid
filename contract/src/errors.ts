@@ -16,6 +16,8 @@ export const API_ONLY_CODES = [
   'invalid_login',
   'weak_pin',
   'pin_not_allowed',
+  // 0039: the PIN was reset; this phone must choose a new one (POST /v1/auth/pin)
+  'new_pin_required',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -27,6 +29,7 @@ export const DB_CODES = [
   'batch_required',
   'budget_frozen',
   'check_required',
+  'code_taken',
   'delivery_required',
   'document_linked',
   'draft_only_role',
@@ -62,6 +65,7 @@ export const DB_CODES = [
   'over_invoiced',
   'owner_role_locked',
   'partner_mismatch',
+  'phone_taken',
   'price_required',
   'project_closed',
   'project_not_closable',

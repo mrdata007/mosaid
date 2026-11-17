@@ -1,5 +1,5 @@
-// The owner's phones: list, revoke (public ops), and the enrolment code (internal: the API makes
-// the code and passes only its hash; POST /v1/auth/enrolments).
+// Phones: list, revoke (public ops), and the enrolment code (internal: the API makes the code and
+// passes only its hash; POST /v1/auth/enrolments). Owner, or users.manage within its limits (0039).
 import { defineOp, devicesList, devicesRevoke, z } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 
@@ -10,6 +10,7 @@ export const AUTH_ENTRIES = [
     sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, enrolled_at, revoked_at, last_session_at
             FROM app.list_devices()`,
     params: () => [],
+    guard: 'users_admin',
     map: (rows) =>
       rows.map((r) => ({
         id: String(r.id),
@@ -25,6 +26,7 @@ export const AUTH_ENTRIES = [
   registerOp(devicesRevoke, {
     sql: `SELECT app.revoke_device($1::uuid)`,
     params: (i) => [i.deviceId],
+    guard: 'users_admin',
     map: () => ({ ok: true as const }),
   }),
 ];
@@ -46,6 +48,7 @@ export const AUTH_INTERNAL_ENTRIES = [
   registerOp(enrolmentsCreate, {
     sql: `SELECT app.create_enrolment($1::uuid, $2::boolean, $3::text, $4::text)::text AS id`,
     params: (i) => [i.forUserId, i.isShop, i.label, i.codeHash],
+    guard: 'users_admin',
     map: (rows) => String(rows[0]?.id),
   }),
 ];

@@ -35,6 +35,7 @@ describe.skipIf(!onPg)('isolation (PG 16)', () => {
         registerOp(probe, {
           sql: `SELECT c.id::text AS id, current_setting('app.company_id', true) AS ctx FROM public.companies c`,
           params: () => [],
+          guard: 'member',
           map: (r) => r,
         }),
       );

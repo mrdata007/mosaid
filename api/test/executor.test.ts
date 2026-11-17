@@ -25,8 +25,8 @@ beforeAll(async () => {
   B = await seedCompany(t, 'Atelier B');
   pool = poolFor(t, 1);
   const registry: Registry = new Map(REGISTRY);
-  registry.set(needsCosts.name, registerOp(needsCosts, { sql: `SELECT app.require_permission('costs.view')`, params: () => [] }));
-  registry.set(ctxProbe.name, registerOp(ctxProbe, { sql: `SELECT current_user::text AS u`, params: () => [], map: (r) => r }));
+  registry.set(needsCosts.name, registerOp(needsCosts, { sql: `SELECT app.require_permission('costs.view')`, params: () => [], guard: { permission: 'costs.view' } }));
+  registry.set(ctxProbe.name, registerOp(ctxProbe, { sql: `SELECT current_user::text AS u`, params: () => [], guard: 'member', map: (r) => r }));
   app = buildServer({
     db: pool,
     config: testConfig(),
@@ -56,10 +56,10 @@ describe('executor', () => {
     expect(res.json()).toEqual({ data: ['production.draft'] });
   });
 
-  it('me.permissions as owner -> all 44 codes', async () => {
+  it('me.permissions as owner -> all 45 codes', async () => {
     const res = await op('me.permissions', 'tok-owner-a');
     const data = (res.json() as { data: string[] }).data;
-    expect(data).toHaveLength(44);
+    expect(data).toHaveLength(45);
     expect([...data].sort()).toEqual([...PERMISSION_CODES].sort());
   });
 

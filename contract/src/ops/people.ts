@@ -1,0 +1,182 @@
+// People and roles (Plan 4 Task 4 + delegated admin users.manage), and the workshop employees.
+// Who may call what is decided by the database: people.* for the owner or a users.manage holder
+// (never on an owner, never a role or a person holding a code the holder lacks), roles.* editing
+// for the owner only. Every change to people or roles asks for the PIN again (stepUp).
+import { z } from 'zod';
+import { defineOp } from '../op.js';
+import { Id, IdAnswer, Name, Ok, PhotoPath } from './common.js';
+
+export const Phone = z.string().regex(/^\+[1-9][0-9]{7,14}$/);
+
+export const peopleList = defineOp({
+  name: 'people.list',
+  input: z.strictObject({}),
+  output: z.array(
+    z.strictObject({
+      userId: Id,
+      displayName: z.string(),
+      facePhotoPath: z.string().nullable(),
+      isShopAccount: z.boolean(),
+      roleId: Id,
+      roleName: z.string(),
+      isOwner: z.boolean(),
+      active: z.boolean(),
+      hasPin: z.boolean(),
+      locked: z.boolean(),
+      phoneTail: z.string().nullable(),
+      /** The caller may act on this person. */
+      manageable: z.boolean(),
+    }),
+  ),
+});
+
+export const peopleCreate = defineOp({
+  name: 'people.create',
+  input: z.strictObject({ displayName: Name, phone: Phone, roleId: Id, facePhotoPath: PhotoPath }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+export const peopleCreateShop = defineOp({
+  name: 'people.create_shop',
+  input: z.strictObject({ label: z.string().trim().min(1).max(60), roleId: Id }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+export const peopleSetActive = defineOp({
+  name: 'people.set_active',
+  input: z.strictObject({ userId: Id, active: z.boolean() }),
+  output: Ok,
+  stepUp: true,
+});
+
+export const peopleSetRole = defineOp({
+  name: 'people.set_role',
+  input: z.strictObject({ userId: Id, roleId: Id }),
+  output: Ok,
+  stepUp: true,
+});
+
+/** Forget the PIN: sessions end; the person's phones ask for a new PIN. phones = how many will. */
+export const peopleResetPin = defineOp({
+  name: 'people.reset_pin',
+  input: z.strictObject({ userId: Id }),
+  output: z.strictObject({ phones: z.number().int() }),
+  stepUp: true,
+});
+
+export const peopleUnlock = defineOp({
+  name: 'people.unlock',
+  input: z.strictObject({ userId: Id }),
+  output: z.strictObject({ wasLocked: z.boolean() }),
+  stepUp: true,
+});
+
+const RoleRow = {
+  id: Id,
+  name: z.string(),
+  templateKey: z.string().nullable(),
+  isOwner: z.boolean(),
+  draftOnly: z.boolean(),
+  permissions: z.array(z.string()),
+};
+
+/** Owner only: every role with its codes and member count (the role editor). */
+export const rolesList = defineOp({
+  name: 'roles.list',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ ...RoleRow, active: z.boolean(), members: z.number().int() })),
+});
+
+/** Roles the caller may give (owner: all active roles). */
+export const rolesAssignable = defineOp({
+  name: 'roles.assignable',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject(RoleRow)),
+});
+
+export const rolesCreate = defineOp({
+  name: 'roles.create',
+  input: z.strictObject({ name: Name, copyFrom: Id.nullable().optional(), draftOnly: z.boolean().optional() }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+export const rolesRename = defineOp({
+  name: 'roles.rename',
+  input: z.strictObject({ roleId: Id, name: Name }),
+  output: Ok,
+  stepUp: true,
+});
+
+/** Replaces the role's codes; the answer is the final set (with the codes pulled in by `requires`). */
+export const rolesSetPermissions = defineOp({
+  name: 'roles.set_permissions',
+  input: z.strictObject({ roleId: Id, codes: z.array(z.string().max(60)).max(200) }),
+  output: z.strictObject({ codes: z.array(z.string()) }),
+  stepUp: true,
+});
+
+export const rolesSetActive = defineOp({
+  name: 'roles.set_active',
+  input: z.strictObject({ roleId: Id, active: z.boolean() }),
+  output: Ok,
+  stepUp: true,
+});
+
+// ---- workshop employees (faces on the shop phone; the wage has its own door) ------------------
+
+export const employeesFaces = defineOp({
+  name: 'employees.faces',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ id: Id, displayName: z.string(), facePhotoPath: z.string() })),
+  shop: true,
+});
+
+export const employeesList = defineOp({
+  name: 'employees.list',
+  input: z.strictObject({}),
+  output: z.array(
+    z.strictObject({ id: Id, displayName: z.string(), facePhotoPath: z.string(), userId: Id.nullable(), active: z.boolean() }),
+  ),
+});
+
+export const employeesSave = defineOp({
+  name: 'employees.save',
+  input: z.strictObject({
+    id: Id.optional(),
+    displayName: Name.optional(),
+    facePhotoPath: PhotoPath.optional(),
+    userId: Id.nullable().optional(),
+    active: z.boolean().optional(),
+  }),
+  output: IdAnswer,
+});
+
+/** Hourly cost in centimes (wages.edit). */
+export const employeesSetWage = defineOp({
+  name: 'employees.set_wage',
+  input: z.strictObject({ employeeId: Id, hourlyCostCentimes: z.number().int().min(0).max(100_000_000) }),
+  output: Ok,
+});
+
+export const PEOPLE_OPS = [
+  peopleList,
+  peopleCreate,
+  peopleCreateShop,
+  peopleSetActive,
+  peopleSetRole,
+  peopleResetPin,
+  peopleUnlock,
+  rolesList,
+  rolesAssignable,
+  rolesCreate,
+  rolesRename,
+  rolesSetPermissions,
+  rolesSetActive,
+  employeesFaces,
+  employeesList,
+  employeesSave,
+  employeesSetWage,
+] as const;
