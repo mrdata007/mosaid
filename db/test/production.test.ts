@@ -314,7 +314,7 @@ describe('step events', () => {
   });
 
   it("E1's cost changed to 9000 after the event -> labour still 6000", async () => {
-    await t.asUser(office(), (q) => q('UPDATE employees SET hourly_cost_centimes = 9000 WHERE id = $1', [pA.e1]));
+    await t.asUser(office(), (q) => q('SELECT app.set_employee_hourly_cost($1, 9000)', [pA.e1]));
     expect(await minutes(owner(), R1)).toEqual([{ step_id: pA.s1, employee_id: pA.e1, minutes: 60, labour_centimes: 6000 }]);
   });
 
@@ -514,14 +514,16 @@ describe('employees and visibility', () => {
     expect(await costs('worker')).toEqual([]);
 
     // Office creates an employee (payroll setup); checker cannot.
-    await t.asUser(office(), (q) =>
-      q(`INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, 'E3', 'e3.jpg', 5000)`, [
-        A.companyId,
-      ]),
-    );
+    await t.asUser(office(), async (q) => {
+      const e3 = await q<{ id: string }>(
+        `INSERT INTO employees (company_id, display_name, face_photo_path) VALUES ($1, 'E3', 'e3.jpg') RETURNING id::text AS id`,
+        [A.companyId],
+      );
+      await q('SELECT app.set_employee_hourly_cost($1, 5000)', [e3[0]!.id]);
+    });
     await expect(
       t.asUser(ctx(A, 'checker'), (q) =>
-        q(`INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, 'E4', 'e4.jpg', 5000)`, [
+        q(`INSERT INTO employees (company_id, display_name, face_photo_path) VALUES ($1, 'E4', 'e4.jpg')`, [
           A.companyId,
         ]),
       ),

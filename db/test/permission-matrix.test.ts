@@ -1,0 +1,283 @@
+// Plan 2b Task 4: the wage rate has its own door (wages.edit, app.set_employee_hourly_cost), and a
+// role-by-permission matrix: one probe per catalogue code, run for every template role and for a
+// custom role holding one permission at a time.
+//
+// MATRIX: LATER PLANS THAT ADD A PERMISSION MUST ADD ITS PROBE HERE (a code without a probe fails).
+// Every probe runs in its own transaction that is always rolled back, so probes may write.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '../src/db.js';
+import { PERMISSION_CODES, TEMPLATE_ROLES } from '../src/permissions.js';
+import { ROLES, seedCatalog, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+type Q = Db['query'];
+type Deny = 'forbidden_role' | 'zero_rows' | 'permission_denied';
+type Outcome = 'allow' | Deny;
+
+interface Fixture {
+  cat: SeededCatalog;
+  prod: SeededProduction;
+  run: string;
+  usage: string;
+  project: string;
+}
+
+interface Probe {
+  code: string;
+  /** What a role without the code gets. */
+  deny: Deny;
+  /** 'rows': allowed means at least one row comes back; 'call': allowed means no error. */
+  kind: 'rows' | 'call';
+  run: (q: Q, f: Fixture) => Promise<unknown[]>;
+}
+
+export const MATRIX: readonly Probe[] = [
+  { code: 'company.edit', deny: 'zero_rows', kind: 'rows', run: (q) => q('UPDATE companies SET name = name RETURNING id') },
+  { code: 'devices.manage', deny: 'zero_rows', kind: 'rows', run: (q) => q('UPDATE enrolled_devices SET label = label RETURNING id') },
+  {
+    code: 'catalog.edit',
+    deny: 'zero_rows',
+    kind: 'rows',
+    run: (q, f) => q('UPDATE items SET name = name WHERE id = $1 RETURNING id', [f.cat.wood]),
+  },
+  { code: 'numbering.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT doc_type FROM document_counters') },
+  { code: 'stock.view_movements', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM stock_movements') },
+  {
+    code: 'stock.post',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'probe', NULL)`, [f.cat.wood, f.cat.warehouse]),
+  },
+  { code: 'stock_value.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT item_id FROM item_costs') },
+  {
+    code: 'purchase_prices.view',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q('SELECT app.item_last_purchase_price($1)', [f.cat.wood]),
+  },
+  { code: 'employees.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM employees') },
+  {
+    code: 'employees.edit',
+    deny: 'zero_rows',
+    kind: 'rows',
+    run: (q) => q('UPDATE employees SET display_name = display_name RETURNING id'),
+  },
+  { code: 'wages.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM employee_costs') },
+  {
+    code: 'wages.edit',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q('SELECT app.set_employee_hourly_cost($1, 7000)', [f.prod.e1]),
+  },
+  {
+    code: 'production.draft',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.log_ai_proposal('usage', NULL, 'probe-model', 1, 1, 0, '{}'::jsonb)`),
+  },
+  {
+    code: 'production.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q('SELECT app.create_production_run($1, 1)', [f.prod.product]),
+  },
+  {
+    code: 'production.confirm',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q('SELECT app.reject_material_usage($1)', [f.usage]),
+  },
+  { code: 'sale_prices.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM project_sale_prices') },
+  {
+    code: 'projects.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.create_project('Probe', 'test/probe.jpg')`),
+  },
+  {
+    code: 'projects.assign_run',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q('SELECT app.assign_run_to_project($1, $2)', [f.run, f.project]),
+  },
+  { code: 'costs.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.company_overhead_bp()') },
+  { code: 'costs.edit', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.set_company_overhead_bp(0)') },
+  { code: 'ai_log.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM ai_proposals') },
+  { code: 'audit.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM audit_log') },
+];
+
+let t: TestDb;
+let A: SeededCompany;
+let B: SeededCompany;
+let fx: Fixture;
+
+function ctx(company: SeededCompany, role: Role): UserCtx {
+  return { userId: company.userIds[role], companyId: company.companyId };
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+  B = await seedCompany(t, 'Atelier B');
+  const cat = await seedCatalog(t, A.companyId);
+  const prod = await seedProduction(t, A.companyId);
+  await seedProduction(t, B.companyId);
+  const owner = ctx(A, 'owner');
+  const worker = ctx(A, 'worker');
+  await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]));
+  const project = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_project('Cuisine', 'test/c.jpg')::text AS id`)))[0]!.id;
+  const run = (await t.asUser(owner, (q) => q<{ id: string }>('SELECT app.create_production_run($1, 1)::text AS id', [prod.product])))[0]!.id;
+  const usage = (
+    await t.asUser(worker, (q) =>
+      q<{ id: string }>(`SELECT app.propose_material_usage($1, $2, $3, $4, 1, 'used', 'tap_count', $5)::text AS id`, [
+        crypto.randomUUID(),
+        run,
+        cat.wood,
+        cat.piece,
+        prod.e1,
+      ]),
+    )
+  )[0]!.id;
+  await t.asUser(worker, (q) => q(`SELECT app.log_ai_proposal('usage', NULL, 'seed-model', 1, 1, 0, '{}'::jsonb)`));
+  fx = { cat, prod, run, usage, project };
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+/** Runs one probe as the user in a transaction that is always rolled back. */
+async function probe(c: UserCtx, p: Probe): Promise<Outcome> {
+  const db = t.db;
+  await db.exec('BEGIN');
+  try {
+    await db.query('SET LOCAL ROLE app_user');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [c.userId]);
+    await db.query(`SELECT set_config('app.company_id', $1, true)`, [c.companyId]);
+    await db.query(`SELECT set_config('app.device_id', '', true)`);
+    const rows = await p.run(db.query.bind(db), fx);
+    if (p.kind === 'call') return 'allow';
+    return rows.length > 0 ? 'allow' : 'zero_rows';
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('forbidden_role')) return 'forbidden_role';
+    if (/permission denied/.test(msg)) return 'permission_denied';
+    throw new Error(`${p.code}: unexpected error ${msg}`);
+  } finally {
+    await db.exec('ROLLBACK');
+  }
+}
+
+async function outcomes(c: UserCtx): Promise<Record<string, Outcome>> {
+  const out: Record<string, Outcome> = {};
+  for (const p of MATRIX) out[p.code] = await probe(c, p);
+  return out;
+}
+
+function expected(held: readonly string[]): Record<string, Outcome> {
+  return Object.fromEntries(MATRIX.map((p) => [p.code, held.includes(p.code) ? 'allow' : p.deny]));
+}
+
+describe('permission matrix', () => {
+  it('has exactly one probe for every code in PERMISSIONS', () => {
+    expect(MATRIX.map((p) => p.code).sort()).toEqual([...PERMISSION_CODES].sort());
+    expect(new Set(MATRIX.map((p) => p.code)).size).toBe(MATRIX.length);
+  });
+
+  for (const role of ROLES) {
+    it(`template role ${role}: every probe allowed or denied exactly as TEMPLATE_ROLES says`, async () => {
+      expect(await outcomes(ctx(A, role))).toEqual(expected(TEMPLATE_ROLES[role]));
+    });
+  }
+
+  it('a custom role holding one permission at a time: that probe and its requires closure allowed, all others denied', async () => {
+    const owner = ctx(A, 'owner');
+    const solo = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('Solo')::text AS id`)))[0]!.id;
+    await t.asUser(owner, (q) => q('SELECT app.set_member_role($1, $2)', [A.userIds.rep, solo]));
+    const user = ctx(A, 'rep');
+    for (const code of PERMISSION_CODES) {
+      const closure = (
+        await t.asUser(owner, (q) => q<{ p: string[] }>('SELECT app.set_role_permissions($1, ARRAY[$2]::text[]) AS p', [solo, code]))
+      )[0]!.p;
+      expect(closure).toContain(code);
+      expect([code, await outcomes(user)]).toEqual([code, expected(closure)]);
+    }
+  });
+});
+
+describe('wage rate written only through app.set_employee_hourly_cost (wages.edit)', () => {
+  let W: SeededCompany;
+  let wProd: SeededProduction;
+  let hr: UserCtx;
+
+  beforeAll(async () => {
+    W = await seedCompany(t, 'Atelier W');
+    wProd = await seedProduction(t, W.companyId);
+    const owner = ctx(W, 'owner');
+    const rh = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('RH')::text AS id`)))[0]!.id;
+    const got = await t.asUser(owner, (q) => q<{ p: string[] }>(`SELECT app.set_role_permissions($1, '{employees.edit}') AS p`, [rh]));
+    expect(got[0]!.p).toEqual(['employees.edit', 'employees.view']);
+    await t.asUser(owner, (q) => q('SELECT app.set_member_role($1, $2)', [W.userIds.rep, rh]));
+    hr = ctx(W, 'rep');
+  });
+
+  it('employees.edit only: creates an employee (cost 0), edits the name, cannot touch the wage', async () => {
+    const e = (
+      await t.asUser(hr, (q) =>
+        q<{ id: string }>(
+          `INSERT INTO employees (company_id, display_name, face_photo_path) VALUES ($1, 'E9', 'test/e9.jpg') RETURNING id::text AS id`,
+          [W.companyId],
+        ),
+      )
+    )[0]!.id;
+    const cost = await t.asAdmin((q) => q<{ c: string }>('SELECT hourly_cost_centimes::text AS c FROM employees WHERE id = $1', [e]));
+    expect(cost[0]!.c).toBe('0');
+    const renamed = await t.asUser(hr, (q) => q(`UPDATE employees SET display_name = 'E9 bis' WHERE id = $1 RETURNING id`, [e]));
+    expect(renamed.length).toBe(1);
+    await expect(t.asUser(hr, (q) => q('UPDATE employees SET hourly_cost_centimes = 1 WHERE id = $1', [e]))).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      t.asUser(hr, (q) =>
+        q(`INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, 'E10', 'x.jpg', 1)`, [
+          W.companyId,
+        ]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(t.asUser(hr, (q) => q('SELECT app.set_employee_hourly_cost($1, 1)', [e]))).rejects.toThrow('forbidden_role');
+  });
+
+  it('office (wages.edit): 6000 -> 9000 shows in employee_costs and in the audit trail; bad amount / other company refused', async () => {
+    const office = ctx(W, 'office');
+    await t.asUser(office, (q) => q('SELECT app.set_employee_hourly_cost($1, 9000)', [wProd.e1]));
+    const costs = await t.asUser(office, (q) =>
+      q<{ c: string }>('SELECT hourly_cost_centimes::text AS c FROM employee_costs WHERE id = $1', [wProd.e1]),
+    );
+    expect(costs[0]!.c).toBe('9000');
+    const audit = await t.asUser(ctx(W, 'owner'), (q) =>
+      q<{ old_row: { hourly_cost_centimes: number }; new_row: { hourly_cost_centimes: number }; user_id: string }>(
+        `SELECT old_row, new_row, user_id::text FROM audit_log
+          WHERE table_name = 'employees' AND action = 'update' AND row_id = $1 ORDER BY id`,
+        [wProd.e1],
+      ),
+    );
+    expect(audit.length).toBe(1);
+    expect(audit[0]!.old_row.hourly_cost_centimes).toBe(6000);
+    expect(audit[0]!.new_row.hourly_cost_centimes).toBe(9000);
+    expect(audit[0]!.user_id).toBe(W.userIds.office);
+
+    await expect(t.asUser(office, (q) => q('SELECT app.set_employee_hourly_cost($1, -1)', [wProd.e1]))).rejects.toThrow('invalid_amount');
+    await expect(t.asUser(office, (q) => q('SELECT app.set_employee_hourly_cost($1, NULL)', [wProd.e1]))).rejects.toThrow(
+      'invalid_amount',
+    );
+    await expect(t.asUser(office, (q) => q('SELECT app.set_employee_hourly_cost($1, 1)', [fx.prod.e1]))).rejects.toThrow('not_found');
+    const a = await t.asAdmin((q) => q<{ c: string }>('SELECT hourly_cost_centimes::text AS c FROM employees WHERE id = $1', [fx.prod.e1]));
+    expect(a[0]!.c).toBe('6000');
+  });
+
+  it('checker (no wages.edit) -> forbidden_role', async () => {
+    await expect(t.asUser(ctx(W, 'checker'), (q) => q('SELECT app.set_employee_hourly_cost($1, 1)', [wProd.e1]))).rejects.toThrow(
+      'forbidden_role',
+    );
+  });
+});

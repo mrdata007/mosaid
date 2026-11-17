@@ -309,7 +309,7 @@ describe('project actuals (company C, clean numbers)', () => {
   });
 
   it("E1's hourly cost changed to 9000 afterwards -> labour still 70000", async () => {
-    await t.asUser(ctx(C, 'owner'), (q) => q('UPDATE employees SET hourly_cost_centimes = 9000 WHERE id = $1', [cProd.e1]));
+    await t.asUser(ctx(C, 'owner'), (q) => q('SELECT app.set_employee_hourly_cost($1, 9000)', [cProd.e1]));
     expect(await actuals(ctx(C, 'owner'), PRJC)).toMatchObject({ labour_centimes: 70000, total_cost_centimes: 277000 });
   });
 

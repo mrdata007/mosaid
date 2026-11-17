@@ -99,7 +99,7 @@ describe('audit trail', () => {
 
   it('employees.hourly_cost_centimes 6000 -> 9000 -> one row with both values', async () => {
     const before = (await auditRows('employees', prod.e1)).length;
-    await t.asUser(ctx(A, 'owner'), (q) => q('UPDATE employees SET hourly_cost_centimes = 9000 WHERE id = $1', [prod.e1]));
+    await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_employee_hourly_cost($1, 9000)', [prod.e1]));
     const rows = await auditRows('employees', prod.e1);
     expect(rows.length).toBe(before + 1);
     const last = rows[rows.length - 1]!;
@@ -145,7 +145,7 @@ describe('audit trail', () => {
 
   it('an update that sets the same values -> no new row', async () => {
     const before = (await auditRows('employees', prod.e1)).length;
-    await t.asUser(ctx(A, 'owner'), (q) => q('UPDATE employees SET hourly_cost_centimes = 9000 WHERE id = $1', [prod.e1]));
+    await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_employee_hourly_cost($1, 9000)', [prod.e1]));
     await t.asUser(ctx(A, 'owner'), (q) => q('UPDATE companies SET name = name'));
     expect((await auditRows('employees', prod.e1)).length).toBe(before);
     expect((await auditRows('companies')).filter((r) => r.action === 'update')).toEqual([]);
