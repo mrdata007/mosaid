@@ -1,0 +1,77 @@
+// Permission catalogue and template roles (Plan 2b, D1). The same list lives in table `permissions`
+// (migration 0012); test/permissions.test.ts keeps the two exactly equal.
+//
+// LATER PLANS: never write a role name in SQL — add a permission here AND in a migration.
+// A new code is held by the owner role only until the CEO ticks it for another role.
+import type { Role } from './seed.js';
+
+export interface Permission {
+  code: string;
+  /** Codes added automatically with this one (granting it without them would leak). */
+  requires: readonly string[];
+  /** May sit on a draft_only role (shared shop phone). */
+  shopSafe: boolean;
+}
+
+export const PERMISSIONS: readonly Permission[] = [
+  { code: 'company.edit', requires: [], shopSafe: false },
+  { code: 'devices.manage', requires: [], shopSafe: false },
+  { code: 'catalog.edit', requires: [], shopSafe: false },
+  { code: 'numbering.view', requires: [], shopSafe: false },
+  { code: 'stock.view_movements', requires: [], shopSafe: true },
+  { code: 'stock.post', requires: ['stock.view_movements'], shopSafe: false },
+  { code: 'stock_value.view', requires: ['purchase_prices.view'], shopSafe: false },
+  { code: 'purchase_prices.view', requires: [], shopSafe: false },
+  { code: 'employees.view', requires: [], shopSafe: false },
+  { code: 'employees.edit', requires: ['employees.view'], shopSafe: false },
+  { code: 'wages.view', requires: ['employees.view'], shopSafe: false },
+  { code: 'wages.edit', requires: ['wages.view'], shopSafe: false },
+  { code: 'production.draft', requires: [], shopSafe: true },
+  { code: 'production.manage', requires: [], shopSafe: false },
+  { code: 'production.confirm', requires: [], shopSafe: false },
+  { code: 'sale_prices.view', requires: [], shopSafe: false },
+  { code: 'projects.manage', requires: ['sale_prices.view'], shopSafe: false },
+  { code: 'projects.assign_run', requires: [], shopSafe: false },
+  { code: 'costs.view', requires: ['wages.view', 'purchase_prices.view', 'sale_prices.view'], shopSafe: false },
+  { code: 'costs.edit', requires: ['costs.view'], shopSafe: false },
+  { code: 'ai_log.view', requires: [], shopSafe: false },
+  { code: 'audit.view', requires: ['costs.view', 'stock_value.view'], shopSafe: false },
+];
+
+export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
+
+const OFFICE = [
+  'catalog.edit',
+  'numbering.view',
+  'stock.view_movements',
+  'stock.post',
+  'employees.view',
+  'employees.edit',
+  'wages.view',
+  'wages.edit',
+  'production.draft',
+  'production.manage',
+  'production.confirm',
+  'sale_prices.view',
+  'projects.manage',
+] as const;
+
+/**
+ * What each template role holds when a company is created (app.create_template_roles).
+ * `owner` lists every code because is_owner means "everything"; in the database the owner role
+ * has NO role_permissions rows (so it can never be incomplete).
+ * Admin = office + purchase prices; stock value and profit are NOT ticked by default [Ali 2026-11-17].
+ */
+export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
+  owner: PERMISSION_CODES,
+  admin: [...OFFICE, 'purchase_prices.view'],
+  office: OFFICE,
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view'],
+  worker: ['production.draft'],
+  warehouse: ['production.draft', 'stock.view_movements'],
+  rep: ['production.draft'],
+  driver: ['production.draft'],
+};
+
+/** Template roles created with draft_only = true (may be used by a shared shop phone). */
+export const DRAFT_ONLY_TEMPLATES: readonly Role[] = ['worker', 'warehouse'];

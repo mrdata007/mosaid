@@ -5,7 +5,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 
 // Tables allowed to have no company_id. `users` is global (one person, several companies) but
 // still has RLS; `schema_migrations` is bookkeeping and app_user has no grant on it.
-const ALLOWLIST = new Set(['users', 'schema_migrations']);
+// `permissions` is the global, read-only permission catalogue (Plan 2b): no tenant data, RLS on,
+// SELECT only for app_user, no write grant.
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions']);
 
 let t: TestDb;
 
@@ -74,6 +76,9 @@ describe('RLS meta', () => {
         'project_budgets',
         'project_budget_lines',
         'audit_log',
+        'permissions',
+        'company_roles',
+        'role_permissions',
       ]),
     );
   });

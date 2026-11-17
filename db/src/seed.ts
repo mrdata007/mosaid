@@ -2,20 +2,47 @@
 // Runs as admin (superuser), so it is not limited by RLS. Test data only — never production.
 import type { TestDb } from './testing.js';
 
-export const ROLES = ['owner', 'office', 'checker', 'worker', 'warehouse', 'rep', 'driver'] as const;
+export const ROLES = ['owner', 'admin', 'office', 'checker', 'worker', 'warehouse', 'rep', 'driver'] as const;
 export type Role = (typeof ROLES)[number];
 
 export interface SeededCompany {
   companyId: string;
   userIds: Record<Role, string>;
+  /** The company's template role ids (company_roles.template_key = role). */
+  roleIds: Record<Role, string>;
   deviceId: string;
 }
+
+// Until the fixed enum is dropped (Plan 2b Task 2), memberships.role is still what the old checks
+// read. `admin` has no enum value, so the admin user gets role 'office' there for now.
+const LEGACY_ROLE: Record<Role, string> = {
+  owner: 'owner',
+  admin: 'office',
+  office: 'office',
+  checker: 'checker',
+  worker: 'worker',
+  warehouse: 'warehouse',
+  rep: 'rep',
+  driver: 'driver',
+};
 
 export async function seedCompany(t: TestDb, name: string): Promise<SeededCompany> {
   return t.asAdmin(async (q) => {
     const company = await q<{ id: string }>('INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id', [name]);
     const companyId = company[0]?.id;
     if (!companyId) throw new Error('seed_company_failed');
+
+    await q('SELECT app.create_template_roles($1)', [companyId]);
+    const roles = await q<{ id: string; template_key: string }>(
+      'SELECT id::text AS id, template_key FROM company_roles WHERE company_id = $1 AND template_key IS NOT NULL',
+      [companyId],
+    );
+    const roleIds = {} as Record<Role, string>;
+    for (const role of ROLES) {
+      const id = roles.find((r) => r.template_key === role)?.id;
+      if (!id) throw new Error(`seed_role_missing:${role}`);
+      roleIds[role] = id;
+    }
 
     const userIds = {} as Record<Role, string>;
     for (const role of ROLES) {
@@ -24,7 +51,12 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
       ]);
       const userId = user[0]?.id;
       if (!userId) throw new Error('seed_user_failed');
-      await q('INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, $3::app.member_role)', [companyId, userId, role]);
+      await q('INSERT INTO memberships (company_id, user_id, role, role_id) VALUES ($1, $2, $3::app.member_role, $4)', [
+        companyId,
+        userId,
+        LEGACY_ROLE[role],
+        roleIds[role],
+      ]);
       userIds[role] = userId;
     }
 
@@ -35,7 +67,7 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
     const deviceId = device[0]?.id;
     if (!deviceId) throw new Error('seed_device_failed');
 
-    return { companyId, userIds, deviceId };
+    return { companyId, userIds, roleIds, deviceId };
   });
 }
 
