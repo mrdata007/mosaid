@@ -183,7 +183,7 @@ Legend: **[NOW]** needs no catalogue. **[CAT:x]** needs catalogue file / group x
 
 **W11. Form engine [CAT: first form in `ventes.md`]:** sheet, groups, field widgets (char, text, many2one with dropdown, date, money, selection, boolean, tags), statusbar, smart buttons, notebook, editable lines table with sections and notes, totals block, save / discard indicator, dialogs and wizards, toasts. Done when: widget tests (edit, invalid, read-only, required), dirty-leave guard, gates 1–3 on the quote form in each statusbar state catalogued.
 
-**W12. Chatter [CAT: chatter in `00-global.md`]:** UI + backend. Tracked changes = existing audit trail (`live`). "Noter" and "Activités" need tables → migration `0043+` (`record_notes`, `record_activities`, RLS, audit lists, permissions reviewed by Fable before build). "Envoyer un message" (e-mail to a customer) stays a **stub**: sending e-mail needs Ali's OK and a mail service.
+**W12. Chatter [CAT: G-22, V-03-chatter] — REVIEW STOP (security):** data, permissions and ops are designed in `2026-11-18-plan-4b-chatter.md` (migration `0045_chatter`: notes, activities, activity types, followers; new code `chatter.post`; tracked changes read from the audit trail through a whitelist; attachments later as W12b). "Envoyer un message" (e-mail to a customer) stays a **stub**: sending e-mail needs Ali's OK and a mail service.
 
 **W13. Kanban** (columns, cards, quick create, drag with @dnd-kit, progress bar). **W14. Calendar, pivot, graph, activity views** (FullCalendar, own pivot table, Chart.js; server aggregates through fixed ops with enum dimensions and measures). Each: gates 1–3 on its Ventes screenshot.
 
