@@ -40,4 +40,60 @@
   --o-sheet-max: var(--mo-sheet-max); /* provisional */
   --o-sheet-radius: var(--mo-r-lg); /* provisional */
   --o-chatter-w: var(--mo-chatter-w); /* provisional */
+  /* sizes used by the shell and the list engine (W6-W7): catalogue numbers, still to be checked by gate 1 in W10 */
+  --o-icon: 16px; /* provisional */
+  --o-icon-sm: 14px; /* provisional */
+  --o-hairline: 1px; /* provisional */
+  --o-navbar-item-pad-inline: 8px; /* provisional */
+  --o-navbar-item-radius: 4px; /* provisional */
+  --o-navbar-brand-font: 16.8px; /* provisional */
+  --o-dropdown-gap: 4px; /* provisional */
+  --o-dropdown-radius: 4px; /* provisional */
+  --o-dropdown-pad-block: 8px; /* provisional */
+  --o-dropdown-min-w: 160px; /* provisional */
+  --o-dropdown-max-h: 403px; /* provisional */
+  --o-menu-item-h: 27px; /* provisional */
+  --o-menu-item-pad-inline: 20px; /* provisional */
+  --o-menu-item-indent: 32px; /* provisional */
+  --o-menu-header-font: 13px; /* provisional */
+  --o-home-pad-block: 48px; /* provisional */
+  --o-home-cols: 6; /* provisional */
+  --o-home-tile-w: 136px; /* provisional */
+  --o-home-tile-h: 115px; /* provisional */
+  --o-home-col-gap: 1px; /* provisional */
+  --o-home-row-gap: 16px; /* provisional */
+  --o-home-icon: 70px; /* provisional */
+  --o-home-icon-pad: 10px; /* provisional */
+  --o-home-radius: 6px; /* provisional */
+  --o-home-caption-gap: 8px; /* provisional */
+  --o-cp-pad-block-start: 8px; /* provisional */
+  --o-cp-pad-block-end: 16px; /* provisional */
+  --o-breadcrumb-font: 16.8px; /* provisional */
+  --o-search-w: 384px; /* provisional */
+  --o-search-pad-inline: 10px; /* provisional */
+  --o-facet-h: 23px; /* provisional */
+  --o-facet-gap: 4px; /* provisional */
+  --o-search-menu-w: 625px; /* provisional */
+  --o-search-col-w: 208px; /* provisional */
+  --o-search-menu-pad: 16px; /* provisional */
+  --o-search-title-font: 15.4px; /* provisional */
+  --o-pager-btn-w: 31px; /* provisional */
+  --o-switch-btn-w: 35px; /* provisional */
+  --o-list-head-h: 40px; /* provisional */
+  --o-list-cell-pad-block: 8px; /* provisional */
+  --o-list-check-col: 41px; /* provisional */
+  --o-list-check-pad-inline: 16px; /* provisional */
+  --o-list-optional-col: 32px; /* provisional */
+  --o-list-foot-h: 37px; /* provisional */
+  --o-list-group-h: 32px; /* provisional */
+  --o-list-group-pad-inline: 16px; /* provisional */
+  --o-list-sum-font-weight: 500; /* provisional */
+  --o-avatar: 26px; /* provisional */
+  --o-avatar-radius: 4px; /* provisional */
+  --o-badge-pad-block: 3px; /* provisional */
+  --o-badge-pad-inline: 9.84px; /* provisional */
+  --o-check: 16px; /* provisional */
+  --o-selection-gap: 8px; /* provisional */
+  --o-toast-w: 320px; /* provisional */
+  --o-skeleton-h: 14px; /* provisional */
 }

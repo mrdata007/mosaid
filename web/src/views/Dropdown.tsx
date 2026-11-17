@@ -1,0 +1,104 @@
+// One dropdown for the navbar menus, the user menu, the search panel and the optional-columns menu.
+// Keyboard: Enter / Space / ArrowDown opens and focuses the first item; arrows move; Home / End;
+// Esc closes and gives focus back to the button; a click outside or Tab closes.
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+
+const ITEM = '[role="menuitem"]:not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([aria-disabled="true"]), [role="menuitemradio"]:not([aria-disabled="true"]), [data-menu-focus]';
+
+export function Dropdown({
+  label,
+  button,
+  buttonClassName,
+  menuClassName,
+  align = 'start',
+  role = 'menu',
+  children,
+}: {
+  /** Accessible name of the button (when its content is an icon). */
+  label?: string;
+  button: ReactNode;
+  buttonClassName?: string;
+  menuClassName?: string;
+  align?: 'start' | 'end';
+  /** 'menu' for lists of actions; 'dialog' for panels that hold inputs (search panel). */
+  role?: 'menu' | 'dialog';
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>(ITEM) ?? []);
+  const close = useCallback((focusButton: boolean = true) => {
+    setOpen(false);
+    if (focusButton) btn.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    items()[0]?.focus();
+    const onDown = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  function onButtonKey(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' && !open) {
+      e.preventDefault();
+      setOpen(true);
+    }
+  }
+
+  function onMenuKey(e: KeyboardEvent) {
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    const move = (to: number) => {
+      e.preventDefault();
+      list[(to + list.length) % list.length]?.focus();
+    };
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'ArrowDown') move(i + 1);
+    else if (e.key === 'ArrowUp') move(i - 1);
+    else if (e.key === 'Home') move(0);
+    else if (e.key === 'End') move(list.length - 1);
+    else if (e.key === 'Tab') setOpen(false);
+  }
+
+  return (
+    <div className="o-dropdown" ref={root}>
+      <button
+        ref={btn}
+        type="button"
+        className={buttonClassName}
+        aria-label={label}
+        aria-haspopup={role === 'menu' ? 'menu' : 'dialog'}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={onButtonKey}
+      >
+        {button}
+      </button>
+      {open && (
+        <div
+          id={id}
+          ref={menu}
+          role={role}
+          aria-label={label}
+          className={`o-dropdown__menu o-dropdown__menu--${align} ${menuClassName ?? ''}`}
+          onKeyDown={onMenuKey}
+        >
+          {/* oxlint-disable-next-line react/refs -- close() reads the button ref only when an item is chosen (event) */}
+          {children(close)}
+        </div>
+      )}
+    </div>
+  );
+}

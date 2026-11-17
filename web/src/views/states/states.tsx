@@ -1,0 +1,117 @@
+// The four states every screen has (plan W6): loading skeleton, empty, error + retry, success toast.
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../../api/errors';
+import { Shape } from '../../mosaid/Shape';
+import { CloseIcon } from '../icons';
+import './states.css';
+
+export function Loading({ rows = 3 }: { rows?: number }) {
+  const { t } = useTranslation();
+  return (
+    <div className="o-state o-state--loading" role="status" aria-busy="true" aria-label={t('states.loading')}>
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="o-skeleton" />
+      ))}
+    </div>
+  );
+}
+
+export function Empty({ title, help }: { title?: string; help?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="o-state o-state--empty">
+      <p className="o-state__title">{title ?? t('states.empty')}</p>
+      {help && <p className="o-state__help">{help}</p>}
+    </div>
+  );
+}
+
+type ErrorKey = 'errors.network' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.generic';
+
+export function errorKey(e: unknown): ErrorKey {
+  if (!(e instanceof ApiFailure)) return 'errors.generic';
+  if (e.code === 'network') return 'errors.network';
+  if (e.status === 403) return 'errors.forbidden';
+  if (e.status === 404) return 'errors.notFound';
+  if (e.code === 'rate_limited') return 'errors.busy';
+  return 'errors.generic';
+}
+
+export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t } = useTranslation();
+  const requestId = error instanceof ApiFailure ? error.requestId : undefined;
+  return (
+    <div className="o-state o-state--error" role="alert">
+      <Shape s="danger" className="o-state__shape" />
+      <p className="o-state__title">{t(errorKey(error))}</p>
+      {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
+      {onRetry && (
+        <button type="button" className="o-btn o-btn--secondary" onClick={onRetry}>
+          {t('states.retry')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Catches a render crash in one screen; the navbar stays usable. */
+export class ErrorBoundary extends Component<{ children: ReactNode; fallback: (reset: () => void) => ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override componentDidCatch(_error: unknown, _info: ErrorInfo): void {
+    // Nothing is sent anywhere (no third-party script); the screen shows the error state.
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? this.props.fallback(() => this.setState({ failed: false })) : this.props.children;
+  }
+}
+
+// ---- toast -------------------------------------------------------------------------------------
+
+interface ToastApi {
+  success(text: string): void;
+}
+
+const ToastContext = createContext<ToastApi>({ success: () => undefined });
+
+export function useToast(): ToastApi {
+  return useContext(ToastContext);
+}
+
+export const TOAST_MS = 4000;
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const success = useCallback((text: string) => setToast({ id: Date.now(), text }), []);
+  const api = useMemo(() => ({ success }), [success]);
+  const { t } = useTranslation('shell');
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div className="o-toasts" role="status" aria-live="polite">
+        {toast && (
+          <div key={toast.id} className="o-toast">
+            <Shape s="ok" />
+            <span>{toast.text}</span>
+            <button type="button" className="o-toast__close" aria-label={t('toastClose')} onClick={() => setToast(null)}>
+              <CloseIcon />
+            </button>
+          </div>
+        )}
+      </div>
+    </ToastContext.Provider>
+  );
+}

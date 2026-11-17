@@ -1,0 +1,123 @@
+// Top bar: home toggle, app name, the app's section menus (only granted entries), user menu.
+import { Link, useMatch } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
+import { useSession } from '../auth/session';
+import { Dropdown } from '../views/Dropdown';
+import { GridIcon } from '../views/icons';
+import { useLabel, usePermissions, useShellConfig } from './context';
+
+function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number }) {
+  const label = useLabel();
+  return (
+    <>
+      {nodes.map((n) =>
+        n.action ? (
+          <Link
+            key={n.id}
+            role="menuitem"
+            className={depth > 0 ? 'o-menu__item o-menu__item--indent' : 'o-menu__item'}
+            to={`/a/${app.id}/${n.action}`}
+            onClick={close}
+          >
+            {label(n.labelKey)}
+          </Link>
+        ) : (
+          <div key={n.id} role="group" aria-label={label(n.labelKey)}>
+            <div className="o-menu__header" aria-hidden="true">
+              {label(n.labelKey)}
+            </div>
+            <MenuItems app={app} nodes={n.children ?? []} close={close} depth={depth + 1} />
+          </div>
+        ),
+      )}
+    </>
+  );
+}
+
+function AppSections({ app }: { app: AppDef }) {
+  const granted = usePermissions();
+  const label = useLabel();
+  return (
+    <ul className="o-navbar__sections">
+      {visibleMenu(app, granted).map((section) => (
+        <li key={section.id}>
+          {section.action ? (
+            <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`}>
+              {label(section.labelKey)}
+            </Link>
+          ) : (
+            <Dropdown button={label(section.labelKey)} buttonClassName="o-navbar__item" menuClassName="o-menu">
+              {(close) => <MenuItems app={app} nodes={section.children ?? []} close={close} depth={0} />}
+            </Dropdown>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function UserMenu() {
+  const { t } = useTranslation('shell');
+  const s = useSession();
+  const initial = (s.displayName ?? '?').trim().charAt(0).toUpperCase() || '?';
+  return (
+    <Dropdown
+      label={t('userMenu')}
+      align="end"
+      buttonClassName="o-navbar__item o-navbar__user"
+      menuClassName="o-menu"
+      button={
+        <span className="o-avatar" aria-hidden="true">
+          {initial}
+        </span>
+      }
+    >
+      {(close) => (
+        <>
+          {s.displayName && <div className="o-menu__header">{s.displayName}</div>}
+          <button
+            type="button"
+            role="menuitem"
+            className="o-menu__item"
+            onClick={() => {
+              close();
+              void s.logout();
+            }}
+          >
+            {t('logout')}
+          </button>
+        </>
+      )}
+    </Dropdown>
+  );
+}
+
+export function Navbar() {
+  const { t } = useTranslation('shell');
+  const match = useMatch('/a/:app/*');
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  const label = useLabel();
+  const app = match ? apps.find((a) => a.id === match.params.app) : undefined;
+  const first = app ? firstAction(app, granted) : null;
+
+  return (
+    <header className="o-navbar">
+      <nav className="o-navbar__nav" aria-label={t('apps')}>
+        <Link className="o-navbar__item o-navbar__home" to="/" aria-label={t('home')}>
+          <GridIcon />
+        </Link>
+        {app && first && (
+          <Link className="o-navbar__item o-navbar__brand" to={`/a/${app.id}/${first}`}>
+            {label(app.nameKey)}
+          </Link>
+        )}
+        {app && <AppSections app={app} />}
+      </nav>
+      <div className="o-navbar__systray">
+        <UserMenu />
+      </div>
+    </header>
+  );
+}

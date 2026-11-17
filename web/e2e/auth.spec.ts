@@ -45,7 +45,8 @@ test('enrol link -> choose PIN -> app -> logout -> login', async ({ page }) => {
   expect(seen.filter((r) => r.webHeader !== '1')).toEqual([]);
   expect(seen.find((r) => r.path === '/v1/web/enrol')?.body).toEqual({ code: CODE });
 
-  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByRole('button', { name: 'Menu utilisateur' }).click();
+  await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
   await expect(page.getByText('Bonjour Samir Démo')).toBeVisible();
 });

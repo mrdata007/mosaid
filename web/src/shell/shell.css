@@ -1,0 +1,273 @@
+/* Shell: navbar, dropdown menus, home grid, control panel, breadcrumbs. Logical properties only;
+   sizes from odoo-metrics.css, colours from brand-map.css. */
+.o-webclient {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  background: var(--o-color-page);
+}
+
+.o-action-manager {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-inline-size: 0;
+  background: var(--o-color-surface);
+}
+
+/* ---------- navbar ---------- */
+.o-navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-3);
+  block-size: var(--o-navbar-h);
+  padding-inline: var(--o-navbar-pad-inline);
+  background: var(--o-color-navbar-bg);
+  color: var(--o-color-navbar-text);
+}
+
+.o-navbar__nav,
+.o-navbar__sections,
+.o-navbar__systray {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-1);
+  min-inline-size: 0;
+}
+
+.o-navbar__sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.o-navbar__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--mo-tap-min);
+  padding-inline: var(--o-navbar-item-pad-inline);
+  border: var(--o-hairline) solid transparent;
+  border-radius: var(--o-navbar-item-radius);
+  background: none;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.o-navbar__item:hover,
+.o-navbar__item[aria-expanded="true"] {
+  background: var(--o-color-navbar-hover);
+}
+
+.o-navbar__item:focus-visible {
+  box-shadow: var(--mo-focus-on-dark);
+}
+
+.o-navbar__home svg {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
+.o-navbar__brand {
+  font-size: var(--o-navbar-brand-font);
+}
+
+.o-avatar {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--o-avatar);
+  block-size: var(--o-avatar);
+  border-radius: var(--o-avatar-radius);
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
+  font-weight: var(--mo-weight-bold);
+}
+
+/* ---------- dropdowns ---------- */
+.o-dropdown {
+  position: relative;
+}
+
+.o-dropdown__menu {
+  position: absolute;
+  inset-block-start: calc(100% + var(--o-dropdown-gap));
+  z-index: 50;
+  min-inline-size: var(--o-dropdown-min-w);
+  max-block-size: var(--o-dropdown-max-h);
+  overflow-y: auto;
+  padding-block: var(--o-dropdown-pad-block);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  box-shadow: var(--mo-e-2);
+}
+
+.o-dropdown__menu--start {
+  inset-inline-start: 0;
+}
+
+.o-dropdown__menu--end {
+  inset-inline-end: 0;
+}
+
+.o-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  inline-size: 100%;
+  min-block-size: var(--o-menu-item-h);
+  padding-inline: var(--o-menu-item-pad-inline);
+  border: 0;
+  background: none;
+  color: var(--o-color-text);
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.o-menu__item--indent {
+  padding-inline-start: var(--o-menu-item-indent);
+}
+
+.o-menu__item:hover,
+.o-menu__item:focus-visible {
+  background: var(--o-color-hover);
+}
+
+.o-menu__header {
+  padding: var(--o-dropdown-pad-block) var(--o-menu-item-pad-inline) 0;
+  font-size: var(--o-menu-header-font);
+  font-weight: var(--mo-weight-medium);
+  color: var(--o-color-muted);
+}
+
+/* ---------- home grid ---------- */
+.o-home {
+  flex: 1;
+  padding-block: var(--o-home-pad-block);
+  padding-inline: var(--o-cp-pad-inline);
+  min-block-size: 100%;
+  background: var(--o-color-page);
+}
+
+.o-apps {
+  display: grid;
+  grid-template-columns: repeat(var(--o-home-cols), var(--o-home-tile-w));
+  justify-content: center;
+  column-gap: var(--o-home-col-gap);
+  row-gap: var(--o-home-row-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-app {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--o-home-caption-gap);
+  block-size: var(--o-home-tile-h);
+  padding: var(--o-dropdown-pad-block);
+  border-radius: var(--o-home-radius);
+  color: var(--o-color-text-strong);
+  text-decoration: none;
+}
+
+.o-app__icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--o-home-icon);
+  block-size: var(--o-home-icon);
+  padding: var(--o-home-icon-pad);
+  border-radius: var(--o-home-radius);
+  color: var(--o-color-on-primary);
+  background: var(--mo-app-indigo);
+  box-shadow: var(--mo-e-1);
+}
+
+.o-app[data-hue="violet"] .o-app__icon { background: var(--mo-app-violet); }
+.o-app[data-hue="blue"] .o-app__icon { background: var(--mo-app-blue); }
+.o-app[data-hue="teal"] .o-app__icon { background: var(--mo-app-teal); }
+.o-app[data-hue="pink"] .o-app__icon { background: var(--mo-app-pink); }
+.o-app[data-hue="slate"] .o-app__icon { background: var(--mo-app-slate); }
+
+.o-app__icon svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.o-app:hover .o-app__icon {
+  box-shadow: var(--mo-e-2);
+}
+
+@media (max-width: 767px) {
+  .o-apps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- control panel, breadcrumbs ---------- */
+.o-cp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--o-cp-gap);
+  padding: var(--o-cp-pad-block-start) var(--o-cp-pad-inline) var(--o-cp-pad-block-end);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-surface);
+}
+
+.o-cp__start,
+.o-cp__end {
+  display: flex;
+  align-items: center;
+  gap: var(--o-cp-gap);
+}
+
+.o-cp__middle {
+  flex: 1 1 var(--o-search-w);
+  display: flex;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.o-cp__end {
+  margin-inline-start: auto;
+}
+
+.o-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--o-breadcrumb-font);
+  color: var(--o-color-text);
+  min-inline-size: 0;
+}
+
+.o-breadcrumbs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  white-space: nowrap;
+}
+
+.o-breadcrumbs a {
+  color: var(--o-color-link);
+  text-decoration: none;
+}
+
+.o-breadcrumbs__sep {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+  color: var(--o-color-muted);
+}

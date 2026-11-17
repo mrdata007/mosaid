@@ -1,4 +1,5 @@
-// Vite: static build with relative asset paths (the phone wrap later loads web/dist as files).
+// Vite: static build. Asset paths are absolute ('/'): deep links like /a/ventes/devis/S1 must load
+// /assets/... (relative paths broke them). Capacitor serves the app from its own origin root, so '/' works there too.
 // Dev: /v1 goes to the local API, so the browser talks to one origin (plan W-D3).
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -14,7 +15,7 @@ export const SECURITY_HEADERS = {
 const API_PROXY = { '/v1': { target: 'http://127.0.0.1:8080', changeOrigin: false } };
 
 export default defineConfig({
-  base: './',
+  base: '/',
   plugins: [react()],
   server: { proxy: API_PROXY },
   // preview proxies too: npm run e2e:api runs the real API behind it (plain e2e answers /v1 itself).

@@ -1,0 +1,117 @@
+// /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
+// navigation, the view state from the query string, the view renderer of the action's current view.
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { grants } from '../apps/permissions';
+import { findAction, type ActionDef, type AppDef, type ViewType } from '../apps/registry';
+import { ChevronIcon } from '../views/icons';
+import { Empty, ErrorBoundary, ErrorState } from '../views/states/states';
+import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
+import { useLabel, usePermissions, useShellConfig } from './context';
+
+export interface Crumb {
+  label: string;
+  to?: string;
+}
+
+interface ActionValue {
+  app: AppDef;
+  actionId: string;
+  action: ActionDef;
+  view: ViewType | null;
+  state: ViewState;
+  /** Change the view state; pushes a history entry (back restores the previous one). */
+  setState(next: ViewState, opts?: { replace?: boolean }): void;
+  openRecord(id: string): void;
+  recordId: string | undefined;
+  crumbs: Crumb[];
+}
+
+const ActionContext = createContext<ActionValue | null>(null);
+
+export function useAction(): ActionValue {
+  const v = useContext(ActionContext);
+  if (!v) throw new Error('useAction outside an action page');
+  return v;
+}
+
+export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
+  return (
+    <ol className="o-breadcrumbs">
+      {crumbs.map((c, i) => (
+        <li key={i} className="o-breadcrumbs__item">
+          {i > 0 && <ChevronIcon className="o-breadcrumbs__sep" />}
+          {c.to ? (
+            <Link to={c.to}>{c.label}</Link>
+          ) : (
+            <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ActionProvider({ app, actionId, action, children }: { app: AppDef; actionId: string; action: ActionDef; children: ReactNode }) {
+  const { recordId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const label = useLabel();
+  const state = useMemo(() => parseViewState(params), [params]);
+  const view = state.view && (action.views as string[]).includes(state.view) ? (state.view as ViewType) : (action.views[0] ?? null);
+  const base = `/a/${app.id}/${actionId}`;
+  // Where the record was opened from (the list with its filters and page); a deep link falls back to the action.
+  const from = typeof (location.state as { from?: unknown } | null)?.from === 'string' ? (location.state as { from: string }).from : base;
+
+  const setState = useCallback(
+    (next: ViewState, opts: { replace?: boolean } = {}) => setParams(serializeViewState(next), { replace: opts.replace ?? false }),
+    [setParams],
+  );
+  const openRecord = useCallback(
+    (id: string) => navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}` } }),
+    [navigate, base, location.pathname, location.search],
+  );
+  const title = label(action.titleKey);
+  const value = useMemo<ActionValue>(() => {
+    const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
+    return { app, actionId, action, view, state, setState, openRecord, recordId, crumbs };
+  }, [app, actionId, action, view, state, setState, openRecord, recordId, title, from]);
+  return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
+}
+
+function ActionBody() {
+  const { t } = useTranslation('shell');
+  const a = useAction();
+  const { views } = useShellConfig();
+  const render = a.view ? views[a.view] : undefined;
+  if (!render || a.recordId) {
+    return (
+      <>
+        <div className="o-cp">
+          <div className="o-cp__start">
+            <Breadcrumbs crumbs={a.crumbs} />
+          </div>
+        </div>
+        <Empty help={t('notBuilt')} />
+      </>
+    );
+  }
+  return <>{render({ app: a.app, actionId: a.actionId, action: a.action })}</>;
+}
+
+export function ActionPage() {
+  const params = useParams();
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  const found = findAction(apps, params.app ?? '', params.action ?? '');
+  if (!found || !grants(granted, found.app.needs) || !grants(granted, found.action.needs)) return <Navigate to="/" replace />;
+  return (
+    <ActionProvider key={`${found.app.id}/${params.action}`} app={found.app} actionId={params.action ?? ''} action={found.action}>
+      <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
+        <ActionBody />
+      </ErrorBoundary>
+    </ActionProvider>
+  );
+}

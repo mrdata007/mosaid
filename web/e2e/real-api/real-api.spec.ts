@@ -77,7 +77,8 @@ test('real API: enrol, PIN, op, step-up, logout, replace prompt, login', async (
   expect(noHeader).toBe(403);
 
   // 4. logout: back to login, the next op is 401
-  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByRole('button', { name: 'Menu utilisateur' }).click();
+  await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
   expect((await op(page, 'me.permissions', {})).status).toBe(401);
 

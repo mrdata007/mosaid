@@ -7,6 +7,9 @@ export default defineConfig({
   testIgnore: '**/real-api/**', // npm run e2e:api (playwright.real-api.config.ts)
   outputDir: './test-results',
   reporter: [['list']],
+  // Gate 3 (our own drift): baselines of OUR screens with invented data, made on this PC's Chrome.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{testFileName}/{arg}-{projectName}{ext}',
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.002, animations: 'disabled', caret: 'hide' } },
   use: { baseURL: 'http://localhost:4173', channel: 'chrome', headless: true },
   projects: [
     // Ali's real screen: Windows at 150 % -> Chrome CSS viewport 1280 x 631 (plan W-D5).

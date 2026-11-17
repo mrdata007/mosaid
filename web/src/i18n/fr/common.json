@@ -14,5 +14,13 @@
     "danger": "En retard",
     "info": "En cours",
     "draft": "Brouillon"
+  },
+  "errors": {
+    "network": "Pas de connexion au serveur. Vérifiez internet puis réessayez.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
+    "notFound": "Cet enregistrement n'existe pas ou n'est plus disponible.",
+    "busy": "Trop de demandes. Attendez une minute puis réessayez.",
+    "generic": "Une erreur est survenue. Réessayez.",
+    "requestId": "Référence : {{id}}"
   }
 }

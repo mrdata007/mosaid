@@ -1,0 +1,234 @@
+import { mePermissions } from '@erp/contract';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../api/query';
+import { failure, fixture, fixtureTransport } from '../../api/transport';
+import { PERMISSION_CODES } from '../../apps/permissions';
+import { allLabelKeys, APPS } from '../../apps/registry';
+import { SessionGate } from '../../auth/SessionGate';
+import { i18n } from '../../i18n';
+import { appRoutes } from '../../router';
+import { ErrorState, Loading, Empty, ToastProvider, useToast, TOAST_MS } from '../../views/states/states';
+import { ApiFailure } from '../../api/errors';
+import { useAction } from '../ActionPage';
+import { ShellConfigProvider, type ViewRenderers } from '../context';
+
+function Probe() {
+  const a = useAction();
+  return (
+    <div>
+      <p data-testid="state">{JSON.stringify({ ...a.state, view: a.view })}</p>
+      <button type="button" onClick={() => a.setState({ ...a.state, page: a.state.page + 1 })}>
+        {'next page'}
+      </button>
+      <button type="button" onClick={() => a.openRecord('S00012')}>
+        {'open record'}
+      </button>
+    </div>
+  );
+}
+
+const PROBE_VIEWS: ViewRenderers = { list: () => <Probe /> };
+
+function renderShell(path: string, perms: string[], views: ViewRenderers = PROBE_VIEWS, ops = [fixture(mePermissions, perms)]) {
+  const transport = fixtureTransport(ops, { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const user = userEvent.setup();
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={views}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user };
+}
+
+const state = () => JSON.parse(screen.getByTestId('state').textContent ?? '{}') as Record<string, unknown>;
+
+describe('registry', () => {
+  it('every label of the registry exists in the French catalogue', () => {
+    const missing = allLabelKeys(APPS).filter((k) => !i18n.exists(k));
+    expect(missing).toEqual([]);
+  });
+
+  it('permission codes are the database catalogue (db/src/permissions.ts)', () => {
+    const src = readFileSync(join(process.cwd(), '../db/src/permissions.ts'), 'utf8');
+    const db = [...src.matchAll(/code: '([a-z_]+\.[a-z_]+)'/g)].map((m) => m[1]);
+    expect([...PERMISSION_CODES].sort()).toEqual([...new Set(db)].sort());
+  });
+});
+
+describe('home grid and menus', () => {
+  it('a tile is hidden without its permission', async () => {
+    renderShell('/', ['partners.view']);
+    await screen.findByRole('navigation', { name: 'Applications' });
+    expect(screen.queryByRole('link', { name: 'Ventes' })).toBeNull();
+    expect(screen.getByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+  });
+
+  it('with sales.view the Ventes tile opens its first action', async () => {
+    const { user, router } = renderShell('/', ['sales.view']);
+    await user.click(await screen.findByRole('link', { name: 'Ventes' }));
+    expect(router.state.location.pathname).toBe('/a/ventes/devis');
+  });
+
+  it('a menu entry renders only if its permission is granted', async () => {
+    const { user } = renderShell('/a/ventes/devis', ['sales.view']);
+    await screen.findByRole('button', { name: 'Commandes' });
+    expect(screen.queryByRole('button', { name: 'Configuration' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Commandes' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Devis' })).toBeInTheDocument();
+    // Clients needs partners.view
+    expect(within(menu).queryByRole('menuitem', { name: 'Clients' })).toBeNull();
+  });
+
+  it('with sales.manage the Configuration menu shows its sections and indented items', async () => {
+    const { user } = renderShell('/a/ventes/devis', ['sales.view', 'sales.manage']);
+    await user.click(await screen.findByRole('button', { name: 'Configuration' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByRole('group', { name: 'Bons de commandes' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: "Modes d'expédition" })).toHaveClass('o-menu__item--indent');
+  });
+
+  it('keyboard: ArrowDown opens and focuses the first item, arrows move, Esc closes back on the button', async () => {
+    const { user } = renderShell('/a/ventes/devis', ['sales.view', 'partners.view']);
+    const button = await screen.findByRole('button', { name: 'Commandes' });
+    button.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Devis' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Commandes' })).toHaveFocus();
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Clients' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it('user menu: Se déconnecter is in it', async () => {
+    const { user } = renderShell('/', ['sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'Menu utilisateur' }));
+    expect(screen.getByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();
+  });
+});
+
+describe('routes and view state', () => {
+  it('a deep link restores view, filters, group-by, search, sort and page', async () => {
+    renderShell('/a/ventes/devis?view=list&f=draft,sent&g=customer&q=customer:Atlas&sort=-date&page=3', ['sales.view']);
+    await screen.findByTestId('state');
+    expect(state()).toEqual({
+      view: 'list',
+      filters: ['draft', 'sent'],
+      groupBy: ['customer'],
+      search: [{ field: 'customer', text: 'Atlas' }],
+      sort: { field: 'date', dir: 'desc' },
+      page: 3,
+    });
+  });
+
+  it('back walks the breadcrumb: list page 2 -> record -> back = list page 2', async () => {
+    const { user, router } = renderShell('/a/ventes/devis?page=2', ['sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'open record' }));
+    expect(router.state.location.pathname).toBe('/a/ventes/devis/S00012');
+    const crumb = screen.getByRole('link', { name: 'Devis' });
+    expect(crumb).toHaveAttribute('href', '/a/ventes/devis?page=2');
+    expect(screen.getByText('S00012')).toHaveAttribute('aria-current', 'page');
+    await act(() => router.navigate(-1));
+    expect(state().page).toBe(2);
+    // and forward again, then the breadcrumb itself
+    await act(() => router.navigate(1));
+    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    expect(router.state.location.search).toBe('?page=2');
+    expect(state().page).toBe(2);
+  });
+
+  it('changing the view state pushes history (back restores it)', async () => {
+    const { user, router } = renderShell('/a/ventes/devis', ['sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'next page' }));
+    expect(state().page).toBe(2);
+    await act(() => router.navigate(-1));
+    expect(state().page).toBe(1);
+  });
+
+  it.each(['/nope', '/a/ventes/nope', '/a/nope/devis', '/a/ventes/parametres'])('%s -> home', async (path) => {
+    const { router } = renderShell(path, ['sales.view']);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it('an action whose view is not built yet shows the empty state with its breadcrumb', async () => {
+    renderShell('/a/ventes/commandes', ['sales.view']);
+    expect(await screen.findByText('Cet écran arrive bientôt.')).toBeInTheDocument();
+    expect(screen.getByText('Commandes', { selector: '[aria-current="page"]' })).toBeInTheDocument();
+  });
+
+  it('a crashing view shows the error state; the navbar stays', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const Crash = () => {
+      throw new Error('boom');
+    };
+    renderShell('/a/ventes/devis', ['sales.view'], { list: () => <Crash /> });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
+    expect(screen.getByRole('link', { name: "Menu d'accueil" })).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it('me.permissions failing -> error state with retry', async () => {
+    renderShell('/', [], PROBE_VIEWS, [failure(mePermissions, 403, 'not_member'), fixture(mePermissions, ['sales.view'])]);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Vous n'avez pas l'autorisation");
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('link', { name: 'Ventes' })).toBeInTheDocument();
+  });
+});
+
+describe('states', () => {
+  it('loading is announced as busy', () => {
+    render(<Loading />);
+    expect(screen.getByRole('status', { name: 'Chargement…' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('empty has a default text', () => {
+    render(<Empty help="x" />);
+    expect(screen.getByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+  });
+
+  it.each([
+    [new ApiFailure(0, 'network'), 'Pas de connexion'],
+    [new ApiFailure(403, 'forbidden_role'), "Vous n'avez pas l'autorisation"],
+    [new ApiFailure(404, 'not_found'), "n'existe pas"],
+    [new ApiFailure(429, 'rate_limited'), 'Trop de demandes'],
+    [new Error('x'), 'Une erreur est survenue'],
+    [new ApiFailure(500, 'internal', 'req-9'), 'Référence : req-9'],
+  ])('error %#', (error, text) => {
+    const onRetry = vi.fn();
+    render(<ErrorState error={error} onRetry={onRetry} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('success toast shows then goes away', () => {
+    vi.useFakeTimers();
+    function Fire() {
+      const toast = useToast();
+      return (
+        <button type="button" onClick={() => toast.success('Enregistré')}>
+          {'go'}
+        </button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Fire />
+      </ToastProvider>,
+    );
+    act(() => screen.getByRole('button', { name: 'go' }).click());
+    expect(screen.getByText('Enregistré')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(TOAST_MS + 10));
+    expect(screen.queryByText('Enregistré')).toBeNull();
+    vi.useRealTimers();
+  });
+});

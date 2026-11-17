@@ -21,9 +21,12 @@ test('fonts load from the bundle; zero requests to another origin; no CSP violat
   const res = await page.goto('/');
   expect(res?.headers()['content-security-policy']).toContain("script-src 'self'");
   await page.evaluate(() => document.fonts.ready);
-  await expect
-    .poll(() => page.evaluate(() => document.fonts.check('16px "IBM Plex Sans"') && document.fonts.check('800 16px "Outfit"')))
-    .toBe(true);
+  // ask for both families (the wordmark font may not be on this screen) and wait until they are loaded
+  const loaded = await page.evaluate(async () => {
+    await Promise.all([document.fonts.load('16px "IBM Plex Sans"'), document.fonts.load('800 16px "Outfit"')]);
+    return document.fonts.check('16px "IBM Plex Sans"') && document.fonts.check('800 16px "Outfit"');
+  });
+  expect(loaded).toBe(true);
 
   const origin = new URL(baseURL!).origin;
   const foreign = requests.filter((u) => !u.startsWith('data:') && new URL(u).origin !== origin);

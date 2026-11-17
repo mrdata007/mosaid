@@ -1,20 +1,17 @@
-// Placeholder root until the shell (W6). It reads the contract so the build proves the
-// `file:` link to @erp/contract resolves (TypeScript `.js` suffixes -> `.ts`, one Zod instance).
-import { ALL_OPS, mePermissions } from '@erp/contract';
-import { useTranslation } from 'react-i18next';
-import { useOp } from './api/query';
-import { useSession } from './auth/session';
+// Signed-in root: the router with the shell (navbar, home grid, actions). The list view of W7 is
+// registered here as the renderer of the "list" view type.
+import { RouterProvider } from 'react-router';
+import { useState } from 'react';
+import { createAppRouter } from './router';
+import { ShellConfigProvider, type ViewRenderers } from './shell/context';
+
+const VIEWS: ViewRenderers = {};
 
 export function App() {
-  const { t } = useTranslation();
-  const s = useSession();
-  const perms = useOp(mePermissions, {});
+  const [router] = useState(createAppRouter);
   return (
-    <main id="app" data-ops={ALL_OPS.length} data-permissions={perms.data?.length ?? ''}>
-      <h1 className="mo-wordmark">{t('app.name')}</h1>
-      <button type="button" onClick={() => void s.logout()}>
-        {t('logout', { ns: 'auth' })}
-      </button>
-    </main>
+    <ShellConfigProvider views={VIEWS}>
+      <RouterProvider router={router} />
+    </ShellConfigProvider>
   );
 }
