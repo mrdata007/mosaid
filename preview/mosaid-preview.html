@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #3B2BF5;
+    --indigo-soft: #ECEAFE;
+    --ink: #0E0E14;
+    --paper: #F2F3F7;
+    --card: #FFFFFF;
+    --muted: #5E6072;
+    --line: #DCDDE6;
+    --ok: #10915A;      /* green  + circle   */
+    --watch: #D98A00;   /* amber  + triangle */
+    --late: #D7263D;    /* red    + square   */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #E4E5EC; color: var(--ink);
+    font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+  }
+  .wall { display: flex; flex-wrap: wrap; gap: 40px; justify-content: center; padding: 40px 16px 56px; }
+  figure { margin: 0; }
+  figcaption { margin-top: 14px; font-size: 15px; color: var(--muted); max-width: 390px; line-height: 1.45; }
+  figcaption b { color: var(--ink); }
+
+  .screen {
+    width: 390px; height: 800px; background: var(--paper); border-radius: 34px;
+    border: 10px solid var(--ink); overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 30px 60px -30px rgba(14,14,20,.45);
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 10px; }
+  .logo { display: flex; align-items: center; gap: 9px; font-family: Outfit; font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
+  .logo svg { width: 34px; height: 34px; }
+  .round { width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; }
+  .round svg { width: 24px; height: 24px; }
+  .aa { background: var(--card); font-family: Outfit; font-weight: 700; font-size: 17px; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+  .speak { background: var(--indigo); color: #fff; }
+  .speak:focus-visible, .key:focus-visible, .face:focus-visible { outline: 4px solid #9C93FF; outline-offset: 2px; }
+  .say { font-size: 14px; color: var(--muted); }
+
+  /* ---------- 1. login ---------- */
+  .faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 8px 20px 0; }
+  .face { border: 0; background: none; padding: 0; text-align: center; cursor: pointer; }
+  .face .ph { width: 100%; aspect-ratio: 1; border-radius: 26px; display: block; }
+  .face span { display: block; margin-top: 6px; font-size: 14px; color: var(--muted); }
+  .face.on .ph { box-shadow: 0 0 0 5px var(--indigo); }
+  .face.on span { color: var(--ink); font-weight: 700; }
+  .dots { display: flex; justify-content: center; gap: 14px; margin: 22px 0 14px; }
+  .dots i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--ink); }
+  .dots i.f { background: var(--ink); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 20px 20px; margin-top: auto; }
+  .key {
+    height: 66px; border: 0; border-radius: 20px; background: var(--card); cursor: pointer;
+    font-family: Outfit; font-weight: 700; font-size: 30px; color: var(--ink);
+    box-shadow: inset 0 -3px 0 var(--line);
+  }
+  .key.go { background: var(--indigo); color: #fff; box-shadow: none; }
+  .key svg { width: 30px; height: 30px; vertical-align: middle; }
+
+  /* ---------- 2. owner home ---------- */
+  .hello { padding: 4px 20px 12px; font-family: Outfit; font-weight: 700; font-size: 26px; }
+  .tiles { padding: 0 16px 16px; display: grid; gap: 12px; }
+  .tile {
+    background: var(--card); border-radius: 26px; padding: 16px 16px 16px 18px;
+    display: grid; grid-template-columns: 54px 1fr 48px; align-items: center; gap: 14px;
+  }
+  .tile .pic { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; }
+  .tile .pic svg { width: 32px; height: 32px; }
+  .num { font-family: Outfit; font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+  .num small { font-size: 16px; font-weight: 700; color: var(--muted); letter-spacing: 0; }
+  .state { width: 16px; height: 16px; flex: none; }
+  .tile .say { margin-top: 5px; }
+  .tile.big { grid-template-columns: 1fr 48px; padding: 20px; background: var(--ink); color: #fff; }
+  .tile.big .num { font-size: 46px; }
+  .tile.big .num small, .tile.big .say { color: #B9BACB; }
+  .bars { display: flex; gap: 5px; margin-top: 14px; height: 10px; }
+  .bars b { border-radius: 5px; }
+
+  /* ---------- 3. unpaid ---------- */
+  .head { padding: 2px 20px 14px; display: flex; align-items: end; justify-content: space-between; }
+  .head .num { font-size: 40px; }
+  .filters { display: flex; gap: 8px; padding: 0 20px 12px; }
+  .chip { border: 0; border-radius: 999px; padding: 9px 14px; font: 700 15px "Atkinson Hyperlegible"; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); display: flex; align-items: center; gap: 7px; }
+  .chip.on { background: var(--ink); color: #fff; box-shadow: none; }
+  .list { flex: 1; overflow: hidden; padding: 0 16px; display: grid; gap: 10px; align-content: start; }
+  .row { background: var(--card); border-radius: 22px; padding: 12px 12px 12px 14px; display: grid; grid-template-columns: 52px 1fr 44px; gap: 12px; align-items: center; }
+  .logo-c { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; font-family: Outfit; font-weight: 800; font-size: 19px; color: #fff; }
+  .row .num { font-size: 25px; }
+  .age { display: flex; gap: 4px; margin-top: 7px; align-items: center; }
+  .age i { width: 9px; height: 9px; border-radius: 2px; background: var(--late); }
+  .age i.o { background: var(--line); }
+  .age em { font-style: normal; font-size: 13px; color: var(--muted); margin-left: 6px; }
+  .row .round { width: 44px; height: 44px; }
+  .tabbar { display: flex; justify-content: space-around; padding: 10px 10px 16px; background: var(--card); border-top: 1px solid var(--line); margin-top: auto; }
+  .tab { display: grid; justify-items: center; gap: 3px; font-size: 12px; color: var(--muted); }
+  .tab svg { width: 28px; height: 28px; }
+  .tab.on { color: var(--indigo); font-weight: 700; }
+
+  .note { max-width: 1260px; margin: 0 auto; padding: 28px 16px 0; font-size: 16px; line-height: 1.5; }
+  .note h1 { font-family: Outfit; font-weight: 800; font-size: 30px; margin: 0 0 6px; letter-spacing: -.02em; }
+  .note p { margin: 0; color: var(--muted); max-width: 70ch; }
+  .legend { display: flex; gap: 18px; margin-top: 12px; flex-wrap: wrap; font-size: 15px; }
+  .legend span { display: flex; gap: 7px; align-items: center; }
+  @media (prefers-reduced-motion: no-preference) {
+    .face.on .ph { transition: box-shadow .2s; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="speaker" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#10915A"/></symbol>
+    <symbol id="watch" viewBox="0 0 16 16"><path d="M8 1 15 15H1z" fill="#D98A00"/></symbol>
+    <symbol id="late" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="2" fill="#D7263D"/></symbol>
+    <symbol id="mark" viewBox="0 0 100 72"><path d="M0.0,52.0 L0.0,30.0 A30.0,30.0 0 0 1 50.0000,7.6393 A30.0,30.0 0 0 1 100.0,30.0 L100.0,31.0 C100.0,65.0 92.0,69.4 69.0,71.0 C78.0,63.4 80.0,59.0 80.0,50.0 L80.0,30.0 A10.0,10.0 0 0 0 60.0,30.0 L60.0,52.0 A10.0,10.0 0 0 1 40.0,52.0 L40.0,30.0 A10.0,10.0 0 0 0 20.0,30.0 L20.0,52.0 A10.0,10.0 0 0 1 0.0,52.0 Z" fill="#fff"/></symbol>
+  </defs>
+</svg>
+
+<section class="note">
+  <h1>Mosaid — first look</h1>
+  <p>Three screens, as they will look in the browser and later on the phone (same screens). Every number is big, every colour has a shape, every card has a speaker button. The small French text is the text layer — the "Aa" button hides it.</p>
+  <div class="legend">
+    <span><svg class="state"><use href="#ok"/></svg> good</span>
+    <span><svg class="state"><use href="#watch"/></svg> watch</span>
+    <span><svg class="state"><use href="#late"/></svg> late / problem</span>
+  </div>
+</section>
+
+<div class="wall">
+
+  <!-- 1. Login -->
+  <figure>
+    <div class="screen">
+      <div class="bar">
+        <div class="logo"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#3B2BF5"/><svg x="9" y="13" width="30" height="22"><use href="#mark"/></svg></svg>Mosaid</div>
+        <button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button>
+      </div>
+      <div class="faces">
+        <button class="face on"><svg class="ph" viewBox="0 0 100 100"><rect width="100" height="100" fill="#FFD9C2"/><circle cx="50" cy="40" r="18" fill="#8A5A3C"/><path d="M18 100c3-22 16-32 32-32s29 10 32 32z" fill="#3B2BF5"/></svg><span>Hassan</span></button>
+        <button class="face"><svg class="ph" viewBox="0 0 100 100"><rect width="100" height="100" fill="#D6F0E2"/><circle cx="50" cy="42" r="17" fill="#6B4430"/><path d="M30 38c0-16 40-16 40 0v22H30z" fill="#1F7A55"/><path d="M18 100c3-22 16-30 32-30s29 8 32 30z" fill="#1F7A55"/></svg><span>Fatima</span></button>
+        <button class="face"><svg class="ph" viewBox="0 0 100 100"><rect width="100" height="100" fill="#E3E6FF"/><circle cx="50" cy="40" r="18" fill="#B07B55"/><path d="M18 100c3-22 16-32 32-32s29 10 32 32z" fill="#0E0E14"/></svg><span>Youssef</span></button>
+        <button class="face"><svg class="ph" viewBox="0 0 100 100"><rect width="100" height="100" fill="#FFE8B3"/><circle cx="50" cy="42" r="17" fill="#9A6646"/><path d="M30 38c0-16 40-16 40 0v22H30z" fill="#D7263D"/><path d="M18 100c3-22 16-30 32-30s29 8 32 30z" fill="#D7263D"/></svg><span>Khadija</span></button>
+        <button class="face"><svg class="ph" viewBox="0 0 100 100"><rect width="100" height="100" fill="#E9E2F7"/><circle cx="50" cy="40" r="18" fill="#7A4E33"/><path d="M18 100c3-22 16-32 32-32s29 10 32 32z" fill="#D98A00"/></svg><span>Omar</span></button>
+        <button class="face"><svg class="ph" viewBox="0 0 100 100"><rect width="100" height="100" fill="#D9EEF7"/><circle cx="50" cy="42" r="17" fill="#C08A63"/><path d="M30 38c0-16 40-16 40 0v22H30z" fill="#3B2BF5"/><path d="M18 100c3-22 16-30 32-30s29 8 32 30z" fill="#3B2BF5"/></svg><span>Amina</span></button>
+      </div>
+      <div class="dots" aria-label="2 chiffres sur 6"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i></div>
+      <div class="pad">
+        <button class="key">1</button><button class="key">2</button><button class="key">3</button>
+        <button class="key">4</button><button class="key">5</button><button class="key">6</button>
+        <button class="key">7</button><button class="key">8</button><button class="key">9</button>
+        <button class="key" aria-label="Effacer"><svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m12 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button class="key">0</button>
+        <button class="key go" aria-label="Entrer"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+    <figcaption><b>1. Log in.</b> Tap your face, type your 6-digit code. No name or password to read. The speaker says "tap your face".</figcaption>
+  </figure>
+
+  <!-- 2. Owner home -->
+  <figure>
+    <div class="screen">
+      <div class="bar">
+        <div class="logo"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#3B2BF5"/><svg x="9" y="13" width="30" height="22"><use href="#mark"/></svg></svg>Mosaid</div>
+        <button class="round aa" aria-label="Texte">Aa</button>
+      </div>
+      <div class="hello">Salam, Hassan</div>
+      <div class="tiles">
+        <div class="tile big">
+          <div>
+            <div class="num">23,7 M <small>DH</small></div>
+            <div class="say">On vous doit — 189 factures</div>
+            <div class="bars" aria-hidden="true">
+              <b style="flex:5;background:#10915A"></b><b style="flex:9;background:#D98A00"></b><b style="flex:26;background:#D7263D"></b>
+            </div>
+          </div>
+          <button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button>
+        </div>
+        <div class="tile">
+          <div class="pic" style="background:#E3F4EC"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="8" ry="3" fill="#10915A"/><path d="M4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7" fill="none" stroke="#10915A" stroke-width="2"/><path d="M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5" fill="none" stroke="#10915A" stroke-width="2"/></svg></div>
+          <div><div class="num"><svg class="state"><use href="#ok"/></svg>48 200 <small>DH</small></div><div class="say">Caisse aujourd'hui</div></div>
+          <button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button>
+        </div>
+        <div class="tile">
+          <div class="pic" style="background:#FFF1D6"><svg viewBox="0 0 24 24"><path d="M3 8 12 3l9 5v9l-9 5-9-5z" fill="none" stroke="#D98A00" stroke-width="2" stroke-linejoin="round"/><path d="M3 8l9 5 9-5M12 13v9" stroke="#D98A00" stroke-width="2" fill="none"/></svg></div>
+          <div><div class="num"><svg class="state"><use href="#watch"/></svg>3</div><div class="say">Articles bientôt épuisés</div></div>
+          <button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button>
+        </div>
+        <div class="tile">
+          <div class="pic" style="background:#ECEAFE"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8" fill="none" stroke="#3B2BF5" stroke-width="2" stroke-linejoin="round"/></svg></div>
+          <div><div class="num"><svg class="state"><use href="#ok"/></svg>2</div><div class="say">En fabrication</div></div>
+          <button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button>
+        </div>
+        <div class="tile">
+          <div class="pic" style="background:#FCE3E6"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#D7263D" stroke-width="2"/><path d="M12 7v6M12 16.5v.5" stroke="#D7263D" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+          <div><div class="num"><svg class="state"><use href="#late"/></svg>515</div><div class="say">À vérifier (noms, ICE)</div></div>
+          <button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>2. Owner home.</b> One number per card, its colour and shape say good / watch / late. The speaker reads it in Darija. Tapping a card opens it (screen 3).</figcaption>
+  </figure>
+
+  <!-- 3. Unpaid -->
+  <figure>
+    <div class="screen">
+      <div class="bar">
+        <button class="round aa" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button>
+      </div>
+      <div class="head">
+        <div><div class="num">23,7 M <small>DH</small></div><div class="say">On vous doit — du plus ancien au plus récent</div></div>
+      </div>
+      <div class="filters">
+        <button class="chip on"><svg class="state"><use href="#late"/></svg>162</button>
+        <button class="chip"><svg class="state"><use href="#watch"/></svg>18</button>
+        <button class="chip"><svg class="state"><use href="#ok"/></svg>9</button>
+      </div>
+      <div class="list">
+        <div class="row"><div class="logo-c" style="background:#1F7A55">WS</div><div><div class="num">756 000</div><div class="age"><i></i><i></i><i></i><i></i><i></i><i></i><em>Wilaya Souss · 2 ans</em></div></div><button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button></div>
+        <div class="row"><div class="logo-c" style="background:#3B2BF5">HA</div><div><div class="num">412 380</div><div class="age"><i></i><i></i><i></i><i></i><i></i><i class="o"></i><em>Hôtel Atlas · 18 mois</em></div></div><button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button></div>
+        <div class="row"><div class="logo-c" style="background:#D98A00">CT</div><div><div class="num">235 307</div><div class="age"><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i><em>Commune Tiznit · 1 an</em></div></div><button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button></div>
+        <div class="row"><div class="logo-c" style="background:#0E0E14">RS</div><div><div class="num">96 540</div><div class="age"><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><em>Riad Souss · 9 mois</em></div></div><button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button></div>
+        <div class="row"><div class="logo-c" style="background:#D7263D">MD</div><div><div class="num">20 000</div><div class="age"><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><em>Menuiserie Draa · 5 mois</em></div></div><button class="round speak" aria-label="Écouter"><svg><use href="#speaker"/></svg></button></div>
+      </div>
+      <nav class="tabbar">
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Accueil</div>
+        <div class="tab on"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/></svg>Argent</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M3 8 12 3l9 5v9l-9 5-9-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Stock</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 19c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Équipe</div>
+      </nav>
+    </div>
+    <figcaption><b>3. Who owes you.</b> Biggest and oldest first. Each red square is one late quarter, so you can count the delay without reading. The coloured filters split late / soon / on time.</figcaption>
+  </figure>
+
+</div>
+</body>
+</html>
