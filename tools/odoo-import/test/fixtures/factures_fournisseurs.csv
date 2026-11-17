@@ -1,0 +1,7 @@
+id,name,invoice_date,invoice_date_due,partner_id/id,partner_id,ref,amount_total_signed,amount_residual_signed,state,move_type
+__export__.account_move_301_a,BILL/2025/00031,2025-01-20,2025-02-19,__export__.res_partner_201_s1,Fournisseur Bois Fictif SARL,F-2025-778,-8400.00,-8400.00,posted,in_invoice
+__export__.account_move_302_b,BILL/2025/00032,2025-02-11,,__export__.res_partner_202_s2,Quincaillerie Exemple,QE-1150,-1530.40,-530.40,posted,in_invoice
+__export__.account_move_303_c,BILL/2025/00033,2025-03-01,2025-03-31,__export__.res_partner_203_s3,Transport Démo,,-2000.00,0.00,posted,in_invoice
+__export__.account_move_304_d,RBILL/2025/00002,2025-03-05,2025-03-05,__export__.res_partner_201_s1,Fournisseur Bois Fictif SARL,AV-12,300.00,300.00,posted,in_refund
+__export__.account_move_305_e,BILL/2025/00034,2025-03-15,,__export__.res_partner_101_f1a1,Société Fictive Alpha SARL,A-1,-999.99,-999.99,posted,in_invoice
+__export__.account_move_306_f,BILL/2025/00035,2025-03-16,,__export__.res_partner_999_x,Fournisseur Absent,,-100.00,-100.00,posted,in_invoice
