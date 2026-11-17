@@ -1,0 +1,60 @@
+// Task 2 meta-test: the registry is the list of allowed queries. Every SQL text is a constant
+// with $n parameters only; every write goes through one app.* function; contract and registry match.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { ALL_OPS, API_ERROR_CODES } from '@erp/contract';
+import { DB_ERRORS } from '../src/errors.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
+
+// An op is a read when its name starts with one of these; everything else is a write.
+const READ_PREFIXES = ['me.', 'devices.list'];
+const isRead = (name: string) => READ_PREFIXES.some((p) => name.startsWith(p));
+
+const all = [...REGISTRY.values(), ...INTERNAL_REGISTRY.values()];
+
+describe('registry meta', () => {
+  it('has entries (sanity)', () => {
+    expect(REGISTRY.size).toBeGreaterThan(0);
+  });
+
+  it('every sql has no ${, no ;, and starts with SELECT or WITH', () => {
+    for (const e of all) {
+      expect(e.sql, e.op.name).not.toContain('${');
+      expect(e.sql, e.op.name).not.toContain(';');
+      expect(e.sql, e.op.name).toMatch(/^\s*(select|with)\b/i);
+    }
+  });
+
+  it('every write op is exactly one app.* function call', () => {
+    for (const e of all) {
+      if (isRead(e.op.name)) continue;
+      expect(e.sql, e.op.name).toMatch(/^\s*select\s+(\*\s+from\s+)?app\.[a-z_]+\(/i);
+    }
+  });
+
+  it('the registry source files hold no template substitution, and sql is always a literal', () => {
+    const dir = fileURLToPath(new URL('../src/registry/', import.meta.url));
+    for (const f of readdirSync(dir)) {
+      const text = readFileSync(join(dir, f), 'utf8');
+      expect(text, f).not.toContain('${');
+      // `sql:` must be followed by a quote or backtick, never a variable or a call.
+      expect(text, f).not.toMatch(/\bsql:\s*[^\s`'"]/);
+    }
+  });
+
+  it('every op in the contract has a registry entry, and the reverse', () => {
+    const contractNames = ALL_OPS.map((o) => o.name).sort();
+    expect([...REGISTRY.keys()].sort()).toEqual(contractNames);
+    for (const o of ALL_OPS) expect(REGISTRY.get(o.name)?.op).toBe(o);
+  });
+
+  it('internal entries are not reachable as public ops', () => {
+    for (const k of INTERNAL_REGISTRY.keys()) expect(REGISTRY.has(k)).toBe(false);
+  });
+
+  it('every error code the API can answer is in the contract list', () => {
+    for (const { code } of Object.values(DB_ERRORS)) expect(API_ERROR_CODES).toContain(code);
+  });
+});
