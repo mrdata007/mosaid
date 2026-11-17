@@ -11,9 +11,13 @@ Design-level decisions live in `docs/2026-11-16-ai-erp-morocco-design.md` (marke
 | 2026-11-17 | Only the owner can move a production run into or between projects (it changes margins office can't see). Taps more than 12 h late, or steps longer than 12 h, wait for office/owner approval before counting. | Claude (from reviews) |
 | 2026-11-17 | Ali checks the Darija phrases himself (native speaker). Workshop photos are being collected. Lawyer / CNDP check approved. | Ali |
 | 2026-11-17 | Docker approved for the one concurrency test. Ali installs WSL + Docker Desktop himself (needs admin, restart, licence acceptance). | Ali |
-| 2026-11-17 | Docker: Ali ran the install, but only WSL/Ubuntu ended up installed; Docker Desktop is not present yet. | Claude (checked) |
+| 2026-11-17 | Docker Desktop installed by Ali (second attempt). | Ali |
 | 2026-11-17 | Darija phrases: numbers stay as digits; owners say "مليون"; beech = "عود الهيتر". | Ali |
 | 2026-11-17 | **Roles are set by the CEO (owner).** Each role carries permissions; the CEO can create/assign roles freely. Example: an **admin** role may see wage rates and purchase prices; **operator / worker** roles may not. Replaces the fixed "costs owner-only" rule (row 9): owner keeps everything; other access is whatever the CEO grants. | Ali |
 | 2026-11-17 | **Amounts include VAT** (costs stored TTC). | Ali |
 | 2026-11-17 | OK to merge `feature/gate-tests` + `feature/data-core` into `main`. | Ali |
 | 2026-11-17 | Build Plan 2b (roles + VAT) approved. Defaults used until Ali says otherwise: admin template does NOT see stock value or profit (owner ticks them); only owners manage roles and people; gross margin = sale price minus its VAT, minus costs; company cost basis TTC unless switched to HT before first stock entry. | Ali (defaults: Fable/Claude) |
+| 2026-11-17 | Admin template stays without stock value / profit; the CEO grants them with a tick if he wants (confirmed). Only owners manage roles; margin = sale − sale VAT − cost (confirmed by "Go"). | Ali |
+| 2026-11-17 | Pilot company charges VAT and recovers VAT on purchases → its cost basis is set to **HT** before its first stock entry (accountant to confirm). New companies still default to TTC. | Ali |
+| 2026-11-17 | Photo test: run it without waiting for Ali's photos, using a public labelled dataset (source and size shown to Ali before download). | Ali |
+| 2026-11-17 | Go for Plan 3 (sales, invoices, payments). | Ali |
