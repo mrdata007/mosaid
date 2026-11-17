@@ -370,8 +370,11 @@ describe('stock ledger and CMUP', () => {
           ),
         )
       )[0]!.id;
-    const late = await batch('L-JAN', '2027-01-31');
-    const early = await batch('L-DEC', '2026-12-31');
+    // Expiries relative to today: FEFO skips expired batches (0027), so fixed dates would rot.
+    const inDays = async (days: number): Promise<string> =>
+      (await t.asAdmin((q) => q<{ d: string }>('SELECT (app.today() + $1::int)::text AS d', [days])))[0]!.d;
+    const late = await batch('L-JAN', await inDays(75));
+    const early = await batch('L-DEC', await inDays(44));
     const never = await batch('L-NONE', null);
 
     await expect(post(office(), bolt, cA.warehouse, 'receipt', '5', 500)).rejects.toThrow('invalid_movement');
