@@ -11,9 +11,12 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after Plan 2b, migrations up to 0017): 19 files passed, 1 skipped; 238 tests passed, 1 skipped. `tsc` clean. **PGlite only** (Postgres 18.6) — the Postgres 16 run is still pending (see the Docker section).
+Last full runs (2026-11-17, migrations up to 0017, branch `feature/pg16-check`):
 
-**Skipped on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20). It needs real Postgres 16 (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. It must pass once before the pilot.
+- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 21 files passed; **243 tests passed, 0 failed, 0 skipped** (run twice, same result). All migrations `0001`–`0017` applied from empty, no change needed.
+- **PGlite** (Postgres 18.6, no env var): 19 files passed, 2 skipped; 238 tests passed, 5 skipped. `tsc` clean.
+
+**Skipped on PGlite on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20) and `test/cost-basis.concurrent.test.ts` (cost basis vs first receipt). They need real Postgres (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. Both pass on Postgres 16; re-run them after any change to numbering, stock posting or the cost basis.
 
 **Rules for later plans:**
 
@@ -43,25 +46,29 @@ Last full run (2026-11-17, after Plan 2b, migrations up to 0017): 19 files passe
 
 **Watch out:** PGlite embeds Postgres 18, but our target is Postgres 16. PGlite will happily accept features added in 17 or 18, so a migration can pass here and fail on the real server. Keep migrations to PG 16 features and run the Docker check below before the pilot.
 
-PGlite has one connection, so true concurrency (Task 3 numbering race) cannot be tested on it.
+PGlite has one connection, so true concurrency (numbering race, cost-basis race) cannot be tested on it; those run on Postgres 16 (Docker section).
 
 ## Fallback / concurrency run: Docker `postgres:16`
 
-**Still pending** (Docker Desktop not installed yet). Migrations `0012`–`0017` have only run on PGlite (Postgres 18.6). Before the pilot the Postgres 16 run must cover:
+**Done 2026-11-17 on Postgres 16.16: 243 passed, 0 failed, 0 skipped.** No PG 16 incompatibility found; no migration changed. Covered:
 
-1. The **full suite** (`npx vitest run` with `TEST_DATABASE_URL`), all migrations `0001`–`0017` from an empty database.
-2. The **numbering race**: `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20), skipped on PGlite.
-3. The **cost-basis race**: `app.set_company_cost_basis` against the company's first `app.post_stock_movement` on two connections. One must wait, then either `basis_locked` or the movement uses the new basis. No test exists yet (PGlite has one connection).
-4. The **0013 rewrite**: the in-place guard rewrite through `pg_get_functiondef`, `ALTER POLICY` and the `security_barrier` views must apply cleanly and behave the same on PG 16. Fallback if not: restate the functions by hand from their newest definitions.
+1. The **full suite**, all migrations `0001`–`0017` from an empty database (every test file migrates its own).
+2. The **numbering race**: `test/numbering.concurrent.test.ts`, 20 parallel callers get exactly 1..20.
+3. The **cost-basis race**: `test/cost-basis.concurrent.test.ts`, `app.set_company_cost_basis('ht')` against the company's first `app.post_stock_movement` receipt on two connections. Forced orders (checked that the second caller really waits on a lock): setter first -> receipt valued on the new basis (100000 HT); receipt first -> `basis_locked`, basis stays `ttc` (120000). Plus 15 free races: exactly one wins every time and the value always matches the final basis (one run: setter won 11, receipt won 4).
+4. The **0013 rewrite** (`pg_get_functiondef`, `ALTER POLICY`, `security_barrier` views): applies cleanly on PG 16 and the whole permission matrix passes.
 
-Needs Docker Desktop (Ali installs it) and the `pg` driver (`npm i -D pg` inside `db/`, ask first).
+How to run (Docker Desktop running; `pg` is a dev dependency):
 
 ```bash
+# Git Bash: put Docker's folder on PATH, or `docker pull` fails on docker-credential-desktop
+export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 docker run --rm -d --name erp-pg -e POSTGRES_PASSWORD=dev -p 54329:5432 postgres:16
+cd db
 TEST_DATABASE_URL=postgres://postgres:dev@localhost:54329/postgres npx vitest run
+docker stop erp-pg     # --rm removes the container
 ```
 
-With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. It migrates the database it is given, so point it at a fresh, throw-away database. Roles are cluster-wide; `0001` creates them only if missing.
+`TEST_DATABASE_URL` is an **admin** URL (it must be allowed to `CREATE DATABASE`). With it set, every `createTestDb()` creates its own database `erp_test_<random>`, migrates it, and drops it on `close()` (`DROP DATABASE … WITH (FORCE)`), so test files run in parallel and nothing is left behind. `TestDb.url` is that database's URL, for tests that open extra connections. Roles are cluster-wide: the harness creates `app_owner` / `app_user` once under an advisory lock, and `0001` creates them only if missing. Without `TEST_DATABASE_URL` nothing changes: PGlite in memory.
 
 ## Migrations so far
 
