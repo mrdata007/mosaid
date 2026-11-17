@@ -8,5 +8,5 @@
 - ~50 real workshop photos + filled `items.csv` / `truth.csv` → then OK for the paid photo run (estimate ≈ $0.90 for 50 photos on Opus 5.5).
 - Photo pass mark: ≥ 90% items found, ≥ 80% quantities exact — confirm.
 - Native Darija speaker to check the 15 phrases; pick a TTS engine; record a human set; session with 5 owners.
-- Plan 2 questions: (office sees costs → answered: owner only.) OK to install Docker once for a concurrency test? Confirm 3 calls (shared shop-phone login, device clock with 5-min check, average hourly cost of the workers on a step).
+- Docker: Ali runs `wsl --install` (admin, restart) then `winget install -e --id Docker.DockerDesktop`. Needed only for the final numbering concurrency test.
 - Merge `feature/gate-tests` → `main` (needs Ali's OK).
