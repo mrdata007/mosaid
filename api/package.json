@@ -1,0 +1,27 @@
+{
+  "name": "@erp/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "start": "tsx src/main.ts",
+    "migrate": "tsx src/cli/migrate.ts",
+    "create-company": "tsx src/cli/create-company.ts",
+    "reset-owner": "tsx src/cli/reset-owner.ts"
+  },
+  "dependencies": {
+    "@erp/contract": "file:../contract",
+    "@fastify/rate-limit": "^11.2.2",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

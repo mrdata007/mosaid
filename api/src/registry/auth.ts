@@ -1,0 +1,54 @@
+// Phones: list, revoke (public ops), and the enrolment code (internal: the API makes the code and
+// passes only its hash; POST /v1/auth/enrolments). Owner, or users.manage within its limits (0039).
+import { defineOp, devicesList, devicesRevoke, z } from '@erp/contract';
+import { registerOp } from '../op-registry.js';
+
+const iso = (v: unknown): string | null => (v === null || v === undefined ? null : new Date(v as string).toISOString());
+
+export const AUTH_ENTRIES = [
+  registerOp(devicesList, {
+    sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, enrolled_at, revoked_at, last_session_at
+            FROM app.list_devices()`,
+    params: () => [],
+    guard: 'users_admin',
+    map: (rows) =>
+      rows.map((r) => ({
+        id: String(r.id),
+        label: String(r.label),
+        userId: r.user_id === null ? null : String(r.user_id),
+        displayName: r.display_name === null ? null : String(r.display_name),
+        isShop: r.is_shop === true,
+        enrolledAt: iso(r.enrolled_at) ?? '',
+        revokedAt: iso(r.revoked_at),
+        lastSessionAt: iso(r.last_session_at),
+      })),
+  }),
+  registerOp(devicesRevoke, {
+    sql: `SELECT app.revoke_device($1::uuid)`,
+    params: (i) => [i.deviceId],
+    guard: 'users_admin',
+    map: () => ({ ok: true as const }),
+  }),
+];
+
+/** Internal only (never in the contract's ALL_OPS, never reachable through /v1/op). */
+export const enrolmentsCreate = defineOp({
+  name: 'enrolments.create',
+  input: z.strictObject({
+    forUserId: z.uuid(),
+    isShop: z.boolean(),
+    label: z.string(),
+    codeHash: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  output: z.uuid(),
+  stepUp: true,
+});
+
+export const AUTH_INTERNAL_ENTRIES = [
+  registerOp(enrolmentsCreate, {
+    sql: `SELECT app.create_enrolment($1::uuid, $2::boolean, $3::text, $4::text)::text AS id`,
+    params: (i) => [i.forUserId, i.isShop, i.label, i.codeHash],
+    guard: 'users_admin',
+    map: (rows) => String(rows[0]?.id),
+  }),
+];

@@ -39,7 +39,6 @@ interface Probe {
 
 export const MATRIX: readonly Probe[] = [
   { code: 'company.edit', deny: 'zero_rows', kind: 'rows', run: (q) => q('UPDATE companies SET name = name RETURNING id') },
-  { code: 'devices.manage', deny: 'zero_rows', kind: 'rows', run: (q) => q('UPDATE enrolled_devices SET label = label RETURNING id') },
   {
     code: 'catalog.edit',
     deny: 'zero_rows',
@@ -193,6 +192,8 @@ export const MATRIX: readonly Probe[] = [
   { code: 'expenses.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM expenses') },
   { code: 'expenses.confirm', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.reject_expense($1)', [f.expense]) },
   { code: 'vat.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.vat_summary(2026, 1)') },
+  // Plan 4 (0039)
+  { code: 'users.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.list_members()') },
 ];
 
 let t: TestDb;
@@ -338,7 +339,9 @@ describe('permission matrix', () => {
       expect(closure).toContain(code);
       expect([code, await outcomes(user)]).toEqual([code, expected(closure)]);
     }
-  });
+    // 44 codes x 44 probes, each in its own transaction: ~16 s alone on Postgres 16, over the 30 s
+    // default when the whole suite runs in parallel there.
+  }, 120_000);
 });
 
 describe('wage rate written only through app.set_employee_hourly_cost (wages.edit)', () => {

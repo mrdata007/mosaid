@@ -1,0 +1,117 @@
+// The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
+// Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { Writable } from 'node:stream';
+import { makePinHasher, type PinHasher } from './auth/pin.js';
+import { registerAuthRoutes } from './auth/routes.js';
+import { dbSessions } from './auth/session.js';
+import type { Config } from './config.js';
+import type { DbPool } from './db.js';
+import { registerFileRoutes } from './files/routes.js';
+import { diskStore, type FileStore } from './files/store.js';
+import { ApiError, mapDbError } from './errors.js';
+import { inTransaction, runOp, type SessionResolver } from './executor.js';
+import { bearerToken } from './http.js';
+import type { RegistryEntry } from './op-registry.js';
+import { REGISTRY } from './registry/index.js';
+
+export interface ServerDeps {
+  db: DbPool;
+  config: Config;
+  /** How a bearer token becomes a session. Default: the database (auth.session_context). */
+  sessions?: SessionResolver;
+  /** The public operations. Default: REGISTRY. Tests pass a copy with probe ops. */
+  registry?: ReadonlyMap<string, RegistryEntry>;
+  /** PIN hashing. Default: scrypt with the configured pepper. */
+  pins?: PinHasher;
+  /** Clock for step-up checks. Default: the system clock. */
+  now?: () => Date;
+  /** Where log lines go (tests capture them). Default: stdout. */
+  logStream?: Writable;
+  /** Where file bytes live. Default: a disk store at config.filesDir. */
+  files?: FileStore;
+}
+
+export function buildServer(deps: ServerDeps): FastifyInstance {
+  const { config } = deps;
+  const registry = deps.registry ?? REGISTRY;
+  const sessions = deps.sessions ?? dbSessions;
+  const now = deps.now ?? (() => new Date());
+  const pins = deps.pins ?? makePinHasher(config.pinPepper);
+  const files = deps.files ?? diskStore(config.filesDir);
+
+  const app = Fastify({
+    logger: {
+      level: config.logLevel,
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
+      // Bodies are never logged by Fastify; headers that carry a session are masked anyway.
+      redact: ['req.headers.authorization', 'req.headers.cookie'],
+    },
+    trustProxy: config.trustProxy,
+    bodyLimit: 64 * 1024,
+  });
+
+  app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ code: 'not_found' }));
+
+  app.setErrorHandler(async (err: unknown, req, reply) => {
+    if (err instanceof ApiError) return reply.code(err.status).send({ code: err.code });
+    const e = err as { statusCode?: number; code?: string };
+    const status = typeof e.statusCode === 'number' ? e.statusCode : 500;
+    if (status === 429) return reply.code(429).send({ code: 'rate_limited' });
+    if (status === 413) return reply.code(413).send({ code: 'too_large' });
+    if (status >= 400 && status < 500) return reply.code(400).send({ code: 'invalid_input' });
+    const mapped = mapDbError(err);
+    if (mapped) return reply.code(mapped.status).send({ code: mapped.code });
+    // Log only the kind of error and the request id; the message may carry SQL or user input.
+    req.log.error({ errCode: typeof e.code === 'string' ? e.code : 'unknown' }, 'internal_error');
+    return reply.code(500).send({ code: 'internal', requestId: req.id });
+  });
+
+  // Rate limits apply only to routes that ask for them (per IP: login, operations, files, health).
+  // [Docs: @fastify/rate-limit README]
+  void app.register(rateLimit, { global: false });
+  const perIp = (max: number) => ({ rateLimit: { max, timeWindow: 60_000 } });
+
+  // In a scope registered after the plugin, so its route hook is attached to these routes.
+  void app.register(async (scope) => {
+    scope.get('/healthz', { config: perIp(config.healthIpMax) }, async () => {
+      const rows = await inTransaction(deps.db, async (conn) => {
+        await conn.query('SET LOCAL ROLE app_auth');
+        return conn.query<{ migration: string | null }>('SELECT auth.last_migration() AS migration');
+      });
+      return { ok: true, migrations: rows[0]?.migration ?? null };
+    });
+
+    scope.post<{ Params: { name: string } }>('/v1/op/:name', { config: perIp(config.opIpMax) }, async (req, reply) => {
+      // The name is only a key into a Map: never SQL, never a property lookup on a plain object.
+      const entry = registry.get(req.params.name);
+      if (!entry) return reply.code(404).send({ code: 'unknown_op' });
+      const token = bearerToken(req.headers.authorization);
+      if (!token) return reply.code(401).send({ code: 'no_session' });
+      const input = entry.op.input.safeParse(req.body ?? {});
+      if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
+      const data = await runOp({ pool: deps.db, sessions, now }, entry, token, input.data);
+      return { data };
+    });
+  });
+
+  // After the rate-limit plugin has loaded (createRateLimit is its decorator).
+  void app.register(async (scope) => {
+    registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now });
+  });
+
+  // Own scope: its raw-bytes body parser applies to the file routes only.
+  void app.register(async (scope) => {
+    registerFileRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      files,
+      uploadIpMax: config.filesIpMax,
+      readIpMax: config.opIpMax,
+    });
+  });
+
+  return app;
+}

@@ -1,0 +1,27 @@
+// Small converters from database row values to the contract's JSON shapes. No business rule here:
+// only types (uuid / numeric / timestamp as text, booleans, nulls).
+
+export const str = (v: unknown): string => String(v);
+export const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+export const bool = (v: unknown): boolean => v === true;
+export const int = (v: unknown): number => Number(v);
+/** Timestamps: `pg` gives Date objects, PGlite may give strings. */
+export const iso = (v: unknown): string => new Date(v as string).toISOString();
+export const isoOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : iso(v));
+export const strArray = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+
+/** The single `id` column of a write that returns one uuid. */
+export const idOf = (rows: Record<string, unknown>[]): { id: string } => ({ id: String(rows[0]?.id) });
+export const ok = (): { ok: true } => ({ ok: true as const });
+
+/** camelCase keys of a save op -> the snake_case keys the database function expects (absent stays absent). */
+export function snakeKeys(o: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (v === undefined) continue;
+    out[k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)] = v;
+  }
+  return out;
+}
+
+export const jsonOf = (o: Record<string, unknown>): string => JSON.stringify(snakeKeys(o));

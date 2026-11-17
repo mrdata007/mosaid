@@ -165,26 +165,24 @@ describe('tenancy isolation', () => {
     await expect(t.asUser(ctx(A, 'owner'), (q) => q('DELETE FROM memberships'))).rejects.toThrow(/permission denied/);
   });
 
-  it('enrolled devices: only the owner enrolls; the device user must be a member of the same company', async () => {
+  // 0041: no direct writes at all (devices.manage removed); phones come only from an enrolment
+  // (auth.redeem_enrolment) and are revoked only by app.revoke_device.
+  it('enrolled devices: nobody writes the table directly, not even the owner', async () => {
+    for (const role of ['office', 'owner', 'admin'] as const) {
+      await expect(
+        t.asUser(ctx(A, role), (q) => q(`INSERT INTO enrolled_devices (company_id, label) VALUES ($1, 'Tel 2')`, [A.companyId])),
+        role,
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        t.asUser(ctx(A, role), (q) => q(`UPDATE enrolled_devices SET revoked_at = now()`)),
+        role,
+      ).rejects.toThrow(/permission denied/);
+    }
+    // The device user must still be a member of the same company (foreign key, any writer).
     await expect(
-      t.asUser(ctx(A, 'office'), (q) =>
-        q(`INSERT INTO enrolled_devices (company_id, label) VALUES ($1, 'Tel 2')`, [A.companyId]),
-      ),
-    ).rejects.toThrow(/row-level security/);
-
-    // A user of B cannot be attached to a device of A.
-    await expect(
-      t.asUser(ctx(A, 'owner'), (q) =>
-        q(`INSERT INTO enrolled_devices (company_id, label, user_id) VALUES ($1, 'Tel 3', $2)`, [A.companyId, B.userIds.worker]),
+      t.asAdmin((q) =>
+        q(`INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by) VALUES ($1, 'Tel 3', $2, $3)`, [A.companyId, B.userIds.worker, A.userIds.owner]),
       ),
     ).rejects.toThrow(/foreign key/);
-
-    const ok = await t.asUser(ctx(A, 'owner'), (q) =>
-      q<{ enrolled_by: string }>(
-        `INSERT INTO enrolled_devices (company_id, label, user_id) VALUES ($1, 'Tel atelier', $2) RETURNING enrolled_by::text`,
-        [A.companyId, A.userIds.worker],
-      ),
-    );
-    expect(ok[0]?.enrolled_by).toBe(A.userIds.owner);
   });
 });
