@@ -6,6 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "photo-test": "tsx src/photo/run.ts",
     "voice-kit": "tsx src/voice/run.ts"
   },
   "devDependencies": {
