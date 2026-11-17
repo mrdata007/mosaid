@@ -28,7 +28,8 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'wages.edit', requires: ['wages.view'], shopSafe: false },
   { code: 'production.draft', requires: [], shopSafe: true },
   { code: 'production.manage', requires: [], shopSafe: false },
-  { code: 'production.confirm', requires: [], shopSafe: false },
+  // Confirming a usage line posts stock (migration 0017).
+  { code: 'production.confirm', requires: ['stock.post'], shopSafe: false },
   { code: 'sale_prices.view', requires: [], shopSafe: false },
   { code: 'projects.manage', requires: ['sale_prices.view'], shopSafe: false },
   { code: 'projects.assign_run', requires: [], shopSafe: false },
