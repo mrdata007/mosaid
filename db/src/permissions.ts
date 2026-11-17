@@ -42,6 +42,10 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'stock.correct', requires: ['stock.post', 'stock_value.view'], shopSafe: false },
   // Plan 3 (0023): close, cancel and reopen projects.
   { code: 'projects.close', requires: ['projects.manage'], shopSafe: false },
+  // Plan 3 (0024): customers / suppliers, the Checker's text checks.
+  { code: 'partners.view', requires: [], shopSafe: false },
+  { code: 'partners.edit', requires: ['partners.view'], shopSafe: false },
+  { code: 'text.check', requires: ['partners.view'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -70,9 +74,9 @@ const OFFICE = [
  */
 export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   owner: PERMISSION_CODES,
-  admin: [...OFFICE, 'purchase_prices.view'],
-  office: OFFICE,
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view'],
+  admin: [...OFFICE, 'purchase_prices.view', 'partners.view', 'partners.edit'],
+  office: [...OFFICE, 'partners.view', 'partners.edit'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check'],
   worker: ['production.draft'],
   warehouse: ['production.draft', 'stock.view_movements'],
   rep: ['production.draft'],

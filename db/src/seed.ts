@@ -141,3 +141,56 @@ export async function seedChair(t: TestDb, companyId: string, catalog: SeededCat
     return chair;
   });
 }
+
+export interface SeededPartners {
+  customer: string;
+  supplier: string;
+}
+
+/**
+ * Plan 3 (0024): one customer and one supplier, both with their legal details approved by the
+ * company's checker; company legal details approved; one VAT rate of 2000 bp. The ICE numbers and
+ * the 2000 bp rate are TEST VALUES ONLY (nothing Moroccan is seeded in a migration [Verify]).
+ * Written as admin (direct inserts), so no check is "requested" by a function; the rows say the
+ * owner asked and the checker approved.
+ */
+export async function seedPartners(t: TestDb, co: SeededCompany): Promise<SeededPartners> {
+  return t.asAdmin(async (q) => {
+    const one = async (sql: string, params: unknown[]): Promise<string> => {
+      const rows = await q<{ id: string }>(sql, params);
+      const id = rows[0]?.id;
+      if (!id) throw new Error('seed_partners_failed');
+      return id;
+    };
+    const { companyId } = co;
+    const owner = co.userIds.owner;
+    const checker = co.userIds.checker;
+    const approve = (type: string, id: string, snapshot: object) =>
+      q(
+        `INSERT INTO text_checks (company_id, subject_type, subject_id, subject_rev, snapshot, status, requested_by, decided_by, decided_at)
+         VALUES ($1, $2, $3, 1, $4::jsonb, 'approved', $5, $6, now())`,
+        [companyId, type, id, JSON.stringify(snapshot), owner, checker],
+      );
+
+    await q(
+      `INSERT INTO company_legal_details (company_id, legal_name, ice, city, legal_rev, updated_by)
+       VALUES ($1, $2, '000000000000001', 'Casablanca', 1, $3)`,
+      [companyId, `${companyId.slice(0, 8)} SARL`, owner],
+    );
+    await approve('company_legal', companyId, { legal_name: 'seed' });
+
+    const partner = (table: 'customers' | 'suppliers', name: string, ice: string) =>
+      one(
+        `INSERT INTO ${table} (company_id, name, photo_path, legal_name, ice, city, legal_rev, created_by)
+         VALUES ($1, $2, 'test/partner.jpg', $3, $4, 'Casablanca', 1, $5) RETURNING id::text AS id`,
+        [companyId, name, `${name} SARL`, ice, owner],
+      );
+    const customer = await partner('customers', 'Client 1', '000000000000002');
+    await approve('customer', customer, { legal_name: 'Client 1 SARL' });
+    const supplier = await partner('suppliers', 'Fournisseur 1', '000000000000003');
+    await approve('supplier', supplier, { legal_name: 'Fournisseur 1 SARL' });
+
+    await q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 2000, 'test')`, [companyId]);
+    return { customer, supplier };
+  });
+}

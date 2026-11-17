@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
 import { PERMISSION_CODES, TEMPLATE_ROLES } from '../src/permissions.js';
-import { ROLES, seedCatalog, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
+import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Q = Db['query'];
@@ -117,6 +117,14 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q, f) => q(`SELECT app.cancel_project($1, 'probe')`, [f.project]),
   },
+  { code: 'partners.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM customers') },
+  {
+    code: 'partners.edit',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.create_customer('Probe', 'test/probe.jpg')`),
+  },
+  { code: 'text.check', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.waiting_checks()') },
 ];
 
 let t: TestDb;
@@ -135,6 +143,7 @@ beforeAll(async () => {
   const cat = await seedCatalog(t, A.companyId);
   const prod = await seedProduction(t, A.companyId);
   await seedProduction(t, B.companyId);
+  await seedPartners(t, A);
   const owner = ctx(A, 'owner');
   const worker = ctx(A, 'worker');
   await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]));
