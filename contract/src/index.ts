@@ -18,6 +18,7 @@ export * from './ops/people.js';
 export * from './ops/catalog.js';
 export * from './ops/stock.js';
 export * from './ops/production.js';
+export * from './ops/files.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
 export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS];

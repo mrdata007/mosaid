@@ -109,6 +109,7 @@ docker stop erp-pg     # --rm removes the container
 | `0037_admin_without_costs` | admin template without stock value or profit (no costs.view / costs.edit / stock_value.view / audit.view / stock.correct); untouched 0036 admin roles trimmed, CEO-edited ones kept |
 | `0038_auth` | Plan 4 Task 3: login — schema `auth` (credentials, phone secrets, one-time enrolment codes, sessions, append-only `auth.events`), role `app_auth`, lockout after 5 wrong PINs counted before the comparison, owner functions `create_enrolment` / `revoke_device` / `list_devices` |
 | `0039_people_and_setup` | Plan 4 Task 4 + delegated account admin: permission `users.manage` (admin template), people functions (`create_member`, `create_shop_account`, `set_member_active`, `reset_pin`, `unlock_member`, `list_members`, `list_assignable_roles`; `set_member_role` / `create_enrolment` / `revoke_device` / `list_devices` restated), setup writes as functions (`save_unit`, `save_item`, `save_location`, `save_product`, `save_product_steps`, `save_employee`), guarded reads (`list_employees`, `usages_to_confirm`, `open_runs`) |
+| `0040_files` | Plan 4 Task 5: `files` (photo / document records; bytes on disk behind the API), written only by `app.register_file` (idempotent on the id), read under RLS: catalog and material for every member, documents only with purchases.view / sales.view / expenses.view |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
@@ -315,7 +316,7 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
 `app.post_stock_movement` and `app.transfer_stock` answer `invalid_movement` (never a raw foreign-key error) for an item, location, batch or project of another company, and for a batch of another item.
 
-## Plan 4: login, people, set-up (0038–0039)
+## Plan 4: login, people, set-up, files (0038–0040)
 
 **Login (0038).** Schema `auth`, owned by `app_owner`, readable by nobody: `credentials` (phone number, PIN hash + salt made by the API with scrypt and a pepper the database never sees, failed count, lock), `device_secrets` (SHA-256 of each phone's secret), `enrolments` (SHA-256 of one-time codes, 10 minutes), `sessions` (SHA-256 of tokens, 12 h), `events` (append-only: ids, kinds and times, never a hash). Role `app_auth` may only execute the `auth.*` login functions; `app_user` cannot see the schema. The attempt is counted **before** the API compares the PIN; 5 wrong -> locked; a locked person's sessions stop.
 
@@ -336,6 +337,8 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
 **Reads (0039).** `list_employees` (`employees.view`) and `usages_to_confirm` (`production.confirm`) raise `forbidden_role`, so a shop phone is refused rather than given an empty list. `open_runs` (any member): open runs with the product's active steps in order and who is on each step now.
 
+**Files (0040).** `files(id, company_id, kind, mime, bytes, sha256, created_by, created_at)`. The phone makes the id before upload; `app.register_file(id, kind, mime, bytes, sha256)` (any member) returns the id, and the very same call again returns it again (offline retry); the same id with other bytes, another kind or from another company -> `invalid_event`. Kinds: `catalog` and `material` are seen by every member of the company; `document` (prices on it) only with `purchases.view`, `sales.view` or `expenses.view` — so a shop phone that sent a delivery-note photo cannot read it back. PDF only as a document. The API reads the row as the caller before serving the bytes (`GET /v1/files/:id`: not visible = 404). The type is read from the bytes by the API (JPEG / PNG / WebP / PDF), at most 5 MB. A photo column holds `file:<id>`.
+
 **Error codes added in 0039:**
 
 | Code | When |
@@ -344,7 +347,7 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 | `code_taken` | `save_unit` / `save_item` with a code already used in the company |
 | `forbidden_role` | also: a `users.manage` holder outside his limits (owner, owner role, a role or person holding a code he lacks), or `reset_pin` on a member of another company |
 
-API-only codes (in `contract/src/errors.ts`, not raised by the database): `invalid_code`, `invalid_login`, `weak_pin`, `pin_not_allowed` (0038), `new_pin_required` (login after a PIN reset, 0039).
+API-only codes (in `contract/src/errors.ts`, not raised by the database): `invalid_code`, `invalid_login`, `weak_pin`, `pin_not_allowed` (0038), `new_pin_required` (login after a PIN reset, 0039), `invalid_file` (upload whose bytes are not an allowed type, or a PDF outside `document`, 0040), `too_large` (over 5 MB, HTTP 413).
 
 ## Views guard
 

@@ -18,6 +18,8 @@ export const API_ONLY_CODES = [
   'pin_not_allowed',
   // 0039: the PIN was reset; this phone must choose a new one (POST /v1/auth/pin)
   'new_pin_required',
+  // files (Task 5): not an allowed type, or not what it claims to be
+  'invalid_file',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

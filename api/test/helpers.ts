@@ -17,6 +17,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     pinPepper: 'test-pepper-not-secret-0123456789abcdef',
     authIpMax: 10_000,
     authDeviceMax: 10_000,
+    filesDir: './data/test-files-unused',
     ...over,
   };
 }

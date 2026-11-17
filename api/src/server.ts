@@ -8,6 +8,8 @@ import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions } from './auth/session.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
+import { registerFileRoutes } from './files/routes.js';
+import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, type SessionResolver } from './executor.js';
 import { bearerToken } from './http.js';
@@ -27,6 +29,8 @@ export interface ServerDeps {
   now?: () => Date;
   /** Where log lines go (tests capture them). Default: stdout. */
   logStream?: Writable;
+  /** Where file bytes live. Default: a disk store at config.filesDir. */
+  files?: FileStore;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -35,6 +39,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
+  const files = deps.files ?? diskStore(config.filesDir);
 
   const app = Fastify({
     logger: {
@@ -89,6 +94,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // After the rate-limit plugin has loaded (createRateLimit is its decorator).
   void app.register(async (scope) => {
     registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now });
+  });
+
+  // Own scope: its raw-bytes body parser applies to the file routes only.
+  void app.register(async (scope) => {
+    registerFileRoutes(scope, { pool: deps.db, sessions, now, files });
   });
 
   return app;

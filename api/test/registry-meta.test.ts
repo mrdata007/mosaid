@@ -23,6 +23,7 @@ const READ_OPS = new Set([
   'products.list',
   'runs.open',
   'usages.to_confirm',
+  'files.get',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 
