@@ -1,0 +1,40 @@
+# db — data core
+
+Plain PostgreSQL migrations (`migrations/NNNN_name.sql`) applied in order by `src/migrate.ts`, tested on an in-process Postgres (PGlite). No Docker needed for normal tests.
+
+## Run
+
+```bash
+cd db
+npm install
+npx vitest run        # all tests
+npx tsc --noEmit      # typecheck
+```
+
+## Pieces
+
+- `src/db.ts` — `Db` interface (`exec`, `query`, `close`); `openPglite()` (fresh in-memory DB) and `openPg(url)` (real Postgres, one connection).
+- `src/migrate.ts` — `migrate(db, dir)`: each file is one transaction together with its `schema_migrations` row. Checksum is sha256 of the LF-normalised text, so CRLF checkouts are not "changed". An edited applied file stops everything with `migration_changed`.
+- `src/testing.ts` — `createTestDb()` gives a migrated DB plus `asAdmin(fn)` and `asUser({ userId, companyId, deviceId? }, fn)`. `asUser` runs one transaction: `SET LOCAL ROLE app_user` and `set_config('app.user_id' | 'app.company_id' | 'app.device_id', …, true)`, then `fn`. Nothing leaks after the transaction.
+
+## PGlite go / no-go (Task 1, 2026-11-17)
+
+`test/pglite-capabilities.test.ts` checks PGlite itself. Result: **GO**, all 8 pass.
+
+- `@electric-sql/pglite` 0.5.16, **`server_version` = 18.6**.
+- Roles, `SET LOCAL ROLE`, RLS policies driven by `current_setting(…, true)`, no leak after the transaction, plpgsql `raise exception`, `SECURITY DEFINER`, `gen_random_uuid()`, `percentile_cont`, `UNIQUE NULLS NOT DISTINCT`: all work.
+
+**Watch out:** PGlite embeds Postgres 18, but our target is Postgres 16. PGlite will happily accept features added in 17 or 18, so a migration can pass here and fail on the real server. Keep migrations to PG 16 features and run the Docker check below before the pilot.
+
+PGlite has one connection, so true concurrency (Task 3 numbering race) cannot be tested on it.
+
+## Fallback / concurrency run: Docker `postgres:16`
+
+Needs Docker Desktop (Ali installs it) and the `pg` driver (`npm i -D pg` inside `db/`, ask first).
+
+```bash
+docker run --rm -d --name erp-pg -e POSTGRES_PASSWORD=dev -p 54329:5432 postgres:16
+TEST_DATABASE_URL=postgres://postgres:dev@localhost:54329/postgres npx vitest run
+```
+
+With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. It migrates the database it is given, so point it at a fresh, throw-away database. Roles are cluster-wide; `0001` creates them only if missing.
