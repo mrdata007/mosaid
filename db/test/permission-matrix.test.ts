@@ -339,7 +339,9 @@ describe('permission matrix', () => {
       expect(closure).toContain(code);
       expect([code, await outcomes(user)]).toEqual([code, expected(closure)]);
     }
-  });
+    // 44 codes x 44 probes, each in its own transaction: ~16 s alone on Postgres 16, over the 30 s
+    // default when the whole suite runs in parallel there.
+  }, 120_000);
 });
 
 describe('wage rate written only through app.set_employee_hourly_cost (wages.edit)', () => {

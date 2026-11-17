@@ -11,11 +11,13 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after `0040_files`, migrations up to `0040`, branch `feature/plan-4-apps`):
+Last full run (2026-11-17, after `0041_auth_hardening`, migrations up to `0041`, branch `feature/plan-4-apps`):
 
-- **PGlite** (Postgres 18.6, no env var): 43 files passed, 3 skipped; 612 tests passed, 12 skipped.
-- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 46 files, 624 tests passed (2 of 3 full runs; the first run had one file-level setup failure in `sales-documents.test.ts` that did not repeat in two more full runs nor alone — cause not captured).
-- `tsc` clean.
+- **PGlite** (Postgres 18.6, no env var): 44 files passed, 3 skipped; 627 tests passed, 12 skipped.
+- **Postgres 16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 47 files, 639 tests passed (last 2 full runs). Before that: one full run had 7 file-level setup failures (cause not captured; those files pass alone and in later runs), and two runs had the custom-role loop of `permission-matrix.test.ts` (44 codes x 44 probes, ~16 s alone) go over the 30 s test timeout under parallel load, which then broke the next `beforeAll` of that file. That one test now has a 120 s timeout.
+- `tsc` clean (db, contract, api).
+
+After `0040`: PGlite 612 passed / 12 skipped; Postgres 16.16 624 passed.
 
 Previous: after `0037` (branch `feature/plan-3`): PGlite 565 passed / 12 skipped; Postgres 16.16 577 passed.
 
@@ -53,7 +55,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 
 ## Fallback / concurrency run: Docker `postgres:16`
 
-**Last Postgres 16 run: 2026-11-17 after `0040` — 46 files, 624 tests passed (migrations 0001–0040).**
+**Last Postgres 16 run: 2026-11-17 after `0041` — 47 files, 639 tests passed (migrations 0001–0041); api suite on the same server: 8 files, 84 tests passed.**
 
 How to run (Docker Desktop running; `pg` is a dev dependency):
 
@@ -112,6 +114,7 @@ docker stop erp-pg     # --rm removes the container
 | `0038_auth` | Plan 4 Task 3: login — schema `auth` (credentials, phone secrets, one-time enrolment codes, sessions, append-only `auth.events`), role `app_auth`, lockout after 5 wrong PINs counted before the comparison, owner functions `create_enrolment` / `revoke_device` / `list_devices` |
 | `0039_people_and_setup` | Plan 4 Task 4 + delegated account admin: permission `users.manage` (admin template), people functions (`create_member`, `create_shop_account`, `set_member_active`, `reset_pin`, `unlock_member`, `list_members`, `list_assignable_roles`; `set_member_role` / `create_enrolment` / `revoke_device` / `list_devices` restated), setup writes as functions (`save_unit`, `save_item`, `save_location`, `save_product`, `save_product_steps`, `save_employee`), guarded reads (`list_employees`, `usages_to_confirm`, `open_runs`) |
 | `0040_files` | Plan 4 Task 5: `files` (photo / document records; bytes on disk behind the API), written only by `app.register_file` (idempotent on the id), read under RLS: catalog and material for every member, documents only with purchases.view / sales.view / expenses.view |
+| `0041_auth_hardening` | Block A security review: "may choose a PIN" right expires after 24 h and closes on all the person's phones once a PIN is set; `reset_pin(user, device)` / `unlock_member(user, device)` open it on one phone chosen by the admin; `devices.manage` removed (code, templates, roles, direct grants and policies on `enrolled_devices`); `other_company` for `create_enrolment` / `reset_pin` / `unlock_member`; per-company upload cap (500 files or 1 GiB per 24 h, `quota_exceeded`); photo columns of the 0039 people / set-up functions take only `file:<uuid>` |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
@@ -223,7 +226,7 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
   | Template (name) | Codes (requires included) |
   |---|---|
-  | `admin` | every code of the catalogue except stock value and profit (0037): no costs.view / costs.edit / stock_value.view / audit.view / stock.correct (40 of 45, with `users.manage` from 0039); not owner: role editing, invoicing switch and number format stay the owner's |
+  | `admin` | every code of the catalogue except stock value and profit (0037): no costs.view / costs.edit / stock_value.view / audit.view / stock.correct (39 of 44: `users.manage` added in 0039, `devices.manage` removed in 0041); not owner: role editing, invoicing switch and number format stay the owner's |
   | `achats` (Achats) | purchases.draft / view / manage / post, purchase_prices.view, partners.view, supplier_payments.view / record, stock.post, stock.view_movements |
   | `ventes` (Ventes) | sales.view / manage / post (quotes, orders, delivery notes, invoices, credit notes), sale_prices.view, partners.view / edit, payments.view / record, stock.post, stock.view_movements; no costs.view |
   | `finance` (Finance) | cash.view / manage (incl. bank balance), payments.view / record (incl. allocations), supplier_payments.view / record, expenses.draft / view / confirm (confirm, reject, cancel), vat.view, costs.view; required: sales.view, purchases.view, sale_prices.view, purchase_prices.view, partners.view, wages.view, employees.view |
@@ -325,13 +328,13 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 **Delegated account admin (0039)** [DECISIONS 2026-11-17, "like Google Admin"; limits are Claude's call]:
 
 - New code `users.manage` (no `requires`, not shop-safe). In the **admin template** for new companies; the owner holds it implicitly. **Existing companies' admin roles are not changed** (no migration widens a right); the CEO ticks it.
-- A holder may: add people (`create_member`: user + membership + phone, no PIN yet; `create_shop_account`), deactivate / reactivate them in this company (`set_member_active`, ends their sessions), reset a PIN (`reset_pin`: PIN cleared, sessions end, the person's phones of this company may choose a new PIN — login answers `new_pin_required`), unlock (`unlock_member`, PIN kept), make phone codes and revoke phones (`create_enrolment`, `revoke_device`, `list_devices`), give an existing role (`set_member_role`), and read `list_members` / `list_assignable_roles`.
+- A holder may: add people (`create_member`: user + membership + phone, no PIN yet; `create_shop_account`), deactivate / reactivate them in this company (`set_member_active`, ends their sessions), reset a PIN (`reset_pin`: PIN cleared, sessions end, one phone may choose a new PIN — login answers `new_pin_required`; since 0041 the admin names that phone), unlock (`unlock_member`: the old PIN is forgotten too, like a reset; since 0041 on a named phone), make phone codes and revoke phones (`create_enrolment`, `revoke_device`, `list_devices`), give an existing role (`set_member_role`), and read `list_members` / `list_assignable_roles`.
 - Limits, in the database, for a holder who is not an owner (`forbidden_role`):
   1. never acts on a person on the owner role, never gives the owner role;
   2. never gives a role holding a code he does not hold himself;
   3. never acts on a person whose role holds a code he does not hold (a phone code or a PIN reset for a stronger account would be a take-over of that account);
   4. role editing (`create_role`, `rename_role`, `set_role_permissions`, `set_role_active`, `list_roles`) stays owner-only.
-- `reset_pin` is refused (`forbidden_role`) for a person who is also a member of another company (one PIN serves every company), for the owner too; `invalid_event` for a shop account.
+- `reset_pin` is refused for a person who is also a member of another company (one PIN serves every company), for the owner too — `forbidden_role` in 0039, `other_company` since 0041 (also for `unlock_member` and `create_enrolment`); `invalid_event` for a shop account.
 - Every action is written to `auth.events` with `by_user_id` (and `role_id` for `member_created`, `shop_account_created`, `role_assigned`). New kinds: `member_created`, `shop_account_created`, `member_deactivated`, `member_reactivated`, `pin_reset`, `role_assigned`; `unlocked` now also has a `by_user_id`. `memberships` and `enrolled_devices` stay in the audit log as before.
 - Direct table writes to `memberships` stay owner-only by policy (the API never uses them).
 
@@ -347,9 +350,26 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 |---|---|
 | `phone_taken` | `create_member` with a phone number another person already has (any company) |
 | `code_taken` | `save_unit` / `save_item` with a code already used in the company |
-| `forbidden_role` | also: a `users.manage` holder outside his limits (owner, owner role, a role or person holding a code he lacks), or `reset_pin` on a member of another company |
+| `forbidden_role` | also: a `users.manage` holder outside his limits (owner, owner role, a role or person holding a code he lacks); `reset_pin` on a member of another company until 0041 (now `other_company`) |
 
 API-only codes (in `contract/src/errors.ts`, not raised by the database): `invalid_code`, `invalid_login`, `weak_pin`, `pin_not_allowed` (0038), `new_pin_required` (login after a PIN reset, 0039), `invalid_file` (upload whose bytes are not an allowed type, or a PDF outside `document`, 0040), `too_large` (over 5 MB, HTTP 413).
+
+**Security review fixes (0041)** [DECISIONS 2026-11-17 "Security review answers (Block A)"]:
+
+- **PIN right expires.** `auth.device_secrets.may_set_pin_until`: 24 h after the enrolment or the reset. `auth.pin_context` / `auth.set_pin` accept a phone only while the right is open and not expired. `set_pin` locks the credential, re-reads the right, then closes it on **every** phone of the person (a second phone's stale right cannot replace the PIN; two phones racing: the first wins).
+- **Reset / unlock on one chosen phone.** `app.reset_pin(user_id, device_id)` (returns nothing) and `app.unlock_member(user_id, device_id)`: the admin picks the phone the person holds in front of him; it must be an active, non-shop phone of that person in this company (`not_found`). Every other phone of the person loses the right — so after an unlock, the phone that caused the lock (e.g. a thief's) cannot set the PIN. Lost phone: `revoke_device` + a new code. The one-argument forms are dropped. A locked-out sole owner is unlocked by Mosaid support (`npm run reset-owner`, after a call and an ID check).
+- **`devices.manage` removed** (catalogue now 44 codes). `app_user` has no INSERT / UPDATE / DELETE on `enrolled_devices` (table and column grants revoked, insert / update policies dropped): a phone row is made only by `auth.redeem_enrolment` and revoked only by `app.revoke_device` (owner or `users.manage`).
+- **`other_company`**: `create_enrolment`, `reset_pin`, `unlock_member` on a person who is also a member of another company (a phone code or a PIN reset from one company would take over a login that serves another).
+- **Upload cap**: `app.register_file` refuses a NEW file (`quota_exceeded`) when the company already has 500 files, or the new file would pass 1 GiB, over the last 24 hours (serialised per company with an advisory lock). A retry of a file already registered is always answered.
+- **Photo references**: `create_member`, `save_item`, `save_location`, `save_product`, `save_product_steps`, `save_employee` take only `file:<uuid>` (stored lower-case; `invalid_event` otherwise; a location photo may stay empty). Existing rows are not touched. Older write paths (projects, partners, usage lines, direct table writes) are checked only by the API contract (`PhotoPath`), not in the database.
+- API side (no database change): QR-only enrolment (the 8-digit form is refused by the schema), `/v1/auth/enrol` limited per IP plus a global window (20 wrong codes in 10 minutes -> every redeem 429), a shop session runs only ops flagged `shop` (403 `forbidden_role` from the API), uploads check the session before the body is read, per-IP limits on `/v1/op`, `/v1/files`, `/healthz`.
+
+**Error codes added in 0041:**
+
+| Code | When |
+|---|---|
+| `other_company` | `create_enrolment` / `reset_pin` / `unlock_member` on a person who is also a member of another company (HTTP 403) |
+| `quota_exceeded` | `register_file`: the company's 24-hour upload cap is reached (HTTP 409) |
 
 ## Views guard
 
