@@ -22,12 +22,48 @@ export const AUDITED_TABLES = [
   'project_budget_lines',
   'company_roles',
   'role_permissions',
+  // Plan 3 (0024)
+  'company_legal_details',
+  'vat_rates',
+  'customers',
+  'suppliers',
+  'text_checks',
+  // Plan 3 (0025)
+  'purchase_orders',
+  'purchase_order_lines',
+  'receipts',
+  'receipt_lines',
+  // Plan 3 (0026)
+  'supplier_invoices',
+  'supplier_invoice_lines',
+  // Plan 3 (0028)
+  'quotes',
+  'quote_lines',
+  'sales_orders',
+  'sales_order_lines',
+  'delivery_notes',
+  'delivery_note_lines',
+  // Plan 3 (0029)
+  'invoices',
+  'invoice_lines',
+  'document_date_guards',
+  // Plan 3 (0032)
+  'cash_registers',
+  'cash_movements',
+  'bank_balance_entries',
+  // Plan 3 (0033)
+  'payments',
+  'payment_allocations',
+  // Plan 3 (0034)
+  'expense_categories',
+  'expenses',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
 const NOT_AUDITED: Record<string, string> = {
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
+  run_step_totals: 'written once at close; the close is an audited production_runs row',
 };
 
 let t: TestDb;

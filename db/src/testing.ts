@@ -1,6 +1,7 @@
 // Test harness: a migrated database plus helpers to run work as the admin or as a signed-in user.
 // asUser mirrors what the server will do per request: one transaction, SET LOCAL ROLE app_user,
 // then the session context through set_config(..., true) so nothing outlives the transaction.
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openPg, openPglite, type Db } from './db.js';
 import { migrate } from './migrate.js';
@@ -15,6 +16,8 @@ export interface UserCtx {
 
 export interface TestDb {
   db: Db;
+  /** Real Postgres only: the URL of this test's own database (open extra connections with it). */
+  url?: string;
   asAdmin<T>(fn: (q: Db['query']) => Promise<T>): Promise<T>;
   asUser<T>(ctx: UserCtx, fn: (q: Db['query']) => Promise<T>): Promise<T>;
 }
@@ -34,14 +37,75 @@ async function inTransaction<T>(db: Db, setup: string[], params: unknown[][], fn
   }
 }
 
-/** Fresh migrated database. PGlite in memory, or real Postgres when TEST_DATABASE_URL is set. */
+/**
+ * Real Postgres: a brand-new database `erp_test_<random>` on the server behind `adminUrl`, migrated,
+ * and dropped again by `close()`. Each call gets its own database, so test files can run in parallel.
+ * Roles are cluster-wide: they are created once here under an advisory lock, so parallel migrations
+ * of 0001 never race on CREATE ROLE (0001 then finds them and skips).
+ */
+async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
+  const name = `erp_test_${randomBytes(6).toString('hex')}`;
+  const admin = await openPg(adminUrl);
+  try {
+    await admin.query('SELECT pg_advisory_lock(hashtext($1))', ['erp_test_roles']);
+    try {
+      await admin.exec(`
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_owner') THEN
+            CREATE ROLE app_owner NOLOGIN NOBYPASSRLS;
+          END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
+            CREATE ROLE app_user NOLOGIN NOBYPASSRLS;
+          END IF;
+        END $$;
+      `);
+    } finally {
+      await admin.query('SELECT pg_advisory_unlock(hashtext($1))', ['erp_test_roles']);
+    }
+    await admin.exec(`CREATE DATABASE ${name}`);
+  } finally {
+    await admin.close();
+  }
+
+  const u = new URL(adminUrl);
+  u.pathname = `/${name}`;
+  const url = u.toString();
+  const inner = await openPg(url);
+  const db: Db = {
+    exec: (sql) => inner.exec(sql),
+    query: (sql, params) => inner.query(sql, params),
+    async close() {
+      await inner.close();
+      const a = await openPg(adminUrl);
+      try {
+        await a.exec(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      } finally {
+        await a.close();
+      }
+    },
+  };
+  return { db, url };
+}
+
+/**
+ * Fresh migrated database. PGlite in memory by default; with TEST_DATABASE_URL (an admin URL to a
+ * real Postgres) a new throw-away database on that server, dropped on close.
+ */
 export async function createTestDb(): Promise<TestDb> {
-  const url = process.env.TEST_DATABASE_URL;
-  const db = url ? await openPg(url) : await openPglite();
-  await migrate(db, MIGRATIONS_DIR);
+  const adminUrl = process.env.TEST_DATABASE_URL;
+  const fresh = adminUrl ? await openFreshPg(adminUrl) : undefined;
+  const db = fresh ? fresh.db : await openPglite();
+  try {
+    await migrate(db, MIGRATIONS_DIR);
+  } catch (err) {
+    await db.close();
+    throw err;
+  }
 
   return {
     db,
+    ...(fresh ? { url: fresh.url } : {}),
     asAdmin(fn) {
       return inTransaction(db, [], [], fn);
     },

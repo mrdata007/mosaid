@@ -85,7 +85,7 @@ describe('document_counters as app_user', () => {
       );
       expect(rows).toEqual([{ company_id: A.companyId }]);
     }
-    for (const role of ['worker', 'warehouse', 'rep', 'driver'] as const) {
+    for (const role of ['worker', 'magasin', 'rep', 'driver'] as const) {
       const rows = await t.asUser({ userId: A.userIds[role], companyId: A.companyId }, (q) =>
         q<{ n: number }>('SELECT count(*)::int AS n FROM document_counters'),
       );

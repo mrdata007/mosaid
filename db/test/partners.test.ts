@@ -1,0 +1,292 @@
+// Plan 3 Task 6: customers, suppliers, company legal details, VAT rates and the Checker gate (D6).
+// A change to a partner's legal fields (legal_name, ice, tax_id, address, city, is_company) or to
+// any company legal column bumps its revision and opens a `waiting` text check; approval is per
+// revision. The ICE shape (15 digits) lives only in app.is_valid_ice [Verify]. No VAT rate is
+// seeded; 2000 bp is a TEST value only.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+let t: TestDb;
+let A: SeededCompany;
+let B: SeededCompany;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+  B = await seedCompany(t, 'Atelier B');
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+const as = (co: SeededCompany, role: Role): UserCtx => ({ userId: co.userIds[role], companyId: co.companyId });
+
+async function one<T>(c: UserCtx, sql: string, params: unknown[] = []): Promise<T> {
+  const rows = await t.asUser(c, (q) => q<T>(sql, params));
+  return rows[0]!;
+}
+
+const createCustomer = async (c: UserCtx, name: string, photo: string, legal: object = {}): Promise<string> =>
+  (await one<{ id: string }>(c, 'SELECT app.create_customer($1, $2, $3::jsonb)::text AS id', [name, photo, JSON.stringify(legal)])).id;
+
+const updateCustomer = (c: UserCtx, id: string, fields: object): Promise<unknown> =>
+  t.asUser(c, (q) => q('SELECT app.update_customer($1, $2::jsonb)', [id, JSON.stringify(fields)]));
+
+const status = async (c: UserCtx, type: string, id: string): Promise<string> =>
+  (await one<{ s: string }>(c, 'SELECT app.text_check_status($1, $2) AS s', [type, id])).s;
+
+interface CheckRow {
+  id: string;
+  rev: number;
+  status: string;
+  snapshot: Record<string, unknown>;
+  requested_by: string;
+  decided_by: string | null;
+}
+async function checks(type: string, id: string): Promise<CheckRow[]> {
+  return t.asAdmin((q) =>
+    q<CheckRow>(
+      `SELECT id::text, subject_rev AS rev, status::text, snapshot, requested_by::text, decided_by::text
+         FROM text_checks WHERE subject_type = $1 AND subject_id = $2 ORDER BY subject_rev`,
+      [type, id],
+    ),
+  );
+}
+
+async function rev(table: string, id: string): Promise<number> {
+  const rows = await t.asAdmin((q) => q<{ r: number }>(`SELECT legal_rev AS r FROM ${table} WHERE id = $1`, [id]));
+  return rows[0]!.r;
+}
+
+const decide = (c: UserCtx, check: string, approve: boolean, note: string | null = null): Promise<unknown> =>
+  t.asUser(c, (q) => q('SELECT app.decide_text_check($1, $2, $3)', [check, approve, note]));
+
+describe('customers: create, ICE, duplicates', () => {
+  let cafe: string;
+
+  it("create_customer('Café Atlas', photo, legal) -> legal_rev 1, one waiting check with the legal keys", async () => {
+    cafe = await createCustomer(as(A, 'office'), 'Café Atlas', 'test/c1.jpg', { legal_name: 'Café Atlas SARL', ice: '001234567000089' });
+    expect(await rev('customers', cafe)).toBe(1);
+    const cs = await checks('customer', cafe);
+    expect(cs.length).toBe(1);
+    expect(cs[0]).toMatchObject({ rev: 1, status: 'waiting', requested_by: A.userIds.office, decided_by: null });
+    expect(Object.keys(cs[0]!.snapshot).sort()).toEqual(['address', 'city', 'ice', 'is_company', 'legal_name', 'tax_id']);
+    expect(cs[0]!.snapshot).toMatchObject({ legal_name: 'Café Atlas SARL', ice: '001234567000089', is_company: true });
+    expect(await status(as(A, 'office'), 'customer', cafe)).toBe('waiting');
+  });
+
+  it("ICE '12345' -> invalid_ice; blank photo -> invalid_event; same ICE in A -> duplicate_partner; in B -> fine", async () => {
+    await expect(createCustomer(as(A, 'office'), 'X', 'test/x.jpg', { ice: '12345' })).rejects.toThrow('invalid_ice');
+    await expect(createCustomer(as(A, 'office'), 'X', 'test/x.jpg', { ice: '00123456700008A' })).rejects.toThrow('invalid_ice');
+    await expect(createCustomer(as(A, 'office'), 'X', '  ')).rejects.toThrow('invalid_event');
+    await expect(createCustomer(as(A, 'office'), ' ', 'test/x.jpg')).rejects.toThrow('invalid_event');
+    await expect(createCustomer(as(A, 'office'), 'X', 'test/x.jpg', { ice: '001234567000089' })).rejects.toThrow('duplicate_partner');
+    await expect(updateCustomer(as(A, 'office'), await createCustomer(as(A, 'office'), 'Y', 'test/y.jpg'), { ice: '001234567000089' })).rejects.toThrow(
+      'duplicate_partner',
+    );
+    const inB = await createCustomer(as(B, 'office'), 'Café Atlas', 'test/c1.jpg', { ice: '001234567000089' });
+    expect(inB).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('unknown key or wrong type in the jsonb -> invalid_event', async () => {
+    await expect(createCustomer(as(A, 'office'), 'Z', 'test/z.jpg', { colour: 'red' })).rejects.toThrow('invalid_event');
+    await expect(createCustomer(as(A, 'office'), 'Z', 'test/z.jpg', { legal_name: 12 })).rejects.toThrow('invalid_event');
+    await expect(createCustomer(as(A, 'office'), 'Z', 'test/z.jpg', { is_company: 'yes' })).rejects.toThrow('invalid_event');
+    await expect(createCustomer(as(A, 'office'), 'Z', 'test/z.jpg', { payment_terms_days: 1.5 })).rejects.toThrow('invalid_event');
+    await expect(updateCustomer(as(A, 'office'), cafe, { name: null })).rejects.toThrow('invalid_event');
+  });
+
+  it('checker approves -> approved; phone change keeps rev 1 approved; legal_name change -> rev 2 waiting, rev 1 row kept', async () => {
+    const [c1] = await checks('customer', cafe);
+    await decide(as(A, 'checker'), c1!.id, true, 'ok');
+    expect(await status(as(A, 'office'), 'customer', cafe)).toBe('approved');
+
+    await updateCustomer(as(A, 'office'), cafe, { phone: '0522000000', payment_terms_days: 60, name: 'Café Atlas Maarif' });
+    expect(await rev('customers', cafe)).toBe(1);
+    expect(await status(as(A, 'office'), 'customer', cafe)).toBe('approved');
+
+    await updateCustomer(as(A, 'office'), cafe, { legal_name: 'Café Atlas SA' });
+    expect(await rev('customers', cafe)).toBe(2);
+    expect(await status(as(A, 'office'), 'customer', cafe)).toBe('waiting');
+    const cs = await checks('customer', cafe);
+    expect(cs.map((c) => [c.rev, c.status])).toEqual([
+      [1, 'approved'],
+      [2, 'waiting'],
+    ]);
+    expect(cs[0]!.decided_by).toBe(A.userIds.checker);
+    expect(cs[1]!.snapshot.legal_name).toBe('Café Atlas SA');
+  });
+
+  it('two legal edits before a decision -> first superseded, exactly one waiting; deciding a decided check -> already_decided', async () => {
+    await updateCustomer(as(A, 'office'), cafe, { city: 'Casablanca' });
+    const cs = await checks('customer', cafe);
+    expect(cs.map((c) => [c.rev, c.status])).toEqual([
+      [1, 'approved'],
+      [2, 'superseded'],
+      [3, 'waiting'],
+    ]);
+    await expect(decide(as(A, 'checker'), cs[1]!.id, true)).rejects.toThrow('already_decided');
+    await expect(decide(as(A, 'checker'), cs[0]!.id, false)).rejects.toThrow('already_decided');
+    await decide(as(A, 'checker'), cs[2]!.id, false, 'adresse incomplète');
+    expect(await status(as(A, 'office'), 'customer', cafe)).toBe('rejected');
+  });
+
+  it("office decide -> forbidden_role; worker sees 0 customers; B's checker on A's check -> not_found", async () => {
+    const [c1] = await checks('customer', cafe);
+    await expect(decide(as(A, 'office'), c1!.id, true)).rejects.toThrow('forbidden_role');
+    expect((await t.asUser(as(A, 'worker'), (q) => q('SELECT id FROM customers'))).length).toBe(0);
+    expect((await t.asUser(as(A, 'office'), (q) => q('SELECT id FROM customers'))).length).toBeGreaterThan(0);
+    expect((await t.asUser(as(A, 'office'), (q) => q('SELECT id FROM text_checks'))).length).toBe(0);
+    const fresh = await createCustomer(as(A, 'office'), 'Hôtel Sud', 'test/h.jpg');
+    const [w] = await checks('customer', fresh);
+    await expect(decide(as(B, 'checker'), w!.id, true)).rejects.toThrow('not_found');
+    await expect(updateCustomer(as(B, 'office'), fresh, { phone: '1' })).rejects.toThrow('not_found');
+    await expect(t.asUser(as(B, 'office'), (q) => q('SELECT app.text_check_status($1, $2)', ['customer', fresh]))).rejects.toThrow('not_found');
+    // B's customers are not A's.
+    const seen = await t.asUser(as(B, 'office'), (q) => q<{ id: string }>('SELECT id::text FROM customers'));
+    expect(seen.map((r) => r.id)).not.toContain(fresh);
+  });
+
+  it('waiting_checks lists only waiting checks of the company; worker cannot call it', async () => {
+    const waiting = await t.asUser(as(A, 'checker'), (q) =>
+      q<{ subject_type: string; subject_id: string }>('SELECT subject_type, subject_id::text FROM app.waiting_checks()'),
+    );
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const w of waiting) {
+      const cs = await checks(w.subject_type, w.subject_id);
+      expect(cs[cs.length - 1]!.status).toBe('waiting');
+    }
+    expect(waiting.map((w) => w.subject_id)).not.toContain(cafe); // rejected, not waiting
+    await expect(t.asUser(as(A, 'worker'), (q) => q('SELECT * FROM app.waiting_checks()'))).rejects.toThrow('forbidden_role');
+  });
+
+  it('no direct write on customers / suppliers / text_checks for app_user', async () => {
+    await expect(
+      t.asUser(as(A, 'owner'), (q) => q(`INSERT INTO customers (company_id, name, photo_path) VALUES ($1, 'x', 'x')`, [A.companyId])),
+    ).rejects.toThrow(/permission denied/);
+    await expect(t.asUser(as(A, 'owner'), (q) => q(`UPDATE customers SET legal_rev = 9`))).rejects.toThrow(/permission denied/);
+    await expect(t.asUser(as(A, 'owner'), (q) => q(`UPDATE text_checks SET status = 'approved'`))).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('suppliers', () => {
+  it('same rules: rev 1 + waiting check; ICE checks; legal edit bumps; worker sees none', async () => {
+    const s = (await one<{ id: string }>(as(A, 'admin'), `SELECT app.create_supplier('Bois du Nord', 'test/s.jpg', '{"ice":"002345678000012"}')::text AS id`)).id;
+    expect(await rev('suppliers', s)).toBe(1);
+    expect((await checks('supplier', s)).map((c) => c.status)).toEqual(['waiting']);
+    await expect(t.asUser(as(A, 'admin'), (q) => q(`SELECT app.create_supplier('X', 'x.jpg', '{"ice":"1"}')`))).rejects.toThrow('invalid_ice');
+    await expect(
+      t.asUser(as(A, 'admin'), (q) => q(`SELECT app.create_supplier('X', 'x.jpg', '{"ice":"002345678000012"}')`)),
+    ).rejects.toThrow('duplicate_partner');
+    // A customer and a supplier may share an ICE (the same firm both buys and sells).
+    await createCustomer(as(A, 'office'), 'Bois du Nord', 'test/s.jpg', { ice: '002345678000012' });
+    await t.asUser(as(A, 'admin'), (q) => q(`SELECT app.update_supplier($1, '{"tax_id":"IF-1"}')`, [s]));
+    expect(await rev('suppliers', s)).toBe(2);
+    expect(await status(as(A, 'admin'), 'supplier', s)).toBe('waiting');
+    expect((await t.asUser(as(A, 'worker'), (q) => q('SELECT id FROM suppliers'))).length).toBe(0);
+    await expect(t.asUser(as(A, 'checker'), (q) => q(`SELECT app.create_supplier('X', 'x.jpg')`))).rejects.toThrow('forbidden_role');
+  });
+});
+
+describe('company legal details', () => {
+  it('office -> forbidden_role; owner -> revision 1 then 2, each waiting; readable by every member', async () => {
+    await expect(
+      t.asUser(as(A, 'office'), (q) => q(`SELECT app.set_company_legal_details('{"legal_name":"Atelier A SARL"}')`)),
+    ).rejects.toThrow('forbidden_role');
+    const r1 = await one<{ r: number }>(
+      as(A, 'owner'),
+      `SELECT app.set_company_legal_details('{"legal_name":"Atelier A SARL","ice":"003456789000034","city":"Fès"}') AS r`,
+    );
+    expect(r1.r).toBe(1);
+    expect((await checks('company_legal', A.companyId)).map((c) => [c.rev, c.status])).toEqual([[1, 'waiting']]);
+    const r2 = await one<{ r: number }>(as(A, 'owner'), `SELECT app.set_company_legal_details('{"bank_name":"Banque X"}') AS r`);
+    expect(r2.r).toBe(2);
+    const cs = await checks('company_legal', A.companyId);
+    expect(cs.map((c) => [c.rev, c.status])).toEqual([
+      [1, 'superseded'],
+      [2, 'waiting'],
+    ]);
+    expect(cs[1]!.snapshot).toMatchObject({ legal_name: 'Atelier A SARL', ice: '003456789000034', city: 'Fès', bank_name: 'Banque X' });
+    expect(Object.keys(cs[1]!.snapshot).length).toBe(14);
+    // Same values again: no new revision.
+    const r3 = await one<{ r: number }>(as(A, 'owner'), `SELECT app.set_company_legal_details('{"bank_name":"Banque X"}') AS r`);
+    expect(r3.r).toBe(2);
+    expect(await status(as(A, 'checker'), 'company_legal', A.companyId)).toBe('waiting');
+    const seen = await t.asUser(as(A, 'worker'), (q) => q<{ legal_name: string }>('SELECT legal_name FROM company_legal_details'));
+    expect(seen).toEqual([{ legal_name: 'Atelier A SARL' }]);
+    expect((await t.asUser(as(B, 'owner'), (q) => q('SELECT 1 FROM company_legal_details'))).length).toBe(0);
+    await expect(t.asUser(as(A, 'owner'), (q) => q(`SELECT app.set_company_legal_details('{"ice":"12"}')`))).rejects.toThrow('invalid_ice');
+    await expect(t.asUser(as(A, 'owner'), (q) => q(`SELECT app.set_company_legal_details('{"motto":"x"}')`))).rejects.toThrow(
+      'invalid_event',
+    );
+  });
+});
+
+describe('VAT rates', () => {
+  it('a new company has 0 rates; set_vat_rate(2000) -> 1 row; 10001 -> invalid_amount; office -> forbidden_role', async () => {
+    const C = await seedCompany(t, 'Atelier C');
+    const owner = as(C, 'owner');
+    expect((await t.asUser(owner, (q) => q('SELECT id FROM vat_rates'))).length).toBe(0);
+    expect((await t.asAdmin((q) => q('SELECT id FROM vat_rates WHERE company_id = $1', [C.companyId]))).length).toBe(0);
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(2000, 'test')`));
+    const rows = await t.asUser(as(C, 'worker'), (q) => q<{ rate_bp: number; label: string; active: boolean }>('SELECT rate_bp, label, active FROM vat_rates'));
+    expect(rows).toEqual([{ rate_bp: 2000, label: 'test', active: true }]);
+    // Same rate again updates it (no second row).
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(2000, 'test', false)`));
+    expect((await t.asUser(owner, (q) => q<{ active: boolean }>('SELECT active FROM vat_rates'))).map((r) => r.active)).toEqual([false]);
+    await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(10001, 'x')`))).rejects.toThrow('invalid_amount');
+    await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(-1, 'x')`))).rejects.toThrow('invalid_amount');
+    await expect(t.asUser(as(C, 'office'), (q) => q(`SELECT app.set_vat_rate(1000, 'x')`))).rejects.toThrow('forbidden_role');
+  });
+});
+
+describe('ICE shape: one home', () => {
+  it('app.is_valid_ice: 15 digits only [Verify]', async () => {
+    const r = await one<Record<string, boolean>>(
+      as(A, 'worker'),
+      `SELECT app.is_valid_ice('001234567000089') AS ok, app.is_valid_ice('12345') AS short,
+              app.is_valid_ice('0012345670000890') AS long, app.is_valid_ice('00123456700008A') AS letter,
+              coalesce(app.is_valid_ice(NULL), false) AS nul`,
+    );
+    expect(r).toEqual({ ok: true, short: false, long: false, letter: false, nul: false });
+  });
+});
+
+describe('audit', () => {
+  it('customer create, legal update and the decision are audited', async () => {
+    const office = as(A, 'office');
+    const c = await createCustomer(office, 'Riad Bleu', 'test/r.jpg', { legal_name: 'Riad Bleu SARL' });
+    await updateCustomer(office, c, { legal_name: 'Riad Bleu SA' });
+    const [, w] = await checks('customer', c);
+    await decide(as(A, 'checker'), w!.id, true);
+    const audit = (table: string, row: string) =>
+      t.asUser(as(A, 'owner'), (q) =>
+        q<{ action: string; user_id: string; new_row: Record<string, unknown> }>(
+          'SELECT action, user_id::text, new_row FROM audit_log WHERE table_name = $1 AND row_id = $2 ORDER BY id',
+          [table, row],
+        ),
+      );
+    const cr = await audit('customers', c);
+    expect(cr.map((r) => r.action)).toEqual(['insert', 'update']);
+    expect(cr[1]!.new_row.legal_name).toBe('Riad Bleu SA');
+    const dr = await audit('text_checks', w!.id);
+    expect(dr.map((r) => [r.action, r.user_id])).toEqual([
+      ['insert', A.userIds.office],
+      ['update', A.userIds.checker],
+    ]);
+  });
+});
+
+describe('seedPartners', () => {
+  it('one approved customer, one supplier, approved company legal details, test rate 2000', async () => {
+    const D = await seedCompany(t, 'Atelier D');
+    const p = await seedPartners(t, D);
+    const office = as(D, 'office');
+    expect(await status(office, 'customer', p.customer)).toBe('approved');
+    expect(await status(office, 'company_legal', D.companyId)).toBe('approved');
+    expect((await t.asUser(office, (q) => q('SELECT id FROM suppliers'))).length).toBe(1);
+    expect((await t.asUser(office, (q) => q<{ rate_bp: number }>('SELECT rate_bp FROM vat_rates'))).map((r) => r.rate_bp)).toEqual([2000]);
+  });
+});

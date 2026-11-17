@@ -27,7 +27,7 @@ export async function openPglite(): Promise<Db> {
   };
 }
 
-// Minimal shape of the `pg` Client we use. `pg` is optional and not installed by default.
+// Minimal shape of the `pg` Client we use. `pg` is a dev dependency, loaded only when needed.
 interface PgClient {
   connect(): Promise<void>;
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
@@ -37,7 +37,7 @@ interface PgModule {
   Client: new (opts: { connectionString: string }) => PgClient;
 }
 
-/** Real Postgres over one `pg` Client. Requires `npm i -D pg` inside db/ (ask first). */
+/** Real Postgres over one `pg` Client (dev dependency `pg`). */
 export async function openPg(url: string): Promise<Db> {
   const moduleName = 'pg';
   let mod: { default?: PgModule } & Partial<PgModule>;

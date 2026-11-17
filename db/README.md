@@ -11,9 +11,13 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after Plan 2b, migrations up to 0017): 19 files passed, 1 skipped; 238 tests passed, 1 skipped. `tsc` clean. **PGlite only** (Postgres 18.6) — the Postgres 16 run is still pending (see the Docker section).
+Last full run (2026-11-17, after `0037_admin_without_costs`, migrations up to `0037`, branch `feature/plan-3`):
 
-**Skipped on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20). It needs real Postgres 16 (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. It must pass once before the pilot.
+- **PGlite** (Postgres 18.6, no env var): 40 files passed, 3 skipped; 565 tests passed, 12 skipped.
+- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 43 files, 577 tests passed.
+- `tsc` clean.
+
+**Skipped on PGlite on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20) and `test/cost-basis.concurrent.test.ts` (cost basis vs first receipt). They need real Postgres (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. Both pass on Postgres 16; re-run them after any change to numbering, stock posting or the cost basis.
 
 **Rules for later plans:**
 
@@ -43,25 +47,24 @@ Last full run (2026-11-17, after Plan 2b, migrations up to 0017): 19 files passe
 
 **Watch out:** PGlite embeds Postgres 18, but our target is Postgres 16. PGlite will happily accept features added in 17 or 18, so a migration can pass here and fail on the real server. Keep migrations to PG 16 features and run the Docker check below before the pilot.
 
-PGlite has one connection, so true concurrency (Task 3 numbering race) cannot be tested on it.
+PGlite has one connection, so true concurrency (numbering race, cost-basis race) cannot be tested on it; those run on Postgres 16 (Docker section).
 
 ## Fallback / concurrency run: Docker `postgres:16`
 
-**Still pending** (Docker Desktop not installed yet). Migrations `0012`–`0017` have only run on PGlite (Postgres 18.6). Before the pilot the Postgres 16 run must cover:
+**Last Postgres 16 run: 2026-11-17 after `0036` — 42 files, 564 tests passed (migrations 0001–0036).**
 
-1. The **full suite** (`npx vitest run` with `TEST_DATABASE_URL`), all migrations `0001`–`0017` from an empty database.
-2. The **numbering race**: `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20), skipped on PGlite.
-3. The **cost-basis race**: `app.set_company_cost_basis` against the company's first `app.post_stock_movement` on two connections. One must wait, then either `basis_locked` or the movement uses the new basis. No test exists yet (PGlite has one connection).
-4. The **0013 rewrite**: the in-place guard rewrite through `pg_get_functiondef`, `ALTER POLICY` and the `security_barrier` views must apply cleanly and behave the same on PG 16. Fallback if not: restate the functions by hand from their newest definitions.
-
-Needs Docker Desktop (Ali installs it) and the `pg` driver (`npm i -D pg` inside `db/`, ask first).
+How to run (Docker Desktop running; `pg` is a dev dependency):
 
 ```bash
+# Git Bash: put Docker's folder on PATH, or `docker pull` fails on docker-credential-desktop
+export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 docker run --rm -d --name erp-pg -e POSTGRES_PASSWORD=dev -p 54329:5432 postgres:16
+cd db
 TEST_DATABASE_URL=postgres://postgres:dev@localhost:54329/postgres npx vitest run
+docker stop erp-pg     # --rm removes the container
 ```
 
-With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. It migrates the database it is given, so point it at a fresh, throw-away database. Roles are cluster-wide; `0001` creates them only if missing.
+`TEST_DATABASE_URL` is an **admin** URL (it must be allowed to `CREATE DATABASE`). With it set, every `createTestDb()` creates its own database `erp_test_<random>`, migrates it, and drops it on `close()` (`DROP DATABASE … WITH (FORCE)`), so test files run in parallel and nothing is left behind. `TestDb.url` is that database's URL, for tests that open extra connections. Roles are cluster-wide: the harness creates `app_owner` / `app_user` once under an advisory lock, and `0001` creates them only if missing. Without `TEST_DATABASE_URL` nothing changes: PGlite in memory.
 
 ## Migrations so far
 
@@ -84,10 +87,123 @@ With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. 
 | `0015_wage_write` | Plan 2b Task 4: wage rate written only through `app.set_employee_hourly_cost` (`wages.edit`), audited |
 | `0016_vat` | Plan 2b Task 5: amounts TTC with the VAT part stored (`stock_movements.vat_centimes`, `projects.sale_vat_centimes`, `project_budgets.planned_sale_vat_centimes`), company `cost_basis` `ttc` / `ht`, margin on the sale price without its VAT |
 | `0017_permission_fixes` | Review fixes: `production.confirm` requires `stock.post` (confirming usage posts stock; existing roles closed under `requires`); `set_company_cost_basis(NULL)` -> `invalid_event` |
+| `0018_enum_values` | Plan 3 Task 1: new stock movement types (enum values only) |
+| `0019_commercial_groundwork` | Plan 3 Task 1: commercial groundwork, incl. `template_role_permissions` (what each template role holds for a new company) |
+| `0020_stock_corrections` | Plan 3 Task 2: value-only revaluation and reversal of stock movements |
+| `0021_run_close` | Plan 3 Task 3: closing a production run: frozen minutes and labour, finished products into stock |
+| `0022_usage_batches` | Plan 3 Task 4: FEFO batch split on usage confirm, undoing a confirmed usage; system source types kept off the public posting function |
+| `0023_project_lifecycle` | Plan 3 Task 5: project close, cancel, reopen, and blocks on closed projects |
+| `0024_partners_and_checks` | Plan 3 Task 6: customers, suppliers, company legal details, VAT rates, the Checker gate |
+| `0025_purchasing` | Plan 3 Task 7: purchase orders and receipts |
+| `0026_supplier_invoices` | Plan 3 Task 8: supplier invoices by photo, supplier credit notes, supplier opening balances |
+| `0027_block1_review_fixes` | Review fixes on 0020–0023: closed-project blocks, expired batches skipped by FEFO, stricter `source_type` |
+| `0028_sales_documents` | Plan 3 Task 9: quotes (by hand or from the cost estimate), sales orders, delivery notes |
+| `0029_invoices` | Plan 3 Task 10: invoices and credit notes, dated numbering, immutability, required mentions, Checker gate |
+| `0030_block2_review_fixes` | Review fixes on 0024–0026: partial supplier invoices and matched quantities, stock partly consumed, supplier document rules |
+| `0031_block3_review_fixes` | Review fixes on 0028–0029: payment terms as approved text, partial credit notes, real quote margin |
+| `0032_cash` | Plan 3 Task 11: cash register ledger and manual bank balance |
+| `0033_payments` | Plan 3 Task 12: payments, allocation to invoices, who owes us / who we owe |
+| `0034_expenses_and_vat_summary` | Plan 3 Task 13: expenses by photo, other project costs, monthly TVA summary |
+| `0035_plan3_final_fixes` | Final review fixes (Sonnet Block 4 + Fable): advance payments and status-as-of in the aging, payment status history, cancel an expense, cleared cheque may bounce, customer / supplier credit, `invoicing_live` switch, frozen `display_number` |
+| `0036_departments_and_pricing` | Ali's decisions 2026-11-17: department role templates (no `office` for new companies, `warehouse` -> `magasin`), prices typed without VAT for new companies, invoice number format locked once live, VAT months that never change after the fact |
+| `0037_admin_without_costs` | admin template without stock value or profit (no costs.view / costs.edit / stock_value.view / audit.view / stock.correct); untouched 0036 admin roles trimmed, CEO-edited ones kept |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
+
+### Plan 3 migration numbers — the real files
+
+Plan 3 has 18 files, `0018`–`0035`. The plan's file numbers are out of date. `0027_block1_review_fixes`, `0030_block2_review_fixes` and `0031_block3_review_fixes` are review fixes, not plan tasks, so **Tasks 9–10 are one number higher than the plan says and Tasks 11–13 (Block 4) three higher**. Use the file names below:
+
+| Plan 3 task | Real file(s) |
+|---|---|
+| Task 1 (enum values, groundwork) | `0018_enum_values`, `0019_commercial_groundwork` |
+| Task 2 (stock corrections) | `0020_stock_corrections` |
+| Task 3 (run close) | `0021_run_close` |
+| Task 4 (usage batches) | `0022_usage_batches` |
+| Task 5 (project lifecycle) | `0023_project_lifecycle` |
+| Task 6 (partners and checks) | `0024_partners_and_checks` |
+| Task 7 (purchasing) | `0025_purchasing` |
+| Task 8 (supplier invoices) | `0026_supplier_invoices` |
+| Review fixes, Block 1 | `0027_block1_review_fixes` |
+| Task 9 (sales documents) | `0028_sales_documents` (plan said `0027`) |
+| Task 10 (invoices) | `0029_invoices` (plan said `0028`) |
+| Review fixes, Block 2 | `0030_block2_review_fixes` |
+| Review fixes, Block 3 | `0031_block3_review_fixes` |
+| Task 11 (cash) | `0032_cash` (plan said `0029`) |
+| Task 12 (payments) | `0033_payments` (plan said `0030`) |
+| Task 13 (expenses, TVA summary) | `0034_expenses_and_vat_summary` (plan said `0031`) |
+| Final review fixes | `0035_plan3_final_fixes` |
+
+Note: the header comment of `0027_block1_review_fixes` says "Task 13 -> 0032". That is wrong; Task 13 is `0034`. The table above is the correct mapping.
+
+Before creating a file, check the last number in `migrations/` and take the next one.
+
+`0027_block1_review_fixes` (review of 0020–0023):
+
+- `assign_run_to_project` checks the run's **current** project too: a run on a closed / cancelled project cannot be moved off it (`project_closed`); its costs stay where they are.
+- Manual `reverse_stock_movement` refuses a movement whose project is closed / cancelled (`project_closed`). Document cancel functions (they call `_reverse_stock_movement`) keep their own rules.
+- **Expired batches** [decision 2026-11-17]: FEFO (`suggest_batches`, `confirm_material_usage`) skips batches with `expiry_date < app.today()` (expiring today is still usable). Good stock short but good + expired would cover it -> `needs_check` / `expired_only`, nothing posted; short even with the expired stock -> `insufficient_stock` as before. A batch set by hand on the draft is used as given (no expiry check).
+- Public `post_stock_movement`: `source_type` must match `^[a-z0-9_]{1,40}$` (checked raw: no trim, no case folding) and not be in `app._system_source_types()`; else `invalid_movement` (NULL too). Tabs, newlines, NBSP, zero-width and full-width look-alikes are refused. **Later plans: manual source labels must be plain lower-case ASCII.**
+- `close_production_run` refuses a `damaged` location for finished goods (`invalid_movement`).
+- Tests: `test/block1-review-fixes.test.ts`.
+
+`0030_block2_review_fixes` (review of 0024–0026) [lead decisions 2026-11-17]:
+
+- **Partial supplier invoices.** Price difference of a line matched to a receipt line = (invoice unit price − receipt unit price) × invoiced qty, i.e. invoice value − round(receipt ledger value × invoiced base qty / received base qty); never total vs total. The base qty matched is stored on the invoice line (`matched_qty_base`, also for goods received by the invoice itself; lines confirmed before 0030 count as the whole receipt line). Several invoices / lines can match one receipt line until it is used up; more than remains → `over_invoiced` (replaces the old one-line-per-receipt-line `document_linked`). `app.receipt_line_open_qty(receipt_line)` (`purchases.view`) gives what is left. A matched line needs a quantity (`invalid_quantity`).
+- **Stock partly consumed:** only the share still on hand (item's company-wide qty, capped at the invoiced qty) is posted as a revaluation; the rest is stored on the line: `price_diff_unposted_centimes` + `price_diff_unposted_reason` `consumed` (or `negative_value` when the change would make the item's value negative; then nothing is posted). `price_diff_posted` = a revaluation was posted.
+- Item line of an invoice without a quantity → `needs_check` / `no_quantity` (a line reason found at insertion, e.g. `invalid_qty`, wins).
+- **Revaluation rows of `stock_movements` need `purchase_prices.view`** on top of `stock.view_movements` (policy): office, warehouse, checker do not see that a price changed.
+- Supplier opening balance with due date before the as-of date → `invalid_event`. Invoice / credit note with total 0 → `needs_check` / `zero_total` (a flag only; confirming is not blocked). One AI proposal feeds one document: `propose_supplier_invoice` with an `ai_proposal_id` already on a supplier document or a material usage → `document_linked` (unique index backstop on `supplier_invoices`).
+- Tests: `test/block2-review-fixes.test.ts`.
+
+`0031_block3_review_fixes` (review of 0028–0029) [lead decisions 2026-11-17]:
+
+- **Payment terms are approved text.** `app.update_invoice` bumps `text_rev` when `payment_terms_text` changes (also NULL -> text), like a description, rate or exemption note change; the waiting invoice check becomes `superseded`. Several changes in one call bump once. A customer's first invoice then needs a new approval (`check_required`).
+- **Partial credit notes, cumulative pricing.** A part of a line = `app._line_amounts(already credited qty + this qty)` − amounts already credited (posted and draft credit notes); all that is left still takes the line's remaining amounts. Pieces never add up to more than the line (4 × 0.001 of a 0.004 line at 500, TTC 2 -> 1, 0, 1, 0). A piece may be 0.
+- **`app.quote_margin` returns the real margin**: `round((ht − estimate cost) × 10000 / ht)` from the quote's rounded HT (NULL for a quote by hand or HT 0; may be negative). `quotes.margin_bp` still stores the margin asked (not granted).
+- **Kept as is:** `post_credit_note` needs company and customer legal details approved; while a change waits for the Checker -> `check_required` (drafts can still be created).
+- Tests: `test/block3-review-fixes.test.ts`.
+
+`0035_plan3_final_fixes` (Sonnet Block 4 review + Fable final review) [lead decisions 2026-11-17]:
+
+- **Advance payments.** Allocating a payment to a document dated after it stays allowed. In `receivables_aging` / `payables_aging` an allocation counts only from **max(payment date, document date)**; before that the amount is the payment's unallocated advance (5000 paid 2025-01-05 on an invoice of 2025-03-02: as of 2025-02-01 unallocated 5000; as of 2025-03-31 allocated).
+- **Aging at a past date = the facts of that date.** New append-only table `payment_status_history` (status, `on_day`; written by a trigger on `payments` at recording and at every status change; back-filled for older payments, whose intermediate `deposited` is not known). New column `payment_allocations.released_on` = the day a bounce / cancel released it. An allocation counts at `p_as_of` when the payment's status that day is not bounced / cancelled, it was not released by then, and payment and document are both dated by then. A **manual** `release_allocation` ("allocated by mistake") leaves `released_on` NULL: it counts at no date. A cheque bounced after the as-of date shows as paid-waiting (pending) at that date. Still on today's status: `instruments_due`, `vat_settled_summary`.
+- **Cleared cheque / LCN can bounce** (bank reversal): `cleared -> bounced` (date not before clearing); allocations released, the invoice is owed again. Cleared -> deposited / cancelled stay `invalid_transition`; cash / transfer cannot bounce.
+- **Credit note on a paid document:** never negative debt. A document's negative open amount goes to a separate column: `receivables_aging.customer_credit_centimes` (we owe the customer), `payables_aging.supplier_credit_centimes` (the supplier owes us). Both functions were re-created with that last column.
+- **`app.cancel_expense(expense_id, reason)`** (`expenses.confirm`): confirmed -> `cancelled` (new value of `app.proposal_doc_status`), `cancelled_by` / `cancelled_at` / `cancel_reason`, number kept. A cash expense gets a `reversal` row (+total, source `expense`, dated today). Out of project actuals and both TVA summaries (they count confirmed expenses only). Errors: `invalid_event` (reason NULL / blank), `not_found`, `already_decided` (cancelled), `invalid_transition` (not confirmed), `project_closed`. `insufficient_cash` is checked by `_post_cash` but cannot fire: the reversal puts cash back. Guard trigger: only confirmed -> cancelled, with all three cancel columns; a cancelled expense never changes again.
+- **Pilot safety switch `companies.invoicing_live`** (default **false**). `post_invoice` / `post_credit_note` raise `not_live` right after the draft check while it is false; a trigger on `invoices` refuses any draft -> posted invoice / credit note too (backstop). `app.set_invoicing_live(bool)`: **owner only**; switching on needs every `required` row of `invoice_mention_rules` `verified = true` (else `mentions_unverified`); switching off is always allowed. Members can read the flag.
+  **Test fixtures switch it on directly as the admin** (`seedInvoicing(t, name, { live })`, default `true`; `goLive(t, companyId)` in `test/fixtures/invoicing.ts`), without verifying the rules. `test/plan3-final-fixes.test.ts` verifies the rules **in its own database only** to test the real switch; `invoices.test.ts` still checks the shipped rules are all unverified.
+- **Printed number `invoices.display_number`**, built at posting from `companies.invoice_number_format`, default `'{kind_prefix}-{year}-{number:0000}'` -> `FA-2025-0001` (invoice), `AV-2025-0001` (credit note). **[Verify with Ali / accountant: the format and the FA / AV prefixes.]** Tokens `{kind_prefix}`, `{year}`, `{number}` / `{number:0…0}` (zero padding; a wider number is printed whole). `app.set_invoice_number_format(text)`: owner only; all three tokens required, no other braces, at most 64 characters (`invalid_event`). A new format applies to later postings only. Frozen: posted rows are immutable; CHECK display_number set <=> posted invoice / credit note; unique per company. Openings have none.
+- Not audited on purpose: `payment_status_history` (append-only, no amount).
+- Tests: `test/plan3-final-fixes.test.ts`. `test/payments.test.ts`: the old "cleared cheque -> bounced is refused" assertion now checks cleared -> deposited / cancelled (refused), per the decision.
+
+**Error codes added in 0035:** `not_live` (posting an invoice / credit note while `invoicing_live` is false), `mentions_unverified` (switching invoicing on while a required mention rule is unverified).
+
+`0036_departments_and_pricing` [Ali 2026-11-17, DECISIONS.md]:
+
+- **Department role templates.** A company created from now on gets 12 roles: `owner`, `admin`, `achats` (Achats), `ventes` (Ventes), `finance` (Finance), `rh` (RH), `magasin` (Magasin), `production` (Production), `checker`, `worker`, `rep`, `driver`. Draft-only: `worker`, `magasin`. Lists in the table under "Access" below and in `TEMPLATE_ROLES`. They are starting templates the CEO edits.
+  - **New companies no longer get `office`.** Existing companies keep their `office` role exactly as it was (id, name, 23 codes, members). Its `template_role_permissions` rows stay, frozen, so the old list is still on record.
+  - **`warehouse` is renamed `magasin`** (the key in `template_role_permissions` and in existing companies' `company_roles.template_key`). The role keeps its id, codes and members; its name becomes `Magasin` only if it was still the untouched `warehouse` and no other role is called Magasin.
+  - **Existing companies get the missing department roles** (achats, ventes, finance, rh, production). Their other roles, including `admin`, keep their codes (templates are a starting copy). If the CEO already has a role with the same name (e.g. his own "Finance"), the template is skipped and his role is left alone.
+  - **Admin = every code of the catalogue** (until 0037, which takes stock value and profit off the admin template). What stays the owner's alone is not a permission: roles and members, `set_invoicing_live`, `set_invoice_number_format` (hard-wired to `app.is_owner()`).
+- **Prices typed without VAT for new companies:** `companies.prices_include_vat` default `false` (existing companies keep their value). VAT is added at the bottom; rounding stays line by line (`app._line_amounts`: HT = round(qty x price), VAT = round(HT x rate / 10000)). Example: 3 x 3333 + 1 x 2 + 1 x 2 at 20 % -> HT 10003, VAT 2000 + 0 + 0 = 2000 (one rounding on the total would give 2001).
+- **Invoice number format locked** (`format_locked`): `app.set_invoice_number_format` checks owner (`forbidden_role`), then the format (`invalid_event`), then refuses while `invoicing_live` is true **or** once a numbered invoice / credit note exists (switching invoicing off does not unlock it). A trigger on `companies` refuses the same change from any other write path. Set the format **before** going live.
+- **VAT months never change after the fact** **[Verify with the accountant]**. A later event shows in the month it happens, as a negative line; an earlier month is never rewritten.
+  - `app.vat_summary` (document date): a cancelled expense stays in its expense month and adds a line `source = 'expense_cancelled'` (negative base and VAT) in the month it was cancelled (`cancelled_at`, Casablanca). Credit notes were already in their own month. (Replaces 0035's "a cancelled expense drops out of both summaries".)
+  - `app.vat_settled_summary` (money date): per document, settled VAT at the end of a day D = V if the allocations counted at D reach T, else the sum of round(allocation x V / T); T and V = the document net of credit notes dated on or before D; an allocation counts from the first day its payment was `cleared` (`payment_status_history`) until its release day (`released_on` for a bounce / cancel, else the day of `released_at` for a release by hand). A month = settled(last day) - settled(day before the month). Without credit notes or releases this gives exactly the 0034 figures. Now: a cheque cleared in April and bounced in May -> April keeps its VAT, May has the negative; a credit note in July on an invoice paid in June -> June unchanged, July negative; a transfer cancelled later or an allocation released by hand -> negative on that day; a cancelled expense -> + on its date, - on the cancellation day. A month where a credit note does not move the settled VAT gives no row. (Replaces "still on today's status" of 0035 for this function.)
+  - **Not covered:** a document, payment or status **typed with a date in an earlier month** still lands in that month (event date, not typing date). Locking declared months would need a "declared" flag per month (not built).
+- Test helper: `seedCompany` now seeds a company **as it stands after upgrading from before 0036** (the 12 templates + the legacy `office` role, prices with VAT), so older tests keep their meaning. Tests that relied on admin being "purchase prices without stock value" now use `achats` (admin holds everything). Tests: `test/departments-and-pricing.test.ts` (new-company templates, upgrade of a pre-0036 database, HT lines, format lock, stable VAT months).
+
+**Error code added in 0036:** `format_locked`.
+
+`0037_admin_without_costs` [Ali 2026-11-17]:
+
+- **Admin no longer sees stock value or profit by default.** The `admin` template = every code of the catalogue **except** `costs.view`, `stock_value.view` and every code whose `requires` chain reaches one of them: today `costs.view`, `costs.edit`, `stock_value.view`, `audit.view`, `stock.correct` (39 of 44 codes). `stock_value.view` goes too because it is what opens `item_costs`, `item_cmup` and the non-purchase values of `stock_movement_values`. Admin keeps `purchase_prices.view`, so it still sees receipt / opening values and the last purchase price. The CEO ticks the removed codes on the role if he wants them. Same list in `TEMPLATE_ROLES.admin` (`ADMIN_EXCLUDED` in `src/permissions.ts`) and in `template_role_permissions`.
+- **Existing companies, rule:** an admin role (`template_key = 'admin'`) whose codes are **exactly** the 0036 admin template set (every code, never edited) loses those 5 codes. An admin role the CEO **edited** in any way (added or removed any code) is **left as it is**, cost codes included. Admin roles from before 0036 hold the older list (no cost codes) and are not touched.
+- Owner (no rows, everything) and every other template (`finance` keeps `costs.view`) are unchanged.
+- Tests: `test/admin-without-costs.test.ts` (admin gets 0 rows from `item_costs` / `item_cmup` / `audit_log`, purchase values only from `stock_movement_values`, `forbidden_role` from `project_actuals` / `quote_margin`; upgrade of a 0036 database: untouched admin trimmed, CEO-edited admin kept, finance and owner unchanged).
 
 ## Access: roles and permissions (0012–0014, 0017)
 
@@ -98,7 +214,24 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 - **Shop phones are draft-only.** A `users.is_shop_account` member must be on a `draft_only` role, and a draft-only role holds only shop-safe codes (`production.draft`, `stock.view_movements`) (`draft_only_role`).
 - **`requires`:** ticking a code adds what it needs, transitively. E.g. `costs.view` adds wages, purchase and sale prices; `production.confirm` adds `stock.post` (0017: confirming usage posts stock).
 - Default deny: unknown code, inactive role, no role, no membership -> no access. A change applies on the user's next request.
-- Templates created with each company: `owner`, `admin` (office + purchase prices; **not** stock value or profit), `office`, `checker`, `worker` and `warehouse` (draft-only), `rep`, `driver`. Exact lists in `TEMPLATE_ROLES` (`src/permissions.ts`). Templates are a starting copy; after that they are per-company data.
+- Templates created with each company (0036): `owner`, `admin`, `achats`, `ventes`, `finance`, `rh`, `magasin` and `worker` (draft-only), `production`, `checker`, `rep`, `driver`. `office` is legacy (companies from before 0036 only). Exact lists in `TEMPLATE_ROLES` (`src/permissions.ts`); every list is closed under `requires`. Templates are a starting copy; after that they are per-company data.
+
+  | Template (name) | Codes (requires included) |
+  |---|---|
+  | `admin` | every code of the catalogue except stock value and profit (0037): no costs.view / costs.edit / stock_value.view / audit.view / stock.correct (39 of 44); not owner: roles / members, invoicing switch and number format stay the owner's |
+  | `achats` (Achats) | purchases.draft / view / manage / post, purchase_prices.view, partners.view, supplier_payments.view / record, stock.post, stock.view_movements |
+  | `ventes` (Ventes) | sales.view / manage / post (quotes, orders, delivery notes, invoices, credit notes), sale_prices.view, partners.view / edit, payments.view / record, stock.post, stock.view_movements; no costs.view |
+  | `finance` (Finance) | cash.view / manage (incl. bank balance), payments.view / record (incl. allocations), supplier_payments.view / record, expenses.draft / view / confirm (confirm, reject, cancel), vat.view, costs.view; required: sales.view, purchases.view, sale_prices.view, purchase_prices.view, partners.view, wages.view, employees.view |
+  | `rh` (RH) | employees.view / edit, wages.view / edit (payroll later) |
+  | `magasin` (Magasin) | production.draft, stock.view_movements, purchases.draft (the old `warehouse`, draft-only) |
+  | `production` (Production) | production.draft / manage / confirm, stock.post, stock.view_movements |
+  | `checker` | numbering.view, stock.view_movements, employees.view, sale_prices.view, partners.view, text.check, sales.view |
+  | `worker` | production.draft (draft-only) |
+  | `rep` | production.draft |
+  | `driver` | production.draft, expenses.draft |
+  | `office` (legacy) | catalog.edit, numbering.view, stock.view_movements, stock.post, employees.view / edit, wages.view / edit, production.draft / manage / confirm, sale_prices.view, projects.manage, partners.view / edit, purchases.draft, sales.view / manage / post, cash.view, payments.view / record, expenses.draft |
+
+  Mapping notes: supplier invoices are under `purchases.manage`; "customers" is `partners.edit`, which also covers suppliers (one code for both); "picking" has no code of its own (delivery-note posting is `sales.post`), so `magasin` keeps the old warehouse rights only.
 - Cost data (`item_costs`, `item_cmup`, `stock_movement_values`, `app.item_last_purchase_price`, `app.company_overhead_bp`, estimates, budgets, actuals, audit log) is behind `costs.view`, `stock_value.view`, `purchase_prices.view`, `wages.view` or `audit.view`. Every member still sees `stock_levels` and movement quantities need `stock.view_movements`. **Where a section below says "owner only", read: the permission named there, which the owner holds by default** (those sections describe Plan 2, before 0013).
 
 **Money rule (0016)** [Ali 2026-11-17: amounts include VAT]:
@@ -184,11 +317,24 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
 `test/rls-meta.test.ts` fails on any view in schema `app` or `public` that is neither `security_invoker = true` nor calls `app.current_company_id()` in its definition (a view otherwise runs as `app_owner`, which bypasses RLS).
 
+## Not done yet / pending
+
+**The accountant must verify before the pilot.** Each item is marked `[Verify]` (or `verified = false`) in the migration named:
+
+- **Invoice mentions:** every row of `invoice_mention_rules` is `verified = false` and provisional (`0029_invoices`). Required fields, wording and the due-date rule are unconfirmed. Until each required row is verified, the owner cannot switch `invoicing_live` on (`0035`), so no real invoice can be posted.
+- **Printed invoice number:** format `{kind_prefix}-{year}-{number:0000}` and prefixes FA / AV (`0035`) — Ali / accountant to confirm. Settle it before going live: the format is locked from then on (`0036`).
+- **Stable VAT months** (`0036`): a later bounce, cancelled expense, credit note or release shows as a negative line in its own month; earlier months never change. Confirm this is how the declaration is corrected, and what to do with a document typed with a date in a month already declared.
+- **ICE format:** the 15-digit shape, the check digit and other forms (`0024_partners_and_checks`).
+- **VAT rounding and VAT regime:** how each amount is split (`0028_sales_documents`, `0034_expenses_and_vat_summary`), the TVA summary's regime and deductibility (`0034`). No VAT rate is seeded; the accountant gives the rates in force (`0024`).
+- **E-invoicing fields:** the UBL unit codes and the required fields (`0028`, `0029`).
+
+**Later plans (not started):** bank statement import, accountant export, payroll, distribution rounds, tenders, and the apps.
+
 ## Plan 3 to-do (from the review)
 
-- Value-only revaluation movements and reversal movements (the ledger is append-only; corrections go through new rows).
-- Freeze minutes and labour per run when it is closed (today they are recomputed from the events on every read).
-- Batch split (FEFO, `app.suggest_batches`) when confirming usage of a batch-tracked item.
-- `close_project` / `cancel_project` functions, and block new runs / reassignment onto closed or cancelled projects.
+- DONE 0020: value-only revaluation movements and reversal movements (the ledger is append-only; corrections go through new rows).
+- DONE 0021: freeze minutes and labour per run when it is closed, and finished products into stock (`close_production_run`).
+- DONE 0022: batch split (FEFO, `app.suggest_batches`) when confirming usage of a batch-tracked item.
+- DONE 0023: `close_project` / `cancel_project` / reopen functions, and block new runs / reassignment onto closed or cancelled projects.
 - Invoice numbering: the year comes from the invoice date; no backdating into a year already numbered.
 - Redacted audit view for the accountant (no wage or cost columns they should not see).

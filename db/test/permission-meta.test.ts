@@ -20,6 +20,10 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['stock_movements', 'vat_centimes'],
   ['projects', 'sale_vat_centimes'],
   ['companies', 'cost_basis'],
+  // Plan 3 (0028): a quote made from the estimate keeps the cost and the margin asked; read through
+  // app.quote_margin (costs.view).
+  ['quotes', 'estimate_cost_centimes'],
+  ['quotes', 'margin_bp'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
@@ -208,11 +212,39 @@ describe('sensitive columns', () => {
          ORDER BY 1, 2`),
     );
     expect(rows.filter((r) => !r.guarded)).toEqual([]);
-    expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual(['item_costs', 'project_budget_lines', 'project_budgets']);
+    // run_step_totals (0021): frozen labour per run, SELECT policy costs.view.
+    // Plan 3: purchase_order_lines, receipt_lines (0025), supplier_invoice_lines, supplier_invoices
+    // (0026) — SELECT policy purchases.view. quotes, quote_lines, sales_orders, sales_order_lines
+    // (0028), invoices, invoice_lines (0029) — SELECT policy sales.view. cash_movements,
+    // bank_balance_entries (0032) — SELECT policy cash.view. payments, payment_allocations (0033) —
+    // payments.view ('in' rows) / supplier_payments.view ('out' rows). expenses (0034) —
+    // expenses.view.
+    expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
+      'bank_balance_entries',
+      'cash_movements',
+      'expenses',
+      'invoice_lines',
+      'invoices',
+      'item_costs',
+      'payment_allocations',
+      'payments',
+      'project_budget_lines',
+      'project_budgets',
+      'purchase_order_lines',
+      'quote_lines',
+      'quotes',
+      'receipt_lines',
+      'run_step_totals',
+      'sales_order_lines',
+      'sales_orders',
+      'supplier_invoice_lines',
+      'supplier_invoices',
+    ]);
   });
 });
 
-describe('purchase prices without stock value (admin template)', () => {
+// 0036: the purchase-prices-without-stock-value template is achats. 0037: admin is too (no stock value).
+describe('purchase prices without stock value (achats template)', () => {
   const values = async (role: Role): Promise<number[]> =>
     (
       await t.asUser(ctx(role), (q) =>
@@ -220,15 +252,17 @@ describe('purchase prices without stock value (admin template)', () => {
       )
     ).map((r) => Number(r.v));
 
-  it("A's admin sees receipt and opening values only; owner sees all; office none", async () => {
+  it("A's achats and admin see receipt and opening values only; owner sees all; office none", async () => {
+    expect(await values('achats')).toEqual([100000, 120000]);
     expect(await values('admin')).toEqual([100000, 120000]);
     expect(await values('owner')).toEqual([-44000, 100000, 120000]);
     expect(await values('office')).toEqual([]);
   });
 
-  it("item_last_purchase_price(WOOD): admin -> the price; office -> forbidden_role", async () => {
+  it("item_last_purchase_price(WOOD): achats and admin -> the price; office -> forbidden_role", async () => {
     const lpp = (role: Role) =>
       t.asUser(ctx(role), (q) => q<{ p: string }>('SELECT app.item_last_purchase_price($1)::text AS p', [cA.wood]));
+    expect(Number((await lpp('achats'))[0]!.p)).toBe(12000);
     expect(Number((await lpp('admin'))[0]!.p)).toBe(12000);
     await expect(lpp('office')).rejects.toThrow('forbidden_role');
   });

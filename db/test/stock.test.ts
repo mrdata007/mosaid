@@ -337,7 +337,7 @@ describe('stock ledger and CMUP', () => {
   it('low_stock_items: WOOD min 30, total 25 -> listed; receipt 5 -> 30 -> not listed', async () => {
     await t.asUser(office(), (q) => q('UPDATE items SET min_qty_base = 30 WHERE id = $1', [cA.wood]));
     // 21 warehouse + 4 vehicle = 25.
-    const listed = await t.asUser(ctx(A, 'warehouse'), (q) =>
+    const listed = await t.asUser(ctx(A, 'magasin'), (q) =>
       q<{ item_id: string; qty_base: string; min_qty_base: string }>(
         'SELECT item_id::text, qty_base::text, min_qty_base::text FROM app.low_stock_items()',
       ),
@@ -370,8 +370,11 @@ describe('stock ledger and CMUP', () => {
           ),
         )
       )[0]!.id;
-    const late = await batch('L-JAN', '2027-01-31');
-    const early = await batch('L-DEC', '2026-12-31');
+    // Expiries relative to today: FEFO skips expired batches (0027), so fixed dates would rot.
+    const inDays = async (days: number): Promise<string> =>
+      (await t.asAdmin((q) => q<{ d: string }>('SELECT (app.today() + $1::int)::text AS d', [days])))[0]!.d;
+    const late = await batch('L-JAN', await inDays(75));
+    const early = await batch('L-DEC', await inDays(44));
     const never = await batch('L-NONE', null);
 
     await expect(post(office(), bolt, cA.warehouse, 'receipt', '5', 500)).rejects.toThrow('invalid_movement');
@@ -383,7 +386,7 @@ describe('stock ledger and CMUP', () => {
     expect(await level(bolt, cA.warehouse, early)).toBe('5.000');
 
     const suggest = async (qty: number): Promise<{ batch_id: string; qty_base: string }[]> =>
-      t.asUser(ctx(A, 'warehouse'), (q) =>
+      t.asUser(ctx(A, 'magasin'), (q) =>
         q<{ batch_id: string; qty_base: string }>('SELECT batch_id::text, qty_base::text FROM app.suggest_batches($1, $2, $3)', [
           bolt,
           cA.warehouse,

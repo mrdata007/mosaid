@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
 import { PERMISSION_CODES, TEMPLATE_ROLES } from '../src/permissions.js';
-import { ROLES, seedCatalog, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
+import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Q = Db['query'];
@@ -20,6 +20,12 @@ interface Fixture {
   run: string;
   usage: string;
   project: string;
+  supplier: string;
+  receipt: string;
+  customer: string;
+  deliveryNote: string;
+  register: string;
+  expense: string;
 }
 
 interface Probe {
@@ -104,6 +110,89 @@ export const MATRIX: readonly Probe[] = [
   { code: 'costs.edit', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.set_company_overhead_bp(0)') },
   { code: 'ai_log.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM ai_proposals') },
   { code: 'audit.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM audit_log') },
+  // Plan 3
+  {
+    code: 'stock.correct',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.revalue_item($1, 130000, 'probe')`, [f.cat.wood]),
+  },
+  {
+    code: 'projects.close',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.cancel_project($1, 'probe')`, [f.project]),
+  },
+  { code: 'partners.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM customers') },
+  {
+    code: 'partners.edit',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.create_customer('Probe', 'test/probe.jpg')`),
+  },
+  { code: 'text.check', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.waiting_checks()') },
+  {
+    code: 'purchases.draft',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, '[]'::jsonb)`, [crypto.randomUUID(), f.supplier]),
+  },
+  { code: 'purchases.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM purchase_orders') },
+  {
+    code: 'purchases.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.create_purchase_order($1, '[]'::jsonb)`, [f.supplier]),
+  },
+  { code: 'purchases.post', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.post_receipt($1)', [f.receipt]) },
+  { code: 'sales.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM invoices') },
+  {
+    code: 'sales.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.create_quote($1, '[]'::jsonb)`, [f.customer]),
+  },
+  {
+    code: 'sales.post',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q('SELECT app.post_delivery_note($1)', [f.deliveryNote]),
+  },
+  { code: 'cash.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM cash_registers') },
+  {
+    code: 'cash.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.post_cash_movement($1, 'from_bank', 100, '2026-01-02')`, [f.register]),
+  },
+  { code: 'payments.view', deny: 'zero_rows', kind: 'rows', run: (q) => q(`SELECT id FROM payments WHERE direction = 'in'`) },
+  {
+    code: 'payments.record',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.record_customer_payment($1, 'transfer', 100, '2026-01-02')`, [f.customer]),
+  },
+  {
+    code: 'supplier_payments.view',
+    deny: 'zero_rows',
+    kind: 'rows',
+    run: (q) => q(`SELECT id FROM payments WHERE direction = 'out'`),
+  },
+  {
+    code: 'supplier_payments.record',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.record_supplier_payment($1, 'transfer', 100, '2026-01-02')`, [f.supplier]),
+  },
+  {
+    code: 'expenses.draft',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.propose_expense($1, 'test/ticket.jpg', NULL, '{}'::jsonb)`, [crypto.randomUUID()]),
+  },
+  { code: 'expenses.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM expenses') },
+  { code: 'expenses.confirm', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.reject_expense($1)', [f.expense]) },
+  { code: 'vat.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.vat_summary(2026, 1)') },
 ];
 
 let t: TestDb;
@@ -122,6 +211,7 @@ beforeAll(async () => {
   const cat = await seedCatalog(t, A.companyId);
   const prod = await seedProduction(t, A.companyId);
   await seedProduction(t, B.companyId);
+  const partners = await seedPartners(t, A);
   const owner = ctx(A, 'owner');
   const worker = ctx(A, 'worker');
   await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]));
@@ -139,7 +229,53 @@ beforeAll(async () => {
     )
   )[0]!.id;
   await t.asUser(worker, (q) => q(`SELECT app.log_ai_proposal('usage', NULL, 'seed-model', 1, 1, 0, '{}'::jsonb)`));
-  fx = { cat, prod, run, usage, project };
+  // A sent PO (WOOD 10) and a draft receipt of 1 WOOD against it: post_receipt takes the PO price.
+  const po = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>('SELECT app.create_purchase_order($1, $2::jsonb)::text AS id', [
+        partners.supplier,
+        JSON.stringify([{ item_id: cat.wood, unit_id: cat.piece, qty: 10, line_total_centimes: 120000, vat_centimes: 20000 }]),
+      ]),
+    )
+  )[0]!.id;
+  await t.asUser(owner, (q) => q('SELECT app.send_purchase_order($1)', [po]));
+  const poLine = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM purchase_order_lines WHERE purchase_order_id = $1', [po])))[0]!.id;
+  const receipt = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb, $4)::text AS id`, [
+        crypto.randomUUID(),
+        partners.supplier,
+        JSON.stringify([{ item_id: cat.wood, unit_id: cat.piece, qty: 1, po_line_id: poLine }]),
+        po,
+      ]),
+    )
+  )[0]!.id;
+  // A draft quote, a draft invoice (sales.view reads it, 0029) and a draft delivery note of 1 WOOD
+  // (sales.post posts it).
+  await t.asUser(owner, (q) => q(`SELECT app.create_quote($1, '[]'::jsonb)`, [partners.customer]));
+  await t.asUser(owner, (q) => q(`SELECT app.create_invoice($1, '[]'::jsonb)`, [partners.customer]));
+  const deliveryNote = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>('SELECT app.create_delivery_note($1, $2::jsonb)::text AS id', [
+        partners.customer,
+        JSON.stringify([{ item_id: cat.wood, qty: 1 }]),
+      ]),
+    )
+  )[0]!.id;
+  // One customer and one supplier payment (payments.view / supplier_payments.view read them, 0033).
+  await t.asUser(owner, (q) => q(`SELECT app.record_customer_payment($1, 'transfer', 100, '2026-01-02')`, [partners.customer]));
+  await t.asUser(owner, (q) => q(`SELECT app.record_supplier_payment($1, 'transfer', 100, '2026-01-02')`, [partners.supplier]));
+  // A cash register (cash.view reads it, 0032).
+  const register = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_cash_register('Caisse')::text AS id`)))[0]!.id;
+  // A proposed expense (expenses.view reads it, expenses.confirm rejects it, 0034).
+  const expense = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.propose_expense($1, 'test/ticket.jpg', NULL, '{"total_centimes": 1000}'::jsonb)::text AS id`, [
+        crypto.randomUUID(),
+      ]),
+    )
+  )[0]!.id;
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register, expense };
 });
 
 afterAll(async () => {
@@ -214,7 +350,7 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     W = await seedCompany(t, 'Atelier W');
     wProd = await seedProduction(t, W.companyId);
     const owner = ctx(W, 'owner');
-    const rh = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('RH')::text AS id`)))[0]!.id;
+    const rh = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('RH sans paie')::text AS id`)))[0]!.id;
     const got = await t.asUser(owner, (q) => q<{ p: string[] }>(`SELECT app.set_role_permissions($1, '{employees.edit}') AS p`, [rh]));
     expect(got[0]!.p).toEqual(['employees.edit', 'employees.view']);
     await t.asUser(owner, (q) => q('SELECT app.set_member_role($1, $2)', [W.userIds.rep, rh]));
