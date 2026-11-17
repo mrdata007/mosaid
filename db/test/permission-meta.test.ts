@@ -16,6 +16,10 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['stock_movements', 'value_centimes'],
   ['projects', 'sale_price_centimes'],
   ['companies', 'overhead_bp'],
+  // 0016 VAT
+  ['stock_movements', 'vat_centimes'],
+  ['projects', 'sale_vat_centimes'],
+  ['companies', 'cost_basis'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
