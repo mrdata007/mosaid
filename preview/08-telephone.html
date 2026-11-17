@@ -31,7 +31,7 @@
   <figure><iframe class="phone" title="Devis, liste" src="02-devis-liste.html"></iframe>
     <figcaption><b>Liste des devis</b>Une ligne devient deux : numéro et montant, puis client et état. Les raccourcis du haut se font glisser.</figcaption></figure>
   <figure><iframe class="phone" title="Patron, accueil" src="05-patron-accueil.html"></iframe>
-    <figcaption><b>Accueil du patron</b>Sans lettres : chiffres, formes, images, et le bouton pour écouter. « Aa » affiche le texte.</figcaption></figure>
+    <figcaption><b>Accueil du patron</b>Gros chiffres, formes, images et bouton pour écouter. « Aa » masque le texte pour ceux qui ne lisent pas.</figcaption></figure>
   <figure><iframe class="phone" title="On vous doit" src="06-patron-on-vous-doit.html"></iframe>
     <figcaption><b>Qui vous doit de l'argent</b>Le pire en premier, quatre clients par page, un bouton pour appeler.</figcaption></figure>
   <figure><iframe class="phone" title="Connexion" src="07-connexion.html?demo=1"></iframe>
@@ -40,13 +40,13 @@
     <figcaption><b>Cartes de fabrication</b>Une colonne par écran, on glisse vers la suivante.</figcaption></figure>
 </div>
 <script>
-  // ?only=3 shows one frame (used for screenshots); ?text=1 and ?rtl=1 are passed down to the frames.
+  // ?only=3 shows one frame (used for screenshots); ?text=0 and ?rtl=1 are passed down to the frames.
   (function () {
     var q = new URLSearchParams(location.search), only = q.get('only'), pass = ['text', 'rtl'].filter(function (k) { return q.get(k); });
     [].forEach.call(document.querySelectorAll('#wall figure'), function (f, i) {
       if (only && String(i + 1) !== only) { f.remove(); return; }
       var fr = f.querySelector('iframe');
-      if (pass.length) fr.src = fr.getAttribute('src') + (fr.getAttribute('src').indexOf('?') < 0 ? '?' : '&') + pass.map(function (k) { return k + '=1'; }).join('&');
+      if (pass.length) fr.src = fr.getAttribute('src') + (fr.getAttribute('src').indexOf('?') < 0 ? '?' : '&') + pass.map(function (k) { return k + '=' + q.get(k); }).join('&');
     });
   })();
 </script>

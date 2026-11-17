@@ -15,7 +15,7 @@
     <header class="mo-tbar" style="padding:0">
       <span class="mo-tbar__logo" data-mark aria-label="Mosaid"></span>
       <div class="mo-tbar__end">
-        <button class="mo-round" data-aa aria-pressed="false" aria-label="Afficher le texte">Aa</button>
+        <button class="mo-round" data-aa aria-pressed="true" aria-label="Afficher ou masquer le texte">Aa</button>
         <button class="mo-speak" aria-label="Écouter : touchez votre photo, puis tapez votre code"><i data-ico="speaker"></i></button>
       </div>
     </header>
@@ -31,7 +31,7 @@
 
   <section class="mo-login__pin" aria-label="Code à 6 chiffres">
     <div class="mo-login__who"><span class="mo-avatar" id="who" data-face="6"></span><div class="mo-pin" id="pin" role="img" aria-label="0 chiffre sur 6"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-    <div class="mo-tries" id="tries" role="img" aria-label="5 essais restants"><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i></div>
+    <div class="mo-tries" id="tries" role="img" aria-label="5 essais restants"><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i></div>
     <div class="mo-pad" id="pad">
       <button class="mo-key">1</button><button class="mo-key">2</button><button class="mo-key">3</button>
       <button class="mo-key">4</button><button class="mo-key">5</button><button class="mo-key">6</button>
@@ -56,7 +56,7 @@
     if (code === '123456') { pin.className = 'mo-pin is-ok'; setTimeout(function () { location.href = '05-patron-accueil.html'; }, 500); return; }
     pin.className = 'mo-pin is-wrong'; tries = Math.max(0, tries - 1);
     var t = document.getElementById('tries');
-    [].forEach.call(t.children, function (d, i) { d.setAttribute('data-s', i < tries ? 'draft' : 'danger'); });
+    [].forEach.call(t.children, function (d, i) { d.className = i < tries ? 'mo-dot' : 'mo-dot is-used'; });
     t.setAttribute('aria-label', tries + ' essais restants');
     setTimeout(function () { code = ''; draw(); }, 700);
   }

@@ -1,4 +1,8 @@
-# Mosaid design system — v0.1
+# Mosaid design system — v0.2
+
+> **Status, 2026-11-17 (read first).** Ali's order of work: (1) the office screens are copied pixel by pixel from the Odoo catalogue (`replica/odoo-catalogue/`), with Mosaid's name, logo and colours; (2) only then the Mosaid-only screens (owner home, "who owes you", face + PIN login, worker flow, Checker list, picture / speaker layer) are redone on that look.
+> So in this file: **sections 1.2, 3, 4 and 6 and the tokens stay valid** (status shapes, text layer, RTL, accessibility). **The office component specs in section 2 and the office preview pages 01–04 are superseded by the Odoo catalogue**; keep them only as a reference for where status shapes, photos and the speaker sit on a list, a card and a form. The owner / login pages 05–07 are drafts to restyle later.
+> v0.2 applies Ali's four answers: text on by default on owner screens; money-notes picture kept; Odoo's usual French labels; "in progress" = loop icon, "draft" = yellow-orange document.
 
 Date: 2026-11-17. For the web app (later wrapped with Capacitor for Android and iPhone: same screens).
 Tokens: `design/tokens.css` (source of truth; `preview/tokens.css` is an identical copy for the preview server).
@@ -42,14 +46,18 @@ The one signature: **the speaker button**. It is a circle with one squared corne
 | done, paid, in order | green | **circle** | `--mo-ok` #0B7A4B / `--mo-ok-ink` #075E39 / `--mo-ok-bg` #DFF3E9 | fill 5.39 on white; ink on bg 6.79 |
 | watch, due soon, today | amber | **triangle** | `--mo-warn` #C27400 / `--mo-warn-ink` #7A4700 / `--mo-warn-bg` #FDEFD3 | fill 3.63 on white (graphic, needs 3); ink on bg 6.77 |
 | late, blocked, wrong | red | **square** | `--mo-danger` #C81E3A / `--mo-danger-ink` #9E1029 / `--mo-danger-bg` #FDE6EA | fill 5.67 on white; ink on bg 6.91 |
-| in progress, sent | indigo | **diamond** | `--mo-info` / `--mo-info-ink` / `--mo-info-bg` | ink on bg 9.91 |
-| draft, not started | grey | **ring** (hollow circle) | `--mo-neutral` #5A5C70 / `--mo-neutral-ink` #3E4052 / `--mo-neutral-bg` #ECECF2 | ink on bg 8.66 |
+| in progress, sent | indigo | **loop** (two cycle arrows) | `--mo-info` #3B2BF5 / `--mo-info-ink` #2217A3 / `--mo-info-bg` #E7E5FE | icon 7.37 on white, 5.98 on bg; ink on bg 9.91 |
+| draft | yellow-orange | **document** | fill `--mo-draft` #F5A60A + outline `--mo-draft-ink` #7A4A00 / text `--mo-draft-ink` / `--mo-draft-bg` #FFF1C7 | fill alone 2.03 on white (too weak), so the document always has its outline: outline 7.48 on white, 6.76 on paper, 3.68 against the fill; ink on bg 6.65 |
+
+A plain grey ring (`.mo-dot`) is **not a status**. It marks an empty slot: a step still to come in the statusbar, a PIN try not yet used (a used try becomes a red square). Neutral grey pills (`.mo-pill` without `data-s`) are for tags such as "Note".
 
 Rules:
 - A status is never colour alone and never shape alone. Component: `.mo-shape[data-s]` (10 px, `--lg` 20 px). Shapes stay distinguishable in greyscale and for colour-blind users.
 - Green, amber and red are **reserved for status**. No green "save" buttons, no red decoration. App tiles use the six categorical hues (`--mo-app-*`: indigo, violet, blue, teal, pink, slate), none of which is a status colour; white glyph on each is 5.36 or better.
 - Amber text is always `--mo-warn-ink` (the fill colour fails for text).
-- Worst status wins when several apply to one thing (red > amber > indigo > green > grey).
+- Worst status wins when several apply to one thing (red > amber > indigo loop > yellow-orange document > green).
+- Amber triangle and yellow-orange document are close in hue on purpose of Ali's choice; the shape tells them apart, so never show either without its shape.
+- The loop is a CSS mask (takes any colour: indigo normally, white on the solid indigo current step). The document is a two-colour SVG background.
 
 ### 1.3 Type
 
@@ -106,7 +114,7 @@ Each has a class in `mosaid-ui.css`. States listed are all drawn there or in `pr
 - **Field** `.mo-field` / `.mo-input`: at rest only a bottom hairline; hover = darker line + wash; focus = full indigo border + ring; invalid = red border, tinted background and a message with the red square that says what to fix; read-only = no line. Warnings (not errors) use the amber triangle under the field.
 - **Lines table** `.mo-lines`: product photo, name + description, quantity, unit, unit price, tax, total; section rows; "add product / title / remark" links; totals block with the grand total in Outfit 20.
 
-**Statusbar** `.mo-steps`. Arrow-shaped steps. Done = green tint + circle; current = solid indigo + white diamond; to come = grey + ring. Phone: only the current step as a pill, plus one small bar per step (green done, indigo now, grey next).
+**Statusbar** `.mo-steps`. Arrow-shaped steps. Done = green tint + circle; current = solid indigo + white loop; to come = grey + empty ring (`.mo-dot`). Labels as in Odoo: Devis, Devis envoyé, Bon de commande. Phone: only the current step as a pill, plus one small bar per step (green done, indigo now, grey next).
 
 **Smart button** `.mo-smart button`. Icon or status shape + number (Outfit 16) + what it counts; opens the linked records. Use a status shape instead of an icon when the number is a warning (example: unpaid amount of this customer, red square). Phone: one row that scrolls sideways.
 
@@ -132,8 +140,9 @@ Each has a class in `mosaid-ui.css`. States listed are all drawn there or in `pr
 
 ## 3. Text layer (picture mode)
 
-- Owner and worker screens ship in **picture mode**: digits, `MAD`, photos, icons, shapes, speaker. Every French label is wrapped in `.mo-t` and hidden.
-- The round **Aa** button sets `data-text="on"` on `<html>` and shows the labels. The choice is remembered per person.
+- Owner and worker screens ship with the **French text on** (Ali's call). Every label that is not a digit, `MAD`, a photo, an icon or a shape is wrapped in `.mo-t`.
+- The round **Aa** button (shown pressed while text is on) sets `data-text="off"` on `<html>` and hides every `.mo-t`: that is **picture mode**, for people who do not read. The choice is remembered per person. Preview: `?text=0`.
+- Every screen must still work in picture mode: nothing may be understandable only through a `.mo-t` label.
 - Every control still has an `aria-label` in French (and later Arabic) in both modes.
 - Lists on owner screens show at most 4 or 5 rows and use big previous / next buttons with page dots, not a long scroll.
 
@@ -164,11 +173,16 @@ Each has a class in `mosaid-ui.css`. States listed are all drawn there or in `pr
 - **Screen readers:** icon-only buttons have `aria-label`; shapes inside labelled elements are decorative; the statusbar is an ordered list with `aria-current="step"`; toggles use `aria-pressed`; errors use `role="alert"`, toasts `role="status"`.
 - **Photos** in the previews are drawn placeholders. Real photos need a neutral fallback (grey silhouette for people, box for products) and are never the only identifier for office users (name beside it).
 
+## 6b. Wording and photos
+
+- **Wording:** office screens use Odoo's usual French labels and button names (Nouveau, Confirmer, Envoyer par e-mail, Aperçu, Annuler; Devis / Devis envoyé / Bon de commande; Lignes de commande, Autres informations; Envoyer un message, Noter, Activités; Filtres, Regrouper par, Favoris; app names Ventes, Achats, Inventaire, Fabrication, Comptabilité, Contacts, Paramètres). The exact strings come from the Odoo catalogue, not from this file. Never Odoo's logo or product name. Labels on Mosaid-only screens (owner, login, worker, Checker) are ours.
+- **Photos:** previews use drawn placeholders. To use real photos, put the files in `preview/photos/` and list them in the `PHOTOS` map at the top of `preview/mosaid-preview.js` (`'face-6': 'hassan.jpg'`, `'pic-window': 'fenetre.jpg'`). No page changes. In the app the same rule holds: one `<Photo>` component, a path from the record, a neutral fallback.
+
 ## 7. Where we differ from the reference ERP, and why
 
 | Difference | Why |
 |---|---|
-| Ink navbar, indigo actions, our own icons and wording | brand; nothing of theirs may be reused |
+| Ink navbar, indigo actions, our own icons (v0.1 choice; to be replaced by the pixel copy with Mosaid colours) | brand |
 | Every status has a shape; badges on app tiles; KPI strip on lists | people who read little can still see where the work is |
 | Photos on customers, products and people in lists, cards and lines | recognition instead of reading |
 | Speaker button on records and on every owner tile | the brand promise; Darija voice |
@@ -176,6 +190,13 @@ Each has a class in `mosaid-ui.css`. States listed are all drawn there or in `pr
 | Phone form: actions at the bottom, lines as cards, one step shown | a shrunk desktop form is the top complaint about ERP phone apps (`replica/fixes.md`) |
 | To-dos tinted by urgency at the top of the chatter | "what must I do on this record" before the history |
 
-## 8. Not designed yet
+## 8. Not designed yet, and half-done notes
+
+- Office screens: stopped on purpose (Odoo catalogue comes first). Pages 01–04 and 09 only received the v0.2 label, shape and text-layer changes.
+- "Who owes you" with text on: four rows plus the pager no longer fit in 844 px without a short scroll; decide 3 rows per page or smaller rows when it is restyled.
+- Login with text on: the name under the selected face sits close to the selection ring; needs 4 px more.
+- KPI wording on the quote list and the smart buttons on the quote form are ours, not Odoo's (Odoo has no such strip); drop or keep when the copy is done.
+- `--mo-neutral*` tokens remain for neutral pills; the old grey "draft ring" status no longer exists.
+
 
 Calendar and graph views, dialogs and wizards, settings pages, print layout of the quote, the worker (shop-floor) screens, the Checker waiting list, dark mode, real illustrations for empty states, and the Arabic wording itself.

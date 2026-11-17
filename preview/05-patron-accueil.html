@@ -9,13 +9,13 @@
 <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
 </head>
 <body>
-<!-- Picture mode is the default: no letters, only digits, MAD, pictures, shapes and the speaker.
-     The round "Aa" button (or ?text=1) turns the French text layer on for people who read. -->
+<!-- The French text layer is ON by default (Ali, 2026-11-17). The round "Aa" button (or ?text=0) hides it:
+     picture mode = no letters, only digits, MAD, pictures, shapes and the speaker. -->
 <div class="mo-touch">
   <header class="mo-tbar">
     <span class="mo-tbar__logo" data-mark aria-label="Mosaid"></span>
     <div class="mo-tbar__end">
-      <button class="mo-round" data-aa aria-pressed="false" aria-label="Afficher le texte">Aa</button>
+      <button class="mo-round" data-aa aria-pressed="true" aria-label="Afficher ou masquer le texte">Aa</button>
       <a class="mo-round" href="07-connexion.html" aria-label="Hassan Bennis, changer de personne"><span class="mo-avatar" data-face="6"></span></a>
     </div>
   </header>

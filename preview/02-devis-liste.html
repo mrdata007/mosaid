@@ -31,7 +31,7 @@
     <div class="mo-search__box">
       <i data-ico="search"></i>
       <span class="mo-facet"><span class="mo-facet__kind" title="Filtre"><i data-ico="filter"></i></span><span class="mo-facet__label">Ce mois</span><button aria-label="Retirer le filtre Ce mois"><i data-ico="x"></i></button></span>
-      <input aria-label="Chercher dans les devis" placeholder="Chercher un numéro, un client">
+      <input aria-label="Chercher dans les devis" placeholder="Rechercher...">
       <button class="mo-search__caret" aria-label="Filtres et regroupements" aria-expanded="false" data-toggle="#panel"><i data-ico="chev-d"></i></button>
     </div>
     <div class="mo-search__panel" id="panel" hidden>
@@ -39,9 +39,9 @@
         <h3><i data-ico="filter"></i>Filtres</h3>
         <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Mes devis</button>
         <div class="mo-search__sep"></div>
-        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="draft"></span>Brouillons</button>
-        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="info"></span>Envoyés</button>
-        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="ok"></span>Confirmés</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="draft"></span>Devis</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="info"></span>Devis envoyés</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="ok"></span>Bons de commande</button>
         <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="danger"></span>Expirés</button>
         <div class="mo-search__sep"></div>
         <button class="mo-opt" role="menuitemcheckbox" aria-checked="true"><i data-ico="check"></i>Ce mois</button>
@@ -51,7 +51,7 @@
         <h3><i data-ico="layers"></i>Regrouper par</h3>
         <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Client</button>
         <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Vendeur</button>
-        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>État</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Statut</button>
         <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Mois</button>
       </div>
       <div class="mo-search__col">
@@ -59,7 +59,7 @@
         <button class="mo-opt"><i data-ico="check"></i>Marchés publics en attente</button>
         <button class="mo-opt"><i data-ico="check"></i>Gros devis sans réponse</button>
         <div class="mo-search__sep"></div>
-        <button class="mo-opt" style="color:var(--mo-indigo);font-weight:600"><i data-ico="check"></i>Garder cette recherche</button>
+        <button class="mo-opt" style="color:var(--mo-indigo);font-weight:600"><i data-ico="check"></i>Enregistrer la recherche actuelle</button>
       </div>
     </div>
   </div>
@@ -67,7 +67,7 @@
     <div class="mo-pager"><span class="mo-pager__range mo-num">1-12 / 38</span><button class="mo-iconbtn mo-flip" aria-label="Page précédente"><i data-ico="chev-l"></i></button><button class="mo-iconbtn mo-flip" aria-label="Page suivante"><i data-ico="chev-r"></i></button></div>
     <div class="mo-views" role="group" aria-label="Affichage">
       <button aria-pressed="true" aria-label="Liste"><i data-ico="list"></i></button>
-      <button aria-pressed="false" aria-label="Cartes"><i data-ico="kanban"></i></button>
+      <button aria-pressed="false" aria-label="Kanban"><i data-ico="kanban"></i></button>
       <button aria-pressed="false" aria-label="Calendrier"><i data-ico="calendar"></i></button>
       <button aria-pressed="false" aria-label="Graphique"><i data-ico="chart"></i></button>
     </div>
@@ -75,10 +75,10 @@
 </div>
 
 <div class="mo-kpis" role="group" aria-label="Raccourcis">
-  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="draft"></i><span><b class="mo-kpi__n">2</b><span class="mo-kpi__l">brouillons à envoyer</span></span></button>
+  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="draft"></i><span><b class="mo-kpi__n">2</b><span class="mo-kpi__l">devis à envoyer</span></span></button>
   <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="warn"></i><span><b class="mo-kpi__n">2</b><span class="mo-kpi__l">à relancer aujourd'hui</span></span></button>
   <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="danger"></i><span><b class="mo-kpi__n">3</b><span class="mo-kpi__l">en retard ou expirés</span></span></button>
-  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="ok"></i><span><b class="mo-kpi__n mo-num">117&nbsp;440&nbsp;MAD</b><span class="mo-kpi__l">confirmés ce mois</span></span></button>
+  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="ok"></i><span><b class="mo-kpi__n mo-num">117&nbsp;440&nbsp;MAD</b><span class="mo-kpi__l">en bons de commande ce mois</span></span></button>
 </div>
 
 <main class="mo-view">
@@ -86,7 +86,7 @@
   <table class="mo-list">
     <thead><tr>
       <th class="is-check"><input type="checkbox" class="mo-check" aria-label="Tout choisir"></th>
-      <th aria-sort="descending">Numéro <i data-ico="chev-d"></i></th><th>Date</th><th>Client</th><th>Vendeur</th><th>À faire</th><th class="is-end">Total TTC</th><th>État</th>
+      <th aria-sort="descending">Numéro <i data-ico="chev-d"></i></th><th>Date de création</th><th>Client</th><th>Vendeur</th><th>Activités</th><th class="is-end">Total</th><th>Statut</th>
     </tr></thead>
     <tbody>
       <tr onclick="location.href='03-devis-fiche.html'">
@@ -97,7 +97,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
         <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="warn"></i>Aujourd'hui</span></td>
         <td class="is-end is-amount mo-num">12&nbsp;480,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Devis</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00980" onclick="event.stopPropagation()"></td>
@@ -107,7 +107,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
         <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="ok"></i>Dans 3 jours</span></td>
         <td class="is-end is-amount mo-num">248&nbsp;900,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Devis envoyé</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00979" onclick="event.stopPropagation()"></td>
@@ -117,7 +117,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
         <td class="is-wide"></td>
         <td class="is-end is-amount mo-num">64&nbsp;320,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Bon de commande</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00978" onclick="event.stopPropagation()"></td>
@@ -127,7 +127,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
         <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="danger"></i>En retard de 2 j</span></td>
         <td class="is-end is-amount mo-num">18&nbsp;750,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Devis envoyé</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00977" onclick="event.stopPropagation()"></td>
@@ -137,7 +137,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="3"></span><span>Salma Tahiri</span></span></td>
         <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="ok"></i>Demain</span></td>
         <td class="is-end is-amount mo-num">132&nbsp;600,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Devis envoyé</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00976" onclick="event.stopPropagation()"></td>
@@ -147,7 +147,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
         <td class="is-wide"></td>
         <td class="is-end is-amount mo-num">9&nbsp;840,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Bon de commande</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00975" onclick="event.stopPropagation()"></td>
@@ -167,7 +167,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
         <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="warn"></i>Aujourd'hui</span></td>
         <td class="is-end is-amount mo-num">90&nbsp;720,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Devis envoyé</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00973" onclick="event.stopPropagation()"></td>
@@ -177,7 +177,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
         <td class="is-wide"></td>
         <td class="is-end is-amount mo-num">27&nbsp;300,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Bon de commande</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00972" onclick="event.stopPropagation()"></td>
@@ -187,7 +187,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
         <td class="is-wide"></td>
         <td class="is-end is-amount mo-num">6&nbsp;150,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Devis</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00971" onclick="event.stopPropagation()"></td>
@@ -197,7 +197,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="3"></span><span>Salma Tahiri</span></span></td>
         <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="danger"></i>En retard de 5 j</span></td>
         <td class="is-end is-amount mo-num">176&nbsp;400,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Devis envoyé</span></td>
       </tr>
       <tr onclick="location.href='03-devis-fiche.html'">
         <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00970" onclick="event.stopPropagation()"></td>
@@ -207,7 +207,7 @@
         <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
         <td class="is-wide"></td>
         <td class="is-end is-amount mo-num">15&nbsp;980,00&nbsp;MAD</td>
-        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Bon de commande</span></td>
       </tr>
     </tbody>
     <tfoot><tr><td></td><td colspan="5" class="mo-muted" style="font-weight:400">12 devis</td><td class="is-end mo-num">844&nbsp;640,00&nbsp;MAD</td><td></td></tr></tfoot>

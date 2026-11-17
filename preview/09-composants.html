@@ -47,11 +47,12 @@
   <section>
     <h2>États : une couleur et une forme, toujours ensemble</h2>
     <div class="row panel">
-      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="ok"></i><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></span>fait, en ordre</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="ok"></i><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Bon de commande</span></span>fait, en ordre</div>
       <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="warn"></i><span class="mo-pill" data-s="warn"><i class="mo-shape" data-s="warn"></i>À relancer</span></span>à surveiller, bientôt</div>
       <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="danger"></i><span class="mo-pill" data-s="danger"><i class="mo-shape" data-s="danger"></i>En retard</span></span>en retard, bloqué</div>
-      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="info"></i><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></span>en cours</div>
-      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="draft"></i><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span></span>pas commencé</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="info"></i><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Devis envoyé</span></span>en cours (boucle)</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="draft"></i><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Devis</span></span>brouillon (document)</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-dot"></i><i class="mo-dot is-used"></i></span>case vide, essai utilisé</div>
     </div>
   </section>
 
@@ -86,9 +87,9 @@
           <div class="mo-search__col"><h3><i data-ico="filter"></i>Filtres</h3>
             <button class="mo-opt" aria-checked="false"><i data-ico="check"></i>Mes devis</button>
             <div class="mo-search__sep"></div>
-            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="draft"></span>Brouillons</button>
-            <button class="mo-opt" aria-checked="true"><i data-ico="check"></i><span class="mo-shape" data-s="info"></span>Envoyés</button>
-            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="ok"></span>Confirmés</button>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="draft"></span>Devis</button>
+            <button class="mo-opt" aria-checked="true"><i data-ico="check"></i><span class="mo-shape" data-s="info"></span>Devis envoyés</button>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="ok"></span>Bons de commande</button>
             <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="danger"></span>Expirés</button></div>
           <div class="mo-search__col"><h3><i data-ico="layers"></i>Regrouper par</h3>
             <button class="mo-opt" aria-checked="true"><i data-ico="check"></i>Client</button>
@@ -98,7 +99,7 @@
           <div class="mo-search__col"><h3><i data-ico="star"></i>Favoris</h3>
             <button class="mo-opt"><i data-ico="check"></i>Marchés publics en attente</button>
             <div class="mo-search__sep"></div>
-            <button class="mo-opt" style="color:var(--mo-indigo);font-weight:600"><i data-ico="check"></i>Garder cette recherche</button></div>
+            <button class="mo-opt" style="color:var(--mo-indigo);font-weight:600"><i data-ico="check"></i>Enregistrer la recherche actuelle</button></div>
         </div>
       </div>
     </div>

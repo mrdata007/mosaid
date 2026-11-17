@@ -32,8 +32,9 @@
      done / ok      = green  + circle
      watch / soon   = amber  + triangle
      late / blocked = red    + square
-     in progress    = indigo + diamond
-     draft / none   = grey   + ring (hollow circle)
+     in progress    = indigo + loop (two cycle arrows)
+     draft          = yellow-orange + document (always drawn with its dark outline)
+     A plain grey ring (.mo-dot) is not a status: it only means "empty slot" (step to come, PIN try left).
      Green, amber and red are reserved for status. Never use them as decoration. */
   --mo-ok: #0B7A4B;            /* shape fill + text on white = 5.39:1 */
   --mo-ok-ink: #075E39;        /* text on ok-bg = 6.79:1 */
@@ -47,6 +48,9 @@
   --mo-info: var(--mo-indigo);
   --mo-info-ink: var(--mo-indigo-press);
   --mo-info-bg: var(--mo-indigo-100);
+  --mo-draft: #F5A60A;         /* document fill. 2.03:1 on white, so it is never used without the outline below */
+  --mo-draft-ink: #7A4A00;     /* document outline + text: 7.48:1 on white, 6.65:1 on draft-bg, 3.68:1 against the fill */
+  --mo-draft-bg: #FFF1C7;
   --mo-neutral: #5A5C70;
   --mo-neutral-ink: #3E4052;   /* on neutral-bg = 8.66:1 */
   --mo-neutral-bg: #ECECF2;

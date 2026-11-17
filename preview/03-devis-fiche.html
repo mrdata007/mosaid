@@ -38,18 +38,18 @@
 
 <div class="mo-formbar">
   <div class="mo-formbar__actions">
-    <button class="mo-btn mo-btn--primary">Confirmer la commande</button>
-    <button class="mo-btn mo-btn--secondary"><i data-ico="mail"></i>Renvoyer</button>
-    <button class="mo-btn mo-btn--secondary"><i data-ico="eye"></i>Aperçu client</button>
+    <button class="mo-btn mo-btn--primary">Confirmer</button>
+    <button class="mo-btn mo-btn--secondary"><i data-ico="mail"></i>Envoyer par e-mail</button>
+    <button class="mo-btn mo-btn--secondary"><i data-ico="eye"></i>Aperçu</button>
     <button class="mo-btn mo-btn--secondary"><i data-ico="printer"></i>Imprimer</button>
-    <button class="mo-btn mo-btn--ghost">Annuler le devis</button>
+    <button class="mo-btn mo-btn--ghost">Annuler</button>
     <button class="mo-iconbtn mo-formbar__more" aria-label="Autres actions"><i data-ico="more"></i></button>
   </div>
   <div class="mo-stepbar">
   <ol class="mo-steps" aria-label="Avancement du devis">
-    <li data-s="done"><i class="mo-shape" data-s="ok"></i>Brouillon</li>
-    <li aria-current="step"><i class="mo-shape" data-s="info"></i>Envoyé</li>
-    <li><i class="mo-shape" data-s="draft"></i>Commande</li>
+    <li data-s="done"><i class="mo-shape" data-s="ok"></i>Devis</li>
+    <li aria-current="step"><i class="mo-shape" data-s="info"></i>Devis envoyé</li>
+    <li><i class="mo-dot"></i>Bon de commande</li>
   </ol>
   <span class="mo-steps__count" aria-hidden="true"><i class="done"></i><i class="now"></i><i></i></span>
   </div>
@@ -70,25 +70,25 @@
           <div class="mo-field"><span class="mo-field__label">Client</span>
             <div class="mo-who"><span class="mo-thumb" data-pic="office"></span><div><b>Résidence Al Manar</b><span>Syndic de copropriété, Témara</span><span class="mo-num">ICE 002481337000061</span></div></div></div>
           <div class="mo-field"><label for="liv">Adresse de livraison</label><input id="liv" class="mo-input" value="Lot 14, avenue des Palmiers, Témara"></div>
-          <div class="mo-field"><label for="ref">Référence du client</label><input id="ref" class="mo-input" value="AO-2026-17 bloc C"></div>
+          <div class="mo-field"><label for="ref">Référence client</label><input id="ref" class="mo-input" value="AO-2026-17 bloc C"></div>
         </div>
         <div>
           <div class="mo-field"><label for="d1">Date du devis</label><input id="d1" class="mo-input mo-num" value="12/11/2026"></div>
-          <div class="mo-field"><label for="d2">Valable jusqu'au</label><div><input id="d2" class="mo-input mo-num" value="27/11/2026"><span class="mo-field__err" style="color:var(--mo-warn-ink)"><i class="mo-shape" data-s="warn"></i>Expire dans 10 jours</span></div></div>
-          <div class="mo-field"><label for="pay">Paiement</label><input id="pay" class="mo-input" value="30 % à la commande, solde à la livraison"></div>
+          <div class="mo-field"><label for="d2">Expiration</label><div><input id="d2" class="mo-input mo-num" value="27/11/2026"><span class="mo-field__err" style="color:var(--mo-warn-ink)"><i class="mo-shape" data-s="warn"></i>Expire dans 10 jours</span></div></div>
+          <div class="mo-field"><label for="pay">Conditions de paiement</label><input id="pay" class="mo-input" value="30 % à la commande, solde à la livraison"></div>
           <div class="mo-field"><span class="mo-field__label">Vendeur</span><div class="mo-who" style="align-items:center"><span class="mo-avatar" data-face="1"></span><div>Khadija Bennani</div></div></div>
         </div>
       </div>
 
       <div data-tabs>
         <div class="mo-tabs" role="tablist">
-          <button role="tab" aria-selected="true" aria-controls="t-lines">Lignes du devis</button>
-          <button role="tab" aria-selected="false" aria-controls="t-other">Livraison et facturation</button>
-          <button role="tab" aria-selected="false" aria-controls="t-notes">Conditions</button>
+          <button role="tab" aria-selected="true" aria-controls="t-lines">Lignes de commande</button>
+          <button role="tab" aria-selected="false" aria-controls="t-other">Autres informations</button>
+          <button role="tab" aria-selected="false" aria-controls="t-notes">Notes</button>
         </div>
         <div role="tabpanel" id="t-lines">
           <table class="mo-lines">
-            <thead><tr><th style="width:44px"></th><th>Produit</th><th class="is-end">Quantité</th><th>Unité</th><th class="is-end">Prix unitaire</th><th>TVA</th><th class="is-end">Total HT</th></tr></thead>
+            <thead><tr><th style="width:44px"></th><th>Produit</th><th class="is-end">Quantité</th><th>UdM</th><th class="is-end">Prix unitaire</th><th>Taxes</th><th class="is-end">Hors taxes</th></tr></thead>
             <tbody>
               <tr class="mo-lines__section"><td colspan="7">Menuiserie aluminium</td></tr>
               <tr><td class="is-pic"><span class="mo-thumb" data-pic="window"></span></td><td class="mo-lines__name"><b>Fenêtre coulissante alu 120 × 140</b><span>Double vitrage, blanc, avec moustiquaire</span></td><td class="is-end is-qty mo-num" data-price="2 450,00">8</td><td class="is-wide">pièce</td><td class="is-end is-wide mo-num">2&nbsp;450,00</td><td class="is-wide">20 %</td><td class="is-end is-total mo-num">19&nbsp;600,00</td></tr>
@@ -100,12 +100,12 @@
             </tbody>
           </table>
           <div class="mo-lines__add">
-            <a href="#"><b>Ajouter un produit</b></a><a href="#">Ajouter un titre</a><a href="#">Ajouter une remarque</a>
+            <a href="#"><b>Ajouter un produit</b></a><a href="#">Ajouter une section</a><a href="#">Ajouter une note</a>
           </div>
           <dl class="mo-totals">
-            <dt>Total HT</dt><dd class="mo-num">75&nbsp;600,00&nbsp;MAD</dd>
+            <dt>Montant HT</dt><dd class="mo-num">75&nbsp;600,00&nbsp;MAD</dd>
             <dt>TVA 20 %</dt><dd class="mo-num">15&nbsp;120,00&nbsp;MAD</dd>
-            <dt class="is-grand">Total TTC</dt><dd class="is-grand mo-num">90&nbsp;720,00&nbsp;MAD</dd>
+            <dt class="is-grand">Total</dt><dd class="is-grand mo-num">90&nbsp;720,00&nbsp;MAD</dd>
           </dl>
         </div>
         <div role="tabpanel" id="t-other" hidden>
@@ -121,9 +121,9 @@
 
   <aside class="mo-chatter" aria-label="Suivi du devis">
     <div class="mo-chatter__bar">
-      <button class="mo-btn mo-btn--primary">Écrire au client</button>
-      <button class="mo-btn mo-btn--secondary">Note d'équipe</button>
-      <button class="mo-btn mo-btn--secondary"><i data-ico="clock"></i>À faire</button>
+      <button class="mo-btn mo-btn--primary">Envoyer un message</button>
+      <button class="mo-btn mo-btn--secondary">Noter</button>
+      <button class="mo-btn mo-btn--secondary"><i data-ico="clock"></i>Activités</button>
       <div class="mo-chatter__meta">
         <button class="mo-iconbtn" aria-label="2 pièces jointes"><i data-ico="clip"></i></button><span>2</span>
         <button class="mo-iconbtn" aria-label="3 personnes suivent ce devis"><i data-ico="user"></i></button><span>3</span>
@@ -135,7 +135,7 @@
       <div>
         <div class="mo-todo__when"><i class="mo-shape" data-s="warn"></i>Aujourd'hui<span style="font-weight:400;color:var(--mo-text-2)">pour Khadija Bennani</span></div>
         <div><i data-ico="phone" style="vertical-align:-4px"></i> Appeler M. Lahlou pour avoir sa réponse</div>
-        <div class="mo-todo__acts"><a href="#">C'est fait</a><a href="#">Reporter</a><a href="#">Retirer</a></div>
+        <div class="mo-todo__acts"><a href="#">Marquer comme fait</a><a href="#">Modifier</a><a href="#">Annuler</a></div>
       </div>
     </div>
 
@@ -143,7 +143,7 @@
     <article class="mo-msg mo-msg--note">
       <span class="mo-avatar mo-avatar--lg" data-face="2"></span>
       <div class="mo-msg__body">
-        <div class="mo-msg__head"><b>Youssef Amrani</b><time>09:42</time><span class="mo-pill">Note d'équipe</span></div>
+        <div class="mo-msg__head"><b>Youssef Amrani</b><time>09:42</time><span class="mo-pill">Note</span></div>
         <p>Le client veut la pose avant fin décembre. L'atelier peut tenir si l'acompte arrive cette semaine.</p>
       </div>
     </article>
@@ -155,7 +155,7 @@
         <div class="mo-msg__head"><b>Khadija Bennani</b><time>16:05</time></div>
         <p>Devis envoyé par e-mail à Driss Lahlou, avec le plan du bloc C.</p>
         <ul class="mo-track">
-          <li>État <span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span><i data-ico="arrow-r" class="mo-flip"></i><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></li>
+          <li>Statut <span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Devis</span><i data-ico="arrow-r" class="mo-flip"></i><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Devis envoyé</span></li>
         </ul>
       </div>
     </article>
@@ -164,7 +164,7 @@
       <div class="mo-msg__body">
         <div class="mo-msg__head"><b>Khadija Bennani</b><time>11:20</time></div>
         <ul class="mo-track">
-          <li>Total TTC <span class="mo-num">84&nbsp;220,00</span><i data-ico="arrow-r" class="mo-flip"></i><b class="mo-num">90&nbsp;720,00&nbsp;MAD</b></li>
+          <li>Total <span class="mo-num">84&nbsp;220,00</span><i data-ico="arrow-r" class="mo-flip"></i><b class="mo-num">90&nbsp;720,00&nbsp;MAD</b></li>
           <li>Devis créé</li>
         </ul>
       </div>

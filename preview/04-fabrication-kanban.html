@@ -12,7 +12,7 @@
 <header class="mo-nav">
   <a class="mo-nav__home" href="01-accueil.html" aria-label="Toutes les applications" data-mark></a>
   <span class="mo-nav__app">Fabrication</span>
-  <nav class="mo-nav__menu" aria-label="Menu"><a href="#" aria-current="page">Ordres de fabrication</a><a href="#">Produits</a><a href="#">Nomenclatures</a><a href="#">Analyse</a><a href="#">Configuration</a></nav>
+  <nav class="mo-nav__menu" aria-label="Menu"><a href="#" aria-current="page">Opérations</a><a href="#">Produits</a><a href="#">Analyse</a><a href="#">Configuration</a></nav>
   <div class="mo-nav__end">
     <button class="mo-nav__btn mo-nav__burger" aria-label="Menu"><i data-ico="list"></i></button>
     <button class="mo-nav__btn" aria-label="À faire : 5"><i data-ico="clock"></i><span class="mo-nav__badge">5</span></button>
@@ -31,8 +31,8 @@
     <div class="mo-search__box">
       <i data-ico="search"></i>
       <span class="mo-facet"><span class="mo-facet__kind" title="Filtre"><i data-ico="filter"></i></span><span class="mo-facet__label">Novembre</span><button aria-label="Retirer le filtre Novembre"><i data-ico="x"></i></button></span>
-      <span class="mo-facet mo-facet--group"><span class="mo-facet__kind" title="Regroupement"><i data-ico="layers"></i></span><span class="mo-facet__label">Étape</span><button aria-label="Retirer le regroupement par étape"><i data-ico="x"></i></button></span>
-      <input aria-label="Chercher dans les ordres de fabrication" placeholder="Chercher un produit, un client">
+      <span class="mo-facet mo-facet--group"><span class="mo-facet__kind" title="Regroupement"><i data-ico="layers"></i></span><span class="mo-facet__label">Statut</span><button aria-label="Retirer le regroupement par étape"><i data-ico="x"></i></button></span>
+      <input aria-label="Chercher dans les ordres de fabrication" placeholder="Rechercher...">
       <button class="mo-search__caret" aria-label="Filtres et regroupements" aria-expanded="false"><i data-ico="chev-d"></i></button>
     </div>
   </div>
@@ -40,15 +40,15 @@
     <div class="mo-pager"><span class="mo-pager__range mo-num">12 ordres</span></div>
     <div class="mo-views" role="group" aria-label="Affichage">
       <button aria-pressed="false" aria-label="Liste"><i data-ico="list"></i></button>
-      <button aria-pressed="true" aria-label="Cartes"><i data-ico="kanban"></i></button>
+      <button aria-pressed="true" aria-label="Kanban"><i data-ico="kanban"></i></button>
       <button aria-pressed="false" aria-label="Calendrier"><i data-ico="calendar"></i></button>
       <button aria-pressed="false" aria-label="Graphique"><i data-ico="chart"></i></button>
     </div>
   </div>
 </div>
 <main class="mo-kanban">
-  <section class="mo-kcol" aria-label="À lancer">
-    <div class="mo-kcol__head"><h2 class="mo-kcol__title" style="margin:0"><i class="mo-shape" data-s="draft"></i>À lancer</h2><span class="mo-kcol__count">3</span><button class="mo-iconbtn" style="width:28px;height:28px" aria-label="Ajouter dans À lancer"><i data-ico="plus"></i></button></div>
+  <section class="mo-kcol" aria-label="Brouillon">
+    <div class="mo-kcol__head"><h2 class="mo-kcol__title" style="margin:0"><i class="mo-shape" data-s="draft"></i>Brouillon</h2><span class="mo-kcol__count">3</span><button class="mo-iconbtn" style="width:28px;height:28px" aria-label="Ajouter dans Brouillon"><i data-ico="plus"></i></button></div>
     <div class="mo-kcol__bar" role="img" aria-label="2 en ordre, 1 à surveiller, 0 en retard"><i class="ok" style="flex:2"></i><i class="warn" style="flex:1"></i><i class="danger" style="flex:0"></i></div>
     <article class="mo-kcard" tabindex="0">
       <span class="mo-thumb" data-pic="gate"></span>
@@ -92,8 +92,8 @@
     </article>
     <button class="mo-kadd"><i data-ico="plus"></i>Nouvel ordre</button>
   </section>
-  <section class="mo-kcol" aria-label="Contrôle">
-    <div class="mo-kcol__head"><h2 class="mo-kcol__title" style="margin:0"><i class="mo-shape" data-s="warn"></i>Contrôle</h2><span class="mo-kcol__count">2</span><button class="mo-iconbtn" style="width:28px;height:28px" aria-label="Ajouter dans Contrôle"><i data-ico="plus"></i></button></div>
+  <section class="mo-kcol" aria-label="À clôturer">
+    <div class="mo-kcol__head"><h2 class="mo-kcol__title" style="margin:0"><i class="mo-shape" data-s="warn"></i>À clôturer</h2><span class="mo-kcol__count">2</span><button class="mo-iconbtn" style="width:28px;height:28px" aria-label="Ajouter dans À clôturer"><i data-ico="plus"></i></button></div>
     <div class="mo-kcol__bar" role="img" aria-label="1 en ordre, 1 à surveiller, 0 en retard"><i class="ok" style="flex:1"></i><i class="warn" style="flex:1"></i><i class="danger" style="flex:0"></i></div>
     <article class="mo-kcard" tabindex="0">
       <span class="mo-thumb" data-pic="door"></span>
@@ -107,8 +107,8 @@
     </article>
     <button class="mo-kadd"><i data-ico="plus"></i>Nouvel ordre</button>
   </section>
-  <section class="mo-kcol" aria-label="Terminé">
-    <div class="mo-kcol__head"><h2 class="mo-kcol__title" style="margin:0"><i class="mo-shape" data-s="ok"></i>Terminé</h2><span class="mo-kcol__count">3</span><button class="mo-iconbtn" style="width:28px;height:28px" aria-label="Ajouter dans Terminé"><i data-ico="plus"></i></button></div>
+  <section class="mo-kcol" aria-label="Fait">
+    <div class="mo-kcol__head"><h2 class="mo-kcol__title" style="margin:0"><i class="mo-shape" data-s="ok"></i>Fait</h2><span class="mo-kcol__count">3</span><button class="mo-iconbtn" style="width:28px;height:28px" aria-label="Ajouter dans Fait"><i data-ico="plus"></i></button></div>
     <div class="mo-kcol__bar" role="img" aria-label="3 en ordre, 0 à surveiller, 0 en retard"><i class="ok" style="flex:3"></i><i class="warn" style="flex:0"></i><i class="danger" style="flex:0"></i></div>
     <article class="mo-kcard" tabindex="0">
       <span class="mo-thumb" data-pic="window"></span>

@@ -3,8 +3,19 @@
    - <span data-face="3"></span>        -> placeholder face (stands in for a real photo)
    - <span data-pic="window"></span>    -> placeholder product / shop photo
    - ?rtl=1 in the URL                  -> flips the page to dir="rtl" to check mirroring
-   - ?text=1                            -> owner screens with the French text layer on */
+   - ?text=0                            -> owner screens in picture mode (text layer hidden)
+
+   REAL PHOTOS: put the files in preview/photos/ and list them in PHOTOS below. Nothing else changes.
+   Key = 'face-<n>' (the number in data-face) or 'pic-<name>' (the word in data-pic). */
 (function () {
+  var PHOTO_DIR = 'photos/';
+  var PHOTOS = {
+    // 'face-6': 'hassan.jpg',
+    // 'face-1': 'khadija.jpg',
+    // 'pic-window': 'fenetre-coulissante.jpg',
+    // 'pic-office': 'residence-al-manar.jpg'
+  };
+  function photo(key) { return PHOTOS[key] ? '<img src="' + PHOTO_DIR + PHOTOS[key] + '" alt="" loading="lazy">' : ''; }
   var S = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
   var I = {
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/>',
@@ -110,8 +121,8 @@
     root.querySelectorAll('[data-ico]').forEach(function (el) {
       el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-' + el.getAttribute('data-ico') + '"/></svg>'; el.classList.add('mo-ico');
     });
-    root.querySelectorAll('[data-face]').forEach(function (el) { el.innerHTML = face(+el.getAttribute('data-face')); });
-    root.querySelectorAll('[data-pic]').forEach(function (el) { el.innerHTML = pic(el.getAttribute('data-pic')); });
+    root.querySelectorAll('[data-face]').forEach(function (el) { el.innerHTML = photo('face-' + el.getAttribute('data-face')) || face(+el.getAttribute('data-face')); });
+    root.querySelectorAll('[data-pic]').forEach(function (el) { el.innerHTML = photo('pic-' + el.getAttribute('data-pic')) || pic(el.getAttribute('data-pic')); });
     root.querySelectorAll('[data-mark]').forEach(function (el) { el.innerHTML = '<svg viewBox="0 0 100 71" aria-hidden="true"><use href="#m-mark"/></svg>'; });
   }
   hydrate(document);
@@ -119,7 +130,8 @@
 
   var q = new URLSearchParams(location.search);
   if (q.get('rtl')) document.documentElement.setAttribute('dir', 'rtl');
-  if (q.get('text')) document.documentElement.setAttribute('data-text', 'on');
+  if (q.get('text') === '0') document.documentElement.setAttribute('data-text', 'off');
+  document.querySelectorAll('[data-aa]').forEach(function (b) { b.setAttribute('aria-pressed', String(document.documentElement.getAttribute('data-text') !== 'off')); });
 
   /* small behaviours so the previews can be clicked */
   document.addEventListener('click', function (e) {
@@ -133,7 +145,7 @@
       return;
     }
     var aa = e.target.closest('[data-aa]');
-    if (aa) { var r = document.documentElement, on = r.getAttribute('data-text') === 'on'; r.setAttribute('data-text', on ? 'off' : 'on'); aa.setAttribute('aria-pressed', String(!on)); return; }
+    if (aa) { var r = document.documentElement, on = r.getAttribute('data-text') !== 'off'; r.setAttribute('data-text', on ? 'off' : 'on'); aa.setAttribute('aria-pressed', String(!on)); return; }
     var sp = e.target.closest('.mo-speak');
     if (sp) { sp.classList.add('is-playing'); setTimeout(function () { sp.classList.remove('is-playing'); }, 1800); }
   });

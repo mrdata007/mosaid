@@ -25,12 +25,17 @@ a:hover { text-decoration: underline; }
 .mo-shape[data-s="ok"] { background: var(--mo-ok); border-radius: 50%; }
 .mo-shape[data-s="warn"] { background: var(--mo-warn); clip-path: polygon(50% 4%, 100% 96%, 0 96%); width: 12px; height: 11px; }
 .mo-shape[data-s="danger"] { background: var(--mo-danger); border-radius: 1.5px; }
-.mo-shape[data-s="info"] { background: var(--mo-info); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 12px; height: 12px; }
-.mo-shape[data-s="draft"] { background: none; border: 2px solid var(--mo-neutral); border-radius: 50%; }
+/* in progress = loop (a mask, so it takes any colour: indigo by default, white on the current step) */
+.mo-shape[data-s="info"] { background: var(--mo-info); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.6 8.6a5.6 5.6 0 0 1-9.9 3M2.4 7.4a5.6 5.6 0 0 1 9.9-3'/%3E%3Cpath d='M12.6 1.4v3.2H9.4M3.4 14.6v-3.2h3.2'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.6 8.6a5.6 5.6 0 0 1-9.9 3M2.4 7.4a5.6 5.6 0 0 1 9.9-3'/%3E%3Cpath d='M12.6 1.4v3.2H9.4M3.4 14.6v-3.2h3.2'/%3E%3C/svg%3E") center / contain no-repeat; width: 13px; height: 13px; }
+/* draft = yellow-orange document with a dark outline (the outline carries the contrast) */
+.mo-shape[data-s="draft"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1.2h6.2L13 5v9.8H3z' fill='%23F5A60A' stroke='%237A4A00' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M9 1.4V5.2h3.8M5.6 8.4h4.8M5.6 11.2h4.8' fill='none' stroke='%237A4A00' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; width: 12px; height: 14px; }
+/* not a status: an empty slot (step to come, try left) */
+.mo-dot { display: inline-block; flex: none; width: 10px; height: 10px; border: 2px solid var(--mo-line-strong); border-radius: 50%; }
+.mo-dot.is-used { border: 0; border-radius: 1.5px; background: var(--mo-danger); }
 .mo-shape--lg { width: 20px; height: 20px; }
 .mo-shape--lg[data-s="warn"] { width: 23px; height: 21px; }
-.mo-shape--lg[data-s="info"] { width: 23px; height: 23px; }
-.mo-shape--lg[data-s="draft"] { border-width: 3.5px; }
+.mo-shape--lg[data-s="info"] { width: 24px; height: 24px; }
+.mo-shape--lg[data-s="draft"] { width: 20px; height: 24px; }
 .mo-shape--lg[data-s="danger"] { border-radius: 3px; }
 
 .mo-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 8px; border-radius: var(--mo-r-full); font-size: var(--mo-text-xs); font-weight: var(--mo-weight-bold); line-height: 18px; white-space: nowrap; background: var(--mo-neutral-bg); color: var(--mo-neutral-ink); }
@@ -38,9 +43,11 @@ a:hover { text-decoration: underline; }
 .mo-pill[data-s="warn"] { background: var(--mo-warn-bg); color: var(--mo-warn-ink); }
 .mo-pill[data-s="danger"] { background: var(--mo-danger-bg); color: var(--mo-danger-ink); }
 .mo-pill[data-s="info"] { background: var(--mo-info-bg); color: var(--mo-info-ink); }
+.mo-pill[data-s="draft"] { background: var(--mo-draft-bg); color: var(--mo-draft-ink); }
 .mo-pill .mo-shape { width: 8px; height: 8px; }
-.mo-pill .mo-shape[data-s="warn"], .mo-pill .mo-shape[data-s="info"] { width: 10px; height: 9px; }
-.mo-pill .mo-shape[data-s="info"] { height: 10px; }
+.mo-pill .mo-shape[data-s="warn"] { width: 10px; height: 9px; }
+.mo-pill .mo-shape[data-s="info"] { width: 11px; height: 11px; }
+.mo-pill .mo-shape[data-s="draft"] { width: 10px; height: 12px; }
 
 .mo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--mo-control-h); padding: 0 14px; border: 1px solid transparent; border-radius: var(--mo-r-sm); font-weight: var(--mo-weight-bold); font-size: var(--mo-font-size); white-space: nowrap; background: none; transition: background var(--mo-fast) var(--mo-ease); }
 .mo-btn--primary { background: var(--mo-indigo); color: #fff; }
@@ -59,7 +66,7 @@ a:hover { text-decoration: underline; }
 .mo-iconbtn:hover { background: var(--mo-indigo-50); color: var(--mo-indigo); }
 
 .mo-avatar { display: inline-block; flex: none; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: var(--mo-neutral-bg); }
-.mo-avatar svg, .mo-thumb svg { width: 100%; height: 100%; display: block; }
+.mo-avatar svg, .mo-thumb svg, .mo-avatar img, .mo-thumb img, .mo-face__ph img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .mo-avatar--sm { width: 22px; height: 22px; }
 .mo-avatar--lg { width: 36px; height: 36px; }
 .mo-thumb { display: inline-block; flex: none; width: 32px; height: 32px; border-radius: var(--mo-r-xs); overflow: hidden; background: var(--mo-neutral-bg); }
@@ -216,7 +223,7 @@ a:hover { text-decoration: underline; }
 [dir="rtl"] .mo-steps li:last-child { clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%); }
 .mo-steps li[data-s="done"] { background: var(--mo-ok-bg); color: var(--mo-ok-ink); }
 .mo-steps li[aria-current="step"] { background: var(--mo-indigo); color: #fff; }
-.mo-steps li[aria-current="step"] .mo-shape { background: #fff; }
+.mo-steps li[aria-current="step"] .mo-shape[data-s="info"] { background: #fff; }
 .mo-stepbar { display: flex; align-items: center; gap: var(--mo-s-4); }
 .mo-steps__count { display: none; }
 
@@ -322,9 +329,8 @@ a:hover { text-decoration: underline; }
 /* =====================================================================
    TOUCH: owner / worker screens. Picture-first, no letters unless the text layer is on.
    ===================================================================== */
-.mo-t { display: none; }                                  /* text layer: French labels */
-[data-text="on"] .mo-t { display: block; }
-[data-text="on"] span.mo-t { display: inline; }
+/* text layer: French labels. ON by default; the "Aa" button sets data-text="off" (picture mode). */
+[data-text="off"] .mo-t { display: none !important; }
 .mo-touch { max-width: 480px; min-height: 100vh; margin-inline: auto; display: flex; flex-direction: column; background: var(--mo-paper); }
 .mo-touch :focus-visible { box-shadow: var(--mo-focus-touch); }
 .mo-tbar { display: flex; align-items: center; gap: var(--mo-s-4); padding: var(--mo-s-4) var(--mo-s-5); }
