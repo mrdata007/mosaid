@@ -256,8 +256,19 @@ describe('reverse_stock_movement (exact mirror)', () => {
     expect(legs.length).toBe(2);
     for (const leg of legs) await expect(reverse(owner, leg.id)).rejects.toThrow('invalid_movement');
 
+    // Since 0022 the public function refuses these source types, so the owned rows are written the
+    // way their documents write them: through the internal function (here as admin, in A's context).
     for (const sourceType of ['material_usage', 'receipt_line', 'delivery_note_line', 'invoice_line', 'supplier_invoice_line', 'production_run']) {
-      const owned = await post(owner, s.cat.screw, s.cat.warehouse, 'receipt', '1', 100, { sourceType });
+      await expect(post(owner, s.cat.screw, s.cat.warehouse, 'receipt', '1', 100, { sourceType })).rejects.toThrow('invalid_movement');
+      const owned = (
+        await t.asAdmin(async (q) => {
+          await q(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [owner.userId, owner.companyId]);
+          return q<{ id: string }>(
+            `SELECT app._post_stock_movement($1, $2, NULL, 'receipt', 1, 100, $3, NULL, NULL, now(), 0)::text AS id`,
+            [s.cat.screw, s.cat.warehouse, sourceType],
+          );
+        })
+      )[0]!.id;
       await expect(reverse(owner, owned)).rejects.toThrow('invalid_movement');
     }
   });
