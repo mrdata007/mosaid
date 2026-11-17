@@ -1,0 +1,11 @@
+{
+  "name": "erp",
+  "private": true,
+  "description": "Packages: db/, contract/, api/ (app/ later). Each has its own node_modules and lock file. No npm workspaces: they would re-hoist db/ (plan D8 fallback: file: links).",
+  "scripts": {
+    "test:db": "npm --prefix db test",
+    "test:contract": "npm --prefix contract test",
+    "test:api": "npm --prefix api test",
+    "typecheck": "npm --prefix db run typecheck && npm --prefix contract run typecheck && npm --prefix api run typecheck"
+  }
+}

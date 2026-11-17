@@ -92,7 +92,7 @@ name → **linked** (nothing changed, not duplicated); several with that name �
 Rejected: duplicate code or ID. At load: an item of ours with the same code → linked. No stock
 quantity is imported (stock is counted in our app).
 
-## Open customer invoices / supplier bills → `app.add_customer_open_item` / `app.add_supplier_open_item` (0038)
+## Open customer invoices / supplier bills → `app.add_customer_open_item` / `app.add_supplier_open_item` (0042)
 
 Each unpaid Odoo document becomes an **opening open item**: amount = what is still due, its own
 date and due date, reference = the **Odoo number**. Never `app.post_invoice`: our invoice numbers

@@ -1,4 +1,4 @@
--- 0038: what the Odoo importer (tools/odoo-import) needs [Ali 2026-11-17, DECISIONS.md "Odoo import"].
+-- 0042: what the Odoo importer (tools/odoo-import) needs [Ali 2026-11-17, DECISIONS.md "Odoo import"].
 --
 -- 1. import_refs: one row per record brought in from Odoo: (company, source 'odoo', entity, Odoo
 --    external ref) unique, the id of our row it became, and a small jsonb of source values we have

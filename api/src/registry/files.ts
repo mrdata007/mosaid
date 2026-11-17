@@ -1,0 +1,44 @@
+// Files (Task 5): internal ops used only by the /v1/files routes (never reachable through /v1/op).
+import { defineOp, FileKind, z } from '@erp/contract';
+import { registerOp } from '../op-registry.js';
+import { int, str } from '../rows.js';
+
+export const filesRegister = defineOp({
+  name: 'files.register',
+  input: z.strictObject({
+    id: z.uuid(),
+    kind: FileKind,
+    mime: z.string(),
+    bytes: z.number().int(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  output: z.strictObject({ id: z.uuid(), companyId: z.uuid() }),
+  shop: true,
+});
+
+/** The file row as the caller may see it (RLS); null = not visible (or not there). */
+export const filesGet = defineOp({
+  name: 'files.get',
+  input: z.strictObject({ id: z.uuid() }),
+  output: z.strictObject({ id: z.uuid(), companyId: z.uuid(), mime: z.string(), bytes: z.number().int() }).nullable(),
+  shop: true,
+});
+
+export const FILES_INTERNAL_ENTRIES = [
+  registerOp(filesRegister, {
+    sql: `SELECT app.register_file($1::uuid, $2::text, $3::text, $4::integer, $5::text)::text AS id,
+                 app.current_company_id()::text AS company_id`,
+    params: (i) => [i.id, i.kind, i.mime, i.bytes, i.sha256],
+    guard: 'member',
+    map: (rows) => ({ id: str(rows[0]?.id), companyId: str(rows[0]?.company_id) }),
+  }),
+  registerOp(filesGet, {
+    sql: `SELECT f.id::text AS id, f.company_id::text AS company_id, f.mime, f.bytes FROM public.files f WHERE f.id = $1::uuid`,
+    params: (i) => [i.id],
+    guard: 'member',
+    map: (rows) => {
+      const r = rows[0];
+      return r ? { id: str(r.id), companyId: str(r.company_id), mime: str(r.mime), bytes: int(r.bytes) } : null;
+    },
+  }),
+];

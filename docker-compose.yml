@@ -1,0 +1,33 @@
+# Local stack: PostgreSQL 16 + the API. Secrets come from a git-ignored .env next to this file
+# (copy .env.example). Nothing here is for production (Block E has its own file).
+#
+#   docker compose up -d db                       # first start runs deploy/initdb (roles + database)
+#   docker compose run --rm api npm run migrate   # applies db/migrations as erp_migrator
+#   docker compose up -d api
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      ERP_MIGRATOR_PASSWORD: ${ERP_MIGRATOR_PASSWORD:?set ERP_MIGRATOR_PASSWORD in .env}
+      ERP_API_PASSWORD: ${ERP_API_PASSWORD:?set ERP_API_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/bootstrap.sql:/bootstrap/bootstrap.sql:ro
+      - ./deploy/initdb:/docker-entrypoint-initdb.d:ro
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://erp_api:${ERP_API_PASSWORD}@db:5432/erp
+      DATABASE_ADMIN_URL: postgres://erp_migrator:${ERP_MIGRATOR_PASSWORD}@db:5432/erp
+      PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in .env}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - db
+volumes:
+  pgdata: {}

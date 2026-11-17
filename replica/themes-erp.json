@@ -1,0 +1,252 @@
+{
+ "_about": "ERP themes for Odoo review ranking (Moussaid project).",
+ "request_patterns": [
+  "\\bi wish\\b",
+  "\\bplease add\\b",
+  "\\bwould be (nice|great|good|helpful)\\b",
+  "\\bwould love\\b",
+  "\\bneeds? (a|an|the|to|more)\\b",
+  "\\bno way to\\b",
+  "\\bthere'?s no (way|option)\\b",
+  "\\b(can'?t|cannot|unable to) (even )?(add|change|edit|set|choose|export|import|customi[sz]e|connect|undo|delete|turn off)\\b",
+  "\\b(missing|lacks|lacking)\\b",
+  "\\bdoesn'?t (have|support|let|allow)\\b",
+  "\\bif only\\b",
+  "\\bfeature request\\b",
+  "\\bwhy (can'?t|isn'?t|doesn'?t)\\b",
+  "\\bj'aimerais\\b",
+  "\\bil manque\\b",
+  "\\bpas de (moyen|possibilit)",
+  "\\bmanque de\\b",
+  "\\bil faudrait\\b",
+  "\\bdevrait\\b"
+ ],
+ "themes": [
+  {
+   "id": "price",
+   "label": "Price, licences, per-user cost, surprise costs",
+   "kind": "complaint",
+   "patterns": [
+    "expensive",
+    "\\bpric(e|ing)\\b",
+    "\\bcost(s|ly)?\\b",
+    "per user",
+    "licen[cs]e",
+    "subscription",
+    "\\bcher\\b",
+    "\\bco[uû]t",
+    "\\btarif",
+    "abonnement",
+    "hidden"
+   ]
+  },
+  {
+   "id": "implementation",
+   "label": "Implementation partners, setup takes long, consultants",
+   "kind": "complaint",
+   "patterns": [
+    "implement",
+    "partner",
+    "consultant",
+    "integrator",
+    "intégrat",
+    "mise en place",
+    "months to",
+    "go[- ]live",
+    "setup took",
+    "déploiement"
+   ]
+  },
+  {
+   "id": "complexity",
+   "label": "Too complex, learning curve, not user friendly",
+   "kind": "complaint",
+   "patterns": [
+    "complex",
+    "complicat",
+    "learning curve",
+    "steep",
+    "not (user[- ]?)?friendly",
+    "confus",
+    "overwhelm",
+    "too many (clicks|options|steps)",
+    "difficile",
+    "compliqu",
+    "intuitive?"
+   ]
+  },
+  {
+   "id": "upgrades",
+   "label": "Upgrades and version migrations break things",
+   "kind": "complaint",
+   "patterns": [
+    "upgrad",
+    "migrat",
+    "new version",
+    "version \\d+",
+    "broke",
+    "breaks",
+    "mise à jour",
+    "montée de version"
+   ]
+  },
+  {
+   "id": "bugs",
+   "label": "Bugs, errors, instability",
+   "kind": "complaint",
+   "patterns": [
+    "\\bbug",
+    "\\berror",
+    "crash",
+    "glitch",
+    "unstable",
+    "\\bbugg",
+    "erreur",
+    "plant"
+   ]
+  },
+  {
+   "id": "support",
+   "label": "Support is slow or unhelpful",
+   "kind": "complaint",
+   "patterns": [
+    "\\bsupport\\b",
+    "customer service",
+    "ticket",
+    "no (response|answer|reply)",
+    "\\bSAV\\b",
+    "assistance"
+   ]
+  },
+  {
+   "id": "performance",
+   "label": "Slow, performance",
+   "kind": "complaint",
+   "patterns": [
+    "\\bslow",
+    "performance",
+    "\\blag",
+    "loading",
+    "\\blent",
+    "lenteur"
+   ]
+  },
+  {
+   "id": "customization",
+   "label": "Customization needs developers / Python / modules",
+   "kind": "complaint",
+   "patterns": [
+    "customi[sz]",
+    "developer",
+    "python",
+    "\\bmodule",
+    "third[- ]party app",
+    "\\bcode\\b",
+    "personnalis",
+    "développeur",
+    "\\bstudio\\b"
+   ]
+  },
+  {
+   "id": "inventory",
+   "label": "Inventory / stock / warehouse problems",
+   "kind": "complaint",
+   "patterns": [
+    "inventor",
+    "\\bstock",
+    "warehouse",
+    "entrep[oô]t",
+    "\\bréception",
+    "valuation",
+    "lot\\b",
+    "serial"
+   ]
+  },
+  {
+   "id": "manufacturing",
+   "label": "Manufacturing / MRP / BOM problems",
+   "kind": "complaint",
+   "patterns": [
+    "manufactur",
+    "\\bMRP\\b",
+    "bill of material",
+    "\\bBOM\\b",
+    "work ?order",
+    "fabrication",
+    "nomenclature",
+    "production"
+   ]
+  },
+  {
+   "id": "accounting",
+   "label": "Accounting, localization, taxes, reports",
+   "kind": "complaint",
+   "patterns": [
+    "accounting",
+    "comptab",
+    "locali[sz]ation",
+    "\\btax",
+    "\\bVAT\\b",
+    "\\bTVA\\b",
+    "report(s|ing)",
+    "rapport",
+    "reconcil",
+    "rapprochement",
+    "fiscal"
+   ]
+  },
+  {
+   "id": "mobile",
+   "label": "Mobile app weak",
+   "kind": "complaint",
+   "patterns": [
+    "\\bmobile",
+    "\\bapp\\b",
+    "\\bphone",
+    "android",
+    "iphone",
+    "\\bios\\b",
+    "tablet"
+   ]
+  },
+  {
+   "id": "community_vs_enterprise",
+   "label": "Community vs Enterprise limits, lock-in",
+   "kind": "complaint",
+   "patterns": [
+    "community",
+    "enterprise",
+    "lock[- ]?in",
+    "open source",
+    "proprietary"
+   ]
+  },
+  {
+   "id": "small_business_fit",
+   "label": "Not suited to small businesses",
+   "kind": "complaint",
+   "patterns": [
+    "small business",
+    "\\bSMB\\b",
+    "\\bSME\\b",
+    "\\bPME\\b",
+    "too big for",
+    "overkill",
+    "small (company|team)"
+   ]
+  },
+  {
+   "id": "data_entry",
+   "label": "Too much manual data entry / typing",
+   "kind": "complaint",
+   "patterns": [
+    "manual",
+    "data entry",
+    "typing",
+    "\\bsaisie",
+    "double entry",
+    "re-?enter"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+// Every { code } the API can answer. The app maps each one to a picture + colour + sound
+// (never to a sentence). A code the app does not know is shown as the generic red picture.
+
+/** Codes made by the API itself. */
+export const API_ONLY_CODES = [
+  'invalid_input',
+  'unknown_op',
+  'no_session',
+  'pin_required',
+  'not_found',
+  'internal',
+  'rate_limited',
+  'too_large',
+  // login (Task 3)
+  'invalid_code',
+  'invalid_login',
+  'weak_pin',
+  'pin_not_allowed',
+  // 0039: the PIN was reset; this phone must choose a new one (POST /v1/auth/pin)
+  'new_pin_required',
+  // files (Task 5): not an allowed type, or not what it claims to be
+  'invalid_file',
+] as const;
+
+/** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
+export const DB_CODES = [
+  'already_decided',
+  'already_reversed',
+  'backdated',
+  'basis_locked',
+  'batch_required',
+  'budget_frozen',
+  'check_required',
+  'code_taken',
+  'delivery_required',
+  'document_linked',
+  'draft_only_role',
+  'duplicate_document',
+  'duplicate_partner',
+  'empty_document',
+  'expired_only',
+  'forbidden_role',
+  'format_locked',
+  'immutable_row',
+  'insufficient_cash',
+  'insufficient_stock',
+  'invalid_amount',
+  'invalid_date',
+  'invalid_event',
+  'invalid_ice',
+  'invalid_movement',
+  'invalid_quantity',
+  'invalid_rate',
+  'invalid_transition',
+  'last_owner',
+  'mentions_unverified',
+  'missing_mentions',
+  'no_conversion',
+  'no_estimate',
+  'no_stock_item',
+  'not_found',
+  'not_live',
+  'not_member',
+  'other_company',
+  'over_allocated',
+  'over_credit',
+  'over_delivered',
+  'over_invoiced',
+  'owner_role_locked',
+  'partner_mismatch',
+  'phone_taken',
+  'price_required',
+  'project_closed',
+  'project_not_closable',
+  'quota_exceeded',
+  'reversal_not_possible',
+  'role_in_use',
+  'role_inactive',
+  'role_name_taken',
+  'run_closed',
+  'run_not_closable',
+  'totals_mismatch',
+  'unknown_permission',
+] as const;
+
+export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];
+export type ApiErrorCode = (typeof API_ONLY_CODES)[number] | (typeof DB_CODES)[number];

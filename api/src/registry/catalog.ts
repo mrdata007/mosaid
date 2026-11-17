@@ -1,0 +1,120 @@
+// Catalogue: reads open to every member (RLS: own company), writes through app.save_* (catalog.edit).
+import {
+  itemsList,
+  itemsSave,
+  locationsList,
+  locationsSave,
+  productsList,
+  productsSave,
+  productsSaveSteps,
+  unitsList,
+  unitsSave,
+} from '@erp/contract';
+import { registerOp } from '../op-registry.js';
+import { bool, idOf, int, jsonOf, str, strArray, strOrNull } from '../rows.js';
+
+export const CATALOG_ENTRIES = [
+  registerOp(unitsList, {
+    sql: `SELECT u.id::text AS id, u.code, u.icon FROM public.units u WHERE u.company_id = app.current_company_id() ORDER BY u.code`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) => rows.map((r) => ({ id: str(r.id), code: str(r.code), icon: strOrNull(r.icon) })),
+  }),
+  registerOp(unitsSave, {
+    sql: `SELECT app.save_unit($1::jsonb)::text AS id`,
+    params: (i) => [jsonOf(i)],
+    guard: { permission: 'catalog.edit' },
+    map: idOf,
+  }),
+  registerOp(itemsList, {
+    sql: `SELECT i.id::text AS id, i.code, i.name, i.photo_path, i.base_unit_id::text AS base_unit_id,
+                 i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active,
+                 coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
+                            WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::text AS qty_base
+            FROM public.items i
+           WHERE i.company_id = app.current_company_id()
+           ORDER BY i.code`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) =>
+      rows.map((r) => ({
+        id: str(r.id),
+        code: str(r.code),
+        name: str(r.name),
+        photoPath: str(r.photo_path),
+        baseUnitId: str(r.base_unit_id),
+        minQtyBase: strOrNull(r.min_qty_base),
+        tracksBatches: bool(r.tracks_batches),
+        active: bool(r.active),
+        qtyBase: str(r.qty_base),
+      })),
+  }),
+  registerOp(itemsSave, {
+    sql: `SELECT app.save_item($1::jsonb)::text AS id`,
+    params: (i) => [jsonOf(i)],
+    guard: { permission: 'catalog.edit' },
+    map: idOf,
+  }),
+  registerOp(locationsList, {
+    sql: `SELECT l.id::text AS id, l.kind::text AS kind, l.name, l.photo_path, l.is_default, l.active
+            FROM public.locations l
+           WHERE l.company_id = app.current_company_id()
+           ORDER BY l.is_default DESC, l.name, l.id`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) =>
+      rows.map((r) => ({
+        id: str(r.id),
+        kind: str(r.kind) as 'warehouse' | 'vehicle' | 'damaged',
+        name: str(r.name),
+        photoPath: strOrNull(r.photo_path),
+        isDefault: bool(r.is_default),
+        active: bool(r.active),
+      })),
+  }),
+  registerOp(locationsSave, {
+    sql: `SELECT app.save_location($1::jsonb)::text AS id`,
+    params: (i) => [jsonOf(i)],
+    guard: { permission: 'catalog.edit' },
+    map: idOf,
+  }),
+  registerOp(productsList, {
+    sql: `SELECT p.id::text AS id, p.name, p.photo_path, p.active, p.stock_item_id::text AS stock_item_id,
+                 coalesce((SELECT jsonb_agg(jsonb_build_object('id', s.id, 'position', s.position, 'name', s.name,
+                                                               'photo_path', s.photo_path, 'active', s.active) ORDER BY s.position)
+                             FROM public.product_steps s
+                            WHERE s.company_id = p.company_id AND s.product_id = p.id), '[]'::jsonb) AS steps
+            FROM public.products p
+           WHERE p.company_id = app.current_company_id()
+           ORDER BY p.name, p.id`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) =>
+      rows.map((r) => ({
+        id: str(r.id),
+        name: str(r.name),
+        photoPath: str(r.photo_path),
+        active: bool(r.active),
+        stockItemId: strOrNull(r.stock_item_id),
+        steps: (r.steps as Record<string, unknown>[]).map((s) => ({
+          id: str(s.id),
+          position: int(s.position),
+          name: str(s.name),
+          photoPath: str(s.photo_path),
+          active: bool(s.active),
+        })),
+      })),
+  }),
+  registerOp(productsSave, {
+    sql: `SELECT app.save_product($1::jsonb)::text AS id`,
+    params: (i) => [jsonOf(i)],
+    guard: { permission: 'catalog.edit' },
+    map: idOf,
+  }),
+  registerOp(productsSaveSteps, {
+    sql: `SELECT app.save_product_steps($1::uuid, $2::jsonb)::text[] AS ids`,
+    params: (i) => [i.productId, JSON.stringify(i.steps.map((s) => ({ id: s.id ?? null, name: s.name, photo_path: s.photoPath })))],
+    guard: { permission: 'catalog.edit' },
+    map: (rows) => ({ stepIds: strArray(rows[0]?.ids) }),
+  }),
+];

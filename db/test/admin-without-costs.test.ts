@@ -31,6 +31,13 @@ function reaching(roots: readonly string[]): string[] {
 }
 
 const REMOVED = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
+// Codes added by migrations after 0037: absent from a database migrated only up to 0037.
+const ADDED_AFTER_0037 = ['users.manage'];
+// Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
+// Only used with the full catalogue and the admin template, which both held them.
+const REMOVED_AFTER_0037 = ['devices.manage'];
+const at0037 = (codes: readonly string[]): string[] =>
+  sorted([...codes.filter((c) => !ADDED_AFTER_0037.includes(c)), ...REMOVED_AFTER_0037]);
 
 describe('admin template (src/permissions.ts)', () => {
   it('= every code except costs.view, stock_value.view and every code requiring them (5 removed)', () => {
@@ -164,20 +171,20 @@ describe('upgrade of a database at 0036', () => {
   });
 
   it('before 0037 the admin template was every code (the set the upgrade compares against)', async () => {
-    expect(fullAdminSet).toEqual(sorted(PERMISSION_CODES));
+    expect(fullAdminSet).toEqual(at0037(PERMISSION_CODES));
     expect(before.untouched).toEqual(fullAdminSet);
   });
 
   it('template rows: admin = TEMPLATE_ROLES.admin; finance unchanged', async () => {
     const rows = async (k: string): Promise<string[]> =>
       sorted((await db.query<{ c: string }>('SELECT permission_code AS c FROM template_role_permissions WHERE template_key = $1', [k])).map((r) => r.c));
-    expect(await rows('admin')).toEqual(sorted(TEMPLATE_ROLES.admin));
+    expect(await rows('admin')).toEqual(at0037(TEMPLATE_ROLES.admin));
     expect(await rows('finance')).toEqual(sorted(TEMPLATE_ROLES.finance));
   });
 
   it('an untouched admin role loses the 5 codes and equals the new template', async () => {
-    expect(await codesOf(role.untouched!)).toEqual(sorted(TEMPLATE_ROLES.admin));
-    expect(before.untouched!.filter((c) => !TEMPLATE_ROLES.admin.includes(c))).toEqual(REMOVED);
+    expect(await codesOf(role.untouched!)).toEqual(at0037(TEMPLATE_ROLES.admin));
+    expect(before.untouched!.filter((c) => !at0037(TEMPLATE_ROLES.admin).includes(c))).toEqual(REMOVED);
   });
 
   it('a CEO-edited admin role keeps its edits (costs codes included)', async () => {
@@ -198,6 +205,6 @@ describe('upgrade of a database at 0036', () => {
   it('a company created after 0037 gets the new admin template', async () => {
     const c = await one(`INSERT INTO companies (name) VALUES ('Après 0037') RETURNING id::text AS id`);
     await db.query('SELECT app.create_template_roles($1)', [c]);
-    expect(await codesOf(await roleOf(c, 'admin'))).toEqual(sorted(TEMPLATE_ROLES.admin));
+    expect(await codesOf(await roleOf(c, 'admin'))).toEqual(at0037(TEMPLATE_ROLES.admin));
   });
 });

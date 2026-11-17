@@ -3,3 +3,11 @@ out/
 tools/gate-tests/data/
 .env
 .env.*
+!.env.example
+
+# Odoo reference screenshots (contain company data) - never committed
+replica/screens/
+.claude/
+
+# Uploaded files (api FILES_DIR default ./data/files) - never committed
+data/
