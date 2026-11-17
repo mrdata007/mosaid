@@ -7,7 +7,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // still has RLS; `schema_migrations` is bookkeeping and app_user has no grant on it.
 // `permissions` is the global, read-only permission catalogue (Plan 2b): no tenant data, RLS on,
 // SELECT only for app_user, no write grant.
-const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions']);
+// `template_role_permissions` (Plan 3) is global setup data: what each template role holds when a
+// company is created; RLS on, no policy, no grant to app_user.
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions']);
 
 let t: TestDb;
 
