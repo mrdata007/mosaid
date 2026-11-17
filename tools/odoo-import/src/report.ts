@@ -56,9 +56,9 @@ export function summarize(plan: Plan): EntitySummary[] {
   return out;
 }
 
-export function formatPlan(plan: Plan): string {
+export function formatPlan(plan: Plan, load = false): string {
   const lines: string[] = [];
-  lines.push(`ODOO IMPORT — DRY RUN (nothing written)   today = ${plan.today}`);
+  lines.push(load ? `ODOO IMPORT — LOAD (checks first, then writes)   today = ${plan.today}` : `ODOO IMPORT — DRY RUN (nothing written)   today = ${plan.today}`);
   lines.push('');
   const missing = missingColumns(plan);
   for (const m of missing) {

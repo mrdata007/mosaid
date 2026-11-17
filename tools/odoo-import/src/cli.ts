@@ -77,7 +77,7 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
     return 2;
   }
   const plan = await buildPlan(args.files, args.today);
-  deps.out(formatPlan(plan));
+  deps.out(formatPlan(plan, args.load));
   if (!args.load) {
     deps.out('\nDry run only. Nothing was written. Add --load ... to load.');
     return missingColumns(plan).length > 0 ? 1 : 0;
