@@ -1,0 +1,231 @@
+// Task 9: audit trail. One audit_log row per insert / update / delete on the audited tables,
+// written only by the trigger app.audit_row(); append-only for everyone; owner-only reading
+// [Ali 2026-11-17: audit log owner only — overrides the plan's owner/office/checker].
+//
+// AUDITED_TABLES: EVERY LATER PLAN THAT ADDS A FINANCIAL, PAYROLL OR TENDER TABLE (spec 7) MUST ADD
+// IT HERE and attach the trigger. A table with a *_centimes column that is in neither list fails.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+export const AUDITED_TABLES = [
+  'companies',
+  'memberships',
+  'enrolled_devices',
+  'document_counters',
+  'employees',
+  'stock_movements',
+  'material_usages',
+  'production_runs',
+  'projects',
+  'project_budgets',
+  'project_budget_lines',
+] as const;
+
+// Tables with money columns that are deliberately NOT audited, and why.
+const NOT_AUDITED: Record<string, string> = {
+  item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
+  step_events: 'already an append-only log (no update, no delete)',
+};
+
+let t: TestDb;
+let A: SeededCompany;
+let B: SeededCompany;
+let cat: SeededCatalog;
+let prod: SeededProduction;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+  B = await seedCompany(t, 'Atelier B');
+  cat = await seedCatalog(t, A.companyId);
+  prod = await seedProduction(t, A.companyId);
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+type RoleName = keyof SeededCompany['userIds'];
+function ctx(company: SeededCompany, role: RoleName, withDevice = false): UserCtx {
+  return {
+    userId: company.userIds[role],
+    companyId: company.companyId,
+    ...(withDevice ? { deviceId: company.deviceId } : {}),
+  };
+}
+
+interface AuditRow {
+  id: string;
+  company_id: string;
+  table_name: string;
+  row_id: string;
+  action: string;
+  old_row: Record<string, unknown> | null;
+  new_row: Record<string, unknown> | null;
+  user_id: string | null;
+  device_id: string | null;
+}
+
+/** Audit rows as A's owner sees them (owner-only reading), newest last. */
+async function auditRows(tableName: string, rowId?: string): Promise<AuditRow[]> {
+  return t.asUser(ctx(A, 'owner'), (q) =>
+    q<AuditRow>(
+      `SELECT id::text, company_id::text, table_name, row_id, action, old_row, new_row, user_id::text, device_id::text
+         FROM audit_log WHERE table_name = $1 AND ($2::text IS NULL OR row_id = $2) ORDER BY id`,
+      [tableName, rowId ?? null],
+    ),
+  );
+}
+
+describe('audit trail', () => {
+  it("A's office accepts a project -> projects / update, status draft -> accepted, user = office, company = A", async () => {
+    const office = ctx(A, 'office');
+    const prj = (await t.asUser(office, (q) => q<{ id: string }>(`SELECT app.create_project('Cuisine', 'test/c.jpg')::text AS id`)))[0]!
+      .id;
+    await t.asUser(office, (q) => q('SELECT app.accept_project($1, 500000)', [prj]));
+
+    const rows = await auditRows('projects', prj);
+    expect(rows.map((r) => r.action)).toEqual(['insert', 'update']);
+    const upd = rows[1]!;
+    expect(upd.old_row?.status).toBe('draft');
+    expect(upd.new_row?.status).toBe('accepted');
+    expect(upd).toMatchObject({ user_id: A.userIds.office, company_id: A.companyId, device_id: null });
+    // The budget created and frozen by acceptance is audited too.
+    expect((await auditRows('project_budgets', prj)).map((r) => r.action)).toEqual(['insert']);
+  });
+
+  it('employees.hourly_cost_centimes 6000 -> 9000 -> one row with both values', async () => {
+    const before = (await auditRows('employees', prod.e1)).length;
+    await t.asUser(ctx(A, 'owner'), (q) => q('UPDATE employees SET hourly_cost_centimes = 9000 WHERE id = $1', [prod.e1]));
+    const rows = await auditRows('employees', prod.e1);
+    expect(rows.length).toBe(before + 1);
+    const last = rows[rows.length - 1]!;
+    expect(last).toMatchObject({ action: 'update', user_id: A.userIds.owner });
+    expect(last.old_row?.hourly_cost_centimes).toBe(6000);
+    expect(last.new_row?.hourly_cost_centimes).toBe(9000);
+  });
+
+  it('a confirmed material usage -> material_usages (update) and stock_movements (insert), device_id filled', async () => {
+    const office = ctx(A, 'office', true);
+    const worker = ctx(A, 'worker', true);
+    await t.asUser(office, (q) =>
+      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [cat.wood, cat.warehouse]),
+    );
+    const run = (await t.asUser(office, (q) => q<{ id: string }>('SELECT app.create_production_run($1, 1)::text AS id', [prod.product])))[0]!
+      .id;
+    const usage = (
+      await t.asUser(worker, (q) =>
+        q<{ id: string }>(`SELECT app.propose_material_usage($1, $2, $3, $4, 3, 'used', 'tap_count', $5)::text AS id`, [
+          crypto.randomUUID(),
+          run,
+          cat.wood,
+          cat.piece,
+          prod.e1,
+        ]),
+      )
+    )[0]!.id;
+    await t.asUser(office, (q) => q('SELECT app.confirm_material_usage($1)', [usage]));
+
+    const usageRows = await auditRows('material_usages', usage);
+    expect(usageRows.map((r) => r.action)).toEqual(['insert', 'update']);
+    expect(usageRows[0]).toMatchObject({ user_id: A.userIds.worker, device_id: A.deviceId });
+    expect(usageRows[1]).toMatchObject({ user_id: A.userIds.office, device_id: A.deviceId });
+    expect(usageRows[1]!.old_row?.status).toBe('proposed');
+    expect(usageRows[1]!.new_row?.status).toBe('confirmed');
+
+    const moveId = usageRows[1]!.new_row?.stock_movement_id as string;
+    const moveRows = await auditRows('stock_movements', moveId);
+    expect(moveRows.length).toBe(1);
+    expect(moveRows[0]).toMatchObject({ action: 'insert', user_id: A.userIds.office, device_id: A.deviceId, company_id: A.companyId });
+    expect(moveRows[0]!.new_row?.value_centimes).toBe(-30000);
+  });
+
+  it('an update that sets the same values -> no new row', async () => {
+    const before = (await auditRows('employees', prod.e1)).length;
+    await t.asUser(ctx(A, 'owner'), (q) => q('UPDATE employees SET hourly_cost_centimes = 9000 WHERE id = $1', [prod.e1]));
+    await t.asUser(ctx(A, 'owner'), (q) => q('UPDATE companies SET name = name'));
+    expect((await auditRows('employees', prod.e1)).length).toBe(before);
+    expect((await auditRows('companies')).filter((r) => r.action === 'update')).toEqual([]);
+  });
+
+  it('composite keys get a readable row_id (memberships, document_counters)', async () => {
+    const m = await auditRows('memberships', A.userIds.office);
+    expect(m.map((r) => r.action)).toEqual(['insert']);
+    const year = (await t.asAdmin((q) => q<{ y: number }>(`SELECT extract(year FROM (now() AT TIME ZONE 'Africa/Casablanca'))::int AS y`)))[0]!.y;
+    const c = await auditRows('document_counters', `project:${year}`);
+    expect(c.map((r) => r.action)).toEqual(['insert']);
+  });
+
+  it("A's owner: update / delete / insert audit_log -> permission denied; as app_owner update / delete -> immutable_row", async () => {
+    const owner = ctx(A, 'owner');
+    await expect(t.asUser(owner, (q) => q(`UPDATE audit_log SET action = 'delete'`))).rejects.toThrow(/permission denied/);
+    await expect(t.asUser(owner, (q) => q('DELETE FROM audit_log'))).rejects.toThrow(/permission denied/);
+    await expect(
+      t.asUser(owner, (q) =>
+        q(`INSERT INTO audit_log (company_id, table_name, row_id, action) VALUES ($1, 'x', 'y', 'insert')`, [A.companyId]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+
+    const asAppOwner = (sql: string): Promise<unknown> =>
+      t.asAdmin(async (q) => {
+        await q('SET LOCAL ROLE app_owner');
+        return q(sql);
+      });
+    await expect(asAppOwner(`UPDATE audit_log SET action = 'delete'`)).rejects.toThrow('immutable_row');
+    await expect(asAppOwner('DELETE FROM audit_log')).rejects.toThrow('immutable_row');
+    await expect(asAppOwner('TRUNCATE audit_log')).rejects.toThrow('immutable_row');
+  });
+
+  it("A's worker / office / checker see 0 rows; B's owner sees none of A's rows", async () => {
+    for (const role of ['worker', 'office', 'checker'] as const) {
+      const rows = await t.asUser(ctx(A, role), (q) => q('SELECT id FROM audit_log'));
+      expect([role, rows.length]).toEqual([role, 0]);
+    }
+    const fromB = await t.asUser(ctx(B, 'owner'), (q) =>
+      q<{ n: number; others: number }>(
+        `SELECT count(*)::int AS n, count(*) FILTER (WHERE company_id <> $1)::int AS others FROM audit_log`,
+        [B.companyId],
+      ),
+    );
+    expect(fromB[0]!.others).toBe(0);
+    expect(fromB[0]!.n).toBeGreaterThan(0); // B's own seed rows (company, memberships, device)
+    expect((await auditRows('projects')).length).toBeGreaterThan(0); // A's owner does see A's rows
+  });
+});
+
+describe('audit meta', () => {
+  it('every table in AUDITED_TABLES has the audit_row trigger', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ table_name: string }>(
+        `SELECT c.relname AS table_name
+           FROM pg_trigger tg
+           JOIN pg_class c ON c.oid = tg.tgrelid
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND NOT tg.tgisinternal
+            AND tg.tgfoid = 'app.audit_row'::regproc`,
+      ),
+    );
+    const withTrigger = new Set(rows.map((r) => r.table_name));
+    expect(AUDITED_TABLES.filter((tb) => !withTrigger.has(tb))).toEqual([]);
+    // And nothing carries the trigger without being listed (the list stays the source of truth).
+    expect([...withTrigger].filter((tb) => !(AUDITED_TABLES as readonly string[]).includes(tb))).toEqual([]);
+  });
+
+  it('every table with a *_centimes column is audited or listed in NOT_AUDITED with a reason', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ table_name: string }>(
+        `SELECT DISTINCT c.relname AS table_name
+           FROM pg_attribute a
+           JOIN pg_class c ON c.oid = a.attrelid
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND a.attname LIKE '%\\_centimes' AND NOT a.attisdropped
+          ORDER BY 1`,
+      ),
+    );
+    const missing = rows
+      .map((r) => r.table_name)
+      .filter((tb) => !(AUDITED_TABLES as readonly string[]).includes(tb) && !(tb in NOT_AUDITED));
+    expect(missing).toEqual([]);
+  });
+});

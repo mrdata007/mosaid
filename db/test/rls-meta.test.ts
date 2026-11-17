@@ -73,6 +73,7 @@ describe('RLS meta', () => {
         'projects',
         'project_budgets',
         'project_budget_lines',
+        'audit_log',
       ]),
     );
   });

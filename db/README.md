@@ -11,6 +11,15 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
+Last full run (2026-11-17, after Task 9): 13 files passed, 1 skipped; 145 tests passed, 1 skipped. `tsc` clean.
+
+**Skipped on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20). It needs real Postgres 16 (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. It must pass once before the pilot.
+
+**Two lists later plans must keep up to date:**
+
+- `COST_TABLES` in `test/cost-tables-meta.test.ts` — every cost document (supplier invoice, expense, payslip line, ...) with `project_id` and a foreign key to `projects`.
+- `AUDITED_TABLES` in `test/audit.test.ts` — every financial, payroll and tender table, with the `audit_row` trigger attached. A table with a `*_centimes` column that is neither audited nor in `NOT_AUDITED` (with a reason) fails the test.
+
 ## Pieces
 
 - `src/db.ts` — `Db` interface (`exec`, `query`, `close`); `openPglite()` (fresh in-memory DB) and `openPg(url)` (real Postgres, one connection).
@@ -52,6 +61,7 @@ With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. 
 | `0007_production` | Plan Task 6 (plan said 0006): employees, products / steps, runs, step events (device + server time), AI proposal log, material usage proposed → confirmed (posts stock via `app.post_stock_movement`) |
 | `0008_estimate` | Plan Task 7 (plan said 0007): `app.estimate_product_cost` / `app.estimate_product_lines`, owner only, deterministic SQL |
 | `0009_projects` | Plan Task 8 (plan said 0008): projects, budget frozen on acceptance, actuals (materials, labour, gross margin), project FK on `production_runs` / `stock_movements` |
+| `0010_audit` | Plan Task 9 (plan said 0009): `audit_log` + `app.audit_row()` trigger on the core records, append-only, owner-only reading |
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
@@ -89,3 +99,13 @@ Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NN
 - `assign_run_to_project` moves the run and its material-usage movements (only `project_id` changes). Closed / cancelled projects are not blocked yet.
 - **Cost documents need a project link:** `test/cost-tables-meta.test.ts` holds `COST_TABLES = ['stock_movements', 'production_runs']`. **Every later plan that adds a cost document (supplier invoice, expense, payslip line, ...) must add its table there**, with `project_id` and a foreign key `(company_id, project_id) → projects`. The test also fails on any table with a `project_id` column but no such key.
 - Extra error codes: `no_estimate`, `invalid_amount` (sale price NULL or below 0).
+
+## Audit trail (0010) — choices worth knowing
+
+- `app.audit_row()` (AFTER INSERT / UPDATE / DELETE, per row) writes `audit_log`: table, `row_id`, action, `old_row` / `new_row` as jsonb, `user_id`, `device_id`, `at`. An UPDATE that changes nothing writes nothing.
+- `row_id`: the `id` column, or the trigger's arguments joined with `:` (`memberships` → `user_id`, `document_counters` → `project:2026`, `project_budgets` → `project_id`).
+- Audited (`AUDITED_TABLES`): `companies`, `memberships`, `enrolled_devices`, `document_counters`, `employees`, `stock_movements`, `material_usages`, `production_runs`, `projects`, `project_budgets`, `project_budget_lines`.
+- Not audited, on purpose: `step_events` (already append-only), `item_costs` (derived; each change is an audited stock movement). `users` is global (no `company_id`) and is not audited yet — sign-in / user changes come with the login plan.
+- **Append-only for everyone:** `app_user` has SELECT only; a trigger raises `immutable_row` on UPDATE / DELETE / TRUNCATE even for `app_owner`.
+- **Owner only** reads it [Ali 2026-11-17] — the plan said owner / office / checker.
+- Old and new rows carry cost columns (e.g. `hourly_cost_centimes`, `value_centimes`); fine because only the owner can read the log.
