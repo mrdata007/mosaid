@@ -104,6 +104,13 @@ export const MATRIX: readonly Probe[] = [
   { code: 'costs.edit', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.set_company_overhead_bp(0)') },
   { code: 'ai_log.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM ai_proposals') },
   { code: 'audit.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM audit_log') },
+  // Plan 3
+  {
+    code: 'stock.correct',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.revalue_item($1, 130000, 'probe')`, [f.cat.wood]),
+  },
 ];
 
 let t: TestDb;
