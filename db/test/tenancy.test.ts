@@ -1,6 +1,7 @@
 // Task 2: companies, users, memberships, enrolled devices — and that company A can never see or
 // change company B's rows. Every check runs as app_user through asUser (the server's runtime role).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEMPLATE_ROLES } from '../src/permissions.js';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
@@ -58,7 +59,7 @@ describe('tenancy isolation', () => {
 
     await expect(
       t.asUser(owner, (q) =>
-        q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'worker')`, [B.companyId, A.userIds.worker]),
+        q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [B.companyId, A.userIds.worker, B.roleIds.worker]),
       ),
     ).rejects.toThrow(/row-level security/);
   });
@@ -71,12 +72,12 @@ describe('tenancy isolation', () => {
 
     await expect(
       t.asUser(ctx(A, 'office'), (q) =>
-        q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'worker')`, [A.companyId, userId]),
+        q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, userId, A.roleIds.worker]),
       ),
     ).rejects.toThrow(/row-level security/);
 
     await t.asUser(ctx(A, 'owner'), (q) =>
-      q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'worker')`, [A.companyId, userId]),
+      q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, userId, A.roleIds.worker]),
     );
     const rows = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, userId]),
@@ -87,7 +88,7 @@ describe('tenancy isolation', () => {
   it("an inactive membership gives that user a NULL company", async () => {
     const user = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Temp') RETURNING id::text`));
     const userId = user[0]!.id;
-    await t.asAdmin((q) => q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'rep')`, [A.companyId, userId]));
+    await t.asAdmin((q) => q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, userId, A.roleIds.rep]));
     const c = { userId, companyId: A.companyId };
 
     const before = await t.asUser(c, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
@@ -105,7 +106,7 @@ describe('tenancy isolation', () => {
   it('an inactive user gets a NULL company even with an active membership', async () => {
     const user = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Parti') RETURNING id::text`));
     const userId = user[0]!.id;
-    await t.asAdmin((q) => q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'driver')`, [A.companyId, userId]));
+    await t.asAdmin((q) => q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, userId, A.roleIds.driver]));
     await t.asAdmin((q) => q('UPDATE users SET active = false WHERE id = $1', [userId]));
     const rows = await t.asUser({ userId, companyId: A.companyId }, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
     expect(rows[0]?.c).toBeNull();
@@ -115,10 +116,12 @@ describe('tenancy isolation', () => {
     const user = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Double') RETURNING id::text`));
     const userId = user[0]!.id;
     await t.asAdmin((q) =>
-      q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $3, 'office'), ($2, $3, 'checker')`, [
+      q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $3, $4), ($2, $3, $5)`, [
         A.companyId,
         B.companyId,
         userId,
+        A.roleIds.office,
+        B.roleIds.checker,
       ]),
     );
 
@@ -133,8 +136,8 @@ describe('tenancy isolation', () => {
       expect(comp).toEqual([{ id: company.companyId }]);
       const devs = await t.asUser(c, (q) => q<{ id: string }>('SELECT DISTINCT company_id::text AS id FROM enrolled_devices'));
       expect(devs).toEqual([{ id: company.companyId }]);
-      const r = await t.asUser(c, (q) => q<{ r: string }>('SELECT app.current_role()::text AS r'));
-      expect(r[0]?.r).toBe(role);
+      const r = await t.asUser(c, (q) => q<{ p: string[] }>('SELECT app.my_permissions() AS p'));
+      expect(r[0]?.p).toEqual([...TEMPLATE_ROLES[role]].sort());
     }
   });
 
@@ -145,17 +148,17 @@ describe('tenancy isolation', () => {
     for (const id of Object.values(B.userIds)) expect(ids).not.toContain(id);
   });
 
-  it('app.require_role: forbidden_role for a worker, not_member with no context, passes for owner', async () => {
-    await expect(t.asUser(ctx(A, 'worker'), (q) => q(`SELECT app.require_role('owner','office')`))).rejects.toThrow(
+  it('app.require_permission: forbidden_role for a worker, not_member with no context, passes for owner', async () => {
+    await expect(t.asUser(ctx(A, 'worker'), (q) => q(`SELECT app.require_permission('stock.post')`))).rejects.toThrow(
       'forbidden_role',
     );
     await expect(
-      t.asUser({ userId: '', companyId: '' }, (q) => q(`SELECT app.require_role('owner','office')`)),
+      t.asUser({ userId: '', companyId: '' }, (q) => q(`SELECT app.require_permission('stock.post')`)),
     ).rejects.toThrow('not_member');
     await expect(
-      t.asUser(ctx(A, 'owner', B.companyId), (q) => q(`SELECT app.require_role('owner')`)),
+      t.asUser(ctx(A, 'owner', B.companyId), (q) => q(`SELECT app.require_permission('stock.post')`)),
     ).rejects.toThrow('not_member');
-    await t.asUser(ctx(A, 'owner'), (q) => q(`SELECT app.require_role('owner','office')`));
+    await t.asUser(ctx(A, 'owner'), (q) => q(`SELECT app.require_permission('stock.post')`));
   });
 
   it("delete is not granted: A's owner cannot delete memberships", async () => {

@@ -61,7 +61,7 @@ describe('last active owner guard', () => {
   it('the only owner cannot be demoted or deactivated (membership)', async () => {
     await expect(
       t.asUser(ctx(A, 'owner'), (q) =>
-        q(`UPDATE memberships SET role = 'office' WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.owner]),
+        q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner, A.roleIds.office]),
       ),
     ).rejects.toThrow('last_owner');
     await expect(
@@ -82,10 +82,10 @@ describe('last active owner guard', () => {
 
   it('with a second active owner, the first may step down; then the second is protected', async () => {
     await t.asUser(ctx(B, 'owner'), (q) =>
-      q(`UPDATE memberships SET role = 'owner' WHERE company_id = $1 AND user_id = $2`, [B.companyId, B.userIds.office]),
+      q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [B.companyId, B.userIds.office, B.roleIds.owner]),
     );
     await t.asUser(ctx(B, 'owner'), (q) =>
-      q(`UPDATE memberships SET role = 'office' WHERE company_id = $1 AND user_id = $2`, [B.companyId, B.userIds.owner]),
+      q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [B.companyId, B.userIds.owner, B.roleIds.office]),
     );
     await expect(
       t.asUser({ userId: B.userIds.office, companyId: B.companyId }, (q) =>
@@ -98,17 +98,17 @@ describe('last active owner guard', () => {
     const u = await t.asAdmin((q) =>
       q<{ id: string }>(`INSERT INTO users (display_name, active) VALUES ('Dormant', false) RETURNING id::text`),
     );
-    await t.asAdmin((q) => q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'owner')`, [A.companyId, u[0]!.id]));
+    await t.asAdmin((q) => q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, u[0]!.id, A.roleIds.owner]));
     await expect(
       t.asUser(ctx(A, 'owner'), (q) =>
-        q(`UPDATE memberships SET role = 'office' WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.owner]),
+        q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner, A.roleIds.office]),
       ),
     ).rejects.toThrow('last_owner');
   });
 
   it('demoting every owner in one statement is refused', async () => {
     await expect(
-      t.asAdmin((q) => q(`UPDATE memberships SET role = 'office' WHERE company_id = $1 AND role = 'owner'`, [A.companyId])),
+      t.asAdmin((q) => q('UPDATE memberships SET role_id = $2 WHERE company_id = $1 AND role_id = $3', [A.companyId, A.roleIds.office, A.roleIds.owner])),
     ).rejects.toThrow('last_owner');
   });
 });

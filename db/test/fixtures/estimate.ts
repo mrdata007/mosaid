@@ -44,9 +44,10 @@ export async function seedEstimateFixture(
 
   const people = await t.asAdmin((q) =>
     q<{ role: string; user_id: string; device_id: string }>(
-      `SELECT m.role::text AS role, m.user_id::text AS user_id,
+      `SELECT r.template_key AS role, m.user_id::text AS user_id,
               (SELECT d.id::text FROM enrolled_devices d WHERE d.company_id = m.company_id ORDER BY d.enrolled_at LIMIT 1) AS device_id
-         FROM memberships m WHERE m.company_id = $1 AND m.role IN ('office', 'worker') AND m.active`,
+         FROM memberships m JOIN company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+        WHERE m.company_id = $1 AND r.template_key IN ('office', 'worker') AND m.active`,
       [companyId],
     ),
   );

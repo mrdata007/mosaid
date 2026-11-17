@@ -13,19 +13,6 @@ export interface SeededCompany {
   deviceId: string;
 }
 
-// Until the fixed enum is dropped (Plan 2b Task 2), memberships.role is still what the old checks
-// read. `admin` has no enum value, so the admin user gets role 'office' there for now.
-const LEGACY_ROLE: Record<Role, string> = {
-  owner: 'owner',
-  admin: 'office',
-  office: 'office',
-  checker: 'checker',
-  worker: 'worker',
-  warehouse: 'warehouse',
-  rep: 'rep',
-  driver: 'driver',
-};
-
 export async function seedCompany(t: TestDb, name: string): Promise<SeededCompany> {
   return t.asAdmin(async (q) => {
     const company = await q<{ id: string }>('INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id', [name]);
@@ -51,12 +38,7 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
       ]);
       const userId = user[0]?.id;
       if (!userId) throw new Error('seed_user_failed');
-      await q('INSERT INTO memberships (company_id, user_id, role, role_id) VALUES ($1, $2, $3::app.member_role, $4)', [
-        companyId,
-        userId,
-        LEGACY_ROLE[role],
-        roleIds[role],
-      ]);
+      await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [companyId, userId, roleIds[role]]);
       userIds[role] = userId;
     }
 

@@ -1,0 +1,231 @@
+// Plan 2b Task 2: every check reads permissions, never a fixed role. Meta-tests over the live
+// catalogue (pg_proc, pg_policy, views, column grants) so a check forgotten now, or written with a
+// role name by a later plan, fails here.
+//
+// SENSITIVE_COLUMNS: LATER PLANS MUST ADD EVERY NEW COST, WAGE OR PRICE COLUMN that app_user must
+// not read directly (it is read only through a security_barrier view or a SECURITY DEFINER function
+// that checks a permission).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PERMISSION_CODES } from '../src/permissions.js';
+import { seedCatalog, seedCompany, type Role, type SeededCatalog, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: string])[] = [
+  ['employees', 'hourly_cost_centimes'],
+  ['step_events', 'hourly_cost_centimes'],
+  ['stock_movements', 'value_centimes'],
+  ['projects', 'sale_price_centimes'],
+  ['companies', 'overhead_bp'],
+];
+
+// Global tables: no company term in their policies (permissions = read-only catalogue; users is
+// filtered through memberships of the current company).
+const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users']);
+
+let t: TestDb;
+let A: SeededCompany;
+let cA: SeededCatalog;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+  await seedCompany(t, 'Atelier B');
+  cA = await seedCatalog(t, A.companyId);
+  // One opening, one receipt, one issue: the admin may see the first two values only.
+  const owner = ctx('owner');
+  const post = (type: string, qty: string, value: number | null) =>
+    t.asUser(owner, (q) =>
+      q(`SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL)`, [
+        cA.wood,
+        cA.warehouse,
+        type,
+        qty,
+        value,
+      ]),
+    );
+  await post('opening', '10', 100000);
+  await post('receipt', '10', 120000);
+  await post('issue_production', '4', null);
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+function ctx(role: Role): UserCtx {
+  return { userId: A.userIds[role], companyId: A.companyId };
+}
+
+const LITERAL = /(?:has|require)_permission\('([^']+)'(?:::text)?\)/g;
+
+function literals(texts: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const s of texts) for (const m of s.matchAll(LITERAL)) out.add(m[1]!);
+  return [...out].sort();
+}
+
+interface PolicyRow {
+  tbl: string;
+  pol: string;
+  cmd: string;
+  using: string | null;
+  check: string | null;
+}
+
+async function policies(): Promise<PolicyRow[]> {
+  return t.asAdmin((q) =>
+    q<PolicyRow>(`
+      SELECT c.relname AS tbl, p.polname AS pol, p.polcmd::text AS cmd,
+             pg_get_expr(p.polqual, p.polrelid) AS using,
+             pg_get_expr(p.polwithcheck, p.polrelid) AS check
+        FROM pg_policy p
+        JOIN pg_class c ON c.oid = p.polrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public'
+       ORDER BY 1, 2`),
+  );
+}
+
+describe('the fixed role enum is gone', () => {
+  it('no app function body calls require_role or current_role(', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ sig: string }>(`
+        SELECT p.oid::regprocedure::text AS sig
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'app'
+           AND (position('require_role' IN p.prosrc) > 0 OR position('current_role(' IN p.prosrc) > 0)`),
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('app.current_role(), app.require_role, type app.member_role and memberships.role do not exist', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ cr: string | null; ty: string | null; col: number; rr: number }>(`
+        SELECT to_regprocedure('app.current_role()')::text AS cr,
+               to_regtype('app.member_role')::text AS ty,
+               (SELECT count(*)::int FROM pg_attribute
+                 WHERE attrelid = 'public.memberships'::regclass AND attname = 'role' AND NOT attisdropped) AS col,
+               (SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE n.nspname = 'app' AND p.proname = 'require_role') AS rr`),
+    );
+    expect(rows[0]).toEqual({ cr: null, ty: null, col: 0, rr: 0 });
+  });
+
+  it('memberships.role_id is NOT NULL', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ notnull: boolean }>(
+        `SELECT attnotnull AS notnull FROM pg_attribute WHERE attrelid = 'public.memberships'::regclass AND attname = 'role_id'`,
+      ),
+    );
+    expect(rows[0]?.notnull).toBe(true);
+  });
+});
+
+describe('permission literals', () => {
+  it('every literal in function bodies, policies and views is a catalogue code', async () => {
+    const bodies = await t.asAdmin((q) =>
+      q<{ src: string }>(
+        `SELECT p.prosrc AS src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app'`,
+      ),
+    );
+    const views = await t.asAdmin((q) =>
+      q<{ def: string }>(`
+        SELECT pg_get_viewdef(c.oid) AS def
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'public' AND c.relkind = 'v'`),
+    );
+    const pols = await policies();
+    const texts = [
+      ...bodies.map((r) => r.src),
+      ...views.map((r) => r.def),
+      ...pols.flatMap((p) => [p.using ?? '', p.check ?? '']),
+    ];
+    const found = literals(texts);
+    // Sanity: the scan finds the switch (the business functions, policies and views use permissions).
+    expect(found.length).toBeGreaterThanOrEqual(15);
+    const catalogue = new Set(PERMISSION_CODES);
+    expect(found.filter((c) => !catalogue.has(c))).toEqual([]);
+  });
+
+  it('the literal regex finds codes in the form the catalogue prints them', () => {
+    expect(literals([`(SELECT app.has_permission('costs.view'::text) AS has_permission)`, `app.require_permission('x.y')`])).toEqual([
+      'costs.view',
+      'x.y',
+    ]);
+  });
+});
+
+describe('policies', () => {
+  it('every policy on a company table keeps the company term', async () => {
+    const bad = (await policies())
+      .filter((p) => !GLOBAL_POLICY_TABLES.has(p.tbl))
+      .filter((p) => !`${p.using ?? ''} ${p.check ?? ''}`.includes('app.current_company_id()'))
+      .map((p) => p.pol);
+    expect(bad).toEqual([]);
+  });
+
+  it('a permission or owner check in a policy is wrapped in (SELECT ...) so it runs once per query', async () => {
+    const bad: string[] = [];
+    for (const p of await policies()) {
+      for (const expr of [p.using, p.check]) {
+        if (!expr) continue;
+        const calls = expr.match(/app\.(?:has_permission|is_owner)\(/g) ?? [];
+        const wrapped = expr.match(/\(\s*SELECT app\.(?:has_permission|is_owner)\(/g) ?? [];
+        if (calls.length !== wrapped.length) bad.push(p.pol);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('sensitive columns', () => {
+  it('app_user has no SELECT on any column in SENSITIVE_COLUMNS', async () => {
+    for (const [table, column] of SENSITIVE_COLUMNS) {
+      const rows = await t.asAdmin((q) =>
+        q<{ ok: boolean }>(`SELECT has_column_privilege('app_user', $1, $2, 'SELECT') AS ok`, [`public.${table}`, column]),
+      );
+      expect([table, column, rows[0]?.ok]).toEqual([table, column, false]);
+    }
+  });
+
+  it('every other *_centimes column app_user can select sits on a table whose SELECT policy checks a permission', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ tbl: string; col: string; guarded: boolean }>(`
+        SELECT c.relname AS tbl, a.attname AS col,
+               EXISTS (SELECT 1 FROM pg_policy p
+                        WHERE p.polrelid = c.oid AND p.polcmd IN ('r', '*')
+                          AND pg_get_expr(p.polqual, p.polrelid) LIKE '%has_permission(%') AS guarded
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+           AND a.attname LIKE '%\\_centimes'
+           AND has_column_privilege('app_user', c.oid, a.attnum, 'SELECT')
+         ORDER BY 1, 2`),
+    );
+    expect(rows.filter((r) => !r.guarded)).toEqual([]);
+    expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual(['item_costs', 'project_budget_lines', 'project_budgets']);
+  });
+});
+
+describe('purchase prices without stock value (admin template)', () => {
+  const values = async (role: Role): Promise<number[]> =>
+    (
+      await t.asUser(ctx(role), (q) =>
+        q<{ v: string }>('SELECT value_centimes::text AS v FROM stock_movement_values ORDER BY value_centimes'),
+      )
+    ).map((r) => Number(r.v));
+
+  it("A's admin sees receipt and opening values only; owner sees all; office none", async () => {
+    expect(await values('admin')).toEqual([100000, 120000]);
+    expect(await values('owner')).toEqual([-44000, 100000, 120000]);
+    expect(await values('office')).toEqual([]);
+  });
+
+  it("item_last_purchase_price(WOOD): admin -> the price; office -> forbidden_role", async () => {
+    const lpp = (role: Role) =>
+      t.asUser(ctx(role), (q) => q<{ p: string }>('SELECT app.item_last_purchase_price($1)::text AS p', [cA.wood]));
+    expect(Number((await lpp('admin'))[0]!.p)).toBe(12000);
+    await expect(lpp('office')).rejects.toThrow('forbidden_role');
+  });
+});
