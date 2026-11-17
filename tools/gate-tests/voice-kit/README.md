@@ -22,7 +22,7 @@ Aucun appel payant, aucune connexion internet.
 
 ## 2. Avant la séance (à faire par Ali)
 
-1. **Faire vérifier le texte darija par une personne dont c'est la langue maternelle.** Tout le texte darija est un BROUILLON (« DRAFT — check with a native Darija speaker »). Question à lui poser : les patrons comptent-ils en dirhams ou en « ryal » (1 dirham = 20 ryal) ?
+1. **Faire vérifier le texte darija par une personne dont c'est la langue maternelle.** Tout le texte darija est un BROUILLON (« DRAFT — check with a native Darija speaker »). Les montants se disent en **dirhams** (décidé par Ali le 17/11/2026 : les patrons comptent en dirhams, pas en « ryal »).
 2. Choisir un moteur de synthèse vocale (TTS) **après avoir vérifié sa licence**, puis relancer avec `--tts nom-du-moteur`.
 3. Préparer deux séries d'audio, rangées comme dans `manifest.csv` :
    - `out/audio/tts-<moteur>/A01.mp3` … (voix de synthèse)

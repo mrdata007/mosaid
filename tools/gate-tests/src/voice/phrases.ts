@@ -6,8 +6,8 @@
  *
  * The Darija text lives ONLY in `darija_draft`. It was written without a
  * native speaker and must be checked before any audio is recorded.
- * Assumption: amounts are spoken in dirhams; many owners count in "ryal"
- * (1 MAD = 20 ryal) — the native speaker must say which one owners expect.
+ * Decided by Ali (2026-11-17): owners count in dirhams, so amounts are
+ * spoken in dirhams (not "ryal").
  */
 export interface Phrase {
   id: string;
