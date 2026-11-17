@@ -1,3 +1,6 @@
 data/
 out/
 node_modules/
+
+# Ali's real supplier documents (company data, never in git)
+Fournisseur/
