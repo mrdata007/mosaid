@@ -63,6 +63,11 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'payments.record', requires: ['payments.view'], shopSafe: false },
   { code: 'supplier_payments.view', requires: ['purchases.view'], shopSafe: false },
   { code: 'supplier_payments.record', requires: ['supplier_payments.view'], shopSafe: false },
+  // Plan 3 (0034): expenses by photo (the draft code is shop-safe), monthly TVA summary.
+  { code: 'expenses.draft', requires: [], shopSafe: true },
+  { code: 'expenses.view', requires: [], shopSafe: false },
+  { code: 'expenses.confirm', requires: ['expenses.view'], shopSafe: false },
+  { code: 'vat.view', requires: ['sales.view', 'purchases.view', 'expenses.view'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -109,6 +114,10 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'payments.record',
     'supplier_payments.view',
     'supplier_payments.record',
+    'expenses.draft',
+    'expenses.view',
+    'expenses.confirm',
+    'vat.view',
   ],
   // Office = sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
   office: [
@@ -122,12 +131,13 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'cash.view',
     'payments.view',
     'payments.record',
+    'expenses.draft',
   ],
   checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view'],
   worker: ['production.draft'],
   warehouse: ['production.draft', 'stock.view_movements', 'purchases.draft'],
   rep: ['production.draft'],
-  driver: ['production.draft'],
+  driver: ['production.draft', 'expenses.draft'],
 };
 
 /** Template roles created with draft_only = true (may be used by a shared shop phone). */

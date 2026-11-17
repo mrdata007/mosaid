@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../src/testing.js';
 
 // Plan 3 (0026): supplier_invoice_lines — lines without a stock item (transport, subcontracting).
-export const COST_TABLES = ['stock_movements', 'production_runs', 'supplier_invoice_lines'] as const;
+// Plan 3 (0034): expenses — paid on the spot, by photo.
+export const COST_TABLES = ['stock_movements', 'production_runs', 'supplier_invoice_lines', 'expenses'] as const;
 
 let t: TestDb;
 

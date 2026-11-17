@@ -380,8 +380,13 @@ describe('lines without an item: project costs', () => {
     expect(await projectOf()).toBe(prj2);
     await expect(assign(c.as('owner'), prj3)).rejects.toThrow('project_closed');
     await expect(assign(c.as('office'), prj)).rejects.toThrow('forbidden_role');
-    await expect(t.asUser(c.as('owner'), (q) => q(`SELECT app.assign_cost_to_project('expense', $1, $2)`, [lineId, prj]))).rejects.toThrow(
+    // An unknown source -> invalid_event. ('expense' was unknown until Task 13 / 0034 made it a source:
+    // a supplier line id given as an expense is now simply not found.)
+    await expect(t.asUser(c.as('owner'), (q) => q(`SELECT app.assign_cost_to_project('payment', $1, $2)`, [lineId, prj]))).rejects.toThrow(
       'invalid_event',
+    );
+    await expect(t.asUser(c.as('owner'), (q) => q(`SELECT app.assign_cost_to_project('expense', $1, $2)`, [lineId, prj]))).rejects.toThrow(
+      'not_found',
     );
     await expect(assign({ userId: B.userIds.owner, companyId: B.companyId }, prj)).rejects.toThrow('not_found');
     expect(await projectOf()).toBe(prj2);
