@@ -20,6 +20,8 @@ export const AUDITED_TABLES = [
   'projects',
   'project_budgets',
   'project_budget_lines',
+  'company_roles',
+  'role_permissions',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
