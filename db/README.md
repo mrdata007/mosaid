@@ -11,11 +11,13 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after `0037_admin_without_costs`, migrations up to `0037`, branch `feature/plan-3`):
+Last full run (2026-11-17, after `0040_files`, migrations up to `0040`, branch `feature/plan-4-apps`):
 
-- **PGlite** (Postgres 18.6, no env var): 40 files passed, 3 skipped; 565 tests passed, 12 skipped.
-- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 43 files, 577 tests passed.
+- **PGlite** (Postgres 18.6, no env var): 43 files passed, 3 skipped; 612 tests passed, 12 skipped.
+- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 46 files, 624 tests passed (2 of 3 full runs; the first run had one file-level setup failure in `sales-documents.test.ts` that did not repeat in two more full runs nor alone — cause not captured).
 - `tsc` clean.
+
+Previous: after `0037` (branch `feature/plan-3`): PGlite 565 passed / 12 skipped; Postgres 16.16 577 passed.
 
 **Skipped on PGlite on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20) and `test/cost-basis.concurrent.test.ts` (cost basis vs first receipt). They need real Postgres (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. Both pass on Postgres 16; re-run them after any change to numbering, stock posting or the cost basis.
 
@@ -51,7 +53,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 
 ## Fallback / concurrency run: Docker `postgres:16`
 
-**Last Postgres 16 run: 2026-11-17 after `0036` — 42 files, 564 tests passed (migrations 0001–0036).**
+**Last Postgres 16 run: 2026-11-17 after `0040` — 46 files, 624 tests passed (migrations 0001–0040).**
 
 How to run (Docker Desktop running; `pg` is a dev dependency):
 
