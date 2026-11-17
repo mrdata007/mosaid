@@ -6,7 +6,7 @@
 // same 401 invalid_login after the same scrypt work.
 // Nothing secret is logged: Fastify never logs bodies, Authorization is redacted, and these
 // handlers log no values.
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
   CreateEnrolmentBody,
   EnrolBody,
@@ -35,6 +35,29 @@ export interface AuthDeps {
 }
 
 const ENROL_SECONDS = 10 * 60;
+const ENROL_FAIL_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * Wrong enrolment codes from every caller together, over a sliding window. Past `max` failures
+ * every redeem is refused (429) until old failures leave the window: guessing codes from many
+ * addresses gets nowhere. In memory, per API process (one process for the pilot).
+ */
+export function failureWindow(max: number, windowMs: number) {
+  const times: number[] = [];
+  const prune = (now: number) => {
+    while (times.length > 0 && (times[0] ?? 0) <= now - windowMs) times.shift();
+  };
+  return {
+    blocked(now: number): boolean {
+      prune(now);
+      return times.length >= max;
+    },
+    fail(now: number): void {
+      prune(now);
+      times.push(now);
+    },
+  };
+}
 
 function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
   return inTransaction(pool, async (conn) => {
@@ -56,7 +79,10 @@ const invalidLogin = (reply: FastifyReply) => reply.code(401).send({ code: 'inva
 export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   const { pool, pins, config } = deps;
   const perIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
-  // Second limit per phone: key = hash of the device secret or of the session token.
+  // Second limit per phone on the routes that need an EXISTING phone secret or session token (pin,
+  // login, shop, step-up): key = its hash. A made-up value only lands on a phone that does not
+  // exist, so rotating values gains nothing there. /enrol takes a NEW secret, so it is limited by
+  // IP and by the global failure window instead.
   const perDevice = app.createRateLimit({
     max: config.authDeviceMax,
     timeWindow: 60_000,
@@ -71,10 +97,13 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     if (!r.isAllowed && r.isExceeded) throw new ApiError(429, 'rate_limited');
   };
 
-  // A new phone redeems a one-time code with the secret it just made.
+  const enrolFailures = failureWindow(config.enrolFailMax, ENROL_FAIL_WINDOW_MS);
+  const nowMs = () => deps.now().getTime();
+
+  // A new phone redeems a one-time code (the QR payload) with the secret it just made.
   app.post('/v1/auth/enrol', { config: perIp }, async (req, reply) => {
     const b = parse(EnrolBody, req.body);
-    await limitDevice(req);
+    if (enrolFailures.blocked(nowMs())) throw new ApiError(429, 'rate_limited');
     let rows: { device_id: string; needs_pin: boolean }[];
     try {
       rows = await authTx(pool, (c) =>
@@ -84,11 +113,17 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
         ]),
       );
     } catch (e) {
-      if (isUniqueViolation(e)) return reply.code(401).send({ code: 'invalid_code' }); // secret already used
+      if (isUniqueViolation(e)) {
+        enrolFailures.fail(nowMs());
+        return reply.code(401).send({ code: 'invalid_code' }); // secret already used
+      }
       throw e;
     }
     const r = rows[0];
-    if (!r) return reply.code(401).send({ code: 'invalid_code' });
+    if (!r) {
+      enrolFailures.fail(nowMs());
+      return reply.code(401).send({ code: 'invalid_code' });
+    }
     return { deviceId: r.device_id, needsPin: r.needs_pin };
   });
 
@@ -186,28 +221,21 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     return { ok: true };
   });
 
-  // Owner: a one-time enrolment code for a person's phone or the shop phone (step-up).
-  // The code is made here; the database keeps only its hash.
+  // Owner / users.manage: a one-time enrolment code for a person's phone or the shop phone
+  // (step-up). QR only: 32 random bytes; the database keeps only its hash.
   const createEntry = INTERNAL_REGISTRY.get('enrolments.create');
   if (!createEntry) throw new Error('enrolments.create missing');
   app.post('/v1/auth/enrolments', async (req, reply) => {
     const token = bearerToken(req.headers.authorization);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const b = parse(CreateEnrolmentBody, req.body);
-    for (let attempt = 0; ; attempt++) {
-      const code = b.digits ? String(randomInt(0, 100_000_000)).padStart(8, '0') : randomBytes(32).toString('base64url');
-      try {
-        const id = await runOp({ pool, sessions: deps.sessions, now: deps.now }, createEntry, token, {
-          forUserId: b.forUserId,
-          isShop: b.isShop,
-          label: b.label,
-          codeHash: sha256hex(code),
-        });
-        return { enrolmentId: String(id), code, expiresInSeconds: ENROL_SECONDS };
-      } catch (e) {
-        if (isUniqueViolation(e) && attempt < 3) continue; // same 8 digits as an older code
-        throw e;
-      }
-    }
+    const code = randomBytes(32).toString('base64url');
+    const id = await runOp({ pool, sessions: deps.sessions, now: deps.now }, createEntry, token, {
+      forUserId: b.forUserId,
+      isShop: b.isShop,
+      label: b.label,
+      codeHash: sha256hex(code),
+    });
+    return { enrolmentId: String(id), code, expiresInSeconds: ENROL_SECONDS };
   });
 }

@@ -56,10 +56,10 @@ describe('executor', () => {
     expect(res.json()).toEqual({ data: ['production.draft'] });
   });
 
-  it('me.permissions as owner -> all 45 codes', async () => {
+  it('me.permissions as owner -> all 44 codes (0041: devices.manage removed)', async () => {
     const res = await op('me.permissions', 'tok-owner-a');
     const data = (res.json() as { data: string[] }).data;
-    expect(data).toHaveLength(45);
+    expect(data).toHaveLength(44);
     expect([...data].sort()).toEqual([...PERMISSION_CODES].sort());
   });
 

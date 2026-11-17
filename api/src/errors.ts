@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 type DbCode = (typeof DB_CODES)[number];
 
-const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member'];
+const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_company'];
 const NOT_FOUND: readonly DbCode[] = ['not_found'];
 // State codes: the request was well formed but the thing is not in a state that allows it.
 const CONFLICT: readonly DbCode[] = [
@@ -41,6 +41,7 @@ const CONFLICT: readonly DbCode[] = [
   'phone_taken',
   'project_closed',
   'project_not_closable',
+  'quota_exceeded',
   'reversal_not_possible',
   'role_in_use',
   'role_inactive',

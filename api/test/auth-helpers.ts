@@ -34,7 +34,10 @@ export interface AuthApp {
   logs: string[];
 }
 
-export async function authApp(pool: DbPool, over: { authIpMax?: number; authDeviceMax?: number; now?: () => Date } = {}): Promise<AuthApp> {
+export async function authApp(
+  pool: DbPool,
+  over: { authIpMax?: number; authDeviceMax?: number; enrolFailMax?: number; now?: () => Date } = {},
+): Promise<AuthApp> {
   const logs: string[] = [];
   const logStream = new Writable({
     write(chunk, _enc, cb) {
@@ -46,7 +49,7 @@ export async function authApp(pool: DbPool, over: { authIpMax?: number; authDevi
   const pins = countingHasher(makePinHasher(PEPPER, { cost: 1024 }));
   const app = buildServer({
     db: pool,
-    config: testConfig({ logLevel: 'trace', pinPepper: PEPPER, authIpMax: over.authIpMax ?? 10_000, authDeviceMax: over.authDeviceMax ?? 10_000 }),
+    config: testConfig({ logLevel: 'trace', pinPepper: PEPPER, authIpMax: over.authIpMax ?? 10_000, authDeviceMax: over.authDeviceMax ?? 10_000, enrolFailMax: over.enrolFailMax ?? 10_000 }),
     pins,
     logStream,
     ...(over.now ? { now: over.now } : {}),
@@ -84,8 +87,8 @@ export async function enrolAndLogin(app: FastifyInstance, code: string, pin: str
 }
 
 /** Owner (logged in, PIN fresh) makes a code for someone through the API. */
-export async function codeFor(app: FastifyInstance, ownerToken: string, forUserId: string, isShop = false, digits = false): Promise<string> {
-  const r = await post(app, '/v1/auth/enrolments', { forUserId, isShop, label: isShop ? 'shop' : 'phone', digits }, ownerToken);
+export async function codeFor(app: FastifyInstance, ownerToken: string, forUserId: string, isShop = false): Promise<string> {
+  const r = await post(app, '/v1/auth/enrolments', { forUserId, isShop, label: isShop ? 'shop' : 'phone' }, ownerToken);
   if (r.status !== 200) throw new Error(`enrolments ${r.status} ${JSON.stringify(r.body)}`);
   return String(r.body.code);
 }

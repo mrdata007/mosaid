@@ -1,8 +1,10 @@
 // POST /v1/files?id=<uuid>&kind=<catalog|material|document>  (body = the file bytes)
 // GET  /v1/files/:id
-// Upload: session check -> size (Fastify bodyLimit, 413) -> type from the bytes (invalid_file) ->
+// Upload: per-IP limit -> session check BEFORE the body is read (401: an unknown caller never makes
+// the server read 5 MB) -> size (Fastify bodyLimit, 413) -> type from the bytes (invalid_file) ->
 // bytes written under a temporary name -> row registered AS THE CALLER (app.register_file:
-// idempotent on the id; same id with other bytes -> invalid_event) -> renamed to
+// idempotent on the id; same id with other bytes -> invalid_event; over the company's daily cap ->
+// quota_exceeded) -> renamed to
 // <company_id>/<file_id>. Any failure discards the temporary file.
 // Download: the row is read AS THE CALLER (RLS: company, and documents only with the document
 // permissions), so another company's file or a document asked by a shop phone is a plain 404.
@@ -13,7 +15,7 @@ import { FILE_MAX_BYTES, FileParams, FileUploadQuery } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { runOp, type SessionResolver } from '../executor.js';
+import { inTransaction, runOp, type SessionResolver } from '../executor.js';
 import { bearerToken } from '../http.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { sniffMime } from './sniff.js';
@@ -24,6 +26,9 @@ export interface FileDeps {
   sessions: SessionResolver;
   now: () => Date;
   files: FileStore;
+  /** Per IP and minute: uploads, and reads. */
+  uploadIpMax: number;
+  readIpMax: number;
 }
 
 export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
@@ -34,14 +39,24 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
 
   // Every body of this scope arrives as raw bytes, whatever its Content-Type. [Docs: fastify.dev
   // Reference/ContentTypeParser "Catch-All", Fastify 5.12.8 docs/Reference/ContentTypeParser.md]
-  // No bearer token -> 401 before a single body byte is read.
+  // No bearer token -> 401 before a single body byte is read (and before the rate limit counts it).
   app.addHook('onRequest', async (req, reply) => {
     if (!bearerToken(req.headers.authorization)) return reply.code(401).send({ code: 'no_session' });
+  });
+  // A token that is not a live session -> 401, still before the body is read. preParsing runs after
+  // every onRequest hook (the route's rate limit included) and before the body parser, so a flood is
+  // limited first and an unknown caller never makes the server read the body. The op itself checks
+  // the session again in its own transaction (runOp).
+  app.addHook('preParsing', async (req, reply, payload) => {
+    const token = bearerToken(req.headers.authorization);
+    const session = token ? await inTransaction(deps.pool, (conn) => deps.sessions(conn, token)) : null;
+    if (!session) return reply.code(401).send({ code: 'no_session' });
+    return payload;
   });
   app.removeAllContentTypeParsers();
   app.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: FILE_MAX_BYTES }, (_req, body, done) => done(null, body));
 
-  app.post('/v1/files', { bodyLimit: FILE_MAX_BYTES }, async (req, reply) => {
+  app.post('/v1/files', { bodyLimit: FILE_MAX_BYTES, config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = bearerToken(req.headers.authorization);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const q = FileUploadQuery.safeParse(req.query ?? {});
@@ -66,7 +81,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     return { id: q.data.id, mime, bytes: data.length };
   });
 
-  app.get('/v1/files/:id', async (req, reply) => {
+  app.get('/v1/files/:id', { config: { rateLimit: { max: deps.readIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = bearerToken(req.headers.authorization);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const p = FileParams.safeParse(req.params);

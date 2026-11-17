@@ -1,6 +1,7 @@
 // Plan 4 Task 5: photo upload and download behind permissions (Review Focus 8).
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,6 +15,7 @@ import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 let t: TestDb;
 let A: SeededCompany;
 let B: SeededCompany;
+let C: SeededCompany;
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let dir: string;
@@ -28,6 +30,7 @@ beforeAll(async () => {
   t = await createTestDb();
   A = await seedCompany(t, 'Atelier A');
   B = await seedCompany(t, 'Atelier B');
+  C = await seedCompany(t, 'Atelier C');
   let shopUser = '';
   await t.asAdmin(async (q) => {
     const u = await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop A', true) RETURNING id::text AS id`);
@@ -44,6 +47,7 @@ beforeAll(async () => {
       'tok-achats-a': { userId: A.userIds.achats, companyId: A.companyId, deviceId: A.deviceId },
       'tok-shop-a': { userId: shopUser, companyId: A.companyId, deviceId: A.deviceId, isShop: true },
       'tok-owner-b': { userId: B.userIds.owner, companyId: B.companyId, deviceId: B.deviceId },
+      'tok-owner-c': { userId: C.userIds.owner, companyId: C.companyId, deviceId: C.deviceId },
     }),
   });
   await app.ready();
@@ -165,5 +169,90 @@ describe('POST /v1/files and GET /v1/files/:id', () => {
   it('the JSON op route still parses JSON (the raw parser is scoped to /v1/files)', async () => {
     const res = await app.inject({ method: 'POST', url: '/v1/op/me.permissions', headers: bearer('tok-office-a'), payload: {} });
     expect(res.statusCode).toBe(200);
+  });
+});
+
+describe('0041 hardening of the file routes', () => {
+  it('an unknown token is refused BEFORE the body is read: 6 MB -> 401 (not 413), and the body stream is never pulled', async () => {
+    const id = randomUUID();
+    const big = Buffer.concat([JPEG, Buffer.alloc(6 * 1024 * 1024)]);
+    expect(await upload('tok-nobody', id, 'catalog', big)).toEqual({ status: 401, body: { code: 'no_session' } });
+
+    let pulled = 0;
+    const body = new Readable({
+      read() {
+        pulled++;
+        this.push(pulled === 1 ? JPEG : null);
+      },
+    });
+    const res = await app.inject({
+      method: 'POST',
+      url: `/v1/files?id=${id}&kind=catalog`,
+      headers: { ...bearer('tok-nobody'), 'content-type': 'application/octet-stream' },
+      payload: body,
+    });
+    expect([res.statusCode, res.json()]).toEqual([401, { code: 'no_session' }]);
+    expect(pulled).toBe(0);
+    expect(await rows(id)).toBe(0);
+    expect(leftovers()).toBe(0);
+    // The same streamed body with a real session is read and stored.
+    let read2 = 0;
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/v1/files?id=${id}&kind=catalog`,
+      headers: { ...bearer('tok-office-a'), 'content-type': 'application/octet-stream' },
+      payload: new Readable({
+        read() {
+          read2++;
+          this.push(read2 === 1 ? JPEG : null);
+        },
+      }),
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it("over the company's daily cap -> 409 quota_exceeded, nothing stored; other companies unaffected", async () => {
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by)
+         SELECT gen_random_uuid(), $1, 'catalog', 'image/png', 1, repeat('a', 64), $2 FROM generate_series(1, 500)`,
+        [C.companyId, C.userIds.owner],
+      ),
+    );
+    const id = randomUUID();
+    expect(await upload('tok-owner-c', id, 'catalog', JPEG)).toEqual({ status: 409, body: { code: 'quota_exceeded' } });
+    expect(await rows(id)).toBe(0);
+    expect(leftovers()).toBe(0);
+    expect((await upload('tok-office-a', randomUUID(), 'catalog', JPEG)).status).toBe(200);
+  });
+
+  it('per-IP limits: uploads, operations and /healthz -> 429 rate_limited', async () => {
+    const limited = buildServer({
+      db: pool,
+      config: testConfig({ filesDir: dir, filesIpMax: 2, opIpMax: 2, healthIpMax: 1 }),
+      sessions: fakeSessions({ 'tok-office-a': { userId: A.userIds.office, companyId: A.companyId, deviceId: A.deviceId } }),
+    });
+    await limited.ready();
+    try {
+      const up = async () =>
+        (
+          await limited.inject({
+            method: 'POST',
+            url: `/v1/files?id=${randomUUID()}&kind=catalog`,
+            headers: { ...bearer('tok-office-a'), 'content-type': 'application/octet-stream' },
+            payload: JPEG,
+          })
+        ).statusCode;
+      expect([await up(), await up(), await up()]).toEqual([200, 200, 429]);
+      const op = async () =>
+        (await limited.inject({ method: 'POST', url: '/v1/op/me.permissions', headers: bearer('tok-office-a'), payload: {} })).statusCode;
+      expect([await op(), await op(), await op()]).toEqual([200, 200, 429]);
+      const health = async () => (await limited.inject({ method: 'GET', url: '/healthz' })).statusCode;
+      expect([await health(), await health()]).toEqual([200, 429]);
+      const r = await limited.inject({ method: 'GET', url: '/healthz' });
+      expect(r.json()).toEqual({ code: 'rate_limited' });
+    } finally {
+      await limited.close();
+    }
   });
 });

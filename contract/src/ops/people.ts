@@ -58,18 +58,21 @@ export const peopleSetRole = defineOp({
   stepUp: true,
 });
 
-/** Forget the PIN: sessions end; the person's phones ask for a new PIN. phones = how many will. */
+/**
+ * Forget the PIN: sessions end; only the phone `deviceId` (chosen by the admin, the person in front
+ * of him: an active phone of that person) may choose a new PIN, within 24 h (0041).
+ */
 export const peopleResetPin = defineOp({
   name: 'people.reset_pin',
-  input: z.strictObject({ userId: Id }),
-  output: z.strictObject({ phones: z.number().int() }),
+  input: z.strictObject({ userId: Id, deviceId: Id }),
+  output: Ok,
   stepUp: true,
 });
 
-/** Unlock after too many wrong PINs; the old PIN is forgotten and the person's phone asks for a new one. */
+/** Unlock after too many wrong PINs; the old PIN is forgotten and only the phone `deviceId` may choose a new one (0041). */
 export const peopleUnlock = defineOp({
   name: 'people.unlock',
-  input: z.strictObject({ userId: Id }),
+  input: z.strictObject({ userId: Id, deviceId: Id }),
   output: z.strictObject({ wasLocked: z.boolean() }),
   stepUp: true,
 });

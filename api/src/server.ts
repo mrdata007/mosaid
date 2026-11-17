@@ -68,27 +68,32 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     return reply.code(500).send({ code: 'internal', requestId: req.id });
   });
 
-  // Rate limits apply only to routes that ask for them (the login routes). [Docs: @fastify/rate-limit README]
+  // Rate limits apply only to routes that ask for them (per IP: login, operations, files, health).
+  // [Docs: @fastify/rate-limit README]
   void app.register(rateLimit, { global: false });
+  const perIp = (max: number) => ({ rateLimit: { max, timeWindow: 60_000 } });
 
-  app.get('/healthz', async () => {
-    const rows = await inTransaction(deps.db, async (conn) => {
-      await conn.query('SET LOCAL ROLE app_auth');
-      return conn.query<{ migration: string | null }>('SELECT auth.last_migration() AS migration');
+  // In a scope registered after the plugin, so its route hook is attached to these routes.
+  void app.register(async (scope) => {
+    scope.get('/healthz', { config: perIp(config.healthIpMax) }, async () => {
+      const rows = await inTransaction(deps.db, async (conn) => {
+        await conn.query('SET LOCAL ROLE app_auth');
+        return conn.query<{ migration: string | null }>('SELECT auth.last_migration() AS migration');
+      });
+      return { ok: true, migrations: rows[0]?.migration ?? null };
     });
-    return { ok: true, migrations: rows[0]?.migration ?? null };
-  });
 
-  app.post<{ Params: { name: string } }>('/v1/op/:name', async (req, reply) => {
-    // The name is only a key into a Map: never SQL, never a property lookup on a plain object.
-    const entry = registry.get(req.params.name);
-    if (!entry) return reply.code(404).send({ code: 'unknown_op' });
-    const token = bearerToken(req.headers.authorization);
-    if (!token) return reply.code(401).send({ code: 'no_session' });
-    const input = entry.op.input.safeParse(req.body ?? {});
-    if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
-    const data = await runOp({ pool: deps.db, sessions, now }, entry, token, input.data);
-    return { data };
+    scope.post<{ Params: { name: string } }>('/v1/op/:name', { config: perIp(config.opIpMax) }, async (req, reply) => {
+      // The name is only a key into a Map: never SQL, never a property lookup on a plain object.
+      const entry = registry.get(req.params.name);
+      if (!entry) return reply.code(404).send({ code: 'unknown_op' });
+      const token = bearerToken(req.headers.authorization);
+      if (!token) return reply.code(401).send({ code: 'no_session' });
+      const input = entry.op.input.safeParse(req.body ?? {});
+      if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
+      const data = await runOp({ pool: deps.db, sessions, now }, entry, token, input.data);
+      return { data };
+    });
   });
 
   // After the rate-limit plugin has loaded (createRateLimit is its decorator).
@@ -98,7 +103,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Own scope: its raw-bytes body parser applies to the file routes only.
   void app.register(async (scope) => {
-    registerFileRoutes(scope, { pool: deps.db, sessions, now, files });
+    registerFileRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      files,
+      uploadIpMax: config.filesIpMax,
+      readIpMax: config.opIpMax,
+    });
   });
 
   return app;

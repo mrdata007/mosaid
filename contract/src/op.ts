@@ -8,7 +8,7 @@ export interface OpDef<I extends z.ZodType = z.ZodType, O extends z.ZodType = z.
   readonly output: O;
   /** Needs a PIN check in the last 5 minutes (posting, payments, role and people changes). */
   readonly stepUp: boolean;
-  /** Meant for shop-phone sessions too. Informational: the database decides (draft-only roles). */
+  /** Meant for shop-phone sessions too. The API refuses every other op to a shop session (403); the database's draft-only role is the second lock. */
   readonly shop: boolean;
 }
 

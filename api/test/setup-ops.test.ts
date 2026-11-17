@@ -1,9 +1,9 @@
 // Plan 4 Task 4: people and setup operations through the API, plus the delegated account admin.
 //   - explicit cases (create a person, phone_taken, draft_only_role, items need a photo, steps order)
 //   - shop probe: EVERY registry op as a shop-phone session -> only ops flagged `shop` succeed; the
-//     rest get forbidden_role from the database or 401 pin_required (stepUp)
+//     rest get 403 forbidden_role from the API itself (0041), before any step-up check
 //   - matrix: EVERY registry op for EVERY template role -> allowed / denied exactly as the entry's
-//     declared guard says (the answer comes from the database; the API checks nothing itself)
+//     declared guard says (the answer comes from the database; the API only adds the shop rule)
 //   - round trip with real logins: an admin (users.manage) adds a person, enrols her phone, resets
 //     her PIN, and is refused when touching the owner
 import { randomUUID } from 'node:crypto';
@@ -52,6 +52,8 @@ const asOwner = async (sql: string, params: unknown[] = []): Promise<string> => 
 let phoneSeq = 30_000_000;
 const newPhone = () => `+2126${String(phoneSeq++).padStart(8, '0')}`;
 const uniq = () => randomUUID().slice(0, 8);
+/** A photo reference as POST /v1/files gives it (0041: the only form accepted). */
+const fileRef = () => `file:${randomUUID()}`;
 
 async function op(name: string, token: string, payload: object = {}) {
   const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
@@ -90,7 +92,20 @@ afterAll(async () => {
 // ---------------------------------------------------------------------------------------------
 
 const member = (roleId = A.roleIds.worker) =>
-  asOwner('SELECT app.create_member($1, $2, $3, $4)::text AS id', [`P ${uniq()}`, newPhone(), roleId, 'file:face']);
+  asOwner('SELECT app.create_member($1, $2, $3, $4)::text AS id', [`P ${uniq()}`, newPhone(), roleId, fileRef()]);
+/** A person with one personal phone (as an enrolment would leave it; no PIN). */
+const memberWithPhone = async (): Promise<{ userId: string; deviceId: string }> => {
+  const userId = await member();
+  const deviceId = await t.asAdmin(async (q) => {
+    const d = await q<{ id: string }>(
+      `INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by) VALUES ($1, 'p', $2, $3) RETURNING id::text AS id`,
+      [A.companyId, userId, A.userIds.owner],
+    );
+    await q(`INSERT INTO auth.device_secrets (device_id, secret_hash, is_shop) VALUES ($1, encode(sha256(gen_random_uuid()::text::bytea), 'hex'), false)`, [d[0]!.id]);
+    return d[0]!.id;
+  });
+  return { userId, deviceId };
+};
 const role = () => asOwner('SELECT app.create_role($1)::text AS id', [`R ${uniq()}`]);
 const usage = () =>
   t
@@ -121,12 +136,12 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { deviceId: d[0]!.id };
   },
   'people.list': async () => ({}),
-  'people.create': async () => ({ displayName: 'Nouvelle', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: 'file:f' }),
+  'people.create': async () => ({ displayName: 'Nouvelle', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: fileRef() }),
   'people.create_shop': async () => ({ label: `Atelier ${uniq()}`, roleId: A.roleIds.worker }),
   'people.set_active': async () => ({ userId: await member(), active: false }),
   'people.set_role': async () => ({ userId: await member(), roleId: A.roleIds.rep }),
-  'people.reset_pin': async () => ({ userId: await member() }),
-  'people.unlock': async () => ({ userId: await member() }),
+  'people.reset_pin': async () => memberWithPhone(),
+  'people.unlock': async () => memberWithPhone(),
   'roles.list': async () => ({}),
   'roles.assignable': async () => ({}),
   'roles.create': async () => ({ name: `R ${uniq()}` }),
@@ -135,19 +150,19 @@ const BODIES: Record<string, () => Promise<object>> = {
   'roles.set_active': async () => ({ roleId: await role(), active: false }),
   'employees.faces': async () => ({}),
   'employees.list': async () => ({}),
-  'employees.save': async () => ({ displayName: 'E', facePhotoPath: 'file:e' }),
+  'employees.save': async () => ({ displayName: 'E', facePhotoPath: fileRef() }),
   'employees.set_wage': async () => ({ employeeId: prod.e2, hourlyCostCentimes: 5000 }),
   'units.list': async () => ({}),
   'units.save': async () => ({ code: `u-${uniq()}` }),
   'items.list': async () => ({}),
-  'items.save': async () => ({ baseUnitId: cat.piece, photoPath: 'file:i' }),
+  'items.save': async () => ({ baseUnitId: cat.piece, photoPath: fileRef() }),
   'locations.list': async () => ({}),
   'locations.save': async () => ({ kind: 'vehicle', name: `V ${uniq()}` }),
   'products.list': async () => ({}),
-  'products.save': async () => ({ name: 'Table', photoPath: 'file:t' }),
+  'products.save': async () => ({ name: 'Table', photoPath: fileRef() }),
   'products.save_steps': async () => ({
-    productId: await asOwner(`SELECT app.save_product('{"name": "X", "photo_path": "file:x"}'::jsonb)::text AS id`),
-    steps: [{ name: 'S', photoPath: 'file:s' }],
+    productId: await asOwner(`SELECT app.save_product($1::jsonb)::text AS id`, [JSON.stringify({ name: 'X', photo_path: fileRef() })]),
+    steps: [{ name: 'S', photoPath: fileRef() }],
   }),
   'stock.post': async () => ({ itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 }),
   'runs.open': async () => ({}),
@@ -215,7 +230,7 @@ describe('every op has a body and a guard', () => {
 describe('Task 4 cases through the API', () => {
   it("owner: people.create Fatima on ventes -> id; same phone again -> 409 phone_taken; rh -> 403 forbidden_role", async () => {
     const phone = newPhone();
-    const body = { displayName: 'Fatima', phone, roleId: A.roleIds.ventes, facePhotoPath: 'file:fatima' };
+    const body = { displayName: 'Fatima', phone, roleId: A.roleIds.ventes, facePhotoPath: fileRef() };
     const r = await op('people.create', tok(A, 'owner'), body);
     expect(r.status).toBe(200);
     const id = (r.body.data as { id: string }).id;
@@ -229,7 +244,7 @@ describe('Task 4 cases through the API', () => {
   });
 
   it('people and role changes need a fresh PIN: 10 minutes old -> 401 pin_required', async () => {
-    const body = { displayName: 'X', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: 'file:x' };
+    const body = { displayName: 'X', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: fileRef() };
     expect(await op('people.create', tok(A, 'owner', false), body)).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await op('roles.create', tok(A, 'owner', false), { name: 'Y' })).toEqual({ status: 401, body: { code: 'pin_required' } });
     for (const e of REGISTRY.values()) {
@@ -248,25 +263,32 @@ describe('Task 4 cases through the API', () => {
 
   it('items.save: no photo -> 400 invalid_event; with photo -> id; worker -> 403; B office on A item -> 404', async () => {
     expect(await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece })).toEqual({ status: 400, body: { code: 'invalid_event' } });
-    const r = await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece, photoPath: 'file:vis' });
+    const r = await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece, photoPath: fileRef() });
     expect(r.status).toBe(200);
     const id = (r.body.data as { id: string }).id;
     const items = (await op('items.list', SHOP)).body.data as { id: string; code: string; qtyBase: string }[];
     expect(items.find((i) => i.id === id)).toMatchObject({ code: expect.stringMatching(/^IT-\d{4}$/), qtyBase: '0' });
     expect(await op('items.save', tok(A, 'worker'), { id, name: 'x' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('items.save', tok(B, 'office'), { id, name: 'x' })).toEqual({ status: 404, body: { code: 'not_found' } });
+    // A photo that is not a file:<uuid> never reaches the database (0041).
+    for (const photoPath of ['photos/vis.jpg', 'file:vis', 'https://evil.example/x.jpg', `file:${randomUUID()}/../x`]) {
+      expect(await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece, photoPath }), photoPath).toEqual({
+        status: 400,
+        body: { code: 'invalid_input' },
+      });
+    }
     // A key outside the contract never reaches the database.
     expect(await op('items.save', tok(A, 'office'), { id, price: 1 })).toEqual({ status: 400, body: { code: 'invalid_input' } });
   });
 
   it('products.save_steps reorders 3 steps and deactivates a removed one; products.list shows it', async () => {
-    const p = ((await op('products.save', tok(A, 'office'), { name: 'Chaise', photoPath: 'file:c' })).body.data as { id: string }).id;
+    const p = ((await op('products.save', tok(A, 'office'), { name: 'Chaise', photoPath: fileRef() })).body.data as { id: string }).id;
     const first = await op('products.save_steps', tok(A, 'office'), {
       productId: p,
       steps: [
-        { name: 'Couper', photoPath: 'file:1' },
-        { name: 'Poncer', photoPath: 'file:2' },
-        { name: 'Peindre', photoPath: 'file:3' },
+        { name: 'Couper', photoPath: fileRef() },
+        { name: 'Poncer', photoPath: fileRef() },
+        { name: 'Peindre', photoPath: fileRef() },
       ],
     });
     const [s1, s2, s3] = (first.body.data as { stepIds: string[] }).stepIds as [string, string, string];
@@ -282,15 +304,27 @@ describe('Task 4 cases through the API', () => {
 });
 
 describe('shop probe: every registry op as the shop phone', () => {
-  it('only ops flagged shop succeed; every other op -> 403 forbidden_role (database) or 401 pin_required', async () => {
+  it('only ops flagged shop succeed; every other op -> 403 forbidden_role from the API (step-up ops too)', async () => {
     const got: Record<string, string> = {};
     const want: Record<string, string> = {};
     for (const e of REGISTRY.values()) {
       const r = await op(e.op.name, SHOP, await BODIES[e.op.name]!());
       got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
-      want[e.op.name] = e.op.shop ? 'ok' : e.op.stepUp ? '401 pin_required' : '403 forbidden_role';
+      want[e.op.name] = e.op.shop ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
+  });
+
+  it('the API refuses before the database: a non-shop op that the shop role WOULD pass in the database -> 403', async () => {
+    // devices.list is refused by the database too; here the shop session holds a context whose
+    // database role is the owner (a forged / mis-built session): the API flag alone stops it.
+    contexts.set('shop-as-owner', { ctx: { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId, isShop: true }, fresh: true });
+    expect(await op('people.list', 'shop-as-owner')).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('people.create', 'shop-as-owner', { displayName: 'X', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: fileRef() })).toEqual({
+      status: 403,
+      body: { code: 'forbidden_role' },
+    });
+    expect((await op('me.permissions', 'shop-as-owner')).status).toBe(200);
   });
 });
 
@@ -331,13 +365,18 @@ describe('delegated admin round trip with real logins', () => {
     const admin = await enrolAndLogin(h.app, await codeFor(h.app, owner.token!, A.userIds.admin), '702418');
     const call = (name: string, payload: object, token = admin.token!) => post(h.app, `/v1/op/${name}`, payload, token);
 
-    const created = await call('people.create', { displayName: 'Nadia', phone: newPhone(), roleId: A.roleIds.magasin, facePhotoPath: 'file:nadia' });
+    const created = await call('people.create', { displayName: 'Nadia', phone: newPhone(), roleId: A.roleIds.magasin, facePhotoPath: fileRef() });
     expect(created.status).toBe(200);
     const nadiaId = (created.body.data as { id: string }).id;
     const nadia = await enrolAndLogin(h.app, await codeFor(h.app, admin.token!, nadiaId), '591736');
     expect((await call('me.permissions', {}, nadia.token)).body.data).toEqual(['production.draft', 'purchases.draft', 'stock.view_movements']);
 
-    expect(await call('people.reset_pin', { userId: nadiaId })).toEqual({ status: 200, body: { data: { phones: 1 } } });
+    // Her second phone (PIN set before the reset).
+    const nadia2 = await enrolAndLogin(h.app, await codeFor(h.app, admin.token!, nadiaId), '591736');
+    // Reset on the phone she holds in front of the admin (the first one) only.
+    expect(await call('people.reset_pin', { userId: nadiaId, deviceId: nadia.deviceId })).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await post(h.app, '/v1/auth/pin', { deviceSecret: nadia2.secret, pin: '374015' })).toEqual({ status: 401, body: { code: 'pin_not_allowed' } });
+    expect(await post(h.app, '/v1/auth/login', { deviceSecret: nadia2.secret, pin: '591736' })).toEqual({ status: 401, body: { code: 'invalid_login' } });
     expect((await call('me.permissions', {}, nadia.token)).status).toBe(401);
     expect(await post(h.app, '/v1/auth/login', { deviceSecret: nadia.secret, pin: '591736' })).toEqual({ status: 401, body: { code: 'new_pin_required' } });
     expect((await post(h.app, '/v1/auth/pin', { deviceSecret: nadia.secret, pin: '820461' })).status).toBe(200);
@@ -347,7 +386,10 @@ describe('delegated admin round trip with real logins', () => {
 
     const refused = { status: 403, body: { code: 'forbidden_role' } };
     expect(await call('people.set_role', { userId: A.userIds.owner, roleId: A.roleIds.worker })).toEqual(refused);
-    expect(await call('people.reset_pin', { userId: A.userIds.owner })).toEqual(refused);
+    expect(await call('people.reset_pin', { userId: A.userIds.owner, deviceId: owner.deviceId })).toEqual(refused);
+    expect(await call('people.unlock', { userId: A.userIds.owner, deviceId: owner.deviceId })).toEqual(refused);
+    // A phone that is not hers -> 404.
+    expect(await call('people.reset_pin', { userId: nadiaId, deviceId: admin.deviceId })).toEqual({ status: 404, body: { code: 'not_found' } });
     expect(await call('people.set_active', { userId: A.userIds.owner, active: false })).toEqual(refused);
     expect(await call('devices.revoke', { deviceId: owner.deviceId })).toEqual(refused);
     expect(await post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.owner, isShop: false, label: 'x' }, admin.token)).toEqual(refused);
@@ -358,7 +400,7 @@ describe('delegated admin round trip with real logins', () => {
     expect((await call('me.permissions', {}, owner.token)).status).toBe(200);
     // No PIN, secret or token in any log line.
     const logs = h.logs.join('\n');
-    for (const s of [owner.secret, owner.token!, admin.secret, admin.token!, nadia.secret, '591736', '820461', '702418']) {
+    for (const s of [owner.secret, owner.token!, admin.secret, admin.token!, nadia.secret, nadia2.secret, '591736', '820461', '702418', '374015']) {
       expect(logs).not.toContain(s);
     }
   });

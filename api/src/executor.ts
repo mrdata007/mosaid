@@ -73,6 +73,9 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
   const rows = await inTransaction(deps.pool, async (conn) => {
     const session = await deps.sessions(conn, token);
     if (!session) throw new ApiError(401, 'no_session');
+    // A shared shop phone runs only the ops meant for it (0041 review); the database's draft-only
+    // role stays the second lock.
+    if (session.isShop && !entry.op.shop) throw new ApiError(403, 'forbidden_role');
     if (entry.op.stepUp && !stepUpFresh(session, deps.now())) throw new ApiError(401, 'pin_required');
     await setUserContext(conn, session);
     return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));

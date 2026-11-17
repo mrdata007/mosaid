@@ -94,8 +94,8 @@ describe('enrolment', () => {
     const again = await post(h.app, '/v1/auth/enrol', { code, deviceSecret: keep(newSecret()) });
     expect(again).toEqual({ status: 401, body: { code: 'invalid_code' } });
 
-    const old = keep(await codeFor(h.app, ownerA.token!, A.userIds.achats, false, true));
-    expect(old).toMatch(/^[0-9]{8}$/);
+    const old = keep(await codeFor(h.app, ownerA.token!, A.userIds.achats));
+    expect(old).toMatch(/^[A-Za-z0-9_-]{43}$/);
     await t.asAdmin((q) => q(`UPDATE auth.enrolments SET expires_at = now() - interval '1 second' WHERE code_hash = $1`, [sha(old)]));
     expect(await post(h.app, '/v1/auth/enrol', { code: old, deviceSecret: keep(newSecret()) })).toEqual({
       status: 401,
@@ -115,6 +115,27 @@ describe('enrolment', () => {
       status: 401,
       body: { code: 'pin_not_allowed' },
     });
+  });
+
+  // 0041: QR only for the pilot (DECISIONS 2026-11-17).
+  it('typed 8-digit codes are refused: never made (digits flag -> 400), never redeemed (400 before the database)', async () => {
+    expect(
+      await post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.achats, isShop: false, label: 'p', digits: true }, ownerA.token),
+    ).toEqual({ status: 400, body: { code: 'invalid_input' } });
+    // Even a live 8-digit code in the table (made by an older build) cannot be redeemed.
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.enrolments (company_id, code_hash, for_user_id, is_shop, device_label, created_by, expires_at)
+         VALUES ($1, $2, $3, false, 'old', $4, now() + interval '10 minutes')`,
+        [A.companyId, sha('48151623'), A.userIds.achats, A.userIds.owner],
+      ),
+    );
+    expect(await post(h.app, '/v1/auth/enrol', { code: '48151623', deviceSecret: keep(newSecret()) })).toEqual({
+      status: 400,
+      body: { code: 'invalid_input' },
+    });
+    const left = await t.asAdmin((q) => q<{ used: boolean }>('SELECT used_at IS NOT NULL AS used FROM auth.enrolments WHERE code_hash = $1', [sha('48151623')]));
+    expect(left).toEqual([{ used: false }]);
   });
 
   // 0039: a users.manage holder (admin template) may make codes within its limits (setup-ops.test.ts).
@@ -233,7 +254,7 @@ describe('sessions end when the phone or the person does', () => {
 });
 
 describe('shop phones', () => {
-  it('shop enrolment -> session without PIN; on a step-up op -> 401 pin_required; /login with a shop secret -> 401', async () => {
+  it('shop enrolment -> session without PIN; a non-shop op (step-up or not) -> 403; /login with a shop secret -> 401', async () => {
     const code = keep(await codeFor(h.app, ownerA.token!, shopUser, true));
     const secret = keep(newSecret());
     expect(await post(h.app, '/v1/auth/enrol', { code, deviceSecret: secret })).toEqual({
@@ -244,12 +265,16 @@ describe('shop phones', () => {
     expect(s.status).toBe(200);
     const token = keep(String(s.body.token));
     expect(await permissions(token)).toEqual({ status: 200, body: { data: ['production.draft'] } });
+    // 0041: an op not flagged shop is refused by the API itself, before the step-up check.
     expect(await post(h.app, '/v1/op/devices.revoke', { deviceId: ownerA.deviceId }, token)).toEqual({
-      status: 401,
-      body: { code: 'pin_required' },
+      status: 403,
+      body: { code: 'forbidden_role' },
     });
-    // Not step-up but owner only: the database says no.
     expect(await post(h.app, '/v1/op/devices.list', {}, token)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await post(h.app, '/v1/auth/enrolments', { forUserId: shopUser, isShop: true, label: 'x' }, token)).toEqual({
+      status: 403,
+      body: { code: 'forbidden_role' },
+    });
     expect(await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '482913' })).toEqual({ status: 401, body: { code: 'invalid_login' } });
     expect(await post(h.app, '/v1/auth/step-up', { pin: '482913' }, token)).toEqual({ status: 401, body: { code: 'invalid_login' } });
     // A personal phone cannot get a shop session.
@@ -326,6 +351,55 @@ describe('rate limits', () => {
       await perDevice.app.close();
     }
   });
+
+  // 0041: /enrol takes a NEW secret, so a per-secret key would be the caller's free choice.
+  it('/enrol is not limited per secret: the same secret 3 times with a per-device limit of 1 -> 401 each time (IP and failures limit it)', async () => {
+    const perDevice = await authApp(pool, { authIpMax: 1000, authDeviceMax: 1 });
+    try {
+      const body = { code: newSecret(), deviceSecret: newSecret() };
+      const codes = [];
+      for (let i = 0; i < 3; i++) codes.push((await post(perDevice.app, '/v1/auth/enrol', body)).status);
+      expect(codes).toEqual([401, 401, 401]);
+    } finally {
+      await perDevice.app.close();
+    }
+    const perIp = await authApp(pool, { authIpMax: 2, authDeviceMax: 1000 });
+    try {
+      const codes = [];
+      for (let i = 0; i < 3; i++) codes.push((await post(perIp.app, '/v1/auth/enrol', { code: newSecret(), deviceSecret: newSecret() })).status);
+      expect(codes).toEqual([401, 401, 429]);
+    } finally {
+      await perIp.app.close();
+    }
+  });
+
+  it('wrong codes from everyone together: past the limit in 10 minutes every redeem -> 429, even a valid code; later it works', async () => {
+    let clock = Date.now();
+    const limited = await authApp(pool, { enrolFailMax: 3, now: () => new Date(clock) });
+    try {
+      const good = keep(await codeFor(h.app, ownerA.token!, A.userIds.production));
+      const codes = [];
+      for (let i = 0; i < 3; i++) {
+        const res = await limited.app.inject({
+          method: 'POST',
+          url: '/v1/auth/enrol',
+          payload: { code: newSecret(), deviceSecret: newSecret() },
+          remoteAddress: `10.0.0.${i + 1}`, // different addresses: the window is global
+        });
+        codes.push(res.statusCode);
+      }
+      expect(codes).toEqual([401, 401, 401]);
+      const secret = keep(newSecret());
+      expect(await post(limited.app, '/v1/auth/enrol', { code: good, deviceSecret: secret })).toEqual({ status: 429, body: { code: 'rate_limited' } });
+      // Nothing reached the database: the code is still unused.
+      const used = await t.asAdmin((q) => q<{ used: boolean }>('SELECT used_at IS NOT NULL AS used FROM auth.enrolments WHERE code_hash = $1', [sha(good)]));
+      expect(used).toEqual([{ used: false }]);
+      clock += 10 * 60 * 1000 + 1;
+      expect((await post(limited.app, '/v1/auth/enrol', { code: good, deviceSecret: secret })).status).toBe(200);
+    } finally {
+      await limited.app.close();
+    }
+  });
 });
 
 describe('logs', () => {
@@ -339,7 +413,7 @@ describe('logs', () => {
 });
 
 describe('create-company and reset-owner (server commands)', () => {
-  it('create-company -> owner phone -> PIN -> login -> all 45 codes; locked owner -> reset-owner -> new phone works', async () => {
+  it('create-company -> owner phone -> PIN -> login -> all 44 codes; locked owner -> reset-owner -> new phone works', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
@@ -351,7 +425,7 @@ describe('create-company and reset-owner (server commands)', () => {
     expect((await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('274910') })).status).toBe(200);
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274910' });
     const token = keep(String(l.body.token));
-    expect(((await permissions(token)).body.data as string[]).length).toBe(45);
+    expect(((await permissions(token)).body.data as string[]).length).toBe(44);
 
     for (let i = 0; i < 5; i++) await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274911' });
     expect((await permissions(token)).status).toBe(401);
@@ -364,7 +438,7 @@ describe('create-company and reset-owner (server commands)', () => {
     const fresh = await enrolAndLogin(h.app, code, keep('630418'));
     keep(fresh.secret);
     keep(fresh.token!);
-    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(45);
+    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(44);
   });
 
   it('adminEnrolment refuses a user outside the company', async () => {

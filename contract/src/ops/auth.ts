@@ -5,8 +5,8 @@ import { defineOp } from '../op.js';
 
 export const Secret = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const Pin = z.string().regex(/^[0-9]{6}$/);
-/** QR code payload (43 characters) or the 8 digits read over the phone. */
-export const EnrolCode = z.string().regex(/^(?:[0-9]{8}|[A-Za-z0-9_-]{43})$/);
+/** QR code payload (43 characters). QR only for the pilot (DECISIONS 2026-11-17): typed 8-digit codes are refused. */
+export const EnrolCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 // ---- route bodies and answers --------------------------------------------------------------
 
@@ -32,8 +32,6 @@ export const CreateEnrolmentBody = z.strictObject({
   forUserId: z.uuid(),
   isShop: z.boolean(),
   label: z.string().trim().min(1).max(60),
-  /** 8 digits to read over the phone instead of a QR payload. */
-  digits: z.boolean().optional(),
 });
 export const CreateEnrolmentAnswer = z.strictObject({
   enrolmentId: z.uuid(),
