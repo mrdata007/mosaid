@@ -146,5 +146,29 @@ describe('0043 auth.web_state', () => {
   it('app_user cannot call either function', async () => {
     await expect(as(admin(), 'SELECT * FROM auth.web_state($1, $2)', [sha(rnd()), null])).rejects.toThrow(/permission denied/);
     await expect(as(admin(), 'SELECT * FROM auth.redeem_web_enrolment($1, $2)', [sha(rnd()), sha(rnd())])).rejects.toThrow(/permission denied/);
+    await expect(as(admin(), 'SELECT auth.revoke_web_device($1)', [sha(rnd())])).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('0044 auth.revoke_web_device', () => {
+  it('revokes the device with that secret and its sessions, records device_revoked; unknown / shop / already revoked -> false', async () => {
+    const id = await member('Web Five');
+    const secret = rnd();
+    const device = (await redeemWeb(await code(id), secret))[0]!.device_id;
+    await asAuth((q) => q(`SELECT auth.set_pin($1, 'scrypt$h', 's')`, [sha(secret)]));
+    const token = await login(secret);
+    const revoke = async (s: string) => (await asAuth((q) => q<{ ok: boolean }>('SELECT auth.revoke_web_device($1) AS ok', [sha(s)])))[0]!.ok;
+    expect(await revoke(secret)).toBe(true);
+    expect(await state(secret, token)).toEqual([]);
+    const s = await asAuth((q) => q('SELECT * FROM auth.session_context($1)', [sha(token)]));
+    expect(s).toEqual([]);
+    const ev = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM auth.events WHERE device_id = $1 AND kind = 'device_revoked'`, [device]));
+    expect(ev[0]!.n).toBe(1);
+    expect(await revoke(secret)).toBe(false);
+    expect(await revoke(rnd())).toBe(false);
+    const shopSecret = rnd();
+    const shopCode = await code(await shopAccount(), true);
+    expect(await asAuth((q) => q('SELECT * FROM auth.redeem_enrolment($1, $2)', [sha(shopCode), sha(shopSecret)]))).toHaveLength(1);
+    expect(await revoke(shopSecret)).toBe(false);
   });
 });

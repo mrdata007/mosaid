@@ -108,26 +108,32 @@ export const quotesAccept = defineOp({
 /** sales.manage. sent -> refused. */
 export const quotesRefuse = defineOp({ name: 'quotes.refuse', input: z.strictObject({ quoteId: Id }), output: Ok });
 
-/** sales.view. Sales orders, newest first. */
-export const ordersList = defineOp({
-  name: 'orders.list',
-  input: z.strictObject({}),
-  output: z.array(
-    z.strictObject({
-      id: Id,
-      number: z.number().int(),
-      year: z.number().int(),
-      status: z.enum(['open', 'closed', 'cancelled']),
-      orderDate: IsoDate,
-      customerId: Id,
-      customerName: z.string(),
-      quoteId: Id.nullable(),
-      htCentimes: z.number().int(),
-      vatCentimes: z.number().int(),
-      ttcCentimes: z.number().int(),
-    }),
-  ),
+export const OrderRow = z.strictObject({
+  id: Id,
+  number: z.number().int(),
+  year: z.number().int(),
+  status: z.enum(['open', 'closed', 'cancelled']),
+  orderDate: IsoDate,
+  customerId: Id,
+  customerName: z.string(),
+  quoteId: Id.nullable(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
 });
+
+/**
+ * sales.view. Sales orders. Filters: 'mine' AND (any status filter, OR-ed). Search: customer name
+ * (contains) or number (exact). Groups: per customer or status, with server sums.
+ */
+export const OrdersQuery = listQuery({
+  filters: ['mine', 'open', 'closed', 'cancelled'],
+  groupBys: ['customer', 'status'],
+  searchFields: ['customer', 'number'],
+  sortFields: ['date', 'number', 'customer', 'total', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+});
+export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, output: listPage(OrderRow) });
 
 /** sales.manage. A draft invoice typed by hand (no number until posted). */
 export const invoicesCreate = defineOp({

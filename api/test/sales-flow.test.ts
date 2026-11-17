@@ -84,8 +84,15 @@ describe('quotes with HT prices', () => {
     expect(await op('quotes.update', ventes, { quoteId: id, lines: [line(1, 1)] })).toMatchObject({ status: 409, body: { code: 'already_decided' } });
 
     const { orderId } = await data<{ orderId: string }>('quotes.accept', ventes, { quoteId: id });
-    const orders = await data<{ id: string; quoteId: string; ttcCentimes: number; status: string }[]>('orders.list', ventes);
-    expect(orders.find((o) => o.id === orderId)).toMatchObject({ quoteId: id, ttcCentimes: 372000, status: 'open' });
+    const orders = await data<{ rows: { id: string; quoteId: string; ttcCentimes: number; status: string }[] }>('orders.list', ventes, {});
+    expect(orders.rows.find((o) => o.id === orderId)).toMatchObject({ quoteId: id, ttcCentimes: 372000, status: 'open' });
+    const open = await data<{ total: number; groups: { key: string; count: number; ttcCentimes: number }[] }>('orders.list', ventes, {
+      filters: ['open'],
+      groupBy: 'status',
+    });
+    expect(open.groups).toEqual([expect.objectContaining({ key: 'open', count: open.total })]);
+    expect((await data<{ total: number }>('orders.list', ventes, { filters: ['cancelled'] })).total).toBe(0);
+    expect(await op('orders.list', ventes, { limit: 500 })).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     expect(await op('quotes.refuse', ventes, { quoteId: id })).toMatchObject({ status: 409, body: { code: 'already_decided' } });
   });
 
@@ -215,8 +222,17 @@ describe('invoices: posting gates', () => {
       photoPath: `file:${'0'.repeat(8)}-0000-4000-8000-000000000002`,
       legal: { legalName: 'Nouveau Client SARL', ice: '000000000000099', address: '3 rue Test', city: 'Rabat', paymentTermsDays: 30 },
     });
-    const list = await data<{ id: string; checkStatus: string }[]>('customers.list', office);
-    expect(list.find((c) => c.id === cust)?.checkStatus).toBe('waiting');
+    const waiting = await data<{ subjectType: string; subjectId: string }[]>('checks.waiting', tok(L, 'checker'));
+    expect(waiting).toContainEqual(expect.objectContaining({ subjectType: 'customer', subjectId: cust }));
+    const found = await data<{ rows: { id: string; city: string }[]; total: number }>('customers.list', office, {
+      search: { field: 'ice', text: '000000000000099' },
+    });
+    expect(found).toMatchObject({ total: 1, rows: [{ id: cust, city: 'Rabat' }] });
+    const byCity = await data<{ groups: { key: string | null; count: number; htCentimes: null }[] }>('customers.list', office, { groupBy: 'city' });
+    expect(byCity.groups).toContainEqual({ key: 'Rabat', label: 'Rabat', count: 1, htCentimes: null, ttcCentimes: null });
+    const page = await data<{ rows: unknown[]; total: number }>('customers.list', office, { limit: 1, sort: { field: 'name', dir: 'desc' } });
+    expect(page.rows).toHaveLength(1);
+    expect(page.total).toBeGreaterThanOrEqual(2);
     const { id } = await data<{ id: string }>('invoices.create', office, { customerId: cust, lines: [line(1, 1000)] });
     expect(await op('invoices.post', office, { invoiceId: id })).toMatchObject({ status: 409, body: { code: 'check_required' } });
   });
@@ -229,11 +245,37 @@ describe('invoices: posting gates', () => {
   });
 });
 
+describe("cross-company ids: a session of company L with company A's ids", () => {
+  it('quotes.get -> null; quotes.send / accept / update -> 404; invoices.post / request_check -> 404; nothing changes in A', async () => {
+    const aQuote = (await data<{ id: string }>('quotes.create', tok(A, 'owner'), { customerId: A.p.customer, lines: [line(1, 1000)] })).id;
+    const aInvoice = (await data<{ id: string }>('invoices.create', tok(A, 'owner'), { customerId: A.p.customer, lines: [line(1, 1000)] })).id;
+    const l = tok(L, 'owner');
+    expect(await data('quotes.get', l, { quoteId: aQuote })).toBeNull();
+    for (const [name, body] of [
+      ['quotes.send', { quoteId: aQuote }],
+      ['quotes.accept', { quoteId: aQuote }],
+      ['quotes.refuse', { quoteId: aQuote }],
+      ['quotes.update', { quoteId: aQuote, lines: [line(9, 9)] }],
+      ['invoices.post', { invoiceId: aInvoice }],
+      ['invoices.request_check', { invoiceId: aInvoice }],
+      ['customers.update', { customerId: A.p.customer, fields: { city: 'Ailleurs' } }],
+    ] as const) {
+      expect(await op(name, l, body), name).toMatchObject({ status: 404, body: { code: 'not_found' } });
+    }
+    // A's customer used in L's documents -> refused by the database.
+    const cross = await op('quotes.create', l, { customerId: A.p.customer, lines: [line(1, 1)] });
+    expect(cross.status === 404 || cross.status === 403, JSON.stringify(cross)).toBe(true);
+    expect(await data('quotes.get', tok(A, 'owner'), { quoteId: aQuote })).toMatchObject({ status: 'draft', htCentimes: 1000 });
+    const inv = await t.asAdmin((q) => q<{ status: string }>('SELECT status::text AS status FROM invoices WHERE id = $1', [aInvoice]));
+    expect(inv[0]!.status).toBe('draft');
+  });
+});
+
 describe('permissions per template role (spot checks)', () => {
   it('worker: no sales op; checker: reads quotes but cannot make one; finance reads; achats cannot post', async () => {
     expect(await op('quotes.list', tok(A, 'worker'), {})).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('quotes.create', tok(A, 'worker'), { customerId: A.p.customer, lines: [line(1, 1)] })).toMatchObject({ status: 403 });
-    expect(await op('customers.list', tok(A, 'worker'))).toMatchObject({ status: 403 });
+    expect(await op('customers.list', tok(A, 'worker'), {})).toMatchObject({ status: 403 });
     expect((await op('quotes.list', tok(A, 'checker'), {})).status).toBe(200);
     expect(await op('quotes.create', tok(A, 'checker'), { customerId: A.p.customer, lines: [line(1, 1)] })).toMatchObject({ status: 403 });
     expect(await op('invoices.post', tok(A, 'achats'), { invoiceId: A.p.customer })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });

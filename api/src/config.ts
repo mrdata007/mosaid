@@ -29,13 +29,20 @@ const EnvSchema = z.object({
   // requests (e.g. https://app.mosaid.ma). Empty = no browser may use the cookie routes.
   WEB_ORIGINS: z.string().default(''),
   // true (default): __Host- cookies with Secure. false: plain cookie names without Secure, for a
-  // local http dev setup only; refused unless HOST is a loopback address.
+  // local http dev setup only; refused unless HOST is a loopback address, NODE_ENV is not
+  // production, TRUST_PROXY is off and every WEB_ORIGINS entry is http on loopback.
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
+  NODE_ENV: z.string().optional(),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
 /** 'https://app.example.ma' -> itself; anything that is not exactly an origin -> null. http only on loopback. */
+const isHttpLoopback = (o: string): boolean => {
+  const u = new URL(o);
+  return u.protocol === 'http:' && LOOPBACK_HOSTS.has(u.hostname.replace(/^\[|\]$/g, ''));
+};
+
 function parseOrigin(s: string): string | null {
   let u: URL;
   try {
@@ -81,7 +88,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const bad: string[] = [];
   if (webOrigins.some((o) => parseOrigin(o) === null)) bad.push('WEB_ORIGINS');
   const cookieSecure = e.COOKIE_SECURE === 'true';
-  if (!cookieSecure && !LOOPBACK_HOSTS.has(e.HOST)) bad.push('COOKIE_SECURE');
+  if (
+    !cookieSecure &&
+    (!LOOPBACK_HOSTS.has(e.HOST) ||
+      e.NODE_ENV === 'production' ||
+      e.TRUST_PROXY === 'true' ||
+      (!bad.includes('WEB_ORIGINS') && !webOrigins.every(isHttpLoopback)))
+  ) {
+    bad.push('COOKIE_SECURE');
+  }
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,

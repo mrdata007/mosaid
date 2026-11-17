@@ -39,13 +39,16 @@ export function listQuery<const F extends Tuple, const G extends Tuple, const S 
   });
 }
 
-/** One group of a grouped list: its key (null = "none"), a label, the row count and server sums. */
+/**
+ * One group of a grouped list: its key (null = "none"), a label, the row count and server sums
+ * (null for lists without amounts, e.g. customers).
+ */
 export const ListGroup = z.strictObject({
   key: z.string().nullable(),
   label: z.string().nullable(),
   count: z.number().int(),
-  htCentimes: z.number().int(),
-  ttcCentimes: z.number().int(),
+  htCentimes: z.number().int().nullable(),
+  ttcCentimes: z.number().int().nullable(),
 });
 
 /** A page of rows, the total matching the filters, and the groups when groupBy is set (else []). */

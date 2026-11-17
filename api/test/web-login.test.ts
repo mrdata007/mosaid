@@ -507,6 +507,89 @@ describe('dev mode (COOKIE_SECURE=false, loopback only)', () => {
   });
 });
 
+describe('review fixes (W4 review)', () => {
+  it('file GET: cookie -> Cache-Control private, no-cache + Vary: Cookie; Bearer (phones) keeps the year-long cache', async () => {
+    const b = await signedIn(ownerA, A.userIds.ventes, keep('274915'));
+    const id = randomUUID();
+    expect((await b.post(`/v1/files?id=${id}&kind=catalog`, JPEG)).status).toBe(200);
+    const viaCookie = await b.get(`/v1/files/${id}`, { header: false, origin: null });
+    expect(viaCookie.status).toBe(200);
+    expect(viaCookie.headers['cache-control']).toBe('private, no-cache');
+    expect(viaCookie.headers.vary).toBe('Cookie');
+    const viaBearer = await app.inject({ method: 'GET', url: `/v1/files/${id}`, headers: bearer(ownerA.token!) });
+    expect(viaBearer.statusCode).toBe(200);
+    expect(viaBearer.headers['cache-control']).toBe('private, max-age=31536000, immutable');
+  });
+
+  it('Sec-Fetch-Site: cross-site with a cookie -> 403 bad_origin (GET <img> and POST); same-origin passes; Bearer unaffected', async () => {
+    const b = await signedIn(ownerA, A.userIds.magasin, keep('385026'));
+    const cross = { extra: { 'sec-fetch-site': 'cross-site' } };
+    expect(await b.post('/v1/op/me.permissions', {}, cross)).toMatchObject({ status: 403, body: { code: 'bad_origin' } });
+    expect(await b.get('/v1/web/session', cross)).toMatchObject({ status: 403 });
+    expect(await b.get(`/v1/files/${randomUUID()}`, { header: false, origin: null, ...cross })).toMatchObject({ status: 403 });
+    expect((await b.post('/v1/op/me.permissions', {}, { extra: { 'sec-fetch-site': 'same-origin' } })).status).toBe(200);
+    const phone = await app.inject({
+      method: 'POST',
+      url: '/v1/op/me.permissions',
+      headers: { ...bearer(ownerA.token!), 'sec-fetch-site': 'cross-site', 'content-type': 'application/json' },
+      payload: {},
+    });
+    expect(phone.statusCode).toBe(200);
+  });
+
+  it('re-enrolling a browser that holds a device cookie revokes the old device (and its session); a junk code revokes nothing', async () => {
+    const b = await signedIn(ownerA, A.userIds.office, keep('617340'));
+    const oldDev = b.jar.get('__Host-mo_dev')!;
+    const oldDevice = await t.asAdmin((q) =>
+      q<{ id: string }>('SELECT device_id::text AS id FROM auth.device_secrets WHERE secret_hash = $1', [sha(oldDev)]),
+    );
+    // A junk code: 401, the old device stays.
+    expect((await b.post('/v1/web/enrol', { code: newSecret() })).status).toBe(401);
+    expect((await b.get('/v1/web/session')).body.state).toBe('signed_in');
+    const r = await b.post('/v1/web/enrol', { code: await codeFor(ownerA, A.userIds.office) });
+    expect(r.status).toBe(200);
+    expect(b.jar.get('__Host-mo_dev')).not.toBe(oldDev);
+    const row = await t.asAdmin((q) =>
+      q<{ revoked: boolean }>('SELECT revoked_at IS NOT NULL AS revoked FROM enrolled_devices WHERE id = $1', [oldDevice[0]!.id]),
+    );
+    expect(row[0]!.revoked).toBe(true);
+    const stale = new Browser(() => app);
+    stale.jar.set('__Host-mo_dev', oldDev);
+    expect((await stale.get('/v1/web/session')).body).toEqual({ state: 'no_device' });
+  });
+
+  it('config: COOKIE_SECURE=false refused with NODE_ENV=production, TRUST_PROXY=true, or a WEB_ORIGINS entry that is not http loopback', () => {
+    const dev = { DATABASE_URL: 'postgres://x/y', PIN_PEPPER: 'p'.repeat(40), HOST: '127.0.0.1', COOKIE_SECURE: 'false' };
+    expect(() => loadConfig({ ...dev, WEB_ORIGINS: 'http://localhost:5173' })).not.toThrow();
+    expect(() => loadConfig({ ...dev, NODE_ENV: 'production' })).toThrow(/COOKIE_SECURE/);
+    expect(() => loadConfig({ ...dev, TRUST_PROXY: 'true' })).toThrow(/COOKIE_SECURE/);
+    expect(() => loadConfig({ ...dev, WEB_ORIGINS: 'https://app.mosaid.ma' })).toThrow(/COOKIE_SECURE/);
+    expect(() => loadConfig({ ...dev, WEB_ORIGINS: 'http://localhost:5173,https://app.mosaid.ma' })).toThrow(/COOKIE_SECURE/);
+    // Production mode itself is unaffected.
+    expect(() => loadConfig({ ...dev, COOKIE_SECURE: 'true', HOST: '0.0.0.0', NODE_ENV: 'production', TRUST_PROXY: 'true', WEB_ORIGINS: 'https://app.mosaid.ma' })).not.toThrow();
+  });
+
+  it('dev mode logs a startup warning', async () => {
+    const before = logs.length;
+    const dev = makeApp({ cookieSecure: false, webOrigins: ['http://localhost:5173'] });
+    await dev.ready();
+    await dev.close();
+    expect(logs.slice(before).join('\n')).toMatch(/cookie_secure_off/);
+  });
+
+  it('GET routes are exactly /healthz, /v1/files/:id, /v1/web/session (a new GET must be reviewed: cookies make GETs authenticated)', async () => {
+    const gets: string[] = [];
+    const probe = makeApp();
+    probe.addHook('onRoute', (r) => {
+      const methods = Array.isArray(r.method) ? r.method : [r.method];
+      if (methods.includes('GET')) gets.push(r.url);
+    });
+    await probe.ready();
+    await probe.close();
+    expect([...new Set(gets)].sort()).toEqual(['/healthz', '/v1/files/:id', '/v1/web/session']);
+  });
+});
+
 describe('answers and logs', () => {
   it('Cache-Control: no-store on /v1/auth/* (phones too) and /v1/web/* answers, errors included', async () => {
     const r1 = await app.inject({ method: 'POST', url: '/v1/auth/login', payload: { deviceSecret: newSecret(), pin: '000000' } });

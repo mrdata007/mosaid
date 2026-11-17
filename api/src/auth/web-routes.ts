@@ -77,9 +77,18 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
   app.post('/v1/web/enrol', { config: enrolPerIp }, async (req, reply) => {
     const b = parseBody(WebEnrolBody, req.body);
     const secret = newToken();
-    const rows = await authTx(pool, (c) =>
-      c.query<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.redeem_web_enrolment($1, $2)', [sha256hex(b.code), sha256hex(secret)]),
-    );
+    const old = cookieValue(req, cookies.device);
+    // Redeem, and in the same transaction revoke the device this browser held before (0044), so a
+    // re-enrolled browser leaves no live device behind. Only after a valid code: a junk code
+    // revokes nothing.
+    const rows = await authTx(pool, async (c) => {
+      const r = await c.query<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.redeem_web_enrolment($1, $2)', [
+        sha256hex(b.code),
+        sha256hex(secret),
+      ]);
+      if (r[0] && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
+      return r;
+    });
     const r = rows[0];
     if (!r) return reply.code(401).send({ code: 'invalid_code' });
     // A session of whoever used this browser before ends here.

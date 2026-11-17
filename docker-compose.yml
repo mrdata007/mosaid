@@ -25,6 +25,9 @@ services:
       DATABASE_URL: postgres://erp_api:${ERP_API_PASSWORD}@db:5432/erp
       DATABASE_ADMIN_URL: postgres://erp_migrator:${ERP_MIGRATOR_PASSWORD}@db:5432/erp
       PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in .env}
+      # Browser login (Plan 4b W-D3): origins allowed for cookie requests. Empty = no browser login.
+      # COOKIE_SECURE stays at its default (true) here: the container listens on 0.0.0.0.
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

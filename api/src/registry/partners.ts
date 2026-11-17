@@ -3,27 +3,51 @@
 // role without the code gets forbidden_role from the database (not an empty list); RLS still applies.
 import { checksDecide, checksWaiting, customersCreate, customersList, customersUpdate } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, iso, ok, snakeKeys, str } from '../rows.js';
+import { idOf, iso, ok, pageOf, snakeKeys, str } from '../rows.js';
 
-/** The JSON array column `list` of a one-row read (json_agg gives null for no rows). */
-const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(rows[0]?.list) ? (rows[0]!.list as unknown[]) : []);
 
 export const PARTNERS_ENTRIES = [
+  // $1 filters text[], $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir,
+  // $7 offset, $8 limit (all enums of the contract, compared inside this one statement).
   registerOp(customersList, {
-    sql: `WITH g AS (SELECT app.require_permission('partners.view') AS ok)
+    sql: `WITH g AS (SELECT app.require_permission('partners.view') AS ok),
+          base AS (
+            SELECT c.* FROM public.customers c
+             WHERE c.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['active', 'archived'])
+                    OR ('active' = ANY ($1::text[]) AND c.active) OR ('archived' = ANY ($1::text[]) AND NOT c.active))
+               AND (NOT ($1::text[] && ARRAY['companies', 'individuals'])
+                    OR ('companies' = ANY ($1::text[]) AND c.is_company) OR ('individuals' = ANY ($1::text[]) AND NOT c.is_company))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'name' AND strpos(lower(c.name), lower($4::text)) > 0)
+                    OR ($3::text = 'city' AND strpos(lower(coalesce(c.city, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'ice' AND c.ice = $4::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'name' AND $6::text = 'asc' THEN lower(b.name) END ASC,
+                     CASE WHEN $5::text = 'name' AND $6::text = 'desc' THEN lower(b.name) END DESC,
+                     CASE WHEN $5::text = 'city' AND $6::text = 'asc' THEN lower(b.city) END ASC,
+                     CASE WHEN $5::text = 'city' AND $6::text = 'desc' THEN lower(b.city) END DESC,
+                     CASE WHEN $5::text = 'created' AND $6::text = 'asc' THEN b.created_at END ASC,
+                     CASE WHEN $5::text = 'created' AND $6::text = 'desc' THEN b.created_at END DESC,
+                     lower(b.name), b.id) AS rn
+              FROM base b
+          )
           SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_agg(json_build_object(
-                           'id', c.id, 'name', c.name, 'photoPath', c.photo_path, 'legalName', c.legal_name, 'ice', c.ice,
-                           'taxId', c.tax_id, 'address', c.address, 'city', c.city, 'phone', c.phone, 'isCompany', c.is_company,
-                           'paymentTermsDays', c.payment_terms_days, 'active', c.active,
-                           'checkStatus', app.text_check_status('customer', c.id))
-                         ORDER BY lower(c.name), c.id)
-                    FROM public.customers c
-                   WHERE c.company_id = app.current_company_id()) AS list
+                           'id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'legalName', r.legal_name, 'ice', r.ice,
+                           'taxId', r.tax_id, 'address', r.address, 'city', r.city, 'phone', r.phone, 'isCompany', r.is_company,
+                           'paymentTermsDays', r.payment_terms_days, 'active', r.active) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.key, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
+                                  ORDER BY x.key)
+                    FROM (SELECT b.city AS key, count(*)::int AS n FROM base b WHERE $2::text = 'city' GROUP BY 1) x) AS groups
             FROM g`,
-    params: () => [],
+    params: (i) => [i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit],
     guard: { permission: 'partners.view' },
-    map: (rows) => listOf(rows) as never,
+    map: pageOf,
   }),
   registerOp(customersCreate, {
     sql: `SELECT app.create_customer($1, $2, $3::jsonb)::text AS id`,

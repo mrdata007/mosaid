@@ -64,6 +64,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // Cookies (browser login, Plan 4b W-D3), then the CSRF guard: both load in this order and apply to
   // every route (the guard needs req.cookies). [Docs: github.com/fastify/fastify-cookie README,
   // v11.1.5 declares fastify 5.x]
+  if (!config.cookieSecure) {
+    // Dev only (config.ts refuses it elsewhere): plain cookie names without Secure.
+    app.log.warn({ webOrigins: config.webOrigins }, 'cookie_secure_off: dev mode, plain http cookies on loopback only');
+  }
   void app.register(cookie);
   void app.register(webGuardPlugin, { origins: config.webOrigins, cookies });
 

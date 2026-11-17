@@ -2,7 +2,7 @@
 // layer checked by the Checker: every create / legal change opens a check in the database.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, Name, Ok, PhotoPath, Timestamp } from './common.js';
+import { Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
 
 /** Legal / contact fields as the database takes them (0024 _partner_fields); the database checks the ICE. */
 export const PartnerLegal = z.strictObject({
@@ -31,16 +31,21 @@ export const Customer = z.strictObject({
   isCompany: z.boolean(),
   paymentTermsDays: z.number().int().nullable(),
   active: z.boolean(),
-  /** The Checker's answer on the current legal revision. */
-  checkStatus: CheckStatus,
 });
 
-/** partners.view. Every customer of the company, by name. */
-export const customersList = defineOp({
-  name: 'customers.list',
-  input: z.strictObject({}),
-  output: z.array(Customer),
+/**
+ * partners.view. Filters: 'active' / 'archived' (OR-ed), 'companies' / 'individuals' (OR-ed), the two
+ * pairs AND-ed. Search: name or city (contains, any case), ICE (exact). Groups: per city.
+ * The Checker's status is not in the list (one check per row was too costly): checks.waiting.
+ */
+export const CustomersQuery = listQuery({
+  filters: ['active', 'archived', 'companies', 'individuals'],
+  groupBys: ['city'],
+  searchFields: ['name', 'city', 'ice'],
+  sortFields: ['name', 'city', 'created'],
+  defaultSort: { field: 'name', dir: 'asc' },
 });
+export const customersList = defineOp({ name: 'customers.list', input: CustomersQuery, output: listPage(Customer) });
 
 /** partners.edit. Opens a Checker check on the legal fields. */
 export const customersCreate = defineOp({

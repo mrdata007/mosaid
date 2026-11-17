@@ -19,7 +19,7 @@ import {
   vatRates,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, ok, snakeKeys, str } from '../rows.js';
+import { idOf, int, ok, pageOf, snakeKeys, str } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(rows[0]?.list) ? (rows[0]!.list as unknown[]) : []);
@@ -150,21 +150,56 @@ export const SALES_ENTRIES = [
     map: ok,
   }),
 
+  // Same parameters as quotes.list.
   registerOp(ordersList, {
-    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          base AS (
+            SELECT o.id, o.number, o.year, o.status, o.order_date, o.customer_id, c.name AS customer_name, o.quote_id,
+                   o.ht_centimes, o.vat_centimes, o.ttc_centimes, o.created_at
+              FROM public.sales_orders o
+              JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
+             WHERE o.company_id = app.current_company_id()
+               AND (NOT ('mine' = ANY ($1::text[])) OR o.created_by = app.current_user_id())
+               AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[]))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
+                    OR ($3::text = 'number' AND o.number::text = $4::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.order_date END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.order_date END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.year END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.number END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.year END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.number END DESC,
+                     CASE WHEN $5::text = 'customer' AND $6::text = 'asc' THEN lower(b.customer_name) END ASC,
+                     CASE WHEN $5::text = 'customer' AND $6::text = 'desc' THEN lower(b.customer_name) END DESC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'asc' THEN b.ttc_centimes END ASC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'desc' THEN b.ttc_centimes END DESC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN b.status END ASC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
+                     b.year DESC, b.number DESC, b.id) AS rn
+              FROM base b
+          )
           SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_agg(json_build_object(
-                           'id', o.id, 'number', o.number, 'year', o.year, 'status', o.status, 'orderDate', o.order_date,
-                           'customerId', o.customer_id, 'customerName', c.name, 'quoteId', o.quote_id,
-                           'htCentimes', o.ht_centimes, 'vatCentimes', o.vat_centimes, 'ttcCentimes', o.ttc_centimes)
-                         ORDER BY o.order_date DESC, o.year DESC, o.number DESC)
-                    FROM public.sales_orders o
-                    JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
-                   WHERE o.company_id = app.current_company_id()) AS list
+                           'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'orderDate', r.order_date,
+                           'customerId', r.customer_id, 'customerName', r.customer_name, 'quoteId', r.quote_id,
+                           'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
+                                 CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
+                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc
+                            FROM base b WHERE $2::text IS NOT NULL
+                           GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: () => [],
+    params: (i) => [i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit],
     guard: { permission: 'sales.view' },
-    map: (rows) => listOf(rows) as never,
+    map: pageOf,
   }),
 
   registerOp(invoicesCreate, {

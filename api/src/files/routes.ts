@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
-import { sessionToken, type WebCookies } from '../http.js';
+import { bearerToken, sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { sniffMime } from './sniff.js';
 import type { FileStore } from './store.js';
@@ -91,10 +91,14 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (!row) return reply.code(404).send({ code: 'not_found' });
     const stream = await deps.files.get(row.companyId, p.data.id);
     if (!stream) return reply.code(404).send({ code: 'not_found' });
+    const viaCookie = bearerToken(req.headers.authorization) === null;
     return reply
       .header('content-type', row.mime)
       .header('content-length', String(row.bytes))
-      .header('cache-control', 'private, max-age=31536000, immutable')
+      // Phones (Bearer): the bytes of an id never change, keep them a year. Browsers (cookie): an
+      // office PC may be shared, so the browser must ask again each time (the cookie may be gone).
+      .header('cache-control', viaCookie ? 'private, no-cache' : 'private, max-age=31536000, immutable')
+      .header('vary', 'Cookie')
       .header('x-content-type-options', 'nosniff')
       // Browsers: only our own pages may embed or fetch it (the cookie makes a GET authenticated).
       .header('cross-origin-resource-policy', 'same-origin')
