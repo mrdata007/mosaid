@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid office preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #3B2BF5; --indigo-soft: #ECEAFE; --ink: #0E0E14; --paper: #F2F3F7; --card: #FFFFFF;
+    --muted: #5E6072; --line: #DCDDE6; --ok: #10915A; --watch: #D98A00; --late: #D7263D;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E4E5EC; color: var(--ink); font: 15px/1.4 "Atkinson Hyperlegible", system-ui, sans-serif; }
+  .note { max-width: 1280px; margin: 0 auto; padding: 28px 16px 18px; }
+  .note h1 { font: 800 30px Outfit; margin: 0 0 6px; letter-spacing: -.02em; }
+  .note p { margin: 0; color: var(--muted); max-width: 76ch; font-size: 16px; }
+  .win { max-width: 1280px; margin: 0 auto 36px; background: var(--paper); border-radius: 18px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(14,14,20,.45); border: 1px solid #CFD0DA; }
+  .cap { max-width: 1280px; margin: -24px auto 40px; padding: 0 16px; color: var(--muted); font-size: 15px; }
+  .cap b { color: var(--ink); }
+
+  /* top bar: app switcher + sections, as Odoo, our look */
+  .top { display: flex; align-items: center; gap: 18px; background: var(--card); color: var(--ink); padding: 0 18px; height: 56px; border-bottom: 1px solid var(--line); }
+  .apps { width: 40px; height: 40px; border-radius: 11px; background: var(--indigo); display: grid; place-items: center; }
+  .apps svg { width: 24px; height: 16px; }
+  .app-name { font: 700 19px Outfit; display: flex; align-items: center; gap: 10px; }
+  .app-name .ico { width: 30px; height: 30px; border-radius: 9px; background: var(--indigo-soft); display: grid; place-items: center; }
+  .app-name .ico svg path { stroke: var(--indigo); }
+  .menu { display: flex; gap: 4px; }
+  .menu a { color: var(--muted); text-decoration: none; padding: 8px 12px; border-radius: 9px; font-weight: 700; }
+  .menu a.on { background: var(--paper); color: var(--ink); }
+  .top .right { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: #FFD9C2; display: grid; place-items: center; overflow: hidden; }
+  .spk { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--indigo); color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .spk svg { width: 20px; height: 20px; }
+
+  /* control panel */
+  .cp { display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 1px solid var(--line); background: var(--card); }
+  .pager { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pager button { border: 0; background: var(--paper); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+  .cb { width: 18px; height: 18px; border-radius: 5px; border: 2px solid #B9BACB; display: inline-block; vertical-align: middle; }
+  .chat-btns { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .chat-btns .btn { padding: 8px 12px; font-size: 14px; }
+  .btn { border: 0; border-radius: 11px; padding: 10px 16px; font: 700 15px "Atkinson Hyperlegible"; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+  .btn.pri { background: var(--indigo); color: #fff; }
+  .btn.sec { background: var(--card); box-shadow: inset 0 0 0 2px var(--line); color: var(--ink); }
+  .crumb { font: 700 20px Outfit; }
+  .search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--paper); border-radius: 11px; padding: 6px 10px; max-width: 520px; margin-left: 10px; }
+  .chip { background: var(--indigo-soft); color: var(--indigo); border-radius: 8px; padding: 4px 10px; font-weight: 700; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .search input { border: 0; background: none; font: inherit; flex: 1; outline: none; }
+  .views { display: flex; background: var(--paper); border-radius: 11px; padding: 3px; margin-left: auto; }
+  .views button { border: 0; background: none; width: 40px; height: 34px; border-radius: 9px; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+  .views button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(14,14,20,.15); }
+  .views svg { width: 20px; height: 20px; }
+
+  /* KPI strip (Odoo's "to send / late" header, as tiles) */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 16px 22px 0; }
+  .kpi { background: var(--card); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+  .kpi .n { font: 800 26px Outfit; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
+  .kpi .l { color: var(--muted); font-size: 14px; }
+  .st { width: 13px; height: 13px; flex: none; }
+
+  /* list view */
+  table { width: 100%; border-collapse: collapse; }
+  .listwrap { padding: 16px 22px 22px; }
+  .list { background: var(--card); border-radius: 14px; overflow: hidden; }
+  th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 700; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  td { padding: 12px 14px; border-bottom: 1px solid #EEEFF4; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #F7F7FB; }
+  .num { font: 700 16px Outfit; text-align: right; white-space: nowrap; }
+  th.r { text-align: right; }
+  .cust { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .lg { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #fff; font: 800 13px Outfit; flex: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 13px; }
+  .p-draft { background: #EEEFF4; color: var(--muted); }
+  .p-sent { background: #FFF1D6; color: #8A5800; }
+  .p-order { background: #E3F4EC; color: #0B6B42; }
+  .p-late { background: #FCE3E6; color: #A3172B; }
+  .who { width: 26px; height: 26px; border-radius: 50%; display: inline-block; vertical-align: middle; }
+
+  /* form view */
+  .formgrid { display: grid; grid-template-columns: 1fr 340px; gap: 0; }
+  .sheet { padding: 18px 22px 24px; }
+  .actions { display: flex; gap: 10px; align-items: center; }
+  .stepper { margin-left: auto; display: flex; }
+  .stepper span { padding: 8px 18px 8px 22px; background: var(--card); font-weight: 700; color: var(--muted); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); margin-left: -6px; display: flex; gap: 7px; align-items: center; }
+  .stepper span:first-child { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); border-radius: 10px 0 0 10px; }
+  .stepper span.done { color: var(--ink); }
+  .stepper span.on { background: var(--indigo); color: #fff; }
+  .paper { background: var(--card); border-radius: 16px; margin-top: 14px; padding: 20px 22px; }
+  .smart { display: flex; gap: 10px; justify-content: flex-end; margin: -6px 0 6px; }
+  .smart a { display: flex; gap: 10px; align-items: center; border-radius: 12px; padding: 8px 14px; box-shadow: inset 0 0 0 2px var(--line); text-decoration: none; color: var(--ink); }
+  .smart a b { font: 800 20px Outfit; }
+  .smart a small { display: block; color: var(--muted); font-size: 13px; line-height: 1.1; }
+  .docno { font: 800 34px Outfit; letter-spacing: -.02em; margin: 0 0 14px; display: flex; gap: 14px; align-items: center; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 40px; margin-bottom: 18px; }
+  .f { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: center; }
+  .f label { color: var(--muted); font-size: 14px; }
+  .f .v { border-bottom: 2px solid var(--line); padding: 4px 0; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .tabs { display: flex; gap: 2px; border-bottom: 2px solid var(--line); margin-bottom: 4px; }
+  .tabs span { padding: 9px 14px; font-weight: 700; color: var(--muted); }
+  .tabs span.on { color: var(--indigo); box-shadow: inset 0 -3px 0 var(--indigo); }
+  .prod { display: flex; align-items: center; gap: 12px; }
+  .thumb { width: 44px; height: 44px; border-radius: 10px; background: #F4EDE3; display: grid; place-items: center; flex: none; }
+  .thumb svg { width: 34px; height: 34px; }
+  .qty { display: inline-flex; align-items: center; gap: 6px; font: 700 16px Outfit; }
+  .qty small { font: 400 13px "Atkinson Hyperlegible"; color: var(--muted); }
+  .addline { color: var(--indigo); font-weight: 700; padding: 12px 14px; display: flex; gap: 8px; align-items: center; }
+  .totals { margin: 14px 0 0 auto; width: 320px; }
+  .totals div { display: flex; justify-content: space-between; padding: 5px 0; }
+  .totals .big { border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 10px; font: 800 24px Outfit; }
+
+  /* history (chatter) */
+  .side { border-left: 1px solid var(--line); background: var(--card); padding: 18px; }
+  .side h3 { font: 700 17px Outfit; margin: 0 0 12px; }
+  .ev { display: grid; grid-template-columns: 34px 1fr; gap: 10px; margin-bottom: 16px; }
+  .ev .dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; }
+  .ev .dot svg { width: 18px; height: 18px; }
+  .ev b { display: block; }
+  .ev small { color: var(--muted); }
+  .ev .photo { margin-top: 6px; height: 70px; border-radius: 10px; background: linear-gradient(135deg, #C9A27A, #8A6240); position: relative; overflow: hidden; }
+  .ev .photo::after { content: ""; position: absolute; inset: 18px 30px; border: 3px solid rgba(255,255,255,.55); border-radius: 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="mark" viewBox="0 0 100 72"><path d="M0.0,52.0 L0.0,30.0 A30.0,30.0 0 0 1 50.0000,7.6393 A30.0,30.0 0 0 1 100.0,30.0 L100.0,31.0 C100.0,65.0 92.0,69.4 69.0,71.0 C78.0,63.4 80.0,59.0 80.0,50.0 L80.0,30.0 A10.0,10.0 0 0 0 60.0,30.0 L60.0,52.0 A10.0,10.0 0 0 1 40.0,52.0 L40.0,30.0 A10.0,10.0 0 0 0 20.0,30.0 L20.0,52.0 A10.0,10.0 0 0 1 0.0,52.0 Z" fill="#fff"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#10915A"/></symbol>
+    <symbol id="watch" viewBox="0 0 16 16"><path d="M8 1 15 15H1z" fill="#D98A00"/></symbol>
+    <symbol id="late" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="2" fill="#D7263D"/></symbol>
+    <symbol id="draft" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#5E6072" stroke-width="2.5"/></symbol>
+    <symbol id="chair" viewBox="0 0 40 40"><path d="M11 6h18v14H11z" fill="#A0703F"/><path d="M9 20h22v5H9z" fill="#7A522C"/><path d="M11 25v10M29 25v10" stroke="#7A522C" stroke-width="3"/></symbol>
+    <symbol id="table" viewBox="0 0 40 40"><path d="M5 13h30v5H5z" fill="#8A5A30"/><path d="M9 18v16M31 18v16" stroke="#6B4420" stroke-width="3.5"/></symbol>
+    <symbol id="door" viewBox="0 0 40 40"><rect x="10" y="4" width="20" height="32" rx="2" fill="#B38150"/><rect x="13" y="8" width="14" height="11" fill="#9A6A3C"/><rect x="13" y="22" width="14" height="10" fill="#9A6A3C"/><circle cx="26" cy="21" r="1.6" fill="#E6C34A"/></symbol>
+  </defs>
+</svg>
+
+<section class="note">
+  <h1>Mosaid office — Odoo's screens, Mosaid's name</h1>
+  <p>Odoo's layout and way of working, rebuilt in our own code: app menu on top, list with tick boxes, search with filters, view switcher and page counter, then the form with its action buttons, status steps, links to related records and the history with messages, notes and activities. Not taken: Odoo's logo, name and wording. Added for people who read little: pictures on products and customers, colour plus shape on every status, a speaker on every page.</p>
+</section>
+
+<!-- LIST VIEW -->
+<div class="win">
+  <div class="top">
+    <div class="apps" title="Applications"><svg viewBox="0 0 100 72"><use href="#mark"/></svg></div>
+    <div class="app-name"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 7h16l-1.5 11h-13z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M9 7a3 3 0 0 1 6 0" fill="none" stroke="#fff" stroke-width="2"/></svg></span>Ventes</div>
+    <nav class="menu"><a class="on" href="#">Devis</a><a href="#">Commandes</a><a href="#">À facturer</a><a href="#">Clients</a><a href="#">Produits</a><a href="#">Analyse</a></nav>
+    <div class="right"><button class="spk" aria-label="Écouter"><svg><use href="#speaker"/></svg></button><div class="avatar"><svg viewBox="0 0 100 100" width="36" height="36"><circle cx="50" cy="40" r="18" fill="#8A5A3C"/><path d="M18 100c3-22 16-32 32-32s29 10 32 32z" fill="#3B2BF5"/></svg></div></div>
+  </div>
+  <div class="cp">
+    <button class="btn pri">+ Nouveau devis</button>
+    <span class="crumb">Devis</span>
+    <div class="search"><span class="chip">Mes devis ✕</span><input placeholder="Chercher un client, un numéro…"></div>
+    <div class="views">
+      <button class="on" aria-label="Liste"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button aria-label="Cartes"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="4" width="7" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button aria-label="Calendrier"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button aria-label="Graphique"><svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="pager">1-80 / 308 <button aria-label="Précédent">‹</button><button aria-label="Suivant">›</button></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div><div class="n"><svg class="st"><use href="#draft"/></svg>12</div><div class="l">Devis à envoyer</div></div></div>
+    <div class="kpi"><div><div class="n"><svg class="st"><use href="#watch"/></svg>9</div><div class="l">Envoyés, sans réponse</div></div></div>
+    <div class="kpi"><div><div class="n"><svg class="st"><use href="#ok"/></svg>4</div><div class="l">Commandes cette semaine</div></div></div>
+    <div class="kpi"><div><div class="n">186 400 <span style="font-size:15px;color:var(--muted)">DH</span></div><div class="l">Devis ouverts</div></div></div>
+  </div>
+  <div class="listwrap">
+    <div class="list">
+      <table>
+        <thead><tr><th style="width:40px"><span class="cb"></span></th><th>Numéro</th><th>Date</th><th>Client</th><th>Vendeur</th><th class="r">Total TTC</th><th>État</th></tr></thead>
+        <tbody>
+          <tr><td><span class="cb"></span></td><td><b>DV-2026-0312</b></td><td>17 nov.</td><td><div class="cust"><span class="lg" style="background:#3B2BF5">HA</span>Hôtel Atlas Agadir</div></td><td><span class="who" style="background:#FFD9C2"></span></td><td class="num">48 600,00</td><td><span class="pill p-draft"><svg class="st"><use href="#draft"/></svg>Brouillon</span></td></tr>
+          <tr><td><span class="cb"></span></td><td><b>DV-2026-0311</b></td><td>16 nov.</td><td><div class="cust"><span class="lg" style="background:#1F7A55">WS</span>Wilaya Souss Massa</div></td><td><span class="who" style="background:#D6F0E2"></span></td><td class="num">126 000,00</td><td><span class="pill p-sent"><svg class="st"><use href="#watch"/></svg>Envoyé</span></td></tr>
+          <tr><td><span class="cb"></span></td><td><b>DV-2026-0310</b></td><td>14 nov.</td><td><div class="cust"><span class="lg" style="background:#0E0E14">RS</span>Riad Souss</div></td><td><span class="who" style="background:#FFD9C2"></span></td><td class="num">9 840,00</td><td><span class="pill p-order"><svg class="st"><use href="#ok"/></svg>Commande</span></td></tr>
+          <tr><td><span class="cb"></span></td><td><b>DV-2026-0307</b></td><td>2 nov.</td><td><div class="cust"><span class="lg" style="background:#D98A00">CT</span>Commune de Tiznit</div></td><td><span class="who" style="background:#E3E6FF"></span></td><td class="num">235 306,80</td><td><span class="pill p-late"><svg class="st"><use href="#late"/></svg>Expire dans 2 j</span></td></tr>
+          <tr><td><span class="cb"></span></td><td><b>DV-2026-0305</b></td><td>29 oct.</td><td><div class="cust"><span class="lg" style="background:#D7263D">MD</span>Menuiserie Draa</div></td><td><span class="who" style="background:#D6F0E2"></span></td><td class="num">20 000,04</td><td><span class="pill p-order"><svg class="st"><use href="#ok"/></svg>Commande</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<p class="cap"><b>List.</b> Odoo's Devis list, row for row. Added: a logo per customer, a face per salesperson, colour and shape on each state, the 4 counters on top as tiles.</p>
+
+<!-- FORM VIEW -->
+<div class="win">
+  <div class="top">
+    <div class="apps"><svg viewBox="0 0 100 72"><use href="#mark"/></svg></div>
+    <div class="app-name"><span class="ico"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 7h16l-1.5 11h-13z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M9 7a3 3 0 0 1 6 0" fill="none" stroke="#fff" stroke-width="2"/></svg></span>Ventes</div>
+    <nav class="menu"><a class="on" href="#">Devis</a><a href="#">Commandes</a><a href="#">À facturer</a><a href="#">Clients</a><a href="#">Produits</a><a href="#">Analyse</a></nav>
+    <div class="right"><button class="spk" aria-label="Écouter"><svg><use href="#speaker"/></svg></button></div>
+  </div>
+  <div class="formgrid">
+    <div class="sheet">
+      <div class="actions">
+        <button class="btn pri">Confirmer la commande</button>
+        <button class="btn sec">Envoyer</button>
+        <button class="btn sec">PDF</button>
+        <div class="stepper"><span class="done">Devis</span><span class="on">Envoyé</span><span>Commande</span><span>Livré</span><span>Facturé</span></div>
+      </div>
+      <div class="paper">
+        <div class="smart">
+          <a href="#"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M2 7h11v9H2zM13 10h5l3 3v3h-8z" fill="none" stroke="#3B2BF5" stroke-width="2" stroke-linejoin="round"/><circle cx="6" cy="17.5" r="1.8" fill="#3B2BF5"/><circle cx="17" cy="17.5" r="1.8" fill="#3B2BF5"/></svg><span><b>0</b><small>Livraisons</small></span></a>
+          <a href="#"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="#3B2BF5" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h7M9 16h5" stroke="#3B2BF5" stroke-width="2"/></svg><span><b>0</b><small>Factures</small></span></a>
+          <a href="#"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 9 12 4l9 5v10H3z" fill="none" stroke="#3B2BF5" stroke-width="2" stroke-linejoin="round"/></svg><span><b>1</b><small>Projet</small></span></a>
+        </div>
+        <div class="docno">DV-2026-0311 <span class="pill p-sent"><svg class="st"><use href="#watch"/></svg>Envoyé il y a 1 j</span></div>
+        <div class="fields">
+          <div class="f"><label>Client</label><div class="v"><span class="lg" style="background:#1F7A55;width:26px;height:26px;font-size:11px">WS</span>Wilaya Souss Massa</div></div>
+          <div class="f"><label>Date</label><div class="v">16/11/2026</div></div>
+          <div class="f"><label>ICE</label><div class="v">— <svg class="st"><use href="#watch"/></svg><span style="font-weight:400;color:var(--muted)">à vérifier</span></div></div>
+          <div class="f"><label>Valable jusqu'au</label><div class="v">16/12/2026</div></div>
+        </div>
+        <div class="tabs"><span class="on">Lignes</span><span>Autres infos</span></div>
+        <table>
+          <thead><tr><th>Produit</th><th class="r">Qté</th><th class="r">Prix unit. HT</th><th>TVA</th><th class="r">Total HT</th></tr></thead>
+          <tbody>
+            <tr><td><div class="prod"><span class="thumb"><svg><use href="#chair"/></svg></span><b>Chaise bois hêtre</b></div></td><td class="num"><span class="qty">120 <small>u</small></span></td><td class="num">450,00</td><td>20 %</td><td class="num">54 000,00</td></tr>
+            <tr><td><div class="prod"><span class="thumb"><svg><use href="#table"/></svg></span><b>Table réunion 2,40 m</b></div></td><td class="num"><span class="qty">10 <small>u</small></span></td><td class="num">3 800,00</td><td>20 %</td><td class="num">38 000,00</td></tr>
+            <tr><td><div class="prod"><span class="thumb"><svg><use href="#door"/></svg></span><b>Porte bureau chêne</b></div></td><td class="num"><span class="qty">6 <small>u</small></span></td><td class="num">2 166,67</td><td>20 %</td><td class="num">13 000,00</td></tr>
+          </tbody>
+        </table>
+        <div class="addline">+ Ajouter un produit (photo ou nom)</div>
+        <div class="totals">
+          <div><span>Total HT</span><b>105 000,00</b></div>
+          <div><span>TVA 20 %</span><b>21 000,00</b></div>
+          <div class="big"><span>Total TTC</span><span>126 000,00 DH</span></div>
+        </div>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="chat-btns"><button class="btn pri">Envoyer un message</button><button class="btn sec">Noter</button><button class="btn sec">Activité</button></div>
+      <h3>Historique</h3>
+      <div class="ev"><span class="dot" style="background:#FFF1D6"><svg viewBox="0 0 24 24"><path d="M3 12 21 4l-6 17-3-7z" fill="none" stroke="#D98A00" stroke-width="2" stroke-linejoin="round"/></svg></span><div><b>Envoyé par WhatsApp</b><small>Fatima · hier 16:40</small></div></div>
+      <div class="ev"><span class="dot" style="background:#ECEAFE"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="#3B2BF5" stroke-width="2" stroke-linejoin="round"/></svg></span><div><b>Prix de la porte changé</b><small>2 300,00 → 2 166,67 · Hassan · hier 15:02</small></div></div>
+      <div class="ev"><span class="dot" style="background:#E3F4EC"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v12H4z" fill="none" stroke="#10915A" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="#10915A" stroke-width="2"/></svg></span><div><b>Photo du modèle ajoutée</b><small>Youssef · 15 nov.</small><div class="photo"></div></div></div>
+      <div class="ev"><span class="dot" style="background:#EEEFF4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="#5E6072" stroke-width="2"/></svg></span><div><b>Devis créé</b><small>Hassan · 15 nov.</small></div></div>
+    </aside>
+  </div>
+</div>
+<p class="cap"><b>Form.</b> Odoo's quote form: action buttons, the status steps (Devis → Envoyé → Commande → Livré → Facturé), the links to deliveries / invoices / project, the lines with HT / TVA / TTC, and the history on the right. Added: product photos on every line, a warning shape when the ICE still needs the Checker.</p>
+</body>
+</html>
