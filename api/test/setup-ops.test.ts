@@ -150,6 +150,18 @@ const postedDn = async () => {
   return d;
 };
 
+// Plan 4b W12a: chatter on an item (every member may see it; writes need chatter.post).
+const ITEM = () => ({ recordType: 'item', recordId: cat.wood });
+const todoType = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM activity_types WHERE company_id = $1 AND key = 'todo'`, [A.companyId])))[0]!.id;
+const ownerNote = () => asOwner(`SELECT app.post_note('item', $1, 'probe', gen_random_uuid())::text AS id`, [cat.wood]);
+const ownerActivity = async () =>
+  asOwner(`SELECT app.plan_activity('item', $1, $2, 'probe', '', current_date, $3, gen_random_uuid())::text AS id`, [
+    cat.wood,
+    await todoType(),
+    A.userIds.owner,
+  ]);
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -266,6 +278,25 @@ const BODIES: Record<string, () => Promise<object>> = {
   'orders.aggregate': async () => ({ rows: 'customer' }),
   'quotes.calendar': async () => ({ dateFrom: '2020-01-01', dateTo: '2020-03-01' }),
   'quotes.margin_analysis': async () => ({ rows: 'month' }),
+  'chatter.summary': async () => ITEM(),
+  'chatter.thread': async () => ({ ...ITEM(), limit: 5 }),
+  'notes.post': async () => ({ ...ITEM(), body: 'note', clientEventId: randomUUID() }),
+  'notes.delete': async () => ({ noteId: await ownerNote() }),
+  'activities.for_record': async () => ITEM(),
+  'activities.plan': async () => ({ ...ITEM(), activityTypeId: await todoType(), dueDate: '2030-01-01', assignedUserId: A.userIds.owner, clientEventId: randomUUID() }),
+  'activities.done': async () => ({ activityId: await ownerActivity() }),
+  'activities.cancel': async () => ({ activityId: await ownerActivity() }),
+  'activities.reschedule': async () => ({ activityId: await ownerActivity(), dueDate: '2030-02-01' }),
+  'activities.mine': async () => ({ groupBy: 'due_state' }),
+  'activities.my_summary': async () => ({}),
+  'activity_types.list': async () => ({}),
+  'activity_types.save': async () => ({ key: `k_${uniq().replace(/[^a-z]/g, 'x')}`, name: 'Visite' }),
+  'followers.list': async () => ITEM(),
+  'followers.follow': async () => ITEM(),
+  'followers.unfollow': async () => ITEM(),
+  'followers.add': async () => ({ ...ITEM(), userId: A.userIds.owner }),
+  'followers.remove': async () => ({ ...ITEM(), userId: A.userIds.owner }),
+  'members.pick': async () => ({ q: null }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));
@@ -275,7 +306,7 @@ const BODIES: Record<string, () => Promise<object>> = {
 
 function allowedFor(r: Role, g: Guard): boolean {
   const held = TEMPLATE_ROLES[r];
-  if (g === 'member') return true;
+  if (g === 'member' || g === 'member_no_shop') return true;
   if (g === 'owner') return r === 'owner';
   if (g === 'users_admin') return held.includes('users.manage');
   return held.includes(g.permission);

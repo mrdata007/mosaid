@@ -98,9 +98,9 @@ describe('templates of a company created after 0036', () => {
     expect(TEMPLATE_ROLES.finance).toEqual(
       expect.arrayContaining(['cash.manage', 'payments.record', 'supplier_payments.record', 'expenses.confirm', 'vat.view', 'costs.view']),
     );
-    expect(sorted(TEMPLATE_ROLES.rh)).toEqual(['employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
+    expect(sorted(TEMPLATE_ROLES.rh)).toEqual(['chatter.post', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
     expect(sorted(TEMPLATE_ROLES.production)).toEqual(
-      sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements']),
+      sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post']),
     );
   });
 });
@@ -180,7 +180,8 @@ describe('upgrade of a company created before 0036', () => {
     for (const k of ['achats', 'ventes', 'finance', 'rh', 'production'] as const) {
       const r = await db.query<{ id: string; name: string }>('SELECT id::text, name FROM company_roles WHERE company_id = $1 AND template_key = $2', [oldCo, k]);
       expect([k, r.length, r[0]?.name]).toEqual([k, 1, TEMPLATE_NAMES[k]]);
-      expect([k, await codesOf(r[0]!.id)]).toEqual([k, sorted(TEMPLATE_ROLES[k])]);
+      // chatter.post (0045) is not in the templates at 0036.
+      expect([k, await codesOf(r[0]!.id)]).toEqual([k, sorted(TEMPLATE_ROLES[k].filter((c) => c !== 'chatter.post'))]);
     }
     const clash = await db.query<{ k: string | null; name: string }>(
       `SELECT template_key AS k, name FROM company_roles WHERE company_id = $1 AND lower(name) = 'finance'`,

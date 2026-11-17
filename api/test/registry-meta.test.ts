@@ -40,6 +40,15 @@ const READ_OPS = new Set([
   'orders.aggregate',
   'quotes.calendar',
   'quotes.margin_analysis',
+  // Plan 4b W12a chatter reads
+  'chatter.summary',
+  'chatter.thread',
+  'activities.for_record',
+  'activities.mine',
+  'activities.my_summary',
+  'activity_types.list',
+  'followers.list',
+  'members.pick',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 
