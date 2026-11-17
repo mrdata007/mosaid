@@ -51,12 +51,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 
 ## Fallback / concurrency run: Docker `postgres:16`
 
-**Done 2026-11-17 on Postgres 16.16: 243 passed, 0 failed, 0 skipped.** No PG 16 incompatibility found; no migration changed. Covered:
-
-1. The **full suite**, all migrations `0001`–`0017` from an empty database (every test file migrates its own).
-2. The **numbering race**: `test/numbering.concurrent.test.ts`, 20 parallel callers get exactly 1..20.
-3. The **cost-basis race**: `test/cost-basis.concurrent.test.ts`, `app.set_company_cost_basis('ht')` against the company's first `app.post_stock_movement` receipt on two connections. Forced orders (checked that the second caller really waits on a lock): setter first -> receipt valued on the new basis (100000 HT); receipt first -> `basis_locked`, basis stays `ttc` (120000). Plus 15 free races: exactly one wins every time and the value always matches the final basis (one run: setter won 11, receipt won 4).
-4. The **0013 rewrite** (`pg_get_functiondef`, `ALTER POLICY`, `security_barrier` views): applies cleanly on PG 16 and the whole permission matrix passes.
+**Last Postgres 16 run: 2026-11-17 after Plan 3 merge — 40 files, 504 tests passed (migrations 0001–0034).**
 
 How to run (Docker Desktop running; `pg` is a dev dependency):
 
@@ -275,9 +270,9 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
 ## Plan 3 to-do (from the review)
 
-- Value-only revaluation movements and reversal movements (the ledger is append-only; corrections go through new rows).
-- Freeze minutes and labour per run when it is closed (today they are recomputed from the events on every read).
-- Batch split (FEFO, `app.suggest_batches`) when confirming usage of a batch-tracked item.
-- `close_project` / `cancel_project` functions, and block new runs / reassignment onto closed or cancelled projects.
+- DONE 0020: value-only revaluation movements and reversal movements (the ledger is append-only; corrections go through new rows).
+- DONE 0021: freeze minutes and labour per run when it is closed, and finished products into stock (`close_production_run`).
+- DONE 0022: batch split (FEFO, `app.suggest_batches`) when confirming usage of a batch-tracked item.
+- DONE 0023: `close_project` / `cancel_project` / reopen functions, and block new runs / reassignment onto closed or cancelled projects.
 - Invoice numbering: the year comes from the invoice date; no backdating into a year already numbered.
 - Redacted audit view for the accountant (no wage or cost columns they should not see).
