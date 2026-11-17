@@ -51,6 +51,7 @@ With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. 
 | `0006_stock` | Plan Task 5 (plan said 0005): ledger, levels, CMUP, transfers, low stock, FEFO |
 | `0007_production` | Plan Task 6 (plan said 0006): employees, products / steps, runs, step events (device + server time), AI proposal log, material usage proposed → confirmed (posts stock via `app.post_stock_movement`) |
 | `0008_estimate` | Plan Task 7 (plan said 0007): `app.estimate_product_cost` / `app.estimate_product_lines`, owner only, deterministic SQL |
+| `0009_projects` | Plan Task 8 (plan said 0008): projects, budget frozen on acceptance, actuals (materials, labour, gross margin), project FK on `production_runs` / `stock_movements` |
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
@@ -77,3 +78,14 @@ Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NN
 - The range (low / high) prices each run with **the estimate's lines only**: an item whose median is 0 (e.g. used in one run of three) is left out of the range too.
 - A line item with no purchase price → every amount `NULL` and its id in `missing_price_item_ids`.
 - Fixture with the plan's hand-computed numbers: `test/fixtures/estimate.ts` (`seedEstimateFixture`, reused by Task 8).
+
+## Projects (0009) — choices worth knowing
+
+- **Owner only** for budgets and actuals [Ali 2026-11-17] — the plan said owner / office / checker. `project_budgets`, `project_budget_lines`, `app.add_estimate_to_budget`, `app.project_budget_totals`, `app.project_actuals`: owner only. `app.create_project`, `app.accept_project`, `app.assign_run_to_project`: owner / office.
+- `projects` rows: every member (workers pick a job by photo), but column `sale_price_centimes` is not granted; owner / office / checker read it through view `project_sale_prices`. [Call: hiding the sale price from shop roles is not in the plan.]
+- **Budget = a copy of the estimate** (`app.estimate_product_lines` + one `overhead` line from `app.estimate_product_cost`; nothing recomputed). Several products can be added to one draft budget. No included run or a missing price → `no_estimate`.
+- **Frozen on acceptance:** `accept_project` sets the sale price on project and budget, `status 'accepted'`, `frozen_at`. After that a trigger raises `budget_frozen` on any insert / update / delete of budget rows, for every role incl. `app_owner`. Before that the owner may edit line amounts or add lines by hand.
+- **Actuals:** materials = −sum of the project's stock movement values (CMUP); labour = minutes × hourly cost copied on each start event, over the project's runs (all statuses); other = 0 until Plan 3; `gross_margin_bp` NULL without a sale price (or a sale price of 0).
+- `assign_run_to_project` moves the run and its material-usage movements (only `project_id` changes). Closed / cancelled projects are not blocked yet.
+- **Cost documents need a project link:** `test/cost-tables-meta.test.ts` holds `COST_TABLES = ['stock_movements', 'production_runs']`. **Every later plan that adds a cost document (supplier invoice, expense, payslip line, ...) must add its table there**, with `project_id` and a foreign key `(company_id, project_id) → projects`. The test also fails on any table with a `project_id` column but no such key.
+- Extra error codes: `no_estimate`, `invalid_amount` (sale price NULL or below 0).

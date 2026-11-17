@@ -70,6 +70,9 @@ describe('RLS meta', () => {
         'step_events',
         'ai_proposals',
         'material_usages',
+        'projects',
+        'project_budgets',
+        'project_budget_lines',
       ]),
     );
   });

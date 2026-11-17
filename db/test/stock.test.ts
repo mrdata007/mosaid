@@ -226,9 +226,13 @@ describe('stock ledger and CMUP', () => {
         return q('DELETE FROM stock_movements WHERE id = $1', [id]);
       }),
     ).rejects.toThrow('immutable_row');
+    // project_id has a foreign key to projects since 0009 (Task 8), so link to a real project.
+    const project = (
+      await t.asUser(office(), (q) => q<{ id: string }>(`SELECT app.create_project('Projet', 'test/p.jpg')::text AS id`))
+    )[0]!.id;
     await t.asAdmin(async (q) => {
       await q('SET LOCAL ROLE app_owner');
-      return q(`UPDATE stock_movements SET project_id = gen_random_uuid() WHERE id = $1`, [id]);
+      return q(`UPDATE stock_movements SET project_id = $2 WHERE id = $1`, [id, project]);
     });
   });
 
