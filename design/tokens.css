@@ -1,4 +1,4 @@
-/* Mosaid design tokens — v0.1 (2026-11-17)
+/* Mosaid design tokens — v0.3 (2026-11-17)
    Source of truth: design/tokens.css. preview/tokens.css is a copy for the preview server.
    Spec and usage rules: design/DESIGN-SYSTEM.md.
    All layout uses logical properties (inline-start/end) so dir="rtl" works without a second stylesheet. */
@@ -33,24 +33,28 @@
      watch / soon   = amber  + triangle
      late / blocked = red    + square
      in progress    = indigo + loop (two cycle arrows)
-     draft          = yellow-orange + document (always drawn with its dark outline)
+     draft          = golden yellow-orange + document: TWO-TONE, light fill + dark outline (decided: the outline stays;
+                      a single darker orange would be the amber of "watch"). Draft pills also carry a DASHED border.
+     watch and draft are told apart by four things, hue being the weakest: shape (triangle / document),
+     tone (solid dark amber / light fill with dark outline), hue (32 deg / 44 deg), pill border (none / dashed).
      A plain grey ring (.mo-dot) is not a status: it only means "empty slot" (step to come, PIN try left).
      Green, amber and red are reserved for status. Never use them as decoration. */
   --mo-ok: #0B7A4B;            /* shape fill + text on white = 5.39:1 */
   --mo-ok-ink: #075E39;        /* text on ok-bg = 6.79:1 */
   --mo-ok-bg: #DFF3E9;
-  --mo-warn: #C27400;          /* shape fill = 3.63:1 on white (graphics need 3:1) */
-  --mo-warn-ink: #7A4700;      /* text on warn-bg = 6.77:1 */
-  --mo-warn-bg: #FDEFD3;
+  --mo-warn: #C46A00;          /* shape fill = 3.88:1 on white, 3.51 on paper, 3.34 on warn-bg (graphics need 3:1). v0.3: moved from #C27400 towards orange, away from draft */
+  --mo-warn-ink: #7A4700;      /* text on warn-bg = 6.62:1 */
+  --mo-warn-bg: #FDEBD8;       /* v0.3: was #FDEFD3; now peach, not cream, so it does not read as the draft tint */
   --mo-danger: #C81E3A;        /* shape fill + text on white = 5.67:1 */
   --mo-danger-ink: #9E1029;    /* text on danger-bg = 6.91:1 */
   --mo-danger-bg: #FDE6EA;
   --mo-info: var(--mo-indigo);
   --mo-info-ink: var(--mo-indigo-press);
   --mo-info-bg: var(--mo-indigo-100);
-  --mo-draft: #F5A60A;         /* document fill. 2.03:1 on white, so it is never used without the outline below */
-  --mo-draft-ink: #7A4A00;     /* document outline + text: 7.48:1 on white, 6.65:1 on draft-bg, 3.68:1 against the fill */
-  --mo-draft-bg: #FFF1C7;
+  --mo-draft: #FFC21F;         /* document fill. 1.62:1 on white: decoration only, never used without the outline below. v0.3: was #F5A60A, now lighter and yellower */
+  --mo-draft-ink: #6B4400;     /* document outline + text + dashed pill border: 8.56:1 on white, 7.74 on paper, 7.73 on draft-bg, 5.30 against the fill */
+  --mo-draft-bg: #FFF4BF;
+  --mo-draft-border: 1px dashed var(--mo-draft-ink);   /* draft pills, draft kanban cards and draft rows' status cell: "not final yet" */
   --mo-neutral: #5A5C70;
   --mo-neutral-ink: #3E4052;   /* on neutral-bg = 8.66:1 */
   --mo-neutral-bg: #ECECF2;

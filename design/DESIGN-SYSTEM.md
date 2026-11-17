@@ -1,7 +1,8 @@
-# Mosaid design system — v0.2
+# Mosaid design system — v0.3
 
 > **Status, 2026-11-17 (read first).** Ali's order of work: (1) the office screens are copied pixel by pixel from the Odoo catalogue (`replica/odoo-catalogue/`), with Mosaid's name, logo and colours; (2) only then the Mosaid-only screens (owner home, "who owes you", face + PIN login, worker flow, Checker list, picture / speaker layer) are redone on that look.
 > So in this file: **sections 1.2, 3, 4 and 6 and the tokens stay valid** (status shapes, text layer, RTL, accessibility). **The office component specs in section 2 and the office preview pages 01–04 are superseded by the Odoo catalogue**; keep them only as a reference for where status shapes, photos and the speaker sit on a list, a card and a form. The owner / login pages 05–07 are drafts to restyle later.
+> v0.3 (Fable, delegated by Ali) closes the two open questions on the draft status: the document **keeps its dark outline** (two-tone), and amber "watch" and yellow-orange "draft" are pulled apart (new `--mo-warn`, `--mo-draft*` values, dashed border on draft pills). See 1.2. The web app plan is `docs/superpowers/plans/2026-11-18-plan-4b-web-app.md`.
 > v0.2 applies Ali's four answers: text on by default on owner screens; money-notes picture kept; Odoo's usual French labels; "in progress" = loop icon, "draft" = yellow-orange document.
 
 Date: 2026-11-17. For the web app (later wrapped with Capacitor for Android and iPhone: same screens).
@@ -44,10 +45,10 @@ The one signature: **the speaker button**. It is a circle with one squared corne
 | Meaning | Colour | Shape | Fill / text / background | Contrast |
 |---|---|---|---|---|
 | done, paid, in order | green | **circle** | `--mo-ok` #0B7A4B / `--mo-ok-ink` #075E39 / `--mo-ok-bg` #DFF3E9 | fill 5.39 on white; ink on bg 6.79 |
-| watch, due soon, today | amber | **triangle** | `--mo-warn` #C27400 / `--mo-warn-ink` #7A4700 / `--mo-warn-bg` #FDEFD3 | fill 3.63 on white (graphic, needs 3); ink on bg 6.77 |
+| watch, due soon, today | amber | **triangle** (solid) | `--mo-warn` #C46A00 / `--mo-warn-ink` #7A4700 / `--mo-warn-bg` #FDEBD8 | fill 3.88 on white, 3.51 on paper, 3.34 on its bg (graphic, needs 3); ink on bg 6.62 |
 | late, blocked, wrong | red | **square** | `--mo-danger` #C81E3A / `--mo-danger-ink` #9E1029 / `--mo-danger-bg` #FDE6EA | fill 5.67 on white; ink on bg 6.91 |
 | in progress, sent | indigo | **loop** (two cycle arrows) | `--mo-info` #3B2BF5 / `--mo-info-ink` #2217A3 / `--mo-info-bg` #E7E5FE | icon 7.37 on white, 5.98 on bg; ink on bg 9.91 |
-| draft | yellow-orange | **document** | fill `--mo-draft` #F5A60A + outline `--mo-draft-ink` #7A4A00 / text `--mo-draft-ink` / `--mo-draft-bg` #FFF1C7 | fill alone 2.03 on white (too weak), so the document always has its outline: outline 7.48 on white, 6.76 on paper, 3.68 against the fill; ink on bg 6.65 |
+| draft | golden yellow-orange | **document** (two-tone: light fill + dark outline) | fill `--mo-draft` #FFC21F + outline `--mo-draft-ink` #6B4400 / text `--mo-draft-ink` / `--mo-draft-bg` #FFF4BF + dashed border `--mo-draft-border` | fill alone 1.62 on white (decoration), so the document always has its outline: outline 8.56 on white, 7.74 on paper, 5.30 against the fill; ink on bg 7.73 |
 
 A plain grey ring (`.mo-dot`) is **not a status**. It marks an empty slot: a step still to come in the statusbar, a PIN try not yet used (a used try becomes a red square). Neutral grey pills (`.mo-pill` without `data-s`) are for tags such as "Note".
 
@@ -56,7 +57,9 @@ Rules:
 - Green, amber and red are **reserved for status**. No green "save" buttons, no red decoration. App tiles use the six categorical hues (`--mo-app-*`: indigo, violet, blue, teal, pink, slate), none of which is a status colour; white glyph on each is 5.36 or better.
 - Amber text is always `--mo-warn-ink` (the fill colour fails for text).
 - Worst status wins when several apply to one thing (red > amber > indigo loop > yellow-orange document > green).
-- Amber triangle and yellow-orange document are close in hue on purpose of Ali's choice; the shape tells them apart, so never show either without its shape.
+- **Draft outline: decided, it stays.** A single orange dark enough to pass 3:1 on white has to be #CF8000 or darker (3.12), which is the amber of "watch" (#C46A00) to the eye; one flat colour would erase the difference. The two-tone document (light fill, dark outline, folded corner, two text lines) is also the only two-tone status shape, which helps in greyscale. Minimum drawn size 10 × 12 px; below that use the pill, not the bare shape.
+- **Watch vs draft: decided, four cues, hue is the weakest.** (1) Shape: triangle vs document. (2) Tone: watch is one solid dark amber; draft is a light fill with a dark outline. (3) Hue: watch moved to 32° (#C46A00, towards orange), draft to 44° (#FFC21F, towards yellow); their tints differ too (peach #FDEBD8 vs pale yellow #FFF4BF). (4) Border: a draft pill, a draft kanban card and a draft status cell carry a **1 px dashed** `--mo-draft-ink` border ("not final yet"); watch never has a border. Never show either without its shape. On a pixel-copied Odoo screen the Odoo badge keeps its place and size; the Mosaid shape is added inside it at the start.
+- A thing is never both: "watch" is about time or risk on something real, "draft" is about a document that does not count yet. A draft that is late shows draft (it has no deadline that counts); once confirmed it can become amber or red.
 - The loop is a CSS mask (takes any colour: indigo normally, white on the solid indigo current step). The document is a two-colour SVG background.
 
 ### 1.3 Type
@@ -164,7 +167,7 @@ Each has a class in `mosaid-ui.css`. States listed are all drawn there or in `pr
 
 ## 6. Accessibility
 
-- **Contrast** (computed, WCAG 2.1): all text pairs are 4.5:1 or better; the lowest are placeholder 4.79, green text on white 5.39, muted on paper 5.93. Status shapes as graphics: green 5.39, amber 3.63, red 5.67 on white (3:1 needed); on their own tinted backgrounds 4.65 / 3.19 / 4.78. Control borders 3.53 on white, 3.19 on paper.
+- **Contrast** (computed, WCAG 2.1): all text pairs are 4.5:1 or better; the lowest are placeholder 4.79, green text on white 5.39, muted on paper 5.93. Status shapes as graphics: green 5.39, amber 3.88, red 5.67 on white (3:1 needed); on their own tinted backgrounds 4.65 / 3.34 / 4.78. The draft document relies on its outline (8.56 on white), not its fill. Control borders 3.53 on white, 3.19 on paper.
 - Known limits: `--mo-line` (1.38) is decoration and never the only boundary of a control. Disabled buttons are below 4.5 on purpose (allowed) and are never the only explanation of why something cannot be done.
 - **Focus:** always visible. 2 px surface gap + 2 px indigo ring (`--mo-focus`); indigo-300 on the navbar; 3 + 4 px on touch screens. Tab order follows reading order; the search panel, menus and dialogs trap and return focus.
 - **Targets:** 56 px built, 48 px minimum on owner and worker screens; 44 px on office phone; 34 px with a mouse.

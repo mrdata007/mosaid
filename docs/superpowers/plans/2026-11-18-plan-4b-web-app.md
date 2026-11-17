@@ -1,0 +1,262 @@
+# Plan 4b — The web app (Odoo look, Mosaid brand) — Implementation Plan
+
+Replaces the **app parts** of `2026-11-17-plan-4-apps.md` (Blocks B–E were written for an Expo app). Block A (api/, contract/, db/ 0001–0042) stays as built. Written by Fable (delegated by Ali, DECISIONS 2026-11-17 last row).
+
+## For Ali — 5 lines
+
+1. **One web app, in the browser first.** Same screens become the Android / iPhone app later (Capacitor). Nothing is installed on the office computer.
+2. **It looks and works like the ERP you use today**, screen by screen, measured against your screenshots, with Mosaid's name, logo and colours. The Mosaid-only screens (owner home, face login, worker, Checker, pictures and speaker) come after, in the same look.
+3. **Login on a computer:** the admin makes a one-time link; opening it once ties that browser to the person; then a 6-digit code each day, and again before posting money documents. No password, no SMS, no e-mail.
+4. **Builders start today** on what does not depend on the catalogue (tooling, login, the shell, the list engine); each catalogued screen group then becomes one task, Ventes first.
+5. **Cost now: zero.** Free libraries only, no new service, no download outside the project (tests drive the Chrome already on the PC). Still yours: server order, deploy, Apple / Google accounts, merge to `main`.
+
+---
+
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development (or superpowers:executing-plans). Checkbox steps. Test first. **Stop at every REVIEW STOP.** One builder per folder at a time (`web/` vs `api/`+`contract/`+`db/`) — never two agents in the same file.
+
+**Goal:** the pilot office and owner run sales (then the other apps) in a browser, on screens that copy Odoo's layout and behaviour, served by the Block A API, with nothing in the web code that blocks the later phone wrap.
+
+**Branch:** `feature/plan-4b-web` (from `main`). Small commits, one per task. Merge to `main` is Ali's.
+
+**Stack (versions = npm registry `latest` on 2026-11-17; re-check at install, see "Library facts"):**
+Vite 8.3 · React 19.3 · TypeScript 7.0 (same as api/) · React Router 8.5 (data mode, `createBrowserRouter`, client only) · TanStack Query 5.108 · Zod 4 via `@erp/contract` only · React Hook Form 7.92 · i18next 27 + react-i18next 18 · Vitest 5.1 + Testing Library (react 16.3, user-event 14.6, jest-dom 7) + jsdom 31 · Playwright 1.65 driving the installed Chrome (`channel: 'chrome'`, no browser download) · pngjs 7 + pixelmatch 8 (diff tool) · stylelint 18 + stylelint-use-logical · plain CSS with `design/tokens.css` (no CSS framework, no CSS-in-JS). Later, when their task comes: Chart.js 4.6 (graph view), FullCalendar 7 (calendar view), @floating-ui/react (dropdown placement), @dnd-kit/core (kanban drag), Capacitor 8.6 (phones).
+
+## Global constraints
+
+- `PROJECT.md` fixed rules and Plan 4's "Global Constraints" still hold where they are not about Expo: database is the authority (no total, VAT, number or permission computed in `web/`); writes only through registry ops; never a role name in web code (screens appear from `me.permissions` codes); secrets from the environment; never claim a test passed without its output; **[Docs]** = open the official page for the installed version before using a call, note the URL in the commit body, stop and report if the docs disagree.
+- **Nothing of Odoo's is copied as a file:** no source code, CSS, JS, fonts shipped by Odoo, icons drawn by Odoo, app icons, illustrations, logo or name. We copy what the screen looks like and how it behaves, from screenshots and measured numbers. The string "Odoo" never appears in `web/src` or in the built bundle (test).
+- **No company data in git.** `replica/screens/` stays ignored. Committed specs hold numbers and labels only; fixtures use invented names.
+- **French strings only through the catalogue** (`web/src/i18n/fr/*.json`); a literal user-facing string in a component fails lint.
+- **Logical CSS only** (`inline-start/end`); stylelint fails on `left`/`right`/`margin-left`….
+- **The web bundle holds no secret and no token.** Session and device secret live in `httpOnly` cookies the script cannot read (W-D3).
+- Every task ends with, pasted as printed: `web/`: `npx vitest run`, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `npm run e2e` when the task has a screen; `api/` + `contract/` suites when touched; `db/` full suite when a migration was added (check the last number in `db/migrations/` first — today 0042).
+
+## Decisions
+
+### W-D1. Stack: Vite + React SPA **[decided]**
+
+| | Vite + React SPA (chosen) | Next.js | Expo for web (old plan) |
+|---|---|---|---|
+| Capacitor later | native fit: Capacitor needs a folder with `index.html` — that is `web/dist` | needs static export, and its server features (the reason to pick it) go unused | not Capacitor |
+| Servers to run | none new: Caddy serves static files next to the API | a Node web server to keep alive, or static export | none |
+| Odoo pixel copy | plain DOM + CSS, full control | same | React Native primitives fight pixel copy |
+| Fit with the repo | Vitest already used in api/, contract/, db/ | adds its own build and conventions | Jest, Metro |
+| Monthly cost | 0 | 0 | 0 |
+
+Router: **React Router 8, data mode, client-only** (most used, boring). Considered TanStack Router (better typed URL params, smaller community) and no router (Odoo-like action stack by hand: more code to own). Server state: **TanStack Query**. Client state: URL (view type, filters, page, record id) + React context for session; no state library until the phone outbox. Forms: React Hook Form; validation messages come from server codes. **No UI kit** (MUI, Bootstrap, Ant): each would have to be un-styled to reach Odoo's pixels; we own ~20 components instead.
+
+### W-D2. Layout
+
+```
+web/
+  package.json            own node_modules + lock (root has no npm workspaces: keep it); "@erp/contract": "file:../contract"
+  index.html  vite.config.ts  tsconfig.json  vitest.config.ts  playwright.config.ts  .stylelintrc.json
+  src/
+    main.tsx  router.tsx
+    api/        client.ts (callOp)  transport.ts (cookie | bearer | fixture)  errors.ts  query.ts
+    auth/       session.tsx  EnrolPage  ChoosePinPage  LoginPage  StepUpDialog
+    shell/      Navbar  HomeGrid  AppMenu  Systray  ActionContainer  Breadcrumbs
+    views/      ControlPanel  search/ (SearchBar SearchPanel Facet model.ts)  Pager  ViewSwitcher
+                list/  kanban/  form/ (Sheet Group Field widgets Statusbar SmartButtons Notebook Lines)
+                calendar/  pivot/  graph/  activity/  chatter/  dialog/  toast/  states/ (loading empty error)
+    apps/       registry.ts   ventes/ (menu.ts  devis.list.ts  devis.form.ts  …  fixtures/)
+    mosaid/     (later) shapes, Photo, Speaker, owner/, worker/, checker/, face login
+    i18n/       index.ts  fr/{common,shell,views,ventes}.json  ar/ (empty, falls back to fr)
+    styles/     tokens.css (copy of design/tokens.css, test keeps them identical)  brand-map.css  odoo-metrics.css  base.css  fonts.css
+  replica-spec/ <screen-id>.json   measured numbers per screen (committed, no data)
+  tools/        diff.mjs  metrics.ts
+  e2e/          *.spec.ts  __screenshots__/ (our own baselines, invented data)
+```
+
+**Screens are data.** An app screen is a typed *view definition* (`devis.list.ts`: columns, widgets, default filter, filters, group-bys, the op that feeds it) rendered by the generic components in `views/`. No per-screen layout code unless the catalogue shows a one-off. This is what makes 32 apps affordable.
+
+### W-D3. Web login **[security-sensitive: Sonnet review + Fable verdict before use]**
+
+- **Same origin.** The browser talks to one origin: `https://app.mosaid.ma` serves `web/dist` and proxies `/v1/*` to the API (Caddy; in dev, Vite's proxy to `localhost:8080`). No CORS anywhere. `api.mosaid.ma` stays for the native apps later.
+- **Enrolment of a browser = one-time link.** The admin's existing `POST /v1/auth/enrolments` (step-up) is unchanged; the screen shows the QR (phones) **and** a link `https://app.mosaid.ma/enrol#c=<code>` (computers). The code sits in the URL fragment, so it never reaches a server log or a Referer. The page posts it to `POST /v1/web/enrol`, then removes it from the address bar. **The server creates the 32-byte device secret** and sets it as a cookie; script never sees it. Same 256-bit single-use 10-minute code as the QR, so the "QR only, no typed codes" decision keeps its meaning (nothing guessable is typed).
+- **Cookies:** `__Host-mo_dev` (device secret, `HttpOnly; Secure; SameSite=Strict; Path=/`, long-lived, re-sent on each login to renew) and `__Host-mo_sess` (session token, same flags, 12 h as in Block A). Only SHA-256 hashes are stored, as today.
+- **Daily login:** `POST /v1/web/login { pin }` → the server reads the device cookie, runs the same `auth.begin_login` / compare / `auth.finish_login` path, sets the session cookie, answers `{ expiresInSeconds }` (no token in the body). Choose PIN: `POST /v1/web/pin { pin }`. Step-up: existing `POST /v1/auth/step-up { pin }`, session from the cookie. Logout: `POST /v1/web/logout` clears the session cookie; the device cookie stays (the admin revokes a browser like a phone).
+- **Which screen to show:** `GET /v1/web/session` → `{ state: 'no_device' | 'needs_pin' | 'signed_out' | 'signed_in', displayName?, faceFileId? }`. It tells the holder of the cookies about himself only.
+- **CSRF:** `SameSite=Strict` + `__Host-` prefix, plus on every cookie-authenticated request the API requires the header `X-Mosaid-Web: 1` and an `Origin` in `WEB_ORIGINS` (else `403 bad_origin`). Sibling sub-domains count as "same site" for SameSite, so the header + Origin check is not optional.
+- **Headers served with the app (Caddy, Block E; Vite preview in tests):** `Content-Security-Policy: default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Fonts are self-hosted (`@fontsource/*`), no third-party request at all.
+- **Phones later (Capacitor):** the native shell uses the existing Bearer routes with the secret in Keychain / Keystore; `web/src/api/transport.ts` hides the difference (`cookie` | `bearer`).
+- **Pilot limit:** one browser profile = one person. Two people on one PC use two Chrome profiles. Several people per browser arrives with the face-login layer (L2).
+
+**API changes (task W4; no change to existing routes' behaviour for Bearer clients):**
+
+| # | Change | Where |
+|---|---|---|
+| 1 | `sessionToken(req)` = Bearer header, else `__Host-mo_sess` cookie; used by `/v1/op/:name`, files, step-up, enrolments | `api/src/http.ts`, `server.ts`, `auth/routes.ts`, `files/routes.ts` |
+| 2 | New `POST /v1/web/enrol`, `/v1/web/pin`, `/v1/web/login`, `/v1/web/logout`, `GET /v1/web/session` — thin wrappers over the same `auth.*` functions | `api/src/auth/web-routes.ts`, `contract/src/ops/auth.ts` (bodies / answers) |
+| 3 | Cookie parsing / setting: `@fastify/cookie` **[Docs: version for Fastify 5]** | `api/package.json`, `server.ts` |
+| 4 | CSRF guard for cookie-authenticated requests (`X-Mosaid-Web`, `Origin`) → new API code `bad_origin` | `api/src/auth/web-guard.ts`, `contract/src/errors.ts` |
+| 5 | Per-device rate-limit key also reads the device cookie | `auth/routes.ts` |
+| 6 | Config: `WEB_ORIGINS` (list), `COOKIE_SECURE` (default `true`; `false` allowed only when `HOST` is loopback) | `api/src/config.ts`, `.env.example` |
+| 7 | `auth.device_state(secret_hash)` (SECURITY DEFINER, `app_auth` only) for `GET /v1/web/session`, **only if** `auth.pin_context` + `auth.session_context` cannot answer it — then migration `0043` | `db/migrations/` |
+| 8 | `Cache-Control: no-store` on all `/v1/auth/*` and `/v1/web/*` answers; file answers add `Cross-Origin-Resource-Policy: same-origin` | routes |
+| 9 | `create-company` / `reset-owner` CLIs also print the enrol link for a computer | `api/src/cli/` |
+
+### W-D4. Copying Odoo pixel by pixel
+
+- **Geometry from Odoo, hues from Mosaid.** `styles/odoo-metrics.css` holds every measured number as a variable (`--o-navbar-h`, `--o-cp-h`, `--o-list-row-h`, `--o-list-font`, `--o-btn-pad-inline`, …). `styles/brand-map.css` maps each Odoo colour *role* to a Mosaid token: primary button and active facet → `--mo-indigo`; links, active view button, focus outline → `--mo-indigo` / `--mo-indigo-100`; text → `--mo-ink`; status badges → the Mosaid status tokens; borders and greys → `--mo-line*`. Components read only these two files — no number or hex inside a component (stylelint rule).
+- **Font:** the family the catalogue measures on Odoo if it is a system stack or an OFL font; otherwise IBM Plex Sans. Sizes, weights and line heights always from the catalogue. Outfit stays for the wordmark and the Mosaid-only big numbers. Arabic: IBM Plex Sans Arabic.
+- **Icons:** the same public icon set the catalogue identifies, if its licence is free (to verify: Font Awesome Free); else Lucide. Glyphs and app icons that are Odoo's own drawings are **redrawn by us** in the same box. App tiles on the home grid = Mosaid tiles (same tile size and grid; our icons and the six `--mo-app-*` hues).
+- **Labels:** Odoo's usual French labels, exact strings from the catalogue files. The product name and logo are always Mosaid's.
+- **Every element of a screen is classified** in its view definition: `live` (backed by an op), `stub` (drawn to match, inert, `aria-disabled`, listed in `web/replica-spec/<screen>.gaps.md`), or `drop` (Odoo-only: upsell, Studio, IAP, VoIP, their support widget). Build flag `VITE_REPLICA=1` shows stubs (for the diff); the pilot build hides them. A stub never fakes data.
+- **Phone width:** on copied screens Odoo's own phone layout (catalogue J14) is the reference. `DESIGN-SYSTEM.md` §5 applies to Mosaid-only screens.
+- **Search is not free-form on the server.** Odoo lets the client send any filter; our API runs fixed SQL. Each list op takes one `ListQuery` (`filters: enum[]`, `groupBy: enum | null`, `search: { field: enum, text } | null`, `sort: { field: enum, dir }`, `offset`, `limit ≤ 80`), every value an enum from the contract, mapped inside one fixed parameterised statement. "Filtre personnalisé" and "groupe personnalisé" are stubs. Favourites are kept in the browser (localStorage) until a server op exists.
+
+**The diff loop (three gates; a screen is done when all pass and no line of its catalogue checklist is missing):**
+
+1. **Numbers** (committed, runs anywhere): `web/replica-spec/<screen>.json` lists `selector → { height, width?, x?, y?, fontSize, fontWeight, lineHeight, paddingInline, paddingBlock, gap, radius, borderWidth }` as measured on Odoo. A Playwright test reads the same properties from our screen at the same window size: **every box value within ±1 px; font size, weight and line height exact.**
+2. **Edges** (local, needs the ignored screenshots): `npm run diff -- <screen-id>` renders our screen with `VITE_REPLICA=1` at the reference size, turns both images to edge maps (so colours do not count), masks the data regions listed in the spec (rows' text, names, amounts), and compares with a 2 px tolerance: **≤ 3 % mismatched edge pixels at desktop size, ≤ 5 % at 390 px.** It writes side-by-side, overlay and diff PNGs to `web/.diff/` (ignored); the QA agent opens them and ticks the checklist. If a faithful copy cannot get under the threshold on the first real screen (W10), the architect resets the number — the builder does not.
+3. **Our own drift** (committed): Playwright `toHaveScreenshot` baselines of each screen with invented data, `maxDiffPixelRatio 0.002`, at 1440 × 900 and 390 × 844, LTR; plus one RTL baseline per generic component.
+
+### W-D5. What the cataloguer must add (ask the lead to pass this on)
+
+The 16 screenshots so far are **JPEG, 1280 × 631 (some 640 × 316)**: fine to read, not good enough to diff. For each screen that will be copied:
+1. **PNG, window content 1440 × 900, zoom 100 %, device pixel ratio 1** (and 390 × 844 for J14), same `<id>` as the catalogue line.
+2. **`replica/screens/<app>/<id>.metrics.json`**, produced read-only in the page (`getBoundingClientRect` + `getComputedStyle`) for the anatomy elements: navbar, each navbar item, control panel, primary button, breadcrumb, search box, facet, pager, view switcher button, table header cell, row, cell, checkbox, badge, and on forms: statusbar step, smart button, sheet, group, label, field, notebook tab, chatter header. Numbers and CSS property values only — no text content.
+3. In `00-global.md`: the computed `font-family`, base font size, the colour of each role (primary, link, text, muted, border, badge kinds), the icon font names seen.
+4. Data regions to mask per screen (which columns hold names and amounts).
+The builder copies the numbers of (2)–(3) into `web/replica-spec/` (no company data in them).
+
+### W-D6. Languages
+
+French now. i18next with one namespace per app; keys typed from `fr/*.json` (a missing key fails `tsc`). Numbers, money and dates through `Intl` (`fr-MA`), money always `90 720,00 MAD`-style inside an LTR-isolated span. Arabic later = add `ar/*.json` + `dir="rtl"` on `<html>`; nothing else. Kept ready now by: logical CSS (lint), no string concatenation (interpolation only), plurals through i18next, icons that point (chevrons, arrows, statusbar) mirrored by CSS, digits never mirrored, and the RTL baseline of gate 3.
+
+### W-D7. Ready for phones (Capacitor) without building them now
+
+Static build with relative asset paths; API base from `VITE_API_BASE` (empty = same origin); auth behind `transport.ts`; every write goes through one `callOp()` choke point that already sends a `clientEventId` on draft ops (the outbox slots in there later); file inputs through one `<PhotoInput>`; `viewport-fit=cover` + safe-area insets; no hover-only information. Online-first on the web: no service worker, no offline cache in this plan.
+
+## Tasks
+
+Legend: **[NOW]** needs no catalogue. **[CAT:x]** needs catalogue file / group x. Each task: write failing tests → implement → green → commit.
+
+### Block 0 — start now
+
+**W1. Workspace and tooling [NOW]**
+- Files: `web/package.json`, `index.html`, `vite.config.ts` (dev proxy `/v1` → `http://localhost:8080`), `tsconfig.json` (strict, same options as api/), `vitest.config.ts`, `playwright.config.ts` (`channel: 'chrome'`, projects `desktop 1440×900` and `phone 390×844`, web server = `vite preview`), `.stylelintrc.json`, lint config, `src/main.tsx`, `e2e/smoke.spec.ts`; root `package.json` scripts `test:web`, `typecheck` += web; `.gitignore` += `web/dist`, `web/.diff`, `web/test-results`.
+- Done when: `npx vitest run` (1 sample test) green; `npx tsc --noEmit` clean; `npm run build` writes `web/dist/index.html`; `npm run e2e` opens the built page in the installed Chrome and saves a screenshot **with no browser download**; a component importing `ALL_OPS` from `@erp/contract` builds and `z` is the contract's instance; lint fails on a planted `margin-left` and on a planted literal French string in JSX, passes when removed; api/, contract/, db/ suites untouched and green.
+- Note: `typescript-eslint` 8.73 declares `typescript <6.1` — it does not accept TS 7. Use a linter that does not depend on the TypeScript package (Oxlint **[Docs]**), and if it has no "no literal string in JSX" rule, a small Vitest meta-test that parses `src/**/*.tsx`. Do not downgrade TypeScript.
+
+**W2. Tokens, fonts, base CSS, languages [NOW]**
+- Files: `web/src/styles/{tokens.css,brand-map.css,odoo-metrics.css,base.css,fonts.css}`, `web/src/i18n/{index.ts,fr/common.json}`, `web/src/mosaid/Shape.tsx` (the five status shapes; draft = two-tone document), `preview/mosaid-ui.css` (draft SVG to `#FFC21F` / `#6B4400`, dashed border on `.mo-pill[data-s="draft"]` — v0.3 tokens).
+- Done when: test proves `web/src/styles/tokens.css` is byte-identical to `design/tokens.css`; fonts load from the bundle (e2e: zero requests to another origin); `odoo-metrics.css` exists with provisional values marked `/* provisional */` (from `design/tokens.css` density) — the test of W10 later forbids that marker; `t()` typed, missing key fails `tsc`; `?rtl=1` sets `dir="rtl"`; money formatter table test (`9072000` → `90 720,00 MAD`, LTR-isolated); the built bundle does not contain the string `odoo` (case-insensitive) outside `replica-spec`.
+
+**W3. API client from the contract [NOW]**
+- Files: `web/src/api/{client.ts,transport.ts,errors.ts,query.ts}`, `web/src/api/__tests__/*`, `web/src/apps/fixtures.ts`.
+- Interfaces: `callOp<T extends OpDef>(op: T, input: OpInput<T>): Promise<OpOutput<T>>` → `POST /v1/op/<name>`, header `X-Mosaid-Web: 1`, `credentials: 'same-origin'`; input parsed with `op.input` before sending, answer parsed with `op.output`; failures become `ApiFailure { status, code: ApiErrorCode }`; `useOp(op, input)` / `useOpMutation(op)` on TanStack Query with key `[op.name, input]`; `401 no_session` → session context goes to `signed_out`; `401 pin_required` → opens the step-up dialog and retries once. `fixtureTransport(map)` for tests and Playwright: **every fixture is parsed by the op's output schema**, so fixtures cannot drift from the contract.
+- Done when: unit tests for each branch above (success, each 401 kind, 403, 409 business code, 429, 500 with `requestId`, network error, schema mismatch → `bad_answer`); no code path stores a token; `tsc` proves a wrong input type or an unknown op name does not compile.
+
+**W4. API: cookie login for browsers [NOW — other builder, `api/` + `contract/` only] — REVIEW STOP (security)**
+- Files: table in W-D3.
+- Done when (api tests, PGlite + PG16): enrol by link code → `Set-Cookie __Host-mo_dev` with all four flags, no secret in the body; second use of the code → `401 invalid_code`; login with cookie + PIN → session cookie, no token in body; 5 wrong PINs lock exactly as the Bearer path (parallel test reused); cookie-authenticated op without `X-Mosaid-Web` or with a foreign `Origin` → `403 bad_origin`; Bearer clients unchanged (whole existing suite green, counts pasted); logout clears the session cookie and the next op is `401`; revoked device → `GET /v1/web/session` = `no_device`; no cookie value in any log line (log-capture test); `<img>`-style `GET /v1/files/:id` works with the cookie alone and still `404`s for another company. Sonnet security review, then Fable verdict, before W5 is called done.
+
+**W5. Login screens [NOW, after W3; uses W4 through fixtures until it lands]**
+- Files: `web/src/auth/*`, `web/src/i18n/fr/auth.json`, `e2e/auth.spec.ts`.
+- Screens: enrol (reads `#c=`, posts, wipes the fragment), choose PIN (twice; `weak_pin` shown), login (centred card, PIN field, logo), step-up dialog, session expired, locked (says: ask your admin), logout. Layout = plain card for now; restyled on the catalogue's login page (J03) in W10; faces arrive in L2.
+- Done when: component tests for every state and every code (`invalid_login`, `new_pin_required`, `weak_pin`, `invalid_code`, `rate_limited`, offline); the PIN never reaches `localStorage`, `sessionStorage`, the URL or a log (test); e2e against the real local API (docker compose) once W4 is in: enrol → choose PIN → login → an op → step-up → logout.
+
+**W6. Shell skeleton [NOW, after W2–W3]**
+- Files: `web/src/router.tsx`, `web/src/shell/*`, `web/src/apps/registry.ts`, `web/src/views/states/*`, `e2e/shell.spec.ts`.
+- Interfaces: `AppDef { id, nameKey, icon, hue, needs: PermissionCode[], menu: MenuNode[] }`; routes `/` (home grid), `/a/:app/:action`, `/a/:app/:action/:recordId`; view state in the query string (`view`, `f`, `g`, `q`, `sort`, `page`); breadcrumbs from the navigation stack; an app tile and a menu entry render only if `me.permissions` grants `needs`; error boundary; the four states (loading skeleton, empty, error + retry, success toast).
+- Done when: tests — tile hidden without permission, deep link restores view + filters + page, back button walks the breadcrumb, unknown route → home, keyboard: Tab order and visible focus on navbar and grid; own baselines (gate 3) for home grid and an empty app at both sizes + RTL.
+
+**W7. List engine [NOW, after W6]**
+- Files: `web/src/views/{ControlPanel,Pager,ViewSwitcher}.tsx`, `views/search/*`, `views/list/*`, `contract/src/ops/common.ts` (`ListQuery`, `ListPage<T>` — coordinate with the api builder, one file owner at a time).
+- Interfaces: `ListViewDef<Row> { op, columns: ColumnDef[] (widget: text | date | money | badge | avatar | activity | handle, optional: 'show' | 'hide'), filters, groupBys, defaultFilters, searchFields, selectionActions }`; search model ⇄ URL ⇄ `ListQuery`; facets, panel Filtres / Regrouper par / Favoris, date sub-options, pager `1-80 / 308`, column sort, optional-columns menu, row selection bar, grouped rows with counts and sums, footer totals (sums come from the server).
+- Done when: unit tests of the search model (toggle, facet removal, group order, URL round trip); list tests (sort, select all on page, group expand, optional column kept per browser); every state; keyboard (arrows in the panel, Enter toggles, Esc closes and returns focus); gate 3 baselines. All sizes come from `odoo-metrics.css` (stylelint proves no raw px in `views/`).
+
+**W8. Diff tooling [NOW, parallel to W6–W7]**
+- Files: `web/tools/{diff.mjs,metrics.ts}`, `web/e2e/replica.spec.ts`, `web/replica-spec/README.md` (the JSON format of W-D4 / W-D5).
+- Done when: the tool's own tests pass on synthetic images (identical → 0 %; shifted 1 px → under threshold; shifted 4 px → over; recoloured → 0 %; masked region ignored); `npm run diff -- <id>` with a missing reference prints "no reference" and exits 0 without failing the suite; metrics test reads a sample spec and fails on a 2 px planted difference.
+
+**S1. Sales operations on the API [NOW — api builder, after W4]** (server half of old Task 18; no new business rule)
+- Files: `contract/src/ops/{partners,sales}.ts`, `api/src/registry/{partners,sales}.ts`, `api/test/sales-flow.test.ts`, `api/src/cli/seed-demo.ts` (invented company "Atelier Démo", 30 customers, 60 quotes in every state).
+- Done when: old Task 18's API tests (HT totals from the server, `not_live`, `check_required`, `pin_required`, permissions per template role); `quotes.list` takes a `ListQuery` and the registry meta-test still proves every SQL is one literal with no substitution; seed is idempotent.
+
+### Block 1 — Odoo chrome, pixel pass **[CAT: `00-global.md` + PNG + metrics]** — REVIEW STOP
+
+**W10. Global chrome to the pixel:** navbar, app menu dropdowns, systray, home grid, control panel, search box and panel, pager, view switcher, list (header, rows, badges, selection bar, optional columns), login page. Files: `styles/odoo-metrics.css`, `styles/brand-map.css`, `replica-spec/G-*.json`, `replica-spec/V-01-devis-list.json`. Done when: no `/* provisional */` left; gates 1–3 pass for `G-01-home-grid`, `V-00-menu-*`, `V-01-devis-list`, `V-01-search-dropdown`, `V-01-search-date-expanded`, `V-01-search-favoris-save`, `V-01-selection-bar`, `V-01-optional-columns`, `V-01-actions-menu`. Architect confirms or resets the 3 % threshold here.
+
+**W11. Form engine [CAT: first form in `ventes.md`]:** sheet, groups, field widgets (char, text, many2one with dropdown, date, money, selection, boolean, tags), statusbar, smart buttons, notebook, editable lines table with sections and notes, totals block, save / discard indicator, dialogs and wizards, toasts. Done when: widget tests (edit, invalid, read-only, required), dirty-leave guard, gates 1–3 on the quote form in each statusbar state catalogued.
+
+**W12. Chatter [CAT: chatter in `00-global.md`]:** UI + backend. Tracked changes = existing audit trail (`live`). "Noter" and "Activités" need tables → migration `0043+` (`record_notes`, `record_activities`, RLS, audit lists, permissions reviewed by Fable before build). "Envoyer un message" (e-mail to a customer) stays a **stub**: sending e-mail needs Ali's OK and a mail service.
+
+**W13. Kanban** (columns, cards, quick create, drag with @dnd-kit, progress bar). **W14. Calendar, pivot, graph, activity views** (FullCalendar, own pivot table, Chart.js; server aggregates through fixed ops with enum dimensions and measures). Each: gates 1–3 on its Ventes screenshot.
+
+### Block 2 — Ventes, one task per catalogued group **[CAT: `ventes.md`]** — REVIEW STOP at the end
+
+| Task | Group (menu seen in the screenshots) | Server | Done when (besides gates 1–3 on every screen id of the group) |
+|---|---|---|---|
+| V1 | Commandes › Devis: list, search, selection, actions | S1 | e2e on seeded data: filter, group, sort, page, open a record |
+| V2 | Devis form: Devis → Devis envoyé → Bon de commande, lines, totals, tabs | S1 | e2e: create, add lines, server totals shown, send, confirm; step-up asked where the op says so |
+| V3 | Devis in kanban, calendar, pivot, graph, activity | S1 + aggregates | each view switches and keeps the search |
+| V4 | Commandes › Commandes, Clients (customer list + form), Équipes commerciales | S1 (`partners.*`); teams = stub unless the DB has them | customer checks go to the Checker as today |
+| V5 | À facturer | S2: delivery notes, invoices (`invoicing_live` lock shown) | `not_live` and `check_required` have their dialog |
+| V6 | Produits | existing `products.*`, `items.*` | prices follow permissions (no cost without `costs.view`) |
+| V7 | Analyse | aggregates | numbers equal the SQL totals in a fixture test |
+| V8 | Configuration (Paramètres, Modes d'expédition, Étiquettes, Attributs, Catégories, Unités de mesure; Paiements en ligne = drop) | existing `units.*` + stubs | gaps file lists what the DB lacks |
+| V9 | Aperçu / PDF / e-mail preview / portal page (J12) | old Task 19 (PDF on the server) | draft PDF carries "BROUILLON — sans valeur" |
+
+Each task's files: `web/src/apps/ventes/<group>.*.ts`, `fixtures/`, `i18n/fr/ventes.json`, `replica-spec/V-*.json`, `e2e/ventes-<group>.spec.ts`, plus contract / registry files when "Server" is not yet built (given to the api builder first). The final list of screen ids per group is the one in `ventes.md`; a group's task is not started before its catalogue lines are `documented`.
+
+### Block 3 — the other apps
+
+Same template as Block 2, in SCOPE.md order: Comptabilité → Achats → Inventaire → Fabrication → Contacts → Employés → … Paramètres › Utilisateurs (J06) carries our roles / people / devices admin (old Task 11). Apps with no backing in the database are catalogued but **not built** until Fable writes their data plan; the home grid shows only built apps.
+
+### Block 4 — Mosaid-only layers (after Ventes is signed off; design from `DESIGN-SYSTEM.md` §1.2, 3, 4, 6 restyled on the Odoo look)
+
+| Layer | What | Replaces old task |
+|---|---|---|
+| L1 | Picture layer on copied screens: status shape inside every badge, photos in lists / cards / lines, speaker button, Aa text switch; spoken clips (recorded Darija, HTML audio) | 6, 10 |
+| L2 | Face + PIN login, several people per browser, shop session on the web | 7 |
+| L3 | Owner home and "on vous doit" (touch density), dashboard read ops | 16, 17 |
+| L4 | Worker shop floor (faces, steps, material photo, tap-and-count); the no-letters test applies here and on L3 only | 9, 14 |
+| L5 | Checker waiting list and go-live switch | 20 |
+| L6 | AI material proposals (server, unchanged from old Tasks 13 + 15 — spend needs Ali's OK) | 13, 15 |
+
+### Block 5 — phones and going live (Ali's OK needed where marked)
+
+P1 Capacitor wrap (Android first; `bearer` transport, secure-storage plugin, camera, QR scan) — installing Android Studio / SDK is outside the project: **ask Ali**. P2 Offline outbox on phones (SQLite plugin or IndexedDB, behind `callOp`). P3 Deploy: old Task 21 + Caddy serving `web/dist` on `app.mosaid.ma` with the W-D3 headers — **Ali** (server, DNS, publish). Old Task 22's "browser export" is obsolete. iPhone build needs the Apple account — **Ali** (yearly fee).
+
+## Old Plan 4 tasks: what is still valid
+
+Tasks 1–5 done. Server-side parts of 13, 15, 16, 18, 19, 21, 22 (backups) stay as written. Every `app/…` file path, Expo package, Jest, `expo-sqlite`, `expo-secure-store` and Task 22's browser export are dropped. `PROJECT.md` "Apps later: Expo / Next.js" is out of date (lead to correct).
+
+## Library facts to verify at build
+
+| Point | Read on 2026-11-17 | Check where |
+|---|---|---|
+| Versions in the stack line | npm registry `latest` | `npm view <pkg> version` at install |
+| Vite 8 needs Node `^20.19 || >=22.12` | npm `engines` | vite.dev |
+| React Router 8: data mode, `createBrowserRouter` + `RouterProvider` from `react-router` | reactrouter.com/start/modes | same |
+| Playwright can drive the installed Chrome with `channel: 'chrome'`; how to skip the bundled-browser download at `npm install` | playwright.dev/docs/browsers (channel confirmed; skip variable **not** confirmed) | playwright.dev |
+| `typescript-eslint` 8.73 peer: `typescript <6.1` → not usable with TS 7 | npm peerDependencies | Oxlint docs for the replacement |
+| Vite resolves the contract's `.js` import suffixes to `.ts` through the `file:` link; one Zod instance | not checked | W1 done-when proves it |
+| `__Host-` cookies need Secure + `Path=/` + no Domain; Secure is accepted from `localhost`; whether the `__Host-` rule is also relaxed on `http://localhost` | MDN Set-Cookie (last point **not** confirmed) | MDN; if not, dev uses plain names behind `COOKIE_SECURE=false` on loopback only |
+| Browser cap on cookie lifetime (about 400 days in Chrome) | not confirmed | MDN / browser docs — the login renews the device cookie anyway |
+| `@fastify/cookie` 11.1 with Fastify 5 | npm version only | plugin README |
+| Capacitor 8: needs `package.json`, a build folder with `index.html` and a `<head>` | capacitorjs.com/docs/getting-started | same |
+| Font Awesome Free / Lucide licences; FullCalendar 7 and Chart.js 4 MIT core, no premium plugin | npm licence field (MIT / ISC) | each project's licence page |
+| testing-library/react 16.3 peers: React 18 or 19 | npm | — |
+
+## Risks
+
+1. **Size.** 32 apps is years of screens. The view-definition approach is the only thing that keeps it affordable; if a builder writes per-screen layout code, stop him. Pilot scope = Ventes + what the pilot needs from Comptabilité, Inventaire, Fabrication.
+2. **Odoo shows things our database does not have** (teams, activities, pricelists, portal). Stubs keep the pixels honest but each gap is real backlog; the gaps files are the list. No stub ever ships in the pilot build.
+3. **Pixel thresholds are untested** until W10; the reference screenshots must be re-taken as PNG with metrics (W-D5) or gates 1–2 cannot run.
+4. **We own the cookie login.** XSS is the main threat: strict CSP, no inline script, no `dangerouslySetInnerHTML` (lint), no third-party script. W4 gets the same review as Block A.
+5. **A cleared browser loses its enrolment** (cookie gone) → the admin makes a new link. Acceptable; say it in the admin screen.
+6. **Free-form search is gone by design** (fixed SQL). If the pilot needs a filter that is not in the enum, it is a small contract + registry change, not a client change.
+7. **Look-alike:** Ali accepted it (DECISIONS). The "no Odoo file, no Odoo string" rule and its test are what keep us on the safe side of it.
+8. **Linter gap with TypeScript 7** (above). Low, but W1 must prove the two custom rules really fail a planted mistake.
+
+## Costs
+
+Build: 0. Monthly: 0 new (static files on the same future server). Later, Ali's calls: Nindohost server, Apple developer account (yearly), Google Play (one-off), an e-mail service if "Envoyer un message" is wanted.
+
+## Only Ali
+
+Merge `feature/plan-4b-web` to `main`; any deploy / DNS; installing Android Studio; store accounts; sending e-mails from the product. Nothing else is waiting on him.
