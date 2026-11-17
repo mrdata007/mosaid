@@ -1,7 +1,9 @@
 // The apps of the home grid, their top menus and their actions (plan W6). Screens are data: an action
 // points at view definitions rendered by the generic components in views/ (W7: list).
 import type { Namespace } from '../i18n';
+import type { ListViewDef } from '../views/list/types';
 import { grants, type PermissionCode } from './permissions';
+import { DEVIS_LIST } from './ventes/devis.list';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
 export type LabelKey = `${Namespace}:${string}`;
@@ -23,6 +25,9 @@ export interface ActionDef {
   needs: PermissionCode[];
   /** Views this action offers, first = default. Empty = not built yet (empty state). */
   views: ViewType[];
+  /** The list view definition when views has 'list'. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- each action has its own op; the def is checked where it is written (defineList)
+  list?: ListViewDef<any>;
 }
 
 export interface AppDef {
@@ -112,7 +117,7 @@ export const VENTES: AppDef = {
     },
   ],
   actions: {
-    devis: sales('ventes:menu.devis', ['list']),
+    devis: { ...sales('ventes:menu.devis', ['list']), list: DEVIS_LIST },
     commandes: sales('ventes:menu.commandesList'),
     equipes: sales('ventes:menu.equipes'),
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: [] },

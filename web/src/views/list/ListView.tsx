@@ -1,0 +1,175 @@
+// A list screen from its definition (plan W7): search model <-> URL <-> ListQuery -> the op -> table.
+// Every state: loading skeleton, error + retry, empty, rows; selection bar; optional columns per browser.
+import type { OpInput } from '@erp/contract';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useOp } from '../../api/query';
+import { isStringArray, readPref, writePref } from '../../lib/prefs';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useLabel, type ViewProps } from '../../shell/context';
+import { ControlPanel } from '../ControlPanel';
+import { CloseIcon } from '../icons';
+import { Pager } from '../Pager';
+import { showStubs } from '../replica';
+import { toListQuery, type SearchState } from '../search/model';
+import { SearchBar } from '../search/SearchBar';
+import { Empty, ErrorState, Loading } from '../states/states';
+import { ViewSwitcher } from '../ViewSwitcher';
+import { ListTable, type ListGroupData } from './ListTable';
+import type { ListViewDef } from './types';
+import './list.css';
+
+interface Page<Row> {
+  rows: Row[];
+  total: number;
+  groups: ListGroupData[];
+}
+
+export function ListView({ action }: ViewProps) {
+  const def = action.list;
+  if (!def) return null;
+  return <ListScreen def={def} />;
+}
+
+// oxlint-disable-next-line typescript/no-explicit-any -- rows are typed by each definition (defineList)
+function ListScreen({ def }: { def: ListViewDef<any> }) {
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const a = useAction();
+  const query = toListQuery(def.search, a.state, def);
+  const q = useOp(def.op, query as OpInput<typeof def.op>, { keepPrevious: true });
+  const page = q.data as Page<never> | undefined; // rows typed by the definition (defineList)
+  const queryKey = JSON.stringify(query);
+
+  // selection belongs to one query: a new page / filter starts empty
+  const [selection, setSelection] = useState<{ key: string; ids: Set<string> }>({ key: queryKey, ids: new Set() });
+  const selected = selection.key === queryKey ? selection.ids : new Set<string>();
+  const setSelected = (ids: Set<string>) => setSelection({ key: queryKey, ids });
+
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const optional = def.columns.filter((c) => c.optional && (!c.stub || showStubs()));
+  const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
+  const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
+  const columns = useMemo(
+    () => def.columns.filter((c) => (!c.stub || showStubs()) && (!c.optional || shownOptional.has(c.id))),
+    [def.columns, shownOptional],
+  );
+
+  const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
+  const rows = page?.rows ?? [];
+  const groupBy = query.groupBy;
+  const groupKeyOf = groupBy ? (def.groupKeyOf[groupBy] ?? null) : null;
+
+  const toggleOptional = (id: string) => {
+    const next = new Set(shownOptional);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setShownOptional(next);
+    writePref(`${def.key}.columns`, [...next]);
+  };
+
+  const onSort = (field: string) => {
+    const cur = query.sort;
+    const dir = cur.field === field && cur.dir === 'asc' ? 'desc' : 'asc';
+    a.setState({ ...a.state, sort: { field, dir }, page: 1 });
+  };
+
+  const selectionBar = selected.size > 0 && (
+    <div className="o-selection" role="region" aria-label={t('list.selected', { count: selected.size })}>
+      <span className="o-selection__count">
+        {t('list.selected', { count: selected.size })}
+        <button type="button" className="o-selection__clear" aria-label={t('list.clearSelection')} onClick={() => setSelected(new Set())}>
+          <CloseIcon />
+        </button>
+      </span>
+      {showStubs() && page && selected.size === rows.length && page.total > rows.length && (
+        <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+          {t('list.selectAllTotal', { total: page.total })}
+        </button>
+      )}
+      {def.selectionActions
+        .filter((s) => !s.stub || showStubs())
+        .map((s) => (
+          <button key={s.id} type="button" className="o-btn o-btn--secondary" aria-disabled={s.stub || undefined}>
+            {label(s.labelKey)}
+          </button>
+        ))}
+      {showStubs() && (
+        <>
+          <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+            {t('print')}
+          </button>
+          <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+            {t('actions')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  let body;
+  if (q.isPending) body = <Loading rows={5} />;
+  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (!page || page.total === 0) body = <Empty />;
+  else
+    body = (
+      <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
+        <ListTable
+          columns={columns}
+          optional={optional}
+          shownOptional={shownOptional}
+          onToggleOptional={toggleOptional}
+          rows={rows}
+          rowId={def.rowId}
+          groups={groupBy ? page.groups : null}
+          groupKeyOf={groupKeyOf}
+          expanded={expanded}
+          onToggleGroup={(k) => {
+            const next = new Set(expanded);
+            if (next.has(k)) next.delete(k);
+            else next.add(k);
+            setExpanded(next);
+          }}
+          sort={query.sort}
+          onSort={onSort}
+          selected={selected}
+          onSelect={(id) => {
+            const next = new Set(selected);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            setSelected(next);
+          }}
+          onSelectPage={() => {
+            const ids = rows.map(def.rowId);
+            setSelected(ids.every((id) => selected.has(id)) ? new Set() : new Set(ids));
+          }}
+          onOpen={(id) => a.openRecord(id)}
+        />
+      </div>
+    );
+
+  return (
+    <div className="o-list-view">
+      <ControlPanel
+        start={
+          <>
+            {(!def.createStub || showStubs()) && (
+              <button type="button" className="o-btn o-btn--primary" aria-disabled={def.createStub || undefined}>
+                {t('new')}
+              </button>
+            )}
+            <Breadcrumbs crumbs={a.crumbs} />
+          </>
+        }
+        middle={selectionBar || <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
+        end={
+          <>
+            {page && !groupBy && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
+            <ViewSwitcher views={a.action.views} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
+          </>
+        }
+      />
+      {body}
+    </div>
+  );
+}

@@ -1,0 +1,47 @@
+{
+  "new": "Nouveau",
+  "actions": "Actions",
+  "print": "Imprimer",
+  "search": {
+    "placeholder": "Rechercher...",
+    "toggle": "Afficher les options de recherche",
+    "for": "Rechercher {{field}} pour : {{text}}",
+    "remove": "Supprimer",
+    "filters": "Filtres",
+    "groupBy": "Regrouper par",
+    "favorites": "Favoris",
+    "customFilter": "Ajouter un filtre personnalisé",
+    "customGroup": "Ajouter un groupe personnalisé",
+    "saveCurrent": "Enregistrer la recherche actuelle",
+    "favoriteName": "Nom de la recherche",
+    "save": "Enregistrer",
+    "deleteFavorite": "Supprimer le favori {{name}}",
+    "quarter": "T{{n}}",
+    "facetField": "{{field}} : {{text}}",
+    "filterOption": "{{filter}} : {{option}}",
+    "groupSep": " > ",
+    "orSep": " ou ",
+    "removeFacet": "Supprimer {{facet}}"
+  },
+  "pager": {
+    "value": "{{first}}-{{last}} / {{total}}",
+    "one": "{{first}} / {{total}}",
+    "previous": "Précédent",
+    "next": "Suivant"
+  },
+  "list": {
+    "selectAll": "Tout sélectionner sur la page",
+    "selectRow": "Sélectionner la ligne",
+    "selected": "{{count}} sélectionné(s)",
+    "clearSelection": "Désélectionner",
+    "selectAllTotal": "Tout sélectionner {{total}}",
+    "optionalColumns": "Colonnes optionnelles",
+    "addCustomField": "Ajouter un champ personnalisé",
+    "groupRow": "{{label}} ({{count}})",
+    "noGroup": "Aucun",
+    "activity": "Activités",
+    "sortAsc": "Trier par ordre croissant",
+    "sortDesc": "Trier par ordre décroissant"
+  },
+  "switcher": "Changer de vue"
+}

@@ -1,0 +1,56 @@
+// Cell widgets of the list (plan W7): text, date, money, badge, avatar, activity, handle.
+// Numbers and dates go through Intl (fr-MA); amounts are the database's centimes, shown as they are.
+import { Money } from '../../i18n/Money';
+import { LOCALE } from '../../i18n';
+import { Shape } from '../../mosaid/Shape';
+import { useLabel } from '../../shell/context';
+import type { ColumnDef } from './types';
+
+const TZ = 'Africa/Casablanca';
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
+const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ });
+
+/** "2026-11-16" -> 16/11/2026; an ISO timestamp -> 16/11/2026 16:31 (Casablanca time). */
+export function formatDateValue(v: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    const [y, m, d] = v.split('-').map(Number) as [number, number, number];
+    return dateFmt.format(new Date(Date.UTC(y, m - 1, d, 12)));
+  }
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? v : dateTimeFmt.format(d);
+}
+
+export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
+  const label = useLabel();
+  const v = col.value(row);
+  switch (col.widget) {
+    case 'money':
+      return typeof v === 'number' ? <Money centimes={v} /> : null;
+    case 'date':
+      return typeof v === 'string' ? <span className="o-cell__date" dir="ltr">{formatDateValue(v)}</span> : null;
+    case 'badge': {
+      const b = col.badge?.(row);
+      return b ? (
+        <span className="o-badge" data-s={b.s}>
+          <Shape s={b.s} />
+          {label(b.labelKey)}
+        </span>
+      ) : null;
+    }
+    case 'avatar':
+      return typeof v === 'string' ? (
+        <span className="o-cell__avatar">
+          <span className="o-avatar" aria-hidden="true">
+            {v.trim().charAt(0).toUpperCase()}
+          </span>
+          {v}
+        </span>
+      ) : null;
+    case 'activity':
+      return <span className="o-cell__activity" aria-hidden="true" />;
+    case 'handle':
+      return <span className="o-cell__handle" aria-hidden="true" />;
+    case 'text':
+      return v === null ? null : <span>{String(v)}</span>;
+  }
+}

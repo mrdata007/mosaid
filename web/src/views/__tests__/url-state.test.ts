@@ -22,6 +22,12 @@ describe('view state <-> query string', () => {
     expect(parseViewState('')).toEqual(EMPTY_VIEW_STATE);
   });
 
+  it('no f = defaults apply (null); empty f = the person removed every filter ([])', () => {
+    expect(parseViewState('page=2').filters).toBeNull();
+    expect(parseViewState('f=').filters).toEqual([]);
+    expect(serializeViewState({ ...EMPTY_VIEW_STATE, filters: [] })).toBe('f=');
+  });
+
   it('bad values fall back safely', () => {
     expect(parseViewState('page=-3').page).toBe(1);
     expect(parseViewState('page=abc').page).toBe(1);

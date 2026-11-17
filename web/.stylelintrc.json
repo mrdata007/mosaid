@@ -1,12 +1,67 @@
 {
   "rules": {
     "property-disallowed-list": [
-      ["/^(margin|padding|border)-(left|right)(-.*)?$/", "left", "right", "/^border-(top|bottom)-(left|right)-radius$/"],
-      { "message": "Use logical properties (inline-start / inline-end) so dir=rtl works." }
+      [
+        "/^(margin|padding|border)-(left|right)(-.*)?$/",
+        "left",
+        "right",
+        "/^border-(top|bottom)-(left|right)-radius$/"
+      ],
+      {
+        "message": "Use logical properties (inline-start / inline-end) so dir=rtl works."
+      }
     ],
     "declaration-property-value-disallowed-list": [
-      { "/^(float|clear|text-align|caption-side)$/": ["left", "right"] },
-      { "message": "Use start / end (or inline-start / inline-end), not left / right." }
+      {
+        "/^(float|clear|text-align|caption-side)$/": [
+          "left",
+          "right"
+        ]
+      },
+      {
+        "message": "Use start / end (or inline-start / inline-end), not left / right."
+      }
     ]
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/views/**/*.css",
+        "src/shell/**/*.css"
+      ],
+      "rules": {
+        "unit-disallowed-list": [
+          [
+            "px"
+          ],
+          {
+            "message": "No raw px in views/ and shell/: use a --o-* size from odoo-metrics.css."
+          }
+        ],
+        "color-no-hex": [
+          true,
+          {
+            "message": "No colour value in views/ and shell/: use a --o-color-* role from brand-map.css."
+          }
+        ],
+        "color-named": [
+          "never",
+          {
+            "message": "No colour value in views/ and shell/: use a --o-color-* role from brand-map.css."
+          }
+        ],
+        "function-disallowed-list": [
+          [
+            "rgb",
+            "rgba",
+            "hsl",
+            "hsla"
+          ],
+          {
+            "message": "No colour value in views/ and shell/: use a --o-color-* role."
+          }
+        ]
+      }
+    }
+  ]
 }

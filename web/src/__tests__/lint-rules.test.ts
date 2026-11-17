@@ -48,6 +48,17 @@ describe('lint rules', () => {
     expect(await cssLint(fixture('logical-good.css'))).toBe(false);
   });
 
+  it('views/ and shell/ CSS: a raw px or a colour value fails, tokens pass', async () => {
+    const lint = async (code: string, file: string) =>
+      (await stylelint.lint({ code, codeFilename: join(web, file), configFile: join(web, '.stylelintrc.json') })).errored;
+    expect(await lint('.a { padding: 4px; }', 'src/views/list/x.css')).toBe(true);
+    expect(await lint('.a { color: #fff; }', 'src/shell/x.css')).toBe(true);
+    expect(await lint('.a { color: rgb(0 0 0); }', 'src/views/x.css')).toBe(true);
+    expect(await lint('.a { padding: var(--o-list-cell-pad-block); color: var(--o-color-text); }', 'src/views/list/x.css')).toBe(false);
+    // outside views/ and shell/ the size rule does not apply (auth card, tokens)
+    expect(await lint('.a { padding: 4px; }', 'src/auth/x.css')).toBe(false);
+  });
+
   // oxlint's rule cannot check only some attributes without flagging className / id too,
   // so user-facing attributes are checked here: their value must come from t(), never a literal.
   it('no literal text in aria-label / title / placeholder / alt in src/', () => {

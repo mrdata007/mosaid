@@ -207,7 +207,7 @@
   box-shadow: var(--mo-e-2);
 }
 
-@media (max-width: 767px) {
+@media (width < 48em) {
   .o-apps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

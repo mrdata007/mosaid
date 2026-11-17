@@ -28,5 +28,45 @@
     "categoriesProduits": "Catégories de produits",
     "unitesMesure": "Unités de mesure",
     "categoriesUdm": "Catégories d'unités de mesure"
+  },
+  "devis": {
+    "columns": {
+      "number": "Numéro",
+      "createdAt": "Date de création",
+      "quoteDate": "Date du devis",
+      "customer": "Client",
+      "activity": "Activités",
+      "ht": "Montant hors taxes",
+      "vat": "Taxes",
+      "total": "Total",
+      "status": "Statut",
+      "validUntil": "Expiration"
+    },
+    "filters": {
+      "mine": "Mes devis",
+      "draft": "Devis",
+      "sent": "Devis envoyé",
+      "accepted": "Bons de commandes",
+      "refused": "Refusés",
+      "expired": "Expirés"
+    },
+    "groupBy": {
+      "customer": "Client",
+      "status": "Statut"
+    },
+    "search": {
+      "customer": "Client",
+      "number": "Numéro"
+    },
+    "status": {
+      "draft": "Devis",
+      "sent": "Devis envoyé",
+      "accepted": "Bon de commande",
+      "refused": "Refusé",
+      "expired": "Expiré"
+    },
+    "actions": {
+      "createInvoices": "Créer des factures"
+    }
   }
 }

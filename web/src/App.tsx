@@ -4,8 +4,9 @@ import { RouterProvider } from 'react-router';
 import { useState } from 'react';
 import { createAppRouter } from './router';
 import { ShellConfigProvider, type ViewRenderers } from './shell/context';
+import { ListView } from './views/list/ListView';
 
-const VIEWS: ViewRenderers = {};
+const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
 
 export function App() {
   const [router] = useState(createAppRouter);

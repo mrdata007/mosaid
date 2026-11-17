@@ -4,7 +4,8 @@
 
 export interface ViewState {
   view: string | null;
-  filters: string[];
+  /** null = never chosen in this URL: the view applies its default filters. [] = the person removed them all. */
+  filters: string[] | null;
   groupBy: string[];
   search: { field: string; text: string }[];
   sort: { field: string; dir: 'asc' | 'desc' } | null;
@@ -12,7 +13,7 @@ export interface ViewState {
   page: number;
 }
 
-export const EMPTY_VIEW_STATE: ViewState = { view: null, filters: [], groupBy: [], search: [], sort: null, page: 1 };
+export const EMPTY_VIEW_STATE: ViewState = { view: null, filters: null, groupBy: [], search: [], sort: null, page: 1 };
 
 const list = (v: string | null): string[] => (v ? v.split(',').filter((x) => x !== '') : []);
 
@@ -22,7 +23,7 @@ export function parseViewState(query: string | URLSearchParams): ViewState {
   const page = Number(p.get('page'));
   return {
     view: p.get('view') || null,
-    filters: list(p.get('f')),
+    filters: p.has('f') ? list(p.get('f')) : null,
     groupBy: list(p.get('g')),
     search: p
       .getAll('q')
@@ -40,7 +41,7 @@ export function parseViewState(query: string | URLSearchParams): ViewState {
 export function serializeViewState(s: ViewState): string {
   const p = new URLSearchParams();
   if (s.view) p.set('view', s.view);
-  if (s.filters.length) p.set('f', s.filters.join(','));
+  if (s.filters !== null) p.set('f', s.filters.join(','));
   if (s.groupBy.length) p.set('g', s.groupBy.join(','));
   for (const q of s.search) p.append('q', `${q.field}:${q.text}`);
   if (s.sort) p.set('sort', s.sort.dir === 'desc' ? `-${s.sort.field}` : s.sort.field);

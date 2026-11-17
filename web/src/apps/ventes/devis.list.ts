@@ -1,0 +1,66 @@
+// Ventes › Commandes › Devis — list (catalogue V-01). Backed by quotes.list (S1). Columns the database
+// does not have (Vendeur) are left out (gap list in replica-spec later); Activités is a stub until W12.
+import { quotesList } from '@erp/contract';
+import type { LabelKey } from '../registry';
+import type { Status } from '../../mosaid/Shape';
+import { defineList } from '../../views/list/types';
+
+const STATUS: Record<string, { s: Status; labelKey: LabelKey }> = {
+  draft: { s: 'draft', labelKey: 'ventes:devis.status.draft' },
+  sent: { s: 'info', labelKey: 'ventes:devis.status.sent' },
+  accepted: { s: 'ok', labelKey: 'ventes:devis.status.accepted' },
+  refused: { s: 'danger', labelKey: 'ventes:devis.status.refused' },
+  expired: { s: 'warn', labelKey: 'ventes:devis.status.expired' },
+};
+
+export const DEVIS_LIST = defineList({
+  op: quotesList,
+  key: 'ventes.devis.list',
+  rowId: (r) => r.id,
+  groupKeyOf: { customer: (r) => r.customerId, status: (r) => r.status },
+  columns: [
+    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: (r) => (r.number === null ? null : String(r.number)), sort: 'number', strong: true },
+    { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show' },
+    { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide' },
+    { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
+    { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: () => null, optional: 'show', stub: true },
+    { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes' },
+    { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide' },
+    { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', strong: true },
+    {
+      id: 'status',
+      labelKey: 'ventes:devis.columns.status',
+      widget: 'badge',
+      value: (r) => r.status,
+      badge: (r) => STATUS[r.status] ?? { s: 'draft', labelKey: 'ventes:devis.status.draft' },
+      sort: 'status',
+      optional: 'show',
+    },
+    { id: 'validUntil', labelKey: 'ventes:devis.columns.validUntil', widget: 'date', value: (r) => r.validUntil, optional: 'hide' },
+  ],
+  search: {
+    filters: [
+      { id: 'mine', labelKey: 'ventes:devis.filters.mine', group: 1 },
+      { id: 'draft', labelKey: 'ventes:devis.filters.draft', group: 2 },
+      { id: 'sent', labelKey: 'ventes:devis.filters.sent', group: 2 },
+      { id: 'accepted', labelKey: 'ventes:devis.filters.accepted', group: 2 },
+      { id: 'refused', labelKey: 'ventes:devis.filters.refused', group: 2 },
+      { id: 'expired', labelKey: 'ventes:devis.filters.expired', group: 2 },
+    ],
+    groupBys: [
+      { id: 'customer', labelKey: 'ventes:devis.groupBy.customer' },
+      { id: 'status', labelKey: 'ventes:devis.groupBy.status' },
+    ],
+    searchFields: [
+      { id: 'customer', labelKey: 'ventes:devis.search.customer' },
+      { id: 'number', labelKey: 'ventes:devis.search.number' },
+    ],
+    defaultFilters: ['mine'],
+    maxGroupBys: 1,
+  },
+  sortFields: ['date', 'number', 'customer', 'total', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [{ id: 'createInvoices', labelKey: 'ventes:devis.actions.createInvoices', stub: true }],
+  createStub: true,
+});
