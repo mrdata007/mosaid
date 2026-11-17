@@ -24,6 +24,7 @@ interface Fixture {
   receipt: string;
   customer: string;
   deliveryNote: string;
+  register: string;
 }
 
 interface Probe {
@@ -156,6 +157,13 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q, f) => q('SELECT app.post_delivery_note($1)', [f.deliveryNote]),
   },
+  { code: 'cash.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM cash_registers') },
+  {
+    code: 'cash.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.post_cash_movement($1, 'from_bank', 100, '2026-01-02')`, [f.register]),
+  },
 ];
 
 let t: TestDb;
@@ -225,7 +233,9 @@ beforeAll(async () => {
       ]),
     )
   )[0]!.id;
-  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote };
+  // A cash register (cash.view reads it, 0032).
+  const register = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_cash_register('Caisse')::text AS id`)))[0]!.id;
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register };
 });
 
 afterAll(async () => {
