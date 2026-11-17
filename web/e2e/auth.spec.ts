@@ -1,5 +1,5 @@
-// Login journey in the built app, the API answered by fixtures (W4 is not merged into this branch yet).
-// The same journey against the real local API runs with E2E_API=1 once W4 is in (see the last test).
+// Login journey in the built app, the API answered by fixtures.
+// The same journey against the real API: e2e/real-api/ (npm run e2e:api).
 import { expect, test } from '@playwright/test';
 import { mockApi } from './mock-api';
 
@@ -50,6 +50,3 @@ test('enrol link -> choose PIN -> app -> logout -> login', async ({ page }) => {
   await expect(page.getByText('Bonjour Samir Démo')).toBeVisible();
 });
 
-test('real local API (docker compose): enrol -> PIN -> login -> op -> step-up -> logout', async () => {
-  test.skip(!process.env.E2E_API, 'needs W4 merged and the local API running (E2E_API=1)');
-});

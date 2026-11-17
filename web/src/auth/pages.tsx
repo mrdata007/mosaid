@@ -1,5 +1,5 @@
 // The login screens: enrol (from the admin's link), choose PIN, login, no device, expired, locked.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
@@ -97,26 +97,86 @@ export function ChoosePinPage() {
   );
 }
 
+/**
+ * Link from the admin. First asks who this browser already belongs to (Fable ruling, W4 review): if it is
+ * already set up for someone, the person confirms before the code replaces that set-up. The code is
+ * posted at most once (a link works once; StrictMode runs effects twice).
+ */
 export function EnrolPage() {
   const { t } = useTranslation('auth');
   const s = useSession();
+  const [phase, setPhase] = useState<'checking' | 'confirm' | 'sending' | 'check_failed' | 'send_failed'>('checking');
+  const [current, setCurrent] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
+  const checked = useRef(false);
   const sent = useRef(false);
+  const code = s.enrolCode;
 
-  useEffect(() => {
-    if (sent.current) return; // a link code works once: never post it twice (StrictMode runs effects twice)
+  const send = useCallback(() => {
+    if (sent.current || !code) return;
     sent.current = true;
-    const code = s.enrolCode;
-    if (!code) return; // malformed link: shown below without asking the server
+    setPhase('sending');
     s.auth.enrol(code).then(
       (r) => s.go(r.needsPin ? 'choose_pin' : 'login'),
-      (err: unknown) => setError(t(authErrorKey(err instanceof ApiFailure && err.code === 'invalid_input' ? new ApiFailure(401, 'invalid_code') : err))),
+      (err: unknown) => {
+        setPhase('send_failed');
+        setError(t(authErrorKey(err instanceof ApiFailure && err.code === 'invalid_input' ? new ApiFailure(401, 'invalid_code') : err)));
+      },
     );
-  }, [s, t]);
+  }, [code, s, t]);
+
+  const check = useCallback(() => {
+    s.auth.session().then(
+      (who) => {
+        if (who.state === 'no_device') return send();
+        setCurrent(who.displayName);
+        setPhase('confirm');
+      },
+      (err: unknown) => {
+        setPhase('check_failed');
+        setError(t(authErrorKey(err)));
+      },
+    );
+  }, [s, send, t]);
+
+  useEffect(() => {
+    if (checked.current || !code) return; // malformed link: shown below without asking the server
+    checked.current = true;
+    check();
+  }, [code, check]);
+
+  if (!code) {
+    return (
+      <AuthCard title={t('enrol.title')}>
+        <AuthError text={t('error.invalid_code')} />
+      </AuthCard>
+    );
+  }
+
+  if (phase === 'confirm') {
+    return (
+      <AuthCard title={t('enrol.replaceTitle')}>
+        <p className="mo-auth__help">{current ? t('enrol.replaceNamed', { name: current }) : t('enrol.replaceUnnamed')}</p>
+        <div className="mo-dialog__actions">
+          <button className="mo-auth__submit" type="button" onClick={send}>
+            {t('enrol.replace')}
+          </button>
+          <button className="mo-auth__secondary" type="button" onClick={() => void s.refresh()}>
+            {t('enrol.keep')}
+          </button>
+        </div>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard title={t('enrol.title')}>
-      {error || !s.enrolCode ? <AuthError text={error ?? t('error.invalid_code')} /> : <p className="mo-auth__help">{t('enrol.working')}</p>}
+      {phase === 'check_failed' || phase === 'send_failed' ? <AuthError text={error} /> : <p className="mo-auth__help">{t('enrol.working')}</p>}
+      {phase === 'check_failed' && (
+        <button className="mo-auth__submit" type="button" onClick={check}>
+          {t('states.retry', { ns: 'common' })}
+        </button>
+      )}
     </AuthCard>
   );
 }

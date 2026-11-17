@@ -101,16 +101,19 @@ describe('session states', () => {
 describe('enrol (link #c=)', () => {
   it('reads the code, wipes it from the address bar, posts it once, then asks for a PIN', async () => {
     window.history.replaceState(null, '', `/enrol#c=${CODE}`);
-    const { transport } = setup({ 'POST /v1/web/enrol': { status: 200, body: { needsPin: true } } });
+    const { transport } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/enrol': { status: 200, body: { needsPin: true } } });
     expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
     expect(window.location.hash).toBe('');
     expect(window.location.pathname).toBe('/');
-    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/enrol')).toEqual([{ name: 'POST /v1/web/enrol', input: { code: CODE } }]);
+    expect(transport.calls).toEqual([
+      { name: 'GET /v1/web/session', input: undefined },
+      { name: 'POST /v1/web/enrol', input: { code: CODE } },
+    ]);
   });
 
   it('invalid_code -> "link used or expired"', async () => {
     window.history.replaceState(null, '', `/enrol#c=${CODE}`);
-    setup({ 'POST /v1/web/enrol': fail(401, 'invalid_code') });
+    setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/enrol': fail(401, 'invalid_code') });
     expect(await screen.findByRole('alert')).toHaveTextContent('Ce lien a déjà servi ou a expiré');
   });
 
@@ -122,9 +125,33 @@ describe('enrol (link #c=)', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('browser already set up as someone -> asks before replacing; Remplacer posts the code', async () => {
+    window.history.replaceState(null, '', '/enrol#c=' + CODE);
+    const { user, transport } = setup({
+      'GET /v1/web/session': session('signed_out', 'Karim'),
+      'POST /v1/web/enrol': { status: 200, body: { needsPin: true } },
+    });
+    expect(await screen.findByRole('heading', { name: 'Ce navigateur est déjà enregistré' })).toBeInTheDocument();
+    expect(screen.getByText(/Il est enregistré pour Karim/)).toBeInTheDocument();
+    expect(transport.calls.map((c) => c.name)).toEqual(['GET /v1/web/session']);
+    expect(window.location.hash).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Remplacer' }));
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+    expect(transport.calls.map((c) => c.name)).toEqual(['GET /v1/web/session', 'POST /v1/web/enrol']);
+  });
+
+  it('already set up -> Garder tel quel: the code is not used, normal login', async () => {
+    window.history.replaceState(null, '', '/enrol#c=' + CODE);
+    const { user, transport } = setup({ 'GET /v1/web/session': session('signed_out', 'Karim') });
+    await screen.findByRole('heading', { name: 'Ce navigateur est déjà enregistré' });
+    await user.click(screen.getByRole('button', { name: 'Garder tel quel' }));
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+    expect(transport.calls.map((c) => c.name)).not.toContain('POST /v1/web/enrol');
+  });
+
   it('rate_limited and offline have their message', async () => {
     window.history.replaceState(null, '', `/enrol#c=${CODE}`);
-    setup({ 'POST /v1/web/enrol': fail(429, 'rate_limited') });
+    setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/enrol': fail(429, 'rate_limited') });
     expect(await screen.findByRole('alert')).toHaveTextContent("Trop d'essais. Attendez une minute");
   });
 });

@@ -1,24 +1,22 @@
 // The browser login routes (plan W-D3). The device secret and the session token are httpOnly cookies set
 // by the server: nothing here ever sees, keeps or sends one. Bodies carry only the link code or the PIN.
-//
-// The shapes below mirror W4's contract (branch feature/plan-4b-api, contract/src/ops/auth.ts:
-// WebEnrolBody/Answer, WebPinBody, WebLoginBody/Answer, WebSessionAnswer). They live here only until W4
-// is merged into this branch; then import them from @erp/contract and delete these lines.
-import { EnrolCode, OkAnswer, Pin, z } from '@erp/contract';
+// Shapes from the contract (W4: contract/src/ops/auth.ts).
+import {
+  EnrolCode,
+  OkAnswer,
+  StepUpBody,
+  WebEnrolAnswer,
+  WebEnrolBody,
+  WebLoginAnswer,
+  WebLoginBody,
+  WebPinBody,
+  WebSessionAnswer,
+  z,
+} from '@erp/contract';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 
-export const WebEnrolBody = z.strictObject({ code: EnrolCode });
-export const WebEnrolAnswer = z.strictObject({ needsPin: z.boolean() });
-export const WebPinBody = z.strictObject({ pin: Pin });
-export const WebLoginAnswer = z.strictObject({ expiresInSeconds: z.number().int() });
-export const WebSessionState = z.enum(['no_device', 'needs_pin', 'signed_out', 'signed_in']);
-export const WebSessionAnswer = z.strictObject({
-  state: WebSessionState,
-  displayName: z.string().optional(),
-  faceFileId: z.uuid().optional(),
-});
 export type WebSession = z.output<typeof WebSessionAnswer>;
 
 /** Body checked before it leaves the browser (a malformed PIN is never sent). */
@@ -49,14 +47,14 @@ export function authApi(t: Transport): AuthApi {
       await request(() => t.post('/v1/web/pin', b), OkAnswer, false);
     },
     login: async (pin) => {
-      const b = body(WebPinBody, { pin });
+      const b = body(WebLoginBody, { pin });
       await request(() => t.post('/v1/web/login', b), WebLoginAnswer, false);
     },
     logout: async () => {
       await request(() => t.post('/v1/web/logout', {}), OkAnswer, false);
     },
     stepUp: async (pin) => {
-      const b = body(WebPinBody, { pin });
+      const b = body(StepUpBody, { pin });
       await request(() => t.post('/v1/auth/step-up', b), OkAnswer, false);
     },
   };

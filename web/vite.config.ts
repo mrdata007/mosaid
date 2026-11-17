@@ -11,15 +11,14 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
 };
 
+const API_PROXY = { '/v1': { target: 'http://127.0.0.1:8080', changeOrigin: false } };
+
 export default defineConfig({
   base: './',
   plugins: [react()],
-  server: {
-    proxy: {
-      '/v1': { target: 'http://localhost:8080', changeOrigin: false },
-    },
-  },
-  preview: { port: 4173, strictPort: true, headers: SECURITY_HEADERS },
+  server: { proxy: API_PROXY },
+  // preview proxies too: npm run e2e:api runs the real API behind it (plain e2e answers /v1 itself).
+  preview: { port: 4173, strictPort: true, headers: SECURITY_HEADERS, proxy: API_PROXY },
   // assetsInlineLimit 0: fonts and images stay files, so the CSP needs no data: font source.
   build: { outDir: 'dist', sourcemap: false, emptyOutDir: true, assetsInlineLimit: 0 },
 });

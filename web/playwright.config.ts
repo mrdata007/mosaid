@@ -4,6 +4,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: '**/real-api/**', // npm run e2e:api (playwright.real-api.config.ts)
   outputDir: './test-results',
   reporter: [['list']],
   use: { baseURL: 'http://localhost:4173', channel: 'chrome', headless: true },
