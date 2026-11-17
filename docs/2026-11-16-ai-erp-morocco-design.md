@@ -277,7 +277,7 @@ Fable's recommendation to split phase 1 into 1a/1b is applied. Every new feature
 - Monthly budget for AI calls, voice and photo storage per customer company.
 - ~~Checker acceptable?~~ **Yes [Ali]**. Still open: who is the Checker at each pilot?
 - Tenders: which type first — supplies, works (site works don't fit workshop "steps"), or services?
-- May the office see the profit and payroll tiles, or the owner only?
+- ~~May the office see the profit and payroll tiles?~~ **Owner only [Ali, 2026-11-17]** — office may enter wage rates and see sale prices, but not costs, margins, profit or stock value; same for the Checker.
 - Product name.
 
 **Research [Verify]**
