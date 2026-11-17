@@ -1,7 +1,7 @@
 // Real concurrency check for gap-free numbering. PGlite has one connection, so this runs only
 // against a real Postgres 16 (Docker) — it MUST pass once before the pilot.
 //
-// Needs: `npm i -D pg` inside db/ (ask first) and a fresh, throw-away database. Run this file alone:
+// Needs the `pg` driver (dev dependency). createTestDb() makes its own throw-away database:
 //   docker run --rm -d --name erp-pg -e POSTGRES_PASSWORD=dev -p 54329:5432 postgres:16
 //   TEST_DATABASE_URL=postgres://postgres:dev@localhost:54329/postgres npx vitest run test/numbering.concurrent.test.ts
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +20,7 @@ describe.skipIf(!url)('app.next_document_number under 20 parallel callers (real 
   beforeAll(async () => {
     t = await createTestDb();
     A = await seedCompany(t, 'Atelier concurrence');
-    for (let i = 0; i < CALLERS; i++) conns.push(await openPg(url as string));
+    for (let i = 0; i < CALLERS; i++) conns.push(await openPg(t.url as string));
   });
 
   afterAll(async () => {
