@@ -11,12 +11,20 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after the review fixes 0011): 13 files passed, 1 skipped; 155 tests passed, 1 skipped. `tsc` clean.
+Last full run (2026-11-17, after Plan 2b, migrations up to 0017): 19 files passed, 1 skipped; 238 tests passed, 1 skipped. `tsc` clean. **PGlite only** (Postgres 18.6) — the Postgres 16 run is still pending (see the Docker section).
 
 **Skipped on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20). It needs real Postgres 16 (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. It must pass once before the pilot.
 
-**Two lists later plans must keep up to date:**
+**Rules for later plans:**
 
+- **Never write a role name in SQL.** Check access with `app.require_permission('<code>')` in functions and `(SELECT app.has_permission('<code>'))` in policies and views (always inside a sub-select, AND-ed to the company term). Need a new kind of access? Add a permission: a row in a migration **and** an entry in `PERMISSIONS` (`src/permissions.ts`), plus a probe in `MATRIX`. `test/permissions.test.ts` keeps the TS list and the table equal. A new code is held by owners only until the CEO ticks it for another role.
+- Managing roles and people is **not** a permission: it stays hard-wired to `app.is_owner()`.
+- New sensitive columns go in `SENSITIVE_COLUMNS`, new cost tables in `COST_TABLES`, new audited tables in `AUDITED_TABLES` (below).
+
+**Lists later plans must keep up to date:**
+
+- `PERMISSIONS` in `src/permissions.ts` + `MATRIX` in `test/permission-matrix.test.ts` — every permission code, its `requires`, whether it is shop-safe; one allow / deny probe per code.
+- `SENSITIVE_COLUMNS` in `test/permission-meta.test.ts` — every new cost, wage or price column that `app_user` must not read directly (only through a `security_barrier` view or a `SECURITY DEFINER` function that checks a permission).
 - `COST_TABLES` in `test/cost-tables-meta.test.ts` — every cost document (supplier invoice, expense, payslip line, ...) with `project_id` and a foreign key to `projects`.
 - `AUDITED_TABLES` in `test/audit.test.ts` — every financial, payroll and tender table, with the `audit_row` trigger attached. A table with a `*_centimes` column that is neither audited nor in `NOT_AUDITED` (with a reason) fails the test.
 
@@ -38,6 +46,13 @@ Last full run (2026-11-17, after the review fixes 0011): 13 files passed, 1 skip
 PGlite has one connection, so true concurrency (Task 3 numbering race) cannot be tested on it.
 
 ## Fallback / concurrency run: Docker `postgres:16`
+
+**Still pending** (Docker Desktop not installed yet). Migrations `0012`–`0017` have only run on PGlite (Postgres 18.6). Before the pilot the Postgres 16 run must cover:
+
+1. The **full suite** (`npx vitest run` with `TEST_DATABASE_URL`), all migrations `0001`–`0017` from an empty database.
+2. The **numbering race**: `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20), skipped on PGlite.
+3. The **cost-basis race**: `app.set_company_cost_basis` against the company's first `app.post_stock_movement` on two connections. One must wait, then either `basis_locked` or the movement uses the new basis. No test exists yet (PGlite has one connection).
+4. The **0013 rewrite**: the in-place guard rewrite through `pg_get_functiondef`, `ALTER POLICY` and the `security_barrier` views must apply cleanly and behave the same on PG 16. Fallback if not: restate the functions by hand from their newest definitions.
 
 Needs Docker Desktop (Ali installs it) and the `pg` driver (`npm i -D pg` inside `db/`, ask first).
 
@@ -63,18 +78,58 @@ With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. 
 | `0009_projects` | Plan Task 8 (plan said 0008): projects, budget frozen on acceptance, actuals (materials, labour, gross margin), project FK on `production_runs` / `stock_movements` |
 | `0010_audit` | Plan Task 9 (plan said 0009): `audit_log` + `app.audit_row()` trigger on the core records, append-only, owner-only reading |
 | `0011_review_fixes` | After Sonnet QA + Fable review: late / long step events wait for a decision, owner-only run reassignment, safe usage drafts, foreign ids in stock -> `invalid_movement`, AI log caps |
+| `0012_permissions` | Plan 2b Task 1: permission catalogue (`permissions`), per-company `company_roles` + `role_permissions`, 8 template roles, `app.has_permission` / `is_owner` / `my_permissions` / `require_permission` (additive) |
+| `0013_permission_checks` | Plan 2b Task 2: every policy, view and function check switched from fixed roles to permissions (guard lines rewritten in place); drops `require_role`, `current_role`, `memberships.role` |
+| `0014_role_management` | Plan 2b Task 3: owner-only role functions (`create_role`, `rename_role`, `set_role_permissions`, `set_role_active`, `set_member_role`, `list_roles`), guard triggers (owner role locked, inactive role, shop phone draft-only), audit on roles; fixes the 0013 delete trigger |
+| `0015_wage_write` | Plan 2b Task 4: wage rate written only through `app.set_employee_hourly_cost` (`wages.edit`), audited |
+| `0016_vat` | Plan 2b Task 5: amounts TTC with the VAT part stored (`stock_movements.vat_centimes`, `projects.sale_vat_centimes`, `project_budgets.planned_sale_vat_centimes`), company `cost_basis` `ttc` / `ht`, margin on the sale price without its VAT |
+| `0017_permission_fixes` | Review fixes: `production.confirm` requires `stock.post` (confirming usage posts stock; existing roles closed under `requires`); `set_company_cost_basis(NULL)` -> `invalid_event` |
+
+**`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
-**Cost visibility (owner only):** `item_costs`, view `item_cmup`, view `stock_movement_values`, `app.item_last_purchase_price`, `app.company_overhead_bp`. Office / checker / warehouse see movement quantities (`stock_movements` without `value_centimes`); every member sees `stock_levels`.
+## Access: roles and permissions (0012–0014, 0017)
 
-**Money rule** [Call, Ali / accountant to confirm]: every cost and value column (`*_centimes` on movements, item costs, budgets, labour, sale prices) is stored **excluding recoverable TVA (HT)**. Companies that cannot recover TVA: [Verify] with the accountant before the pilot (they may need TTC costs).
+Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company has its own roles; each role holds a set of permission codes. The CEO (owner) creates, copies, renames and ticks roles and assigns people.
+
+- **Owner has everything.** The owner role (`is_owner`) holds every code and has no `role_permissions` rows, so it can never be incomplete. It cannot be deleted, deactivated, made draft-only or lose `is_owner` (`owner_role_locked`). The last active owner cannot be removed (`last_owner`).
+- **Only owners manage roles and people** (hard-wired to `app.is_owner()`, not a permission, so nobody can tick rights for himself).
+- **Shop phones are draft-only.** A `users.is_shop_account` member must be on a `draft_only` role, and a draft-only role holds only shop-safe codes (`production.draft`, `stock.view_movements`) (`draft_only_role`).
+- **`requires`:** ticking a code adds what it needs, transitively. E.g. `costs.view` adds wages, purchase and sale prices; `production.confirm` adds `stock.post` (0017: confirming usage posts stock).
+- Default deny: unknown code, inactive role, no role, no membership -> no access. A change applies on the user's next request.
+- Templates created with each company: `owner`, `admin` (office + purchase prices; **not** stock value or profit), `office`, `checker`, `worker` and `warehouse` (draft-only), `rep`, `driver`. Exact lists in `TEMPLATE_ROLES` (`src/permissions.ts`). Templates are a starting copy; after that they are per-company data.
+- Cost data (`item_costs`, `item_cmup`, `stock_movement_values`, `app.item_last_purchase_price`, `app.company_overhead_bp`, estimates, budgets, actuals, audit log) is behind `costs.view`, `stock_value.view`, `purchase_prices.view`, `wages.view` or `audit.view`. Every member still sees `stock_levels` and movement quantities need `stock.view_movements`. **Where a section below says "owner only", read: the permission named there, which the owner holds by default** (those sections describe Plan 2, before 0013).
+
+**Money rule (0016)** [Ali 2026-11-17: amounts include VAT]:
+
+- Amounts are typed **TTC** (VAT inside). The **VAT part is stored beside them as an amount** (`vat_centimes`, never a rate). HT is always derived: total − VAT.
+- Each company has a **cost basis**, `ttc` (default) or `ht`, which decides the figure that feeds movement values, CMUP, stock value, last purchase price, estimates, budgets and actual cost. Set with `app.set_company_cost_basis` (`costs.edit`), **locked at the company's first stock movement** (`basis_locked`; switching later needs revaluation movements, Plan 3).
+- **Gross margin = (sale price − sale VAT) − cost.** VAT charged to the customer is never profit.
+- **Watch out:** under `ttc`, a company that recovers VAT on purchases sees a margin that is **too low** (its costs carry VAT it gets back). The accountant decides the basis **before the first stock entry**.
 
 **Rounding:** view `item_cmup` returns the CMUP as an **unrounded** `numeric` (centimes per base unit). Anything that shows or stores it rounds **half-up to whole centimes** at that point; posted movement values are already rounded by `app.post_stock_movement`.
 
 **Trust model:** the API connects as a login role and, per request, runs only **fixed, parameterised queries** as `app_user` (`SET LOCAL ROLE app_user` + `set_config(..., true)`, see `src/testing.ts`). It never runs raw SQL sent by a client. The database **trusts** `app.user_id`, `app.company_id` and `app.device_id` as set by the API (it checks membership and role, not who set them). Device revocation and invites belong to the login plan.
 
 **Extra error codes** beyond the plan list: `last_owner`, `invalid_movement`, `not_found` (row missing or in another company), `invalid_event` (bad draft input, e.g. a device sending `auto_pause`), `invalid_quantity` (estimate asked for a quantity of 0 or less).
+
+**Error codes added or widened in 0012–0017:**
+
+| Code | When |
+|---|---|
+| `not_member` | no valid company context (no active membership) |
+| `unknown_permission` | a function or the CEO names a code that is not in the catalogue |
+| `forbidden_role` | (kept from Plan 2) the role lacks the permission, or a non-owner manages roles |
+| `role_inactive` | putting a member on an inactive role |
+| `owner_role_locked` | deleting, deactivating, making draft-only or ticking codes on the owner role; making a second owner role |
+| `draft_only_role` | a shop account on a non-draft role, a non-shop-safe code on a draft-only role, or leaving draft-only while a shop account uses the role |
+| `role_name_taken` | creating or renaming a role to a name already used in the company (case-insensitive) |
+| `role_in_use` | deactivating a role that still has active members |
+| `basis_locked` | changing the cost basis after the company's first stock movement |
+| `invalid_event` | also: `set_role_active` with NULL, `set_company_cost_basis(NULL)` (0017) |
+| `invalid_amount` | also: wage rate (0015), sale VAT below 0 or above the sale price (0016) |
+| `invalid_movement` | also: receipt / opening VAT below 0 or above its total, or VAT on any other movement type (0016) |
 
 ## Production memory (0007) — choices worth knowing
 
@@ -119,7 +174,7 @@ Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NN
 - Not audited, on purpose: `step_events` (already append-only), `item_costs` (derived; each change is an audited stock movement). `users` is global (no `company_id`) and is not audited yet — sign-in / user changes come with the login plan.
 - **Append-only for everyone:** `app_user` has SELECT only; a trigger raises `immutable_row` on UPDATE / DELETE / TRUNCATE even for `app_owner`.
 - **Owner only** reads it [Ali 2026-11-17] — the plan said owner / office / checker.
-- Old and new rows carry cost columns (e.g. `hourly_cost_centimes`, `value_centimes`); fine because only the owner can read the log.
+- Old and new rows carry cost columns (e.g. `hourly_cost_centimes`, `value_centimes`); fine because reading the log needs `audit.view`, which requires `costs.view` and `stock_value.view` (since 0012/0013).
 
 ## Stock: foreign ids (0011)
 
