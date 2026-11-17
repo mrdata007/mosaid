@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -106,19 +107,27 @@ describe('createTestDb session context', () => {
 
   it('asUser rolls back when fn throws', async () => {
     const t = await createTestDb();
+    // Unique name, dropped in finally: on a shared TEST_DATABASE_URL nothing is left behind
+    // (a leftover table without RLS would also trip rls-meta on the next run).
+    const table = `public.tmp_rb_${randomUUID().replace(/-/g, '')}`;
     try {
-      await t.asAdmin((q) => q('CREATE TABLE public.tmp_rb (id int)'));
-      await t.asAdmin((q) => q('GRANT INSERT ON public.tmp_rb TO app_user'));
+      await t.asAdmin((q) => q(`CREATE TABLE ${table} (id int)`));
+      await t.asAdmin((q) => q(`GRANT INSERT ON ${table} TO app_user`));
       await expect(
         t.asUser({ userId: '11111111-1111-4111-8111-111111111111', companyId: '22222222-2222-4222-8222-222222222222' }, async (q) => {
-          await q('INSERT INTO public.tmp_rb VALUES (1)');
+          await q(`INSERT INTO ${table} VALUES (1)`);
           throw new Error('stop');
         }),
       ).rejects.toThrow('stop');
-      const rows = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.tmp_rb'));
+      const rows = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`));
       expect(rows[0]?.n).toBe(0);
     } finally {
+      await t.asAdmin((q) => q(`DROP TABLE IF EXISTS ${table}`));
+      const left = await t.asAdmin((q) =>
+        q<{ n: number }>(`SELECT count(*)::int AS n FROM pg_class WHERE relname LIKE 'tmp_rb%' AND relkind = 'r'`),
+      );
       await t.db.close();
+      expect(left[0]?.n).toBe(0);
     }
   });
 
