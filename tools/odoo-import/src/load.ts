@@ -68,6 +68,14 @@ async function recordRef(q: Q, entity: string, ref: string, target: string, data
 
 const PARTNER_ENTITY = { customers: 'customer', suppliers: 'supplier' } as const;
 
+/** Rows merged into this partner (same ICE / nameless copy): their Odoo refs and names point at it too. */
+async function recordAliases(q: Q, refEntity: string, p: PartnerRecord, target: string): Promise<void> {
+  for (const a of p.aliases) {
+    if ((await findRef(q, refEntity, a.ref)) !== null) continue;
+    await recordRef(q, refEntity, a.ref, target, { odoo_ref: a.ref, odoo_name: a.name, merged_into: p.ref });
+  }
+}
+
 async function loadPartners(q: Q, entity: 'customers' | 'suppliers', records: readonly PartnerRecord[]): Promise<EntityLoad> {
   await requireOwner(q, entity);
   const refEntity = PARTNER_ENTITY[entity];
@@ -79,8 +87,10 @@ async function loadPartners(q: Q, entity: 'customers' | 'suppliers', records: re
     byName.set(foldName(r.name), [...(byName.get(foldName(r.name)) ?? []), r.id]);
   }
   for (const p of records) {
-    if ((await findRef(q, refEntity, p.ref)) !== null) {
+    const knownId = await findRef(q, refEntity, p.ref);
+    if (knownId !== null) {
       res.alreadyImported++;
+      await recordAliases(q, refEntity, p, knownId);
       continue;
     }
     // Already in our ERP (typed by hand, or imported from an older export without IDs)?
@@ -106,6 +116,7 @@ async function loadPartners(q: Q, entity: 'customers' | 'suppliers', records: re
     const data = { odoo_ref: p.ref, odoo_name: p.name, ...p.extra };
     if (existing !== null) {
       await recordRef(q, refEntity, p.ref, existing, { ...data, linked_existing: true });
+      await recordAliases(q, refEntity, p, existing);
       res.linked++;
       continue;
     }
@@ -120,6 +131,7 @@ async function loadPartners(q: Q, entity: 'customers' | 'suppliers', records: re
     const created = await one<{ id: string }>(q, `SELECT ${fn}($1, $2, $3::jsonb)::text AS id`, [p.name, PHOTO_PLACEHOLDER, JSON.stringify(legal)]);
     if (!created) throw new LoadError(`create failed for row ${p.row}`, entity);
     await recordRef(q, refEntity, p.ref, created.id, data);
+    await recordAliases(q, refEntity, p, created.id);
     res.created++;
   }
   return res;

@@ -137,17 +137,17 @@ describe('load as the owner (CLI, one transaction per file)', () => {
     expect(r.code, r.out).toBe(0);
     expect(r.connected).toBe(true);
     expect(r.out).toContain('Customers: created 6 | linked to existing 0 | already imported 0');
-    expect(r.out).toContain('Open customer invoices: created 4');
-    expect(r.out).toContain('amount due loaded now 165 635,06 MAD (file 165 635,06 MAD) OK');
+    expect(r.out).toContain('Open customer invoices: created 5');
+    expect(r.out).toContain('amount due loaded now 165 735,06 MAD (file 165 735,06 MAD) OK');
     expect(await counts(A)).toEqual({
       customers: 6,
       suppliers: 4,
       items: 4,
       units: 3,
-      customerOpenings: 4,
+      customerOpenings: 5,
       supplierOpenings: 3,
       numberedInvoices: 0,
-      refs: 6 + 4 + 4 + 4 + 3,
+      refs: 6 + 1 + 4 + 4 + 5 + 3, // + 1: Delta Doublon (same ICE as Alpha) points at Alpha
       customerOpenSum: EXPECTED.customerResidual,
       supplierOpenSum: EXPECTED.supplierResidual,
     });
@@ -192,6 +192,7 @@ describe('load as the owner (CLI, one transaction per file)', () => {
       { opening_ref: 'INV/2025/00101', invoice_date: '2025-01-15', due_date: '2025-02-14', ttc: '1200000', customer: 'Société Fictive Alpha SARL' },
       { opening_ref: 'INV/2025/00102', invoice_date: '2025-02-03', due_date: '2025-03-05', ttc: '240050', customer: 'Beta Exemple SA' },
       { opening_ref: 'INV/2025/00103', invoice_date: '2025-03-10', due_date: null, ttc: '15000000', customer: 'Province Fictive de Test' },
+      { opening_ref: 'INV/2025/00107', invoice_date: '2025-04-01', due_date: '2025-04-01', ttc: '10000', customer: 'Mohamed Fictif' },
       { opening_ref: 'INV/2025/00109', invoice_date: '2025-04-14', due_date: '2025-05-14', ttc: '123456', customer: "Commune Fictive d'Exemple" },
     ]);
     const bills = await t.asAdmin((q) =>
@@ -244,7 +245,7 @@ describe('re-run: idempotent', () => {
     expect(r.out).toContain('Customers: created 0 | linked to existing 0 | already imported 6');
     expect(r.out).toContain('Suppliers: created 0 | linked to existing 0 | already imported 4');
     expect(r.out).toContain('Products: created 0 | linked to existing 0 | already imported 4');
-    expect(r.out).toContain('Open customer invoices: created 0 | linked to existing 0 | already imported 4');
+    expect(r.out).toContain('Open customer invoices: created 0 | linked to existing 0 | already imported 5');
     expect(r.out).toContain('Open supplier bills: created 0 | linked to existing 0 | already imported 3');
     expect(await counts(A)).toEqual(before);
   });
@@ -258,7 +259,7 @@ describe('re-run: idempotent', () => {
       ['customers', 0, 0, 6],
       ['suppliers', 0, 0, 4],
       ['products', 0, 0, 4],
-      ['customer_invoices', 0, 0, 4],
+      ['customer_invoices', 0, 0, 5],
       ['supplier_bills', 0, 0, 3],
     ]);
     expect(await counts(A)).toEqual(before);
@@ -302,7 +303,7 @@ describe('all-or-nothing per file, linking, cross-company isolation', () => {
     expect(b.customerOpenings).toBe(1); // only the hand-made one: INV/2025/00101, 00102 rolled back
     expect(b.customerOpenSum).toBe(100);
     expect(b.supplierOpenings).toBe(0);
-    expect(b.refs).toBe(6 + 4 + 4);
+    expect(b.refs).toBe(6 + 1 + 4 + 4); // + 1: Delta Doublon's ref points at Alpha
     expect(await counts(A)).toEqual(aBefore);
   });
 

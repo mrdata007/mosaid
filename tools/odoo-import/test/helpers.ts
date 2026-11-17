@@ -22,8 +22,8 @@ export const CSV_FILES: Required<Files> = {
 
 /** Expected amounts due loaded from the fixtures, in centimes (worked out by hand). */
 export const EXPECTED = {
-  // 12 000,00 + 2 400,50 + 150 000,00 + 1 234,56
-  customerResidual: 1_200_000 + 240_050 + 15_000_000 + 123_456,
+  // 12 000,00 + 2 400,50 + 150 000,00 + 100,00 (due date before invoice date: due on the invoice date) + 1 234,56
+  customerResidual: 1_200_000 + 240_050 + 15_000_000 + 10_000 + 123_456,
   // 8 400,00 + 530,40 + 999,99
   supplierResidual: 840_000 + 53_040 + 99_999,
 };

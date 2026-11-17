@@ -71,8 +71,11 @@ listed as unused.
 | — (import data) | Courriel / E-mail, Pays, Mobile | `email`, `country_id` | no column of ours yet; kept in `import_refs.data` |
 | photo_path | — | — | placeholder `placeholder:odoo-import` (required by our table) |
 
-Rejected: no name, same Odoo ID twice (`duplicate`), same ICE twice (`duplicate_ice`). Warning: same
-name twice (`same_name`), ICE not 15 digits (`ice_format`), ICE from a number cell with its leading
+Rejected: no name, same Odoo ID twice (`duplicate`). Merged into the first row, warning [Verify] (Ali
+2026-11-17): same ICE as an earlier row (`merged_same_ice`, same legal company under another name), or
+same name as an earlier row with no ICE of its own (`merged_same_name`, a copy). Each merged row's Odoo
+ref and name get their own `import_refs` row pointing at the kept partner, so invoices written to the
+merged name find it. Warning: same name twice with two different ICEs (`same_name`: two companies), ICE not 15 digits (`ice_format`), ICE from a number cell with its leading
 zeros restored (`ice_padded`). At load: same ICE, else exactly one partner of ours with the same
 name → **linked** (nothing changed, not duplicated); several with that name → refused
 `ambiguous_in_db`. Each new partner opens its Checker text check (as any new partner).
@@ -102,7 +105,7 @@ stay ours; openings are outside our numbering, invoice mentions and TVA summarie
 |---|---|---|---|
 | opening_ref + import ref (**required**) | Numéro | `name` | blank or `/` → rejected; same number twice → rejected `duplicate` |
 | date (**required**) | Date de facturation | `invoice_date` | YYYY-MM-DD, DD/MM/YYYY or date cell; after today → rejected `future_date` |
-| due date | Date d'échéance | `invoice_date_due` | before the date → rejected `due_before_date` |
+| due date | Date d'échéance | `invoice_date_due` | before the date → warning `due_before_date` [Verify], due date set to the invoice date |
 | partner (**required**) | Partenaire / Client / Fournisseur | `partner_id` (+ `partner_id/id`) | by Odoo ID first, else name, else the company part of "Société, Contact"; not found → rejected `partner_not_found`, several → `partner_ambiguous` |
 | amount (**required**) | Montant dû | `amount_residual` (or `amount_residual_signed`) | centimes; 0 → skipped `paid`; signed amounts: bills are negative in Odoo and are turned positive |
 | — (check / import data) | Total | `amount_total` (or `amount_total_signed`) | due more than total → rejected |

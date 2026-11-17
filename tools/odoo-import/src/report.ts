@@ -21,6 +21,8 @@ export interface EntitySummary {
   skipped: number;
   warnings: number;
   duplicates: number;
+  /** Rows merged into another partner (same ICE, or a nameless copy with the same name). */
+  merged: number;
   iceWarnings: number;
   partnerNotFound: number;
   /** Open items only. */
@@ -44,6 +46,7 @@ export function summarize(plan: Plan): EntitySummary[] {
       skipped: by('skipped').length,
       warnings: by('warning').filter((i) => i.row > 0).length,
       duplicates: v.issues.filter((i) => i.code.startsWith('duplicate')).length,
+      merged: v.issues.filter((i) => i.code.startsWith('merged_')).length,
       iceWarnings: v.issues.filter((i) => i.code.startsWith('ice_')).length,
       partnerNotFound: v.issues.filter((i) => i.code === 'partner_not_found' || i.code === 'partner_ambiguous').length,
     };
@@ -68,6 +71,7 @@ export function formatPlan(plan: Plan, load = false): string {
     lines.push(`${LABEL[s.entity]}  (${s.file})`);
     lines.push(
       `  rows ${s.rows} | to load ${s.toLoad} | rejected ${s.rejected} | skipped ${s.skipped} | warnings ${s.warnings} | duplicates ${s.duplicates}` +
+        (s.merged > 0 ? ` | merged ${s.merged}` : '') +
         (s.entity === 'customers' || s.entity === 'suppliers' ? ` | ICE warnings [Verify] ${s.iceWarnings}` : '') +
         (s.residualToLoadCentimes !== undefined ? ` | partner not found ${s.partnerNotFound}` : ''),
     );

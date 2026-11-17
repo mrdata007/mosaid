@@ -2,7 +2,11 @@
 // (no connection is even opened).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { runCli } from '../src/cli.js';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { buildPlan, planIssues, type Plan } from '../src/plan.js';
+import { matchInFile, partnerIndex, type OpenItemRecord } from '../src/validate.js';
 import { summarize, type EntitySummary } from '../src/report.js';
 import { CSV_FILES, EXPECTED, makeXlsxFixtures, TODAY } from './helpers.js';
 
@@ -19,10 +23,12 @@ beforeAll(async () => {
 });
 
 describe('dry run, CSV exports (French labels and import-compatible names)', () => {
-  it('customers: 6 to load; no name and duplicate ICE rejected; bad ICE warned [Verify]', () => {
+  it('customers: 6 to load; no name rejected; same ICE merged into the first row; bad ICE warned [Verify]', () => {
     const s = byEntity(csvPlan).customers!;
-    expect([s.rows, s.toLoad, s.rejected, s.skipped, s.duplicates, s.iceWarnings]).toEqual([8, 6, 2, 0, 1, 1]);
-    expect(codes(csvPlan, 'customers', 'rejected')).toEqual(['no_name', 'duplicate_ice']);
+    expect([s.rows, s.toLoad, s.rejected, s.skipped, s.duplicates, s.merged, s.iceWarnings]).toEqual([8, 6, 1, 0, 0, 1, 1]);
+    expect(codes(csvPlan, 'customers', 'rejected')).toEqual(['no_name']);
+    expect(codes(csvPlan, 'customers', 'warning')).toContain('merged_same_ice');
+    expect(csvPlan.customers!.records[0]!.aliases).toEqual([{ row: 7, ref: 'odoo:__export__.res_partner_106_f1a6', name: 'Delta Doublon SARL' }]);
     const alpha = csvPlan.customers!.records[0]!;
     expect(alpha).toMatchObject({
       ref: 'odoo:__export__.res_partner_101_f1a1',
@@ -61,21 +67,22 @@ describe('dry run, CSV exports (French labels and import-compatible names)', () 
     ]);
   });
 
-  it('open customer invoices: 4 to load, totals add up, every refusal has its reason', () => {
+  it('open customer invoices: 5 to load, totals add up, every refusal has its reason', () => {
     const s = byEntity(csvPlan).customer_invoices!;
-    expect([s.rows, s.toLoad, s.rejected, s.skipped, s.partnerNotFound]).toEqual([11, 4, 5, 2, 1]);
+    expect([s.rows, s.toLoad, s.rejected, s.skipped, s.partnerNotFound]).toEqual([11, 5, 4, 2, 1]);
     expect(s.residualToLoadCentimes).toBe(EXPECTED.customerResidual);
-    expect(s.residualToLoadCentimes).toBe(16_563_506);
-    // credit note 500 + unknown partner 800 + duplicate 12 000 + due before date 100 + future 100
-    expect(s.residualRejectedCentimes).toBe(50_000 + 80_000 + 1_200_000 + 10_000 + 10_000);
-    expect(codes(csvPlan, 'customer_invoices', 'rejected').sort()).toEqual(
-      ['credit_note', 'due_before_date', 'duplicate', 'future_date', 'partner_not_found'].sort(),
-    );
+    expect(s.residualToLoadCentimes).toBe(16_573_506);
+    // credit note 500 + unknown partner 800 + duplicate 12 000 + future 100
+    expect(s.residualRejectedCentimes).toBe(50_000 + 80_000 + 1_200_000 + 10_000);
+    expect(codes(csvPlan, 'customer_invoices', 'rejected').sort()).toEqual(['credit_note', 'duplicate', 'future_date', 'partner_not_found'].sort());
+    // Due date before the invoice date (an Odoo typo): loaded, due on the invoice date, flagged [Verify].
+    expect(codes(csvPlan, 'customer_invoices', 'warning')).toEqual(['due_before_date']);
     expect(codes(csvPlan, 'customer_invoices', 'skipped').sort()).toEqual(['not_posted', 'paid']);
     expect(csvPlan.customer_invoices!.records.map((r) => [r.number, r.date, r.dueDate, r.residualCentimes])).toEqual([
       ['INV/2025/00101', '2025-01-15', '2025-02-14', 1_200_000],
       ['INV/2025/00102', '2025-02-03', '2025-03-05', 240_050],
       ['INV/2025/00103', '2025-03-10', null, 15_000_000],
+      ['INV/2025/00107', '2025-04-01', '2025-04-01', 10_000],
       ['INV/2025/00109', '2025-04-14', '2025-05-14', 123_456],
     ]);
   });
@@ -94,8 +101,8 @@ describe('dry run, CSV exports (French labels and import-compatible names)', () 
 
   it('without the partner file the partner check is skipped (warned), not failed', async () => {
     const p = await buildPlan({ customer_invoices: CSV_FILES.customer_invoices }, TODAY);
-    expect(byEntity(p).customer_invoices!.toLoad).toBe(5); // Client Inconnu now passes the file check
-    expect(codes(p, 'customer_invoices', 'warning')).toEqual(['partner_check_skipped']);
+    expect(byEntity(p).customer_invoices!.toLoad).toBe(6); // Client Inconnu now passes the file check
+    expect(codes(p, 'customer_invoices', 'warning').sort()).toEqual(['due_before_date', 'partner_check_skipped']);
   });
 });
 
@@ -129,7 +136,7 @@ describe('CLI dry run', () => {
     expect(connected).toBe(false);
     const text = out.join('\n');
     expect(text).toContain('DRY RUN (nothing written)');
-    expect(text).toContain('amount due to load: 165 635,06 MAD');
+    expect(text).toContain('amount due to load: 165 735,06 MAD');
     expect(text).toContain('[partner_not_found] INV/2025/00105');
     expect(text).toContain('[ice_format]');
     expect(text).toContain('Nothing was written');
@@ -160,5 +167,50 @@ describe('CLI dry run', () => {
     expect(await run(['--customers', CSV_FILES.customers, '--load', '--database-url', 'postgres://x', '--company', 'nope', '--as-owner', 'nope'])).toBe(2);
     expect(await run(['--colour', 'red'])).toBe(2);
     expect(await run([])).toBe(2);
+  });
+});
+
+describe('merged partners (same ICE, nameless copies) catch their invoices', () => {
+  it('an invoice written to the merged name finds the kept partner', () => {
+    const idx = partnerIndex(csvPlan.customers!.records);
+    const item = { partnerName: 'Delta Doublon SARL', partnerRef: null } as unknown as OpenItemRecord;
+    const m = matchInFile(item, idx);
+    expect(m).toMatchObject({ status: 'found', value: { name: 'Société Fictive Alpha SARL' } });
+  });
+
+  it('same name: a copy without ICE is merged (no ambiguity); two different ICEs stay two partners', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odoo-merge-'));
+    const customers = join(dir, 'clients.csv');
+    writeFileSync(
+      customers,
+      [
+        '"ID","Nom","Est une société","N° TVA"',
+        '"x.p1","MEDLEAU","Vrai","999999999000011"',
+        '"x.p2","MEDLEAU","Faux",""',
+        '"x.p3","WILAYA TEST","Vrai",""',
+        '"x.p4","WILAYA TEST","Faux",""',
+        '"x.p5","TWIN SARL","Vrai","999999999000012"',
+        '"x.p6","TWIN SARL","Vrai","999999999000013"',
+      ].join('\n'),
+    );
+    const invoices = join(dir, 'factures.csv');
+    writeFileSync(
+      invoices,
+      [
+        `"Numéro","Date de facturation","Date d'échéance","Partenaire","Total","Montant dû","Statut","Type","Devise"`,
+        '"F-1","2025-01-10","2025-02-10","MEDLEAU","100.00","100.00","Comptabilisé","Facture client","MAD"',
+        '"F-2","2025-01-10","2025-02-10","WILAYA TEST","200.00","200.00","Comptabilisé","Facture client","MAD"',
+        '"F-3","2025-01-10","2025-02-10","TWIN SARL","300.00","300.00","Comptabilisé","Facture client","MAD"',
+      ].join('\n'),
+    );
+    const p = await buildPlan({ customers, customer_invoices: invoices }, TODAY);
+    expect(p.customers!.records.map((r) => [r.name, r.ice, r.aliases.length])).toEqual([
+      ['MEDLEAU', '999999999000011', 1],
+      ['WILAYA TEST', null, 1],
+      ['TWIN SARL', '999999999000012', 0],
+      ['TWIN SARL', '999999999000013', 0],
+    ]);
+    expect(p.customer_invoices!.records.map((r) => r.number)).toEqual(['F-1', 'F-2']);
+    expect(codes(p, 'customer_invoices', 'rejected')).toEqual(['partner_ambiguous']);
   });
 });

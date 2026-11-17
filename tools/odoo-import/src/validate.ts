@@ -29,6 +29,12 @@ export interface PartnerRecord {
   isCompany: boolean;
   /** Values we have no column for, kept in import_refs.data. */
   extra: Record<string, string | number | boolean | null>;
+  /**
+   * Other rows of the file merged into this partner (same ICE = same legal company; same name with
+   * no ICE of its own = a copy). Each gets its own import_ref pointing at this partner, so invoices
+   * written to any of these names find it.
+   */
+  aliases: { row: number; ref: string; name: string }[];
 }
 
 export interface ProductRecord {
@@ -111,8 +117,8 @@ export function validatePartners(table: Table, entity: 'customers' | 'suppliers'
     return { entity, file: table.file, rows: table.rows.length, records: [], issues: [], missingColumns: cols.missing, unusedColumns: cols.unused };
   }
   const byRef = new Map<string, number>();
-  const byIce = new Map<string, number>();
-  const byName = new Map<string, number>();
+  const byIce = new Map<string, PartnerRecord>();
+  const byName = new Map<string, PartnerRecord>();
 
   table.rows.forEach((r, i) => {
     const row = table.rowNumbers[i] ?? i + 2;
@@ -184,22 +190,33 @@ export function validatePartners(table: Table, entity: 'customers' | 'suppliers'
       c.add(row, 'rejected', 'duplicate', `same record as row ${dupRef} (${ref})`);
       return;
     }
+    const fname = foldName(name);
+    // Same ICE = the same legal company under another name: merged, its invoices go to the first row.
     if (ice !== null) {
       const dupIce = byIce.get(ice);
       if (dupIce !== undefined) {
-        c.add(row, 'rejected', 'duplicate_ice', `ICE ${ice} already on row ${dupIce}`);
+        byRef.set(ref, row);
+        dupIce.aliases.push({ row, ref, name });
+        c.add(row, 'warning', 'merged_same_ice', `ICE ${ice} already on row ${dupIce.row} ("${dupIce.name}"): merged into it [Verify]`);
         return;
       }
     }
-    const fname = foldName(name);
     const dupName = byName.get(fname);
     if (dupName !== undefined) {
-      c.add(row, 'warning', 'same_name', `same name as row ${dupName}: invoices matched by name will be ambiguous`);
+      if (ice === null) {
+        // A copy with no ICE of its own adds nothing: merged into the first row of that name.
+        byRef.set(ref, row);
+        dupName.aliases.push({ row, ref, name });
+        c.add(row, 'warning', 'merged_same_name', `same name as row ${dupName.row}, no ICE of its own: merged into it [Verify]`);
+        return;
+      }
+      c.add(row, 'warning', 'same_name', `same name as row ${dupName.row}: invoices matched by name will be ambiguous`);
     }
+    const rec: PartnerRecord = { row, ref, name, ice, taxId, address, city: text(get(r, 'city')), phone, email, isCompany, extra, aliases: [] };
     byRef.set(ref, row);
-    if (ice !== null) byIce.set(ice, row);
-    if (dupName === undefined) byName.set(fname, row);
-    out.push({ row, ref, name, ice, taxId, address, city: text(get(r, 'city')), phone, email, isCompany, extra });
+    if (ice !== null) byIce.set(ice, rec);
+    if (dupName === undefined) byName.set(fname, rec);
+    out.push(rec);
   });
   return { entity, file: table.file, rows: table.rows.length, records: out, issues: c.issues, missingColumns: [], unusedColumns: cols.unused };
 }
@@ -402,10 +419,12 @@ export function validateOpenItems(table: Table, entity: 'customer_invoices' | 's
         return;
       }
       if (dd.date < d.date) {
-        c.add(row, 'rejected', 'due_before_date', `${number}: due date ${dd.date} is before the invoice date ${d.date}`, residual);
-        return;
+        // An Odoo typo; the invoice is treated as due on its invoice date (already overdue either way).
+        c.add(row, 'warning', 'due_before_date', `${number}: due date ${dd.date} is before the invoice date ${d.date} — due date set to ${d.date} [Verify]`, residual);
+        dueDate = d.date;
+      } else {
+        dueDate = dd.date;
       }
-      dueDate = dd.date;
     }
     const partnerName = text(get(r, 'partner'));
     const partnerRef = odooRef(get(r, 'partner_ref'));
@@ -448,8 +467,10 @@ export function partnerIndex(records: readonly PartnerRecord[]): PartnerIndex {
   const byName = new Map<string, PartnerRecord[]>();
   for (const p of records) {
     byRef.set(p.ref, p);
-    const k = foldName(p.name);
-    byName.set(k, [...(byName.get(k) ?? []), p]);
+    for (const a of p.aliases) byRef.set(a.ref, p);
+    for (const n of new Set([p.name, ...p.aliases.map((a) => a.name)].map(foldName))) {
+      byName.set(n, [...(byName.get(n) ?? []), p]);
+    }
   }
   return { byRef, byName };
 }
