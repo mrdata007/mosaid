@@ -1,0 +1,32 @@
+{
+  "app": "Ventes",
+  "menu": {
+    "commandes": "Commandes",
+    "devis": "Devis",
+    "commandesList": "Commandes",
+    "equipes": "Équipes commerciales",
+    "clients": "Clients",
+    "aFacturer": "À facturer",
+    "commandesAFacturer": "Commandes à facturer",
+    "ventesIncitatives": "Commandes faisant l'objet d'une vente incitative",
+    "produits": "Produits",
+    "produitsList": "Produits",
+    "variantes": "Variantes de produit",
+    "analyse": "Analyse",
+    "analyseVentes": "Ventes",
+    "analyseVendeurs": "Vendeurs",
+    "analyseProduits": "Produits",
+    "analyseClients": "Clients",
+    "configuration": "Configuration",
+    "parametres": "Paramètres",
+    "configEquipes": "Équipes commerciales",
+    "bonsDeCommandes": "Bons de commandes",
+    "modesExpedition": "Modes d'expédition",
+    "etiquettes": "Étiquettes",
+    "configProduits": "Produits",
+    "attributs": "Attributs",
+    "categoriesProduits": "Catégories de produits",
+    "unitesMesure": "Unités de mesure",
+    "categoriesUdm": "Catégories d'unités de mesure"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "home": "Menu d'accueil",
+  "apps": "Applications",
+  "userMenu": "Menu utilisateur",
+  "logout": "Se déconnecter",
+  "notBuilt": "Cet écran arrive bientôt.",
+  "backHome": "Retour à l'accueil",
+  "crashed": "Cet écran a rencontré un problème.",
+  "toastClose": "Fermer",
+  "views": {
+    "list": "Liste",
+    "kanban": "Kanban",
+    "calendar": "Calendrier",
+    "pivot": "Tableau croisé dynamique",
+    "graph": "Graphique",
+    "activity": "Activité"
+  }
+}

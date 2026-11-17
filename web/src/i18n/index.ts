@@ -3,10 +3,13 @@ import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import auth from './fr/auth.json';
 import common from './fr/common.json';
+import shell from './fr/shell.json';
+import ventes from './fr/ventes.json';
 
 export const defaultNS = 'common';
-export const resources = { fr: { common, auth } } as const;
+export const resources = { fr: { common, auth, shell, ventes } } as const;
 export const LOCALE = 'fr-MA';
+export type Namespace = keyof (typeof resources)['fr'];
 
 export const i18n = i18next.createInstance();
 void i18n.use(initReactI18next).init({

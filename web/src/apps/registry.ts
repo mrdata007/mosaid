@@ -1,0 +1,192 @@
+// The apps of the home grid, their top menus and their actions (plan W6). Screens are data: an action
+// points at view definitions rendered by the generic components in views/ (W7: list).
+import type { Namespace } from '../i18n';
+import { grants, type PermissionCode } from './permissions';
+
+/** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
+export type LabelKey = `${Namespace}:${string}`;
+export type AppIcon = 'sales' | 'purchases' | 'stock' | 'settings';
+export type AppHue = 'indigo' | 'violet' | 'blue' | 'teal' | 'pink' | 'slate';
+export type ViewType = 'list' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity';
+
+export interface MenuNode {
+  id: string;
+  labelKey: LabelKey;
+  /** Leaf: the action it opens. */
+  action?: string;
+  /** Section header in a dropdown (not clickable) with its indented items. */
+  children?: MenuNode[];
+}
+
+export interface ActionDef {
+  titleKey: LabelKey;
+  needs: PermissionCode[];
+  /** Views this action offers, first = default. Empty = not built yet (empty state). */
+  views: ViewType[];
+}
+
+export interface AppDef {
+  id: string;
+  nameKey: LabelKey;
+  icon: AppIcon;
+  hue: AppHue;
+  needs: PermissionCode[];
+  menu: MenuNode[];
+  actions: Record<string, ActionDef>;
+}
+
+const sales = (titleKey: LabelKey, views: ViewType[] = []): ActionDef => ({ titleKey, needs: ['sales.view'], views });
+const salesConfig = (titleKey: LabelKey): ActionDef => ({ titleKey, needs: ['sales.manage'], views: [] });
+
+export const VENTES: AppDef = {
+  id: 'ventes',
+  nameKey: 'ventes:app',
+  icon: 'sales',
+  hue: 'indigo',
+  needs: ['sales.view'],
+  menu: [
+    {
+      id: 'commandes',
+      labelKey: 'ventes:menu.commandes',
+      children: [
+        { id: 'devis', labelKey: 'ventes:menu.devis', action: 'devis' },
+        { id: 'commandes-list', labelKey: 'ventes:menu.commandesList', action: 'commandes' },
+        { id: 'equipes', labelKey: 'ventes:menu.equipes', action: 'equipes' },
+        { id: 'clients', labelKey: 'ventes:menu.clients', action: 'clients' },
+      ],
+    },
+    {
+      id: 'a-facturer',
+      labelKey: 'ventes:menu.aFacturer',
+      children: [
+        { id: 'commandes-a-facturer', labelKey: 'ventes:menu.commandesAFacturer', action: 'a-facturer' },
+        { id: 'ventes-incitatives', labelKey: 'ventes:menu.ventesIncitatives', action: 'ventes-incitatives' },
+      ],
+    },
+    {
+      id: 'produits',
+      labelKey: 'ventes:menu.produits',
+      children: [
+        { id: 'produits-list', labelKey: 'ventes:menu.produitsList', action: 'produits' },
+        { id: 'variantes', labelKey: 'ventes:menu.variantes', action: 'variantes' },
+      ],
+    },
+    {
+      id: 'analyse',
+      labelKey: 'ventes:menu.analyse',
+      children: [
+        { id: 'analyse-ventes', labelKey: 'ventes:menu.analyseVentes', action: 'analyse-ventes' },
+        { id: 'analyse-vendeurs', labelKey: 'ventes:menu.analyseVendeurs', action: 'analyse-vendeurs' },
+        { id: 'analyse-produits', labelKey: 'ventes:menu.analyseProduits', action: 'analyse-produits' },
+        { id: 'analyse-clients', labelKey: 'ventes:menu.analyseClients', action: 'analyse-clients' },
+      ],
+    },
+    {
+      id: 'configuration',
+      labelKey: 'ventes:menu.configuration',
+      children: [
+        { id: 'parametres', labelKey: 'ventes:menu.parametres', action: 'parametres' },
+        { id: 'config-equipes', labelKey: 'ventes:menu.configEquipes', action: 'config-equipes' },
+        {
+          id: 'bons-de-commandes',
+          labelKey: 'ventes:menu.bonsDeCommandes',
+          children: [
+            { id: 'modes-expedition', labelKey: 'ventes:menu.modesExpedition', action: 'modes-expedition' },
+            { id: 'etiquettes', labelKey: 'ventes:menu.etiquettes', action: 'etiquettes' },
+          ],
+        },
+        {
+          id: 'config-produits',
+          labelKey: 'ventes:menu.configProduits',
+          children: [
+            { id: 'attributs', labelKey: 'ventes:menu.attributs', action: 'attributs' },
+            { id: 'categories-produits', labelKey: 'ventes:menu.categoriesProduits', action: 'categories-produits' },
+          ],
+        },
+        {
+          id: 'unites-mesure',
+          labelKey: 'ventes:menu.unitesMesure',
+          children: [{ id: 'categories-udm', labelKey: 'ventes:menu.categoriesUdm', action: 'categories-udm' }],
+        },
+      ],
+    },
+  ],
+  actions: {
+    devis: sales('ventes:menu.devis', ['list']),
+    commandes: sales('ventes:menu.commandesList'),
+    equipes: sales('ventes:menu.equipes'),
+    clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: [] },
+    'a-facturer': sales('ventes:menu.commandesAFacturer'),
+    'ventes-incitatives': sales('ventes:menu.ventesIncitatives'),
+    produits: sales('ventes:menu.produitsList'),
+    variantes: sales('ventes:menu.variantes'),
+    'analyse-ventes': sales('ventes:menu.analyseVentes'),
+    'analyse-vendeurs': sales('ventes:menu.analyseVendeurs'),
+    'analyse-produits': sales('ventes:menu.analyseProduits'),
+    'analyse-clients': sales('ventes:menu.analyseClients'),
+    parametres: salesConfig('ventes:menu.parametres'),
+    'config-equipes': salesConfig('ventes:menu.configEquipes'),
+    'modes-expedition': salesConfig('ventes:menu.modesExpedition'),
+    etiquettes: salesConfig('ventes:menu.etiquettes'),
+    attributs: salesConfig('ventes:menu.attributs'),
+    'categories-produits': salesConfig('ventes:menu.categoriesProduits'),
+    'categories-udm': salesConfig('ventes:menu.categoriesUdm'),
+  },
+};
+
+/** Built apps only (plan Block 3: the home grid shows only built apps). */
+export const APPS: readonly AppDef[] = [VENTES];
+
+/** The menu without the entries whose action is not granted; empty sections dropped. */
+export function visibleMenu(app: AppDef, granted: ReadonlySet<string>): MenuNode[] {
+  const walk = (nodes: MenuNode[]): MenuNode[] =>
+    nodes.flatMap((n) => {
+      if (n.action) {
+        const a = app.actions[n.action];
+        return a && grants(granted, a.needs) ? [n] : [];
+      }
+      const children = walk(n.children ?? []);
+      return children.length ? [{ ...n, children }] : [];
+    });
+  return walk(app.menu);
+}
+
+/** First action reachable from the visible menu (the app tile opens it). */
+export function firstAction(app: AppDef, granted: ReadonlySet<string>): string | null {
+  const find = (nodes: MenuNode[]): string | null => {
+    for (const n of nodes) {
+      if (n.action) return n.action;
+      const c = find(n.children ?? []);
+      if (c) return c;
+    }
+    return null;
+  };
+  return find(visibleMenu(app, granted));
+}
+
+/** Apps whose `needs` are granted and that have at least one granted action. */
+export function visibleApps(apps: readonly AppDef[], granted: ReadonlySet<string>): AppDef[] {
+  return apps.filter((a) => grants(granted, a.needs) && firstAction(a, granted) !== null);
+}
+
+export function findAction(apps: readonly AppDef[], appId: string, actionId: string): { app: AppDef; action: ActionDef } | null {
+  const app = apps.find((a) => a.id === appId);
+  const action = app && Object.hasOwn(app.actions, actionId) ? app.actions[actionId] : undefined;
+  return app && action ? { app, action } : null;
+}
+
+export function allLabelKeys(apps: readonly AppDef[]): LabelKey[] {
+  const keys: LabelKey[] = [];
+  const walk = (nodes: MenuNode[]) => {
+    for (const n of nodes) {
+      keys.push(n.labelKey);
+      walk(n.children ?? []);
+    }
+  };
+  for (const a of apps) {
+    keys.push(a.nameKey);
+    walk(a.menu);
+    for (const act of Object.values(a.actions)) keys.push(act.titleKey);
+  }
+  return keys;
+}
