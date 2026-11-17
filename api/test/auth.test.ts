@@ -353,7 +353,7 @@ describe('rate limits', () => {
   });
 
   // 0041: /enrol takes a NEW secret, so a per-secret key would be the caller's free choice.
-  it('/enrol is not limited per secret: the same secret 3 times with a per-device limit of 1 -> 401 each time (IP and failures limit it)', async () => {
+  it('/enrol is not limited per secret: the same secret 3 times with a per-device limit of 1 -> 401 each time (only the IP limits it)', async () => {
     const perDevice = await authApp(pool, { authIpMax: 1000, authDeviceMax: 1 });
     try {
       const body = { code: newSecret(), deviceSecret: newSecret() };
@@ -363,39 +363,37 @@ describe('rate limits', () => {
     } finally {
       await perDevice.app.close();
     }
-    const perIp = await authApp(pool, { authIpMax: 2, authDeviceMax: 1000 });
+    // Its own per-IP limit (ENROL_IP_MAX_PER_MIN), lower than the other login routes'.
+    const perIp = await authApp(pool, { authIpMax: 1000, authDeviceMax: 1000, enrolIpMax: 2 });
     try {
       const codes = [];
       for (let i = 0; i < 3; i++) codes.push((await post(perIp.app, '/v1/auth/enrol', { code: newSecret(), deviceSecret: newSecret() })).status);
       expect(codes).toEqual([401, 401, 429]);
+      // Another address is not affected.
+      const other = await perIp.app.inject({ method: 'POST', url: '/v1/auth/enrol', payload: { code: newSecret(), deviceSecret: newSecret() }, remoteAddress: '10.9.9.9' });
+      expect(other.statusCode).toBe(401);
     } finally {
       await perIp.app.close();
     }
   });
 
-  it('wrong codes from everyone together: past the limit in 10 minutes every redeem -> 429, even a valid code; later it works', async () => {
-    let clock = Date.now();
-    const limited = await authApp(pool, { enrolFailMax: 3, now: () => new Date(clock) });
+  it('junk codes from many callers never block a valid code (no global failure counter)', async () => {
+    const limited = await authApp(pool, { enrolIpMax: 5 });
     try {
-      const good = keep(await codeFor(h.app, ownerA.token!, A.userIds.production));
-      const codes = [];
-      for (let i = 0; i < 3; i++) {
-        const res = await limited.app.inject({
-          method: 'POST',
-          url: '/v1/auth/enrol',
-          payload: { code: newSecret(), deviceSecret: newSecret() },
-          remoteAddress: `10.0.0.${i + 1}`, // different addresses: the window is global
-        });
-        codes.push(res.statusCode);
+      for (let ip = 1; ip <= 10; ip++) {
+        for (let i = 0; i < 5; i++) {
+          const res = await limited.app.inject({
+            method: 'POST',
+            url: '/v1/auth/enrol',
+            payload: { code: newSecret(), deviceSecret: newSecret() },
+            remoteAddress: '10.0.0.' + String(ip),
+          });
+          expect(res.statusCode).toBe(401);
+        }
       }
-      expect(codes).toEqual([401, 401, 401]);
-      const secret = keep(newSecret());
-      expect(await post(limited.app, '/v1/auth/enrol', { code: good, deviceSecret: secret })).toEqual({ status: 429, body: { code: 'rate_limited' } });
-      // Nothing reached the database: the code is still unused.
-      const used = await t.asAdmin((q) => q<{ used: boolean }>('SELECT used_at IS NOT NULL AS used FROM auth.enrolments WHERE code_hash = $1', [sha(good)]));
-      expect(used).toEqual([{ used: false }]);
-      clock += 10 * 60 * 1000 + 1;
-      expect((await post(limited.app, '/v1/auth/enrol', { code: good, deviceSecret: secret })).status).toBe(200);
+      const good = keep(await codeFor(h.app, ownerA.token!, A.userIds.production));
+      const r = await limited.app.inject({ method: 'POST', url: '/v1/auth/enrol', payload: { code: good, deviceSecret: keep(newSecret()) }, remoteAddress: '10.1.1.1' });
+      expect([r.statusCode, r.json().needsPin]).toEqual([200, true]);
     } finally {
       await limited.app.close();
     }

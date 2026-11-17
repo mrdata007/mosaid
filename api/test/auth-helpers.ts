@@ -36,7 +36,7 @@ export interface AuthApp {
 
 export async function authApp(
   pool: DbPool,
-  over: { authIpMax?: number; authDeviceMax?: number; enrolFailMax?: number; now?: () => Date } = {},
+  over: { authIpMax?: number; authDeviceMax?: number; enrolIpMax?: number; now?: () => Date } = {},
 ): Promise<AuthApp> {
   const logs: string[] = [];
   const logStream = new Writable({
@@ -49,7 +49,7 @@ export async function authApp(
   const pins = countingHasher(makePinHasher(PEPPER, { cost: 1024 }));
   const app = buildServer({
     db: pool,
-    config: testConfig({ logLevel: 'trace', pinPepper: PEPPER, authIpMax: over.authIpMax ?? 10_000, authDeviceMax: over.authDeviceMax ?? 10_000, enrolFailMax: over.enrolFailMax ?? 10_000 }),
+    config: testConfig({ logLevel: 'trace', pinPepper: PEPPER, authIpMax: over.authIpMax ?? 10_000, authDeviceMax: over.authDeviceMax ?? 10_000, enrolIpMax: over.enrolIpMax ?? 10_000 }),
     pins,
     logStream,
     ...(over.now ? { now: over.now } : {}),

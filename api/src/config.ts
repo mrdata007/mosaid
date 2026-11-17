@@ -17,9 +17,8 @@ const EnvSchema = z.object({
   // Login routes: tries per minute per IP address, and per phone (device secret or session).
   AUTH_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(30),
   AUTH_DEVICE_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
-  // Phone enrolment: after this many wrong codes in 10 minutes (all callers together), every
-  // redeem is refused until the window moves on.
-  ENROL_FAIL_MAX_PER_10MIN: z.coerce.number().int().min(1).default(20),
+  // Phone enrolment (POST /v1/auth/enrol): tries per minute per IP address.
+  ENROL_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
   // Other routes, per IP address and minute: operations, file uploads, health check.
   OP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(600),
   FILES_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(120),
@@ -38,7 +37,7 @@ export interface Config {
   pinPepper: string;
   authIpMax: number;
   authDeviceMax: number;
-  enrolFailMax: number;
+  enrolIpMax: number;
   opIpMax: number;
   filesIpMax: number;
   healthIpMax: number;
@@ -62,7 +61,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     pinPepper: e.PIN_PEPPER,
     authIpMax: e.AUTH_IP_MAX_PER_MIN,
     authDeviceMax: e.AUTH_DEVICE_MAX_PER_MIN,
-    enrolFailMax: e.ENROL_FAIL_MAX_PER_10MIN,
+    enrolIpMax: e.ENROL_IP_MAX_PER_MIN,
     opIpMax: e.OP_IP_MAX_PER_MIN,
     filesIpMax: e.FILES_IP_MAX_PER_MIN,
     healthIpMax: e.HEALTH_IP_MAX_PER_MIN,

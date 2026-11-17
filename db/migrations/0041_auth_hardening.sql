@@ -21,8 +21,8 @@
 --    a phone code would let one company take over a login that serves another. New error code
 --    other_company (also used by reset_pin / unlock_member instead of forbidden_role).
 -- 6. API change (shop sessions run only ops flagged shop); nothing here.
--- 7. app.register_file: per-company cap over the last 24 hours, 500 files or 1 GiB
---    (quota_exceeded). A retry of an already registered file is never refused by the cap.
+-- 7. app.register_file: per-company cap over the last 24 hours, 500 files or 1 GiB, and per
+--    person, 100 files or 200 MiB (quota_exceeded). A retry of an already registered file is never refused by the cap.
 -- 8. .gitignore; nothing here.
 -- 9. Photo columns written by the people / set-up functions of 0039 (create_member, save_item,
 --    save_location, save_product, save_product_steps, save_employee) take only `file:<uuid>`
@@ -175,6 +175,9 @@ CREATE FUNCTION app._forget_pin(p_company uuid, p_user_id uuid, p_device_id uuid
       RAISE EXCEPTION 'invalid_event';
     END IF;
     PERFORM app._refuse_other_company(p_company, p_user_id);
+    -- Lock order as in auth.set_pin: the credential first, then the phone row (no deadlock).
+    INSERT INTO auth.credentials (user_id) VALUES (p_user_id) ON CONFLICT (user_id) DO NOTHING;
+    PERFORM 1 FROM auth.credentials c WHERE c.user_id = p_user_id FOR UPDATE;
     PERFORM 1
        FROM public.enrolled_devices d
        JOIN auth.device_secrets ds ON ds.device_id = d.id
@@ -184,7 +187,6 @@ CREATE FUNCTION app._forget_pin(p_company uuid, p_user_id uuid, p_device_id uuid
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    INSERT INTO auth.credentials (user_id) VALUES (p_user_id) ON CONFLICT (user_id) DO NOTHING;
     UPDATE auth.credentials c SET pin_hash = NULL, pin_salt = NULL, pin_set_at = NULL WHERE c.user_id = p_user_id;
     UPDATE auth.device_secrets ds SET may_set_pin = false, may_set_pin_until = NULL
       FROM public.enrolled_devices d
@@ -306,6 +308,8 @@ CREATE OR REPLACE FUNCTION app.register_file(p_id uuid, p_kind text, p_mime text
     f public.files%ROWTYPE;
     v_n integer;
     v_total bigint;
+    v_un integer;
+    v_utotal bigint;
   BEGIN
     PERFORM app.require_member();
     v_company := app.current_company_id();
@@ -326,6 +330,14 @@ CREATE OR REPLACE FUNCTION app.register_file(p_id uuid, p_kind text, p_mime text
         FROM public.files x
        WHERE x.company_id = v_company AND x.created_at > now() - interval '24 hours';
       IF v_n >= 500 OR v_total + p_bytes > 1073741824 THEN
+        RAISE EXCEPTION 'quota_exceeded';
+      END IF;
+      -- And per person (one member or a stolen shop phone cannot use up the company's window).
+      SELECT count(*)::integer, coalesce(sum(x.bytes), 0)::bigint INTO v_un, v_utotal
+        FROM public.files x
+       WHERE x.company_id = v_company AND x.created_by = app.current_user_id()
+         AND x.created_at > now() - interval '24 hours';
+      IF v_un >= 100 OR v_utotal + p_bytes > 209715200 THEN
         RAISE EXCEPTION 'quota_exceeded';
       END IF;
       INSERT INTO public.files (id, company_id, kind, mime, bytes, sha256, created_by)

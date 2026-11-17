@@ -216,7 +216,7 @@ describe('0041 hardening of the file routes', () => {
       q(
         `INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by)
          SELECT gen_random_uuid(), $1, 'catalog', 'image/png', 1, repeat('a', 64), $2 FROM generate_series(1, 500)`,
-        [C.companyId, C.userIds.owner],
+        [C.companyId, C.userIds.worker],
       ),
     );
     const id = randomUUID();

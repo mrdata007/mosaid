@@ -252,7 +252,7 @@ describe('0041 (7) daily upload cap per company', () => {
     const C = await seedCompany(t, 'Quota count');
     const o = ctx(C, 'owner');
     await fill(C.companyId, C.userIds.owner, 100, 10, '25 hours');
-    await fill(C.companyId, C.userIds.owner, 498, 10);
+    await fill(C.companyId, C.userIds.worker, 498, 10);
     const kept = randomUUID();
     expect(await register(o, kept)).toEqual([{ id: kept }]); // 499th
     const last = randomUUID();
@@ -268,12 +268,33 @@ describe('0041 (7) daily upload cap per company', () => {
   it('1 GiB in 24 h -> quota_exceeded (exactly 1 GiB is allowed)', async () => {
     const D = await seedCompany(t, 'Quota bytes');
     const o = ctx(D, 'owner');
-    await fill(D.companyId, D.userIds.owner, 204, 5242880); // 1 069 547 520 bytes
+    await fill(D.companyId, D.userIds.worker, 204, 5242880); // 1 069 547 520 bytes
     const room = 1073741824 - 204 * 5242880; // 4 194 304
     await expect(register(o, randomUUID(), room + 1)).rejects.toThrow('quota_exceeded');
     const ok = randomUUID();
     expect(await register(o, ok, room)).toEqual([{ id: ok }]);
     await expect(register(o, randomUUID(), 1)).rejects.toThrow('quota_exceeded');
+  });
+
+  it('per person: 100 files or 200 MiB in 24 h -> quota_exceeded for him only; others and his retries still pass', async () => {
+    const E = await seedCompany(t, 'Quota person');
+    const shop = ctx(E, 'worker');
+    await fill(E.companyId, E.userIds.worker, 99, 10);
+    const kept = randomUUID();
+    expect(await register(shop, kept)).toEqual([{ id: kept }]); // his 100th
+    await expect(register(shop, randomUUID())).rejects.toThrow('quota_exceeded');
+    expect(await register(shop, kept)).toEqual([{ id: kept }]); // retry answered
+    const other = randomUUID();
+    expect(await register(ctx(E, 'office'), other)).toEqual([{ id: other }]); // a colleague is not blocked
+
+    // Bytes: exactly 200 MiB by the office user, then one byte more is refused for him only.
+    await fill(E.companyId, E.userIds.office, 39, 5242880);
+    const rest = 209715200 - 39 * 5242880 - 10; // his earlier 10-byte file counts too
+    const last = randomUUID();
+    expect(await register(ctx(E, 'office'), last, rest)).toEqual([{ id: last }]);
+    await expect(register(ctx(E, 'office'), randomUUID(), 1)).rejects.toThrow('quota_exceeded');
+    const ok = randomUUID();
+    expect(await register(ctx(E, 'owner'), ok)).toEqual([{ id: ok }]);
   });
 });
 

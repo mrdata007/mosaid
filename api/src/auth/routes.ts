@@ -35,29 +35,6 @@ export interface AuthDeps {
 }
 
 const ENROL_SECONDS = 10 * 60;
-const ENROL_FAIL_WINDOW_MS = 10 * 60 * 1000;
-
-/**
- * Wrong enrolment codes from every caller together, over a sliding window. Past `max` failures
- * every redeem is refused (429) until old failures leave the window: guessing codes from many
- * addresses gets nowhere. In memory, per API process (one process for the pilot).
- */
-export function failureWindow(max: number, windowMs: number) {
-  const times: number[] = [];
-  const prune = (now: number) => {
-    while (times.length > 0 && (times[0] ?? 0) <= now - windowMs) times.shift();
-  };
-  return {
-    blocked(now: number): boolean {
-      prune(now);
-      return times.length >= max;
-    },
-    fail(now: number): void {
-      prune(now);
-      times.push(now);
-    },
-  };
-}
 
 function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
   return inTransaction(pool, async (conn) => {
@@ -82,7 +59,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   // Second limit per phone on the routes that need an EXISTING phone secret or session token (pin,
   // login, shop, step-up): key = its hash. A made-up value only lands on a phone that does not
   // exist, so rotating values gains nothing there. /enrol takes a NEW secret, so it is limited by
-  // IP and by the global failure window instead.
+  // IP only (its own, lower limit). No global failure counter: anyone could use it to block every
+  // company's enrolment, and a QR code (256 bits) cannot be guessed anyway.
   const perDevice = app.createRateLimit({
     max: config.authDeviceMax,
     timeWindow: 60_000,
@@ -97,13 +75,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     if (!r.isAllowed && r.isExceeded) throw new ApiError(429, 'rate_limited');
   };
 
-  const enrolFailures = failureWindow(config.enrolFailMax, ENROL_FAIL_WINDOW_MS);
-  const nowMs = () => deps.now().getTime();
+  const enrolPerIp = { rateLimit: { max: config.enrolIpMax, timeWindow: 60_000 } };
 
   // A new phone redeems a one-time code (the QR payload) with the secret it just made.
-  app.post('/v1/auth/enrol', { config: perIp }, async (req, reply) => {
+  app.post('/v1/auth/enrol', { config: enrolPerIp }, async (req, reply) => {
     const b = parse(EnrolBody, req.body);
-    if (enrolFailures.blocked(nowMs())) throw new ApiError(429, 'rate_limited');
     let rows: { device_id: string; needs_pin: boolean }[];
     try {
       rows = await authTx(pool, (c) =>
@@ -113,17 +89,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
         ]),
       );
     } catch (e) {
-      if (isUniqueViolation(e)) {
-        enrolFailures.fail(nowMs());
-        return reply.code(401).send({ code: 'invalid_code' }); // secret already used
-      }
+      if (isUniqueViolation(e)) return reply.code(401).send({ code: 'invalid_code' }); // secret already used
       throw e;
     }
     const r = rows[0];
-    if (!r) {
-      enrolFailures.fail(nowMs());
-      return reply.code(401).send({ code: 'invalid_code' });
-    }
+    if (!r) return reply.code(401).send({ code: 'invalid_code' });
     return { deviceId: r.device_id, needsPin: r.needs_pin };
   });
 
