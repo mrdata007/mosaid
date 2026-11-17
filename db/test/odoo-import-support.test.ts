@@ -1,4 +1,4 @@
-// 0038: what the Odoo importer (tools/odoo-import) needs from the database.
+// 0042: what the Odoo importer (tools/odoo-import) needs from the database.
 // - import_refs: one row per imported Odoo record (company + entity + Odoo ref unique), owner only.
 // - Opening open items: several per customer / supplier, each with the Odoo number as its
 //   reference (invoices.opening_ref / supplier_invoices.opening_ref). Never numbered by us.
