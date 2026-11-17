@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid — Largeur téléphone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+<style>
+  /* Review page only: the same pages as the desktop previews, loaded in 390 px frames. Nothing here is product UI. */
+  body { background: #E6E6EE; }
+  .wall { display: flex; flex-wrap: wrap; justify-content: center; gap: 40px 32px; padding: 32px 16px 56px; }
+  figure { margin: 0; width: 390px; }
+  .phone { width: 390px; height: 844px; border: 0; border-radius: 28px; background: var(--mo-paper); box-shadow: 0 0 0 10px var(--mo-ink), 0 30px 60px -20px rgba(14, 14, 20, .45); display: block; }
+  figcaption { margin-top: 24px; color: var(--mo-text-2); max-width: 44ch; }
+  figcaption b { display: block; font: 700 16px var(--mo-font-display); color: var(--mo-ink); }
+  header { max-width: 1240px; margin: 0 auto; padding: 28px 16px 0; }
+  header h1 { margin: 0 0 4px; font: 700 26px var(--mo-font-display); }
+  header p { margin: 0; max-width: 72ch; color: var(--mo-text-2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Les mêmes écrans, à la largeur d'un téléphone</h1>
+  <p>Chaque cadre charge la vraie page à 390 px de large. C'est ce que l'application Android et iPhone affichera. Les cadres défilent et se cliquent.</p>
+</header>
+<div class="wall" id="wall">
+  <figure><iframe class="phone" title="Devis, fiche" src="03-devis-fiche.html"></iframe>
+    <figcaption><b>Fiche devis</b>Les boutons d'action descendent sous le pouce. L'avancement ne montre que l'étape en cours. Chaque ligne devient une carte avec la photo du produit.</figcaption></figure>
+  <figure><iframe class="phone" title="Devis, liste" src="02-devis-liste.html"></iframe>
+    <figcaption><b>Liste des devis</b>Une ligne devient deux : numéro et montant, puis client et état. Les raccourcis du haut se font glisser.</figcaption></figure>
+  <figure><iframe class="phone" title="Patron, accueil" src="05-patron-accueil.html"></iframe>
+    <figcaption><b>Accueil du patron</b>Sans lettres : chiffres, formes, images, et le bouton pour écouter. « Aa » affiche le texte.</figcaption></figure>
+  <figure><iframe class="phone" title="On vous doit" src="06-patron-on-vous-doit.html"></iframe>
+    <figcaption><b>Qui vous doit de l'argent</b>Le pire en premier, quatre clients par page, un bouton pour appeler.</figcaption></figure>
+  <figure><iframe class="phone" title="Connexion" src="07-connexion.html?demo=1"></iframe>
+    <figcaption><b>Connexion</b>Touchez votre photo, tapez vos 6 chiffres. Code d'essai : 123456.</figcaption></figure>
+  <figure><iframe class="phone" title="Fabrication, cartes" src="04-fabrication-kanban.html"></iframe>
+    <figcaption><b>Cartes de fabrication</b>Une colonne par écran, on glisse vers la suivante.</figcaption></figure>
+</div>
+<script>
+  // ?only=3 shows one frame (used for screenshots); ?text=1 and ?rtl=1 are passed down to the frames.
+  (function () {
+    var q = new URLSearchParams(location.search), only = q.get('only'), pass = ['text', 'rtl'].filter(function (k) { return q.get(k); });
+    [].forEach.call(document.querySelectorAll('#wall figure'), function (f, i) {
+      if (only && String(i + 1) !== only) { f.remove(); return; }
+      var fr = f.querySelector('iframe');
+      if (pass.length) fr.src = fr.getAttribute('src') + (fr.getAttribute('src').indexOf('?') < 0 ? '?' : '&') + pass.map(function (k) { return k + '=1'; }).join('&');
+    });
+  })();
+</script>
+</body>
+</html>

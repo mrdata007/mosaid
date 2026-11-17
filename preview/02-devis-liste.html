@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid — Devis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+</head>
+<body>
+<header class="mo-nav">
+  <a class="mo-nav__home" href="01-accueil.html" aria-label="Toutes les applications" data-mark></a>
+  <span class="mo-nav__app">Ventes</span>
+  <nav class="mo-nav__menu" aria-label="Menu"><a href="#" aria-current="page">Commandes</a><a href="#">À facturer</a><a href="#">Produits</a><a href="#">Analyse</a><a href="#">Configuration</a></nav>
+  <div class="mo-nav__end">
+    <button class="mo-nav__btn mo-nav__burger" aria-label="Menu"><i data-ico="list"></i></button>
+    <button class="mo-nav__btn" aria-label="À faire : 5"><i data-ico="clock"></i><span class="mo-nav__badge">5</span></button>
+    <button class="mo-nav__btn" aria-label="Messages : 2"><i data-ico="chat"></i><span class="mo-nav__badge">2</span></button>
+    <span class="mo-nav__co">Atelier Bennis Alu &amp; Bois</span>
+    <button class="mo-nav__btn" aria-label="Mon compte"><span class="mo-avatar" data-face="1"></span></button>
+  </div>
+</header>
+
+<div class="mo-cp">
+  <div class="mo-cp__start">
+    <a class="mo-btn mo-btn--primary" href="03-devis-fiche.html">Nouveau</a>
+    <div class="mo-crumbs"><span class="mo-crumbs__here">Devis <button class="mo-iconbtn" style="width:28px;height:28px" aria-label="Actions sur la liste"><i data-ico="sliders"></i></button></span></div>
+  </div>
+  <div class="mo-search">
+    <div class="mo-search__box">
+      <i data-ico="search"></i>
+      <span class="mo-facet"><span class="mo-facet__kind" title="Filtre"><i data-ico="filter"></i></span><span class="mo-facet__label">Ce mois</span><button aria-label="Retirer le filtre Ce mois"><i data-ico="x"></i></button></span>
+      <input aria-label="Chercher dans les devis" placeholder="Chercher un numéro, un client">
+      <button class="mo-search__caret" aria-label="Filtres et regroupements" aria-expanded="false" data-toggle="#panel"><i data-ico="chev-d"></i></button>
+    </div>
+    <div class="mo-search__panel" id="panel" hidden>
+      <div class="mo-search__col">
+        <h3><i data-ico="filter"></i>Filtres</h3>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Mes devis</button>
+        <div class="mo-search__sep"></div>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="draft"></span>Brouillons</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="info"></span>Envoyés</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="ok"></span>Confirmés</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="danger"></span>Expirés</button>
+        <div class="mo-search__sep"></div>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="true"><i data-ico="check"></i>Ce mois</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Le mois dernier</button>
+      </div>
+      <div class="mo-search__col">
+        <h3><i data-ico="layers"></i>Regrouper par</h3>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Client</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Vendeur</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>État</button>
+        <button class="mo-opt" role="menuitemcheckbox" aria-checked="false"><i data-ico="check"></i>Mois</button>
+      </div>
+      <div class="mo-search__col">
+        <h3><i data-ico="star"></i>Favoris</h3>
+        <button class="mo-opt"><i data-ico="check"></i>Marchés publics en attente</button>
+        <button class="mo-opt"><i data-ico="check"></i>Gros devis sans réponse</button>
+        <div class="mo-search__sep"></div>
+        <button class="mo-opt" style="color:var(--mo-indigo);font-weight:600"><i data-ico="check"></i>Garder cette recherche</button>
+      </div>
+    </div>
+  </div>
+  <div class="mo-cp__end">
+    <div class="mo-pager"><span class="mo-pager__range mo-num">1-12 / 38</span><button class="mo-iconbtn mo-flip" aria-label="Page précédente"><i data-ico="chev-l"></i></button><button class="mo-iconbtn mo-flip" aria-label="Page suivante"><i data-ico="chev-r"></i></button></div>
+    <div class="mo-views" role="group" aria-label="Affichage">
+      <button aria-pressed="true" aria-label="Liste"><i data-ico="list"></i></button>
+      <button aria-pressed="false" aria-label="Cartes"><i data-ico="kanban"></i></button>
+      <button aria-pressed="false" aria-label="Calendrier"><i data-ico="calendar"></i></button>
+      <button aria-pressed="false" aria-label="Graphique"><i data-ico="chart"></i></button>
+    </div>
+  </div>
+</div>
+
+<div class="mo-kpis" role="group" aria-label="Raccourcis">
+  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="draft"></i><span><b class="mo-kpi__n">2</b><span class="mo-kpi__l">brouillons à envoyer</span></span></button>
+  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="warn"></i><span><b class="mo-kpi__n">2</b><span class="mo-kpi__l">à relancer aujourd'hui</span></span></button>
+  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="danger"></i><span><b class="mo-kpi__n">3</b><span class="mo-kpi__l">en retard ou expirés</span></span></button>
+  <button class="mo-kpi" aria-pressed="false"><i class="mo-shape mo-shape--lg" data-s="ok"></i><span><b class="mo-kpi__n mo-num">117&nbsp;440&nbsp;MAD</b><span class="mo-kpi__l">confirmés ce mois</span></span></button>
+</div>
+
+<main class="mo-view">
+  <div class="mo-listwrap">
+  <table class="mo-list">
+    <thead><tr>
+      <th class="is-check"><input type="checkbox" class="mo-check" aria-label="Tout choisir"></th>
+      <th aria-sort="descending">Numéro <i data-ico="chev-d"></i></th><th>Date</th><th>Client</th><th>Vendeur</th><th>À faire</th><th class="is-end">Total TTC</th><th>État</th>
+    </tr></thead>
+    <tbody>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00981" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00981</td>
+        <td class="is-wide mo-num">17/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="shop1"></span><span>Boulangerie Nour</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
+        <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="warn"></i>Aujourd'hui</span></td>
+        <td class="is-end is-amount mo-num">12&nbsp;480,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00980" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00980</td>
+        <td class="is-wide mo-num">16/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="hall"></span><span>Commune de Tizgane</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
+        <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="ok"></i>Dans 3 jours</span></td>
+        <td class="is-end is-amount mo-num">248&nbsp;900,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00979" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00979</td>
+        <td class="is-wide mo-num">16/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="office"></span><span>Sté Travaux Benhaddou</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
+        <td class="is-wide"></td>
+        <td class="is-end is-amount mo-num">64&nbsp;320,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00978" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00978</td>
+        <td class="is-wide mo-num">14/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="shop2"></span><span>Pharmacie du Parc</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
+        <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="danger"></i>En retard de 2 j</span></td>
+        <td class="is-end is-amount mo-num">18&nbsp;750,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00977" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00977</td>
+        <td class="is-wide mo-num">13/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="office"></span><span>Hôtel Les Orangers</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="3"></span><span>Salma Tahiri</span></span></td>
+        <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="ok"></i>Demain</span></td>
+        <td class="is-end is-amount mo-num">132&nbsp;600,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00976" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00976</td>
+        <td class="is-wide mo-num">13/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="shop3"></span><span>Café Sahara Bleu</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
+        <td class="is-wide"></td>
+        <td class="is-end is-amount mo-num">9&nbsp;840,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00975" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00975</td>
+        <td class="is-wide mo-num">12/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="hall"></span><span>École Les Cèdres</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="3"></span><span>Salma Tahiri</span></span></td>
+        <td class="is-wide"></td>
+        <td class="is-end is-amount mo-num">41&nbsp;200,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="danger"><i class="mo-shape" data-s="danger"></i>Expiré</span></td>
+      </tr>
+      <tr aria-selected="true" onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00974" checked onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00974</td>
+        <td class="is-wide mo-num">12/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="office"></span><span>Résidence Al Manar</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
+        <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="warn"></i>Aujourd'hui</span></td>
+        <td class="is-end is-amount mo-num">90&nbsp;720,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00973" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00973</td>
+        <td class="is-wide mo-num">10/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="shop1"></span><span>Riad Yasmina</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
+        <td class="is-wide"></td>
+        <td class="is-end is-amount mo-num">27&nbsp;300,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00972" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00972</td>
+        <td class="is-wide mo-num">09/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="shop2"></span><span>Librairie Al Qalam</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="1"></span><span>Khadija Bennani</span></span></td>
+        <td class="is-wide"></td>
+        <td class="is-end is-amount mo-num">6&nbsp;150,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00971" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00971</td>
+        <td class="is-wide mo-num">09/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="office"></span><span>Clinique du Littoral</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="3"></span><span>Salma Tahiri</span></span></td>
+        <td class="is-wide"><span class="mo-act"><i class="mo-shape" data-s="danger"></i>En retard de 5 j</span></td>
+        <td class="is-end is-amount mo-num">176&nbsp;400,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></td>
+      </tr>
+      <tr onclick="location.href='03-devis-fiche.html'">
+        <td class="is-check"><input type="checkbox" class="mo-check" aria-label="Choisir D00970" onclick="event.stopPropagation()"></td>
+        <td class="is-ref">D00970</td>
+        <td class="is-wide mo-num">06/11/2026</td>
+        <td class="is-who"><span class="mo-cell"><span class="mo-thumb" data-pic="shop3"></span><span>Garage Atlas Auto</span></span></td>
+        <td class="is-wide"><span class="mo-cell"><span class="mo-avatar mo-avatar--sm" data-face="2"></span><span>Youssef Amrani</span></span></td>
+        <td class="is-wide"></td>
+        <td class="is-end is-amount mo-num">15&nbsp;980,00&nbsp;MAD</td>
+        <td class="is-state"><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></td>
+      </tr>
+    </tbody>
+    <tfoot><tr><td></td><td colspan="5" class="mo-muted" style="font-weight:400">12 devis</td><td class="is-end mo-num">844&nbsp;640,00&nbsp;MAD</td><td></td></tr></tfoot>
+  </table>
+  </div>
+</main>
+<script src="mosaid-preview.js"></script>
+</body>
+</html>

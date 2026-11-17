@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr" data-density="touch">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mosaid — Connexion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+</head>
+<body>
+<!-- Preview code: 1 2 3 4 5 6 opens the owner home; anything else shows the wrong-code state. -->
+<div class="mo-login mo-touch" style="max-width:none">
+  <section class="mo-login__faces" aria-label="Qui êtes-vous ?">
+    <header class="mo-tbar" style="padding:0">
+      <span class="mo-tbar__logo" data-mark aria-label="Mosaid"></span>
+      <div class="mo-tbar__end">
+        <button class="mo-round" data-aa aria-pressed="false" aria-label="Afficher le texte">Aa</button>
+        <button class="mo-speak" aria-label="Écouter : touchez votre photo, puis tapez votre code"><i data-ico="speaker"></i></button>
+      </div>
+    </header>
+    <div class="mo-faces" id="faces">
+      <button class="mo-face" aria-pressed="true" aria-label="Hassan Bennis"><span class="mo-face__ph" data-face="6"></span><span class="mo-t">Hassan</span></button>
+      <button class="mo-face" aria-pressed="false" aria-label="Khadija Bennani"><span class="mo-face__ph" data-face="1"></span><span class="mo-t">Khadija</span></button>
+      <button class="mo-face" aria-pressed="false" aria-label="Youssef Amrani"><span class="mo-face__ph" data-face="2"></span><span class="mo-t">Youssef</span></button>
+      <button class="mo-face" aria-pressed="false" aria-label="Salma Tahiri"><span class="mo-face__ph" data-face="3"></span><span class="mo-t">Salma</span></button>
+      <button class="mo-face" aria-pressed="false" aria-label="Driss Ouazzani"><span class="mo-face__ph" data-face="4"></span><span class="mo-t">Driss</span></button>
+      <button class="mo-face is-locked" aria-pressed="false" aria-label="Omar Chraibi, compte bloqué"><span class="mo-face__ph" data-face="0"></span><span class="mo-round" style="position:absolute;inset-inline-end:-6px;top:-6px;width:36px;height:36px;background:var(--mo-danger);color:#fff;box-shadow:0 0 0 3px var(--mo-paper);border-radius:8px"><i data-ico="lock"></i></span><span class="mo-t">Omar</span></button>
+    </div>
+  </section>
+
+  <section class="mo-login__pin" aria-label="Code à 6 chiffres">
+    <div class="mo-login__who"><span class="mo-avatar" id="who" data-face="6"></span><div class="mo-pin" id="pin" role="img" aria-label="0 chiffre sur 6"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="mo-tries" id="tries" role="img" aria-label="5 essais restants"><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i><i class="mo-shape" data-s="draft"></i></div>
+    <div class="mo-pad" id="pad">
+      <button class="mo-key">1</button><button class="mo-key">2</button><button class="mo-key">3</button>
+      <button class="mo-key">4</button><button class="mo-key">5</button><button class="mo-key">6</button>
+      <button class="mo-key">7</button><button class="mo-key">8</button><button class="mo-key">9</button>
+      <button class="mo-key" data-k="del" aria-label="Effacer"><i data-ico="backspace"></i></button>
+      <button class="mo-key">0</button>
+      <button class="mo-key mo-key--go" data-k="go" aria-label="Entrer" disabled><i data-ico="check"></i></button>
+    </div>
+  </section>
+</div>
+<script src="mosaid-preview.js"></script>
+<script>
+(function () {
+  var code = '', tries = 5, pin = document.getElementById('pin'), go = document.querySelector('[data-k=go]');
+  function draw() {
+    pin.className = 'mo-pin';
+    [].forEach.call(pin.children, function (d, i) { d.className = i < code.length ? 'on' : ''; });
+    pin.setAttribute('aria-label', code.length + ' chiffres sur 6');
+    go.disabled = code.length < 6;
+  }
+  function enter() {
+    if (code === '123456') { pin.className = 'mo-pin is-ok'; setTimeout(function () { location.href = '05-patron-accueil.html'; }, 500); return; }
+    pin.className = 'mo-pin is-wrong'; tries = Math.max(0, tries - 1);
+    var t = document.getElementById('tries');
+    [].forEach.call(t.children, function (d, i) { d.setAttribute('data-s', i < tries ? 'draft' : 'danger'); });
+    t.setAttribute('aria-label', tries + ' essais restants');
+    setTimeout(function () { code = ''; draw(); }, 700);
+  }
+  document.getElementById('pad').addEventListener('click', function (e) {
+    var k = e.target.closest('.mo-key'); if (!k) return;
+    var a = k.getAttribute('data-k');
+    if (a === 'del') code = code.slice(0, -1);
+    else if (a === 'go') return enter();
+    else if (code.length < 6) code += k.textContent.trim();
+    draw();
+  });
+  document.getElementById('faces').addEventListener('click', function (e) {
+    var f = e.target.closest('.mo-face'); if (!f || f.classList.contains('is-locked')) return;
+    [].forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', String(x === f)); });
+    var who = document.getElementById('who'); who.setAttribute('data-face', f.querySelector('[data-face]').getAttribute('data-face'));
+    window.moHydrate(who.parentNode); code = ''; draw();
+  });
+  if (new URLSearchParams(location.search).get('demo')) { code = '12'; draw(); }
+})();
+</script>
+</body>
+</html>

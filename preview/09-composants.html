@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid — Composants et états</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+<style>
+  /* Reference sheet layout only. */
+  .ref { max-width: 1120px; margin: 0 auto; padding: 32px 16px 64px; }
+  .ref h1 { margin: 0 0 4px; font: 700 28px var(--mo-font-display); }
+  .ref > p { margin: 0 0 24px; color: var(--mo-text-2); max-width: 70ch; }
+  .ref section { margin-top: 32px; }
+  .ref h2 { margin: 0 0 12px; font: 600 16px var(--mo-font-ui); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .cell { display: grid; gap: 6px; justify-items: start; font-size: 12px; color: var(--mo-muted); }
+  .panel { background: var(--mo-surface); border: 1px solid var(--mo-line); border-radius: var(--mo-r-md); padding: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .sw { width: 132px; }
+  .sw i { display: block; height: 48px; border-radius: 8px; border: 1px solid var(--mo-line); }
+  .sw b { display: block; margin-top: 6px; font-size: 13px; color: var(--mo-ink); }
+  .sw span { font-size: 12px; color: var(--mo-muted); }
+  .touchbox { max-width: 390px; background: var(--mo-paper); border-radius: 28px; padding: 16px; border: 1px solid var(--mo-line); }
+</style>
+</head>
+<body>
+<div class="ref">
+  <h1>Composants et états</h1>
+  <p>Feuille de référence pour le constructeur. Tout ce qui est ici vient de <code>tokens.css</code> et <code>mosaid-ui.css</code>. Les règles sont dans <code>design/DESIGN-SYSTEM.md</code>.</p>
+
+  <section>
+    <h2>Couleurs</h2>
+    <div class="row">
+      <div class="sw"><i style="background:var(--mo-indigo)"></i><b>Indigo</b><span>#3B2BF5, action</span></div>
+      <div class="sw"><i style="background:var(--mo-ink)"></i><b>Encre</b><span>#0E0E14, texte, barre</span></div>
+      <div class="sw"><i style="background:var(--mo-paper)"></i><b>Papier</b><span>#F3F3F8, fond</span></div>
+      <div class="sw"><i style="background:var(--mo-surface)"></i><b>Surface</b><span>#FFFFFF, feuilles</span></div>
+      <div class="sw"><i style="background:var(--mo-indigo-100)"></i><b>Indigo 100</b><span>#E7E5FE, sélection</span></div>
+      <div class="sw"><i style="background:var(--mo-ok)"></i><b>Vert</b><span>#0B7A4B, rond</span></div>
+      <div class="sw"><i style="background:var(--mo-warn)"></i><b>Ambre</b><span>#C27400, triangle</span></div>
+      <div class="sw"><i style="background:var(--mo-danger)"></i><b>Rouge</b><span>#C81E3A, carré</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>États : une couleur et une forme, toujours ensemble</h2>
+    <div class="row panel">
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="ok"></i><span class="mo-pill" data-s="ok"><i class="mo-shape" data-s="ok"></i>Confirmé</span></span>fait, en ordre</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="warn"></i><span class="mo-pill" data-s="warn"><i class="mo-shape" data-s="warn"></i>À relancer</span></span>à surveiller, bientôt</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="danger"></i><span class="mo-pill" data-s="danger"><i class="mo-shape" data-s="danger"></i>En retard</span></span>en retard, bloqué</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="info"></i><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></span>en cours</div>
+      <div class="cell"><span class="row" style="gap:8px"><i class="mo-shape mo-shape--lg" data-s="draft"></i><span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span></span>pas commencé</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Boutons</h2>
+    <div class="row panel">
+      <div class="cell"><button class="mo-btn mo-btn--primary">Confirmer</button>principal</div>
+      <div class="cell"><button class="mo-btn mo-btn--primary" style="background:var(--mo-indigo-hover)">Confirmer</button>survol</div>
+      <div class="cell"><button class="mo-btn mo-btn--primary" style="box-shadow:var(--mo-focus)">Confirmer</button>focus clavier</div>
+      <div class="cell"><button class="mo-btn mo-btn--primary is-busy">Confirmer</button>en cours</div>
+      <div class="cell"><button class="mo-btn mo-btn--primary" disabled>Confirmer</button>inactif</div>
+      <div class="cell"><button class="mo-btn mo-btn--secondary"><i data-ico="printer"></i>Imprimer</button>secondaire</div>
+      <div class="cell"><button class="mo-btn mo-btn--ghost">Annuler</button>discret</div>
+      <div class="cell"><button class="mo-btn mo-btn--danger">Supprimer</button>dangereux</div>
+      <div class="cell"><button class="mo-speak" aria-label="Écouter"><i data-ico="speaker"></i></button>écouter</div>
+      <div class="cell"><button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button>écouter, discret</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Recherche ouverte : filtres, regroupements, favoris</h2>
+    <div class="panel" style="padding-bottom:300px;max-width:760px">
+      <div class="mo-search">
+        <div class="mo-search__box">
+          <i data-ico="search"></i>
+          <span class="mo-facet"><span class="mo-facet__kind"><i data-ico="filter"></i></span><span class="mo-facet__label">Envoyés</span><button aria-label="Retirer"><i data-ico="x"></i></button></span>
+          <span class="mo-facet mo-facet--group"><span class="mo-facet__kind"><i data-ico="layers"></i></span><span class="mo-facet__label">Client</span><button aria-label="Retirer"><i data-ico="x"></i></button></span>
+          <input aria-label="Chercher" value="alu">
+          <button class="mo-search__caret" aria-expanded="true" aria-label="Fermer"><i data-ico="chev-d"></i></button>
+        </div>
+        <div class="mo-search__panel">
+          <div class="mo-search__col"><h3><i data-ico="filter"></i>Filtres</h3>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i>Mes devis</button>
+            <div class="mo-search__sep"></div>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="draft"></span>Brouillons</button>
+            <button class="mo-opt" aria-checked="true"><i data-ico="check"></i><span class="mo-shape" data-s="info"></span>Envoyés</button>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="ok"></span>Confirmés</button>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i><span class="mo-shape" data-s="danger"></span>Expirés</button></div>
+          <div class="mo-search__col"><h3><i data-ico="layers"></i>Regrouper par</h3>
+            <button class="mo-opt" aria-checked="true"><i data-ico="check"></i>Client</button>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i>Vendeur</button>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i>État</button>
+            <button class="mo-opt" aria-checked="false"><i data-ico="check"></i>Mois</button></div>
+          <div class="mo-search__col"><h3><i data-ico="star"></i>Favoris</h3>
+            <button class="mo-opt"><i data-ico="check"></i>Marchés publics en attente</button>
+            <div class="mo-search__sep"></div>
+            <button class="mo-opt" style="color:var(--mo-indigo);font-weight:600"><i data-ico="check"></i>Garder cette recherche</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Vide, chargement, erreur</h2>
+    <div class="grid3">
+      <div class="panel">
+        <div class="mo-empty">
+          <span class="mo-empty__pic"><i data-ico="tool"></i></span>
+          <h2>Aucun ordre de fabrication</h2>
+          <p>Lancez le premier pour suivre qui fabrique quoi, et pour quand.</p>
+          <button class="mo-btn mo-btn--primary">Nouvel ordre</button>
+        </div>
+      </div>
+      <div class="panel" aria-busy="true" aria-label="Chargement">
+        <div style="display:grid;gap:18px;padding:12px 4px">
+          <div class="row" style="flex-wrap:nowrap"><span class="mo-skel" style="width:32px;height:32px"></span><span class="mo-skel" style="flex:1"></span><span class="mo-skel" style="width:70px"></span></div>
+          <div class="row" style="flex-wrap:nowrap"><span class="mo-skel" style="width:32px;height:32px"></span><span class="mo-skel" style="flex:.7"></span><span class="mo-skel" style="width:70px;margin-inline-start:auto"></span></div>
+          <div class="row" style="flex-wrap:nowrap"><span class="mo-skel" style="width:32px;height:32px"></span><span class="mo-skel" style="flex:.9"></span><span class="mo-skel" style="width:70px;margin-inline-start:auto"></span></div>
+          <div class="row" style="flex-wrap:nowrap"><span class="mo-skel" style="width:32px;height:32px"></span><span class="mo-skel" style="flex:.6"></span><span class="mo-skel" style="width:70px;margin-inline-start:auto"></span></div>
+          <div class="row" style="flex-wrap:nowrap"><span class="mo-skel" style="width:32px;height:32px"></span><span class="mo-skel" style="flex:.8"></span><span class="mo-skel" style="width:70px;margin-inline-start:auto"></span></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="mo-empty" data-s="danger" role="alert">
+          <span class="mo-empty__pic"><i data-ico="offline"></i></span>
+          <h2>Pas de connexion</h2>
+          <p>Les devis n'ont pas pu être chargés. Ce que vous avez saisi est gardé sur cet appareil.</p>
+          <button class="mo-btn mo-btn--secondary"><i data-ico="refresh"></i>Réessayer</button>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <span class="mo-toast" role="status"><i class="mo-shape" data-s="ok"></i>Devis D00974 envoyé <a href="#">Annuler l'envoi</a></span>
+      <div class="mo-field" style="grid-template-columns:120px 240px"><label for="e1">ICE du client</label><div><input id="e1" class="mo-input mo-num" aria-invalid="true" aria-describedby="e1m" value="00248133700"><span class="mo-field__err" id="e1m"><i class="mo-shape" data-s="danger"></i>L'ICE compte 15 chiffres, il en manque 4</span></div></div>
+    </div>
+  </section>
+
+  <section data-density="touch">
+    <h2 style="font-size:16px">Patron et atelier : mêmes états, sans lettres</h2>
+    <div class="grid3">
+      <div class="touchbox mo-touch" style="min-height:0">
+        <div class="mo-empty">
+          <span class="mo-empty__pic" style="background:var(--mo-ok-bg);color:var(--mo-ok);width:120px;height:120px"><i data-ico="check"></i></span>
+          <div class="mo-amount mo-amount--lg">0<small>MAD</small></div>
+          <span class="mo-t mo-muted">Personne ne vous doit d'argent</span>
+          <button class="mo-speak" aria-label="Écouter"><i data-ico="speaker"></i></button>
+        </div>
+      </div>
+      <div class="touchbox mo-touch" style="min-height:0">
+        <div class="mo-empty" data-s="danger" role="alert">
+          <span class="mo-empty__pic" style="width:120px;height:120px;border-radius:24px"><i data-ico="offline"></i></span>
+          <span class="mo-t mo-muted">Pas de connexion</span>
+          <div class="row"><button class="mo-round" style="width:72px;height:72px;background:var(--mo-indigo);color:#fff;box-shadow:var(--mo-e-key)" aria-label="Réessayer"><i data-ico="refresh"></i></button><button class="mo-speak" aria-label="Écouter"><i data-ico="speaker"></i></button></div>
+        </div>
+      </div>
+      <div class="touchbox mo-touch" style="min-height:0">
+        <!-- number pad used for an amount: digits only, decimals placed automatically -->
+        <div style="display:grid;justify-items:center;gap:16px">
+          <div class="row"><span class="mo-thumb" data-pic="shop2" style="width:56px;height:56px;border-radius:16px"></span><div class="mo-amount mo-amount--lg">12&nbsp;500<small>MAD</small></div></div>
+          <div class="mo-pad">
+            <button class="mo-key">1</button><button class="mo-key">2</button><button class="mo-key">3</button>
+            <button class="mo-key">4</button><button class="mo-key">5</button><button class="mo-key">6</button>
+            <button class="mo-key">7</button><button class="mo-key">8</button><button class="mo-key">9</button>
+            <button class="mo-key" aria-label="Effacer"><i data-ico="backspace"></i></button><button class="mo-key">0</button><button class="mo-key mo-key--go" aria-label="Valider"><i data-ico="check"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="mosaid-preview.js"></script>
+</body>
+</html>

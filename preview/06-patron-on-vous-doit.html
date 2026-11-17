@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr" data-density="touch">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mosaid — On vous doit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+</head>
+<body>
+<div class="mo-touch">
+  <header class="mo-tbar">
+    <a class="mo-round mo-flip" href="05-patron-accueil.html" aria-label="Retour"><i data-ico="arrow-l"></i></a>
+    <div class="mo-tbar__end">
+      <button class="mo-round" data-aa aria-pressed="false" aria-label="Afficher le texte">Aa</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="mo-owed-head">
+      <div>
+        <div class="mo-t mo-muted">On vous doit, en retard de plus de 30 jours</div>
+        <div class="mo-amount mo-amount--lg">311&nbsp;650<small>MAD</small></div>
+      </div>
+      <button class="mo-speak" aria-label="Écouter : sept clients vous doivent 311 650 dirhams depuis plus de trente jours"><i data-ico="speaker"></i></button>
+      <!-- the three ages are the only filter: shape + count -->
+      <div class="mo-agebar" role="group" aria-label="Âge de la dette">
+        <button aria-pressed="true" aria-label="En retard de plus de 30 jours : 7 clients" style="flex:7"><i class="mo-shape mo-shape--lg" data-s="danger"></i>7</button>
+        <button aria-pressed="false" aria-label="En retard de moins de 30 jours : 5 clients" style="flex:5"><i class="mo-shape mo-shape--lg" data-s="warn"></i>5</button>
+        <button aria-pressed="false" aria-label="Pas encore en retard : 9 clients" style="flex:9"><i class="mo-shape mo-shape--lg" data-s="ok"></i>9</button>
+      </div>
+    </div>
+
+    <ul class="mo-owed">
+      <li>
+        <span class="mo-thumb" data-pic="office"></span>
+        <div><div class="mo-t">Clinique du Littoral</div><div class="mo-amount" style="font-size:26px">128&nbsp;400<small>MAD</small></div>
+          <div class="mo-owed__age" aria-label="En retard de 94 jours"><i class="mo-shape" data-s="danger" style="width:14px;height:14px"></i><i data-ico="calendar"></i>94</div></div>
+        <div class="mo-owed__acts"><a class="mo-round mo-round--call" href="#" aria-label="Appeler Clinique du Littoral"><i data-ico="phone"></i></a><button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button></div>
+      </li>
+      <li>
+        <span class="mo-thumb" data-pic="hall"></span>
+        <div><div class="mo-t">Commune de Tizgane</div><div class="mo-amount" style="font-size:26px">86&nbsp;000<small>MAD</small></div>
+          <div class="mo-owed__age" aria-label="En retard de 71 jours"><i class="mo-shape" data-s="danger" style="width:14px;height:14px"></i><i data-ico="calendar"></i>71</div></div>
+        <div class="mo-owed__acts"><a class="mo-round mo-round--call" href="#" aria-label="Appeler Commune de Tizgane"><i data-ico="phone"></i></a><button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button></div>
+      </li>
+      <li>
+        <span class="mo-thumb" data-pic="shop2"></span>
+        <div><div class="mo-t">Pharmacie du Parc</div><div class="mo-amount" style="font-size:26px">42&nbsp;750<small>MAD</small></div>
+          <div class="mo-owed__age" aria-label="En retard de 58 jours"><i class="mo-shape" data-s="danger" style="width:14px;height:14px"></i><i data-ico="calendar"></i>58</div></div>
+        <div class="mo-owed__acts"><a class="mo-round mo-round--call" href="#" aria-label="Appeler Pharmacie du Parc"><i data-ico="phone"></i></a><button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button></div>
+      </li>
+      <li>
+        <span class="mo-thumb" data-pic="shop3"></span>
+        <div><div class="mo-t">Garage Atlas Auto</div><div class="mo-amount" style="font-size:26px">18&nbsp;400<small>MAD</small></div>
+          <div class="mo-owed__age" aria-label="En retard de 47 jours"><i class="mo-shape" data-s="danger" style="width:14px;height:14px"></i><i data-ico="calendar"></i>47</div></div>
+        <div class="mo-owed__acts"><a class="mo-round mo-round--call" href="#" aria-label="Appeler Garage Atlas Auto"><i data-ico="phone"></i></a><button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button></div>
+      </li>
+    </ul>
+
+    <!-- pages, not a long scroll: 4 customers per page, worst first -->
+    <div class="mo-tpager">
+      <button class="mo-round mo-flip" disabled aria-label="Page précédente" style="opacity:.35"><i data-ico="chev-l"></i></button>
+      <div class="mo-tpager__dots" role="img" aria-label="Page 1 sur 2"><i class="on"></i><i></i></div>
+      <button class="mo-round mo-flip" aria-label="Page suivante"><i data-ico="chev-r"></i></button>
+    </div>
+  </main>
+
+  <nav class="mo-tabbar" aria-label="Sections">
+    <a href="05-patron-accueil.html" aria-label="Accueil"><i data-ico="home"></i><span class="mo-t">Accueil</span></a>
+    <a href="#" aria-current="page" aria-label="Argent"><i data-ico="cash"></i><span class="mo-t">Argent</span></a>
+    <a href="#" aria-label="Stock"><i data-ico="box"></i><span class="mo-t">Stock</span></a>
+    <a href="#" aria-label="Fabrication"><i data-ico="tool"></i><span class="mo-t">Atelier</span></a>
+    <a href="#" aria-label="Équipe"><i data-ico="users"></i><span class="mo-t">Équipe</span></a>
+  </nav>
+</div>
+<script src="mosaid-preview.js"></script>
+</body>
+</html>

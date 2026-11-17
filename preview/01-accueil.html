@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid — Accueil</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+</head>
+<body>
+<header class="mo-nav">
+  <a class="mo-nav__home" href="01-accueil.html" aria-label="Accueil" data-mark></a>
+  <span class="mo-nav__app" style="font-weight:800;font-size:18px;letter-spacing:-.02em">Mosaid</span>
+  <div class="mo-nav__end">
+    <button class="mo-nav__btn" aria-label="À faire : 5"><i data-ico="clock"></i><span class="mo-nav__badge">5</span></button>
+    <button class="mo-nav__btn" aria-label="Messages : 2"><i data-ico="chat"></i><span class="mo-nav__badge">2</span></button>
+    <span class="mo-nav__co">Atelier Bennis Alu &amp; Bois</span>
+    <button class="mo-nav__btn" aria-label="Mon compte"><span class="mo-avatar" data-face="1"></span></button>
+  </div>
+</header>
+
+<main class="mo-home">
+  <div class="mo-search mo-home__search">
+    <label class="mo-search__box"><i data-ico="search"></i><span class="mo-sr">Chercher</span><input placeholder="Chercher une application, un client, un devis"></label>
+  </div>
+
+  <ul class="mo-apps">
+    <li><a class="mo-app" href="02-devis-liste.html"><span class="mo-app__tile" style="--hue:var(--mo-app-indigo)"><i data-ico="tag"></i><span class="mo-app__badge" title="3 devis à relancer"><i class="mo-shape" data-s="warn"></i>3</span></span>Ventes</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-teal)"><i data-ico="cart"></i><span class="mo-app__badge" title="2 commandes en retard"><i class="mo-shape" data-s="danger"></i>2</span></span>Achats</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-blue)"><i data-ico="box"></i><span class="mo-app__badge" title="4 articles bientôt épuisés"><i class="mo-shape" data-s="warn"></i>4</span></span>Stock</a></li>
+    <li><a class="mo-app" href="04-fabrication-kanban.html"><span class="mo-app__tile" style="--hue:var(--mo-app-violet)"><i data-ico="tool"></i></span>Fabrication</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-indigo)"><i data-ico="doc"></i><span class="mo-app__badge" title="7 factures en retard"><i class="mo-shape" data-s="danger"></i>7</span></span>Factures</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-teal)"><i data-ico="cash"></i></span>Caisse et banque</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-pink)"><i data-ico="users"></i></span>Clients</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-slate)"><i data-ico="badge"></i></span>Employés</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-violet)"><i data-ico="wallet"></i></span>Paie</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-pink)"><i data-ico="receipt"></i></span>Notes de frais</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-blue)"><i data-ico="shield"></i></span>Qualité</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-slate)"><i data-ico="bank"></i></span>Marchés publics</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-teal)"><i data-ico="checklist"></i><span class="mo-app__badge" title="12 lignes à vérifier"><i class="mo-shape" data-s="info"></i>12</span></span>À vérifier</a></li>
+    <li><a class="mo-app" href="05-patron-accueil.html"><span class="mo-app__tile" style="--hue:var(--mo-app-indigo)"><i data-ico="gauge"></i></span>Tableau de bord</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-blue)"><i data-ico="chat"></i></span>Discussion</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-violet)"><i data-ico="calendar"></i></span>Calendrier</a></li>
+    <li><a class="mo-app" href="#"><span class="mo-app__tile" style="--hue:var(--mo-app-slate)"><i data-ico="sliders"></i></span>Réglages</a></li>
+  </ul>
+
+  <p class="mo-legend">
+    <span><i class="mo-shape" data-s="danger"></i> en retard</span>
+    <span><i class="mo-shape" data-s="warn"></i> à surveiller</span>
+    <span><i class="mo-shape" data-s="info"></i> en cours</span>
+    <span><i class="mo-shape" data-s="ok"></i> en ordre</span>
+  </p>
+</main>
+<script src="mosaid-preview.js"></script>
+</body>
+</html>

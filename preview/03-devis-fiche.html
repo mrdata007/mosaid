@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid — Devis D00974</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+</head>
+<body>
+<header class="mo-nav">
+  <a class="mo-nav__home" href="01-accueil.html" aria-label="Toutes les applications" data-mark></a>
+  <span class="mo-nav__app">Ventes</span>
+  <nav class="mo-nav__menu" aria-label="Menu"><a href="02-devis-liste.html" aria-current="page">Commandes</a><a href="#">À facturer</a><a href="#">Produits</a><a href="#">Analyse</a><a href="#">Configuration</a></nav>
+  <div class="mo-nav__end">
+    <button class="mo-nav__btn mo-nav__burger" aria-label="Menu"><i data-ico="list"></i></button>
+    <button class="mo-nav__btn" aria-label="À faire : 5"><i data-ico="clock"></i><span class="mo-nav__badge">5</span></button>
+    <button class="mo-nav__btn" aria-label="Messages : 2"><i data-ico="chat"></i><span class="mo-nav__badge">2</span></button>
+    <span class="mo-nav__co">Atelier Bennis Alu &amp; Bois</span>
+    <button class="mo-nav__btn" aria-label="Mon compte"><span class="mo-avatar" data-face="1"></span></button>
+  </div>
+</header>
+
+<div class="mo-cp">
+  <div class="mo-cp__start">
+    <a class="mo-btn mo-btn--secondary" href="#">Nouveau</a>
+    <div class="mo-crumbs">
+      <a href="02-devis-liste.html">Devis</a>
+      <span class="mo-crumbs__here">D00974 <span class="mo-muted" style="font-weight:400;font-size:13px">Enregistré</span></span>
+    </div>
+  </div>
+  <span></span>
+  <div class="mo-cp__end">
+    <div class="mo-pager"><span class="mo-pager__range mo-num">8 / 12</span><button class="mo-iconbtn mo-flip" aria-label="Devis précédent"><i data-ico="chev-l"></i></button><button class="mo-iconbtn mo-flip" aria-label="Devis suivant"><i data-ico="chev-r"></i></button></div>
+  </div>
+</div>
+
+<div class="mo-formbar">
+  <div class="mo-formbar__actions">
+    <button class="mo-btn mo-btn--primary">Confirmer la commande</button>
+    <button class="mo-btn mo-btn--secondary"><i data-ico="mail"></i>Renvoyer</button>
+    <button class="mo-btn mo-btn--secondary"><i data-ico="eye"></i>Aperçu client</button>
+    <button class="mo-btn mo-btn--secondary"><i data-ico="printer"></i>Imprimer</button>
+    <button class="mo-btn mo-btn--ghost">Annuler le devis</button>
+    <button class="mo-iconbtn mo-formbar__more" aria-label="Autres actions"><i data-ico="more"></i></button>
+  </div>
+  <div class="mo-stepbar">
+  <ol class="mo-steps" aria-label="Avancement du devis">
+    <li data-s="done"><i class="mo-shape" data-s="ok"></i>Brouillon</li>
+    <li aria-current="step"><i class="mo-shape" data-s="info"></i>Envoyé</li>
+    <li><i class="mo-shape" data-s="draft"></i>Commande</li>
+  </ol>
+  <span class="mo-steps__count" aria-hidden="true"><i class="done"></i><i class="now"></i><i></i></span>
+  </div>
+</div>
+
+<div class="mo-formwrap">
+  <main class="mo-sheet">
+    <div class="mo-smart">
+      <button><i data-ico="eye"></i><span><b>2</b><small>vues par le client</small></span></button>
+      <button><i data-ico="doc"></i><span><b>5</b><small>devis de ce client</small></span></button>
+      <button><i class="mo-shape mo-shape--lg" data-s="danger"></i><span><b class="mo-num">18&nbsp;400&nbsp;MAD</b><small>impayés en retard</small></span></button>
+    </div>
+    <div class="mo-sheet__body">
+      <h1 class="mo-title"><small>Devis</small><span style="display:flex;align-items:center;gap:12px">D00974 <button class="mo-speak mo-speak--quiet" aria-label="Écouter le résumé du devis"><i data-ico="speaker"></i></button></span></h1>
+
+      <div class="mo-groups">
+        <div>
+          <div class="mo-field"><span class="mo-field__label">Client</span>
+            <div class="mo-who"><span class="mo-thumb" data-pic="office"></span><div><b>Résidence Al Manar</b><span>Syndic de copropriété, Témara</span><span class="mo-num">ICE 002481337000061</span></div></div></div>
+          <div class="mo-field"><label for="liv">Adresse de livraison</label><input id="liv" class="mo-input" value="Lot 14, avenue des Palmiers, Témara"></div>
+          <div class="mo-field"><label for="ref">Référence du client</label><input id="ref" class="mo-input" value="AO-2026-17 bloc C"></div>
+        </div>
+        <div>
+          <div class="mo-field"><label for="d1">Date du devis</label><input id="d1" class="mo-input mo-num" value="12/11/2026"></div>
+          <div class="mo-field"><label for="d2">Valable jusqu'au</label><div><input id="d2" class="mo-input mo-num" value="27/11/2026"><span class="mo-field__err" style="color:var(--mo-warn-ink)"><i class="mo-shape" data-s="warn"></i>Expire dans 10 jours</span></div></div>
+          <div class="mo-field"><label for="pay">Paiement</label><input id="pay" class="mo-input" value="30 % à la commande, solde à la livraison"></div>
+          <div class="mo-field"><span class="mo-field__label">Vendeur</span><div class="mo-who" style="align-items:center"><span class="mo-avatar" data-face="1"></span><div>Khadija Bennani</div></div></div>
+        </div>
+      </div>
+
+      <div data-tabs>
+        <div class="mo-tabs" role="tablist">
+          <button role="tab" aria-selected="true" aria-controls="t-lines">Lignes du devis</button>
+          <button role="tab" aria-selected="false" aria-controls="t-other">Livraison et facturation</button>
+          <button role="tab" aria-selected="false" aria-controls="t-notes">Conditions</button>
+        </div>
+        <div role="tabpanel" id="t-lines">
+          <table class="mo-lines">
+            <thead><tr><th style="width:44px"></th><th>Produit</th><th class="is-end">Quantité</th><th>Unité</th><th class="is-end">Prix unitaire</th><th>TVA</th><th class="is-end">Total HT</th></tr></thead>
+            <tbody>
+              <tr class="mo-lines__section"><td colspan="7">Menuiserie aluminium</td></tr>
+              <tr><td class="is-pic"><span class="mo-thumb" data-pic="window"></span></td><td class="mo-lines__name"><b>Fenêtre coulissante alu 120 × 140</b><span>Double vitrage, blanc, avec moustiquaire</span></td><td class="is-end is-qty mo-num" data-price="2 450,00">8</td><td class="is-wide">pièce</td><td class="is-end is-wide mo-num">2&nbsp;450,00</td><td class="is-wide">20 %</td><td class="is-end is-total mo-num">19&nbsp;600,00</td></tr>
+              <tr><td class="is-pic"><span class="mo-thumb" data-pic="door"></span></td><td class="mo-lines__name"><b>Porte-fenêtre alu 2 vantaux 160 × 220</b><span>Double vitrage, gris anthracite</span></td><td class="is-end is-qty mo-num" data-price="4 900,00">3</td><td class="is-wide">pièce</td><td class="is-end is-wide mo-num">4&nbsp;900,00</td><td class="is-wide">20 %</td><td class="is-end is-total mo-num">14&nbsp;700,00</td></tr>
+              <tr class="mo-lines__section"><td colspan="7">Menuiserie bois</td></tr>
+              <tr><td class="is-pic"><span class="mo-thumb" data-pic="door"></span></td><td class="mo-lines__name"><b>Porte intérieure cèdre 90 × 210</b><span>Huisserie et quincaillerie comprises</span></td><td class="is-end is-qty mo-num" data-price="3 200,00">6</td><td class="is-wide">pièce</td><td class="is-end is-wide mo-num">3&nbsp;200,00</td><td class="is-wide">20 %</td><td class="is-end is-total mo-num">19&nbsp;200,00</td></tr>
+              <tr><td class="is-pic"><span class="mo-thumb" data-pic="cupboard"></span></td><td class="mo-lines__name"><b>Placard sur mesure 3 portes</b><span>Hêtre verni, hauteur 240</span></td><td class="is-end is-qty mo-num" data-price="7 800,00">2</td><td class="is-wide">pièce</td><td class="is-end is-wide mo-num">7&nbsp;800,00</td><td class="is-wide">20 %</td><td class="is-end is-total mo-num">15&nbsp;600,00</td></tr>
+              <tr><td class="is-pic"><span class="mo-thumb" style="display:grid;place-items:center;color:var(--mo-muted)"><i data-ico="tool"></i></span></td><td class="mo-lines__name"><b>Pose et réglage</b><span>Forfait, deux poseurs, trois jours</span></td><td class="is-end is-qty mo-num" data-price="6 500,00">1</td><td class="is-wide">forfait</td><td class="is-end is-wide mo-num">6&nbsp;500,00</td><td class="is-wide">20 %</td><td class="is-end is-total mo-num">6&nbsp;500,00</td></tr>
+            </tbody>
+          </table>
+          <div class="mo-lines__add">
+            <a href="#"><b>Ajouter un produit</b></a><a href="#">Ajouter un titre</a><a href="#">Ajouter une remarque</a>
+          </div>
+          <dl class="mo-totals">
+            <dt>Total HT</dt><dd class="mo-num">75&nbsp;600,00&nbsp;MAD</dd>
+            <dt>TVA 20 %</dt><dd class="mo-num">15&nbsp;120,00&nbsp;MAD</dd>
+            <dt class="is-grand">Total TTC</dt><dd class="is-grand mo-num">90&nbsp;720,00&nbsp;MAD</dd>
+          </dl>
+        </div>
+        <div role="tabpanel" id="t-other" hidden>
+          <div class="mo-groups" style="margin-top:16px">
+            <div><div class="mo-field"><label for="o1">Livraison prévue</label><input id="o1" class="mo-input mo-num" value="18/12/2026"></div><div class="mo-field"><label for="o2">Entrepôt</label><input id="o2" class="mo-input" value="Atelier principal"></div></div>
+            <div><div class="mo-field"><label for="o3">Facturer</label><input id="o3" class="mo-input" value="À la livraison"></div></div>
+          </div>
+        </div>
+        <div role="tabpanel" id="t-notes" hidden><p style="max-width:70ch">Devis valable 15 jours. Délai de fabrication de quatre semaines après réception de l'acompte. Garantie d'un an sur la pose.</p></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="mo-chatter" aria-label="Suivi du devis">
+    <div class="mo-chatter__bar">
+      <button class="mo-btn mo-btn--primary">Écrire au client</button>
+      <button class="mo-btn mo-btn--secondary">Note d'équipe</button>
+      <button class="mo-btn mo-btn--secondary"><i data-ico="clock"></i>À faire</button>
+      <div class="mo-chatter__meta">
+        <button class="mo-iconbtn" aria-label="2 pièces jointes"><i data-ico="clip"></i></button><span>2</span>
+        <button class="mo-iconbtn" aria-label="3 personnes suivent ce devis"><i data-ico="user"></i></button><span>3</span>
+      </div>
+    </div>
+
+    <div class="mo-todo" data-s="warn">
+      <span class="mo-avatar mo-avatar--lg" data-face="1"></span>
+      <div>
+        <div class="mo-todo__when"><i class="mo-shape" data-s="warn"></i>Aujourd'hui<span style="font-weight:400;color:var(--mo-text-2)">pour Khadija Bennani</span></div>
+        <div><i data-ico="phone" style="vertical-align:-4px"></i> Appeler M. Lahlou pour avoir sa réponse</div>
+        <div class="mo-todo__acts"><a href="#">C'est fait</a><a href="#">Reporter</a><a href="#">Retirer</a></div>
+      </div>
+    </div>
+
+    <div class="mo-day">Aujourd'hui</div>
+    <article class="mo-msg mo-msg--note">
+      <span class="mo-avatar mo-avatar--lg" data-face="2"></span>
+      <div class="mo-msg__body">
+        <div class="mo-msg__head"><b>Youssef Amrani</b><time>09:42</time><span class="mo-pill">Note d'équipe</span></div>
+        <p>Le client veut la pose avant fin décembre. L'atelier peut tenir si l'acompte arrive cette semaine.</p>
+      </div>
+    </article>
+
+    <div class="mo-day">12 novembre</div>
+    <article class="mo-msg">
+      <span class="mo-avatar mo-avatar--lg" data-face="1"></span>
+      <div class="mo-msg__body">
+        <div class="mo-msg__head"><b>Khadija Bennani</b><time>16:05</time></div>
+        <p>Devis envoyé par e-mail à Driss Lahlou, avec le plan du bloc C.</p>
+        <ul class="mo-track">
+          <li>État <span class="mo-pill" data-s="draft"><i class="mo-shape" data-s="draft"></i>Brouillon</span><i data-ico="arrow-r" class="mo-flip"></i><span class="mo-pill" data-s="info"><i class="mo-shape" data-s="info"></i>Envoyé</span></li>
+        </ul>
+      </div>
+    </article>
+    <article class="mo-msg">
+      <span class="mo-avatar mo-avatar--lg" data-face="1"></span>
+      <div class="mo-msg__body">
+        <div class="mo-msg__head"><b>Khadija Bennani</b><time>11:20</time></div>
+        <ul class="mo-track">
+          <li>Total TTC <span class="mo-num">84&nbsp;220,00</span><i data-ico="arrow-r" class="mo-flip"></i><b class="mo-num">90&nbsp;720,00&nbsp;MAD</b></li>
+          <li>Devis créé</li>
+        </ul>
+      </div>
+    </article>
+  </aside>
+</div>
+<script src="mosaid-preview.js"></script>
+</body>
+</html>

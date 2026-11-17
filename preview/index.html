@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaid — Maquettes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+<style>
+  .idx { max-width: 760px; margin: 0 auto; padding: 48px 16px 64px; }
+  .idx__logo { display: flex; align-items: center; gap: 12px; font: 800 30px var(--mo-font-display); letter-spacing: -.02em; }
+  .idx__logo span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--mo-indigo); color: #fff; }
+  .idx__logo svg { width: 28px; height: 20px; }
+  .idx p { color: var(--mo-text-2); max-width: 62ch; font-size: 16px; }
+  .idx h2 { margin: 32px 0 8px; font: 600 14px var(--mo-font-ui); color: var(--mo-muted); }
+  .idx ol { margin: 0; padding: 0; list-style: none; background: var(--mo-surface); border: 1px solid var(--mo-line); border-radius: var(--mo-r-lg); overflow: hidden; }
+  .idx li + li { border-top: 1px solid var(--mo-line); }
+  .idx li a { display: grid; grid-template-columns: 40px 1fr; gap: 4px 12px; padding: 14px 16px; color: var(--mo-ink); }
+  .idx li a:hover { background: var(--mo-indigo-50); text-decoration: none; }
+  .idx li i { grid-row: span 2; align-self: center; color: var(--mo-indigo); }
+  .idx li i svg { width: 26px; height: 26px; }
+  .idx li b { font-size: 16px; }
+  .idx li span { color: var(--mo-muted); }
+</style>
+</head>
+<body>
+<main class="idx">
+  <div class="idx__logo"><span data-mark></span>Mosaid</div>
+  <p>Maquettes de l'application web. Les pages sont cliquables et suivent la largeur de la fenêtre : rétrécissez-la pour voir la version téléphone.</p>
+
+  <h2>Bureau</h2>
+  <ol>
+    <li><a href="01-accueil.html"><i data-ico="home"></i><b>Accueil</b><span>La grille des applications, avec ce qui attend dans chacune</span></a></li>
+    <li><a href="02-devis-liste.html"><i data-ico="list"></i><b>Ventes, liste des devis</b><span>Recherche avec filtres, raccourcis, tableau, états</span></a></li>
+    <li><a href="03-devis-fiche.html"><i data-ico="doc"></i><b>Ventes, fiche devis</b><span>Actions, avancement, lignes, totaux, suivi et messages</span></a></li>
+    <li><a href="04-fabrication-kanban.html"><i data-ico="kanban"></i><b>Fabrication, cartes par étape</b><span>Photo du produit, quantité, retard, qui travaille dessus</span></a></li>
+  </ol>
+
+  <h2>Patron et atelier, sans lecture</h2>
+  <ol>
+    <li><a href="07-connexion.html"><i data-ico="lock"></i><b>Connexion</b><span>Photo puis code à 6 chiffres. Code d'essai : 123456</span></a></li>
+    <li><a href="05-patron-accueil.html"><i data-ico="gauge"></i><b>Accueil du patron</b><span>Chiffres, formes et bouton pour écouter. « Aa » affiche le texte</span></a></li>
+    <li><a href="06-patron-on-vous-doit.html"><i data-ico="cash"></i><b>Qui vous doit de l'argent</b><span>Le plus en retard en premier, un bouton pour appeler</span></a></li>
+  </ol>
+
+  <h2>Pour vérifier</h2>
+  <ol>
+    <li><a href="08-telephone.html"><i data-ico="phone"></i><b>Tout à la largeur d'un téléphone</b><span>Les mêmes pages dans des cadres de 390 px</span></a></li>
+    <li><a href="09-composants.html"><i data-ico="layers"></i><b>Composants et états</b><span>Couleurs, formes, boutons, vide, chargement, erreur</span></a></li>
+    <li><a href="03-devis-fiche.html?rtl=1"><i data-ico="arrow-l"></i><b>Fiche devis de droite à gauche</b><span>Contrôle de la mise en page pour l'arabe (le texte reste en français)</span></a></li>
+  </ol>
+</main>
+<script src="mosaid-preview.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr" data-density="touch">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mosaid — Patron</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="mosaid-ui.css">
+</head>
+<body>
+<!-- Picture mode is the default: no letters, only digits, MAD, pictures, shapes and the speaker.
+     The round "Aa" button (or ?text=1) turns the French text layer on for people who read. -->
+<div class="mo-touch">
+  <header class="mo-tbar">
+    <span class="mo-tbar__logo" data-mark aria-label="Mosaid"></span>
+    <div class="mo-tbar__end">
+      <button class="mo-round" data-aa aria-pressed="false" aria-label="Afficher le texte">Aa</button>
+      <a class="mo-round" href="07-connexion.html" aria-label="Hassan Bennis, changer de personne"><span class="mo-avatar" data-face="6"></span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="mo-day-card" aria-label="Argent disponible">
+      <div>
+        <div class="mo-t">Dans la caisse et à la banque</div>
+        <div class="mo-amount mo-amount--lg">148&nbsp;200<small>MAD</small></div>
+      </div>
+      <button class="mo-speak" aria-label="Écouter le résumé de la journée"><i data-ico="speaker"></i></button>
+      <!-- countable picture of money: one note = 10 000 MAD -->
+      <div class="mo-notes" role="img" aria-label="Quinze billets, un billet vaut 10 000 MAD">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="is-half"></i>
+      </div>
+    </section>
+
+    <div class="mo-tiles">
+      <div class="mo-tile mo-tile--wide" data-s="danger">
+        <span class="mo-tile__pic" style="background:var(--mo-danger-bg);color:var(--mo-danger)"><i data-ico="users"></i></span>
+        <a class="mo-tile__n mo-tile__link" href="06-patron-on-vous-doit.html" aria-label="On vous doit 482 300 MAD, 7 clients en retard">
+          <span class="mo-t">On vous doit</span>
+          <span class="mo-amount">482&nbsp;300<small>MAD</small></span>
+          <span class="mo-tile__state"><i class="mo-shape mo-shape--lg" data-s="danger"></i>7</span>
+        </a>
+        <button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button>
+      </div>
+
+      <div class="mo-tile mo-tile--wide" data-s="warn">
+        <span class="mo-tile__pic" style="background:var(--mo-warn-bg);color:var(--mo-warn-ink)"><i data-ico="truck"></i></span>
+        <a class="mo-tile__n mo-tile__link" href="#" aria-label="Vous devez 96 400 MAD, 2 fournisseurs à payer cette semaine">
+          <span class="mo-t">Vous devez aux fournisseurs</span>
+          <span class="mo-amount">96&nbsp;400<small>MAD</small></span>
+          <span class="mo-tile__state"><i class="mo-shape mo-shape--lg" data-s="warn"></i>2</span>
+        </a>
+        <button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button>
+      </div>
+
+      <div class="mo-tile">
+        <div class="mo-tile__top"><span class="mo-tile__pic"><i data-ico="box"></i></span><button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button></div>
+        <a class="mo-tile__n mo-tile__link" href="#" aria-label="Stock : 4 articles bientôt épuisés"><i class="mo-shape mo-shape--lg" data-s="warn"></i><span class="mo-amount">4</span></a>
+        <span class="mo-t">Articles bientôt épuisés</span>
+      </div>
+
+      <div class="mo-tile">
+        <div class="mo-tile__top"><span class="mo-tile__pic"><i data-ico="tool"></i></span><button class="mo-speak mo-speak--quiet" aria-label="Écouter"><i data-ico="speaker"></i></button></div>
+        <a class="mo-tile__n mo-tile__link" href="04-fabrication-kanban.html" aria-label="Fabrication : 4 en cours, 1 en retard"><i class="mo-shape mo-shape--lg" data-s="ok"></i><span class="mo-amount">3</span><i class="mo-shape mo-shape--lg" data-s="danger" style="margin-inline-start:10px"></i><span class="mo-amount">1</span></a>
+        <span class="mo-t">Fabrications en cours</span>
+      </div>
+    </div>
+  </main>
+
+  <nav class="mo-tabbar" aria-label="Sections">
+    <a href="#" aria-current="page" aria-label="Accueil"><i data-ico="home"></i><span class="mo-t">Accueil</span></a>
+    <a href="06-patron-on-vous-doit.html" aria-label="Argent"><i data-ico="cash"></i><span class="mo-t">Argent</span></a>
+    <a href="#" aria-label="Stock"><i data-ico="box"></i><span class="mo-t">Stock</span></a>
+    <a href="#" aria-label="Fabrication"><i data-ico="tool"></i><span class="mo-t">Atelier</span></a>
+    <a href="#" aria-label="Équipe"><i data-ico="users"></i><span class="mo-t">Équipe</span></a>
+  </nav>
+</div>
+<script src="mosaid-preview.js"></script>
+</body>
+</html>
