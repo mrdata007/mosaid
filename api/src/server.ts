@@ -1,18 +1,21 @@
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
+import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
 import { makePinHasher, type PinHasher } from './auth/pin.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions } from './auth/session.js';
+import { webGuardPlugin } from './auth/web-guard.js';
+import { registerWebRoutes } from './auth/web-routes.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, type SessionResolver } from './executor.js';
-import { bearerToken } from './http.js';
+import { sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
 
@@ -40,6 +43,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
   const files = deps.files ?? diskStore(config.filesDir);
+  const cookies = webCookies(config.cookieSecure);
 
   const app = Fastify({
     logger: {
@@ -51,6 +55,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     trustProxy: config.trustProxy,
     bodyLimit: 64 * 1024,
   });
+
+  // Login answers are never stored by a browser or a proxy.
+  app.addHook('onSend', async (req, reply) => {
+    if (req.url.startsWith('/v1/auth/') || req.url.startsWith('/v1/web/')) reply.header('cache-control', 'no-store');
+  });
+
+  // Cookies (browser login, Plan 4b W-D3), then the CSRF guard: both load in this order and apply to
+  // every route (the guard needs req.cookies). [Docs: github.com/fastify/fastify-cookie README,
+  // v11.1.5 declares fastify 5.x]
+  if (!config.cookieSecure) {
+    // Dev only (config.ts refuses it elsewhere): plain cookie names without Secure.
+    app.log.warn({ webOrigins: config.webOrigins }, 'cookie_secure_off: dev mode, plain http cookies on loopback only');
+  }
+  void app.register(cookie);
+  void app.register(webGuardPlugin, { origins: config.webOrigins, cookies });
 
   app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ code: 'not_found' }));
 
@@ -87,7 +106,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       // The name is only a key into a Map: never SQL, never a property lookup on a plain object.
       const entry = registry.get(req.params.name);
       if (!entry) return reply.code(404).send({ code: 'unknown_op' });
-      const token = bearerToken(req.headers.authorization);
+      const token = sessionToken(req, cookies);
       if (!token) return reply.code(401).send({ code: 'no_session' });
       const input = entry.op.input.safeParse(req.body ?? {});
       if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
@@ -98,7 +117,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // After the rate-limit plugin has loaded (createRateLimit is its decorator).
   void app.register(async (scope) => {
-    registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now });
+    registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now, cookies });
+    registerWebRoutes(scope, { pool: deps.db, pins, config, cookies });
   });
 
   // Own scope: its raw-bytes body parser applies to the file routes only.
@@ -108,6 +128,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       sessions,
       now,
       files,
+      cookies,
       uploadIpMax: config.filesIpMax,
       readIpMax: config.opIpMax,
     });

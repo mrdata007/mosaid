@@ -41,6 +41,33 @@ export const CreateEnrolmentAnswer = z.strictObject({
 
 export const OkAnswer = z.strictObject({ ok: z.literal(true) });
 
+// ---- browser routes (POST /v1/web/*, GET /v1/web/session), Plan 4b W-D3 -------------------------
+// Same origin as the web app. The device secret and the session token live in httpOnly cookies the
+// script cannot read; no body here ever carries one. Every cookie-authenticated request sends the
+// header WEB_HEADER: '1' (and the browser's Origin), else 403 bad_origin.
+
+/** Header every browser request sends (lower case, as Node sees it). */
+export const WEB_HEADER = 'x-mosaid-web';
+
+/** POST /v1/web/enrol — the browser redeems the one-time code read from the link's #c= fragment. */
+export const WebEnrolBody = z.strictObject({ code: EnrolCode });
+export const WebEnrolAnswer = z.strictObject({ needsPin: z.boolean() });
+
+/** POST /v1/web/pin — choose the PIN (device from the cookie). */
+export const WebPinBody = z.strictObject({ pin: Pin });
+
+/** POST /v1/web/login — device cookie + PIN -> session cookie. */
+export const WebLoginBody = z.strictObject({ pin: Pin });
+export const WebLoginAnswer = z.strictObject({ expiresInSeconds: z.number().int() });
+
+/** GET /v1/web/session — which screen to show; tells the holder of the cookies about himself only. */
+export const WebSessionState = z.enum(['no_device', 'needs_pin', 'signed_out', 'signed_in']);
+export const WebSessionAnswer = z.strictObject({
+  state: WebSessionState,
+  displayName: z.string().optional(),
+  faceFileId: z.uuid().optional(),
+});
+
 // ---- operations (POST /v1/op/:name) --------------------------------------------------------
 
 export const devicesList = defineOp({

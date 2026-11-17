@@ -11,6 +11,14 @@ import { openAdminDb, requireEnv } from './pg-db.js';
 
 const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
 
+/**
+ * The same one-time code as a link for a computer's browser (Plan 4b W-D3). The code sits in the
+ * fragment (#c=), so it never reaches a server log or a Referer. Base: WEB_APP_URL, else the pilot's.
+ */
+export function enrolLink(code: string, base = process.env.WEB_APP_URL ?? 'https://app.mosaid.ma'): string {
+  return `${base.replace(/\/+$/, '')}/enrol#c=${code}`;
+}
+
 async function tx<T>(db: Db, fn: () => Promise<T>): Promise<T> {
   await db.exec('BEGIN');
   try {
@@ -94,6 +102,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`owner   ${r.ownerId}`);
     console.log('enrolment code (10 minutes, single use; show as QR):');
     console.log(`erp-enrol:${r.code}`);
+    console.log('or, on a computer, open once (same code, same 10 minutes):');
+    console.log(enrolLink(r.code));
   } finally {
     await db.close();
   }

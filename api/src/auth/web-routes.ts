@@ -1,0 +1,149 @@
+// Browser login (Plan 4b W-D3): POST /v1/web/{enrol,pin,login,logout}, GET /v1/web/session.
+// Thin wrappers over the same database functions as the phone routes (routes.ts: choosePin,
+// pinLogin), so lockout, the 24 h PIN right, new_pin_required and the counted-before-compared order
+// are the same. Differences from the phone routes:
+//   - the SERVER makes the 32-byte device secret at enrolment and keeps it only in an httpOnly
+//     cookie; the session token too. No secret or token is ever in a body, so page script never
+//     sees one;
+//   - only personal codes are redeemed (auth.redeem_web_enrolment, 0043);
+//   - every request here passed the web guard first (web-guard.ts: X-Mosaid-Web + Origin).
+// Cookies: HttpOnly; SameSite=Strict; Path=/; no Domain; `__Host-` names + Secure unless the dev
+// mode of config.ts (COOKIE_SECURE=false, loopback only). Device cookie: 400 days (the longest a
+// browser keeps a cookie under RFC 6265bis), renewed at each login. Session cookie: 12 hours.
+import { WebEnrolBody, WebLoginBody, WebPinBody, WebSessionAnswer } from '@erp/contract';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Config } from '../config.js';
+import type { DbConn, DbPool } from '../db.js';
+import { ApiError } from '../errors.js';
+import { inTransaction } from '../executor.js';
+import { cookieValue, type WebCookies } from '../http.js';
+import type { PinHasher } from './pin.js';
+import { choosePin, pinLogin } from './routes.js';
+import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
+
+export interface WebDeps {
+  pool: DbPool;
+  pins: PinHasher;
+  config: Config;
+  cookies: WebCookies;
+}
+
+/** 400 days: browsers cap cookie lifetimes there (RFC 6265bis); each login renews it. */
+export const DEVICE_COOKIE_SECONDS = 400 * 24 * 60 * 60;
+
+function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
+  return inTransaction(pool, async (conn) => {
+    await conn.query('SET LOCAL ROLE app_auth');
+    return fn(conn);
+  });
+}
+
+function parseBody<T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } }, body: unknown): T {
+  const r = schema.safeParse(body ?? {});
+  if (!r.success) throw new ApiError(400, 'invalid_input');
+  return r.data;
+}
+
+export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
+  const { pool, config, cookies } = deps;
+  const perIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
+  const enrolPerIp = { rateLimit: { max: config.enrolIpMax, timeWindow: 60_000 } };
+  const readPerIp = { rateLimit: { max: config.opIpMax, timeWindow: 60_000 } };
+
+  const base = { httpOnly: true, secure: cookies.secure, sameSite: 'strict' as const, path: '/' };
+  const setDevice = (reply: FastifyReply, secret: string) => reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
+  const setSession = (reply: FastifyReply, token: string) => reply.setCookie(cookies.session, token, { ...base, maxAge: SESSION_SECONDS });
+  // The clearing Set-Cookie must carry the same Secure / Path, or a browser refuses it for __Host-.
+  const clearSession = (reply: FastifyReply) => reply.clearCookie(cookies.session, base);
+
+  // Per browser (device cookie) on pin / login, like the per-phone limit of the phone routes.
+  // Called only when the cookie is present; a made-up value lands on no device.
+  const perDevice = app.createRateLimit({
+    max: config.authDeviceMax,
+    timeWindow: 60_000,
+    keyGenerator: (req: FastifyRequest) => `webdev:${sha256hex(cookieValue(req, cookies.device) ?? 'none')}`,
+  });
+  const limitDevice = async (req: FastifyRequest) => {
+    const r = await perDevice(req);
+    if (!r.isAllowed && r.isExceeded) throw new ApiError(429, 'rate_limited');
+  };
+
+  const revokeSessionCookie = async (req: FastifyRequest) => {
+    const old = cookieValue(req, cookies.session);
+    if (old) await authTx(pool, (c) => c.query('SELECT auth.revoke_session($1)', [sha256hex(old)]));
+  };
+
+  // The browser redeems the one-time code from the link; the server makes the device secret.
+  app.post('/v1/web/enrol', { config: enrolPerIp }, async (req, reply) => {
+    const b = parseBody(WebEnrolBody, req.body);
+    const secret = newToken();
+    const old = cookieValue(req, cookies.device);
+    // Redeem, and in the same transaction revoke the device this browser held before (0044), so a
+    // re-enrolled browser leaves no live device behind. Only after a valid code: a junk code
+    // revokes nothing.
+    const rows = await authTx(pool, async (c) => {
+      const r = await c.query<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.redeem_web_enrolment($1, $2)', [
+        sha256hex(b.code),
+        sha256hex(secret),
+      ]);
+      if (r[0] && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
+      return r;
+    });
+    const r = rows[0];
+    if (!r) return reply.code(401).send({ code: 'invalid_code' });
+    // A session of whoever used this browser before ends here.
+    await revokeSessionCookie(req);
+    setDevice(reply, secret);
+    clearSession(reply);
+    return { needsPin: r.needs_pin };
+  });
+
+  app.post('/v1/web/pin', { config: perIp }, async (req, reply) => {
+    const b = parseBody(WebPinBody, req.body);
+    const secret = cookieValue(req, cookies.device);
+    if (!secret) return reply.code(401).send({ code: 'pin_not_allowed' });
+    await limitDevice(req);
+    const refused = await choosePin(deps, secret, b.pin);
+    if (refused) return reply.code(refused.status).send({ code: refused.code });
+    return { ok: true };
+  });
+
+  app.post('/v1/web/login', { config: perIp }, async (req, reply) => {
+    const b = parseBody(WebLoginBody, req.body);
+    const secret = cookieValue(req, cookies.device);
+    if (!secret) {
+      await deps.pins.dummy();
+      return reply.code(401).send({ code: 'invalid_login' });
+    }
+    await limitDevice(req);
+    const r = await pinLogin(deps, secret, b.pin);
+    if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
+    await revokeSessionCookie(req);
+    setSession(reply, r.token);
+    setDevice(reply, secret); // renew the 400 days
+    return { expiresInSeconds: SESSION_SECONDS };
+  });
+
+  // Ends the session and clears its cookie. The device cookie stays: the admin revokes a browser
+  // like a phone (devices.revoke).
+  app.post('/v1/web/logout', { config: perIp }, async (req, reply) => {
+    await revokeSessionCookie(req);
+    clearSession(reply);
+    return { ok: true };
+  });
+
+  app.get('/v1/web/session', { config: readPerIp }, async (req) => {
+    const secret = cookieValue(req, cookies.device);
+    if (!secret) return { state: 'no_device' };
+    const token = cookieValue(req, cookies.session);
+    const rows = await authTx(pool, (c) =>
+      c.query<{ state: string; display_name: string }>('SELECT state, display_name FROM auth.web_state($1, $2)', [
+        sha256hex(secret),
+        token ? sha256hex(token) : null,
+      ]),
+    );
+    const r = rows[0];
+    if (!r) return { state: 'no_device' };
+    return WebSessionAnswer.parse({ state: r.state, displayName: r.display_name });
+  });
+}

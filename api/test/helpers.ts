@@ -22,6 +22,8 @@ export function testConfig(over: Partial<Config> = {}): Config {
     filesIpMax: 10_000,
     healthIpMax: 10_000,
     filesDir: './data/test-files-unused',
+    webOrigins: ['https://app.test.ma'],
+    cookieSecure: true,
     ...over,
   };
 }
