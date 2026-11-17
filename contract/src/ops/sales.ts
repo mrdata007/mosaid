@@ -120,14 +120,21 @@ export const OrderRow = z.strictObject({
   htCentimes: z.number().int(),
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
+  /** Invoice status badge ("À facturer" / "Entièrement facturé" / "Rien à facturer"); rule in the registry SQL. */
+  invoiceStatus: z.enum(['to_invoice', 'fully_invoiced', 'nothing_to_invoice']),
+  /** Quantity left to invoice, all lines (base units for items). */
+  toInvoiceQty: Decimal,
+  /** HT left to invoice, in proportion to each line's HT (rounded by the database). */
+  toInvoiceHtCentimes: z.number().int(),
 });
 
 /**
- * sales.view. Sales orders. Filters: 'mine' AND (any status filter, OR-ed). Search: customer name
+ * sales.view. Sales orders. Filters: 'mine' AND (any status filter, OR-ed) AND 'to_invoice'
+ * (invoiceStatus = to_invoice: the "Commandes à facturer" list). Search: customer name
  * (contains) or number (exact). Groups: per customer or status, with server sums.
  */
 export const OrdersQuery = listQuery({
-  filters: ['mine', 'open', 'closed', 'cancelled'],
+  filters: ['mine', 'open', 'closed', 'cancelled', 'to_invoice'],
   groupBys: ['customer', 'status'],
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'number', 'customer', 'total', 'status'],

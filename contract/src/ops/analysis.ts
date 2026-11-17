@@ -36,12 +36,15 @@ export const AggCell = z.strictObject({
   htCentimes: z.number().int(),
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
+  /** orders.aggregate only: HT left to invoice (same rule as orders.list). */
+  toInvoiceHtCentimes: z.number().int().optional(),
 });
 export const AggTotals = z.strictObject({
   count: z.number().int(),
   htCentimes: z.number().int(),
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
+  toInvoiceHtCentimes: z.number().int().optional(),
 });
 const AggAnswer = z.strictObject({ cells: z.array(AggCell), truncated: z.boolean(), totals: AggTotals });
 
@@ -58,7 +61,7 @@ export const quotesAggregate = defineOp({
 /** sales.view. Sales orders summed by one or two dimensions (date = order date): the Analyse view. */
 export const ordersAggregate = defineOp({
   name: 'orders.aggregate',
-  input: aggInput(['mine', 'open', 'closed', 'cancelled']),
+  input: aggInput(['mine', 'open', 'closed', 'cancelled', 'to_invoice']),
   output: AggAnswer,
 });
 

@@ -83,6 +83,15 @@ describe('À facturer: order -> delivery note -> invoice', () => {
       salesOrderId: orderId,
       locationId: L.cat.warehouse,
     });
+    const orderRow = async () =>
+      (await data<{ rows: { id: string; invoiceStatus: string; toInvoiceQty: string; toInvoiceHtCentimes: number }[] }>('orders.list', ventes, {})).rows.find(
+        (r) => r.id === orderId,
+      );
+    const ordersToInvoice = async () =>
+      (await data<{ rows: { id: string }[] }>('orders.list', ventes, { filters: ['to_invoice'] })).rows.map((r) => r.id);
+    // Goods not delivered yet: nothing to invoice.
+    expect(await orderRow()).toMatchObject({ invoiceStatus: 'nothing_to_invoice', toInvoiceQty: '0.000', toInvoiceHtCentimes: 0 });
+    expect(await ordersToInvoice()).not.toContain(orderId);
     const toInvoice = async () =>
       (await data<{ rows: { id: string }[] }>('deliveries.list', ventes, { filters: ['to_invoice'] })).rows.map((r) => r.id);
     expect(await toInvoice()).not.toContain(dn); // a draft is not to invoice
@@ -96,6 +105,15 @@ describe('À facturer: order -> delivery note -> invoice', () => {
       lines: [expect.objectContaining({ itemId: L.cat.wood, qty: '2.000' })],
     });
     expect(await toInvoice()).toContain(dn);
+    // Delivered, not invoiced: the order is "à facturer" for 2 units, HT 300000.
+    expect(await orderRow()).toMatchObject({ invoiceStatus: 'to_invoice', toInvoiceQty: '2.000', toInvoiceHtCentimes: 300000 });
+    expect(await ordersToInvoice()).toContain(orderId);
+    const agg = await data<{ totals: { toInvoiceHtCentimes: number } }>('orders.aggregate', ventes, { rows: 'status', filters: ['to_invoice'] });
+    const sqlLeft = await t.asAdmin((q) =>
+      q<{ n: number }>(`SELECT count(*)::int AS n FROM sales_orders WHERE company_id = $1 AND status <> 'cancelled'`, [L.co.companyId]),
+    );
+    expect(sqlLeft[0]!.n).toBeGreaterThanOrEqual(1);
+    expect(agg.totals.toInvoiceHtCentimes).toBe(300000);
 
     const { id: inv } = await data<{ id: string }>('invoices.create_from_deliveries', ventes, { deliveryNoteIds: [dn] });
     expect(await toInvoice()).not.toContain(dn);
@@ -111,6 +129,8 @@ describe('À facturer: order -> delivery note -> invoice', () => {
     const { checkId } = await data<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: inv });
     await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
     expect(await data('invoices.post', ventes, { invoiceId: inv })).toEqual({ number: 1 });
+    expect(await orderRow()).toMatchObject({ invoiceStatus: 'fully_invoiced', toInvoiceQty: '0.000', toInvoiceHtCentimes: 0 });
+    expect(await ordersToInvoice()).not.toContain(orderId);
     const got = await data<{ displayNumber: string; status: string }>('invoices.get', ventes, { invoiceId: inv });
     expect(got.status).toBe('posted');
     const sqlNumber = await t.asAdmin((q) => q<{ n: string }>('SELECT display_number AS n FROM invoices WHERE id = $1', [inv]));
