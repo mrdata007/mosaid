@@ -8,8 +8,9 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://localhost:4173', channel: 'chrome', headless: true },
   projects: [
-    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    // Ali's real screen: Windows at 150 % -> Chrome CSS viewport 1280 x 631 (plan W-D5).
+    { name: 'desktop', use: { viewport: { width: 1280, height: 631 }, deviceScaleFactor: 1.5 } },
+    { name: 'phone', use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
   ],
   webServer: {
     command: 'npx vite preview --port 4173 --strictPort',
