@@ -41,7 +41,7 @@ async function inTransaction<T>(db: Db, setup: string[], params: unknown[][], fn
  * Real Postgres: a brand-new database `erp_test_<random>` on the server behind `adminUrl`, migrated,
  * and dropped again by `close()`. Each call gets its own database, so test files can run in parallel.
  * Roles are cluster-wide: they are created once here under an advisory lock, so parallel migrations
- * of 0001 never race on CREATE ROLE (0001 then finds them and skips).
+ * of 0001 and 0038 never race on CREATE ROLE (they then find them and skip).
  */
 async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
   const name = `erp_test_${randomBytes(6).toString('hex')}`;
@@ -57,6 +57,12 @@ async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
           END IF;
           IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
             CREATE ROLE app_user NOLOGIN NOBYPASSRLS;
+          END IF;
+          -- 0038's own advisory lock did not stop parallel fresh databases from racing on this
+          -- one (seen on a new Postgres 16 server: "app_auth already exists"), so it is made here
+          -- too, like deploy/bootstrap.sql does in production; 0038 then finds it and skips.
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_auth') THEN
+            CREATE ROLE app_auth NOLOGIN NOBYPASSRLS;
           END IF;
         END $$;
       `);
