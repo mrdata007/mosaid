@@ -316,9 +316,9 @@ describe('matched to a receipt: only the price difference', () => {
       ),
     );
     expect(l[0]).toEqual({ diff: '20000', posted: true });
-    // One invoice line per receipt line.
+    // The receipt line is fully invoiced: matching it again is more than remains (0030).
     const again = await propose(c.as('warehouse'), woodHeader(c, { supplier_ref: 'F-779' }), [woodLine(c, { receipt_line_id: line })]);
-    await expect(confirm(c.as('admin'), again)).rejects.toThrow('document_linked');
+    await expect(confirm(c.as('admin'), again)).rejects.toThrow('over_invoiced');
   });
 
   it('same case after all 10 were issued -> no movement, price_diff 20000, posted false', async () => {
