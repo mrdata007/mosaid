@@ -33,4 +33,4 @@ Outfit ExtraBold (free, SIL Open Font License). The wordmark in these files is a
 
 ## To do before public release
 - The font file `source/Outfit-ExtraBold.ttf` is under the SIL Open Font License, which asks that the licence text travel with the font. Add `source/OFL.txt` (from the Outfit project) or remove the font file from the repository (the logo files are already outlined and don't need it).
-- Check the name "Mosaid" for trademark, domain and app-store availability in Morocco (OMPIC) before launch.
+- Domain mosaid.ma: owned. Still check the name "Mosaid" for trademark (OMPIC) and app-store availability before launch.
