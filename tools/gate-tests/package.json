@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "voice-kit": "tsx src/voice/run.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
