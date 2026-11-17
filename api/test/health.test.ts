@@ -4,7 +4,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { loadConfig } from '../src/config.js';
 import { singleConnectionPool } from '../src/db.js';
 import { buildServer } from '../src/server.js';
-import { testConfig } from './helpers.js';
+import { lastMigrationName, testConfig } from './helpers.js';
 
 let t: TestDb;
 let app: ReturnType<typeof buildServer>;
@@ -28,7 +28,8 @@ describe('health', () => {
   it('GET /healthz answers ok with the last applied migration', async () => {
     const res = await app.inject({ method: 'GET', url: '/healthz' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true, migrations: '0037_admin_without_costs' });
+    expect(res.json()).toEqual({ ok: true, migrations: lastMigrationName() });
+    expect(lastMigrationName()).toBe('0038_auth');
   });
 
   it('unknown route -> 404 { code: not_found }', async () => {

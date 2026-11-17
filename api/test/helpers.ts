@@ -1,4 +1,6 @@
 // Shared test helpers for the API.
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { TestDb } from '../../db/src/testing.js';
 import type { Config } from '../src/config.js';
 import { pgPool, singleConnectionPool, type DbPool } from '../src/db.js';
@@ -12,6 +14,9 @@ export function testConfig(over: Partial<Config> = {}): Config {
     dbPoolMax: 4,
     logLevel: 'silent',
     trustProxy: false,
+    pinPepper: 'test-pepper-not-secret-0123456789abcdef',
+    authIpMax: 10_000,
+    authDeviceMax: 10_000,
     ...over,
   };
 }
@@ -22,6 +27,15 @@ export function poolFor(t: TestDb, size = 4): DbPool {
 }
 
 export const onPg = Boolean(process.env.TEST_DATABASE_URL);
+
+/** Name of the newest file in db/migrations, e.g. '0038_auth'. */
+export function lastMigrationName(): string {
+  const dir = fileURLToPath(new URL('../../db/migrations/', import.meta.url));
+  const files = readdirSync(dir)
+    .filter((f) => /^\d{4}_[A-Za-z0-9_-]+\.sql$/.test(f))
+    .sort();
+  return (files[files.length - 1] ?? '').replace(/\.sql$/, '');
+}
 
 type FakeSession = Omit<Session, 'pinVerifiedAt' | 'isShop'> & Partial<Session>;
 

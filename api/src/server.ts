@@ -1,47 +1,40 @@
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
-import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
+import { makePinHasher, type PinHasher } from './auth/pin.js';
+import { registerAuthRoutes } from './auth/routes.js';
+import { dbSessions } from './auth/session.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { ApiError, mapDbError } from './errors.js';
-import { runOp, type SessionResolver } from './executor.js';
+import { inTransaction, runOp, type SessionResolver } from './executor.js';
+import { bearerToken } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
 
 export interface ServerDeps {
   db: DbPool;
   config: Config;
-  /** How a bearer token becomes a session. Default: none valid (Task 3 brings the real one). */
+  /** How a bearer token becomes a session. Default: the database (auth.session_context). */
   sessions?: SessionResolver;
   /** The public operations. Default: REGISTRY. Tests pass a copy with probe ops. */
   registry?: ReadonlyMap<string, RegistryEntry>;
+  /** PIN hashing. Default: scrypt with the configured pepper. */
+  pins?: PinHasher;
   /** Clock for step-up checks. Default: the system clock. */
   now?: () => Date;
   /** Where log lines go (tests capture them). Default: stdout. */
   logStream?: Writable;
 }
 
-const noSessions: SessionResolver = async () => null;
-
-/** `Authorization: Bearer <token>` -> token, else null. */
-export function bearerToken(header: unknown): string | null {
-  if (typeof header !== 'string') return null;
-  const m = /^Bearer ([A-Za-z0-9._~+/=-]{1,256})$/.exec(header);
-  return m?.[1] ?? null;
-}
-
-export function sendError(reply: FastifyReply, err: unknown): FastifyReply | null {
-  const mapped = mapDbError(err);
-  if (!mapped) return null;
-  return reply.code(mapped.status).send({ code: mapped.code });
-}
-
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const { config } = deps;
   const registry = deps.registry ?? REGISTRY;
-  const sessions = deps.sessions ?? noSessions;
+  const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
+  const pins = deps.pins ?? makePinHasher(config.pinPepper);
 
   const app = Fastify({
     logger: {
@@ -70,16 +63,15 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     return reply.code(500).send({ code: 'internal', requestId: req.id });
   });
 
+  // Rate limits apply only to routes that ask for them (the login routes). [Docs: @fastify/rate-limit README]
+  void app.register(rateLimit, { global: false });
+
   app.get('/healthz', async () => {
-    const conn = await deps.db.connect();
-    try {
-      const rows = await conn.query<{ migration: string }>(
-        `SELECT version || '_' || name AS migration FROM public.schema_migrations ORDER BY version DESC LIMIT 1`,
-      );
-      return { ok: true, migrations: rows[0]?.migration ?? null };
-    } finally {
-      conn.release();
-    }
+    const rows = await inTransaction(deps.db, async (conn) => {
+      await conn.query('SET LOCAL ROLE app_auth');
+      return conn.query<{ migration: string | null }>('SELECT auth.last_migration() AS migration');
+    });
+    return { ok: true, migrations: rows[0]?.migration ?? null };
   });
 
   app.post<{ Params: { name: string } }>('/v1/op/:name', async (req, reply) => {
@@ -92,6 +84,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
     const data = await runOp({ pool: deps.db, sessions, now }, entry, token, input.data);
     return { data };
+  });
+
+  // After the rate-limit plugin has loaded (createRateLimit is its decorator).
+  void app.register(async (scope) => {
+    registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now });
   });
 
   return app;

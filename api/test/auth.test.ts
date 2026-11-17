@@ -1,0 +1,374 @@
+// Task 3: device-bound PIN login, shop sessions, lockout, step-up — through HTTP.
+// Negative tests first-class: wrong PIN, lockout, other people's phones, replayed / expired /
+// revoked sessions, other company's device, SQL text in inputs, and no secret in any log line.
+import { createHash } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { isWeakPin, makePinHasher } from '../src/auth/pin.js';
+import { adminEnrolment, createCompany } from '../src/cli/create-company.js';
+import { resetOwner } from '../src/cli/reset-owner.js';
+import type { DbPool } from '../src/db.js';
+import { authApp, codeFor, enrolAndLogin, newSecret, ownerPhone, PEPPER, post, type AuthApp, type Phone } from './auth-helpers.js';
+import { poolFor } from './helpers.js';
+
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+
+let t: TestDb;
+let A: SeededCompany;
+let B: SeededCompany;
+let pool: DbPool;
+let h: AuthApp;
+let ownerA: Phone;
+let ownerB: Phone;
+let shopUser = '';
+// Every secret-ish string used in this file; none may appear in a log line.
+const secrets: string[] = [];
+const keep = <T extends string>(s: T): T => {
+  secrets.push(s, sha(s));
+  return s;
+};
+
+const OWNER_PIN = keep('483920');
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+  B = await seedCompany(t, 'Atelier B');
+  await t.asAdmin(async (q) => {
+    const u = await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop A', true) RETURNING id::text AS id`);
+    shopUser = u[0]!.id;
+    await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, shopUser, A.roleIds.worker]);
+    // Phone numbers (Task 4 will type them in; here the admin sets them).
+    await q(`INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, '+212612345678')`, [A.userIds.ventes]);
+  });
+  pool = poolFor(t, 4);
+  h = await authApp(pool);
+  ownerA = await ownerPhone(t, h.app, A.companyId, A.userIds.owner, OWNER_PIN);
+  ownerB = await ownerPhone(t, h.app, B.companyId, B.userIds.owner, OWNER_PIN);
+  keep(ownerA.secret);
+  keep(ownerA.token!);
+  keep(ownerB.secret);
+  keep(ownerB.token!);
+});
+
+afterAll(async () => {
+  await h.app.close();
+  await pool.end();
+  await t.db.close();
+});
+
+const permissions = (token: string) => post(h.app, '/v1/op/me.permissions', {}, token);
+
+describe('PIN hashing (node:crypto scrypt + pepper)', () => {
+  it('production parameters: scrypt N=32768 r=8 p=1, salt per hash, peppered, timing-safe compare', async () => {
+    const pins = makePinHasher(PEPPER);
+    const a = await pins.hash('482913');
+    const b = await pins.hash('482913');
+    expect(a.hash).toMatch(/^scrypt\$32768\$8\$1\$[0-9a-f]{64}$/);
+    expect(a.salt).toMatch(/^[0-9a-f]{32}$/);
+    expect(a.hash).not.toBe(b.hash);
+    expect(await pins.verify('482913', a.hash, a.salt)).toBe(true);
+    expect(await pins.verify('482914', a.hash, a.salt)).toBe(false);
+    // Another pepper -> another hash: the pepper is part of the input.
+    expect(await makePinHasher('other-pepper-' + 'x'.repeat(40)).verify('482913', a.hash, a.salt)).toBe(false);
+    // A stored value that is not ours -> false, never a throw.
+    expect(await pins.verify('482913', 'garbage', a.salt)).toBe(false);
+  });
+
+  it('weak PINs', () => {
+    for (const p of ['111111', '000000', '123456', '654321', '012345', '987654', '345678']) expect(isWeakPin(p), p).toBe(true);
+    expect(isWeakPin('345678', '+212600345678')).toBe(true);
+    expect(isWeakPin('482913', '+212600345678')).toBe(false);
+    expect(isWeakPin('12345')).toBe(true);
+    expect(isWeakPin('12a456')).toBe(true);
+  });
+});
+
+describe('enrolment', () => {
+  it('valid code -> device row, needsPin true; same code again -> 401 invalid_code; expired -> 401', async () => {
+    const code = keep(await codeFor(h.app, ownerA.token!, A.userIds.achats));
+    const secret = keep(newSecret());
+    const r = await post(h.app, '/v1/auth/enrol', { code, deviceSecret: secret });
+    expect(r).toEqual({ status: 200, body: { deviceId: expect.any(String), needsPin: true } });
+    const again = await post(h.app, '/v1/auth/enrol', { code, deviceSecret: keep(newSecret()) });
+    expect(again).toEqual({ status: 401, body: { code: 'invalid_code' } });
+
+    const old = keep(await codeFor(h.app, ownerA.token!, A.userIds.achats, false, true));
+    expect(old).toMatch(/^[0-9]{8}$/);
+    await t.asAdmin((q) => q(`UPDATE auth.enrolments SET expires_at = now() - interval '1 second' WHERE code_hash = $1`, [sha(old)]));
+    expect(await post(h.app, '/v1/auth/enrol', { code: old, deviceSecret: keep(newSecret()) })).toEqual({
+      status: 401,
+      body: { code: 'invalid_code' },
+    });
+  });
+
+  it('weak PIN: 111111, 123456, the last 6 digits of the phone -> 400 weak_pin', async () => {
+    const secret = keep(newSecret());
+    await post(h.app, '/v1/auth/enrol', { code: keep(await codeFor(h.app, ownerA.token!, A.userIds.ventes)), deviceSecret: secret });
+    for (const pin of ['111111', '123456', '345678']) {
+      expect(await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin }), pin).toEqual({ status: 400, body: { code: 'weak_pin' } });
+    }
+    expect((await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('590417') })).status).toBe(200);
+    // Once set, the PIN cannot be set again from that phone.
+    expect(await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('590418') })).toEqual({
+      status: 401,
+      body: { code: 'pin_not_allowed' },
+    });
+  });
+
+  it('non-owner asking for a code -> 403 forbidden_role (from the database)', async () => {
+    const admin = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.admin)), keep('702418'));
+    keep(admin.token!);
+    keep(admin.secret);
+    const r = await post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.rh, isShop: false, label: 'x' }, admin.token);
+    expect(r).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  });
+});
+
+describe('login', () => {
+  it('right secret + right PIN -> session; me.permissions works with it', async () => {
+    const p = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.rh)), keep('815204'));
+    keep(p.token!);
+    keep(p.secret);
+    const r = await permissions(p.token!);
+    expect(r.status).toBe(200);
+    expect(r.body.data).toEqual(['employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
+  });
+
+  it("someone's right PIN on another person's phone -> 401", async () => {
+    const fin = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.finance)), keep('926150'));
+    keep(fin.secret);
+    // finance's PIN with the owner's phone
+    expect(await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: '926150' })).toEqual({
+      status: 401,
+      body: { code: 'invalid_login' },
+    });
+    // the owner's PIN on finance's phone
+    expect(await post(h.app, '/v1/auth/login', { deviceSecret: fin.secret, pin: OWNER_PIN })).toEqual({
+      status: 401,
+      body: { code: 'invalid_login' },
+    });
+    // an unknown phone
+    expect(await post(h.app, '/v1/auth/login', { deviceSecret: keep(newSecret()), pin: OWNER_PIN })).toEqual({
+      status: 401,
+      body: { code: 'invalid_login' },
+    });
+    // the owner's own phone still works (two failures above were counted, then reset)
+    expect((await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN })).status).toBe(200);
+  });
+
+  it('4 wrong then right -> ok, counter 0; 5 wrong -> locked; right while locked -> same 401 as wrong', async () => {
+    const pin = keep('364071');
+    const p = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.production)), pin);
+    keep(p.secret);
+    keep(p.token!);
+    const wrong = { deviceSecret: p.secret, pin: '364072' };
+    for (let i = 0; i < 4; i++) expect((await post(h.app, '/v1/auth/login', wrong)).status).toBe(401);
+    expect((await post(h.app, '/v1/auth/login', { deviceSecret: p.secret, pin })).status).toBe(200);
+    const c = await t.asAdmin((q) => q<{ n: number }>('SELECT failed_count AS n FROM auth.credentials WHERE user_id = $1', [A.userIds.production]));
+    expect(c[0]!.n).toBe(0);
+
+    const wrongBodies = [];
+    for (let i = 0; i < 5; i++) wrongBodies.push(await post(h.app, '/v1/auth/login', wrong));
+    const before = h.pins.verifies;
+    const locked = await post(h.app, '/v1/auth/login', { deviceSecret: p.secret, pin });
+    expect(h.pins.verifies).toBe(before); // a locked account is not compared at all
+    expect(locked).toEqual(wrongBodies[0]);
+    expect(locked).toEqual({ status: 401, body: { code: 'invalid_login' } });
+    // Locking also ends the sessions the person had.
+    expect((await permissions(p.token!)).status).toBe(401);
+
+    // The owner issues a new enrolment -> new PIN -> login ok.
+    const again = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.production)), keep('508217'));
+    keep(again.secret);
+    keep(again.token!);
+    expect((await permissions(again.token!)).status).toBe(200);
+  });
+});
+
+describe('sessions end when the phone or the person does', () => {
+  it('devices.revoke -> that phone\'s next request is 401; B\'s owner revoking A\'s phone -> 404', async () => {
+    const p = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.driver)), keep('619302'));
+    keep(p.secret);
+    keep(p.token!);
+    expect((await permissions(p.token!)).status).toBe(200);
+    expect(await post(h.app, '/v1/op/devices.revoke', { deviceId: p.deviceId }, ownerB.token)).toEqual({
+      status: 404,
+      body: { code: 'not_found' },
+    });
+    expect((await permissions(p.token!)).status).toBe(200);
+    expect(await post(h.app, '/v1/op/devices.revoke', { deviceId: p.deviceId }, ownerA.token)).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await permissions(p.token!)).toEqual({ status: 401, body: { code: 'no_session' } });
+    expect((await post(h.app, '/v1/auth/login', { deviceSecret: p.secret, pin: '619302' })).status).toBe(401);
+    const list = await post(h.app, '/v1/op/devices.list', {}, ownerA.token);
+    const row = (list.body.data as { id: string; revokedAt: string | null }[]).find((d) => d.id === p.deviceId);
+    expect(row?.revokedAt).toEqual(expect.any(String));
+  });
+
+  it('user set inactive -> 401; expired session -> 401; after logout the token is dead (replay)', async () => {
+    const p = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerA.token!, A.userIds.rep)), keep('730581'));
+    keep(p.secret);
+    keep(p.token!);
+    await t.asAdmin((q) => q('UPDATE users SET active = false WHERE id = $1', [A.userIds.rep]));
+    expect((await permissions(p.token!)).status).toBe(401);
+    await t.asAdmin((q) => q('UPDATE users SET active = true WHERE id = $1', [A.userIds.rep]));
+    expect((await permissions(p.token!)).status).toBe(200);
+
+    await t.asAdmin((q) => q(`UPDATE auth.sessions SET expires_at = now() - interval '1 second' WHERE token_hash = $1`, [sha(p.token!)]));
+    expect((await permissions(p.token!)).status).toBe(401);
+
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: p.secret, pin: '730581' });
+    const token = keep(String(l.body.token));
+    expect((await post(h.app, '/v1/auth/logout', {}, token)).status).toBe(200);
+    expect(await permissions(token)).toEqual({ status: 401, body: { code: 'no_session' } });
+  });
+
+  it('a made-up or malformed token -> 401 no_session', async () => {
+    expect((await permissions(newSecret())).status).toBe(401);
+    const res = await h.app.inject({ method: 'POST', url: '/v1/op/me.permissions', payload: {}, headers: { authorization: `Bearer ' OR 1=1 --` } });
+    expect(res.statusCode).toBe(401);
+  });
+});
+
+describe('shop phones', () => {
+  it('shop enrolment -> session without PIN; on a step-up op -> 401 pin_required; /login with a shop secret -> 401', async () => {
+    const code = keep(await codeFor(h.app, ownerA.token!, shopUser, true));
+    const secret = keep(newSecret());
+    expect(await post(h.app, '/v1/auth/enrol', { code, deviceSecret: secret })).toEqual({
+      status: 200,
+      body: { deviceId: expect.any(String), needsPin: false },
+    });
+    const s = await post(h.app, '/v1/auth/shop', { deviceSecret: secret });
+    expect(s.status).toBe(200);
+    const token = keep(String(s.body.token));
+    expect(await permissions(token)).toEqual({ status: 200, body: { data: ['production.draft'] } });
+    expect(await post(h.app, '/v1/op/devices.revoke', { deviceId: ownerA.deviceId }, token)).toEqual({
+      status: 401,
+      body: { code: 'pin_required' },
+    });
+    // Not step-up but owner only: the database says no.
+    expect(await post(h.app, '/v1/op/devices.list', {}, token)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '482913' })).toEqual({ status: 401, body: { code: 'invalid_login' } });
+    expect(await post(h.app, '/v1/auth/step-up', { pin: '482913' }, token)).toEqual({ status: 401, body: { code: 'invalid_login' } });
+    // A personal phone cannot get a shop session.
+    expect(await post(h.app, '/v1/auth/shop', { deviceSecret: ownerA.secret })).toEqual({ status: 401, body: { code: 'invalid_login' } });
+  });
+});
+
+describe('step-up', () => {
+  it('right after login -> ok; PIN check 6 minutes old -> 401 pin_required; after /v1/auth/step-up -> ok', async () => {
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
+    const token = keep(String(l.body.token));
+    const make = () => post(h.app, '/v1/auth/enrolments', { forUserId: A.userIds.checker, isShop: false, label: 'p' }, token);
+    expect((await make()).status).toBe(200);
+
+    await t.asAdmin((q) =>
+      q(`UPDATE auth.sessions SET pin_verified_at = now() - interval '6 minutes' WHERE token_hash = $1`, [sha(token)]),
+    );
+    expect(await make()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await post(h.app, '/v1/auth/step-up', { pin: '000001' }, token)).toEqual({ status: 401, body: { code: 'invalid_login' } });
+    expect(await make()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await post(h.app, '/v1/auth/step-up', { pin: OWNER_PIN }, token)).toEqual({ status: 200, body: { ok: true } });
+    expect((await make()).status).toBe(200);
+  });
+
+  it('step-up attempts count toward the lock', async () => {
+    const p = await enrolAndLogin(h.app, keep(await codeFor(h.app, ownerB.token!, B.userIds.ventes)), keep('417306'));
+    keep(p.secret);
+    keep(p.token!);
+    for (let i = 0; i < 5; i++) await post(h.app, '/v1/auth/step-up', { pin: '417307' }, p.token);
+    expect((await permissions(p.token!)).status).toBe(401);
+    expect((await post(h.app, '/v1/auth/login', { deviceSecret: p.secret, pin: '417306' })).status).toBe(401);
+  });
+});
+
+describe('inputs are data, never SQL', () => {
+  it('SQL text in any login field -> 400 invalid_input, nothing changes', async () => {
+    const evil = `x'); DELETE FROM auth.credentials; --`;
+    for (const [url, body] of [
+      ['/v1/auth/enrol', { code: evil, deviceSecret: evil }],
+      ['/v1/auth/pin', { deviceSecret: evil, pin: evil }],
+      ['/v1/auth/login', { deviceSecret: evil, pin: '123456' }],
+      ['/v1/auth/login', { deviceSecret: ownerA.secret, pin: evil }],
+      ['/v1/auth/shop', { deviceSecret: evil }],
+    ] as const) {
+      expect(await post(h.app, url, body), url).toEqual({ status: 400, body: { code: 'invalid_input' } });
+    }
+    expect(await post(h.app, '/v1/op/devices.revoke', { deviceId: evil }, ownerA.token)).toEqual({ status: 400, body: { code: 'invalid_input' } });
+    const n = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM auth.credentials'));
+    expect(n[0]!.n).toBeGreaterThan(3);
+  });
+});
+
+describe('rate limits', () => {
+  it('per IP and per device on the login routes -> 429 rate_limited', async () => {
+    const limited = await authApp(pool, { authIpMax: 3, authDeviceMax: 1000 });
+    try {
+      const body = { deviceSecret: newSecret(), pin: '482913' };
+      const codes = [];
+      for (let i = 0; i < 5; i++) codes.push((await post(limited.app, '/v1/auth/login', body)).status);
+      expect(codes).toEqual([401, 401, 401, 429, 429]);
+      expect((await post(limited.app, '/v1/auth/login', body)).body).toEqual({ code: 'rate_limited' });
+    } finally {
+      await limited.app.close();
+    }
+    const perDevice = await authApp(pool, { authIpMax: 1000, authDeviceMax: 2 });
+    try {
+      const one = { deviceSecret: newSecret(), pin: '482913' };
+      const other = { deviceSecret: newSecret(), pin: '482913' };
+      const codes = [];
+      for (let i = 0; i < 3; i++) codes.push((await post(perDevice.app, '/v1/auth/login', one)).status);
+      codes.push((await post(perDevice.app, '/v1/auth/login', other)).status);
+      expect(codes).toEqual([401, 401, 429, 401]);
+    } finally {
+      await perDevice.app.close();
+    }
+  });
+});
+
+describe('logs', () => {
+  it('no PIN, hash, secret or token in any log line of this file', () => {
+    const text = h.logs.join('\n');
+    expect(h.logs.length).toBeGreaterThan(20); // sanity: requests were logged
+    for (const s of secrets) expect(text.includes(s), 'leaked a secret into the logs').toBe(false);
+    expect(text).not.toMatch(/scrypt\$/);
+    expect(text).not.toContain(PEPPER);
+  });
+});
+
+describe('create-company and reset-owner (server commands)', () => {
+  it('create-company -> owner phone -> PIN -> login -> all 44 codes; locked owner -> reset-owner -> new phone works', async () => {
+    const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
+    keep(c.code);
+    const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
+    expect(roles[0]!.n).toBe(12);
+    // The last 6 digits of his phone are refused as a PIN.
+    const secret = keep(newSecret());
+    expect((await post(h.app, '/v1/auth/enrol', { code: c.code, deviceSecret: secret })).status).toBe(200);
+    expect(await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: '765432' })).toEqual({ status: 400, body: { code: 'weak_pin' } });
+    expect((await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('274910') })).status).toBe(200);
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274910' });
+    const token = keep(String(l.body.token));
+    expect(((await permissions(token)).body.data as string[]).length).toBe(44);
+
+    for (let i = 0; i < 5; i++) await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274911' });
+    expect((await permissions(token)).status).toBe(401);
+    await expect(resetOwner(t.db, { companyId: c.companyId, userId: A.userIds.ventes, revokeDevices: false })).rejects.toThrow(/not_an_owner/);
+    const code = keep(await resetOwner(t.db, { companyId: c.companyId, userId: c.ownerId, revokeDevices: true }));
+    const old = await t.asAdmin((q) =>
+      q<{ n: number }>('SELECT count(*)::int AS n FROM enrolled_devices WHERE user_id = $1 AND revoked_at IS NULL', [c.ownerId]),
+    );
+    expect(old[0]!.n).toBe(0);
+    const fresh = await enrolAndLogin(h.app, code, keep('630418'));
+    keep(fresh.secret);
+    keep(fresh.token!);
+    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(44);
+  });
+
+  it('adminEnrolment refuses a user outside the company', async () => {
+    await expect(adminEnrolment(t.db, { companyId: A.companyId, userId: B.userIds.owner, isShop: false, label: 'x' })).rejects.toThrow(
+      /not_found/,
+    );
+  });
+});
