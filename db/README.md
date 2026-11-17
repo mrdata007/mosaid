@@ -11,10 +11,10 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after `0037_admin_without_costs`, migrations up to `0037`, branch `feature/plan-3`):
+Last full run (2026-11-17, after `0038_odoo_import`, migrations up to `0038`, branch `feature/odoo-import`):
 
-- **PGlite** (Postgres 18.6, no env var): 40 files passed, 3 skipped; 565 tests passed, 12 skipped.
-- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 43 files, 577 tests passed.
+- **PGlite** (Postgres 18.6, no env var): 41 files passed, 3 skipped; 581 tests passed, 12 skipped.
+- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 44 files, 593 tests passed.
 - `tsc` clean.
 
 **Skipped on PGlite on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20) and `test/cost-basis.concurrent.test.ts` (cost basis vs first receipt). They need real Postgres (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. Both pass on Postgres 16; re-run them after any change to numbering, stock posting or the cost basis.
@@ -51,7 +51,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 
 ## Fallback / concurrency run: Docker `postgres:16`
 
-**Last Postgres 16 run: 2026-11-17 after `0036` — 42 files, 564 tests passed (migrations 0001–0036).**
+**Last Postgres 16 run: 2026-11-17 after `0038` — 44 files, 593 tests passed (migrations 0001–0038).**
 
 How to run (Docker Desktop running; `pg` is a dev dependency):
 
@@ -107,6 +107,7 @@ docker stop erp-pg     # --rm removes the container
 | `0035_plan3_final_fixes` | Final review fixes (Sonnet Block 4 + Fable): advance payments and status-as-of in the aging, payment status history, cancel an expense, cleared cheque may bounce, customer / supplier credit, `invoicing_live` switch, frozen `display_number` |
 | `0036_departments_and_pricing` | Ali's decisions 2026-11-17: department role templates (no `office` for new companies, `warehouse` -> `magasin`), prices typed without VAT for new companies, invoice number format locked once live, VAT months that never change after the fact |
 | `0037_admin_without_costs` | admin template without stock value or profit (no costs.view / costs.edit / stock_value.view / audit.view / stock.correct); untouched 0036 admin roles trimmed, CEO-edited ones kept |
+| `0038_odoo_import` | for `tools/odoo-import`: `import_refs` (owner only, Odoo ref unique per company + entity), opening **open items** with the Odoo number (`opening_ref`) on `invoices` / `supplier_invoices`, `app.add_customer_open_item` / `app.add_supplier_open_item` |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
@@ -204,6 +205,12 @@ Before creating a file, check the last number in `migrations/` and take the next
 - **Existing companies, rule:** an admin role (`template_key = 'admin'`) whose codes are **exactly** the 0036 admin template set (every code, never edited) loses those 5 codes. An admin role the CEO **edited** in any way (added or removed any code) is **left as it is**, cost codes included. Admin roles from before 0036 hold the older list (no cost codes) and are not touched.
 - Owner (no rows, everything) and every other template (`finance` keeps `costs.view`) are unchanged.
 - Tests: `test/admin-without-costs.test.ts` (admin gets 0 rows from `item_costs` / `item_cmup` / `audit_log`, purchase values only from `stock_movement_values`, `forbidden_role` from `project_actuals` / `quote_margin`; upgrade of a 0036 database: untouched admin trimmed, CEO-edited admin kept, finance and owner unchanged).
+
+`0038_odoo_import` [Ali 2026-11-17, DECISIONS "Odoo import"; used by `tools/odoo-import`, see its `MAPPING.md`]:
+
+- **`import_refs`**: one row per record brought in from Odoo — (company, source `odoo`, entity `customer | supplier | product | customer_invoice | supplier_bill`, Odoo ref) unique, `target_id` (our row), `data` jsonb (values we have no column for yet: email, sale price, cost, category, Odoo total; ≤ 16 KB). **Owner only**, hard-wired to `app.is_owner()` like the invoicing switch (an import is a CEO action; `data` may hold costs): SELECT policy, `app.record_import_ref(entity, ref, target, data)` (target must exist in the entity's table in the company -> `not_found`; same ref -> `duplicate_document`; bad entity / blank ref / non-object data -> `invalid_event`) and `app.find_import_ref(entity, ref)`. Append-only (app_user: SELECT only). No `*_centimes` column, so not audited; the rows it points to are.
+- **Opening open items.** New nullable column `opening_ref` on `invoices` and `supplier_invoices` (only on `kind = 'opening'`). NULL = the old lump opening balance; set = one unpaid document from before the system, referenced by its Odoo number. The "one opening per partner" indexes now mean "one **lump** opening per partner"; `opening_ref` is unique per company and table. `app.add_customer_open_item(customer, reference, amount, date, due)` (`sales.post`, dates like the customer opening: `invalid_date`) and `app.add_supplier_open_item(supplier, reference, supplier_ref, amount, date, due)` (`purchases.post`, due before date -> `invalid_event` like the supplier opening). A lump opening and open items never mix for one partner (`already_decided` both ways; the old functions already refuse when any opening exists). Same reference twice -> `duplicate_document`. Openings stay posted / confirmed at once, unnumbered, outside mentions and TVA summaries; they count in the agings by their own date and due date.
+- Tests: `test/odoo-import-support.test.ts`.
 
 ## Access: roles and permissions (0012–0014, 0017)
 
