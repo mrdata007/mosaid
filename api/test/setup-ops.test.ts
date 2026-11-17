@@ -134,6 +134,22 @@ const sentQuote = async () => {
 const newCustomer = () => asOwner('SELECT app.create_customer($1, $2)::text AS id', [`Client ${uniq()}`, fileRef()]);
 const draftInvoice = () => asOwner('SELECT app.create_invoice($1, $2::jsonb)::text AS id', [customer, DB_LINE]);
 
+// Plan 4b S2: an order on the stocked item, delivery notes from it.
+const WOOD_LINE = () => JSON.stringify([{ item_id: cat.wood, qty: 1, unit_price_centimes: 5000, vat_rate_bp: 2000 }]);
+const order = () => asOwner('SELECT app.create_sales_order($1, $2::jsonb)::text AS id', [customer, WOOD_LINE()]);
+const draftDn = async () =>
+  asOwner('SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS id', [
+    customer,
+    JSON.stringify([{ item_id: cat.wood, qty: 1 }]),
+    await order(),
+    cat.warehouse,
+  ]);
+const postedDn = async () => {
+  const d = await draftDn();
+  await asOwner('SELECT app.post_delivery_note($1)::text AS id', [d]);
+  return d;
+};
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -237,6 +253,19 @@ const BODIES: Record<string, () => Promise<object>> = {
   'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.post': async () => ({ invoiceId: await draftInvoice() }),
+  'deliveries.list': async () => ({ filters: ['to_invoice'] }),
+  'deliveries.get': async () => ({ deliveryNoteId: await draftDn() }),
+  'deliveries.create': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }], locationId: cat.warehouse }),
+  'deliveries.post': async () => ({ deliveryNoteId: await draftDn() }),
+  'deliveries.cancel': async () => ({ deliveryNoteId: await draftDn(), reason: 'probe' }),
+  'invoices.list': async () => ({ groupBy: 'status' }),
+  'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.create_from_deliveries': async () => ({ deliveryNoteIds: [await postedDn()] }),
+  'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
+  'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),
+  'orders.aggregate': async () => ({ rows: 'customer' }),
+  'quotes.calendar': async () => ({ dateFrom: '2020-01-01', dateTo: '2020-03-01' }),
+  'quotes.margin_analysis': async () => ({ rows: 'month' }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));

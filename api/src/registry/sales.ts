@@ -203,8 +203,8 @@ export const SALES_ENTRIES = [
   }),
 
   registerOp(invoicesCreate, {
-    sql: `SELECT app.create_invoice($1, $2::jsonb, $3::date, $4::date)::text AS id`,
-    params: (i) => [i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate],
+    sql: `SELECT app.create_invoice($1, $2::jsonb, $3::date, $4::date, $5)::text AS id`,
+    params: (i) => [i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
