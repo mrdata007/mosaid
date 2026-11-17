@@ -63,6 +63,13 @@ describe('RLS meta', () => {
         'stock_movements',
         'stock_levels',
         'item_costs',
+        'employees',
+        'products',
+        'product_steps',
+        'production_runs',
+        'step_events',
+        'ai_proposals',
+        'material_usages',
       ]),
     );
   });

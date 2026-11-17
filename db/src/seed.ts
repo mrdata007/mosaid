@@ -79,3 +79,34 @@ export async function seedCatalog(t: TestDb, companyId: string): Promise<SeededC
     return { wood, screw, piece, box, warehouse, vehicle, damaged };
   });
 }
+
+export interface SeededProduction {
+  product: string;
+  s1: string;
+  s2: string;
+  e1: string;
+  e2: string;
+}
+
+/** Product P with steps S1 (position 1) and S2 (position 2); employees E1 6000 and E2 4000 centimes/h. */
+export async function seedProduction(t: TestDb, companyId: string): Promise<SeededProduction> {
+  return t.asAdmin(async (q) => {
+    const one = async (sql: string, params: unknown[]): Promise<string> => {
+      const rows = await q<{ id: string }>(sql, params);
+      const id = rows[0]?.id;
+      if (!id) throw new Error('seed_production_failed');
+      return id;
+    };
+    const product = await one(
+      `INSERT INTO products (company_id, name, photo_path) VALUES ($1, 'P', 'test/p.jpg') RETURNING id::text AS id`,
+      [companyId],
+    );
+    const step = `INSERT INTO product_steps (company_id, product_id, position, name, photo_path) VALUES ($1, $2, $3, $4, $5) RETURNING id::text AS id`;
+    const s1 = await one(step, [companyId, product, 1, 'S1', 'test/s1.jpg']);
+    const s2 = await one(step, [companyId, product, 2, 'S2', 'test/s2.jpg']);
+    const emp = `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, $2, $3, $4) RETURNING id::text AS id`;
+    const e1 = await one(emp, [companyId, 'E1', 'test/e1.jpg', 6000]);
+    const e2 = await one(emp, [companyId, 'E2', 'test/e2.jpg', 4000]);
+    return { product, s1, s2, e1, e2 };
+  });
+}

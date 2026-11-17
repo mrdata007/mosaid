@@ -49,9 +49,22 @@ With `TEST_DATABASE_URL` set, `createTestDb()` uses `openPg` instead of PGlite. 
 | `0004_owner_guards` | review fixes: `companies.overhead_bp` owner-only (`app.company_overhead_bp()` / `app.set_company_overhead_bp()`), last active owner can't be removed / demoted / deactivated (`last_owner`) |
 | `0005_catalog` | Plan Task 4 (plan said 0004): units, items, conversions, locations, batches, `app.to_base_qty` |
 | `0006_stock` | Plan Task 5 (plan said 0005): ledger, levels, CMUP, transfers, low stock, FEFO |
+| `0007_production` | Plan Task 6 (plan said 0006): employees, products / steps, runs, step events (device + server time), AI proposal log, material usage proposed → confirmed (posts stock via `app.post_stock_movement`) |
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
 **Cost visibility (owner only):** `item_costs`, view `item_cmup`, view `stock_movement_values`, `app.item_last_purchase_price`, `app.company_overhead_bp`. Office / checker / warehouse see movement quantities (`stock_movements` without `value_centimes`); every member sees `stock_levels`.
 
-**Extra error codes** beyond the plan list: `last_owner`, `invalid_movement`.
+**Extra error codes** beyond the plan list: `last_owner`, `invalid_movement`, `not_found` (row missing or in another company), `invalid_event` (bad draft input, e.g. a device sending `auto_pause`).
+
+## Production memory (0007) — choices worth knowing
+
+- **Step time** comes from the phone clock (`device_at`); `server_at` is kept beside it. A phone more than 5 minutes ahead of the server gives `check_reason = 'clock_ahead'` (still counted, flagged).
+- **Draft checks** (stored, never dropped): `run_closed`, `no_open_start`, `already_started` (a second start while one is open — not in the plan, added) are left out of the time maths; `clock_ahead` is counted.
+- **Overlap split:** one employee's overlapping intervals (any runs) share each slice of time evenly.
+- **Labour** = minutes × hourly cost copied onto the `start` event; later cost changes do not rewrite history. `app.run_step_minutes` has labour, so it is **owner only**.
+- **Employees:** owner / office / checker see the rows; `hourly_cost_centimes` is writable (owner / office) but never selectable from the table — owner / office read it through view `employee_costs`. Workers see faces only, through `app.list_employee_faces()`.
+- **AI log** (`ai_proposals`): owner only. Rejecting a usage line also marks its AI proposal `rejected`.
+- **Checker writes nothing**, so checker cannot send step events or usage drafts either (plan said "any role").
+- Confirming usage on a batch-tracked item fails with `invalid_movement` for now: the draft has no batch picker yet.
+
