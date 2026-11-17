@@ -181,6 +181,10 @@ describe('0039 delegated admin (users.manage): the full set of actions', () => {
     expect(locked[0]!.l).toBe(true);
     expect((await as<{ u: boolean }>(admin(), 'SELECT app.unlock_member($1) AS u', [id]))[0]!.u).toBe(true);
     expect((await as<{ u: boolean }>(admin(), 'SELECT app.unlock_member($1) AS u', [id]))[0]!.u).toBe(false);
+    // Unlock forgets the old PIN: no login until the phone chooses a new one.
+    expect(await asAuth((q) => q('SELECT * FROM auth.begin_login($1)', [sha(secret)]))).toEqual([]);
+    const ok2 = await asAuth((q) => q<{ ok: boolean }>(`SELECT auth.set_pin($1, 'scrypt$new2', 's3') AS ok`, [sha(secret)]));
+    expect(ok2[0]!.ok).toBe(true);
     await loginSession(secret);
 
     await as(admin(), 'SELECT app.set_member_role($1, $2)', [id, A.roleIds.rep]);
@@ -198,6 +202,8 @@ describe('0039 delegated admin (users.manage): the full set of actions', () => {
       'pin_set',
       'locked',
       'unlocked',
+      'pin_reset',
+      'pin_set',
       'role_assigned',
       'member_deactivated',
       'member_reactivated',

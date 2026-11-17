@@ -66,6 +66,7 @@ export const peopleResetPin = defineOp({
   stepUp: true,
 });
 
+/** Unlock after too many wrong PINs; the old PIN is forgotten and the person's phone asks for a new one. */
 export const peopleUnlock = defineOp({
   name: 'people.unlock',
   input: z.strictObject({ userId: Id }),

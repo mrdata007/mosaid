@@ -243,7 +243,10 @@ CREATE FUNCTION app.reset_pin(p_user_id uuid) RETURNS integer
   END
   $$;
 
--- Unlock after too many wrong PINs, keeping the PIN. true = was locked.
+-- Unlock after too many wrong PINs. The old PIN is forgotten too (Ali, 2026-11-17): whoever
+-- caused the lock gets no more guesses; the person chooses a new PIN on his own phone, exactly
+-- as after reset_pin (same limits: refused for someone who is also in another company).
+-- true = was locked.
 CREATE FUNCTION app.unlock_member(p_user_id uuid) RETURNS boolean
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -258,6 +261,7 @@ CREATE FUNCTION app.unlock_member(p_user_id uuid) RETURNS boolean
       RETURN false;
     END IF;
     PERFORM auth._event_by(v_company, p_user_id, NULL, 'unlocked', NULL);
+    PERFORM app.reset_pin(p_user_id);
     RETURN true;
   END
   $$;
