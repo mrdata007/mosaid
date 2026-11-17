@@ -3,6 +3,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Same headers Caddy will send in production (plan W-D3); the e2e tests run under them.
+export const SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
 export default defineConfig({
   base: './',
   plugins: [react()],
@@ -11,6 +19,7 @@ export default defineConfig({
       '/v1': { target: 'http://localhost:8080', changeOrigin: false },
     },
   },
-  preview: { port: 4173, strictPort: true },
-  build: { outDir: 'dist', sourcemap: false, emptyOutDir: true },
+  preview: { port: 4173, strictPort: true, headers: SECURITY_HEADERS },
+  // assetsInlineLimit 0: fonts and images stay files, so the CSP needs no data: font source.
+  build: { outDir: 'dist', sourcemap: false, emptyOutDir: true, assetsInlineLimit: 0 },
 });

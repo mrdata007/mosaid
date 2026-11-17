@@ -1,0 +1,54 @@
+/* Colour roles of the copied screens -> Mosaid tokens (plan W-D4: geometry from the reference, hues from Mosaid).
+   Components read only --o-color-* (this file) and the --o-* sizes (metrics file): no hex, no raw size in a component.
+   W10 confirms each role against the catalogue (00-global.md, G-00). */
+:root {
+  /* actions */
+  --o-color-primary: var(--mo-indigo);
+  --o-color-primary-hover: var(--mo-indigo-hover);
+  --o-color-primary-press: var(--mo-indigo-press);
+  --o-color-on-primary: var(--mo-surface);
+  --o-color-secondary-bg: var(--mo-neutral-bg);
+  --o-color-secondary-text: var(--mo-text-2);
+  --o-color-link: var(--mo-indigo);
+  --o-color-action: var(--mo-indigo);
+  --o-color-action-bg: var(--mo-indigo-100);
+  --o-focus: var(--mo-focus);
+
+  /* text and surfaces */
+  --o-color-text: var(--mo-text-2);
+  --o-color-text-strong: var(--mo-ink);
+  --o-color-muted: var(--mo-muted);
+  --o-color-placeholder: var(--mo-subtle);
+  --o-color-page: var(--mo-paper);
+  --o-color-surface: var(--mo-surface);
+  --o-color-surface-2: var(--mo-surface-2);
+  --o-color-border: var(--mo-line);
+  --o-color-border-strong: var(--mo-line-strong);
+  --o-color-hover: var(--mo-indigo-50);
+
+  /* navbar */
+  --o-color-navbar-bg: var(--mo-nav-bg);
+  --o-color-navbar-text: var(--mo-nav-text);
+  --o-color-navbar-muted: var(--mo-nav-muted);
+  --o-color-navbar-hover: var(--mo-nav-hover);
+
+  /* search facets, selection */
+  --o-color-facet-bg: var(--mo-indigo-100);
+  --o-color-facet-text: var(--mo-indigo-press);
+  --o-color-row-selected-bg: var(--mo-indigo-100);
+
+  /* status badges: Mosaid status colours (each always paired with its shape) */
+  --o-color-badge-ok-bg: var(--mo-ok-bg);
+  --o-color-badge-ok-text: var(--mo-ok-ink);
+  --o-color-badge-warn-bg: var(--mo-warn-bg);
+  --o-color-badge-warn-text: var(--mo-warn-ink);
+  --o-color-badge-danger-bg: var(--mo-danger-bg);
+  --o-color-badge-danger-text: var(--mo-danger-ink);
+  --o-color-badge-info-bg: var(--mo-info-bg);
+  --o-color-badge-info-text: var(--mo-info-ink);
+  --o-color-badge-draft-bg: var(--mo-draft-bg);
+  --o-color-badge-draft-text: var(--mo-draft-ink);
+  --o-color-badge-draft-border: var(--mo-draft-border);
+  --o-color-badge-neutral-bg: var(--mo-neutral-bg);
+  --o-color-badge-neutral-text: var(--mo-neutral-ink);
+}

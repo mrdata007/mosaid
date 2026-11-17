@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ALL_OPS, z } from '@erp/contract';
 import { App } from '../App';
+import '../i18n';
 
 describe('contract link', () => {
   it('renders a component that reads ALL_OPS', () => {

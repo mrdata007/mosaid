@@ -1,11 +1,23 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { I18nextProvider } from 'react-i18next';
+import './styles/fonts.css';
+import './styles/tokens.css';
+import './styles/odoo-metrics.css';
+import './styles/brand-map.css';
+import './styles/base.css';
 import { App } from './App';
+import { applyDirection } from './i18n/direction';
+import { i18n } from './i18n';
+
+applyDirection(document, window.location.search);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <I18nextProvider i18n={i18n}>
+      <App />
+    </I18nextProvider>
   </StrictMode>,
 );

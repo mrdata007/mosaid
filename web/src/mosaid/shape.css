@@ -1,0 +1,36 @@
+/* Status shapes: a colour AND a shape, never one without the other (design/tokens.css). */
+.mo-shape {
+  display: inline-block;
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  vertical-align: -0.125em;
+}
+
+.mo-shape[data-s="ok"] { fill: var(--mo-ok); }
+.mo-shape[data-s="warn"] { fill: var(--mo-warn); }
+.mo-shape[data-s="danger"] { fill: var(--mo-danger); }
+
+.mo-shape[data-s="info"] {
+  fill: none;
+  stroke: var(--mo-info);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* draft: two-tone document, light fill + dark outline (the outline carries the contrast) */
+.mo-shape[data-s="draft"] .mo-shape__body {
+  fill: var(--mo-draft);
+  stroke: var(--mo-draft-ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.mo-shape[data-s="draft"] .mo-shape__lines {
+  fill: none;
+  stroke: var(--mo-draft-ink);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

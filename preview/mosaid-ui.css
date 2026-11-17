@@ -27,8 +27,8 @@ a:hover { text-decoration: underline; }
 .mo-shape[data-s="danger"] { background: var(--mo-danger); border-radius: 1.5px; }
 /* in progress = loop (a mask, so it takes any colour: indigo by default, white on the current step) */
 .mo-shape[data-s="info"] { background: var(--mo-info); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.6 8.6a5.6 5.6 0 0 1-9.9 3M2.4 7.4a5.6 5.6 0 0 1 9.9-3'/%3E%3Cpath d='M12.6 1.4v3.2H9.4M3.4 14.6v-3.2h3.2'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.6 8.6a5.6 5.6 0 0 1-9.9 3M2.4 7.4a5.6 5.6 0 0 1 9.9-3'/%3E%3Cpath d='M12.6 1.4v3.2H9.4M3.4 14.6v-3.2h3.2'/%3E%3C/svg%3E") center / contain no-repeat; width: 13px; height: 13px; }
-/* draft = yellow-orange document with a dark outline (the outline carries the contrast) */
-.mo-shape[data-s="draft"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1.2h6.2L13 5v9.8H3z' fill='%23F5A60A' stroke='%237A4A00' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M9 1.4V5.2h3.8M5.6 8.4h4.8M5.6 11.2h4.8' fill='none' stroke='%237A4A00' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; width: 12px; height: 14px; }
+/* draft = two-tone document: light yellow-orange fill #FFC21F (--mo-draft) + dark outline #6B4400 (--mo-draft-ink), v0.3 tokens */
+.mo-shape[data-s="draft"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1.2h6.2L13 5v9.8H3z' fill='%23FFC21F' stroke='%236B4400' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M9 1.4V5.2h3.8M5.6 8.4h4.8M5.6 11.2h4.8' fill='none' stroke='%236B4400' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; width: 12px; height: 14px; }
 /* not a status: an empty slot (step to come, try left) */
 .mo-dot { display: inline-block; flex: none; width: 10px; height: 10px; border: 2px solid var(--mo-line-strong); border-radius: 50%; }
 .mo-dot.is-used { border: 0; border-radius: 1.5px; background: var(--mo-danger); }
@@ -43,7 +43,7 @@ a:hover { text-decoration: underline; }
 .mo-pill[data-s="warn"] { background: var(--mo-warn-bg); color: var(--mo-warn-ink); }
 .mo-pill[data-s="danger"] { background: var(--mo-danger-bg); color: var(--mo-danger-ink); }
 .mo-pill[data-s="info"] { background: var(--mo-info-bg); color: var(--mo-info-ink); }
-.mo-pill[data-s="draft"] { background: var(--mo-draft-bg); color: var(--mo-draft-ink); }
+.mo-pill[data-s="draft"] { background: var(--mo-draft-bg); color: var(--mo-draft-ink); border: var(--mo-draft-border); padding: 1px 8px 1px 7px; } /* dashed = "not final yet"; padding minus the 1px border keeps the pill size */
 .mo-pill .mo-shape { width: 8px; height: 8px; }
 .mo-pill .mo-shape[data-s="warn"] { width: 10px; height: 9px; }
 .mo-pill .mo-shape[data-s="info"] { width: 11px; height: 11px; }

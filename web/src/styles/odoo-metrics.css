@@ -1,0 +1,43 @@
+/* Measured sizes of the copied screens, one variable per number (plan W-D4).
+   Every value below is PROVISIONAL: taken from the Mosaid office density in tokens.css until W10 copies
+   the measured numbers from the catalogue. The W10 test forbids the provisional marker. */
+:root {
+  /* type */
+  --o-font: var(--mo-font-ui); /* provisional */
+  --o-font-size: var(--mo-font-size); /* provisional */
+  --o-line-height: var(--mo-leading); /* provisional */
+  --o-font-weight: var(--mo-weight-regular); /* provisional */
+  --o-font-weight-strong: var(--mo-weight-medium); /* provisional */
+
+  /* navbar */
+  --o-navbar-h: var(--mo-navbar-h); /* provisional */
+  --o-navbar-pad-inline: var(--mo-s-5); /* provisional */
+  --o-navbar-item-h: var(--mo-control-h); /* provisional */
+
+  /* control panel */
+  --o-cp-h: var(--mo-s-11); /* provisional */
+  --o-cp-pad-inline: var(--mo-gutter); /* provisional */
+  --o-cp-gap: var(--mo-s-3); /* provisional */
+
+  /* buttons and inputs */
+  --o-btn-h: var(--mo-control-h); /* provisional */
+  --o-btn-pad-inline: var(--mo-s-4); /* provisional */
+  --o-btn-pad-block: var(--mo-s-2); /* provisional */
+  --o-btn-radius: var(--mo-r-sm); /* provisional */
+  --o-btn-font-weight: var(--mo-weight-medium); /* provisional */
+  --o-input-h: var(--mo-control-h); /* provisional */
+  --o-facet-radius: var(--mo-r-xs); /* provisional */
+
+  /* list */
+  --o-list-row-h: var(--mo-row-h); /* provisional */
+  --o-list-font: var(--mo-text-md); /* provisional */
+  --o-list-head-font: var(--mo-text-xs); /* provisional */
+  --o-list-cell-pad-inline: var(--mo-s-3); /* provisional */
+  --o-badge-radius: var(--mo-r-full); /* provisional */
+  --o-badge-font: var(--mo-text-xs); /* provisional */
+
+  /* form */
+  --o-sheet-max: var(--mo-sheet-max); /* provisional */
+  --o-sheet-radius: var(--mo-r-lg); /* provisional */
+  --o-chatter-w: var(--mo-chatter-w); /* provisional */
+}

@@ -1,0 +1,18 @@
+{
+  "app": {
+    "name": "Mosaid"
+  },
+  "states": {
+    "loading": "Chargement…",
+    "empty": "Aucun enregistrement trouvé",
+    "error": "Une erreur est survenue",
+    "retry": "Réessayer"
+  },
+  "status": {
+    "ok": "Terminé",
+    "warn": "À surveiller",
+    "danger": "En retard",
+    "info": "En cours",
+    "draft": "Brouillon"
+  }
+}
