@@ -1,0 +1,23 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { ALL_OPS, z } from '@erp/contract';
+import { App } from '../App';
+
+describe('contract link', () => {
+  it('renders a component that reads ALL_OPS', () => {
+    const { container } = render(<App />);
+    expect(Number(container.querySelector('#app')?.getAttribute('data-ops'))).toBe(ALL_OPS.length);
+    expect(ALL_OPS.length).toBeGreaterThan(0);
+  });
+
+  it('uses the contract Zod instance (no second copy in web/)', () => {
+    for (const op of ALL_OPS) {
+      expect(op.input).toBeInstanceOf(z.ZodType);
+      expect(op.output).toBeInstanceOf(z.ZodType);
+    }
+    const ownZod = join(process.cwd(), 'node_modules', 'zod');
+    expect(existsSync(ownZod)).toBe(false);
+  });
+});

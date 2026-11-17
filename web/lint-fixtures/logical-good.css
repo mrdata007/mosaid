@@ -1,0 +1,2 @@
+/* Same rule with a logical side: lint must pass. */
+.a { margin-inline-start: 4px; }

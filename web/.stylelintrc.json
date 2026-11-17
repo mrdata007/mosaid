@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "property-disallowed-list": [
+      ["/^(margin|padding|border)-(left|right)(-.*)?$/", "left", "right", "/^border-(top|bottom)-(left|right)-radius$/"],
+      { "message": "Use logical properties (inline-start / inline-end) so dir=rtl works." }
+    ],
+    "declaration-property-value-disallowed-list": [
+      { "/^(float|clear|text-align|caption-side)$/": ["left", "right"] },
+      { "message": "Use start / end (or inline-start / inline-end), not left / right." }
+    ]
+  }
+}

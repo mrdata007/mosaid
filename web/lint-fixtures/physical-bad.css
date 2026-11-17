@@ -1,0 +1,2 @@
+/* Planted mistake: a physical side. Lint must fail. */
+.a { margin-left: 4px; }

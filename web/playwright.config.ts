@@ -1,0 +1,20 @@
+// Drives the Chrome already installed on the PC (channel 'chrome'): no browser download.
+// The page under test is the built app served by `vite preview` (npm run e2e builds first).
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './e2e',
+  outputDir: './test-results',
+  reporter: [['list']],
+  use: { baseURL: 'http://localhost:4173', channel: 'chrome', headless: true },
+  projects: [
+    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  ],
+  webServer: {
+    command: 'npx vite preview --port 4173 --strictPort',
+    url: 'http://localhost:4173',
+    reuseExistingServer: false,
+    timeout: 60_000,
+  },
+});
