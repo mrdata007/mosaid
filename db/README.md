@@ -96,18 +96,19 @@ docker stop erp-pg     # --rm removes the container
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
-### Plan 3 migration numbers — shifted by one from Task 9 on, by two from Task 11 on
+### Plan 3 migration numbers — shifted by one from Task 9 on, by three from Task 11 on
 
-`0027_block1_review_fixes` and `0030_block2_review_fixes` are review fixes, not plan tasks, so **Tasks 9–10 are one number higher than the plan says and Tasks 11–13 (Block 4) two higher**:
+`0027_block1_review_fixes`, `0030_block2_review_fixes` and `0031_block3_review_fixes` are review fixes, not plan tasks, so **Tasks 9–10 are one number higher than the plan says and Tasks 11–13 (Block 4) three higher**:
 
 | Plan 3 task | Plan says | Use |
 |---|---|---|
 | Task 9 (sales documents) | `0027_sales_documents` | **`0028_sales_documents`** |
 | Task 10 (invoices) | `0028_invoices` | **`0029_invoices`** |
 | (review fix, Block 2) | — | `0030_block2_review_fixes` |
-| Task 11 (cash) | `0029_cash` | **`0031_cash`** |
-| Task 12 (payments) | `0030_payments` | **`0032_payments`** |
-| Task 13 (expenses, TVA summary) | `0031_expenses_and_vat_summary` | **`0033_expenses_and_vat_summary`** |
+| (review fix, Block 3) | — | `0031_block3_review_fixes` |
+| Task 11 (cash) | `0029_cash` | **`0032_cash`** |
+| Task 12 (payments) | `0030_payments` | **`0033_payments`** |
+| Task 13 (expenses, TVA summary) | `0031_expenses_and_vat_summary` | **`0034_expenses_and_vat_summary`** |
 
 Before creating a file, check the last number in `migrations/` and take the next one.
 
@@ -128,6 +129,14 @@ Before creating a file, check the last number in `migrations/` and take the next
 - **Revaluation rows of `stock_movements` need `purchase_prices.view`** on top of `stock.view_movements` (policy): office, warehouse, checker do not see that a price changed.
 - Supplier opening balance with due date before the as-of date → `invalid_event`. Invoice / credit note with total 0 → `needs_check` / `zero_total` (a flag only; confirming is not blocked). One AI proposal feeds one document: `propose_supplier_invoice` with an `ai_proposal_id` already on a supplier document or a material usage → `document_linked` (unique index backstop on `supplier_invoices`).
 - Tests: `test/block2-review-fixes.test.ts`.
+
+`0031_block3_review_fixes` (review of 0028–0029) [lead decisions 2026-11-17]:
+
+- **Payment terms are approved text.** `app.update_invoice` bumps `text_rev` when `payment_terms_text` changes (also NULL -> text), like a description, rate or exemption note change; the waiting invoice check becomes `superseded`. Several changes in one call bump once. A customer's first invoice then needs a new approval (`check_required`).
+- **Partial credit notes, cumulative pricing.** A part of a line = `app._line_amounts(already credited qty + this qty)` − amounts already credited (posted and draft credit notes); all that is left still takes the line's remaining amounts. Pieces never add up to more than the line (4 × 0.001 of a 0.004 line at 500, TTC 2 -> 1, 0, 1, 0). A piece may be 0.
+- **`app.quote_margin` returns the real margin**: `round((ht − estimate cost) × 10000 / ht)` from the quote's rounded HT (NULL for a quote by hand or HT 0; may be negative). `quotes.margin_bp` still stores the margin asked (not granted).
+- **Kept as is:** `post_credit_note` needs company and customer legal details approved; while a change waits for the Checker -> `check_required` (drafts can still be created).
+- Tests: `test/block3-review-fixes.test.ts`.
 
 ## Access: roles and permissions (0012–0014, 0017)
 
