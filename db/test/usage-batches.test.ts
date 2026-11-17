@@ -5,7 +5,8 @@
 // by the system, so a manual row cannot pose as a document row (and become unreversible).
 //
 // Hand-computed numbers (basis ttc): VARNISH tracks batches.
-//   B1 expiry 2027-01-31, receipt 5 for 50000; B2 expiry 2027-06-30, receipt 10 for 100000.
+//   B1 expiry today + 75 days, receipt 5 for 50000; B2 expiry today + 225 days, receipt 10 for 100000
+//   (relative to app.today(), so FEFO never sees them as expired whatever day the suite runs).
 //   CMUP 150000 / 15 = 10000.
 //   U1 used 8, no batch -> B1 -5 / -50000, B2 -3 / -30000 (left: 7 for 70000). Levels B1 0, B2 7.
 //   U2 used 20, no batch -> 7 available < 20 -> needs_check / insufficient_stock, 0 movements.
@@ -55,7 +56,7 @@ interface Varnish {
   b2: string;
 }
 
-/** VARNISH (tracks batches): B1 (2027-01-31) 5 for 50000, B2 (2027-06-30) 10 for 100000, in the warehouse. */
+/** VARNISH (tracks batches): B1 (today + 75 d) 5 for 50000, B2 (today + 225 d) 10 for 100000, in the warehouse. */
 async function seedVarnish(s: Co): Promise<Varnish> {
   const ids = await t.asAdmin(async (q) => {
     const item = (
@@ -65,16 +66,18 @@ async function seedVarnish(s: Co): Promise<Varnish> {
         [s.co.companyId, s.cat.piece],
       )
     )[0]!.id;
-    const batch = async (num: string, expiry: string): Promise<string> =>
+    // Expiry = app.today() + N days: always in the future, B1 always before B2.
+    const batch = async (num: string, daysAhead: number): Promise<string> =>
       (
         await q<{ id: string }>(
-          `INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, $3, $4::date) RETURNING id::text AS id`,
-          [s.co.companyId, item, num, expiry],
+          `INSERT INTO batches (company_id, item_id, batch_number, expiry_date)
+           VALUES ($1, $2, $3, app.today() + $4::int) RETURNING id::text AS id`,
+          [s.co.companyId, item, num, daysAhead],
         )
       )[0]!.id;
     // B2 created first, so FEFO really sorts by expiry, not by creation.
-    const b2 = await batch('B2', '2027-06-30');
-    const b1 = await batch('B1', '2027-01-31');
+    const b2 = await batch('B2', 225);
+    const b1 = await batch('B1', 75);
     return { item, b1, b2 };
   });
   for (const [batch, qty, value] of [
