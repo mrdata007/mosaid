@@ -11,10 +11,11 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full runs (2026-11-17, migrations up to 0017, branch `feature/pg16-check`):
+Last full run (2026-11-17, after Plan 3 merge, migrations up to `0034`, branch `feature/plan-3`):
 
-- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 21 files passed; **243 tests passed, 0 failed, 0 skipped** (run twice, same result). All migrations `0001`–`0017` applied from empty, no change needed.
-- **PGlite** (Postgres 18.6, no env var): 19 files passed, 2 skipped; 238 tests passed, 5 skipped. `tsc` clean.
+- **PGlite** (Postgres 18.6, no env var): 37 files passed, 3 skipped; 492 tests passed, 12 skipped.
+- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 40 files, 504 tests passed.
+- `tsc` clean.
 
 **Skipped on PGlite on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20) and `test/cost-basis.concurrent.test.ts` (cost basis vs first receipt). They need real Postgres (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. Both pass on Postgres 16; re-run them after any change to numbering, stock posting or the cost basis.
 
@@ -91,24 +92,52 @@ docker stop erp-pg     # --rm removes the container
 | `0015_wage_write` | Plan 2b Task 4: wage rate written only through `app.set_employee_hourly_cost` (`wages.edit`), audited |
 | `0016_vat` | Plan 2b Task 5: amounts TTC with the VAT part stored (`stock_movements.vat_centimes`, `projects.sale_vat_centimes`, `project_budgets.planned_sale_vat_centimes`), company `cost_basis` `ttc` / `ht`, margin on the sale price without its VAT |
 | `0017_permission_fixes` | Review fixes: `production.confirm` requires `stock.post` (confirming usage posts stock; existing roles closed under `requires`); `set_company_cost_basis(NULL)` -> `invalid_event` |
+| `0018_enum_values` | Plan 3 Task 1: new stock movement types (enum values only) |
+| `0019_commercial_groundwork` | Plan 3 Task 1: commercial groundwork, incl. `template_role_permissions` (what each template role holds for a new company) |
+| `0020_stock_corrections` | Plan 3 Task 2: value-only revaluation and reversal of stock movements |
+| `0021_run_close` | Plan 3 Task 3: closing a production run: frozen minutes and labour, finished products into stock |
+| `0022_usage_batches` | Plan 3 Task 4: FEFO batch split on usage confirm, undoing a confirmed usage; system source types kept off the public posting function |
+| `0023_project_lifecycle` | Plan 3 Task 5: project close, cancel, reopen, and blocks on closed projects |
+| `0024_partners_and_checks` | Plan 3 Task 6: customers, suppliers, company legal details, VAT rates, the Checker gate |
+| `0025_purchasing` | Plan 3 Task 7: purchase orders and receipts |
+| `0026_supplier_invoices` | Plan 3 Task 8: supplier invoices by photo, supplier credit notes, supplier opening balances |
+| `0027_block1_review_fixes` | Review fixes on 0020–0023: closed-project blocks, expired batches skipped by FEFO, stricter `source_type` |
+| `0028_sales_documents` | Plan 3 Task 9: quotes (by hand or from the cost estimate), sales orders, delivery notes |
+| `0029_invoices` | Plan 3 Task 10: invoices and credit notes, dated numbering, immutability, required mentions, Checker gate |
+| `0030_block2_review_fixes` | Review fixes on 0024–0026: partial supplier invoices and matched quantities, stock partly consumed, supplier document rules |
+| `0031_block3_review_fixes` | Review fixes on 0028–0029: payment terms as approved text, partial credit notes, real quote margin |
+| `0032_cash` | Plan 3 Task 11: cash register ledger and manual bank balance |
+| `0033_payments` | Plan 3 Task 12: payments, allocation to invoices, who owes us / who we owe |
+| `0034_expenses_and_vat_summary` | Plan 3 Task 13: expenses by photo, other project costs, monthly TVA summary |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
 Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NNNN_name.sql`, so `0004a` is not possible.
 
-### Plan 3 migration numbers — shifted by one from Task 9 on, by three from Task 11 on
+### Plan 3 migration numbers — the real files
 
-`0027_block1_review_fixes`, `0030_block2_review_fixes` and `0031_block3_review_fixes` are review fixes, not plan tasks, so **Tasks 9–10 are one number higher than the plan says and Tasks 11–13 (Block 4) three higher**:
+Plan 3 has 17 files, `0018`–`0034`. The plan's file numbers are out of date. `0027_block1_review_fixes`, `0030_block2_review_fixes` and `0031_block3_review_fixes` are review fixes, not plan tasks, so **Tasks 9–10 are one number higher than the plan says and Tasks 11–13 (Block 4) three higher**. Use the file names below:
 
-| Plan 3 task | Plan says | Use |
-|---|---|---|
-| Task 9 (sales documents) | `0027_sales_documents` | **`0028_sales_documents`** |
-| Task 10 (invoices) | `0028_invoices` | **`0029_invoices`** |
-| (review fix, Block 2) | — | `0030_block2_review_fixes` |
-| (review fix, Block 3) | — | `0031_block3_review_fixes` |
-| Task 11 (cash) | `0029_cash` | **`0032_cash`** |
-| Task 12 (payments) | `0030_payments` | **`0033_payments`** |
-| Task 13 (expenses, TVA summary) | `0031_expenses_and_vat_summary` | **`0034_expenses_and_vat_summary`** |
+| Plan 3 task | Real file(s) |
+|---|---|
+| Task 1 (enum values, groundwork) | `0018_enum_values`, `0019_commercial_groundwork` |
+| Task 2 (stock corrections) | `0020_stock_corrections` |
+| Task 3 (run close) | `0021_run_close` |
+| Task 4 (usage batches) | `0022_usage_batches` |
+| Task 5 (project lifecycle) | `0023_project_lifecycle` |
+| Task 6 (partners and checks) | `0024_partners_and_checks` |
+| Task 7 (purchasing) | `0025_purchasing` |
+| Task 8 (supplier invoices) | `0026_supplier_invoices` |
+| Review fixes, Block 1 | `0027_block1_review_fixes` |
+| Task 9 (sales documents) | `0028_sales_documents` (plan said `0027`) |
+| Task 10 (invoices) | `0029_invoices` (plan said `0028`) |
+| Review fixes, Block 2 | `0030_block2_review_fixes` |
+| Review fixes, Block 3 | `0031_block3_review_fixes` |
+| Task 11 (cash) | `0032_cash` (plan said `0029`) |
+| Task 12 (payments) | `0033_payments` (plan said `0030`) |
+| Task 13 (expenses, TVA summary) | `0034_expenses_and_vat_summary` (plan said `0031`) |
+
+Note: the header comment of `0027_block1_review_fixes` says "Task 13 -> 0032". That is wrong; Task 13 is `0034`. The table above is the correct mapping.
 
 Before creating a file, check the last number in `migrations/` and take the next one.
 
@@ -232,6 +261,17 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 ## Views guard
 
 `test/rls-meta.test.ts` fails on any view in schema `app` or `public` that is neither `security_invoker = true` nor calls `app.current_company_id()` in its definition (a view otherwise runs as `app_owner`, which bypasses RLS).
+
+## Not done yet / pending
+
+**The accountant must verify before the pilot.** Each item is marked `[Verify]` (or `verified = false`) in the migration named:
+
+- **Invoice mentions:** every row of `invoice_mention_rules` is `verified = false` and provisional (`0029_invoices`). Required fields, wording and the due-date rule are unconfirmed.
+- **ICE format:** the 15-digit shape, the check digit and other forms (`0024_partners_and_checks`).
+- **VAT rounding and VAT regime:** how each amount is split (`0028_sales_documents`, `0034_expenses_and_vat_summary`), the TVA summary's regime and deductibility (`0034`). No VAT rate is seeded; the accountant gives the rates in force (`0024`).
+- **E-invoicing fields:** the UBL unit codes and the required fields (`0028`, `0029`).
+
+**Later plans (not started):** bank statement import, accountant export, payroll, distribution rounds, tenders, and the apps.
 
 ## Plan 3 to-do (from the review)
 
