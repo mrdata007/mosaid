@@ -1,0 +1,87 @@
+// Invoicing fixture (Plan 3 Task 10): a company whose seller and buyer details fill every PROVISIONAL
+// mention of invoice_mention_rules, approved by the checker (seedPartners approves revision 1; the
+// extra columns are written directly by the admin, so the revision and its approval stay valid).
+// Every value is a TEST VALUE, not a Moroccan legal fact [Verify].
+import {
+  seedCatalog,
+  seedChair,
+  seedCompany,
+  seedPartners,
+  seedProduction,
+  type Role,
+  type SeededCatalog,
+  type SeededCompany,
+  type SeededPartners,
+  type SeededProduction,
+} from '../../src/seed.js';
+import type { TestDb, UserCtx } from '../../src/testing.js';
+
+export interface InvoicingCo {
+  co: SeededCompany;
+  cat: SeededCatalog;
+  prod: SeededProduction;
+  p: SeededPartners;
+  chair: string;
+  as: (role: Role) => UserCtx;
+}
+
+export async function seedInvoicing(t: TestDb, name: string): Promise<InvoicingCo> {
+  const co = await seedCompany(t, name);
+  const cat = await seedCatalog(t, co.companyId);
+  const prod = await seedProduction(t, co.companyId);
+  const chair = await seedChair(t, co.companyId, cat, prod.product);
+  const p = await seedPartners(t, co);
+  await t.asAdmin(async (q) => {
+    await q(
+      `UPDATE company_legal_details
+          SET legal_form = 'SARL', capital_text = '100 000 MAD', tax_id = 'IF-TEST', trade_register = 'RC-TEST',
+              professional_tax = 'TP-TEST', cnss_number = 'CNSS-TEST', address = '1 rue Test'
+        WHERE company_id = $1`,
+      [co.companyId],
+    );
+    await q(`UPDATE customers SET address = '2 rue Client', payment_terms_days = 30 WHERE id = $1`, [p.customer]);
+  });
+  return { co, cat, prod, p, chair, as: (role) => ({ userId: co.userIds[role], companyId: co.companyId }) };
+}
+
+/** Line keys of app.create_invoice. */
+export const chairLine = (c: InvoicingCo, qty: number, price: number, extra: object = {}): object => ({
+  item_id: c.chair,
+  qty,
+  unit_price_centimes: price,
+  vat_rate_bp: 2000,
+  ...extra,
+});
+
+export const serviceLine = (price: number, description = 'Pose', extra: object = {}): object => ({
+  description,
+  qty: 1,
+  unit_price_centimes: price,
+  vat_rate_bp: 2000,
+  ...extra,
+});
+
+export async function createInvoice(
+  t: TestDb,
+  who: UserCtx,
+  customer: string,
+  lines: object[],
+  date: string | null = null,
+  order: string | null = null,
+): Promise<string> {
+  const rows = await t.asUser(who, (q) =>
+    q<{ v: string }>('SELECT app.create_invoice($1, $2::jsonb, $3::date, NULL, $4)::text AS v', [customer, JSON.stringify(lines), date, order]),
+  );
+  return rows[0]!.v;
+}
+
+/** Office asks for the invoice's text check, the checker approves it. */
+export async function approveInvoiceText(t: TestDb, c: InvoicingCo, invoice: string): Promise<void> {
+  const check = (await t.asUser(c.as('office'), (q) => q<{ v: string }>('SELECT app.request_invoice_check($1)::text AS v', [invoice])))[0]!.v;
+  await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check($1, true)', [check]));
+}
+
+export async function postInvoice(t: TestDb, who: UserCtx, invoice: string, location: string | null = null): Promise<number> {
+  const rows = await t.asUser(who, (q) => q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]));
+  return rows[0]!.v;
+}

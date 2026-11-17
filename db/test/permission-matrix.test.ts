@@ -143,7 +143,7 @@ export const MATRIX: readonly Probe[] = [
     run: (q, f) => q(`SELECT app.create_purchase_order($1, '[]'::jsonb)`, [f.supplier]),
   },
   { code: 'purchases.post', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.post_receipt($1)', [f.receipt]) },
-  { code: 'sales.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM quotes') },
+  { code: 'sales.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM invoices') },
   {
     code: 'sales.manage',
     deny: 'forbidden_role',
@@ -213,8 +213,10 @@ beforeAll(async () => {
       ]),
     )
   )[0]!.id;
-  // A draft quote (sales.view reads it) and a draft delivery note of 1 WOOD (sales.post posts it).
+  // A draft quote, a draft invoice (sales.view reads it, 0029) and a draft delivery note of 1 WOOD
+  // (sales.post posts it).
   await t.asUser(owner, (q) => q(`SELECT app.create_quote($1, '[]'::jsonb)`, [partners.customer]));
+  await t.asUser(owner, (q) => q(`SELECT app.create_invoice($1, '[]'::jsonb)`, [partners.customer]));
   const deliveryNote = (
     await t.asUser(owner, (q) =>
       q<{ id: string }>('SELECT app.create_delivery_note($1, $2::jsonb)::text AS id', [

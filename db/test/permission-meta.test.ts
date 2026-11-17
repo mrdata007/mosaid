@@ -215,8 +215,10 @@ describe('sensitive columns', () => {
     // run_step_totals (0021): frozen labour per run, SELECT policy costs.view.
     // Plan 3: purchase_order_lines, receipt_lines (0025), supplier_invoice_lines, supplier_invoices
     // (0026) — SELECT policy purchases.view. quotes, quote_lines, sales_orders, sales_order_lines
-    // (0028) — SELECT policy sales.view.
+    // (0028), invoices, invoice_lines (0029) — SELECT policy sales.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
+      'invoice_lines',
+      'invoices',
       'item_costs',
       'project_budget_lines',
       'project_budgets',

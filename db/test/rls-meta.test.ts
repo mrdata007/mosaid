@@ -9,7 +9,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // SELECT only for app_user, no write grant.
 // `template_role_permissions` (Plan 3) is global setup data: what each template role holds when a
 // company is created; RLS on, no policy, no grant to app_user.
-const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions']);
+// `invoice_mention_rules` (Plan 3, 0029) is the global, provisional list of required invoice
+// mentions [Verify]; RLS on, no policy, no grant (read through app.invoice_missing_mentions).
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules']);
 
 let t: TestDb;
 
