@@ -40,6 +40,8 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'audit.view', requires: ['costs.view', 'stock_value.view'], shopSafe: false },
   // Plan 3 (0020): value-only revaluation and reversal of stock movements.
   { code: 'stock.correct', requires: ['stock.post', 'stock_value.view'], shopSafe: false },
+  // Plan 3 (0023): close, cancel and reopen projects.
+  { code: 'projects.close', requires: ['projects.manage'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);

@@ -111,6 +111,12 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q, f) => q(`SELECT app.revalue_item($1, 130000, 'probe')`, [f.cat.wood]),
   },
+  {
+    code: 'projects.close',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.cancel_project($1, 'probe')`, [f.project]),
+  },
 ];
 
 let t: TestDb;
