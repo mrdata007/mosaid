@@ -28,6 +28,7 @@ export const AUDITED_TABLES = [
 const NOT_AUDITED: Record<string, string> = {
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
+  run_step_totals: 'written once at close; the close is an audited production_runs row',
 };
 
 let t: TestDb;

@@ -124,3 +124,20 @@ export async function seedProduction(t: TestDb, companyId: string): Promise<Seed
     return { product, s1, s2, e1, e2 };
   });
 }
+
+/**
+ * Optional finished-goods stock item CHAIR (base unit piece) linked to product P through
+ * products.stock_item_id (Plan 3, 0021): closing a run of P then puts chairs into stock.
+ */
+export async function seedChair(t: TestDb, companyId: string, catalog: SeededCatalog, product: string): Promise<string> {
+  return t.asAdmin(async (q) => {
+    const rows = await q<{ id: string }>(
+      `INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'CHAIR', 'Chaise', 'test/chair.jpg', $2) RETURNING id::text AS id`,
+      [companyId, catalog.piece],
+    );
+    const chair = rows[0]?.id;
+    if (!chair) throw new Error('seed_chair_failed');
+    await q('UPDATE products SET stock_item_id = $1 WHERE company_id = $2 AND id = $3', [chair, companyId, product]);
+    return chair;
+  });
+}

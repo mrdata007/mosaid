@@ -27,7 +27,8 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'wages.view', requires: ['employees.view'], shopSafe: false },
   { code: 'wages.edit', requires: ['wages.view'], shopSafe: false },
   { code: 'production.draft', requires: [], shopSafe: true },
-  { code: 'production.manage', requires: [], shopSafe: false },
+  // Closing a run posts its finished goods (migration 0021).
+  { code: 'production.manage', requires: ['stock.post'], shopSafe: false },
   // Confirming a usage line posts stock (migration 0017).
   { code: 'production.confirm', requires: ['stock.post'], shopSafe: false },
   { code: 'sale_prices.view', requires: [], shopSafe: false },

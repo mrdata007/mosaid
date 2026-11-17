@@ -208,7 +208,8 @@ describe('sensitive columns', () => {
          ORDER BY 1, 2`),
     );
     expect(rows.filter((r) => !r.guarded)).toEqual([]);
-    expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual(['item_costs', 'project_budget_lines', 'project_budgets']);
+    // run_step_totals (0021): frozen labour per run, SELECT policy costs.view.
+    expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual(['item_costs', 'project_budget_lines', 'project_budgets', 'run_step_totals']);
   });
 });
 
