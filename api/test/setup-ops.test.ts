@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
-import { ROLES, seedCatalog, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
+import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
@@ -26,6 +26,7 @@ let cat: SeededCatalog;
 let prod: SeededProduction;
 let shopUser = '';
 let run = '';
+let customer = '';
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 
@@ -67,6 +68,7 @@ beforeAll(async () => {
   cat = await seedCatalog(t, A.companyId);
   await seedCatalog(t, B.companyId);
   prod = await seedProduction(t, A.companyId);
+  customer = (await seedPartners(t, A)).customer;
   await seedProduction(t, B.companyId);
   await t.asAdmin(async (q) => {
     const u = await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop A', true) RETURNING id::text AS id`);
@@ -119,6 +121,18 @@ const usage = () =>
       ]),
     )
     .then((r) => r[0]!.id);
+
+// Plan 4b S1: sales fixtures, made as the owner through the real functions.
+const LINE = { description: 'Pose', qty: 1, unitPriceCentimes: 15000, vatRateBp: 2000 };
+const DB_LINE = JSON.stringify([{ description: 'Pose', qty: 1, unit_price_centimes: 15000, vat_rate_bp: 2000 }]);
+const draftQuote = () => asOwner('SELECT app.create_quote($1, $2::jsonb)::text AS id', [customer, DB_LINE]);
+const sentQuote = async () => {
+  const q = await draftQuote();
+  await asOwner('SELECT app.send_quote($1)::text AS id', [q]);
+  return q;
+};
+const newCustomer = () => asOwner('SELECT app.create_customer($1, $2)::text AS id', [`Client ${uniq()}`, fileRef()]);
+const draftInvoice = () => asOwner('SELECT app.create_invoice($1, $2::jsonb)::text AS id', [customer, DB_LINE]);
 
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
@@ -202,6 +216,27 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'usages.confirm': async () => ({ usageId: await usage() }),
   'usages.reject': async () => ({ usageId: await usage() }),
+  'customers.list': async () => ({}),
+  'customers.create': async () => ({ name: `Client ${uniq()}`, photoPath: fileRef(), legal: { city: 'Casablanca' } }),
+  'customers.update': async () => ({ customerId: await newCustomer(), fields: { phone: '0522000000' } }),
+  'checks.waiting': async () => ({}),
+  'checks.decide': async () => {
+    const c = await newCustomer();
+    const r = await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM text_checks WHERE subject_id = $1 AND status = 'waiting'`, [c]));
+    return { checkId: r[0]!.id, approve: true };
+  },
+  'vat.rates': async () => ({}),
+  'quotes.list': async () => ({}),
+  'quotes.get': async () => ({ quoteId: await draftQuote() }),
+  'quotes.create': async () => ({ customerId: customer, lines: [LINE] }),
+  'quotes.update': async () => ({ quoteId: await draftQuote(), lines: [LINE, LINE] }),
+  'quotes.send': async () => ({ quoteId: await draftQuote() }),
+  'quotes.accept': async () => ({ quoteId: await sentQuote() }),
+  'quotes.refuse': async () => ({ quoteId: await sentQuote() }),
+  'orders.list': async () => ({}),
+  'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
+  'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.post': async () => ({ invoiceId: await draftInvoice() }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));

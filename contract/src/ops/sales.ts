@@ -1,0 +1,172 @@
+// Sales (Plan 4b S1; database: 0028 quotes / orders, 0029 + 0035 invoices). No total, VAT or number
+// is computed outside the database: every amount here is read back from it.
+// The invoice ops are the minimum the sales flow needs to reach the posting gates (not_live,
+// check_required, pin_required); the rest of invoicing (lists, delivery notes) is S2.
+import { z } from 'zod';
+import { defineOp } from '../op.js';
+import { Decimal, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+
+const IsoDate = z.iso.date();
+
+/** One line as the app types it. Prices are HT or TTC as the company's setting says (0036: HT). */
+export const SalesLineInput = z.strictObject({
+  itemId: Id.optional(),
+  description: z.string().trim().min(1).max(300).optional(),
+  unitId: Id.optional(),
+  qty: Qty,
+  unitPriceCentimes: z.number().int().min(0),
+  vatRateBp: z.number().int().min(0).max(10000),
+});
+const Lines = z.array(SalesLineInput).min(1).max(200);
+
+export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired']);
+
+export const QuoteRow = z.strictObject({
+  id: Id,
+  number: z.number().int().nullable(),
+  year: z.number().int().nullable(),
+  status: QuoteStatus,
+  quoteDate: IsoDate.nullable(),
+  validUntil: IsoDate.nullable(),
+  customerId: Id,
+  customerName: z.string(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+  createdAt: Timestamp,
+});
+
+/** sales.view. vat_rates of the company (pick list for lines). */
+export const vatRates = defineOp({
+  name: 'vat.rates',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ rateBp: z.number().int(), label: z.string().nullable(), active: z.boolean() })),
+});
+
+/**
+ * sales.view. Filters: 'mine' (made by me) AND (any of the status filters, OR-ed). Search: customer
+ * name (contains, case-insensitive) or number (exact). Groups: per customer or per status, with
+ * count and HT / TTC sums from the database.
+ */
+export const QuotesQuery = listQuery({
+  filters: ['mine', 'draft', 'sent', 'accepted', 'refused', 'expired'],
+  groupBys: ['customer', 'status'],
+  searchFields: ['customer', 'number'],
+  sortFields: ['date', 'number', 'customer', 'total', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+});
+export const quotesList = defineOp({ name: 'quotes.list', input: QuotesQuery, output: listPage(QuoteRow) });
+
+export const QuoteLine = z.strictObject({
+  position: z.number().int(),
+  itemId: Id.nullable(),
+  description: z.string(),
+  unitId: Id.nullable(),
+  qty: Decimal,
+  unitPriceCentimes: z.number().int(),
+  vatRateBp: z.number().int(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+});
+
+/** sales.view. One quote with its lines; null when it does not exist (or another company's). */
+export const quotesGet = defineOp({
+  name: 'quotes.get',
+  input: z.strictObject({ quoteId: Id }),
+  output: QuoteRow.extend({ pricesIncludeVat: z.boolean(), projectId: Id.nullable(), lines: z.array(QuoteLine) }).nullable(),
+});
+
+/** sales.manage. A draft quote; totals come from the database. */
+export const quotesCreate = defineOp({
+  name: 'quotes.create',
+  input: z.strictObject({ customerId: Id, lines: Lines, projectId: Id.nullable().default(null), validUntil: IsoDate.nullable().default(null) }),
+  output: IdAnswer,
+});
+
+/** sales.manage. Replaces the lines of a draft. */
+export const quotesUpdate = defineOp({
+  name: 'quotes.update',
+  input: z.strictObject({ quoteId: Id, lines: Lines, validUntil: IsoDate.nullable().default(null) }),
+  output: Ok,
+});
+
+/** sales.manage. draft -> sent: dated today, numbered by the database. */
+export const quotesSend = defineOp({
+  name: 'quotes.send',
+  input: z.strictObject({ quoteId: Id }),
+  output: z.strictObject({ number: z.number().int() }),
+});
+
+/** sales.manage. sent -> accepted: the database makes the sales order ("Bon de commande"). */
+export const quotesAccept = defineOp({
+  name: 'quotes.accept',
+  input: z.strictObject({ quoteId: Id }),
+  output: z.strictObject({ orderId: Id }),
+});
+
+/** sales.manage. sent -> refused. */
+export const quotesRefuse = defineOp({ name: 'quotes.refuse', input: z.strictObject({ quoteId: Id }), output: Ok });
+
+/** sales.view. Sales orders, newest first. */
+export const ordersList = defineOp({
+  name: 'orders.list',
+  input: z.strictObject({}),
+  output: z.array(
+    z.strictObject({
+      id: Id,
+      number: z.number().int(),
+      year: z.number().int(),
+      status: z.enum(['open', 'closed', 'cancelled']),
+      orderDate: IsoDate,
+      customerId: Id,
+      customerName: z.string(),
+      quoteId: Id.nullable(),
+      htCentimes: z.number().int(),
+      vatCentimes: z.number().int(),
+      ttcCentimes: z.number().int(),
+    }),
+  ),
+});
+
+/** sales.manage. A draft invoice typed by hand (no number until posted). */
+export const invoicesCreate = defineOp({
+  name: 'invoices.create',
+  input: z.strictObject({
+    customerId: Id,
+    lines: Lines,
+    invoiceDate: IsoDate.nullable().default(null),
+    dueDate: IsoDate.nullable().default(null),
+  }),
+  output: IdAnswer,
+});
+
+/** sales.manage. Sends the draft's text to the Checker (needed before a customer's first invoice). */
+export const invoicesRequestCheck = defineOp({
+  name: 'invoices.request_check',
+  input: z.strictObject({ invoiceId: Id }),
+  output: z.strictObject({ checkId: Id }),
+});
+
+/** sales.post, step-up. Posts (numbers) the invoice; refused with not_live until the company's switch. */
+export const invoicesPost = defineOp({
+  name: 'invoices.post',
+  input: z.strictObject({ invoiceId: Id, deliverLocationId: Id.nullable().default(null) }),
+  output: z.strictObject({ number: z.number().int() }),
+  stepUp: true,
+});
+
+export const SALES_OPS = [
+  vatRates,
+  quotesList,
+  quotesGet,
+  quotesCreate,
+  quotesUpdate,
+  quotesSend,
+  quotesAccept,
+  quotesRefuse,
+  ordersList,
+  invoicesCreate,
+  invoicesRequestCheck,
+  invoicesPost,
+] as const;

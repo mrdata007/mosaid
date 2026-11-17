@@ -13,3 +13,42 @@ export const PhotoPath = z.string().trim().regex(/^file:[0-9a-f]{8}-[0-9a-f]{4}-
 export const Name = z.string().trim().min(1).max(120);
 /** A quantity sent by the app (the database checks the sign and rounds to 3 decimals). */
 export const Qty = z.number().finite();
+
+// ---- lists (Plan 4b W-D4: search is not free-form on the server) ---------------------------------
+// Every list op takes one ListQuery whose every value is an enum of THAT op; the API maps them inside
+// one fixed parameterised statement. How an op's filters combine is written with the op.
+
+type Tuple = readonly [string, ...string[]];
+export const SortDir = z.enum(['asc', 'desc']);
+export const LIST_MAX = 80;
+
+export function listQuery<const F extends Tuple, const G extends Tuple, const S extends Tuple, const O extends Tuple>(d: {
+  filters: F;
+  groupBys: G;
+  searchFields: S;
+  sortFields: O;
+  defaultSort: { field: O[number]; dir: 'asc' | 'desc' };
+}) {
+  return z.strictObject({
+    filters: z.array(z.enum(d.filters)).max(d.filters.length).default([]),
+    groupBy: z.enum(d.groupBys).nullable().default(null),
+    search: z.strictObject({ field: z.enum(d.searchFields), text: z.string().trim().min(1).max(100) }).nullable().default(null),
+    sort: z.strictObject({ field: z.enum(d.sortFields), dir: SortDir }).default(d.defaultSort as never),
+    offset: z.number().int().min(0).max(1_000_000).default(0),
+    limit: z.number().int().min(1).max(LIST_MAX).default(LIST_MAX),
+  });
+}
+
+/** One group of a grouped list: its key (null = "none"), a label, the row count and server sums. */
+export const ListGroup = z.strictObject({
+  key: z.string().nullable(),
+  label: z.string().nullable(),
+  count: z.number().int(),
+  htCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+});
+
+/** A page of rows, the total matching the filters, and the groups when groupBy is set (else []). */
+export function listPage<R extends z.ZodType>(row: R) {
+  return z.strictObject({ rows: z.array(row), total: z.number().int(), groups: z.array(ListGroup) });
+}

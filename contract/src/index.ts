@@ -4,8 +4,10 @@ import type { OpDef } from './op.js';
 import { AUTH_OPS } from './ops/auth.js';
 import { CATALOG_OPS } from './ops/catalog.js';
 import { CORE_OPS } from './ops/core.js';
+import { PARTNERS_OPS } from './ops/partners.js';
 import { PEOPLE_OPS } from './ops/people.js';
 import { PRODUCTION_OPS } from './ops/production.js';
+import { SALES_OPS } from './ops/sales.js';
 import { STOCK_OPS } from './ops/stock.js';
 
 export { z } from 'zod';
@@ -19,6 +21,8 @@ export * from './ops/catalog.js';
 export * from './ops/stock.js';
 export * from './ops/production.js';
 export * from './ops/files.js';
+export * from './ops/partners.js';
+export * from './ops/sales.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS];
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS];
