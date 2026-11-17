@@ -134,12 +134,14 @@ describe('has_permission / require_permission / is_owner / my_permissions', () =
     expect(mine[0]).toEqual({ p: sorted(PERMISSION_CODES), o: true });
   });
 
-  // 0036: admin holds every code but is not the owner; purchase prices without stock value or
-  // profit is now the achats template.
+  // 0036: purchase prices without stock value or profit is the achats template. 0037: admin holds
+  // every code except stock value and profit (costs.view / costs.edit / stock_value.view /
+  // audit.view / stock.correct) and is not the owner.
   it('office / admin / achats / worker get exactly their template', async () => {
     expect(await has(ctx(A, 'office'), 'wages.view')).toBe(true);
     expect(await has(ctx(A, 'office'), 'costs.view')).toBe(false);
-    for (const code of ['costs.view', 'stock_value.view', 'audit.view', 'costs.edit']) expect([code, await has(ctx(A, 'admin'), code)]).toEqual([code, true]);
+    for (const code of ['costs.view', 'stock_value.view', 'audit.view', 'costs.edit', 'stock.correct']) expect([code, await has(ctx(A, 'admin'), code)]).toEqual([code, false]);
+    for (const code of ['purchase_prices.view', 'wages.view', 'sale_prices.view', 'vat.view', 'cash.manage']) expect([code, await has(ctx(A, 'admin'), code)]).toEqual([code, true]);
     const a = await t.asUser(ctx(A, 'admin'), (q) => q<{ o: boolean }>('SELECT app.is_owner() AS o'));
     expect(a[0]!.o).toBe(false);
     expect(await has(ctx(A, 'achats'), 'purchase_prices.view')).toBe(true);

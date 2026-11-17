@@ -89,14 +89,38 @@ const OFFICE_BASE = [
   'projects.manage',
 ] as const;
 
+/** Every code whose `requires` chain (transitively) reaches one of `roots`, roots included. */
+function codesReaching(roots: readonly string[]): Set<string> {
+  const out = new Set<string>(roots);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const p of PERMISSIONS) {
+      if (!out.has(p.code) && p.requires.some((r) => out.has(r))) {
+        out.add(p.code);
+        grew = true;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Codes the admin template does NOT get (0037) [Ali 2026-11-17]: stock value and profit, i.e.
+ * costs.view, stock_value.view and everything that requires them (today: costs.edit, audit.view,
+ * stock.correct). The CEO ticks them on the role if he wants them.
+ */
+export const ADMIN_EXCLUDED: ReadonlySet<string> = codesReaching(['costs.view', 'stock_value.view']);
+
 /**
  * What each template role holds when a company is created (app.create_template_roles).
  * `owner` lists every code because is_owner means "everything"; in the database the owner role
  * has NO role_permissions rows (so it can never be incomplete).
  *
  * Department templates (0036) [Ali 2026-11-17]: achats, ventes, finance, rh, magasin, production.
- * Admin = every code of the catalogue; what stays the owner's alone is hard-wired to is_owner,
- * not a permission (roles and members, invoicing_live, the invoice number format).
+ * Admin = every code of the catalogue except ADMIN_EXCLUDED (0037: no stock value or profit by
+ * default); what stays the owner's alone is hard-wired to is_owner, not a permission (roles and
+ * members, invoicing_live, the invoice number format).
  * Every list is closed under `requires` (test/permissions.test.ts checks it).
  *
  * `office` is LEGACY: companies created before 0036 keep it unchanged; new companies do not get
@@ -104,7 +128,7 @@ const OFFICE_BASE = [
  */
 export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   owner: PERMISSION_CODES,
-  admin: PERMISSION_CODES,
+  admin: PERMISSION_CODES.filter((c) => !ADMIN_EXCLUDED.has(c)),
   achats: [
     'purchases.draft',
     'purchases.view',

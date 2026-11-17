@@ -42,7 +42,7 @@ describe('template roles from template_role_permissions (0019)', () => {
   // partners.edit on office and admin; 0025: purchases.draft on office, the four purchases codes
   // on admin; 0028: the three sales codes on office and admin). 0036: admin = every catalogue code;
   // office is legacy (kept by companies from before 0036, frozen at 23 codes).
-  it('a seeded company: 13 roles; office = TEMPLATE_ROLES.office (13 + 10), admin = every code, owner 0 rows', async () => {
+  it('a seeded company: 13 roles; office = TEMPLATE_ROLES.office (13 + 10), admin = every code but the 5 cost codes (0037), owner 0 rows', async () => {
     const roles = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [A.companyId]),
     );
@@ -59,8 +59,10 @@ describe('template roles from template_role_permissions (0019)', () => {
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
     expect(office.length).toBe(13 + 10);
-    expect(sorted(await codes('admin'))).toEqual(sorted(PERMISSION_CODES));
-    expect((await codes('admin')).length).toBe(44);
+    const costCodes = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
+    expect(sorted(await codes('admin'))).toEqual(sorted(PERMISSION_CODES.filter((c) => !costCodes.includes(c))));
+    expect(PERMISSION_CODES.length).toBe(44);
+    expect((await codes('admin')).length).toBe(44 - 5);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);

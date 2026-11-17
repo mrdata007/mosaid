@@ -243,7 +243,7 @@ describe('sensitive columns', () => {
   });
 });
 
-// 0036: the purchase-prices-without-stock-value template is achats (admin now holds every code).
+// 0036: the purchase-prices-without-stock-value template is achats. 0037: admin is too (no stock value).
 describe('purchase prices without stock value (achats template)', () => {
   const values = async (role: Role): Promise<number[]> =>
     (
@@ -252,9 +252,9 @@ describe('purchase prices without stock value (achats template)', () => {
       )
     ).map((r) => Number(r.v));
 
-  it("A's achats sees receipt and opening values only; owner and admin see all; office none", async () => {
+  it("A's achats and admin see receipt and opening values only; owner sees all; office none", async () => {
     expect(await values('achats')).toEqual([100000, 120000]);
-    expect(await values('admin')).toEqual([-44000, 100000, 120000]);
+    expect(await values('admin')).toEqual([100000, 120000]);
     expect(await values('owner')).toEqual([-44000, 100000, 120000]);
     expect(await values('office')).toEqual([]);
   });

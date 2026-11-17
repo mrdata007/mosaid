@@ -11,10 +11,10 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after `0036_departments_and_pricing`, migrations up to `0036`, branch `feature/plan-3`):
+Last full run (2026-11-17, after `0037_admin_without_costs`, migrations up to `0037`, branch `feature/plan-3`):
 
-- **PGlite** (Postgres 18.6, no env var): 39 files passed, 3 skipped; 552 tests passed, 12 skipped.
-- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 42 files, 564 tests passed.
+- **PGlite** (Postgres 18.6, no env var): 40 files passed, 3 skipped; 565 tests passed, 12 skipped.
+- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 43 files, 577 tests passed.
 - `tsc` clean.
 
 **Skipped on PGlite on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20) and `test/cost-basis.concurrent.test.ts` (cost basis vs first receipt). They need real Postgres (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. Both pass on Postgres 16; re-run them after any change to numbering, stock posting or the cost basis.
@@ -106,6 +106,7 @@ docker stop erp-pg     # --rm removes the container
 | `0034_expenses_and_vat_summary` | Plan 3 Task 13: expenses by photo, other project costs, monthly TVA summary |
 | `0035_plan3_final_fixes` | Final review fixes (Sonnet Block 4 + Fable): advance payments and status-as-of in the aging, payment status history, cancel an expense, cleared cheque may bounce, customer / supplier credit, `invoicing_live` switch, frozen `display_number` |
 | `0036_departments_and_pricing` | Ali's decisions 2026-11-17: department role templates (no `office` for new companies, `warehouse` -> `magasin`), prices typed without VAT for new companies, invoice number format locked once live, VAT months that never change after the fact |
+| `0037_admin_without_costs` | admin template without stock value or profit (no costs.view / costs.edit / stock_value.view / audit.view / stock.correct); untouched 0036 admin roles trimmed, CEO-edited ones kept |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
@@ -186,7 +187,7 @@ Before creating a file, check the last number in `migrations/` and take the next
   - **New companies no longer get `office`.** Existing companies keep their `office` role exactly as it was (id, name, 23 codes, members). Its `template_role_permissions` rows stay, frozen, so the old list is still on record.
   - **`warehouse` is renamed `magasin`** (the key in `template_role_permissions` and in existing companies' `company_roles.template_key`). The role keeps its id, codes and members; its name becomes `Magasin` only if it was still the untouched `warehouse` and no other role is called Magasin.
   - **Existing companies get the missing department roles** (achats, ventes, finance, rh, production). Their other roles, including `admin`, keep their codes (templates are a starting copy). If the CEO already has a role with the same name (e.g. his own "Finance"), the template is skipped and his role is left alone.
-  - **Admin = every code of the catalogue.** What stays the owner's alone is not a permission: roles and members, `set_invoicing_live`, `set_invoice_number_format` (hard-wired to `app.is_owner()`).
+  - **Admin = every code of the catalogue** (until 0037, which takes stock value and profit off the admin template). What stays the owner's alone is not a permission: roles and members, `set_invoicing_live`, `set_invoice_number_format` (hard-wired to `app.is_owner()`).
 - **Prices typed without VAT for new companies:** `companies.prices_include_vat` default `false` (existing companies keep their value). VAT is added at the bottom; rounding stays line by line (`app._line_amounts`: HT = round(qty x price), VAT = round(HT x rate / 10000)). Example: 3 x 3333 + 1 x 2 + 1 x 2 at 20 % -> HT 10003, VAT 2000 + 0 + 0 = 2000 (one rounding on the total would give 2001).
 - **Invoice number format locked** (`format_locked`): `app.set_invoice_number_format` checks owner (`forbidden_role`), then the format (`invalid_event`), then refuses while `invoicing_live` is true **or** once a numbered invoice / credit note exists (switching invoicing off does not unlock it). A trigger on `companies` refuses the same change from any other write path. Set the format **before** going live.
 - **VAT months never change after the fact** **[Verify with the accountant]**. A later event shows in the month it happens, as a negative line; an earlier month is never rewritten.
@@ -196,6 +197,13 @@ Before creating a file, check the last number in `migrations/` and take the next
 - Test helper: `seedCompany` now seeds a company **as it stands after upgrading from before 0036** (the 12 templates + the legacy `office` role, prices with VAT), so older tests keep their meaning. Tests that relied on admin being "purchase prices without stock value" now use `achats` (admin holds everything). Tests: `test/departments-and-pricing.test.ts` (new-company templates, upgrade of a pre-0036 database, HT lines, format lock, stable VAT months).
 
 **Error code added in 0036:** `format_locked`.
+
+`0037_admin_without_costs` [Ali 2026-11-17]:
+
+- **Admin no longer sees stock value or profit by default.** The `admin` template = every code of the catalogue **except** `costs.view`, `stock_value.view` and every code whose `requires` chain reaches one of them: today `costs.view`, `costs.edit`, `stock_value.view`, `audit.view`, `stock.correct` (39 of 44 codes). `stock_value.view` goes too because it is what opens `item_costs`, `item_cmup` and the non-purchase values of `stock_movement_values`. Admin keeps `purchase_prices.view`, so it still sees receipt / opening values and the last purchase price. The CEO ticks the removed codes on the role if he wants them. Same list in `TEMPLATE_ROLES.admin` (`ADMIN_EXCLUDED` in `src/permissions.ts`) and in `template_role_permissions`.
+- **Existing companies, rule:** an admin role (`template_key = 'admin'`) whose codes are **exactly** the 0036 admin template set (every code, never edited) loses those 5 codes. An admin role the CEO **edited** in any way (added or removed any code) is **left as it is**, cost codes included. Admin roles from before 0036 hold the older list (no cost codes) and are not touched.
+- Owner (no rows, everything) and every other template (`finance` keeps `costs.view`) are unchanged.
+- Tests: `test/admin-without-costs.test.ts` (admin gets 0 rows from `item_costs` / `item_cmup` / `audit_log`, purchase values only from `stock_movement_values`, `forbidden_role` from `project_actuals` / `quote_margin`; upgrade of a 0036 database: untouched admin trimmed, CEO-edited admin kept, finance and owner unchanged).
 
 ## Access: roles and permissions (0012–0014, 0017)
 
@@ -210,7 +218,7 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
   | Template (name) | Codes (requires included) |
   |---|---|
-  | `admin` | every code of the catalogue (44); not owner: roles / members, invoicing switch and number format stay the owner's |
+  | `admin` | every code of the catalogue except stock value and profit (0037): no costs.view / costs.edit / stock_value.view / audit.view / stock.correct (39 of 44); not owner: roles / members, invoicing switch and number format stay the owner's |
   | `achats` (Achats) | purchases.draft / view / manage / post, purchase_prices.view, partners.view, supplier_payments.view / record, stock.post, stock.view_movements |
   | `ventes` (Ventes) | sales.view / manage / post (quotes, orders, delivery notes, invoices, credit notes), sale_prices.view, partners.view / edit, payments.view / record, stock.post, stock.view_movements; no costs.view |
   | `finance` (Finance) | cash.view / manage (incl. bank balance), payments.view / record (incl. allocations), supplier_payments.view / record, expenses.draft / view / confirm (confirm, reject, cancel), vat.view, costs.view; required: sales.view, purchases.view, sale_prices.view, purchase_prices.view, partners.view, wages.view, employees.view |
