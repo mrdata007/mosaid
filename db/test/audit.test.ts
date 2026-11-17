@@ -33,6 +33,9 @@ export const AUDITED_TABLES = [
   'purchase_order_lines',
   'receipts',
   'receipt_lines',
+  // Plan 3 (0026)
+  'supplier_invoices',
+  'supplier_invoice_lines',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
