@@ -3,3 +3,8 @@ out/
 tools/gate-tests/data/
 .env
 .env.*
+!.env.example
+
+# Odoo reference screenshots (contain company data) - never committed
+replica/screens/
+.claude/
