@@ -30,6 +30,19 @@ describe('loadTruth', () => {
     const file = tmpCsv('photo,item_code,quantity,unit\np1.jpg,A,3,piece\np1.jpg,B,two,box\n');
     expect(() => loadTruth(file)).toThrow(/row 3/);
   });
+
+  it('throws an Error naming the photo and item when one photo lists an item in two units', () => {
+    const file = tmpCsv(
+      'photo,item_code,quantity,unit\np1.jpg,A,3,piece\np2.jpg,A,1,box\np1.jpg,A,2,box\n',
+    );
+    expect(() => loadTruth(file)).toThrow(Error);
+    expect(() => loadTruth(file)).toThrow(/p1\.jpg.*"A"|"A".*p1\.jpg/);
+  });
+
+  it('allows the same item in two photos with different units', () => {
+    const file = tmpCsv('photo,item_code,quantity,unit\np1.jpg,A,3,piece\np2.jpg,A,1,box\n');
+    expect(loadTruth(file)).toHaveLength(2);
+  });
 });
 
 describe('loadCatalog', () => {

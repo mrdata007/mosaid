@@ -11,7 +11,14 @@ import { extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
-import { actualCostUSD, estimateCostUSD, formatUSD, PRICES } from './cost.js';
+import {
+  actualCostUSD,
+  EST_INPUT_TOKENS_PER_PHOTO,
+  EST_OUTPUT_TOKENS_PER_PHOTO,
+  estimateCostUSD,
+  formatUSD,
+  PRICES,
+} from './cost.js';
 import { readPhoto, type ReadResult } from './reader.js';
 import { renderReport, type PhotoRow } from './report.js';
 import { scorePhoto, summarize } from './score.js';
@@ -111,6 +118,10 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   }
   deps.log(`Estimated cost: about ${formatUSD(estimate)}`);
   if (!values['confirm-spend']) {
+    const n = (x: number): string => x.toLocaleString('en-US');
+    deps.log(
+      `Estimate assumes ~${n(EST_INPUT_TOKENS_PER_PHOTO)} input + ${n(EST_OUTPUT_TOKENS_PER_PHOTO)} output tokens per photo; real cost may differ.`,
+    );
     deps.log(`Re-run with --confirm-spend to spend about ${formatUSD(estimate)}`);
     return 0;
   }
@@ -149,7 +160,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   mkdirSync(deps.outDir, { recursive: true });
   const reportPath = join(deps.outDir, `photo-report-${model}-${stamp}.md`);
   const rawPath = join(deps.outDir, `photo-raw-${model}-${stamp}.json`);
-  writeFileSync(reportPath, renderReport({ model, summary, perPhoto, dataProblems, costUSD }));
+  writeFileSync(reportPath, renderReport({ model, summary, perPhoto, dataProblems, costUSD, limited: limit !== undefined }));
   writeFileSync(
     rawPath,
     JSON.stringify({ model, inputTokens: inTok, outputTokens: outTok, costUSD, photos: raw }, null, 2),

@@ -83,4 +83,63 @@ describe('renderReport', () => {
     const md = renderReport({ ...base, summary: summary({ unitMismatch: 3 }) });
     expect(md).toMatch(/Unit mismatch[^\n]*3/);
   });
+
+  it('says INCOMPLETE (not PASS) with the error count when a photo hit an api_error', () => {
+    const md = renderReport({
+      ...base,
+      summary: summary({}),
+      perPhoto: [
+        { photo: 'p1.jpg', score },
+        { photo: 'p2.jpg', error: 'api_error: rate limited' },
+      ],
+    });
+    expect(md).toContain('**Result: INCOMPLETE — re-run before deciding (1 API error)**');
+    expect(md).not.toContain('PASS');
+  });
+
+  it('says INCOMPLETE (not FAIL) when a photo hit an api_error and the scores are low', () => {
+    const md = renderReport({
+      ...base,
+      summary: summary({ itemRate: 0.5 }),
+      perPhoto: [
+        { photo: 'p1.jpg', score },
+        { photo: 'p2.jpg', error: 'api_error: rate limited' },
+        { photo: 'p3.jpg', error: 'api_error: timeout' },
+      ],
+    });
+    expect(md).toContain('INCOMPLETE — re-run before deciding (2 API errors)');
+    expect(md).not.toContain('FAIL');
+  });
+
+  it('says INCOMPLETE, never FAIL, when every photo hit an api_error', () => {
+    const md = renderReport({
+      ...base,
+      summary: { photos: 0, itemRate: 0, qtyExactRate: 0, qtyWithin10Rate: 0, unitMismatch: 0, extraLines: 0 },
+      perPhoto: [
+        { photo: 'p1.jpg', error: 'api_error: rate limited' },
+        { photo: 'p2.jpg', error: 'api_error: rate limited' },
+      ],
+    });
+    expect(md).toContain('INCOMPLETE — re-run before deciding (2 API errors)');
+    expect(md).not.toContain('FAIL');
+    expect(md).not.toContain('tap-and-count');
+  });
+
+  it('says INCOMPLETE when --limit was used, even if the scores pass', () => {
+    const md = renderReport({ ...base, summary: summary({}), limited: true });
+    expect(md).toContain('**Result: INCOMPLETE — re-run before deciding (0 API errors, --limit used)**');
+    expect(md).not.toContain('PASS');
+  });
+
+  it('does not treat a refusal as an incomplete run', () => {
+    const md = renderReport({
+      ...base,
+      summary: summary({}),
+      perPhoto: [
+        { photo: 'p1.jpg', score },
+        { photo: 'p2.jpg', score, error: 'refusal: model refused to answer' },
+      ],
+    });
+    expect(md).toContain('**Result: PASS**');
+  });
 });

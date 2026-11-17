@@ -42,7 +42,10 @@ export function loadCatalog(csvPath: string): CatalogItem[] {
   });
 }
 
-/** Load ground truth. Columns: photo,item_code,quantity,unit. Rows are grouped by photo, in first-seen order. */
+/**
+ * Load ground truth. Columns: photo,item_code,quantity,unit. Rows are grouped by photo, in first-seen order.
+ * Throws if one photo lists the same item_code in two different units (the score could not be fair).
+ */
 export function loadTruth(csvPath: string): PhotoTruth[] {
   const byPhoto = new Map<string, MaterialLine[]>();
   readRows(csvPath, ['photo', 'item_code', 'quantity', 'unit']).forEach((row, i) => {
@@ -59,6 +62,12 @@ export function loadTruth(csvPath: string): PhotoTruth[] {
       unit: field(row, 'unit', n, csvPath),
     };
     const lines = byPhoto.get(photo);
+    const clash = lines?.find((l) => l.item_code === line.item_code && l.unit !== line.unit);
+    if (clash) {
+      throw new Error(
+        `${csvPath}: row ${n}: photo ${photo} lists item "${line.item_code}" in two units ("${clash.unit}" and "${line.unit}")`,
+      );
+    }
     if (lines) lines.push(line);
     else byPhoto.set(photo, [line]);
   });

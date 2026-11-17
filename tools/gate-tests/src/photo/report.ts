@@ -7,6 +7,7 @@ export const PASS_QTY_EXACT_RATE = 0.8;
 
 export interface PhotoRow {
   photo: string;
+  /** Absent when the photo was not scored (an API error: the model never answered). */
   score?: PhotoScore;
   error?: string;
 }
@@ -17,6 +18,8 @@ export interface ReportArgs {
   perPhoto: PhotoRow[];
   dataProblems: string[];
   costUSD: number;
+  /** True when --limit cut the run short. */
+  limited?: boolean;
 }
 
 const pct = (r: number): string => `${(r * 100).toFixed(1)}%`;
@@ -26,11 +29,25 @@ export function passes(summary: Summary): boolean {
   return summary.itemRate >= PASS_ITEM_RATE && summary.qtyExactRate >= PASS_QTY_EXACT_RATE;
 }
 
+/**
+ * PASS / FAIL only for a full run. A run with unscored photos (API errors), a --limit,
+ * or nothing scored at all is INCOMPLETE: deciding on it would be guessing.
+ */
+export function verdictOf(summary: Summary, perPhoto: PhotoRow[], limited: boolean): string {
+  const apiErrors = perPhoto.filter((p) => p.error !== undefined && p.score === undefined).length;
+  if (apiErrors > 0 || limited || summary.photos === 0) {
+    const notes = [`${apiErrors} API error${apiErrors === 1 ? '' : 's'}`];
+    if (limited) notes.push('--limit used');
+    return `INCOMPLETE — re-run before deciding (${notes.join(', ')})`;
+  }
+  return passes(summary) ? 'PASS' : 'FAIL — use tap-and-count fallback';
+}
+
 /** Markdown report for one photo test run. */
 export function renderReport(args: ReportArgs): string {
   const { model, summary, perPhoto, dataProblems, costUSD } = args;
   const errors = perPhoto.filter((p) => p.error !== undefined);
-  const verdict = passes(summary) ? 'PASS' : 'FAIL — use tap-and-count fallback';
+  const verdict = verdictOf(summary, perPhoto, args.limited ?? false);
 
   const out: string[] = [
     `# Photo reading test — ${model}`,
