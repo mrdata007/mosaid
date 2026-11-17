@@ -25,7 +25,29 @@ const EnvSchema = z.object({
   HEALTH_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(60),
   // Photos and documents: <FILES_DIR>/<company_id>/<file_id> (a volume in Docker, Block E).
   FILES_DIR: z.string().min(1).default('./data/files'),
+  // Browser login (Plan 4b W-D3). Comma-separated origins allowed to send cookie-authenticated
+  // requests (e.g. https://app.mosaid.ma). Empty = no browser may use the cookie routes.
+  WEB_ORIGINS: z.string().default(''),
+  // true (default): __Host- cookies with Secure. false: plain cookie names without Secure, for a
+  // local http dev setup only; refused unless HOST is a loopback address.
+  COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
 });
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+
+/** 'https://app.example.ma' -> itself; anything that is not exactly an origin -> null. http only on loopback. */
+function parseOrigin(s: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if (u.origin !== s) return null; // a path, a trailing slash, user info, ... is not an origin
+  if (u.protocol === 'https:') return s;
+  if (u.protocol === 'http:' && LOOPBACK_HOSTS.has(u.hostname.replace(/^\[|\]$/g, ''))) return s;
+  return null;
+}
 
 export interface Config {
   databaseUrl: string;
@@ -42,6 +64,10 @@ export interface Config {
   filesIpMax: number;
   healthIpMax: number;
   filesDir: string;
+  /** Exact origins allowed for cookie-authenticated (browser) requests. */
+  webOrigins: readonly string[];
+  /** true: __Host- cookie names + Secure. false: dev on loopback only. */
+  cookieSecure: boolean;
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -51,6 +77,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new Error(`config_invalid: ${names.join(', ')}`);
   }
   const e = res.data;
+  const webOrigins = e.WEB_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  const bad: string[] = [];
+  if (webOrigins.some((o) => parseOrigin(o) === null)) bad.push('WEB_ORIGINS');
+  const cookieSecure = e.COOKIE_SECURE === 'true';
+  if (!cookieSecure && !LOOPBACK_HOSTS.has(e.HOST)) bad.push('COOKIE_SECURE');
+  if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
     host: e.HOST,
@@ -66,5 +98,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     filesIpMax: e.FILES_IP_MAX_PER_MIN,
     healthIpMax: e.HEALTH_IP_MAX_PER_MIN,
     filesDir: e.FILES_DIR,
+    webOrigins,
+    cookieSecure,
   };
 }

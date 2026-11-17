@@ -20,6 +20,9 @@ export const API_ONLY_CODES = [
   'new_pin_required',
   // files (Task 5): not an allowed type, or not what it claims to be
   'invalid_file',
+  // Plan 4b W4: a cookie-authenticated browser request without the X-Mosaid-Web header or from an
+  // Origin not in WEB_ORIGINS (CSRF guard)
+  'bad_origin',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

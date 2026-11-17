@@ -1,0 +1,150 @@
+// 0043: browser login helpers.
+//   auth.web_state: no_device / needs_pin / signed_out / signed_in, told only to the holder of the
+//   secret (and token); another device's session never counts as signed_in.
+//   auth.redeem_web_enrolment: personal codes only; a shop code is refused AND stays usable.
+//   Both: app_auth only.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '../src/db.js';
+import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+let t: TestDb;
+let A: SeededCompany;
+
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const rnd = () => randomBytes(32).toString('hex');
+let phoneSeq = 40_000_000;
+const newPhone = () => `+2126${String(phoneSeq++).padStart(8, '0')}`;
+
+const ctx = (c: SeededCompany, role: Role): UserCtx => ({ userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId });
+const as = <T = Record<string, unknown>>(c: UserCtx, sql: string, params: unknown[] = []) => t.asUser(c, (q) => q<T>(sql, params));
+const asAuth = <T>(fn: (q: Db['query']) => Promise<T>) =>
+  t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_auth');
+    return fn(q);
+  });
+const admin = () => ctx(A, 'admin');
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+});
+afterAll(async () => {
+  await t.db.close();
+});
+
+async function member(name: string): Promise<string> {
+  const r = await as<{ id: string }>(admin(), 'SELECT app.create_member($1, $2, $3, $4)::text AS id', [
+    name,
+    newPhone(),
+    A.roleIds.worker,
+    `file:${randomUUID()}`,
+  ]);
+  return r[0]!.id;
+}
+
+async function shopAccount(): Promise<string> {
+  return (await as<{ id: string }>(admin(), `SELECT app.create_shop_account('Comptoir', $1)::text AS id`, [A.roleIds.worker]))[0]!.id;
+}
+
+async function code(userId: string, isShop = false): Promise<string> {
+  const c = rnd();
+  await as(admin(), `SELECT app.create_enrolment($1, $2, 'browser', $3)`, [userId, isShop, sha(c)]);
+  return c;
+}
+
+const redeemWeb = (c: string, secret: string) =>
+  asAuth((q) => q<{ device_id: string; needs_pin: boolean }>('SELECT device_id::text, needs_pin FROM auth.redeem_web_enrolment($1, $2)', [sha(c), sha(secret)]));
+const state = async (secret: string | null, token: string | null) =>
+  asAuth((q) => q<{ state: string; display_name: string }>('SELECT * FROM auth.web_state($1, $2)', [secret === null ? null : sha(secret), token === null ? null : sha(token)]));
+
+async function login(secret: string): Promise<string> {
+  await asAuth((q) => q('SELECT * FROM auth.begin_login($1)', [sha(secret)]));
+  const token = rnd();
+  const r = await asAuth((q) => q<{ id: string | null }>('SELECT auth.finish_login($1, true, $2)::text AS id', [sha(secret), sha(token)]));
+  expect(r[0]!.id).not.toBeNull();
+  return token;
+}
+
+describe('0043 auth.redeem_web_enrolment', () => {
+  it('a personal code -> device, needs_pin; the same code again -> nothing', async () => {
+    const id = await member('Web One');
+    const c = await code(id);
+    const r = await redeemWeb(c, rnd());
+    expect(r).toHaveLength(1);
+    expect(r[0]!.needs_pin).toBe(true);
+    expect(await redeemWeb(c, rnd())).toEqual([]);
+  });
+
+  it('a shop code -> nothing, and the code stays unused for the shop phone', async () => {
+    const c = await code(await shopAccount(), true);
+    expect(await redeemWeb(c, rnd())).toEqual([]);
+    const used = await t.asAdmin((q) => q<{ used: boolean }>('SELECT used_at IS NOT NULL AS used FROM auth.enrolments WHERE code_hash = $1', [sha(c)]));
+    expect(used[0]!.used).toBe(false);
+    const phone = await asAuth((q) => q('SELECT * FROM auth.redeem_enrolment($1, $2)', [sha(c), sha(rnd())]));
+    expect(phone).toHaveLength(1);
+  });
+
+  it('an unknown code -> nothing', async () => {
+    expect(await redeemWeb(rnd(), rnd())).toEqual([]);
+  });
+});
+
+describe('0043 auth.web_state', () => {
+  it('walks no_device -> needs_pin -> signed_out -> signed_in -> signed_out (logout) -> no_device (revoked)', async () => {
+    const id = await member('Web Two');
+    const secret = rnd();
+    expect(await state(secret, null)).toEqual([]);
+    const r = await redeemWeb(await code(id), secret);
+    const device = r[0]!.device_id;
+    expect(await state(secret, null)).toEqual([{ state: 'needs_pin', display_name: 'Web Two' }]);
+    await asAuth((q) => q(`SELECT auth.set_pin($1, 'scrypt$h', 's')`, [sha(secret)]));
+    expect((await state(secret, null))[0]!.state).toBe('signed_out');
+    const token = await login(secret);
+    expect((await state(secret, token))[0]!.state).toBe('signed_in');
+    await asAuth((q) => q('SELECT auth.revoke_session($1)', [sha(token)]));
+    expect((await state(secret, token))[0]!.state).toBe('signed_out');
+    const token2 = await login(secret);
+    await as(admin(), 'SELECT app.revoke_device($1)', [device]);
+    expect(await state(secret, token2)).toEqual([]);
+  });
+
+  it("another device's live session never makes this browser signed_in", async () => {
+    const id = await member('Web Three');
+    const s1 = rnd();
+    const s2 = rnd();
+    await redeemWeb(await code(id), s1);
+    await redeemWeb(await code(id), s2);
+    // Setting the PIN on the first closes the second's right (0041): it is a plain signed-out browser.
+    await asAuth((q) => q(`SELECT auth.set_pin($1, 'scrypt$h', 's')`, [sha(s1)]));
+    const token1 = await login(s1);
+    expect((await state(s2, token1))[0]!.state).toBe('signed_out');
+    expect((await state(s1, token1))[0]!.state).toBe('signed_in');
+  });
+
+  it('expired session -> signed_out; locked person -> signed_out (same as any signed-out browser)', async () => {
+    const id = await member('Web Four');
+    const secret = rnd();
+    await redeemWeb(await code(id), secret);
+    await asAuth((q) => q(`SELECT auth.set_pin($1, 'scrypt$h', 's')`, [sha(secret)]));
+    const token = await login(secret);
+    await t.asAdmin((q) => q(`UPDATE auth.sessions SET expires_at = now() - interval '1 second' WHERE token_hash = $1`, [sha(token)]));
+    expect((await state(secret, token))[0]!.state).toBe('signed_out');
+    const token2 = await login(secret);
+    await t.asAdmin((q) => q('UPDATE auth.credentials SET locked_at = now() WHERE user_id = $1', [id]));
+    expect((await state(secret, token2))[0]!.state).toBe('signed_out');
+  });
+
+  it('a shop device secret -> no_device', async () => {
+    const secret = rnd();
+    const c = await code(await shopAccount(), true);
+    await asAuth((q) => q('SELECT * FROM auth.redeem_enrolment($1, $2)', [sha(c), sha(secret)]));
+    expect(await state(secret, null)).toEqual([]);
+  });
+
+  it('app_user cannot call either function', async () => {
+    await expect(as(admin(), 'SELECT * FROM auth.web_state($1, $2)', [sha(rnd()), null])).rejects.toThrow(/permission denied/);
+    await expect(as(admin(), 'SELECT * FROM auth.redeem_web_enrolment($1, $2)', [sha(rnd()), sha(rnd())])).rejects.toThrow(/permission denied/);
+  });
+});

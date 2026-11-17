@@ -6,6 +6,9 @@
 // same 401 invalid_login after the same scrypt work.
 // Nothing secret is logged: Fastify never logs bodies, Authorization is redacted, and these
 // handlers log no values.
+// Plan 4b W4: the session token may also come from the browser's session cookie (sessionToken in
+// http.ts; step-up, logout and enrolments), after the web guard. The PIN steps are shared with the
+// browser routes (web-routes.ts) through choosePin / pinLogin, so both paths count and lock alike.
 import { randomBytes } from 'node:crypto';
 import {
   CreateEnrolmentBody,
@@ -22,7 +25,7 @@ import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
-import { bearerToken } from '../http.js';
+import { bearerToken, cookieValue, sessionToken, type WebCookies } from '../http.js';
 import { isWeakPin, type PinHasher } from './pin.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
 
@@ -32,6 +35,7 @@ export interface AuthDeps {
   config: Config;
   sessions: SessionResolver;
   now: () => Date;
+  cookies: WebCookies;
 }
 
 const ENROL_SECONDS = 10 * 60;
@@ -53,6 +57,64 @@ function parse<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
 
 const invalidLogin = (reply: FastifyReply) => reply.code(401).send({ code: 'invalid_login' });
 
+export interface Refusal {
+  status: 400 | 401;
+  code: 'weak_pin' | 'pin_not_allowed' | 'invalid_login' | 'new_pin_required';
+}
+
+/** Choose the PIN for the phone / browser with this device secret. null = done. */
+export async function choosePin(deps: { pool: DbPool; pins: PinHasher }, deviceSecret: string, pin: string): Promise<Refusal | null> {
+  const { pool, pins } = deps;
+  const secretHash = sha256hex(deviceSecret);
+  const ctx = await authTx(pool, (c) =>
+    c.query<{ phone_e164: string | null }>('SELECT phone_e164 FROM auth.pin_context($1)', [secretHash]),
+  );
+  if (!ctx[0]) return { status: 401, code: 'pin_not_allowed' };
+  if (isWeakPin(pin, ctx[0].phone_e164)) return { status: 400, code: 'weak_pin' };
+  const { hash, salt } = await pins.hash(pin);
+  const ok = await authTx(pool, (c) =>
+    c.query<{ ok: boolean }>('SELECT auth.set_pin($1, $2, $3) AS ok', [secretHash, hash, salt]),
+  );
+  if (ok[0]?.ok !== true) return { status: 401, code: 'pin_not_allowed' };
+  return null;
+}
+
+/** Device secret + PIN -> a new 12-hour session token, or a refusal. Counts the attempt first. */
+export async function pinLogin(
+  deps: { pool: DbPool; pins: PinHasher },
+  deviceSecret: string,
+  pin: string,
+): Promise<{ token: string } | Refusal> {
+  const { pool, pins } = deps;
+  const secretHash = sha256hex(deviceSecret);
+  // 1. Count the attempt (committed before any comparison).
+  const rows = await authTx(pool, (c) =>
+    c.query<{ pin_hash: string; pin_salt: string; locked: boolean }>(
+      'SELECT pin_hash, pin_salt, locked FROM auth.begin_login($1)',
+      [secretHash],
+    ),
+  );
+  const r = rows[0];
+  if (!r || r.locked) {
+    await pins.dummy();
+    // 0039: after a PIN reset this phone may choose a new PIN. Only the holder of this phone's
+    // secret learns it (the same answer /v1/auth/pin would give him); no attempt was counted.
+    if (!r) {
+      const fresh = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.pin_context($1)', [secretHash]));
+      if (fresh.length > 0) return { status: 401, code: 'new_pin_required' };
+    }
+    return { status: 401, code: 'invalid_login' };
+  }
+  // 2. Compare. 3. Report; a session only when the database accepts.
+  const ok = await pins.verify(pin, r.pin_hash, r.pin_salt);
+  const token = newToken();
+  const done = await authTx(pool, (c) =>
+    c.query<{ id: string | null }>('SELECT auth.finish_login($1, $2, $3)::text AS id', [secretHash, ok, sha256hex(token)]),
+  );
+  if (!ok || !done[0]?.id) return { status: 401, code: 'invalid_login' };
+  return { token };
+}
+
 export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   const { pool, pins, config } = deps;
   const perIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
@@ -66,7 +128,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     timeWindow: 60_000,
     keyGenerator: (req: FastifyRequest) => {
       const b = req.body as { deviceSecret?: unknown } | undefined;
-      const s = typeof b?.deviceSecret === 'string' ? b.deviceSecret : (bearerToken(req.headers.authorization) ?? 'none');
+      // Phones: the body's secret, else the Bearer token. Browsers (step-up / logout / enrolments
+      // with a cookie): the session cookie. A made-up cookie value lands on no session, as above.
+      const s =
+        typeof b?.deviceSecret === 'string'
+          ? b.deviceSecret
+          : (bearerToken(req.headers.authorization) ?? cookieValue(req, deps.cookies.session) ?? 'none');
       return `dev:${sha256hex(s)}`;
     },
   });
@@ -101,17 +168,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   app.post('/v1/auth/pin', { config: perIp }, async (req, reply) => {
     const b = parse(SetPinBody, req.body);
     await limitDevice(req);
-    const secretHash = sha256hex(b.deviceSecret);
-    const ctx = await authTx(pool, (c) =>
-      c.query<{ phone_e164: string | null }>('SELECT phone_e164 FROM auth.pin_context($1)', [secretHash]),
-    );
-    if (!ctx[0]) return reply.code(401).send({ code: 'pin_not_allowed' });
-    if (isWeakPin(b.pin, ctx[0].phone_e164)) return reply.code(400).send({ code: 'weak_pin' });
-    const { hash, salt } = await pins.hash(b.pin);
-    const ok = await authTx(pool, (c) =>
-      c.query<{ ok: boolean }>('SELECT auth.set_pin($1, $2, $3) AS ok', [secretHash, hash, salt]),
-    );
-    if (ok[0]?.ok !== true) return reply.code(401).send({ code: 'pin_not_allowed' });
+    const refused = await choosePin(deps, b.deviceSecret, b.pin);
+    if (refused) return reply.code(refused.status).send({ code: refused.code });
     return { ok: true };
   });
 
@@ -119,32 +177,9 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   app.post('/v1/auth/login', { config: perIp }, async (req, reply) => {
     const b = parse(LoginBody, req.body);
     await limitDevice(req);
-    const secretHash = sha256hex(b.deviceSecret);
-    // 1. Count the attempt (committed before any comparison).
-    const rows = await authTx(pool, (c) =>
-      c.query<{ pin_hash: string; pin_salt: string; locked: boolean }>(
-        'SELECT pin_hash, pin_salt, locked FROM auth.begin_login($1)',
-        [secretHash],
-      ),
-    );
-    const r = rows[0];
-    if (!r || r.locked) {
-      await pins.dummy();
-      // 0039: after a PIN reset this phone may choose a new PIN. Only the holder of this phone's
-      // secret learns it (the same answer /v1/auth/pin would give him); no attempt was counted.
-      if (!r) {
-        const fresh = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.pin_context($1)', [secretHash]));
-        if (fresh.length > 0) return reply.code(401).send({ code: 'new_pin_required' });
-      }
-      return invalidLogin(reply);
-    }
-    // 2. Compare. 3. Report; a session only when the database accepts.
-    const ok = await pins.verify(b.pin, r.pin_hash, r.pin_salt);
-    const token = newToken();
-    const done = await authTx(pool, (c) =>
-      c.query<{ id: string | null }>('SELECT auth.finish_login($1, $2, $3)::text AS id', [secretHash, ok, sha256hex(token)]),
-    );
-    if (!ok || !done[0]?.id) return invalidLogin(reply);
+    const r = await pinLogin(deps, b.deviceSecret, b.pin);
+    if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
+    const token = r.token;
     return { token, expiresInSeconds: SESSION_SECONDS };
   });
 
@@ -162,7 +197,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
 
   // PIN again on the current session (valid 5 minutes for step-up operations).
   app.post('/v1/auth/step-up', { config: perIp }, async (req, reply) => {
-    const token = bearerToken(req.headers.authorization);
+    const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const b = parse(StepUpBody, req.body);
     await limitDevice(req);
@@ -185,7 +220,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   });
 
   app.post('/v1/auth/logout', { config: perIp }, async (req, reply) => {
-    const token = bearerToken(req.headers.authorization);
+    const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     await authTx(pool, (c) => c.query('SELECT auth.revoke_session($1)', [sha256hex(token)]));
     return { ok: true };
@@ -196,7 +231,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   const createEntry = INTERNAL_REGISTRY.get('enrolments.create');
   if (!createEntry) throw new Error('enrolments.create missing');
   app.post('/v1/auth/enrolments', async (req, reply) => {
-    const token = bearerToken(req.headers.authorization);
+    const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const b = parse(CreateEnrolmentBody, req.body);
     const code = randomBytes(32).toString('base64url');

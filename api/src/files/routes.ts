@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
-import { bearerToken } from '../http.js';
+import { sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
 import { sniffMime } from './sniff.js';
 import type { FileStore } from './store.js';
@@ -26,6 +26,7 @@ export interface FileDeps {
   sessions: SessionResolver;
   now: () => Date;
   files: FileStore;
+  cookies: WebCookies;
   /** Per IP and minute: uploads, and reads. */
   uploadIpMax: number;
   readIpMax: number;
@@ -39,16 +40,16 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
 
   // Every body of this scope arrives as raw bytes, whatever its Content-Type. [Docs: fastify.dev
   // Reference/ContentTypeParser "Catch-All", Fastify 5.12.8 docs/Reference/ContentTypeParser.md]
-  // No bearer token -> 401 before a single body byte is read (and before the rate limit counts it).
+  // No session (Bearer header, or the browser's session cookie after the web guard) -> 401 before a single body byte is read (and before the rate limit counts it).
   app.addHook('onRequest', async (req, reply) => {
-    if (!bearerToken(req.headers.authorization)) return reply.code(401).send({ code: 'no_session' });
+    if (!sessionToken(req, deps.cookies)) return reply.code(401).send({ code: 'no_session' });
   });
   // A token that is not a live session -> 401, still before the body is read. preParsing runs after
   // every onRequest hook (the route's rate limit included) and before the body parser, so a flood is
   // limited first and an unknown caller never makes the server read the body. The op itself checks
   // the session again in its own transaction (runOp).
   app.addHook('preParsing', async (req, reply, payload) => {
-    const token = bearerToken(req.headers.authorization);
+    const token = sessionToken(req, deps.cookies);
     const session = token ? await inTransaction(deps.pool, (conn) => deps.sessions(conn, token)) : null;
     if (!session) return reply.code(401).send({ code: 'no_session' });
     return payload;
@@ -57,7 +58,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   app.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: FILE_MAX_BYTES }, (_req, body, done) => done(null, body));
 
   app.post('/v1/files', { bodyLimit: FILE_MAX_BYTES, config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
-    const token = bearerToken(req.headers.authorization);
+    const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const q = FileUploadQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
@@ -82,7 +83,7 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   });
 
   app.get('/v1/files/:id', { config: { rateLimit: { max: deps.readIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
-    const token = bearerToken(req.headers.authorization);
+    const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const p = FileParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
@@ -95,6 +96,8 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       .header('content-length', String(row.bytes))
       .header('cache-control', 'private, max-age=31536000, immutable')
       .header('x-content-type-options', 'nosniff')
+      // Browsers: only our own pages may embed or fetch it (the cookie makes a GET authenticated).
+      .header('cross-origin-resource-policy', 'same-origin')
       .send(stream);
   });
 }
