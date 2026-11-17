@@ -260,7 +260,9 @@ describe('receivables: aging, cash, LCN, bounce, cancel', () => {
     await expect(setStatus(c.as('office'), CASH, 'cancelled', '2025-06-21')).rejects.toThrow('invalid_transition');
   });
 
-  it('a cheque: recorded -> deposited -> cleared; cleared cheque -> bounced is refused', async () => {
+  // 0035 (lead decision 2026-11-17): a cleared cheque / LCN may still bounce (bank reversal); tested in
+  // plan3-final-fixes.test.ts. Cleared -> deposited / cancelled stay refused.
+  it('a cheque: recorded -> deposited -> cleared; cleared cheque -> deposited / cancelled are refused', async () => {
     const ch = await payIn(c.as('office'), c.p.customer, 'cheque', 30000, '2025-08-04', {
       instrument: { number: 'CH-77', bank_name: 'Banque Test' },
       allocations: [{ document_id: INV1, amount_centimes: 30000 }],
@@ -271,7 +273,8 @@ describe('receivables: aging, cash, LCN, bounce, cancel', () => {
     await setStatus(c.as('office'), ch, 'cleared', '2025-08-08');
     expect(await payment(ch)).toMatchObject({ status: 'cleared', changed: '2025-08-08' });
     expect(await aging(c.as('office'), '2025-08-08')).toMatchObject([{ total: 478000, pending: 0 }]);
-    await expect(setStatus(c.as('office'), ch, 'bounced', '2025-08-09')).rejects.toThrow('invalid_transition');
+    await expect(setStatus(c.as('office'), ch, 'deposited', '2025-08-09')).rejects.toThrow('invalid_transition');
+    await expect(setStatus(c.as('office'), ch, 'cancelled', '2025-08-09')).rejects.toThrow('invalid_transition');
   });
 
   it('as app_owner: update payments amount / delete payments / update allocation amount -> immutable_row', async () => {

@@ -11,10 +11,10 @@ npx vitest run        # all tests
 npx tsc --noEmit      # typecheck
 ```
 
-Last full run (2026-11-17, after Plan 3 merge, migrations up to `0034`, branch `feature/plan-3`):
+Last full run (2026-11-17, after `0035_plan3_final_fixes`, migrations up to `0035`, branch `feature/plan-3`):
 
-- **PGlite** (Postgres 18.6, no env var): 37 files passed, 3 skipped; 492 tests passed, 12 skipped.
-- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 40 files, 504 tests passed.
+- **PGlite** (Postgres 18.6, no env var): 38 files passed, 3 skipped; 528 tests passed, 12 skipped.
+- **Postgres 16.16** (Docker `postgres:16`, `TEST_DATABASE_URL`): 41 files, 540 tests passed.
 - `tsc` clean.
 
 **Skipped on PGlite on purpose:** `test/numbering.concurrent.test.ts` (20 parallel callers get 1..20) and `test/cost-basis.concurrent.test.ts` (cost basis vs first receipt). They need real Postgres (`TEST_DATABASE_URL`, see the Docker section) because PGlite has one connection. Both pass on Postgres 16; re-run them after any change to numbering, stock posting or the cost basis.
@@ -51,7 +51,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 
 ## Fallback / concurrency run: Docker `postgres:16`
 
-**Last Postgres 16 run: 2026-11-17 after Plan 3 merge — 40 files, 504 tests passed (migrations 0001–0034).**
+**Last Postgres 16 run: 2026-11-17 after `0035` — 41 files, 540 tests passed (migrations 0001–0035).**
 
 How to run (Docker Desktop running; `pg` is a dev dependency):
 
@@ -104,6 +104,7 @@ docker stop erp-pg     # --rm removes the container
 | `0032_cash` | Plan 3 Task 11: cash register ledger and manual bank balance |
 | `0033_payments` | Plan 3 Task 12: payments, allocation to invoices, who owes us / who we owe |
 | `0034_expenses_and_vat_summary` | Plan 3 Task 13: expenses by photo, other project costs, monthly TVA summary |
+| `0035_plan3_final_fixes` | Final review fixes (Sonnet Block 4 + Fable): advance payments and status-as-of in the aging, payment status history, cancel an expense, cleared cheque may bounce, customer / supplier credit, `invoicing_live` switch, frozen `display_number` |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
@@ -111,7 +112,7 @@ Plan file numbers from Task 6 on are shifted by one. The runner only accepts `NN
 
 ### Plan 3 migration numbers — the real files
 
-Plan 3 has 17 files, `0018`–`0034`. The plan's file numbers are out of date. `0027_block1_review_fixes`, `0030_block2_review_fixes` and `0031_block3_review_fixes` are review fixes, not plan tasks, so **Tasks 9–10 are one number higher than the plan says and Tasks 11–13 (Block 4) three higher**. Use the file names below:
+Plan 3 has 18 files, `0018`–`0035`. The plan's file numbers are out of date. `0027_block1_review_fixes`, `0030_block2_review_fixes` and `0031_block3_review_fixes` are review fixes, not plan tasks, so **Tasks 9–10 are one number higher than the plan says and Tasks 11–13 (Block 4) three higher**. Use the file names below:
 
 | Plan 3 task | Real file(s) |
 |---|---|
@@ -131,6 +132,7 @@ Plan 3 has 17 files, `0018`–`0034`. The plan's file numbers are out of date. `
 | Task 11 (cash) | `0032_cash` (plan said `0029`) |
 | Task 12 (payments) | `0033_payments` (plan said `0030`) |
 | Task 13 (expenses, TVA summary) | `0034_expenses_and_vat_summary` (plan said `0031`) |
+| Final review fixes | `0035_plan3_final_fixes` |
 
 Note: the header comment of `0027_block1_review_fixes` says "Task 13 -> 0032". That is wrong; Task 13 is `0034`. The table above is the correct mapping.
 
@@ -161,6 +163,21 @@ Before creating a file, check the last number in `migrations/` and take the next
 - **`app.quote_margin` returns the real margin**: `round((ht − estimate cost) × 10000 / ht)` from the quote's rounded HT (NULL for a quote by hand or HT 0; may be negative). `quotes.margin_bp` still stores the margin asked (not granted).
 - **Kept as is:** `post_credit_note` needs company and customer legal details approved; while a change waits for the Checker -> `check_required` (drafts can still be created).
 - Tests: `test/block3-review-fixes.test.ts`.
+
+`0035_plan3_final_fixes` (Sonnet Block 4 review + Fable final review) [lead decisions 2026-11-17]:
+
+- **Advance payments.** Allocating a payment to a document dated after it stays allowed. In `receivables_aging` / `payables_aging` an allocation counts only from **max(payment date, document date)**; before that the amount is the payment's unallocated advance (5000 paid 2025-01-05 on an invoice of 2025-03-02: as of 2025-02-01 unallocated 5000; as of 2025-03-31 allocated).
+- **Aging at a past date = the facts of that date.** New append-only table `payment_status_history` (status, `on_day`; written by a trigger on `payments` at recording and at every status change; back-filled for older payments, whose intermediate `deposited` is not known). New column `payment_allocations.released_on` = the day a bounce / cancel released it. An allocation counts at `p_as_of` when the payment's status that day is not bounced / cancelled, it was not released by then, and payment and document are both dated by then. A **manual** `release_allocation` ("allocated by mistake") leaves `released_on` NULL: it counts at no date. A cheque bounced after the as-of date shows as paid-waiting (pending) at that date. Still on today's status: `instruments_due`, `vat_settled_summary`.
+- **Cleared cheque / LCN can bounce** (bank reversal): `cleared -> bounced` (date not before clearing); allocations released, the invoice is owed again. Cleared -> deposited / cancelled stay `invalid_transition`; cash / transfer cannot bounce.
+- **Credit note on a paid document:** never negative debt. A document's negative open amount goes to a separate column: `receivables_aging.customer_credit_centimes` (we owe the customer), `payables_aging.supplier_credit_centimes` (the supplier owes us). Both functions were re-created with that last column.
+- **`app.cancel_expense(expense_id, reason)`** (`expenses.confirm`): confirmed -> `cancelled` (new value of `app.proposal_doc_status`), `cancelled_by` / `cancelled_at` / `cancel_reason`, number kept. A cash expense gets a `reversal` row (+total, source `expense`, dated today). Out of project actuals and both TVA summaries (they count confirmed expenses only). Errors: `invalid_event` (reason NULL / blank), `not_found`, `already_decided` (cancelled), `invalid_transition` (not confirmed), `project_closed`. `insufficient_cash` is checked by `_post_cash` but cannot fire: the reversal puts cash back. Guard trigger: only confirmed -> cancelled, with all three cancel columns; a cancelled expense never changes again.
+- **Pilot safety switch `companies.invoicing_live`** (default **false**). `post_invoice` / `post_credit_note` raise `not_live` right after the draft check while it is false; a trigger on `invoices` refuses any draft -> posted invoice / credit note too (backstop). `app.set_invoicing_live(bool)`: **owner only**; switching on needs every `required` row of `invoice_mention_rules` `verified = true` (else `mentions_unverified`); switching off is always allowed. Members can read the flag.
+  **Test fixtures switch it on directly as the admin** (`seedInvoicing(t, name, { live })`, default `true`; `goLive(t, companyId)` in `test/fixtures/invoicing.ts`), without verifying the rules. `test/plan3-final-fixes.test.ts` verifies the rules **in its own database only** to test the real switch; `invoices.test.ts` still checks the shipped rules are all unverified.
+- **Printed number `invoices.display_number`**, built at posting from `companies.invoice_number_format`, default `'{kind_prefix}-{year}-{number:0000}'` -> `FA-2025-0001` (invoice), `AV-2025-0001` (credit note). **[Verify with Ali / accountant: the format and the FA / AV prefixes.]** Tokens `{kind_prefix}`, `{year}`, `{number}` / `{number:0…0}` (zero padding; a wider number is printed whole). `app.set_invoice_number_format(text)`: owner only; all three tokens required, no other braces, at most 64 characters (`invalid_event`). A new format applies to later postings only. Frozen: posted rows are immutable; CHECK display_number set <=> posted invoice / credit note; unique per company. Openings have none.
+- Not audited on purpose: `payment_status_history` (append-only, no amount).
+- Tests: `test/plan3-final-fixes.test.ts`. `test/payments.test.ts`: the old "cleared cheque -> bounced is refused" assertion now checks cleared -> deposited / cancelled (refused), per the decision.
+
+**Error codes added in 0035:** `not_live` (posting an invoice / credit note while `invoicing_live` is false), `mentions_unverified` (switching invoicing on while a required mention rule is unverified).
 
 ## Access: roles and permissions (0012–0014, 0017)
 
@@ -261,7 +278,8 @@ Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company ha
 
 **The accountant must verify before the pilot.** Each item is marked `[Verify]` (or `verified = false`) in the migration named:
 
-- **Invoice mentions:** every row of `invoice_mention_rules` is `verified = false` and provisional (`0029_invoices`). Required fields, wording and the due-date rule are unconfirmed.
+- **Invoice mentions:** every row of `invoice_mention_rules` is `verified = false` and provisional (`0029_invoices`). Required fields, wording and the due-date rule are unconfirmed. Until each required row is verified, the owner cannot switch `invoicing_live` on (`0035`), so no real invoice can be posted.
+- **Printed invoice number:** format `{kind_prefix}-{year}-{number:0000}` and prefixes FA / AV (`0035`) — Ali / accountant to confirm.
 - **ICE format:** the 15-digit shape, the check digit and other forms (`0024_partners_and_checks`).
 - **VAT rounding and VAT regime:** how each amount is split (`0028_sales_documents`, `0034_expenses_and_vat_summary`), the TVA summary's regime and deductibility (`0034`). No VAT rate is seeded; the accountant gives the rates in force (`0024`).
 - **E-invoicing fields:** the UBL unit codes and the required fields (`0028`, `0029`).

@@ -2,6 +2,9 @@
 // mention of invoice_mention_rules, approved by the checker (seedPartners approves revision 1; the
 // extra columns are written directly by the admin, so the revision and its approval stay valid).
 // Every value is a TEST VALUE, not a Moroccan legal fact [Verify].
+// 0035: invoicing_live is switched on DIRECTLY by the admin (fixtures only, `live` defaults to true),
+// so posting works without verifying the mention rules. The real switch is app.set_invoicing_live
+// (owner only, every required rule verified); test/plan3-final-fixes.test.ts covers it.
 import {
   seedCatalog,
   seedChair,
@@ -25,7 +28,7 @@ export interface InvoicingCo {
   as: (role: Role) => UserCtx;
 }
 
-export async function seedInvoicing(t: TestDb, name: string): Promise<InvoicingCo> {
+export async function seedInvoicing(t: TestDb, name: string, opts: { live?: boolean } = {}): Promise<InvoicingCo> {
   const co = await seedCompany(t, name);
   const cat = await seedCatalog(t, co.companyId);
   const prod = await seedProduction(t, co.companyId);
@@ -40,6 +43,7 @@ export async function seedInvoicing(t: TestDb, name: string): Promise<InvoicingC
       [co.companyId],
     );
     await q(`UPDATE customers SET address = '2 rue Client', payment_terms_days = 30 WHERE id = $1`, [p.customer]);
+    if (opts.live ?? true) await q('UPDATE companies SET invoicing_live = true WHERE id = $1', [co.companyId]);
   });
   return { co, cat, prod, p, chair, as: (role) => ({ userId: co.userIds[role], companyId: co.companyId }) };
 }
@@ -84,4 +88,9 @@ export async function approveInvoiceText(t: TestDb, c: InvoicingCo, invoice: str
 export async function postInvoice(t: TestDb, who: UserCtx, invoice: string, location: string | null = null): Promise<number> {
   const rows = await t.asUser(who, (q) => q<{ v: number }>('SELECT app.post_invoice($1, $2) AS v', [invoice, location]));
   return rows[0]!.v;
+}
+
+/** Fixtures only: switch invoicing on directly as the admin (no mention-rule check). */
+export async function goLive(t: TestDb, companyId: string): Promise<void> {
+  await t.asAdmin((q) => q('UPDATE companies SET invoicing_live = true WHERE id = $1', [companyId]));
 }
