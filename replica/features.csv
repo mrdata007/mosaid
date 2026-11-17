@@ -1,0 +1,72 @@
+feature,area,priority,original,clone,notes
+Quotes with lines HT/TVA/TTC,ventes,must,yes,db,Plan 3 0028; screens in Plan 4
+Quote to order confirmation,ventes,must,yes,db,
+Pro-forma invoice,ventes,should,yes,no,easy: print quote as pro-forma
+Send quote/invoice by email or WhatsApp,ventes,should,yes,no,later; WhatsApp needs Meta approval
+Sales teams and salespeople,ventes,could,yes,no,
+Orders to invoice list,ventes,must,yes,db,
+Delivery notes from orders (partial),ventes,must,yes,db,
+Invoices and credit notes gap-free numbering,comptabilite,must,yes,db,Odoo here shows sequence gaps; ours forbids them
+Invoice legal mentions check (ICE etc),comptabilite,must,partial,db,accountant must verify list; invoicing_live switch
+Customer payments (cash cheque transfer LCN),comptabilite,must,yes,db,
+Unpaid and late invoices with aging,comptabilite,must,yes,db,190 unpaid / 23.6M DH in Odoo today
+Payment reminders (relances),comptabilite,should,yes,no,big pain in Ali's data
+Payment terms table,comptabilite,should,yes,no,we store text only
+Supplier bills by photo or email,achats,must,yes,db,AI proposal + confirm; email intake later
+Supplier payments,achats,must,yes,db,
+Bank statement import and matching,comptabilite,must,yes,no,next plan (B)
+Bank connection (live),comptabilite,skip,yes,no,no open banking in Morocco yet
+Cash register,comptabilite,must,yes,db,
+VAT report,comptabilite,must,yes,db,monthly VAT sheet
+General ledger balance sheet P&L,comptabilite,skip,yes,no,accountant does it; export instead (plan C)
+Fixed assets,comptabilite,skip,yes,no,
+Analytic accounting,comptabilite,could,yes,partial,projects cover job costing
+Price requests (RFQ) and purchase orders,achats,must,yes,db,
+Late RFQ / KPI header (to send late avg value lead time),achats,should,yes,no,our dashboard tiles
+Supplier pricelists,achats,should,yes,no,
+Goods receipts,inventaire,must,yes,db,2888 unprocessed in Odoo: ours via photo + tap
+Deliveries,inventaire,must,yes,db,
+Internal transfers,inventaire,should,yes,db,transfer_stock
+Multiple warehouses,inventaire,should,yes,partial,we have locations + vehicles; 2 warehouses in Ali's data
+Stock adjustments and scrap,inventaire,must,yes,db,adjustment + damaged location
+Reorder rules (réassort),inventaire,should,yes,partial,low-stock alert + AI reorder proposal
+Batches and expiry,inventaire,should,yes,db,FEFO
+Packaging units,inventaire,could,yes,partial,unit conversions
+Stock valuation and aging report,inventaire,should,yes,partial,CMUP + stock value; aging report not built
+Barcode scanning,inventaire,could,yes,no,photos first; barcode later
+Bill of materials (nomenclature),fabrication,must,yes,partial,our recipe is learned from runs (production memory)
+Manufacturing orders,fabrication,must,yes,db,production runs with taps and photos
+Unbuild orders,fabrication,could,yes,no,
+Production analysis,fabrication,must,yes,db,estimate engine + project actuals
+Quality checks and alerts,qualite,could,yes,no,
+Products and variants,produits,must,yes,partial,items; variants not built
+Product categories and attributes,produits,should,yes,no,
+Units of measure and categories,produits,must,yes,db,
+Customers and suppliers with ICE,contacts,must,yes,db,
+Employees departments contracts,rh,should,yes,partial,employees + roles; contracts in payroll plan
+Payroll and payslips,rh,must,yes,no,plan D
+Attendance (kiosk),rh,should,yes,partial,from shop-floor taps
+Leave management,rh,should,yes,no,
+Recruitment,rh,skip,yes,no,empty in Ali's account
+Expenses (notes de frais) by photo,rh,must,yes,db,
+Point of sale,pos,could,yes,no,not for workshops; maybe distributors
+Projects and tasks,projet,should,yes,partial,projects with budget/actuals; tasks not built
+Timesheets,projet,could,yes,partial,step taps give time
+Planning (gantt),projet,could,yes,no,
+Helpdesk tickets SLA,assistance,skip,yes,no,
+Documents workspace,documents,could,yes,partial,project documents/photos
+E-signature,signature,skip,yes,no,empty in Ali's account
+CRM pipeline,crm,could,yes,no,empty in Ali's account; tenders CRM planned (F)
+Online appointments,rendez-vous,skip,yes,no,
+Surveys,sondages,skip,yes,no,
+Knowledge base,connaissances,could,yes,no,
+Discussion / chatter / activities on records,collaboration,should,yes,partial,audit trail yes; chatter and activities no
+Calendar and to-do,collaboration,could,yes,no,
+Dashboards (cards with to-do counts and late),tableaux de bord,must,yes,partial,owner tiles in Plan 4 (spoken)
+Roles and access rights,parametres,must,yes,db,CEO-set roles + delegated admin
+Multi-company,parametres,could,yes,db,companies isolated
+IoT devices,iot,skip,yes,no,
+WhatsApp messaging,whatsapp,should,yes,no,later
+Import data from Odoo,migration,should,no,no,bring Ali's quotes suppliers products unpaid invoices across
+Picture-first no-reading screens,ux,must,no,no,our differentiator; Odoo is text-heavy
+Darija spoken summaries,ux,must,no,no,our differentiator
