@@ -33,7 +33,11 @@ function reaching(roots: readonly string[]): string[] {
 const REMOVED = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
 // Codes added by migrations after 0037: absent from a database migrated only up to 0037.
 const ADDED_AFTER_0037 = ['users.manage'];
-const at0037 = (codes: readonly string[]): string[] => sorted(codes.filter((c) => !ADDED_AFTER_0037.includes(c)));
+// Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
+// Only used with the full catalogue and the admin template, which both held them.
+const REMOVED_AFTER_0037 = ['devices.manage'];
+const at0037 = (codes: readonly string[]): string[] =>
+  sorted([...codes.filter((c) => !ADDED_AFTER_0037.includes(c)), ...REMOVED_AFTER_0037]);
 
 describe('admin template (src/permissions.ts)', () => {
   it('= every code except costs.view, stock_value.view and every code requiring them (5 removed)', () => {
@@ -180,7 +184,7 @@ describe('upgrade of a database at 0036', () => {
 
   it('an untouched admin role loses the 5 codes and equals the new template', async () => {
     expect(await codesOf(role.untouched!)).toEqual(at0037(TEMPLATE_ROLES.admin));
-    expect(before.untouched!.filter((c) => !TEMPLATE_ROLES.admin.includes(c))).toEqual(REMOVED);
+    expect(before.untouched!.filter((c) => !at0037(TEMPLATE_ROLES.admin).includes(c))).toEqual(REMOVED);
   });
 
   it('a CEO-edited admin role keeps its edits (costs codes included)', async () => {

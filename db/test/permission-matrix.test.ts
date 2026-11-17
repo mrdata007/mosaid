@@ -39,7 +39,6 @@ interface Probe {
 
 export const MATRIX: readonly Probe[] = [
   { code: 'company.edit', deny: 'zero_rows', kind: 'rows', run: (q) => q('UPDATE companies SET name = name RETURNING id') },
-  { code: 'devices.manage', deny: 'zero_rows', kind: 'rows', run: (q) => q('UPDATE enrolled_devices SET label = label RETURNING id') },
   {
     code: 'catalog.edit',
     deny: 'zero_rows',

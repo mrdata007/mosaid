@@ -11,7 +11,7 @@
 //   Every action writes auth.events with by_user_id.
 //   Setup (catalog.edit / employees.edit): save_unit, save_item, save_location, save_product,
 //   save_product_steps, save_employee; reads list_employees, open_runs, usages_to_confirm.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
 import { PERMISSIONS, TEMPLATE_ROLES } from '../src/permissions.js';
@@ -28,6 +28,11 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const rnd = () => randomBytes(32).toString('hex');
 let phoneSeq = 10_000_000;
 const newPhone = () => `+2126${String(phoneSeq++).padStart(8, '0')}`;
+/** A photo reference as POST /v1/files gives it (0041: the only form the functions accept). */
+const fileRef = () => `file:${randomUUID()}`;
+/** The phone (enrolled_devices id) behind a device secret. */
+const deviceOf = async (secret: string): Promise<string> =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT device_id::text AS id FROM auth.device_secrets WHERE secret_hash = $1', [sha(secret)])))[0]!.id;
 
 const ctx = (c: SeededCompany, role: Role): UserCtx => ({ userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId });
 const as = <T = Record<string, unknown>>(c: UserCtx, sql: string, params: unknown[] = []) => t.asUser(c, (q) => q<T>(sql, params));
@@ -54,7 +59,7 @@ afterAll(async () => {
   await t.db.close();
 });
 
-async function createMember(c: UserCtx, roleId: string, name = 'Fatima', phone = newPhone(), photo = 'file:face'): Promise<string> {
+async function createMember(c: UserCtx, roleId: string, name = 'Fatima', phone = newPhone(), photo = fileRef()): Promise<string> {
   return one(c, 'SELECT app.create_member($1, $2, $3, $4)::text AS id', [name, phone, roleId, photo]);
 }
 
@@ -109,7 +114,8 @@ describe('0039 users.manage in the catalogue', () => {
 describe('0039 create_member / create_shop_account', () => {
   it('owner creates Fatima on ventes: user, membership on that role, credential with phone and no PIN', async () => {
     const phone = newPhone();
-    const id = await createMember(ctx(A, 'owner'), A.roleIds.ventes, 'Fatima', phone, 'file:fatima');
+    const face = fileRef();
+    const id = await createMember(ctx(A, 'owner'), A.roleIds.ventes, 'Fatima', phone, face);
     const m = await t.asAdmin((q) =>
       q<{ role_id: string; active: boolean; name: string; face: string; shop: boolean }>(
         `SELECT m.role_id::text, m.active, u.display_name AS name, u.face_photo_path AS face, u.is_shop_account AS shop
@@ -117,7 +123,7 @@ describe('0039 create_member / create_shop_account', () => {
         [A.companyId, id],
       ),
     );
-    expect(m).toEqual([{ role_id: A.roleIds.ventes, active: true, name: 'Fatima', face: 'file:fatima', shop: false }]);
+    expect(m).toEqual([{ role_id: A.roleIds.ventes, active: true, name: 'Fatima', face, shop: false }]);
     const c = await t.asAdmin((q) =>
       q<{ phone: string; pin: string | null }>('SELECT phone_e164 AS phone, pin_hash AS pin FROM auth.credentials WHERE user_id = $1', [id]),
     );
@@ -162,9 +168,9 @@ describe('0039 delegated admin (users.manage): the full set of actions', () => {
     const token = await loginSession(secret);
     expect(await sessionAlive(token)).toBe(true);
 
-    // Reset PIN: sessions end, login no longer works, the phone may choose a new PIN.
-    const n = await as<{ n: number }>(admin(), 'SELECT app.reset_pin($1) AS n', [id]);
-    expect(n[0]!.n).toBe(1);
+    const dev = await deviceOf(secret);
+    // Reset PIN on the chosen phone: sessions end, login no longer works, that phone may choose a new PIN.
+    await as(admin(), 'SELECT app.reset_pin($1, $2)', [id, dev]);
     expect(await sessionAlive(token)).toBe(false);
     expect(await asAuth((q) => q('SELECT * FROM auth.begin_login($1)', [sha(secret)]))).toEqual([]);
     expect(await asAuth((q) => q('SELECT user_id::text FROM auth.pin_context($1)', [sha(secret)]))).toEqual([{ user_id: id }]);
@@ -179,8 +185,8 @@ describe('0039 delegated admin (users.manage): the full set of actions', () => {
     }
     const locked = await t.asAdmin((q) => q<{ l: boolean }>('SELECT locked_at IS NOT NULL AS l FROM auth.credentials WHERE user_id = $1', [id]));
     expect(locked[0]!.l).toBe(true);
-    expect((await as<{ u: boolean }>(admin(), 'SELECT app.unlock_member($1) AS u', [id]))[0]!.u).toBe(true);
-    expect((await as<{ u: boolean }>(admin(), 'SELECT app.unlock_member($1) AS u', [id]))[0]!.u).toBe(false);
+    expect((await as<{ u: boolean }>(admin(), 'SELECT app.unlock_member($1, $2) AS u', [id, dev]))[0]!.u).toBe(true);
+    expect((await as<{ u: boolean }>(admin(), 'SELECT app.unlock_member($1, $2) AS u', [id, dev]))[0]!.u).toBe(false);
     // Unlock forgets the old PIN: no login until the phone chooses a new one.
     expect(await asAuth((q) => q('SELECT * FROM auth.begin_login($1)', [sha(secret)]))).toEqual([]);
     const ok2 = await asAuth((q) => q<{ ok: boolean }>(`SELECT auth.set_pin($1, 'scrypt$new2', 's3') AS ok`, [sha(secret)]));
@@ -265,8 +271,8 @@ describe('0039 delegated admin: privilege-escalation attempts are refused by the
     const attempts: [string, unknown[]][] = [
       ['SELECT app.set_member_role($1, $2)', [o, A.roleIds.worker]],
       ['SELECT app.set_member_active($1, false)', [o]],
-      ['SELECT app.reset_pin($1)', [o]],
-      ['SELECT app.unlock_member($1)', [o]],
+      ['SELECT app.reset_pin($1, $2)', [o, ownerDevice]],
+      ['SELECT app.unlock_member($1, $2)', [o, ownerDevice]],
       [`SELECT app.create_enrolment($1, false, 'x', $2)`, [o, sha(rnd())]],
       ['SELECT app.revoke_device($1)', [ownerDevice]],
     ];
@@ -293,8 +299,8 @@ describe('0039 delegated admin: privilege-escalation attempts are refused by the
     const f = A.userIds.finance;
     for (const [sql, params] of [
       [`SELECT app.create_enrolment($1, false, 'x', $2)`, [f, sha(rnd())]],
-      ['SELECT app.reset_pin($1)', [f]],
-      ['SELECT app.unlock_member($1)', [f]],
+      ['SELECT app.reset_pin($1, $2)', [f, A.deviceId]],
+      ['SELECT app.unlock_member($1, $2)', [f, A.deviceId]],
       ['SELECT app.set_member_role($1, $2)', [f, A.roleIds.worker]],
       ['SELECT app.set_member_active($1, false)', [f]],
     ] as [string, unknown[]][]) {
@@ -324,7 +330,7 @@ describe('0039 delegated admin: privilege-escalation attempts are refused by the
     const h: UserCtx = { userId: holder, companyId: A.companyId };
     const target = await createMember(o, empty, 'Target');
     await expect(as(h, 'SELECT app.set_member_role($1, $2)', [target, A.roleIds.worker])).rejects.toThrow('forbidden_role');
-    await expect(as(h, 'SELECT app.reset_pin($1)', [A.userIds.worker])).rejects.toThrow('forbidden_role');
+    await expect(as(h, 'SELECT app.reset_pin($1, $2)', [A.userIds.worker, A.deviceId])).rejects.toThrow('forbidden_role');
     await as(h, 'SELECT app.set_member_role($1, $2)', [target, um]);
     const ids = (await as<{ id: string }>(h, 'SELECT id::text FROM app.list_assignable_roles()')).map((r) => r.id).sort();
     expect(ids).toEqual([um, empty].sort());
@@ -336,20 +342,31 @@ describe('0039 delegated admin: privilege-escalation attempts are refused by the
   });
 
   it("another company's people -> not_found", async () => {
-    await expect(as(admin(), 'SELECT app.reset_pin($1)', [B.userIds.worker])).rejects.toThrow('not_found');
+    await expect(as(admin(), 'SELECT app.reset_pin($1, $2)', [B.userIds.worker, B.deviceId])).rejects.toThrow('not_found');
     await expect(as(admin(), 'SELECT app.set_member_active($1, false)', [B.userIds.worker])).rejects.toThrow('not_found');
     await expect(as(admin(), 'SELECT app.set_member_role($1, $2)', [B.userIds.worker, A.roleIds.rep])).rejects.toThrow('not_found');
   });
 
   it('the owner keeps all of it: last_owner still holds', async () => {
     await expect(as(ctx(A, 'owner'), 'SELECT app.set_member_active($1, false)', [A.userIds.owner])).rejects.toThrow('last_owner');
-    expect((await as<{ n: number }>(ctx(A, 'owner'), 'SELECT app.reset_pin($1) AS n', [A.userIds.finance]))[0]!.n).toBe(0);
+    // Finance has no phone: a PIN reset needs one of his phones (0041) -> not_found.
+    await expect(as(ctx(A, 'owner'), 'SELECT app.reset_pin($1, $2)', [A.userIds.finance, A.deviceId])).rejects.toThrow('not_found');
   });
 
-  it('a person who is also a member of another company: PIN reset refused (one PIN, two companies)', async () => {
+  it('a person who is also a member of another company: PIN reset, unlock and phone code refused -> other_company (0041)', async () => {
     const id = await createMember(ctx(A, 'owner'), A.roleIds.worker, 'Double');
+    const secret = await phoneFor(admin(), id);
+    const dev = await deviceOf(secret);
     await t.asAdmin((q) => q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [B.companyId, id, B.roleIds.worker]));
-    await expect(as(admin(), 'SELECT app.reset_pin($1)', [id])).rejects.toThrow('forbidden_role');
+    await t.asAdmin((q) => q('UPDATE auth.credentials SET locked_at = now() WHERE user_id = $1', [id]));
+    for (const c of [admin(), ctx(A, 'owner'), ctx(B, 'owner')]) {
+      await expect(as(c, 'SELECT app.reset_pin($1, $2)', [id, dev])).rejects.toThrow('other_company');
+      await expect(as(c, 'SELECT app.unlock_member($1, $2)', [id, dev])).rejects.toThrow('other_company');
+      await expect(as(c, `SELECT app.create_enrolment($1, false, 'x', $2)`, [id, sha(rnd())])).rejects.toThrow('other_company');
+    }
+    // Nothing changed: still locked, the PIN is still there.
+    const c = await t.asAdmin((q) => q<{ l: boolean; pin: boolean }>('SELECT locked_at IS NOT NULL AS l, pin_hash IS NOT NULL AS pin FROM auth.credentials WHERE user_id = $1', [id]));
+    expect(c).toEqual([{ l: true, pin: true }]);
   });
 });
 
@@ -361,10 +378,10 @@ describe('0039 setup functions', () => {
       'invalid_event',
     );
     await expect(
-      one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: 'file:x', price: 1 })]),
+      one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: fileRef(), price: 1 })]),
     ).rejects.toThrow('invalid_event');
-    const id = await one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: 'file:i1' })]);
-    const id2 = await one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: 'file:i2' })]);
+    const id = await one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: fileRef() })]);
+    const id2 = await one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: fileRef() })]);
     const rows = await t.asAdmin((q) =>
       q<{ id: string; code: string; name: string }>('SELECT id::text, code, name FROM items WHERE id = ANY($1::uuid[]) ORDER BY code', [[id, id2]]),
     );
@@ -380,7 +397,7 @@ describe('0039 setup functions', () => {
       'invalid_event',
     );
     await expect(
-      one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: 'f', code: 'IT-0001' })]),
+      one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: fileRef(), code: 'IT-0001' })]),
     ).rejects.toThrow('code_taken');
   });
 
@@ -410,7 +427,7 @@ describe('0039 setup functions', () => {
     );
 
     await expect(one(office(), 'SELECT app.save_product($1::jsonb)::text AS id', [JSON.stringify({ name: 'Table' })])).rejects.toThrow('invalid_event');
-    const p = await one(office(), 'SELECT app.save_product($1::jsonb)::text AS id', [JSON.stringify({ name: 'Table', photo_path: 'file:t' })]);
+    const p = await one(office(), 'SELECT app.save_product($1::jsonb)::text AS id', [JSON.stringify({ name: 'Table', photo_path: fileRef() })]);
     await one(office(), 'SELECT app.save_product($1::jsonb)::text AS id', [JSON.stringify({ id: p, active: false })]);
     expect(await t.asAdmin((q) => q('SELECT active FROM products WHERE id = $1', [p]))).toEqual([{ active: false }]);
     await expect(one(ctx(A, 'ventes'), 'SELECT app.save_product($1::jsonb)::text AS id', [JSON.stringify({ id: p, name: 'x' })])).rejects.toThrow(
@@ -419,15 +436,15 @@ describe('0039 setup functions', () => {
   });
 
   it('save_product_steps: reorders 3 steps and deactivates a removed one (never deleted, events kept)', async () => {
-    const p = await one(office(), 'SELECT app.save_product($1::jsonb)::text AS id', [JSON.stringify({ name: 'Chaise', photo_path: 'file:c' })]);
+    const p = await one(office(), 'SELECT app.save_product($1::jsonb)::text AS id', [JSON.stringify({ name: 'Chaise', photo_path: fileRef() })]);
     const ids = (
       await as<{ ids: string[] }>(office(), 'SELECT app.save_product_steps($1, $2::jsonb)::text[] AS ids', [
         p,
         JSON.stringify([
-          { name: 'Couper', photo_path: 'file:s1' },
-          { name: 'Poncer', photo_path: 'file:s2' },
-          { name: 'Peindre', photo_path: 'file:s3' },
-          { name: 'Emballer', photo_path: 'file:s4' },
+          { name: 'Couper', photo_path: fileRef() },
+          { name: 'Poncer', photo_path: fileRef() },
+          { name: 'Peindre', photo_path: fileRef() },
+          { name: 'Emballer', photo_path: fileRef() },
         ]),
       ])
     )[0]!.ids;
@@ -475,9 +492,9 @@ describe('0039 setup functions', () => {
 
   it('save_employee: no wage key; employees.edit only; list_employees needs employees.view', async () => {
     await expect(
-      one(ctx(A, 'rh'), 'SELECT app.save_employee($1::jsonb)::text AS id', [JSON.stringify({ display_name: 'E9', face_photo_path: 'f', hourly_cost_centimes: 1 })]),
+      one(ctx(A, 'rh'), 'SELECT app.save_employee($1::jsonb)::text AS id', [JSON.stringify({ display_name: 'E9', face_photo_path: fileRef(), hourly_cost_centimes: 1 })]),
     ).rejects.toThrow('invalid_event');
-    const e = await one(ctx(A, 'rh'), 'SELECT app.save_employee($1::jsonb)::text AS id', [JSON.stringify({ display_name: 'E9', face_photo_path: 'file:e9' })]);
+    const e = await one(ctx(A, 'rh'), 'SELECT app.save_employee($1::jsonb)::text AS id', [JSON.stringify({ display_name: 'E9', face_photo_path: fileRef() })]);
     expect(await t.asAdmin((q) => q('SELECT hourly_cost_centimes::text AS c FROM employees WHERE id = $1', [e]))).toEqual([{ c: '0' }]);
     await expect(one(ctx(A, 'worker'), 'SELECT app.save_employee($1::jsonb)::text AS id', [JSON.stringify({ id: e, display_name: 'x' })])).rejects.toThrow(
       'forbidden_role',

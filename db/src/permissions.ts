@@ -15,7 +15,6 @@ export interface Permission {
 
 export const PERMISSIONS: readonly Permission[] = [
   { code: 'company.edit', requires: [], shopSafe: false },
-  { code: 'devices.manage', requires: [], shopSafe: false },
   { code: 'catalog.edit', requires: [], shopSafe: false },
   { code: 'numbering.view', requires: [], shopSafe: false },
   { code: 'stock.view_movements', requires: [], shopSafe: true },

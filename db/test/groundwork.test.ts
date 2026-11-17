@@ -61,9 +61,9 @@ describe('template roles from template_role_permissions (0019)', () => {
     expect(office.length).toBe(13 + 10);
     const costCodes = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
     expect(sorted(await codes('admin'))).toEqual(sorted(PERMISSION_CODES.filter((c) => !costCodes.includes(c))));
-    // 45 from 0039 (users.manage, in the admin template).
-    expect(PERMISSION_CODES.length).toBe(45);
-    expect((await codes('admin')).length).toBe(45 - 5);
+    // 45 from 0039 (users.manage, in the admin template); 44 from 0041 (devices.manage removed).
+    expect(PERMISSION_CODES.length).toBe(44);
+    expect((await codes('admin')).length).toBe(44 - 5);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);
