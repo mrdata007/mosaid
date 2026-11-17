@@ -579,9 +579,9 @@ describe('delivery notes: stock checks, FEFO, cancel, access', () => {
 
   it('access: warehouse cannot post (forbidden_role) nor read; office posts; B -> not_found', async () => {
     const dn = await createDn(c.as('office'), c.p.customer, [{ item_id: c.cat.wood, qty: 1 }]);
-    await expect(postDn(c.as('warehouse'), dn)).rejects.toThrow('forbidden_role');
+    await expect(postDn(c.as('magasin'), dn)).rejects.toThrow('forbidden_role');
     await expect(postDn(c.as('checker'), dn)).rejects.toThrow('forbidden_role');
-    expect((await t.asUser(c.as('warehouse'), (q) => q('SELECT id FROM delivery_notes'))).length).toBe(0);
+    expect((await t.asUser(c.as('magasin'), (q) => q('SELECT id FROM delivery_notes'))).length).toBe(0);
     const bAdmin = { userId: B.userIds.admin, companyId: B.companyId };
     await expect(postDn(bAdmin, dn)).rejects.toThrow('not_found');
     await expect(t.asUser(bAdmin, (q) => q(`SELECT app.cancel_delivery_note($1, 'x')`, [dn]))).rejects.toThrow('not_found');

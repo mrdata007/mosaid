@@ -280,7 +280,7 @@ describe('set_role_active', () => {
     const E = await seedCompany(t, 'Atelier E');
     const owner = ctx(E, 'owner');
     await expect(t.asUser(owner, (q) => q('SELECT app.set_role_active($1, false)', [E.roleIds.worker]))).rejects.toThrow('role_in_use');
-    await setMemberRole(owner, E.userIds.worker, E.roleIds.warehouse);
+    await setMemberRole(owner, E.userIds.worker, E.roleIds.magasin);
     await t.asUser(owner, (q) => q('SELECT app.set_role_active($1, false)', [E.roleIds.worker]));
     expect((await roleRow(E.roleIds.worker)).active).toBe(false);
     await expect(setMemberRole(owner, E.userIds.rep, E.roleIds.worker)).rejects.toThrow('role_inactive');
@@ -322,9 +322,9 @@ describe('shared shop phone stays draft-only', () => {
       t.asAdmin((q) => q('UPDATE company_roles SET draft_only = true WHERE id = $1', [F.roleIds.office])),
     ).rejects.toThrow('draft_only_role');
 
-    const d2 = await createRole(owner, 'Dépôt 2', F.roleIds.warehouse);
+    const d2 = await createRole(owner, 'Dépôt 2', F.roleIds.magasin);
     expect(await roleRow(d2)).toMatchObject({ draft_only: true });
-    expect(await rolePerms(d2)).toEqual(sorted(TEMPLATE_ROLES.warehouse));
+    expect(await rolePerms(d2)).toEqual(sorted(TEMPLATE_ROLES.magasin));
     const fresh = await createRole(owner, 'Tablette', null, true);
     expect(await roleRow(fresh)).toMatchObject({ draft_only: true });
     await expect(setPerms(owner, fresh, ['catalog.edit'])).rejects.toThrow('draft_only_role');
@@ -332,7 +332,7 @@ describe('shared shop phone stays draft-only', () => {
 });
 
 describe('list_roles', () => {
-  it('owner sees the 8 templates plus created roles, with permissions and member counts', async () => {
+  it('owner sees the 13 seeded roles (12 templates + legacy office) plus created roles, with permissions and member counts', async () => {
     const G = await seedCompany(t, 'Atelier G');
     const owner = ctx(G, 'owner');
     const extra = await createRole(owner, 'Extra', G.roleIds.checker);
@@ -342,7 +342,7 @@ describe('list_roles', () => {
         'SELECT id::text, name, template_key, is_owner, permissions, members FROM app.list_roles()',
       ),
     );
-    expect(rows.length).toBe(9);
+    expect(rows.length).toBe(14);
     const by = Object.fromEntries(rows.map((r) => [r.id, r]));
     expect(by[extra]).toMatchObject({ name: 'Extra', template_key: null, members: 1, permissions: sorted(TEMPLATE_ROLES.checker) });
     expect(by[G.roleIds.driver]).toMatchObject({ members: 0 });

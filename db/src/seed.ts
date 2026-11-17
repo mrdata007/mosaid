@@ -1,8 +1,28 @@
 // Test seed: one company with one active user per role and one enrolled device.
 // Runs as admin (superuser), so it is not limited by RLS. Test data only — never production.
+//
+// seedCompany seeds a company AS IT STANDS AFTER UPGRADING FROM BEFORE 0036: the templates of
+// app.create_template_roles (department roles included) PLUS the legacy `office` role (copied from
+// its template_role_permissions rows, as 0012/0019 gave it), and prices typed WITH VAT (the old
+// default). A company created after 0036 has no office role and prices without VAT
+// (test/departments-and-pricing.test.ts).
 import type { TestDb } from './testing.js';
 
-export const ROLES = ['owner', 'admin', 'office', 'checker', 'worker', 'warehouse', 'rep', 'driver'] as const;
+export const ROLES = [
+  'owner',
+  'admin',
+  'achats',
+  'ventes',
+  'finance',
+  'rh',
+  'magasin',
+  'production',
+  'checker',
+  'worker',
+  'rep',
+  'driver',
+  'office',
+] as const;
 export type Role = (typeof ROLES)[number];
 
 export interface SeededCompany {
@@ -15,24 +35,57 @@ export interface SeededCompany {
 
 export async function seedCompany(t: TestDb, name: string): Promise<SeededCompany> {
   return t.asAdmin(async (q) => {
-    const company = await q<{ id: string }>('INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id', [name]);
+    // Prices typed with VAT, the default before 0036 (the column exists from 0028 on). Set at insert
+    // time so the audit trail shows no company update.
+    const hasPricesFlag = await q<{ ok: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'prices_include_vat') AS ok`,
+    );
+    const company = await q<{ id: string }>(
+      hasPricesFlag[0]?.ok
+        ? 'INSERT INTO companies (name, prices_include_vat) VALUES ($1, true) RETURNING id::text AS id'
+        : 'INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id',
+      [name],
+    );
     const companyId = company[0]?.id;
     if (!companyId) throw new Error('seed_company_failed');
 
     await q('SELECT app.create_template_roles($1)', [companyId]);
+    // Legacy office role (a company from before 0036 keeps it; before 0036 the function made it).
+    const hasOffice = await q('SELECT 1 FROM company_roles WHERE company_id = $1 AND template_key = $2', [companyId, 'office']);
+    if (hasOffice.length === 0) {
+      const office = await q<{ id: string }>(
+        `INSERT INTO company_roles (company_id, name, template_key) VALUES ($1, 'office', 'office') RETURNING id::text AS id`,
+        [companyId],
+      );
+      await q(
+        `INSERT INTO role_permissions (company_id, role_id, permission_code)
+         SELECT $1, $2, permission_code FROM template_role_permissions WHERE template_key = 'office'`,
+        [companyId, office[0]?.id],
+      );
+    }
     const roles = await q<{ id: string; template_key: string }>(
       'SELECT id::text AS id, template_key FROM company_roles WHERE company_id = $1 AND template_key IS NOT NULL',
       [companyId],
     );
+    // On a schema before 0036 (tests that migrate part-way) magasin is still called warehouse and
+    // the department roles do not exist: they get no role and no user.
+    const preDepartments = roles.some((r) => r.template_key === 'warehouse');
+    const present: Role[] = [];
     const roleIds = {} as Record<Role, string>;
     for (const role of ROLES) {
-      const id = roles.find((r) => r.template_key === role)?.id;
-      if (!id) throw new Error(`seed_role_missing:${role}`);
+      const key = preDepartments && role === 'magasin' ? 'warehouse' : role;
+      const id = roles.find((r) => r.template_key === key)?.id;
+      if (!id) {
+        if (preDepartments) continue;
+        throw new Error(`seed_role_missing:${role}`);
+      }
       roleIds[role] = id;
+      present.push(role);
     }
 
     const userIds = {} as Record<Role, string>;
-    for (const role of ROLES) {
+    for (const role of present) {
       const user = await q<{ id: string }>('INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id', [
         `${name} ${role}`,
       ]);

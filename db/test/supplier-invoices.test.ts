@@ -124,7 +124,7 @@ const woodLine = (c: Co, extra: object = {}) => ({
 
 /** A posted receipt of 10 WOOD at the given TTC total (VAT 0). Returns the receipt line id. */
 async function postedReceipt(c: Co, total: number): Promise<{ receipt: string; line: string }> {
-  const receipt = await val<string>(c.as('warehouse'), `SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb)::text AS v`, [
+  const receipt = await val<string>(c.as('magasin'), `SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb)::text AS v`, [
     crypto.randomUUID(),
     c.p.supplier,
     JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 10 }]),
@@ -151,7 +151,7 @@ describe('photo -> proposal -> confirm (item not received yet)', () => {
   });
 
   it('warehouse proposes -> proposed; stock unchanged; cannot read it back or confirm', async () => {
-    const wh = { ...c.as('warehouse'), deviceId: c.co.deviceId };
+    const wh = { ...c.as('magasin'), deviceId: c.co.deviceId };
     ai = await val<string>(wh, `SELECT app.log_ai_proposal('supplier_invoice', NULL, 'test-model', 10, 10, 0, '{}'::jsonb)::text AS v`);
     const event = crypto.randomUUID();
     s1 = await propose(wh, woodHeader(c), [woodLine(c)], 'invoice', ai, event);
@@ -166,7 +166,7 @@ describe('photo -> proposal -> confirm (item not received yet)', () => {
   });
 
   it('bad shape -> invalid_event (blank photo, unknown key, wrong type, opening kind)', async () => {
-    const wh = c.as('warehouse');
+    const wh = c.as('magasin');
     await expect(
       t.asUser(wh, (q) =>
         q(`SELECT app.propose_supplier_invoice($1, ' ', NULL, $2::jsonb, '[]'::jsonb)`, [crypto.randomUUID(), JSON.stringify(woodHeader(c))]),
@@ -198,17 +198,17 @@ describe('photo -> proposal -> confirm (item not received yet)', () => {
   });
 
   it("same supplier, reference ' f-778 ' -> duplicate_document; same reference, other supplier -> fine", async () => {
-    const dup = await propose(c.as('warehouse'), woodHeader(c, { supplier_ref: ' f-778 ' }), [woodLine(c)]);
+    const dup = await propose(c.as('magasin'), woodHeader(c, { supplier_ref: ' f-778 ' }), [woodLine(c)]);
     expect(await inv(dup)).toMatchObject({ status: 'needs_check', check_reason: 'duplicate_document' });
     await expect(confirm(c.as('admin'), dup)).rejects.toThrow('duplicate_document');
     const s2 = await val<string>(c.as('admin'), `SELECT app.create_supplier('Bois du Sud', 'test/s2.jpg')::text AS v`);
-    const other = await propose(c.as('warehouse'), woodHeader(c, { supplier_id: s2 }), [woodLine(c)]);
+    const other = await propose(c.as('magasin'), woodHeader(c, { supplier_id: s2 }), [woodLine(c)]);
     expect(await confirm(c.as('admin'), other)).toBe(2);
   });
 
   it('credit note 12000 / VAT 2000 on invoice 1 returning 1 WOOD -> supplier_return -1 / -12000; 200000 -> over_credit', async () => {
     const cn = await propose(
-      c.as('warehouse'),
+      c.as('magasin'),
       { supplier_id: c.p.supplier, supplier_ref: 'AV-1', invoice_date: DATE, total_centimes: 12000, vat_centimes: 2000, corrects_id: s1 },
       [{ item_id: c.cat.wood, unit_id: c.cat.piece, line_total_centimes: 12000, vat_centimes: 2000, return_qty: 1 }],
       'credit_note',
@@ -219,7 +219,7 @@ describe('photo -> proposal -> confirm (item not received yet)', () => {
     expect(last).toEqual({ type: 'supplier_return', qty: '-1.000', value: -12000, vat: 0, source_type: 'supplier_invoice_line' });
 
     const big = await propose(
-      c.as('warehouse'),
+      c.as('magasin'),
       { supplier_id: c.p.supplier, supplier_ref: 'AV-2', invoice_date: DATE, total_centimes: 200000, vat_centimes: 0, corrects_id: s1 },
       [{ description: 'remise', line_total_centimes: 200000, vat_centimes: 0 }],
       'credit_note',
@@ -257,14 +257,14 @@ describe('photo -> proposal -> confirm (item not received yet)', () => {
 describe('basis ht, totals, reject', () => {
   it('basis ht: the same invoice -> value 100000, VAT 20000', async () => {
     const c = await fresh('ht');
-    const s = await propose(c.as('warehouse'), woodHeader(c), [woodLine(c)]);
+    const s = await propose(c.as('magasin'), woodHeader(c), [woodLine(c)]);
     await confirm(c.as('admin'), s);
     expect(await moves(c.co.companyId)).toEqual([{ type: 'receipt', qty: '10.000', value: 100000, vat: 20000, source_type: 'receipt_line' }]);
   });
 
   it('header 120000, lines 119000 -> needs_check at proposal; confirm -> totals_mismatch, nothing posted', async () => {
     const c = await fresh();
-    const s = await propose(c.as('warehouse'), woodHeader(c), [woodLine(c, { line_total_centimes: 119000 })]);
+    const s = await propose(c.as('magasin'), woodHeader(c), [woodLine(c, { line_total_centimes: 119000 })]);
     expect(await inv(s)).toMatchObject({ status: 'needs_check', check_reason: 'totals_mismatch' });
     await expect(confirm(c.as('admin'), s)).rejects.toThrow('totals_mismatch');
     expect(await moves(c.co.companyId)).toEqual([]);
@@ -273,8 +273,8 @@ describe('basis ht, totals, reject', () => {
 
   it('no supplier -> needs_check no_supplier; confirm -> invalid_event; reject -> rejected (AI proposal rejected)', async () => {
     const c = await fresh();
-    const ai = await val<string>(c.as('warehouse'), `SELECT app.log_ai_proposal('supplier_invoice', NULL, 'm', 1, 1, 0, '{}'::jsonb)::text AS v`);
-    const s = await propose(c.as('warehouse'), woodHeader(c, { supplier_id: B.companyId }), [woodLine(c)], 'invoice', ai);
+    const ai = await val<string>(c.as('magasin'), `SELECT app.log_ai_proposal('supplier_invoice', NULL, 'm', 1, 1, 0, '{}'::jsonb)::text AS v`);
+    const s = await propose(c.as('magasin'), woodHeader(c, { supplier_id: B.companyId }), [woodLine(c)], 'invoice', ai);
     expect(await inv(s)).toMatchObject({ status: 'needs_check', check_reason: 'no_supplier' });
     await expect(confirm(c.as('admin'), s)).rejects.toThrow('invalid_event');
     await expect(t.asUser(c.as('office'), (q) => q('SELECT app.reject_supplier_invoice($1)', [s]))).rejects.toThrow('forbidden_role');
@@ -288,10 +288,10 @@ describe('basis ht, totals, reject', () => {
   it('invoice date in the future -> invalid_date; no line -> empty_document', async () => {
     const c = await fresh();
     const tomorrow = await val<string>(c.as('admin'), `SELECT (app.today() + 1)::text AS v`);
-    const s = await propose(c.as('warehouse'), woodHeader(c, { invoice_date: tomorrow }), [woodLine(c)]);
+    const s = await propose(c.as('magasin'), woodHeader(c, { invoice_date: tomorrow }), [woodLine(c)]);
     expect(await inv(s)).toMatchObject({ status: 'needs_check', check_reason: 'invalid_date' });
     await expect(confirm(c.as('admin'), s)).rejects.toThrow('invalid_date');
-    const e = await propose(c.as('warehouse'), woodHeader(c, { supplier_ref: 'E-1', total_centimes: 0, vat_centimes: 0 }), []);
+    const e = await propose(c.as('magasin'), woodHeader(c, { supplier_ref: 'E-1', total_centimes: 0, vat_centimes: 0 }), []);
     await expect(confirm(c.as('admin'), e)).rejects.toThrow('empty_document');
   });
 });
@@ -300,7 +300,7 @@ describe('matched to a receipt: only the price difference', () => {
   it('receipt 10 WOOD at 100000, invoice matched at 120000 -> one revaluation +20000; value 120000, CMUP 12000', async () => {
     const c = await fresh();
     const { line } = await postedReceipt(c, 100000);
-    const s = await propose(c.as('warehouse'), woodHeader(c), [woodLine(c, { receipt_line_id: line })]);
+    const s = await propose(c.as('magasin'), woodHeader(c), [woodLine(c, { receipt_line_id: line })]);
     await confirm(c.as('admin'), s);
     const ms = await moves(c.co.companyId);
     expect(ms).toEqual([
@@ -317,7 +317,7 @@ describe('matched to a receipt: only the price difference', () => {
     );
     expect(l[0]).toEqual({ diff: '20000', posted: true });
     // The receipt line is fully invoiced: matching it again is more than remains (0030).
-    const again = await propose(c.as('warehouse'), woodHeader(c, { supplier_ref: 'F-779' }), [woodLine(c, { receipt_line_id: line })]);
+    const again = await propose(c.as('magasin'), woodHeader(c, { supplier_ref: 'F-779' }), [woodLine(c, { receipt_line_id: line })]);
     await expect(confirm(c.as('admin'), again)).rejects.toThrow('over_invoiced');
   });
 
@@ -327,7 +327,7 @@ describe('matched to a receipt: only the price difference', () => {
     await t.asUser(c.as('owner'), (q) =>
       q(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 10, NULL, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
     );
-    const s = await propose(c.as('warehouse'), woodHeader(c), [woodLine(c, { receipt_line_id: line })]);
+    const s = await propose(c.as('magasin'), woodHeader(c), [woodLine(c, { receipt_line_id: line })]);
     await confirm(c.as('admin'), s);
     expect((await moves(c.co.companyId)).map((m) => m.type)).toEqual(['receipt', 'issue_production']);
     const l = await t.asAdmin((q) =>
@@ -344,7 +344,7 @@ describe('matched to a receipt: only the price difference', () => {
     const c = await fresh();
     const { line } = await postedReceipt(c, 100000);
     const s2 = await val<string>(c.as('admin'), `SELECT app.create_supplier('Autre', 'test/a.jpg')::text AS v`);
-    const s = await propose(c.as('warehouse'), woodHeader(c, { supplier_id: s2 }), [woodLine(c, { receipt_line_id: line })]);
+    const s = await propose(c.as('magasin'), woodHeader(c, { supplier_id: s2 }), [woodLine(c, { receipt_line_id: line })]);
     await expect(confirm(c.as('admin'), s)).rejects.toThrow('invalid_event');
   });
 });
@@ -363,7 +363,7 @@ describe('lines without an item: project costs', () => {
     await t.asUser(c.as('owner'), (q) => q('SELECT app.close_project($1)', [prj3]));
 
     const s = await propose(
-      c.as('warehouse'),
+      c.as('magasin'),
       { supplier_id: c.p.supplier, supplier_ref: 'T-1', invoice_date: DATE, total_centimes: 6000, vat_centimes: 1000 },
       [{ description: 'Transport', line_total_centimes: 6000, vat_centimes: 1000, project_id: prj }],
     );
@@ -398,7 +398,7 @@ describe('lines without an item: project costs', () => {
     await t.asUser(c.as('office'), (q) => q('SELECT app.accept_project($1, 500000)', [id]));
     await t.asUser(c.as('owner'), (q) => q('SELECT app.close_project($1)', [id]));
     const s = await propose(
-      c.as('warehouse'),
+      c.as('magasin'),
       { supplier_id: c.p.supplier, supplier_ref: 'T-2', invoice_date: DATE, total_centimes: 6000, vat_centimes: 1000 },
       [{ description: 'Transport', line_total_centimes: 6000, vat_centimes: 1000, project_id: id }],
     );

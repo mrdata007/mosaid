@@ -1,7 +1,7 @@
 // Plan 3 Task 1: groundwork — new movement types (0018, values only), the template role table that
 // app.create_template_roles now reads (0019), and app.today() (business date in Casablanca).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TEMPLATE_ROLES } from '../src/permissions.js';
+import { PERMISSION_CODES, TEMPLATE_ROLES } from '../src/permissions.js';
 import { ROLES, seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
@@ -40,12 +40,13 @@ describe('movement types (0018)', () => {
 describe('template roles from template_role_permissions (0019)', () => {
   // Counts: 13 / 14 at Task 1; each later task adds its own template rows (0024: partners.view and
   // partners.edit on office and admin; 0025: purchases.draft on office, the four purchases codes
-  // on admin; 0028: the three sales codes on office and admin).
-  it('a company seeded after the migration: 8 roles; office = TEMPLATE_ROLES.office (13 + later), admin 14 + later, owner 0 rows', async () => {
+  // on admin; 0028: the three sales codes on office and admin). 0036: admin = every catalogue code;
+  // office is legacy (kept by companies from before 0036, frozen at 23 codes).
+  it('a seeded company: 13 roles; office = TEMPLATE_ROLES.office (13 + 10), admin = every code, owner 0 rows', async () => {
     const roles = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [A.companyId]),
     );
-    expect(roles[0]!.n).toBe(8);
+    expect(roles[0]!.n).toBe(13);
     const codes = async (role: Role): Promise<string[]> =>
       (
         await t.asAdmin((q) =>
@@ -58,7 +59,8 @@ describe('template roles from template_role_permissions (0019)', () => {
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
     expect(office.length).toBe(13 + 10);
-    expect((await codes('admin')).length).toBe(14 + 19);
+    expect(sorted(await codes('admin'))).toEqual(sorted(PERMISSION_CODES));
+    expect((await codes('admin')).length).toBe(44);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);

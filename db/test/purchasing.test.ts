@@ -185,7 +185,7 @@ describe('receipts against a PO (basis ttc)', () => {
   });
 
   it('warehouse drafts (photo, WOOD 6, the PO): draft, stock unchanged, idempotent; price key refused; cannot read or post', async () => {
-    const wh = { ...c.as('warehouse'), deviceId: c.co.deviceId };
+    const wh = { ...c.as('magasin'), deviceId: c.co.deviceId };
     const [line] = await poLines(po);
     const lines = [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 6, po_line_id: line }];
     r1 = await draft(wh, event, c.p.supplier, lines, po);
@@ -205,7 +205,7 @@ describe('receipts against a PO (basis ttc)', () => {
   });
 
   it('a draft with unknown content is kept with needs_check, never refused', async () => {
-    const wh = c.as('warehouse');
+    const wh = c.as('magasin');
     const r = await draft(wh, crypto.randomUUID(), B.companyId, [{ item_id: crypto.randomUUID(), qty: 2 }]);
     expect(await header(r)).toMatchObject({ status: 'draft', needs_check: true, check_reason: 'no_supplier' });
     await t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'erreur')`, [r]));
@@ -243,7 +243,7 @@ describe('receipts against a PO (basis ttc)', () => {
   });
 
   it('second receipt, 4 WOOD typed at 50000 / VAT 8333 -> CMUP 12200, last purchase price 12500', async () => {
-    const r2 = await draft(c.as('warehouse'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 4 }]);
+    const r2 = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 4 }]);
     await updateDraft(c.as('admin'), r2, { supplier_ref: 'BL-2' }, [
       { item_id: c.cat.wood, unit_id: c.cat.piece, qty: 4, line_total_centimes: 50000, vat_centimes: 8333 },
     ]);
@@ -279,14 +279,14 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
     const po = await createPo(c.as('admin'), c.p.supplier, WOOD10(c));
     await sendPo(c.as('admin'), po);
     const [line] = await poLines(po);
-    const r = await draft(c.as('warehouse'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 6, po_line_id: line }], po);
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 6, po_line_id: line }], po);
     await postReceipt(c.as('admin'), r);
     expect((await movesOf(r)).map((m) => [m.qty, m.value, m.vat])).toEqual([['6.000', 60000, 12000]]);
   });
 
   it('no price and no PO -> price_required, nothing posted', async () => {
     const c = await fresh();
-    const r = await draft(c.as('warehouse'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 3 }]);
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 3 }]);
     await expect(postReceipt(c.as('admin'), r)).rejects.toThrow('price_required');
     expect(await header(r)).toMatchObject({ status: 'draft', number: null });
     expect(await level(c.cat.wood, c.cat.warehouse)).toBe('0');
@@ -297,7 +297,7 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
 
   it('no supplier / no line -> invalid_event / empty_document', async () => {
     const c = await fresh();
-    const r = await draft(c.as('warehouse'), crypto.randomUUID(), null, []);
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), null, []);
     await expect(postReceipt(c.as('admin'), r)).rejects.toThrow('invalid_event');
     await updateDraft(c.as('admin'), r, { supplier_id: c.p.supplier }, null);
     await expect(postReceipt(c.as('admin'), r)).rejects.toThrow('empty_document');
@@ -314,7 +314,7 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
       return rows[0]!.id;
     });
     const priced = { item_id: varnish, unit_id: c.cat.piece, qty: 5, line_total_centimes: 25000, vat_centimes: 4167 };
-    const r = await draft(c.as('warehouse'), crypto.randomUUID(), c.p.supplier, [{ item_id: varnish, unit_id: c.cat.piece, qty: 5 }]);
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: varnish, unit_id: c.cat.piece, qty: 5 }]);
     await updateDraft(c.as('admin'), r, {}, [priced]);
     await expect(postReceipt(c.as('admin'), r)).rejects.toThrow('batch_required');
     await updateDraft(c.as('admin'), r, {}, [{ ...priced, batch_number: 'L1', expiry_date: '2027-01-31' }]);
@@ -334,7 +334,7 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
 
   it('SCREW 2 boxes -> qty_base 200', async () => {
     const c = await fresh();
-    const r = await draft(c.as('warehouse'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.screw, unit_id: c.cat.box, qty: 2 }]);
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.screw, unit_id: c.cat.box, qty: 2 }]);
     await updateDraft(c.as('admin'), r, {}, [{ item_id: c.cat.screw, unit_id: c.cat.box, qty: 2, line_total_centimes: 2400, vat_centimes: 400 }]);
     await postReceipt(c.as('admin'), r);
     expect((await movesOf(r)).map((m) => [m.qty, m.value])).toEqual([['200.000', 2400]]);
@@ -342,7 +342,7 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
 
   it('date tomorrow -> invalid_date; a date in last year -> numbered in that year', async () => {
     const c = await fresh();
-    const r = await draft(c.as('warehouse'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 1 }]);
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 1 }]);
     const tomorrow = await val<string>(c.as('admin'), `SELECT (app.today() + 1)::text AS v`);
     await expect(updateDraft(c.as('admin'), r, { receipt_date: tomorrow }, null)).rejects.toThrow('invalid_date');
     const lastYear = `${(await thisYear()) - 1}-12-30`;
@@ -355,7 +355,7 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
 
   it("B's admin cannot see, edit or cancel A's receipt", async () => {
     const c = await fresh();
-    const r = await draft(c.as('warehouse'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 1 }]);
+    const r = await draft(c.as('magasin'), crypto.randomUUID(), c.p.supplier, [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 1 }]);
     const bAdmin = { userId: B.userIds.admin, companyId: B.companyId };
     expect((await t.asUser(bAdmin, (q) => q('SELECT id FROM receipts WHERE id = $1', [r]))).length).toBe(0);
     await expect(updateDraft(bAdmin, r, {}, null)).rejects.toThrow('not_found');

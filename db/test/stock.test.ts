@@ -337,7 +337,7 @@ describe('stock ledger and CMUP', () => {
   it('low_stock_items: WOOD min 30, total 25 -> listed; receipt 5 -> 30 -> not listed', async () => {
     await t.asUser(office(), (q) => q('UPDATE items SET min_qty_base = 30 WHERE id = $1', [cA.wood]));
     // 21 warehouse + 4 vehicle = 25.
-    const listed = await t.asUser(ctx(A, 'warehouse'), (q) =>
+    const listed = await t.asUser(ctx(A, 'magasin'), (q) =>
       q<{ item_id: string; qty_base: string; min_qty_base: string }>(
         'SELECT item_id::text, qty_base::text, min_qty_base::text FROM app.low_stock_items()',
       ),
@@ -386,7 +386,7 @@ describe('stock ledger and CMUP', () => {
     expect(await level(bolt, cA.warehouse, early)).toBe('5.000');
 
     const suggest = async (qty: number): Promise<{ batch_id: string; qty_base: string }[]> =>
-      t.asUser(ctx(A, 'warehouse'), (q) =>
+      t.asUser(ctx(A, 'magasin'), (q) =>
         q<{ batch_id: string; qty_base: string }>('SELECT batch_id::text, qty_base::text FROM app.suggest_batches($1, $2, $3)', [
           bolt,
           cA.warehouse,

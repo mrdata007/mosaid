@@ -243,7 +243,8 @@ describe('sensitive columns', () => {
   });
 });
 
-describe('purchase prices without stock value (admin template)', () => {
+// 0036: the purchase-prices-without-stock-value template is achats (admin now holds every code).
+describe('purchase prices without stock value (achats template)', () => {
   const values = async (role: Role): Promise<number[]> =>
     (
       await t.asUser(ctx(role), (q) =>
@@ -251,15 +252,17 @@ describe('purchase prices without stock value (admin template)', () => {
       )
     ).map((r) => Number(r.v));
 
-  it("A's admin sees receipt and opening values only; owner sees all; office none", async () => {
-    expect(await values('admin')).toEqual([100000, 120000]);
+  it("A's achats sees receipt and opening values only; owner and admin see all; office none", async () => {
+    expect(await values('achats')).toEqual([100000, 120000]);
+    expect(await values('admin')).toEqual([-44000, 100000, 120000]);
     expect(await values('owner')).toEqual([-44000, 100000, 120000]);
     expect(await values('office')).toEqual([]);
   });
 
-  it("item_last_purchase_price(WOOD): admin -> the price; office -> forbidden_role", async () => {
+  it("item_last_purchase_price(WOOD): achats and admin -> the price; office -> forbidden_role", async () => {
     const lpp = (role: Role) =>
       t.asUser(ctx(role), (q) => q<{ p: string }>('SELECT app.item_last_purchase_price($1)::text AS p', [cA.wood]));
+    expect(Number((await lpp('achats'))[0]!.p)).toBe(12000);
     expect(Number((await lpp('admin'))[0]!.p)).toBe(12000);
     await expect(lpp('office')).rejects.toThrow('forbidden_role');
   });

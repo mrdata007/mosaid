@@ -1,7 +1,7 @@
 // Plan 2b Task 1: permission catalogue, per-company roles, app.has_permission (additive — the old
 // role checks still run on memberships.role until Task 2).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DRAFT_ONLY_TEMPLATES, PERMISSIONS, PERMISSION_CODES, TEMPLATE_ROLES } from '../src/permissions.js';
+import { DRAFT_ONLY_TEMPLATES, PERMISSIONS, PERMISSION_CODES, TEMPLATE_NAMES, TEMPLATE_ROLES } from '../src/permissions.js';
 import { ROLES, seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
@@ -71,18 +71,19 @@ describe('permission catalogue', () => {
 });
 
 describe('template roles', () => {
-  it('A has 8 roles, exactly one is_owner; worker and warehouse are draft_only', async () => {
+  // seedCompany = a company upgraded from before 0036: 12 templates + the legacy office role.
+  it('A has 13 roles (12 templates + legacy office), exactly one is_owner; worker and magasin are draft_only', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ template_key: string; name: string; is_owner: boolean; draft_only: boolean; active: boolean }>(
         'SELECT template_key, name, is_owner, draft_only, active FROM company_roles WHERE company_id = $1',
         [A.companyId],
       ),
     );
-    expect(rows.length).toBe(8);
+    expect(rows.length).toBe(13);
     expect(sorted(rows.map((r) => r.template_key))).toEqual(sorted(ROLES));
     expect(rows.filter((r) => r.is_owner).map((r) => r.template_key)).toEqual(['owner']);
     expect(sorted(rows.filter((r) => r.draft_only).map((r) => r.template_key))).toEqual(sorted(DRAFT_ONLY_TEMPLATES));
-    expect(rows.every((r) => r.active && r.name === r.template_key)).toBe(true);
+    for (const r of rows) expect([r.template_key, r.active, r.name]).toEqual([r.template_key, true, TEMPLATE_NAMES[r.template_key as Role]]);
   });
 
   it('role_permissions equal TEMPLATE_ROLES for every non-owner role; the owner role has 0 rows', async () => {
@@ -103,7 +104,7 @@ describe('template roles', () => {
     const rows = await t.asAdmin((q) =>
       q<{ user_id: string; role_id: string }>('SELECT user_id::text, role_id::text FROM memberships WHERE company_id = $1', [A.companyId]),
     );
-    expect(rows.length).toBe(8);
+    expect(rows.length).toBe(13);
     for (const role of ROLES) expect(rows.find((r) => r.user_id === A.userIds[role])?.role_id).toBe(A.roleIds[role]);
   });
 
@@ -117,7 +118,7 @@ describe('template roles', () => {
       ),
     );
     const expectedPerms = ROLES.filter((r) => r !== 'owner').reduce((s, r) => s + TEMPLATE_ROLES[r].length, 0);
-    expect(n[0]).toEqual({ roles: 8, perms: expectedPerms });
+    expect(n[0]).toEqual({ roles: 13, perms: expectedPerms });
   });
 });
 
@@ -133,12 +134,17 @@ describe('has_permission / require_permission / is_owner / my_permissions', () =
     expect(mine[0]).toEqual({ p: sorted(PERMISSION_CODES), o: true });
   });
 
-  it('office / admin / worker get exactly their template', async () => {
+  // 0036: admin holds every code but is not the owner; purchase prices without stock value or
+  // profit is now the achats template.
+  it('office / admin / achats / worker get exactly their template', async () => {
     expect(await has(ctx(A, 'office'), 'wages.view')).toBe(true);
     expect(await has(ctx(A, 'office'), 'costs.view')).toBe(false);
-    expect(await has(ctx(A, 'admin'), 'purchase_prices.view')).toBe(true);
-    expect(await has(ctx(A, 'admin'), 'costs.view')).toBe(false);
-    expect(await has(ctx(A, 'admin'), 'stock_value.view')).toBe(false);
+    for (const code of ['costs.view', 'stock_value.view', 'audit.view', 'costs.edit']) expect([code, await has(ctx(A, 'admin'), code)]).toEqual([code, true]);
+    const a = await t.asUser(ctx(A, 'admin'), (q) => q<{ o: boolean }>('SELECT app.is_owner() AS o'));
+    expect(a[0]!.o).toBe(false);
+    expect(await has(ctx(A, 'achats'), 'purchase_prices.view')).toBe(true);
+    expect(await has(ctx(A, 'achats'), 'costs.view')).toBe(false);
+    expect(await has(ctx(A, 'achats'), 'stock_value.view')).toBe(false);
     expect(await has(ctx(A, 'worker'), 'production.draft')).toBe(true);
     expect(await has(ctx(A, 'worker'), 'stock.post')).toBe(false);
     await expect(requirePermission(ctx(A, 'worker'), 'stock.post')).rejects.toThrow('forbidden_role');
@@ -210,7 +216,7 @@ describe('isolation and write protection', () => {
       (await t.asUser(c, (q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
     expect(await count(ctx(A, 'office'), 'company_roles')).toBe(0);
     expect(await count(ctx(A, 'admin'), 'role_permissions')).toBe(0);
-    expect(await count(ctx(A, 'owner'), 'company_roles')).toBe(8);
+    expect(await count(ctx(A, 'owner'), 'company_roles')).toBe(13);
     expect(await count(ctx(A, 'owner'), 'role_permissions')).toBeGreaterThan(0);
     const fromB = await t.asUser(ctx(B, 'owner'), (q) =>
       q<{ n: number }>(
@@ -219,7 +225,7 @@ describe('isolation and write protection', () => {
       ),
     );
     expect(fromB[0]!.n).toBe(0);
-    expect(await count(ctx(B, 'owner'), 'company_roles')).toBe(8);
+    expect(await count(ctx(B, 'owner'), 'company_roles')).toBe(13);
   });
 
   it("A's owner cannot write roles directly nor call create_template_roles", async () => {

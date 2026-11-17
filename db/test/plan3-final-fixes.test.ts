@@ -598,10 +598,14 @@ describe('fix 7: printed number frozen at posting', () => {
     expect(await display(o)).toBeNull();
   });
 
-  it('owner sets a new format; later invoices use it; the earlier number stays as printed', async () => {
-    await t.asUser(c.as('owner'), (q) => q(`SELECT app.set_invoice_number_format('{kind_prefix}/{year}/{number:00000}')`));
+  // 0036: the format is locked once invoicing is live (format_locked); setting it before going live
+  // and the next invoice using it are covered in test/departments-and-pricing.test.ts.
+  it('live company: a new format -> format_locked; later invoices keep the format; the earlier number stays as printed', async () => {
+    await expect(t.asUser(c.as('owner'), (q) => q(`SELECT app.set_invoice_number_format('{kind_prefix}/{year}/{number:00000}')`))).rejects.toThrow(
+      'format_locked',
+    );
     const id = await invoice(c, 1, '2025-03-12', '2025-04-11', false);
-    expect(await display(id)).toBe('FA/2025/00002');
+    expect(await display(id)).toBe('FA-2025-0002');
     expect(await display(INV1)).toBe('FA-2025-0001');
   });
 

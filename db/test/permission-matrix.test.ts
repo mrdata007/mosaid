@@ -350,7 +350,7 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     W = await seedCompany(t, 'Atelier W');
     wProd = await seedProduction(t, W.companyId);
     const owner = ctx(W, 'owner');
-    const rh = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('RH')::text AS id`)))[0]!.id;
+    const rh = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('RH sans paie')::text AS id`)))[0]!.id;
     const got = await t.asUser(owner, (q) => q<{ p: string[] }>(`SELECT app.set_role_permissions($1, '{employees.edit}') AS p`, [rh]));
     expect(got[0]!.p).toEqual(['employees.edit', 'employees.view']);
     await t.asUser(owner, (q) => q('SELECT app.set_member_role($1, $2)', [W.userIds.rep, rh]));

@@ -368,8 +368,9 @@ describe('VAT columns are not readable directly', () => {
     await expect(t.asUser(ctx(T, 'owner'), (q) => q('SELECT vat_centimes FROM stock_movements'))).rejects.toThrow(/permission denied/);
   });
 
-  it('admin (purchase_prices.view) reads receipt VAT through stock_movement_values; office sees no rows', async () => {
-    const admin = await t.asUser(ctx(T, 'admin'), (q) =>
+  // 0036: achats is the purchase-prices-only template (admin now holds stock_value.view).
+  it('achats (purchase_prices.view) reads receipt VAT through stock_movement_values; office sees no rows', async () => {
+    const admin = await t.asUser(ctx(T, 'achats'), (q) =>
       q<{ item: string; vat: string }>(
         `SELECT v.item_id::text AS item, v.vat_centimes::text AS vat FROM stock_movement_values v
           WHERE v.item_id = $1 ORDER BY v.vat_centimes DESC`,

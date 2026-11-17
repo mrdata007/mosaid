@@ -103,7 +103,7 @@ async function lineDiff(invoice: string): Promise<Diff> {
 
 /** A posted receipt of 10 WOOD at 10000 each (VAT 0). Returns the receipt line id. */
 async function postedReceipt(c: Co): Promise<string> {
-  const receipt = await val<string>(c.as('warehouse'), `SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb)::text AS v`, [
+  const receipt = await val<string>(c.as('magasin'), `SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb)::text AS v`, [
     crypto.randomUUID(),
     c.p.supplier,
     JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 10 }]),
@@ -122,7 +122,7 @@ async function postedReceipt(c: Co): Promise<string> {
 /** An invoice of `qty` WOOD at `unit` each, matched to the receipt line. */
 const matchedInvoice = (c: Co, ref: string, rline: string, qty: number, unit: number): Promise<string> =>
   propose(
-    c.as('warehouse'),
+    c.as('magasin'),
     { supplier_id: c.p.supplier, supplier_ref: ref, invoice_date: DATE, total_centimes: qty * unit, vat_centimes: 0 },
     [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty, line_total_centimes: qty * unit, vat_centimes: 0, receipt_line_id: rline }],
   );
@@ -175,7 +175,7 @@ describe('1. partial invoices: unit price difference x invoiced qty', () => {
       receipt_line_id: rline,
     });
     const split = await propose(
-      c.as('warehouse'),
+      c.as('magasin'),
       { supplier_id: c.p.supplier, supplier_ref: 'B-2', invoice_date: DATE, total_centimes: 110000, vat_centimes: 0 },
       [line(6), line(5)],
     );
@@ -229,7 +229,7 @@ describe('3. item line without a quantity', () => {
     const c = await fresh();
     const header = { supplier_id: c.p.supplier, supplier_ref: 'Q-1', invoice_date: DATE, total_centimes: 120000, vat_centimes: 20000 };
     const noQty = { item_id: c.cat.wood, unit_id: c.cat.piece, line_total_centimes: 120000, vat_centimes: 20000 };
-    const s = await propose(c.as('warehouse'), header, [noQty]);
+    const s = await propose(c.as('magasin'), header, [noQty]);
     expect(await inv(s)).toEqual({ status: 'needs_check', check_reason: 'no_quantity' });
     await expect(confirm(c.as('admin'), s)).rejects.toThrow('invalid_quantity');
     expect(await moves(c.co.companyId)).toEqual([]);
@@ -240,7 +240,7 @@ describe('3. item line without a quantity', () => {
   it('a quantity removed as invalid keeps its own reason (invalid_qty)', async () => {
     const c = await fresh();
     const s = await propose(
-      c.as('warehouse'),
+      c.as('magasin'),
       { supplier_id: c.p.supplier, supplier_ref: 'Q-2', invoice_date: DATE, total_centimes: 100, vat_centimes: 0 },
       [{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: -1, line_total_centimes: 100, vat_centimes: 0 }],
     );
@@ -257,7 +257,7 @@ describe('4. a price change is invisible without purchase prices', () => {
       (await t.asUser(c.as(role), (q) => q<{ t: string }>('SELECT movement_type::text AS t FROM stock_movements ORDER BY seq'))).map((r) => r.t);
     expect(await types('owner')).toEqual(['receipt', 'revaluation']);
     expect(await types('admin')).toEqual(['receipt', 'revaluation']);
-    for (const role of ['office', 'warehouse', 'checker'] as const) {
+    for (const role of ['office', 'magasin', 'checker'] as const) {
       expect([role, await types(role)]).toEqual([role, ['receipt']]);
     }
     const direct = async (role: Role): Promise<number> =>
@@ -283,12 +283,12 @@ describe('5. smaller checks', () => {
 
   it('a supplier invoice of total 0 -> needs_check zero_total (a credit note too)', async () => {
     const c = await fresh();
-    const s = await propose(c.as('warehouse'), { supplier_id: c.p.supplier, supplier_ref: 'Z-1', invoice_date: DATE, total_centimes: 0, vat_centimes: 0 }, [
+    const s = await propose(c.as('magasin'), { supplier_id: c.p.supplier, supplier_ref: 'Z-1', invoice_date: DATE, total_centimes: 0, vat_centimes: 0 }, [
       { description: 'Echantillon', line_total_centimes: 0, vat_centimes: 0 },
     ]);
     expect(await inv(s)).toEqual({ status: 'needs_check', check_reason: 'zero_total' });
     const cn = await propose(
-      c.as('warehouse'),
+      c.as('magasin'),
       { supplier_id: c.p.supplier, supplier_ref: 'Z-2', invoice_date: DATE, total_centimes: 0, vat_centimes: 0 },
       [{ description: 'Remise', line_total_centimes: 0, vat_centimes: 0 }],
       'credit_note',
@@ -298,11 +298,11 @@ describe('5. smaller checks', () => {
 
   it('one AI proposal feeds one document: a second supplier invoice with it -> document_linked', async () => {
     const c = await fresh();
-    const ai = await val<string>(c.as('warehouse'), `SELECT app.log_ai_proposal('supplier_invoice', NULL, 'm', 1, 1, 0, '{}'::jsonb)::text AS v`);
+    const ai = await val<string>(c.as('magasin'), `SELECT app.log_ai_proposal('supplier_invoice', NULL, 'm', 1, 1, 0, '{}'::jsonb)::text AS v`);
     const header = { supplier_id: c.p.supplier, supplier_ref: 'A-1', invoice_date: DATE, total_centimes: 100, vat_centimes: 0 };
     const lines = [{ description: 'x', line_total_centimes: 100, vat_centimes: 0 }];
-    await propose(c.as('warehouse'), header, lines, 'invoice', ai);
-    await expect(propose(c.as('warehouse'), { ...header, supplier_ref: 'A-2' }, lines, 'invoice', ai)).rejects.toThrow('document_linked');
+    await propose(c.as('magasin'), header, lines, 'invoice', ai);
+    await expect(propose(c.as('magasin'), { ...header, supplier_ref: 'A-2' }, lines, 'invoice', ai)).rejects.toThrow('document_linked');
     const count = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM supplier_invoices WHERE ai_proposal_id = $1', [ai]));
     expect(count[0]!.n).toBe(1);
   });

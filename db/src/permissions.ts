@@ -72,7 +72,8 @@ export const PERMISSIONS: readonly Permission[] = [
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
 
-const OFFICE = [
+/** Office's codes before the department templates (0036); kept for the legacy `office` role. */
+const OFFICE_BASE = [
   'catalog.edit',
   'numbering.view',
   'stock.view_movements',
@@ -92,22 +93,44 @@ const OFFICE = [
  * What each template role holds when a company is created (app.create_template_roles).
  * `owner` lists every code because is_owner means "everything"; in the database the owner role
  * has NO role_permissions rows (so it can never be incomplete).
- * Admin = office + purchase prices; stock value and profit are NOT ticked by default [Ali 2026-11-17].
+ *
+ * Department templates (0036) [Ali 2026-11-17]: achats, ventes, finance, rh, magasin, production.
+ * Admin = every code of the catalogue; what stays the owner's alone is hard-wired to is_owner,
+ * not a permission (roles and members, invoicing_live, the invoice number format).
+ * Every list is closed under `requires` (test/permissions.test.ts checks it).
+ *
+ * `office` is LEGACY: companies created before 0036 keep it unchanged; new companies do not get
+ * it (it is not in NEW_COMPANY_TEMPLATES). `magasin` is the old `warehouse` template, renamed.
  */
 export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   owner: PERMISSION_CODES,
-  admin: [
-    ...OFFICE,
-    'purchase_prices.view',
-    'partners.view',
-    'partners.edit',
+  admin: PERMISSION_CODES,
+  achats: [
     'purchases.draft',
     'purchases.view',
     'purchases.manage',
     'purchases.post',
+    'purchase_prices.view',
+    'partners.view',
+    'stock.post',
+    'stock.view_movements',
+    'supplier_payments.view',
+    'supplier_payments.record',
+  ],
+  // Customers = partners.edit (the same code covers suppliers). No costs.view.
+  ventes: [
     'sales.view',
     'sales.manage',
     'sales.post',
+    'sale_prices.view',
+    'partners.view',
+    'partners.edit',
+    'stock.post',
+    'stock.view_movements',
+    'payments.view',
+    'payments.record',
+  ],
+  finance: [
     'cash.view',
     'cash.manage',
     'payments.view',
@@ -118,10 +141,27 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'expenses.view',
     'expenses.confirm',
     'vat.view',
+    'costs.view',
+    // requires of the codes above
+    'sales.view',
+    'purchases.view',
+    'sale_prices.view',
+    'purchase_prices.view',
+    'partners.view',
+    'wages.view',
+    'employees.view',
   ],
-  // Office = sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
+  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit'],
+  // The old warehouse template, unchanged (draft_only, shop-safe codes only).
+  magasin: ['production.draft', 'stock.view_movements', 'purchases.draft'],
+  production: ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view'],
+  worker: ['production.draft'],
+  rep: ['production.draft'],
+  driver: ['production.draft', 'expenses.draft'],
+  // LEGACY (before 0036): sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
   office: [
-    ...OFFICE,
+    ...OFFICE_BASE,
     'partners.view',
     'partners.edit',
     'purchases.draft',
@@ -133,12 +173,43 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'payments.record',
     'expenses.draft',
   ],
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view'],
-  worker: ['production.draft'],
-  warehouse: ['production.draft', 'stock.view_movements', 'purchases.draft'],
-  rep: ['production.draft'],
-  driver: ['production.draft', 'expenses.draft'],
+};
+
+/** Templates app.create_template_roles gives a NEW company (0036): every role except legacy office. */
+export const NEW_COMPANY_TEMPLATES: readonly Role[] = [
+  'owner',
+  'admin',
+  'achats',
+  'ventes',
+  'finance',
+  'rh',
+  'magasin',
+  'production',
+  'checker',
+  'worker',
+  'rep',
+  'driver',
+];
+
+/** Templates kept only in companies created before 0036. */
+export const LEGACY_TEMPLATES: readonly Role[] = ['office'];
+
+/** Role name a new company gets for each template (French for the departments). */
+export const TEMPLATE_NAMES: Record<Role, string> = {
+  owner: 'owner',
+  admin: 'admin',
+  achats: 'Achats',
+  ventes: 'Ventes',
+  finance: 'Finance',
+  rh: 'RH',
+  magasin: 'Magasin',
+  production: 'Production',
+  checker: 'checker',
+  worker: 'worker',
+  rep: 'rep',
+  driver: 'driver',
+  office: 'office',
 };
 
 /** Template roles created with draft_only = true (may be used by a shared shop phone). */
-export const DRAFT_ONLY_TEMPLATES: readonly Role[] = ['worker', 'warehouse'];
+export const DRAFT_ONLY_TEMPLATES: readonly Role[] = ['worker', 'magasin'];
