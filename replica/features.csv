@@ -70,3 +70,8 @@ WhatsApp messaging,whatsapp,should,yes,no,later
 Import data from Odoo,migration,should,no,no,bring Ali's quotes suppliers products unpaid invoices across
 Picture-first no-reading screens,ux,must,no,no,our differentiator; Odoo is text-heavy
 Darija spoken summaries,ux,must,no,no,our differentiator
+Set up in a day without consultants (import + sector templates + AI from photos),onboarding,must,no,partial,fixes.md #2 - Odoo import being built
+CEO configures everything by taps - no developer or custom code,setup,must,no,partial,fixes.md #3 - roles done; product/steps setup in Plan 4
+One clear all-inclusive price - no credits or paid implementation upsell,pricing,must,no,no,fixes.md #4 - decide in replica-launch
+Updates never break - single hosted version tested on PG16 before release,operations,must,no,partial,fixes.md #5 - test discipline exists
+Local support in Darija/French on WhatsApp or phone,operations,should,no,no,fixes.md #6

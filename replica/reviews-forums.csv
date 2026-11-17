@@ -1,0 +1,156 @@
+"source","url","date","rating","text"
+"hacker-news","https://news.ycombinator.com/item?id=47921061","2026-04-27","","Ofc the cloud offering has much more, but you have to consider that no other major ERP software comes with the engine 100% opensource, in the kind of market. So yes, you may feel Odoo community a bit incomplete and probably don't want to pay the cloud version. But the alternatives are SAP, Microsoft, Oracle, some very fragmented open ecosystem, or some 90's GUI custom ERPs, right?
+I can tell you we use Werkzeug and not Flask, have reverse proxy nginx, use postgresql, and I don't see a lot of tech debt in that.
+Not much AI, all the reviews are manual and kinda strict."
+"hacker-news","https://news.ycombinator.com/item?id=47916231","2026-04-27","","I am absolutely not a fan of ""new style technology"" as you might have understood.
+
+I used to run Odoo on-premise for a small company about 3-4 years ago. The upgrade path (with the OpenUpgrade fork) was awful, many features (that WYSIWYG editor, Odoo Studio?) were locked to the cloud version, and there was little to no documentation.  
+IIRC we even had to drop it because the delay between on-prem updates & cloud updates was too high.
+
+And there were mentions of Flask in the logs, so no it wasn't just Werkzeug (which is synonymous with Flask since its inception, anyways).
+
+I do not have fond memories of editing invoice templates blindly."
+"hacker-news","https://news.ycombinator.com/item?id=46957181","2026-02-10","","I'm an Odoo developer and here are my advices because the main issue with Odoo implementations are excessive customizations with no boundaries
+
+1. Stay with Odoo Community but define the scope
+
+CRM standard functionnality, no custom development : use standard configurations only to reduce technical dependency
+
+If something is really needed as customization, check the OCA repositories
+
+https://github.com/OCA/crm
+
+OCA is Odoo Community Association
+
+2. For office integration
+
+Regarding emails, you can use Odoo's native mail connector, that is enough
+
+For Docs use Google Workspace or Microsoft 365 and link in the CRM records, it's better
+
+For Spreadsheets, you can use again OCA repo https://github.com/OCA/spreadsheet
+
+3. For implementation with partner or consultant
+
+Start with a fixed price package with clear deliverables and time (installation, configuration, data migration, training)
+
+Then a fixed monthly maintenance contract
+
+Train 2 volunteer as admin so that they can handle all admin related tasks
+
+4. For hosting,
+
+you can use a VPS with some docker stuff and automatic backup
+
+https://github.com/OCA/server-tools/tree/18.0/auto_backup"
+"hacker-news","https://news.ycombinator.com/item?id=46939205","2026-02-08","","I've implemented Odoo Community for a few small orgs and it's solid for nonprofits if you have the technical resources to maintain it. The main gotchas are: it requires significant PostgreSQL knowledge for customizations, the upgrade path between major versions can be painful (especially with custom modules), and while the community edition is free, you'll likely need paid modules for advanced CRM features like email marketing automation.
+
+Since you mentioned migration - the data import process is where most projects get stuck. Odoo's import tools are decent but you'll probably need custom Python scripts for complex data transformations from your current CRM.
+
+One thing I learned while building automation tools is that many small nonprofits actually need something simpler than a full CRM - often they just need better task management and follow-up tracking from their existing email communications. I've been beta testing ungrind.ai which handles that specific piece (auto-creates tasks from emails/meetings), though it's designed more for individual consultants than organizations.
+
+What's your current CRM and roughly how many contacts/complexity are you migrating? That would help determine if Odoo Community's data model limitations might be an issue."
+"hacker-news","https://news.ycombinator.com/item?id=46947795","2026-02-09","","I haven’t used Odoo myself, but a few friends have at small NGOs, and from our discussions your concern seems real. It works fine if you stay close to out of the box. Once you need real customization, you start depending on the partner for every small change, and costs slowly creep up.
+
+I agree with @magnumpowers. Without someone technical in-house, it can turn into a ""managed software"" pretty fast :)
+
+If most users are volunteers and non technical, I’d be a bit cautious and compare simpler tools first."
+"hacker-news","https://news.ycombinator.com/item?id=46539206","2026-01-08","","I can echo this experience as well.
+
+Running Odoo in a fully isolated environment within a factory, in some less popular locations - is a very frequent request. And the Community edition does check the boxes.
+
+Pair Community edition with some in-house/custom-built Replenishment solution, and you have a very decent solution for a Distributor or Retailer.
+
+Enterprise modules are a good value too, as long as business processes  and geography do match the regions it is developed for."
+"hacker-news","https://news.ycombinator.com/item?id=46486722","2026-01-04","","if you go with Odoo, my best advice is to use Odoo Community and hire a good freelance developer or integrator.
+
+In my experience, the Enterprise version is poor value: support is often absent or slow, and most of the “Enterprise-only” features are not magical—they can be developed or replaced with custom modules at a lower total cost if you know what you’re doing.
+
+Odoo’s real strength is the unified data model and extensible core. If you control your stack and invest in competent development instead of licenses, Community can be a solid ERP foundation. If you expect a polished SaaS with strong vendor support, Enterprise will likely disappoint relative to its price."
+"hacker-news","https://news.ycombinator.com/item?id=46486350","2026-01-04","","Small partner here who absolutely love Odoo for what it is and you can make it to be.
+
+But - I can't wrap my head around why an on-prem customer cannot be allowed to run the upgrade scripts on-prem.
+
+I have almost lost customers to it, and it's a super big headache delaying the upgrade process for both political and technical reasons.
+
+Having tried to discuss the options and reasons with both Odoo support and employees at OXP has been an almost Kafkaesque experience.
+
+Please explain to me like I am 5 years old."
+"hacker-news","https://news.ycombinator.com/item?id=46486125","2026-01-04","","My experience as well. In 2018 we used odoo at a startup to avoid using systems like Monday and Jira. By 2019 we were back on those systems. My experience was so sour, that I heard an odoo ad on npr the other day and I didn’t even go back to see what has changed."
+"hacker-news","https://news.ycombinator.com/item?id=46486079","2026-01-04","","Last time I worked with Odoo (v15/v16, enterprise, self hosted) we had to send a dump of the production database over to you to be migrated to the new version and then it was sent back. The upgrade path for third-party and custom addons was not defined. 
+And since it is Odoo, everything is in that database: from employee's time tracking to customer support chats, from stock info to accounting data, from e-mail addresses to password hashes. I found this inacceptable but at that point we had no choice.
+
+What's the state here?"
+"hacker-news","https://news.ycombinator.com/item?id=46485746","2026-01-04","","We have been using Odoo for some specific processes in the company in the past.
+There are some bright ideas based on strong fundamentals.
+
+Regarding the strong fundamentals:
+- A clever, extremely flexible, roles/permissions system. It is based on giving CRUD permissions to user roles, allowing to define access rules based on the fields (for instance a READ access with a record rule [('user_id', '=', user.id)] would allow to read only own records). In most of the software permissions are expressed in the code, in Odoo they are abstracted and enforced at ORM level.
+- The custom ORM system is very strong and allows to create objects and fields at runtime. You can create a model and its fields and start using it right away without restarting the server.
+
+Some of the smaller bright ideas:
+- Records navigation is rather smart: the pagination system allows to manually define the records range to be seen avoiding the usual ""records per page"" dropdown; standard filters can be defined using the same domain syntax from access rules above (the filter for ""My records"" would be [('user_id', '=', user.id)]).
+- Many views use kanban, I find them extremely practical to get a good overview, in particular for CRM opportunities and candidates screening processes."
+"hacker-news","https://news.ycombinator.com/item?id=46485416","2026-01-04","","I don't have anything against Odoo but it's more accurately desribed as open core.
+
+ERPNext on the other hand is fairly mature and fully open source: https://frappe.io/erpnext"
+"hacker-news","https://news.ycombinator.com/item?id=48830261","2026-07-08","","It can be super frustrating to handle migrating custom Odoo addons to new versions and the quality of code is ofter very poor, along with the experience of working with the agency or freelancer doing the job. This is the easiest way to migrate a custom Odoo module to a new version."
+"hacker-news","https://news.ycombinator.com/item?id=40516025","2024-05-29","","We use Odoo and love it. It would take moving mountains to get us off of it (short of predatory sales/pricing/licensing shenanigans anyway). It is fantastic and truly one of my favorite pieces of software. But man, does Odoo have a convoluted ecosystem. There’s no one place to learn about the product and if you self-host then the documentation might as well not exist for the small number of aggravatingly undocumented adjustments you might need to implement to get it working. They have weird and officially undocumented design decisions that can end up wasting a lot of your time if you don’t have the benefit of having read sometimes years-old public Github issues.
+
+It’s not just self-hosting either. Their documentation covers the basics of key modules, and their video training material is great for functional insight. But it’s clear they don’t have anyone who is able or willing to effectively foster a coherent product-wide strategy around documentation, training, and similar enablement must-haves. Ironically, I think the fact that they run so much of their infrastructure on Odoo itself is part of the problem in terms of implementing a better strategy. If you buy an EMR, you won’t use it for HR just because it’s geared toward managing data relating to humans."
+"hacker-news","https://news.ycombinator.com/item?id=38931021","2024-01-09","","Technically Odoo is an ERP system (not CRM, which is only one part of the ERP).
+
+We are in the process of implementing Odoo for our ~50 person company.
+
+We're in the wholesale natural stone slab space and the incumbent was industry specific but not super modern or flexible with terrible support.
+
+Odoo has an opinionated way of doing things, so unless you're open to changing processes slightly or open to spending a large amount customizing, you'll have to take what you can get.
+
+I personally dabble in Python, so it's an awesome upgrade for me. However the larger team is still a grumbly."
+"hacker-news","https://news.ycombinator.com/item?id=36797007","2023-07-20","","Alright so I'm going to say it: Make a local install please I'm begging you.
+As a 1-man consultant, I really don't want to:
+1. Download docker or some other LAMP stack
+2. Compile and run it
+3. Launch a local database everytime I open it from my laptop
+4. Voila! I'm into my locally server DB with a nice fronted.
+
+No thank you. If you want adoption it has to be adoptable, and most open source  crms (SuiteCRM, Odoo, ERPNext, Espo, Crust, Corteza, Civi, etc)
+I've tried them all. 
+I'm now back to running an Excel workbook split into categories taken from a notion template.
+
+Please just make this local :( It's gorgeous!"
+"hacker-news","https://news.ycombinator.com/item?id=36091418","2023-05-27","","In my specific case, Odoo modules are pretty unusual, the default scaffolding is barely existant, the documentation is not great. I haven't found any useable alternative starter templates either.
+
+Beside that, it's also hard to use other Odoo modules s references because there's some weird thing where Odoo decided to recreate an old version of React that uses XML rather than JSX. They call it OWL. But they've only partially migrated so modules are mixed between that and I think at least two older styles. Oh, and some time in the past they decided to invent their own version of JS modules too. It's a mess.
+
+Oh yeah, and I'm using Odoo 16 while nearly everything else I can find is for Odoo 15, 14, or 13, and there have been a lot of technical changes between those versions.
+
+I've been programming professionally for about 15 years and this is one of the most tangled pieces of spaghetti I've ever had to unravel. There's just too many threads to easily keep them in my head at once, and very little in the way of tutorials.
+
+In this situation, for all it's faults, GPT-4 does a great job as an assistant. It genuinely is better than the alternatives I have available - even though it's also limited in knowledge of Odoo 16 which was released after the training date."
+"hacker-news","https://news.ycombinator.com/item?id=35947841","2023-05-15","","As a developer who works with a lesser known ERP (Odoo, which famously has a terrible level of _good_ technical documentation online), PyCharm/co-pilot continues to blow my mind with how well it interprets my workflow when building out code.
+
+It also does a relatively good job of writing unit tests."
+"hacker-news","https://news.ycombinator.com/item?id=12990058","2016-11-18","","I implemented Odoo ERP's MRP capability for a supply chain stretching from Norway to Shenzen. It worked really good and we god transparency in our manufacturing process. We spent a lot of energy in making our production staff update the ERP as each phase of production was finalized, but in the end it was highly worth it. End result? 0 spreadsheets, almost maximum transparency. Improved Quality Process in production, more collaboration et cetera.
+
+We also got a lot of value out of the other modules that almost magically comes out of the box :).
+
+Completely unrelated to the ERP of course, the company is now out of business, but the website still remains http://bergesolutions.com"
+"hacker-news","https://news.ycombinator.com/item?id=36022561","2023-05-21","","I use beancount for my personal finances and Odoo as well as ERPnext for my company.
+
+ERPnext is my favourite while Odoo currently supports the taxation in my country (Germany) a bit better..."
+"hacker-news","https://news.ycombinator.com/item?id=36121574","2023-05-30","","Yep, trying out a self hosted erpnext. It’s quite smooth and reliable especially when you compare it with Odoo. The cost for their cloud options is also way more economic to Odoo. Want to try out their integration with  woo commerce."
+"hacker-news","https://news.ycombinator.com/item?id=38905061","2024-01-07","","Back when I ran a VPS, I used weberp which turned into odoo. I’ve used vTiger as well. I have also used a custom erp tool that tied into my infrastructure accounting. This was 10+ years ago.
+
+These tools are great, they allowed me to see instant balance standing and allowed me to do forecasting on my reports. VTiger was really great because my costs were directly tied to project management which allowed me to predict costs way more accurately than my competitors.
+
+As great as that was, it could not ingest bills automagically nor was the format consumable by my accountant.  Every month I would spend 8-16 hours updating bills manually. Every year end I would spend 20-30 hours to export my data into excel to send to my cpa. These hours shrunk by half before I sold the business but I never went back to a DIY/OSS approach for accounting again, instead I relied heavily on the OG Quickbooks desktop app.
+
+I don’t know what I would use today, likely salesforce or something similar"
+"hacker-news","https://news.ycombinator.com/item?id=50421255","2026-11-09","","Odoo CE (community edition) is open source and has built in stripe integration (along with a few other payment providers) that will invoice on time spent against projects/tasks.
+
+If you’re in a region that has l10n for accounting (via the OCA), you’d be able to handle all your tax compliance also. Only caveat to Odoo CE is you’d need to self host, which in itself is not that difficult.
+
+odoo.com
+github.com/odoo/odoo
+github.com/oca"
