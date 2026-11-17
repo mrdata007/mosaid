@@ -209,7 +209,15 @@ describe('sensitive columns', () => {
     );
     expect(rows.filter((r) => !r.guarded)).toEqual([]);
     // run_step_totals (0021): frozen labour per run, SELECT policy costs.view.
-    expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual(['item_costs', 'project_budget_lines', 'project_budgets', 'run_step_totals']);
+    // Plan 3: purchase_order_lines, receipt_lines (0025) — SELECT policy purchases.view.
+    expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
+      'item_costs',
+      'project_budget_lines',
+      'project_budgets',
+      'purchase_order_lines',
+      'receipt_lines',
+      'run_step_totals',
+    ]);
   });
 });
 

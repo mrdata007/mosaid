@@ -20,6 +20,8 @@ interface Fixture {
   run: string;
   usage: string;
   project: string;
+  supplier: string;
+  receipt: string;
 }
 
 interface Probe {
@@ -125,6 +127,20 @@ export const MATRIX: readonly Probe[] = [
     run: (q) => q(`SELECT app.create_customer('Probe', 'test/probe.jpg')`),
   },
   { code: 'text.check', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.waiting_checks()') },
+  {
+    code: 'purchases.draft',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, '[]'::jsonb)`, [crypto.randomUUID(), f.supplier]),
+  },
+  { code: 'purchases.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM purchase_orders') },
+  {
+    code: 'purchases.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.create_purchase_order($1, '[]'::jsonb)`, [f.supplier]),
+  },
+  { code: 'purchases.post', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.post_receipt($1)', [f.receipt]) },
 ];
 
 let t: TestDb;
@@ -143,7 +159,7 @@ beforeAll(async () => {
   const cat = await seedCatalog(t, A.companyId);
   const prod = await seedProduction(t, A.companyId);
   await seedProduction(t, B.companyId);
-  await seedPartners(t, A);
+  const partners = await seedPartners(t, A);
   const owner = ctx(A, 'owner');
   const worker = ctx(A, 'worker');
   await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]));
@@ -161,7 +177,28 @@ beforeAll(async () => {
     )
   )[0]!.id;
   await t.asUser(worker, (q) => q(`SELECT app.log_ai_proposal('usage', NULL, 'seed-model', 1, 1, 0, '{}'::jsonb)`));
-  fx = { cat, prod, run, usage, project };
+  // A sent PO (WOOD 10) and a draft receipt of 1 WOOD against it: post_receipt takes the PO price.
+  const po = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>('SELECT app.create_purchase_order($1, $2::jsonb)::text AS id', [
+        partners.supplier,
+        JSON.stringify([{ item_id: cat.wood, unit_id: cat.piece, qty: 10, line_total_centimes: 120000, vat_centimes: 20000 }]),
+      ]),
+    )
+  )[0]!.id;
+  await t.asUser(owner, (q) => q('SELECT app.send_purchase_order($1)', [po]));
+  const poLine = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM purchase_order_lines WHERE purchase_order_id = $1', [po])))[0]!.id;
+  const receipt = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb, $4)::text AS id`, [
+        crypto.randomUUID(),
+        partners.supplier,
+        JSON.stringify([{ item_id: cat.wood, unit_id: cat.piece, qty: 1, po_line_id: poLine }]),
+        po,
+      ]),
+    )
+  )[0]!.id;
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt };
 });
 
 afterAll(async () => {

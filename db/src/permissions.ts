@@ -46,6 +46,11 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'partners.view', requires: [], shopSafe: false },
   { code: 'partners.edit', requires: ['partners.view'], shopSafe: false },
   { code: 'text.check', requires: ['partners.view'], shopSafe: false },
+  // Plan 3 (0025): buying. The draft code is shop-safe (photo + quantities, never a price).
+  { code: 'purchases.draft', requires: [], shopSafe: true },
+  { code: 'purchases.view', requires: ['purchase_prices.view', 'partners.view'], shopSafe: false },
+  { code: 'purchases.manage', requires: ['purchases.view'], shopSafe: false },
+  { code: 'purchases.post', requires: ['purchases.manage', 'stock.post'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -74,11 +79,20 @@ const OFFICE = [
  */
 export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   owner: PERMISSION_CODES,
-  admin: [...OFFICE, 'purchase_prices.view', 'partners.view', 'partners.edit'],
-  office: [...OFFICE, 'partners.view', 'partners.edit'],
+  admin: [
+    ...OFFICE,
+    'purchase_prices.view',
+    'partners.view',
+    'partners.edit',
+    'purchases.draft',
+    'purchases.view',
+    'purchases.manage',
+    'purchases.post',
+  ],
+  office: [...OFFICE, 'partners.view', 'partners.edit', 'purchases.draft'],
   checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check'],
   worker: ['production.draft'],
-  warehouse: ['production.draft', 'stock.view_movements'],
+  warehouse: ['production.draft', 'stock.view_movements', 'purchases.draft'],
   rep: ['production.draft'],
   driver: ['production.draft'],
 };
