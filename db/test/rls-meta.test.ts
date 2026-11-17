@@ -49,7 +49,19 @@ async function publicTables(): Promise<TableInfo[]> {
 describe('RLS meta', () => {
   it('the tenancy tables exist (sanity: the meta-test is looking at something)', async () => {
     const names = (await publicTables()).map((r) => r.name);
-    expect(names).toEqual(expect.arrayContaining(['companies', 'users', 'memberships', 'enrolled_devices']));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'companies',
+        'users',
+        'memberships',
+        'enrolled_devices',
+        'units',
+        'items',
+        'item_unit_conversions',
+        'locations',
+        'batches',
+      ]),
+    );
   });
 
   it('every non-allowlisted table has company_id (or is companies), RLS on, a policy, owner app_owner', async () => {
