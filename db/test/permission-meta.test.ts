@@ -215,11 +215,19 @@ describe('sensitive columns', () => {
     // run_step_totals (0021): frozen labour per run, SELECT policy costs.view.
     // Plan 3: purchase_order_lines, receipt_lines (0025), supplier_invoice_lines, supplier_invoices
     // (0026) — SELECT policy purchases.view. quotes, quote_lines, sales_orders, sales_order_lines
-    // (0028), invoices, invoice_lines (0029) — SELECT policy sales.view.
+    // (0028), invoices, invoice_lines (0029) — SELECT policy sales.view. cash_movements,
+    // bank_balance_entries (0032) — SELECT policy cash.view. payments, payment_allocations (0033) —
+    // payments.view ('in' rows) / supplier_payments.view ('out' rows). expenses (0034) —
+    // expenses.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
+      'bank_balance_entries',
+      'cash_movements',
+      'expenses',
       'invoice_lines',
       'invoices',
       'item_costs',
+      'payment_allocations',
+      'payments',
       'project_budget_lines',
       'project_budgets',
       'purchase_order_lines',

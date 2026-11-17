@@ -24,6 +24,8 @@ interface Fixture {
   receipt: string;
   customer: string;
   deliveryNote: string;
+  register: string;
+  expense: string;
 }
 
 interface Probe {
@@ -156,6 +158,41 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q, f) => q('SELECT app.post_delivery_note($1)', [f.deliveryNote]),
   },
+  { code: 'cash.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM cash_registers') },
+  {
+    code: 'cash.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.post_cash_movement($1, 'from_bank', 100, '2026-01-02')`, [f.register]),
+  },
+  { code: 'payments.view', deny: 'zero_rows', kind: 'rows', run: (q) => q(`SELECT id FROM payments WHERE direction = 'in'`) },
+  {
+    code: 'payments.record',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.record_customer_payment($1, 'transfer', 100, '2026-01-02')`, [f.customer]),
+  },
+  {
+    code: 'supplier_payments.view',
+    deny: 'zero_rows',
+    kind: 'rows',
+    run: (q) => q(`SELECT id FROM payments WHERE direction = 'out'`),
+  },
+  {
+    code: 'supplier_payments.record',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.record_supplier_payment($1, 'transfer', 100, '2026-01-02')`, [f.supplier]),
+  },
+  {
+    code: 'expenses.draft',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.propose_expense($1, 'test/ticket.jpg', NULL, '{}'::jsonb)`, [crypto.randomUUID()]),
+  },
+  { code: 'expenses.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM expenses') },
+  { code: 'expenses.confirm', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT app.reject_expense($1)', [f.expense]) },
+  { code: 'vat.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.vat_summary(2026, 1)') },
 ];
 
 let t: TestDb;
@@ -225,7 +262,20 @@ beforeAll(async () => {
       ]),
     )
   )[0]!.id;
-  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote };
+  // One customer and one supplier payment (payments.view / supplier_payments.view read them, 0033).
+  await t.asUser(owner, (q) => q(`SELECT app.record_customer_payment($1, 'transfer', 100, '2026-01-02')`, [partners.customer]));
+  await t.asUser(owner, (q) => q(`SELECT app.record_supplier_payment($1, 'transfer', 100, '2026-01-02')`, [partners.supplier]));
+  // A cash register (cash.view reads it, 0032).
+  const register = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_cash_register('Caisse')::text AS id`)))[0]!.id;
+  // A proposed expense (expenses.view reads it, expenses.confirm rejects it, 0034).
+  const expense = (
+    await t.asUser(owner, (q) =>
+      q<{ id: string }>(`SELECT app.propose_expense($1, 'test/ticket.jpg', NULL, '{"total_centimes": 1000}'::jsonb)::text AS id`, [
+        crypto.randomUUID(),
+      ]),
+    )
+  )[0]!.id;
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register, expense };
 });
 
 afterAll(async () => {

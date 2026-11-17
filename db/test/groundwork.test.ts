@@ -57,8 +57,8 @@ describe('template roles from template_role_permissions (0019)', () => {
       ).map((r) => r.c);
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
-    expect(office.length).toBe(13 + 6);
-    expect((await codes('admin')).length).toBe(14 + 9);
+    expect(office.length).toBe(13 + 10);
+    expect((await codes('admin')).length).toBe(14 + 19);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);
