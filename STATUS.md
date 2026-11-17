@@ -13,3 +13,5 @@
 - Photo pass mark: ≥ 90% items found, ≥ 80% quantities exact — confirm.
 - Voice test: pick a TTS engine; record a human set; session with 5 owners.
 - Hosting decision + lawyer (CNDP) — lawyer approved.
+- 2026-11-17: **Plan 3 (commercial) built** on `feature/plan-3` — migrations 0018–0035: stock corrections, run close, FEFO, project lifecycle, partners + Checker, purchasing, supplier invoices, quotes/orders/delivery notes, invoices + credit notes (gap-free, no backdating, immutable, `FA-YYYY-NNNN`), cash, payments + LCN/cheques, aging, expenses, VAT summaries, invoicing_live safety switch. Reviewed by Sonnet (4 blocks) + Fable; all fixes in. PGlite 528 passed / 12 skipped; **Postgres 16: 540/540**. Not merged to main yet.
+- 2026-11-17: Project moved to `C:\dev\moussaid` (out of OneDrive). Photo test done ($0.53): Sonnet best (88% items / 76% exact), see DECISIONS.
