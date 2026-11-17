@@ -6,7 +6,10 @@ import './styles/tokens.css';
 import './styles/odoo-metrics.css';
 import './styles/brand-map.css';
 import './styles/base.css';
+import { createQueryClient } from './api/query';
+import { cookieTransport } from './api/transport';
 import { App } from './App';
+import { SessionGate } from './auth/SessionGate';
 import { applyDirection } from './i18n/direction';
 import { i18n } from './i18n';
 
@@ -17,7 +20,9 @@ if (!root) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
     <I18nextProvider i18n={i18n}>
-      <App />
+      <SessionGate transport={cookieTransport()} queryClient={createQueryClient()}>
+        <App />
+      </SessionGate>
     </I18nextProvider>
   </StrictMode>,
 );

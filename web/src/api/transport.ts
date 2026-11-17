@@ -11,6 +11,7 @@ export interface Answer {
 export interface Transport {
   /** Throws only when no answer came back (offline, DNS): the client turns that into `network`. */
   post(path: string, body: unknown): Promise<Answer>;
+  get(path: string): Promise<Answer>;
 }
 
 /** API base: empty = same origin (web). VITE_API_BASE is set only for the phone build. */
@@ -31,15 +32,20 @@ async function readBody(res: Response): Promise<unknown> {
 export function cookieTransport(opts: { base?: string; fetch?: typeof fetch } = {}): Transport {
   const base = opts.base ?? apiBase();
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+  const headers = { Accept: 'application/json', 'X-Mosaid-Web': '1' };
   return {
     async post(path, body) {
       const res = await doFetch(`${base}${path}`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Mosaid-Web': '1' },
+        headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      return { status: res.status, body: await readBody(res) };
+    },
+    async get(path) {
+      const res = await doFetch(`${base}${path}`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers });
       return { status: res.status, body: await readBody(res) };
     },
   };
@@ -48,18 +54,25 @@ export function cookieTransport(opts: { base?: string; fetch?: typeof fetch } = 
 /** Phones (later): the token is read from secure storage for each call and never kept here. */
 export function bearerTransport(opts: { base: string; getToken: () => Promise<string | null>; fetch?: typeof fetch }): Transport {
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+  const headersFor = async (): Promise<Record<string, string>> => {
+    const token = await opts.getToken();
+    const h: Record<string, string> = { Accept: 'application/json' };
+    if (token) h.Authorization = `Bearer ${token}`;
+    return h;
+  };
   return {
     async post(path, body) {
-      const token = await opts.getToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
       const res = await doFetch(`${opts.base}${path}`, {
         method: 'POST',
         credentials: 'omit',
         cache: 'no-store',
-        headers,
+        headers: { ...(await headersFor()), 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      return { status: res.status, body: await readBody(res) };
+    },
+    async get(path) {
+      const res = await doFetch(`${opts.base}${path}`, { method: 'GET', credentials: 'omit', cache: 'no-store', headers: await headersFor() });
       return { status: res.status, body: await readBody(res) };
     },
   };
@@ -93,28 +106,47 @@ export function failure(op: OpDef, status: number, code: string, requestId?: str
   return { op, answer: () => ({ status, body }) };
 }
 
+/** Answers for the non-op routes (login pages): key "GET /v1/web/session", "POST /v1/web/login", … */
+export type RouteFixtures = Record<string, Answer | Answer[] | ((body: unknown) => Answer)>;
+
 export interface FixtureTransport extends Transport {
-  /** Every call received, in order (op name + input as sent). */
+  /** Every call received, in order: op name (or "METHOD path") + body as sent. */
   readonly calls: { name: string; input: unknown }[];
 }
 
 /**
- * Answers `/v1/op/<name>` from fixtures. Several entries for the same op answer in turn (the last one
- * repeats), e.g. [failure(op, 401, 'pin_required'), fixture(op, ...)] for the step-up retry.
+ * Answers `/v1/op/<name>` from fixtures and other paths from `routes`. Several entries for the same op
+ * (or an array for a route) answer in turn, the last one repeats; e.g.
+ * [failure(op, 401, 'pin_required'), fixture(op, ...)] for the step-up retry.
  */
-export function fixtureTransport(entries: readonly FixtureEntry[]): FixtureTransport {
+export function fixtureTransport(entries: readonly FixtureEntry[], routes: RouteFixtures = {}): FixtureTransport {
   const queues = new Map<string, FixtureEntry[]>();
   for (const e of entries) queues.set(e.op.name, [...(queues.get(e.op.name) ?? []), e]);
+  const routeQueues = new Map<string, Answer[] | ((body: unknown) => Answer)>();
+  for (const [k, v] of Object.entries(routes)) routeQueues.set(k, typeof v === 'function' ? v : Array.isArray(v) ? [...v] : [v]);
   const calls: { name: string; input: unknown }[] = [];
+
+  const route = (key: string, body: unknown): Answer => {
+    calls.push({ name: key, input: body });
+    const r = routeQueues.get(key);
+    if (!r) return { status: 404, body: { code: 'not_found' } };
+    if (typeof r === 'function') return r(body);
+    return (r.length > 1 ? r.shift() : r[0]) ?? { status: 404, body: { code: 'not_found' } };
+  };
+
   return {
     calls,
     async post(path, body) {
+      if (!path.startsWith('/v1/op/')) return route(`POST ${path}`, body);
       const name = decodeURIComponent(path.replace(/^\/v1\/op\//, ''));
       calls.push({ name, input: body });
       const queue = queues.get(name);
       const entry = queue && (queue.length > 1 ? queue.shift() : queue[0]);
       if (!entry) return { status: 404, body: { code: 'unknown_op' } };
       return entry.answer(body);
+    },
+    async get(path) {
+      return route(`GET ${path}`, undefined);
     },
   };
 }

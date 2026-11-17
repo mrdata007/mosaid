@@ -3,6 +3,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { mockApi } from './mock-api';
+
+test.beforeEach(async ({ page }) => {
+  await mockApi(page);
+});
 
 test('fonts load from the bundle; zero requests to another origin; no CSP violation', async ({ page, baseURL }) => {
   const requests: string[] = [];

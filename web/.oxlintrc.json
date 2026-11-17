@@ -43,6 +43,15 @@
       "rules": {
         "no-empty-pattern": "off"
       }
+    },
+    {
+      "files": [
+        "**/__tests__/**",
+        "**/*.test.tsx"
+      ],
+      "rules": {
+        "react/jsx-no-literals": "off"
+      }
     }
   ]
 }

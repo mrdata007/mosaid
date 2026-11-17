@@ -1,0 +1,135 @@
+/* Login card and step-up dialog: plain for now, restyled on the catalogue's login page (J03) in W10. */
+.mo-auth {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvh;
+  padding: var(--mo-s-5);
+  background: var(--o-color-page);
+}
+
+.mo-auth__card {
+  inline-size: min(100%, 360px);
+  padding: var(--mo-s-8) var(--mo-s-7);
+  background: var(--o-color-surface);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--mo-r-lg);
+  box-shadow: var(--mo-e-1);
+}
+
+.mo-auth__logo {
+  display: block;
+  inline-size: 160px;
+  block-size: auto;
+  margin: 0 auto var(--mo-s-6);
+}
+
+.mo-auth__title {
+  margin: 0 0 var(--mo-s-4);
+  font-size: var(--mo-text-xl);
+  font-weight: var(--mo-weight-bold);
+  color: var(--o-color-text-strong);
+  text-align: center;
+}
+
+.mo-auth__hello,
+.mo-auth__help {
+  margin: 0 0 var(--mo-s-5);
+  color: var(--o-color-muted);
+  text-align: center;
+}
+
+.mo-auth__field {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin-block-end: var(--mo-s-4);
+}
+
+.mo-auth__field label {
+  font-weight: var(--mo-weight-medium);
+  color: var(--o-color-text-strong);
+}
+
+.mo-auth__pin {
+  block-size: var(--mo-tap-min);
+  padding-inline: var(--mo-s-4);
+  font-size: var(--mo-text-xl);
+  letter-spacing: 0.4em;
+  text-align: center;
+  direction: ltr;
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+}
+
+.mo-auth__pin[aria-invalid="true"] {
+  border-color: var(--mo-danger);
+}
+
+.mo-auth__error {
+  min-block-size: 1.45em;
+  margin: 0 0 var(--mo-s-3);
+  color: var(--mo-danger-ink);
+}
+
+.mo-auth__error:empty {
+  min-block-size: 0;
+}
+
+.mo-auth__submit,
+.mo-auth__secondary {
+  inline-size: 100%;
+  min-block-size: var(--mo-tap-min);
+  padding-inline: var(--o-btn-pad-inline);
+  border: 1px solid transparent;
+  border-radius: var(--o-btn-radius);
+  font-weight: var(--o-btn-font-weight);
+  cursor: pointer;
+}
+
+.mo-auth__submit {
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
+}
+
+.mo-auth__submit:hover:not(:disabled) {
+  background: var(--o-color-primary-hover);
+}
+
+.mo-auth__submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mo-auth__secondary {
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-secondary-text);
+}
+
+.mo-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--mo-s-5);
+  background: rgb(14 14 20 / 45%);
+  z-index: 100;
+}
+
+.mo-dialog {
+  inline-size: min(100%, 400px);
+  padding: var(--mo-s-7);
+  background: var(--o-color-surface);
+  border-radius: var(--mo-r-lg);
+  box-shadow: var(--mo-e-3);
+}
+
+.mo-dialog__title {
+  margin: 0 0 var(--mo-s-3);
+  font-size: var(--mo-text-lg);
+  color: var(--o-color-text-strong);
+}
+
+.mo-dialog__actions {
+  display: grid;
+  gap: var(--mo-s-3);
+}

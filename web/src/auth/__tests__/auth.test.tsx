@@ -1,0 +1,284 @@
+import { devicesRevoke, mePermissions } from '@erp/contract';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { createQueryClient } from '../../api/query';
+import { failure, fixture, fixtureTransport, type Answer, type RouteFixtures, type FixtureEntry } from '../../api/transport';
+import { DEMO_PERMISSIONS } from '../../apps/fixtures';
+import '../../i18n';
+import { SessionGate } from '../SessionGate';
+import { useSession } from '../session';
+
+const CODE = 'A'.repeat(20) + 'b'.repeat(20) + '_-9'; // 43 characters, the link code shape
+const PIN = '482913';
+const ok: Answer = { status: 200, body: { ok: true } };
+const session = (state: string, displayName?: string): Answer => ({ status: 200, body: displayName ? { state, displayName } : { state } });
+const fail = (status: number, code: string): Answer => ({ status, body: { code } });
+
+const DEVICE = '00000000-0000-4000-8000-000000000003';
+
+function SignedInApp() {
+  const s = useSession();
+  const [result, setResult] = useState('');
+  return (
+    <div>
+      <p>{'signed-in-app'}</p>
+      <button type="button" onClick={() => void s.client.callOp(devicesRevoke, { deviceId: DEVICE }).then(() => setResult('revoked'), (e: Error) => setResult(e.message))}>
+        {'revoke'}
+      </button>
+      <button type="button" onClick={() => void s.client.callOp(mePermissions, {}).catch(() => undefined)}>
+        {'load'}
+      </button>
+      <button type="button" onClick={() => void s.logout()}>
+        {'logout'}
+      </button>
+      <output>{result}</output>
+    </div>
+  );
+}
+
+function setup(routes: RouteFixtures, ops: FixtureEntry[] = []) {
+  const transport = fixtureTransport(ops, routes);
+  const user = userEvent.setup();
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <SignedInApp />
+    </SessionGate>,
+  );
+  return { transport, user };
+}
+
+async function typePin(user: ReturnType<typeof userEvent.setup>, label: RegExp, pin: string) {
+  await user.type(screen.getByLabelText(label), pin);
+}
+
+const logSpies: ReturnType<typeof vi.spyOn>[] = [];
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/');
+  localStorage.clear();
+  sessionStorage.clear();
+  for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) logSpies.push(vi.spyOn(console, m));
+});
+
+afterEach(() => {
+  // The PIN never reaches the URL, browser storage or a log line.
+  expect(window.location.href).not.toContain(PIN);
+  expect(JSON.stringify({ ...localStorage })).not.toContain(PIN);
+  expect(JSON.stringify({ ...sessionStorage })).not.toContain(PIN);
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+  for (const spy of logSpies) for (const call of spy.mock.calls) expect(JSON.stringify(call)).not.toContain(PIN);
+  logSpies.splice(0).forEach((s) => s.mockRestore());
+});
+
+describe('session states', () => {
+  it('no_device -> "ask your admin for a link"', async () => {
+    setup({ 'GET /v1/web/session': session('no_device') });
+    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+  });
+
+  it('signed_in -> the app', async () => {
+    setup({ 'GET /v1/web/session': session('signed_in', 'Samir') });
+    expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
+  });
+
+  it('offline when asking the session -> error with retry', async () => {
+    let n = 0;
+    const { user } = setup({
+      'GET /v1/web/session': () => {
+        n += 1;
+        if (n === 1) throw new TypeError('Failed to fetch');
+        return session('signed_out');
+      },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pas de connexion au serveur');
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+  });
+});
+
+describe('enrol (link #c=)', () => {
+  it('reads the code, wipes it from the address bar, posts it once, then asks for a PIN', async () => {
+    window.history.replaceState(null, '', `/enrol#c=${CODE}`);
+    const { transport } = setup({ 'POST /v1/web/enrol': { status: 200, body: { needsPin: true } } });
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+    expect(window.location.pathname).toBe('/');
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/enrol')).toEqual([{ name: 'POST /v1/web/enrol', input: { code: CODE } }]);
+  });
+
+  it('invalid_code -> "link used or expired"', async () => {
+    window.history.replaceState(null, '', `/enrol#c=${CODE}`);
+    setup({ 'POST /v1/web/enrol': fail(401, 'invalid_code') });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce lien a déjà servi ou a expiré');
+  });
+
+  it('a malformed code is not sent', async () => {
+    window.history.replaceState(null, '', '/enrol#c=short');
+    const { transport } = setup({});
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce lien a déjà servi ou a expiré');
+    expect(transport.calls).toEqual([]);
+    expect(window.location.hash).toBe('');
+  });
+
+  it('rate_limited and offline have their message', async () => {
+    window.history.replaceState(null, '', `/enrol#c=${CODE}`);
+    setup({ 'POST /v1/web/enrol': fail(429, 'rate_limited') });
+    expect(await screen.findByRole('alert')).toHaveTextContent("Trop d'essais. Attendez une minute");
+  });
+});
+
+describe('choose PIN', () => {
+  it('twice the same -> PIN saved, signed in', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('needs_pin'), session('signed_in', 'Samir')],
+      'POST /v1/web/pin': ok,
+      'POST /v1/web/login': { status: 200, body: { expiresInSeconds: 43200 } },
+    });
+    await screen.findByRole('heading', { name: 'Choisissez votre code PIN' });
+    await typePin(user, /^Code PIN/, PIN);
+    await typePin(user, /encore une fois/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le code PIN' }));
+    expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
+    expect(transport.calls.map((c) => c.name)).toEqual(['GET /v1/web/session', 'POST /v1/web/pin', 'POST /v1/web/login', 'GET /v1/web/session']);
+  });
+
+  it('two different PINs -> said so, nothing sent', async () => {
+    const { user, transport } = setup({ 'GET /v1/web/session': session('needs_pin') });
+    await screen.findByRole('heading', { name: 'Choisissez votre code PIN' });
+    await typePin(user, /^Code PIN/, PIN);
+    await typePin(user, /encore une fois/, '111222');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le code PIN' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Les deux codes ne sont pas les mêmes');
+    expect(transport.calls.map((c) => c.name)).toEqual(['GET /v1/web/session']);
+  });
+
+  it('weak_pin -> "too easy to guess"', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('needs_pin'), 'POST /v1/web/pin': fail(400, 'weak_pin') });
+    await screen.findByRole('heading', { name: 'Choisissez votre code PIN' });
+    await typePin(user, /^Code PIN/, '123456');
+    await typePin(user, /encore une fois/, '123456');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le code PIN' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('trop facile à deviner');
+  });
+});
+
+describe('login', () => {
+  it('shows the name, the PIN field only accepts 6 digits, then signs in', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('signed_out', 'Samir'), session('signed_in', 'Samir')],
+      'POST /v1/web/login': { status: 200, body: { expiresInSeconds: 43200 } },
+    });
+    expect(await screen.findByText('Bonjour Samir')).toBeInTheDocument();
+    const field = screen.getByLabelText(/^Code PIN/);
+    expect(field).toHaveAttribute('type', 'password');
+    expect(field).not.toHaveAttribute('name');
+    await user.type(field, '48a2-9139999');
+    expect(field).toHaveValue(PIN);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
+    expect(transport.calls.find((c) => c.name === 'POST /v1/web/login')?.input).toEqual({ pin: PIN });
+  });
+
+  it('invalid_login -> "wrong PIN", field emptied', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/login': fail(401, 'invalid_login') });
+    await screen.findByRole('heading', { name: 'Connexion' });
+    await typePin(user, /^Code PIN/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Code PIN incorrect');
+    expect(screen.getByLabelText(/^Code PIN/)).toHaveValue('');
+  });
+
+  it('5 wrong PINs in a row -> locked, "ask your admin"', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/login': fail(401, 'invalid_login') });
+    await screen.findByRole('heading', { name: 'Connexion' });
+    for (let i = 0; i < 5; i++) {
+      await typePin(user, /^Code PIN/, PIN);
+      await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+      if (i < 4) await screen.findByText('Code PIN incorrect.');
+    }
+    expect(await screen.findByRole('heading', { name: "Trop d'essais" })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Demandez à votre administrateur');
+  });
+
+  it('new_pin_required -> choose a new PIN', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/login': fail(401, 'new_pin_required') });
+    await screen.findByRole('heading', { name: 'Connexion' });
+    await typePin(user, /^Code PIN/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+  });
+
+  it('rate_limited -> "wait a minute"', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/login': fail(429, 'rate_limited') });
+    await screen.findByRole('heading', { name: 'Connexion' });
+    await typePin(user, /^Code PIN/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Attendez une minute');
+  });
+
+  it('offline -> "no connection"', async () => {
+    const { user } = setup({
+      'GET /v1/web/session': session('signed_out'),
+      'POST /v1/web/login': () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    await screen.findByRole('heading', { name: 'Connexion' });
+    await typePin(user, /^Code PIN/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pas de connexion au serveur');
+  });
+});
+
+describe('signed in', () => {
+  it('an op answering 401 no_session -> "session expired" -> login', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_in', 'Samir') }, [failure(mePermissions, 401, 'no_session')]);
+    await screen.findByText('signed-in-app');
+    await user.click(screen.getByRole('button', { name: 'load' }));
+    expect(await screen.findByRole('heading', { name: 'Session expirée' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Se reconnecter' }));
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+  });
+
+  it('step-up: pin_required opens the dialog; the PIN confirms; the op is retried once', async () => {
+    const { user, transport } = setup(
+      { 'GET /v1/web/session': session('signed_in', 'Samir'), 'POST /v1/auth/step-up': [fail(401, 'invalid_login'), ok] },
+      [failure(devicesRevoke, 401, 'pin_required'), fixture(devicesRevoke, { ok: true })],
+    );
+    await screen.findByText('signed-in-app');
+    await user.click(screen.getByRole('button', { name: 'revoke' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Code PIN/)).toHaveFocus();
+    await typePin(user, /^Code PIN/, '000111');
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Code PIN incorrect');
+    await typePin(user, /^Code PIN/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText('revoked')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(transport.calls.filter((c) => c.name === 'devices.revoke')).toHaveLength(2);
+  });
+
+  it('step-up cancelled (Esc) -> the op fails with pin_required, not retried', async () => {
+    const { user, transport } = setup({ 'GET /v1/web/session': session('signed_in') }, [failure(devicesRevoke, 401, 'pin_required')]);
+    await screen.findByText('signed-in-app');
+    await user.click(screen.getByRole('button', { name: 'revoke' }));
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    expect(await screen.findByText('pin_required')).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'devices.revoke')).toHaveLength(1);
+  });
+
+  it('logout -> POST /v1/web/logout, back to login', async () => {
+    const { user, transport } = setup({ 'GET /v1/web/session': session('signed_in', 'Samir'), 'POST /v1/web/logout': ok }, [fixture(mePermissions, DEMO_PERMISSIONS)]);
+    await screen.findByText('signed-in-app');
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: 'logout' }));
+    });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument());
+    expect(transport.calls.map((c) => c.name)).toContain('POST /v1/web/logout');
+  });
+});

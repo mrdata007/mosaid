@@ -1,0 +1,138 @@
+// Which screen to show, from GET /v1/web/session (plan W-D3), and the API client of this session.
+// 401 no_session from any op -> "session expired"; 401 pin_required -> the step-up dialog, then one retry.
+// The PIN only ever lives in a component's state while it is typed; nothing here stores anything.
+import type { QueryClient } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createClient, type ApiClient } from '../api/client';
+import { ApiFailure } from '../api/errors';
+import type { Transport } from '../api/transport';
+import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi } from './web-api';
+
+export type SessionView = 'loading' | 'enrol' | 'no_device' | 'choose_pin' | 'login' | 'signed_in' | 'expired' | 'locked' | 'error';
+
+/** Wrong PINs in a row before the database locks the person (0038: locks at 5). */
+export const MAX_TRIES = 5;
+
+export interface SessionValue {
+  view: SessionView;
+  displayName?: string;
+  /** Code read from `#c=` (already wiped from the address bar), only while view = enrol. */
+  enrolCode: string | null;
+  failure: ApiFailure | null;
+  auth: AuthApi;
+  client: ApiClient;
+  refresh(): Promise<void>;
+  go(view: SessionView): void;
+  /** After a PIN was accepted: re-read who is signed in. */
+  signedIn(): Promise<void>;
+  logout(): Promise<void>;
+  stepUpOpen: boolean;
+  finishStepUp(ok: boolean): void;
+}
+
+const SessionContext = createContext<SessionValue | null>(null);
+
+export function useSession(): SessionValue {
+  const v = useContext(SessionContext);
+  if (!v) throw new Error('useSession outside <SessionProvider>');
+  return v;
+}
+
+const VIEW_OF_STATE = { no_device: 'no_device', needs_pin: 'choose_pin', signed_out: 'login', signed_in: 'signed_in' } as const;
+
+export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
+  // The link's code is read once, at the first render, then wiped from the address bar (effect below).
+  const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
+  const [view, setView] = useState<SessionView>(enrolCode !== null ? 'enrol' : 'loading');
+  const [displayName, setDisplayName] = useState<string | undefined>();
+  const [failure, setFailure] = useState<ApiFailure | null>(null);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const pendingStepUp = useRef<Promise<boolean> | null>(null);
+  const resolveStepUp = useRef<((ok: boolean) => void) | null>(null);
+
+  const auth = useMemo(() => authApi(transport), [transport]);
+
+  const requestStepUp = useCallback((): Promise<boolean> => {
+    if (pendingStepUp.current) return pendingStepUp.current;
+    pendingStepUp.current = new Promise<boolean>((resolve) => {
+      resolveStepUp.current = resolve;
+    });
+    setStepUpOpen(true);
+    return pendingStepUp.current;
+  }, []);
+
+  const finishStepUp = useCallback((ok: boolean) => {
+    resolveStepUp.current?.(ok);
+    resolveStepUp.current = null;
+    pendingStepUp.current = null;
+    setStepUpOpen(false);
+  }, []);
+
+  const client = useMemo(
+    () =>
+      // oxlint-disable-next-line react/refs -- the refs are read when an op asks for the PIN (an event), never while rendering
+      createClient(transport, {
+        onSignedOut: () => {
+          queryClient.clear();
+          setView((v) => (v === 'signed_in' ? 'expired' : 'login'));
+        },
+        requestStepUp,
+      }),
+    [transport, queryClient, requestStepUp],
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      const s = await auth.session();
+      setFailure(null);
+      setDisplayName(s.displayName);
+      setView(VIEW_OF_STATE[s.state]);
+    } catch (e) {
+      setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
+      setView('error');
+    }
+  }, [auth]);
+
+  useEffect(() => {
+    if (enrolCode !== null) {
+      // Wipe the code from the address bar and the history entry (plan W-D3).
+      const path = window.location.pathname.replace(/\/enrol\/?$/, '/');
+      window.history.replaceState(null, '', path + window.location.search);
+      return;
+    }
+    // oxlint-disable-next-line react/set-state-in-effect -- refresh() sets state only after the network answer (async)
+    void refresh();
+  }, [enrolCode, refresh]);
+
+  const signedIn = useCallback(async () => {
+    queryClient.clear();
+    await refresh();
+  }, [queryClient, refresh]);
+
+  const logout = useCallback(async () => {
+    await auth.logout();
+    queryClient.clear();
+    finishStepUp(false);
+    setView('login');
+  }, [auth, queryClient, finishStepUp]);
+
+  const value = useMemo<SessionValue>(
+    () => ({
+      view,
+      displayName,
+      enrolCode,
+      failure,
+      auth,
+      client,
+      refresh,
+      go: setView,
+      signedIn,
+      logout,
+      stepUpOpen,
+      finishStepUp,
+    }),
+    [view, displayName, enrolCode, failure, auth, client, refresh, signedIn, logout, stepUpOpen, finishStepUp],
+  );
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}

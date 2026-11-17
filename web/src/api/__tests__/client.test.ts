@@ -25,6 +25,10 @@ function raw(status: number, body: unknown): Transport & { count: number } {
       t.count += 1;
       return { status, body };
     },
+    async get() {
+      t.count += 1;
+      return { status, body };
+    },
   };
   return t;
 }
@@ -137,6 +141,7 @@ describe('callOp', () => {
   it('network error -> network', async () => {
     const offline: Transport = {
       post: () => Promise.reject(new TypeError('Failed to fetch')),
+      get: () => Promise.reject(new TypeError('Failed to fetch')),
     };
     const f = await failureOf(createClient(offline).callOp(mePermissions, {}));
     expect(f).toMatchObject({ status: 0, code: 'network' });

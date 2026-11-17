@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockApi } from './mock-api';
+
+test.beforeEach(async ({ page }) => {
+  await mockApi(page);
+});
 
 test('built app opens in the installed Chrome', async ({ page, browser }, info) => {
   await page.goto('/');
