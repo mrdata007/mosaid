@@ -1,0 +1,187 @@
+// Task 2: companies, users, memberships, enrolled devices — and that company A can never see or
+// change company B's rows. Every check runs as app_user through asUser (the server's runtime role).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCompany, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+let t: TestDb;
+let A: SeededCompany;
+let B: SeededCompany;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atelier A');
+  B = await seedCompany(t, 'Atelier B');
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+function ctx(company: SeededCompany, role: keyof SeededCompany['userIds'], companyId = company.companyId): UserCtx {
+  return { userId: company.userIds[role], companyId };
+}
+
+async function count(c: UserCtx, table: string): Promise<number> {
+  const rows = await t.asUser(c, (q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`));
+  return Number(rows[0]?.n);
+}
+
+describe('tenancy isolation', () => {
+  it("A's owner sees only A: 1 company, 7 memberships, 1 device", async () => {
+    const owner = ctx(A, 'owner');
+    expect(await count(owner, 'companies')).toBe(1);
+    expect(await count(owner, 'memberships')).toBe(7);
+    expect(await count(owner, 'enrolled_devices')).toBe(1);
+    const rows = await t.asUser(owner, (q) => q<{ id: string; c: string | null }>('SELECT id::text, app.current_company_id()::text AS c FROM companies'));
+    expect(rows).toEqual([{ id: A.companyId, c: A.companyId }]);
+  });
+
+  it("A's owner pointing app.company_id at B (no membership) gets NULL company and 0 rows", async () => {
+    const wrong = ctx(A, 'owner', B.companyId);
+    const rows = await t.asUser(wrong, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
+    expect(rows[0]?.c).toBeNull();
+    expect(await count(wrong, 'companies')).toBe(0);
+    expect(await count(wrong, 'memberships')).toBe(0);
+    expect(await count(wrong, 'enrolled_devices')).toBe(0);
+    expect(await count(wrong, 'users')).toBe(0);
+  });
+
+  it("A's owner cannot update B's company or insert a membership into B", async () => {
+    const owner = ctx(A, 'owner');
+    const changed = await t.asUser(owner, (q) =>
+      q<{ id: string }>(`UPDATE companies SET name = 'x' WHERE id = $1 RETURNING id`, [B.companyId]),
+    );
+    expect(changed).toHaveLength(0);
+    const name = await t.asAdmin((q) => q<{ name: string }>('SELECT name FROM companies WHERE id = $1', [B.companyId]));
+    expect(name[0]?.name).toBe('Atelier B');
+
+    await expect(
+      t.asUser(owner, (q) =>
+        q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'worker')`, [B.companyId, A.userIds.worker]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("only A's owner may add a membership in A (office is rejected)", async () => {
+    const newUser = await t.asAdmin((q) =>
+      q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Nouveau') RETURNING id::text`),
+    );
+    const userId = newUser[0]!.id;
+
+    await expect(
+      t.asUser(ctx(A, 'office'), (q) =>
+        q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'worker')`, [A.companyId, userId]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+
+    await t.asUser(ctx(A, 'owner'), (q) =>
+      q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'worker')`, [A.companyId, userId]),
+    );
+    const rows = await t.asAdmin((q) =>
+      q<{ n: number }>('SELECT count(*)::int AS n FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, userId]),
+    );
+    expect(rows[0]?.n).toBe(1);
+  });
+
+  it("an inactive membership gives that user a NULL company", async () => {
+    const user = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Temp') RETURNING id::text`));
+    const userId = user[0]!.id;
+    await t.asAdmin((q) => q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'rep')`, [A.companyId, userId]));
+    const c = { userId, companyId: A.companyId };
+
+    const before = await t.asUser(c, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
+    expect(before[0]?.c).toBe(A.companyId);
+
+    await t.asUser(ctx(A, 'owner'), (q) =>
+      q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, userId]),
+    );
+
+    const after = await t.asUser(c, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
+    expect(after[0]?.c).toBeNull();
+    expect(await count(c, 'memberships')).toBe(0);
+  });
+
+  it('an inactive user gets a NULL company even with an active membership', async () => {
+    const user = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Parti') RETURNING id::text`));
+    const userId = user[0]!.id;
+    await t.asAdmin((q) => q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $2, 'driver')`, [A.companyId, userId]));
+    await t.asAdmin((q) => q('UPDATE users SET active = false WHERE id = $1', [userId]));
+    const rows = await t.asUser({ userId, companyId: A.companyId }, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
+    expect(rows[0]?.c).toBeNull();
+  });
+
+  it('a user in both A and B sees only the company named in app.company_id', async () => {
+    const user = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Double') RETURNING id::text`));
+    const userId = user[0]!.id;
+    await t.asAdmin((q) =>
+      q(`INSERT INTO memberships (company_id, user_id, role) VALUES ($1, $3, 'office'), ($2, $3, 'checker')`, [
+        A.companyId,
+        B.companyId,
+        userId,
+      ]),
+    );
+
+    for (const [company, role] of [
+      [A, 'office'],
+      [B, 'checker'],
+    ] as const) {
+      const c = { userId, companyId: company.companyId };
+      const ids = await t.asUser(c, (q) => q<{ id: string }>('SELECT DISTINCT company_id::text AS id FROM memberships'));
+      expect(ids).toEqual([{ id: company.companyId }]);
+      const comp = await t.asUser(c, (q) => q<{ id: string }>('SELECT id::text FROM companies'));
+      expect(comp).toEqual([{ id: company.companyId }]);
+      const devs = await t.asUser(c, (q) => q<{ id: string }>('SELECT DISTINCT company_id::text AS id FROM enrolled_devices'));
+      expect(devs).toEqual([{ id: company.companyId }]);
+      const r = await t.asUser(c, (q) => q<{ r: string }>('SELECT app.current_role()::text AS r'));
+      expect(r[0]?.r).toBe(role);
+    }
+  });
+
+  it('users: a member sees only users who share the current company', async () => {
+    const visible = await t.asUser(ctx(A, 'worker'), (q) => q<{ id: string }>('SELECT id::text FROM users'));
+    const ids = visible.map((r) => r.id);
+    for (const id of Object.values(A.userIds)) expect(ids).toContain(id);
+    for (const id of Object.values(B.userIds)) expect(ids).not.toContain(id);
+  });
+
+  it('app.require_role: forbidden_role for a worker, not_member with no context, passes for owner', async () => {
+    await expect(t.asUser(ctx(A, 'worker'), (q) => q(`SELECT app.require_role('owner','office')`))).rejects.toThrow(
+      'forbidden_role',
+    );
+    await expect(
+      t.asUser({ userId: '', companyId: '' }, (q) => q(`SELECT app.require_role('owner','office')`)),
+    ).rejects.toThrow('not_member');
+    await expect(
+      t.asUser(ctx(A, 'owner', B.companyId), (q) => q(`SELECT app.require_role('owner')`)),
+    ).rejects.toThrow('not_member');
+    await t.asUser(ctx(A, 'owner'), (q) => q(`SELECT app.require_role('owner','office')`));
+  });
+
+  it("delete is not granted: A's owner cannot delete memberships", async () => {
+    await expect(t.asUser(ctx(A, 'owner'), (q) => q('DELETE FROM memberships'))).rejects.toThrow(/permission denied/);
+  });
+
+  it('enrolled devices: only the owner enrolls; the device user must be a member of the same company', async () => {
+    await expect(
+      t.asUser(ctx(A, 'office'), (q) =>
+        q(`INSERT INTO enrolled_devices (company_id, label) VALUES ($1, 'Tel 2')`, [A.companyId]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+
+    // A user of B cannot be attached to a device of A.
+    await expect(
+      t.asUser(ctx(A, 'owner'), (q) =>
+        q(`INSERT INTO enrolled_devices (company_id, label, user_id) VALUES ($1, 'Tel 3', $2)`, [A.companyId, B.userIds.worker]),
+      ),
+    ).rejects.toThrow(/foreign key/);
+
+    const ok = await t.asUser(ctx(A, 'owner'), (q) =>
+      q<{ enrolled_by: string }>(
+        `INSERT INTO enrolled_devices (company_id, label, user_id) VALUES ($1, 'Tel atelier', $2) RETURNING enrolled_by::text`,
+        [A.companyId, A.userIds.worker],
+      ),
+    );
+    expect(ok[0]?.enrolled_by).toBe(A.userIds.owner);
+  });
+});
