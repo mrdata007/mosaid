@@ -81,6 +81,8 @@ export const quotesGet = defineOp({
     projectId: Id.nullable(),
     /** The sales order made when the quote was accepted (quotes.accept / quotes.confirm), else null. */
     orderId: Id.nullable(),
+    /** That order's printed number (BC-YYYY-NNNN), else null. */
+    orderDisplayNumber: z.string().nullable(),
     cancelledAt: Timestamp.nullable(),
     lines: z.array(QuoteLine),
   }).nullable(),
@@ -153,6 +155,41 @@ export const OrdersQuery = listQuery({
 }).extend(GroupKey);
 export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, output: listPage(OrderRow) });
 
+/**
+ * sales.view. One sales order (the same row and invoice status rule as orders.list) with its lines and
+ * their progress: deliveredQty = on posted delivery notes (item lines; null for a service line),
+ * invoicedQty = on live invoices minus live credit notes, toInvoiceQty = max(basis - invoiced, 0)
+ * (basis = delivered for an item line, ordered for a service line). Quantities in base units for
+ * item lines. Its delivery notes and invoices / credit notes (all of them, cancelled ones too, with
+ * their status) for the smart buttons. Null when it does not exist (or another company's).
+ */
+export const ordersGet = defineOp({
+  name: 'orders.get',
+  input: z.strictObject({ orderId: Id }),
+  output: OrderRow.extend({
+    quoteDisplayNumber: z.string().nullable(),
+    projectId: Id.nullable(),
+    createdAt: Timestamp,
+    lines: z.array(
+      QuoteLine.extend({
+        orderedQty: Decimal,
+        deliveredQty: Decimal.nullable(),
+        invoicedQty: Decimal,
+        toInvoiceQty: Decimal,
+      }),
+    ),
+    deliveries: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted', 'cancelled']) })),
+    invoices: z.array(
+      z.strictObject({
+        id: Id,
+        kind: z.enum(['invoice', 'credit_note']),
+        displayNumber: z.string().nullable(),
+        status: z.enum(['draft', 'posted', 'cancelled']),
+      }),
+    ),
+  }).nullable(),
+});
+
 /** sales.manage. A draft invoice typed by hand or from an order (no number until posted). */
 export const invoicesCreate = defineOp({
   name: 'invoices.create',
@@ -209,6 +246,7 @@ export const SALES_OPS = [
   quotesAccept,
   quotesRefuse,
   ordersList,
+  ordersGet,
   invoicesCreate,
   invoicesRequestCheck,
   invoicesPost,

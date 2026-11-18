@@ -19,11 +19,12 @@ const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
   return c ? { ...c, pinVerifiedAt: new Date() } : null;
 };
-const tok = (role: Role) => {
-  const k = `${L.co.companyId}.${role}`;
-  contexts.set(k, { userId: L.co.userIds[role], companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: false });
+const tokOf = (c: InvoicingCo, role: Role) => {
+  const k = `${c.co.companyId}.${role}`;
+  contexts.set(k, { userId: c.co.userIds[role], companyId: c.co.companyId, deviceId: c.co.deviceId, isShop: false });
   return k;
 };
+const tok = (role: Role) => tokOf(L, role);
 async function op<T = Record<string, unknown>>(name: string, payload: object = {}): Promise<T> {
   const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(tok('owner')), payload });
   expect([name, res.statusCode]).toEqual([name, 200]);
@@ -98,5 +99,41 @@ describe('displayNumber', () => {
     }
     const o = await op<Page>('orders.list', { search: { field: 'number', text: `BC-${year}-0001` } });
     expect(o.rows.map((x) => x.id)).toEqual([order]);
+  });
+});
+
+describe('orders.get', () => {
+  it('quotes.get gives the order and its BC number; orders.get gives the quote number, lines, progress, deliveries and invoices', async () => {
+    const q = await op<{ orderId: string; orderDisplayNumber: string | null }>('quotes.get', { quoteId: sent });
+    expect(q).toMatchObject({ orderId: order, orderDisplayNumber: `BC-${year}-0001` });
+    expect((await op<{ orderDisplayNumber: string | null }>('quotes.get', { quoteId: draft })).orderDisplayNumber).toBeNull();
+    const svc = await op<Record<string, unknown>>('orders.get', { orderId: order });
+    expect(svc).toMatchObject({ displayNumber: `BC-${year}-0001`, quoteId: sent, quoteDisplayNumber: `DV-${year}-0011`, invoiceStatus: 'to_invoice', deliveries: [], invoices: [] });
+    expect((svc.lines as unknown[])[0]).toMatchObject({ orderedQty: '1.000', deliveredQty: null, invoicedQty: '0.000', toInvoiceQty: '1.000' });
+
+    // An order of 5 wood: 3 delivered (posted), 2 of them invoiced.
+    const wood = JSON.stringify([{ item_id: L.cat.wood, qty: 5, unit_price_centimes: 1000, vat_rate_bp: 2000 }]);
+    const o2 = (await t.asUser(L.as('owner'), (x) => x<{ id: string }>('SELECT app.create_sales_order($1, $2::jsonb)::text AS id', [L.p.customer, wood])))[0]!.id;
+    const line = (await t.asAdmin((x) => x<{ id: string }>('SELECT id::text AS id FROM sales_order_lines WHERE sales_order_id = $1', [o2])))[0]!.id;
+    const dn = (await op<{ id: string }>('deliveries.create', {
+      customerId: L.p.customer, salesOrderId: o2, lines: [{ itemId: L.cat.wood, qty: 3, salesOrderLineId: line }], locationId: L.cat.warehouse,
+    })).id;
+    await op('deliveries.post', { deliveryNoteId: dn });
+    let g = await op<Record<string, unknown>>('orders.get', { orderId: o2 });
+    expect(g).toMatchObject({ displayNumber: `BC-${year}-0002`, quoteId: null, quoteDisplayNumber: null, invoiceStatus: 'to_invoice', toInvoiceQty: '3.000' });
+    expect((g.lines as unknown[])[0]).toMatchObject({ orderedQty: '5.000', deliveredQty: '3.000', invoicedQty: '0.000', toInvoiceQty: '3.000' });
+    expect(g.deliveries).toEqual([{ id: dn, displayNumber: expect.stringMatching(/^BL-\d{4}-\d{4}$/), status: 'posted' }]);
+    const inv = (await op<{ id: string }>('invoices.create_from_deliveries', { deliveryNoteIds: [dn] })).id;
+    g = await op<Record<string, unknown>>('orders.get', { orderId: o2 });
+    expect((g.lines as unknown[])[0]).toMatchObject({ deliveredQty: '3.000', invoicedQty: '3.000', toInvoiceQty: '0.000' });
+    expect(g).toMatchObject({ invoiceStatus: 'nothing_to_invoice', invoices: [{ id: inv, kind: 'invoice', displayNumber: null, status: 'draft' }] });
+  });
+
+  it('another company or an unknown id -> null; a role without sales.view -> 403', async () => {
+    const other = await seedInvoicing(t, 'Atelier E');
+    const res = await app.inject({ method: 'POST', url: '/v1/op/orders.get', headers: bearer(tokOf(other, 'owner')), payload: { orderId: order } });
+    expect(res.json()).toEqual({ data: null });
+    const w = await app.inject({ method: 'POST', url: '/v1/op/orders.get', headers: bearer(tok('worker')), payload: { orderId: order } });
+    expect([w.statusCode, (w.json() as { code: string }).code]).toEqual([403, 'forbidden_role']);
   });
 });

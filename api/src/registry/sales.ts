@@ -8,6 +8,7 @@ import {
   invoicesCreate,
   invoicesPost,
   invoicesRequestCheck,
+  ordersGet,
   ordersList,
   quotesAccept,
   quotesCancel,
@@ -112,6 +113,8 @@ export const SALES_ENTRIES = [
                            'htCentimes', q.ht_centimes, 'vatCentimes', q.vat_centimes, 'ttcCentimes', q.ttc_centimes,
                            'createdAt', q.created_at, 'pricesIncludeVat', q.prices_include_vat, 'projectId', q.project_id,
                            'orderId', (SELECT o.id FROM public.sales_orders o WHERE o.company_id = q.company_id AND o.quote_id = q.id),
+                           'orderDisplayNumber', (SELECT app._doc_display_number('sales_order', o.year, o.number)
+                                                    FROM public.sales_orders o WHERE o.company_id = q.company_id AND o.quote_id = q.id),
                            'cancelledAt', q.cancelled_at,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
@@ -278,6 +281,87 @@ export const SALES_ENTRIES = [
     ],
     guard: { permission: 'sales.view' },
     map: pageOf,
+  }),
+
+  // One order: the same per-line rule as orders.list (basis = delivered on posted notes for an item
+  // line, ordered for a service line; invoiced = live invoices minus live credit notes; left =
+  // max(basis - invoiced, 0)) and the same invoice status. Its delivery notes / invoices: linked by
+  // the header or by a line.
+  registerOp(ordersGet, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          o AS (
+            SELECT o.*, c.name AS customer_name FROM public.sales_orders o
+              JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
+             WHERE o.company_id = app.current_company_id() AND o.id = $1
+          ),
+          lines AS (
+            SELECT l.*, coalesce(l.qty_base, l.qty) AS ordered,
+                   CASE WHEN l.item_id IS NOT NULL THEN
+                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
+                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
+                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted') END AS delivered,
+                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
+                      FROM public.invoice_lines il
+                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
+                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
+                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+              FROM public.sales_order_lines l JOIN o ON o.id = l.sales_order_id
+             WHERE l.company_id = app.current_company_id()
+          ),
+          p AS (
+            SELECT bool_or(greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0) > 0) AS any_left,
+                   bool_and(x.invoiced >= x.ordered) AS all_done,
+                   coalesce(sum(greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0)), 0) AS qty_left,
+                   coalesce(sum(round(x.ht_centimes * greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0) / x.ordered)), 0)::bigint AS ht_left
+              FROM lines x
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', o.id, 'number', o.number, 'year', o.year,
+                           'displayNumber', app._doc_display_number('sales_order', o.year, o.number),
+                           'status', o.status, 'orderDate', o.order_date, 'customerId', o.customer_id, 'customerName', o.customer_name,
+                           'quoteId', o.quote_id,
+                           'quoteDisplayNumber', (SELECT app._doc_display_number('quote', q.year, q.number) FROM public.quotes q
+                                                   WHERE q.company_id = o.company_id AND q.id = o.quote_id),
+                           'projectId', o.project_id, 'createdAt', o.created_at,
+                           'htCentimes', o.ht_centimes, 'vatCentimes', o.vat_centimes, 'ttcCentimes', o.ttc_centimes,
+                           'invoiceStatus', CASE WHEN o.status = 'cancelled' THEN 'nothing_to_invoice'
+                                                 WHEN coalesce(p.any_left, false) THEN 'to_invoice'
+                                                 WHEN coalesce(p.all_done, false) THEN 'fully_invoiced'
+                                                 ELSE 'nothing_to_invoice' END,
+                           'toInvoiceQty', p.qty_left::numeric(14,3)::text, 'toInvoiceHtCentimes', p.ht_left,
+                           'lines', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
+                                      'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
+                                      'orderedQty', l.ordered::numeric(14,3)::text,
+                                      'deliveredQty', l.delivered::numeric(14,3)::text,
+                                      'invoicedQty', l.invoiced::numeric(14,3)::text,
+                                      'toInvoiceQty', greatest(coalesce(l.delivered, l.ordered) - l.invoiced, 0)::numeric(14,3)::text)
+                                    ORDER BY l.position)
+                               FROM lines l), '[]'::json),
+                           'deliveries', coalesce((
+                             SELECT json_agg(json_build_object('id', d.id, 'displayNumber', app._doc_display_number('delivery_note', d.year, d.number),
+                                                               'status', d.status) ORDER BY d.created_at, d.id)
+                               FROM public.delivery_notes d
+                              WHERE d.company_id = o.company_id
+                                AND (d.sales_order_id = o.id OR EXISTS (
+                                       SELECT 1 FROM public.delivery_note_lines dl JOIN lines l ON l.id = dl.sales_order_line_id
+                                        WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id))), '[]'::json),
+                           'invoices', coalesce((
+                             SELECT json_agg(json_build_object('id', i.id, 'kind', i.kind, 'displayNumber', i.display_number, 'status', i.status)
+                                             ORDER BY i.created_at, i.id)
+                               FROM public.invoices i
+                              WHERE i.company_id = o.company_id AND i.kind IN ('invoice', 'credit_note')
+                                AND (i.sales_order_id = o.id OR EXISTS (
+                                       SELECT 1 FROM public.invoice_lines il JOIN lines l ON l.id = il.sales_order_line_id
+                                        WHERE il.company_id = i.company_id AND il.invoice_id = i.id))), '[]'::json))
+                    FROM o CROSS JOIN p) AS order_row
+            FROM g`,
+    params: (i) => [i.orderId],
+    guard: { permission: 'sales.view' },
+    map: (rows) => col(rows, 'order_row') as never,
   }),
 
   registerOp(invoicesCreate, {

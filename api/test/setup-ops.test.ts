@@ -265,6 +265,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'quotes.confirm': async () => ({ quoteId: await draftQuote() }),
   'quotes.cancel': async () => ({ quoteId: await draftQuote() }),
   'orders.list': async () => ({}),
+  'orders.get': async () => ({ orderId: await order() }),
   'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.post': async () => ({ invoiceId: await draftInvoice() }),

@@ -37,7 +37,7 @@ export async function seedInvoicing(t: TestDb, name: string, opts: { live?: bool
   await t.asAdmin(async (q) => {
     await q(
       `UPDATE company_legal_details
-          SET legal_form = 'SARL', capital_text = '100 000 MAD', tax_id = 'IF-TEST', trade_register = 'RC-TEST',
+          SET legal_form = 'SARL', capital_text = '100 000 DH', tax_id = 'IF-TEST', trade_register = 'RC-TEST',
               professional_tax = 'TP-TEST', cnss_number = 'CNSS-TEST', address = '1 rue Test'
         WHERE company_id = $1`,
       [co.companyId],
