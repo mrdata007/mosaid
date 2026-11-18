@@ -1,0 +1,173 @@
+/* Vérification (Mosaid only, M-CH-00): the Odoo look of the list and the form sheet (o-list, o-sheet, o-field,
+   o-statusbar, o-form-banner) plus a few local pieces: filters in the control panel, the asked-vs-now hints, the
+   worker's photos. Sizes are local properties (no reference to measure: our own baselines, gate 3). */
+.o-verif {
+  --o-verif-gap: 8px;
+  --o-verif-photo: 180px;
+
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-verif__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-verif-gap);
+  align-items: center;
+}
+
+.o-verif__filters .o-field__input {
+  inline-size: auto;
+}
+
+.o-verif__count {
+  color: var(--o-color-muted);
+  white-space: nowrap;
+}
+
+.o-verif__list .o-list__row {
+  cursor: pointer;
+}
+
+.o-verif__type,
+.o-verif__file,
+.o-verif__differs,
+.o-verif__asked,
+.o-verif__ice {
+  display: inline-flex;
+  gap: var(--o-label-gap);
+  align-items: center;
+}
+
+.o-verif__type[data-subject="unknown"] {
+  color: var(--o-color-muted);
+  font-style: italic;
+}
+
+.o-verif__bill {
+  display: inline-flex;
+  gap: var(--o-verif-gap);
+}
+
+.o-verif__age[data-old] {
+  color: var(--o-color-danger);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-verif__self {
+  margin-inline-start: var(--o-label-gap);
+}
+
+.o-verif__state {
+  margin-inline-start: auto;
+}
+
+.o-verif__banner {
+  display: flex;
+  gap: var(--o-verif-gap);
+  align-items: center;
+}
+
+.o-verif__sheet {
+  padding: var(--o-sheet-pad);
+}
+
+.o-verif__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-sheet-pad);
+}
+
+.o-verif__meta,
+.o-verif__muted,
+.o-verif__privacy {
+  margin: 0 0 var(--o-verif-gap);
+  color: var(--o-color-muted);
+}
+
+.o-verif__help {
+  padding-inline: var(--o-sheet-pad);
+  padding-block-start: var(--o-verif-gap);
+}
+
+.o-field[data-changed] .o-field__value > span:first-child,
+.o-list__row[data-changed] td:last-child {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-verif__differs {
+  margin-inline-start: var(--o-verif-gap);
+  color: var(--o-color-muted);
+}
+
+.o-verif__ice[data-state="bad"],
+.o-verif__ice[data-state="missing"] {
+  color: var(--o-color-danger);
+}
+
+.o-verif__lines {
+  margin-block-start: var(--o-sheet-pad);
+}
+
+.o-verif__caption {
+  padding-block: var(--o-verif-gap);
+  font-weight: var(--o-font-weight-strong);
+  text-align: start;
+}
+
+.o-verif__worker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-sheet-pad);
+  align-items: flex-start;
+}
+
+.o-verif__identity {
+  flex: 1;
+  min-inline-size: 280px;
+}
+
+.o-verif__photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-label-gap);
+  inline-size: var(--o-verif-photo);
+  margin: 0;
+  color: var(--o-color-muted);
+}
+
+.o-verif__img,
+.o-verif__noimg {
+  inline-size: var(--o-verif-photo);
+  block-size: var(--o-verif-photo);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  object-fit: cover;
+}
+
+.o-verif__noimg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--o-verif-gap);
+  text-align: center;
+}
+
+.o-verif__unknown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-verif-gap);
+  align-items: center;
+  padding: var(--o-sheet-pad);
+}
+
+.o-verif-dialog__reason {
+  min-inline-size: min(320px, 70vw);
+}
+
+.o-verif__identity .o-list__cell,
+.o-verif__lines .o-list__cell {
+  white-space: normal;
+}
