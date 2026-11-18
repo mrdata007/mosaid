@@ -4,6 +4,7 @@
 // a new record. Cards open the record. No drag: no op changes a quote's status or customer freely (status
 // moves are business actions on the form), so nothing is dragged (W13 report).
 import type { OpInput } from '@erp/contract';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
@@ -42,10 +43,14 @@ function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => 
   return (
     <article
       className="o-kanban__card"
+      role="button"
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') onOpen();
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
       }}
     >
       <div className="o-kanban__line">
@@ -118,17 +123,24 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   );
 }
 
-/** One column of a grouped kanban: its cards come from the same query with the group's key. */
+/**
+ * One column of a grouped kanban: its cards come from the same query with the group's key, one page of the
+ * list's size at a time; "Charger plus" asks for the next page of that column (its own offset).
+ */
 function GroupColumn({ def, query, group }: { def: AnyKanban; query: object; group: Page['groups'][number] }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const a = useAction();
   const list = def.list;
-  const q = useOp(list.op, { ...query, groupKey: { value: group.key }, offset: 0 } as OpInput<typeof list.op>);
-  const rows = (q.data as Page | undefined)?.rows ?? [];
+  const [pages, setPages] = useState(1);
+  const [ids, setIds] = useState<Record<number, string[]>>({});
   // some groups come as codes (status): the definition names them
   const key = def.groupLabelKey?.((query as { groupBy: string }).groupBy, group.key);
   const name = key ? label(key) : (group.label ?? t('list.noGroup'));
+  const offsets = Array.from({ length: pages }, (_, i) => i * list.pageSize);
+  const loaded = Object.values(ids).reduce((n, x) => n + x.length, 0);
+  const allIds = offsets.flatMap((o) => ids[o] ?? []);
+  const lastReady = ids[offsets[offsets.length - 1]!] !== undefined;
   return (
     <section className="o-kanban__column" aria-label={name}>
       <header className="o-kanban__column-head">
@@ -141,14 +153,57 @@ function GroupColumn({ def, query, group }: { def: AnyKanban; query: object; gro
         )}
       </header>
       {showStubs() && <div className="o-kanban__progress" aria-hidden="true" />}
-      {q.isPending ? (
-        <Loading rows={2} />
-      ) : q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : (
-        rows.map((r) => <Card key={list.rowId(r as never)} def={def} row={r as never} onOpen={() => a.openRecord(list.rowId(r as never), rows.map((x) => list.rowId(x as never)))} />)
+      {offsets.map((offset) => (
+        <ColumnPage
+          key={offset}
+          def={def}
+          query={query}
+          group={group}
+          offset={offset}
+          onRows={(rowIds) => setIds((m) => (m[offset]?.join() === rowIds.join() ? m : { ...m, [offset]: rowIds }))}
+          openIds={allIds}
+        />
+      ))}
+      {lastReady && group.count > loaded && loaded === pages * list.pageSize && (
+        <button type="button" className="o-btn o-btn--secondary o-kanban__load" onClick={() => setPages(pages + 1)}>
+          {t('kanban.loadMore')}
+        </button>
       )}
-      {group.count > rows.length && rows.length > 0 && <p className="o-kanban__more">{t('kanban.more', { count: group.count - rows.length })}</p>}
     </section>
+  );
+}
+
+/** One page of a column's cards (offset = this page's start inside the group). */
+function ColumnPage({
+  def,
+  query,
+  group,
+  offset,
+  onRows,
+  openIds,
+}: {
+  def: AnyKanban;
+  query: object;
+  group: Page['groups'][number];
+  offset: number;
+  onRows: (ids: string[]) => void;
+  openIds: string[];
+}) {
+  const a = useAction();
+  const list = def.list;
+  const q = useOp(list.op, { ...query, groupKey: { value: group.key }, offset } as OpInput<typeof list.op>);
+  const rows = (q.data as Page | undefined)?.rows;
+  const rowIds = rows?.map((r) => list.rowId(r as never));
+  useEffect(() => {
+    if (rowIds) onRows(rowIds);
+  });
+  if (q.isPending) return <Loading rows={2} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  return (
+    <>
+      {(rows ?? []).map((r) => (
+        <Card key={list.rowId(r as never)} def={def} row={r as never} onOpen={() => a.openRecord(list.rowId(r as never), openIds.length > 0 ? openIds : (rowIds ?? []))} />
+      ))}
+    </>
   );
 }

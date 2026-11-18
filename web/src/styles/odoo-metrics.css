@@ -153,6 +153,7 @@
   --o-dialog-pad: 16px;
   --o-dialog-title-font: 16.8px;
   --o-dialog-close: 30px;
+  --o-dialog-close-pull: 8px; /* provisional (verdict F3, read from the JPEG): header line at y 142 (85 + 16 + 25.2 + 16), close x 8 px further out */
 
   /* form (G-21, V-03-form-confirmed metrics) */
   --o-form-cp-h: 59px;
@@ -247,6 +248,8 @@
   --o-cal-title-gap: 9px; /* Aujourd'hui ends 255, title at 268 (gap 4 + 9) */
   --o-cal-head-pad-block: 8px; /* day_header p 8px 0 0, 29 high */
   --o-cal-row-min: 57px; /* six weeks fill the height (frame 575: 57.5 each; 631: 75) */
+  --o-cal-chip-h: 18px; /* provisional (verdict F1, read from the JPEG): one event chip line */
+  --o-cal-chip-gap: 1px; /* provisional (verdict F1): space between chips */
   --o-cal-week-w: 26px;
   --o-cal-week-h: 23px;
   --o-cal-week-pad: 4px;
@@ -254,7 +257,7 @@
   --o-cal-week-font: 12px;
   --o-cal-week-line: 15px;
   --o-cal-today: 26px; /* the red circle (read from the screenshot, not measured) */
-  --o-cal-day-gap: 2px;
+  --o-cal-day-gap: -2px; /* provisional (verdict F1, read from the JPEG): day number / today circle centred 12 px under the row top (26 circle, 1 px row line) */
   --o-cal-sidebar-w: 210px;
   --o-cal-sidebar-pad-block: 8px; /* sidebar p 8px 16px 0 */
   --o-cal-mini-day: 24px; /* mini_today 24 x 24 */
@@ -287,6 +290,10 @@
   --o-chatter-composer-pad-inline: 16px;
   --o-chatter-composer-radius: 6px;
   --o-chatter-composer-h: 83px; /* V-03-chatter-note.jpg: box with textarea + icon row, 50 x 1280 / 768 */
+  --o-chatter-composer-tools-h: 39px; /* provisional (verdict F2, read from the JPEG): icon row inside the box, 83 - 2 - 41 - 1 */
+  --o-chatter-composer-tools-inset: 3px; /* provisional (verdict F2): the row's top line stops short of the box sides */
+  --o-chatter-composer-tools-pad: 9px; /* provisional (verdict F2): emoji icon from about 22 px inside the box */
+  --o-chatter-composer-max-h: 240px; /* provisional (verdict F2): the text area grows up to here, then scrolls */
   --o-chatter-composer-gap: 23px; /* same image: top bar ends 305, composer box from 328 */
   --o-chatter-tool: 29px; /* search, paperclip, followers: icon buttons of the top bar (V-03-form-chatter.jpg pitch) */
   --o-chatter-topbar-pad-block: 8px; /* chatter_send m 8px ... 8px: 8 + 32 + 8 = 48 */
@@ -302,7 +309,7 @@
   --o-chatter-follower-pad-block: 12px; /* follower rows 50 apart (same image: 221 / 251 x 1280 / 768), avatar 26 */
   --o-activity-label-gap: 16px; /* dialog Planifier une activité: longest label + 16 (V-03-dialog-planifier-activite.jpg: 258 -> 274, 761 -> 777) */
   --o-activity-group-gap: 32px; /* left group 167-624, right group 656-1113 */
-  --o-activity-row-gap: 16px; /* rows 37 apart (170 / 207) with fields 21 high */
+  --o-activity-row-gap: 13px; /* provisional (verdict F3, read from the JPEG): rows 37 apart (170 / 207) with fields 24 high */
   --o-activity-note-h: 164px; /* note area of the dialog (same image, 232-410) */
 
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */

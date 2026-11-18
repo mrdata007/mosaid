@@ -365,12 +365,18 @@
     grid-row: 2;
   }
 
-  /* with six view buttons (W13 / W14) pager + switcher no longer fit beside Nouveau: their own row */
+  /* with six view buttons (W13 / W14) pager + switcher no longer fit beside Nouveau: their own row, both on
+     ONE row (verdict F4): pager at the start, the view buttons at the end */
   .o-cp__end {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     grid-column: 1 / -1;
     grid-row: 3;
     justify-content: space-between;
+  }
+
+  .o-cp__end .o-switcher {
+    flex: none;
+    margin-inline-start: auto;
   }
 
   .o-cp__end:empty {

@@ -76,3 +76,20 @@ export function step(scale: Scale, day: string, dir: 1 | -1): string {
   if (scale === 'month') return addMonths(day, dir);
   return `${Number(day.slice(0, 4)) + dir}-01-01`;
 }
+
+/**
+ * Month cells never grow (F1): `lines` = how many chip lines fit in a cell (measured; null = not measured yet,
+ * e.g. tests without layout, then 3 lines). Everything fits -> all chips; else lines - 1 chips and "+n de plus".
+ */
+export function fitChips(count: number, lines: number | null): { shown: number; more: number } {
+  const room = Math.max(1, lines ?? 3);
+  if (count <= room) return { shown: count, more: 0 };
+  const shown = room - 1;
+  return { shown, more: count - shown };
+}
+
+/** Chip lines that fit in `space` px for chips `chip` px high, `gap` px apart. */
+export function chipLines(space: number, chip: number, gap: number): number {
+  if (!(chip > 0) || !(space > 0)) return 0;
+  return Math.floor((space + gap) / (chip + gap));
+}

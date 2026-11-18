@@ -73,10 +73,15 @@
   min-inline-size: 0;
 }
 
+/* F1: equal week rows; a cell never grows (chips that do not fit go to "+n de plus") */
 .o-cal__grid {
-  display: flex;
-  flex-direction: column;
-  min-block-size: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100%;
+}
+
+.o-cal__grid[data-scale="month"] {
+  grid-template-rows: auto repeat(6, minmax(0, 1fr));
 }
 
 .o-cal__head,
@@ -96,8 +101,7 @@
 }
 
 .o-cal__week {
-  flex: 1;
-  min-block-size: var(--o-cal-row-min);
+  min-block-size: 0;
 }
 
 .o-cal__day-head {
@@ -114,6 +118,8 @@
   flex-direction: column;
   align-items: center;
   min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
   border-block-start: var(--o-hairline) solid var(--o-color-border);
   border-inline-end: var(--o-hairline) solid var(--o-color-border);
 }
@@ -151,19 +157,30 @@
 }
 
 .o-cal__events {
-  display: grid;
-  gap: var(--o-hairline);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--o-cal-chip-gap);
   align-self: stretch;
+  min-block-size: 0;
+  overflow: hidden;
   padding: 0 var(--o-cal-week-pad);
+}
+
+.o-cal__grid:not([data-scale="month"]) .o-cal__events {
+  overflow: auto;
 }
 
 .o-cal__event,
 .o-cal__more {
+  flex: none;
+  block-size: var(--o-cal-chip-h);
   overflow: hidden;
   padding: 0 var(--o-cal-week-pad);
   border: 0;
   border-radius: var(--o-kanban-badge-radius);
   font-size: var(--o-cal-week-font);
+  line-height: var(--o-cal-chip-h);
   text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;

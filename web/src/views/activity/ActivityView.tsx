@@ -13,12 +13,14 @@ import type { ActivityViewDef } from '../analysis/types';
 import { SlidersIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
 import { showStubs } from '../replica';
-import { ErrorState, Loading } from '../states/states';
+import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import './activity.css';
 
 type Mine = OpOutput<typeof activitiesMine>['rows'][number];
 const DUE_ORDER = { overdue: 0, today: 1, planned: 2 } as const;
+/** activities.mine gives one page of at most 80 activities; more = said on screen (as calendar / pivot). */
+const LIMIT = 80;
 
 export function ActivityView({ action }: ViewProps) {
   const def = action.activity;
@@ -30,11 +32,12 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
   const { t } = useTranslation('views');
   const a = useAction();
   const types = useOp(activityTypesList, {});
-  const mine = useOp(activitiesMine, { filters: [], groupBy: null, search: null, sort: { field: 'due_date', dir: 'asc' }, offset: 0, limit: 80 });
+  const mine = useOp(activitiesMine, { filters: [], groupBy: null, search: null, sort: { field: 'due_date', dir: 'asc' }, offset: 0, limit: LIMIT });
   // no search facet reaches activities.mine: every one is said "not applied"
   const unapplied = unappliedFacets(def.search, a.state, { filters: [], search: false, groupBy: false });
 
   let table;
+  let truncated = false;
   const err = types.error ?? mine.error;
   if (types.isPending || mine.isPending) table = <Loading rows={3} />;
   else if (err) table = <ErrorState error={err} onRetry={() => void Promise.all([types.refetch(), mine.refetch()])} />;
@@ -43,7 +46,10 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
     const acts = (mine.data as OpOutput<typeof activitiesMine>).rows.filter((x: Mine) => x.recordType === def.recordType);
     const records = [...new Map(acts.map((x) => [x.recordId, x.recordLabel])).entries()];
     const ids = records.map(([id]) => id);
-    table = (
+    truncated = (mine.data as OpOutput<typeof activitiesMine>).total > LIMIT;
+    // no record: the normal build says so; the replica build keeps the empty table, as the reference does
+    if (records.length === 0 && !showStubs()) table = <Empty />;
+    else table = (
       <table className="o-activity">
         <thead>
           <tr>
@@ -107,6 +113,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
       <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
       <div className="o-content o-activity-content">
         {table}
+        {truncated && <p className="o-not-applied o-activity__note">{t('activityView.truncated', { count: LIMIT })}</p>}
         <p className="o-not-applied o-activity__note">{t('activityView.mine')}</p>
         <NotApplied def={def.search} ids={unapplied} />
       </div>

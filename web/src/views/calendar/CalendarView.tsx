@@ -4,7 +4,7 @@
 // ‹ › · Mois ▾ (Jour, Semaine, Mois, Année, Afficher les week-ends) · Aujourd'hui · title; sidebar with a
 // mini month. No Nouveau, no pager on this action (as the reference).
 import type { OpInput } from '@erp/contract';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { LOCALE } from '../../i18n';
@@ -18,7 +18,7 @@ import { CheckIcon, ChevronIcon, SidebarIcon } from '../icons';
 import { activeFilters } from '../search/model';
 import { ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
-import { addDays, isoWeek, monthGrid, periods, startOfMonth, startOfWeek, step, type Scale } from './dates';
+import { addDays, chipLines, fitChips, isoWeek, monthGrid, periods, startOfMonth, startOfWeek, step, type Scale } from './dates';
 import '../pivot/pivot.css';
 import './calendar.css';
 
@@ -32,7 +32,6 @@ const dayTitle = fmt({ day: 'numeric', month: 'long', year: 'numeric' });
 const weekdayShort = fmt({ weekday: 'short' });
 const weekdayNarrow = fmt({ weekday: 'narrow' });
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
-const MAX_CHIPS = 2;
 
 export function CalendarView({ action }: ViewProps) {
   const def = action.calendar;
@@ -83,9 +82,13 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   const open = (r: unknown) => a.openRecord(def.rowId(r), rows.map((x) => def.rowId(x)));
   const pending = qs.some((q) => q.isPending);
 
+  // month cells never grow (F1): as many chips as fit in the cell, then "+n de plus"
+  const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
+  const lines = useChipLines(gridEl, scale === 'month');
   const chips = (d: string, all: boolean) => {
     const list = byDay.get(d) ?? [];
-    const shown = all ? list : list.slice(0, MAX_CHIPS);
+    const fit = all ? { shown: list.length, more: 0 } : fitChips(list.length, lines);
+    const shown = list.slice(0, fit.shown);
     return (
       <>
         {shown.map((r) => (
@@ -93,9 +96,9 @@ function CalendarScreen({ def }: { def: AnyCal }) {
             {def.label(r)}
           </button>
         ))}
-        {!all && list.length > MAX_CHIPS && (
+        {fit.more > 0 && (
           <button type="button" className="o-cal__more" onClick={() => (setDay(d), setScale('day'))}>
-            {t('calendar.more', { count: list.length - MAX_CHIPS })}
+            {t('calendar.more', { count: fit.more })}
           </button>
         )}
       </>
@@ -126,7 +129,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
     const cols = scale === 'day' ? [day] : null;
     const head = cols ?? shownDays(weeks[0]!);
     grid = (
-      <div className="o-cal__grid" data-scale={scale} data-cols={head.length}>
+      <div ref={setGridEl} className="o-cal__grid" data-scale={scale} data-cols={head.length}>
         <div className="o-cal__head" role="row">
           {head.map((d) => (
             <div key={d} className="o-cal__day-head" role="columnheader">
@@ -219,6 +222,27 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       </div>
     </div>
   );
+}
+
+/** Chip lines that fit in one month cell, measured on the first cell and kept up to date on resize. */
+function useChipLines(el: HTMLDivElement | null, on: boolean): number | null {
+  const [lines, setLines] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!on || !el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const box = el.querySelector<HTMLElement>('.o-cal__events');
+      if (!box) return;
+      const css = getComputedStyle(el);
+      const chip = parseFloat(css.getPropertyValue('--o-cal-chip-h'));
+      const gap = parseFloat(css.getPropertyValue('--o-cal-chip-gap')) || 0;
+      setLines(chipLines(box.clientHeight, chip, gap));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el, on]);
+  return on ? lines : null;
 }
 
 /** A small month (sidebar and year view): weekday letters, days, today circled; ‹ › on the sidebar one. */

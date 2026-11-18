@@ -430,3 +430,12 @@ export function SidebarIcon({ className }: P) {
     </svg>
   );
 }
+
+export function SmileIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle {...stroke} cx="8" cy="8" r="6" />
+      <path {...stroke} d="M5.6 9.6a3 3 0 0 0 4.8 0M6 6.4h0.01M10 6.4h0.01" />
+    </svg>
+  );
+}

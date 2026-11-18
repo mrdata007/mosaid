@@ -46,6 +46,9 @@
   place-items: center;
   inline-size: var(--o-dialog-close);
   block-size: var(--o-dialog-close);
+  /* F3: the close button hangs into the header padding, so the header is p 16 + title line (57) */
+  margin-block: calc(-1 * var(--o-dialog-close-pull));
+  margin-inline-end: calc(-1 * var(--o-dialog-close-pull));
   border: 0;
   background: none;
   color: var(--o-color-muted);

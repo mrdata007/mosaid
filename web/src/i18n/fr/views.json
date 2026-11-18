@@ -219,7 +219,7 @@
   },
   "kanban": {
     "add": "+",
-    "more": "{{count}} autres : affinez la recherche ou ouvrez la liste"
+    "loadMore": "Charger plus"
   },
   "analysis": {
     "notApplied": "Pas appliqué à cette vue : {{names}}.",
@@ -270,6 +270,7 @@
     "plan": "Planifier une activité",
     "columns": "Types d'activité",
     "mine": "Vos activités planifiées sur ces enregistrements.",
+    "truncated": "Plus de {{count}} activités : seules les {{count}} premières sont affichées.",
     "record": "Enregistrement",
     "due": {
       "overdue": "En retard",

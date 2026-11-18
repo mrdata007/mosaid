@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
-import { quotesFixture } from '../../../apps/ventes/fixtures';
+import { demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -82,6 +82,28 @@ describe('kanban view (W13)', () => {
     expect(screen.queryByText(/1-80/)).toBeNull();
     // "+" opens a new quote
     expect(within(col).getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
+  });
+
+  it('a grouped column past one page: "Charger plus" asks for the next page of that column only (its offset)', async () => {
+    const base = demoQuotes();
+    const many = Array.from({ length: 100 }, (_, i) => ({ ...base[i % base.length]!, id: `00000000-0000-4000-8000-${String(900000 + i).padStart(12, '0')}`, status: 'draft' as const }));
+    const { user, queries } = renderKanban('/a/ventes/devis?view=kanban&g=status&f=', [quotesFixture(many)]);
+    const col = await screen.findByRole('region', { name: 'Devis' });
+    await waitFor(() => expect(col.querySelectorAll('.o-kanban__card')).toHaveLength(80));
+    await user.click(within(col).getByRole('button', { name: 'Charger plus' }));
+    await waitFor(() => expect(col.querySelectorAll('.o-kanban__card')).toHaveLength(100));
+    expect(queries().some((q) => q.offset === 80 && (q.groupKey as { value: string } | null)?.value === 'draft')).toBe(true);
+    expect(within(col).queryByRole('button', { name: 'Charger plus' })).toBeNull();
+  });
+
+  it('cards are buttons: Enter and Space open the record', async () => {
+    const { user, router } = renderKanban();
+    await screen.findByText('1-80 / 95');
+    const card = cards()[1]! as HTMLElement;
+    expect(card).toHaveAttribute('role', 'button');
+    card.focus();
+    await user.keyboard(' ');
+    expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
   });
 
   it('empty state', async () => {

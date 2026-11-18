@@ -1,4 +1,4 @@
-import { mePermissions, quotesAggregate, quotesCalendar } from '@erp/contract';
+import { activitiesMine, mePermissions, quotesAggregate, quotesCalendar } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -167,11 +167,26 @@ describe('calendar (W14)', () => {
 });
 
 describe('activity view (W14)', () => {
-  it('no activity: the types as columns and nothing else (as the reference)', async () => {
+  it('no activity: the empty state (the replica build keeps the empty table of the reference)', async () => {
     renderView('/a/ventes/devis?view=activity', chatterServer().entries);
-    for (const t of DEMO_ACTIVITY_TYPES) expect(await screen.findByRole('columnheader', { name: t.name })).toBeInTheDocument();
-    expect(document.querySelectorAll('.o-activity__row')).toHaveLength(0);
+    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(document.querySelector('.o-activity')).toBeNull();
     expect(screen.getByText('Vos activités planifiées sur ces enregistrements.')).toBeInTheDocument();
+    expect(screen.queryByText(/seules les 80 premières/)).toBeNull();
+  });
+
+  it('more than 80 activities: said on screen (one page only, as calendar / pivot)', async () => {
+    const q = QUOTES.find((x) => x.displayNumber)!;
+    const s = chatterServer({ recordLabel: (id) => (id === q.id ? q.displayNumber : null) });
+    const call = DEMO_ACTIVITY_TYPES.find((t) => t.key === 'call')!;
+    const row = {
+      id: '00000000-0000-4000-8000-000000009002', recordType: 'quote' as const, recordId: q.id, recordLabel: q.displayNumber, activityTypeId: call.id, typeKey: 'call', typeName: call.name, typeIcon: null,
+      summary: 'Relancer', dueDate: '2026-11-10', dueState: 'overdue' as const,
+    };
+    const entries = s.entries.filter((e) => e.op !== activitiesMine);
+    renderView('/a/ventes/devis?view=activity', [...entries, fixture(activitiesMine, { rows: [row], total: 120, groups: [], totals: null } as never)]);
+    expect(await screen.findByText('Plus de 80 activités : seules les 80 premières sont affichées.')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: new RegExp(q.displayNumber!) })).toBeInTheDocument();
   });
 
   it('my planned activity on a quote: one row (its number) with the due state in the type column; the row opens the quote', async () => {

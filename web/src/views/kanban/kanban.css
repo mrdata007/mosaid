@@ -132,9 +132,8 @@
   background: var(--o-color-border);
 }
 
-.o-kanban__more {
-  margin: 0;
-  color: var(--o-color-muted);
+.o-kanban__load {
+  justify-self: start;
 }
 
 @media (width < 48em) {

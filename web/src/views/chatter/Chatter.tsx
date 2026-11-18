@@ -28,7 +28,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../dialog/Dialog';
 import { Dropdown } from '../Dropdown';
-import { CloseIcon, ExpandIcon, PaperclipIcon, PencilIcon, PersonIcon, SearchIcon } from '../icons';
+import { CloseIcon, ExpandIcon, PaperclipIcon, PencilIcon, PersonIcon, SearchIcon, SmileIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ActivityDialog } from './ActivityDialog';
@@ -152,6 +152,12 @@ function SearchBox({ onSearch }: { onSearch: (q: string | null) => void }) {
   );
 }
 
+/** The note area opens one line high and grows with the text (no resize handle). */
+function grow(el: HTMLTextAreaElement) {
+  el.style.blockSize = 'auto';
+  el.style.blockSize = `${el.scrollHeight}px`;
+}
+
 function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; author: string | undefined; onPosted: () => Promise<unknown> }) {
   const { t } = useTranslation('views');
   const client = useApiClient();
@@ -171,6 +177,7 @@ function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; aut
     try {
       await client.callOp(notesPost, { ...record, body: body.slice(0, 4000), clientEventId: eventId });
       setBody('');
+      if (box.current) box.current.style.blockSize = '';
       setEventId(crypto.randomUUID());
       await onPosted();
     } catch (e) {
@@ -186,31 +193,38 @@ function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; aut
         {initial(author)}
       </span>
       <div className="o-chatter__composer-main">
+        {/* F2: one box; the text area has no frame of its own and grows with the text; the icon row is inside */}
         <div className="o-chatter__composer-box">
-        <textarea
-          ref={box}
-          className="o-chatter__textarea"
-          aria-label={t('chatter.notePlaceholder')}
-          placeholder={t('chatter.notePlaceholder')}
-          maxLength={4000}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void publish();
-          }}
-        />
-        {showStubs() && (
-          // Emojis (drop), Joindre des fichiers (W12b), Éditeur avancé (drop): drawn inert in the replica build
-          <div className="o-chatter__composer-tools">
-            <span className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.emojis')} />
-            <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.attach')}>
-              <PaperclipIcon />
-            </button>
-            <button type="button" className="o-chatter__tool o-chatter__tool--end" aria-disabled="true" aria-label={t('chatter.fullComposer')}>
-              <ExpandIcon />
-            </button>
-          </div>
-        )}
+          <textarea
+            ref={box}
+            className="o-chatter__textarea"
+            rows={1}
+            aria-label={t('chatter.notePlaceholder')}
+            placeholder={t('chatter.notePlaceholder')}
+            maxLength={4000}
+            value={body}
+            onChange={(e) => {
+              setBody(e.target.value);
+              grow(e.target);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void publish();
+            }}
+          />
+          {showStubs() && (
+            // Emojis (drop), Joindre des fichiers (W12b), Éditeur avancé (drop): drawn inert in the replica build
+            <div className="o-chatter__composer-tools">
+              <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.emojis')}>
+                <SmileIcon />
+              </button>
+              <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.attach')}>
+                <PaperclipIcon />
+              </button>
+              <button type="button" className="o-chatter__tool o-chatter__tool--end" aria-disabled="true" aria-label={t('chatter.fullComposer')}>
+                <ExpandIcon />
+              </button>
+            </div>
+          )}
         </div>
         <div>
           <button type="button" className="o-btn o-btn--primary" disabled={empty || busy} onClick={() => void publish()}>

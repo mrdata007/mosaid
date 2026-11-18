@@ -155,36 +155,50 @@
   padding-block-start: var(--o-chatter-composer-gap);
 }
 
+/* F2: one bordered box (no focus colour of its own, as the reference while typing) holding a borderless
+   one-line text area and the icon row */
 .o-chatter__composer-box {
   display: grid;
-  min-block-size: var(--o-chatter-composer-h);
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-chatter-composer-radius);
   background: var(--o-color-surface);
 }
 
-.o-chatter__composer-box:focus-within {
-  border-color: var(--o-color-action-focus);
-}
-
 .o-chatter__textarea {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-block-size: var(--o-chatter-composer-max-h);
   padding: var(--o-chatter-composer-pad-block) var(--o-chatter-composer-pad-inline);
   border: 0;
   border-radius: var(--o-chatter-composer-radius);
   background: none;
   color: var(--o-color-text);
   font: inherit;
-  resize: vertical;
+  line-height: var(--o-line-height);
+  resize: none;
+  overflow-y: auto;
 }
 
-.o-chatter__textarea:focus {
+.o-chatter__textarea:focus,
+.o-chatter__textarea:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .o-chatter__composer-tools {
   display: flex;
-  padding-inline: var(--o-chatter-composer-pad-block);
+  align-items: center;
+  block-size: var(--o-chatter-composer-tools-h);
+  margin-inline: var(--o-chatter-composer-tools-inset);
+  padding-inline: var(--o-chatter-composer-tools-pad);
   border-block-start: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-chatter__composer-tools .o-chatter__tool {
+  min-block-size: 0;
+  color: var(--o-color-muted);
+  cursor: default;
 }
 
 .o-chatter__tool--end {
@@ -378,19 +392,27 @@
   color: var(--o-color-text-strong);
 }
 
+/* F3: as the form fields: no line at rest, a grey bottom line on hover, a coloured bottom line on focus
+   (never a four-sided frame) */
 .o-activity-form__input {
   min-block-size: var(--o-field-h);
   padding: var(--o-field-pad-block) 0;
   border: 0;
-  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  border-block-end: var(--o-hairline) solid transparent;
   background: none;
   color: var(--o-color-text);
   font: inherit;
 }
 
-.o-activity-form__input:focus {
+.o-activity-form__input:hover {
+  border-block-end-color: var(--o-color-border);
+}
+
+.o-activity-form__input:focus,
+.o-activity-form__input:focus-visible {
   border-block-end-color: var(--o-color-action);
   outline: none;
+  box-shadow: none;
 }
 
 .o-activity-form__note {
@@ -401,7 +423,13 @@
   border-block-end: var(--o-hairline) solid var(--o-color-border);
   color: var(--o-color-text);
   font: inherit;
-  resize: vertical;
+  resize: none;
+}
+
+.o-activity-form__note:focus,
+.o-activity-form__note:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 @media (width < 48em) {
