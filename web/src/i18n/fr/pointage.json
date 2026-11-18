@@ -103,7 +103,7 @@
     "forbidden": "Seul le chef connecté avec son visage et son code peut ajouter un journalier.",
     "required": {
       "name": "Le nom est obligatoire.",
-      "cin": "N° de CIN non valable (4 à 20 lettres ou chiffres).",
+      "cin": "N° de CIN non valable (1 ou 2 lettres puis des chiffres, ex. BK123456).",
       "face": "La photo du visage est obligatoire.",
       "id": "La photo de la carte est obligatoire."
     }
@@ -172,7 +172,7 @@
     "rate": "Taux journalier",
     "acceptErrors": {
       "name": "Le nom est obligatoire.",
-      "cin": "N° de CIN non valable (4 à 20 lettres ou chiffres).",
+      "cin": "N° de CIN non valable (1 ou 2 lettres puis des chiffres, ex. BK123456).",
       "cnss": "N° CNSS non valable (4 à 20 lettres ou chiffres).",
       "rate": "Montant non valable."
     },
@@ -185,8 +185,7 @@
     "deleteCinForever": "Si vous la supprimez, elle est supprimée pour toujours : impossible de la récupérer.",
     "deleteCinTitle": "Supprimer la CIN de {{name}}",
     "deleteCinConfirm": "Supprimer pour toujours",
-    "cinDeleted": "CIN supprimée",
-    "deleteCinNotYet": "La suppression de la CIN n'est pas encore possible. Rien n'a été refusé : choisissez « Garder la CIN » pour refuser maintenant."
+    "cinDeleted": "CIN supprimée"
   },
   "month": {
     "title": "État du mois",

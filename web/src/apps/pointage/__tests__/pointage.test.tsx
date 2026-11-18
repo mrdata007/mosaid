@@ -4,7 +4,7 @@
 // CIN in the note, wrong type refused, shared phone refused), the office (validate, self-validation refused,
 // proposal_pending, refuse with a reason), the new workers (accept with / without wages.edit, self-decision
 // refused, ID card on demand), the month (gross only with wages.view, "Sans n° CNSS", CSV export).
-import { attendanceSheetSave, mePermissions } from '@erp/contract';
+import { attendanceSheetSave, mePermissions, workersReject } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -308,7 +308,7 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.type(within(dialog).getByLabelText('Motif'), 'Pas venu.');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Pas venu.' });
+    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Pas venu.', deleteIdNumber: false, clientEventId: expect.any(String) });
   });
 
   it('refuse: "Garder la CIN" by default sends a plain refusal; "Supprimer la CIN" warns it is forever and sends deleteIdNumber', async () => {
@@ -321,7 +321,7 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.type(within(dialog).getByLabelText('Motif'), 'Pas venu.');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Pas venu.' });
+    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Pas venu.', deleteIdNumber: false, clientEventId: expect.any(String) });
     // kept: the refused list offers to delete it later, with the same warning
     await user.selectOptions(screen.getByRole('combobox', { name: 'Afficher' }), 'refuse');
     const refused = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
@@ -345,18 +345,21 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.type(within(dialog).getByLabelText('Motif'), 'Faux papiers.');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Faux papiers.', deleteIdNumber: true });
+    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Faux papiers.', deleteIdNumber: true, clientEventId: expect.any(String) });
   });
 
-  it('a server without the CIN deletion yet: the refusal with deletion is refused in words, nothing changes', async () => {
-    const { user } = renderAt('/a/pointage/journaliers', { permissions: OFFICE, server: { noCinDelete: true } });
+  it('refuse after a network failure: the same clientEventId goes again', async () => {
+    const { user, calls } = renderAt('/a/pointage/journaliers', { permissions: OFFICE, first: [failure(workersReject, 503, 'internal')] });
     const omar = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
     await user.click(within(omar).getByRole('button', { name: 'Refuser' }));
     const dialog = screen.getByRole('dialog', { name: 'Refuser Omar Nouri' });
-    await user.click(within(dialog).getByRole('radio', { name: 'Supprimer la CIN' }));
-    await user.type(within(dialog).getByLabelText('Motif'), 'Faux papiers.');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Pas venu.');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent("La suppression de la CIN n'est pas encore possible");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Pas de réseau');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [a, b] = calls('workers.reject').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(a).toBe(b);
   });
 
   it('without employees.view no card button (the server sends no document id)', async () => {

@@ -21,13 +21,15 @@ import {
   driveDocumentsGet,
   workersAccept,
   workersPropose,
+  workersDeleteIdNumber,
   workersProposals,
+  workersReject,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
-import { addDays, workersDeleteIdNumber, workersRejectDeletingCin, type DayState } from './logic';
+import { addDays, type DayState } from './logic';
 
 /** "Now" of every fixture and e2e clock: 18/11/2026 10:00 (Casablanca = UTC+1). */
 export const POINTAGE_NOW = '2026-11-18T09:00:00Z';
@@ -137,8 +139,6 @@ export interface PointageOptions {
   employeesView?: boolean;
   /** The session is a shared site phone: it never proposes a worker (403 forbidden_role). */
   shopPhone?: boolean;
-  /** A server without the CIN deletion yet (deleteIdNumber refused as invalid_input, no delete op). */
-  noCinDelete?: boolean;
   /** No sheet, no proposal at all (empty states). */
   empty?: boolean;
 }
@@ -602,29 +602,30 @@ export function pointageServer(opts: PointageOptions = {}) {
       },
     },
     {
-      // workers.reject with the optional deleteIdNumber (server op being added: logic.ts workersRejectDeletingCin)
-      op: workersRejectDeletingCin,
+      // deleteIdNumber (Ali 2026-11-18): the CIN deleted for good in the same step; clientEventId: replay-safe
+      op: workersReject,
       answer: (raw) => {
-        const i = raw as OpInput<typeof workersRejectDeletingCin>;
-        if (opts.noCinDelete && 'deleteIdNumber' in (raw as object)) return fail(400, 'invalid_input');
-        const p = proposal(i.proposalId);
-        if (!p) return fail(404, 'not_found');
-        if (p.status !== 'propose') return fail(409, 'already_decided');
-        if (p.proposedBy === PEOPLE.me.id && !opts.isOwner) return fail(403, 'forbidden_role');
-        p.status = 'refuse';
-        p.decidedAt = POINTAGE_NOW;
-        p.decisionNote = i.note;
-        p.selfDecided = p.proposedBy === PEOPLE.me.id;
-        // Ali 2026-11-18: deleted = gone for good
-        if (i.deleteIdNumber) p.cin = null;
-        return ok({ ok: true });
+        const i = workersReject.input.parse(raw);
+        const { clientEventId, ...content } = i;
+        const run = (): Answer => {
+          const p = proposal(i.proposalId);
+          if (!p) return fail(404, 'not_found');
+          if (p.status !== 'propose') return fail(409, 'already_decided');
+          if (p.proposedBy === PEOPLE.me.id && !opts.isOwner) return fail(403, 'forbidden_role');
+          p.status = 'refuse';
+          p.decidedAt = POINTAGE_NOW;
+          p.decisionNote = i.note;
+          p.selfDecided = p.proposedBy === PEOPLE.me.id;
+          if (i.deleteIdNumber) p.cin = null;
+          return ok({ ok: true });
+        };
+        return clientEventId ? once(clientEventId, content, run) : run();
       },
     },
     {
       op: workersDeleteIdNumber,
       answer: (raw) => {
         const p = proposal((raw as OpInput<typeof workersDeleteIdNumber>).proposalId);
-        if (opts.noCinDelete) return { status: 404, body: { code: 'unknown_op' } };
         if (!p) return fail(404, 'not_found');
         if (p.status !== 'refuse') return fail(409, 'invalid_transition');
         p.cin = null;

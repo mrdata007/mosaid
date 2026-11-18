@@ -11,7 +11,7 @@
 // The decisions carry no clientEventId: the sheet's / proposal's state is the key (one decision each), so after an
 // answer whose outcome is unknown the SAME decision goes again; invalid_transition / already_decided = it was
 // written (by this click or someone else): the list is read again.
-import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetGet, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, workersAccept, workersProposals, WORKER_TRADES, type OpOutput } from '@erp/contract';
+import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetGet, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, workersAccept, workersDeleteIdNumber, workersProposals, workersReject, WORKER_TRADES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,7 @@ import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { photoUrl } from '../ventes/produits.values';
+import { withEvent } from './events';
 import { useSites } from './rollcall';
 import {
   dayLabel,
@@ -35,14 +36,13 @@ import {
   monthLabel,
   monthParam,
   normalizeIdRef,
+  normalizeSiteCin,
   parseMonth,
   refusalOf,
   rollCallRows,
   shiftMonth,
   type Refusal,
   wallClock,
-  workersDeleteIdNumber,
-  workersRejectDeletingCin,
 } from './logic';
 import { FacePhoto, RefusalLine, SheetBadge } from './ui';
 import './pointage.css';
@@ -145,13 +145,7 @@ function ReasonDialog({ title, help, busy, refusal, onSend, onClose, cinChoice =
         </div>
       </div>
       {cinChoice && <CinChoice del={deleteCin} onChange={setDeleteCin} />}
-      {cinChoice && deleteCin && (refusal === 'invalid_input' || refusal === 'other') ? (
-        <p className="o-pt-refusal" role="alert">
-          {t('office.deleteCinNotYet')}
-        </p>
-      ) : (
-        <RefusalLine refusal={refusal} />
-      )}
+      <RefusalLine refusal={refusal} />
     </Dialog>
   );
 }
@@ -436,7 +430,8 @@ function AcceptDialog({ p, onClose }: { p: ProposalRow; onClose: () => void }) {
   const [error, setError] = useState<'name' | 'cin' | 'cnss' | 'rate' | null>(null);
   const send = () => {
     const rateCentimes = wagesEdit && rate.trim() ? parseMoney(rate) : null;
-    const cinRef = normalizeIdRef(cin);
+    // the CIN as the contract takes it on accept (CinRef); the CNSS: letters / digits
+    const cinRef = normalizeSiteCin(cin);
     const cnssRef = cnss.trim() ? normalizeIdRef(cnss) : null;
     const e = !name.trim() ? 'name' : !cinRef ? 'cin' : cnss.trim() && !cnssRef ? 'cnss' : wagesEdit && rate.trim() && rateCentimes === null ? 'rate' : null;
     setError(e);
@@ -621,8 +616,11 @@ export function ProposalsPage() {
           cinChoice
           onSend={(note, deleteCin) =>
             void reject.run(
-              // deleteIdNumber only when chosen: "Garder la CIN" sends the plain refusal
-              () => client.callOp(workersRejectDeletingCin, { proposalId: rejecting.id, note, ...(deleteCin ? { deleteIdNumber: true } : {}) }),
+              // one event per proposal and content (money.tsx rule): a retry after a network failure sends the same id
+              () => {
+                const input = { proposalId: rejecting.id, note, deleteIdNumber: deleteCin };
+                return withEvent(`reject|${JSON.stringify(input)}`, (clientEventId) => client.callOp(workersReject, { ...input, clientEventId }), true);
+              },
               t('office.refusedDone'),
               () => setRejecting(null),
             )

@@ -153,7 +153,7 @@ test.describe('M-PT-10 / 11 / 12 office day', () => {
     await expect(page).toHaveScreenshot('pointage-refuse-delete-cin.png');
     await dialog.getByRole('button', { name: 'Refuser' }).click();
     await expect(dialog).toHaveCount(0);
-    expect(bodies(seen, 'workers.reject')).toEqual([{ proposalId: PROPOSALS.omar, note: 'Faux papiers.', deleteIdNumber: true }]);
+    expect(bodies(seen, 'workers.reject')).toEqual([{ proposalId: PROPOSALS.omar, note: 'Faux papiers.', deleteIdNumber: true, clientEventId: expect.any(String) }]);
   });
 
   test('month: days per worker, red "Sans n° CNSS", gross with wages.view, CSV export', async ({ page }) => {

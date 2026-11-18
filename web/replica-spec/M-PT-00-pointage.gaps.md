@@ -25,17 +25,13 @@ until the proposal is made. Office decisions carry no event id (the state is the
   zone in the browser; nothing printed when null.
 - **CIN (0105)**: typed on the site and sent as `workers.propose` `idNumber` (contract CinRef: 1 or 2 letters then
   digits), never in the note; read back only as `ProposalRow.idNumber` (employees.view + RH folder); the office's
-  accept dialog is prefilled from it (CIN / CNSS typed there: `^[A-Z0-9]{4,20}$` after dropping spaces, dashes,
-  dots, slashes). The site's sites: `attendance.my_sites`.
+  accept dialog is prefilled from it (CIN typed there: CinRef as on the site; CNSS: `^[A-Z0-9]{4,20}$`, both after
+  dropping spaces, dashes, dots, slashes). The site's sites: `attendance.my_sites`.
 - **Keep or delete a refused worker's CIN** (Ali 2026-11-18: "leave them the freedom of choice, either they keep or
   delete it but we tell them if they choose to delete it it will be forever"). The office's Refuser dialog offers
   "Garder la CIN" (default) / "Supprimer la CIN" with "supprimée pour toujours : impossible de la récupérer"; a
-  refused proposal whose CIN is still kept has "Supprimer la CIN" (same warning). **NOT IN THE CONTRACT YET**
-  (being added on `feature/pointage-ops`): coded against local definitions in `pointage/logic.ts`:
-  `workers.reject` + `deleteIdNumber?: boolean` (sent only when "Supprimer" is chosen, so "Garder" works on today's
-  server; today's server refuses the key and the screen says deletion is not possible yet, nothing refused) and
-  `workers.delete_id_number { proposalId } -> { ok }` (name guessed; rename to the server's when it lands). Replace
-  both with the contract's ops then.
+  refused proposal whose CIN is still kept has "Supprimer la CIN" (same warning): `workers.reject` with
+  `deleteIdNumber` and a `clientEventId` (money.tsx rule), `workers.delete_id_number`.
 - **CSV** (QA): the file is the server's `attendance.export` text, saved unchanged (UTF-8 BOM added). Cells starting with
   `= + - @` must be quoted by the server (spreadsheet formula injection); the web does not rewrite the server's file.
 - **The site's team**: the roster is every active worker (verdict C2a note); the screen shows first the workers of the

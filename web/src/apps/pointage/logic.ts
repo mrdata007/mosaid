@@ -2,29 +2,8 @@
 // office screens. The site chief taps each face (présent / demi-journée / absent, overtime minutes) and signs
 // with his PIN; the office validates. Mosaid COUNTS days: no amount is computed here (the gross comes from the
 // server, wages.view only).
-import { defineOp, Id, Ok, workersReject, z, type attendanceSheetGet, type OpInput, type OpOutput } from '@erp/contract';
-import type { attendanceSheetSave } from '@erp/contract';
+import type { attendanceSheetGet, attendanceSheetSave, OpInput, OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
-
-// ---- keeping or deleting a refused worker's CIN (Ali, 2026-11-18: "leave them the freedom of choice, either they
-// keep or delete it but we tell them if they choose to delete it it will be forever") ----
-// The server op is being added on feature/pointage-ops (gaps file): `deleteIdNumber` on workers.reject and a
-// later-delete op. Local definitions until the contract has them; deleteIdNumber is sent ONLY when chosen, so a
-// server without it still takes a plain refusal (its strict input would refuse an unknown key).
-
-/** workers.reject + deleteIdNumber (optional; true = the CIN typed on the site is deleted for good). */
-export const workersRejectDeletingCin = defineOp({
-  name: workersReject.name,
-  input: workersReject.input.extend({ deleteIdNumber: z.boolean().optional() }),
-  output: workersReject.output,
-});
-
-/** Deletes for good the CIN of an already refused proposal (name proposed; not in the contract yet: gaps file). */
-export const workersDeleteIdNumber = defineOp({
-  name: 'workers.delete_id_number',
-  input: z.strictObject({ proposalId: Id }),
-  output: Ok,
-});
 
 export type SheetView = NonNullable<OpOutput<typeof attendanceSheetGet>>;
 export type DayRow = SheetView['days'][number];
@@ -249,10 +228,10 @@ export function photoProblem(file: { type: string; size: number }, maxBytes: num
   return null;
 }
 
-/** The CIN typed on the site, as the contract takes it (CinRef: 1 or 2 letters then digits), else null. */
+/** A CIN as the contract takes it (CinRef: 1 or 2 letters then digits, 4 to 20 characters), else null. */
 export function normalizeSiteCin(v: string): string | null {
   const n = v.replace(/[\s\-./]/g, '').toUpperCase();
-  return /^[A-Z]{1,2}[0-9]{2,18}$/.test(n) ? n : null;
+  return n.length >= 4 && n.length <= 20 && /^[A-Z]{1,2}[0-9]+$/.test(n) ? n : null;
 }
 
 /**
