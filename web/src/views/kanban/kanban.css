@@ -62,7 +62,14 @@
   white-space: nowrap;
 }
 
+.o-kanban__sub > [dir] {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .o-kanban__activity {
+  flex: none;
   inline-size: var(--o-kanban-activity-w);
   block-size: var(--o-kanban-activity-h);
 }
@@ -92,6 +99,7 @@
 .o-kanban__column {
   display: grid;
   flex: none;
+  grid-template-columns: minmax(0, 1fr); /* a card never grows past its column (the clock + a long pill) */
   gap: var(--o-kanban-card-gap-block);
   inline-size: var(--o-kanban-col-w);
 }

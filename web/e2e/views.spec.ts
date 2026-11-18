@@ -59,6 +59,56 @@ test('each W14 view switches from the list and keeps the search facets', async (
   await expect(page).toHaveURL(/f=mine%2Caccepted|f=mine,accepted/);
 });
 
+test('search + filter kept across six views: list -> kanban -> calendar -> pivot -> graph -> activity -> list; each request carries them (0057)', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'view switcher on the desktop frame');
+  const seen = await mockApi(page);
+  const sent = (op: string) => seen.filter((r) => r.path === `/v1/op/${op}`);
+  const search = { field: 'customer', text: 'Zitoune' };
+  await page.goto('/a/ventes/devis?f=mine,accepted&q=customer:Zitoune');
+  await settle(page);
+  const box = page.locator('.o-searchview__box');
+  let view = 'list';
+  const facetsKept = async () => {
+    await expect(box).toContainText('Mes devis');
+    await expect(box).toContainText('Bons de commandes');
+    await expect(box).toContainText('Zitoune');
+    await expect(page.locator('.o-not-applied[role="note"]')).toHaveCount(view === 'activity' ? 1 : 0);
+  };
+  await facetsKept();
+  // the list shows only that customer's accepted quotes (19 of 95 invented)
+  await expect(page.locator('.o-list__row')).toHaveCount(19);
+  // Kanban reads the same quotes.list answer (same op, same input: cached), so its cards are the proof there
+  const ops: Record<string, string | null> = { Kanban: null, Calendrier: 'quotes.calendar', 'Tableau croisé dynamique': 'quotes.aggregate', Graphique: 'quotes.aggregate', Activité: null };
+  for (const [name, op] of Object.entries(ops)) {
+    view = name === 'Activité' ? 'activity' : name;
+    await page.getByRole('button', { name, exact: true }).click();
+    await settle(page);
+    await facetsKept();
+    if (name === 'Kanban') await expect(page.locator('.o-kanban__card')).toHaveCount(19);
+    // activities.mine takes no record filter yet (verdict §5 d): the view says so (checked in facetsKept)
+    if (op) await expect.poll(() => sent(op).length, name).toBeGreaterThan(0);
+  }
+  // every request of the tour carried the filters and the search
+  for (const op of ['quotes.list', 'quotes.calendar', 'quotes.aggregate']) {
+    expect(sent(op).length, op).toBeGreaterThan(0);
+    for (const r of sent(op)) expect(r.body, op).toMatchObject({ filters: ['mine', 'accepted'], search });
+  }
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  view = 'list';
+  await settle(page);
+  await facetsKept();
+  await expect(page.locator('.o-list__row')).toHaveCount(19);
+  await expect(page).toHaveURL(/q=customer%3AZitoune|q=customer:Zitoune/);
+});
+
+test('calendar: only the searched customer is drawn (server-filtered)', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop frame');
+  await page.goto('/a/ventes/devis?view=calendar&f=&q=customer:Zitoune');
+  await settle(page);
+  await expect(page.locator('.o-cal__event').first()).toBeVisible();
+  for (const label of await page.locator('.o-cal__event').allTextContents()) expect(label).toContain('Ferronnerie Zitoune');
+});
+
 test('graph: Chart.js draws under the app CSP (no style or script refused)', async ({ page }) => {
   const refused: string[] = [];
   page.on('console', (m) => {
