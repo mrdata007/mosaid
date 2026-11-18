@@ -390,3 +390,47 @@ the model has a sequence. Record forms looked at only (no typing); none has a ch
   stock." Horizontal scrollbar.
 - **I-57 Modes d'expédition** (1108, `delivery.carrier`): ☐ · ⠿ · Mode de livraison 689 · Fournisseur 484. (Same
   action as Ventes › Configuration; opened by URL it showed the Ventes navbar.)
+
+## Wholesale pass — lots, returns, barcode (TRIAL `mosaid-test-2`, Odoo **20.0+e**, 2026-11-18)
+
+Trial only (Ali's OK of 2026-11-18). Setting ticked: Inventaire › **Lots & Numéros de série**. Light theme on the trial
+user. Viewport 1280×575. Screens in `replica/screens/inventaire/`.
+
+ZZ-TEST records created in the trial (all on records the agent created):
+
+| Type | Name | id |
+|---|---|---|
+| product.template | ZZ-TEST Carreau 60x60 (Biens, Suivi = Par lots, prix 100) | 1 |
+| product.pricelist | ZZ-TEST Grossistes (2 rules: ≥10 → 10 % remise; ≥50 → prix fixe 80) | 2 |
+| res.partner | ZZ-TEST Client Grossiste (no e-mail/phone; liste de prix ZZ-TEST Grossistes; limite 1 000) | 10 |
+| sale.order | S00001 (20 u., confirmed) | 1 |
+| stock.picking | WH/IN/00001 receipt 50 u. lot ZZ-TEST-LOT-001 (done) | 2 |
+| stock.picking | WH/OUT/00001 delivery 20 u. (done) | 1 |
+| stock.picking | WH/IN/00002 return of WH/OUT/00001, 5 u. (done) | 3 |
+| stock.picking | WH/IN/00003 receipt 10 u. (Prêt, left open for the barcode screen) | 4 |
+| stock.lot | ZZ-TEST-LOT-001 (35 in stock) | 1 |
+
+| ID | Screen / state | Status | Screens |
+|---|---|---|---|
+| I-70 | Product form (20.0): Informations générales › **Suivi** (?) select: Aucun · Par quantité · **Par lots** · Par numéro de série unique; tabs Informations générales · Ventes · **Prix** · Achats · Inventaire · Comptabilité. Tab Prix = price-list rules of this product (Liste de prix · Quantité minimale · Prix unitaire · "Ajouter un prix") | documented | I-70-produit-new-suivi-par-lots |
+| I-71 | Receipt Prêt: line columns Produit · Demande · Quantité + link **Détails**; smart buttons Allocation · Mouvements · **Code-barres** | documented | I-71-reception-pret-lien-details |
+| I-72 | Dialog **Opérations détaillées**: Produit (link) · Demande; buttons right **Générer des lots** · **Importer des lots** (229×32, white, b #ced4da, not clicked); table Lot/numéro de série · Quantité · 🗑; "Ajouter une ligne"; footer total; Enregistrer · Ignorer | documented | I-72-…-vide, I-73-…-lot-saisi |
+| I-74 | Line optional columns: Description ☑ · Date planifiée · Date limite · Transféré · **Numéros de série** (ticked → lot tags column) | documented | I-74-… |
+| I-75 | Receipt Terminé (🔒 green #008818 after "Terminé"): lot shown as grey tag (12/500 #3d3d3d bg #d7d7d7 b #8f8f8f r 800px); buttons Imprimer · **Retour** · Déverrouiller; new smart button **Traçabilité** (↑ icon) | documented | I-75-… |
+| I-76 | **Rapport de traçabilité** (from receipt): control panel only "Imprimer" + breadcrumb; H1 33.6/500; table Référence · Produit · Date · Lot/Série # · De · Vers · Quantité ("50,00 Unité(s)"); links #017e84 | documented | I-76-… |
+| I-77 | Delivery Prêt from the order: lot reserved automatically, green badge "Disponible" on the line, "Disponibilité des produits: Disponible" (green); statusbar Brouillon · En attente · Prêt · Terminé; **Retour** button already present before validation | documented | I-77-… |
+| I-78 | **Retour (20.0): no dialog.** Clicking Retour on the done delivery immediately creates a **draft receipt** WH/IN/0000x, "Recevoir de" = customer, "Document d'origine: Retour de WH/OUT/…", one line per product with **Demande 0,00**; chatter "Ce(tte) transfert a été créé à partir de : WH/OUT/…" | documented | I-78-retour-brouillon-cree-sans-dialogue |
+| I-79 | Return draft bottom: buttons **Effacer** · **Tout renvoyer** (fill all / clear quantities). After demand 5 + Marquer comme à faire, the lot is filled from the delivery automatically | documented | I-79-… |
+| I-80 | Produits › Lots / Numéros de série — list: Lot/numéro de série (bold) · Produit · Activités · Quantité en stock | documented | I-80-lots-list |
+| I-81 | Lot form: label "Lot/numéro de série (?)" over big name input 33.6/400; INFORMATIONS: Produit · Référence · **Clients** (tags); INVENTAIRE: Quantité en stock (link); DESCRIPTION; smart buttons Ventes · Transferts · Traçabilité | documented | I-81-lot-form |
+| I-82 | Lot traceability: 3 rows (return in, delivery out, receipt in), De/Vers with partner links; th p 12px b B#212529, td p 12px b B#dee2e6, row 46 high | documented | I-82-… |
+| I-83 | Barcode screen on a done transfer: header 66 (‹ back, ref, ⚙), dark band bg #343a40 16px #fff "⚠ Ce transfert est déjà effectué"; footer button full width "Retourner les produits" | documented | I-83-… |
+| I-84 | **Barcode scan screen** (ready receipt): dark band "🏷 Scanner un produit [barcode icon]" (0,66 1280×80); line card 155 high: product name, barcode icon, qty "0/10" 33.6/400 mono-like, buttons + · ✎ (42×42 r 6px) and "+10"; lines area bg #e7ebed; footer 59 high, two buttons 628×42 **Ajouter un produit** · **Valider** (nothing clicked) | documented | I-84-code-barres-reception-a-scanner |
+| I-85 | Barcode ⚙ menu: section "🖨 Imprimer" (Imprimer les opérations de transfert · Imprimer le bon de livraison · Imprimer les étiquettes), section "Opérations" (See Allocation · red gradient **🗑 Annuler le transfert**) — none clicked | documented | I-85-… |
+
+Not done / skipped:
+- **Product packaging (Conditionnement carton/pack) form**: in 20.0 it sits behind the setting "Unités de mesure et
+  conditionnement" (`group_uom`), which was **not** on the approved tick list → not ticked, not captured. (17.0 list
+  already in the catalogue as I-55.)
+- Emplacements de stockage / multi-entrepôts: not needed, not ticked. Générer / Importer des lots dialogs: not opened.
+- Trial browser tab froze several times (renderer timeouts ~30–45 s) after clicks; each recovered after waiting.

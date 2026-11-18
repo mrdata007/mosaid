@@ -588,3 +588,18 @@ Storno — **Mode Fiduciaires**: Encodage rapide.
 - Record forms of config items (payment term, follow-up level, tax, journal, account, currency, analytic
   account/plan): not opened (time) — second pass.
 - Phone width: same limitation as Ventes (README).
+
+## Wholesale pass — credit limit (TRIAL `mosaid-test-2`, Odoo **20.0+e**, 2026-11-18)
+
+Setting ticked in the trial: Comptabilité › **Limite de crédit de vente**. Screens in `replica/screens/comptabilite/`.
+
+| ID | Screen / state | Status | Screens |
+|---|---|---|---|
+| C-90 | Paramètres › Comptabilité: ☑ **Limite de crédit de vente** "Déclencher des alertes lors de la création de factures et de commandes clients pour des partenaires dont le total des créances dépasse une limite. Définir une valeur supérieure à 0,0 pour activer la vérification du plafond de crédit" + sub-field **Limite de crédit par défaut** [0,00 DH] | documented | C-90-parametres-limite-credit |
+| C-91 | Client form › tab Comptabilité › section **LIMITES DE CRÉDIT**: Total du compte client (?) 0,00 DH · Délai moyen de paiement (DMP) (?) 0,00 · **Limite du partenaire** (?) ☑ + amount (1 000,00 DH). Tooltip: "Définir une valeur supérieure à 0,0 pour activer la vérification du plafond de crédit" | documented | C-91-client-limite-credit-partenaire |
+
+Behaviour (see ventes.md V-46 / V-50): over-limit quote shows an orange warning only; Confirmer is not blocked and no
+permission is asked. Mosaid's "Bloquée — crédit / Débloquer (PIN)" strip therefore has no Odoo screen to copy (M- screen).
+Invoice-side warning not opened (no invoice created).
+Measurements: section title `.o_horizontal_separator` 13/700/19.5 #495057 m 24px 0 16px, underline sh 0 1px 0 #e6e6e6;
+label 14/500 #212529 (145 wide); checkbox 14×14 bg/border #017e84 r 3.5px; amount field 384 wide 14/400.

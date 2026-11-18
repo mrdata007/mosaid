@@ -442,3 +442,36 @@ Ventes block (nothing changed):
 | V-27 | Icônes de paiement (menu "Modes de paiement") | yes | List · Kanban | Nom · Actif | ✓Modes disponibles / — | empty state + link "→ Configurer un fournisseur de paiement" |
 | V-28 | Catégories d'unités de mesure | yes | list | Catégories d'unités de mesure · UdM (tag pills; reference unit teal-light) | — / — | 7 rows |
 | V-29 | Plans de la commande (menu "Plans d'activité") | yes | list | Nom · Nombre d'étapes · Département | Archivé / — | empty state "Ajouter un nouveau plan" |
+
+## Wholesale pass — TRIAL `mosaid-test-2` (Odoo **20.0+e**), 2026-11-18
+
+Trial only (Ali's OK of 2026-11-18). Light theme set on the trial user (Préférences › Thème: Système → **Clair**).
+Settings ticked in the trial: Ventes › **Remises**, Ventes › **Listes de prix** (no "advanced rules" radio exists in 20.0:
+the box only gains a "→ Listes de prix" link). Viewport 1280×575 (info bar). Screens in `replica/screens/ventes/`.
+Records used are all `ZZ-TEST …` (see `inventaire.md` wholesale table). Pixel reference stays 17.0; these are behaviour.
+
+| ID | Screen / state | Status | Screens |
+|---|---|---|---|
+| V-40 | Paramètres › Tarif: Remises ☑ "Accorder des remises sur les lignes de commande." · Listes de prix ☑ (?) "Un produit peut avoir plusieurs prix, remises automatiques, etc." + link "→ Listes de prix" | documented | V-40-parametres-tarif-remises-listes-prix |
+| V-41 | Produits › **Listes de prix** — list: ☐ · ⠿ · Nom de la liste de prix · Groupes de pays; views list/kanban; row "Par défaut" | documented | V-41-listes-prix-list |
+| V-42 | Liste de prix — form (new): title placeholder "par ex. Revendeurs USD", header button **Imprimer**, smart button "Daily Rates", field Groupes de pays, one tab **Règles** (Appliquer sur · Quantité min… · Validité · Prix; optional col Validité) | documented | V-42-liste-prix-form-new |
+| V-43 | Dialog "Créer Règles de liste de prix": Apply ○Remise ○Surcharge ●Prix fixe (default) · Prix fixe 0,00 · right: Catégorie "Toutes les catégories" · Produit "Tous les produits" · Quantité minimum 0,00 · Validité; footer Enregistrer & Fermer · Enregistrer & Créer · Ignorer | documented | V-43-…prix-fixe, V-43b-…remise, V-43c-…qte-min |
+| V-43b | same, Apply = Remise: "Remise [0,00] % on [prix de vente]" · Arrondir à · Ajouter; footer hint "Example: 100,00 DH × 0,9 + 0,00 DH = 90,00 DH" (live). Prix fixe shows "par Unité(s)" | documented | idem |
+| V-44 | Liste de prix form with 2 quantity-break rules: "ZZ-TEST Carreau 60x60 · 10,00 · 10 % de remise sur prix de vente" and "… · 50,00 · 80,00 DH"; trash per row; "Ajouter une ligne" | documented | V-44-liste-prix-form-regles-paliers |
+| V-45 | Client form › Ventes & Achats › VENTES: **Liste de prix** (?) many2one + "→" internal link (per-customer price list) | documented | V-45-client-liste-prix-champ |
+| V-46 | Quote over credit limit: **orange alert above the sheet** "<Client> a atteint sa limite de crédit de : 1 000,00 DH / Montant total dû (y compris ce document) : 2 160,00 DH" — warning only | documented | V-46-devis-alerte-limite-credit |
+| V-47 | Quote line with price list: Prix unitaire stays 100,00, **Rem.% 10,00** filled by the price list (qty 20 ≥ 10), Montant 1 800,00; red forecast icon next to qty (no stock) | documented | V-47-devis-ligne-remise-liste-prix |
+| V-48 | Line optional columns: Produit · Variante de produit · Délai · Marge · Marge (%) · Taxes ☑ · **Rem.%** ☑ · Coût unitaire · Hors taxes · Toutes taxes comprises. (No "Qté de conditionnements" here: UoM/packaging is off in the trial) | documented | V-48-devis-colonnes-optionnelles-rem |
+| V-49 | Button **Remise** (above totals) → dialog "Remise": Remise [0] % · ●Sur toutes les lignes de commande ○Remise globale ○Montant fixe; Appliquer · Ignorer (closed with Ignorer). Totals block also shows "Avantage total 240,00 DH" and "Marge (100%)" | documented | V-49-dialog-remise-globale |
+| V-50 | **Confirmer on a quote over the limit is NOT blocked**: order goes to "Commande client" at once, no dialog; the orange alert disappears after confirmation. Smart button "Livraison 1"; badge "Non livré"; lines gain Délivré · Facturé | documented | V-50-commande-confirmee-sans-blocage-credit |
+
+Measurements (light theme):
+- Credit alert `.alert.alert-warning` 16,149 1233×58 | 14/400/21 | #623f04 | bg #fdecce | p 8px 16px | m 0 0 8px | b L #fbd89d | r 6px.
+- Rules dialog `.modal-content` 980 wide | r 8px | sh 0 8px 16px rgba(0,0,0,.15); header 60 high p 16 b B#dee2e6; title 18.2/500 #000;
+  primary buttons 32 high bg #714b67 p 5px 10px r 6px 14/500 #fff; Ignorer bg #fff b #ced4da; labels 14/500 #212529.
+- Price list list: header th 40 high 14/400 #495057 inset-shadow #dee2e6; row 39 high b B#dee2e6; Nouveau 79×32 bg #714b67 r 6px.
+- Price list form: sheet p 24px b #dee2e6 r 8px; name input 33.6/500/40.32 #000; active tab 14/400 #714b67 b-top #714b67 r 6 6 0 0;
+  rule rows 37 high; Prix cell 407 wide.
+- Line Rem.% column 59 wide (th 14/400 #495057, td #212529, p 8px 4.8px).
+Odoo 20 vs 17 differences seen: pricelist rules are a dialog with Apply radios and live example (17: inline/advanced mode setting);
+price-list discount shows in Rem.% instead of a lowered unit price; "Remise" global-discount button on quotes; Ventes has no "À facturer" menu in the trial.
