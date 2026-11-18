@@ -166,6 +166,7 @@
 
 /* ---------- sheet ---------- */
 .o-sheet {
+  position: relative;
   max-inline-size: var(--o-sheet-max);
   margin-inline: auto;
   padding: var(--o-sheet-pad);
@@ -740,4 +741,43 @@
 .o-sheet__badge-icon {
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);
+}
+
+/* C-11 ribbon across the sheet's end corner (PARTIEL / EN PAIEMENT / PAYÉ): white on the success green */
+.o-ribbon {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: var(--o-ribbon-box);
+  block-size: var(--o-ribbon-box);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.o-ribbon span {
+  position: absolute;
+  inset-block-start: var(--o-ribbon-shift);
+  inset-inline-end: calc(-1 * var(--o-ribbon-shift));
+  inline-size: calc(var(--o-ribbon-box) * 1.2);
+  padding-block: var(--o-ribbon-pad-block);
+  background: var(--o-color-badge-success);
+  color: var(--o-color-badge-text);
+  font-size: var(--o-ribbon-font);
+  font-weight: var(--o-font-weight-strong);
+  text-align: center;
+  transform: rotate(45deg);
+}
+
+[dir="rtl"] .o-ribbon span {
+  transform: rotate(-45deg);
+}
+
+/* C-11: "Montant dû" under the totals, 18.2 / 500 */
+.o-totals__row[data-due] {
+  font-size: var(--o-total-big-font);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-dialog__text {
+  margin: 0;
 }

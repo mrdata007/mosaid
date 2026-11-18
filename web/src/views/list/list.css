@@ -680,3 +680,70 @@
   block-size: var(--o-list-blank-row-h);
   padding-block: 0;
 }
+
+/* V-09: a list the database never fills — the header, then the centred help box (white glow, r 20 %) */
+.o-list--help {
+  position: relative;
+  min-block-size: 100%;
+}
+
+.o-list-help {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: var(--o-help-top);
+  display: flex;
+  justify-content: center;
+}
+
+.o-list-help__box {
+  inline-size: min(100%, var(--o-help-w));
+  padding: var(--o-help-pad);
+  border-radius: var(--o-help-radius);
+  background: var(--o-color-surface);
+  box-shadow: var(--o-help-glow) var(--o-color-surface);
+  font-size: var(--o-help-text-font);
+  line-height: var(--o-help-text-line);
+  text-align: center;
+}
+
+.o-list-help__title {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-block-size: var(--o-help-title-h);
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--o-help-title-font);
+  font-weight: var(--o-font-weight-bold);
+  line-height: var(--o-help-title-line);
+}
+
+.o-list-help__text {
+  margin: var(--o-help-text-gap) 0 0;
+}
+
+.o-list-help__art {
+  inline-size: var(--o-help-art);
+  block-size: auto;
+}
+
+.o-list-help__disc {
+  fill: var(--o-color-primary);
+  opacity: 0.25;
+}
+
+.o-list-help__page {
+  fill: var(--o-color-surface);
+  stroke: var(--o-color-text-strong);
+}
+
+.o-list-help__ink {
+  fill: var(--o-color-text-strong);
+}
+
+.o-list-help__smile {
+  fill: none;
+  stroke: var(--o-color-text-strong);
+  stroke-linecap: round;
+}

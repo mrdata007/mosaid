@@ -30,7 +30,8 @@
     "categoriesUdm": "Catégories d'unités de mesure",
     "paiementsEnLigne": "Paiements en ligne",
     "fournisseursPaiement": "Fournisseurs de paiement",
-    "modesPaiement": "Modes de paiement"
+    "modesPaiement": "Modes de paiement",
+    "livraisonsAFacturer": "Bons de livraison à facturer"
   },
   "devis": {
     "columns": {
@@ -564,6 +565,202 @@
         "code": "Unité de mesure",
         "codePlaceholder": "par ex. Unité, m², kg"
       }
+    }
+  },
+  "aFacturer": {
+    "deliveries": {
+      "title": "Bons de livraison à facturer",
+      "columns": {
+        "number": "Numéro",
+        "date": "Date de livraison",
+        "customer": "Client",
+        "status": "Statut"
+      },
+      "status": {
+        "draft": "Brouillon",
+        "posted": "Validé",
+        "cancelled": "Annulé"
+      },
+      "filters": {
+        "mine": "Mes bons de livraison"
+      },
+      "groupBy": {
+        "customer": "Client"
+      },
+      "search": {
+        "customer": "Client",
+        "number": "Numéro"
+      },
+      "actions": {
+        "createInvoice": "Créer une facture"
+      }
+    },
+    "incitatives": {
+      "title": "Aucune vente incitative à réaliser.",
+      "p1": "Une commande fait l'objet d'une vente incitative lorsque les quantités livrées sont supérieures aux quantités commandées et lorsque la politique de facturation est basée sur les quantités commandées.",
+      "p2": "Par exemple, si vous vendez des heures de services prépayées, Mosaid vous recommande de vendre des heures supplémentaires lorsque toutes les heures commandées ont été consommées."
+    }
+  },
+  "invoiceDialog": {
+    "title": "Créer les factures",
+    "field": "Créer une facture",
+    "help": "Une facture normale reprend les quantités livrées et pas encore facturées.",
+    "normal": "Facture normale",
+    "percent": "Acompte (pourcentage)",
+    "fixed": "Acompte (montant fixe)",
+    "soon": "Bientôt",
+    "create": "Créer une facture brouillon",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "retry": "Réessayer",
+    "working": "Création en cours…",
+    "made": "Facture brouillon créée",
+    "open": "Ouvrir",
+    "count_one": "{{count}} commande choisie.",
+    "count_other": "{{count}} commandes choisies.",
+    "deliveriesCount_one": "{{count}} bon de livraison choisi.",
+    "deliveriesCount_other": "{{count}} bons de livraison choisis.",
+    "refusal": {
+      "nothing": "Rien de livré à facturer : validez d'abord le bon de livraison.",
+      "services": "Lignes de service : elles ne peuvent pas encore être facturées depuis cet écran.",
+      "cancelled": "Commande annulée : rien à facturer.",
+      "linked": "Déjà sur une autre facture.",
+      "partner": "Ces bons de livraison sont de clients différents : faites une facture par client.",
+      "changed": "La commande a changé entre-temps : fermez et recommencez.",
+      "price": "Un bon de livraison sans commande n'a pas de prix : facturez-le à la main.",
+      "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
+      "forbidden": "Vous n'avez pas le droit de créer des factures.",
+      "other": "Refusé par le serveur."
+    },
+    "helpMark": "?"
+  },
+  "factures": {
+    "title": "Factures clients",
+    "columns": {
+      "number": "Numéro",
+      "customer": "Client",
+      "invoiceDate": "Date de facturation",
+      "dueDate": "Date d'échéance",
+      "ht": "Montant hors taxes",
+      "total": "Total",
+      "payment": "Statut du paiement",
+      "status": "Statut"
+    },
+    "filters": {
+      "mine": "Mes factures",
+      "draft": "Brouillon",
+      "posted": "Comptabilisé",
+      "unpaid": "Non payées",
+      "overdue": "En retard"
+    },
+    "groupBy": {
+      "customer": "Client",
+      "status": "Statut"
+    },
+    "search": {
+      "customer": "Client",
+      "number": "Numéro"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "posted": "Comptabilisé",
+      "cancelled": "Annulé"
+    },
+    "paymentState": {
+      "not_paid": "Non payées",
+      "partial": "Partiellement réglé",
+      "in_payment": "En paiement",
+      "paid": "Payé"
+    }
+  },
+  "factureForm": {
+    "subtitle": "Facture client",
+    "creditSubtitle": "Note de crédit client",
+    "draftTitle": "Brouillon",
+    "customer": "Client",
+    "deliveryAddress": "Adresse de livraison",
+    "amountWords": "Arrêter la présente facture à la somme de",
+    "orderRef": "N° Commande",
+    "deliveryRef": "Bon Livraison N° :",
+    "invoiceDate": "Date de facturation",
+    "paymentRef": "Référence du paiement",
+    "dueDate": "Date d'échéance",
+    "journal": "Journal",
+    "amountDue": "Montant dû",
+    "overdue": "En retard",
+    "overdueDays_one": "{{count}} jour",
+    "overdueDays_other": "{{count}} jours",
+    "tabLines": "Lignes de facture",
+    "tabEntries": "Écritures comptables",
+    "tabOther": "Autres informations",
+    "line": {
+      "product": "Produit",
+      "description": "Libellé",
+      "qty": "Quantité",
+      "unit": "UdM",
+      "price": "Prix",
+      "vat": "Taxes",
+      "ht": "Hors taxes"
+    },
+    "totals": {
+      "ht": "Montant hors taxes :",
+      "vat": "TVA :",
+      "ttc": "Total :",
+      "due": "Montant dû :",
+      "paidOn": "Payé le {{date}}"
+    },
+    "steps": {
+      "draft": "Brouillon",
+      "posted": "Comptabilisé",
+      "cancelled": "Annulé"
+    },
+    "actions": {
+      "post": "Confirmer",
+      "preview": "Aperçu",
+      "cancel": "Annuler",
+      "scan": "Numériser le document",
+      "sendPrint": "Envoyer & Imprimer",
+      "payment": "Enregistrer un paiement",
+      "creditNote": "Avoir",
+      "requestCheck": "Demander la vérification"
+    },
+    "gear": {
+      "print": "Imprimer",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer",
+      "share": "Partager"
+    },
+    "smart": {
+      "orders": "Bons de commande"
+    },
+    "cancelConfirm": {
+      "title": "Annuler la facture brouillon de {{customer}} ?",
+      "body": "Le brouillon est annulé. Ses quantités redeviennent à facturer sur la commande.",
+      "confirm": "Annuler le brouillon"
+    },
+    "back": "Retour",
+    "posted": "Facture confirmée",
+    "checkRequested": "Demande envoyée au Vérificateur",
+    "notLiveBanner": "La facturation n'est pas encore active pour votre société : cette facture reste un brouillon, sans numéro.",
+    "notLive": {
+      "title": "La facturation n'est pas encore active",
+      "body": "Votre société n'a pas encore activé la facturation officielle : la facture reste un brouillon, sans numéro. Le propriétaire l'active dans les paramètres, une fois les mentions légales vérifiées."
+    },
+    "checkRequired": {
+      "title": "Le client doit d'abord être vérifié",
+      "body": "C'est la première facture de ce client : le Vérificateur doit relire son nom et son ICE avant la confirmation. Demandez la vérification, puis confirmez la facture quand elle est approuvée."
+    },
+    "ribbon": {
+      "partial": "PARTIEL",
+      "in_payment": "EN PAIEMENT",
+      "paid": "PAYÉ"
+    },
+    "errors": {
+      "missing_mentions": "Il manque des mentions légales de votre société (ICE, IF, RC…) : complétez-les avant de confirmer.",
+      "delivery_required": "Des articles de cette facture ne sont pas encore livrés.",
+      "insufficient_stock": "Stock insuffisant pour cette facture.",
+      "backdated": "La date de facturation est avant celle de la dernière facture confirmée.",
+      "invalid_date": "La date de facturation n'est pas valable."
     }
   }
 }

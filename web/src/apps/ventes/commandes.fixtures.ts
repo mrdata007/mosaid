@@ -111,6 +111,9 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
   });
 }
 
+/** The delivery note of a demo order: one per order (its id derived from the order's), for the V5 invoicing server. */
+export const demoDeliveryId = (orderId: string) => `00000000-0000-4000-8001-${orderId.slice(-12)}`;
+
 /**
  * Orders the form screens open in tests: one per state (invented). `open` = nothing delivered yet
  * (cancellable); `locked` = the same, locked (0059: "Déverrouiller", no Annuler, the "Verrouillé" pill).
@@ -182,7 +185,7 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
     projectId: null,
     createdAt: '2026-11-16T10:31:00Z',
     lines,
-    deliveries: fresh ? [] : [{ id: uuid(3950), displayNumber: kind === 'cancelled' ? null : 'BL-2026-0031', status: kind === 'cancelled' ? 'cancelled' : 'posted' }],
+    deliveries: fresh ? [] : [{ id: demoDeliveryId(FORM_ORDERS[kind]), displayNumber: kind === 'cancelled' ? null : 'BL-2026-0031', status: kind === 'cancelled' ? 'cancelled' : 'posted' }],
     invoices: invoiced ? [{ id: uuid(3960), kind: 'invoice', displayNumber: 'FA-2026-0012', status: 'posted' }] : [],
   };
 }
@@ -201,8 +204,18 @@ export function answerOrdersCalendar(all: Row[], q: OpInput<typeof ordersCalenda
  * The orders "server" of tests and Playwright: list, aggregate, calendar, get, cancel, close, lock and unlock over one
  * in-memory set (the form orders plus every list row; a list row opens as an order with the demo lines).
  */
-export function ordersServer(all = demoOrders()): FixtureEntry[] {
-  const rows = all.map((r) => ({ ...r }));
+/** The in-memory orders of one test / page: shared by the orders server and the V5 invoicing server. */
+export interface OrdersState {
+  rows: Row[];
+  orderOf(id: string): DemoOrder | null;
+  /** Replaces an order (form and list row stay equal). */
+  put(order: DemoOrder): void;
+  /** Every order: the form orders, then the list rows. */
+  all(): DemoOrder[];
+}
+
+export function ordersState(initial = demoOrders()): OrdersState {
+  const rows = initial.map((r) => ({ ...r }));
   const forms = new Map((Object.keys(FORM_ORDERS) as (keyof typeof FORM_ORDERS)[]).map((k) => [FORM_ORDERS[k], demoOrder(k)]));
   const orderOf = (id: string): DemoOrder | null => {
     const f = forms.get(id);
@@ -210,13 +223,27 @@ export function ordersServer(all = demoOrders()): FixtureEntry[] {
     const r = rows.find((x) => x.id === id);
     if (!r) return null;
     const { activityState: _a, ...row } = r;
-    return { ...demoOrder('toInvoice'), ...row, quoteDisplayNumber: null };
+    const base = demoOrder('toInvoice');
+    // list rows: lines and delivery note as the toInvoice demo, invoice state as the row says
+    const invoiced = row.invoiceStatus === 'fully_invoiced';
+    const lines = base.lines.map((l) => (invoiced ? { ...l, invoicedQty: l.toInvoiceQty, invoicedLineQty: l.toInvoiceLineQty, toInvoiceQty: '0.000', toInvoiceLineQty: '0.000' } : l));
+    return { ...base, ...row, quoteDisplayNumber: null, lines, deliveries: [{ id: demoDeliveryId(row.id), displayNumber: `BL-2026-${String(row.number).padStart(4, '0')}`, status: 'posted' }] };
   };
+  const put = (o: DemoOrder) => {
+    forms.set(o.id, o);
+    const r = rows.find((x) => x.id === o.id);
+    if (r) Object.assign(r, { status: o.status, invoiceStatus: o.invoiceStatus, toInvoiceQty: o.toInvoiceQty, toInvoiceHtCentimes: o.toInvoiceHtCentimes });
+  };
+  const every = () => [...new Set([...Object.values(FORM_ORDERS), ...rows.map((r) => r.id)])].map((id) => orderOf(id)!);
+  return { rows, orderOf, put, all: every };
+}
+
+export function ordersServer(all = demoOrders(), state: OrdersState = ordersState(all)): FixtureEntry[] {
+  const { rows, orderOf } = state;
+  const forms = { set: (_id: string, o: DemoOrder) => state.put(o) };
   const setStatus = (id: string, status: 'closed' | 'cancelled') => {
     const nothing = status === 'cancelled' ? { invoiceStatus: 'nothing_to_invoice' as const, toInvoiceQty: '0.000', toInvoiceHtCentimes: 0 } : {};
     forms.set(id, { ...orderOf(id)!, status, ...nothing });
-    const r = rows.find((x) => x.id === id);
-    if (r) Object.assign(r, { status, ...nothing });
   };
   const notFound = { status: 404, body: { code: 'not_found' } };
   const moved = { status: 409, body: { code: 'invalid_transition' } };

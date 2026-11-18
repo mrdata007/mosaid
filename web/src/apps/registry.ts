@@ -108,6 +108,8 @@ export const VENTES: AppDef = {
       children: [
         { id: 'commandes-a-facturer', labelKey: 'ventes:menu.commandesAFacturer', action: 'a-facturer' },
         { id: 'ventes-incitatives', labelKey: 'ventes:menu.ventesIncitatives', action: 'ventes-incitatives' },
+        // Mosaid (V5): posted delivery notes not invoiced yet (no such entry in the reference menu)
+        { id: 'livraisons-a-facturer', labelKey: 'ventes:menu.livraisonsAFacturer', action: 'livraisons-a-facturer' },
       ],
     },
     {
@@ -178,8 +180,13 @@ export const VENTES: AppDef = {
     equipes: sales('ventes:menu.equipes'),
     // V-07: kanban by default, list
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
-    'a-facturer': sales('ventes:menu.commandesAFacturer'),
-    'ventes-incitatives': sales('ventes:menu.ventesIncitatives'),
+    // V-08: the reference's view order (Activity = stub); V5 dialog on the selection and on the order form
+    'a-facturer': { ...sales('ventes:menu.commandesAFacturer', ['list', 'calendar', 'graph', 'pivot', 'kanban']), refViews: ['list', 'calendar', 'graph', 'pivot', 'kanban', 'activity'] },
+    // V-09: always empty (no upsell rule in the database), the reference's help box
+    'ventes-incitatives': { ...sales('ventes:menu.ventesIncitatives', ['list']), refViews: ['list'] },
+    'livraisons-a-facturer': { ...sales('ventes:aFacturer.deliveries.title', ['list']), refViews: ['list'] },
+    // V5: the invoices made from orders / delivery notes (breadcrumb of the invoice form; not in the menu)
+    factures: { ...sales('ventes:factures.title', ['list']), refViews: ['list'] },
     // V-10: kanban by default, list (Activité = stub); V-12: list by default, kanban (one item = one variant)
     produits: { ...sales('ventes:menu.produitsList', ['kanban', 'list']), refViews: ['kanban', 'list', 'activity'] },
     variantes: { ...sales('ventes:menu.variantes', ['list', 'kanban']), refViews: ['list', 'kanban', 'activity'] },

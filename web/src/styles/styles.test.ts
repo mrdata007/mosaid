@@ -82,6 +82,15 @@ describe('styles', () => {
         '--o-plan-strip-pad-block',
         '--o-plan-strip-pad-inline',
         '--o-plan-strip-gap',
+        // V5 À facturer: the Créer les factures dialog, the C-11 ribbon, the V-09 illustration (read from the JPEGs)
+        '--o-invoice-choice-label-w',
+        '--o-invoice-choice-row-gap',
+        '--o-invoice-choice-pad-top',
+        '--o-invoice-choice-pad-bottom',
+        '--o-ribbon-box',
+        '--o-ribbon-pad-block',
+        '--o-ribbon-shift',
+        '--o-help-art',
       ].sort(),
     );
     const values = css.split('\n').filter((l) => /^\s*--o-[a-z0-9-]+:/.test(l));

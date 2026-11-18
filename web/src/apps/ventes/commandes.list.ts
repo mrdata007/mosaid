@@ -6,6 +6,7 @@ import { ordersList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
 import { defineList, type BadgeTone } from '../../views/list/types';
+import { OrdersInvoiceDialog } from './factures.dialog';
 
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 
@@ -78,7 +79,8 @@ export const COMMANDES_LIST = defineList({
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
   pageSize: 80,
-  selectionActions: [{ id: 'createInvoices', labelKey: 'ventes:commandes.actions.createInvoices', stub: true }],
+  // V5: one draft per chosen order (one clientEventId per order, kept for the whole loop)
+  selectionActions: [{ id: 'createInvoices', labelKey: 'ventes:commandes.actions.createInvoices', stub: false, dialog: OrdersInvoiceDialog, needs: ['sales.manage'] }],
   actionMenu: [{ id: 'cancel', labelKey: 'ventes:commandes.actions.cancel', stub: true }],
   createStub: false,
   newPath: '/a/ventes/devis/new',

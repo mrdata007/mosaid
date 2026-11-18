@@ -42,10 +42,10 @@ export function companyServer(init: { lockConfirmedOrders?: boolean; pricesInclu
   ];
 }
 
-export function demoFixtures(opts: { plan?: DemoPlan[]; lockConfirmedOrders?: boolean } = {}): FixtureEntry[] {
+export function demoFixtures(opts: { plan?: DemoPlan[]; lockConfirmedOrders?: boolean; invoicingLive?: boolean } = {}): FixtureEntry[] {
   return [
     fixture(mePermissions, DEMO_PERMISSIONS),
-    ...companyServer({ lockConfirmedOrders: opts.lockConfirmedOrders }),
+    ...companyServer({ lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }),
     ...planFixtures(...(opts.plan ?? [])),
     fixture(devicesList, [
       {

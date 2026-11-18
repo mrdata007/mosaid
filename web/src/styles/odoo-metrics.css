@@ -438,6 +438,35 @@
   --o-portal-icon-gap: 6px;
   --o-portal-mark-spacing: 0.04em;
 
+  /* V5 "Créer les factures" (buttons-ventes A1, R-A1-creer-facture-dialog.jpg at 1280 x 631) */
+  --o-invoice-choice-indent: 21px; /* A1: radio items p-left 21px */
+  --o-invoice-choice-row: 21px; /* A1: radio items 21px high */
+  --o-invoice-choice-label-w: 138px; /* provisional (V5, read from the JPEG): label at x 167, radios at x 305 */
+  --o-invoice-choice-row-gap: 5px; /* provisional (V5, read from the JPEG): rows 26 apart */
+  --o-invoice-choice-pad-top: 8px; /* provisional (V5, read from the JPEG): first row at y 267, body from 243 + 16 */
+  --o-invoice-choice-pad-bottom: 25px; /* provisional (V5, read from the JPEG): last row ends 340, footer line at 381 */
+  --o-invoice-soon-font: 12px; /* Mosaid-only: the "Bientôt" mark of the disabled Acompte options */
+
+  /* C-11 ribbon (comptabilite.md: PARTIEL green band 17.5px, EN PAIEMENT 14px) */
+  --o-ribbon-box: 150px; /* provisional (V5, read from C-11-invoice-partial-top.jpg) */
+  --o-ribbon-font: 17.5px;
+  --o-ribbon-pad-block: 4px; /* provisional (V5, read from the JPEG) */
+  --o-ribbon-shift: 36px; /* provisional (V5, read from the JPEG): band centre from the corner */
+
+  /* V-09 empty help box (V-09-vente-incitative-empty-state.metrics.json) */
+  --o-help-top: 40px; /* help_box y 143, list top 103 */
+  --o-help-w: 650px;
+  --o-help-pad: 15px;
+  --o-help-radius: 20%;
+  --o-help-glow: 0 0 120px 100px;
+  --o-help-title-font: 20.125px;
+  --o-help-title-line: 30.1875px;
+  --o-help-title-h: 170px; /* title_p with the illustration above the text */
+  --o-help-text-font: 16.1px;
+  --o-help-text-line: 24.15px;
+  --o-help-text-gap: 16px; /* body_p y 344, title_p ends 328 */
+  --o-help-art: 120px; /* provisional (V5, read from V-09-vente-incitative-empty-state.jpg): illustration box */
+
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
   --o-toast-w: 320px;
   --o-skeleton-h: 14px;
