@@ -84,6 +84,13 @@ export function masksMinusChrome(masks, chrome) {
   return out;
 }
 
+/** A box shrunk by `inset` on every side (empty boxes dropped): the inside of our own artwork. */
+export function insetRects(rects, inset) {
+  return rects
+    .map((r) => ({ x: r.x + inset, y: r.y + inset, width: r.width - 2 * inset, height: r.height - 2 * inset }))
+    .filter((r) => r.width > 0 && r.height > 0);
+}
+
 /** Distance map: for each pixel, is there an edge within `tol` px (square window)? */
 function dilate(edges, w, h, tol) {
   const near = new Uint8Array(w * h);

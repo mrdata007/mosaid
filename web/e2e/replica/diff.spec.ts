@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from '@playwright/test';
 import { PNG } from 'pngjs';
-import { compareEdges, crop, findReference, masksMinusChrome, readImage, resize, WARN_RATIO, writeReport } from '../../tools/diff.mjs';
+import { compareEdges, crop, insetRects, findReference, masksMinusChrome, readImage, resize, WARN_RATIO, writeReport } from '../../tools/diff.mjs';
 import { parseSpec } from '../../tools/metrics';
 import { openSpecScreen } from './open-spec';
 
@@ -33,6 +33,17 @@ for (const file of files) {
         ),
       spec.chrome ?? [],
     );
+    // our own artwork (W10c, reason (d)): the inside of each matching box, applied even inside chrome
+    const artCss = await page.evaluate(
+      (arts) =>
+        arts.flatMap(({ selector, inset }) =>
+          Array.from(document.querySelectorAll(selector)).map((el) => {
+            const r = el.getBoundingClientRect();
+            return { box: { x: r.x, y: r.y, width: r.width, height: r.height }, inset };
+          }),
+        ),
+      spec.artMasks ?? [],
+    );
     const shot = PNG.sync.read(await page.screenshot());
     await page.context().close();
     const ref = readImage(refPath!);
@@ -43,7 +54,7 @@ for (const file of files) {
     const k = ref.width / spec.viewport_css.width;
     const scale = (m: { x: number; y: number; width: number; height: number }) => ({ x: m.x * k, y: m.y * k, width: m.width * k, height: m.height * k });
     const chrome = chromeCss.map(scale);
-    const masks = masksMinusChrome((spec.masks ?? []).map(scale), chrome);
+    const masks = [...masksMinusChrome((spec.masks ?? []).map(scale), chrome), ...artCss.flatMap((a) => insetRects([a.box], a.inset)).map(scale)];
     const result = compareEdges(ours, theirs, { masks });
     const chromeResult = chrome.length ? compareEdges(ours, theirs, { masks, regions: chrome }) : null;
     const dir = join(web, '.diff', spec.id);

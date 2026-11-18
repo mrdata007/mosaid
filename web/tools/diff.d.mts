@@ -23,6 +23,7 @@ export function edgeMap(img: Rgba, threshold?: number): Uint8Array;
 export function compareEdges(a: Rgba, b: Rgba, opts?: { tolerance?: number; masks?: Rect[]; regions?: Rect[] }): EdgeResult;
 export function subtractRect(r: Rect, hole: Rect): Rect[];
 export function masksMinusChrome(masks: Rect[], chrome: Rect[]): Rect[];
+export function insetRects(rects: Rect[], inset: number): Rect[];
 export function resize(img: Rgba, width: number, height?: number): Rgba & { data: Buffer };
 export function crop(img: Rgba, width: number, height: number): Rgba & { data: Buffer };
 export function writeReport(dir: string, ours: Rgba, ref: Rgba, result: EdgeResult): void;

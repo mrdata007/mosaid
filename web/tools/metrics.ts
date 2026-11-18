@@ -49,6 +49,9 @@ export interface ReplicaSpec {
   /** Chrome regions (gate 2 second number, W-D4b §3): selectors of OUR screen (every match counts),
    *  measured in the page; the masks never hide them. */
   chrome?: string[];
+  /** Our own artwork (accepted reason (d), W10c): every box matching the selector, shrunk by `inset` CSS px
+   *  so its outline is still compared, is ignored by the edge diff, even inside chrome (G-01 tile icons). */
+  artMasks?: { selector: string; inset: number }[];
   elements: Record<string, Metrics>;
 }
 
@@ -63,6 +66,8 @@ export function parseSpec(json: unknown): ReplicaSpec {
   if (typeof s.route !== 'string') throw new Error(`spec ${s.id}: route missing`);
   if (!s.elements || typeof s.elements !== 'object') throw new Error(`spec ${s.id}: elements missing`);
   if (s.chrome !== undefined && (!Array.isArray(s.chrome) || s.chrome.some((c) => typeof c !== 'string'))) throw new Error(`spec ${s.id}: chrome must be a list of selectors`);
+  if (s.artMasks !== undefined && (!Array.isArray(s.artMasks) || s.artMasks.some((a) => typeof a?.selector !== 'string' || typeof a.inset !== 'number' || a.inset < 0)))
+    throw new Error(`spec ${s.id}: artMasks must be a list of { selector, inset >= 0 }`);
   for (const [sel, m] of Object.entries(s.elements)) {
     for (const [k, v] of Object.entries(m)) {
       if (!(METRIC_KEYS as readonly string[]).includes(k)) throw new Error(`spec ${s.id}: ${sel}: unknown metric ${k}`);

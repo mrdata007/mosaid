@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compareEdges, DEFAULT_TOLERANCE, masksMinusChrome, resize, subtractRect, WARN_RATIO } from './diff.mjs';
+import { compareEdges, DEFAULT_TOLERANCE, insetRects, masksMinusChrome, resize, subtractRect, WARN_RATIO } from './diff.mjs';
 
 const W = 200;
 const H = 120;
@@ -76,6 +76,19 @@ describe('compareEdges', () => {
     expect(compareEdges(a, inMenu, { masks }).ratio).toBeGreaterThan(0);
     const aroundMenu = scene({ extra: { x: 120, y: 100, w: 20, h: 6 } });
     expect(compareEdges(a, aroundMenu, { masks }).ratio).toBe(0);
+  });
+
+  it('art masks (W10c): the inside of our own artwork is ignored, its outline still counts', () => {
+    const a = scene();
+    const box = { x: 55, y: 95, width: 40, height: 20 };
+    const art = insetRects([box], 3);
+    expect(art).toEqual([{ x: 58, y: 98, width: 34, height: 14 }]);
+    expect(insetRects([{ x: 0, y: 0, width: 4, height: 4 }], 2)).toEqual([]);
+    const inside = scene({ extra: { x: 65, y: 101, w: 10, h: 6 } });
+    expect(compareEdges(a, inside).ratio).toBeGreaterThan(0);
+    expect(compareEdges(a, inside, { masks: art }).ratio).toBe(0);
+    const onOutline = scene({ extra: { x: 55, y: 95, w: 2, h: 20 } });
+    expect(compareEdges(a, onOutline, { masks: art }).ratio).toBeGreaterThan(0);
   });
 
   it('refuses images of different sizes', () => {
