@@ -1,0 +1,166 @@
+{
+  "app": "Vérification",
+  "menu": {
+    "attente": "À vérifier",
+    "historique": "Historique"
+  },
+  "systray": {
+    "label_one": "{{count}} vérification en attente",
+    "label_other": "{{count}} vérifications en attente"
+  },
+  "waiting": {
+    "title": "À vérifier",
+    "empty": "Rien à vérifier.",
+    "emptyHelp": "Les demandes arrivent ici : fiches clients et fournisseurs, factures sans pièce, identités des ouvriers.",
+    "noMatch": "Aucune demande ne correspond à ces filtres.",
+    "count_one": "{{count}} demande",
+    "count_other": "{{count}} demandes"
+  },
+  "filters": {
+    "label": "Filtres",
+    "type": "Type",
+    "age": "Âge",
+    "requester": "Demandé par",
+    "allTypes": "Tous les types",
+    "allRequesters": "Tout le monde",
+    "ages": {
+      "all": "Toutes",
+      "today": "Moins de 24 h",
+      "over3": "Plus de 3 jours",
+      "over7": "Plus de 7 jours"
+    },
+    "clear": "Effacer les filtres"
+  },
+  "col": {
+    "type": "Type",
+    "subject": "Objet",
+    "requestedBy": "Demandé par",
+    "requestedAt": "Demandé le",
+    "age": "Attente",
+    "status": "Statut",
+    "decidedBy": "Décidé par",
+    "decidedAt": "Décidé le"
+  },
+  "age": {
+    "today": "Aujourd'hui",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours"
+  },
+  "subject": {
+    "company_legal": "Informations légales de la société",
+    "customer": "Fiche client",
+    "supplier": "Fiche fournisseur",
+    "invoice": "Première facture d'un client",
+    "supplier_invoice": "Facture fournisseur sans pièce",
+    "worker_identity": "Identité d'un ouvrier",
+    "unknown": "Type non pris en charge"
+  },
+  "status": {
+    "waiting": "En attente",
+    "approved": "Approuvée",
+    "rejected": "Refusée",
+    "superseded": "Remplacée"
+  },
+  "review": {
+    "requested": "Demandé par {{name}} le {{date}}",
+    "decided": "Décidé par {{name}} le {{date}}",
+    "approve": "Approuver",
+    "reject": "Refuser",
+    "approved": "Vérification approuvée.",
+    "rejected": "Vérification refusée.",
+    "working": "Envoi…",
+    "retry": "Réessayer",
+    "back": "Retour à la liste",
+    "notFound": "Cette demande n'existe pas ou n'est plus visible.",
+    "selfApproved": "Auto-approuvé : la personne qui a demandé la vérification l'a validée elle-même ({{name}}).",
+    "selfApprovedBill": "Auto-approuvé · sans pièce scannée ({{name}}).",
+    "unknownTitle": "Type non pris en charge",
+    "unknownBody": "Ce type de vérification ({{type}}) n'est pas encore pris en charge par cette version de l'application. Rien ne peut être décidé ici pour l'instant.",
+    "notReadable": "Ces informations ne sont pas encore lisibles dans cet écran : rien ne peut être décidé ici pour l'instant.",
+    "currentOnly": "Vous voyez la fiche telle qu'elle est maintenant.",
+    "asked": "Demandé",
+    "askedLabel": "Demandé :",
+    "current": "Maintenant",
+    "differs": "Modifié depuis la demande",
+    "changedApprove": "Approbation impossible : refusez-la ; une nouvelle demande sera faite pour le nouveau contenu."
+  },
+  "refusal": {
+    "self": "Refusé par le serveur : vous avez vous-même demandé cette vérification (ou saisi la facture). Une autre personne doit la décider.",
+    "already_decided": "Cette demande a déjà été décidée. Voici son état actuel.",
+    "not_found": "Cette demande n'existe plus.",
+    "forbidden": "Vous n'avez pas le droit de décider cette vérification.",
+    "network": "Pas de réponse du serveur. Votre décision n'est peut-être pas enregistrée : réessayez.",
+    "invalid_input": "Le motif est trop long (500 caractères au plus).",
+    "other": "La décision n'a pas pu être enregistrée. Rechargez la page puis vérifiez l'état de la demande."
+  },
+  "rejectDialog": {
+    "title": "Refuser la vérification",
+    "body": "Dites en quelques mots ce qui ne va pas : la personne qui a demandé le lira.",
+    "reason": "Motif",
+    "required": "Le motif est obligatoire.",
+    "tooLong": "500 caractères au plus.",
+    "confirm": "Refuser",
+    "cancel": "Annuler"
+  },
+  "bill": {
+    "supplier": "Fournisseur",
+    "ref": "Référence",
+    "invoiceDate": "Date de facture",
+    "dueDate": "Échéance",
+    "total": "Total TTC",
+    "vat": "TVA",
+    "proposedBy": "Saisie par",
+    "file": "Pièce",
+    "sansPiece": "Sans pièce : aucun scan joint, saisie à la main.",
+    "fileSince": "Une pièce a été jointe depuis la demande (l'aperçu n'est pas encore ouvert au Vérificateur).",
+    "changed": "La facture a changé depuis la demande de vérification.",
+    "lines": "Lignes",
+    "askedLines": "Lignes au moment de la demande",
+    "description": "Description",
+    "qty": "Quantité",
+    "unitPrice": "Prix unitaire",
+    "vatRate": "TVA",
+    "lineTotal": "Total"
+  },
+  "worker": {
+    "name": "Nom",
+    "cin": "CIN",
+    "cnss": "N° CNSS",
+    "face": "Photo du visage",
+    "idPhoto": "Photo de la pièce d'identité",
+    "faceMissing": "Pas de photo du visage.",
+    "idPhotoClosed": "La photo de la pièce d'identité n'est pas encore ouverte au Vérificateur.",
+    "idPhotoNone": "Aucune pièce d'identité jointe.",
+    "privacy": "Ces informations personnelles ne sont montrées qu'ici, pour cette vérification.",
+    "changed": "L'identité a changé depuis la demande de vérification."
+  },
+  "partner": {
+    "name": "Nom",
+    "legalName": "Raison sociale",
+    "ice": "ICE",
+    "rc": "RC",
+    "taxId": "IF",
+    "address": "Adresse",
+    "city": "Ville",
+    "phone": "Téléphone",
+    "empty": "Non renseigné",
+    "rcMissing": "Pas encore enregistré dans Mosaid",
+    "iceOk": "15 chiffres",
+    "iceBad": "L'ICE doit avoir 15 chiffres.",
+    "iceMissing": "ICE non renseigné."
+  },
+  "invoice": {
+    "customer": "Client",
+    "number": "Numéro",
+    "draft": "Brouillon",
+    "date": "Date de facture",
+    "total": "Total TTC",
+    "body": "C'est la première facture de ce client : relisez son nom et son ICE."
+  },
+  "history": {
+    "title": "Historique",
+    "help": "Les décisions prises depuis cet onglet. L'historique complet n'est pas encore disponible.",
+    "self": "Auto-approuvé",
+    "empty": "Aucune décision pour l'instant."
+  }
+}
