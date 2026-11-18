@@ -1,7 +1,7 @@
 // View buttons (catalogue G-12). Built views are live; the reference's other views are stubs (replica only).
 import { useTranslation } from 'react-i18next';
 import type { ViewType } from '../apps/registry';
-import { KanbanViewIcon, ListViewIcon } from './icons';
+import { ViewIcon } from './icons';
 import { showStubs } from './replica';
 
 const ORDER: ViewType[] = ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity'];
@@ -25,7 +25,7 @@ export function ViewSwitcher({ views, active, onChange }: { views: ViewType[]; a
             aria-disabled={!live || undefined}
             onClick={() => live && onChange(v)}
           >
-            {v === 'kanban' ? <KanbanViewIcon /> : <ListViewIcon />}
+            <ViewIcon view={v} />
           </button>
         );
       })}

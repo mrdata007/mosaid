@@ -21,7 +21,9 @@
     "filterOption": "{{filter}} : {{option}}",
     "groupSep": " > ",
     "orSep": " ou ",
-    "removeFacet": "Supprimer {{facet}}"
+    "removeFacet": "Supprimer {{facet}}",
+    "defaultFilter": "Filtre par défaut",
+    "shared": "Partagé"
   },
   "pager": {
     "value": "{{first}}-{{last}} / {{total}}",
@@ -43,5 +45,10 @@
     "sortAsc": "Trier par ordre croissant",
     "sortDesc": "Trier par ordre décroissant"
   },
-  "switcher": "Changer de vue"
+  "switcher": "Changer de vue",
+  "actionsMenu": {
+    "export": "Exporter",
+    "duplicate": "Dupliquer",
+    "delete": "Supprimer"
+  }
 }

@@ -2,7 +2,7 @@
 // Items are menuitemcheckbox buttons: arrows move (Dropdown), Enter / Space toggles, Esc closes.
 import { Fragment, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckIcon, ChevronIcon, CloseIcon, FilterIcon, LayersIcon, StarIcon } from '../icons';
+import { CaretDownIcon, CheckIcon, CloseIcon, FilterIcon, LayersIcon, StarIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { ViewState } from '../url-state';
 import { useLabel } from '../../shell/context';
@@ -68,7 +68,7 @@ export function SearchPanel({
                     >
                       <span className="o-search-panel__check">{active.some((a) => a.startsWith(`${f.id}:`)) && <CheckIcon />}</span>
                       {label(f.labelKey)}
-                      <ChevronIcon className="o-search-panel__caret" />
+                      <CaretDownIcon className="o-search-panel__caret" />
                     </button>
                     {openOptions === f.id &&
                       f.options.map((o) => {
@@ -157,8 +157,8 @@ export function SearchPanel({
         ))}
         {favorites.length > 0 && <hr className="o-search-panel__sep" />}
         <button type="button" role="menuitem" aria-expanded={saving} className="o-search-panel__item" onClick={() => setSaving((s) => !s)}>
-          {t('search.saveCurrent')}
-          <ChevronIcon className="o-search-panel__caret" />
+          <span className="o-search-panel__label">{t('search.saveCurrent')}</span>
+          <CaretDownIcon className="o-search-panel__caret" />
         </button>
         {saving && (
           <form className="o-search-panel__save" onSubmit={save}>
@@ -169,6 +169,18 @@ export function SearchPanel({
               onChange={(e) => setName(e.target.value)}
               data-menu-focus
             />
+            {showStubs() && (
+              <>
+                <label className="o-search-panel__check-row">
+                  <input type="checkbox" className="o-check" aria-disabled="true" disabled />
+                  {t('search.defaultFilter')}
+                </label>
+                <label className="o-search-panel__check-row">
+                  <input type="checkbox" className="o-check" aria-disabled="true" disabled />
+                  {t('search.shared')}
+                </label>
+              </>
+            )}
             <button type="submit" className="o-btn o-btn--primary" data-menu-focus>
               {t('search.save')}
             </button>

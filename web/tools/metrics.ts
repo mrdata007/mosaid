@@ -24,8 +24,9 @@ export interface ReplicaSpec {
   dpr: number;
   /** Our route that shows the same screen. */
   route: string;
-  /** Answers for /v1/* while the screen is measured (invented data only). */
-  setup?: { routes?: Record<string, unknown> };
+  /** Before measuring: CSS selectors clicked in order (open a menu, tick a row). The API is answered by
+   *  the e2e fixtures (invented data); `routes` adds or overrides answers for /v1 paths. */
+  setup?: { routes?: Record<string, unknown>; clicks?: string[] };
   /** Data regions (names, amounts) ignored by the edge diff, in CSS px of the frame. */
   masks?: Rect[];
   elements: Record<string, Metrics>;

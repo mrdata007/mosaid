@@ -1,99 +1,142 @@
-/* Measured sizes of the copied screens, one variable per number (plan W-D4).
-   Every value below is PROVISIONAL: taken from the Mosaid office density in tokens.css until W10 copies
-   the measured numbers from the catalogue. The W10 test forbids the provisional marker. */
+/* Measured sizes of the copied screens, one variable per number (plan W-D4). Source of each number:
+   the catalogue 00-global.md (G-xx) and its metrics files (V-01-devis-list,
+   G-01-home-grid), measured at 1280 x 575 CSS px, device scale 1.5. Checked by gate 1 (e2e:replica). */
 :root {
-  /* type */
-  --o-font: var(--mo-font-ui); /* provisional */
-  --o-font-size: var(--mo-font-size); /* provisional */
-  --o-line-height: var(--mo-leading); /* provisional */
-  --o-font-weight: var(--mo-weight-regular); /* provisional */
-  --o-font-weight-strong: var(--mo-weight-medium); /* provisional */
+  /* type (G-00b): the system stack, Segoe UI on Windows; Arabic falls back to IBM Plex Sans Arabic */
+  --o-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", Arial, "IBM Plex Sans Arabic", sans-serif;
+  --o-font-size: 14px;
+  --o-line-height: 1.5;
+  --o-font-weight: 400;
+  --o-font-weight-strong: 500;
+  --o-icon: 16px;
+  --o-icon-sm: 14px;
+  --o-hairline: 1px;
 
-  /* navbar */
-  --o-navbar-h: var(--mo-navbar-h); /* provisional */
-  --o-navbar-pad-inline: var(--mo-s-5); /* provisional */
-  --o-navbar-item-h: var(--mo-control-h); /* provisional */
+  /* navbar (G-02, V-01 metrics: navbar, brand, menu_btn) */
+  --o-navbar-h: 46px;
+  --o-navbar-pad-block: 10px;
+  --o-navbar-pad-inline: 0px;
+  --o-navbar-home-start: 16px;
+  --o-navbar-home-w: 31px;
+  --o-navbar-item-h: 26px;
+  --o-navbar-item-pad-inline: 10.74px; /* menu_btn measured 99 wide for "Commandes" (the notes say 8.82: the measured box decides) */
+  --o-navbar-item-radius: 4px;
+  --o-navbar-brand-font: 16.8px;
+  --o-navbar-brand-line: 26px;
+  --o-navbar-brand-gap: 10px;
+  --o-avatar: 24px;
+  --o-avatar-radius: 4px;
 
-  /* control panel */
-  --o-cp-h: var(--mo-s-11); /* provisional */
-  --o-cp-pad-inline: var(--mo-gutter); /* provisional */
-  --o-cp-gap: var(--mo-s-3); /* provisional */
+  /* dropdown menus (G-07) */
+  --o-dropdown-gap: 4px;
+  --o-dropdown-radius: 4px;
+  --o-dropdown-pad-block: 8px;
+  --o-dropdown-min-w: 160px;
+  --o-dropdown-max-h: 403px;
+  --o-menu-item-h: 27px;
+  --o-menu-item-pad-block: 3px;
+  --o-menu-item-pad-inline: 20px;
+  --o-menu-item-indent: 32px;
+  --o-menu-header-font: 13px;
+  --o-menu-header-line: 19.5px;
+  --o-menu-header-pad-start: 8px;
+  --o-menu-header-pad-end: 1.3px;
+  --o-menu-header-gap: 3.9px;
 
-  /* buttons and inputs */
-  --o-btn-h: var(--mo-control-h); /* provisional */
-  --o-btn-pad-inline: var(--mo-s-4); /* provisional */
-  --o-btn-pad-block: var(--mo-s-2); /* provisional */
-  --o-btn-radius: var(--mo-r-sm); /* provisional */
-  --o-btn-font-weight: var(--mo-weight-medium); /* provisional */
-  --o-input-h: var(--mo-control-h); /* provisional */
-  --o-facet-radius: var(--mo-r-xs); /* provisional */
+  /* home grid (G-01, G-01-home-grid metrics) */
+  --o-home-pad-block: 48px;
+  --o-home-w: 818px;
+  --o-home-cols: 6;
+  --o-home-tile-w: 136px;
+  --o-home-tile-h: 115px;
+  --o-home-tile-pad: 8px;
+  --o-home-col-gap: 1px;
+  --o-home-row-gap: 16px;
+  --o-home-icon: 70px;
+  --o-home-icon-pad: 10px;
+  --o-home-radius: 6px;
+  --o-home-caption-gap: 8px;
 
-  /* list */
-  --o-list-row-h: var(--mo-row-h); /* provisional */
-  --o-list-font: var(--mo-text-md); /* provisional */
-  --o-list-head-font: var(--mo-text-xs); /* provisional */
-  --o-list-cell-pad-inline: var(--mo-s-3); /* provisional */
-  --o-badge-radius: var(--mo-r-full); /* provisional */
-  --o-badge-font: var(--mo-text-xs); /* provisional */
+  /* control panel (G-08, V-01 metrics: cp, bc_active, btn_new) */
+  --o-cp-pad-block-start: 8px;
+  --o-cp-pad-block-end: 16px;
+  --o-cp-pad-inline: 16px;
+  --o-cp-gap: 4px;
+  --o-breadcrumb-font: 16.8px;
+  --o-breadcrumb-line: 25.2px;
 
-  /* form */
-  --o-sheet-max: var(--mo-sheet-max); /* provisional */
-  --o-sheet-radius: var(--mo-r-lg); /* provisional */
-  --o-chatter-w: var(--mo-chatter-w); /* provisional */
-  /* sizes used by the shell and the list engine (W6-W7): catalogue numbers, still to be checked by gate 1 in W10 */
-  --o-icon: 16px; /* provisional */
-  --o-icon-sm: 14px; /* provisional */
-  --o-hairline: 1px; /* provisional */
-  --o-navbar-item-pad-inline: 8px; /* provisional */
-  --o-navbar-item-radius: 4px; /* provisional */
-  --o-navbar-brand-font: 16.8px; /* provisional */
-  --o-dropdown-gap: 4px; /* provisional */
-  --o-dropdown-radius: 4px; /* provisional */
-  --o-dropdown-pad-block: 8px; /* provisional */
-  --o-dropdown-min-w: 160px; /* provisional */
-  --o-dropdown-max-h: 403px; /* provisional */
-  --o-menu-item-h: 27px; /* provisional */
-  --o-menu-item-pad-inline: 20px; /* provisional */
-  --o-menu-item-indent: 32px; /* provisional */
-  --o-menu-header-font: 13px; /* provisional */
-  --o-home-pad-block: 48px; /* provisional */
-  --o-home-cols: 6; /* provisional */
-  --o-home-tile-w: 136px; /* provisional */
-  --o-home-tile-h: 115px; /* provisional */
-  --o-home-col-gap: 1px; /* provisional */
-  --o-home-row-gap: 16px; /* provisional */
-  --o-home-icon: 70px; /* provisional */
-  --o-home-icon-pad: 10px; /* provisional */
-  --o-home-radius: 6px; /* provisional */
-  --o-home-caption-gap: 8px; /* provisional */
-  --o-cp-pad-block-start: 8px; /* provisional */
-  --o-cp-pad-block-end: 16px; /* provisional */
-  --o-breadcrumb-font: 16.8px; /* provisional */
-  --o-search-w: 384px; /* provisional */
-  --o-search-pad-inline: 10px; /* provisional */
-  --o-facet-h: 23px; /* provisional */
-  --o-facet-gap: 4px; /* provisional */
-  --o-search-menu-w: 625px; /* provisional */
-  --o-search-col-w: 208px; /* provisional */
-  --o-search-menu-pad: 16px; /* provisional */
-  --o-search-title-font: 15.4px; /* provisional */
-  --o-pager-btn-w: 31px; /* provisional */
-  --o-switch-btn-w: 35px; /* provisional */
-  --o-list-head-h: 40px; /* provisional */
-  --o-list-cell-pad-block: 8px; /* provisional */
-  --o-list-check-col: 41px; /* provisional */
-  --o-list-check-pad-inline: 16px; /* provisional */
-  --o-list-optional-col: 32px; /* provisional */
-  --o-list-foot-h: 37px; /* provisional */
-  --o-list-group-h: 32px; /* provisional */
-  --o-list-group-pad-inline: 16px; /* provisional */
-  --o-list-sum-font-weight: 500; /* provisional */
-  --o-avatar: 26px; /* provisional */
-  --o-avatar-radius: 4px; /* provisional */
-  --o-badge-pad-block: 3px; /* provisional */
-  --o-badge-pad-inline: 9.84px; /* provisional */
-  --o-check: 16px; /* provisional */
-  --o-selection-gap: 8px; /* provisional */
-  --o-toast-w: 320px; /* provisional */
-  --o-skeleton-h: 14px; /* provisional */
+  /* buttons (G-00 "Button") */
+  --o-btn-h: 32px;
+  --o-btn-pad-block: 5px;
+  --o-btn-pad-inline: 10px;
+  --o-btn-radius: 4px;
+  --o-btn-font-weight: 500;
+  --o-input-h: 32px;
+
+  /* search (G-10, V-01 metrics: search, facet, facet_label, search_toggle) */
+  --o-search-w: 384px;
+  --o-search-pad-block: 4px;
+  --o-search-pad-inline: 10px;
+  --o-search-icon-w: 23px;
+  --o-search-toggle-w: 29px;
+  --o-search-toggle-icon: 9px;
+  --o-facet-remove-icon: 11.7px;
+  --o-facet-h: 23px;
+  --o-facet-radius: 4px;
+  --o-facet-gap: 4px;
+  --o-facet-label-w: 27px;
+  --o-facet-label-pad: 4px;
+  --o-facet-value-pad: 8px;
+  --o-facet-remove-pad: 8px;
+  --o-search-menu-w: 625px;
+  --o-search-menu-gap: 8px;
+  --o-search-menu-pad: 16px;
+  --o-search-col-w: 208px;
+  --o-search-title-font: 15.4px;
+  --o-search-title-line: 18.48px;
+  --o-search-fav-input-w: 119px;
+  --o-search-fav-input-h: 24px;
+
+  /* pager and view switcher (G-11, G-12, V-01 metrics: pager_value, pager_prev, view_active, view) */
+  --o-pager-gap: 8px;
+  --o-pager-btn-w: 31px;
+  --o-pager-btn-pad-inline: 8px;
+  --o-switch-btn-w: 35px;
+  --o-switch-gap: 18px;
+
+  /* list (G-15, V-01 metrics: th, row, td, td_num, badge, checkbox, optcols) */
+  --o-list-font: 14px;
+  --o-list-head-h: 40px;
+  --o-list-row-h: 41px;
+  --o-list-cell-pad-block: 8px;
+  --o-list-cell-pad-inline: 4.8px;
+  --o-list-check-col: 41px;
+  --o-list-check-pad-inline: 16px;
+  --o-check: 14px;
+  --o-list-optional-col: 32px;
+  --o-list-opt-icon-w: 18px;
+  --o-list-opt-icon-h: 14px;
+  --o-list-foot-h: 37px;
+  --o-list-group-h: 32px;
+  --o-list-group-pad-block: 5px;
+  --o-list-group-pad-inline: 16px;
+  --o-list-sum-font-weight: 500;
+  --o-badge-pad-block: 3px;
+  --o-badge-pad-inline: 9.84px;
+  --o-badge-font: 12px;
+  --o-badge-line: 13.2px;
+  --o-badge-radius: 800px;
+  --o-selection-gap: 4px;
+  --o-selection-clear-pad: 12.64px; /* the count box measures 149 wide with "1 sélectionné(s)" */
+  --o-optcols-menu-w: 275px;
+  --o-optcols-menu-shift: -1.2px; /* the menu ends at x 1257, 1.2 px past the icon */
+
+  /* form (G-21, V-03 metrics) — W11 */
+  --o-sheet-max: 1140px;
+  --o-sheet-radius: 4px;
+  --o-chatter-w: 400px;
+
+  /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
+  --o-toast-w: 320px;
+  --o-skeleton-h: 14px;
 }

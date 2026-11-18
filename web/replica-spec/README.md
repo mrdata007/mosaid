@@ -43,3 +43,23 @@ Metric keys (all numbers, CSS px unless said):
 3. **Our own drift** — Playwright `toHaveScreenshot` baselines with invented data (`e2e/__screenshots__/`).
 
 `<id>.gaps.md` next to a spec lists the elements drawn as `stub` (inert, shown only with `VITE_REPLICA=1`).
+
+## W10 results (2026-11-18, `npm run e2e:replica`)
+
+Gate 1: all 9 specs pass (V-01-devis-list, G-01-home-grid, V-00-menu-commandes, V-00-menu-configuration,
+V-01-search-dropdown, V-01-search-favoris-save, V-01-selection-bar, V-01-optional-columns, V-01-actions-menu).
+Not specced: **V-01-search-date-expanded** — the quotes op has no date filter in its enum (contract), so
+there is no date filter to expand. Each spec's `source` lists the numbers left out and why.
+
+Gate 2 (edges, help only; architect sets the level): G-01 85.4 %, V-00 commandes 18.3 %, V-00 configuration
+19.5 %, V-01 actions menu 16.7 %, V-01 list 11.1 %, optional columns 25.3 %, search dropdown 20.6 %,
+favoris save 23.6 %, selection bar 18.9 %. Explained by design, not by geometry (gate 1 holds):
+- **Data**: invented rows vs the company's rows (text, amounts, avatars); only V-01-devis-list masks the
+  list body, the menu screens cannot (the menus lie over the rows).
+- **Mosaid hues and layer**: dark navbar (Mosaid nav colour) vs white; status shape inside each badge;
+  our own icons (no icon of the reference is copied).
+- **Dropped / not in the database**: systray Présences, upgrade, VoIP, Studio (dropped); Vendeur column
+  and avatar, activity clocks (W12), the 32 other app tiles and the company background image on the home
+  grid (one built app today — hence G-01's 85 %).
+- **Fewer entries**: menus and the search panel list only what the database backs (e.g. 5 quote states,
+  no date filter, no "Vendeur" group).

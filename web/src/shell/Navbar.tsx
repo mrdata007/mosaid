@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
-import { GridIcon } from '../views/icons';
+import { ChatIcon, ClockIcon, GridIcon, MenuIcon } from '../views/icons';
+import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 
 function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number }) {
@@ -54,6 +55,20 @@ function AppSections({ app }: { app: AppDef }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Phones: the sections in one menu (the bar has no room for them). */
+function PhoneMenu({ app }: { app: AppDef }) {
+  const { t } = useTranslation('shell');
+  const granted = usePermissions();
+  const menu = visibleMenu(app, granted);
+  return (
+    <div className="o-navbar__burger">
+      <Dropdown label={t('sections')} button={<MenuIcon />} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
+        {(close) => <MenuItems app={app} nodes={menu} close={close} depth={0} />}
+      </Dropdown>
+    </div>
   );
 }
 
@@ -114,8 +129,19 @@ export function Navbar() {
           </Link>
         )}
         {app && <AppSections app={app} />}
+        {app && <PhoneMenu app={app} />}
       </nav>
       <div className="o-navbar__systray">
+        {showStubs() && (
+          <>
+            <button type="button" className="o-navbar__item o-navbar__icon" aria-disabled="true" aria-label={t('systray.messages')}>
+              <ChatIcon />
+            </button>
+            <button type="button" className="o-navbar__item o-navbar__icon" aria-disabled="true" aria-label={t('systray.activities')}>
+              <ClockIcon />
+            </button>
+          </>
+        )}
         <UserMenu />
       </div>
     </header>

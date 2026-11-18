@@ -4,7 +4,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: '**/real-api/**', // npm run e2e:api (playwright.real-api.config.ts)
+  // npm run e2e:api (real API) and npm run e2e:replica (gates 1-2 on the replica build) have their own configs
+  testIgnore: ['**/real-api/**', '**/replica/**'],
   outputDir: './test-results',
   reporter: [['list']],
   // Gate 3 (our own drift): baselines of OUR screens with invented data, made on this PC's Chrome.

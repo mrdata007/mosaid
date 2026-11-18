@@ -1,0 +1,15 @@
+{
+  "id": "G-01-home-grid",
+  "source": "G-01-home-grid.metrics.json (frame 1280x575 @1.5). Left out: tile_col2 / tile_row2 (one built app today: Ventes), caption colour and the background image (Mosaid colours).",
+  "viewport_css": { "width": 1280, "height": 575 },
+  "dpr": 1.5,
+  "route": "/",
+  "masks": [],
+  "elements": {
+    ".o-navbar": { "x": 0, "y": 0, "width": 1280, "height": 46, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 },
+    ".o-apps": { "x": 223, "y": 94, "width": 818 },
+    ".o-apps > li:first-child .o-app": { "x": 223, "y": 94, "width": 136, "height": 115, "paddingBlock": 8, "paddingInline": 8, "radius": 6, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 },
+    ".o-apps > li:first-child .o-app__icon": { "x": 257, "y": 102, "width": 70, "height": 70, "paddingBlock": 10, "paddingInline": 10, "radius": 6 },
+    ".o-apps > li:first-child .o-app__caption": { "x": 231, "y": 180, "width": 120, "height": 21, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 }
+  }
+}

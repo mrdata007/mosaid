@@ -199,7 +199,7 @@ export function writeReport(dir, ours, ref, result) {
 const here = dirname(fileURLToPath(import.meta.url));
 const web = resolve(here, '..');
 
-function findReference(id) {
+export function findReference(id) {
   const root = resolve(web, '..', 'replica', 'screens');
   if (!existsSync(root)) return null;
   const walk = (d) => {
@@ -221,78 +221,44 @@ export function readImage(path) {
   return jpeg.decode(buf, { useTArray: true, formatAsRGBA: true });
 }
 
-// Vite is started with this same Node (no shell), so killing it really stops the server on Windows too.
-function vite(args, env) {
-  return spawn(process.execPath, [join(web, 'node_modules', 'vite', 'bin', 'vite.js'), ...args], { cwd: web, env: { ...process.env, ...env }, stdio: 'inherit' });
+function run(args, env) {
+  return new Promise((ok) => {
+    const p = spawn(process.execPath, args, { cwd: web, env: { ...process.env, ...env }, stdio: 'inherit' });
+    p.on('exit', (c) => ok(c ?? 1));
+  });
 }
 
-async function waitFor(url, ms = 30_000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {
-      /* not yet */
-    }
-    await new Promise((r) => setTimeout(r, 300));
+/** The replica-spec file whose id is `id` (file names may differ from ids). */
+export function findSpec(id) {
+  const dir = join(web, 'replica-spec');
+  if (!existsSync(dir)) return null;
+  for (const n of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+    const spec = JSON.parse(readFileSync(join(dir, n), 'utf8'));
+    if (spec.id === id) return join(dir, n);
   }
-  throw new Error(`server did not start: ${url}`);
+  return null;
 }
 
+/** npm run diff -- <id>: builds the replica build and runs e2e/replica/diff.spec.ts for that screen. */
 export async function main(argv) {
   const id = argv[0];
   if (!id) {
     console.log('usage: npm run diff -- <screen-id>');
     return 0;
   }
-  const refPath = findReference(id);
-  if (!refPath) {
+  if (!findReference(id)) {
     console.log(`no reference: ${id} (replica/screens/**/${id}.jpg|png not found) - nothing compared`);
     return 0;
   }
-  const specPath = join(web, 'replica-spec', `${id}.json`);
-  if (!existsSync(specPath)) {
-    console.log(`no spec: replica-spec/${id}.json - nothing compared`);
+  if (!findSpec(id)) {
+    console.log(`no spec: no replica-spec/*.json with id ${id} - nothing compared`);
     return 0;
   }
-  const spec = JSON.parse(readFileSync(specPath, 'utf8'));
-  const frame = spec.viewport_css ?? { width: 1280, height: 631 };
-  const dpr = spec.dpr ?? 1.5;
-  const outBuild = join(web, '.diff', 'build');
-  const port = 4174;
-  await new Promise((ok, ko) => vite(['build', '--outDir', outBuild], { VITE_REPLICA: '1' }).on('exit', (c) => (c === 0 ? ok() : ko(new Error('build failed')))));
-  const server = vite(['preview', '--outDir', outBuild, '--port', String(port), '--strictPort']);
-  try {
-    await waitFor(`http://localhost:${port}/`);
-    const { chromium } = await import('@playwright/test');
-    const browser = await chromium.launch({ channel: 'chrome' });
-    const page = await browser.newPage({ viewport: frame, deviceScaleFactor: dpr });
-    if (spec.setup?.routes) {
-      for (const [path, body] of Object.entries(spec.setup.routes)) {
-        await page.route(`**${path}`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
-      }
-    }
-    await page.goto(`http://localhost:${port}${spec.route ?? '/'}`);
-    await page.evaluate(() => document.fonts.ready);
-    const shot = PNG.sync.read(await page.screenshot());
-    await browser.close();
-    const ref = readImage(refPath);
-    let ours = resize(shot, ref.width);
-    const h = Math.min(ours.height, ref.height);
-    ours = crop(ours, ref.width, h);
-    const refC = crop({ width: ref.width, height: ref.height, data: Buffer.from(ref.data) }, ref.width, h);
-    const scale = ref.width / frame.width;
-    const masks = (spec.masks ?? []).map((m) => ({ x: m.x * scale, y: m.y * scale, width: m.width * scale, height: m.height * scale }));
-    const result = compareEdges(ours, refC, { masks });
-    const dir = join(web, '.diff', id);
-    writeReport(dir, ours, refC, result);
-    const pct = (result.ratio * 100).toFixed(1);
-    console.log(`${id}: ${pct} % edge pixels unmatched (warn over ${WARN_RATIO * 100} %) -> ${dir}`);
-    if (result.ratio > WARN_RATIO) console.log('WARNING: over the warning level - open overlay.png and explain or fix.');
-    return 0;
-  } finally {
-    server.kill();
-  }
+  const vite = join(web, 'node_modules', 'vite', 'bin', 'vite.js');
+  const pw = join(web, 'node_modules', '@playwright', 'test', 'cli.js');
+  if ((await run([vite, 'build', '--mode', 'replica', '--outDir', '.diff/replica-dist'])) !== 0) return 1;
+  await run([pw, 'test', '-c', 'playwright.replica.config.ts', 'e2e/replica/diff.spec.ts'], { DIFF_ID: id });
+  return 0; // a help for the eye, never a failure
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

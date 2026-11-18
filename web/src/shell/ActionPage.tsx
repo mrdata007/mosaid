@@ -94,7 +94,9 @@ function ActionBody() {
             <Breadcrumbs crumbs={a.crumbs} />
           </div>
         </div>
-        <Empty help={t('notBuilt')} />
+        <div className="o-content">
+          <Empty help={t('notBuilt')} />
+        </div>
       </>
     );
   }

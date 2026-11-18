@@ -64,7 +64,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           <input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} />
         </td>
         {p.columns.map((c) => (
-          <td key={c.id} className="o-list__cell" data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-grow={c.grow || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined}>
             <Cell col={c} row={r} />
           </td>
         ))}
@@ -80,6 +80,14 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
 
   return (
     <table className="o-list">
+      <colgroup>
+        <col className="o-list__col-check" />
+        {p.columns.map((c) => (
+          // width measured on the reference, set through the CSSOM (allowed by the CSP, unlike style attributes in HTML)
+          <col key={c.id} style={c.width && !c.grow ? { width: `${c.width}px` } : undefined} />
+        ))}
+        <col className="o-list__col-opt" />
+      </colgroup>
       <thead>
         <tr>
           <th className="o-list__check">
@@ -100,8 +108,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               <th
                 key={c.id}
                 className="o-list__head"
+                data-col={c.id}
                 data-num={isNum(c) || undefined}
-                data-grow={c.grow || undefined}
                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
               >
                 {c.sort ? (
@@ -117,7 +125,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           })}
           <th className="o-list__opt">
             {p.optional.length > 0 && (
-              <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu" align="end">
+              <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
                 {() => (
                   <>
                     {p.optional.map((c) => (

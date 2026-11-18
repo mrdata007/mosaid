@@ -28,7 +28,12 @@ export interface ColumnDef<Row> {
   groupSum?: GroupSum;
   /** The flexible column that takes the remaining width. */
   grow?: boolean;
+  /** Width in CSS px as measured on the reference (table-layout: fixed); none = shares the rest. */
+  width?: number;
+  /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
+  /** Only the value in the strong weight (e.g. totals), the cell keeps the normal weight. */
+  emphasis?: boolean;
   /** Drawn to match, inert, shown only in replica builds (VITE_REPLICA=1); never fakes data. */
   stub?: boolean;
 }
@@ -53,6 +58,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   defaultSort: { field: string; dir: 'asc' | 'desc' };
   pageSize: number;
   selectionActions: SelectionAction[];
+  /** Screen-specific entries of the Actions menu (after the common Exporter / Dupliquer / Supprimer). */
+  actionMenu: SelectionAction[];
   /** "Nouveau" opens the form (W11); until then a stub. */
   createStub: boolean;
 }

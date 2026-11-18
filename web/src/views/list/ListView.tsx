@@ -8,7 +8,8 @@ import { isStringArray, readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
-import { CloseIcon } from '../icons';
+import { Dropdown } from '../Dropdown';
+import { CloseIcon, GearIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery, type SearchState } from '../search/model';
@@ -99,9 +100,25 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
             {t('print')}
           </button>
-          <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
-            {t('actions')}
-          </button>
+          <div className="o-actions-menu">
+            <Dropdown button={t('actions')} buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu">
+              {() => (
+                <>
+                  {(['export', 'duplicate', 'delete'] as const).map((k) => (
+                    <button key={k} type="button" role="menuitem" aria-disabled="true" className="o-menu__item">
+                      {t(`actionsMenu.${k}`)}
+                    </button>
+                  ))}
+                  <hr className="o-menu__sep" />
+                  {def.actionMenu.map((m) => (
+                    <button key={m.id} type="button" role="menuitem" aria-disabled={m.stub || undefined} className="o-menu__item">
+                      {label(m.labelKey)}
+                    </button>
+                  ))}
+                </>
+              )}
+            </Dropdown>
+          </div>
         </>
       )}
     </div>
@@ -159,6 +176,11 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
               </button>
             )}
             <Breadcrumbs crumbs={a.crumbs} />
+            {showStubs() && (
+              <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
+                <GearIcon />
+              </button>
+            )}
           </>
         }
         middle={selectionBar || <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
@@ -169,7 +191,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           </>
         }
       />
-      {body}
+      <div className="o-content">{body}</div>
     </div>
   );
 }

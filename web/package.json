@@ -12,7 +12,8 @@
     "lint": "oxlint -c .oxlintrc.json --deny-warnings src e2e && stylelint --allow-empty-input \"src/**/*.css\"",
     "e2e": "vite build && playwright test",
     "diff": "node tools/diff.mjs",
-    "e2e:api": "vite build && playwright test -c playwright.real-api.config.ts"
+    "e2e:api": "vite build && playwright test -c playwright.real-api.config.ts",
+    "e2e:replica": "vite build --mode replica --outDir .diff/replica-dist && playwright test -c playwright.replica.config.ts"
   },
   "dependencies": {
     "@erp/contract": "file:../contract",

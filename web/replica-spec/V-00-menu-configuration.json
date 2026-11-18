@@ -1,0 +1,15 @@
+{
+  "id": "V-00-menu-configuration-open",
+  "source": "00-global.md G-07 (dropdown anatomy) + ventes.md V-00 (Configuration dropdown 256x403 at x 428). Width and height left out: our Configuration menu lists only the entries the database backs.",
+  "viewport_css": { "width": 1280, "height": 575 },
+  "dpr": 1.5,
+  "route": "/a/ventes/devis",
+  "setup": { "clicks": [".o-navbar__sections > li:nth-child(5) button"] },
+  "masks": [],
+  "elements": {
+    ".o-navbar__sections .o-dropdown__menu": { "x": 428, "y": 40, "paddingBlock": 8, "radius": 4, "borderWidth": 1 },
+    ".o-dropdown__menu .o-menu__item:not(.o-menu__item--indent)": { "height": 27, "paddingBlock": 3, "paddingInline": 20, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 },
+    ".o-dropdown__menu .o-menu__header": { "paddingBlock": 8, "paddingInline": 20, "fontSize": 13, "fontWeight": 500, "lineHeight": 19.5 },
+    ".o-dropdown__menu .o-menu__item--indent": { "height": 27, "paddingInline": 32, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 }
+  }
+}

@@ -14,5 +14,10 @@
     "pivot": "Tableau croisé dynamique",
     "graph": "Graphique",
     "activity": "Activité"
-  }
+  },
+  "systray": {
+    "activities": "Activités",
+    "messages": "Messages"
+  },
+  "sections": "Menus de l'application"
 }

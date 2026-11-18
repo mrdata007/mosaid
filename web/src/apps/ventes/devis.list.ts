@@ -19,14 +19,14 @@ export const DEVIS_LIST = defineList({
   rowId: (r) => r.id,
   groupKeyOf: { customer: (r) => r.customerId, status: (r) => r.status },
   columns: [
-    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: (r) => (r.number === null ? null : String(r.number)), sort: 'number', strong: true },
-    { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show' },
-    { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide' },
+    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: (r) => (r.number === null ? null : String(r.number)), sort: 'number', strong: true, width: 73 },
+    { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136 },
+    { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
     { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
-    { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: () => null, optional: 'show', stub: true },
-    { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes' },
-    { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide' },
-    { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', strong: true },
+    { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: () => null, optional: 'show', stub: true, width: 63 },
+    { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
+    { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122 },
+    { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, width: 122 },
     {
       id: 'status',
       labelKey: 'ventes:devis.columns.status',
@@ -35,8 +35,9 @@ export const DEVIS_LIST = defineList({
       badge: (r) => STATUS[r.status] ?? { s: 'draft', labelKey: 'ventes:devis.status.draft' },
       sort: 'status',
       optional: 'show',
+      width: 131,
     },
-    { id: 'validUntil', labelKey: 'ventes:devis.columns.validUntil', widget: 'date', value: (r) => r.validUntil, optional: 'hide' },
+    { id: 'validUntil', labelKey: 'ventes:devis.columns.validUntil', widget: 'date', value: (r) => r.validUntil, optional: 'hide', width: 110 },
   ],
   search: {
     filters: [
@@ -62,5 +63,11 @@ export const DEVIS_LIST = defineList({
   defaultSort: { field: 'date', dir: 'desc' },
   pageSize: 80,
   selectionActions: [{ id: 'createInvoices', labelKey: 'ventes:devis.actions.createInvoices', stub: true }],
+  actionMenu: [
+    { id: 'accrual', labelKey: 'ventes:devis.actions.accrual', stub: true },
+    { id: 'cancel', labelKey: 'ventes:devis.actions.cancel', stub: true },
+    { id: 'createInvoicesMenu', labelKey: 'ventes:devis.actions.createInvoicesMenu', stub: true },
+    { id: 'markSent', labelKey: 'ventes:devis.actions.markSent', stub: true },
+  ],
   createStub: true,
 });

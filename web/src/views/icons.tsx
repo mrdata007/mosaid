@@ -139,3 +139,80 @@ export function AppGlyph({ icon, className }: P & { icon: AppIcon }) {
       );
   }
 }
+
+export function CalendarViewIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="2" y="3" width="12" height="11" rx="1" />
+      <path {...stroke} d="M2 6.5h12M5 1.5v3M11 1.5v3" />
+    </svg>
+  );
+}
+
+export function PivotViewIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="2" y="2" width="12" height="12" rx="1" />
+      <path {...stroke} d="M2 6h12M6 2v12" />
+    </svg>
+  );
+}
+
+export function GraphViewIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2 14h12M3.5 11l3-4 3 2 4-5.5" />
+    </svg>
+  );
+}
+
+export function ClockIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle {...stroke} cx="8" cy="8" r="6" />
+      <path {...stroke} d="M8 4.5V8l2.5 1.5" />
+    </svg>
+  );
+}
+
+export function ChatIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z" />
+    </svg>
+  );
+}
+
+export function GearIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle {...stroke} cx="8" cy="8" r="2.2" />
+      <path {...stroke} d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" />
+    </svg>
+  );
+}
+
+export function ViewIcon({ view, className }: P & { view: string }) {
+  switch (view) {
+    case 'kanban':
+      return <KanbanViewIcon className={className} />;
+    case 'calendar':
+      return <CalendarViewIcon className={className} />;
+    case 'pivot':
+      return <PivotViewIcon className={className} />;
+    case 'graph':
+      return <GraphViewIcon className={className} />;
+    case 'activity':
+      return <ClockIcon className={className} />;
+    default:
+      return <ListViewIcon className={className} />;
+  }
+}
+
+export function MenuIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2.5 4h11M2.5 8h11M2.5 12h11" />
+    </svg>
+  );
+}
