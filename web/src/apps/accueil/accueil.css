@@ -1,0 +1,203 @@
+/* Accueil (Mosaid only, plan 4b Block 4 L3, Ali decision 19): big figure tiles in the Odoo look (white card,
+   hairline border, the app grid's radius), icon + short word, touch-sized. No reference to measure: our own
+   baselines (gate 3). One column on a phone, two on a tablet, up to four on a desktop. */
+.o-accueil-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-accueil {
+  --o-accueil-gap: 16px;
+  --o-accueil-pad: 16px;
+  --o-accueil-icon: 36px;
+  --o-accueil-big: 28px;
+  --o-accueil-min-h: 148px;
+
+  padding: var(--o-accueil-gap);
+  background: var(--o-color-page);
+}
+
+.o-accueil__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--o-accueil-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-accueil__cell {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.o-accueil__tile {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-block-size: var(--o-accueil-min-h);
+  padding: var(--o-accueil-pad);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-home-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  text-decoration: none;
+}
+
+a.o-accueil__tile:hover {
+  border-color: var(--o-color-border-strong);
+  box-shadow: var(--o-shadow-dropdown);
+}
+
+a.o-accueil__tile:focus-visible {
+  outline: none;
+  box-shadow: var(--mo-focus);
+}
+
+.o-accueil__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.o-accueil__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--o-accueil-icon);
+  block-size: var(--o-accueil-icon);
+  color: var(--mo-app-teal);
+}
+
+.o-accueil__icon svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.o-accueil__title {
+  color: var(--o-color-text-strong);
+  font-size: 16px;
+  font-weight: var(--o-font-weight-strong);
+  line-height: 1.25;
+}
+
+.o-accueil__big {
+  color: var(--o-color-text-strong);
+  font-size: var(--o-accueil-big);
+  font-weight: var(--o-font-weight-strong);
+  line-height: 1.1;
+}
+
+.o-accueil__big[data-danger] {
+  color: var(--o-color-text-danger);
+}
+
+.o-accueil__lines,
+.o-accueil__dates {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-accueil__line {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  color: var(--o-color-muted);
+}
+
+.o-accueil__line[data-danger] {
+  color: var(--o-color-text-danger);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-accueil__amount {
+  white-space: nowrap;
+}
+
+.o-accueil__date {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.o-accueil__ref {
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+  white-space: nowrap;
+}
+
+.o-accueil__buyer {
+  overflow: hidden;
+  color: var(--o-color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-accueil__chip {
+  display: inline-block;
+  min-inline-size: 44px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--o-color-badge-neutral);
+  color: var(--o-color-badge-neutral-text);
+  font-weight: var(--o-font-weight-strong);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.o-accueil__chip[data-chip="green"] {
+  background: var(--o-color-badge-success);
+  color: var(--o-color-badge-text);
+}
+
+.o-accueil__chip[data-chip="orange"] {
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
+}
+
+.o-accueil__chip[data-chip="red"] {
+  background: var(--o-color-badge-danger);
+  color: var(--o-color-badge-text);
+}
+
+.o-accueil__none {
+  color: var(--o-color-muted);
+}
+
+.o-accueil__partial {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 var(--o-accueil-gap);
+  color: var(--o-color-text-danger);
+}
+
+.o-accueil__start {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+
+@media (width < 48em) {
+  .o-accueil {
+    --o-accueil-gap: 12px;
+  }
+
+  .o-accueil__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .o-accueil__tile {
+    min-block-size: 0;
+  }
+}

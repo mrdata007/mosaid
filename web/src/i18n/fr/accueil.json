@@ -1,0 +1,44 @@
+{
+  "app": "Accueil",
+  "menu": {
+    "accueil": "Accueil"
+  },
+  "title": "Accueil",
+  "tiles": "Chiffres du jour",
+  "empty": "Rien à afficher ici pour vous.",
+  "emptyHelp": "Les chiffres apparaissent selon vos droits : ventes, achats, trésorerie, vérifications, marchés.",
+  "partial": "Certains chiffres n'ont pas pu être chargés.",
+  "retry": "Réessayer",
+  "startHere": "Ouvrir cette page à la connexion",
+  "tile": {
+    "owed": "On vous doit",
+    "owe": "Vous devez",
+    "cash": "Trésorerie",
+    "check": "À vérifier",
+    "tenders": "Marchés : prochaines dates",
+    "purchases": "Achats en attente",
+    "stock": "Stock bas",
+    "sites": "Chantiers en cours"
+  },
+  "line": {
+    "invoices_one": "{{count}} facture",
+    "invoices_other": "{{count}} factures",
+    "bills_one": "{{count}} facture",
+    "bills_other": "{{count}} factures",
+    "late_one": "{{count}} en retard",
+    "late_other": "{{count}} en retard",
+    "cashRegisters": "Caisse",
+    "bank": "Banque au {{date}}",
+    "checks_one": "demande en attente",
+    "checks_other": "demandes en attente",
+    "orders_one": "commande à recevoir",
+    "orders_other": "commandes à recevoir",
+    "lowStock_one": "article sous le minimum",
+    "lowStock_other": "articles sous le minimum",
+    "sites_one": "chantier accepté",
+    "sites_other": "chantiers acceptés",
+    "noDeadline": "Aucune date proche.",
+    "today": "Aujourd'hui",
+    "daysLeft": "J-{{count}}"
+  }
+}

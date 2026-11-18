@@ -101,8 +101,8 @@ describe('home grid and menus', () => {
   it('pilot build: only the apps the person may open (no stub tile)', async () => {
     renderShell('/', ['sales.view']);
     const grid = await screen.findByRole('region', { name: 'Applications' });
-    // Ventes and Comptabilité (Factures clients needs sales.view only), Projet (every member, W8)
-    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(3);
+    // Accueil (every member, first), Ventes and Comptabilité (Factures clients needs sales.view only), Projet (every member, W8)
+    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(4);
   });
 
   it('with sales.view the Ventes tile opens its first action', async () => {
