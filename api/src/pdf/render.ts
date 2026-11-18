@@ -97,7 +97,12 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     doc.font('Helvetica').fontSize(8);
     for (const l of d.seller.lines) doc.text(l, { width: 260 });
 
-    doc.font('Helvetica-Bold').fontSize(16).text(d.number ? `${d.title} ${d.number}` : d.title, 320, 40, { width: W - 360, align: 'right' });
+    // Title on one line: 16 pt, smaller (down to 12) when it would wrap ("Bon de commande BC-…").
+    const title = d.number ? `${d.title} ${d.number}` : d.title;
+    let size = 16;
+    doc.font('Helvetica-Bold').fontSize(size);
+    while (size > 12 && doc.widthOfString(title) > W - 360) doc.fontSize(--size);
+    doc.text(title, 320, 40, { width: W - 360, align: 'right' });
     doc.font('Helvetica').fontSize(9);
     for (const [k, v] of d.dates) doc.text(`${k} : ${v}`, { width: W - 360, align: 'right' });
 

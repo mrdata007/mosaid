@@ -1,0 +1,156 @@
+// Ventes › Clients — record (contacts.md K-10 company / K-11 person form, the partner form the Ventes
+// catalogue points to). Backed by customers.get (the row + counters + the latest Checker status),
+// customers.update (partners.edit, only the changed keys) and customers.create (no picture: the API stores
+// a placeholder; no photos of people by construction, verdict V4 §6). Legal fields (raison sociale, ICE, IF,
+// adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
+// every change of them, exactly as from the phones; the toast says so.
+import { customersCreate, customersGet, customersUpdate, type OpOutput } from '@erp/contract';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import type { LabelKey } from '../registry';
+import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
+
+export type Customer = NonNullable<OpOutput<typeof customersGet>>;
+
+export interface CustomerDraft {
+  kind: 'company' | 'individual';
+  name: string;
+  legalName: string;
+  ice: string;
+  taxId: string;
+  address: string;
+  city: string;
+  phone: string;
+  paymentTermsDays: string;
+}
+
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+
+function toDraft(rec: Customer | null): CustomerDraft {
+  return {
+    kind: rec && !rec.isCompany ? 'individual' : 'company',
+    name: rec?.name ?? '',
+    legalName: rec?.legalName ?? '',
+    ice: rec?.ice ?? '',
+    taxId: rec?.taxId ?? '',
+    address: rec?.address ?? '',
+    city: rec?.city ?? '',
+    phone: rec?.phone ?? '',
+    paymentTermsDays: rec?.paymentTermsDays === null || rec?.paymentTermsDays === undefined ? '' : String(rec.paymentTermsDays),
+  };
+}
+
+const LEGAL = ['legalName', 'ice', 'taxId', 'address', 'city'] as const;
+
+/** customers.create input from a new draft: the name, and only the legal / contact keys that were filled. */
+export function createInput(d: CustomerDraft) {
+  const legal: Record<string, string | number | boolean | null> = { isCompany: d.kind === 'company' };
+  for (const k of [...LEGAL, 'phone'] as const) {
+    const v = d[k].trim();
+    if (v !== '') legal[k] = v;
+  }
+  if (d.paymentTermsDays.trim() !== '') legal.paymentTermsDays = Number(d.paymentTermsDays.trim());
+  return { name: d.name.trim(), legal };
+}
+
+/** The Checker line above the sheet: waiting / rejected say so; approved and "never checked" say nothing. */
+export function checkBanner(r: Customer): { tone: 'warning' | 'danger'; labelKey: LabelKey } | null {
+  if (r.checkStatus === 'waiting') return { tone: 'warning', labelKey: 'ventes:clientForm.check.waiting' };
+  if (r.checkStatus === 'rejected') return { tone: 'danger', labelKey: 'ventes:clientForm.check.rejected' };
+  return null;
+}
+
+/** "Ventes N" / "Factures N" (K-10), from the server's counts; null (no sales.view) = not drawn. Inert until their screens exist. */
+export function customerSmartButtons(r: Customer): SmartButton[] {
+  return [
+    ...(r.salesCount !== null ? [{ id: 'sales', labelKey: 'ventes:clientForm.smart.sales' as const, count: r.salesCount, icon: 'sales' as const, inert: true }] : []),
+    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, inert: true }] : []),
+  ];
+}
+const text = (s: string): string | null => (s.trim() === '' ? null : s.trim());
+const days = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim()));
+
+/** Only the keys that changed (customers.update: an absent key = unchanged; a legal change opens a check). */
+export function changedFields(d: CustomerDraft, rec: Customer) {
+  const before = toDraft(rec);
+  const out: Record<string, string | number | boolean | null> = {};
+  if (d.name.trim() !== before.name) out.name = d.name.trim();
+  if (d.kind !== before.kind) out.isCompany = d.kind === 'company';
+  for (const k of [...LEGAL, 'phone'] as const) if ((text(d[k]) ?? '') !== (text(before[k]) ?? '')) out[k] = text(d[k]);
+  if (d.paymentTermsDays.trim() !== before.paymentTermsDays) out.paymentTermsDays = days(d.paymentTermsDays);
+  return out;
+}
+
+/** True when the change goes to the Checker (the database's legal keys, 0024 _partner_update). */
+export const touchesLegal = (fields: Record<string, unknown>): boolean => [...LEGAL, 'isCompany'].some((k) => k in fields);
+
+const kindOptions = (): Option[] => [
+  { value: 'individual', label: i18n.t('clientForm.individual', { ns: 'ventes' }) },
+  { value: 'company', label: i18n.t('clientForm.company', { ns: 'ventes' }) },
+];
+
+const char = (id: keyof CustomerDraft, labelKey: FieldDef<CustomerDraft, Customer>['labelKey']): FieldDef<CustomerDraft, Customer> => ({
+  id,
+  labelKey,
+  widget: 'char',
+  get: (d) => d[id],
+  set: (d, v) => ({ ...d, [id]: String(v) }),
+});
+
+const EDIT = ['partners.edit'] as const;
+
+export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
+  key: 'ventes.clients.form',
+  editNeeds: EDIT,
+  useRecord(id) {
+    const q = useOp(customersGet, { customerId: id ?? NO_ID }, { enabled: id !== null });
+    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+  },
+  banner: checkBanner,
+  smartButtons: customerSmartButtons,
+  recordId: (r) => r.id,
+  chatter: (r) => ({ recordType: 'customer', recordId: r.id }),
+  title: (r) => r?.name ?? null,
+  toDraft,
+  validate(d) {
+    const e: Record<string, 'required' | 'invalidNumber'> = {};
+    if (!d.name.trim()) e.name = 'required';
+    const n = d.paymentTermsDays.trim();
+    if (n !== '' && !/^\d{1,4}$/.test(n)) e.paymentTermsDays = 'invalidNumber';
+    return e;
+  },
+  async save(client, d, rec) {
+    if (!rec) return (await client.callOp(customersCreate, createInput(d))).id;
+    const fields = changedFields(d, rec);
+    if (Object.keys(fields).length > 0) await client.callOp(customersUpdate, { customerId: rec.id, fields });
+    return rec.id;
+  },
+  // a new customer always opens a Checker check (the database's rule for a create)
+  savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec)) ? 'ventes:clientForm.savedToChecker' : null),
+  canEdit: (r) => r === null || r.active,
+  status: () => '',
+  steps: [],
+  extraSteps: [],
+  actions: () => [],
+  // K-10 gear: Archiver (live, customers.update active) · Dupliquer · Supprimer · … (stubs)
+  gear(r) {
+    if (!r) return [];
+    const stub = (id: string): FormAction<Customer> => ({ id, labelKey: `ventes:clientForm.actions.${id}` as FormAction<Customer>['labelKey'], stub: true });
+    const archive: FormAction<Customer> = r.active
+      ? { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: false } }) }
+      : { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: true } }) };
+    return [archive, stub('duplicate'), stub('delete')];
+  },
+  topRadio: { id: 'kind', labelKey: 'ventes:clientForm.kind', widget: 'selection', get: (d) => d.kind, set: (d, v) => ({ ...d, kind: v === 'individual' ? 'individual' : 'company' }), useOptions: kindOptions },
+  titleField: { id: 'name', labelKey: 'ventes:clientForm.name', widget: 'char', required: true, placeholderKey: 'ventes:clientForm.namePlaceholder', get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) },
+  picture: (d) => (d.kind === 'company' ? 'company' : 'person'),
+  left: [
+    char('address', 'ventes:clientForm.address'),
+    char('city', 'ventes:clientForm.city'),
+    char('ice', 'ventes:clientForm.ice'),
+    char('taxId', 'ventes:clientForm.taxId'),
+    char('legalName', 'ventes:clientForm.legalName'),
+  ],
+  right: [char('phone', 'ventes:clientForm.phone'), char('paymentTermsDays', 'ventes:clientForm.paymentTerms')],
+  tabs: [],
+};

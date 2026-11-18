@@ -13,7 +13,7 @@ import type { SearchDef, SearchState } from './search/model';
 import { SearchBar } from './search/SearchBar';
 import { ViewSwitcher } from './ViewSwitcher';
 
-export function ViewControlPanel({ search, prefsKey, showNew, pager }: { search: SearchDef; prefsKey: string; showNew: boolean; pager?: ReactNode }) {
+export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, newStub = false }: { search: SearchDef; prefsKey: string; showNew: boolean; pager?: ReactNode; newPath?: string | undefined; newStub?: boolean }) {
   const { t } = useTranslation('views');
   const a = useAction();
   // Nouveau opens the form, as on the list (the form itself hides writes without the right)
@@ -24,9 +24,14 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager }: { search:
       start={
         <>
           {canCreate && (
-            <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
+            <Link className="o-btn o-btn--primary" to={newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
               {t('new')}
             </Link>
+          )}
+          {newStub && showStubs() && (
+            <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
+              {t('new')}
+            </button>
           )}
           <Breadcrumbs crumbs={a.crumbs} />
           {showStubs() && (
@@ -40,7 +45,7 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager }: { search:
       end={
         <>
           {pager}
-          <ViewSwitcher views={a.action.views} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v, page: 1 })} />
+          <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v, page: 1 })} />
         </>
       }
     />

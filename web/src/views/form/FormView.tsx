@@ -13,11 +13,12 @@ import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants } from '../../apps/permissions';
+import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
-import { ChevronIcon, GearIcon, RefreshIcon, SaveIcon } from '../icons';
+import { BuildingIcon, ChevronIcon, GearIcon, InvoiceIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, TruckIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
@@ -34,7 +35,7 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   const q = def.useRecord(isNew ? null : recordId);
   if (!isNew && q.isPending) return <Loading rows={6} />;
   if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
-  if (!isNew && !q.data) return <NotFound />;
+  if ((!isNew && !q.data) || (isNew && def.createStub)) return <NotFound />;
   return <FormScreen key={recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} />;
 }
 
@@ -81,9 +82,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  // a known refusal said in a plain sentence (FormAction.errorKeys) instead of the generic error
+  const [failureText, setFailureText] = useState<string | null>(null);
   const [asking, setAsking] = useState<FormAction<unknown> | null>(null);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
-  const editable = def.canEdit(rec) && !busy;
+  const editable = def.canEdit(rec) && grants(granted, def.editNeeds ?? []) && !busy;
   const listPath = `/a/${a.app.id}/${a.actionId}`;
 
   // Leaving with unsaved changes: ask (in-app links) or let the browser ask (reload, close).
@@ -114,7 +117,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       dirtyRef.current = false;
       setDraft(null);
       await queryClient.invalidateQueries();
-      toast.success(t('form.saved'));
+      const note = def.savedKey?.(current, rec) ?? null;
+      toast.success(note ? label(note) : t('form.saved'));
       if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: location.state });
       return true;
     } catch (e) {
@@ -144,6 +148,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     }
     setBusy(true);
     setFailure(null);
+    setFailureText(null);
     try {
       if (action.pdf && rec) {
         try {
@@ -169,6 +174,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         if (note) toast.success(note);
         return;
       }
+      // the record moved meanwhile (e.g. invalid_transition: already cancelled / closed): show it as it now is
+      if (e instanceof ApiFailure && action.reloadOn?.includes(e.code)) {
+        await queryClient.invalidateQueries();
+        return;
+      }
+      const known = e instanceof ApiFailure ? action.errorKeys?.[e.code] : undefined;
+      if (known) setFailureText(label(known));
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
     } finally {
       setBusy(false);
@@ -181,6 +193,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const actions = def.actions(rec).filter(allowed);
   const gear = (def.gear?.(rec) ?? []).filter(allowed);
   const title = def.title(rec) ?? t('form.newTitle');
+  const banner = rec && def.banner ? def.banner(rec) : null;
+  // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
+  const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
   const ids = (location.state as { ids?: unknown } | null)?.ids;
   // the list the person came from; opened by URL = "1 / 1" (catalogue V-03-devis); a new record has no pager
   const pagerIds = Array.isArray(ids) ? (ids as string[]) : rec ? [def.recordId(rec)] : null;
@@ -193,9 +208,17 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <ControlPanel
         start={
           <>
-            <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={`${listPath}/new`}>
-              {t('new')}
-            </Link>
+            {!def.createStub ? (
+              <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
+                {t('new')}
+              </Link>
+            ) : (
+              showStubs() && (
+                <button type="button" className="o-btn o-btn--outline" aria-disabled="true">
+                  {t('new')}
+                </button>
+              )
+            )}
             <div className="o-form-crumbs">
               {parent?.to !== undefined || !isNew ? (
                 <Link className="o-form-crumbs__parent" to={(location.state as { from?: string } | null)?.from ?? listPath}>
@@ -220,7 +243,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                           onClick={() => {
                             if (x.stub) return;
                             close();
-                            void run(x);
+                            if (x.confirm) setAsking(x);
+                            else void run(x);
                           }}
                         >
                           {label(x.labelKey)}
@@ -240,6 +264,21 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               </div>
             </div>
           </>
+        }
+        middle={
+          rec && def.smartButtons ? (
+            <div className="o-smart-buttons">
+              {def.smartButtons(rec).map((b) => (
+                <button key={b.id} type="button" className="o-smart" aria-disabled={b.inert || undefined}>
+                  {b.icon === 'truck' ? <TruckIcon className="o-smart__icon" /> : b.icon === 'sales' ? <SalesIcon className="o-smart__icon" /> : <InvoiceIcon className="o-smart__icon" />}
+                  <span className="o-smart__text">
+                    <span className="o-smart__label">{label(b.labelKey)}</span>
+                    <span className="o-smart__value">{b.count}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : undefined
         }
         end={
           pagerIds && index >= 0 ? (
@@ -261,10 +300,42 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       />
       <div className="o-content">
         <div className="o-form-bg">
-        <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={(x) => (x.confirm ? setAsking(x) : void run(x))} />
-        {failure !== null && <ErrorState error={failure} />}
+        {(steps.length > 0 || actions.length > 0) && (
+          <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={(x) => (x.confirm ? setAsking(x) : void run(x))} />
+        )}
+        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
+        {banner && (
+          <p className="o-form-banner" role="status" data-tone={banner.tone}>
+            {label(banner.labelKey)}
+          </p>
+        )}
         <div className="o-sheet">
-          <h1 className="o-sheet__title">{title}</h1>
+          {def.picture && (
+            <div className="o-sheet__picture" aria-hidden="true">
+              {def.picture(current) === 'company' ? <BuildingIcon /> : <PersonIcon />}
+            </div>
+          )}
+          {def.topRadio && <TopRadio def={def.topRadio} draft={current} rec={rec} editable={editable} onChange={change} />}
+          {def.titleField && editable ? (
+            <h1 className="o-sheet__title">
+              <input
+                className="o-sheet__title-input"
+                aria-label={label(def.titleField.labelKey)}
+                aria-invalid={errors[def.titleField.id] ? true : undefined}
+                aria-required={def.titleField.required || undefined}
+                placeholder={def.titleField.placeholderKey ? label(def.titleField.placeholderKey) : undefined}
+                value={String(def.titleField.get(current, rec) ?? '')}
+                onChange={(e) => change(def.titleField!.set!(current, e.target.value))}
+              />
+            </h1>
+          ) : (
+            <h1 className="o-sheet__title">{def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}</h1>
+          )}
+          {def.titleField && errors[def.titleField.id] && (
+            <div className="o-field__error" role="alert">
+              {t(`form.${errors[def.titleField.id]}` as 'form.required')}
+            </div>
+          )}
           <div className="o-sheet__groups">
             {[def.left, def.right].map((group, gi) => (
               <div key={gi} className="o-sheet__group">
@@ -277,6 +348,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               </div>
             ))}
           </div>
+          {def.tabs.length > 0 && (
           <div className="o-notebook">
             <div className="o-notebook__tabs" role="tablist" aria-label={t('form.tabs')}>
               {def.tabs
@@ -298,9 +370,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 ))}
             </div>
             <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="o-notebook__panel">
-              <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />
+              {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />}
               <dl className="o-totals">
-                {def.totals(rec).map((x) => (
+                {(def.totals?.(rec) ?? []).map((x) => (
                   <div key={x.labelKey} className="o-totals__row" data-big={x.big || undefined}>
                     <dt>{label(x.labelKey)}</dt>
                     <dd>
@@ -311,17 +383,18 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               </dl>
             </div>
           </div>
+          )}
         </div>
         {rec !== null && def.chatter && <Chatter record={def.chatter(rec)} />}
         </div>
       </div>
       {asking && (
         <Dialog
-          title={label(asking.confirm!.titleKey)}
+          title={ask(asking.confirm!.titleKey)}
           onClose={() => setAsking(null)}
           buttons={[
             {
-              label: t('dialog.confirm'),
+              label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'),
               primary: true,
               onClick: () => {
                 const x = asking;
@@ -329,10 +402,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 void run(x);
               },
             },
-            { label: t('dialog.cancel'), onClick: () => setAsking(null) },
+            { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), onClick: () => setAsking(null) },
           ]}
         >
-          <p>{label(asking.confirm!.bodyKey)}</p>
+          <p>{ask(asking.confirm!.bodyKey)}</p>
         </Dialog>
       )}
       {blocker.state === 'blocked' && (
@@ -363,6 +436,24 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           <p>{t('leave.body')}</p>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+/** The radio row above a partner's name (K-10 / K-11: Particulier / Société); read-only shows the chosen one. */
+function TopRadio({ def, draft, rec, editable, onChange }: { def: NonNullable<AnyForm['topRadio']>; draft: unknown; rec: unknown; editable: boolean; onChange: (d: unknown) => void }) {
+  const label = useLabel();
+  const options = def.useOptions?.() ?? [];
+  const value = def.get(draft, rec);
+  const ro = !editable || !def.set || (def.readOnly?.(rec) ?? false);
+  return (
+    <div className="o-sheet__radio" role="radiogroup" aria-label={label(def.labelKey)}>
+      {options.map((o) => (
+        <label key={o.value} className="o-radio">
+          <input type="radio" name={`top-${def.id}`} value={o.value} checked={value === o.value} disabled={ro} onChange={() => onChange(def.set!(draft, o.value))} />
+          {o.label}
+        </label>
+      ))}
     </div>
   );
 }

@@ -147,7 +147,7 @@ permission lists equal between TS and SQL.
 - Does not touch contract / api / db files. Add `web/tsconfig.tsbuildinfo` to `.gitignore` (untracked today).
 - Checker: a different agent opens every `side.png` / `overlay.png` of the nine W12–W14 screens.
 
-**Brief 2 (next):** V4a = Commandes list + order form states (reuses list and form). V4b = Clients kanban /
+**Brief 2 — [x] done 2026-11-18 (see STATUS):** V4a = Commandes list + order form states (reuses list and form). V4b = Clients kanban /
 list / form; Équipes commerciales = stub.
 
 ## Risks

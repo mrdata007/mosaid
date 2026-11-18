@@ -65,6 +65,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   actionMenu: SelectionAction[];
   /** "Nouveau" opens the form (W11); until then a stub. */
   createStub: boolean;
+  /** Where "Nouveau" leads when it is not this action's new record (e.g. an order starts as a quote). */
+  newPath?: string;
 }
 
 /** Helper so a definition is checked against its op's row type. */

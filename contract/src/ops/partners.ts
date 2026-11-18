@@ -3,6 +3,14 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
+import { ActivityState } from './sales.js';
+
+/**
+ * The photo column of a partner made without a picture (the column stays NOT NULL). One place for
+ * both magic values: the Odoo importer's and the web's (verdict V4 §6). The web never shows it.
+ */
+export const PHOTO_PLACEHOLDER_ODOO = 'placeholder:odoo-import';
+export const PHOTO_PLACEHOLDER_WEB = 'placeholder:web';
 
 /** Legal / contact fields as the database takes them (0024 _partner_fields); the database checks the ICE. */
 export const PartnerLegal = z.strictObject({
@@ -34,6 +42,18 @@ export const Customer = z.strictObject({
 });
 
 /**
+ * A customers.list row: Customer plus its activity clock (0057, one call per page) and two counters.
+ * salesCount = its sales orders that are not cancelled; invoiceCount = its posted invoices (kind
+ * invoice: drafts, cancelled ones and credit notes not counted). Both null when the caller lacks
+ * sales.view (the web hides the counter), never 0 for "not allowed".
+ */
+export const CustomerListRow = Customer.extend({
+  activityState: ActivityState,
+  salesCount: z.number().int().nullable(),
+  invoiceCount: z.number().int().nullable(),
+});
+
+/**
  * partners.view. Filters: 'active' / 'archived' (OR-ed), 'companies' / 'individuals' (OR-ed), the two
  * pairs AND-ed. Search: name or city (contains, any case), ICE (exact). Groups: per city.
  * The Checker's status is not in the list (one check per row was too costly): checks.waiting.
@@ -45,12 +65,26 @@ export const CustomersQuery = listQuery({
   sortFields: ['name', 'city', 'created'],
   defaultSort: { field: 'name', dir: 'asc' },
 }).extend(GroupKey);
-export const customersList = defineOp({ name: 'customers.list', input: CustomersQuery, output: listPage(Customer) });
+export const customersList = defineOp({ name: 'customers.list', input: CustomersQuery, output: listPage(CustomerListRow) });
 
-/** partners.edit. Opens a Checker check on the legal fields. */
+/**
+ * partners.view. One customer (the list row) plus checkStatus = status of its latest text check
+ * ('none' when it never had one; no note, no checker name). Null for an unknown id and for another
+ * company's id (same answer).
+ */
+export const customersGet = defineOp({
+  name: 'customers.get',
+  input: z.strictObject({ customerId: Id }),
+  output: CustomerListRow.extend({ checkStatus: CheckStatus }).nullable(),
+});
+
+/**
+ * partners.edit. Opens a Checker check on the legal fields. Without photoPath the API stores
+ * PHOTO_PLACEHOLDER_WEB (no picture field on the web: no photos of people by construction).
+ */
 export const customersCreate = defineOp({
   name: 'customers.create',
-  input: z.strictObject({ name: Name, photoPath: PhotoPath, legal: PartnerLegal.default({}) }),
+  input: z.strictObject({ name: Name, photoPath: PhotoPath.optional(), legal: PartnerLegal.default({}) }),
   output: IdAnswer,
 });
 
@@ -85,4 +119,4 @@ export const checksDecide = defineOp({
   output: Ok,
 });
 
-export const PARTNERS_OPS = [customersList, customersCreate, customersUpdate, checksWaiting, checksDecide] as const;
+export const PARTNERS_OPS = [customersList, customersGet, customersCreate, customersUpdate, checksWaiting, checksDecide] as const;

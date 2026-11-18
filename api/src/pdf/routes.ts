@@ -6,6 +6,11 @@
 // Drafts (and invoices not posted) carry "BROUILLON — sans valeur" and no number; a cancelled quote or
 // delivery note carries "ANNULÉ" in the same place (its number if it has one). A posted invoice's
 // PDF gets a fixed file id derived from the invoice id and is made once: asking again returns it.
+// A sales order ("Bon de commande", verdict V4 §5; orders.get: sales.view): BC number, quantities in
+// the line unit (the ordered qty, never Livré / Facturé), server totals, ANNULÉ when cancelled; not
+// an invoice (no "Facture", no "Pro forma"). Its file id is an HMAC of the order id AND the PDF's
+// hash: the same content asked again gives the same file (no duplicate); a change (cancel, new
+// customer details) gives a new file instead of a clash.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { PdfDocumentParams } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
@@ -38,6 +43,13 @@ export function postedInvoiceFileId(invoiceId: string, key: Buffer): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
+/** File id of an order PDF: fixed for one order and one exact content (see the header). */
+export function orderFileId(orderId: string, sha256: string, key: Buffer): string {
+  const h = createHmac('sha256', key).update(`mosaid-pdf:order:${orderId}:${sha256}`).digest('hex');
+  const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 interface Header {
   number: number | null;
   year: number | null;
@@ -52,6 +64,8 @@ interface Header {
   deliveryDate?: string;
   invoiceDate?: string | null;
   dueDate?: string | null;
+  orderDate?: string;
+  createdAt?: string;
   displayNumber?: string | null;
   kind?: string;
   lines: { description: string; qty: string; unitPriceCentimes?: number; vatRateBp?: number; htCentimes?: number }[];
@@ -70,6 +84,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     quote: get('quotes.get'),
     delivery_note: get('deliveries.get'),
     invoice: get('invoices.get'),
+    order: get('orders.get'),
     legal: get('documents.legal'),
     fileGet: get('files.get'),
     fileRegister: get('files.register'),
@@ -81,7 +96,8 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const p = PdfDocumentParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
     const { kind, id } = p.data;
-    const input = kind === 'quote' ? { quoteId: id } : kind === 'delivery_note' ? { deliveryNoteId: id } : { invoiceId: id };
+    const input =
+      kind === 'quote' ? { quoteId: id } : kind === 'delivery_note' ? { deliveryNoteId: id } : kind === 'order' ? { orderId: id } : { invoiceId: id };
     const h = (await runOp(exec, ops[kind], token, input)) as Header | null;
     if (!h) return reply.code(404).send({ code: 'not_found' });
 
@@ -98,7 +114,16 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const buyer = posted && legal.buyerSnapshot ? legal.buyerSnapshot : legal.buyer;
     const draft = kind === 'invoice' ? !posted : h.status === 'draft';
     const cancelled = kind !== 'invoice' && h.status === 'cancelled';
-    const title = kind === 'quote' ? 'Devis' : kind === 'delivery_note' ? 'Bon de livraison' : h.kind === 'credit_note' ? 'Avoir' : 'Facture';
+    const title =
+      kind === 'quote'
+        ? 'Devis'
+        : kind === 'delivery_note'
+          ? 'Bon de livraison'
+          : kind === 'order'
+            ? 'Bon de commande'
+            : h.kind === 'credit_note'
+              ? 'Avoir'
+              : 'Facture';
     // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
     // DV- / BL-YYYY-NNNN); the PDF never builds it.
     const number = draft ? null : (h.displayNumber ?? null);
@@ -107,7 +132,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       const f = frDate(v);
       if (f) dates.push([k, f]);
     };
-    add('Date', h.quoteDate ?? h.deliveryDate ?? h.invoiceDate);
+    add('Date', h.quoteDate ?? h.deliveryDate ?? h.invoiceDate ?? h.orderDate);
     add("Valable jusqu'au", h.validUntil);
     add('Échéance', h.dueDate);
 
@@ -119,19 +144,28 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       cancelled,
       seller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller) },
       buyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }) },
-      lines: h.lines.map((l) => ({ ...l })),
+      // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
+      lines: h.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
       totals:
         kind === 'delivery_note' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
-      creationDate: posted && h.invoiceDate ? new Date(`${h.invoiceDate}T00:00:00Z`) : deps.now(),
+      // Fixed for a posted invoice and for an order, so the same content gives the same bytes.
+      creationDate:
+        posted && h.invoiceDate
+          ? new Date(`${h.invoiceDate}T00:00:00Z`)
+          : kind === 'order' && h.createdAt
+            ? new Date(h.createdAt)
+            : deps.now(),
     };
     const bytes = await renderPdf(doc);
-    const fileId = posted ? postedInvoiceFileId(id, deps.idKey) : randomUUID();
     const sha256 = createHash('sha256').update(bytes).digest('hex');
+    // fixed: a file id the server derives (posted invoice; order + content); an existing file there is reused.
+    const fixed = posted || kind === 'order';
+    const fileId = posted ? postedInvoiceFileId(id, deps.idKey) : kind === 'order' ? orderFileId(id, sha256, deps.idKey) : randomUUID();
     // A posted invoice renders to the same bytes every time: an existing file at its id is returned
     // only when it is exactly that PDF (kind, mime, hash); anything else there is refused.
     type Row = { kind: string; mime: string; sha256: string; bytes: number } | null;
     const sameFile = (r: Row) => r !== null && r.kind === 'document' && r.mime === 'application/pdf' && r.sha256 === sha256;
-    if (posted) {
+    if (fixed) {
       const existing = (await runOp(exec, ops.fileGet, token, { id: fileId })) as Row;
       if (existing) {
         if (!sameFile(existing)) throw new ApiError(409, 'invalid_event');
@@ -148,7 +182,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       await staged.discard();
       // Two people asking at once: the other one registered the same PDF first (0048: another
       // creator -> invalid_event). Read it again; same bytes -> fine.
-      if (posted && mapDbError(e)?.code === 'invalid_event') {
+      if (fixed && mapDbError(e)?.code === 'invalid_event') {
         const again = (await runOp(exec, ops.fileGet, token, { id: fileId })) as Row;
         if (sameFile(again)) return { fileId, bytes: bytes.length };
       }

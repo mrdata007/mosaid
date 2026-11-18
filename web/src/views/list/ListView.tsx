@@ -199,7 +199,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             else next.add(k);
             setExpanded(next);
           }}
-          sort={query.sort}
+          // the arrow shows a sort the person chose; the view's default order has none (V-05: Date de la commande)
+          sort={a.state.sort && a.state.sort.field === query.sort.field ? query.sort : { field: '', dir: 'desc' }}
           onSort={onSort}
           selected={selected}
           onSelect={(id) => {
@@ -223,7 +224,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         start={
           <>
             {!def.createStub ? (
-              <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
+              <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
                 {t('new')}
               </Link>
             ) : (
@@ -245,7 +246,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         end={
           <>
             {page && !groupBy && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
-            <ViewSwitcher views={a.action.views} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
+            <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
           </>
         }
       />

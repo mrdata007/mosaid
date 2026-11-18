@@ -49,7 +49,7 @@ const newKey = () => `new-${++seq}`;
 
 // ---- choices --------------------------------------------------------------------------------
 
-const customers: Many2OneSource = {
+export const customers: Many2OneSource = {
   useOptions(text) {
     const t = text.trim();
     const q = useOp(customersList, {
@@ -76,12 +76,12 @@ const items: Many2OneSource = {
   },
 };
 
-function useUnitOptions(): Option[] {
+export function useUnitOptions(): Option[] {
   const q = useOp(unitsList, {});
   return (q.data ?? []).map((u) => ({ value: u.id, label: u.code }));
 }
 
-function useVatOptions(): Option[] {
+export function useVatOptions(): Option[] {
   const q = useOp(vatRates, {});
   return (q.data ?? [])
     .filter((r) => r.active)
@@ -89,7 +89,7 @@ function useVatOptions(): Option[] {
 }
 
 /** The customer's address block under the name (catalogue V-03: address lines, city, " – ICE"). */
-function useCustomerBlock(customer: Option | null): string | null {
+export function useCustomerBlock(customer: Option | null): string | null {
   const q = useOp(
     customersList,
     {
@@ -110,7 +110,7 @@ function useCustomerBlock(customer: Option | null): string | null {
 }
 
 /** Item names for lines already saved (the quote stores the item id, the description and the unit). */
-function useItemName(id: string | null): string {
+export function useItemName(id: string | null): string {
   const q = useOp(itemsList, {}, { enabled: id !== null });
   return q.data?.find((i) => i.id === id)?.name ?? '';
 }

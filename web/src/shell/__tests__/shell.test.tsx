@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
 import { failure, fixture, fixtureTransport } from '../../api/transport';
 import { PERMISSION_CODES } from '../../apps/permissions';
-import { allLabelKeys, APPS } from '../../apps/registry';
+import { allLabelKeys, APPS, VENTES, visibleMenu } from '../../apps/registry';
 import { SessionGate } from '../../auth/SessionGate';
 import { i18n } from '../../i18n';
 import { appRoutes } from '../../router';
@@ -225,9 +225,17 @@ describe('routes and view state', () => {
   });
 
   it('an action whose view is not built yet shows the empty state with its breadcrumb', async () => {
-    renderShell('/a/ventes/commandes', ['sales.view']);
+    renderShell('/a/ventes/equipes', ['sales.view']);
     expect(await screen.findByText('Cet écran arrive bientôt.')).toBeInTheDocument();
-    expect(screen.getByText('Commandes', { selector: '[aria-current="page"]' })).toBeInTheDocument();
+    expect(screen.getByText('Équipes commerciales', { selector: '[aria-current="page"]' })).toBeInTheDocument();
+  });
+
+  it('Équipes commerciales: absent from the pilot menu, a stub entry in the replica menu (verdict V4 §7)', () => {
+    const ids = (stubs: boolean) => JSON.stringify(visibleMenu(VENTES, new Set(['sales.view', 'sales.manage']), stubs));
+    expect(ids(false)).not.toContain('"equipes"');
+    expect(ids(false)).not.toContain('"config-equipes"');
+    expect(ids(true)).toContain('"equipes"');
+    expect(ids(true)).toContain('"config-equipes"');
   });
 
   it('a crashing view shows the error state; the navbar stays', async () => {

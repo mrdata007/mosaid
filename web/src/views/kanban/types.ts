@@ -17,6 +17,13 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   badge?: (row: RowOf<T>) => { tone: BadgeTone; s: Status; labelKey: LabelKey };
   /** The activity clock of line 2: the row's activityState from the list op (none / overdue / today / planned). */
   activity?: (row: RowOf<T>) => string;
+  /**
+   * Partner cards (contacts.md K-01, ventes.md V-07): a drawn picture block flush left (a building or a
+   * silhouette, never a photo), the subtitle as a 13 px line under the name (city), clock bottom end.
+   */
+  picture?: (row: RowOf<T>) => 'company' | 'person';
+  /** Partner cards: small counters at the bottom start (K-01: sales, invoices); an empty list draws nothing. */
+  counters?: (row: RowOf<T>) => { id: string; icon: 'sales' | 'invoice'; labelKey: LabelKey; count: number }[];
   /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
 }

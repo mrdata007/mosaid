@@ -23,6 +23,13 @@ const Period = {
 export const ListSearch = z.strictObject({ field: z.enum(['customer', 'number']), text: z.string().trim().min(1).max(100) }).nullable().default(null);
 
 export const QUOTE_FILTERS = ['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] as const;
+export const ORDER_FILTERS = ['mine', 'open', 'closed', 'cancelled', 'to_invoice'] as const;
+
+/** A calendar period: at most 92 days, both ends kept. */
+const periodOk = (v: { dateFrom: string; dateTo: string }): boolean => {
+  const days = (Date.parse(v.dateTo) - Date.parse(v.dateFrom)) / 86_400_000;
+  return days >= 0 && days <= 92;
+};
 
 function aggInput<const F extends readonly [string, ...string[]]>(filters: F) {
   return z
@@ -75,7 +82,7 @@ export const quotesAggregate = defineOp({
  */
 export const ordersAggregate = defineOp({
   name: 'orders.aggregate',
-  input: aggInput(['mine', 'open', 'closed', 'cancelled', 'to_invoice']),
+  input: aggInput(ORDER_FILTERS),
   output: AggAnswer,
 });
 
@@ -92,10 +99,7 @@ export const quotesCalendar = defineOp({
       filters: z.array(z.enum(QUOTE_FILTERS)).max(QUOTE_FILTERS.length).default([]),
       search: ListSearch,
     })
-    .refine((v) => {
-      const days = (Date.parse(v.dateTo) - Date.parse(v.dateFrom)) / 86_400_000;
-      return days >= 0 && days <= 92;
-    }, { message: 'period' }),
+    .refine(periodOk, { message: 'period' }),
   output: z.strictObject({
     rows: z.array(
       z.strictObject({
@@ -107,6 +111,40 @@ export const quotesCalendar = defineOp({
         status: QuoteStatus,
         customerName: z.string(),
         ttcCentimes: z.number().int(),
+      }),
+    ),
+    truncated: z.boolean(),
+  }),
+});
+
+/**
+ * sales.view. Sales orders of a period (order date; at most 92 days, both ends kept) for the
+ * calendar; at most 500 + truncated. Filters and search exactly as orders.list (app._order_list_match,
+ * 0057; to_invoice with the list's rule; every status by default). Row = the quote calendar row plus
+ * invoiceStatus (same rule as orders.list).
+ */
+export const ordersCalendar = defineOp({
+  name: 'orders.calendar',
+  input: z
+    .strictObject({
+      dateFrom: IsoDate,
+      dateTo: IsoDate,
+      filters: z.array(z.enum(ORDER_FILTERS)).max(ORDER_FILTERS.length).default([]),
+      search: ListSearch,
+    })
+    .refine(periodOk, { message: 'period' }),
+  output: z.strictObject({
+    rows: z.array(
+      z.strictObject({
+        id: Id,
+        date: IsoDate,
+        number: z.number().int(),
+        /** BC-YYYY-NNNN (0056). */
+        displayNumber: z.string(),
+        status: z.enum(['open', 'closed', 'cancelled']),
+        customerName: z.string(),
+        ttcCentimes: z.number().int(),
+        invoiceStatus: z.enum(['to_invoice', 'fully_invoiced', 'nothing_to_invoice']),
       }),
     ),
     truncated: z.boolean(),
@@ -134,4 +172,4 @@ export const quotesMarginAnalysis = defineOp({
   }),
 });
 
-export const ANALYSIS_OPS = [quotesAggregate, ordersAggregate, quotesCalendar, quotesMarginAnalysis] as const;
+export const ANALYSIS_OPS = [quotesAggregate, ordersAggregate, quotesCalendar, ordersCalendar, quotesMarginAnalysis] as const;

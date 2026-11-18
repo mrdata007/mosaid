@@ -10,7 +10,7 @@ import { useAction } from '../../shell/ActionPage';
 import type { ViewProps } from '../../shell/context';
 import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
 import type { ActivityViewDef } from '../analysis/types';
-import { SlidersIcon } from '../icons';
+import { PlusIcon, SlidersIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
@@ -62,7 +62,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
             {showStubs() && (
               <th className="o-activity__toggle" scope="col">
                 <button type="button" className="o-list__opt-btn" aria-disabled="true" aria-label={t('activityView.columns')}>
-                  <SlidersIcon />
+                  <SlidersIcon filled />
                 </button>
               </th>
             )}
@@ -98,6 +98,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
             <td className="o-activity__foot" colSpan={cols.length + 2}>
               {showStubs() && (
                 <button type="button" className="o-activity__plan" aria-disabled="true">
+                  <PlusIcon className="o-activity__plus" />
                   {t('activityView.plan')}
                 </button>
               )}

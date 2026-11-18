@@ -89,6 +89,7 @@
   --o-color-cal-muted: #9ca3af; /* days of the other months: read from the screenshot (light grey), not measured */
   --o-color-following: #28a745; /* chatter "Abonné(e)": green text (ventes.md V-03-chatter; G-00 Success) */
   --o-color-avatar-bg: #017e84; /* drawn initials avatar of a person (no photo of people, DECISIONS 2026-11-18): the action teal */
+  --o-color-placeholder-art: #d8dadd; /* grey building / silhouette of a partner without picture (K-01, V-07): not measured apart, the border grey */
   --o-color-tag-bg: #e6dddd;
   --o-color-tag-text: #3c3c3c;
 

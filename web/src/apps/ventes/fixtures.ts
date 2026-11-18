@@ -2,7 +2,6 @@
 // does it (filters, search, sort, page, groups with sums); the answer is still checked by the op's
 // output schema inside callOp, so it cannot drift from the contract. Test data only: the app never sums.
 import {
-  customersList,
   itemsList,
   quotesAccept,
   quotesAggregate,
@@ -22,6 +21,7 @@ import {
   type z,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
+import { customersServer, demoCustomers } from './clients.fixtures';
 
 type Row = OpOutput<typeof quotesList>['rows'][number];
 // (the form part below uses its own Quote / Line types)
@@ -140,7 +140,8 @@ export const DEMO_UNITS = [
   { id: uuid(801), code: 'm²', icon: null },
 ];
 
-export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quotes: Map<string, Quote>; cancelled: Set<string> } {
+export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()): { entries: FixtureEntry[]; quotes: Map<string, Quote>; cancelled: Set<string>; customers: ReturnType<typeof customersServer> } {
+  const customers = customersServer(customerRows);
   const quotes = new Map(seed.map((q) => [q.id, structuredClone(q)]));
   let next = 900;
   let number = 1000;
@@ -252,25 +253,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       quotes.set(q.id, { ...q, status: 'refused' });
       return { status: 200, body: { data: { ok: true } } };
     } },
-    fixture(customersList, (i) => {
-      const t = i.search?.text.toLowerCase() ?? '';
-      const rows = DEMO_CUSTOMERS.filter((c) => c.name.toLowerCase().includes(t)).map((c) => ({
-        id: c.id,
-        name: c.name,
-        photoPath: `file:${uuid(600)}`,
-        legalName: null,
-        // invented: the first customer has an address block and an ICE (form V-03 shows them under the name)
-        ice: c.id === DEMO_CUSTOMERS[0]!.id ? '001122334000055' : null,
-        taxId: null,
-        address: c.id === DEMO_CUSTOMERS[0]!.id ? '12, rue des Artisans, Quartier Industriel' : null,
-        city: 'Marrakech',
-        phone: null,
-        isCompany: true,
-        paymentTermsDays: 30,
-        active: true,
-      }));
-      return { rows: rows.slice(0, i.limit), total: rows.length, groups: [], totals: { count: rows.length, htCentimes: null, ttcCentimes: null } };
-    }),
+    ...customers.entries,
     fixture(
       itemsList,
       DEMO_ITEMS.map((x) => ({ ...x, photoPath: `file:${uuid(601)}`, baseUnitId: DEMO_UNITS[0]!.id, minQtyBase: null, tracksBatches: false, active: true, qtyBase: '10.000' })),
@@ -282,7 +265,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       { rateBp: 0, label: 'Exonéré', active: true },
     ]),
   ];
-  return { entries, quotes, cancelled };
+  return { entries, quotes, cancelled, customers };
 }
 
 /** A quote in the given state, two lines, totals as the database would give them. */

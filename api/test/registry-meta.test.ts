@@ -81,6 +81,9 @@ const READ_OPS = new Set([
   'runs.list',
   'runs.get',
   'products.get',
+  // Plan 4b verdict V4 (Brief A)
+  'customers.get',
+  'orders.calendar',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 

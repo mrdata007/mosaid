@@ -33,6 +33,11 @@ export interface SearchDef {
   groupBys: GroupByDef[];
   searchFields: SearchFieldDef[];
   defaultFilters: string[];
+  /**
+   * Filters always sent but never shown as a facet, unless one of `unless` is chosen (e.g. the reference hides
+   * archived records without a facet: 'active' unless 'archived').
+   */
+  implicitFilters?: { id: string; unless: string[] }[];
   /** How many group-by levels the op accepts (the S1 list ops: 1). Adding one more replaces the last. */
   maxGroupBys: number;
 }
@@ -121,8 +126,10 @@ export function toListQuery(
   const search = searchOf(def, v);
   const sort = v.sort && o.sortFields.includes(v.sort.field) ? v.sort : o.defaultSort;
   const groupBy = v.groupBy.find((g) => def.groupBys.some((d) => d.id === g)) ?? null;
+  const chosen = activeFilters(def, v);
+  const implicit = (def.implicitFilters ?? []).filter((f) => !f.unless.some((u) => chosen.includes(u))).map((f) => f.id);
   return {
-    filters: activeFilters(def, v),
+    filters: [...chosen, ...implicit],
     groupBy,
     search,
     sort,

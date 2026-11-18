@@ -91,7 +91,16 @@ export function CheckIcon({ className }: P) {
   );
 }
 
-export function SlidersIcon({ className }: P) {
+/** `filled`: two bars with solid knobs (the activity view's column toggle, V-01-devis-activity polish). */
+export function SlidersIcon({ className, filled }: P & { filled?: boolean }) {
+  if (filled)
+    return (
+      <svg {...base} className={className}>
+        <path {...stroke} strokeWidth={2} d="M2 5h12M2 11h12" />
+        <rect x="8.5" y="2.2" width="3.4" height="5.6" rx="0.9" fill="currentColor" />
+        <rect x="4" y="8.2" width="3.4" height="5.6" rx="0.9" fill="currentColor" />
+      </svg>
+    );
   return (
     <svg {...base} className={className}>
       <path {...stroke} d="M2 4h12M2 8h12M2 12h12" />
@@ -436,6 +445,56 @@ export function SmileIcon({ className }: P) {
     <svg {...base} className={className}>
       <circle {...stroke} cx="8" cy="8" r="6" />
       <path {...stroke} d="M5.6 9.6a3 3 0 0 0 4.8 0M6 6.4h0.01M10 6.4h0.01" />
+    </svg>
+  );
+}
+
+/** A delivery truck (smart button "Livraison", catalogue V-03); our own drawing. */
+export function TruckIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.5 4h8v7h-8zM9.5 6.5h2.8l2.2 2.4V11h-5z" />
+      <circle {...stroke} cx="4.5" cy="12" r="1.3" />
+      <circle {...stroke} cx="11.5" cy="12" r="1.3" />
+    </svg>
+  );
+}
+
+/** A sheet with a pencil (smart button "Factures", catalogue V-03-invoiced); our own drawing. */
+export function InvoiceIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3 1.8h6.5L12 4.3V9M3 1.8v12.4h5" />
+      <path fill="currentColor" d="M13.2 9.3l1.5 1.5-4 4H9.2v-1.5z" />
+    </svg>
+  );
+}
+
+/** A bold plus ("+ Planifier une activité", V-01-devis-activity); our own drawing. */
+export function PlusIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} strokeWidth={3} strokeLinecap="butt" d="M8 2v12M2 8h12" />
+    </svg>
+  );
+}
+
+/** A price tag (smart button / card counter "Ventes", contacts.md K-10); our own drawing. */
+export function SalesIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M8.6 1.8h5.6v5.6L7.6 14 2 8.4z" />
+      <circle fill="currentColor" cx="11.4" cy="4.6" r="1.1" />
+    </svg>
+  );
+}
+
+/** A building (a company's card placeholder, catalogue V-07; never a photo). Our own drawing. */
+export function BuildingIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3 14.5V2.5h7v12M10 6.5h3v8M1.5 14.5h13" />
+      <path fill="currentColor" d="M5 4.5h1.2v1.2H5zM7 4.5h1.2v1.2H7zM5 7.5h1.2v1.2H5zM7 7.5h1.2v1.2H7zM5 10.5h1.2v1.2H5zM7 10.5h1.2v1.2H7z" />
     </svg>
   );
 }

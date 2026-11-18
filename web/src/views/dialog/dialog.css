@@ -56,8 +56,13 @@
 }
 
 .o-dialog__close svg {
-  inline-size: var(--o-icon-sm);
-  block-size: var(--o-icon-sm);
+  inline-size: var(--o-dialog-close-icon);
+  block-size: var(--o-dialog-close-icon);
+}
+
+/* thin cross as the reference's (the box is larger, the line stays about 1.5 px) */
+.o-dialog__close svg path {
+  stroke-width: var(--o-dialog-close-stroke);
 }
 
 .o-dialog__body {

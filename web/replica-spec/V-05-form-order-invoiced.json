@@ -1,0 +1,260 @@
+{
+  "id": "V-05-form-order-invoiced",
+  "source": "ventes.md V-03-invoiced (screenshot V-05-form-order-invoiced.jpg, frame 1280x575 @1.5); sheet, statusbar and tab numbers from V-03-form-confirmed.metrics.json (same form); smart buttons from its smart_button / smart_text / smart_value (Livraison at x 588 alone there; here two buttons centred: 536 and 641, read from the JPEG). All buttons grey (no primary). Left out: pager (opened by URL: 1 / 1), title width, field_input (no editable field on an order).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/commandes/00000000-0000-4000-8000-000000003901",
+  "masks": [
+    {
+      "x": 200,
+      "y": 233,
+      "width": 420,
+      "height": 160
+    },
+    {
+      "x": 816,
+      "y": 233,
+      "width": 200,
+      "height": 30
+    },
+    {
+      "x": 17,
+      "y": 453,
+      "width": 1231,
+      "height": 122
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 59,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-cp__start .o-btn--outline": {
+      "x": 16,
+      "y": 54,
+      "width": 79,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-form-crumbs__parent": {
+      "x": 99,
+      "y": 54,
+      "height": 16,
+      "fontSize": 13,
+      "fontWeight": 500,
+      "lineHeight": 16.25,
+      "color": "#017e84"
+    },
+    ".o-form-crumbs__current": {
+      "x": 99,
+      "y": 70,
+      "height": 18,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 17.5,
+      "color": "#374151"
+    },
+    ".o-statusbar": {
+      "x": 16,
+      "y": 113,
+      "width": 1233,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21
+    },
+    ".o-statusbar__step[aria-current=\"step\"]": {
+      "x": 1091,
+      "y": 113,
+      "width": 158,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 21,
+      "radius": 0,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-form-bg": {
+      "x": 0,
+      "y": 105,
+      "width": 1265,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "backgroundColor": "#f9fafb"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title": {
+      "x": 41,
+      "y": 178,
+      "height": 55,
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "lineHeight": 40.32,
+      "color": "#111827"
+    },
+    ".o-field__label": {
+      "x": 41,
+      "y": 233,
+      "width": 37,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-field__value": {
+      "x": 200
+    },
+    ".o-notebook__tabs": {
+      "x": 17,
+      "width": 1231
+    },
+    ".o-notebook__tab[aria-selected=\"true\"]": {
+      "x": 41,
+      "width": 180,
+      "height": 38,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#111827",
+      "borderColor": "#d8dadd"
+    },
+    ".o-lines__table thead th:nth-child(2)": {
+      "height": 40,
+      "paddingBlock": 0,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "borderColor": "#d8dadd"
+    },
+    ".o-lines__row td:nth-child(2)": {
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-lines__row .o-tag": {
+      "height": 20,
+      "paddingBlock": 3.25,
+      "paddingInline": 10.66,
+      "radius": 800,
+      "fontSize": 13,
+      "fontWeight": 400,
+      "lineHeight": 13,
+      "color": "#3c3c3c",
+      "backgroundColor": "#e6dddd"
+    },
+    ".o-navbar": {
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-statusbar__step:not([aria-current])": {
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    },
+    ".o-statusbar__buttons .o-btn--secondary": {
+      "x": 16,
+      "y": 113,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed",
+      "borderColor": "#e7e9ed"
+    },
+    ".o-smart:first-child": {
+      "x": 536,
+      "y": 54,
+      "width": 105,
+      "height": 33,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "borderColor": "#d8dadd"
+    },
+    ".o-smart:nth-child(2)": {
+      "x": 641,
+      "y": 54,
+      "width": 105,
+      "height": 33
+    },
+    ".o-smart:first-child .o-smart__label": {
+      "x": 573,
+      "y": 57,
+      "height": 15,
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 15,
+      "color": "#374151"
+    },
+    ".o-smart:first-child .o-smart__value": {
+      "x": 573,
+      "y": 72,
+      "height": 12,
+      "fontSize": 12,
+      "fontWeight": 500,
+      "lineHeight": 12,
+      "color": "#714b67"
+    }
+  }
+}

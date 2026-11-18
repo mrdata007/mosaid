@@ -79,7 +79,8 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   const [order, setOrder] = useState<'asc' | 'desc' | null>(null);
   const [measure, setMeasure] = useState<MeasureId>(def.defaultMeasure);
   const dim = a.state.groupBy.map((g) => def.groupByDimension[g]).find((d) => d !== undefined) ?? def.defaultRows;
-  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
+  const applied = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
+  const filters = def.sendFilters ? def.sendFilters(applied) : applied;
   const search = searchOf(def.search, a.state);
   const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
   const q = useOp(def.op, { rows: dim, cols: null, filters, search, dateFrom: null, dateTo: null } as OpInput<typeof def.op>, { keepPrevious: true });

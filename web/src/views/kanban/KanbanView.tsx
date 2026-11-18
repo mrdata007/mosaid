@@ -4,7 +4,7 @@
 // a new record. Cards open the record. No drag: no op changes a quote's status or customer freely (status
 // moves are business actions on the form), so nothing is dragged (W13 report).
 import type { OpInput } from '@erp/contract';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
@@ -13,6 +13,7 @@ import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { ActivityClock } from '../list/ActivityClock';
+import { BuildingIcon, InvoiceIcon, PersonIcon, SalesIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery } from '../search/model';
@@ -40,6 +41,39 @@ function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => 
   const label = useLabel();
   const amount = def.amount?.(row) ?? null;
   const badge = def.badge?.(row);
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onOpen();
+    }
+  };
+  if (def.picture) {
+    const sub = def.subtitle(row);
+    return (
+      <article className="o-kanban__card o-kanban__card--picture" role="button" tabIndex={0} onClick={onOpen} onKeyDown={keys}>
+        <div className="o-kanban__picture" aria-hidden="true">
+          {def.picture(row) === 'company' ? <BuildingIcon /> : <PersonIcon />}
+        </div>
+        <div className="o-kanban__details">
+          <span className="o-kanban__title">{def.title(row)}</span>
+          {sub && <span className="o-kanban__subline">{sub}</span>}
+          {(def.activity || def.counters) && (
+            <div className="o-kanban__line o-kanban__line--end">
+              <span className="o-kanban__counters">
+                {(def.counters?.(row) ?? []).map((c) => (
+                  <span key={c.id} className="o-kanban__counter" title={label(c.labelKey)} aria-label={`${label(c.labelKey)} ${c.count}`}>
+                    {c.icon === 'sales' ? <SalesIcon className="o-kanban__counter-icon" /> : <InvoiceIcon className="o-kanban__counter-icon" />}
+                    {c.count}
+                  </span>
+                ))}
+              </span>
+              {def.activity && <ActivityClock state={def.activity(row)} className="o-kanban__activity" />}
+            </div>
+          )}
+        </div>
+      </article>
+    );
+  }
   return (
     <article
       className="o-kanban__card"
@@ -112,6 +146,8 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
         search={list.search}
         prefsKey={list.key}
         showNew={!list.createStub}
+        newPath={list.newPath}
+        newStub={list.createStub}
         pager={page && !query.groupBy ? <Pager page={a.state.page} pageSize={list.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} /> : null}
       />
       <div className="o-content o-kanban-content">{body}</div>
@@ -143,7 +179,7 @@ function GroupColumn({ def, query, group }: { def: AnyKanban; query: object; gro
         <span className="o-kanban__column-title">{name}</span>
         <span className="o-kanban__column-count">{group.count}</span>
         {a.action.form && !list.createStub && (
-          <Link className="o-kanban__quick" to={`/a/${a.app.id}/${a.actionId}/new`} aria-label={t('new')} title={t('new')}>
+          <Link className="o-kanban__quick" to={list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`} aria-label={t('new')} title={t('new')}>
             {t('kanban.add')}
           </Link>
         )}

@@ -476,3 +476,132 @@
   font-size: var(--o-total-big-font);
   font-weight: var(--mo-weight-display);
 }
+
+/* Smart buttons (V-03 metrics smart_button / smart_text / smart_value): 105 x 33, hairline border, r 4;
+   label 12 / 400 over the count 12 / 500 in the primary colour; text starts 37 px into the box. */
+.o-smart-buttons {
+  display: flex;
+  gap: 0;
+}
+
+.o-smart {
+  display: flex;
+  align-items: center;
+  gap: var(--o-smart-icon-gap);
+  inline-size: var(--o-smart-w);
+  block-size: var(--o-smart-h);
+  padding: 0 var(--o-btn-pad-inline);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  font: inherit;
+  font-weight: var(--o-font-weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-smart[aria-disabled='true'] {
+  cursor: default;
+}
+
+.o-smart__icon {
+  flex: none;
+  inline-size: var(--o-smart-icon);
+  block-size: var(--o-smart-icon);
+}
+
+.o-smart__text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  font-size: var(--o-smart-font);
+}
+
+.o-smart__label {
+  font-weight: var(--o-font-weight);
+  line-height: var(--o-smart-label-line);
+}
+
+.o-smart__value {
+  line-height: var(--o-smart-value-line);
+  color: var(--o-color-primary);
+}
+
+/* Partner sheet (contacts.md K-10 / K-11): radio row, name input inside the h1, drawn picture box. */
+.o-sheet__picture {
+  display: grid;
+  place-items: center;
+  float: inline-end;
+  inline-size: var(--o-partner-picture);
+  block-size: var(--o-partner-picture);
+  margin-block-end: var(--o-partner-picture-gap);
+  border: var(--o-hairline) solid var(--o-color-border);
+  color: var(--o-color-placeholder-art);
+}
+
+.o-sheet__picture svg {
+  inline-size: 70%;
+  block-size: 70%;
+}
+
+.o-sheet__radio {
+  display: flex;
+  margin-block-end: var(--o-partner-radio-gap);
+  color: var(--o-color-text-strong);
+}
+
+.o-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-radio-label-gap);
+  margin-inline-end: var(--o-radio-next);
+}
+
+.o-radio input {
+  inline-size: var(--o-radio);
+  block-size: var(--o-radio);
+  margin: 0;
+  accent-color: var(--o-color-action);
+}
+
+.o-sheet__title-input {
+  inline-size: min(100%, var(--o-partner-name-w));
+  block-size: var(--o-partner-name-input-h);
+  padding: var(--o-hairline) 0;
+  border: 0;
+  border-block-end: var(--o-hairline) solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--o-font-weight);
+}
+
+.o-sheet__title-input:focus {
+  border-block-end-color: var(--o-color-action);
+  outline: none;
+}
+
+/* ---------- state line above the sheet (Mosaid: a customer's Checker status; not in the reference) ---------- */
+.o-form-banner {
+  max-inline-size: var(--o-sheet-max);
+  margin: 0 auto var(--o-form-banner-gap);
+  padding: var(--o-form-banner-pad);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-inline-start: var(--o-form-banner-edge) solid var(--o-color-badge-info);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.o-form-banner[data-tone="success"] {
+  border-inline-start-color: var(--o-color-badge-success);
+}
+
+.o-form-banner[data-tone="warning"] {
+  border-inline-start-color: var(--o-color-badge-warning);
+}
+
+.o-form-banner[data-tone="danger"] {
+  border-inline-start-color: var(--o-color-badge-danger);
+}

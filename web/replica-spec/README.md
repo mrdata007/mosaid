@@ -134,3 +134,36 @@ keeps the measured #017e84 for "none").
 Measured in the catalogue but **not gated** (read from the JPEGs only, noted in `odoo-metrics.css`): chatter thread
 rows, composer box, followers dropdown, activity dialog fields, calendar today circle, kanban pill corners
 (metrics file says 800, JPEG square). Cataloguer to measure.
+
+## V4 Commandes / Clients (2026-11-18, `npm run e2e:replica`: 52 tests, all pass)
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-05-commandes-list | pass | 8.5 % | 8.2 % | V-05-commandes.gaps.md: systray (b), Numéro 110 vs 73 (a) |
+| V-05-form-order-invoiced | pass | 9.8 % | 22.3 % | V-05-commandes.gaps.md: systray, bookmark (b), pager 1 / 1, own smart-button icons (d); whole: address (a), line columns / tooltip (c) |
+| V-07-clients-kanban | pass | 12.4 % | 11.2 % | V-07-clients.gaps.md: "Factures clients" facet (c: customers only), systray (b), cursor (a), own icons (d) |
+| V-06 / V-21 Équipes commerciales | stub | — | — | V-06-equipes.gaps.md: no sales team in the database (Fable data plan first) |
+
+Earlier screens unchanged (same numbers as the 0057 wiring run).
+
+## Verdict V4 Brief B + W12–W14 polish (2026-11-18, `npm run e2e:replica`: 52 tests, all pass)
+
+Wired: order form Aperçu (PDF kind order) / Annuler / gear **Clôturer** (status "Clôturée"), Livré / Facturé from
+the `…LineQty` fields; Commandes calendar on `orders.calendar`; graph / pivot send open + closed when no status is
+picked (addendum A3); customer form on `customers.get` (Checker line, smart buttons Ventes / Factures), Nouveau
+live without a picture; Clients clock + counters; Équipes commerciales absent from the pilot menu. Polish values
+read from the JPEGs are `provisional` in `odoo-metrics.css` (styles test lists them). Gate 1: every spec passes.
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-05-commandes-list | pass | 8.5 % | 8.2 % | unchanged (calendar button now live, same drawing); V-05-commandes.gaps.md: systray (b), Numéro 110 vs 73 (a) |
+| V-05-form-order-invoiced | pass | 9.8 % | 22.3 % | unchanged (Aperçu / Annuler were drawn as stubs before); systray, bookmark (b), pager 1 / 1, own smart-button icons (d); whole: address (a), line columns / tooltip (c) |
+| V-07-clients-kanban | pass | 12.4 % | 11.2 % | unchanged (cards are masked data); "Factures clients" facet (c), systray (b), cursor (a), own icons (d) |
+| V-03-chatter-followers | pass | 12.1 % (was 14.1) | 13.0 % (was 14.7) | rows 48 apart, count raised; rest as V-03-form-chatter (systray, smart button, bookmark, pager), invented followers (a) |
+| V-03-dialog-planifier-activite | pass | 6.4 % | 16.4 % (was 16.5) | close X larger; whole: page behind the backdrop, Assigné à without avatar (d), selected text (a) |
+| V-01-devis-calendar | pass | 10.0 % | 6.8 % | unchanged (mini-month today mark is a few pixels; the week number box was already drawn, #f2f2f2 as measured); systray, chevrons (d), tooltip / cursor (a) |
+| V-01-devis-activity | pass | 24.7 % | 22.7 % | unchanged (bold "+", filled sliders are a few pixels); six activity types vs nine (b) |
+
+Every other screen unchanged (same numbers as the V4 run). Not gated (no reference screenshot): order cancel /
+Clôturer dialogs, the Commandes calendar, the customer create form (same widgets as gated screens).
+

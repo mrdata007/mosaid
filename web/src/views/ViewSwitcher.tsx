@@ -6,9 +6,13 @@ import { showStubs } from './replica';
 
 const ORDER: ViewType[] = ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity'];
 
-export function ViewSwitcher({ views, active, onChange }: { views: ViewType[]; active: ViewType | null; onChange: (v: ViewType) => void }) {
+/**
+ * `order` = the reference's view buttons of this action, in its order (default: the six of the Devis action);
+ * built views not in it are added at the end.
+ */
+export function ViewSwitcher({ views, active, onChange, order = ORDER }: { views: ViewType[]; active: ViewType | null; onChange: (v: ViewType) => void; order?: ViewType[] | undefined }) {
   const { t } = useTranslation('shell');
-  const shown = ORDER.filter((v) => views.includes(v) || showStubs());
+  const shown = [...order, ...views.filter((v) => !order.includes(v))].filter((v) => views.includes(v) || showStubs());
   if (shown.length < 2 && !showStubs()) return null;
   return (
     <div className="o-switcher" role="group" aria-label={t('views.list')}>

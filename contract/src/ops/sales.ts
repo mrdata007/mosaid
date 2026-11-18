@@ -189,6 +189,14 @@ export const ordersGet = defineOp({
         deliveredQty: Decimal.nullable(),
         invoicedQty: Decimal,
         toInvoiceQty: Decimal,
+        /**
+         * The same three figures in the LINE unit (the unit of qty), to show beside qty: base figure
+         * x qty / qty_base, 3 decimals; equal to the base figure when the line has no base quantity
+         * (service line). deliveredLineQty is null where deliveredQty is null. The web never converts.
+         */
+        deliveredLineQty: Decimal.nullable(),
+        invoicedLineQty: Decimal,
+        toInvoiceLineQty: Decimal,
       }),
     ),
     deliveries: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted', 'cancelled']) })),
@@ -247,7 +255,24 @@ export const quotesConfirm = defineOp({
 /** sales.manage. Annuler: draft or sent -> cancelled (0049). Otherwise already_decided. */
 export const quotesCancel = defineOp({ name: 'quotes.cancel', input: z.strictObject({ quoteId: Id }), output: Ok });
 
+/**
+ * sales.manage. Annuler: open -> cancelled (app.cancel_sales_order). The BC number is kept; the quote
+ * behind it stays accepted. Errors: not_found; invalid_transition (not open, e.g. a second call);
+ * document_linked (a posted delivery note, or a draft / posted invoice made from it). No PIN and no
+ * clientEventId: it moves no money or stock and goes one way only.
+ */
+export const ordersCancel = defineOp({ name: 'orders.cancel', input: z.strictObject({ orderId: Id }), output: Ok });
+
+/**
+ * sales.manage. Verrouiller: open -> closed (app.close_sales_order), one way. Errors: not_found,
+ * invalid_transition. A closed order takes no new delivery note but can still be invoiced
+ * (api/test/orders-v4.test.ts, db/gaps/orders-cancel-close.md).
+ */
+export const ordersClose = defineOp({ name: 'orders.close', input: z.strictObject({ orderId: Id }), output: Ok });
+
 export const SALES_OPS = [
+  ordersCancel,
+  ordersClose,
   quotesConfirm,
   quotesCancel,
   vatRates,

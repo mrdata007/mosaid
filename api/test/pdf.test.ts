@@ -212,6 +212,52 @@ describe('PDFs', () => {
     expect(again.json()).toEqual({ code: 'invalid_event' });
   });
 
+  it('order (verdict V4 §5): Bon de commande + BC number, DH, line-unit quantity; never Facture / Pro forma; same content -> same file id, one file', async () => {
+    const ventes = tok(A, 'ventes');
+    const { id: q } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(2.5, 150000)] });
+    const { orderId } = await op<{ orderId: string }>('quotes.confirm', ventes, { quoteId: q });
+    const o = await op<{ displayNumber: string }>('orders.get', ventes, { orderId });
+    expect(o.displayNumber).toMatch(/^BC-\d{4}-\d{4}$/);
+    const r1 = await pdf(ventes, 'order', orderId);
+    expect(r1.statusCode).toBe(200);
+    const a = r1.json() as { fileId: string; bytes: number };
+    const text = pdfText((await download(ventes, a.fileId)).rawPayload);
+    expect(text).toContain(`Bon de commande ${o.displayNumber}`);
+    expect(text).toContain('Table chêne');
+    expect(text.split('\n')).toContain('2,5');
+    expect(text).toContain('3 750,00 DH'); // HT 375000
+    expect(text).toContain('4 500,00 DH'); // TTC
+    expect(text).toContain('Total TTC');
+    for (const no of ['Facture', 'FACTURE', 'Pro forma', 'PRO FORMA', 'BROUILLON', 'ANNULÉ', 'MAD']) expect(text, no).not.toContain(no);
+    // Same order, same content, another person: same file id, one file row.
+    const r2 = await pdf(tok(A, 'owner'), 'order', orderId);
+    expect((r2.json() as { fileId: string }).fileId).toBe(a.fileId);
+    const r3 = await pdf(ventes, 'order', orderId);
+    expect((r3.json() as { fileId: string }).fileId).toBe(a.fileId);
+    const files = await t.asAdmin((x) => x<{ n: number }>('SELECT count(*)::int AS n FROM files WHERE id = $1', [a.fileId]));
+    expect(files[0]!.n).toBe(1);
+  });
+
+  it('cancelled order: ANNULÉ mark, number kept, a new file (content changed); other company -> 404; no sales.view -> 403', async () => {
+    const ventes = tok(A, 'ventes');
+    const { id: q } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    const { orderId } = await op<{ orderId: string }>('quotes.confirm', ventes, { quoteId: q });
+    const open = (await pdf(ventes, 'order', orderId)).json() as { fileId: string };
+    await op('orders.cancel', ventes, { orderId });
+    const r = await pdf(ventes, 'order', orderId);
+    expect(r.statusCode).toBe(200);
+    const c = r.json() as { fileId: string };
+    expect(c.fileId).not.toBe(open.fileId);
+    const text = pdfText((await download(ventes, c.fileId)).rawPayload);
+    const o = await op<{ displayNumber: string }>('orders.get', ventes, { orderId });
+    expect(text).toContain('ANNULÉ');
+    expect(text).toContain(`Bon de commande ${o.displayNumber}`);
+    expect(text).not.toContain('BROUILLON');
+    expect((await pdf(tok(L, 'owner'), 'order', orderId)).statusCode).toBe(404);
+    for (const role of ['worker', 'achats'] as const) expect([role, (await pdf(tok(A, role), 'order', orderId)).statusCode]).toEqual([role, 403]);
+    expect((await pdf(tok(A, 'owner'), 'sales_order', orderId)).statusCode).toBe(400);
+  });
+
   it('permissions: no session -> 401; worker -> 403 and cannot read a document file; company L on A -> 404; bad kind -> 400', async () => {
     const { id } = await op<{ id: string }>('quotes.create', tok(A, 'owner'), { customerId: A.p.customer, lines: [line(1, 100)] });
     expect((await pdf(null, 'quote', id)).statusCode).toBe(401);

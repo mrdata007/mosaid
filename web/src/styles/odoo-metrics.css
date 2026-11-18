@@ -154,6 +154,8 @@
   --o-dialog-footer-pad: 15.5px; /* G-13: footer p 15.5px */
   --o-dialog-title-font: 16.8px;
   --o-dialog-close: 30px;
+  --o-dialog-close-icon: 30px; /* provisional (verdict V4 polish, read from the JPEG): X glyph about 18 px (8 of 16 units + stroke) */
+  --o-dialog-close-stroke: 0.8px; /* provisional (verdict V4 polish): the cross stays a thin line in the larger box */
   --o-dialog-close-pull: 8px; /* provisional (verdict F3, read from the JPEG): header line at y 142 (85 + 16 + 25.2 + 16), close x 8 px further out */
 
   /* form (G-21, V-03-form-confirmed metrics) */
@@ -169,6 +171,28 @@
   --o-smart-font: 12px;
   --o-smart-label-line: 15px;
   --o-smart-value-line: 12px;
+  --o-smart-icon: 18px; /* V-03 metrics: the text starts 37 px into the box (10 padding + icon + gap) */
+  --o-smart-icon-gap: 9px;
+  /* partner sheet (contacts.md K-10 / K-11 metrics): radio row, name input in the h1, picture box 90 x 90 */
+  --o-kanban-partner-h: 96px; /* K-01 metrics: card 400 x 96 min, image block 95 x 95 flush left (m -8 8 -8 -8) */
+  --o-kanban-partner-picture: 95px;
+  --o-kanban-partner-gap: 8px;
+  --o-kanban-partner-name-pad: 8px; /* name at y 125 in a card at y 116 (1 px border) */
+  --o-kanban-partner-name-line: 23.1px; /* K-01 name 15.4 / 500 / 23.1 */
+  --o-kanban-subline-font: 13px;
+  --o-kanban-subline-line: 19.5px;
+  --o-kanban-subline-gap: 2px;
+  --o-kanban-subline-top: 3.9px; /* K-01 boxes: name 125 + 23.1, city line at 152 */
+  --o-kanban-counter-icon: 13px; /* own drawing beside the count (d) */
+  --o-kanban-counter-gap: 3px;
+  --o-partner-picture: 90px;
+  --o-partner-picture-gap: 5px;
+  --o-partner-name-w: 888px;
+  --o-partner-name-input-h: 43px;
+  --o-radio: 14px;
+  --o-radio-label-gap: 7px;
+  --o-radio-next: 10px;
+  --o-partner-radio-gap: 7px; /* radio row y 138 + 21, name h1 at y 166 */
   --o-statusbar-h: 32px;
   --o-statusbar-gap: 8px;
   --o-status-pad-start: 21px;
@@ -204,6 +228,9 @@
   --o-totals-w: 300px;
   --o-total-big-font: 19px;
   --o-sheet-max: 1233px;
+  --o-form-banner-pad: 8px 16px; /* Mosaid line (Checker status), not in the reference */
+  --o-form-banner-gap: 8px;
+  --o-form-banner-edge: 3px;
   --o-chatter-w: 400px;
 
   /* kanban (G-16, V-01-devis-kanban.metrics.json: area, card, title, amount, badge, activity) */
@@ -265,6 +292,9 @@
   --o-cal-mini-head-h: 40px; /* sidebar from 160: title centred 177-180, weekday letters 200-224 (V-01-devis-calendar.jpg) */
   --o-cal-scale-w: 63px; /* Mois button 92-155 (same image) */
   --o-cal-mini-font: 12px;
+  --o-cal-mini-dot-w: 10px; /* provisional (verdict V4 polish, read from the JPEG): red mark under today's circle */
+  --o-cal-mini-dot-h: 3px; /* provisional (verdict V4 polish) */
+  --o-cal-mini-dot-gap: 4px; /* provisional (verdict V4 polish): its top 1 px under the circle */
   --o-cal-mini-line: 18px;
 
   /* activity view (G-20, V-01-devis-activity metrics: table, th_first, th_type) */
@@ -277,6 +307,7 @@
   --o-activity-foot-h: 65px; /* table 223 high = header 157 + footer row with the link */
   --o-activity-foot-pad: 24px; /* "+" at 27 (same image) */
   --o-activity-plan-gap: 9px; /* "+" ends 37, text from 46 */
+  --o-activity-plus: 11px; /* provisional (verdict V4 polish, read from the JPEG): bold "+" 27-37 */
 
   /* chatter (G-22; V-03-form-confirmed metrics chatter_topbar / chatter_send / chatter_note; ventes.md V-03-chatter) */
   --o-chatter-topbar-h: 48px;
@@ -307,7 +338,8 @@
   --o-chatter-follow-pad-inline: 2px; /* Abonné(e) ends 1247, top bar content ends 1249 */
   --o-chatter-follow-w: 108px; /* room for the hover label "Désabonner": followers button ends 1141 (pitch 29 from search 1068) */
   --o-chatter-followers-w: 240px; /* followers dropdown, end-aligned to its button (V-03-chatter-followers.jpg: 541-685 x 1280 / 768) */
-  --o-chatter-follower-pad-block: 12px; /* follower rows 50 apart (same image: 221 / 251 x 1280 / 768), avatar 26 */
+  --o-chatter-follower-pad-block: 7.5px; /* provisional (verdict V4 polish, read from the JPEG): rows 29 apart in the 768-wide side image = 48 CSS (32 buttons + 2 x 7.5 + 1 line); was 34 */
+  --o-chatter-count-raise: 3px; /* provisional (verdict V4 polish, read from the JPEG): follower count raised as a superscript */
   --o-activity-label-gap: 16px; /* dialog Planifier une activité: longest label + 16 (V-03-dialog-planifier-activite.jpg: 258 -> 274, 761 -> 777) */
   --o-activity-group-gap: 32px; /* left group 167-624, right group 656-1113 */
   --o-activity-row-gap: 13px; /* provisional (verdict F3, read from the JPEG): rows 37 apart (170 / 207) with fields 24 high */

@@ -86,10 +86,16 @@
   font-weight: var(--o-font-weight-strong);
 }
 
-.o-activity__plan::before {
+.o-activity__plan {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* the reference's bold "+" (a heavy glyph, not the text character) */
+.o-activity__plus {
+  inline-size: var(--o-activity-plus);
+  block-size: var(--o-activity-plus);
   margin-inline-end: var(--o-activity-plan-gap);
-  content: "+";
-  font-weight: var(--o-font-weight-bold);
 }
 
 .o-activity__note {

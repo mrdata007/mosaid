@@ -3,7 +3,9 @@
 // quotes.aggregate / orders.aggregate: $1 rows dim, $2 cols dim, $3 filters, $4 from, $5 to, $6 search
 // field, $7 search text. Filters + search: app._quote_list_match / app._order_list_match (0057), the
 // same condition as quotes.list / orders.list and quotes.calendar, so cells and totals follow the list.
-import { AGG_MAX_CELLS, ordersAggregate, quotesAggregate, quotesCalendar, quotesMarginAnalysis } from '@erp/contract';
+// With no status filter both aggregates leave cancelled documents out (p_hide_cancelled: quotes 0049,
+// orders 0058); the lists and calendars pass false and show every status.
+import { AGG_MAX_CELLS, ordersAggregate, ordersCalendar, quotesAggregate, quotesCalendar, quotesMarginAnalysis } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
@@ -90,7 +92,7 @@ export const ANALYSIS_ENTRIES = [
                AND l.sales_order_id IN (
                      SELECT o.id FROM public.sales_orders o
                       WHERE o.company_id = app.current_company_id()
-                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL)
+                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, true)
                         AND ($4::date IS NULL OR o.order_date >= $4::date)
                         AND ($5::date IS NULL OR o.order_date <= $5::date))
           ),
@@ -111,7 +113,7 @@ export const ANALYSIS_ENTRIES = [
               LEFT JOIN progress p ON p.sales_order_id = o.id
              WHERE o.company_id = app.current_company_id()
                AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
-                                         $3::text[], $6::text, $7::text)
+                                         $3::text[], $6::text, $7::text, true)
                AND ($4::date IS NULL OR o.order_date >= $4::date)
                AND ($5::date IS NULL OR o.order_date <= $5::date)
           ),
@@ -166,6 +168,64 @@ export const ANALYSIS_ENTRIES = [
                  (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number,
                                                     'displayNumber', app._doc_display_number('quote', x.year, x.number), 'status', x.status,
                                                     'customerName', x.customer_name, 'ttcCentimes', x.ttc_centimes) ORDER BY x.d, x.id)
+                    FROM (SELECT * FROM base ORDER BY d, id LIMIT 500) x) AS list
+            FROM g`,
+    params: (i) => [i.dateFrom, i.dateTo, i.filters, i.search?.field ?? null, i.search?.text ?? null],
+    guard: { permission: 'sales.view' },
+    map: (rows) => ({ rows: arr(col(rows, 'list')), truncated: Number(col(rows, 'n') ?? 0) > 500 }) as never,
+  }),
+
+  // Orders of a period for the calendar (verdict V4 §3): order date in [$1, $2]; filters + search =
+  // app._order_list_match (0057), to_invoice and invoiceStatus with the orders.list rule (lines /
+  // progress as in registry/sales.ts and orders.aggregate above). At most 500 rows + truncated.
+  registerOp(ordersCalendar, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          lines AS (
+            SELECT l.sales_order_id, coalesce(l.qty_base, l.qty) AS ordered,
+                   CASE WHEN l.item_id IS NOT NULL THEN
+                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
+                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
+                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
+                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
+                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
+                      FROM public.invoice_lines il
+                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
+                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
+                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+              FROM public.sales_order_lines l
+             WHERE l.company_id = app.current_company_id()
+               AND l.sales_order_id IN (
+                     SELECT o.id FROM public.sales_orders o
+                      WHERE o.company_id = app.current_company_id()
+                        AND o.order_date BETWEEN $1::date AND $2::date
+                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, false))
+          ),
+          progress AS (
+            SELECT x.sales_order_id,
+                   bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
+                   bool_and(x.invoiced >= x.ordered) AS all_done
+              FROM lines x GROUP BY x.sales_order_id
+          ),
+          base AS (
+            SELECT o.id, o.order_date AS d, o.number, o.year, o.status, c.name AS customer_name, o.ttc_centimes,
+                   CASE WHEN o.status = 'cancelled' THEN 'nothing_to_invoice'
+                        WHEN coalesce(p.any_left, false) THEN 'to_invoice'
+                        WHEN coalesce(p.all_done, false) THEN 'fully_invoiced'
+                        ELSE 'nothing_to_invoice' END AS invoice_status
+              FROM public.sales_orders o
+              JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
+              LEFT JOIN progress p ON p.sales_order_id = o.id
+             WHERE o.company_id = app.current_company_id()
+               AND o.order_date BETWEEN $1::date AND $2::date
+               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
+                                         $3::text[], $4::text, $5::text, false)
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS n,
+                 (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number,
+                                                    'displayNumber', app._doc_display_number('sales_order', x.year, x.number),
+                                                    'status', x.status, 'customerName', x.customer_name, 'ttcCentimes', x.ttc_centimes,
+                                                    'invoiceStatus', x.invoice_status) ORDER BY x.d, x.id)
                     FROM (SELECT * FROM base ORDER BY d, id LIMIT 500) x) AS list
             FROM g`,
     params: (i) => [i.dateFrom, i.dateTo, i.filters, i.search?.field ?? null, i.search?.text ?? null],

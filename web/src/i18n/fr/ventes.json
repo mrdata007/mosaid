@@ -151,5 +151,176 @@
       "markRefused": "Marquer comme refusé",
       "share": "Partager"
     }
+  },
+  "commandes": {
+    "title": "Bons de commandes",
+    "columns": {
+      "number": "Numéro",
+      "orderDate": "Date de la commande",
+      "customer": "Client",
+      "activity": "Activités",
+      "ht": "Montant hors taxes",
+      "toInvoice": "Montant à facturer",
+      "total": "Total",
+      "invoiceStatus": "Statut de la facture",
+      "status": "Statut"
+    },
+    "filters": {
+      "mine": "Mes commandes",
+      "toInvoice": "À facturer"
+    },
+    "groupBy": {
+      "customer": "Client",
+      "status": "Statut"
+    },
+    "search": {
+      "customer": "Client",
+      "number": "Numéro"
+    },
+    "invoiceStatus": {
+      "to_invoice": "À facturer",
+      "fully_invoiced": "Entièrement facturé",
+      "nothing_to_invoice": "Rien à facturer"
+    },
+    "status": {
+      "open": "Bon de commande",
+      "closed": "Clôturée",
+      "cancelled": "Annulé"
+    },
+    "actions": {
+      "createInvoices": "Créer des factures",
+      "cancel": "Annuler"
+    },
+    "kanbanSub": "{{number}} {{date}}",
+    "analysis": {
+      "dimensions": {
+        "customer": "Client",
+        "status": "Statut",
+        "month": "Date de la commande : Mois",
+        "year": "Date de la commande : Année"
+      }
+    }
+  },
+  "commandeForm": {
+    "customer": "Client",
+    "billingAddress": "Adresse de facturation",
+    "deliveryAddress": "Adresse de livraison",
+    "orderDate": "Date de la commande",
+    "paymentTerms": "Conditions de paiement",
+    "tabLines": "Lignes de la commande",
+    "tabOther": "Autres informations",
+    "line": {
+      "product": "Produit",
+      "description": "Description",
+      "qty": "Quantité",
+      "delivered": "Livré",
+      "invoiced": "Facturé",
+      "unit": "UdM",
+      "price": "Prix unitaire",
+      "vat": "Taxes",
+      "ht": "Hors taxes"
+    },
+    "totals": {
+      "ht": "Montant hors taxes :",
+      "vat": "TVA :",
+      "ttc": "Total :"
+    },
+    "steps": {
+      "draft": "Devis",
+      "sent": "Envoyé",
+      "sale": "Bon de commande",
+      "cancelled": "Annulé",
+      "closed": "Clôturée"
+    },
+    "actions": {
+      "invoice": "Créer une facture",
+      "proforma": "Envoyer la facture PRO FORMA",
+      "email": "Envoyer par email",
+      "preview": "Aperçu",
+      "cancel": "Annuler",
+      "toQuote": "Mettre en devis"
+    },
+    "smart": {
+      "deliveries": "Livraison",
+      "invoices": "Factures"
+    },
+    "gear": {
+      "print": "Imprimer",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer",
+      "share": "Partager",
+      "close": "Clôturer"
+    },
+    "cancelConfirm": {
+      "title": "Annuler la commande {{number}} de {{customer}} ?",
+      "body": "Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.",
+      "confirm": "Annuler la commande"
+    },
+    "closeConfirm": {
+      "title": "Clôturer la commande {{number}} de {{customer}} ?",
+      "body": "Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon est annulé. Ce qui est déjà livré reste facturable. Pas de réouverture.",
+      "confirm": "Clôturer"
+    },
+    "confirmBack": "Retour",
+    "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande."
+  },
+  "clients": {
+    "columns": {
+      "name": "Nom",
+      "phone": "Téléphone",
+      "email": "Email",
+      "salesperson": "Vendeur",
+      "activity": "Activités",
+      "city": "Ville",
+      "country": "Pays"
+    },
+    "filters": {
+      "individuals": "Particuliers",
+      "companies": "Sociétés",
+      "archived": "Archivé"
+    },
+    "groupBy": {
+      "city": "Ville"
+    },
+    "search": {
+      "name": "Nom",
+      "city": "Ville",
+      "ice": "ICE"
+    },
+    "kanbanSub": "{{city}}",
+    "counters": {
+      "sales": "Ventes",
+      "invoices": "Factures"
+    }
+  },
+  "clientForm": {
+    "kind": "Type",
+    "individual": "Particulier",
+    "company": "Société",
+    "name": "Nom",
+    "namePlaceholder": "par ex. Menuiserie Atlas",
+    "legalName": "Raison sociale",
+    "address": "Adresse",
+    "city": "Ville",
+    "phone": "Téléphone",
+    "ice": "ICE",
+    "taxId": "Identifiant fiscal (IF)",
+    "paymentTerms": "Délai de paiement (jours)",
+    "savedToChecker": "Enregistré. Les informations légales sont envoyées au Contrôleur pour vérification.",
+    "actions": {
+      "archive": "Archiver",
+      "unarchive": "Désarchiver",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer"
+    },
+    "createdToChecker": "Client créé. Ses informations sont envoyées au Contrôleur pour vérification.",
+    "check": {
+      "waiting": "En attente du Contrôleur : les informations légales sont en cours de vérification.",
+      "rejected": "Refusé par le Contrôleur : corrigez les informations légales."
+    },
+    "smart": {
+      "sales": "Ventes",
+      "invoices": "Factures"
+    }
   }
 }

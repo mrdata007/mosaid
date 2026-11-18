@@ -10,7 +10,7 @@ describe('styles', () => {
     expect(read('src/styles/tokens.css').equals(read('../design/tokens.css'))).toBe(true);
   });
 
-  it('metrics are measured: provisional only on the verdict F1-F3 values (read from JPEGs, cataloguer to measure); every variable has a value', () => {
+  it('metrics are measured: provisional only on the verdict F1-F3 and V4 polish values (read from JPEGs, cataloguer to measure); every variable has a value', () => {
     const css = read('src/styles/odoo-metrics.css').toString('utf8');
     const provisional = css
       .split(/\r?\n/)
@@ -28,6 +28,15 @@ describe('styles', () => {
         '--o-chatter-composer-tools-inset',
         '--o-chatter-composer-tools-pad',
         '--o-dialog-close-pull',
+        // verdict V4 polish (W12-W14 list), read from the JPEGs
+        '--o-activity-plus',
+        '--o-cal-mini-dot-gap',
+        '--o-cal-mini-dot-h',
+        '--o-cal-mini-dot-w',
+        '--o-chatter-count-raise',
+        '--o-chatter-follower-pad-block',
+        '--o-dialog-close-icon',
+        '--o-dialog-close-stroke',
       ].sort(),
     );
     const values = css.split('\n').filter((l) => /^\s*--o-[a-z0-9-]+:/.test(l));
