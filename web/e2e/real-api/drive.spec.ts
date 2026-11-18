@@ -7,9 +7,12 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { formatBytes } from '../../src/apps/documents/logic';
 
 const PIN = '482913';
+// the meter's words (logic.ts formatBytes; that module loads the i18n JSON, which Node cannot import here)
+const n1 = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 1 });
+const n2 = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 });
+const formatBytes = (n: number) => (n < 1024 ? `${n} o` : n < 1024 ** 2 ? `${n1.format(n / 1024)} Ko` : n < 1024 ** 3 ? `${n1.format(n / 1024 ** 2)} Mo` : `${n2.format(n / 1024 ** 3)} Go`);
 type Codes = { owner: string; ventes: string; checker: string };
 const codes = () => (JSON.parse(readFileSync(join(tmpdir(), 'mosaid-real-api-e2e.json'), 'utf8')) as { driveCodes: Codes }).driveCodes;
 
