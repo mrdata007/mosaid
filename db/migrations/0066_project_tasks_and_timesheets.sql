@@ -337,12 +337,12 @@ GRANT SELECT (id, company_id, employee_id, project_id, task_id, work_date, minut
 -- ---------------------------------------------------------------------------------------------
 
 -- Names and faces of the company's employees (inactive ones too, for old lines). Every member may
--- see faces (as app.list_employee_faces); no wage.
-CREATE FUNCTION app.employee_cards() RETURNS TABLE (id uuid, display_name text, face_photo_path text, user_id uuid, active boolean)
+-- see faces (as app.list_employee_faces); no wage, no login link.
+CREATE FUNCTION app.employee_cards() RETURNS TABLE (id uuid, display_name text, face_photo_path text)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
-    SELECT e.id, e.display_name, e.face_photo_path, e.user_id, e.active
+    SELECT e.id, e.display_name, e.face_photo_path
       FROM public.employees e
      WHERE e.company_id = app.current_company_id()
   $$;
