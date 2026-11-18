@@ -19,3 +19,4 @@ export const daysToSpeech = (n: number, lang: SpeechLang): Spoken | null =>
 
 /** Every clip a pack must contain, per language. */
 export const ALL_CLIP_IDS: Readonly<Record<SpeechLang, readonly string[]>> = { ary: clipIds('ary'), fr: clipIds('fr') };
+export { parseCatalogue, phraseClipId, splitTemplate, SLOTS, type CataloguePhrase, type Slot, type TemplatePart } from './catalogue.js';
