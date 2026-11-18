@@ -1,6 +1,497 @@
+# Pack BTP (construction, travaux publics et privés).
+# Comment le lire et le corriger : voir README.md dans ce dossier.
+# Une règle = une entrée. Chaque règle a une source.
+# source "à vérifier" = pas encore confirmé dans le texte officiel (liste dans README.md).
 sector: btp
-version: "0.1.0"
-glossary: []
-doc_types: []
-rules: []
-owner_questions: []
+version: "1.0.0"
+
+glossary:
+  # --- Acteurs ---
+  - term: Maître d'ouvrage
+    meaning: Le client qui paie les travaux (l'État, une commune, un établissement public, ou un client privé).
+    also: [MO, maitre de l'ouvrage, acheteur public]
+  - term: Maître d'œuvre
+    meaning: Celui qui conçoit et suit les travaux pour le client (souvent l'architecte ou un bureau d'études).
+    also: [MOE, maître d'oeuvre]
+  - term: Bureau d'études
+    meaning: Société d'ingénieurs qui fait les calculs et les plans techniques.
+    also: [BET]
+  - term: Bureau de contrôle
+    meaning: Société qui contrôle la solidité et la conformité des travaux.
+    also: []
+  - term: maâlem
+    meaning: Chef d'équipe ou artisan confirmé sur le chantier.
+    also: [المعلم, m3allem]
+  - term: bennay
+    meaning: Maçon.
+    also: [البناي, بناي, maçon]
+  - term: chantier
+    meaning: Le lieu des travaux.
+    also: [الشانطي, chanti]
+
+  # --- Papiers d'un appel d'offres ---
+  - term: Avis d'appel d'offres
+    meaning: Annonce publique d'un marché ; donne la référence, l'objet, la date limite, la caution provisoire et l'estimation.
+    also: [AAO, avis d'AO, appel d'offres ouvert]
+  - term: DCE
+    meaning: Dossier de consultation des entreprises ; tous les papiers d'un appel d'offres (RC, CPS, bordereau des prix, plans).
+    also: [dossier d'appel d'offres, dossier de consultation]
+  - term: Règlement de consultation
+    meaning: Papier qui dit comment répondre à l'appel d'offres (pièces à fournir, date limite, critères). Abrégé "RC" dans un dossier d'appel d'offres (à ne pas confondre avec le registre de commerce).
+    also: [règlement de la consultation]
+  - term: CPS
+    meaning: Cahier des prescriptions spéciales ; le contrat du marché (délais, pénalités, retenue, caution, paiement). Ce qui est écrit au CPS passe avant le CCAG-T.
+    also: [cahier des prescriptions spéciales]
+  - term: CCAG-T
+    meaning: Cahier des clauses administratives générales des travaux (2016) ; règles par défaut des marchés publics de travaux.
+    also: [CCAGT, CCAG travaux]
+  - term: Bordereau des prix
+    meaning: Liste des prix numérotés (désignation, unité, quantité, prix unitaire). Souvent avec le détail estimatif qui donne les totaux.
+    also: [BPU, BDP, bordereau des prix unitaires, bordereau des prix - détail estimatif, détail estimatif, DE]
+  - term: Estimation
+    meaning: Montant prévu par le maître d'ouvrage pour le marché ou pour un lot.
+    also: [estimation administrative, estimation du maître d'ouvrage]
+  - term: Caution provisoire
+    meaning: Garantie bancaire déposée avec l'offre ; rendue aux perdants, remplacée par la caution définitive chez le gagnant.
+    also: [cautionnement provisoire]
+  - term: Caution définitive
+    meaning: Garantie bancaire du gagnant, gardée jusqu'à la réception définitive.
+    also: [cautionnement définitif]
+  - term: Lot
+    meaning: Partie d'un marché qui a sa propre offre et parfois sa propre caution (ex. lot 1 gros œuvre, lot 2 électricité).
+    also: [allotissement]
+  - term: Plis
+    meaning: Les enveloppes de l'offre ; "ouverture des plis" = séance où le maître d'ouvrage ouvre les offres.
+    also: [ouverture des plis, séance d'ouverture]
+  - term: Qualification et classification
+    meaning: Certificat qui classe l'entreprise BTP par secteur et par classe ; demandé pour les gros marchés.
+    also: [certificat de qualification, certificat de qualification et de classification]
+  - term: Visite des lieux
+    meaning: Visite du chantier avant l'offre, parfois obligatoire ; donne une attestation de visite.
+    also: [visite du site, attestation de visite]
+
+  # --- Papiers pendant les travaux ---
+  - term: Ordre de service
+    meaning: Ordre écrit du maître d'ouvrage (commencer, arrêter, reprendre, travaux en plus…). Daté et numéroté.
+    also: [OS]
+  - term: Attachement
+    meaning: Relevé des quantités faites sur le chantier pendant une période ; sert à faire le décompte.
+    also: [attachements, métré contradictoire]
+  - term: Décompte
+    meaning: Calcul de ce qui est dû pour les travaux faits (cumulé depuis le début, moins les décomptes précédents). Dans un marché privé on dit plutôt "situation".
+    also: [décompte provisoire, situation, situation de travaux, décompte définitif]
+  - term: Retenue de garantie
+    meaning: Part de chaque paiement gardée par le maître d'ouvrage jusqu'à la réception définitive.
+    also: [RG, retenue]
+  - term: Avenant
+    meaning: Changement signé du marché (montant, délai, travaux).
+    also: [avenants]
+  - term: Réception provisoire
+    meaning: Le maître d'ouvrage prend les travaux, avec ou sans réserves ; le délai de garantie commence.
+    also: [PV de réception provisoire, RP]
+  - term: Réception définitive
+    meaning: Fin du délai de garantie ; libère la caution définitive et la retenue de garantie.
+    also: [PV de réception définitive, RD]
+  - term: Réserves
+    meaning: Défauts notés à la réception qu'il faut réparer avant une date.
+    also: [levée des réserves]
+  - term: PV
+    meaning: Procès-verbal ; papier signé qui constate un fait (réception, ouverture des plis, constat).
+    also: [procès-verbal, proces verbal]
+  - term: Métré
+    meaning: Calcul des quantités (longueur × largeur × hauteur × nombre).
+    also: [métrés, avant-métré]
+  - term: Sous-détail de prix
+    meaning: Décomposition d'un prix (matériaux, main-d'œuvre, matériel, frais).
+    also: [sous-détail des prix]
+  - term: Pénalités de retard
+    meaning: Somme retirée au paiement quand les travaux finissent après le délai.
+    also: [pénalités, pénalité de retard]
+  - term: Délai d'exécution
+    meaning: Durée prévue des travaux, comptée à partir de l'ordre de service de commencement.
+    also: [délai des travaux]
+
+  # --- Travaux et matériaux (mots du chantier) ---
+  - term: Gros œuvre
+    meaning: Fondations, murs porteurs, poteaux, poutres, dalles.
+    also: [gros oeuvre, GO]
+  - term: Second œuvre
+    meaning: Finitions (plâtre, carrelage, menuiserie, peinture, plomberie, électricité).
+    also: [second oeuvre, corps d'état secondaires, CES]
+  - term: VRD
+    meaning: Voirie et réseaux divers (routes, égouts, eau, électricité autour du bâtiment).
+    also: [voirie et réseaux divers]
+  - term: Terrassement
+    meaning: Creuser ou remblayer la terre avant de construire.
+    also: [terrassements, fouilles, déblai, remblai]
+  - term: Étanchéité
+    meaning: Couche qui empêche l'eau de passer (toits, terrasses, sous-sols).
+    also: []
+  - term: béton
+    meaning: Mélange de ciment, sable, gravette et eau.
+    also: [بيطون, biton]
+  - term: béton armé
+    meaning: Béton avec du fer à béton dedans (poteaux, poutres, dalles).
+    also: [BA, biton armi]
+  - term: ferraillage
+    meaning: Les fers à béton coupés, pliés et attachés avant de couler le béton.
+    also: [armatures]
+  - term: fer à béton
+    meaning: Barres d'acier rondes pour le béton armé (diamètre en mm, ex. T10, T12).
+    also: [rond à béton, حديد, hdid]
+  - term: coffrage
+    meaning: Moule en bois ou en métal qui tient le béton frais jusqu'à ce qu'il durcisse.
+    also: [كوفراج, koffraj]
+  - term: dalle
+    meaning: Plancher en béton armé.
+    also: [دالة, dala, plancher]
+  - term: poteau
+    meaning: Pilier vertical en béton armé.
+    also: [poteaux, poto]
+  - term: ciment
+    meaning: Poudre qui fait prendre le béton et le mortier ; vendu en sacs.
+    also: [سيما, sima, ssima]
+  - term: sable
+    meaning: Sable de construction.
+    also: [رملة, rmla, rmel]
+  - term: gravette
+    meaning: Petits cailloux pour le béton (gravier concassé, vendu par calibre, ex. 15/25).
+    also: [gravier, gravillon]
+  - term: brique
+    meaning: Brique rouge creuse pour les murs.
+    also: [الياجور, yajour, ياجور]
+  - term: agglo
+    meaning: Bloc de ciment (parpaing) pour les murs.
+    also: [parpaing, aggloméré]
+  - term: placo
+    meaning: Plaque de plâtre BA13 vissée sur des rails métalliques (cloisons, faux plafonds).
+    also: [plaque de plâtre, BA13, بلاكو, plako]
+  - term: plâtre
+    meaning: Plâtre pour enduits et décors.
+    also: [الجبص, jbs, jebs]
+  - term: chaux
+    meaning: Chaux pour mortier et enduits.
+    also: [الجير, jir]
+  - term: enduit
+    meaning: Couche (ciment ou plâtre) qui couvre un mur.
+    also: [enduits, crépi]
+  - term: chape
+    meaning: Couche de mortier lisse sur la dalle avant le carrelage.
+    also: [chape de ciment]
+  - term: zellige
+    meaning: Carreaux de terre cuite émaillée taillés à la main (décor marocain).
+    also: [الزليج, zellij]
+  - term: tadelakt
+    meaning: Enduit à la chaux lissé et imperméable (salles de bain, hammams).
+    also: [تادلاكت]
+  - term: peinture
+    meaning: Travaux de peinture.
+    also: [الصباغة, sbagha]
+  - term: camion
+    meaning: Camion de livraison (sable, gravette, matériaux).
+    also: [كاميو, kamyo]
+
+doc_types:
+  - code: avis_ao
+    label_fr: Avis d'appel d'offres
+    looks_like: Une ou deux pages, titre "Avis d'appel d'offres ouvert" avec un numéro (ex. n° 12/2026), le nom du maître d'ouvrage en haut, l'objet des travaux, le lieu et la date d'ouverture des plis, le montant de la caution provisoire et l'estimation.
+    fields:
+      - { key: reference, label_fr: Numéro de l'appel d'offres, kind: text, required: true }
+      - { key: buyer, label_fr: Maître d'ouvrage, kind: text, required: true }
+      - { key: object, label_fr: Objet des travaux, kind: text, required: true }
+      - { key: deadline_date, label_fr: Date limite de dépôt, kind: date, required: true }
+      - { key: deadline_time, label_fr: Heure limite de dépôt, kind: text, required: true }
+      - { key: ouverture, label_fr: Lieu de l'ouverture des plis, kind: text, required: false }
+      - { key: caution_provisoire, label_fr: Caution provisoire, kind: amount_centimes, required: false }
+      - { key: estimation, label_fr: Estimation du maître d'ouvrage, kind: amount_centimes, required: false }
+      - { key: qualification, label_fr: Qualification et classe demandées, kind: text, required: false }
+      - { key: visite, label_fr: Date de la visite des lieux, kind: date, required: false }
+      - { key: lots, label_fr: Lots (numéro et objet), kind: list, required: false }
+    checks: []
+    examples: []
+
+  - code: reglement_consultation
+    label_fr: Règlement de consultation
+    looks_like: Document de plusieurs pages, titre "Règlement de consultation" (RC), articles numérotés sur l'objet, les pièces à fournir (dossier administratif, technique, offre financière), la date limite, la caution provisoire, la visite des lieux et les critères de choix.
+    fields:
+      - { key: reference, label_fr: Numéro de l'appel d'offres, kind: text, required: true }
+      - { key: object, label_fr: Objet des travaux, kind: text, required: true }
+      - { key: deadline_date, label_fr: Date limite de dépôt, kind: date, required: false }
+      - { key: deadline_time, label_fr: Heure limite de dépôt, kind: text, required: false }
+      - { key: ouverture, label_fr: Lieu de l'ouverture des plis, kind: text, required: false }
+      - { key: caution_provisoire, label_fr: Caution provisoire, kind: amount_centimes, required: false }
+      - { key: estimation, label_fr: Estimation du maître d'ouvrage, kind: amount_centimes, required: false }
+      - { key: qualification, label_fr: Qualification et classe demandées, kind: text, required: false }
+      - { key: visite, label_fr: Date de la visite des lieux, kind: date, required: false }
+      - { key: papers, label_fr: Pièces à fournir, kind: list, required: true }
+      - { key: lots, label_fr: Lots (numéro et objet), kind: list, required: false }
+      - { key: offer_validity_days, label_fr: Durée de validité des offres (jours), kind: number, required: false }
+    checks: []
+    examples: []
+
+  - code: cps
+    label_fr: Cahier des prescriptions spéciales (CPS)
+    looks_like: Document long, titre "Cahier des prescriptions spéciales", articles numérotés sur le délai d'exécution, la caution définitive, la retenue de garantie, les pénalités de retard, le délai de garantie, la révision des prix et le paiement ; souvent suivi du bordereau des prix.
+    fields:
+      - { key: reference, label_fr: Numéro de l'appel d'offres ou du marché, kind: text, required: true }
+      - { key: object, label_fr: Objet des travaux, kind: text, required: true }
+      - { key: execution_days, label_fr: Délai d'exécution (jours), kind: number, required: false }
+      - { key: caution_definitive_bp, label_fr: Caution définitive (% du montant initial), kind: percent_bp, required: false }
+      - { key: retenue_bp, label_fr: Retenue de garantie sur chaque acompte (%), kind: percent_bp, required: false }
+      - { key: retenue_cap_bp, label_fr: Plafond de la retenue de garantie (%), kind: percent_bp, required: false }
+      - { key: penalty_per_mille, label_fr: Pénalité de retard (pour mille du montant par jour), kind: number, required: false }
+      - { key: penalty_cap_bp, label_fr: Plafond des pénalités (%), kind: percent_bp, required: false }
+      - { key: guarantee_months, label_fr: Délai de garantie (mois), kind: number, required: false }
+      - { key: payment_days, label_fr: Délai de paiement (jours), kind: number, required: false }
+      - { key: price_revision, label_fr: "Révision des prix (oui ou non, et formule)", kind: text, required: false }
+      - { key: advance, label_fr: Avance (conditions), kind: text, required: false }
+      - { key: lots, label_fr: Lots (numéro et objet), kind: list, required: false }
+    checks: []
+    examples: []
+
+  - code: bordereau_prix
+    label_fr: Bordereau des prix - détail estimatif
+    looks_like: Tableau avec colonnes N° de prix, Désignation des ouvrages, Unité, Quantité, Prix unitaire, Prix total ; en bas Total HT, TVA et Total TTC, et le montant en toutes lettres.
+    fields:
+      - { key: reference, label_fr: Numéro de l'appel d'offres ou du marché, kind: text, required: true }
+      - { key: lot, label_fr: Lot, kind: text, required: false }
+      - { key: price_lines, label_fr: "Lignes de prix (n°, unité, quantité)", kind: list, required: true }
+      - { key: total_ht, label_fr: Total HT, kind: amount_centimes, required: false }
+      - { key: total_tva, label_fr: Montant de la TVA, kind: amount_centimes, required: false }
+      - { key: total_ttc, label_fr: Total TTC, kind: amount_centimes, required: false }
+    checks:
+      - { id: ttc, label_fr: HT + TVA = TTC, expr: "total_ht + total_tva == total_ttc" }
+    examples: []
+
+  - code: ordre_service
+    label_fr: Ordre de service
+    looks_like: Une page, titre "Ordre de service n° …", référence du marché, ce qui est ordonné (commencer, arrêter, reprendre, prolonger, travaux en plus), la date, la signature et le cachet du maître d'ouvrage, et souvent la signature de l'entreprise avec la date de réception.
+    fields:
+      - { key: contract_reference, label_fr: Numéro du marché, kind: text, required: true }
+      - { key: os_number, label_fr: Numéro de l'ordre de service, kind: text, required: true }
+      - { key: os_kind, label_fr: "Ce qui est ordonné (commencement, arrêt, reprise, prolongation, travaux supplémentaires, autre)", kind: text, required: true }
+      - { key: signed_on, label_fr: Date de l'ordre, kind: date, required: true }
+      - { key: notified_on, label_fr: Date de réception par l'entreprise, kind: date, required: false }
+      - { key: effective_on, label_fr: Date d'effet, kind: date, required: false }
+      - { key: days, label_fr: Nombre de jours (prolongation ou arrêt), kind: number, required: false }
+      - { key: object, label_fr: Texte de l'ordre, kind: text, required: false }
+    checks: []
+    examples: []
+
+  - code: attachement
+    label_fr: Attachement (quantités faites)
+    looks_like: Tableau titré "Attachement n° …" avec la période, les numéros de prix du bordereau, la désignation, l'unité, les quantités (précédentes, de la période, cumulées), et les signatures de l'entreprise et du maître d'ouvrage.
+    fields:
+      - { key: contract_reference, label_fr: Numéro du marché, kind: text, required: true }
+      - { key: attachement_number, label_fr: Numéro de l'attachement, kind: text, required: true }
+      - { key: period_start, label_fr: Début de la période, kind: date, required: false }
+      - { key: period_end, label_fr: Fin de la période, kind: date, required: false }
+      - { key: lines, label_fr: "Lignes (n° de prix, unité, quantité de la période, quantité cumulée)", kind: list, required: true }
+      - { key: signed_on, label_fr: Date de signature, kind: date, required: false }
+    checks: []
+    examples: []
+
+  - code: decompte
+    label_fr: Décompte (situation de travaux)
+    looks_like: Tableau titré "Décompte provisoire n° …" (ou "Situation n° …" pour un client privé), montant des travaux cumulés depuis le début, montant des décomptes précédents, montant de la période, retenue de garantie, pénalités, avance remboursée, révision des prix, TVA et net à payer.
+    fields:
+      - { key: contract_reference, label_fr: Numéro du marché ou du contrat, kind: text, required: true }
+      - { key: decompte_number, label_fr: Numéro du décompte, kind: text, required: true }
+      - { key: decompte_kind, label_fr: "Type (provisoire, dernier provisoire, définitif)", kind: text, required: false }
+      - { key: period_end, label_fr: Arrêté au (date), kind: date, required: false }
+      - { key: cumulative_total, label_fr: Cumul des travaux à ce jour, kind: amount_centimes, required: true }
+      - { key: previous_total, label_fr: Montant des décomptes précédents, kind: amount_centimes, required: true }
+      - { key: period_total, label_fr: Montant de ce décompte (période), kind: amount_centimes, required: true }
+      - { key: retenue_garantie, label_fr: Retenue de garantie, kind: amount_centimes, required: false }
+      - { key: penalites, label_fr: Pénalités de retard, kind: amount_centimes, required: false }
+      - { key: avance_remboursement, label_fr: Remboursement de l'avance, kind: amount_centimes, required: false }
+      - { key: revision_prix, label_fr: Révision des prix, kind: amount_centimes, required: false }
+      - { key: tva, label_fr: TVA, kind: amount_centimes, required: false }
+      - { key: net_a_payer, label_fr: Net à payer, kind: amount_centimes, required: false }
+      - { key: signed_on, label_fr: Date de signature, kind: date, required: false }
+    checks:
+      - { id: cumulative, label_fr: Décomptes précédents + période = cumul, expr: "previous_total + period_total == cumulative_total" }
+    examples: []
+
+  - code: pv_reception
+    label_fr: Procès-verbal de réception
+    looks_like: Une ou deux pages, titre "Procès-verbal de réception provisoire" (ou définitive), référence du marché, date de la visite, liste des réserves avec un délai pour les lever, signatures de la commission.
+    fields:
+      - { key: contract_reference, label_fr: Numéro du marché ou du contrat, kind: text, required: true }
+      - { key: reception_kind, label_fr: "Type (provisoire ou définitive)", kind: text, required: true }
+      - { key: reception_date, label_fr: Date de la réception, kind: date, required: true }
+      - { key: lot, label_fr: Lot, kind: text, required: false }
+      - { key: reserves, label_fr: Réserves, kind: list, required: false }
+      - { key: reserves_deadline, label_fr: Date limite pour lever les réserves, kind: date, required: false }
+    checks: []
+    examples: []
+
+rules:
+  # --- Règles de lecture (choix de Mosaid) ---
+  - id: cps_passe_avant_ccagt
+    text_fr: Les chiffres du CCAG-T sont des valeurs par défaut. Si le CPS donne un autre chiffre, c'est celui du CPS qui compte. L'IA lit le chiffre du CPS et ne le remplace jamais par la valeur par défaut.
+    source: "CCAG-T 2016 art. 15, 65, 75 (le CPS peut fixer une autre valeur)"
+    reads: [cps]
+  - id: decompte_acheteur_fait_foi
+    text_fr: Le décompte approuvé par le maître d'ouvrage fait foi. L'IA lit ses chiffres tels qu'ils sont ; les écarts avec nos chiffres sont montrés ligne par ligne, jamais corrigés en silence.
+    source: règle Mosaid (conception §6.12)
+    reads: [decompte]
+  - id: decompte_cumule
+    text_fr: Un décompte est cumulé depuis le début du marché. Le montant de la période = cumul à ce jour moins les décomptes précédents.
+    source: règle Mosaid (plan Marchés §6.2)
+    reads: [decompte]
+
+  # --- CCAG-T 2016 (texte officiel lu) ---
+  - id: ccagt_caution_definitive
+    text_fr: Caution définitive = 3 % du montant initial du marché, arrondi au dirham supérieur, sauf si le CPS dit autre chose. À constituer dans les 20 jours après la notification de l'approbation. Gardée jusqu'à la réception définitive.
+    source: CCAG-T 2016 art. 15
+    reads: [cps]
+  - id: ccagt_penalite_caution
+    text_fr: Si aucune caution provisoire n'était demandée et que la caution définitive n'est pas constituée à temps, pénalité de 1 % du montant initial.
+    source: CCAG-T 2016 art. 18
+    reads: [cps]
+  - id: ccagt_retenue_garantie
+    text_fr: Retenue de garantie = 1/10 de chaque acompte, jusqu'à 7 % du montant initial augmenté des avenants. Elle peut être remplacée par une caution bancaire. Le CPS peut la supprimer.
+    source: CCAG-T 2016 art. 16 et 64
+    reads: [cps, decompte]
+  - id: ccagt_restitution
+    text_fr: La caution provisoire est rendue quand la caution définitive est constituée. La caution définitive et la retenue de garantie sont libérées avec le PV de réception définitive (au prorata pour une réception partielle).
+    source: CCAG-T 2016 art. 19
+    reads: [pv_reception]
+  - id: ccagt_os_commencement
+    text_fr: L'ordre de service de commencement est donné dans les 30 jours après la notification de l'approbation. Les travaux commencent au moins 10 jours après cet ordre.
+    source: CCAG-T 2016 art. 40
+    reads: [ordre_service]
+  - id: ccagt_variation_masse
+    text_fr: L'augmentation du volume des travaux est limitée à 10 % du volume initial ; l'entreprise prévient 20 jours avant d'atteindre le montant initial. Une diminution de plus de 25 % donne droit à une indemnité.
+    source: CCAG-T 2016 art. 57 et 58
+    reads: [cps, ordre_service]
+  - id: ccagt_attachements
+    text_fr: L'entreprise fait les attachements au moins une fois par mois. Le maître d'ouvrage a 15 jours pour les vérifier ou les corriger ; l'entreprise a ensuite 15 jours pour les accepter.
+    source: CCAG-T 2016 art. 61
+    reads: [attachement]
+  - id: ccagt_decomptes_provisoires
+    text_fr: Un décompte provisoire est fait au moins une fois par mois à partir des attachements. Une copie est remise à l'entreprise dans les 10 jours après sa signature.
+    source: CCAG-T 2016 art. 62
+    reads: [decompte]
+  - id: ccagt_approvisionnements
+    text_fr: Les matériaux livrés sur le chantier peuvent être payés jusqu'aux 4/5 de leur valeur quand le CPS a un prix pour eux.
+    source: CCAG-T 2016 art. 64
+    reads: [attachement, decompte]
+  - id: ccagt_penalite_retard
+    text_fr: Pénalité de retard = 1/1000 du montant du marché par jour calendaire de retard, sauf si le CPS dit autre chose. Plafond 8 % (montant initial + travaux supplémentaires + augmentation). Au plafond, le maître d'ouvrage peut résilier.
+    source: CCAG-T 2016 art. 65
+    reads: [cps, decompte]
+  - id: ccagt_retard_paiement_acheteur
+    text_fr: Quand le maître d'ouvrage paie en retard, il doit des intérêts. Après 4 mois de retard l'entreprise peut suspendre les travaux ; après 8 mois elle peut demander la résiliation.
+    source: CCAG-T 2016 art. 67
+    reads: [decompte]
+  - id: ccagt_decompte_definitif
+    text_fr: L'entreprise est appelée à signer le décompte définitif dans le mois qui suit la réception provisoire. Elle a 30 jours pour faire ses réserves.
+    source: CCAG-T 2016 art. 68
+    reads: [decompte, pv_reception]
+  - id: ccagt_delai_garantie
+    text_fr: Délai de garantie = 12 mois à partir du PV de réception provisoire, sauf si le CPS dit autre chose.
+    source: CCAG-T 2016 art. 75
+    reads: [cps, pv_reception]
+
+  # --- Délais de paiement de l'État (texte officiel lu) ---
+  - id: paiement_delai_60_jours
+    text_fr: L'État paie dans les 60 jours après la constatation du service fait (45 jours pour ordonner le paiement + 15 jours pour le comptable).
+    source: décret 2-16-344 art. 2
+    reads: [decompte]
+  - id: paiement_service_fait
+    text_fr: Le service fait est constaté dans les 30 jours après le dépôt des attachements ; sinon il est réputé fait le 31e jour. Pour les travaux, c'est la date de signature des attachements.
+    source: décret 2-16-344 art. 5 et 6
+    reads: [attachement, decompte]
+  - id: paiement_suspension
+    text_fr: Le délai de paiement s'arrête quand des papiers manquent du côté de l'entreprise, si le maître d'ouvrage le dit par lettre recommandée.
+    source: décret 2-16-344 art. 3
+    reads: [decompte]
+  - id: paiement_retenue_liberee
+    text_fr: La retenue de garantie est payée (ou la caution libérée) à la date du PV de réception définitive ; sinon des intérêts courent.
+    source: décret 2-16-344 art. 7 et 8
+    reads: [pv_reception]
+  - id: paiement_interets
+    text_fr: "Intérêts de retard dus sans demande, du lendemain de l'échéance au jour du paiement, sur le montant TTC moins la retenue de garantie : montant × jours × taux / 365. Le taux est publié chaque trimestre par le Trésorier général ; sans taux publié, pas de montant."
+    source: décret 2-16-344 art. 8 à 11
+    reads: [decompte]
+
+  # --- À vérifier par Ali (pas encore lu dans le texte officiel) ---
+  - id: decret_marches_en_vigueur
+    text_fr: Le décret des marchés publics en vigueur est le décret n° 2-22-431 du 8 mars 2023, appliqué depuis le 1er septembre 2023 ; il remplace le décret 2-12-349.
+    source: à vérifier
+    reads: [avis_ao, reglement_consultation]
+  - id: caution_provisoire_plafond
+    text_fr: La caution provisoire est un montant fixe, au plus 2 % de l'estimation du maître d'ouvrage. Elle est rendue aux entreprises non retenues dans les 48 heures.
+    source: à vérifier
+    reads: [avis_ao, reglement_consultation]
+  - id: pieces_dossier
+    text_fr: La liste exacte des pièces de chaque enveloppe (administrative, technique, financière) sous le décret de 2023 n'est pas confirmée. L'IA lit la liste écrite dans le règlement de consultation, sans la compléter.
+    source: à vérifier
+    reads: [reglement_consultation]
+  - id: qualification_classification
+    text_fr: La qualification et la classification des entreprises BTP viennent du décret 2-94-223 (tableau des secteurs et classes changé en 2014). La durée de validité du certificat n'est pas connue ; on lit la date de fin écrite sur le certificat.
+    source: à vérifier
+    reads: [avis_ao, reglement_consultation]
+  - id: sous_traitance
+    text_fr: La part des travaux qu'on peut sous-traiter et l'information du maître d'ouvrage sont fixées par le décret 2-22-431 ; l'article n'a pas été trouvé.
+    source: à vérifier
+    reads: [cps]
+  - id: revision_prix
+    text_fr: Les règles et formules de révision des prix ne sont pas vérifiées. L'IA recopie la formule écrite au CPS et ne calcule rien.
+    source: à vérifier
+    reads: [cps, decompte]
+  - id: avance
+    text_fr: L'avance sur marché (décret 2-14-272) n'a pas été lue. L'IA recopie les conditions d'avance écrites au CPS.
+    source: à vérifier
+    reads: [cps, decompte]
+  - id: retenue_tva_source
+    text_fr: Un client assujetti à la TVA retient 100 % de la TVA d'un fournisseur de travaux qui n'a pas d'attestation de régularité fiscale de moins de 6 mois ; l'État retient 75 % sur certains services. Le mot "travaux" n'est pas défini. Avertir, ne pas calculer, voir le comptable.
+    source: à vérifier
+    reads: [decompte]
+  - id: comptabilite_retenue_penalites
+    text_fr: La façon d'écrire en comptabilité la retenue de garantie et les pénalités est à confirmer avec le comptable.
+    source: à vérifier
+    reads: [decompte]
+  - id: marche_prive_conditions
+    text_fr: Pour un marché privé, aucune loi ne fixe la retenue de garantie ni le délai de garantie ; ils viennent du contrat signé. On entend souvent 10 % par situation et un plafond de 7 % (habitude copiée du CCAG-T, pas une loi).
+    source: à vérifier
+    reads: [decompte, pv_reception]
+  - id: responsabilite_decennale
+    text_fr: Le constructeur est responsable 10 ans des défauts graves de l'ouvrage (DOC art. 769) ; on ne peut pas y renoncer.
+    source: à vérifier
+    reads: [pv_reception]
+  - id: assurances_chantier
+    text_fr: L'obligation d'assurance du chantier (tous risques chantier, décennale) n'est pas vérifiée. L'IA lit ce que le CPS demande.
+    source: à vérifier
+    reads: [cps]
+
+owner_questions:
+  - id: etat_me_doit
+    text_fr: "Combien le maître d'ouvrage me doit encore sur chaque marché ?"
+    query: null
+  - id: jours_retard_paiement
+    text_fr: "Depuis combien de jours l'État ne m'a pas payé, et combien d'intérêts je peux réclamer ?"
+    query: null
+  - id: retenue_bloquee
+    text_fr: "Combien de retenue de garantie est gardée, et quand je la récupère ?"
+    query: null
+  - id: cautions_banque
+    text_fr: "Combien d'argent est bloqué en cautions à la banque ?"
+    query: null
+  - id: chantier_en_retard
+    text_fr: "Quel chantier est en retard, et combien de pénalités je risque ?"
+    query: null
+  - id: marge_chantier
+    text_fr: "Quel chantier me rapporte le plus, et lequel me fait perdre de l'argent ?"
+    query: null
+  - id: ao_cette_semaine
+    text_fr: "Quels appels d'offres se ferment cette semaine, et quels papiers me manquent ?"
+    query: null
+  - id: papiers_expirent
+    text_fr: "Quels papiers de la société expirent bientôt (attestation fiscale, CNSS) ?"
+    query: null
+  - id: main_oeuvre_mois
+    text_fr: "Combien j'ai payé en main-d'œuvre sur ce chantier ce mois-ci ?"
+    query: null
