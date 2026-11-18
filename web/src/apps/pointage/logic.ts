@@ -5,13 +5,20 @@
 import type { OpInput, OpOutput } from '@erp/contract';
 import type { attendanceSheetGet, attendanceSheetSave } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
-import { todayIso } from '../comptabilite/money';
 
 export type SheetView = NonNullable<OpOutput<typeof attendanceSheetGet>>;
 export type DayRow = SheetView['days'][number];
 export type RosterRow = SheetView['roster'][number];
 export type DayState = 'present' | 'demi' | 'absent';
 export type DayInput = OpInput<typeof attendanceSheetSave>['days'][number];
+
+/**
+ * Today in Morocco as YYYY-MM-DD (the database's day; same as Comptabilité money.tsx todayIso, kept here so the
+ * e2e fixtures load this file without the screens).
+ */
+export function todayIso(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
 
 /** The days a roll call may be made for (database: today and the 7 days before, Casablanca time). */
 export const DAYS_BACK = 7;

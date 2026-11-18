@@ -502,6 +502,29 @@
   margin-block-start: 4px;
 }
 
+/* the office tables size their columns from their content (names, sites) and wrap instead of clipping */
+.o-pt-month,
+.o-pt-sheets,
+.o-pt-days {
+  table-layout: auto;
+}
+
+.o-pt-month .o-list__cell,
+.o-pt-sheets .o-list__cell,
+.o-pt-days .o-list__cell {
+  overflow: visible;
+  white-space: normal;
+}
+
+.o-pt-month .o-pt-num,
+.o-pt-sheets .o-pt-num {
+  white-space: nowrap;
+}
+
+.o-pt-month {
+  min-inline-size: 900px;
+}
+
 @media (max-width: 767px) {
   .o-pt .o-content {
     padding: 10px;
