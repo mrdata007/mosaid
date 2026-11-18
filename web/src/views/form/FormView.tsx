@@ -124,7 +124,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       return true;
     } catch (e) {
       const known = e instanceof ApiFailure ? def.saveErrorKeys?.[e.code] : undefined;
-      setFailureText(known ? label(known) : null);
+      setFailureText(def.saveErrorText?.(e) ?? (known ? label(known) : null));
       setFailure(e);
       return false;
     } finally {
