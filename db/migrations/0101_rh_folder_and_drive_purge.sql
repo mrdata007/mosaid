@@ -17,11 +17,13 @@
 -- 3. Keeping periods (company_drive_retention, one row per company, no row = defaults; audited):
 --      bin_days            30  a document in the bin is purged (versions, files, bytes)
 --      refused_photo_days  30  after a worker proposal is refused: its ID photo and its face photo
---      left_worker_months  12  after employees.left_on; with no end date: an inactive employee, or a
---                              day labourer / tâcheron, with no validated day (nor hire, nor
---                              creation) for that long. Only the ID photo; name, CIN, CNSS number
---                              and counted days stay. employees.id_document_id is cleared.
---      unattached_hours    24  an encrypted Drive file that no document version points to
+--      left_worker_months  12  after employees.left_on; with no end date: only a day labourer /
+--                              tâcheron with no validated day (nor hire, nor creation) for that
+--                              long. A permanent employee without left_on keeps the photo, even
+--                              when deactivated. Only the ID photo; name, CIN, CNSS number and
+--                              counted days stay. employees.id_document_id is cleared.
+--      unattached_hours    48  an encrypted Drive file that no document version points to (floor
+--                              48 h, security review: an offline phone may attach it late)
 --    Read: app.drive_retention() (drive.view). Change: app.set_drive_retention(jsonb), OWNER ONLY
 --    (forbidden_role), fresh PIN at the API (contract stepUp).
 -- 4. app.purge_drive(dry_run, now): the nightly job, for the migration login only (erp_migrator,
@@ -33,14 +35,26 @@
 --    file store and empties the queue (a failed removal stays queued for the next night). A purged
 --    document row is deleted, or, when another row still points to it (a worker proposal, a tender
 --    paper...), kept as a tombstone: purged_at set, in the bin, frozen (any update -> not_found),
---    hidden from every read (drive_documents policy and app.drive_can_read restated).
+--    hidden from every read (drive_documents policy and app.drive_can_read restated). A tombstone
+--    keeps its row fields: name (an ID document's name holds the worker's name, already on the
+--    proposal), folder, owner, dates and its link; no version, no file, no bytes.
 --    Reasons: refused_id, left_worker, bin (documents: first match wins, in that order), then
 --    refused_face, unattached (files).
+-- 4b. Accounting and legal papers are never purged nor sent to the bin (security review, Morocco: 10
+--    years for accounting papers, D-6): app._drive_doc_keep(company, linked type, id) is true for a
+--    document linked to a payment, tender, guarantee, public contract or décompte (any state, even
+--    unknown), a non-draft invoice, delivery note, receipt or purchase order, a supplier bill
+--    confirmed or waiting for a check, an expense not rejected. Checked AT PURGE TIME (a document
+--    put in the bin while its record was a draft and posted since stays) and by a trigger on every
+--    document update: such a document cannot go to the bin, be unlinked or re-linked
+--    (document_linked). The trigger replaces restating drive_trash_document (it covers trash,
+--    unlink and link; the 0064 check inside drive_trash_document stays as it is).
+--    Credit notes cannot be linked (not a chatter record type).
 -- 5. drive_document_versions stays immutable for every role; the only delete allowed is the purge's
 --    own (app.drive_purge = on, set by app.purge_drive inside its transaction, and a caller that is
 --    neither app_user nor app_owner, so no definer function can do it). drive_events stays immutable.
 -- Not here: the backup copy on the box (rclone copy, never pruned) still holds the purged bytes
--- (encrypted); pruning it is the deploy's slice.
+-- (encrypted); pruning it is the deploy's slice (TODO in docs/deploy/README.md).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Drive: RH root without a rule needs employees.edit (0068 body, one code changed)
@@ -126,8 +140,30 @@ CREATE OR REPLACE FUNCTION app.drive_level(p_folder uuid) RETURNS text
 ALTER TABLE public.drive_documents ADD COLUMN purged_at timestamptz;
 ALTER TABLE public.drive_documents ADD CONSTRAINT drive_documents_purged_in_bin CHECK (purged_at IS NULL OR trashed_at IS NOT NULL);
 
--- A tombstone never changes again (restore, rename, move... -> not_found).
-CREATE FUNCTION app.tg_drive_document_purged() RETURNS trigger
+-- 4b: the record behind the link must be kept (header 4b). Plain SQL, no permission check: used by
+-- the purge (migration login) and the document guard below.
+CREATE FUNCTION app._drive_doc_keep(p_company uuid, p_type app.chatter_record_type, p_id uuid) RETURNS boolean
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT CASE
+      WHEN p_type IS NULL OR p_id IS NULL THEN false
+      WHEN p_type IN ('payment', 'tender', 'guarantee', 'public_contract', 'decompte') THEN true
+      WHEN p_type = 'invoice' THEN EXISTS (SELECT 1 FROM public.invoices x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'draft')
+      WHEN p_type = 'delivery_note' THEN EXISTS (SELECT 1 FROM public.delivery_notes x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'draft')
+      WHEN p_type = 'receipt' THEN EXISTS (SELECT 1 FROM public.receipts x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'draft')
+      WHEN p_type = 'purchase_order' THEN EXISTS (SELECT 1 FROM public.purchase_orders x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'draft')
+      WHEN p_type = 'supplier_invoice' THEN EXISTS (SELECT 1 FROM public.supplier_invoices x
+                                                     WHERE x.company_id = p_company AND x.id = p_id AND x.status IN ('confirmed', 'needs_check'))
+      WHEN p_type = 'expense' THEN EXISTS (SELECT 1 FROM public.expenses x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'rejected')
+      ELSE false
+    END
+  $$;
+
+-- Every update of a document: a tombstone never changes again (restore, rename, move... ->
+-- not_found); a document of a kept record never goes to the bin and keeps its link
+-- (document_linked).
+CREATE FUNCTION app.tg_drive_document_guard() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = app, public, pg_temp
   AS $$
@@ -135,11 +171,16 @@ CREATE FUNCTION app.tg_drive_document_purged() RETURNS trigger
     IF OLD.purged_at IS NOT NULL THEN
       RAISE EXCEPTION 'not_found';
     END IF;
+    IF ((NEW.trashed_at IS NOT NULL AND OLD.trashed_at IS NULL)
+        OR (NEW.linked_type, NEW.linked_id) IS DISTINCT FROM (OLD.linked_type, OLD.linked_id))
+       AND app._drive_doc_keep(OLD.company_id, OLD.linked_type, OLD.linked_id) THEN
+      RAISE EXCEPTION 'document_linked';
+    END IF;
     RETURN NEW;
   END
   $$;
-CREATE TRIGGER drive_documents_purged_guard BEFORE UPDATE ON public.drive_documents
-  FOR EACH ROW EXECUTE FUNCTION app.tg_drive_document_purged();
+CREATE TRIGGER drive_documents_guard BEFORE UPDATE ON public.drive_documents
+  FOR EACH ROW EXECUTE FUNCTION app.tg_drive_document_guard();
 
 DROP POLICY drive_documents_select ON public.drive_documents;
 CREATE POLICY drive_documents_select ON public.drive_documents FOR SELECT TO app_user
@@ -179,9 +220,11 @@ DROP TRIGGER drive_document_versions_immutable ON public.drive_document_versions
 CREATE TRIGGER drive_document_versions_immutable BEFORE UPDATE OR DELETE ON public.drive_document_versions
   FOR EACH ROW EXECUTE FUNCTION app.tg_drive_version_guard();
 
-ALTER FUNCTION app.tg_drive_document_purged() OWNER TO app_owner;
+ALTER FUNCTION app._drive_doc_keep(uuid, app.chatter_record_type, uuid) OWNER TO app_owner;
+ALTER FUNCTION app.tg_drive_document_guard() OWNER TO app_owner;
 ALTER FUNCTION app.tg_drive_version_guard() OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app.tg_drive_document_purged() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._drive_doc_keep(uuid, app.chatter_record_type, uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.tg_drive_document_guard() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.tg_drive_version_guard() FROM PUBLIC;
 
 -- ---------------------------------------------------------------------------------------------
@@ -262,7 +305,7 @@ CREATE TABLE public.company_drive_retention (
   bin_days           integer NOT NULL DEFAULT 30 CHECK (bin_days BETWEEN 7 AND 3650),
   refused_photo_days integer NOT NULL DEFAULT 30 CHECK (refused_photo_days BETWEEN 1 AND 3650),
   left_worker_months integer NOT NULL DEFAULT 12 CHECK (left_worker_months BETWEEN 1 AND 120),
-  unattached_hours   integer NOT NULL DEFAULT 24 CHECK (unattached_hours BETWEEN 24 AND 720),
+  unattached_hours   integer NOT NULL DEFAULT 48 CHECK (unattached_hours BETWEEN 48 AND 720),
   updated_by         uuid,
   updated_at         timestamptz NOT NULL DEFAULT now()
 );
@@ -281,7 +324,7 @@ CREATE FUNCTION app._drive_retention_all()
   SET search_path = app, public, pg_temp
   AS $$
     SELECT c.id, coalesce(r.bin_days, 30), coalesce(r.refused_photo_days, 30), coalesce(r.left_worker_months, 12),
-           coalesce(r.unattached_hours, 24)
+           coalesce(r.unattached_hours, 48)
       FROM public.companies c
       LEFT JOIN public.company_drive_retention r ON r.company_id = c.id
   $$;
@@ -397,7 +440,7 @@ CREATE FUNCTION app.purge_drive(p_dry_run boolean, p_now timestamptz DEFAULT now
             JOIN app._drive_retention_all() k ON k.company_id = e.company_id
            WHERE e.id_document_id IS NOT NULL
              AND ((e.left_on IS NOT NULL AND e.left_on < v_today - make_interval(months => k.left_worker_months))
-                  OR (e.left_on IS NULL AND (NOT e.active OR e.worker_kind IN ('journalier', 'tacheron'))
+                  OR (e.left_on IS NULL AND e.worker_kind IN ('journalier', 'tacheron')
                       AND greatest(
                             (SELECT max(ad.work_date) FROM public.attendance_days ad
                                JOIN public.attendance_sheets s ON s.company_id = ad.company_id AND s.id = ad.sheet_id
@@ -412,6 +455,8 @@ CREATE FUNCTION app.purge_drive(p_dry_run boolean, p_now timestamptz DEFAULT now
            WHERE d.trashed_at IS NOT NULL AND d.purged_at IS NULL AND d.trashed_at < p_now - make_interval(days => k.bin_days)
         ) x
         JOIN public.drive_documents d ON d.company_id = x.company_id AND d.id = x.document_id AND d.purged_at IS NULL
+       -- 4b: re-checked now, whatever the record was when the document went to the bin.
+       WHERE NOT app._drive_doc_keep(d.company_id, d.linked_type, d.linked_id)
        ORDER BY x.company_id, x.document_id, x.prio
     LOOP
       v_files := '{}';

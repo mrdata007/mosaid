@@ -61,7 +61,7 @@ describe('purge-drive CLI', () => {
     // Back-date: in the bin for 31 days; two uploads 2 days old; one fresh upload stays.
     await t.asAdmin(async (q) => {
       await q(`UPDATE drive_documents SET trashed_at = now() - interval '31 days' WHERE id = $1`, [doc]);
-      await q(`UPDATE files SET created_at = now() - interval '2 days' WHERE id = ANY($1::uuid[])`, [[loose, lostOnDisk]]);
+      await q(`UPDATE files SET created_at = now() - interval '3 days' WHERE id = ANY($1::uuid[])`, [[loose, lostOnDisk]]);
     });
 
     const dry = await purgeDrive(t.db, store, { dryRun: true });
@@ -80,7 +80,7 @@ describe('purge-drive CLI', () => {
 
   it('a removal that fails stays queued; the next run removes it', async () => {
     const f = await driveFile(as('ventes'));
-    await t.asAdmin((q) => q(`UPDATE files SET created_at = now() - interval '2 days' WHERE id = $1`, [f]));
+    await t.asAdmin((q) => q(`UPDATE files SET created_at = now() - interval '3 days' WHERE id = $1`, [f]));
     const broken: FileStore = { ...store, remove: async () => Promise.reject(new Error('disk busy')) };
     expect(await purgeDrive(t.db, broken, { dryRun: false })).toMatchObject({ files: { unattached: 1 }, removed: 0, stillQueued: 1 });
     expect(onDisk(f)).toBe(true);
