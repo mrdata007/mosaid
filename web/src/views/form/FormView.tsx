@@ -17,7 +17,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
-import { ChevronIcon, GearIcon, RefreshIcon, SaveIcon } from '../icons';
+import { ChevronIcon, GearIcon, InvoiceIcon, RefreshIcon, SaveIcon, TruckIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
@@ -114,7 +114,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       dirtyRef.current = false;
       setDraft(null);
       await queryClient.invalidateQueries();
-      toast.success(t('form.saved'));
+      const note = def.savedKey?.(current, rec) ?? null;
+      toast.success(note ? label(note) : t('form.saved'));
       if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: location.state });
       return true;
     } catch (e) {
@@ -193,7 +194,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <ControlPanel
         start={
           <>
-            <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={`${listPath}/new`}>
+            <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
               {t('new')}
             </Link>
             <div className="o-form-crumbs">
@@ -241,6 +242,21 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             </div>
           </>
         }
+        middle={
+          rec && def.smartButtons ? (
+            <div className="o-smart-buttons">
+              {def.smartButtons(rec).map((b) => (
+                <button key={b.id} type="button" className="o-smart" aria-disabled={b.inert || undefined}>
+                  {b.icon === 'truck' ? <TruckIcon className="o-smart__icon" /> : <InvoiceIcon className="o-smart__icon" />}
+                  <span className="o-smart__text">
+                    <span className="o-smart__label">{label(b.labelKey)}</span>
+                    <span className="o-smart__value">{b.count}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : undefined
+        }
         end={
           pagerIds && index >= 0 ? (
             <nav className="o-pager" aria-label={t('form.record', { index: index + 1, count: pagerIds.length })}>
@@ -277,6 +293,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               </div>
             ))}
           </div>
+          {def.tabs.length > 0 && (
           <div className="o-notebook">
             <div className="o-notebook__tabs" role="tablist" aria-label={t('form.tabs')}>
               {def.tabs
@@ -298,9 +315,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 ))}
             </div>
             <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="o-notebook__panel">
-              <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />
+              {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />}
               <dl className="o-totals">
-                {def.totals(rec).map((x) => (
+                {(def.totals?.(rec) ?? []).map((x) => (
                   <div key={x.labelKey} className="o-totals__row" data-big={x.big || undefined}>
                     <dt>{label(x.labelKey)}</dt>
                     <dd>
@@ -311,6 +328,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               </dl>
             </div>
           </div>
+          )}
         </div>
         {rec !== null && def.chatter && <Chatter record={def.chatter(rec)} />}
         </div>

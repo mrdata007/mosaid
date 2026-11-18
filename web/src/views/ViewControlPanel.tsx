@@ -13,7 +13,7 @@ import type { SearchDef, SearchState } from './search/model';
 import { SearchBar } from './search/SearchBar';
 import { ViewSwitcher } from './ViewSwitcher';
 
-export function ViewControlPanel({ search, prefsKey, showNew, pager }: { search: SearchDef; prefsKey: string; showNew: boolean; pager?: ReactNode }) {
+export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath }: { search: SearchDef; prefsKey: string; showNew: boolean; pager?: ReactNode; newPath?: string | undefined }) {
   const { t } = useTranslation('views');
   const a = useAction();
   // Nouveau opens the form, as on the list (the form itself hides writes without the right)
@@ -24,7 +24,7 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager }: { search:
       start={
         <>
           {canCreate && (
-            <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
+            <Link className="o-btn o-btn--primary" to={newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
               {t('new')}
             </Link>
           )}

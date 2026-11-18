@@ -169,6 +169,8 @@
   --o-smart-font: 12px;
   --o-smart-label-line: 15px;
   --o-smart-value-line: 12px;
+  --o-smart-icon: 18px; /* V-03 metrics: the text starts 37 px into the box (10 padding + icon + gap) */
+  --o-smart-icon-gap: 9px;
   --o-statusbar-h: 32px;
   --o-statusbar-gap: 8px;
   --o-status-pad-start: 21px;

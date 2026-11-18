@@ -439,3 +439,34 @@ export function SmileIcon({ className }: P) {
     </svg>
   );
 }
+
+/** A delivery truck (smart button "Livraison", catalogue V-03); our own drawing. */
+export function TruckIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.5 4h8v7h-8zM9.5 6.5h2.8l2.2 2.4V11h-5z" />
+      <circle {...stroke} cx="4.5" cy="12" r="1.3" />
+      <circle {...stroke} cx="11.5" cy="12" r="1.3" />
+    </svg>
+  );
+}
+
+/** A sheet with a pencil (smart button "Factures", catalogue V-03-invoiced); our own drawing. */
+export function InvoiceIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3 1.8h6.5L12 4.3V9M3 1.8v12.4h5" />
+      <path fill="currentColor" d="M13.2 9.3l1.5 1.5-4 4H9.2v-1.5z" />
+    </svg>
+  );
+}
+
+/** A building (a company's card placeholder, catalogue V-07; never a photo). Our own drawing. */
+export function BuildingIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3 14.5V2.5h7v12M10 6.5h3v8M1.5 14.5h13" />
+      <path fill="currentColor" d="M5 4.5h1.2v1.2H5zM7 4.5h1.2v1.2H7zM5 7.5h1.2v1.2H5zM7 7.5h1.2v1.2H7zM5 10.5h1.2v1.2H5zM7 10.5h1.2v1.2H7z" />
+    </svg>
+  );
+}

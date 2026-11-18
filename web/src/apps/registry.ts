@@ -153,7 +153,8 @@ export const VENTES: AppDef = {
   loadScreens: () => import('./ventes/screens').then((m) => m.SCREENS),
   actions: {
     devis: sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
-    commandes: sales('ventes:menu.commandesList'),
+    // V-05: same views as the Devis but the calendar (no orders.calendar op: gaps file)
+    commandes: sales('ventes:commandes.title', ['list', 'kanban', 'pivot', 'graph', 'activity']),
     equipes: sales('ventes:menu.equipes'),
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: [] },
     'a-facturer': sales('ventes:menu.commandesAFacturer'),

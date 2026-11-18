@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures } from '../src/apps/fixtures';
+import { ordersServer } from '../src/apps/ventes/commandes.fixtures';
 import { aggregateFixture, calendarFixture, demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
 
 /** Quotes the form screens open in e2e: one per state (invented). */
@@ -32,7 +33,7 @@ export const signedIn: RouteFixtures = {
 };
 
 export async function mockApi(page: Page, opts: { routes?: RouteFixtures; ops?: FixtureEntry[] } = {}): Promise<SeenRequest[]> {
-  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture(), aggregateFixture(), calendarFixture(), ...formServer().entries, ...chatterServer().entries], opts.routes ?? signedIn);
+  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture(), aggregateFixture(), calendarFixture(), ...formServer().entries, ...ordersServer(), ...chatterServer().entries], opts.routes ?? signedIn);
   const seen: SeenRequest[] = [];
   await page.route('**/v1/**', async (route) => {
     const req = route.request();

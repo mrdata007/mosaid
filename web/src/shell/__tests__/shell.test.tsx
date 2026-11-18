@@ -225,9 +225,9 @@ describe('routes and view state', () => {
   });
 
   it('an action whose view is not built yet shows the empty state with its breadcrumb', async () => {
-    renderShell('/a/ventes/commandes', ['sales.view']);
+    renderShell('/a/ventes/equipes', ['sales.view']);
     expect(await screen.findByText('Cet écran arrive bientôt.')).toBeInTheDocument();
-    expect(screen.getByText('Commandes', { selector: '[aria-current="page"]' })).toBeInTheDocument();
+    expect(screen.getByText('Équipes commerciales', { selector: '[aria-current="page"]' })).toBeInTheDocument();
   });
 
   it('a crashing view shows the error state; the navbar stays', async () => {

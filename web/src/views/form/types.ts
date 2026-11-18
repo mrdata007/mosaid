@@ -82,8 +82,24 @@ export interface Step {
   labelKey: LabelKey;
 }
 
+/** A smart button of the control panel (catalogue V-03: "Livraison 1", "Factures 1"): a count from the record. */
+export interface SmartButton {
+  id: string;
+  labelKey: LabelKey;
+  count: number;
+  icon: 'truck' | 'invoice';
+  /** No screen to open yet: drawn, inert. */
+  inert?: boolean;
+}
+
 export interface FormDef<R, D, L = unknown> {
   key: string;
+  /** Where "Nouveau" leads (default: this action's new record), e.g. an order is born as a quote. */
+  newPath?: string;
+  /** The toast after a save (default "Enregistré"), e.g. a customer whose legal fields go to the Checker. */
+  savedKey?: (draft: D, rec: R | null) => LabelKey | null;
+  /** Smart buttons in the control panel's middle (counts from the record). */
+  smartButtons?: (rec: R) => SmartButton[];
   /** Loads the record; null = it does not exist (or is another company's). */
   useRecord: (id: string | null) => { data: R | null | undefined; isPending: boolean; error: unknown; refetch: () => void };
   recordId: (rec: R) => string;
@@ -109,8 +125,9 @@ export interface FormDef<R, D, L = unknown> {
   right: FieldDef<D, R>[];
   /** Notebook tabs; `when` = shown only for these records (e.g. Produits optionnels on quotes only). */
   tabs: { id: string; labelKey: LabelKey; stub?: boolean; when?: (rec: R | null) => boolean }[];
-  lines: LinesDef<D, L>;
-  totals: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];
+  /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
+  lines?: LinesDef<D, L>;
+  totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
 }

@@ -112,6 +112,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
         search={list.search}
         prefsKey={list.key}
         showNew={!list.createStub}
+        newPath={list.newPath}
         pager={page && !query.groupBy ? <Pager page={a.state.page} pageSize={list.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} /> : null}
       />
       <div className="o-content o-kanban-content">{body}</div>
@@ -143,7 +144,7 @@ function GroupColumn({ def, query, group }: { def: AnyKanban; query: object; gro
         <span className="o-kanban__column-title">{name}</span>
         <span className="o-kanban__column-count">{group.count}</span>
         {a.action.form && !list.createStub && (
-          <Link className="o-kanban__quick" to={`/a/${a.app.id}/${a.actionId}/new`} aria-label={t('new')} title={t('new')}>
+          <Link className="o-kanban__quick" to={list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`} aria-label={t('new')} title={t('new')}>
             {t('kanban.add')}
           </Link>
         )}

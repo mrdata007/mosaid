@@ -476,3 +476,54 @@
   font-size: var(--o-total-big-font);
   font-weight: var(--mo-weight-display);
 }
+
+/* Smart buttons (V-03 metrics smart_button / smart_text / smart_value): 105 x 33, hairline border, r 4;
+   label 12 / 400 over the count 12 / 500 in the primary colour; text starts 37 px into the box. */
+.o-smart-buttons {
+  display: flex;
+  gap: 0;
+}
+
+.o-smart {
+  display: flex;
+  align-items: center;
+  gap: var(--o-smart-icon-gap);
+  inline-size: var(--o-smart-w);
+  block-size: var(--o-smart-h);
+  padding: 0 var(--o-btn-pad-inline);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  font: inherit;
+  font-weight: var(--o-font-weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-smart[aria-disabled='true'] {
+  cursor: default;
+}
+
+.o-smart__icon {
+  flex: none;
+  inline-size: var(--o-smart-icon);
+  block-size: var(--o-smart-icon);
+}
+
+.o-smart__text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  font-size: var(--o-smart-font);
+}
+
+.o-smart__label {
+  font-weight: var(--o-font-weight);
+  line-height: var(--o-smart-label-line);
+}
+
+.o-smart__value {
+  line-height: var(--o-smart-value-line);
+  color: var(--o-color-primary);
+}
