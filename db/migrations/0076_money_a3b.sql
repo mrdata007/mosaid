@@ -46,12 +46,12 @@ CREATE OR REPLACE FUNCTION app._document_open_rows(p_direction text, p_ids uuid[
       SELECT i.id, i.customer_id AS partner, i.ttc_centimes AS ttc, coalesce(i.due_date, i.invoice_date) AS due
         FROM public.invoices i, co
        WHERE p_direction = 'in' AND i.company_id = co.id AND i.kind IN ('invoice', 'opening') AND i.status = 'posted'
-         AND i.invoice_date <= p_as_of AND (p_ids IS NULL OR i.id = ANY (p_ids))
+         AND i.invoice_date <= p_as_of AND (p_ids IS NULL OR i.id IN (SELECT unnest(p_ids)))
       UNION ALL
       SELECT s.id, s.supplier_id, s.total_centimes, coalesce(s.due_date, s.invoice_date)
         FROM public.supplier_invoices s, co
        WHERE p_direction = 'out' AND s.company_id = co.id AND s.kind IN ('invoice', 'opening') AND s.status = 'confirmed'
-         AND s.invoice_date <= p_as_of AND (p_ids IS NULL OR s.id = ANY (p_ids))
+         AND s.invoice_date <= p_as_of AND (p_ids IS NULL OR s.id IN (SELECT unnest(p_ids)))
     ),
     credits AS (
       SELECT i.corrects_invoice_id AS doc, sum(i.ttc_centimes) AS amt

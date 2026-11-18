@@ -5,7 +5,19 @@
 // app.record_activity_states('customer', ids) call per page (0057); salesCount / invoiceCount = one
 // grouped count per table for the page's ids (never one per row), NULL without sales.view (checked
 // once with app.has_permission; the rows are under the sales.view RLS policy anyway).
-import { checksDecide, checksWaiting, customersCreate, customersGet, customersList, customersUpdate, PHOTO_PLACEHOLDER_WEB } from '@erp/contract';
+import {
+  checksDecide,
+  checksGet,
+  checksWaiting,
+  customersCreate,
+  customersGet,
+  customersList,
+  customersUpdate,
+  PHOTO_PLACEHOLDER_WEB,
+  suppliersCreate,
+  suppliersGet,
+  suppliersUpdate,
+} from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, iso, ok, pageOf, snakeKeys, str } from '../rows.js';
 
@@ -161,9 +173,60 @@ export const PARTNERS_ENTRIES = [
       })),
   }),
   registerOp(checksDecide, {
+    // 0076: refuses a self-approval of a bill by anybody but the owner (forbidden_role).
     sql: `SELECT app.decide_text_check($1, $2, $3) AS done`,
     params: (i) => [i.checkId, i.approve, i.note],
     guard: { permission: 'text.check' },
+    map: ok,
+  }),
+  // 0076 app.text_check_get (text.check): the check, and for a bill the bill as it is now.
+  registerOp(checksGet, {
+    sql: `SELECT app.text_check_get($1) AS c`,
+    params: (i) => [i.checkId],
+    guard: { permission: 'text.check' },
+    map: (rows) => col(rows, 'c') as never,
+  }),
+
+  // Suppliers: the customer ops' twins (0024 app.create_supplier / update_supplier, the same
+  // _partner_* code). Counters only with purchases.view (checked once).
+  registerOp(suppliersGet, {
+    sql: `WITH g AS (SELECT app.require_permission('partners.view') AS ok),
+          s AS MATERIALIZED (
+            SELECT s.* FROM public.suppliers s WHERE s.company_id = app.current_company_id() AND s.id = $1
+          ),
+          st AS MATERIALIZED (
+            SELECT x.activity_state FROM app.record_activity_states('supplier', (SELECT coalesce(array_agg(s.id), '{}'::uuid[]) FROM s)) x
+          ),
+          pv AS MATERIALIZED (SELECT app.has_permission('purchases.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', s.id, 'name', s.name, 'photoPath', s.photo_path, 'legalName', s.legal_name, 'ice', s.ice,
+                           'taxId', s.tax_id, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
+                           'paymentTermsDays', s.payment_terms_days, 'active', s.active,
+                           'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
+                           'checkStatus', app.text_check_status('supplier', s.id),
+                           'purchaseOrderCount', CASE WHEN (SELECT ok FROM pv) THEN (
+                             SELECT count(*)::int FROM public.purchase_orders o
+                              WHERE o.company_id = s.company_id AND o.supplier_id = s.id AND o.status <> 'cancelled') END,
+                           'billCount', CASE WHEN (SELECT ok FROM pv) THEN (
+                             SELECT count(*)::int FROM public.supplier_invoices b
+                              WHERE b.company_id = s.company_id AND b.supplier_id = s.id AND b.kind = 'invoice' AND b.status = 'confirmed') END)
+                    FROM s) AS supplier
+            FROM g`,
+    params: (i) => [i.supplierId],
+    guard: { permission: 'partners.view' },
+    map: (rows) => col(rows, 'supplier') as never,
+  }),
+  registerOp(suppliersCreate, {
+    sql: `SELECT app.create_supplier($1, $2, $3::jsonb)::text AS id`,
+    params: (i) => [i.name, i.photoPath ?? PHOTO_PLACEHOLDER_WEB, JSON.stringify(snakeKeys(i.legal))],
+    guard: { permission: 'partners.edit' },
+    map: idOf,
+  }),
+  registerOp(suppliersUpdate, {
+    sql: `SELECT app.update_supplier($1, $2::jsonb) AS done`,
+    params: (i) => [i.supplierId, JSON.stringify(snakeKeys(i.fields))],
+    guard: { permission: 'partners.edit' },
     map: ok,
   }),
 ];

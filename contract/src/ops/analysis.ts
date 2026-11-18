@@ -86,6 +86,21 @@ export const ordersAggregate = defineOp({
   output: AggAnswer,
 });
 
+export const INVOICE_FILTERS = ['mine', 'draft', 'posted', 'cancelled', 'invoices', 'credit_notes'] as const;
+
+/**
+ * sales.view. Customer invoices and credit notes summed by one or two dimensions (date = invoice date,
+ * or creation date for a draft without one): Analyse des factures (C-51). Filters and search as
+ * invoices.list ('mine' AND status OR-ed AND kind OR-ed; customer contains / number exact), except
+ * that no status filter = every status but cancelled. Credit notes count NEGATIVE in every sum (count
+ * stays positive). Openings (balances imported from Odoo) are not invoices of a period: left out.
+ */
+export const invoicesAggregate = defineOp({
+  name: 'invoices.aggregate',
+  input: aggInput(INVOICE_FILTERS),
+  output: AggAnswer,
+});
+
 /**
  * sales.view. Quotes of a period (at most 92 days, both ends kept) for the calendar; at most 500.
  * Filters and search exactly as quotes.list (shared SQL condition, 0057; every status by default).
@@ -172,4 +187,4 @@ export const quotesMarginAnalysis = defineOp({
   }),
 });
 
-export const ANALYSIS_OPS = [quotesAggregate, ordersAggregate, quotesCalendar, ordersCalendar, quotesMarginAnalysis] as const;
+export const ANALYSIS_OPS = [quotesAggregate, ordersAggregate, invoicesAggregate, quotesCalendar, ordersCalendar, quotesMarginAnalysis] as const;

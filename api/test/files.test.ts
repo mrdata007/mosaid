@@ -166,6 +166,41 @@ describe('POST /v1/files and GET /v1/files/:id', () => {
     expect(leftovers()).toBe(0);
   });
 
+  it('A3b: every answer of the file routes carries the sandbox CSP and nosniff (photo, document, upload JSON, 400 / 401 / 404 / 413); the op route does not', async () => {
+    const csp = (h: Record<string, unknown>) => [h['content-security-policy'], h['x-content-type-options']];
+    const want = ["sandbox; default-src 'none'", 'nosniff'];
+    const photo = randomUUID();
+    const up = await app.inject({
+      method: 'POST',
+      url: `/v1/files?id=${photo}&kind=catalog`,
+      headers: { ...bearer('tok-office-a'), 'content-type': 'application/octet-stream' },
+      payload: JPEG,
+    });
+    expect([up.statusCode, ...csp(up.headers)]).toEqual([200, ...want]);
+    const doc = randomUUID();
+    expect((await upload('tok-office-a', doc, 'document', PDF)).status).toBe(200);
+    for (const [res, status] of [
+      [await download('tok-office-a', photo), 200],
+      [await download('tok-office-a', doc), 200],
+      [await download(null, photo), 401],
+      [await download('tok-office-a', randomUUID()), 404],
+      [await download('tok-office-a', 'not-a-uuid'), 400],
+      [
+        await app.inject({
+          method: 'POST',
+          url: `/v1/files?id=${randomUUID()}&kind=catalog`,
+          headers: { ...bearer('tok-office-a'), 'content-type': 'application/octet-stream', 'content-length': String(6 * 1024 * 1024) },
+          payload: Buffer.alloc(6 * 1024 * 1024),
+        }),
+        413,
+      ],
+    ] as const) {
+      expect([res.statusCode, ...csp(res.headers)]).toEqual([status, ...want]);
+    }
+    const opRes = await app.inject({ method: 'POST', url: '/v1/op/me.permissions', headers: bearer('tok-office-a'), payload: {} });
+    expect(opRes.headers['content-security-policy']).toBeUndefined();
+  });
+
   it('the JSON op route still parses JSON (the raw parser is scoped to /v1/files)', async () => {
     const res = await app.inject({ method: 'POST', url: '/v1/op/me.permissions', headers: bearer('tok-office-a'), payload: {} });
     expect(res.statusCode).toBe(200);

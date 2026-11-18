@@ -318,6 +318,20 @@ const BODIES: Record<string, () => Promise<object>> = {
   'invoices.create': async () => ({ clientEventId: randomUUID(), customerId: customer, lines: [LINE] }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.post': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.update': async () => ({ invoiceId: await draftInvoice(), dueDate: '2027-01-31', lines: [LINE] }),
+  'invoices.aggregate': async () => ({ rows: 'month', cols: 'status' }),
+  'suppliers.get': async () => ({ supplierId: supplier }),
+  'suppliers.create': async () => ({ name: `Fournisseur ${uniq()}`, legal: { city: 'Tanger' } }),
+  'suppliers.update': async () => ({
+    supplierId: await asOwner('SELECT app.create_supplier($1, $2)::text AS id', [`F ${uniq()}`, fileRef()]),
+    fields: { phone: '0539000000' },
+  }),
+  'checks.get': async () => {
+    const c = await newCustomer();
+    const r = await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM text_checks WHERE subject_id = $1 AND status = 'waiting'`, [c]));
+    return { checkId: r[0]!.id };
+  },
+  'accounting.dashboard': async () => ({}),
   'deliveries.list': async () => ({ filters: ['to_invoice'] }),
   'deliveries.get': async () => ({ deliveryNoteId: await draftDn() }),
   'deliveries.create': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }], locationId: cat.warehouse }),

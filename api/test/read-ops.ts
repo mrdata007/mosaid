@@ -89,5 +89,10 @@ export const READ_OPS = new Set([
   'drive_events.list',
   'drive.usage',
   'drive.record_documents',
+  // A3b (0076)
+  'invoices.aggregate',
+  'checks.get',
+  'suppliers.get',
+  'accounting.dashboard',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

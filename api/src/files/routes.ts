@@ -122,6 +122,15 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     }
   };
 
+  // Every answer of this scope (Drive review, A3b): photos, documents, Drive files, the JSON of an
+  // upload and every error (401 / 404 / 413 / 500) carries a sandbox CSP and nosniff, so nothing
+  // served from /v1/files can ever run in our origin, whatever its bytes or type.
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('content-security-policy', "sandbox; default-src 'none'");
+    reply.header('x-content-type-options', 'nosniff');
+    return payload;
+  });
+
   // Every body of this scope arrives as raw bytes, whatever its Content-Type. [Docs: fastify.dev
   // Reference/ContentTypeParser "Catch-All", Fastify 5.12.8 docs/Reference/ContentTypeParser.md]
   // No session (Bearer header, or the browser's session cookie after the web guard) -> 401 before a single body byte is read (and before the rate limit counts it).
@@ -268,7 +277,9 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
         yield n.value;
       }
     }
-    const inline = DRIVE_INLINE_MIMES.includes(row.mime);
+    // Only images and PDF are shown in the page; text (CSV, TXT), docx and xlsx always leave as an
+    // attachment (plan D-3; text/plain is never in DRIVE_INLINE_MIMES).
+    const inline = DRIVE_INLINE_MIMES.includes(row.mime) && row.mime !== 'text/plain';
     return reply
       .header('content-type', row.mime === 'text/plain' ? 'text/plain; charset=utf-8' : row.mime)
       .header('content-length', String(row.bytes))

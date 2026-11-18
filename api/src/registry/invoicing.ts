@@ -151,16 +151,16 @@ export const INVOICING_ENTRIES = [
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN i.customer_id::text ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
-          -- 0074 open amounts: for the payment filters only, over the candidate ids (never the whole
-          -- company), the page's own figures come from a second call on the page's ids.
-          po AS (
-            SELECT o.* FROM app.document_open('in',
-                     CASE WHEN $1::text[] && ARRAY['unpaid', 'paid', 'overdue']
-                          THEN (SELECT coalesce(array_agg(x.id), ARRAY[]::uuid[]) FROM cand x) ELSE ARRAY[]::uuid[] END,
-                     app.today()) o
+          -- Open amounts (0074 / 0076 one pass): ONE call over the candidate ids (never the whole
+          -- company): it feeds the payment filters, the page's fields and the openCentimes sums.
+          -- No rows without payments.view (pv: the sums are then null, not 0).
+          po AS MATERIALIZED (
+            SELECT o.* FROM app.document_open('in', (SELECT coalesce(array_agg(x.id), ARRAY[]::uuid[]) FROM cand x), app.today()) o
           ),
+          pv AS MATERIALIZED (SELECT app.has_permission('payments.view') AS ok),
           base AS (
-            SELECT x.* FROM cand x
+            SELECT x.*, o.open_centimes AS open_c, o.state AS pay_state, o.overdue_days AS overdue
+              FROM cand x
               LEFT JOIN po o ON o.document_id = x.id
              WHERE NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
                 OR ('unpaid' = ANY ($1::text[]) AND o.open_centimes > 0)
@@ -186,27 +186,28 @@ export const INVOICING_ENTRIES = [
                      b.created_at DESC, b.id) AS rn
               FROM base b
           ),
-          page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
-          op AS (
-            SELECT o.* FROM app.document_open('in', (SELECT coalesce(array_agg(p.id), ARRAY[]::uuid[]) FROM page p), app.today()) o
-          )
+          page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
-                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint,
+                                           'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
+                    FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year,
                            'displayNumber', r.display_number, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
-                           'createdAt', r.created_at, 'openCentimes', o.open_centimes, 'paymentState', o.state,
-                           'overdueDays', o.overdue_days) ORDER BY r.rn)
-                    FROM page r LEFT JOIN op o ON o.document_id = r.id) AS list,
-                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
+                           'createdAt', r.created_at, 'openCentimes', r.open_c, 'paymentState', r.pay_state,
+                           'overdueDays', r.overdue) ORDER BY r.rn)
+                    FROM page r) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc,
+                                                    'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN x.open END)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
                                  CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
-                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc
+                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc,
+                                 coalesce(sum(b.open_c), 0)::bigint AS open
                             FROM base b WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
             FROM g`,

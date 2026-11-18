@@ -52,6 +52,12 @@ export const ListGroup = z.strictObject({
   count: z.number().int(),
   htCentimes: z.number().int().nullable(),
   ttcCentimes: z.number().int().nullable(),
+  /**
+   * invoices.list / bills.list only (0076): the sum of openCentimes of the group's documents ("Montant
+   * dû"); null when the caller may not see payment figures (payments.view / supplier_payments.view).
+   * Absent on the other lists.
+   */
+  openCentimes: z.number().int().nullable().optional(),
 });
 
 /** Sums over the whole filtered set (all pages): same measures as the groups; null when the op has none. */
@@ -59,6 +65,8 @@ export const ListTotals = z.strictObject({
   count: z.number().int(),
   htCentimes: z.number().int().nullable(),
   ttcCentimes: z.number().int().nullable(),
+  /** As ListGroup.openCentimes, over the whole filtered set. */
+  openCentimes: z.number().int().nullable().optional(),
 });
 
 /**

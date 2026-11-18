@@ -340,4 +340,17 @@ describe('app.document_open at 10 000 documents (one pass)', () => {
     );
     expect(one).toEqual(all);
   });
+
+  it('the 10 000 ids given as a list (what invoices.list passes for its totals) also under 300 ms', async () => {
+    const sql = `SELECT count(*)::int AS n FROM app.document_open('in', (SELECT array_agg(i.id) FROM invoices i), DATE '2025-06-15')`;
+    const times: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const t0 = performance.now();
+      const r = await t.asUser(big.as('finance'), (q) => q<{ n: number }>(sql));
+      times.push(performance.now() - t0);
+      expect(r[0]!.n).toBe(N);
+    }
+    console.log(`document_open with 10k ids (${t.url ? 'PG16' : 'PGlite'}): ${times.map((x) => x.toFixed(0)).join(' / ')} ms`);
+    expect([...times.slice(1)].sort((a, b) => a - b)[1]!).toBeLessThan(300);
+  }, 120_000);
 });
