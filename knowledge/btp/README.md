@@ -49,5 +49,8 @@ L'IA peut lire ces règles, mais **aucun chiffre de ces règles n'est montré co
 | `tva_taux` | Taux de TVA : 20 % normal ; 7, 10, 14 % en cours de réforme (loi de finances 2024) | comptable |
 | `ice_format` | L'ICE a 15 chiffres | comptable |
 | `facture_mentions` | Mentions obligatoires d'une facture | comptable |
+| `cheque_lettres_priment` | Chèque : la somme en lettres prime sur les chiffres (loi 15-95, article non vérifié) | avocat |
+| `cheque_payable_a_vue` | Chèque payable à vue ; durée du délai de présentation | avocat |
+| `cheque_barre_non_endossable` | Chèque barré ou non endossable : encaissement par une banque (articles non vérifiés) | avocat |
 
 **À surveiller aussi :** le décret 2-16-344 (délais de paiement) a été modifié par le décret 2-19-184 en 2019 ; la modification n'a pas été lue. Les règles `paiement_…` citent le texte de départ.

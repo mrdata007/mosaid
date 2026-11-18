@@ -101,10 +101,10 @@ describe('btp pack', () => {
 });
 
 describe('commun pack', () => {
-  it('is version 1.0.1 with VAT, ICE and Darija numbers', () => {
+  it('is version 1.1.0 with VAT, ICE and Darija numbers', () => {
     const p = commun();
     expect(p.sector).toBe('commun');
-    expect(p.version).toBe('1.0.1');
+    expect(p.version).toBe('1.1.0');
     const ids = p.rules.map((r) => r.id);
     for (const id of ['tva_taux', 'ice_format']) expect(ids).toContain(id);
     const words = new Set(p.glossary.flatMap((g) => [g.term, ...g.also]).map(fold));

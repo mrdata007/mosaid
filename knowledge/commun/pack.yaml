@@ -1,9 +1,9 @@
 # Pack commun : ce que l'IA doit savoir pour lire n'importe quel papier
 # d'une entreprise marocaine (tous les métiers).
 # Une règle = une entrée. Chaque règle a une source.
-# source "à vérifier" = pas encore confirmé dans le texte officiel : voir knowledge/btp/README.md.
+# source "à vérifier" = pas encore confirmé dans le texte officiel : voir knowledge/btp/README.md (liste, partie « Pack commun »).
 sector: commun
-version: "1.0.1"
+version: "1.1.0"
 
 glossary:
   # --- Papiers et numéros de l'entreprise ---
@@ -51,6 +51,16 @@ glossary:
   - term: Bon de livraison
     meaning: Papier signé à la livraison ; quantités livrées.
     also: [BL]
+
+  - term: Chèque
+    meaning: Papier par lequel le client demande à sa banque de payer une somme à quelqu'un. Payable à vue. Le papier montre le montant en chiffres et en lettres, le bénéficiaire, le lieu, la date et la signature.
+    also: [chèque bancaire, شيك]
+  - term: Non endossable
+    meaning: Mention imprimée sur le chèque ; le chèque ne peut pas être passé à une autre personne, sauf à une banque pour l'encaisser.
+    also: [non endossable sauf au profit d'un établissement bancaire, غير قابل للتظهير]
+  - term: Chèque barré
+    meaning: Chèque avec deux traits en travers ; il ne peut être payé qu'à une banque ou à un client de la banque qui paie.
+    also: [barré, barrement, شيك مسطر]
 
   # --- Nombres en darija (oral) ---
   - term: wahed
@@ -137,7 +147,34 @@ glossary:
     meaning: Jour, journée (de travail).
     also: [نهار, journée]
 
-doc_types: []
+doc_types:
+  - code: cheque
+    label_fr: Chèque
+    looks_like: >-
+      Un chèque bancaire marocain, en français et en arabe, de la Société Générale ou de la Banque Populaire
+      (même disposition). En haut, le nom de la banque, et "Chèque série ... N° ..." avec le numéro du chèque.
+      Une ligne "Payez contre ce chèque" où le montant est écrit en toutes lettres. Une case "DH" avec le montant
+      en chiffres. "À l'ordre de" suivi du bénéficiaire. "Émis à" (le lieu) et "Le" (la date). Une case "Payable à"
+      avec l'agence de la banque, son adresse et son téléphone. Le numéro de compte. La mention imprimée
+      "NON ENDOSSABLE (sauf au profit d'un établissement bancaire)". Une zone de signature. En bas, une ligne
+      de chiffres codés (ligne de lecture machine) qui n'est pas à recopier dans les champs. Sur le talon du
+      chèque (la souche) : Date, Bénéficiaire, Solde précédent, Objet, Montant du chèque, Nouveau solde.
+    fields:
+      - {key: montant_chiffres, label_fr: Montant en chiffres (case DH), kind: amount_centimes, required: true}
+      - {key: montant_lettres, label_fr: Montant en toutes lettres (ligne "Payez contre ce chèque"), kind: text, required: false}
+      - {key: beneficiaire, label_fr: Bénéficiaire (à l'ordre de), kind: text, required: false}
+      - {key: lieu_emission, label_fr: Lieu d'émission (Émis à), kind: text, required: false}
+      - {key: date_emission, label_fr: Date d'émission (Le), kind: date, required: false}
+      - {key: banque, label_fr: Banque (nom imprimé), kind: text, required: false}
+      - {key: agence, label_fr: Agence (Payable à), kind: text, required: false}
+      - {key: numero_compte, label_fr: Numéro de compte, kind: text, required: false}
+      - {key: serie_numero, label_fr: Série et numéro du chèque, kind: text, required: false}
+      - {key: non_endossable, label_fr: Mention "non endossable" telle qu'imprimée (vide si absente), kind: text, required: false}
+    checks:
+      - id: cheque_chiffres_lettres
+        label_fr: Le montant en chiffres dit la même somme que le montant en lettres
+        expr: montant_chiffres == montant_lettres
+    examples: []
 
 rules:
   # --- Règles de lecture (choix de Mosaid, pas des valeurs légales) ---
@@ -166,7 +203,24 @@ rules:
     source: règle de lecture Mosaid
     reads: []
 
+  - id: cheque_ligne_code_ignoree
+    text_fr: La ligne de chiffres codés en bas du chèque et le texte imprimé de la banque ne sont pas des montants. Le montant est celui de la case "DH" et de la ligne "Payez contre ce chèque". La souche (talon) peut avoir un autre montant écrit à la main ; si les deux sont lus, signaler un écart.
+    source: règle de lecture Mosaid
+    reads: []
   # --- Valeurs légales pas encore confirmées dans le texte officiel ---
+  - id: cheque_lettres_priment
+    text_fr: "Si le montant en lettres et le montant en chiffres sont différents, la somme en lettres fait foi (loi 15-95, Code de commerce, partie chèque). L'IA lit les deux et signale l'écart ; elle ne choisit pas."
+    source: à vérifier
+    reads: []
+  - id: cheque_payable_a_vue
+    text_fr: Le chèque est payable à vue. Un chèque a un délai de présentation à la banque après sa date d'émission ; la durée exacte est à confirmer.
+    source: à vérifier
+    reads: []
+  - id: cheque_barre_non_endossable
+    text_fr: Un chèque barré (deux traits) ou marqué non endossable ne peut être encaissé que par une banque. Articles exacts à confirmer (loi 15-95).
+    source: à vérifier
+    reads: []
+
   - id: tva_taux
     text_fr: "Taux normal de TVA : 20 %. Taux réduits existants : 7 %, 10 %, 14 %, en cours de changement depuis la loi de finances 2024. Liste à confirmer avec le comptable."
     source: à vérifier
