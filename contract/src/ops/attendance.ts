@@ -447,6 +447,13 @@ export const WorkerRow = z.strictObject({
   /** wages.view only, else null. */
   payBasis: PayBasis.nullable(),
   dayRateCentimes: z.number().int().nullable(),
+  /**
+   * 0106: the chantier of the worker's latest roll-call row (present or half day, not reversed), null
+   * when none or when the caller may not see that site. Optional: servers before 0106 do not send it.
+   */
+  siteId: Id.nullable().optional(),
+  siteName: z.string().nullable().optional(),
+  siteLastDay: IsoDate.nullable().optional(),
 });
 
 /** employees.view. Every employee with the "Chantier" group (E-10). */

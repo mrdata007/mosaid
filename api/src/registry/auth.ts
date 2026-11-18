@@ -1,7 +1,8 @@
 // Phones: list, revoke (public ops), and the enrolment code (internal: the API makes the code and
 // passes only its hash; POST /v1/auth/enrolments). Owner, or users.manage within its limits (0039).
-import { defineOp, devicesList, devicesRevoke, z } from '@erp/contract';
+import { defineOp, devicesList, devicesRevoke, enrolmentsCancel, enrolmentsList, z } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
+import { bool, str, strOrNull } from '../rows.js';
 
 const iso = (v: unknown): string | null => (v === null || v === undefined ? null : new Date(v as string).toISOString());
 
@@ -26,6 +27,33 @@ export const AUTH_ENTRIES = [
   registerOp(devicesRevoke, {
     sql: `SELECT app.revoke_device($1::uuid)`,
     params: (i) => [i.deviceId],
+    guard: 'users_admin',
+    map: () => ({ ok: true as const }),
+  }),
+  // 0106: open phone codes (never the code or its hash) and withdrawing one.
+  registerOp(enrolmentsList, {
+    sql: `SELECT id::text AS id, for_user_id::text AS for_user_id, for_name, is_shop, label, created_by::text AS created_by,
+                 created_by_name, created_at, expires_at, manageable
+            FROM app.list_enrolments()`,
+    params: () => [],
+    guard: 'users_admin',
+    map: (rows) =>
+      rows.map((r) => ({
+        id: str(r.id),
+        forUserId: str(r.for_user_id),
+        forName: str(r.for_name),
+        isShop: bool(r.is_shop),
+        label: str(r.label),
+        createdBy: str(r.created_by),
+        createdByName: strOrNull(r.created_by_name),
+        createdAt: iso(r.created_at)!,
+        expiresAt: iso(r.expires_at)!,
+        manageable: bool(r.manageable),
+      })),
+  }),
+  registerOp(enrolmentsCancel, {
+    sql: `SELECT app.cancel_enrolment($1::uuid)`,
+    params: (i) => [i.enrolmentId],
     guard: 'users_admin',
     map: () => ({ ok: true as const }),
   }),

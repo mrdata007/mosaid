@@ -63,4 +63,120 @@ export const companySetInvoiceNumberFormat = defineOp({
   stepUp: true,
 });
 
-export const CORE_OPS = [mePermissions, meCompany, companySetLockConfirmedOrders, companySetInvoicingLive, companySetInvoiceNumberFormat] as const;
+// ---- company legal details (P-21, 0106) ----------------------------------------------------
+
+/** The legal forms offered on the form (the printed text; same list as app._legal_forms, 0106). */
+export const LEGAL_FORMS = [
+  'SARL',
+  'SARL AU',
+  'SA',
+  'SAS',
+  'SNC',
+  'SCS',
+  'SCA',
+  'GIE',
+  'Entreprise individuelle',
+  'Auto-entrepreneur',
+  'Coopérative',
+  'Association',
+] as const;
+export const LegalForm = z.enum(LEGAL_FORMS);
+
+/** Digits only once the spaces are removed (the server removes them too and checks again). */
+const digits = (min: number, max: number) =>
+  z
+    .string()
+    .max(40)
+    .refine((v) => new RegExp(`^[0-9]{${min},${max}}$`).test(v.replace(/\s/g, '')), { message: `${min}-${max} chiffres` });
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    // eslint-disable-next-line no-control-regex
+    .regex(/^[^\u0000-\u001f]*$/);
+
+/** ICE: 15 digits. IF 6-10, RC 1-10 (with its city), CNSS 7-10, patente / TP 5-12, RIB 24 digits. [Verify with the accountant.] */
+export const CompanyLegalInput = z.strictObject({
+  legalName: text(200).nullable().optional(),
+  legalForm: LegalForm.nullable().optional(),
+  /** The share capital in centimes; printed by the server as "100 000 DH". */
+  capitalCentimes: z.number().int().min(0).max(1_000_000_000_000_000).nullable().optional(),
+  ice: digits(15, 15).nullable().optional(),
+  taxId: digits(6, 10).nullable().optional(),
+  tradeRegister: digits(1, 10).nullable().optional(),
+  /** The court city of the RC (required by the server when an RC is set). */
+  tradeRegisterCity: text(60).nullable().optional(),
+  professionalTax: digits(5, 12).nullable().optional(),
+  cnssNumber: digits(7, 10).nullable().optional(),
+  address: text(300).nullable().optional(),
+  city: text(80).nullable().optional(),
+  phone: z
+    .string()
+    .max(30)
+    .refine((v) => /^\+?[0-9]{9,15}$/.test(v.replace(/[\s.-]/g, '')), { message: 'téléphone' })
+    .nullable()
+    .optional(),
+  email: z
+    .string()
+    .trim()
+    .max(120)
+    .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)
+    .nullable()
+    .optional(),
+  bankName: text(100).nullable().optional(),
+  bankAccount: digits(24, 24).nullable().optional(),
+});
+
+export const CompanyLegal = z.strictObject({
+  legalName: z.string().nullable(),
+  legalForm: z.string().nullable(),
+  capitalText: z.string().nullable(),
+  /** null when the stored text is not in the server's own format (typed before 0106). */
+  capitalCentimes: z.number().int().nullable(),
+  ice: z.string().nullable(),
+  taxId: z.string().nullable(),
+  tradeRegister: z.string().nullable(),
+  tradeRegisterCity: z.string().nullable(),
+  professionalTax: z.string().nullable(),
+  cnssNumber: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  bankName: z.string().nullable(),
+  bankAccount: z.string().nullable(),
+  /** 0 = never saved. */
+  legalRev: z.number().int(),
+  /** The Checker's state of this revision ('company_legal' check; invoicing live needs it approved). */
+  checkStatus: z.enum(['none', 'waiting', 'approved', 'rejected', 'superseded']),
+  updatedAt: z.string().nullable(),
+});
+
+/** company.edit (owner / admin template). The company's legal details as stored, with the Checker state. */
+export const companyLegalGet = defineOp({
+  name: 'company.legal_get',
+  input: z.strictObject({}),
+  output: CompanyLegal,
+});
+
+/**
+ * company.edit. Keys absent keep their value, null clears. A real change bumps the revision and opens
+ * the Checker's 'company_legal' check; the same values again change nothing (replay-safe). Wrong shape
+ * -> invalid_ice (ICE) / invalid_amount (capital) / invalid_event (the rest; also an RC without its city).
+ */
+export const companySetLegalDetails = defineOp({
+  name: 'company.set_legal_details',
+  input: CompanyLegalInput,
+  output: z.strictObject({ legalRev: z.number().int() }),
+});
+
+export const CORE_OPS = [
+  mePermissions,
+  meCompany,
+  companySetLockConfirmedOrders,
+  companySetInvoicingLive,
+  companySetInvoiceNumberFormat,
+  companyLegalGet,
+  companySetLegalDetails,
+] as const;
