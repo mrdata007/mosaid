@@ -181,6 +181,15 @@ describe('app.document_open: receivables', () => {
     expect(await docOpen(c.as('ventes'), 'in', '2025-06-15', [INV1, randomUUID()])).toHaveLength(1);
   });
 
+  it('ids given = the same figures as the whole-company call; an empty array -> no row', async () => {
+    for (const d of ['2025-04-16', '2025-06-15']) {
+      const all = await docOpen(c.as('ventes'), 'in', d);
+      for (const r of all) expect(await docOpen(c.as('ventes'), 'in', d, [r.id])).toEqual([r]);
+      expect(await docOpen(c.as('ventes'), 'in', d, all.map((r) => r.id))).toEqual(all);
+    }
+    expect(await docOpen(c.as('ventes'), 'in', '2025-06-15', [])).toEqual([]);
+  });
+
   it('per customer, the sums equal receivables_aging (total, credit, pending) at five dates', async () => {
     for (const d of ['2025-01-15', '2025-03-04', '2025-04-16', '2025-04-20', '2025-06-15']) await sameAsAging(c.as('finance'), 'in', d);
   });

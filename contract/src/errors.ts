@@ -49,6 +49,8 @@ export const DB_CODES = [
   'duplicate_partner',
   'empty_document',
   'expired_only',
+  // 0075: the file is already the file of another document
+  'file_in_use',
   'forbidden_role',
   'format_locked',
   'immutable_row',

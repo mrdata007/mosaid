@@ -213,7 +213,7 @@ describe('open amounts, allocate, release, status', () => {
     const overdue = (await t.asUser(L.as('ventes'), (q) =>
       q<{ v: string }>(`SELECT app.set_customer_opening_balance($1, 120000, '2026-01-10', '2026-01-31')::text AS v`, [L.p.customer]),
     ))[0]!.v;
-    type Page = { rows: { id: string; openCentimes: number | null; paymentState: string | null; overdueDays: number | null }[]; total: number };
+    type Page = { rows: { id: string; ttcCentimes: number; openCentimes: number | null; paymentState: string | null; overdueDays: number | null }[]; total: number };
     const list = (filters: string[], role: Role = 'finance') => data<Page>('invoices.list', tok(L, role), { filters });
     const all = await list([]);
     const row = all.rows.find((r) => r.id === overdue)!;
@@ -225,6 +225,23 @@ describe('open amounts, allocate, release, status', () => {
     expect((await list(['unpaid'])).rows.every((r) => (r.openCentimes ?? 0) > 0)).toBe(true);
     if (days > 0) expect((await list(['overdue'])).rows.map((r) => r.id)).toContain(overdue);
     expect((await list(['overdue'])).rows.every((r) => (r.overdueDays ?? 0) > 0)).toBe(true);
+    // Totals: the whole filtered set (not the page), equal to the database's own sums.
+    type Tot = Page & { totals: { count: number; htCentimes: number; ttcCentimes: number } };
+    const t0 = await data<Tot>('invoices.list', tok(L, 'finance'), {});
+    const sums = (await t.asAdmin((q) => q<{ n: number; ht: string; ttc: string }>(
+      'SELECT count(*)::int AS n, sum(ht_centimes)::text AS ht, sum(ttc_centimes)::text AS ttc FROM invoices WHERE company_id = $1', [L.co.companyId])))[0]!;
+    expect(t0.totals).toEqual({ count: sums.n, htCentimes: Number(sums.ht), ttcCentimes: Number(sums.ttc) });
+    const full = await data<Tot>('invoices.list', tok(L, 'finance'), { filters: ['unpaid'] });
+    let seen = 0;
+    let ttc = 0;
+    for (let off = 0; off < full.total; off += 2) {
+      const pg = await data<Tot & { rows: { ttcCentimes: number; openCentimes: number | null }[] }>('invoices.list', tok(L, 'finance'), { filters: ['unpaid'], offset: off, limit: 2 });
+      expect(pg.totals).toEqual(full.totals);
+      expect(pg.rows.every((r) => (r.openCentimes ?? 0) > 0)).toBe(true);
+      seen += pg.rows.length;
+      ttc += pg.rows.reduce((s, r) => s + r.ttcCentimes, 0);
+    }
+    expect([seen, ttc]).toEqual([full.total, full.totals.ttcCentimes]);
     expect((await list(['unpaid'], 'checker')).total).toBe(0);
     expect((await list([], 'checker')).rows.every((r) => r.openCentimes === null && r.paymentState === null)).toBe(true);
   });
@@ -252,8 +269,29 @@ describe('vendor bills without a file (sans pièce)', () => {
     expect(await op('bills.request_check', tok(L, 'magasin'), { billId: id })).toMatchObject({ status: 403 });
     const { checkId } = await data<{ checkId: string }>('bills.request_check', tok(L, 'achats'), { billId: id });
     const waiting = await data<{ id: string; subjectType: string; subjectId: string }[]>('checks.waiting', tok(L, 'checker'));
-    expect(waiting).toContainEqual(expect.objectContaining({ id: checkId, subjectType: 'supplier_invoice', subjectId: id }));
+    expect(waiting).toContainEqual(
+      expect.objectContaining({
+        id: checkId,
+        subjectType: 'supplier_invoice',
+        subjectId: id,
+        requestedBy: L.co.userIds.achats,
+        bill: {
+          supplierName: 'Fournisseur 1',
+          supplierRef: 'SP-1',
+          invoiceDate: today,
+          totalCentimes: 12000,
+          vatCentimes: 2000,
+          fileAttached: false,
+          lines: [{ description: 'Transport', qty: null, unitPriceCentimes: null, vatCentimes: 2000, vatRateBp: 2000, lineTotalCentimes: 12000 }],
+        },
+      }),
+    );
+    expect(waiting.filter((w) => w.subjectType !== 'supplier_invoice').every((w) => (w as unknown as { bill: unknown }).bill === null)).toBe(true);
     await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    expect((await data<{ fileCheck: unknown; madeWithoutFile: boolean }>('bills.get', tok(L, 'achats'), { billId: id }))).toMatchObject({
+      madeWithoutFile: true,
+      fileCheck: { checkId, status: 'approved', requestedBy: L.co.userIds.achats, decidedBy: L.co.userIds.checker, selfApproved: false, matchesCurrent: true },
+    });
     await data('bills.confirm', tok(L, 'achats'), { clientEventId: randomUUID(), billId: id });
     g = await data<Bill>('bills.get', tok(L, 'achats'), { billId: id });
     expect(g).toMatchObject({ status: 'confirmed', withoutFile: true, openCentimes: 12000, paymentState: 'not_paid' });
@@ -266,6 +304,13 @@ describe('vendor bills without a file (sans pièce)', () => {
     expect((await data<{ id: string }>('bills.attach_file', tok(L, 'achats'), { billId: id, fileId: f })).id).toBe(id);
     expect(await op('bills.attach_file', tok(L, 'achats'), { billId: id, fileId: await registerFile(L) })).toMatchObject({ status: 409, body: { code: 'already_decided' } });
     expect(await data<Bill>('bills.get', tok(L, 'achats'), { billId: id })).toMatchObject({ withoutFile: false, photoPath: `file:${f}` });
+    // The same file on another bill -> 409 file_in_use.
+    const other = (await data<{ id: string }>('bills.propose', tok(L, 'achats'), { clientEventId: randomUUID(), header: header('SP-9'), lines })).id;
+    expect(await op('bills.attach_file', tok(L, 'achats'), { billId: other, fileId: f })).toMatchObject({ status: 409, body: { code: 'file_in_use' } });
+    expect(await op('bills.propose', tok(L, 'achats'), { clientEventId: randomUUID(), fileId: f, header: header('SP-10'), lines })).toMatchObject({
+      status: 409,
+      body: { code: 'file_in_use' },
+    });
   });
 
   it('bills.update after the approval needs a new check; supplier payment allocate / release to the centime', async () => {

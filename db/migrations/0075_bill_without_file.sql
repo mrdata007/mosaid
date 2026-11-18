@@ -10,23 +10,33 @@
 --    (purchases.manage). Once set, photo_path never changes again (trigger, every role; the same
 --    file again is a no-op, another file -> already_decided). The posted-row guard of 0026 is
 --    restated with photo_path as its one more allowed column (confirmed bills stay immutable
---    otherwise). The file must be a 'document' file of the company (not_found otherwise).
--- 3. The Checker must confirm a bill without a file before it can be confirmed:
+--    otherwise). The file must be a 'document' file of the company (not_found otherwise) and not
+--    already the file of another document (supplier bill, receipt, payment, expense: file_in_use;
+--    same rule for bills.propose with a file). [Sonnet review]
+--    supplier_invoices.made_without_file (set at proposal, never changed): attaching a file to a
+--    bill made without one does NOT lift the Checker gate below; the file id is part of the
+--    approved content, so a file attached after the approval needs a new approval.
+-- 3. The Checker must confirm a bill made without a file (made_without_file) before it can be
+--    confirmed, whether a file was attached since or not:
 --    text_checks gains the subject 'supplier_invoice'. app.request_supplier_invoice_check
 --    (purchases.manage) opens a check whose snapshot holds the hash of the bill's content
---    (app._supplier_invoice_content_hash: kind, supplier, reference, dates, totals, corrected bill;
---    each line's item, description, unit, quantities, amounts, rate, in position order). The
+--    (app._supplier_invoice_content_hash: kind, supplier, reference, dates, totals, corrected bill,
+--    file; each line's item, description, unit, quantities, amounts, rate, in position order) and
+--    what the Checker reads (supplier, reference, date, totals, file attached, and per line:
+--    description, qty, unit price = round(line total / qty), VAT, rate, line total). The
 --    Checker decides with checks.decide (text.check). A trigger on supplier_invoices refuses the
 --    move to 'confirmed' of a bill without a file (check_required) unless an APPROVED check holds
 --    the hash of the content at that moment: an edit after the approval needs a new check.
 --    Not hashed: receipt_line_id (confirmation may match lines to the receipt it makes), project_id
---    (assignable after confirmation), photo_path. Self-approval is not blocked (0024 [Call]).
+--    (assignable after confirmation). Self-approval is not blocked (0024 [Call], waits for Ali):
+--    app.supplier_invoice_check_state (purchases.view) answers the latest check with who asked,
+--    who decided and self_approved, for bills.get.
 -- 4. app.propose_supplier_bill_once (purchases.draft): the op path of bills.propose. Permission,
 --    then app._event_begin (kind 'bill_propose', 0074), then the file check, then
 --    app.propose_supplier_invoice (restated: the only change is (1)). Same event + same content ->
 --    the same bill; other content -> invalid_event.
 --
--- Error codes: existing ones only (invalid_event, not_found, already_decided, check_required).
+-- Error codes: invalid_event, not_found, already_decided, check_required, and the new file_in_use.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. The CHECK of 0026, restated with photo_path optional on hand-made bills
@@ -60,6 +70,9 @@ ALTER TABLE public.supplier_invoices ADD CONSTRAINT supplier_invoices_kind_shape
             AND (status = 'confirmed' OR number IS NULL)
   END);
 
+ALTER TABLE public.supplier_invoices ADD COLUMN made_without_file boolean NOT NULL DEFAULT false;
+ALTER TABLE public.supplier_invoices ADD CONSTRAINT supplier_invoices_made_without_file_kind CHECK (NOT made_without_file OR kind <> 'opening');
+
 -- ---------------------------------------------------------------------------------------------
 -- 2. The file, set once
 -- ---------------------------------------------------------------------------------------------
@@ -81,6 +94,18 @@ CREATE TRIGGER supplier_invoices_photo_once BEFORE UPDATE OF photo_path ON publi
 DROP TRIGGER supplier_invoices_immutable ON public.supplier_invoices;
 CREATE TRIGGER supplier_invoices_immutable BEFORE UPDATE OR DELETE ON public.supplier_invoices
   FOR EACH ROW EXECUTE FUNCTION app.tg_posted_immutable('header', 'proposed,needs_check', 'photo_path');
+
+-- Internal: is this file already the file of a document of the company (other than bill p_except)?
+CREATE FUNCTION app._file_in_use(p_company uuid, p_path text, p_except uuid) RETURNS boolean
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT EXISTS (SELECT 1 FROM public.supplier_invoices x WHERE x.company_id = p_company AND x.photo_path = p_path
+                      AND x.id IS DISTINCT FROM p_except)
+        OR EXISTS (SELECT 1 FROM public.receipts x WHERE x.company_id = p_company AND x.photo_path = p_path)
+        OR EXISTS (SELECT 1 FROM public.payments x WHERE x.company_id = p_company AND x.photo_path = p_path)
+        OR EXISTS (SELECT 1 FROM public.expenses x WHERE x.company_id = p_company AND x.photo_path = p_path)
+  $$;
 
 -- purchases.manage. See the header (2). Returns the bill id.
 CREATE FUNCTION app.attach_supplier_invoice_file(p_id uuid, p_file_id uuid) RETURNS uuid
@@ -111,6 +136,9 @@ CREATE FUNCTION app.attach_supplier_invoice_file(p_id uuid, p_file_id uuid) RETU
     END IF;
     IF s.photo_path IS NOT NULL OR s.status = 'rejected' THEN
       RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF app._file_in_use(v_company, v_path, s.id) THEN
+      RAISE EXCEPTION 'file_in_use';
     END IF;
     UPDATE public.supplier_invoices SET photo_path = v_path WHERE id = s.id;
     RETURN s.id;
@@ -147,6 +175,7 @@ CREATE FUNCTION app._supplier_invoice_content_hash(p_id uuid) RETURNS text
   AS $$
     SELECT md5(jsonb_build_array(
              s.kind, s.supplier_id, s.supplier_ref, s.invoice_date, s.due_date, s.total_centimes, s.vat_centimes, s.corrects_id,
+             s.photo_path,
              coalesce((SELECT jsonb_agg(jsonb_build_array(l.position, l.item_id, l.description, l.unit_id, l.qty, l.return_qty,
                                                           l.line_total_centimes, l.vat_centimes, l.vat_rate_bp) ORDER BY l.position)
                          FROM public.supplier_invoice_lines l
@@ -190,7 +219,7 @@ CREATE FUNCTION app.request_supplier_invoice_check(p_id uuid) RETURNS uuid
     IF s.status NOT IN ('proposed', 'needs_check') THEN
       RAISE EXCEPTION 'already_decided';
     END IF;
-    IF s.kind = 'opening' OR s.photo_path IS NOT NULL THEN
+    IF s.kind = 'opening' OR (s.photo_path IS NOT NULL AND NOT s.made_without_file) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     v_hash := app._supplier_invoice_content_hash(s.id);
@@ -209,8 +238,21 @@ CREATE FUNCTION app.request_supplier_invoice_check(p_id uuid) RETURNS uuid
     SELECT coalesce(max(c.subject_rev), 0) + 1 INTO v_rev FROM public.text_checks c
      WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = s.id;
     RETURN app._open_text_check('supplier_invoice', s.id, v_rev,
-      jsonb_build_object('hash', v_hash, 'supplier_id', s.supplier_id, 'supplier_ref', s.supplier_ref,
-                         'invoice_date', s.invoice_date, 'total_centimes', s.total_centimes, 'vat_centimes', s.vat_centimes));
+      jsonb_build_object(
+        'hash', v_hash, 'kind', s.kind, 'supplier_id', s.supplier_id,
+        'supplier_name', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
+        'supplier_ref', s.supplier_ref, 'invoice_date', s.invoice_date, 'due_date', s.due_date,
+        'total_centimes', s.total_centimes, 'vat_centimes', s.vat_centimes, 'file_attached', s.photo_path IS NOT NULL,
+        'lines', coalesce((
+          SELECT jsonb_agg(jsonb_build_object(
+                   'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                   'unit_price_centimes', CASE WHEN l.qty > 0 AND l.line_total_centimes IS NOT NULL
+                                               THEN round(l.line_total_centimes / l.qty)::bigint END,
+                   'vat_centimes', l.vat_centimes, 'vat_rate_bp', l.vat_rate_bp, 'line_total_centimes', l.line_total_centimes)
+                 ORDER BY l.position)
+            FROM public.supplier_invoice_lines l
+            LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+           WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id), '[]'::jsonb)));
   END
   $$;
 
@@ -221,7 +263,8 @@ CREATE FUNCTION app.tg_supplier_invoice_file_check() RETURNS trigger
   SET search_path = app, public, pg_temp
   AS $$
   BEGIN
-    IF NEW.status = 'confirmed' AND OLD.status IS DISTINCT FROM 'confirmed' AND NEW.kind <> 'opening' AND NEW.photo_path IS NULL
+    IF NEW.status = 'confirmed' AND OLD.status IS DISTINCT FROM 'confirmed' AND NEW.kind <> 'opening'
+       AND (NEW.photo_path IS NULL OR NEW.made_without_file)
        AND NOT app._supplier_invoice_approved(NEW.company_id, NEW.id, app._supplier_invoice_content_hash(NEW.id)) THEN
       RAISE EXCEPTION 'check_required';
     END IF;
@@ -230,6 +273,34 @@ CREATE FUNCTION app.tg_supplier_invoice_file_check() RETURNS trigger
   $$;
 CREATE TRIGGER supplier_invoices_file_check BEFORE UPDATE OF status ON public.supplier_invoices
   FOR EACH ROW EXECUTE FUNCTION app.tg_supplier_invoice_file_check();
+
+-- purchases.view. The latest Checker check of a bill (no row when none): who asked, who decided,
+-- self_approved (the same person), and whether it covers the bill's content now.
+CREATE FUNCTION app.supplier_invoice_check_state(p_id uuid)
+  RETURNS TABLE (check_id uuid, status text, requested_by uuid, requested_by_name text, requested_at timestamptz,
+                 decided_by uuid, decided_by_name text, decided_at timestamptz, self_approved boolean, matches_current boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid := app.current_company_id();
+  BEGIN
+    IF NOT app.has_permission('purchases.view') THEN
+      RETURN;
+    END IF;
+    RETURN QUERY
+      SELECT c.id, c.status::text, c.requested_by, ru.display_name, c.requested_at, c.decided_by, du.display_name, c.decided_at,
+             (c.decided_by IS NOT NULL AND c.decided_by = c.requested_by),
+             (c.snapshot ->> 'hash') = app._supplier_invoice_content_hash(p_id)
+        FROM public.text_checks c
+        JOIN public.supplier_invoices s ON s.company_id = c.company_id AND s.id = c.subject_id
+        LEFT JOIN public.users ru ON ru.id = c.requested_by
+        LEFT JOIN public.users du ON du.id = c.decided_by
+       WHERE c.company_id = v_company AND c.subject_type = 'supplier_invoice' AND c.subject_id = p_id
+       ORDER BY c.subject_rev DESC
+       LIMIT 1;
+  END
+  $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. Proposal: 0030's propose_supplier_invoice, the one change being "a hand-made bill may have no
@@ -305,10 +376,11 @@ CREATE OR REPLACE FUNCTION app.propose_supplier_invoice(
     END IF;
 
     INSERT INTO public.supplier_invoices (company_id, kind, supplier_id, supplier_ref, invoice_date, due_date, total_centimes,
-                                          vat_centimes, photo_path, ai_proposal_id, client_event_id, corrects_id, proposed_by)
+                                          vat_centimes, photo_path, ai_proposal_id, client_event_id, corrects_id, proposed_by,
+                                          made_without_file)
     VALUES (v_company, p_kind, v_supplier, app._j_text(p_header, 'supplier_ref'), app._j_date(p_header, 'invoice_date'),
             app._j_date(p_header, 'due_date'), v_total, v_vat, btrim(p_photo_path), p_ai_proposal_id, p_client_event_id,
-            v_corrects, app.current_user_id())
+            v_corrects, app.current_user_id(), p_photo_path IS NULL)
     ON CONFLICT (company_id, client_event_id) DO NOTHING
     RETURNING id INTO v_id;
     IF v_id IS NULL THEN
@@ -350,6 +422,9 @@ CREATE FUNCTION app.propose_supplier_bill_once(p_event uuid, p_file_id uuid, p_k
          SELECT 1 FROM public.files f WHERE f.company_id = app.current_company_id() AND f.id = p_file_id AND f.kind = 'document') THEN
       RAISE EXCEPTION 'not_found';
     END IF;
+    IF p_file_id IS NOT NULL AND app._file_in_use(app.current_company_id(), 'file:' || p_file_id::text, NULL) THEN
+      RAISE EXCEPTION 'file_in_use';
+    END IF;
     -- The bill's own client_event_id is the op's event: a bill made another way with this id is
     -- refused rather than returned.
     IF EXISTS (SELECT 1 FROM public.supplier_invoices s WHERE s.company_id = app.current_company_id() AND s.client_event_id = p_event) THEN
@@ -369,14 +444,16 @@ BEGIN
     'app.tg_supplier_invoice_photo_once()',
     'app.tg_supplier_invoice_file_check()',
     'app._supplier_invoice_content_hash(uuid)',
-    'app._supplier_invoice_approved(uuid,uuid,text)'] LOOP
+    'app._supplier_invoice_approved(uuid,uuid,text)',
+    'app._file_in_use(uuid,text,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'app.attach_supplier_invoice_file(uuid,uuid)',
     'app.request_supplier_invoice_check(uuid)',
-    'app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb)'] LOOP
+    'app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb)',
+    'app.supplier_invoice_check_state(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);

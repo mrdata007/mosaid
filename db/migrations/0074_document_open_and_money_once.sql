@@ -15,7 +15,9 @@
 --      open      = total - credited - paid      (may be negative: a credit note on a paid document)
 --      paid      = live allocations that day (cleared AND pending instruments)
 --      pending   = the part of paid on cheques / LCN not cleared yet ('recorded', 'deposited')
---    p_ids NULL = every document of the direction.
+--    p_ids NULL = every document of the direction; an empty array = no row (the lists pass their
+--    page's ids, never NULL). With ids, only payments allocated to those documents are read (the
+--    others cannot change their figures).
 -- 2. app.document_open(direction, ids, as_of) (granted, STABLE, SECURITY DEFINER): the rows of (1)
 --    plus the derived figures the screens show:
 --      open_centimes   = greatest(open, 0)          ("Montant dû")
@@ -48,15 +50,11 @@
 --    (deposited, cleared, bounced, cancelled; a cash cancel posts the cash reversal in 0035's
 --    set_payment_status). Only the contract enum widens; nothing here.
 --
--- client_events kinds: the 0055 list + the four above (+ 'bill_propose', used by 0075).
+-- client_events kinds: no CHECK list any more (Fable fix; Drive's 0064 drops it too). The kinds
+-- each wrapper writes are documented in db/README.md, "client_events kinds". A3 adds the four
+-- above and 'bill_propose' (0075).
 
-ALTER TABLE public.client_events DROP CONSTRAINT client_events_kind_check;
-ALTER TABLE public.client_events ADD CONSTRAINT client_events_kind_check CHECK (kind IN (
-  'customer_payment', 'supplier_payment', 'credit_note', 'bill_confirm',
-  'po_create', 'po_update', 'po_send', 'po_cancel', 'receipt_update', 'receipt_post', 'receipt_cancel',
-  'stock_transfer', 'stock_scrap', 'stock_revalue', 'stock_reverse',
-  'credit_note_post', 'payment_status',
-  'invoice_create', 'invoice_from_deliveries', 'payment_allocate', 'allocation_release', 'bill_propose'));
+ALTER TABLE public.client_events DROP CONSTRAINT IF EXISTS client_events_kind_check;
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Per-document open amount (internal). CTEs docs / credits / pays / allocs copied from
@@ -104,6 +102,10 @@ CREATE FUNCTION app._document_open_rows(p_direction text, p_ids uuid[], p_as_of 
            ORDER BY x.on_day DESC, x.seq DESC LIMIT 1) h
        WHERE p.company_id = co.id AND p.direction = p_direction AND p.paid_on <= p_as_of
          AND h.status NOT IN ('bounced', 'cancelled')
+         AND (p_ids IS NULL OR EXISTS (
+               SELECT 1 FROM public.payment_allocations a
+                WHERE a.company_id = p.company_id AND a.payment_id = p.id
+                  AND coalesce(a.invoice_id, a.supplier_invoice_id) = ANY (p_ids)))
     ),
     allocs AS (
       SELECT d.id AS doc, a.payment_id, a.amount_centimes, p.status, p.partner
@@ -139,6 +141,9 @@ CREATE FUNCTION app.document_open(p_direction text, p_ids uuid[], p_as_of date)
     END IF;
     IF p_as_of IS NULL THEN
       RAISE EXCEPTION 'invalid_date';
+    END IF;
+    IF p_ids IS NOT NULL AND cardinality(p_ids) = 0 THEN
+      RETURN;
     END IF;
     IF (p_direction = 'in' AND NOT (app.has_permission('payments.view') AND app.has_permission('sales.view')))
        OR (p_direction = 'out' AND NOT (app.has_permission('supplier_payments.view') AND app.has_permission('purchases.view'))) THEN

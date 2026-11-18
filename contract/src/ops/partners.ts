@@ -109,6 +109,33 @@ export const checksWaiting = defineOp({
       subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice']),
       subjectId: Id,
       requestedAt: Timestamp,
+      /** Who asked (0075: shown so a self-approval is visible). */
+      requestedBy: Id,
+      requestedByName: z.string().nullable(),
+      /**
+       * 0075, subjectType 'supplier_invoice' only: what the Checker approves, as it was when asked
+       * (the Checker may not hold purchases.view). Null for the other subjects.
+       */
+      bill: z
+        .strictObject({
+          supplierName: z.string().nullable(),
+          supplierRef: z.string().nullable(),
+          invoiceDate: z.string().nullable(),
+          totalCentimes: z.number().int().nullable(),
+          vatCentimes: z.number().int().nullable(),
+          fileAttached: z.boolean(),
+          lines: z.array(
+            z.strictObject({
+              description: z.string().nullable(),
+              qty: z.string().nullable(),
+              unitPriceCentimes: z.number().int().nullable(),
+              vatCentimes: z.number().int().nullable(),
+              vatRateBp: z.number().int().nullable(),
+              lineTotalCentimes: z.number().int().nullable(),
+            }),
+          ),
+        })
+        .nullable(),
     }),
   ),
 });

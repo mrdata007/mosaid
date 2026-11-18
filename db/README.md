@@ -240,6 +240,23 @@ Before creating a file, check the last number in `migrations/` and take the next
 - **Opening open items.** New nullable column `opening_ref` on `invoices` and `supplier_invoices` (only on `kind = 'opening'`). NULL = the old lump opening balance; set = one unpaid document from before the system, referenced by its Odoo number. The "one opening per partner" indexes now mean "one **lump** opening per partner"; `opening_ref` is unique per company and table. `app.add_customer_open_item(customer, reference, amount, date, due)` (`sales.post`, dates like the customer opening: `invalid_date`) and `app.add_supplier_open_item(supplier, reference, supplier_ref, amount, date, due)` (`purchases.post`, due before date -> `invalid_event` like the supplier opening). A lump opening and open items never mix for one partner (`already_decided` both ways; the old functions already refuse when any opening exists). Same reference twice -> `duplicate_document`. Openings stay posted / confirmed at once, unnumbered, outside mentions and TVA summaries; they count in the agings by their own date and due date.
 - Tests: `test/odoo-import-support.test.ts`.
 
+## client_events kinds
+
+`public.client_events.kind` has no CHECK list since 0074 (dropped; Drive's 0064 does the same): each
+`*_once` wrapper passes its own constant kind to `app._event_begin` / `app._event_end`, and an event id
+reused for another kind is `invalid_event`. Kinds in use:
+
+| Migration | Kinds |
+|---|---|
+| 0047 | `customer_payment`, `supplier_payment`, `credit_note`, `bill_confirm` |
+| 0052 | `po_create`, `po_update`, `po_send`, `po_cancel`, `receipt_update`, `receipt_post`, `receipt_cancel` |
+| 0054 | `stock_transfer`, `stock_scrap`, `stock_revalue`, `stock_reverse` |
+| 0055 | `credit_note_post`, `payment_status` |
+| 0074 (A3) | `invoice_create`, `invoice_from_deliveries`, `payment_allocate`, `allocation_release` |
+| 0075 (A3) | `bill_propose` |
+
+A new wrapper must use a kind not in this table and add it here.
+
 ## Access: roles and permissions (0012–0014, 0017)
 
 Access is **by permission**, not by fixed role [Ali 2026-11-17]. Each company has its own roles; each role holds a set of permission codes. The CEO (owner) creates, copies, renames and ticks roles and assigns people.

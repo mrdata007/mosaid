@@ -174,11 +174,61 @@ describe('the Checker gate', () => {
     await expect(requestCheck(id)).rejects.toThrow('already_decided');
   });
 
-  it('attaching the file before confirmation removes the need for the check', async () => {
+  it('a file attached before confirmation does NOT lift the gate (made without a file); the file is part of the approved content', async () => {
     const id = await propose(c.as('achats'), randomUUID(), null, header('G-7'), lines());
+    const chk1 = await requestCheck(id);
+    await decide(chk1, true);
     await attach(id, await file(c));
+    expect((await bill(id)).photo).not.toBeNull();
+    // Approved without the file -> the content changed -> a new approval is needed.
+    await expect(confirm(id)).rejects.toThrow('check_required');
+    const chk2 = await requestCheck(id);
+    expect(chk2).not.toBe(chk1);
+    await decide(chk2, true);
     await confirm(id);
     expect((await bill(id)).status).toBe('confirmed');
+  });
+
+  it('the snapshot carries what the Checker approves: supplier, totals, and per line description / qty / unit price / VAT / total', async () => {
+    const id = await propose(c.as('achats'), randomUUID(), null, header('G-8'), [
+      { description: 'Tôle', qty: 3, line_total_centimes: 100000, vat_centimes: 16667, vat_rate_bp: 2000 },
+      { description: 'Transport', line_total_centimes: 20000, vat_centimes: 3333, vat_rate_bp: 2000 },
+    ]);
+    const chk = await requestCheck(id);
+    const snap = (await t.asAdmin((q) => q<{ s: Record<string, unknown> }>('SELECT snapshot AS s FROM text_checks WHERE id = $1', [chk])))[0]!.s;
+    expect(snap).toMatchObject({
+      supplier_name: 'Fournisseur 1',
+      supplier_ref: 'G-8',
+      total_centimes: 120000,
+      vat_centimes: 20000,
+      file_attached: false,
+      lines: [
+        { description: 'Tôle', qty: '3.000', unit_price_centimes: 33333, vat_centimes: 16667, vat_rate_bp: 2000, line_total_centimes: 100000 },
+        { description: 'Transport', qty: null, unit_price_centimes: null, vat_centimes: 3333, vat_rate_bp: 2000, line_total_centimes: 20000 },
+      ],
+    });
+    expect(typeof snap.hash).toBe('string');
+  });
+
+  it('check state: who asked, who decided, self_approved; nothing without purchases.view', async () => {
+    const state = (who: UserCtx, id: string) =>
+      t.asUser(who, (q) =>
+        q<{ status: string; requested_by: string; decided_by: string | null; self_approved: boolean; matches_current: boolean }>(
+          'SELECT status, requested_by::text, decided_by::text, self_approved, matches_current FROM app.supplier_invoice_check_state($1)',
+          [id],
+        ),
+      );
+    const a = await propose(c.as('achats'), randomUUID(), null, header('G-9'), lines());
+    expect(await state(c.as('achats'), a)).toEqual([]);
+    await decide(await requestCheck(a), true);
+    expect(await state(c.as('achats'), a)).toEqual([
+      { status: 'approved', requested_by: c.co.userIds.achats, decided_by: c.co.userIds.checker, self_approved: false, matches_current: true },
+    ]);
+    const b = await propose(c.as('owner'), randomUUID(), null, header('G-10'), lines());
+    const chk = await requestCheck(b, c.as('owner'));
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.decide_text_check($1, true)', [chk]));
+    expect((await state(c.as('achats'), b))[0]).toMatchObject({ requested_by: c.co.userIds.owner, decided_by: c.co.userIds.owner, self_approved: true });
+    expect(await state(c.as('checker'), b)).toEqual([]);
   });
 });
 
@@ -204,6 +254,23 @@ describe('attaching the file later', () => {
     await expect(t.asAdmin((q) => q(`UPDATE supplier_invoices SET photo_path = 'file:x' WHERE id = $1`, [id]))).rejects.toThrow('immutable_row');
     await expect(t.asAdmin((q) => q(`UPDATE supplier_invoices SET photo_path = NULL WHERE id = $1`, [id]))).rejects.toThrow('immutable_row');
     await expect(t.asAdmin((q) => q(`UPDATE supplier_invoices SET supplier_ref = 'X' WHERE id = $1`, [id]))).rejects.toThrow('immutable_row');
+  });
+
+  it("a file already on another document -> file_in_use (attach and propose); nothing changes", async () => {
+    const b = await propose(c.as('achats'), randomUUID(), null, header('A-3'), lines());
+    await expect(attach(b, f)).rejects.toThrow('file_in_use');
+    expect((await bill(b)).photo).toBeNull();
+    await expect(propose(c.as('achats'), randomUUID(), f, header('A-4'), lines())).rejects.toThrow('file_in_use');
+    // A file on a payment is in use too.
+    const pf = await file(c);
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO payments (company_id, direction, number, year, supplier_id, method, amount_centimes, paid_on, status, status_changed_on, photo_path, created_by)
+         VALUES ($1, 'out', 9999, 2025, $2, 'transfer', 100, '2025-01-01', 'cleared', '2025-01-01', $3, $4)`,
+        [c.co.companyId, c.p.supplier, `file:${pf}`, c.co.userIds.owner],
+      ),
+    );
+    await expect(attach(b, pf)).rejects.toThrow('file_in_use');
   });
 
   it('wrong file kind / unknown / other company -> not_found; rejected bill -> already_decided; roles and companies', async () => {

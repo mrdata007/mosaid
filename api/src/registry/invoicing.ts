@@ -134,18 +134,12 @@ export const INVOICING_ENTRIES = [
 
   registerOp(invoicesList, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          base AS (
+          cand AS (
             SELECT i.id, i.kind, i.status, i.number, i.year, i.display_number, i.invoice_date, i.due_date, i.customer_id,
-                   c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at,
-                   o.open_centimes, o.state AS payment_state, o.overdue_days
+                   c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at
               FROM public.invoices i
               JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
-              LEFT JOIN app.document_open('in', NULL, app.today()) o ON o.document_id = i.id
              WHERE i.company_id = app.current_company_id()
-               AND (NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
-                    OR ('unpaid' = ANY ($1::text[]) AND o.open_centimes > 0)
-                    OR ('paid' = ANY ($1::text[]) AND o.state IN ('paid', 'in_payment'))
-                    OR ('overdue' = ANY ($1::text[]) AND o.overdue_days > 0))
                AND (NOT ('mine' = ANY ($1::text[])) OR i.created_by = app.current_user_id())
                AND (NOT ($1::text[] && ARRAY['draft', 'posted', 'cancelled']) OR i.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
@@ -156,6 +150,22 @@ export const INVOICING_ENTRIES = [
                     OR ($3::text = 'number' AND (i.display_number = $4::text OR i.number::text = $4::text)))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN i.customer_id::text ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          -- 0074 open amounts: for the payment filters only, over the candidate ids (never the whole
+          -- company), the page's own figures come from a second call on the page's ids.
+          po AS (
+            SELECT o.* FROM app.document_open('in',
+                     CASE WHEN $1::text[] && ARRAY['unpaid', 'paid', 'overdue']
+                          THEN (SELECT coalesce(array_agg(x.id), ARRAY[]::uuid[]) FROM cand x) ELSE ARRAY[]::uuid[] END,
+                     app.today()) o
+          ),
+          base AS (
+            SELECT x.* FROM cand x
+              LEFT JOIN po o ON o.document_id = x.id
+             WHERE NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
+                OR ('unpaid' = ANY ($1::text[]) AND o.open_centimes > 0)
+                OR ('paid' = ANY ($1::text[]) AND o.state IN ('paid', 'in_payment'))
+                OR ('overdue' = ANY ($1::text[]) AND o.overdue_days > 0)
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -175,6 +185,10 @@ export const INVOICING_ENTRIES = [
                      CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
                      b.created_at DESC, b.id) AS rn
               FROM base b
+          ),
+          page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
+          op AS (
+            SELECT o.* FROM app.document_open('in', (SELECT coalesce(array_agg(p.id), ARRAY[]::uuid[]) FROM page p), app.today()) o
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
@@ -185,9 +199,9 @@ export const INVOICING_ENTRIES = [
                            'displayNumber', r.display_number, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
-                           'createdAt', r.created_at, 'openCentimes', r.open_centimes, 'paymentState', r.payment_state,
-                           'overdueDays', r.overdue_days) ORDER BY r.rn)
-                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                           'createdAt', r.created_at, 'openCentimes', o.open_centimes, 'paymentState', o.state,
+                           'overdueDays', o.overdue_days) ORDER BY r.rn)
+                    FROM page r LEFT JOIN op o ON o.document_id = r.id) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,

@@ -118,6 +118,27 @@ export const billsGet = defineOp({
     creditCentimes: z.number().int().nullable(),
     /** Allocations on this bill, released ones included (empty without supplier_payments.view). */
     payments: z.array(DocumentPayment),
+    /** 0075: the bill was entered without a file; it needs the Checker even after a file is attached. */
+    madeWithoutFile: z.boolean(),
+    /**
+     * 0075: the latest Checker check of a bill made without a file (null: none asked). matchesCurrent:
+     * it covers the bill as it is now (an edit or a file attached since needs a new check).
+     * selfApproved: the person who asked also decided (allowed today; Ali to decide on a block).
+     */
+    fileCheck: z
+      .strictObject({
+        checkId: Id,
+        status: z.enum(['waiting', 'approved', 'rejected', 'superseded']),
+        requestedBy: Id,
+        requestedByName: z.string().nullable(),
+        requestedAt: Timestamp,
+        decidedBy: Id.nullable(),
+        decidedByName: z.string().nullable(),
+        decidedAt: Timestamp.nullable(),
+        selfApproved: z.boolean(),
+        matchesCurrent: z.boolean(),
+      })
+      .nullable(),
     lines: z.array(
       z.strictObject({
         position: z.number().int(),
