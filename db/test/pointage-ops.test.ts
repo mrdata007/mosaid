@@ -197,23 +197,18 @@ describe('the CIN typed on the site', () => {
   });
 
   it('times as Casablanca text: proposedAtLocal, signedAtLocal (sheet get + list)', async () => {
-    const casa = (iso: string) => {
-      const p = Object.fromEntries(
-        new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-          .formatToParts(new Date(iso))
-          .map((x) => [x.type, x.value]),
-      );
-      return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-    };
-    const rows = await val<{ id: string; proposedAt: string; proposedAtLocal: string }[]>(as(chiefA), 'SELECT app.worker_proposals_list(NULL, NULL) AS v');
-    // PGlite carries tz data from before Morocco's 2018 change (UTC+0 in winter): there the server's
-    // own conversion is the reference; on a real PostgreSQL it must match Node's (ICU) clock.
+    // The server's tz data decides (Morocco is UTC+0 since 2026-09-20, tzdata 2026c); browsers and
+    // Node with older tz data still say UTC+1, which is why the screens print the server's text.
+    // PGlite ships pre-2018 data (UTC+0 in winter, +1 in summer): only the format and the server's own
+    // conversion are checked there; a real PostgreSQL must know the 2026 change.
     const pglite = /PGlite/.test((await admin<{ v: string }>('SELECT version() AS v'))[0]!.v);
     const casaDb = async (iso: string) => (await admin<{ v: string }>('SELECT app.casablanca_local($1::timestamptz) AS v', [iso]))[0]!.v;
+    if (!pglite) expect(await casaDb('2026-11-18T20:00:00Z')).toBe('2026-11-18T20:00');
     const expectLocal = async (local: string | null, iso: string) => {
       expect(local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-      expect(local).toBe(pglite ? await casaDb(iso) : casa(iso));
+      expect(local).toBe(await casaDb(iso));
     };
+    const rows = await val<{ id: string; proposedAt: string; proposedAtLocal: string }[]>(as(chiefA), 'SELECT app.worker_proposals_list(NULL, NULL) AS v');
     for (const r of rows) {
       await expectLocal(r.proposedAtLocal, r.proposedAt);
     }
