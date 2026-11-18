@@ -14,6 +14,7 @@ export function Many2One({
   required,
   label,
   focusOnArrival = false,
+  onEnterText,
 }: {
   id: string;
   value: Option | null;
@@ -24,6 +25,8 @@ export function Many2One({
   required?: boolean;
   label?: string;
   focusOnArrival?: boolean;
+  /** Enter on typed text that matches no choice (e.g. a scanned barcode); the text is kept until it answers. */
+  onEnterText?: (text: string) => void;
 }) {
   const { t } = useTranslation('views');
   const [text, setText] = useState<string | null>(null); // null = not typing: show the value
@@ -33,6 +36,8 @@ export function Many2One({
   const { options, loading } = source.useOptions(open ? query : '');
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
+  // a new value from outside (e.g. a scanned code filled the line): show it, not the typed text
+  useEffect(() => setText(null), [value?.value]);
   useEffect(() => {
     if (focusOnArrival) input.current?.focus();
     // once, when the field appears
@@ -53,6 +58,10 @@ export function Many2One({
     } else if (e.key === 'ArrowUp' && open) {
       e.preventDefault();
       setActive((active - 1 + options.length) % Math.max(1, options.length));
+    } else if (e.key === 'Enter' && onEnterText && query.trim() !== '' && (!open || (!loading && options.length === 0))) {
+      e.preventDefault();
+      setOpen(false);
+      onEnterText(query.trim());
     } else if (e.key === 'Enter' && open) {
       e.preventDefault();
       const o = options[active];

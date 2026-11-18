@@ -56,8 +56,19 @@ export interface LineColumn<L> {
   required?: boolean;
   useOptions?: () => Option[];
   source?: Many2OneSource;
-  /** Hook: the label of a many2one value (e.g. an item name looked up from its id). Called on every render. */
+  /** Hook: the label of a many2one value (e.g. an item name looked up from its id), or the text of a read-only cell. Called on every render. */
   useDisplay?: (line: L) => string;
+  /** Hook: this line's own choices (e.g. GW1 I-99: only the item's units marked for sale); undefined = useOptions. */
+  useLineOptions?: (line: L) => Option[] | undefined;
+  /** Absent = always shown; 'show' / 'hide' = in the lines' optional-columns menu, shown / hidden by default (V-48 / I-103). */
+  optional?: 'show' | 'hide';
+  /** Hook: a warning on this cell (orange, with this sentence as its title), e.g. a net under the proposed price; null = none. */
+  useMark?: (line: L) => string | null;
+  /**
+   * Hook (many2one): Enter on typed text that matches no choice (e.g. GW1: a scanned barcode). Resolves to
+   * the new line, or to a sentence to show under the cell (e.g. "introuvable").
+   */
+  useEnterText?: () => (line: L, text: string) => Promise<L | string>;
 }
 
 export interface LinesDef<D, L> {
@@ -72,6 +83,8 @@ export interface LinesDef<D, L> {
   addKey?: LabelKey;
   /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
   lineReadOnly?: (line: L) => boolean;
+  /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */
+  extra?: ComponentType<{ draft: D; editable: boolean; onChange: (draft: D) => void }>;
 }
 
 export interface FormAction<R> {
@@ -237,6 +250,8 @@ export interface FormDef<R, D, L = unknown> {
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
   saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;
+  /** A sentence made from the refusal itself (e.g. GW2 discount_over_limit with the person's maximum); null = saveErrorKeys / generic. */
+  saveErrorText?: (error: unknown) => string | null;
   canEdit: (rec: R | null) => boolean;
   status: (rec: R | null) => string;
   steps: Step[];
