@@ -88,6 +88,8 @@ export const AUDITED_TABLES = [
   'price_list_rules',
   'customer_item_prices',
   'discount_limits',
+  // 0110: voice consents (legal evidence: every agree / withdraw)
+  'voice_consents',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
