@@ -178,7 +178,15 @@ describe('the win path through the API', () => {
       ['prix', '12.500', 1063125, 212625, 1275750, null],
       ['prix', '3.000', 99999, 20000, 119999, null],
     ]);
-    expect(v.totals.find((x) => x.isTotal)).toMatchObject({ htCentimes: 1163124, vatCentimes: 232625, ttcCentimes: 1395749, costCentimes: null, marginBp: null });
+    // VAT on the lot's HT (F1): round(1163124 x 20 %) = 232625.
+    expect(v.totals.find((x) => x.isTotal)).toMatchObject({
+      htCentimes: 1163124,
+      vatCentimes: 232625,
+      ttcCentimes: 1395749,
+      costCentimes: null,
+      marginBp: null,
+      vatByRate: [{ rateBp: 2000, htCentimes: 1163124, vatCentimes: 232625 }],
+    });
     const o = await data<{ lines: Row[]; totals: Row[]; canSeeCosts: boolean }>('tender_lines.list', tok(A, 'owner'), { tenderId: T });
     expect(o.lines[1]!.estimatedCostCentimes).toBe(850500);
     expect(o.totals.find((x) => x.isTotal)).toMatchObject({ costCentimes: 850500, marginBp: 2000 });
@@ -232,9 +240,15 @@ describe('the win path through the API', () => {
     expect(await data<Row>('checks.get', tok(A, 'checker'), { checkId })).toMatchObject({ subjectType: 'tender_bid', status: 'waiting' });
     await data('checks.decide', tok(A, 'checker'), { checkId, approve: true, note: null });
     expect((await data<Row>('tenders.get', ventes(), { tenderId: T })).checkState).toBe('approved');
+    // F4: the caution is approved by the Checker before filing; its requester cannot tick it (F3).
+    expect(await submit()).toEqual(refused('check_required'));
+    const gc = (await data<{ checkId: string }>('guarantees.request_check', ventes(), { guaranteeId: G })).checkId;
+    expect((await data<Row[]>('checks.waiting', tok(A, 'checker'))).find((w) => w.id === gc)).toMatchObject({ subjectType: 'guarantee' });
+    await data('checks.decide', tok(A, 'checker'), { checkId: gc, approve: true, note: null });
+    expect((await data<Row>('guarantees.get', ventes(), { guaranteeId: G })).checkState).toBe('approved');
     await data('tenders.mark_submitted', admin, { tenderId: T });
     const g = await data<Row>('tenders.get', ventes(), { tenderId: T });
-    expect(g).toMatchObject({ stage: 'depose', deadlineChip: 'grey', submittedBy: A.userIds.admin });
+    expect(g).toMatchObject({ stage: 'depose', deadlineChip: 'grey', submittedBy: A.userIds.admin, submittedLateEntry: false, submittedNote: null });
     expect(g.submittedRev).toBe(g.bidRev);
     expect(await op('tender_lines.save', ventes(), { tenderId: T, fields: { designation: 'Ajout' } })).toEqual(refused('already_decided'));
   });

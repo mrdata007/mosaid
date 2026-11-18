@@ -26,3 +26,61 @@ $$;
 ALTER TABLE public.text_checks ADD CONSTRAINT text_checks_subject_type_check
   CHECK (subject_type IN ('company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice', 'worker_identity',
                           'tender_bid', 'guarantee', 'company_qualification'));
+
+-- Verdict MP1 F3: app.decide_text_check restated from the 0080 body (C2a, which restated 0076) + one
+-- branch: on a 'tender_bid' / 'guarantee' / 'company_qualification' check, the caller who asked it ->
+-- forbidden_role, except the owner under app._owner_may_self_approve() (then shown as selfApproved by
+-- checks.get, as for bills). The worker_identity test is nested (IF type THEN IF ...) so the
+-- worker_proposals query is planned only for that subject; same behaviour as 0080. The
+-- 'supplier_invoice' and 'worker_identity' branches and the other subjects unchanged.
+CREATE OR REPLACE FUNCTION app.decide_text_check(p_check_id uuid, p_approve boolean, p_note text DEFAULT NULL) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_status app.check_status;
+    v_type text;
+    v_subject uuid;
+    v_requested_by uuid;
+    v_me uuid;
+  BEGIN
+    PERFORM app.require_permission('text.check');
+    SELECT c.status, c.subject_type, c.subject_id, c.requested_by INTO v_status, v_type, v_subject, v_requested_by
+      FROM public.text_checks c
+     WHERE c.company_id = app.current_company_id() AND c.id = p_check_id
+       FOR UPDATE;
+    IF v_status IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF v_status <> 'waiting' THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF p_approve IS NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_me := app.current_user_id();
+    IF v_type = 'supplier_invoice'
+       AND (v_requested_by = v_me
+            OR EXISTS (SELECT 1 FROM public.supplier_invoices s
+                        WHERE s.company_id = app.current_company_id() AND s.id = v_subject AND s.proposed_by = v_me))
+       AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    IF v_type = 'worker_identity' THEN
+      IF (v_requested_by = v_me
+          OR EXISTS (SELECT 1 FROM public.worker_proposals w
+                      WHERE w.company_id = app.current_company_id() AND w.employee_id = v_subject AND w.proposed_by = v_me))
+         AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+        RAISE EXCEPTION 'forbidden_role';
+      END IF;
+    END IF;
+    IF v_type IN ('tender_bid', 'guarantee', 'company_qualification') AND v_requested_by = v_me
+       AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    UPDATE public.text_checks
+       SET status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END::app.check_status,
+           decided_by = v_me, decided_at = now(), note = nullif(btrim(p_note), '')
+     WHERE id = p_check_id;
+  END
+  $$;

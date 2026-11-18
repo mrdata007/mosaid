@@ -22,8 +22,8 @@
 --    refConsultation + orgAcronyme is unique per company (a company follows a notice once; MI1's
 --    tenders.notice_id plugs in beside it). bid_rev counts revisions of what the Checker approves:
 --    header (reference, object, buyer, deadline, estimate, caution), lots, the papers LIST, the
---    price lines; each change supersedes a waiting check. prices_include_vat is set once at creation
---    (default false: a bordereau des prix is priced HT).
+--    price lines; each change supersedes a waiting check. Bids are HT only (Verdict MP1 F1:
+--    prices_include_vat stays as a column, CHECK false; the acte d'engagement and the bordereau are HT).
 -- 4. tender_lots (no. per tender, estimate, caution provisoire, we bid yes / no, result).
 -- 5. tender_requirements: the papers checklist per envelope (administratif | technique | additif |
 --    offre_technique | offre_financiere), asked from tous | attributaire. State is COMPUTED on the
@@ -34,9 +34,12 @@
 --    travaux (MP0a: works first) and marked to_check ("to check against the decree"); fournitures and
 --    services ship empty. A new tender gets its nature's template at once.
 -- 6. tender_price_lines: section | prix; price no., designation, unit text, quantity, unit price,
---    VAT rate (active in the company's list, app._rate_active), HT / VAT / TTC from
---    app._line_amounts (the one place a sales amount is split, 0028) with the tender's
---    prices_include_vat; item / product NULL; estimated_cost_centimes NOT GRANTED (costs.view only:
+--    VAT rate (active in the company's list, app._rate_active), line HT from app._line_amounts (the
+--    one place a sales amount is split, 0028: HT = round(qty x unit price), half away from zero); the
+--    line's own VAT / TTC columns are stored but NEVER summed. Bid amounts (Verdict MP1 F1, ruling 1):
+--    per lot and per VAT rate, VAT = round(sum of line HT x rate / 10000); lot TTC = lot HT + lot VAT;
+--    tender = sum of the lots (lines without a lot = one group); one function app.tender_amounts used
+--    by app.tender_totals, the won amount and the Checker's snapshot; item / product NULL; estimated_cost_centimes NOT GRANTED (costs.view only:
 --    app.tender_line_costs, app.tender_totals). Writing a cost needs costs.view;
 --    app.tender_line_price_from_estimate uses app.estimate_product_cost (owner) and the margin formula
 --    of app.create_quote_from_estimate: HT = round(cost x 10000 / (10000 - margin)), unit price =
@@ -55,9 +58,14 @@
 --    itself in 0100, see section 2). "Marquer déposé" needs an APPROVED tender_bid check of the current
 --    bid_rev (check_required).
 -- 10. app.tender_mark_submitted refuses (tender_not_ready) unless: stage preparation, go decided,
---    every "tous" paper of the bid lots pret or sans_objet on the submission day, every price line of
---    the bid lots priced and at least one, every caution asked held by an ACTIVE provisoire; a deadline
---    passed -> deadline_passed.
+--    every "tous" paper of the bid lots pret or sans_objet on the submission day, the lines ready
+--    (with lots: every bid lot has a price line, all priced, no price line without a lot; without
+--    lots: at least one, all priced), every caution asked held by an ACTIVE provisoire; then the bid
+--    check of the current bid_rev (check_required), then each such provisoire approved by the Checker
+--    at its current revision (check_required; F4, Ali). After the deadline (F5) a filing may still be
+--    recorded with a stated Casablanca time <= the deadline, a note of 10 to 500 characters and the
+--    portal receipt (else deadline_passed): submitted_late_entry + submitted_note, and a chatter line
+--    "Dépôt saisi après la date limite".
 -- 11. Drive: each tender gets a folder Marchés publics / <year> / <reference> with nine fixed
 --    sub-folders. app.drive_level restated (0064 body + one rule): the marches system root without
 --    any rule is closed to whoever lacks tenders.view (as RH with employees.view, verdict D1 F2).
@@ -129,12 +137,14 @@ CREATE TABLE public.tenders (
   go_note                    text CHECK (length(go_note) <= 500),
   responsible_user_id        uuid,
   project_id                 uuid,
-  prices_include_vat         boolean NOT NULL DEFAULT false,
+  prices_include_vat         boolean NOT NULL DEFAULT false CHECK (NOT prices_include_vat),
   bid_rev                    integer NOT NULL DEFAULT 1 CHECK (bid_rev >= 1),
   submitted_at               timestamptz,
   submitted_by               uuid,
   submitted_rev              integer,
   portal_receipt_document_id uuid,
+  submitted_late_entry       boolean NOT NULL DEFAULT false,
+  submitted_note             text CHECK (submitted_note IS NULL OR length(submitted_note) BETWEEN 1 AND 500),
   winner_name                text CHECK (winner_name IS NULL OR (winner_name = btrim(winner_name) AND length(winner_name) BETWEEN 1 AND 200)),
   winning_amount_centimes    bigint CHECK (winning_amount_centimes BETWEEN 0 AND 100000000000000),
   our_rank                   integer CHECK (our_rank BETWEEN 1 AND 1000),
@@ -677,12 +687,30 @@ CREATE FUNCTION app.tender_papers(p_tenders uuid[])
 -- 7. Totals and costs
 -- ---------------------------------------------------------------------------------------------
 
--- tenders.view. Per lot (lot_id NULL = lines without a lot) and the whole tender (is_total): sums of
--- the priced lines, number of price lines, unpriced ones; cost and margin only with costs.view (else
--- NULL). margin_bp = (HT - cost) x 10000 / HT on the priced lines that carry a cost; NULL without HT.
+-- Internal (no permission: callers check theirs). THE bid amounts (Verdict MP1 F1): per lot (NULL =
+-- the lines without a lot) and per VAT rate of the priced price lines: HT = sum of the line HT (each
+-- round(qty x unit price), app._line_amounts), VAT = round(HT x rate / 10000) half away from zero.
+-- Lot VAT = sum over its rates; lot TTC = lot HT + lot VAT; tender = sum of the lots.
+CREATE FUNCTION app.tender_amounts(p_tender uuid)
+  RETURNS TABLE (lot_id uuid, rate_bp integer, ht_centimes bigint, vat_centimes bigint)
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT g.lid, g.rate, g.ht, round(g.ht::numeric * g.rate / 10000)::bigint
+      FROM (SELECT x.lot_id AS lid, x.vat_rate_bp AS rate, sum(x.ht_centimes)::bigint AS ht
+              FROM public.tender_price_lines x
+             WHERE x.tender_id = p_tender AND x.kind = 'prix' AND x.ht_centimes IS NOT NULL
+             GROUP BY x.lot_id, x.vat_rate_bp) g
+  $$;
+
+-- tenders.view. Per lot (lot_id NULL = lines without a lot) and the whole tender (is_total): HT, VAT
+-- and TTC from app.tender_amounts (VAT per lot and rate, never the sum of the lines' VAT), the split
+-- by rate (vat_by_rate: [{rateBp, htCentimes, vatCentimes}]; on the total row the lots' figures added
+-- per rate), number of price lines, unpriced ones; cost and margin only with costs.view (else NULL).
+-- margin_bp = (HT - cost) x 10000 / HT on the priced lines that carry a cost; NULL without HT.
 CREATE FUNCTION app.tender_totals(p_tender uuid)
   RETURNS TABLE (lot_id uuid, is_total boolean, ht_centimes bigint, vat_centimes bigint, ttc_centimes bigint,
-                 price_lines integer, unpriced_lines integer, cost_centimes bigint, margin_bp integer)
+                 price_lines integer, unpriced_lines integer, cost_centimes bigint, margin_bp integer, vat_by_rate jsonb)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -697,23 +725,34 @@ CREATE FUNCTION app.tender_totals(p_tender uuid)
     v_costs := app.has_permission('costs.view');
     RETURN QUERY
       WITH l AS (SELECT * FROM public.tender_price_lines x WHERE x.company_id = c AND x.tender_id = p_tender AND x.kind = 'prix'),
-      g AS (
-        SELECT l.lot_id AS lid, false AS tot, l.ht_centimes, l.vat_centimes, l.ttc_centimes, l.estimated_cost_centimes FROM l
+      a AS (SELECT * FROM app.tender_amounts(p_tender)),
+      figures AS (
+        SELECT k.lid, false AS tot,
+               coalesce((SELECT sum(a.ht_centimes) FROM a WHERE a.lot_id IS NOT DISTINCT FROM k.lid), 0)::bigint AS ht,
+               coalesce((SELECT sum(a.vat_centimes) FROM a WHERE a.lot_id IS NOT DISTINCT FROM k.lid), 0)::bigint AS vat,
+               coalesce((SELECT jsonb_agg(jsonb_build_object('rateBp', a.rate_bp, 'htCentimes', a.ht_centimes, 'vatCentimes', a.vat_centimes)
+                                          ORDER BY a.rate_bp)
+                           FROM a WHERE a.lot_id IS NOT DISTINCT FROM k.lid), '[]'::jsonb) AS by_rate
+          FROM (SELECT DISTINCT l.lot_id AS lid FROM l) k
         UNION ALL
-        SELECT NULL, true, l.ht_centimes, l.vat_centimes, l.ttc_centimes, l.estimated_cost_centimes FROM l
+        SELECT NULL::uuid, true,
+               coalesce((SELECT sum(a.ht_centimes) FROM a), 0)::bigint,
+               coalesce((SELECT sum(a.vat_centimes) FROM a), 0)::bigint,
+               coalesce((SELECT jsonb_agg(jsonb_build_object('rateBp', r.rate_bp, 'htCentimes', r.ht, 'vatCentimes', r.vat) ORDER BY r.rate_bp)
+                           FROM (SELECT a.rate_bp, sum(a.ht_centimes)::bigint AS ht, sum(a.vat_centimes)::bigint AS vat FROM a GROUP BY a.rate_bp) r),
+                        '[]'::jsonb)
       )
-      SELECT g.lid, g.tot, coalesce(sum(g.ht_centimes), 0)::bigint, coalesce(sum(g.vat_centimes), 0)::bigint,
-             coalesce(sum(g.ttc_centimes), 0)::bigint, count(*)::int, count(*) FILTER (WHERE g.ht_centimes IS NULL)::int,
-             CASE WHEN v_costs THEN sum(g.estimated_cost_centimes)::bigint END,
-             CASE WHEN v_costs AND sum(g.ht_centimes) FILTER (WHERE g.estimated_cost_centimes IS NOT NULL) > 0
-                  THEN round((sum(g.ht_centimes) FILTER (WHERE g.estimated_cost_centimes IS NOT NULL)
-                              - sum(g.estimated_cost_centimes) FILTER (WHERE g.ht_centimes IS NOT NULL))::numeric * 10000
-                             / sum(g.ht_centimes) FILTER (WHERE g.estimated_cost_centimes IS NOT NULL))::int END
-        FROM g GROUP BY g.lid, g.tot
-      UNION ALL
-      -- The whole-tender row exists even without a line.
-      SELECT NULL, true, 0, 0, 0, 0, 0, CASE WHEN v_costs THEN NULL::bigint END, NULL::int
-       WHERE NOT EXISTS (SELECT 1 FROM l);
+      SELECT f.lid, f.tot, f.ht, f.vat, f.ht + f.vat,
+             (SELECT count(*)::int FROM l WHERE f.tot OR l.lot_id IS NOT DISTINCT FROM f.lid),
+             (SELECT count(*)::int FROM l WHERE (f.tot OR l.lot_id IS NOT DISTINCT FROM f.lid) AND l.ht_centimes IS NULL),
+             CASE WHEN v_costs THEN (SELECT sum(l.estimated_cost_centimes)::bigint FROM l WHERE f.tot OR l.lot_id IS NOT DISTINCT FROM f.lid) END,
+             CASE WHEN v_costs THEN (
+               SELECT CASE WHEN sum(l.ht_centimes) > 0
+                           THEN round((sum(l.ht_centimes) - sum(l.estimated_cost_centimes))::numeric * 10000 / sum(l.ht_centimes))::int END
+                 FROM l WHERE (f.tot OR l.lot_id IS NOT DISTINCT FROM f.lid) AND l.ht_centimes IS NOT NULL
+                              AND l.estimated_cost_centimes IS NOT NULL) END,
+             f.by_rate
+        FROM figures f;
   END
   $$;
 
@@ -1039,15 +1078,15 @@ CREATE FUNCTION app.tender_create_once(p_event uuid, p_fields jsonb) RETURNS uui
     PERFORM app._json_keys(p_fields, ARRAY['reference', 'buyer_name', 'buyer_customer_id', 'object', 'nature', 'procedure', 'portal_url',
                                            'estimate_centimes', 'caution_centimes', 'submission_deadline', 'opening_at', 'site_visit_at',
                                            'questions_deadline', 'offer_validity_days', 'place', 'qualification_text',
-                                           'responsible_user_id', 'project_id', 'prices_include_vat']);
+                                           'responsible_user_id', 'project_id']);
     IF app._j_text(p_fields, 'reference') IS NULL OR app._j_text(p_fields, 'buyer_name') IS NULL
        OR app._j_text(p_fields, 'object') IS NULL OR app._j_text(p_fields, 'nature') IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    INSERT INTO public.tenders (company_id, reference, buyer_name, object, nature, prices_include_vat, responsible_user_id, created_by)
-    VALUES (c, '-', '-', '-', 'travaux', coalesce(app._j_bool(p_fields, 'prices_include_vat'), false), app.current_user_id(), app.current_user_id())
+    INSERT INTO public.tenders (company_id, reference, buyer_name, object, nature, responsible_user_id, created_by)
+    VALUES (c, '-', '-', '-', 'travaux', app.current_user_id(), app.current_user_id())
     RETURNING id INTO v;
-    PERFORM app._tender_apply_fields(v, p_fields - 'prices_include_vat');
+    PERFORM app._tender_apply_fields(v, p_fields);
     PERFORM app._tender_sync_provisoire(v);
     PERFORM app._tender_apply_template(v);
     UPDATE public.tenders SET drive_folder_id = app._tender_make_folder(v), bid_rev = 1 WHERE id = v;
@@ -1134,9 +1173,14 @@ CREATE FUNCTION app._tender_snapshot(p_tender uuid) RETURNS jsonb
       'lines', coalesce((SELECT jsonb_agg(jsonb_build_object('lot_no', (SELECT l.lot_no FROM public.tender_lots l WHERE l.id = x.lot_id),
                                                              'kind', x.kind, 'price_no', x.price_no, 'designation', x.designation,
                                                              'unit', x.unit, 'quantity', x.quantity, 'unit_price_centimes', x.unit_price_centimes,
-                                                             'vat_rate_bp', x.vat_rate_bp, 'ttc_centimes', x.ttc_centimes)
+                                                             'vat_rate_bp', x.vat_rate_bp, 'ht_centimes', x.ht_centimes)
                                           ORDER BY x.position, x.id)
-                           FROM public.tender_price_lines x WHERE x.tender_id = t.id), '[]'::jsonb))
+                           FROM public.tender_price_lines x WHERE x.tender_id = t.id), '[]'::jsonb),
+      'amounts', coalesce((SELECT jsonb_agg(jsonb_build_object('lot_no', s.lot_no, 'ht_centimes', s.ht, 'vat_centimes', s.vat,
+                                                               'ttc_centimes', s.ht + s.vat) ORDER BY s.lot_no NULLS FIRST)
+                             FROM (SELECT (SELECT l.lot_no FROM public.tender_lots l WHERE l.id = a.lot_id) AS lot_no,
+                                          sum(a.ht_centimes)::bigint AS ht, sum(a.vat_centimes)::bigint AS vat
+                                     FROM app.tender_amounts(t.id) a GROUP BY a.lot_id) s), '[]'::jsonb))
       FROM public.tenders t WHERE t.id = p_tender
   $$;
 
@@ -1174,15 +1218,26 @@ CREATE FUNCTION app.tender_request_check(p_tender uuid) RETURNS uuid
   END
   $$;
 
--- Internal. The bid lots' price lines: at least one, each with quantity, price and rate.
+-- Internal. The lines are ready to file (Verdict MP1 F2). Without lots: at least one price line, all
+-- priced. With lots: every bid lot has at least one price line, those are all priced, and no price
+-- line is left without a lot.
 CREATE FUNCTION app._tender_lines_ready(p_tender uuid) RETURNS boolean
   LANGUAGE sql STABLE
   SET search_path = app, public, pg_temp
   AS $$
-    SELECT count(*) > 0 AND bool_and(x.ht_centimes IS NOT NULL)
-      FROM public.tender_price_lines x
-      LEFT JOIN public.tender_lots l ON l.id = x.lot_id
-     WHERE x.tender_id = p_tender AND x.kind = 'prix' AND coalesce(l.we_bid, true)
+    SELECT CASE
+      WHEN NOT EXISTS (SELECT 1 FROM public.tender_lots l WHERE l.tender_id = p_tender) THEN
+        (SELECT count(*) > 0 AND bool_and(x.ht_centimes IS NOT NULL)
+           FROM public.tender_price_lines x WHERE x.tender_id = p_tender AND x.kind = 'prix')
+      ELSE
+        EXISTS (SELECT 1 FROM public.tender_lots l WHERE l.tender_id = p_tender AND l.we_bid)
+        AND NOT EXISTS (SELECT 1 FROM public.tender_price_lines x WHERE x.tender_id = p_tender AND x.kind = 'prix' AND x.lot_id IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM public.tender_lots l
+                         WHERE l.tender_id = p_tender AND l.we_bid
+                           AND NOT EXISTS (SELECT 1 FROM public.tender_price_lines x WHERE x.lot_id = l.id AND x.kind = 'prix'))
+        AND NOT EXISTS (SELECT 1 FROM public.tender_price_lines x JOIN public.tender_lots l ON l.id = x.lot_id
+                         WHERE x.tender_id = p_tender AND x.kind = 'prix' AND l.we_bid AND x.ht_centimes IS NULL)
+    END
   $$;
 
 -- tenders.view. The current bid revision's check: none | waiting | approved | rejected.
@@ -1202,18 +1257,37 @@ CREATE FUNCTION app.tender_check_state(p_tender uuid) RETURNS text
   END
   $$;
 
+-- Internal. The cautions asked (the tender's, and each bid lot's) with the ACTIVE provisoire holding
+-- each; guarantee_id NULL = a caution asked with no active provisoire.
+CREATE FUNCTION app._tender_required_provisoires(p_tender uuid) RETURNS TABLE (guarantee_id uuid, rev integer)
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT g.id, g.rev
+      FROM (SELECT NULL::uuid AS lot FROM public.tenders t WHERE t.id = p_tender AND nullif(t.caution_centimes, 0) IS NOT NULL
+            UNION ALL
+            SELECT l.id FROM public.tender_lots l WHERE l.tender_id = p_tender AND l.we_bid AND nullif(l.caution_centimes, 0) IS NOT NULL) need
+      LEFT JOIN public.guarantees g ON g.tender_id = p_tender AND g.lot_id IS NOT DISTINCT FROM need.lot
+                                   AND g.kind = 'provisoire' AND g.status = 'active'
+  $$;
+
 -- tenders.submit (+ a fresh PIN, API). "Marquer déposé": the bid was filed on the portal. See the
--- header (10). p_submitted_at NULL = now; it may not be later than now or the deadline. The portal's
--- receipt (a Drive document the caller can read) is optional.
-CREATE FUNCTION app.tender_mark_submitted(p_tender uuid, p_submitted_at timestamptz, p_receipt uuid) RETURNS void
+-- header (10). p_submitted_at_local = the filing time as Casablanca wall-clock 'YYYY-MM-DDTHH:MM'
+-- (NULL = now), never later than now or the deadline. Before the deadline the receipt (a Drive
+-- document the caller can read) and the note are optional; after it (F5) the stated time, a note of
+-- 10 to 500 characters and the receipt are all required (else deadline_passed), the filing is flagged
+-- submitted_late_entry and a chatter line says so (updated_at and the audit row keep the real time).
+CREATE FUNCTION app.tender_mark_submitted(p_tender uuid, p_submitted_at_local text, p_note text, p_receipt uuid) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
     c uuid;
     t public.tenders%ROWTYPE;
-    v_at timestamptz := coalesce(p_submitted_at, now());
+    v_at timestamptz;
     v_day date;
+    v_note text := nullif(btrim(p_note), '');
+    v_late boolean;
   BEGIN
     PERFORM app.require_permission('tenders.submit');
     c := app.current_company_id();
@@ -1224,10 +1298,19 @@ CREATE FUNCTION app.tender_mark_submitted(p_tender uuid, p_submitted_at timestam
     IF t.submission_deadline IS NULL OR t.go_decision IS DISTINCT FROM 'go' THEN
       RAISE EXCEPTION 'tender_not_ready';
     END IF;
+    IF length(v_note) > 500 THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_at := coalesce(app._casablanca_ts(p_submitted_at_local), now());
     IF v_at > now() + interval '1 minute' THEN
       RAISE EXCEPTION 'invalid_date';
     END IF;
-    IF t.submission_deadline < v_at OR (p_submitted_at IS NULL AND t.submission_deadline <= now()) THEN
+    IF v_at > t.submission_deadline THEN
+      RAISE EXCEPTION 'deadline_passed';
+    END IF;
+    -- Typed after the deadline (F5): the stated time, a reason and the portal receipt, all three.
+    v_late := now() > t.submission_deadline;
+    IF v_late AND (p_submitted_at_local IS NULL OR v_note IS NULL OR length(v_note) < 10 OR p_receipt IS NULL) THEN
       RAISE EXCEPTION 'deadline_passed';
     END IF;
     PERFORM app._readable_document(p_receipt);
@@ -1242,28 +1325,32 @@ CREATE FUNCTION app.tender_mark_submitted(p_tender uuid, p_submitted_at timestam
     IF NOT app._tender_lines_ready(t.id) THEN
       RAISE EXCEPTION 'tender_not_ready';
     END IF;
-    -- Every caution asked (tender, bid lots) held by an active provisoire.
-    IF (nullif(t.caution_centimes, 0) IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM public.guarantees g WHERE g.tender_id = t.id AND g.lot_id IS NULL AND g.kind = 'provisoire' AND g.status = 'active'))
-       OR EXISTS (SELECT 1 FROM public.tender_lots l
-                   WHERE l.tender_id = t.id AND l.we_bid AND nullif(l.caution_centimes, 0) IS NOT NULL
-                     AND NOT EXISTS (SELECT 1 FROM public.guarantees g WHERE g.tender_id = t.id AND g.lot_id = l.id
-                                                                         AND g.kind = 'provisoire' AND g.status = 'active')) THEN
+    -- Every caution asked held by an active provisoire.
+    IF EXISTS (SELECT 1 FROM app._tender_required_provisoires(t.id) p WHERE p.guarantee_id IS NULL) THEN
       RAISE EXCEPTION 'tender_not_ready';
     END IF;
     IF app._check_state('tender_bid', t.id, t.bid_rev) <> 'approved' THEN
       RAISE EXCEPTION 'check_required';
     END IF;
+    -- F4 (Ali): each of those provisoires approved by the Checker at its CURRENT revision.
+    IF EXISTS (SELECT 1 FROM app._tender_required_provisoires(t.id) p
+                WHERE app._check_state('guarantee', p.guarantee_id, p.rev) <> 'approved') THEN
+      RAISE EXCEPTION 'check_required';
+    END IF;
     UPDATE public.tenders
        SET stage = 'depose', submitted_at = v_at, submitted_by = app.current_user_id(), submitted_rev = t.bid_rev,
-           portal_receipt_document_id = p_receipt, updated_at = now()
+           portal_receipt_document_id = p_receipt, submitted_late_entry = v_late, submitted_note = v_note, updated_at = now()
      WHERE id = t.id;
+    IF v_late THEN
+      INSERT INTO public.record_notes (company_id, record_type, record_id, kind, author_user_id, body)
+      VALUES (c, 'tender', t.id, 'note', app.current_user_id(), 'Dépôt saisi après la date limite — ' || v_note);
+    END IF;
   END
   $$;
 
 -- tenders.manage. Filed -> won. p_lots NULL = every bid lot (each must be a bid lot of the tender);
--- the other bid lots are lost. Winning amount NULL = our TTC on the won lots (lines without a lot
--- count when the tender has no lot). Our rank = 1.
+-- the other bid lots are lost. Winning amount NULL = our TTC on the won lots from app.tender_amounts
+-- (the lines without a lot when the tender has no lot). Our rank = 1.
 CREATE FUNCTION app.tender_mark_won(p_tender uuid, p_lots uuid[], p_amount bigint) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -1292,9 +1379,8 @@ CREATE FUNCTION app.tender_mark_won(p_tender uuid, p_lots uuid[], p_amount bigin
     END IF;
     UPDATE public.tender_lots l SET result = CASE WHEN l.id = ANY (v_lots) THEN 'gagne' ELSE 'perdu' END
      WHERE l.tender_id = t.id AND l.we_bid;
-    v_amount := coalesce(p_amount, (SELECT coalesce(sum(x.ttc_centimes), 0) FROM public.tender_price_lines x
-                                     WHERE x.tender_id = t.id AND x.kind = 'prix'
-                                       AND (x.lot_id = ANY (v_lots) OR (x.lot_id IS NULL AND cardinality(v_lots) = 0))));
+    v_amount := coalesce(p_amount, (SELECT coalesce(sum(a.ht_centimes + a.vat_centimes), 0)::bigint FROM app.tender_amounts(t.id) a
+                                     WHERE a.lot_id = ANY (v_lots) OR (a.lot_id IS NULL AND cardinality(v_lots) = 0)));
     UPDATE public.tenders
        SET stage = 'gagne', result_at = now(), our_rank = 1, winning_amount_centimes = v_amount, winner_name = NULL, updated_at = now()
      WHERE id = t.id;
@@ -1893,7 +1979,7 @@ CREATE FUNCTION app.tender_lines_import(p_tender uuid, p_lot uuid, p_lines jsonb
   END
   $$;
 
--- costs.view (and the owner's estimate, app.estimate_product_cost). Prices one line of a product from
+-- Owner only (tenders.manage + costs.view checked, then is_owner). Prices one line of a product from
 -- the company's cost history and a margin (0..9999 bp), with the formula of
 -- app.create_quote_from_estimate; the line keeps the estimate as its cost. Needs product, quantity and
 -- an active rate on the line (invalid_event), an estimate (no_estimate). Returns the unit price.
@@ -1912,6 +1998,10 @@ CREATE FUNCTION app.tender_line_price_from_estimate(p_id uuid, p_margin_bp integ
   BEGIN
     PERFORM app.require_permission('tenders.manage');
     PERFORM app.require_permission('costs.view');
+    -- Owner only (Verdict MP1 ruling 2), whatever codes a custom role holds.
+    IF NOT app.is_owner() THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
     c := app.current_company_id();
     SELECT x.tender_id INTO v_tender FROM public.tender_price_lines x WHERE x.company_id = c AND x.id = p_id;
     IF v_tender IS NULL THEN
@@ -1931,11 +2021,8 @@ CREATE FUNCTION app.tender_line_price_from_estimate(p_id uuid, p_margin_bp integ
       RAISE EXCEPTION 'no_estimate';
     END IF;
     v_ht := round(est.total_centimes::numeric * 10000 / (10000 - p_margin_bp));
-    IF t.prices_include_vat THEN
-      v_price := round(v_ht * (10000 + r.vat_rate_bp) / 10000 / r.quantity)::bigint;
-    ELSE
-      v_price := round(v_ht / r.quantity)::bigint;
-    END IF;
+    -- Bids are HT only (F1): the unit price is HT.
+    v_price := round(v_ht / r.quantity)::bigint;
     r := app._tender_line_apply(r, jsonb_build_object('unit_price_centimes', v_price, 'estimated_cost_centimes', est.total_centimes),
                                 t.prices_include_vat);
     PERFORM app._tender_line_write(r, false);
@@ -2525,7 +2612,9 @@ BEGIN
     'app._tender_lines_ready(uuid)',
     'app._tender_line_apply(public.tender_price_lines, jsonb, boolean)',
     'app._tender_line_write(public.tender_price_lines, boolean)',
-    'app._guarantee_locked(uuid)'
+    'app._guarantee_locked(uuid)',
+    'app.tender_amounts(uuid)',
+    'app._tender_required_provisoires(uuid)'
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
@@ -2544,7 +2633,7 @@ BEGIN
     'app.tender_decide_go(uuid, boolean, text)',
     'app.tender_request_check(uuid)',
     'app.tender_check_state(uuid)',
-    'app.tender_mark_submitted(uuid, timestamptz, uuid)',
+    'app.tender_mark_submitted(uuid, text, text, uuid)',
     'app.tender_mark_won(uuid, uuid[], bigint)',
     'app.tender_mark_lost(uuid, text, bigint, integer, text)',
     'app.tender_cancel(uuid, text)',

@@ -216,6 +216,7 @@ export const TENDERS_ENTRIES = [
                     'projectId', t.project_id, 'pricesIncludeVat', t.prices_include_vat, 'bidRev', t.bid_rev,
                     'checkState', app.tender_check_state(t.id), 'goDecidedBy', t.go_decided_by, 'goDecidedAt', t.go_decided_at,
                     'goNote', t.go_note, 'submittedAt', t.submitted_at, 'submittedBy', t.submitted_by, 'submittedRev', t.submitted_rev,
+                    'submittedLateEntry', t.submitted_late_entry, 'submittedNote', t.submitted_note,
                     'portalReceiptDocumentId', t.portal_receipt_document_id, 'winnerName', t.winner_name,
                     'winningAmountCentimes', t.winning_amount_centimes, 'ourRank', t.our_rank, 'lostReason', t.lost_reason,
                     'resultAt', t.result_at, 'cancelReason', t.cancel_reason, 'driveFolderId', t.drive_folder_id)
@@ -272,8 +273,8 @@ export const TENDERS_ENTRIES = [
     map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
   }),
   registerOp(tendersMarkSubmitted, {
-    sql: `SELECT app.tender_mark_submitted($1, $2::timestamptz, $3)`,
-    params: (i) => [i.tenderId, i.submittedAt, i.receiptDocumentId],
+    sql: `SELECT app.tender_mark_submitted($1, $2, $3, $4)`,
+    params: (i) => [i.tenderId, i.submittedAtLocal, i.note, i.receiptDocumentId],
     guard: { permission: 'tenders.submit' },
     map: ok,
   }),
@@ -418,7 +419,7 @@ export const TENDERS_ENTRIES = [
                  coalesce((SELECT json_agg(json_build_object(
                              'lotId', tot.lot_id, 'isTotal', tot.is_total, 'htCentimes', tot.ht_centimes, 'vatCentimes', tot.vat_centimes,
                              'ttcCentimes', tot.ttc_centimes, 'priceLines', tot.price_lines, 'unpricedLines', tot.unpriced_lines,
-                             'costCentimes', tot.cost_centimes, 'marginBp', tot.margin_bp)
+                             'costCentimes', tot.cost_centimes, 'marginBp', tot.margin_bp, 'vatByRate', tot.vat_by_rate)
                              ORDER BY tot.is_total, l.lot_no NULLS FIRST)
                              FROM tot LEFT JOIN public.tender_lots l ON l.company_id = app.current_company_id() AND l.id = tot.lot_id), '[]'::json) AS totals,
                  app.has_permission('costs.view') AS can_see_costs`,
@@ -444,8 +445,8 @@ export const TENDERS_ENTRIES = [
     guard: { permission: 'tenders.manage' },
     map: (rows) => ({ added: int(col(rows, 'added') ?? 0) }),
   }),
-  // tenders.manage AND costs.view AND the owner's estimate: among the templates only the owner holds
-  // both codes, so the declared guard is the owner (a custom role with both codes passes too).
+  // Owner only (Verdict MP1 ruling 2): app.tender_line_price_from_estimate checks tenders.manage and
+  // costs.view, then refuses every caller who is not the owner (a custom role with both codes too).
   registerOp(tenderLinesPriceFromEstimate, {
     sql: `SELECT app.tender_line_price_from_estimate($1, $2) AS price`,
     params: (i) => [i.lineId, i.marginBp],

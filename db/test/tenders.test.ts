@@ -1,6 +1,8 @@
 // 0068 (MP1): tenders — creation (Casablanca deadline, portal key, paper template, provisoire, Drive
 // folder), the price schedule on the quote engine's maths (hand-checked), the owner-only cost column,
-// the Checker gate and bid revisions, "Marquer déposé" refused while anything is red, won / lost /
+// VAT per lot and rate on the total (Verdict MP1 F1), the Checker gate and bid revisions (self-approval
+// refused, F3), "Marquer déposé" refused while anything is red (lots F2, caution check F4, late entry
+// F5), won / lost /
 // cancel, the guarantee state machine and its amount rule, qualifications, the marches Drive root, the
 // tender chatter and the company wall. Test values only (invented buyers and references).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -50,6 +52,7 @@ const guarantees = (tender: string) =>
   );
 /** A Drive document of company A in the Société root, with a doc type and an expiry. */
 async function paper(docType: string | null, expiresOn: string | null, co: SeededCompany = A): Promise<string> {
+  // docType null = an ordinary document (e.g. the portal's receipt).
   const r = await admin<{ id: string }>(
     `INSERT INTO drive_documents (company_id, folder_id, name, owner_id, doc_type, expires_on)
      SELECT $1, f.id, $2, $3, $4, $5::date FROM drive_folders f WHERE f.company_id = $1 AND f.system_key = 'societe'
@@ -57,6 +60,17 @@ async function paper(docType: string | null, expiresOn: string | null, co: Seede
     [co.companyId, `Pièce ${crypto.randomUUID().slice(0, 8)}`, co.userIds.owner, docType, expiresOn],
   );
   return r[0]!.id;
+}
+/** A tender (no caution, no lot) with go, papers not applicable, one priced line and its bid check asked. */
+async function ready(reference: string): Promise<string> {
+  const T = await create(as(A, 'ventes'), { reference, buyer_name: 'B', object: 'O', nature: 'travaux', submission_deadline: '2030-01-01T10:00' });
+  await line(as(A, 'ventes'), T, { designation: 'F', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+  await call(as(A, 'admin'), 'SELECT app.tender_decide_go($1, true, NULL)', [T]);
+  for (const r of await reqs(T)) {
+    if (r.asked_from === 'tous') await call(as(A, 'ventes'), `SELECT app.tender_requirement_save($1, $2, '{"not_applicable": true}'::jsonb)`, [T, r.id]);
+  }
+  await val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T]);
+  return T;
 }
 const approveWaiting = async (tender: string) => {
   const w = await t.asUser(as(A, 'checker'), (q) =>
@@ -87,6 +101,11 @@ describe('create: Casablanca deadline, portal key, template, provisoire, Drive f
               app.casablanca_local(app._casablanca_ts('2026-07-01T10:00')) AS back`,
     );
     expect(r[0]).toEqual({ u: '2026-07-01 09:00', back: '2026-07-01T10:00' });
+  });
+
+  it('2026-12-15T10:00 Casablanca = 10:00 UTC (Morocco on UTC+0 since 2026-09-20, tzdata 2026c)', async () => {
+    const r = await admin<{ u: string }>(`SELECT to_char(app._casablanca_ts('2026-12-15T10:00') AT TIME ZONE 'UTC', 'HH24:MI') AS u`);
+    expect(r[0]!.u).toBe('10:00');
   });
 
   it('ventes creates; the deadline is stored as the Casablanca instant and printed back as typed; same event -> same id', async () => {
@@ -222,11 +241,38 @@ describe('price schedule: the quote engine maths (hand-checked), owner-only cost
     ]);
   });
 
-  it('TTC tender: 1 x 1 200.00 TTC at 20 % -> HT 1 000.00 + VAT 200.00', async () => {
+  it('TTC refused: bids are HT only (no create key, the column cannot be true)', async () => {
+    await expect(create(as(A, 'ventes'), { reference: 'BPU-TTC', buyer_name: 'A', object: 'X', nature: 'fournitures', prices_include_vat: true })).rejects.toThrow(
+      'invalid_event',
+    );
     const T2 = await create(as(A, 'ventes'), { reference: 'BPU-TTC', buyer_name: 'Agence Test', object: 'X', nature: 'fournitures' });
-    await admin('UPDATE tenders SET prices_include_vat = true WHERE id = $1', [T2]);
-    await line(as(A, 'ventes'), T2, { designation: 'Lot de chaises', quantity: 1, unit_price_centimes: 120000, vat_rate_bp: 2000 });
-    expect((await totals(as(A, 'ventes'), T2))[0]).toMatchObject({ ht: '100000', vat: '20000', ttc: '120000' });
+    await expect(admin('UPDATE tenders SET prices_include_vat = true WHERE id = $1', [T2])).rejects.toThrow(/check constraint/);
+  });
+
+  it('VAT on the total (F1): 7 lines of 1 x 10.12 DH at 20 % -> HT 70.84, VAT 14.17 (14.14 per line), TTC 85.01', async () => {
+    const T7 = await create(as(A, 'ventes'), { reference: 'BPU-7', buyer_name: 'Agence Test', object: 'Fournitures', nature: 'fournitures' });
+    for (let i = 1; i <= 7; i++) await line(as(A, 'ventes'), T7, { price_no: String(i), designation: `Article ${i}`, quantity: 1, unit_price_centimes: 1012, vat_rate_bp: 2000 });
+    expect((await totals(as(A, 'checker'), T7))[0]).toMatchObject({ ht: '7084', vat: '1417', ttc: '8501' });
+    const perLine = await admin<{ v: string }>('SELECT sum(vat_centimes)::text AS v FROM tender_price_lines WHERE tender_id = $1', [T7]);
+    expect(perLine[0]!.v).toBe('1414');
+  });
+
+  it('a two-rate lot: 20 % on 10.00 and 10 % on 10.05 -> VAT 2.00 + 1.01 (half away from zero) = 3.01, by rate', async () => {
+    await admin(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, 'test 10') ON CONFLICT DO NOTHING`, [A.companyId]);
+    const T8 = await create(as(A, 'ventes'), { reference: 'BPU-2R', buyer_name: 'Agence Test', object: 'Mixte', nature: 'fournitures' });
+    const lot = await val<string>(as(A, 'ventes'), `SELECT app.tender_lot_save($1, NULL, '{"lot_no": 1, "object": "Lot 1"}'::jsonb)::text AS v`, [T8]);
+    await line(as(A, 'ventes'), T8, { lot_id: lot, designation: 'A', quantity: 1, unit_price_centimes: 1000, vat_rate_bp: 2000 });
+    await line(as(A, 'ventes'), T8, { lot_id: lot, designation: 'B', quantity: 1, unit_price_centimes: 1005, vat_rate_bp: 1000 });
+    const rows = await t.asUser(as(A, 'ventes'), (q) =>
+      q<{ lot: string | null; tot: boolean; ht: string; vat: string; ttc: string; by: unknown }>(
+        'SELECT lot_id::text AS lot, is_total AS tot, ht_centimes::text AS ht, vat_centimes::text AS vat, ttc_centimes::text AS ttc, vat_by_rate AS by FROM app.tender_totals($1) ORDER BY is_total',
+        [T8],
+      ),
+    );
+    expect(rows).toEqual([
+      { lot, tot: false, ht: '2005', vat: '301', ttc: '2306', by: [{ rateBp: 1000, htCentimes: 1005, vatCentimes: 101 }, { rateBp: 2000, htCentimes: 1000, vatCentimes: 200 }] },
+      { lot: null, tot: true, ht: '2005', vat: '301', ttc: '2306', by: [{ rateBp: 1000, htCentimes: 1005, vatCentimes: 101 }, { rateBp: 2000, htCentimes: 1000, vatCentimes: 200 }] },
+    ]);
   });
 
   it('a section with a price -> invalid_event; an inactive rate -> invalid_rate; a line unpriced counts as unpriced', async () => {
@@ -305,6 +351,25 @@ describe('Checker gate and bid revisions', () => {
     await expect(val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T])).rejects.toThrow('already_decided');
   });
 
+  it('F3: whoever asked the check cannot approve it (admin refused); the Checker can; the owner may (flagged)', async () => {
+    const T3 = await create(as(A, 'admin'), { reference: 'SELF-1', buyer_name: 'B', object: 'O', nature: 'travaux', submission_deadline: '2030-09-01T10:00' });
+    await line(as(A, 'admin'), T3, { designation: 'F', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+    const c = await val<string>(as(A, 'admin'), 'SELECT app.tender_request_check($1)::text AS v', [T3]);
+    await expect(call(as(A, 'admin'), 'SELECT app.decide_text_check($1, true, NULL)', [c])).rejects.toThrow('forbidden_role');
+    await call(as(A, 'checker'), 'SELECT app.decide_text_check($1, true, NULL)', [c]);
+    expect(await checkState(as(A, 'admin'), T3)).toBe('approved');
+    // The owner asks and approves himself (allowed by app._owner_may_self_approve(), shown as selfApproved).
+    const T4 = await create(as(A, 'owner'), { reference: 'SELF-2', buyer_name: 'B', object: 'O', nature: 'travaux', submission_deadline: '2030-09-01T10:00' });
+    await line(as(A, 'owner'), T4, { designation: 'F', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+    const c2 = await val<string>(as(A, 'owner'), 'SELECT app.tender_request_check($1)::text AS v', [T4]);
+    await call(as(A, 'owner'), 'SELECT app.decide_text_check($1, true, NULL)', [c2]);
+    expect(await val<boolean>(as(A, 'owner'), `SELECT (app.text_check_get($1) ->> 'selfApproved')::boolean AS v`, [c2])).toBe(true);
+    // A guarantee and a qualification row likewise.
+    const q = await val<string>(as(A, 'admin'), `SELECT app.company_qualification_save(NULL, '{"sector_code": "Z"}'::jsonb)::text AS v`);
+    const cq = await val<string>(as(A, 'admin'), 'SELECT app.company_qualification_request_check($1)::text AS v', [q]);
+    await expect(call(as(A, 'admin'), 'SELECT app.decide_text_check($1, true, NULL)', [cq])).rejects.toThrow('forbidden_role');
+  });
+
   it('an edited line re-opens the check (state none); a cost edit does not; a paper ticked ready does not; a paper added does', async () => {
     await line(as(A, 'owner'), T, { estimated_cost_centimes: 40_000_000 }, L);
     expect(await checkState(as(A, 'ventes'), T)).toBe('approved');
@@ -340,7 +405,8 @@ describe('Checker gate and bid revisions', () => {
 describe('"Marquer déposé" is refused while anything is red', () => {
   let T = '';
   let G = '';
-  const submit = (c: UserCtx = as(A, 'admin')) => call(c, 'SELECT app.tender_mark_submitted($1, NULL, NULL)', [T]);
+  const submit = (c: UserCtx = as(A, 'admin')) => call(c, 'SELECT app.tender_mark_submitted($1, NULL, NULL, NULL)', [T]);
+  const gState = () => val<string>(as(A, 'checker'), `SELECT app.marches_check_state('guarantee', $1) AS v`, [G]);
 
   beforeAll(async () => {
     T = await create(as(A, 'ventes'), {
@@ -400,10 +466,23 @@ describe('"Marquer déposé" is refused while anything is red', () => {
     expect((await guarantees(T))[0]).toMatchObject({ status: 'active', amount: '200000' });
   });
 
-  it('no approved check of this revision -> check_required; approved -> filed (depose); bid content then frozen', async () => {
+  it('no approved check of this revision -> check_required; then the caution check (F4): never asked, waiting, approved then edited -> check_required; approved -> filed', async () => {
     await expect(submit()).rejects.toThrow('check_required');
     await val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T]);
     await approveWaiting(T);
+    // Bid approved; the active caution was never asked.
+    await expect(submit()).rejects.toThrow('check_required');
+    const c1 = await val<string>(as(A, 'ventes'), 'SELECT app.guarantee_request_check($1)::text AS v', [G]);
+    expect(await gState()).toBe('waiting');
+    await expect(submit()).rejects.toThrow('check_required');
+    await call(as(A, 'checker'), 'SELECT app.decide_text_check($1, true, NULL)', [c1]);
+    expect(await gState()).toBe('approved');
+    // An edit after the tick re-opens it.
+    await call(as(A, 'ventes'), 'SELECT app.guarantee_save($1, $2::jsonb)', [G, JSON.stringify({ reference: 'CP-779' })]);
+    expect(await gState()).toBe('none');
+    await expect(submit()).rejects.toThrow('check_required');
+    const c2 = await val<string>(as(A, 'ventes'), 'SELECT app.guarantee_request_check($1)::text AS v', [G]);
+    await call(as(A, 'checker'), 'SELECT app.decide_text_check($1, true, NULL)', [c2]);
     await submit();
     const r = (await admin<{ stage: string; rev: number; srev: number; by: string }>(
       'SELECT stage, bid_rev AS rev, submitted_rev AS srev, submitted_by::text AS by FROM tenders WHERE id = $1',
@@ -416,13 +495,53 @@ describe('"Marquer déposé" is refused while anything is red', () => {
     await expect(submit()).rejects.toThrow('already_decided');
   });
 
-  it('a deadline already passed -> deadline_passed', async () => {
-    const T9 = await create(as(A, 'ventes'), { reference: 'LATE-1', buyer_name: 'B', object: 'O', nature: 'travaux', submission_deadline: '2030-01-01T10:00' });
-    await line(as(A, 'ventes'), T9, { designation: 'F', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
-    await call(as(A, 'admin'), 'SELECT app.tender_decide_go($1, true, NULL)', [T9]);
+  it('F2: with lots, a bid lot without a price line or a line without a lot -> tender_not_ready', async () => {
+    const T5 = await ready('LOTS-1');
+    const lot1 = await val<string>(as(A, 'ventes'), `SELECT app.tender_lot_save($1, NULL, '{"lot_no": 1, "object": "Lot 1"}'::jsonb)::text AS v`, [T5]);
+    const lot2 = await val<string>(as(A, 'ventes'), `SELECT app.tender_lot_save($1, NULL, '{"lot_no": 2, "object": "Lot 2"}'::jsonb)::text AS v`, [T5]);
+    const lines = await admin<{ id: string }>('SELECT id::text FROM tender_price_lines WHERE tender_id = $1', [T5]);
+    await line(as(A, 'ventes'), T5, { lot_id: lot1 }, lines[0]!.id);
+    const ready5 = () => admin<{ r: boolean }>('SELECT app._tender_lines_ready($1) AS r', [T5]);
+    expect((await ready5())[0]!.r).toBe(false); // lot 2 has no line
+    const L2 = await line(as(A, 'ventes'), T5, { lot_id: lot2, designation: 'L2', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+    expect((await ready5())[0]!.r).toBe(true);
+    await line(as(A, 'ventes'), T5, { designation: 'Sans lot', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+    expect((await ready5())[0]!.r).toBe(false); // a line without a lot
+    await expect(val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T5])).rejects.toThrow('tender_not_ready');
+    // Two bid lots, lines on one only -> refused; a lot not bid needs none.
+    const loose = (await admin<{ id: string }>(`SELECT id::text FROM tender_price_lines WHERE tender_id = $1 AND lot_id IS NULL`, [T5]))[0]!.id;
+    await call(as(A, 'ventes'), 'SELECT app.tender_line_delete($1)', [loose]);
+    await call(as(A, 'ventes'), 'SELECT app.tender_line_delete($1)', [L2]);
+    expect((await ready5())[0]!.r).toBe(false);
+    await call(as(A, 'ventes'), `SELECT app.tender_lot_save($1, $2, '{"we_bid": false}'::jsonb)`, [T5, lot2]);
+    expect((await ready5())[0]!.r).toBe(true);
+  });
+
+  it('F5: after the deadline, null time / no note / no receipt / a time after the deadline -> deadline_passed; all three -> filed, flagged, one chatter line', async () => {
+    const T9 = await ready('LATE-1');
+    await approveWaiting(T9);
     await admin(`UPDATE tenders SET submission_deadline = now() - interval '1 hour' WHERE id = $1`, [T9]);
-    await expect(call(as(A, 'admin'), 'SELECT app.tender_mark_submitted($1, NULL, NULL)', [T9])).rejects.toThrow('deadline_passed');
+    const local = (await admin<{ l: string }>(`SELECT app.casablanca_local(now() - interval '2 hours') AS l`))[0]!.l;
+    const after = (await admin<{ l: string }>(`SELECT app.casablanca_local(now() - interval '30 minutes') AS l`))[0]!.l;
+    const receipt = await paper(null, null);
+    const sub = (at: string | null, note: string | null, rec: string | null) =>
+      call(as(A, 'admin'), 'SELECT app.tender_mark_submitted($1, $2, $3, $4)', [T9, at, note, rec]);
+    await expect(sub(null, 'Déposé à 09:50, saisi plus tard', receipt)).rejects.toThrow('deadline_passed');
+    await expect(sub(local, null, receipt)).rejects.toThrow('deadline_passed');
+    await expect(sub(local, 'en retard', receipt)).rejects.toThrow('deadline_passed');
+    await expect(sub(local, 'Déposé à temps, saisi plus tard', null)).rejects.toThrow('deadline_passed');
+    await expect(sub(after, 'Déposé à temps, saisi plus tard', receipt)).rejects.toThrow('deadline_passed');
     await expect(val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T9])).rejects.toThrow('deadline_passed');
+    await sub(local, 'Déposé à temps, saisi plus tard', receipt);
+    const r = (await admin<{ stage: string; late: boolean; note: string; local: string }>(
+      'SELECT stage, submitted_late_entry AS late, submitted_note AS note, app.casablanca_local(submitted_at) AS local FROM tenders WHERE id = $1',
+      [T9],
+    ))[0];
+    expect(r).toEqual({ stage: 'depose', late: true, note: 'Déposé à temps, saisi plus tard', local });
+    const notes = await admin<{ body: string }>(`SELECT body FROM record_notes WHERE record_type = 'tender' AND record_id = $1`, [T9]);
+    expect(notes.map((n) => n.body)).toEqual(['Dépôt saisi après la date limite — Déposé à temps, saisi plus tard']);
+    // Before the deadline the flag stays false (DEP-1 above).
+    expect((await admin<{ late: boolean }>('SELECT submitted_late_entry AS late FROM tenders WHERE id = $1', [T]))[0]!.late).toBe(false);
   });
 
   it('won: lots and amount; then the provisoire stays active (released once the définitive exists, MP3a)', async () => {

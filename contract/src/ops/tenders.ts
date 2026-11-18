@@ -200,6 +200,9 @@ export const tendersGet = defineOp({
     submittedAt: Timestamp.nullable(),
     submittedBy: Id.nullable(),
     submittedRev: z.number().int().nullable(),
+    /** Recorded after the deadline with a stated time, a note and the portal receipt (Verdict MP1 F5). */
+    submittedLateEntry: z.boolean(),
+    submittedNote: z.string().nullable(),
     portalReceiptDocumentId: Id.nullable(),
     winnerName: z.string().nullable(),
     winningAmountCentimes: z.number().int().nullable(),
@@ -243,9 +246,9 @@ const TenderFields = {
 /**
  * tenders.manage. "Nouvel appel d'offres": a tender at stage repere (the pasted link of v1 is kept,
  * never fetched). The nature's paper template is applied, the caution provisoire prepared (a_constituer)
- * when a caution is given, the Drive folder Marchés publics / year / reference made. pricesIncludeVat
- * (default false: a bordereau is priced HT) is fixed for the tender's life. Same clientEventId + same
- * content -> the same id; the same portal notice twice -> 409 duplicate_document.
+ * when a caution is given, the Drive folder Marchés publics / year / reference made. Bids are HT only
+ * (unit prices HT; VAT per lot and rate on the total). Same clientEventId + same content -> the same
+ * id; the same portal notice twice -> 409 duplicate_document.
  */
 export const tendersCreate = defineOp({
   name: 'tenders.create',
@@ -255,7 +258,6 @@ export const tendersCreate = defineOp({
     buyerName: ShortText(200),
     object: ShortText(2000),
     nature: TenderNature,
-    pricesIncludeVat: z.boolean().optional(),
     ...TenderFields,
   }),
   output: IdAnswer,
@@ -312,15 +314,20 @@ export const tendersRequestCheck = defineOp({
 /**
  * tenders.submit + fresh PIN. "Marquer déposé" (the bid was filed on the portal with the company's
  * certificate). Refused while anything is red: stage preparation with go decided, every "tous" paper of
- * the bid lots ready on the submission day, every line priced, every caution asked held by an ACTIVE
- * provisoire (409 tender_not_ready); deadline passed (409 deadline_passed); no approved check of this
- * revision (409 check_required). submittedAt null = now (never later than now or the deadline).
+ * the bid lots ready on the submission day, the lines (with lots: each bid lot has a priced line and no
+ * line is without a lot), every caution asked held by an ACTIVE provisoire (409 tender_not_ready); no
+ * approved check of this bid revision, or a required caution not approved by the Checker at its current
+ * revision (409 check_required). submittedAtLocal = the filing time in Casablanca wall-clock (null =
+ * now; later than now -> 400 invalid_date; later than the deadline -> 409 deadline_passed). Recorded
+ * AFTER the deadline: submittedAtLocal, a note of 10..500 characters and receiptDocumentId are all
+ * required (else 409 deadline_passed); the tender is then flagged submittedLateEntry.
  */
 export const tendersMarkSubmitted = defineOp({
   name: 'tenders.mark_submitted',
   input: z.strictObject({
     tenderId: Id,
-    submittedAt: z.iso.datetime({ offset: true }).nullable().default(null),
+    submittedAtLocal: LocalDateTime.nullable().default(null),
+    note: z.string().trim().max(500).nullable().default(null),
     receiptDocumentId: Id.nullable().default(null),
   }),
   output: Ok,
@@ -547,9 +554,15 @@ export const TenderTotals = z.strictObject({
   /** costs.view only: sum of the line costs and the margin on the lines that carry one. */
   costCentimes: z.number().int().nullable(),
   marginBp: z.number().int().nullable(),
+  /** VAT per rate on the HT of that rate (on the total row: the lots' figures added per rate). */
+  vatByRate: z.array(z.strictObject({ rateBp: z.number().int(), htCentimes: z.number().int(), vatCentimes: z.number().int() })),
 });
 
-/** tenders.view. The bordereau in order (lot, then position), with sums per lot and for the tender. */
+/**
+ * tenders.view. The bordereau in order (lot, then position), with the amounts per lot and for the tender
+ * (Verdict MP1 F1): HT = sum of the line HT; VAT = per lot and per rate on that HT (the lines' own VAT is
+ * never summed); TTC = HT + VAT; tender = sum of the lots.
+ */
 export const tenderLinesList = defineOp({
   name: 'tender_lines.list',
   input: z.strictObject({ tenderId: Id }),
@@ -601,9 +614,9 @@ export const tenderLinesImport = defineOp({
 });
 
 /**
- * tenders.manage + costs.view + the owner's estimate. Prices a line of a product from the company's cost
- * history and a margin (0..9999 bp) with the formula of quotes from the estimate; the line keeps the
- * estimate as its cost. Needs product, quantity and rate on the line (400 invalid_event); no history ->
+ * Owner only (tenders.manage + costs.view, and the owner). Prices a line of a product from the company's cost
+ * history and a margin (0..9999 bp) with the formula of quotes from the estimate (HT unit price); the
+ * line keeps the estimate as its cost. Needs product, quantity and rate on the line (400 invalid_event); no history ->
  * 400 no_estimate. Answers the unit price.
  */
 export const tenderLinesPriceFromEstimate = defineOp({
