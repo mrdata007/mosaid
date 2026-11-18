@@ -3,6 +3,8 @@
 // quotes.aggregate / orders.aggregate: $1 rows dim, $2 cols dim, $3 filters, $4 from, $5 to, $6 search
 // field, $7 search text. Filters + search: app._quote_list_match / app._order_list_match (0057), the
 // same condition as quotes.list / orders.list and quotes.calendar, so cells and totals follow the list.
+// With no status filter both aggregates leave cancelled documents out (p_hide_cancelled: quotes 0049,
+// orders 0058); the lists and calendars pass false and show every status.
 import { AGG_MAX_CELLS, ordersAggregate, ordersCalendar, quotesAggregate, quotesCalendar, quotesMarginAnalysis } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 
@@ -90,7 +92,7 @@ export const ANALYSIS_ENTRIES = [
                AND l.sales_order_id IN (
                      SELECT o.id FROM public.sales_orders o
                       WHERE o.company_id = app.current_company_id()
-                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL)
+                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, true)
                         AND ($4::date IS NULL OR o.order_date >= $4::date)
                         AND ($5::date IS NULL OR o.order_date <= $5::date))
           ),
@@ -111,7 +113,7 @@ export const ANALYSIS_ENTRIES = [
               LEFT JOIN progress p ON p.sales_order_id = o.id
              WHERE o.company_id = app.current_company_id()
                AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
-                                         $3::text[], $6::text, $7::text)
+                                         $3::text[], $6::text, $7::text, true)
                AND ($4::date IS NULL OR o.order_date >= $4::date)
                AND ($5::date IS NULL OR o.order_date <= $5::date)
           ),
@@ -196,7 +198,7 @@ export const ANALYSIS_ENTRIES = [
                      SELECT o.id FROM public.sales_orders o
                       WHERE o.company_id = app.current_company_id()
                         AND o.order_date BETWEEN $1::date AND $2::date
-                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL))
+                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, false))
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -216,7 +218,7 @@ export const ANALYSIS_ENTRIES = [
              WHERE o.company_id = app.current_company_id()
                AND o.order_date BETWEEN $1::date AND $2::date
                AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
-                                         $3::text[], $4::text, $5::text)
+                                         $3::text[], $4::text, $5::text, false)
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS n,
