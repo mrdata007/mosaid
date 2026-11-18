@@ -25,6 +25,8 @@ export interface FileStore {
   put(companyId: string, fileId: string, data: Buffer): Promise<void>;
   get(companyId: string, fileId: string): Promise<Readable | null>;
   exists(companyId: string, fileId: string): Promise<boolean>;
+  /** Removes the bytes for good (0101 purge). A file already gone is not an error: false. */
+  remove(companyId: string, fileId: string): Promise<boolean>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -99,5 +101,10 @@ export function diskStore(root: string): FileStore {
       return createReadStream(pathOf(companyId, fileId));
     },
     exists,
+    async remove(companyId, fileId) {
+      const had = await exists(companyId, fileId);
+      await rm(pathOf(companyId, fileId), { force: true });
+      return had;
+    },
   };
 }

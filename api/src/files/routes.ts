@@ -21,7 +21,7 @@
 // body (the plan named @fastify/multipart — deviation reported, see the commit).
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES, FILE_MAX_BYTES, FileParams, FileUploadQuery } from '@erp/contract';
+import { CheckPhotoParams, DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES, FILE_MAX_BYTES, FileParams, FileUploadQuery } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
@@ -100,8 +100,11 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const driveKeyEntry = INTERNAL_REGISTRY.get('files.drive_key');
   const registerDriveEntry = INTERNAL_REGISTRY.get('files.register_drive');
   const openDriveEntry = INTERNAL_REGISTRY.get('files.open_drive');
+  const checkPhotoEntry = INTERNAL_REGISTRY.get('files.open_check_photo');
   const usageEntry = REGISTRY.get('drive.usage');
-  if (!registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !usageEntry) throw new Error('files ops missing');
+  if (!registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !checkPhotoEntry || !usageEntry) {
+    throw new Error('files ops missing');
+  }
   const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
 
   const master = (req: FastifyRequest): MasterKey => {
@@ -262,6 +265,17 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       wrappedKey: string;
       name: string;
     };
+    return sendDecrypted(req, reply, row, id, opened);
+  }
+
+  /** Decrypts a stored drive file chunk by chunk and sends it (the first chunk checked before any header). */
+  async function sendDecrypted(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    row: { companyId: string; mime: string; bytes: number },
+    id: string,
+    opened: { keyId: string; wrappedKey: string; name: string },
+  ) {
     const dk = dataKey(req, row.companyId, opened.keyId, opened.wrappedKey);
     const raw = await deps.files.get(row.companyId, id);
     if (!raw) return reply.code(404).send({ code: 'not_found' });
@@ -298,6 +312,41 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       .header('cross-origin-resource-policy', 'same-origin')
       .send(Readable.from(rest()));
   }
+
+  // 0101: the Checker's photo of a waiting worker_identity check (text.check; the database answers
+  // not_found for anything else). The ID card is a Drive file (decrypted, one log line written by the
+  // database); the face is a plain photo. Never cached: the check may be decided a minute later.
+  app.get('/v1/check-photos/:checkId/:which', { config: { rateLimit: { max: deps.readIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
+    const token = sessionToken(req, deps.cookies);
+    if (!token) return reply.code(401).send({ code: 'no_session' });
+    const p = CheckPhotoParams.safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
+    const got = (await runOp(exec, checkPhotoEntry!, token, p.data, { allowWriteWhenReadOnly: true })) as {
+      fileId: string;
+      companyId: string;
+      mime: string;
+      bytes: number;
+      enc: string;
+      keyId: string | null;
+      wrappedKey: string | null;
+      name: string;
+    } | null;
+    if (!got) return reply.code(404).send({ code: 'not_found' });
+    if (got.enc !== 'none') {
+      if (!got.keyId || !got.wrappedKey) throw new ApiError(500, 'internal');
+      return sendDecrypted(req, reply, got, got.fileId, { keyId: got.keyId, wrappedKey: got.wrappedKey, name: got.name });
+    }
+    const stream = await deps.files.get(got.companyId, got.fileId);
+    if (!stream) return reply.code(404).send({ code: 'not_found' });
+    return reply
+      .header('content-type', got.mime)
+      .header('content-length', String(got.bytes))
+      .header('cache-control', 'private, no-store')
+      .header('vary', 'Cookie')
+      .header('x-content-type-options', 'nosniff')
+      .header('cross-origin-resource-policy', 'same-origin')
+      .send(stream);
+  });
 
   app.get('/v1/files/:id', { config: { rateLimit: { max: deps.readIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);

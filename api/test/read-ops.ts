@@ -92,6 +92,7 @@ export const READ_OPS = new Set([
   'drive_events.list',
   'drive.usage',
   'drive.record_documents',
+  'drive.retention',
   // A3b (0076)
   'invoices.aggregate',
   'checks.get',

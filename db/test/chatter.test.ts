@@ -69,6 +69,8 @@ const CALLS: Record<string, (type: string, id: string) => [string, unknown[]]> =
 const NO_WALL = new Set([
   'record_activity_state', 'record_activity_states', '_chatter_table', '_chatter_visible',
   '_drive_check_link', 'drive_create_document_once', 'drive_doc_visible', 'drive_link_document',
+  // 0101: internal keep rule of the bin / purge (no grant to app_user, reads no chatter)
+  '_drive_doc_keep',
 ]);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>

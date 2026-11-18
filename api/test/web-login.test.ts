@@ -577,7 +577,9 @@ describe('review fixes (W4 review)', () => {
     expect(logs.slice(before).join('\n')).toMatch(/cookie_secure_off/);
   });
 
-  it('GET routes are exactly /healthz, /v1/files/:id, /v1/web/session (a new GET must be reviewed: cookies make GETs authenticated)', async () => {
+  // 0101 adds /v1/check-photos/:checkId/:which (REVIEW STOP): same scope and headers as /v1/files/:id
+  // (session first, CSP sandbox, nosniff, CORP same-origin, no-store); text.check + a waiting check.
+  it('GET routes are exactly /healthz, /v1/files/:id, /v1/check-photos/:checkId/:which, /v1/web/session (a new GET must be reviewed: cookies make GETs authenticated)', async () => {
     const gets: string[] = [];
     const probe = makeApp();
     probe.addHook('onRoute', (r) => {
@@ -586,7 +588,7 @@ describe('review fixes (W4 review)', () => {
     });
     await probe.ready();
     await probe.close();
-    expect([...new Set(gets)].sort()).toEqual(['/healthz', '/v1/files/:id', '/v1/web/session']);
+    expect([...new Set(gets)].sort()).toEqual(['/healthz', '/v1/check-photos/:checkId/:which', '/v1/files/:id', '/v1/web/session']);
   });
 });
 

@@ -314,6 +314,37 @@ export const driveUsage = defineOp({
   output: z.strictObject({ bytesUsed: z.number().int(), quotaBytes: z.number().int() }),
 });
 
+/**
+ * 0101: the company's keeping periods (DO-90 "Délai de suppression"), read by every Drive user. The
+ * nightly purge (api/src/cli/purge-drive.ts) removes for good: a document in the bin after binDays,
+ * a refused worker's ID and face photos refusedPhotoDays after the refusal, the ID photo of a worker
+ * who left leftWorkerMonths after leaving, an upload never attached after unattachedHours.
+ */
+export const DriveRetention = z.strictObject({
+  binDays: z.number().int(),
+  refusedPhotoDays: z.number().int(),
+  leftWorkerMonths: z.number().int(),
+  unattachedHours: z.number().int(),
+});
+export const driveRetention = defineOp({ name: 'drive.retention', input: z.strictObject({}), output: DriveRetention });
+
+/**
+ * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN. Changes any of the four
+ * periods; the ones left out keep their value. Bounds: bin 7-3650 days, refused photos 1-3650 days,
+ * worker who left 1-120 months, unattached 24-720 hours (else invalid_event).
+ */
+export const driveSetRetention = defineOp({
+  name: 'drive.set_retention',
+  input: z.strictObject({
+    binDays: z.number().int().min(7).max(3650).optional(),
+    refusedPhotoDays: z.number().int().min(1).max(3650).optional(),
+    leftWorkerMonths: z.number().int().min(1).max(120).optional(),
+    unattachedHours: z.number().int().min(24).max(720).optional(),
+  }),
+  output: Ok,
+  stepUp: true,
+});
+
 /** Smart button "Documents N" + chatter paperclip (W12b): live documents of one record the caller may see (at most 80, newest first). */
 export const driveRecordDocuments = defineOp({
   name: 'drive.record_documents',
@@ -350,4 +381,6 @@ export const DRIVE_OPS = [
   driveEventsList,
   driveUsage,
   driveRecordDocuments,
+  driveRetention,
+  driveSetRetention,
 ] as const;
