@@ -215,7 +215,8 @@
       "item": "Article",
       "production_run": "Ordre de fabrication",
       "project": "Projet",
-      "employee": "Employé"
+      "employee": "Employé",
+      "project_task": "Tâche"
     }
   },
   "kanban": {
