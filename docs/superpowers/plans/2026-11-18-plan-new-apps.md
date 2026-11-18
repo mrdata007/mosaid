@@ -580,7 +580,7 @@ Order inside track S is construction, wholesale, construction, wholesale on purp
 | W1, W2 | Lock + trial · Ventes V5–V9 | done | Block 2 sign-off still to do (Ali's OK for `main`) | all |
 | W3 | **Comptabilité** (built 2026-11-18, QA next) | A3 | QA; money screens = security check | all |
 | W4 | **Achats** (built 2026-11-18, QA next: stock + money) | A3c | QA | all |
-| W5 | **Drive** D2 + W12b "Documents N" on every form | A2 | QA; gates 1-3 | all |
+| W5 | **Drive** D2 (built 2026-11-18, QA next; decision 10 still open on the server) + W12b "Documents N" on every form (to do) | A2 | QA; gates 1-3 | all |
 | W7a | **Inventaire** (depots, transfers, stock by place) | ops exist | QA | all |
 | GW1 | Packaging + barcode on product and lines, price lists, Remise % | A22 | QA; price visibility per role | wholesale (done here because it changes the Ventes forms just built) |
 | GW2 | Credit on the customer, blocked order + release | A23 | QA; money screen | wholesale |
