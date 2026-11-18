@@ -12,7 +12,7 @@ import {
   unitsSave,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { bool, idOf, int, jsonOf, str, strArray, strOrNull } from '../rows.js';
+import { bool, idOf, int, jsonOf, snakeKeys, str, strArray, strOrNull } from '../rows.js';
 
 export const CATALOG_ENTRIES = [
   registerOp(unitsList, {
@@ -62,7 +62,15 @@ export const CATALOG_ENTRIES = [
   }),
   registerOp(itemsSave, {
     sql: `SELECT app.save_item($1::jsonb)::text AS id`,
-    params: (i) => [jsonOf(i)],
+    // 0088: the nested packagings / barcodes objects get snake_case keys too.
+    params: (i) =>
+      [
+        JSON.stringify({
+          ...snakeKeys({ ...i, packagings: undefined, barcodes: undefined }),
+          ...(i.packagings ? { packagings: i.packagings.map((x) => snakeKeys(x)) } : {}),
+          ...(i.barcodes ? { barcodes: i.barcodes.map((x) => snakeKeys(x)) } : {}),
+        }),
+      ],
     guard: { permission: 'catalog.edit' },
     map: idOf,
   }),

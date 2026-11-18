@@ -17,7 +17,20 @@ export const SalesLineInput = z.strictObject({
   unitPriceCentimes: z.number().int().min(0),
   vatRateBp: z.number().int().min(0).max(10000),
 });
-const Lines = z.array(SalesLineInput).min(1).max(200);
+/**
+ * A quote line (0089, wholesale G2). unitPriceCentimes is the net (the only number the totals use). The
+ * SERVER fills the display fields from its own proposal: listPriceCentimes and priceRuleId sent here are
+ * accepted and ignored; discountBp (Rem.%, 1000 = 10 %) is kept when round(list x (10000 - d) / 10000)
+ * gives the net sent, else the proposal's when the net is the proposed price, else all three are null.
+ * A net under the proposed price by more than the writer's discount limit -> discount_over_limit
+ * (nothing saved; lines unchanged on a quote edit are not judged again). Free-text lines are never limited.
+ */
+export const QuoteLineInput = SalesLineInput.extend({
+  listPriceCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable().optional(),
+  discountBp: z.number().int().min(0).max(10000).nullable().optional(),
+  priceRuleId: Id.nullable().optional(),
+});
+const Lines = z.array(QuoteLineInput).min(1).max(200);
 
 export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
 
@@ -80,6 +93,10 @@ export const QuoteLine = z.strictObject({
   htCentimes: z.number().int(),
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
+  /** 0089: always sent by the API (null when not used); optional only so older fixtures still parse. */
+  listPriceCentimes: z.number().int().nullable().optional(),
+  discountBp: z.number().int().nullable().optional(),
+  priceRuleId: Id.nullable().optional(),
 });
 
 /** sales.view. One quote with its lines; null when it does not exist (or another company's). */
