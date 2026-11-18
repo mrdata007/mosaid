@@ -744,6 +744,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
+  // Voice (0110)
+  'voice.status': async () => ({}),
+  'company.set_voice': async () => ({ voice: 'badr' }),
+  'voice.set_language': async () => ({ language: 'ary' }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
