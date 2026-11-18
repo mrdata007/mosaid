@@ -17,7 +17,7 @@ test('keyboard: Tab goes navbar first, then the grid; every stop shows a focus r
   test.skip(isMobile, 'keyboard on the desktop frame');
   await ready(page, '/');
   const stops: { name: string; ring: string }[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     await page.keyboard.press('Tab');
     stops.push(
       await page.evaluate(() => {
@@ -26,7 +26,8 @@ test('keyboard: Tab goes navbar first, then the grid; every stop shows a focus r
       }),
     );
   }
-  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Menu utilisateur', 'Ventes']);
+  // systray: Activités (live since W12), then the user menu
+  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Activités', 'Menu utilisateur', 'Ventes']);
   for (const s of stops) expect(s.ring).not.toBe('none');
 });
 

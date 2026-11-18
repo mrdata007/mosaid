@@ -1,0 +1,17 @@
+{
+  "id": "V-03-chatter-followers",
+  "source": "V-03-form-confirmed.metrics.json chatter_topbar / chatter_send / chatter_note; V-03-chatter-followers.jpg (followers dropdown open: Ajouter des abonnés, one row per follower with avatar, teal name, pencil, x). The dropdown box is not measured: G-07 dropdown frame and shadow apply.",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000952",
+  "setup": {"clock": "2026-11-17T16:00:00Z", "scrollTo": {"selector": ".o-chatter__topbar", "y": 257}, "clicks": [".o-chatter__followers-btn"]},
+  "masks": [{"x":0,"y":103,"width":1265,"height":153},{"x":0,"y":360,"width":1265,"height":215},{"x":930,"y":350,"width":240,"height":100}],
+  "chrome": [".o-navbar",".o-cp",".o-chatter__topbar",".o-chatter__followers"],
+  "elements": {
+    ".o-chatter__topbar": {"x": 0, "y": 257, "height": 48, "paddingInline": 16},
+    ".o-chatter__send": {"x": 16, "y": 265, "width": 151, "height": 32, "color": "#ffffff", "backgroundColor": "#714b67"},
+    ".o-chatter__buttons > button:nth-child(2)": {"x": 171, "y": 265, "width": 53, "height": 32, "color": "#374151", "backgroundColor": "#e7e9ed"},
+    ".o-chatter__followers": {"backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
+    ".o-chatter__follower-name": {"fontSize": 14, "color": "#017e84"}
+  }
+}

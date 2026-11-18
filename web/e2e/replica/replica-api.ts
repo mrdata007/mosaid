@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../../src/api/transport';
+import { chatterServer, demoThread } from '../../src/apps/chatter-fixtures';
 import { demoFixtures } from '../../src/apps/fixtures';
 import { demoQuotes, quotesFixture } from '../../src/apps/ventes/fixtures';
 import { formServer, mockApi, signedIn } from '../mock-api';
@@ -17,6 +18,9 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit']),
       quotesFixture(demoQuotes(308)),
       ...formServer().entries,
+      // the reference thread, plus one older invented note so the page can scroll the chatter to where the
+      // reference shows it (the thread under the top bar is data, masked in gate 2)
+      ...chatterServer({ items: [...demoThread(), { ...demoThread()[1]!, id: 'note-older', kind: 'note', at: '2026-11-15T10:00:00Z', cursorAt: '2026-11-15T10:00:00Z', body: 'Premier contact avec le client.' }] }).entries,
     ],
   });
 }

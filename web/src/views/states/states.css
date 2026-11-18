@@ -124,6 +124,12 @@
   background: var(--o-color-border-strong);
 }
 
+.o-btn--light-primary {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-primary-light);
+  color: var(--o-color-primary);
+}
+
 .o-btn__icon {
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);

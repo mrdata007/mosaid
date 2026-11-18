@@ -20,6 +20,7 @@ import { Dialog } from '../dialog/Dialog';
 import { ChevronIcon, GearIcon, RefreshIcon, SaveIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
+import { Chatter } from '../chatter/Chatter';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import type { FormAction, FormDef } from './types';
@@ -311,6 +312,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             </div>
           </div>
         </div>
+        {rec !== null && def.chatter && <Chatter record={def.chatter(rec)} />}
         </div>
       </div>
       {asking && (

@@ -1,0 +1,451 @@
+// The chatter under a record (plan W12, design 2026-11-18-plan-4b-chatter.md §9; catalogue G-22 and
+// V-03-chatter). Top bar: Envoyer un message (stub: e-mail needs Ali's OK and a mail service), Note,
+// WhatsApp (drop), Activités; at the end: search, paperclip (stub until W12b), followers, Suivre /
+// Abonné(e). Under it: the note composer, the planned activities, the thread. Every write is an op; the
+// database decides who may read and write (app.chatter_require). Buttons that need chatter.post are not
+// drawn when the summary says canPost = false.
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  activitiesCancel,
+  activitiesDone,
+  activitiesForRecord,
+  chatterSummary,
+  chatterThread,
+  followersAdd,
+  followersFollow,
+  followersList,
+  followersRemove,
+  followersUnfollow,
+  membersPick,
+  notesPost,
+  type OpDef,
+  type RecordType,
+  type z,
+} from '@erp/contract';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
+import { Dialog } from '../dialog/Dialog';
+import { Dropdown } from '../Dropdown';
+import { CloseIcon, ExpandIcon, PaperclipIcon, PencilIcon, PersonIcon, SearchIcon } from '../icons';
+import { showStubs } from '../replica';
+import { Empty, ErrorState, Loading } from '../states/states';
+import { ActivityDialog } from './ActivityDialog';
+import { Thread, type ThreadItem } from './Thread';
+import { formatDateValue } from '../list/widgets';
+import { initial } from './time';
+import './chatter.css';
+
+export type ChatterRecord = { recordType: z.infer<typeof RecordType>; recordId: string };
+
+/** Ops whose answers change after a chatter write (their cached answers are dropped). */
+const CHATTER_READS: readonly OpDef[] = [chatterSummary, chatterThread, activitiesForRecord, followersList];
+const PAGE = 30;
+
+export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?: Date }) {
+  const { t } = useTranslation('views');
+  const [now] = useState(() => fixedNow ?? new Date());
+  const summary = useOp(chatterSummary, record);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [q, setQ] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const session = useSession();
+  const refresh = () => queryClient.invalidateQueries({ predicate: (x) => CHATTER_READS.some((op) => x.queryKey[0] === op.name) });
+
+  const canPost = summary.data?.canPost ?? false;
+  return (
+    <section className="o-chatter" aria-label={t('chatter.label')}>
+      <div className="o-chatter__topbar">
+        <div className="o-chatter__buttons">
+          {showStubs() && (
+            // the reference: primary at rest, grey while the note composer is open (V-03-chatter-note.jpg)
+            <button type="button" className={noteOpen ? 'o-btn o-btn--secondary o-chatter__send' : 'o-btn o-btn--primary o-chatter__send'} aria-disabled="true">
+              {t('chatter.sendMessage')}
+            </button>
+          )}
+          {canPost && (
+            <button
+              type="button"
+              className={noteOpen ? 'o-btn o-btn--light-primary' : 'o-btn o-btn--secondary'}
+              aria-pressed={noteOpen}
+              aria-expanded={noteOpen}
+              onClick={() => setNoteOpen(!noteOpen)}
+            >
+              {t('chatter.note')}
+            </button>
+          )}
+          {showStubs() && (
+            <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+              {t('chatter.whatsapp')}
+            </button>
+          )}
+          {canPost && (
+            <button type="button" className="o-btn o-btn--secondary" onClick={() => setPlanning(true)}>
+              {t('chatter.activities')}
+            </button>
+          )}
+        </div>
+        <div className="o-chatter__tools">
+          <button
+            type="button"
+            className="o-chatter__tool"
+            aria-label={t('chatter.searchMessages')}
+            title={t('chatter.searchMessages')}
+            aria-pressed={searchOpen}
+            onClick={() => {
+              setSearchOpen(!searchOpen);
+              if (searchOpen) setQ(null);
+            }}
+          >
+            <SearchIcon />
+          </button>
+          {showStubs() && (
+            <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.attachments')} title={t('chatter.attachments')}>
+              <PaperclipIcon />
+            </button>
+          )}
+          {summary.data && <Followers record={record} count={summary.data.followerCount} canPost={canPost} onChanged={refresh} />}
+          {summary.data && canPost && <FollowButton record={record} following={summary.data.iFollow} onChanged={refresh} />}
+        </div>
+      </div>
+      {summary.isError && <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />}
+      {searchOpen && <SearchBox onSearch={setQ} />}
+      {noteOpen && canPost && <NoteComposer record={record} author={session.displayName} onPosted={refresh} />}
+      <PlannedActivities record={record} canPost={canPost} onChanged={refresh} />
+      <ThreadLoader record={record} q={q} now={now} />
+      {planning && <ActivityDialog record={record} me={session.displayName} now={now} onClose={() => setPlanning(false)} onSaved={() => void refresh()} />}
+    </section>
+  );
+}
+
+function SearchBox({ onSearch }: { onSearch: (q: string | null) => void }) {
+  const { t } = useTranslation('views');
+  const [text, setText] = useState('');
+  return (
+    <form
+      className="o-chatter__search"
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const v = text.trim();
+        onSearch(v === '' ? null : v.slice(0, 100));
+      }}
+    >
+      <input
+        className="o-chatter__search-input"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by the person on purpose (search icon)
+        autoFocus
+        type="search"
+        aria-label={t('chatter.searchMessages')}
+        placeholder={t('chatter.searchPlaceholder')}
+        maxLength={100}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="o-btn o-btn--secondary" aria-label={t('chatter.searchMessages')}>
+        <SearchIcon />
+      </button>
+    </form>
+  );
+}
+
+function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; author: string | undefined; onPosted: () => Promise<unknown> }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const [body, setBody] = useState('');
+  // one id per note: a retry of the same note is the same event (the database keeps one row)
+  const [eventId, setEventId] = useState(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  const empty = body.trim() === '';
+
+  const publish = async () => {
+    if (empty || busy) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await client.callOp(notesPost, { ...record, body: body.slice(0, 4000), clientEventId: eventId });
+      setBody('');
+      setEventId(crypto.randomUUID());
+      await onPosted();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="o-chatter__composer">
+      <span className="o-chatter__avatar" aria-hidden="true">
+        {initial(author)}
+      </span>
+      <div className="o-chatter__composer-main">
+        <div className="o-chatter__composer-box">
+        <textarea
+          ref={box}
+          className="o-chatter__textarea"
+          aria-label={t('chatter.notePlaceholder')}
+          placeholder={t('chatter.notePlaceholder')}
+          maxLength={4000}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void publish();
+          }}
+        />
+        {showStubs() && (
+          // Emojis (drop), Joindre des fichiers (W12b), Éditeur avancé (drop): drawn inert in the replica build
+          <div className="o-chatter__composer-tools">
+            <span className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.emojis')} />
+            <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.attach')}>
+              <PaperclipIcon />
+            </button>
+            <button type="button" className="o-chatter__tool o-chatter__tool--end" aria-disabled="true" aria-label={t('chatter.fullComposer')}>
+              <ExpandIcon />
+            </button>
+          </div>
+        )}
+        </div>
+        <div>
+          <button type="button" className="o-btn o-btn--primary" disabled={empty || busy} onClick={() => void publish()}>
+            {t('chatter.publish')}
+          </button>
+        </div>
+        {failure !== null && <ErrorState error={failure} />}
+      </div>
+    </div>
+  );
+}
+
+function FollowButton({ record, following, onChanged }: { record: ChatterRecord; following: boolean; onChanged: () => Promise<unknown> }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      await client.callOp(following ? followersUnfollow : followersFollow, record);
+      await onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="o-chatter__follow" data-following={following || undefined} aria-pressed={following} disabled={busy} onClick={() => void toggle().catch(() => undefined)}>
+      <span className="o-chatter__follow-on">{t(following ? 'chatter.following' : 'chatter.follow')}</span>
+      {following && <span className="o-chatter__follow-off">{t('chatter.unfollow')}</span>}
+    </button>
+  );
+}
+
+function Followers({ record, count, canPost, onChanged }: { record: ChatterRecord; count: number; canPost: boolean; onChanged: () => Promise<unknown> }) {
+  const { t } = useTranslation('views');
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <Dropdown
+        label={t('chatter.followers')}
+        align="end"
+        buttonClassName="o-chatter__tool o-chatter__followers-btn"
+        menuClassName="o-menu o-chatter__followers"
+        button={
+          <>
+            <PersonIcon />
+            <sup className="o-chatter__count">{t('chatter.followerCount', { count })}</sup>
+          </>
+        }
+      >
+        {(close) => <FollowersMenu record={record} canPost={canPost} onChanged={onChanged} onAdd={() => (close(), setAdding(true))} />}
+      </Dropdown>
+      {adding && <AddFollowerDialog record={record} onClose={() => setAdding(false)} onAdded={onChanged} />}
+    </>
+  );
+}
+
+function FollowersMenu({ record, canPost, onChanged, onAdd }: { record: ChatterRecord; canPost: boolean; onChanged: () => Promise<unknown>; onAdd: () => void }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const list = useOp(followersList, record);
+  return (
+    <>
+      {canPost && (
+        <button type="button" role="menuitem" className="o-menu__item" onClick={onAdd}>
+          {t('chatter.addFollowers')}
+        </button>
+      )}
+      {list.isPending && <Loading rows={1} />}
+      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+      {list.data?.map((p) => (
+        <div key={p.userId} className="o-chatter__follower">
+          <span className="o-chatter__avatar o-chatter__avatar--sm" aria-hidden="true">
+            {initial(p.displayName)}
+          </span>
+          <span className="o-chatter__follower-name">{p.displayName}</span>
+          {showStubs() && (
+            <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.editFollower')} title={t('chatter.editFollower')}>
+              <PencilIcon />
+            </button>
+          )}
+          {canPost && (
+            <button
+              type="button"
+              role="menuitem"
+              className="o-chatter__tool"
+              aria-label={t('chatter.removeFollower')}
+              title={t('chatter.removeFollower')}
+              onClick={() => void client.callOp(followersRemove, { ...record, userId: p.userId }).then(onChanged, () => undefined)}
+            >
+              <CloseIcon />
+            </button>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function AddFollowerDialog({ record, onClose, onAdded }: { record: ChatterRecord; onClose: () => void; onAdded: () => Promise<unknown> }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const members = useOp(membersPick, { q: null });
+  const [userId, setUserId] = useState('');
+  const [failure, setFailure] = useState<unknown>(null);
+  const id = useId();
+  const add = async () => {
+    try {
+      await client.callOp(followersAdd, { ...record, userId });
+      await onAdded();
+      onClose();
+    } catch (e) {
+      setFailure(e);
+    }
+  };
+  return (
+    <Dialog
+      title={t('chatter.addFollower.title')}
+      onClose={onClose}
+      buttons={[
+        { label: t('chatter.addFollower.add'), primary: true, disabled: userId === '', onClick: () => void add() },
+        { label: t('dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      {members.isPending ? (
+        <Loading rows={1} />
+      ) : members.isError ? (
+        <ErrorState error={members.error} onRetry={() => void members.refetch()} />
+      ) : (
+        <div className="o-activity-form__group">
+          <label className="o-activity-form__label" htmlFor={id}>
+            {t('chatter.addFollower.person')}
+          </label>
+          <select id={id} className="o-activity-form__input" value={userId} onChange={(e) => setUserId(e.target.value)}>
+            <option value="" />
+            {members.data.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.displayName}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {failure !== null && <ErrorState error={failure} />}
+    </Dialog>
+  );
+}
+
+function PlannedActivities({ record, canPost, onChanged }: { record: ChatterRecord; canPost: boolean; onChanged: () => Promise<unknown> }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const list = useOp(activitiesForRecord, record);
+  const [failure, setFailure] = useState<unknown>(null);
+  if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
+  if (!list.data || list.data.length === 0) return null;
+  const act = (p: Promise<unknown>) =>
+    void p.then(
+      () => onChanged(),
+      (e: unknown) => setFailure(e),
+    );
+  return (
+    <div className="o-chatter__activities">
+      <h3 className="o-chatter__activities-title">{t('chatter.planned')}</h3>
+      {list.data.map((a) => (
+        <div key={a.id} className="o-chatter__activity" data-due={a.dueState}>
+          <span className="o-chatter__avatar o-chatter__avatar--sm" aria-hidden="true">
+            {initial(a.assignedName)}
+          </span>
+          <div className="o-chatter__activity-main">
+            <div className="o-chatter__activity-head">
+              <span className="o-chatter__due">{t(`chatter.due.${a.dueState}`)}</span>
+              <span className="o-chatter__when">{formatDateValue(a.dueDate)}</span>
+              <strong className="o-chatter__activity-type">{a.typeName}</strong>
+              {a.summary !== '' && <span>{t('chatter.summaryQuoted', { summary: a.summary })}</span>}
+              <span className="o-chatter__when">{t('chatter.assignedTo', { name: a.assignedName })}</span>
+            </div>
+            {a.note !== '' && <p className="o-chatter__body">{a.note}</p>}
+            {canPost && (
+              <div className="o-chatter__activity-actions">
+                <button type="button" className="o-chatter__link" onClick={() => act(client.callOp(activitiesDone, { activityId: a.id, feedback: null }))}>
+                  {t('chatter.markDone')}
+                </button>
+                <button type="button" className="o-chatter__link" onClick={() => act(client.callOp(activitiesCancel, { activityId: a.id }))}>
+                  {t('chatter.cancelActivity')}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+      {failure !== null && <ErrorState error={failure} />}
+    </div>
+  );
+}
+
+/** First page from the cache (refreshed after each write); older pages on demand (keyset on at, id). */
+function ThreadLoader({ record, q, now }: { record: ChatterRecord; q: string | null; now: Date }) {
+  const { t } = useTranslation('views');
+  const client = useApiClient();
+  const first = useOp(chatterThread, { ...record, before: null, limit: PAGE, q });
+  const [older, setOlder] = useState<{ key: string; items: ThreadItem[]; hasMore: boolean } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const key = JSON.stringify([record, q, first.dataUpdatedAt]);
+  const extra = older?.key === key ? older : null;
+
+  if (first.isPending) return <Loading rows={2} />;
+  if (first.isError) return <ErrorState error={first.error} onRetry={() => void first.refetch()} />;
+  const items = [...first.data.items, ...(extra?.items ?? [])];
+  const hasMore = extra ? extra.hasMore : first.data.hasMore;
+  if (items.length === 0) return <Empty title={t(q ? 'chatter.noMatch' : 'chatter.noMessages')} />;
+
+  const more = async () => {
+    const last = items[items.length - 1]!;
+    setLoading(true);
+    setFailure(null);
+    try {
+      const page = await client.callOp(chatterThread, { ...record, before: { at: last.cursorAt, id: last.id }, limit: PAGE, q });
+      setOlder({ key, items: [...(extra?.items ?? []), ...page.items], hasMore: page.hasMore });
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <Thread items={items} now={now} />
+      {hasMore && (
+        <button type="button" className="o-chatter__link o-chatter__more" disabled={loading} onClick={() => void more()}>
+          {t('chatter.loadMore')}
+        </button>
+      )}
+      {failure !== null && <ErrorState error={failure} />}
+    </>
+  );
+}

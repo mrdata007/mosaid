@@ -79,6 +79,10 @@
   --o-color-badge-neutral-text: #000000; /* "dark text" (ventes.md) */
 
   /* ---- tags (taxes) ---- */
+  --o-color-counter-bg: #dc3545; /* systray counters (G-00 Danger, G-03) */
+  --o-color-activity-row-border: rgb(0 0 0 / 13%); /* G-03 Activités dropdown row bottom border */
+  --o-color-following: #28a745; /* chatter "Abonné(e)": green text (ventes.md V-03-chatter; G-00 Success) */
+  --o-color-avatar-bg: #017e84; /* drawn initials avatar of a person (no photo of people, DECISIONS 2026-11-18): the action teal */
   --o-color-tag-bg: #e6dddd;
   --o-color-tag-text: #3c3c3c;
 

@@ -10,6 +10,10 @@
   background: color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
 }
 
+.o-dialog-backdrop[data-centered] {
+  align-items: center;
+}
+
 .o-dialog {
   display: flex;
   flex-direction: column;

@@ -29,6 +29,16 @@
   --o-avatar: 24px;
   --o-avatar-radius: 4px;
 
+  /* systray counter and Activités dropdown (G-03): counter 9.8 / 400, p 3px 6px, m-end -4.9px; menu 350 wide, rows 60 tall p 8, icon 42 */
+  --o-counter-font: 9.8px;
+  --o-counter-pad-block: 3px;
+  --o-counter-pad-inline: 6px;
+  --o-counter-shift: -4.9px;
+  --o-activity-menu-w: 350px;
+  --o-activity-row-h: 60px;
+  --o-activity-row-pad: 8px;
+  --o-activity-row-icon: 42px;
+
   /* dropdown menus (G-07) */
   --o-dropdown-gap: 4px;
   --o-dropdown-radius: 4px;
@@ -193,6 +203,37 @@
   --o-total-big-font: 19px;
   --o-sheet-max: 1233px;
   --o-chatter-w: 400px;
+
+  /* chatter (G-22; V-03-form-confirmed metrics chatter_topbar / chatter_send / chatter_note; ventes.md V-03-chatter) */
+  --o-chatter-topbar-h: 48px;
+  --o-chatter-pad-inline: 16px;
+  --o-chatter-btn-gap: 4px; /* chatter_send m 8px 4px 8px 0 */
+  --o-chatter-send-w: 151px;
+  --o-chatter-msg-pad-block: 4px; /* messages p 4px 16px */
+  --o-chatter-avatar: 36px; /* avatar 36px r 4px */
+  --o-chatter-avatar-gap: 6px; /* V-03-form-chatter.jpg: avatar 16-52, author from 58 */
+  --o-chatter-avatar-sm: 26px; /* followers dropdown and activities: the list avatar size (G-15) */
+  --o-chatter-composer-pad-block: 10px; /* textarea p 10px 16px r 6px */
+  --o-chatter-composer-pad-inline: 16px;
+  --o-chatter-composer-radius: 6px;
+  --o-chatter-composer-h: 83px; /* V-03-chatter-note.jpg: box with textarea + icon row, 50 x 1280 / 768 */
+  --o-chatter-composer-gap: 23px; /* same image: top bar ends 305, composer box from 328 */
+  --o-chatter-tool: 29px; /* search, paperclip, followers: icon buttons of the top bar (V-03-form-chatter.jpg pitch) */
+  --o-chatter-topbar-pad-block: 8px; /* chatter_send m 8px ... 8px: 8 + 32 + 8 = 48 */
+  --o-chatter-day-gap: 16px; /* day separator: 14 / 500 centred on a 1 px line; gap text - line */
+  --o-chatter-day-before: 30px; /* V-03-form-chatter.jpg: top bar ends 305, separator text 335-356 */
+  --o-chatter-day-after: 15px; /* first message starts 371 (avatar 375 with p 4) */
+  --o-chatter-msg-gap: 9px; /* author lines 382 / 462: 4 + 3 x 21 + 4 + 9 */
+  --o-chatter-end-pad: 74px; /* last message ends 501, page ends 575 (reference scrolled to the end) */
+  --o-chatter-tracking-indent: 28px; /* tracking bullet list: value starts 86, author 58 */
+  --o-chatter-follow-pad-inline: 2px; /* Abonné(e) ends 1247, top bar content ends 1249 */
+  --o-chatter-follow-w: 108px; /* room for the hover label "Désabonner": followers button ends 1141 (pitch 29 from search 1068) */
+  --o-chatter-followers-w: 240px; /* followers dropdown, end-aligned to its button (V-03-chatter-followers.jpg: 541-685 x 1280 / 768) */
+  --o-chatter-follower-pad-block: 12px; /* follower rows 50 apart (same image: 221 / 251 x 1280 / 768), avatar 26 */
+  --o-activity-label-gap: 16px; /* dialog Planifier une activité: longest label + 16 (V-03-dialog-planifier-activite.jpg: 258 -> 274, 761 -> 777) */
+  --o-activity-group-gap: 32px; /* left group 167-624, right group 656-1113 */
+  --o-activity-row-gap: 16px; /* rows 37 apart (170 / 207) with fields 21 high */
+  --o-activity-note-h: 164px; /* note area of the dialog (same image, 232-410) */
 
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
   --o-toast-w: 320px;
