@@ -255,6 +255,13 @@ const pjStage = async (position: number) =>
 const pjLine = async () =>
   asOwner(`SELECT app.timesheet_log_once(gen_random_uuid(), $1, $2, NULL, '2026-03-03'::date, 30, 'probe')::text AS id`, [prod.e1, await pjProject()]);
 
+// Pointage (0080): a fresh site with a draft sheet of today where a call changes its state (sign);
+// unknown ids where the permission check is all that matters (validate, reject, correct, accept).
+let attToday = '';
+const attDay = async () => (attToday ||= (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d);
+const attSheet = async () =>
+  asOwner(`SELECT app.attendance_sheet_save_once(gen_random_uuid(), $1, $2::date, NULL, NULL, '[]'::jsonb)::text AS id`, [await newSite(), await attDay()]);
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -610,6 +617,24 @@ const BODIES: Record<string, () => Promise<object>> = {
   'timesheets.update': async () => ({ lineId: await pjLine(), fields: { minutes: 50, note: 'Probe' } }),
   'timesheets.delete_draft': async () => ({ lineId: await pjLine() }),
   'timesheets.validate': async () => ({ lineIds: [await pjLine()] }),
+  // Pointage (0080)
+  'attendance.sheet_get': async () => ({ projectId: await site(), workDate: await attDay() }),
+  'attendance.sheet_save': async () => ({ clientEventId: randomUUID(), projectId: await site(), workDate: await attDay(), days: [] }),
+  'attendance.sheet_sign': async () => ({ clientEventId: randomUUID(), sheetId: await attSheet() }),
+  'attendance.sheet_validate': async () => ({ sheetId: randomUUID() }),
+  'attendance.sheet_reject': async () => ({ sheetId: randomUUID(), note: 'probe' }),
+  'attendance.day_correct': async () => ({ clientEventId: randomUUID(), dayId: randomUUID(), state: null, reason: 'probe' }),
+  'attendance.list': async () => ({ statuses: ['brouillon'] }),
+  'attendance.month': async () => ({ year: 2026, month: 3 }),
+  'attendance.without_cnss': async () => ({ year: 2026, month: 3 }),
+  'attendance.export': async () => ({ year: 2026, month: 3 }),
+  'workers.propose': async () => ({ clientEventId: randomUUID(), projectId: await site(), displayName: 'Probe', facePhotoPath: fileRef(), idFileId: randomUUID() }),
+  'workers.proposals': async () => ({ statuses: ['propose'] }),
+  'workers.accept': async () => ({ proposalId: randomUUID(), idNumber: 'ZZ999999' }),
+  'workers.reject': async () => ({ proposalId: randomUUID(), note: 'probe' }),
+  'workers.list': async () => ({}),
+  'workers.save': async () => ({ id: prod.e1, trade: 'Maçon' }),
+  'workers.identity_check': async () => ({ checkId: randomUUID() }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

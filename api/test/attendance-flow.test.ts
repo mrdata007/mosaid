@@ -75,7 +75,7 @@ const upload = async (token: string, kind = 'drive') => {
 };
 type SheetView = {
   sheet: { id: string; status: string; headCount: number | null } | null;
-  days: { employeeId: string | null; proposalId: string | null; state: string }[];
+  days: { id: string; employeeId: string | null; proposalId: string | null; state: string; entry: string }[];
   roster: Record<string, unknown>[];
   proposals: { proposalId: string }[];
 };
@@ -237,7 +237,7 @@ describe('office day', () => {
   });
 
   it('correct a validated day (PIN, replay), save on a validated sheet refused', async () => {
-    const v = await data<SheetView & { days: { id: string; employeeId: string; entry: string }[] }>('attendance.sheet_get', tok(C, 'admin'), {
+    const v = await data<SheetView>('attendance.sheet_get', tok(C, 'admin'), {
       projectId: siteA,
       workDate: today,
     });

@@ -122,5 +122,14 @@ export const READ_OPS = new Set([
   'tasks.get',
   'timesheets.list',
   'timesheets.aggregate',
+  // Pointage (0080)
+  'attendance.sheet_get',
+  'attendance.list',
+  'attendance.month',
+  'attendance.without_cnss',
+  'attendance.export',
+  'workers.proposals',
+  'workers.list',
+  'workers.identity_check',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

@@ -91,6 +91,10 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'tasks.manage', requires: [], shopSafe: false },
   { code: 'timesheets.log', requires: [], shopSafe: false },
   { code: 'timesheets.approve', requires: ['timesheets.log'], shopSafe: false },
+  // Pointage (0080): fill and sign the roll call, propose a worker (shop-safe: a site phone drafts,
+  // never signs, never proposes); validate / reject / correct sheets, accept workers, month list.
+  { code: 'attendance.draft', requires: [], shopSafe: true },
+  { code: 'attendance.approve', requires: ['employees.view', 'sites.view_all'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -232,7 +236,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   rep: ['production.draft', 'chatter.post'],
   driver: ['production.draft', 'expenses.draft'],
   // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
-  chef_chantier: ['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft', 'stock.view_movements'],
+  // 0080: + attendance.draft (roll call, sign with his PIN, propose a day labourer).
+  chef_chantier: ['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft', 'stock.view_movements', 'attendance.draft'],
   // LEGACY (before 0036): sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
   office: [
     ...OFFICE_BASE,

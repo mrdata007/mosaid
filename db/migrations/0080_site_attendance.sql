@@ -427,6 +427,7 @@ CREATE TABLE public.worker_proposals (
   CHECK ((status = 'propose') = (decided_at IS NULL) AND (decided_at IS NULL) = (decided_by IS NULL)),
   CHECK ((status = 'accepte') = (employee_id IS NOT NULL)),
   CHECK (status <> 'refuse' OR decision_note IS NOT NULL),
+  FOREIGN KEY (company_id, project_id) REFERENCES public.projects (company_id, id),
   FOREIGN KEY (company_id, project_id) REFERENCES public.chantiers (company_id, project_id),
   FOREIGN KEY (company_id, id_document_id) REFERENCES public.drive_documents (company_id, id),
   FOREIGN KEY (company_id, employee_id) REFERENCES public.employees (company_id, id),
@@ -465,6 +466,7 @@ CREATE TABLE public.attendance_sheets (
   CHECK ((status = 'valide') = (validated_at IS NOT NULL) AND (validated_at IS NULL) = (validated_by IS NULL)),
   CHECK ((status = 'rejete') = (rejected_at IS NOT NULL) AND (rejected_at IS NULL) = (rejected_by IS NULL)
          AND (rejected_at IS NULL) = (reject_note IS NULL)),
+  FOREIGN KEY (company_id, project_id) REFERENCES public.projects (company_id, id),
   FOREIGN KEY (company_id, project_id) REFERENCES public.chantiers (company_id, project_id),
   FOREIGN KEY (company_id, signed_by) REFERENCES public.memberships (company_id, user_id),
   FOREIGN KEY (company_id, validated_by) REFERENCES public.memberships (company_id, user_id),
@@ -498,6 +500,7 @@ CREATE TABLE public.attendance_days (
   CHECK ((entry = 'reversal') = (reverses_day_id IS NOT NULL)),
   CHECK ((entry = 'roll_call') = (reason IS NULL)),
   CHECK (entry = 'roll_call' OR employee_id IS NOT NULL),
+  FOREIGN KEY (company_id, project_id) REFERENCES public.projects (company_id, id),
   FOREIGN KEY (company_id, sheet_id, project_id, work_date) REFERENCES public.attendance_sheets (company_id, id, project_id, work_date),
   FOREIGN KEY (company_id, employee_id) REFERENCES public.employees (company_id, id),
   FOREIGN KEY (company_id, proposal_id) REFERENCES public.worker_proposals (company_id, id),

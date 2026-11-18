@@ -24,6 +24,8 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   // app.quote_margin (costs.view).
   ['quotes', 'estimate_cost_centimes'],
   ['quotes', 'margin_bp'],
+  // 0080: day rate of a worker; read through employee_day_rates / the month list (wages.view).
+  ['employees', 'day_rate_centimes'],
   // Projets (0066): the hourly cost copied on a timesheet line; read through app.timesheet_line_cost
   // and app.project_actuals (costs.view).
   ['timesheet_lines', 'hourly_cost_centimes'],

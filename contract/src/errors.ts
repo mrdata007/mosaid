@@ -46,6 +46,8 @@ export const DB_CODES = [
   'document_linked',
   'draft_only_role',
   'duplicate_document',
+  // 0080: workers.save / workers.accept, a CIN already used by another employee of the company (409)
+  'duplicate_id_number',
   'duplicate_partner',
   // 0076: units.save, a unit code already used in the company (409)
   'duplicate_unit',
@@ -86,6 +88,8 @@ export const DB_CODES = [
   'price_required',
   'project_closed',
   'project_not_closable',
+  // 0080: attendance.sheet_validate while a worker on the sheet is still proposed (409)
+  'proposal_pending',
   'quota_exceeded',
   'reversal_not_possible',
   'role_in_use',
@@ -95,6 +99,8 @@ export const DB_CODES = [
   'run_not_closable',
   'totals_mismatch',
   'unknown_permission',
+  // 0080: a worker counted more than one full day on one date across sites (409)
+  'worker_busy',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

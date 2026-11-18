@@ -65,6 +65,10 @@ export const AUDITED_TABLES = [
   'chantiers',
   'project_lots',
   'chantier_members',
+  // 0080
+  'attendance_sheets',
+  'attendance_days',
+  'worker_proposals',
   // Projets (0066): tasks (chatter tracking) and timesheet lines (labour cost of a job)
   'project_tasks',
   'timesheet_lines',
