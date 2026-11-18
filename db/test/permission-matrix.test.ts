@@ -194,6 +194,8 @@ export const MATRIX: readonly Probe[] = [
   { code: 'vat.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.vat_summary(2026, 1)') },
   // Plan 4 (0039)
   { code: 'users.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.list_members()') },
+  // Plan 4b (0045): an item is visible to every member, so only chatter.post decides.
+  { code: 'chatter.post', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.post_note('item', $1, 'probe', gen_random_uuid())`, [f.cat.wood]) },
 ];
 
 let t: TestDb;

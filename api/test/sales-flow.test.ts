@@ -170,6 +170,35 @@ describe('quotes.list takes a ListQuery', () => {
     expect(s.groups.map((x) => x.key).sort()).toEqual(['accepted', 'draft', 'sent']);
   });
 
+  it('totals over the whole filtered set (not the page); groupKey opens one group with a bound value', async () => {
+    const all = await data<{ total: number; totals: { count: number; htCentimes: number; ttcCentimes: number } }>('quotes.list', tok(A, 'owner'), { limit: 1 });
+    const sql = await t.asAdmin((q) =>
+      q<{ n: number; ht: string; ttc: string }>('SELECT count(*)::int AS n, sum(ht_centimes)::text AS ht, sum(ttc_centimes)::text AS ttc FROM quotes WHERE company_id = $1', [A.co.companyId]),
+    );
+    expect(all.totals).toEqual({ count: sql[0]!.n, htCentimes: Number(sql[0]!.ht), ttcCentimes: Number(sql[0]!.ttc) });
+    const g = await data<{ groups: { key: string; count: number; ttcCentimes: number }[] }>('quotes.list', tok(A, 'owner'), { groupBy: 'status' });
+    const draft = g.groups.find((x) => x.key === 'draft')!;
+    const opened = await data<{ rows: { status: string }[]; total: number; totals: { ttcCentimes: number } }>('quotes.list', tok(A, 'owner'), {
+      groupBy: 'status',
+      groupKey: { value: 'draft' },
+    });
+    expect(opened.total).toBe(draft.count);
+    expect(opened.totals.ttcCentimes).toBe(draft.ttcCentimes);
+    expect(opened.rows.every((r) => r.status === 'draft')).toBe(true);
+    // A value that is no key, or SQL text, simply matches nothing; without groupBy -> nothing.
+    expect((await data<{ total: number }>('quotes.list', tok(A, 'owner'), { groupBy: 'status', groupKey: { value: "draft' OR '1'='1" } })).total).toBe(0);
+    expect((await data<{ total: number }>('quotes.list', tok(A, 'owner'), { groupKey: { value: 'draft' } })).total).toBe(0);
+    // Customers: the "no city" group is value null.
+    const c = await data<{ groups: { key: string | null; count: number }[] }>('customers.list', tok(A, 'owner'), { groupBy: 'city' });
+    for (const grp of c.groups) {
+      const o = await data<{ total: number; totals: { count: number; htCentimes: null } }>('customers.list', tok(A, 'owner'), { groupBy: 'city', groupKey: { value: grp.key } });
+      expect(o.total).toBe(grp.count);
+      expect(o.totals).toEqual({ count: grp.count, htCentimes: null, ttcCentimes: null });
+    }
+    const orders = await data<{ totals: { count: number } }>('orders.list', tok(A, 'owner'), { groupBy: 'status', groupKey: { value: 'open' } });
+    expect(orders.totals.count).toBeGreaterThanOrEqual(1);
+  });
+
   it('values outside the enums, limit over 80, or SQL text -> 400 invalid_input before the database', async () => {
     for (const body of [
       { filters: ['all'] },

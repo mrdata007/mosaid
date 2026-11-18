@@ -3,10 +3,14 @@
 // template substitution, no semicolon, one statement starting with SELECT / WITH; a write is
 // exactly one app.* function call. One op = one statement; bigger things are SQL functions.
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
+import { ANALYSIS_ENTRIES } from './analysis.js';
 import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
 import { CATALOG_ENTRIES } from './catalog.js';
+import { CHATTER_ENTRIES } from './chatter.js';
 import { CORE_ENTRIES } from './core.js';
+import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { FILES_INTERNAL_ENTRIES } from './files.js';
+import { INVOICING_ENTRIES } from './invoicing.js';
 import { PARTNERS_ENTRIES } from './partners.js';
 import { PEOPLE_ENTRIES } from './people.js';
 import { PRODUCTION_ENTRIES } from './production.js';
@@ -25,7 +29,10 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PRODUCTION_ENTRIES,
   ...PARTNERS_ENTRIES,
   ...SALES_ENTRIES,
+  ...INVOICING_ENTRIES,
+  ...ANALYSIS_ENTRIES,
+  ...CHATTER_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
-export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([...AUTH_INTERNAL_ENTRIES, ...FILES_INTERNAL_ENTRIES]);
+export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([...AUTH_INTERNAL_ENTRIES, ...FILES_INTERNAL_ENTRIES, ...DOCUMENTS_INTERNAL_ENTRIES]);

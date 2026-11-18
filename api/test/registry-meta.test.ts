@@ -31,6 +31,26 @@ const READ_OPS = new Set([
   'quotes.list',
   'quotes.get',
   'orders.list',
+  // Plan 4b S2 + aggregates
+  'deliveries.list',
+  'deliveries.get',
+  'invoices.list',
+  'invoices.get',
+  'quotes.aggregate',
+  'orders.aggregate',
+  'quotes.calendar',
+  'quotes.margin_analysis',
+  // Plan 4b W12a chatter reads
+  'chatter.summary',
+  'chatter.thread',
+  'activities.for_record',
+  'activities.mine',
+  'activities.my_summary',
+  'activity_types.list',
+  'followers.list',
+  'members.pick',
+  // Plan 4b V9 (internal, PDF route)
+  'documents.legal',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 

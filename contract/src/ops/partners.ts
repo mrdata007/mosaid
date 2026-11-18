@@ -2,7 +2,7 @@
 // layer checked by the Checker: every create / legal change opens a check in the database.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
+import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
 
 /** Legal / contact fields as the database takes them (0024 _partner_fields); the database checks the ICE. */
 export const PartnerLegal = z.strictObject({
@@ -44,7 +44,7 @@ export const CustomersQuery = listQuery({
   searchFields: ['name', 'city', 'ice'],
   sortFields: ['name', 'city', 'created'],
   defaultSort: { field: 'name', dir: 'asc' },
-});
+}).extend(GroupKey);
 export const customersList = defineOp({ name: 'customers.list', input: CustomersQuery, output: listPage(Customer) });
 
 /** partners.edit. Opens a Checker check on the legal fields. */

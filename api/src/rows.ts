@@ -33,5 +33,6 @@ export const pageOf = (rows: Record<string, unknown>[]): never => {
     rows: Array.isArray(r.list) ? r.list : [],
     total: Number(r.total ?? 0),
     groups: Array.isArray(r.groups) ? r.groups : [],
+    totals: r.totals ?? null,
   } as never;
 };

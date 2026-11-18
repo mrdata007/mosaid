@@ -22,6 +22,8 @@ export const PARTNERS_ENTRIES = [
                     OR ($3::text = 'name' AND strpos(lower(c.name), lower($4::text)) > 0)
                     OR ($3::text = 'city' AND strpos(lower(coalesce(c.city, '')), lower($4::text)) > 0)
                     OR ($3::text = 'ice' AND c.ice = $4::text))
+               -- $9 / $10: open one group (city, a bound value, NULL = no city).
+               AND (NOT $9::boolean OR ($2::text = 'city' AND c.city IS NOT DISTINCT FROM $10::text))
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -36,6 +38,7 @@ export const PARTNERS_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'legalName', r.legal_name, 'ice', r.ice,
                            'taxId', r.tax_id, 'address', r.address, 'city', r.city, 'phone', r.phone, 'isCompany', r.is_company,
@@ -45,7 +48,10 @@ export const PARTNERS_ENTRIES = [
                                   ORDER BY x.key)
                     FROM (SELECT b.city AS key, count(*)::int AS n FROM base b WHERE $2::text = 'city' GROUP BY 1) x) AS groups
             FROM g`,
-    params: (i) => [i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit],
+    params: (i) => [
+      i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
+      i.groupKey !== null, i.groupKey?.value ?? null,
+    ],
     guard: { permission: 'partners.view' },
     map: pageOf,
   }),

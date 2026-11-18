@@ -1,10 +1,10 @@
 // Plan 4b S1: the ListQuery of quotes.list. Every value is an enum of the op; limit at most 80.
 import { describe, expect, it } from 'vitest';
-import { ALL_OPS, QuotesQuery } from '../src/index.js';
+import { ALL_OPS, QuotesQuery, quotesAggregate, quotesCalendar } from '../src/index.js';
 
 describe('ListQuery (quotes.list)', () => {
   it('defaults fill in', () => {
-    expect(QuotesQuery.parse({})).toEqual({ filters: [], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80 });
+    expect(QuotesQuery.parse({})).toEqual({ filters: [], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
   });
 
   it('anything outside the enums, an empty search, limit > 80 or an extra key is refused', () => {
@@ -16,9 +16,18 @@ describe('ListQuery (quotes.list)', () => {
     expect(QuotesQuery.safeParse({ extra: 1 }).success).toBe(false);
   });
 
-  it('only invoices.post among the sales ops asks for a fresh PIN', () => {
-    const sales = ALL_OPS.filter((o) => /^(quotes|orders|invoices|customers|checks|vat)\./.test(o.name));
-    expect(sales.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['invoices.post']);
+  it('aggregates: enum dimensions only, never the same twice; calendar at most 92 days', () => {
+    expect(quotesAggregate.input.safeParse({ rows: 'status', cols: 'month' }).success).toBe(true);
+    expect(quotesAggregate.input.safeParse({ rows: 'status', cols: 'status' }).success).toBe(false);
+    expect(quotesAggregate.input.safeParse({ rows: 'q.created_by' }).success).toBe(false);
+    expect(quotesAggregate.input.safeParse({ rows: 'status', measure: 'cost' }).success).toBe(false);
+    expect(quotesCalendar.input.safeParse({ dateFrom: '2026-01-01', dateTo: '2026-04-03' }).success).toBe(true);
+    expect(quotesCalendar.input.safeParse({ dateFrom: '2026-01-01', dateTo: '2026-04-04' }).success).toBe(false);
+  });
+
+  it('only the posting ops ask for a fresh PIN', () => {
+    const sales = ALL_OPS.filter((o) => /^(quotes|orders|invoices|customers|checks|vat|deliveries)\./.test(o.name));
+    expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['deliveries.cancel', 'deliveries.post', 'invoices.post']);
     expect(sales.some((o) => o.shop)).toBe(false);
   });
 });

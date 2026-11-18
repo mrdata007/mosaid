@@ -4,9 +4,9 @@
 // check_required, pin_required); the rest of invoicing (lists, delivery notes) is S2.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
 
-const IsoDate = z.iso.date();
+export const IsoDate = z.iso.date();
 
 /** One line as the app types it. Prices are HT or TTC as the company's setting says (0036: HT). */
 export const SalesLineInput = z.strictObject({
@@ -54,7 +54,7 @@ export const QuotesQuery = listQuery({
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-});
+}).extend(GroupKey);
 export const quotesList = defineOp({ name: 'quotes.list', input: QuotesQuery, output: listPage(QuoteRow) });
 
 export const QuoteLine = z.strictObject({
@@ -120,29 +120,39 @@ export const OrderRow = z.strictObject({
   htCentimes: z.number().int(),
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
+  /** Invoice status badge ("À facturer" / "Entièrement facturé" / "Rien à facturer"); rule in the registry SQL. */
+  invoiceStatus: z.enum(['to_invoice', 'fully_invoiced', 'nothing_to_invoice']),
+  /** Quantity left to invoice, all lines (base units for items). */
+  toInvoiceQty: Decimal,
+  /** HT left to invoice, in proportion to each line's HT (rounded by the database). */
+  toInvoiceHtCentimes: z.number().int(),
 });
 
 /**
- * sales.view. Sales orders. Filters: 'mine' AND (any status filter, OR-ed). Search: customer name
+ * sales.view. Sales orders. Filters: 'mine' AND (any status filter, OR-ed) AND 'to_invoice'
+ * (invoiceStatus = to_invoice: the "Commandes à facturer" list). Search: customer name
  * (contains) or number (exact). Groups: per customer or status, with server sums.
  */
 export const OrdersQuery = listQuery({
-  filters: ['mine', 'open', 'closed', 'cancelled'],
+  filters: ['mine', 'open', 'closed', 'cancelled', 'to_invoice'],
   groupBys: ['customer', 'status'],
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-});
+}).extend(GroupKey);
 export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, output: listPage(OrderRow) });
 
-/** sales.manage. A draft invoice typed by hand (no number until posted). */
+/** sales.manage. A draft invoice typed by hand or from an order (no number until posted). */
 export const invoicesCreate = defineOp({
   name: 'invoices.create',
   input: z.strictObject({
     customerId: Id,
-    lines: Lines,
+    /** Lines may name the order line they invoice (invoice from an order, S2). */
+    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200),
     invoiceDate: IsoDate.nullable().default(null),
     dueDate: IsoDate.nullable().default(null),
+    /** Invoice from a sales order (S2): the database checks customer and quantities. */
+    salesOrderId: Id.nullable().default(null),
   }),
   output: IdAnswer,
 });

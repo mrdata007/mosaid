@@ -134,6 +134,34 @@ const sentQuote = async () => {
 const newCustomer = () => asOwner('SELECT app.create_customer($1, $2)::text AS id', [`Client ${uniq()}`, fileRef()]);
 const draftInvoice = () => asOwner('SELECT app.create_invoice($1, $2::jsonb)::text AS id', [customer, DB_LINE]);
 
+// Plan 4b S2: an order on the stocked item, delivery notes from it.
+const WOOD_LINE = () => JSON.stringify([{ item_id: cat.wood, qty: 1, unit_price_centimes: 5000, vat_rate_bp: 2000 }]);
+const order = () => asOwner('SELECT app.create_sales_order($1, $2::jsonb)::text AS id', [customer, WOOD_LINE()]);
+const draftDn = async () =>
+  asOwner('SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS id', [
+    customer,
+    JSON.stringify([{ item_id: cat.wood, qty: 1 }]),
+    await order(),
+    cat.warehouse,
+  ]);
+const postedDn = async () => {
+  const d = await draftDn();
+  await asOwner('SELECT app.post_delivery_note($1)::text AS id', [d]);
+  return d;
+};
+
+// Plan 4b W12a: chatter on an item (every member may see it; writes need chatter.post).
+const ITEM = () => ({ recordType: 'item', recordId: cat.wood });
+const todoType = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM activity_types WHERE company_id = $1 AND key = 'todo'`, [A.companyId])))[0]!.id;
+const ownerNote = () => asOwner(`SELECT app.post_note('item', $1, 'probe', gen_random_uuid())::text AS id`, [cat.wood]);
+const ownerActivity = async () =>
+  asOwner(`SELECT app.plan_activity('item', $1, $2, 'probe', '', current_date, $3, gen_random_uuid())::text AS id`, [
+    cat.wood,
+    await todoType(),
+    A.userIds.owner,
+  ]);
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -237,6 +265,38 @@ const BODIES: Record<string, () => Promise<object>> = {
   'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.post': async () => ({ invoiceId: await draftInvoice() }),
+  'deliveries.list': async () => ({ filters: ['to_invoice'] }),
+  'deliveries.get': async () => ({ deliveryNoteId: await draftDn() }),
+  'deliveries.create': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }], locationId: cat.warehouse }),
+  'deliveries.post': async () => ({ deliveryNoteId: await draftDn() }),
+  'deliveries.cancel': async () => ({ deliveryNoteId: await draftDn(), reason: 'probe' }),
+  'invoices.list': async () => ({ groupBy: 'status' }),
+  'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.create_from_deliveries': async () => ({ deliveryNoteIds: [await postedDn()] }),
+  'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
+  'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),
+  'orders.aggregate': async () => ({ rows: 'customer' }),
+  'quotes.calendar': async () => ({ dateFrom: '2020-01-01', dateTo: '2020-03-01' }),
+  'quotes.margin_analysis': async () => ({ rows: 'month' }),
+  'chatter.summary': async () => ITEM(),
+  'chatter.thread': async () => ({ ...ITEM(), limit: 5 }),
+  'notes.post': async () => ({ ...ITEM(), body: 'note', clientEventId: randomUUID() }),
+  'notes.delete': async () => ({ noteId: await ownerNote() }),
+  'activities.for_record': async () => ITEM(),
+  'activities.plan': async () => ({ ...ITEM(), activityTypeId: await todoType(), dueDate: '2030-01-01', assignedUserId: A.userIds.owner, clientEventId: randomUUID() }),
+  'activities.done': async () => ({ activityId: await ownerActivity() }),
+  'activities.cancel': async () => ({ activityId: await ownerActivity() }),
+  'activities.reschedule': async () => ({ activityId: await ownerActivity(), dueDate: '2030-02-01' }),
+  'activities.mine': async () => ({ groupBy: 'due_state' }),
+  'activities.my_summary': async () => ({}),
+  'activity_types.list': async () => ({}),
+  'activity_types.save': async () => ({ key: `k_${uniq().replace(/[^a-z]/g, 'x')}`, name: 'Visite' }),
+  'followers.list': async () => ITEM(),
+  'followers.follow': async () => ITEM(),
+  'followers.unfollow': async () => ITEM(),
+  'followers.add': async () => ({ ...ITEM(), userId: A.userIds.owner }),
+  'followers.remove': async () => ({ ...ITEM(), userId: A.userIds.owner }),
+  'members.pick': async () => ({ q: null }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));
@@ -246,7 +306,7 @@ const BODIES: Record<string, () => Promise<object>> = {
 
 function allowedFor(r: Role, g: Guard): boolean {
   const held = TEMPLATE_ROLES[r];
-  if (g === 'member') return true;
+  if (g === 'member' || g === 'member_no_shop') return true;
   if (g === 'owner') return r === 'owner';
   if (g === 'users_admin') return held.includes('users.manage');
   return held.includes(g.permission);

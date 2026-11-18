@@ -19,5 +19,15 @@ export const FileUploadAnswer = z.strictObject({
 });
 export const FileParams = z.strictObject({ id: z.uuid() });
 
+// ---- PDFs of sales documents (Plan 4b V9, server half) ----------------------------------------
+//   POST /v1/documents/:kind/:id/pdf  -> { fileId, bytes }; then GET /v1/files/:fileId serves it
+//   (document kind: purchases / sales / expenses view codes). A GET never makes a file.
+// A draft (or a not-posted invoice) carries "BROUILLON — sans valeur" and no number. A posted
+// invoice's PDF is made once and kept: asking again gives the same file.
+export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice'] as const;
+export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
+export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
+export const DRAFT_MARK = 'BROUILLON — sans valeur';
+
 /** The value a photo column holds for an uploaded file. */
 export const filePath = (id: string): string => `file:${id}`;
