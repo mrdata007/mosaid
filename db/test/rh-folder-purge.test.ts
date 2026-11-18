@@ -204,17 +204,17 @@ describe('0101 keeping periods', () => {
   const set = (ctx: UserCtx, p: object) => t.asUser(ctx, (q) => q('SELECT app.set_drive_retention($1::jsonb)', [JSON.stringify(p)]));
 
   it('defaults; owner only; bounds; unknown key; audited', async () => {
-    expect(await get(as('ventes', B))).toEqual({ binDays: 30, refusedPhotoDays: 30, leftWorkerMonths: 12, unattachedHours: 48 });
+    expect(await get(as('ventes', B))).toEqual({ binDays: 30, refusedPhotoDays: 30, leftWorkerMonths: 12, unattachedHours: 24 });
     await expect(get(as('worker', B))).rejects.toThrow(/forbidden_role/);
     await expect(set(as('admin', B), { bin_days: 60 })).rejects.toThrow(/forbidden_role/);
     await expect(set(as('owner', B), { bin_days: 6 })).rejects.toThrow(/invalid_event/);
-    await expect(set(as('owner', B), { unattached_hours: 47 })).rejects.toThrow(/invalid_event/);
+    await expect(set(as('owner', B), { unattached_hours: 23 })).rejects.toThrow(/invalid_event/);
     await expect(set(as('owner', B), { left_worker_months: 0 })).rejects.toThrow(/invalid_event/);
     await expect(set(as('owner', B), { keep: 1 })).rejects.toThrow(/invalid_event/);
     await set(as('owner', B), { bin_days: 60 });
     await set(as('owner', B), { left_worker_months: 24 });
-    expect(await get(as('owner', B))).toEqual({ binDays: 60, refusedPhotoDays: 30, leftWorkerMonths: 24, unattachedHours: 48 });
-    expect(await get(as('owner'))).toEqual({ binDays: 30, refusedPhotoDays: 30, leftWorkerMonths: 12, unattachedHours: 48 });
+    expect(await get(as('owner', B))).toEqual({ binDays: 60, refusedPhotoDays: 30, leftWorkerMonths: 24, unattachedHours: 24 });
+    expect(await get(as('owner'))).toEqual({ binDays: 30, refusedPhotoDays: 30, leftWorkerMonths: 12, unattachedHours: 24 });
     expect(await count(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'company_drive_retention' AND company_id = $1`, [B.companyId])).toBe(2);
     // app_user reads no row directly.
     await expect(t.asUser(as('owner', B), (q) => q('SELECT * FROM company_drive_retention'))).rejects.toThrow(/permission denied/);
@@ -288,13 +288,13 @@ describe('0101 app.purge_drive', () => {
     expect((await purge(true, later(61 * DAY))).some((r) => r.document_id === doc)).toBe(true);
   });
 
-  it('unattached uploads: after 48 h; a file used by a version is never one', async () => {
+  it('unattached uploads: after 24 h (Ali); a file used by a version is never one', async () => {
     const co = await seedCompany(t, `Up ${randomUUID().slice(0, 6)}`);
     const loose = await driveFile(as('ventes', co), 700);
     const used = await newDoc(as('ventes', co), await systemFolder('ventes', co));
     const bytes = await usage(co);
-    expect((await purge(true, later(47 * 3_600_000))).filter((r) => r.company_id === co.companyId)).toEqual([]);
-    const rows = (await purge(false, later(49 * 3_600_000))).filter((r) => r.company_id === co.companyId);
+    expect((await purge(true, later(23 * 3_600_000))).filter((r) => r.company_id === co.companyId)).toEqual([]);
+    const rows = (await purge(false, later(25 * 3_600_000))).filter((r) => r.company_id === co.companyId);
     expect(rows).toEqual([{ company_id: co.companyId, reason: 'unattached', document_id: null, file_id: loose, bytes: 700 }]);
     expect(await count('SELECT count(*)::int AS n FROM files WHERE id = $1', [loose])).toBe(0);
     expect(await count('SELECT count(*)::int AS n FROM files WHERE id = $1', [used.file])).toBe(1);
@@ -404,6 +404,35 @@ describe('0101 accounting and legal papers are kept (security review)', () => {
     expect(await keep('invoice', inv)).toBe(true);
     const exp = await one<string>(c.as('owner'), `SELECT app.propose_expense($1, 'test/ticket.jpg', NULL, '{"total_centimes": 24000}'::jsonb)::text AS v`, [randomUUID()]);
     expect(await keep('expense', exp)).toBe(true);
+    // A sales order (open or closed: confirmed) is kept like a purchase order; a quote is not.
+    expect(await keep('sales_order', randomUUID())).toBe(false);
+    const quote = await one<string>(c.as('owner'), 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [c.p.customer, JSON.stringify([serviceLine(1000)])]);
+    expect(await keep('quote', quote)).toBe(false);
+    const order = await one<string>(c.as('owner'), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [c.p.customer, JSON.stringify([serviceLine(1000)])]);
+    expect(await keep('sales_order', order)).toBe(true);
+  });
+
+  it('refusing a worker proposal whose ID document is linked to a kept record: refused, the document stays out of the bin', async () => {
+    const site = await one<string>(c.as('admin'), `SELECT app.create_chantier_once($1, NULL, $2, NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS v`, [
+      randomUUID(),
+      'Villa Compta',
+    ]);
+    const { doc } = await newDoc(c.as('rh'), await systemFolder('rh', c.co), 'CIN Lié');
+    const prop = (
+      await admin<{ id: string }>(
+        `INSERT INTO worker_proposals (company_id, project_id, display_name, face_photo_path, id_document_id, proposed_by, client_event_id)
+         VALUES ($1, $2, 'Lié', $3, $4, $5, gen_random_uuid()) RETURNING id::text`,
+        [c.co.companyId, site, `file:${randomUUID()}`, doc, c.co.userIds.chef_chantier],
+      )
+    )[0]!.id;
+    // Linked since to a payment (kept whatever its state).
+    await admin(`UPDATE drive_documents SET linked_type = 'payment', linked_id = gen_random_uuid() WHERE id = $1`, [doc]);
+    await t.asUser(c.as('admin'), (q) => q('SELECT app.reject_worker_proposal($1, $2)', [prop, 'Inconnu']));
+    expect(await admin('SELECT status FROM worker_proposals WHERE id = $1', [prop])).toEqual([{ status: 'refuse' }]);
+    expect(await admin('SELECT trashed_at IS NULL AS live FROM drive_documents WHERE id = $1', [doc])).toEqual([{ live: true }]);
+    expect(await count(`SELECT count(*)::int AS n FROM drive_events WHERE document_id = $1 AND action = 'trash'`, [doc])).toBe(0);
+    // And the purge leaves it (refused_id never touches a kept document).
+    expect((await purge(true, new Date(Date.now() + 31 * DAY))).some((r) => r.document_id === doc)).toBe(false);
   });
 
   it('a document of a kept record cannot go to the bin, be unlinked or re-linked (document_linked)', async () => {

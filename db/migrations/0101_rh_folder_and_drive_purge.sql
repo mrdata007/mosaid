@@ -22,8 +22,9 @@
 --                              long. A permanent employee without left_on keeps the photo, even
 --                              when deactivated. Only the ID photo; name, CIN, CNSS number and
 --                              counted days stay. employees.id_document_id is cleared.
---      unattached_hours    48  an encrypted Drive file that no document version points to (floor
---                              48 h, security review: an offline phone may attach it late)
+--      unattached_hours    24  an encrypted Drive file that no document version points to (Ali:
+--                              24 h; a site upload is attached by propose_worker_once, which has
+--                              no time window, in the same retry)
 --    Read: app.drive_retention() (drive.view). Change: app.set_drive_retention(jsonb), OWNER ONLY
 --    (forbidden_role), fresh PIN at the API (contract stepUp).
 -- 4. app.purge_drive(dry_run, now): the nightly job, for the migration login only (erp_migrator,
@@ -43,7 +44,8 @@
 -- 4b. Accounting and legal papers are never purged nor sent to the bin (security review, Morocco: 10
 --    years for accounting papers, D-6): app._drive_doc_keep(company, linked type, id) is true for a
 --    document linked to a payment, tender, guarantee, public contract or décompte (any state, even
---    unknown), a non-draft invoice, delivery note, receipt or purchase order, a supplier bill
+--    unknown), a non-draft invoice, delivery note, receipt or purchase order, a sales order open or
+--    closed (a confirmed order: there is no draft order; quotes are not kept), a supplier bill
 --    confirmed or waiting for a check, an expense not rejected. Checked AT PURGE TIME (a document
 --    put in the bin while its record was a draft and posted since stays) and by a trigger on every
 --    document update: such a document cannot go to the bin, be unlinked or re-linked
@@ -153,6 +155,8 @@ CREATE FUNCTION app._drive_doc_keep(p_company uuid, p_type app.chatter_record_ty
       WHEN p_type = 'delivery_note' THEN EXISTS (SELECT 1 FROM public.delivery_notes x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'draft')
       WHEN p_type = 'receipt' THEN EXISTS (SELECT 1 FROM public.receipts x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'draft')
       WHEN p_type = 'purchase_order' THEN EXISTS (SELECT 1 FROM public.purchase_orders x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'draft')
+      WHEN p_type = 'sales_order' THEN EXISTS (SELECT 1 FROM public.sales_orders x
+                                                WHERE x.company_id = p_company AND x.id = p_id AND x.status IN ('open', 'closed'))
       WHEN p_type = 'supplier_invoice' THEN EXISTS (SELECT 1 FROM public.supplier_invoices x
                                                      WHERE x.company_id = p_company AND x.id = p_id AND x.status IN ('confirmed', 'needs_check'))
       WHEN p_type = 'expense' THEN EXISTS (SELECT 1 FROM public.expenses x WHERE x.company_id = p_company AND x.id = p_id AND x.status <> 'rejected')
@@ -226,6 +230,40 @@ ALTER FUNCTION app.tg_drive_version_guard() OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._drive_doc_keep(uuid, app.chatter_record_type, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.tg_drive_document_guard() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.tg_drive_version_guard() FROM PUBLIC;
+
+-- 4c. Refusing a worker proposal sends its ID document to the bin (0080). If that document has been
+-- linked since to a kept record (header 4b), the guard would refuse the bin and roll back the
+-- refusal: the refusal goes through and the document stays where it is (no trash line).
+-- 0080 body, one condition added to the bin UPDATE.
+CREATE OR REPLACE FUNCTION app.reject_worker_proposal(p_proposal uuid, p_note text) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    w public.worker_proposals;
+    v_folder uuid;
+  BEGIN
+    PERFORM app.require_permission('attendance.approve');
+    w := app._open_worker_proposal(p_proposal);
+    -- Verdict C2a: the proposer never decides his own proposal (the owner may, flagged selfDecided).
+    IF w.proposed_by = app.current_user_id() AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    IF p_note IS NULL OR btrim(p_note) = '' OR length(btrim(p_note)) > 1000 THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    UPDATE public.worker_proposals x
+       SET status = 'refuse', decision_note = btrim(p_note), decided_by = app.current_user_id(), decided_at = now()
+     WHERE x.id = w.id;
+    UPDATE public.drive_documents d SET trashed_at = now(), trashed_by = app.current_user_id(), updated_at = now()
+     WHERE d.company_id = w.company_id AND d.id = w.id_document_id AND d.trashed_at IS NULL
+       AND NOT app._drive_doc_keep(d.company_id, d.linked_type, d.linked_id)
+    RETURNING d.folder_id INTO v_folder;
+    IF v_folder IS NOT NULL THEN
+      PERFORM app._drive_log('trash', w.id_document_id, v_folder, NULL, jsonb_build_object('by', 'pointage'));
+    END IF;
+  END
+  $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. The Checker's photo of a waiting identity check
@@ -305,7 +343,7 @@ CREATE TABLE public.company_drive_retention (
   bin_days           integer NOT NULL DEFAULT 30 CHECK (bin_days BETWEEN 7 AND 3650),
   refused_photo_days integer NOT NULL DEFAULT 30 CHECK (refused_photo_days BETWEEN 1 AND 3650),
   left_worker_months integer NOT NULL DEFAULT 12 CHECK (left_worker_months BETWEEN 1 AND 120),
-  unattached_hours   integer NOT NULL DEFAULT 48 CHECK (unattached_hours BETWEEN 48 AND 720),
+  unattached_hours   integer NOT NULL DEFAULT 24 CHECK (unattached_hours BETWEEN 24 AND 720),
   updated_by         uuid,
   updated_at         timestamptz NOT NULL DEFAULT now()
 );
@@ -324,7 +362,7 @@ CREATE FUNCTION app._drive_retention_all()
   SET search_path = app, public, pg_temp
   AS $$
     SELECT c.id, coalesce(r.bin_days, 30), coalesce(r.refused_photo_days, 30), coalesce(r.left_worker_months, 12),
-           coalesce(r.unattached_hours, 48)
+           coalesce(r.unattached_hours, 24)
       FROM public.companies c
       LEFT JOIN public.company_drive_retention r ON r.company_id = c.id
   $$;

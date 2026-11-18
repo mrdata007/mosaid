@@ -331,7 +331,7 @@ export const driveRetention = defineOp({ name: 'drive.retention', input: z.stric
 /**
  * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN. Changes any of the four
  * periods; the ones left out keep their value. Bounds: bin 7-3650 days, refused photos 1-3650 days,
- * worker who left 1-120 months, unattached 48-720 hours (else invalid_event).
+ * worker who left 1-120 months, unattached 24-720 hours (else invalid_event).
  */
 export const driveSetRetention = defineOp({
   name: 'drive.set_retention',
@@ -339,7 +339,7 @@ export const driveSetRetention = defineOp({
     binDays: z.number().int().min(7).max(3650).optional(),
     refusedPhotoDays: z.number().int().min(1).max(3650).optional(),
     leftWorkerMonths: z.number().int().min(1).max(120).optional(),
-    unattachedHours: z.number().int().min(48).max(720).optional(),
+    unattachedHours: z.number().int().min(24).max(720).optional(),
   }),
   output: Ok,
   stepUp: true,
