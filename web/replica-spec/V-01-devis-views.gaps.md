@@ -8,7 +8,7 @@ Letters = accepted reasons of plan W-D4b §3. Every number on these views is the
 | Element | Reference | Ours | Reason / when |
 |---|---|---|---|
 | Systray, tooltips under the switcher | as V-01 list; tooltip of the hovered view button | as V-01 list; no hover in the gate | V-01-devis-list.gaps.md; (a) capture state |
-| Search facets a view's op cannot take | always applied by the client ORM | the view says "Pas appliqué à cette vue : …" (pivot / graph: text search; calendar: Mes devis and text search; activity: every facet) | **missing API**: `quotes.calendar` has no filters / search, `quotes.aggregate` no text search, no op lists every person's activities for a set of records (c) |
+| Search facets | always applied by the client ORM | calendar, pivot and graph send the list's filters and text search to their op (0057: one shared condition with quotes.list, so ids and totals equal the list's); no notice. Still said "Pas appliqué à cette vue : …": a group-by on the calendar (not drawable), a group-by with no pivot / graph dimension, and every facet on the activity view | activity view: **missing API** (d) `quotes.activities` (verdict §5 d), later |
 | "Insérer dans feuille de calcul" | spreadsheet app | inert in the replica build, not in the pilot build | (b) Odoo spreadsheet |
 
 ## V-01-devis-calendar
@@ -16,8 +16,7 @@ Letters = accepted reasons of plan W-D4b §3. Every number on these views is the
 | Element | Reference | Ours | Reason / when |
 |---|---|---|---|
 | ← → buttons | arrow glyphs | chevrons (our icons) | (d) |
-| Notice "Pas appliqué à cette vue : Mes devis." in the toolbar | — | after the title | quotes.calendar takes no filter (c) |
-| Events | none in November on "Mes devis" | October quotes of the invented data (masked); status filters read on each row | (a) |
+| Events | none in November on "Mes devis" | October quotes of the invented data (masked); filters and search applied by the server (quotes.calendar, 0057) | (a) |
 | Today circle | red, read from the JPEG ("approx") | `--o-color-danger` circle 26 px, centred 12 px under the row top (F1, provisional) | cataloguer to measure |
 | Busy days | events stacked, "+n de plus" | six equal week rows; a cell shows the chips that fit, then "+n de plus" (F1) | — |
 | Day / Semaine / Année scales | Odoo time grid | own grid: quotes are dated, not timed, so a day / week is one row of cells; the year = 12 small months, four quarter calls (the op takes 92 days) | by design (no FullCalendar, W14 report) |
@@ -56,9 +55,9 @@ Letters = accepted reasons of plan W-D4b §3. Every number on these views is the
 | Notice under the table | — | "Vos activités planifiées sur ces enregistrements." + facets not applied; "Plus de 80 activités …" when the op says total > 80 | (c) as above |
 | No activity | empty table (header + Planifier) | replica build: the same empty table; pilot build: the empty state (no inert header) | by design |
 
-## Gate 2 (fix pass F1, 2026-11-18)
+## Gate 2 (after the 0057 wiring, 2026-11-18)
 
-- Gate 2 V-01-devis-calendar: chrome 12.2 %, whole 7.9 % (was 27.3). Main cause: the toolbar notice "Pas appliqué à cette vue : Mes devis." (goes when op (b) is wired), chevrons (d), systray.
-- Gate 2 V-01-devis-pivot: chrome 11.0 %, whole 14.7 %. Main cause: systray, our Tout déplier icon (d), one month of invented data (a).
-- Gate 2 V-01-devis-graph: chrome 8.7 %, whole 8.7 %. Main cause: systray; bars of 5 invented customers vs 60 (masked, (a)).
+- Gate 2 V-01-devis-calendar: chrome 10.0 % (was 12.2), whole 6.8 % (was 7.9). The notice is gone (op (b) wired). Rest of the chrome: systray (V-01 list gaps), chevrons vs arrow glyphs (d), the reference's hover tooltip "Calendar" and mouse cursor over the switcher and its drag marker under the toolbar (a) capture state.
+- Gate 2 V-01-devis-pivot: chrome 11.0 %, whole 14.7 % (unchanged: the gate state has no text search, so no notice was on screen). Main cause: systray, our Tout déplier icon (d), one month of invented data (a).
+- Gate 2 V-01-devis-graph: chrome 8.7 %, whole 8.7 % (unchanged, same reason). Main cause: systray; bars of 5 invented customers vs 60 (masked, (a)).
 - Gate 2 V-01-devis-activity: chrome 24.7 %, whole 22.7 %. Main cause: six company activity types against the reference's nine (three belong to products we drop, (b)), so every column moves (accepted by the Fable verdict).

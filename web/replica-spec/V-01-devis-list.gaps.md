@@ -8,7 +8,7 @@
 | Currency | DH | DH (W10c; MAD only in exports and code) | — |
 | Refusé badge | not in the reference's data | grey pill like Annulé | W10c ruling |
 | Vendeur column + avatar | salesperson with letter avatar | not drawn | no salesperson on quotes in the database |
-| Activités column | clock per row | stub (replica build only) | activities arrive with the chatter (W12) |
+| Activités column | clock per row (grey = none) | live in both builds from the row's `activityState` (0057): overdue red, today amber, planned green, none grey; 14 px clock | popover on click not built (V-01-actpop, open); clock size read from the JPEG, cataloguer to measure |
 | Nouveau | opens a new quote | stub until W11 makes the form | W11 |
 | Gear menu, Imprimer, Actions, "Tout sélectionner N" | live | stubs (replica build only) | no import / export / print / batch ops yet |
 | Date de création filter (months / quarters / years) | in Filtres | not offered | the quotes op has no date filter enum (contract) |
@@ -31,3 +31,5 @@
 | Optional columns menu, widget | a checkbox per column | a checkbox per column (fixed in W10b; was a tick mark) | — |
 | Actions menu (V-01-actions-menu-open) | Exporter, Dupliquer, Supprimer with icons; Saisie des revenus courus … | same entries, our own icons, all stubs | (d) icons; (c) no batch ops |
 | Teal amounts | text-info on confirmed orders | text-info on "Bon de commande" rows | — |
+
+- Gate 2 V-01-devis-list (2026-11-18, live clock): chrome 9.6 %, whole 8.9 % (unchanged). Rest: Vendeur column, Numéro width, systray (lines above).

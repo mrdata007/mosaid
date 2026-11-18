@@ -117,6 +117,20 @@ Fix pass after the Fable verdict (2026-11-18, F1-F4): numbers above re-run with 
 read from the JPEGs are marked `provisional` in `odoo-metrics.css` (the styles test allows exactly that list).
 
 Earlier screens unchanged (G-01 10.4 %, V-00 menus 6.8 / 5.8 %, V-01 list 9.6 %, V-03 / V-04 forms 9.2–17.9 % chrome).
+
+## 0057 wiring (2026-11-18, `npm run e2e:replica`: 46 tests, all pass)
+
+List Activités column and kanban clock drawn from `activityState` (no stub); calendar / pivot / graph send the
+list's filters and text search (no "Pas appliqué" notice for them). Gate 1: every spec passes (the kanban clock
+keeps the measured #017e84 for "none").
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-01-devis-list | pass | 9.6 % | 8.9 % | unchanged; V-01-devis-list.gaps.md (Vendeur, Numéro width, systray) |
+| V-01-devis-kanban | pass | 7.5 % | 7.1 % | — |
+| V-01-devis-calendar | pass | 10.0 % (was 12.2) | 6.8 % (was 7.9) | notice gone; systray, chevrons (d), the reference's hover tooltip / cursor / drag marker (a) |
+| V-01-devis-pivot | pass | 11.0 % | 14.7 % | unchanged (the gate state has no text search); as above |
+| V-01-devis-graph | pass | 8.7 % | 8.7 % | unchanged; as above |
 Measured in the catalogue but **not gated** (read from the JPEGs only, noted in `odoo-metrics.css`): chatter thread
 rows, composer box, followers dropdown, activity dialog fields, calendar today circle, kanban pill corners
 (metrics file says 800, JPEG square). Cataloguer to measure.

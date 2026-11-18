@@ -74,11 +74,6 @@
   block-size: var(--o-kanban-activity-h);
 }
 
-/* no planned activity: the reference card's clock is teal (ventes.md V-01-kanban), not the list's grey */
-.o-kanban__activity[data-state="none"] {
-  color: var(--o-color-link);
-}
-
 .o-kanban .o-kanban__badge,
 .o-kanban__column .o-kanban__badge {
   flex: none;
@@ -145,4 +140,9 @@
   .o-kanban {
     grid-template-columns: 1fr;
   }
+}
+
+/* no planned activity: the reference card's clock is #017e84 (gate 1 V-01-devis-kanban, measured), not the list's grey */
+.o-kanban__activity[data-state="none"] {
+  color: var(--o-color-link);
 }
