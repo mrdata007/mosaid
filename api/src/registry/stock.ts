@@ -1,8 +1,8 @@
-// Stock in by hand: opening, receipt typed in, count adjustment (app.post_stock_movement, stock.post).
+// Stock in by hand (stock.post) and the Inventaire writes of 0054 (transfer, scrap, revalue, reverse).
 // The source type is fixed here ('manual'), never chosen by the client.
-import { stockPost } from '@erp/contract';
+import { stockPost, stockRevalue, stockReverse, stockScrap, stockTransfer } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf } from '../rows.js';
+import { idOf, str } from '../rows.js';
 
 export const STOCK_ENTRIES = [
   registerOp(stockPost, {
@@ -10,6 +10,31 @@ export const STOCK_ENTRIES = [
                                          'manual', NULL, $7::uuid, now(), coalesce($8::bigint, 0))::text AS id`,
     params: (i) => [i.itemId, i.locationId, i.batchId ?? null, i.type, i.qtyBase, i.totalValueCentimes ?? null, i.projectId ?? null, i.vatCentimes ?? null],
     guard: { permission: 'stock.post' },
+    map: idOf,
+  }),
+  // Inventaire writes: one app.*_once call each (0054: permission, event lock, replay, original function).
+  registerOp(stockTransfer, {
+    sql: `SELECT app.transfer_stock_once($1, $2, $3, $4, $5, $6::numeric)::text AS id`,
+    params: (i) => [i.clientEventId, i.itemId, i.fromLocationId, i.toLocationId, i.batchId, i.qtyBase],
+    guard: { permission: 'stock.post' },
+    map: (rows) => ({ transferId: str(rows[0]?.id) }),
+  }),
+  registerOp(stockScrap, {
+    sql: `SELECT app.scrap_stock_once($1, $2, $3, $4, $5::numeric)::text AS id`,
+    params: (i) => [i.clientEventId, i.itemId, i.fromLocationId, i.batchId, i.qtyBase],
+    guard: { permission: 'stock.post' },
+    map: (rows) => ({ transferId: str(rows[0]?.id) }),
+  }),
+  registerOp(stockRevalue, {
+    sql: `SELECT app.revalue_item_once($1, $2, $3::bigint, $4)::text AS id`,
+    params: (i) => [i.clientEventId, i.itemId, i.newTotalValueCentimes, i.reason],
+    guard: { permission: 'stock.correct' },
+    map: idOf,
+  }),
+  registerOp(stockReverse, {
+    sql: `SELECT app.reverse_stock_movement_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.movementId, i.reason],
+    guard: { permission: 'stock.correct' },
     map: idOf,
   }),
 ];
