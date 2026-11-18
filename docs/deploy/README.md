@@ -180,6 +180,18 @@ Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/
    battement de cœur optionnel `BACKUP_HEARTBEAT_URL` (service externe qui alerte quand les pings
    s'arrêtent, même si tout le serveur est éteint).
 
+**Purge du Drive / Drive purge** (0101) : chaque nuit à 01:30 (`mosaid-purge-drive.timer` ->
+`deploy/mosaid.sh purge-drive`; essai sans rien changer : `deploy/mosaid.sh purge-drive --dry-run`).
+Supprime pour de bon la corbeille après son délai, les photos (CIN + visage) d'un ouvrier refusé, la
+CIN d'un ouvrier parti, les envois jamais rattachés ; jamais un papier comptable ou de marché.
+*Deletes for good, by the company's keeping periods; never an accounting or tender paper.*
+
+- **TODO (backup box):** the nightly `drive-backup export` + `rclone copy` never prune, so the backup
+  box (and `/backup/drive`) still holds the bytes of purged files (encrypted with the master key).
+  Before the first real ID photo: prune the backup copy of every file the purge removed (e.g. a
+  manifest diff + `rclone delete`, or `rclone sync` of the Drive copy), and keep old database dumps
+  only as long as the keeping periods allow.
+
 **Exercice de restauration / restore drill** (`deploy/scripts/restore-drill.sh`, exigé par le
 Verdict D1 : base + fichiers, sur une deuxième machine) :
 
