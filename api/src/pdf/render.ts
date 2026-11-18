@@ -38,6 +38,12 @@ export function money(centimes: number): string {
   return `${neg ? '-' : ''}${units},${String(abs % 100).padStart(2, '0')}`;
 }
 
+/** "2.000" -> "2", "2.500" -> "2,5" (French decimal comma, no trailing zeros). */
+export function qtyFr(q: string): string {
+  const t = q.includes('.') ? q.replace(/0+$/, '').replace(/\.$/, '') : q;
+  return t.replace('.', ',');
+}
+
 const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 2).replace('.', ',')} %`;
 
 /** Legal lines in the Moroccan order of the design: identity, address, then ICE / IF / RC / Patente / CNSS when present. */
@@ -107,8 +113,8 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     doc.font('Helvetica').fontSize(9);
     for (const l of d.lines) {
       const cells = prices
-        ? [l.description, l.qty, money(l.unitPriceCentimes ?? 0), pct(l.vatRateBp ?? 0), money(l.htCentimes ?? 0)]
-        : [l.description, l.qty];
+        ? [l.description, qtyFr(l.qty), money(l.unitPriceCentimes ?? 0), pct(l.vatRateBp ?? 0), money(l.htCentimes ?? 0)]
+        : [l.description, qtyFr(l.qty)];
       cells.forEach((c, i) => doc.text(c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
       y += 16;
     }

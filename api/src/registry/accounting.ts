@@ -1,0 +1,340 @@
+// Comptabilité reads (Plan 4b). Existing tables / functions only; the S1 pattern (permission CTE,
+// JSON built under RLS, ListQuery values compared inside one fixed statement).
+// List params: $1 filters, $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 dir,
+// $7 offset, $8 limit, $9 group key on, $10 group key value.
+import {
+  billsGet,
+  billsList,
+  cashRegisters,
+  paymentsGet,
+  paymentsList,
+  supplierPaymentsGet,
+  payablesAging,
+  receivablesAging,
+  supplierPaymentsList,
+  vatSummary,
+} from '@erp/contract';
+import { registerOp } from '../op-registry.js';
+import { int, pageOf, str, strOrNull } from '../rows.js';
+
+const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+type LQ = {
+  filters: readonly string[];
+  groupBy: string | null;
+  search: { field: string; text: string } | null;
+  sort: { field: string; dir: string };
+  offset: number;
+  limit: number;
+  groupKey: { value: string | null } | null;
+};
+const listParams = (i: LQ) => [
+  i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
+  i.groupKey !== null, i.groupKey?.value ?? null,
+];
+
+const agingMap = (rows: Record<string, unknown>[]) =>
+  rows.map((r) => ({
+    partnerId: str(r.partner_id),
+    partnerName: strOrNull(r.partner_name),
+    totalOpenCentimes: int(r.total_open_centimes),
+    notDueCentimes: int(r.not_due_centimes),
+    d1To30Centimes: int(r.d1_30_centimes),
+    d31To60Centimes: int(r.d31_60_centimes),
+    d61To90Centimes: int(r.d61_90_centimes),
+    d90PlusCentimes: int(r.d90_plus_centimes),
+    pendingInstrumentsCentimes: int(r.pending_instruments_centimes),
+    unallocatedCentimes: int(r.unallocated_centimes),
+    creditCentimes: int(r.credit_centimes),
+  }));
+
+export const ACCOUNTING_ENTRIES = [
+  registerOp(paymentsList, {
+    sql: `WITH g AS (SELECT app.require_permission('payments.view') AS ok),
+          base AS (
+            SELECT p.id, p.number, p.year, p.method::text AS method, p.status::text AS status, p.amount_centimes, p.paid_on, p.due_date,
+                   p.customer_id AS partner_id, c.name AS partner_name, p.instrument_number, p.created_at,
+                   (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
+                     WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL)::bigint AS allocated
+              FROM public.payments p
+              LEFT JOIN public.customers c ON c.company_id = p.company_id AND c.id = p.customer_id
+             WHERE p.company_id = app.current_company_id() AND p.direction = 'in'
+               AND (NOT ($1::text[] && ARRAY['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']) OR p.status::text = ANY ($1::text[]))
+               AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'partner' AND strpos(lower(coalesce(c.name, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'number' AND p.number::text = $4::text))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.customer_id::text
+                    WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.paid_on END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.paid_on END DESC,
+                     CASE WHEN $5::text = 'amount' AND $6::text = 'asc' THEN b.amount_centimes END ASC,
+                     CASE WHEN $5::text = 'amount' AND $6::text = 'desc' THEN b.amount_centimes END DESC,
+                     CASE WHEN $5::text = 'partner' AND $6::text = 'asc' THEN lower(b.partner_name) END ASC,
+                     CASE WHEN $5::text = 'partner' AND $6::text = 'desc' THEN lower(b.partner_name) END DESC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN b.status END ASC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
+                     b.created_at DESC, b.id) AS rn
+              FROM base b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', coalesce(sum(amount_centimes), 0)::bigint) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object(
+                           'id', r.id, 'number', r.number, 'year', r.year, 'method', r.method, 'status', r.status,
+                           'amountCentimes', r.amount_centimes, 'allocatedCentimes', r.allocated, 'paidOn', r.paid_on, 'dueDate', r.due_date,
+                           'partnerId', r.partner_id, 'partnerName', r.partner_name, 'instrumentNumber', r.instrument_number) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', x.amt)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'partner' THEN b.partner_id::text WHEN 'status' THEN b.status ELSE b.method END AS key,
+                                 CASE $2::text WHEN 'partner' THEN b.partner_name WHEN 'status' THEN b.status ELSE b.method END AS label,
+                                 count(*)::int AS n, sum(b.amount_centimes)::bigint AS amt
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+            FROM g`,
+    params: listParams,
+    guard: { permission: 'payments.view' },
+    map: pageOf,
+  }),
+
+  registerOp(supplierPaymentsList, {
+    sql: `WITH g AS (SELECT app.require_permission('supplier_payments.view') AS ok),
+          base AS (
+            SELECT p.id, p.number, p.year, p.method::text AS method, p.status::text AS status, p.amount_centimes, p.paid_on, p.due_date,
+                   p.supplier_id AS partner_id, s.name AS partner_name, p.instrument_number, p.created_at,
+                   (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
+                     WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL)::bigint AS allocated
+              FROM public.payments p
+              LEFT JOIN public.suppliers s ON s.company_id = p.company_id AND s.id = p.supplier_id
+             WHERE p.company_id = app.current_company_id() AND p.direction = 'out'
+               AND (NOT ($1::text[] && ARRAY['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']) OR p.status::text = ANY ($1::text[]))
+               AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'partner' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'number' AND p.number::text = $4::text))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.supplier_id::text
+                    WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.paid_on END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.paid_on END DESC,
+                     CASE WHEN $5::text = 'amount' AND $6::text = 'asc' THEN b.amount_centimes END ASC,
+                     CASE WHEN $5::text = 'amount' AND $6::text = 'desc' THEN b.amount_centimes END DESC,
+                     CASE WHEN $5::text = 'partner' AND $6::text = 'asc' THEN lower(b.partner_name) END ASC,
+                     CASE WHEN $5::text = 'partner' AND $6::text = 'desc' THEN lower(b.partner_name) END DESC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN b.status END ASC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
+                     b.created_at DESC, b.id) AS rn
+              FROM base b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', coalesce(sum(amount_centimes), 0)::bigint) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object(
+                           'id', r.id, 'number', r.number, 'year', r.year, 'method', r.method, 'status', r.status,
+                           'amountCentimes', r.amount_centimes, 'allocatedCentimes', r.allocated, 'paidOn', r.paid_on, 'dueDate', r.due_date,
+                           'partnerId', r.partner_id, 'partnerName', r.partner_name, 'instrumentNumber', r.instrument_number) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', x.amt)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'partner' THEN b.partner_id::text WHEN 'status' THEN b.status ELSE b.method END AS key,
+                                 CASE $2::text WHEN 'partner' THEN b.partner_name WHEN 'status' THEN b.status ELSE b.method END AS label,
+                                 count(*)::int AS n, sum(b.amount_centimes)::bigint AS amt
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+            FROM g`,
+    params: listParams,
+    guard: { permission: 'supplier_payments.view' },
+    map: pageOf,
+  }),
+
+  // One per direction, as the payments policy: customer payments need payments.view, supplier
+  // payments supplier_payments.view.
+  registerOp(paymentsGet, {
+    sql: `WITH g AS (SELECT app.require_permission('payments.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', p.id, 'number', p.number, 'year', p.year, 'method', p.method, 'status', p.status,
+                           'amountCentimes', p.amount_centimes, 'paidOn', p.paid_on, 'dueDate', p.due_date, 'direction', p.direction,
+                           'partnerId', coalesce(p.customer_id, p.supplier_id), 'partnerName', coalesce(c.name, s.name),
+                           'instrumentNumber', p.instrument_number, 'bankName', p.bank_name, 'drawerName', p.drawer_name, 'note', p.note,
+                           'createdAt', p.created_at,
+                           'allocatedCentimes', (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
+                                                  WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL),
+                           'allocations', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'documentId', coalesce(a.invoice_id, a.supplier_invoice_id),
+                                      'displayNumber', coalesce(i.display_number, si.supplier_ref),
+                                      'amountCentimes', a.amount_centimes, 'released', a.released_at IS NOT NULL) ORDER BY a.id)
+                               FROM public.payment_allocations a
+                               LEFT JOIN public.invoices i ON i.company_id = a.company_id AND i.id = a.invoice_id
+                               LEFT JOIN public.supplier_invoices si ON si.company_id = a.company_id AND si.id = a.supplier_invoice_id
+                              WHERE a.company_id = p.company_id AND a.payment_id = p.id), '[]'::json))
+                    FROM public.payments p
+                    LEFT JOIN public.customers c ON c.company_id = p.company_id AND c.id = p.customer_id
+                    LEFT JOIN public.suppliers s ON s.company_id = p.company_id AND s.id = p.supplier_id
+                   WHERE p.company_id = app.current_company_id() AND p.id = $1 AND p.direction = 'in') AS payment
+            FROM g`,
+    params: (i) => [i.paymentId],
+    guard: { permission: 'payments.view' },
+    map: (rows) => col(rows, 'payment') as never,
+  }),
+
+  registerOp(supplierPaymentsGet, {
+    sql: `WITH g AS (SELECT app.require_permission('supplier_payments.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', p.id, 'number', p.number, 'year', p.year, 'method', p.method, 'status', p.status,
+                           'amountCentimes', p.amount_centimes, 'paidOn', p.paid_on, 'dueDate', p.due_date, 'direction', p.direction,
+                           'partnerId', coalesce(p.customer_id, p.supplier_id), 'partnerName', coalesce(c.name, s.name),
+                           'instrumentNumber', p.instrument_number, 'bankName', p.bank_name, 'drawerName', p.drawer_name, 'note', p.note,
+                           'createdAt', p.created_at,
+                           'allocatedCentimes', (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
+                                                  WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL),
+                           'allocations', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'documentId', coalesce(a.invoice_id, a.supplier_invoice_id),
+                                      'displayNumber', coalesce(i.display_number, si.supplier_ref),
+                                      'amountCentimes', a.amount_centimes, 'released', a.released_at IS NOT NULL) ORDER BY a.id)
+                               FROM public.payment_allocations a
+                               LEFT JOIN public.invoices i ON i.company_id = a.company_id AND i.id = a.invoice_id
+                               LEFT JOIN public.supplier_invoices si ON si.company_id = a.company_id AND si.id = a.supplier_invoice_id
+                              WHERE a.company_id = p.company_id AND a.payment_id = p.id), '[]'::json))
+                    FROM public.payments p
+                    LEFT JOIN public.customers c ON c.company_id = p.company_id AND c.id = p.customer_id
+                    LEFT JOIN public.suppliers s ON s.company_id = p.company_id AND s.id = p.supplier_id
+                   WHERE p.company_id = app.current_company_id() AND p.id = $1 AND p.direction = 'out') AS payment
+            FROM g`,
+    params: (i) => [i.paymentId],
+    guard: { permission: 'supplier_payments.view' },
+    map: (rows) => col(rows, 'payment') as never,
+  }),
+
+  registerOp(billsList, {
+    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
+          base AS (
+            SELECT b.id, b.kind::text AS kind, b.status::text AS status, b.number, b.year, b.supplier_id, s.name AS supplier_name,
+                   b.supplier_ref, b.invoice_date, b.due_date, b.total_centimes, b.vat_centimes, b.proposed_at
+              FROM public.supplier_invoices b
+              LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
+             WHERE b.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']) OR b.status::text = ANY ($1::text[]))
+               AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
+                    OR ('invoices' = ANY ($1::text[]) AND b.kind = 'invoice') OR ('credit_notes' = ANY ($1::text[]) AND b.kind = 'credit_note'))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'supplier' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'reference' AND b.supplier_ref = $4::text))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN b.supplier_id::text
+                    ELSE b.status::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN coalesce(b.invoice_date, b.proposed_at::date) END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN coalesce(b.invoice_date, b.proposed_at::date) END DESC,
+                     CASE WHEN $5::text = 'due' AND $6::text = 'asc' THEN b.due_date END ASC,
+                     CASE WHEN $5::text = 'due' AND $6::text = 'desc' THEN b.due_date END DESC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'asc' THEN b.total_centimes END ASC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'desc' THEN b.total_centimes END DESC,
+                     CASE WHEN $5::text = 'supplier' AND $6::text = 'asc' THEN lower(b.supplier_name) END ASC,
+                     CASE WHEN $5::text = 'supplier' AND $6::text = 'desc' THEN lower(b.supplier_name) END DESC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN b.status END ASC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
+                     b.proposed_at DESC, b.id) AS rn
+              FROM base b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(total_centimes - vat_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(total_centimes), 0)::bigint) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object(
+                           'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year, 'supplierId', r.supplier_id,
+                           'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
+                           'totalCentimes', r.total_centimes, 'vatCentimes', r.vat_centimes) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'supplier' THEN b.supplier_id::text ELSE b.status END AS key,
+                                 CASE $2::text WHEN 'supplier' THEN b.supplier_name ELSE b.status END AS label,
+                                 count(*)::int AS n, sum(b.total_centimes - b.vat_centimes)::bigint AS ht, sum(b.total_centimes)::bigint AS ttc
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+            FROM g`,
+    params: listParams,
+    guard: { permission: 'purchases.view' },
+    map: pageOf,
+  }),
+
+  registerOp(billsGet, {
+    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', b.id, 'kind', b.kind, 'status', b.status, 'number', b.number, 'year', b.year, 'supplierId', b.supplier_id,
+                           'supplierName', s.name, 'supplierRef', b.supplier_ref, 'invoiceDate', b.invoice_date, 'dueDate', b.due_date,
+                           'totalCentimes', b.total_centimes, 'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
+                           'photoPath', b.photo_path,
+                           'lines', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'qty', l.qty::text,
+                                      'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp)
+                                    ORDER BY l.position)
+                               FROM public.supplier_invoice_lines l WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))
+                    FROM public.supplier_invoices b
+                    LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
+                   WHERE b.company_id = app.current_company_id() AND b.id = $1) AS bill
+            FROM g`,
+    params: (i) => [i.billId],
+    guard: { permission: 'purchases.view' },
+    map: (rows) => col(rows, 'bill') as never,
+  }),
+
+  registerOp(receivablesAging, {
+    sql: `SELECT a.customer_id::text AS partner_id, c.name AS partner_name, a.total_open_centimes, a.not_due_centimes, a.d1_30_centimes,
+                 a.d31_60_centimes, a.d61_90_centimes, a.d90_plus_centimes, a.pending_instruments_centimes, a.unallocated_centimes,
+                 a.customer_credit_centimes AS credit_centimes
+            FROM app.receivables_aging(coalesce($1::date, app.today())) a
+            LEFT JOIN public.customers c ON c.company_id = app.current_company_id() AND c.id = a.customer_id
+           ORDER BY a.total_open_centimes DESC, a.customer_id`,
+    params: (i) => [i.asOf],
+    guard: { permission: 'payments.view' },
+    map: agingMap,
+  }),
+  registerOp(payablesAging, {
+    sql: `SELECT a.supplier_id::text AS partner_id, s.name AS partner_name, a.total_open_centimes, a.not_due_centimes, a.d1_30_centimes,
+                 a.d31_60_centimes, a.d61_90_centimes, a.d90_plus_centimes, a.pending_instruments_centimes, a.unallocated_centimes,
+                 a.supplier_credit_centimes AS credit_centimes
+            FROM app.payables_aging(coalesce($1::date, app.today())) a
+            LEFT JOIN public.suppliers s ON s.company_id = app.current_company_id() AND s.id = a.supplier_id
+           ORDER BY a.total_open_centimes DESC, a.supplier_id`,
+    params: (i) => [i.asOf],
+    guard: { permission: 'supplier_payments.view' },
+    map: agingMap,
+  }),
+
+  registerOp(vatSummary, {
+    sql: `SELECT (SELECT json_agg(json_build_object('side', v.side, 'source', v.source, 'vatRateBp', v.vat_rate_bp,
+                                                   'baseHtCentimes', v.base_ht_centimes, 'vatCentimes', v.vat_centimes)
+                                 ORDER BY v.side, v.source, v.vat_rate_bp)
+                    FROM app.vat_summary($1::int, $2::int) v) AS lines,
+                 (SELECT json_agg(json_build_object('side', s.side, 'vatCentimes', s.vat_centimes) ORDER BY s.side)
+                    FROM app.vat_settled_summary($1::int, $2::int) s) AS settled`,
+    params: (i) => [i.year, i.month],
+    guard: { permission: 'vat.view' },
+    map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')) }) as never,
+  }),
+
+  registerOp(cashRegisters, {
+    sql: `WITH g AS (SELECT app.require_permission('cash.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_agg(json_build_object('id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'active', r.active,
+                                                    'balanceCentimes', coalesce(b.balance_centimes, 0)) ORDER BY lower(r.name), r.id)
+                    FROM public.cash_registers r
+                    LEFT JOIN public.cash_register_balances b ON b.register_id = r.id
+                   WHERE r.company_id = app.current_company_id()) AS list
+            FROM g`,
+    params: () => [],
+    guard: { permission: 'cash.view' },
+    map: (rows) => arr(col(rows, 'list')) as never,
+  }),
+];

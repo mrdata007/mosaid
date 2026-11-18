@@ -27,6 +27,7 @@ let prod: SeededProduction;
 let shopUser = '';
 let run = '';
 let customer = '';
+let supplier = '';
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 
@@ -68,7 +69,7 @@ beforeAll(async () => {
   cat = await seedCatalog(t, A.companyId);
   await seedCatalog(t, B.companyId);
   prod = await seedProduction(t, A.companyId);
-  customer = (await seedPartners(t, A)).customer;
+  ({ customer, supplier } = await seedPartners(t, A));
   await seedProduction(t, B.companyId);
   await t.asAdmin(async (q) => {
     const u = await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop A', true) RETURNING id::text AS id`);
@@ -297,6 +298,25 @@ const BODIES: Record<string, () => Promise<object>> = {
   'followers.add': async () => ({ ...ITEM(), userId: A.userIds.owner }),
   'followers.remove': async () => ({ ...ITEM(), userId: A.userIds.owner }),
   'members.pick': async () => ({ q: null }),
+  'payments.list': async () => ({ groupBy: 'method' }),
+  'supplier_payments.list': async () => ({}),
+  'payments.get': async () => ({ paymentId: randomUUID() }),
+  'supplier_payments.get': async () => ({ paymentId: randomUUID() }),
+  'bills.list': async () => ({ filters: ['confirmed'] }),
+  'bills.get': async () => ({ billId: randomUUID() }),
+  'receivables.aging': async () => ({}),
+  'payables.aging': async () => ({ asOf: '2026-01-31' }),
+  'vat.summary': async () => ({ year: 2026, month: 1 }),
+  'cash.registers': async () => ({}),
+  'payments.record': async () => ({ clientEventId: randomUUID(), customerId: customer, method: 'transfer', amountCentimes: 1000, paidOn: '2026-01-15' }),
+  'supplier_payments.record': async () => ({ clientEventId: randomUUID(), supplierId: supplier, method: 'transfer', amountCentimes: 1000, paidOn: '2026-01-15' }),
+  'credit_notes.create': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }),
+  'bills.confirm': async () => ({ clientEventId: randomUUID(), billId: randomUUID() }),
+  'suppliers.list': async () => ({ groupBy: 'city' }),
+  'purchase_orders.list': async () => ({ groupBy: 'status' }),
+  'purchase_orders.get': async () => ({ purchaseOrderId: randomUUID() }),
+  'receipts.list': async () => ({ filters: ['needs_check'] }),
+  'receipts.get': async () => ({ receiptId: randomUUID() }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));

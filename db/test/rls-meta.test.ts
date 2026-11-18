@@ -108,7 +108,7 @@ describe('RLS meta', () => {
 
   // 0045 chatter tables: RLS FORCED, app_user has no privilege, the policy is for the owner (the
   // definer functions); web-login / chatter tests probe that app_user cannot touch them.
-  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers']);
+  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events']);
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

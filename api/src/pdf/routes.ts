@@ -5,10 +5,11 @@
 // or a role without sales.view gets the same 404 / 403 as the ops.
 // Drafts (and invoices not posted) carry "BROUILLON — sans valeur" and no number. A posted invoice's
 // PDF gets a fixed file id derived from the invoice id and is made once: asking again returns it.
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { PdfDocumentParams } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
+import { ApiError, mapDbError } from '../errors.js';
 import { runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
@@ -22,11 +23,16 @@ export interface PdfDeps {
   files: FileStore;
   cookies: WebCookies;
   ipMax: number;
+  /** Server secret for PDF file ids (derived from PIN_PEPPER in server.ts). */
+  idKey: Buffer;
 }
 
-/** A v4-shaped uuid fixed for one posted invoice. */
-export function postedInvoiceFileId(invoiceId: string): string {
-  const h = createHash('sha256').update(`mosaid-pdf:invoice:${invoiceId}`).digest('hex');
+/**
+ * A v4-shaped uuid fixed for one posted invoice: an HMAC of a server secret, so no client can know
+ * it in advance and place a file there (review M1).
+ */
+export function postedInvoiceFileId(invoiceId: string, key: Buffer): string {
+  const h = createHmac('sha256', key).update(`mosaid-pdf:invoice:${invoiceId}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -79,11 +85,6 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     if (!h) return reply.code(404).send({ code: 'not_found' });
 
     const posted = kind === 'invoice' && h.status === 'posted';
-    if (posted) {
-      const fixed = postedInvoiceFileId(id);
-      const existing = (await runOp(exec, ops.fileGet, token, { id: fixed })) as { bytes: number } | null;
-      if (existing) return { fileId: fixed, bytes: existing.bytes };
-    }
 
     const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as {
       companyName: string;
@@ -125,8 +126,19 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       creationDate: posted && h.invoiceDate ? new Date(`${h.invoiceDate}T00:00:00Z`) : deps.now(),
     };
     const bytes = await renderPdf(doc);
-    const fileId = posted ? postedInvoiceFileId(id) : randomUUID();
+    const fileId = posted ? postedInvoiceFileId(id, deps.idKey) : randomUUID();
     const sha256 = createHash('sha256').update(bytes).digest('hex');
+    // A posted invoice renders to the same bytes every time: an existing file at its id is returned
+    // only when it is exactly that PDF (kind, mime, hash); anything else there is refused.
+    type Row = { kind: string; mime: string; sha256: string; bytes: number } | null;
+    const sameFile = (r: Row) => r !== null && r.kind === 'document' && r.mime === 'application/pdf' && r.sha256 === sha256;
+    if (posted) {
+      const existing = (await runOp(exec, ops.fileGet, token, { id: fileId })) as Row;
+      if (existing) {
+        if (!sameFile(existing)) throw new ApiError(409, 'invalid_event');
+        return { fileId, bytes: existing.bytes };
+      }
+    }
     const staged = await deps.files.stage(bytes);
     try {
       const row = (await runOp(exec, ops.fileRegister, token, { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 })) as {
@@ -135,6 +147,12 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       await staged.commit(row.companyId, fileId);
     } catch (e) {
       await staged.discard();
+      // Two people asking at once: the other one registered the same PDF first (0048: another
+      // creator -> invalid_event). Read it again; same bytes -> fine.
+      if (posted && mapDbError(e)?.code === 'invalid_event') {
+        const again = (await runOp(exec, ops.fileGet, token, { id: fileId })) as Row;
+        if (sameFile(again)) return { fileId, bytes: bytes.length };
+      }
       throw e;
     }
     return { fileId, bytes: bytes.length };
