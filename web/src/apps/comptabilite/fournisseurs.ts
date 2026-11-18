@@ -35,7 +35,7 @@ import { changedFields, createInput, touchesLegal, type CustomerDraft } from '..
 import { useVatOptions } from '../ventes/devis.form';
 import { AttachFileDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
-import { billNumber, BillPaymentDialog, BillReleaseDialog } from './money';
+import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
 const b = (s: string) => `compta:bills.${s}` as LabelKey;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
@@ -190,12 +190,16 @@ export function billHeaderInput(d: BillDraft) {
   };
 }
 
-/** One bills.propose event id per new bill and content: a double click or a retry is the same bill. */
-const proposeEvents = new Map<string, string>();
-export function proposeEventId(seed: string, content: unknown): string {
-  const key = `${seed}|${JSON.stringify(content)}`;
-  let e = proposeEvents.get(key);
-  if (!e) proposeEvents.set(key, (e = crypto.randomUUID()));
+/**
+ * One bills.propose event id per new bill (its seed), money rule of money.tsx: made once, kept after any
+ * failure whose outcome is unknown (network, bad_answer, unknown code, invalid_event: the same id is sent
+ * again, so a retry never makes a second bill; edited content then answers invalid_event: reload and check),
+ * renewed only after a refusal certain to have written nothing.
+ */
+const proposeEvents = new Map<string, MoneyEvent>();
+export function proposeEvent(seed: string): MoneyEvent {
+  let e = proposeEvents.get(seed);
+  if (!e) proposeEvents.set(seed, (e = new MoneyEvent()));
   return e;
 }
 
@@ -211,8 +215,13 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
   const header = billHeaderInput(d);
   const lines = billLinesInput(d.lines);
   if (!rec) {
-    const content = { kind, header, lines };
-    return (await client.callOp(billsPropose, { clientEventId: proposeEventId(d.seed, content), fileId: null, ...content })).id;
+    const event = proposeEvent(d.seed);
+    try {
+      return (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines })).id;
+    } catch (e) {
+      event.afterFailure(refusalOf(e));
+      throw e;
+    }
   }
   const { correctsId: _c, ...h } = header;
   await client.callOp(billsUpdate, { billId: rec.id, header: h, lines });
@@ -305,7 +314,8 @@ const field = (id: keyof Omit<BillDraft, 'seed' | 'lines' | 'supplier'>, labelKe
 function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, BillLine> {
   return {
     key: `compta.bills.${kind}.form`,
-    editNeeds: ['purchases.draft'],
+    // a new bill: purchases.draft (bills.propose); an existing one: purchases.manage (bills.update)
+    editNeeds: (r) => (r === null ? ['purchases.draft'] : ['purchases.manage']),
     createStub: kind === 'credit_note',
     useRecord(id) {
       const q = useOp(billsGet, { billId: id ?? NO_ID }, { enabled: id !== null });
@@ -324,6 +334,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       return e;
     },
     save: (client, d, rec) => saveBill(client, d, rec, kind),
+    saveErrorKeys: { invalid_event: b('errors.maybeSaved') },
     savedKey: (_d, rec) => (rec ? null : b('createdSansPiece')),
     canEdit: (r) => r === null || r.status === 'proposed' || r.status === 'needs_check',
     status: (r) => (r === null || r.status === 'proposed' || r.status === 'needs_check' ? 'draft' : r.status),

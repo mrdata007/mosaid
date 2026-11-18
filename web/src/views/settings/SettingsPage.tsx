@@ -42,7 +42,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const changedText = Object.fromEntries(Object.entries(draftText).filter(([k, v]) => values.strings?.[k] !== v));
   // a known refusal of save in a plain sentence (SettingsDef.live.errorKeys)
   const failureText = (e: unknown): string | undefined => {
-    const key = e instanceof ApiFailure ? def.live.errorKeys?.[e.code] : undefined;
+    // an ApiFailure by its code; a refusal of the page itself (nothing sent) by its message
+    const key = e instanceof ApiFailure ? def.live.errorKeys?.[e.code] : e instanceof Error ? def.live.errorKeys?.[e.message] : undefined;
     return key ? label(key) : undefined;
   };
   const discard = () => {

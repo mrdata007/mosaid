@@ -38,17 +38,32 @@ function renderAt(path: string, opts: { isOwner?: boolean; live?: boolean; first
 }
 
 describe('Comptabilité › Paramètres (C-60)', () => {
-  it('format first: a refused format stops the save before invoicing goes live, and says why', async () => {
+  it('both owner switches changed in one save: nothing is sent, the screen says one at a time', async () => {
     const { user, calls } = renderAt('/a/comptabilite/parametres');
+    const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
+    await user.type(format, '0');
+    await user.click(screen.getByRole('checkbox', { name: 'Facturation en service' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/enregistrez un réglage à la fois/)).toBeInTheDocument();
+    expect(calls(companySetInvoiceNumberFormat.name)).toHaveLength(0);
+    expect(calls('company.set_invoicing_live')).toHaveLength(0);
+  });
+
+  it('a refused format says what a format needs', async () => {
+    const { user } = renderAt('/a/comptabilite/parametres');
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
     await user.clear(format);
     await user.type(format, 'F-{{year}-{{number:00000}');
-    await user.click(screen.getByRole('checkbox', { name: 'Facturation en service' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    // missing {kind_prefix}: the server refuses; the screen says what a format needs; nothing went live
     expect(await screen.findByText(/il faut \{kind_prefix\}/)).toBeInTheDocument();
-    expect(calls(companySetInvoiceNumberFormat.name)).toHaveLength(1);
-    expect(calls('company.set_invoicing_live')).toHaveLength(0);
+  });
+
+  it('invoicing on alone is sent with its own op', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres');
+    await user.click(await screen.findByRole('checkbox', { name: 'Facturation en service' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('company.set_invoicing_live').map((c) => c.input)).toEqual([{ on: true }]));
+    expect(calls(companySetInvoiceNumberFormat.name)).toHaveLength(0);
   });
 
   it('a valid format is saved, and the VAT rates are shown read only', async () => {

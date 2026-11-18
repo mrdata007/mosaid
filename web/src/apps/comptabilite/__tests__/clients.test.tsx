@@ -52,15 +52,22 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
 }
 
 describe('money rules', () => {
-  it('MoneyEvent keeps its id after a network failure or a cancelled PIN, renews it after a refusal', () => {
+  it('MoneyEvent renews its id only after a refusal certain to have written nothing', () => {
     let n = 0;
     const e = new MoneyEvent(() => `ev-${++n}`);
     expect(e.current).toBe('ev-1');
-    e.afterFailure('network');
-    e.afterFailure('pin');
-    expect(e.current).toBe('ev-1');
-    e.afterFailure('over_allocated');
-    expect(e.current).toBe('ev-2');
+    for (const kept of ['network', 'pin', 'other', 'invalid_event', 'already_decided'] as const) {
+      e.afterFailure(kept);
+      expect(e.current).toBe('ev-1');
+    }
+    for (const renew of ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input'] as const) {
+      const before = e.current;
+      e.afterFailure(renew);
+      expect(e.current).not.toBe(before);
+    }
+    // a 2xx with a broken body (bad_answer) or an unknown code: it may have been written -> 'other' -> kept
+    expect(refusalOf(new ApiFailure(200, 'bad_answer'))).toBe('other');
+    expect(refusalOf(new ApiFailure(400, 'unknown_code'))).toBe('other');
   });
 
   it('status moves are the database ones', () => {
@@ -88,6 +95,8 @@ describe('money rules', () => {
     expect(cheque).toEqual({ clientEventId: 'ev', customerId: 'c1', method: 'cheque', amountCentimes: 80_000, paidOn: '2026-11-18', instrument: { instrumentNumber: '4471' }, cashRegisterId: null, allocations: [{ documentId: 'd1', amountCentimes: 50_000 }] });
     const cash = recordInput({ ...t, direction: 'out' }, { method: 'cash', amountCentimes: 20_000, paidOn: '2026-11-18', number: 'x', bank: 'y', dueDate: null, cashRegisterId: 'r1' }, 'ev');
     expect(cash).toMatchObject({ supplierId: 'c1', instrument: {}, cashRegisterId: 'r1', allocations: [{ documentId: 'd1', amountCentimes: 20_000 }] });
+    // open amount not visible (null): no allocation is sent, never a 0
+    expect(recordInput({ ...t, openCentimes: null }, { method: 'transfer', amountCentimes: 100, paidOn: '2026-11-18', number: '', bank: '', dueDate: null, cashRegisterId: null }, 'ev').allocations).toEqual([]);
   });
 
   it('open documents: only this partner, only something owed; live allocations only', () => {
@@ -146,6 +155,30 @@ describe('payments (C-15)', () => {
     expect(sent[0]!.clientEventId).toBe(sent[1]!.clientEventId);
     expect(sent[1]).toMatchObject({ status: 'cleared', statusOn: todayIso() });
     expect(await screen.findByRole('button', { name: 'Marquer comme rejeté' })).toBeInTheDocument();
+  });
+
+  it('a 2xx with a broken body (bad_answer): the retry sends the SAME event id', async () => {
+    const broken = { op: paymentsSetStatus, answer: () => ({ status: 200, body: { data: { nope: true } } }) };
+    const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(10)}`, { first: [broken] });
+    await user.click(await screen.findByRole('button', { name: 'Marquer comme déposé' }));
+    const dialog = screen.getByRole('dialog', { name: 'Chèque déposé' });
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme déposé' }));
+    await within(dialog).findByText(/Réponse inattendue du serveur/);
+    await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(calls('payments.set_status')).toHaveLength(2));
+    const ids = calls('payments.set_status').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('invalid_event: no new id, "peut-être déjà enregistrée", the button is blocked', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`, { first: [failure(paymentsAllocate, 400, 'invalid_event')] });
+    await user.click(await screen.findByRole('button', { name: 'Allouer' }));
+    const dialog = screen.getByRole('dialog', { name: 'Allouer le paiement' });
+    await user.click(await within(dialog).findByRole('radio', { name: /FA-2026-0005/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    expect(await within(dialog).findByText(/peut-être déjà été enregistrée/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Allouer' })).toBeDisabled();
+    expect(calls('payments.allocate')).toHaveLength(1);
   });
 
   it('Allouer: the free amount of a payment on an open invoice of the same customer', async () => {

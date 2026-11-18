@@ -191,7 +191,7 @@ export interface FormDef<R, D, L = unknown> {
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
-  editNeeds?: readonly PermissionCode[];
+  editNeeds?: readonly PermissionCode[] | ((rec: R | null) => readonly PermissionCode[]);
   /** Where "Nouveau" leads (default: this action's new record), e.g. an order is born as a quote. */
   newPath?: string;
   /** The toast after a save (default "Enregistré"), e.g. a customer whose legal fields go to the Checker. */
@@ -228,6 +228,8 @@ export interface FormDef<R, D, L = unknown> {
   /** Field errors before saving: field id -> message key (views:form.*). */
   validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
+  /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
+  saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;
   canEdit: (rec: R | null) => boolean;
   status: (rec: R | null) => string;
   steps: Step[];

@@ -19,7 +19,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { billActions, billBanner, billDraft, billLinesInput, proposeEventId } from '../fournisseurs';
+import { billActions, billBanner, billLinesInput } from '../fournisseurs';
 import { comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -76,13 +76,6 @@ describe('bill rules', () => {
     ]);
     expect(billLinesInput([{ key: 'a', description: 'Planches', qty: '', total: '', vatRateBp: null, vat: '' }])).toEqual([{ description: 'Planches' }]);
   });
-
-  it('propose event id: one per new bill and content', () => {
-    const d = billDraft(null, () => 'seed-1');
-    expect(proposeEventId(d.seed, { a: 1 })).toBe(proposeEventId('seed-1', { a: 1 }));
-    expect(proposeEventId(d.seed, { a: 2 })).not.toBe(proposeEventId('seed-1', { a: 1 }));
-    expect(proposeEventId('seed-2', { a: 1 })).not.toBe(proposeEventId('seed-1', { a: 1 }));
-  });
 });
 
 describe('vendor bills screens', () => {
@@ -111,6 +104,29 @@ describe('vendor bills screens', () => {
     // no line typed: the server keeps it "À compléter" (needs_check); the Pièce field says Sans pièce
     expect(await screen.findByText('À compléter : Total ou lignes manquants')).toBeInTheDocument();
     expect(screen.getAllByText('Sans pièce').length).toBeGreaterThan(0);
+  });
+
+  it('Créer manuellement after a network failure: the edited retry keeps the SAME event id (it may be saved)', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/factures-fournisseurs/new', { first: [failure(billsPropose, 503, 'internal')] });
+    const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await user.type(supplier, 'Bois');
+    await user.click(await screen.findByRole('option', { name: 'Bois du Moyen Atlas' }));
+    await user.type(screen.getByLabelText('Référence de la facture'), 'F-1');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
+    await user.type(screen.getByLabelText('Référence de la facture'), '2');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(2));
+    const ids = calls(billsPropose.name).map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids[1]).toBe(ids[0]);
+    // the fixture never saw the first (503): the edited content under the same id is simply saved
+  });
+
+  it('a purchases.draft-only role cannot edit an existing bill (bills.update needs purchases.manage)', async () => {
+    renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.withFile}`, { permissions: ['sales.view', 'purchases.view', 'purchases.draft'] });
+    await screen.findByText('F-222');
+    expect(screen.queryByRole('textbox', { name: 'Référence de la facture' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Enregistrer manuellement' })).toBeDisabled();
   });
 
   it('Confirmer a bill without approval: the check_required dialog offers the Checker request', async () => {

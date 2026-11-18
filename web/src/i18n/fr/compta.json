@@ -313,7 +313,8 @@
     "errors": {
       "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
       "invalid_event": "La facture a changé : rechargez la page puis confirmez.",
-      "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer."
+      "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer.",
+      "maybeSaved": "Cette facture a peut-être déjà été enregistrée — vérifiez la liste des factures fournisseurs avant de recommencer."
     },
     "banner": {
       "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
@@ -409,11 +410,12 @@
       "partner_mismatch": "Ce paiement et ce document ne sont pas du même partenaire.",
       "invalid_transition": "Ce paiement ne peut plus changer ainsi (il a déjà changé d'état).",
       "invalid_date": "Date refusée : pas dans le futur, ni avant le dernier changement.",
-      "invalid_event": "La demande a changé entre deux essais. Fermez et recommencez.",
-      "already_decided": "C'est déjà fait.",
+      "invalid_event": "Cette opération a peut-être déjà été enregistrée — rechargez et vérifiez avant de recommencer.",
+      "already_decided": "C'est déjà fait : la page montre l'état actuel.",
       "not_found": "Document introuvable.",
       "invalid_amount": "Montant refusé.",
-      "other": "Refusé par le serveur. Rien n'a été enregistré."
+      "other": "Réponse inattendue du serveur. Réessayez (rien ne sera enregistré deux fois) ou rechargez pour vérifier.",
+      "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs."
     }
   },
   "attach": {
@@ -461,7 +463,8 @@
       "invalid_event": "Format refusé : il faut {kind_prefix}, {year} et {number} (ou {number:0000}), sans autre accolade, 64 caractères au plus.",
       "mentions_unverified": "La facturation ne peut pas être mise en service : une mention obligatoire de la société n'est pas encore vérifiée.",
       "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
-      "pin_required": "Code PIN non saisi : rien n'a été changé."
+      "pin_required": "Code PIN non saisi : rien n'a été changé.",
+      "oneAtATime": "Rien n'a été changé : enregistrez un réglage à la fois (d'abord le format, puis la mise en service), chacun avec votre code PIN."
     },
     "taxes": {
       "name": "Nom de la taxe",

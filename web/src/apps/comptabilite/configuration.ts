@@ -13,6 +13,9 @@ import type { SettingsDef } from '../../views/settings/types';
 import type { LabelKey } from '../registry';
 import { PARAMETRES as VENTES_PARAMETRES, vatRatesText } from '../ventes/parametres';
 
+/** Thrown (nothing sent) when both owner switches changed in one save. */
+export const ONE_AT_A_TIME = 'one_at_a_time';
+
 const s = (k: string) => `compta:parametres.${k}` as LabelKey;
 const stub = (id: string, on = false) => ({ id, labelKey: s(`boxes.${id}`), ...(on ? { on: true } : {}) });
 
@@ -57,10 +60,15 @@ export const PARAMETRES: SettingsDef = {
         },
       };
     },
-    // the format first: it is locked once invoicing is live
+    // One switch per save (each its own op and PIN): two together could leave a half save (the format kept,
+    // invoicing refused). Both changed -> nothing is sent and the screen says to save them one at a time
+    // (the format first: it is locked once invoicing is live).
     async save(client, changed, changedStrings) {
-      if (changedStrings.numberFormat !== undefined) await client.callOp(companySetInvoiceNumberFormat, { format: changedStrings.numberFormat.trim() });
-      if (changed.invoicingLive !== undefined) await client.callOp(companySetInvoicingLive, { on: changed.invoicingLive });
+      const format = changedStrings.numberFormat;
+      const live = changed.invoicingLive;
+      if (format !== undefined && live !== undefined) throw new Error(ONE_AT_A_TIME);
+      if (format !== undefined) await client.callOp(companySetInvoiceNumberFormat, { format: format.trim() });
+      if (live !== undefined) await client.callOp(companySetInvoicingLive, { on: live });
     },
     errorKeys: {
       format_locked: s('errors.format_locked'),
@@ -69,6 +77,7 @@ export const PARAMETRES: SettingsDef = {
       mentions_unverified: s('errors.mentions_unverified'),
       forbidden_role: s('errors.forbidden_role'),
       pin_required: s('errors.pin_required'),
+      [ONE_AT_A_TIME]: s('errors.oneAtATime'),
     },
   },
 };

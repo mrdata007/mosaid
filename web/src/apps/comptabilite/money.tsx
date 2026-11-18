@@ -68,6 +68,7 @@ export const REFUSALS = [
   'already_decided',
   'not_found',
   'invalid_amount',
+  'invalid_input',
   'other',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
@@ -77,8 +78,19 @@ export function refusalOf(e: unknown): Refusal {
   if (e.code === 'network' || e.status >= 500) return 'network';
   if (e.code === 'pin_required') return 'pin';
   if (e.status === 403) return 'forbidden';
+  // bad_answer (a 2xx with a broken body: it may have been written), unknown_code, anything else: 'other'
   return (REFUSALS as readonly string[]).includes(e.code) ? (e.code as Refusal) : 'other';
 }
+
+/**
+ * Refusals that are certain to have written nothing: the client refused the input before sending
+ * (invalid_input), or the database raised before its write (the wrapper's permission / not_found / amount /
+ * date / transition / partner checks; any raise rolls the whole transaction back, event row included).
+ * Only these renew the event id. Everything else keeps it: network, cancelled PIN, bad_answer, unknown codes,
+ * already_decided, and invalid_event (the same id already carries another content: it may have been
+ * written — never renewed, the screen asks to reload and check).
+ */
+export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -94,7 +106,7 @@ export class MoneyEvent {
     return this.id;
   }
   afterFailure(r: Refusal): void {
-    if (r !== 'network' && r !== 'pin') this.id = this.make();
+    if (NOTHING_WRITTEN.includes(r)) this.id = this.make();
   }
 }
 
@@ -121,12 +133,16 @@ export function useMoneyWrite() {
       const r = refusalOf(e);
       event.afterFailure(r);
       setRefusal(r);
+      // maybe already written under this id: show the record as it now is
+      if (r === 'invalid_event' || r === 'other' || r === 'already_decided') await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
       setBusy(false);
     }
   }
-  return { busy, refusal, run, eventId: () => event.current };
+  // the same id goes out again: say "Réessayer" (except invalid_event: reload and check first)
+  const retryable = refusal !== null && !NOTHING_WRITTEN.includes(refusal) && refusal !== 'invalid_event' && refusal !== 'already_decided';
+  return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
 }
 
 function RefusalLine({ refusal }: { refusal: Refusal | null }) {
@@ -159,8 +175,8 @@ export interface PaymentTarget {
   direction: Direction;
   partnerId: string;
   documentId: string;
-  /** The server's open amount of the document (the amount proposed, editable). */
-  openCentimes: number;
+  /** The server's open amount (proposed, editable); null = not visible: no amount proposed, no allocation sent. */
+  openCentimes: number | null;
 }
 
 /** The record input: the typed payment, allocated to the document up to its open amount (the rest stays free). */
@@ -173,7 +189,7 @@ export function recordInput(t: PaymentTarget, f: { method: Method; amountCentime
     paidOn: f.paidOn,
     instrument: instrument ? { instrumentNumber: f.number.trim(), ...(f.bank.trim() ? { bankName: f.bank.trim() } : {}), ...(f.dueDate ? { dueDate: f.dueDate } : {}) } : {},
     cashRegisterId: f.method === 'cash' ? f.cashRegisterId : null,
-    allocations: [{ documentId: t.documentId, amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
+    allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
   };
   return t.direction === 'in' ? { ...base, customerId: t.partnerId } : { ...base, supplierId: t.partnerId };
 }
@@ -188,7 +204,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const registers = useOp(cashRegisters, {}, { enabled: mayCash });
   const active = (registers.data ?? []).filter((r) => r.active);
   const [method, setMethod] = useState<Method>('transfer');
-  const [amount, setAmount] = useState(moneyInput(target.openCentimes));
+  const [amount, setAmount] = useState(target.openCentimes === null ? '' : moneyInput(target.openCentimes));
   const [paidOn, setPaidOn] = useState<string | null>(todayIso());
   const [number, setNumber] = useState('');
   const [bank, setBank] = useState('');
@@ -221,7 +237,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
       title={label(k('register.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.refusal === 'network' ? k('retry') : k('register.confirm')), primary: true, disabled: w.busy, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('register.confirm')), primary: true, disabled: w.busy || w.blocked, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -292,7 +308,7 @@ export function StatusDialog({ direction, paymentId, status, onClose }: { direct
       title={label(k(`status.${status}.title`))}
       onClose={onClose}
       buttons={[
-        { label: label(w.refusal === 'network' ? k('retry') : k(`status.${status}.confirm`)), primary: true, disabled: w.busy || !statusOn, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: true, disabled: w.busy || w.blocked || !statusOn, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -368,7 +384,7 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
       title={label(k('allocate.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.refusal === 'network' ? k('retry') : k('allocate.confirm')), primary: true, disabled: w.busy || !doc, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('allocate.confirm')), primary: true, disabled: w.busy || w.blocked || !doc, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -443,7 +459,7 @@ export function ReleaseDialog({ direction, allocations, onClose }: { direction: 
       title={label(k('release.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.refusal === 'network' ? k('retry') : k('release.confirm')), primary: true, disabled: w.busy || !chosen, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('release.confirm')), primary: true, disabled: w.busy || w.blocked || !chosen, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -473,12 +489,12 @@ type PaidDoc = { id: string; openCentimes: number | null; payments: { allocation
 
 /** C-11 "Enregistrer un paiement" on a posted customer invoice (payments.record + its allocation). */
 export function InvoicePaymentDialog({ rec, onClose }: { rec: PaidDoc & { customerId: string }; onClose: () => void }) {
-  return <RegisterPaymentDialog target={{ direction: 'in', partnerId: rec.customerId, documentId: rec.id, openCentimes: rec.openCentimes ?? 0 }} onClose={onClose} />;
+  return <RegisterPaymentDialog target={{ direction: 'in', partnerId: rec.customerId, documentId: rec.id, openCentimes: rec.openCentimes }} onClose={onClose} />;
 }
 
 /** C-21 "Enregistrer un paiement" on a confirmed vendor bill (supplier_payments.record + its allocation). */
 export function BillPaymentDialog({ rec, onClose }: { rec: PaidDoc & { supplierId: string | null }; onClose: () => void }) {
-  return <RegisterPaymentDialog target={{ direction: 'out', partnerId: rec.supplierId ?? '', documentId: rec.id, openCentimes: rec.openCentimes ?? 0 }} onClose={onClose} />;
+  return <RegisterPaymentDialog target={{ direction: 'out', partnerId: rec.supplierId ?? '', documentId: rec.id, openCentimes: rec.openCentimes }} onClose={onClose} />;
 }
 
 export function InvoiceReleaseDialog({ rec, onClose }: { rec: PaidDoc; onClose: () => void }) {
