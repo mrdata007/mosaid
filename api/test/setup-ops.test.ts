@@ -683,6 +683,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'workers.proposals': async () => ({ statuses: ['propose'] }),
   'workers.accept': async () => ({ proposalId: randomUUID(), idNumber: 'ZZ999999' }),
   'workers.reject': async () => ({ proposalId: randomUUID(), note: 'probe' }),
+  'workers.delete_id_number': async () => ({ proposalId: randomUUID() }),
   'workers.list': async () => ({}),
   'workers.save': async () => ({ id: prod.e1, trade: 'Maçon' }),
   'workers.identity_check': async () => ({ checkId: randomUUID() }),
