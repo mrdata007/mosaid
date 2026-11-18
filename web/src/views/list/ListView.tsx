@@ -1,7 +1,7 @@
 // A list screen from its definition (plan W7): search model <-> URL <-> ListQuery -> the op -> table.
 // Every state: loading skeleton, error + retry, empty, rows; selection bar; optional columns per browser.
 import type { OpInput } from '@erp/contract';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { isStringArray, readPref, writePref } from '../../lib/prefs';
@@ -24,6 +24,31 @@ interface Page<Row> {
   rows: Row[];
   total: number;
   groups: ListGroupData[];
+  totals: { count: number; htCentimes: number | null; ttcCentimes: number | null } | null;
+}
+
+/** Rows of one open group: the same query with groupKey (the server filters; nothing is matched here). */
+// oxlint-disable-next-line typescript/no-explicit-any -- rows are typed by each definition (defineList)
+function GroupRowsLoader({ def, query, groupKey, render }: { def: ListViewDef<any>; query: object; groupKey: string | null; render: (rows: never[]) => ReactNode }) {
+  const q = useOp(def.op, { ...query, groupKey: { value: groupKey }, offset: 0 } as OpInput<typeof def.op>);
+  const page = q.data as Page<never> | undefined;
+  if (q.isPending)
+    return (
+      <tr>
+        <td colSpan={99}>
+          <Loading rows={1} />
+        </td>
+      </tr>
+    );
+  if (q.isError)
+    return (
+      <tr>
+        <td colSpan={99}>
+          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        </td>
+      </tr>
+    );
+  return <>{render(page?.rows ?? [])}</>;
 }
 
 export function ListView({ action }: ViewProps) {
@@ -59,7 +84,15 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
   const rows = page?.rows ?? [];
   const groupBy = query.groupBy;
-  const groupKeyOf = groupBy ? (def.groupKeyOf[groupBy] ?? null) : null;
+  const GroupRows = useMemo(
+    () =>
+      groupBy
+        ? (props: { groupKey: string | null; render: (rows: never[]) => ReactNode }) => <GroupRowsLoader def={def} query={query} {...props} />
+        : null,
+    // a new query (filters, sort, group) = new loaders
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [def, queryKey],
+  );
 
   const toggleOptional = (id: string) => {
     const next = new Set(shownOptional);
@@ -139,7 +172,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           rows={rows}
           rowId={def.rowId}
           groups={groupBy ? page.groups : null}
-          groupKeyOf={groupKeyOf}
+          GroupRows={GroupRows}
+          totals={page.totals}
           expanded={expanded}
           onToggleGroup={(k) => {
             const next = new Set(expanded);

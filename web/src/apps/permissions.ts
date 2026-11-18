@@ -45,6 +45,7 @@ export const PERMISSION_CODES = [
   'expenses.confirm',
   'vat.view',
   'users.manage',
+  'chatter.post',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

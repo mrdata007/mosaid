@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -12,7 +16,22 @@
     "noEmit": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "types": ["node", "vite/client", "@testing-library/jest-dom/vitest"]
+    "types": [
+      "node",
+      "vite/client",
+      "@testing-library/jest-dom/vitest"
+    ]
   },
-  "include": ["src", "e2e", "tools", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "playwright.real-api.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "tools",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "playwright.real-api.config.ts"
+  ],
+  "exclude": [
+    "e2e/real-api/server.ts"
+  ]
 }

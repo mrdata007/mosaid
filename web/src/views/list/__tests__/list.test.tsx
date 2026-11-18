@@ -43,7 +43,7 @@ describe('list view: loading, rows, pager', () => {
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
     expect(dataRows()).toHaveLength(80);
     expect(screen.getByText('Mes devis')).toBeInTheDocument();
-    expect(lastQuery()).toEqual({ filters: ['mine'], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80 });
+    expect(lastQuery()).toEqual({ filters: ['mine'], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
     // money from the server, French format, isolated LTR; badge with its shape
     const first = dataRows()[0]!;
     expect(first.querySelector('.mo-money')).toHaveAttribute('dir', 'ltr');
@@ -78,6 +78,18 @@ describe('list view: loading, rows, pager', () => {
     await user.click(dataRows()[0]!);
     expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
     expect(screen.getByRole('link', { name: 'Devis' })).toHaveAttribute('href', '/a/ventes/devis?page=2');
+  });
+});
+
+describe('footer totals', () => {
+  it('the sum row under Total comes from the server (ListPage.totals), for the whole filtered set', async () => {
+    renderList();
+    await screen.findByText('1-80 / 95');
+    const foot = document.querySelector('tfoot')!;
+    const all = demoQuotes().reduce((n, q) => n + q.ttcCentimes, 0);
+    expect(foot.querySelector('[data-col="total"] .mo-money')?.textContent?.replace(/\s/g, ' ')).toBe(
+      `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(all / 100).replace(/\s/g, ' ')} MAD`,
+    );
   });
 });
 
@@ -198,7 +210,9 @@ describe('group by', () => {
     );
     await user.click(groupButton);
     expect(groupButton).toHaveAttribute('aria-expanded', 'true');
-    expect(dataRows().length).toBeGreaterThan(0);
+    // the open group asks the server for its own rows (groupKey), nothing is matched in the browser
+    await waitFor(() => expect(lastQuery()).toMatchObject({ groupBy: 'customer', groupKey: { value: demoQuotes()[0]!.customerId }, offset: 0 }));
+    await waitFor(() => expect(dataRows()).toHaveLength(19));
     expect(dataRows().every((r) => r.textContent?.includes('Atelier Atlas'))).toBe(true);
     expect(screen.getByText('Client', { selector: '.o-facet__values' })).toBeInTheDocument();
   });

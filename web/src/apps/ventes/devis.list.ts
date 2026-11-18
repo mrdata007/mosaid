@@ -3,6 +3,7 @@
 import { quotesList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
+import { i18n } from '../../i18n';
 import { defineList } from '../../views/list/types';
 
 const STATUS: Record<string, { s: Status; labelKey: LabelKey }> = {
@@ -17,9 +18,8 @@ export const DEVIS_LIST = defineList({
   op: quotesList,
   key: 'ventes.devis.list',
   rowId: (r) => r.id,
-  groupKeyOf: { customer: (r) => r.customerId, status: (r) => r.status },
   columns: [
-    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: (r) => (r.number === null ? null : String(r.number)), sort: 'number', strong: true, width: 73 },
+    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: (r) => (r.number === null ? i18n.t('devis.draftNumber', { ns: 'ventes' }) : String(r.number)), sort: 'number', strong: true, width: 73 },
     { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136 },
     { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
     { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },

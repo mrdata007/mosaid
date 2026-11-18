@@ -71,6 +71,7 @@
       "cancel": "Annuler les devis",
       "createInvoicesMenu": "Créer les factures",
       "markSent": "Marquer le devis comme Envoyé"
-    }
+    },
+    "draftNumber": "Brouillon"
   }
 }

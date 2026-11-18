@@ -50,8 +50,6 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** Prefs key (optional columns, favourites) — one per screen. */
   key: string;
   rowId: (row: RowOf<T>) => string;
-  /** Row field compared with a server group's key (row belongs to the group). */
-  groupKeyOf: Record<string, (row: RowOf<T>) => string | null>;
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;
   sortFields: readonly string[];

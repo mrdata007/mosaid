@@ -59,9 +59,12 @@ export function answerQuotes(all: Row[], q: Partial<Query>): OpOutput<typeof quo
             ttcCentimes: inG.reduce((n, r) => n + r.ttcCentimes, 0),
           };
         });
+  // groupKey: one open group (the API filters on the key of the chosen groupBy)
+  if (q.groupBy != null && q.groupKey) rows = rows.filter((r) => (q.groupBy === 'customer' ? r.customerId : r.status) === q.groupKey!.value);
+  const totals = { count: rows.length, htCentimes: rows.reduce((n, r) => n + r.htCentimes, 0), ttcCentimes: rows.reduce((n, r) => n + r.ttcCentimes, 0) };
   const offset = q.offset ?? 0;
   const limit = q.limit ?? 80;
-  return { rows: rows.slice(offset, offset + limit), total: rows.length, groups };
+  return { rows: rows.slice(offset, offset + limit), total: rows.length, groups, totals };
 }
 
 export function quotesFixture(all = demoQuotes()): FixtureEntry {

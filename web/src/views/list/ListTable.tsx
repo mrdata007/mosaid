@@ -1,6 +1,6 @@
 // The table (catalogue G-15): select-all, sortable headers, rows, group rows with count and server sums,
 // optional-columns menu in the last header cell. No total is computed here: group sums are the server's.
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -26,7 +26,10 @@ export interface ListTableProps<Row> {
   rows: Row[];
   rowId: (r: Row) => string;
   groups: ListGroupData[] | null;
-  groupKeyOf: ((r: Row) => string | null) | null;
+  /** Loads and draws the rows of one open group (the op with groupKey). */
+  GroupRows: ((props: { groupKey: string | null; render: (rows: Row[]) => ReactNode }) => ReactNode) | null;
+  /** Sums of the whole filtered set, from the server (ListPage.totals); null = no footer row. */
+  totals: { htCentimes: number | null; ttcCentimes: number | null } | null;
   expanded: ReadonlySet<string>;
   onToggleGroup: (key: string) => void;
   sort: { field: string; dir: 'asc' | 'desc' };
@@ -73,7 +76,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     );
   };
 
-  const sum = (g: ListGroupData, key: GroupSum | undefined) => {
+  const sum = (g: { htCentimes: number | null; ttcCentimes: number | null }, key: GroupSum | undefined) => {
     const v = key ? g[key] : null;
     return typeof v === 'number' ? <Money centimes={v} /> : null;
   };
@@ -154,7 +157,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         </tr>
       </thead>
       <tbody>
-        {p.groups && p.groupKeyOf
+        {p.groups && p.GroupRows
           ? p.groups.flatMap((g) => {
               const open = p.expanded.has(groupId(g.key));
               const head = (
@@ -173,11 +176,24 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                   <td className="o-list__opt" />
                 </tr>
               );
-              const rows = open ? p.rows.filter((r) => p.groupKeyOf!(r) === g.key).map(renderRow) : [];
-              return [head, ...rows];
+              const GroupRows = p.GroupRows!;
+              return [head, open ? <GroupRows key={`r-${groupId(g.key)}`} groupKey={g.key} render={(rows) => rows.map(renderRow)} /> : null];
             })
           : p.rows.map(renderRow)}
       </tbody>
+      {p.totals && firstSum >= 0 && (
+        <tfoot>
+          <tr>
+            <td colSpan={span} />
+            {rest.map((c) => (
+              <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined}>
+                {sum(p.totals!, c.groupSum)}
+              </td>
+            ))}
+            <td className="o-list__opt" />
+          </tr>
+        </tfoot>
+      )}
     </table>
   );
 }
