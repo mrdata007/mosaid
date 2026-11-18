@@ -68,6 +68,17 @@ const READ_OPS = new Set([
   'purchase_orders.get',
   'receipts.list',
   'receipts.get',
+  // Inventaire + Fabrication reads
+  'stock.on_hand',
+  'stock.items',
+  'stock.reorder',
+  'stock.moves',
+  'transfers.list',
+  'batches.list',
+  'batches.suggest',
+  'runs.list',
+  'runs.get',
+  'products.get',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 
