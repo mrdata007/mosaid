@@ -381,6 +381,32 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     await expect(
       t.asUser(ventes, (x) => x('SELECT app.update_quote($1, $2::jsonb, NULL)', [q, json([{ ...line(6000), qty: 11 }])])),
     ).rejects.toThrow('discount_over_limit');
+    // the customer or the VAT mode changes (no op does it today; admin here): every line is judged again
+    const edit = () =>
+      t.asUser(ventes, (x) =>
+        x('SELECT app.update_quote($1, $2::jsonb, NULL)', [q, json([line(6000), { item_id: c.cat.wood, qty: 3, unit_price_centimes: 100, vat_rate_bp: 2000 }])]),
+      );
+    await edit(); // same basis: the 50 % line is skipped
+    await t.asAdmin((x) => x('UPDATE quotes SET customer_id = $2 WHERE id = $1', [q, B]));
+    await expect(edit()).rejects.toThrow('discount_over_limit');
+    await t.asAdmin((x) => x('UPDATE quotes SET customer_id = $2, prices_include_vat = NOT prices_include_vat WHERE id = $1', [q, A]));
+    await expect(edit()).rejects.toThrow('discount_over_limit');
+  });
+
+  it('sales_order_lines have no update path (the limit trigger is INSERT-only): written-once trigger, no app.* function updates them', async () => {
+    const order = await val<string>(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [A, json([line(10200)])]);
+    await expect(t.asAdmin((x) => x('UPDATE sales_order_lines SET unit_price_centimes = 1 WHERE sales_order_id = $1', [order]))).rejects.toThrow();
+    const writers = await t.asAdmin((x) =>
+      x<{ f: string }>(`SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                         WHERE n.nspname = 'app' AND p.prosrc ~* $1`, ['update\\s+public\\.sales_order_lines']),
+    );
+    expect(writers).toEqual([]);
+    // the same search does find the functions that update quotes (the pattern works)
+    const quoteWriters = await t.asAdmin((x) =>
+      x<{ n: number }>(`SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                         WHERE n.nspname = 'app' AND p.prosrc ~* $1`, ['update\\s+public\\.quotes\\M']),
+    );
+    expect(quoteWriters[0]!.n).toBeGreaterThan(0);
   });
 
   it('F1: invoices are limited too (direct, update, order-tied); credit notes and invoices from delivery notes are not re-judged', async () => {

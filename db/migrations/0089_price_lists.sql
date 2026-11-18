@@ -731,6 +731,16 @@ CREATE TRIGGER line_limit BEFORE INSERT ON public.sales_order_lines
 CREATE TRIGGER line_limit BEFORE INSERT OR UPDATE OF item_id, unit_id, qty, unit_price_centimes ON public.invoice_lines
   FOR EACH ROW EXECUTE FUNCTION app.tg_invoice_line_limit();
 
+-- The basis the stored quote lines were judged on (customer, VAT mode); internal, not granted to
+-- app_user (the quotes SELECT grant is column-level, 0028).
+ALTER TABLE public.quotes
+  ADD COLUMN limit_customer_id uuid,
+  ADD COLUMN limit_prices_include_vat boolean;
+
+-- sales_order_lines have NO update path: 0028 tg_written_once refuses every UPDATE / DELETE and no app.*
+-- function updates them (db/test/price-lists.test.ts checks both). A later migration that adds one
+-- must run app._check_line_limit on the changed lines (the line_limit trigger fires on INSERT only).
+
 -- ---------------------------------------------------------------------------------------------
 -- 6. The line writers (0028 bodies + the three keys + the limit)
 -- ---------------------------------------------------------------------------------------------
@@ -743,18 +753,25 @@ CREATE OR REPLACE FUNCTION app._write_quote_lines(p_quote_id uuid, p_include_vat
     v_company uuid := app.current_company_id();
     v_lines app.sales_line[];
     v_customer uuid;
+    v_same_basis boolean;
     ln app.sales_line;
   BEGIN
     -- list_price_centimes / price_rule_id are accepted and ignored (the server recomputes them);
     -- discount_bp is a hint (header 4).
     v_lines := ARRAY(SELECT x FROM app._sales_lines(p_lines, p_include_vat,
                                                     ARRAY['list_price_centimes', 'discount_bp', 'price_rule_id']) x);
-    SELECT q.customer_id INTO v_customer FROM public.quotes q WHERE q.company_id = v_company AND q.id = p_quote_id;
+    -- v_same_basis: the stored lines were judged for this same customer and VAT mode (the quote's
+    -- limit_customer_id / limit_prices_include_vat, set below at every write).
+    SELECT q.customer_id,
+           q.limit_customer_id IS NOT DISTINCT FROM q.customer_id AND q.limit_prices_include_vat IS NOT DISTINCT FROM p_include_vat
+      INTO v_customer, v_same_basis
+      FROM public.quotes q WHERE q.company_id = v_company AND q.id = p_quote_id;
     -- The limit (header 5): a line identical to a stored line of this quote (item, unit, qty, net) is not
-    -- judged again (Verdict F4).
+    -- judged again (Verdict F4) — only while the customer and the VAT mode are the ones it was judged
+    -- for; if either changed, every line is judged against the new proposal.
     FOREACH ln IN ARRAY v_lines LOOP
       CONTINUE WHEN ln.item_id IS NULL;
-      CONTINUE WHEN EXISTS (SELECT 1 FROM public.quote_lines l
+      CONTINUE WHEN v_same_basis AND EXISTS (SELECT 1 FROM public.quote_lines l
                              WHERE l.company_id = v_company AND l.quote_id = p_quote_id AND l.item_id = ln.item_id
                                AND l.unit_id IS NOT DISTINCT FROM ln.unit_id AND l.qty = ln.qty
                                AND l.unit_price_centimes = ln.unit_price_centimes);
@@ -771,7 +788,8 @@ CREATE OR REPLACE FUNCTION app._write_quote_lines(p_quote_id uuid, p_include_vat
       CROSS JOIN LATERAL app._line_price_fields(v_customer, p_include_vat, u.item_id, u.unit_id, u.qty, u.unit_price_centimes,
                                                 app._j_int(u.extra, 'discount_bp')) f;
     UPDATE public.quotes q
-       SET ht_centimes = s.ht, vat_centimes = s.vat, ttc_centimes = s.ttc
+       SET ht_centimes = s.ht, vat_centimes = s.vat, ttc_centimes = s.ttc,
+           limit_customer_id = v_customer, limit_prices_include_vat = p_include_vat
       FROM (SELECT coalesce(sum(u.ht_centimes), 0)::bigint AS ht, coalesce(sum(u.vat_centimes), 0)::bigint AS vat,
                    coalesce(sum(u.ttc_centimes), 0)::bigint AS ttc
               FROM unnest(v_lines) u) s
