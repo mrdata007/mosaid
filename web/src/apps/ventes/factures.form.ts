@@ -158,7 +158,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   },
   smartButtons(r) {
     // C-11: "Bons de commande 1" when the invoice comes from an order
-    return r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document', to: `/a/ventes/commandes/${encodeURIComponent(r.salesOrderId)}` }] : [];
+    return r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document', fit: true, to: `/a/ventes/commandes/${encodeURIComponent(r.salesOrderId)}` }] : [];
   },
   left: [
     { id: 'customer', labelKey: k('customer'), widget: 'many2one', get: (d) => d.customer, readOnly: () => true, useHint: (d) => useCustomerBlock(d.customer) },

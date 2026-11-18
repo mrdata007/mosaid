@@ -573,7 +573,7 @@ function SmartButtonView({ b, menu = false }: { b: SmartButton; menu?: boolean }
   if (b.to && !menu)
     return (
       // the opened record's breadcrumb leads back here
-      <Link className={b.count === null ? 'o-smart o-smart--fit' : 'o-smart'} to={b.to} state={{ from: `${location.pathname}${location.search}` }}>
+      <Link className={b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} to={b.to} state={{ from: `${location.pathname}${location.search}` }}>
         <Icon className="o-smart__icon" />
         <span className="o-smart__text">
           <span className="o-smart__label">{label(b.labelKey)}</span>
@@ -582,7 +582,7 @@ function SmartButtonView({ b, menu = false }: { b: SmartButton; menu?: boolean }
       </Link>
     );
   return (
-    <button type="button" className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} aria-disabled={b.inert || b.stub || undefined}>
+    <button type="button" className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} aria-disabled={b.inert || b.stub || undefined}>
       <Icon className="o-smart__icon" />
       <span className="o-smart__text">
         <span className="o-smart__label">{label(b.labelKey)}</span>

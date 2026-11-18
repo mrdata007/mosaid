@@ -781,3 +781,8 @@
 .o-dialog__text {
   margin: 0;
 }
+
+/* a smart button that opens a record (V5 "Factures 1", "Bons de commande 1") looks like the others */
+a.o-smart {
+  text-decoration: none;
+}

@@ -329,8 +329,10 @@ function HelpBox({ help }: { help: NonNullable<ListViewDef['emptyHelp']> }) {
   return (
     <div className="o-list-help" role="status">
       <div className="o-list-help__box">
-        <HelpArt />
-        <p className="o-list-help__title">{label(help.titleKey)}</p>
+        <p className="o-list-help__title">
+          <HelpArt />
+          {label(help.titleKey)}
+        </p>
         {help.bodyKeys.map((k) => (
           <p key={k} className="o-list-help__text">
             {label(k)}

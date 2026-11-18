@@ -1,0 +1,153 @@
+// V5 À facturer in the built app (orders.* and invoices.* answered by the invented fixtures): order ->
+// "Créer une facture" -> a double click makes ONE draft -> Confirmer -> the order shows Facturé; the
+// not_live and check_required answers each get their plain-French dialog; a role without payments.view
+// sees no payment figure; Commandes à facturer / Bons de livraison à facturer / Ventes incitatives.
+import { expect, test, type Page } from '@playwright/test';
+import { DEMO_CUSTOMERS } from '../src/apps/ventes/fixtures';
+import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
+import { FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
+import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
+import { mockApi } from './mock-api';
+
+const WITH_PAYMENTS = [...DEMO_PERMISSIONS, 'payments.view'];
+
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.o-state--loading')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -> the order shows Facturé', async ({ page }) => {
+  const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
+  await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+  await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Créer les factures' });
+  await expect(dialog.getByRole('radio', { name: 'Facture normale' })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Créer une facture brouillon' }).dblclick();
+  await expect(page).toHaveURL(/\/a\/ventes\/factures\/0{8}-0000-4000-8002-0{11}1$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
+  const creates = seen.filter((r) => r.path === '/v1/op/invoices.create_from_deliveries').map((r) => r.body as { clientEventId: string });
+  expect(creates.length).toBeGreaterThanOrEqual(1);
+  expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
+  // Confirmer: numbered, Comptabilisé, Montant dû from the server
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeVisible();
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Comptabilisé');
+  await expect(page.locator('.o-totals__row[data-due]')).toContainText('17 040,00');
+  // back to the order: Factures 1 (one draft only), Facturé = the delivered quantities
+  await page.getByRole('link', { name: /Bons de commande\s*1/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Factures\s*1/ })).toBeVisible();
+  // line 1: Quantité 2,00 · Livré 2,00 · Facturé 2,00 (was 0,00 before the draft)
+  await expect(page.locator('.o-lines__row').first().locator('td', { hasText: /^2,00$/ })).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Créer une facture', exact: true })).toHaveCount(0);
+});
+
+test('Confirmer while invoicing is not live: banner on the draft, then the not_live dialog in plain French', async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+  await expect(page.getByText("La facturation n'est pas encore active pour votre société")).toBeVisible();
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: "La facturation n'est pas encore active" });
+  await expect(dlg).toContainText('la facture reste un brouillon, sans numéro');
+  await dlg.locator('.o-dialog__footer').getByRole('button', { name: 'Fermer' }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
+});
+
+test('Confirmer for a customer not checked yet: the check_required dialog asks the Checker', async ({ page }) => {
+  const seen = await mockApi(page, { invoicingLive: true, invoicing: { unchecked: [DEMO_CUSTOMERS[0]!.id] } });
+  await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: "Le client doit d'abord être vérifié" });
+  await expect(dlg).toContainText('le Vérificateur doit relire son nom et son ICE');
+  await dlg.getByRole('button', { name: 'Demander la vérification' }).click();
+  await expect(page.getByText('Demande envoyée au Vérificateur')).toBeVisible();
+  expect(seen.filter((r) => r.path === '/v1/op/invoices.request_check').map((r) => r.body)).toEqual([{ invoiceId: FORM_INVOICES.draft }]);
+});
+
+test('a role without payments.view: no payment pill, no Montant dû, no payment line (never 0)', async ({ page }) => {
+  await mockApi(page, { invoicing: { paymentsView: false } });
+  await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeVisible();
+  await expect(page.locator('.o-ribbon')).toHaveCount(0);
+  await expect(page.getByText('Montant dû')).toHaveCount(0);
+  await expect(page.getByText(/Payé le/)).toHaveCount(0);
+  await page.goto('/a/ventes/factures');
+  await expect(page.getByText('FA-2026-0012')).toBeVisible();
+  await expect(page.locator('td[data-col="payment"] .o-badge')).toHaveCount(0);
+});
+
+test('Commandes à facturer: from the menu, no facet, no Nouveau; Créer des factures on two orders', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'menus and selection on the desktop frame');
+  const seen = await mockApi(page);
+  await page.goto('/a/ventes/devis');
+  await page.getByRole('button', { name: 'À facturer', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Commandes à facturer' }).click();
+  await expect(page).toHaveURL(/\/a\/ventes\/a-facturer$/);
+  await settle(page);
+  await expect(page.locator('.o-searchview__facet')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Nouveau' })).toHaveCount(0);
+  const rows = page.locator('tr.o-list__row');
+  await rows.nth(0).locator('.o-check').click();
+  await rows.nth(1).locator('.o-check').click();
+  await page.getByRole('button', { name: 'Créer des factures' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Créer les factures' });
+  await dlg.getByRole('button', { name: 'Créer une facture brouillon' }).click();
+  await expect(dlg.getByRole('listitem')).toHaveCount(2);
+  const events = seen.filter((r) => r.path === '/v1/op/invoices.create_from_deliveries').map((r) => (r.body as { clientEventId: string }).clientEventId);
+  expect(new Set(events).size).toBe(2);
+});
+
+test.describe('gate 3: V5 screens', () => {
+  test('Créer les factures dialog', async ({ page }) => {
+    await mockApi(page);
+    await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+    await settle(page);
+    await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).toHaveScreenshot('creer-factures-dialog.png');
+  });
+
+  test('draft invoice (C-11)', async ({ page }) => {
+    await mockApi(page);
+    await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+    await expect(page.locator('.o-lines__row').first()).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('invoice-draft.png');
+  });
+
+  test('posted invoice, partly paid (C-11)', async ({ page }) => {
+    await mockApi(page, { permissions: WITH_PAYMENTS });
+    await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+    await expect(page.locator('.o-ribbon')).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('invoice-posted.png');
+  });
+
+  test('Commandes à facturer (V-08)', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/a/ventes/a-facturer');
+    await expect(page.locator('tr.o-list__row').first()).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('a-facturer-list.png');
+  });
+
+  test('Bons de livraison à facturer', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/a/ventes/livraisons-a-facturer');
+    await expect(page.locator('tr.o-list__row').first()).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('livraisons-a-facturer.png');
+  });
+
+  test('Ventes incitatives (V-09)', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/a/ventes/ventes-incitatives');
+    await expect(page.getByText('Aucune vente incitative à réaliser.')).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('ventes-incitatives.png');
+  });
+});
