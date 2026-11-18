@@ -1,0 +1,173 @@
+// Employés › Employés (catalogue employes.md E-01 kanban, E-02 list, E-10 form): the workers of workers.list
+// (employees.view: the whole small set, cut in the page) and workers.save (employees.edit; the pay keys with
+// wages.edit). The face is the worker's own photo file (file route, the server's rules); the ID card photo is
+// never shown. Kanban (default) and list; Activité / Graphique / Pivot / Hiérarchie are not built (gaps E-00).
+// "Nouveau" opens the new-employee page (face first: the server needs one).
+import { workersList, workersSave } from '@erp/contract';
+import { useMemo } from 'react';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { usePermissions } from '../../shell/context';
+import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
+import { defineKanban } from '../../views/kanban/types';
+import { defineLocalList, type BadgeTone } from '../../views/list/types';
+import type { Status } from '../../mosaid/Shape';
+import type { AppScreens, LabelKey } from '../registry';
+import { photoUrl } from '../ventes/produits.values';
+import { identityBanner, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
+import { NewEmployeePage } from './new';
+import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
+
+const k = (s: string) => `employes:${s}` as LabelKey;
+const kindLabel = (kind: Worker['workerKind']) => i18n.t(`kind.${kind}`, { ns: 'employes' });
+
+const KIND_BADGE: Record<string, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
+  permanent: { tone: 'success', s: 'ok', labelKey: k('kind.permanent') },
+  journalier: { tone: 'info', s: 'info', labelKey: k('kind.journalier') },
+  tacheron: { tone: 'warning', s: 'draft', labelKey: k('kind.tacheron') },
+};
+
+export const EMPLOYES_LIST = defineLocalList({
+  op: workersList,
+  key: 'employes.list',
+  rowId: (w: Worker) => w.id,
+  columns: [
+    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (w: Worker) => w.displayName, sort: 'name', grow: true },
+    { id: 'trade', labelKey: k('columns.trade'), widget: 'text', value: (w: Worker) => w.trade, sort: 'trade', optional: 'show', width: 150 },
+    { id: 'kind', labelKey: k('columns.kind'), widget: 'badge', value: (w: Worker) => w.workerKind, badge: (w: Worker) => KIND_BADGE[w.workerKind] ?? null, optional: 'show', width: 120 },
+    // no site of a worker in workers.list (gaps E-00): drawn in the replica build only
+    { id: 'site', labelKey: k('columns.site'), widget: 'text', value: () => null, optional: 'show', width: 150, stub: true },
+    { id: 'hiredOn', labelKey: k('columns.hiredOn'), widget: 'date', value: (w: Worker) => w.hiredOn, sort: 'hiredOn', optional: 'show', width: 140 },
+    { id: 'cnss', labelKey: k('columns.cnss'), widget: 'text', value: (w: Worker) => i18n.t(`cnss.${w.cnssState}`, { ns: 'employes' }), optional: 'show', width: 140 },
+  ],
+  page: (all, query) => workersPage(all, query),
+  search: {
+    // E-01 filters that our data backs: the kind (Mosaid), Sans n° CNSS, Archivé
+    filters: [
+      { id: 'permanent', labelKey: k('kind.permanent'), group: 1 },
+      { id: 'journalier', labelKey: k('kind.journalier'), group: 1 },
+      { id: 'tacheron', labelKey: k('kind.tacheron'), group: 1 },
+      { id: 'no_cnss', labelKey: k('filters.noCnss'), group: 2 },
+      { id: 'archived', labelKey: k('filters.archived'), group: 3 },
+    ],
+    groupBys: [],
+    searchFields: [
+      { id: 'name', labelKey: k('search.name') },
+      { id: 'trade', labelKey: k('search.trade') },
+    ],
+    defaultFilters: [],
+    maxGroupBys: 1,
+  },
+  sortFields: ['name', 'trade', 'hiredOn'],
+  defaultSort: { field: 'name', dir: 'asc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  createNeeds: ['employees.edit'],
+  newPath: '/a/employes/nouveau',
+});
+
+export const EMPLOYES_KANBAN = defineKanban({
+  list: EMPLOYES_LIST,
+  title: (w: Worker) => w.displayName,
+  subtitle: (w: Worker) => [w.trade, kindLabel(w.workerKind)].filter(Boolean).join(' · '),
+  image: (w: Worker) => photoUrl(w.facePhotoPath),
+  lines: (w: Worker) => [w.trade, kindLabel(w.workerKind)].filter(Boolean),
+});
+
+/** workers.list holds the employee (no workers.get): one cached read for the list and the form. */
+function useEmployee(id: string | null) {
+  const q = useOp(workersList, {}, { enabled: id !== null });
+  const granted = usePermissions();
+  const wagesEdit = granted.has('wages.edit');
+  const data = useMemo(() => {
+    if (id === null || q.data === undefined) return undefined;
+    const w = q.data.find((x) => x.id === id);
+    return w ? { ...w, wagesEdit } : null;
+  }, [q.data, id, wagesEdit]);
+  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+}
+
+type F = FieldDef<EmployeeDraft, Employee>;
+const char = (id: 'trade' | 'idNumber' | 'cnssNumber', extra: Partial<F> = {}): F => ({
+  id,
+  labelKey: k(`fields.${id}`),
+  widget: 'char',
+  get: (d) => d[id],
+  set: (d, v) => ({ ...d, [id]: String(v ?? '') }),
+  ...extra,
+});
+const date = (id: 'hiredOn' | 'leftOn'): F => ({ id, labelKey: k(`fields.${id}`), widget: 'date', get: (d) => d[id], set: (d, v) => ({ ...d, [id]: typeof v === 'string' && v ? v : null }) });
+const kindOptions = (): Option[] => WORKER_KINDS.map((x) => ({ value: x, label: kindLabel(x) }));
+const tradeOptions = (): Option[] => WORKER_TRADES.map((x) => ({ value: x, label: x }));
+const payOptions = (): Option[] => PAY_BASES.map((x) => ({ value: x, label: i18n.t(`payBasis.${x}`, { ns: 'employes' }) }));
+const EDIT = ['employees.edit'] as const;
+
+export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
+  key: 'employes.form',
+  editNeeds: EDIT,
+  // a new employee starts on its own page (face first)
+  newPath: '/a/employes/nouveau',
+  useRecord: useEmployee,
+  recordId: (w) => w.id,
+  title: (w) => w?.displayName ?? null,
+  toDraft,
+  validate: (d) => validateDraft(d),
+  async save(client, d, rec) {
+    if (!rec) throw new Error('a new employee is made on its own page');
+    const input = workerUpdateInput(d, rec);
+    if (input) await client.callOp(workersSave, input);
+    return rec.id;
+  },
+  savedKey: (d, rec) => (rec && touchesIdentity(workerUpdateInput(d, rec)) ? k('form.savedToChecker') : null),
+  canEdit: (w) => w === null || w.active,
+  status: () => '',
+  steps: [],
+  extraSteps: [],
+  actions: () => [],
+  banner(w) {
+    const b = identityBanner(w);
+    return b ? { tone: b.tone, labelKey: k(`identity.${b.key}`) } : null;
+  },
+  photo: (w) => photoUrl(w?.facePhotoPath),
+  titleField: { id: 'displayName', labelKey: k('fields.displayName'), widget: 'char', required: true, placeholderKey: k('fields.displayNamePlaceholder'), get: (d) => d.displayName, set: (d, v) => ({ ...d, displayName: String(v ?? '') }) },
+  // E-10 gear: Imprimer | Archiver · Dupliquer · … — Archiver / Réactiver live (workers.save active)
+  gear(w) {
+    if (!w) return [];
+    const archive: FormAction<Employee> = w.active
+      ? { id: 'archive', labelKey: k('actions.archive'), needs: EDIT, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(workersSave, { id: x.id, active: false }) }
+      : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: EDIT, run: (c, x) => c.callOp(workersSave, { id: x.id, active: true }) };
+    return [{ id: 'print', labelKey: k('actions.print'), stub: true }, archive, { id: 'duplicate', labelKey: k('actions.duplicate'), stub: true }];
+  },
+  left: [
+    { ...char('trade'), widget: 'selection', useOptions: tradeOptions, set: (d, v) => ({ ...d, trade: typeof v === 'string' ? v : '' }) },
+    { id: 'workerKind', labelKey: k('fields.workerKind'), widget: 'selection', required: true, useOptions: kindOptions, get: (d) => d.workerKind, set: (d, v) => ({ ...d, workerKind: typeof v === 'string' ? v : '' }) },
+    // no site of a worker in the ops yet (gaps E-00)
+    { id: 'site', labelKey: k('fields.site'), widget: 'many2one', get: () => null, stub: true },
+  ],
+  right: [date('hiredOn'), date('leftOn'), { id: 'cnssState', labelKey: k('fields.cnssState'), widget: 'char', get: (_d, w) => (w ? i18n.t(`cnss.${w.cnssState}`, { ns: 'employes' }) : null), readOnly: () => true }],
+  tabs: [
+    // E-10 Informations privées: CIN and CNSS (employees.view), each change goes to the Checker; never the ID photo
+    { id: 'prive', labelKey: k('tabs.prive'), left: [char('idNumber'), char('cnssNumber')], right: [{ id: 'identityStatus', labelKey: k('fields.identityStatus'), widget: 'char', get: (_d, w) => (w ? i18n.t(`identityStatus.${w.identityStatus}`, { ns: 'employes' }) : null), readOnly: () => true }] },
+    // Mosaid (Ali): wages only with wages.view; changed only with wages.edit
+    {
+      id: 'salaire',
+      labelKey: k('tabs.salaire'),
+      needs: ['wages.view'],
+      left: [
+        { id: 'payBasis', labelKey: k('fields.payBasis'), widget: 'selection', useOptions: payOptions, get: (d) => d.payBasis, set: (d, v) => ({ ...d, payBasis: typeof v === 'string' && v ? v : null }), readOnly: (w) => !w?.wagesEdit },
+        { id: 'dayRate', labelKey: k('fields.dayRate'), widget: 'char', get: (d) => d.dayRate, set: (d, v) => ({ ...d, dayRate: String(v ?? '') }), readOnly: (w) => !w?.wagesEdit, suffix: () => i18n.t('fields.dayRateSuffix', { ns: 'employes' }) },
+      ],
+      right: [],
+    },
+  ],
+};
+
+export const SCREENS: AppScreens = {
+  employes: { list: EMPLOYES_LIST, kanban: EMPLOYES_KANBAN, form: EMPLOYE_FORM },
+  nouveau: { page: NewEmployeePage },
+  departements: { list: DEPARTEMENTS_LIST },
+  'config-departements': { list: DEPARTEMENTS_LIST },
+  ...Object.fromEntries(Object.entries(EMPLOYES_STUBS).map(([id, list]) => [id, { list }])),
+};

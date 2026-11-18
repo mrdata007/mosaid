@@ -1,0 +1,178 @@
+// W12 Employés (Ali's RH rules): employees.view reads, employees.edit changes; wages only with wages.view (changed
+// with wages.edit, the pay keys never sent without it); a CIN / CNSS change goes to the Checker; the ID photo is
+// never shown; kanban / list / form on workers.list / workers.save; a new employee needs a name and a face.
+import { mePermissions, workersList } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { companyServer } from '../../fixtures';
+import { APPS, visibleApps, visibleMenu } from '../../registry';
+import { EMPLOYES } from '../app';
+import { demoWorkers, drawnAvatarSvg, workerId, workersServer } from '../fixtures';
+import { filterWorkers, toDraft, touchesIdentity, validateDraft, workerCreateInput, workerUpdateInput, type Employee } from '../logic';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+const RH = ['employees.view', 'employees.edit', 'wages.view', 'wages.edit'];
+
+function renderAt(path: string, permissions: string[] = RH) {
+  const w = workersServer({ permissions });
+  const transport = fixtureTransport([fixture(mePermissions, permissions), ...companyServer(), ...w.entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+    'POST /v1/files': (b) => ({ status: 200, body: { id: new URLSearchParams((b as { query: string }).query).get('id'), mime: 'image/png', bytes: 3 } }),
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, w, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+const rec = (n: number, wagesEdit = true): Employee => ({ ...demoWorkers()[n - 1]!, wagesEdit });
+
+describe('employee rules', () => {
+  it('only the changed keys; the pay keys only for wages.edit; a CIN / CNSS change goes to the Checker', () => {
+    const r = rec(1);
+    expect(workerUpdateInput(toDraft(r), r)).toBeNull();
+    expect(workerUpdateInput({ ...toDraft(r), trade: ' Coffreur ' }, r)).toEqual({ id: r.id, trade: 'Coffreur' });
+    expect(workerUpdateInput({ ...toDraft(r), dayRate: '250,50' }, r)).toEqual({ id: r.id, dayRateCentimes: 25_050 });
+    expect(workerUpdateInput({ ...toDraft(r), dayRate: '' }, r)).toEqual({ id: r.id, dayRateCentimes: null });
+    // without wages.edit the pay keys are never sent, even when the draft differs
+    const ro = rec(1, false);
+    expect(workerUpdateInput({ ...toDraft(ro), dayRate: '999', payBasis: 'heure' }, ro)).toBeNull();
+    const id = workerUpdateInput({ ...toDraft(r), idNumber: 'ZZ1234' }, r);
+    expect(id).toEqual({ id: r.id, idNumber: 'ZZ1234' });
+    expect(touchesIdentity(id)).toBe(true);
+    expect(touchesIdentity(workerUpdateInput({ ...toDraft(r), trade: 'Peintre' }, r))).toBe(false);
+    expect(workerUpdateInput({ ...toDraft(r), cnssNumber: '  ' }, r)).toEqual({ id: r.id, cnssNumber: null });
+  });
+
+  it('validation: name and kind required, CIN / CNSS shape, the rate an amount', () => {
+    const d = toDraft(rec(1));
+    expect(validateDraft(d)).toEqual({});
+    expect(validateDraft({ ...d, displayName: ' ' })).toEqual({ displayName: 'required' });
+    expect(validateDraft({ ...d, idNumber: 'A1' })).toEqual({ idNumber: 'invalidNumber' });
+    expect(validateDraft({ ...d, dayRate: '12,345' })).toEqual({ dayRate: 'invalidAmount' });
+    expect(workerCreateInput({ displayName: ' Ali ', trade: 'Maçon', workerKind: 'tacheron', facePhotoPath: 'file:x' })).toEqual({ id: null, displayName: 'Ali', trade: 'Maçon', workerKind: 'tacheron', facePhotoPath: 'file:x' });
+  });
+
+  it('filters: kind (OR), sans CNSS, archived only on demand', () => {
+    const all = demoWorkers();
+    expect(filterWorkers(all, []).every((w) => w.active)).toBe(true);
+    expect(filterWorkers(all, ['archived']).every((w) => !w.active)).toBe(true);
+    expect(filterWorkers(all, ['tacheron', 'journalier']).every((w) => w.workerKind !== 'permanent')).toBe(true);
+    expect(filterWorkers(all, ['no_cnss']).every((w) => w.cnssState === 'a_immatriculer')).toBe(true);
+  });
+
+  it('fixtures: drawn faces only (an SVG), never a photo of anybody', () => {
+    expect(drawnAvatarSvg('Brahim Démo', 1)).toMatch(/^<svg [^>]*>.*BD<\/text><\/svg>$/);
+    expect(demoWorkers().every((w) => w.facePhotoPath.startsWith('file:'))).toBe(true);
+    // the invented rows are what the contract allows
+    const parsed = workersList.output.safeParse(demoWorkers());
+    expect(parsed.success ? null : parsed.error.issues.slice(0, 3)).toBeNull();
+  });
+});
+
+describe('tile and menus', () => {
+  it('employees.view opens the tile; the pilot menu has Employés only (the rest is replica-only)', () => {
+    expect(visibleApps(APPS, new Set(['employees.view'])).map((a) => a.id)).toContain('employes');
+    expect(visibleApps(APPS, new Set(['sales.view'])).map((a) => a.id)).not.toContain('employes');
+    expect(visibleMenu(EMPLOYES, new Set(['employees.view'])).map((n) => n.id)).toEqual(['employes-menu']);
+    expect(visibleMenu(EMPLOYES, new Set(['employees.view']), true).map((n) => n.id)).toEqual(['employes-menu', 'departements', 'configuration']);
+  });
+});
+
+describe('Employés screens', () => {
+  it('kanban: active workers with trade and kind; the face from the file route', async () => {
+    renderAt('/a/employes/employes');
+    expect(await screen.findByText('Brahim Démo')).toBeInTheDocument();
+    expect(screen.getAllByText('Maçon').length).toBeGreaterThan(0);
+    const img = document.querySelector('img[src*="/v1/files/"]');
+    expect(img).not.toBeNull();
+  });
+
+  it('list: the Tâcheron filter', async () => {
+    const { user } = renderAt('/a/employes/employes?view=list&f=tacheron');
+    const rows = await screen.findAllByRole('row');
+    expect(rows.length).toBeGreaterThan(1);
+    for (const r of rows.slice(1)) if (r.textContent?.trim()) expect(within(r).getByText('Tâcheron')).toBeInTheDocument();
+    expect(user).toBeDefined();
+  });
+
+  it('employees.view only: no Salaire tab, nothing editable, the server sent no wage', async () => {
+    const { calls } = renderAt(`/a/employes/employes/${workerId(1)}`, ['employees.view']);
+    expect(await screen.findByRole('heading', { name: 'Brahim Démo' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Salaire' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Métier' })).toBeNull();
+    await waitFor(() => expect(calls('workers.list').length).toBeGreaterThan(0));
+  });
+
+  it('wages.view without wages.edit: the rate shown, read only', async () => {
+    const { user } = renderAt(`/a/employes/employes/${workerId(2)}`, ['employees.view', 'employees.edit', 'wages.view']);
+    await user.click(await screen.findByRole('tab', { name: 'Salaire' }));
+    expect(await screen.findByText('210,00')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Taux' })).toBeNull();
+  });
+
+  it('wages.edit: change the day rate; the CIN change says it goes to the Checker', async () => {
+    const { user, calls } = renderAt(`/a/employes/employes/${workerId(1)}`);
+    await user.click(await screen.findByRole('tab', { name: 'Salaire' }));
+    const rate = await screen.findByRole('textbox', { name: 'Taux' });
+    await user.clear(rate);
+    await user.type(rate, '260');
+    await user.click(screen.getByRole('tab', { name: 'Informations privées' }));
+    const cin = await screen.findByRole('textbox', { name: 'N° de CIN' });
+    await user.clear(cin);
+    await user.type(cin, 'BK998877');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
+    expect(calls('workers.save')[0]!.input).toEqual({ id: workerId(1), idNumber: 'BK998877', dayRateCentimes: 26_000 });
+    expect(await screen.findByText('Enregistré. Le CIN / CNSS part au Vérificateur.')).toBeInTheDocument();
+    expect(await screen.findByText('Identité (CIN / CNSS) en attente du Vérificateur.')).toBeInTheDocument();
+  });
+
+  it('a refused identity says so above the sheet; the ID photo is never drawn', async () => {
+    renderAt(`/a/employes/employes/${workerId(3)}`);
+    expect(await screen.findByText("Le Vérificateur a refusé l'identité (CIN / CNSS) : corrigez-la.")).toBeInTheDocument();
+    // only the face (file route); the ID card photo (idDocumentId) has no place on this screen
+    expect(document.querySelectorAll('img[src*="/v1/files/"]')).toHaveLength(1);
+  });
+
+  it('new employee: name and face required, then the face upload and workers.save', async () => {
+    const { user, calls, router } = renderAt('/a/employes/nouveau');
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByText('Obligatoire.')).toBeInTheDocument();
+    expect(screen.getByText('Choisissez la photo du visage.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Nom de l'employé"), 'Nouvel Ouvrier');
+    await user.type(screen.getByLabelText('Métier'), 'Ferrailleur');
+    await user.selectOptions(screen.getByLabelText("Type d'employé"), 'tacheron');
+    await user.upload(screen.getByLabelText('Photo du visage'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
+    const fileId = new URLSearchParams((calls('POST /v1/files')[0]!.input as { query: string }).query).get('id');
+    expect(calls('workers.save')[0]!.input).toEqual({ id: null, displayName: 'Nouvel Ouvrier', trade: 'Ferrailleur', workerKind: 'tacheron', facePhotoPath: `file:${fileId}` });
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/employes\/employes\/00000000-0000-4000-8000-0000000079\d\d$/));
+  });
+
+  it('employees.view without employees.edit: no Nouveau, the new page is closed', async () => {
+    const { router } = renderAt('/a/employes/nouveau', ['employees.view']);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});

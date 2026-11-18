@@ -1,0 +1,30 @@
+{
+  "app": "Contacts",
+  "menu": {
+    "contacts": "Contacts",
+    "fournisseurs": "Fournisseurs",
+    "configuration": "Configuration",
+    "etiquettes": "Étiquettes de contact",
+    "civilites": "Civilités",
+    "secteurs": "Secteurs d'activité",
+    "h-localisation": "Localisation",
+    "pays": "Pays",
+    "etats": "États fédéraux",
+    "groupes-pays": "Groupe de pays",
+    "h-comptes": "Comptes bancaires",
+    "banques": "Banques",
+    "comptes-bancaires": "Comptes bancaires"
+  },
+  "config": {
+    "archived": "Archivé",
+    "handle": "Séquence",
+    "etiquettes": { "name": "Nom d'affichage", "color": "Couleur" },
+    "civilites": { "title": "Titre", "short": "Abréviation" },
+    "secteurs": { "name": "Nom", "fullName": "Nom complet" },
+    "pays": { "name": "Nom du pays", "code": "Code du pays" },
+    "etats": { "name": "Nom de l'État", "code": "Code de l'État", "country": "Pays" },
+    "groupesPays": { "name": "Nom" },
+    "banques": { "name": "Nom", "bic": "Code d'identification bancaire", "country": "Pays" },
+    "comptes": { "number": "Numéro de compte", "bank": "Banque", "holder": "Titulaire de compte", "send": "Envoyer de l'argent" }
+  }
+}
