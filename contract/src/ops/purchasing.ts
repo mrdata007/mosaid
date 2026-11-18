@@ -29,23 +29,50 @@ export const suppliersList = defineOp({
   ),
 });
 
+export const PO_STATUSES = ['draft', 'sent', 'closed', 'cancelled'] as const;
+/** Filters of the order list, calendar and aggregate (one SQL condition, registry/purchasing.ts). */
+export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill'] as const;
+/**
+ * Received = base quantity on POSTED receipts (app.po_remaining's rule), per order line: nothing = no
+ * line received; full = every line received >= ordered; partial otherwise. No lines -> nothing.
+ */
+export const PoReceiptStatus = z.enum(['nothing', 'partial', 'full']);
+/**
+ * Billed = base quantity matched on CONFIRMED supplier bills through the receipt lines of the order
+ * (app._receipt_line_invoiced_qty's rule, 0030). to_bill = some line has received > billed;
+ * fully_billed = nothing to bill and every line billed >= ordered; else nothing_to_bill (the shape of
+ * orders.list invoiceStatus). Cancelled orders follow the same rule (goods received stay owed).
+ */
+export const PoBillingStatus = z.enum(['nothing_to_bill', 'to_bill', 'fully_billed']);
+
 export const PurchaseOrderRow = z.strictObject({
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
-  status: z.enum(['draft', 'sent', 'closed', 'cancelled']),
+  status: z.enum(PO_STATUSES),
   orderDate: IsoDate.nullable(),
   expectedDate: IsoDate.nullable(),
   supplierId: Id,
   supplierName: z.string(),
+  /** TTC: the stored line totals summed. */
   totalCentimes: z.number().int(),
   vatCentimes: z.number().int(),
+  /** totalCentimes - vatCentimes. */
+  htCentimes: z.number().int(),
+  /** Display name of the member who made the order ("Acheteur"). */
+  buyerName: z.string().nullable(),
+  receiptStatus: PoReceiptStatus,
+  billingStatus: PoBillingStatus,
 });
-/** Filters: status values OR-ed. Search: supplier (contains) or number (exact). Totals: HT / TTC. */
+/**
+ * purchases.view. Filters: 'mine' (made by me) AND (status filters, OR-ed) AND 'to_receive' (sent and
+ * not fully received) AND 'to_bill' (billingStatus = to_bill); every status by default. Search:
+ * supplier (contains) or number (exact). Totals: HT / TTC.
+ */
 export const purchaseOrdersList = defineOp({
   name: 'purchase_orders.list',
   input: listQuery({
-    filters: ['draft', 'sent', 'closed', 'cancelled'],
+    filters: PO_FILTERS,
     groupBys: ['supplier', 'status'],
     searchFields: ['supplier', 'number'],
     sortFields: ['date', 'number', 'supplier', 'total', 'status'],
@@ -53,22 +80,186 @@ export const purchaseOrdersList = defineOp({
   }).extend(GroupKey),
   output: listPage(PurchaseOrderRow),
 });
+/**
+ * purchases.view. One order in full. receipts = receipts of the order (header link, or a line on one
+ * of its lines), every status; bills = supplier bills with a line on one of those receipts' lines,
+ * every status. Per line, base quantities: ordered, received (posted receipts), billed (confirmed bills).
+ */
 export const purchaseOrdersGet = defineOp({
   name: 'purchase_orders.get',
   input: z.strictObject({ purchaseOrderId: Id }),
   output: PurchaseOrderRow.extend({
     note: z.string().nullable(),
+    createdByName: z.string().nullable(),
+    receipts: z.array(
+      z.strictObject({
+        id: Id,
+        number: z.number().int().nullable(),
+        year: z.number().int().nullable(),
+        status: z.enum(['draft', 'posted', 'cancelled']),
+        receiptDate: IsoDate.nullable(),
+      }),
+    ),
+    bills: z.array(
+      z.strictObject({
+        id: Id,
+        number: z.number().int().nullable(),
+        year: z.number().int().nullable(),
+        kind: z.string(),
+        status: z.string(),
+        supplierRef: z.string().nullable(),
+        invoiceDate: IsoDate.nullable(),
+        totalCentimes: z.number().int().nullable(),
+      }),
+    ),
     lines: z.array(
       z.strictObject({
+        poLineId: Id,
         position: z.number().int(),
         itemId: Id,
+        itemName: z.string(),
         unitId: Id,
         qty: Decimal,
         lineTotalCentimes: z.number().int(),
         vatCentimes: z.number().int(),
+        orderedQtyBase: Decimal,
+        receivedQty: Decimal,
+        billedQty: Decimal,
       }),
     ),
   }).nullable(),
+});
+
+const PoCounts = z.strictObject({ toSend: z.number().int(), waiting: z.number().int(), late: z.number().int() });
+/**
+ * purchases.view. Header figures of the order list, all made in SQL (today = Africa/Casablanca):
+ *   toSend  = drafts
+ *   waiting = sent, not fully received, expected date today or later, or none
+ *   late    = sent, not fully received, expected date before today
+ *   mine    = the same three on the orders I made
+ *   Last 7 days (order date today-6 … today, sent or closed): sent7d (count), bought7dCentimes (TTC
+ *   sum), avgOrderCentimes (TTC average, rounded; null without orders), leadDays (average of order
+ *   date minus creation day, one decimal; null without orders).
+ */
+export const purchaseOrdersKpis = defineOp({
+  name: 'purchase_orders.kpis',
+  input: z.strictObject({}),
+  output: PoCounts.extend({
+    mine: PoCounts,
+    avgOrderCentimes: z.number().int().nullable(),
+    bought7dCentimes: z.number().int(),
+    leadDays: z.number().nullable(),
+    sent7d: z.number().int(),
+  }),
+});
+
+export const PoAggDimension = z.enum(['supplier', 'status', 'month', 'year', 'item']);
+const PoSearch = z.strictObject({ field: z.enum(['supplier', 'number']), text: z.string().trim().min(1).max(100) }).nullable().default(null);
+const PoAggMeasures = {
+  count: z.number().int(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+  /** Base quantities summed (meaningful per item; mixed units otherwise). */
+  orderedQty: Decimal,
+  receivedQty: Decimal,
+};
+/**
+ * purchases.view. Orders summed by one or two dimensions (date = order date, or the creation day of a
+ * draft). Filters and search EXACTLY as purchase_orders.list (same SQL condition, every status by
+ * default): totals equal the list's totals for the same filters. With 'item', a cell sums the order
+ * LINES of that item and count = orders holding it; totals stay per order. At most 2000 cells + truncated.
+ */
+export const purchaseOrdersAggregate = defineOp({
+  name: 'purchase_orders.aggregate',
+  input: z
+    .strictObject({
+      rows: PoAggDimension,
+      cols: PoAggDimension.nullable().default(null),
+      filters: z.array(z.enum(PO_FILTERS)).max(PO_FILTERS.length).default([]),
+      search: PoSearch,
+      dateFrom: IsoDate.nullable().default(null),
+      dateTo: IsoDate.nullable().default(null),
+    })
+    .refine((v) => v.cols === null || v.cols !== v.rows, { message: 'same dimension twice' }),
+  output: z.strictObject({
+    cells: z.array(
+      z.strictObject({
+        rowKey: z.string().nullable(),
+        rowLabel: z.string().nullable(),
+        colKey: z.string().nullable(),
+        colLabel: z.string().nullable(),
+        ...PoAggMeasures,
+      }),
+    ),
+    truncated: z.boolean(),
+    totals: z.strictObject(PoAggMeasures),
+  }),
+});
+
+/**
+ * purchases.view. Orders of a period (order date, or the creation day of a draft; at most 92 days,
+ * both ends kept) for the calendar; at most 500 + truncated. Filters and search as the list.
+ */
+export const purchaseOrdersCalendar = defineOp({
+  name: 'purchase_orders.calendar',
+  input: z
+    .strictObject({
+      dateFrom: IsoDate,
+      dateTo: IsoDate,
+      filters: z.array(z.enum(PO_FILTERS)).max(PO_FILTERS.length).default([]),
+      search: PoSearch,
+    })
+    .refine(
+      (v) => {
+        const days = (Date.parse(v.dateTo) - Date.parse(v.dateFrom)) / 86_400_000;
+        return days >= 0 && days <= 92;
+      },
+      { message: 'period' },
+    ),
+  output: z.strictObject({
+    rows: z.array(
+      z.strictObject({
+        id: Id,
+        date: IsoDate,
+        number: z.number().int().nullable(),
+        year: z.number().int().nullable(),
+        status: z.enum(PO_STATUSES),
+        supplierName: z.string(),
+        expectedDate: IsoDate.nullable(),
+        ttcCentimes: z.number().int(),
+        receiptStatus: PoReceiptStatus,
+        billingStatus: PoBillingStatus,
+      }),
+    ),
+    truncated: z.boolean(),
+  }),
+});
+
+/**
+ * purchases.view. The last order lines of an item (sent or closed orders; drafts and cancelled left
+ * out), newest order date first; optional supplier. unitPriceHtCentimes = (line total - VAT) / qty in
+ * the line's unit, rounded.
+ */
+export const itemsPurchaseHistory = defineOp({
+  name: 'items.purchase_history',
+  input: z.strictObject({ itemId: Id, supplierId: Id.nullable().default(null), limit: z.number().int().min(1).max(20).default(20) }),
+  output: z.array(
+    z.strictObject({
+      purchaseOrderId: Id,
+      date: IsoDate,
+      number: z.number().int(),
+      year: z.number().int(),
+      status: z.enum(['sent', 'closed']),
+      supplierId: Id,
+      supplierName: z.string(),
+      unitId: Id,
+      qty: Decimal,
+      lineTotalCentimes: z.number().int(),
+      vatCentimes: z.number().int(),
+      unitPriceHtCentimes: z.number().int(),
+    }),
+  ),
 });
 
 export const ReceiptRow = z.strictObject({
@@ -259,6 +450,10 @@ export const PURCHASING_OPS = [
   purchaseOrdersCancel,
   purchaseOrdersClose,
   purchaseOrdersRemaining,
+  purchaseOrdersKpis,
+  purchaseOrdersAggregate,
+  purchaseOrdersCalendar,
+  itemsPurchaseHistory,
   receiptsDraft,
   receiptsUpdate,
   receiptsPost,

@@ -397,6 +397,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'suppliers.list': async () => ({ groupBy: 'city' }),
   'purchase_orders.list': async () => ({ groupBy: 'status' }),
   'purchase_orders.get': async () => ({ purchaseOrderId: randomUUID() }),
+  'purchase_orders.kpis': async () => ({}),
+  'purchase_orders.aggregate': async () => ({ rows: 'item', cols: 'status', filters: ['to_receive'] }),
+  'purchase_orders.calendar': async () => ({ dateFrom: '2020-01-01', dateTo: '2020-03-01', filters: ['mine'] }),
+  'items.purchase_history': async () => ({ itemId: cat.wood }),
   'receipts.list': async () => ({ filters: ['needs_check'] }),
   'receipts.get': async () => ({ receiptId: randomUUID() }),
   'purchase_orders.create': async () => ({
