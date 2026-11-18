@@ -88,6 +88,8 @@ export const AUDITED_TABLES = [
   'price_list_rules',
   'customer_item_prices',
   'discount_limits',
+  // 0101: the keeping periods of personal photos and the bin (who changed them, when)
+  'company_drive_retention',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

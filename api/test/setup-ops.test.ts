@@ -581,6 +581,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'drive_events.list': async () => ({ limit: 5 }),
   'drive.usage': async () => ({}),
   'drive.record_documents': async () => ITEM(),
+  'drive.retention': async () => ({}),
+  'drive.set_retention': async () => ({ binDays: 30 }),
   // Chantiers (0079)
   'chantiers.list': async () => ({ groupBy: 'city', filters: ['active'], search: { field: 'name', text: 'chantier' } }),
   'chantiers.aggregate': async () => ({ rows: 'status', filters: ['mine'] }),
