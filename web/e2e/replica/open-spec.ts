@@ -9,6 +9,9 @@ export async function openSpecScreen(browser: Browser, baseURL: string | undefin
   await replicaApi(page, spec.setup?.routes ?? {});
   await page.goto(spec.route);
   await page.locator('#app').waitFor();
+  // apps and views are lazy chunks (W10b-8): wait until they are loaded and the screen left its loading state
+  await page.waitForLoadState('networkidle');
+  await page.locator('.o-state--loading').waitFor({ state: 'detached' });
   await page.evaluate(() => document.fonts.ready);
   for (const sel of spec.setup?.clicks ?? []) await page.locator(sel).first().click();
   // let menus settle; nothing animates in the replica build's measured parts
