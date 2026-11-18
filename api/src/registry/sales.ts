@@ -15,6 +15,8 @@ import {
   ordersClose,
   ordersGet,
   ordersList,
+  ordersLock,
+  ordersUnlock,
   quotesAccept,
   quotesCancel,
   quotesConfirm,
@@ -331,7 +333,7 @@ export const SALES_ENTRIES = [
                            'id', o.id, 'number', o.number, 'year', o.year,
                            'displayNumber', app._doc_display_number('sales_order', o.year, o.number),
                            'status', o.status, 'orderDate', o.order_date, 'customerId', o.customer_id, 'customerName', o.customer_name,
-                           'quoteId', o.quote_id,
+                           'quoteId', o.quote_id, 'locked', o.locked,
                            'quoteDisplayNumber', (SELECT app._doc_display_number('quote', q.year, q.number) FROM public.quotes q
                                                    WHERE q.company_id = o.company_id AND q.id = o.quote_id),
                            'projectId', o.project_id, 'createdAt', o.created_at,
@@ -381,7 +383,7 @@ export const SALES_ENTRIES = [
     map: (rows) => col(rows, 'order_row') as never,
   }),
 
-  // Annuler / Verrouiller an order (verdict V4 §4): one app.* call each (0028 / 0029); no PIN, no
+  // Annuler / Clôturer an order (verdict V4 §4; close is not the lock, 0059): one app.* call each (0028 / 0029); no PIN, no
   // clientEventId (no money or stock moves; one way; a second call answers invalid_transition).
   registerOp(ordersCancel, {
     sql: `SELECT app.cancel_sales_order($1) AS done`,
@@ -391,6 +393,20 @@ export const SALES_ENTRIES = [
   }),
   registerOp(ordersClose, {
     sql: `SELECT app.close_sales_order($1) AS done`,
+    params: (i) => [i.orderId],
+    guard: { permission: 'sales.manage' },
+    map: ok,
+  }),
+  // Verrouiller / Déverrouiller (0059): one column beside the status; same rules as cancel (no PIN,
+  // no clientEventId; a second call answers invalid_transition).
+  registerOp(ordersLock, {
+    sql: `SELECT app.lock_sales_order($1) AS done`,
+    params: (i) => [i.orderId],
+    guard: { permission: 'sales.manage' },
+    map: ok,
+  }),
+  registerOp(ordersUnlock, {
+    sql: `SELECT app.unlock_sales_order($1) AS done`,
     params: (i) => [i.orderId],
     guard: { permission: 'sales.manage' },
     map: ok,

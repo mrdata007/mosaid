@@ -155,6 +155,7 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
     number: 87,
     displayNumber: demoOrderNumber(87),
     status: kind === 'cancelled' ? 'cancelled' : 'open',
+    locked: false,
     customerId: DEMO_CUSTOMERS[0]!.id,
     customerName: DEMO_CUSTOMERS[0]!.name,
     orderDate: '2026-11-16',

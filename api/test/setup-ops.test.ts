@@ -166,6 +166,7 @@ const ownerActivity = async () =>
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
+  'company.set_lock_confirmed_orders': async () => ({ on: false }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
     const u = await member();
@@ -269,6 +270,12 @@ const BODIES: Record<string, () => Promise<object>> = {
   'orders.get': async () => ({ orderId: await order() }),
   'orders.cancel': async () => ({ orderId: await order() }),
   'orders.close': async () => ({ orderId: await order() }),
+  'orders.lock': async () => ({ orderId: await order() }),
+  'orders.unlock': async () => {
+    const o = await order();
+    await t.asAdmin((q) => q('UPDATE sales_orders SET locked = true WHERE id = $1', [o]));
+    return { orderId: o };
+  },
   'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.post': async () => ({ invoiceId: await draftInvoice() }),

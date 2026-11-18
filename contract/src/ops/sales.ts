@@ -180,6 +180,8 @@ export const ordersGet = defineOp({
   name: 'orders.get',
   input: z.strictObject({ orderId: Id }),
   output: OrderRow.extend({
+    /** 0059: locked beside the status (badge "Verrouillé"); cancel / close refused while true. */
+    locked: z.boolean(),
     quoteDisplayNumber: z.string().nullable(),
     projectId: Id.nullable(),
     createdAt: Timestamp,
@@ -257,22 +259,38 @@ export const quotesCancel = defineOp({ name: 'quotes.cancel', input: z.strictObj
 
 /**
  * sales.manage. Annuler: open -> cancelled (app.cancel_sales_order). The BC number is kept; the quote
- * behind it stays accepted. Errors: not_found; invalid_transition (not open, e.g. a second call);
+ * behind it stays accepted. Errors: not_found; invalid_transition (not open, e.g. a second call, or
+ * locked: unlock it first, 0059);
  * document_linked (a posted delivery note, or a draft / posted invoice made from it). No PIN and no
  * clientEventId: it moves no money or stock and goes one way only.
  */
 export const ordersCancel = defineOp({ name: 'orders.cancel', input: z.strictObject({ orderId: Id }), output: Ok });
 
 /**
- * sales.manage. Verrouiller: open -> closed (app.close_sales_order), one way. Errors: not_found,
- * invalid_transition. A closed order takes no new delivery note but can still be invoiced
- * (api/test/orders-v4.test.ts, db/gaps/orders-cancel-close.md).
+ * sales.manage. NOT the lock (that is orders.lock): closes the undelivered rest, open -> closed
+ * (app.close_sales_order), one way; draft delivery notes are cancelled with it (0058). No web button
+ * any more (plan 4b lock verdict; may come back as "Solder le reliquat"). Errors: not_found,
+ * invalid_transition (not open, or locked: 0059). A closed order takes no new delivery note but can
+ * still be invoiced (api/test/orders-v4.test.ts, db/gaps/orders-cancel-close.md).
  */
 export const ordersClose = defineOp({ name: 'orders.close', input: z.strictObject({ orderId: Id }), output: Ok });
+
+/**
+ * sales.manage. Verrouiller (0059, as Odoo): open AND unlocked -> locked. The order stays "Bon de
+ * commande"; while locked, orders.cancel / orders.close answer invalid_transition; deliveries and
+ * invoicing go on. Touches no delivery note. Errors: not_found, invalid_transition (already locked,
+ * cancelled or closed). No PIN, no clientEventId (reversible, no money or stock).
+ */
+export const ordersLock = defineOp({ name: 'orders.lock', input: z.strictObject({ orderId: Id }), output: Ok });
+
+/** sales.manage. Déverrouiller (0059): locked -> unlocked. Errors: not_found, invalid_transition (not locked). */
+export const ordersUnlock = defineOp({ name: 'orders.unlock', input: z.strictObject({ orderId: Id }), output: Ok });
 
 export const SALES_OPS = [
   ordersCancel,
   ordersClose,
+  ordersLock,
+  ordersUnlock,
   quotesConfirm,
   quotesCancel,
   vatRates,

@@ -11,7 +11,7 @@ export const DEMO_PERMISSIONS = ['sales.view', 'sales.manage', 'sales.post', 'pa
 export function demoFixtures(): FixtureEntry[] {
   return [
     fixture(mePermissions, DEMO_PERMISSIONS),
-    fixture(meCompany, { id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: false, pricesIncludeVat: false }),
+    fixture(meCompany, { id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: false, pricesIncludeVat: false, lockConfirmedOrders: false }),
     fixture(devicesList, [
       {
         id: '00000000-0000-4000-8000-000000000003',
