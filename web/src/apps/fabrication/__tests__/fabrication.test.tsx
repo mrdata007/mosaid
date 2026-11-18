@@ -1,0 +1,388 @@
+// W7b Fabrication: the tile and menus by right (stubs only in the replica build), runs list / form (states, Nouveau,
+// Clôturer with the quantity and the depot, Anormal; labour and values only when the server sends them and the
+// person holds costs.view), the run's Vue d'ensemble (minutes per step / employee, reverse a confirmed line),
+// Consommations à valider (confirm with or without a corrected quantity, reject, already decided), Atelier en
+// direct (who is on which step), Produits fabriqués (rename / remove steps, a new step needs its picture).
+import { mePermissions, productsSave, productsSaveSteps, runsClose, runsCreate, runsSetAbnormal, usagesConfirm, usagesReject, usagesReverse, type OpInput } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { createQueryClient } from '../../../api/query';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { locId } from '../../inventaire/fixtures';
+import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
+import { anyValue, floorSteps } from '../apercu';
+import { FABRICATION } from '../app';
+import { confirmInput, reasonText } from '../consommations';
+import { FAB_PRODUCTS, FAB_RUNS, fabricationServer, stepId, usageId, workerId, type FabricationOptions } from '../fixtures';
+import { closeInput, minutesText, runActions, runBanner, runCode, runCreateInput, runDraft, runRef, validateRun, type Run } from '../ordres';
+import { addStepInput, productDraft, productSaveInput, stepsSaveInput, validateProduct, type Product } from '../produits';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+/** The workshop manager of the production template: runs, decisions, catalogue; no cost figures. */
+const MANAGER = ['production.manage', 'production.confirm', 'production.draft', 'catalog.edit', 'stock.view_movements', 'stock.post'];
+const apps = [...APPS.filter((a) => a.id !== FABRICATION.id), FABRICATION];
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: FabricationOptions } = {}) {
+  const fab = fabricationServer(opts.server);
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? MANAGER), ...companyServer(), ...fab.entries, ...chatterServer().entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    'POST /v1/files': { status: 200, body: { id: '00000000-0000-4000-8000-000000000001', mime: 'image/jpeg', bytes: 10 } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider apps={apps} views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, fab, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+const run = (n: keyof typeof FAB_RUNS, opts?: FabricationOptions): Run => ({ ...fabricationServer(opts).runs.get(FAB_RUNS[n])!.run, projectName: null });
+const product = (id: string): Product => fabricationServer().products.get(id)!;
+
+describe('Fabrication app by right', () => {
+  it('the tile needs production.manage or production.confirm; Ordres de fabrication first', () => {
+    expect(visibleApps([FABRICATION], new Set(['sales.view', 'stock.view_movements', 'production.draft']))).toEqual([]);
+    expect(visibleApps([FABRICATION], new Set(['production.confirm']))).toHaveLength(1);
+    expect(firstAction(FABRICATION, new Set(['production.manage']))).toBe('ordres');
+  });
+
+  it('stubs only in the replica build; Consommations needs production.confirm, Rebut stock.view_movements', () => {
+    const pilot = JSON.stringify(visibleMenu(FABRICATION, new Set(MANAGER)));
+    for (const absent of ['"deconstruction"', '"nomenclatures"', '"analyse"', '"parametres"']) expect(pilot).not.toContain(absent);
+    for (const live of ['"ordres"', '"rebut"', '"consommations"', '"atelier"', '"produits"', '"variantes"', '"fiches"']) expect(pilot).toContain(live);
+    const replica = JSON.stringify(visibleMenu(FABRICATION, new Set(MANAGER), true));
+    for (const stub of ['"deconstruction"', '"nomenclatures"', '"analyse"', '"parametres"']) expect(replica).toContain(stub);
+    const planner = JSON.stringify(visibleMenu(FABRICATION, new Set(['production.manage'])));
+    expect(planner).not.toContain('"consommations"');
+    expect(planner).not.toContain('"rebut"');
+  });
+});
+
+describe('runs: pure rules', () => {
+  it('reference year/number, minutes as people read them (the server figure, rounded)', () => {
+    expect(runRef({ number: 7, year: 2026 })).toBe('2026/0007');
+    expect(minutesText(0)).toBe('0 min');
+    expect(minutesText(44.6)).toBe('45 min');
+    expect(minutesText(185)).toBe('3 h 05');
+  });
+
+  it('a new run: product and a quantity above zero; the project is optional', () => {
+    const d = runDraft(null);
+    expect(d.qty).toBe('1');
+    expect(validateRun(d)).toEqual({ product: 'required' });
+    expect(validateRun({ ...d, product: { value: 'p', label: 'P' }, qty: '0' })).toEqual({ qty: 'invalidNumber' });
+    expect(runCreateInput({ ...d, product: { value: 'p', label: 'P' }, qty: '2,5' })).toEqual({ productId: 'p', quantity: 2.5, projectId: null });
+  });
+
+  it('buttons by state: En cours = Clôturer · Anormal (production.manage); Fait / Annulé = none live', () => {
+    const live = (r: Run) => runActions(r).filter((a) => !a.stub).map((a) => [a.id, a.needs]);
+    expect(live(run('open'))).toEqual([
+      ['close', ['production.manage']],
+      ['markAbnormal', ['production.manage']],
+    ]);
+    expect(live(run('abnormal')).map((x) => x[0])).toEqual(['close', 'clearAbnormal']);
+    expect(live(run('closed'))).toEqual([]);
+    expect(live(run('cancelled'))).toEqual([]);
+    expect(runActions(null)).toEqual([]);
+  });
+
+  it('banner: an abnormal run says why; a run with something to check says so; a closed run says nothing', () => {
+    expect(runBanner(run('abnormal'))).toMatchObject({ tone: 'danger', text: 'Ordre marqué anormal : Bois humide, collage à refaire' });
+    expect(runBanner({ ...run('open'), needsCheck: true })).toMatchObject({ tone: 'warning' });
+    expect(runBanner(run('closed'))).toBeNull();
+  });
+
+  it('runs.close sends the quantity and the depot only for a product that goes into stock', () => {
+    expect(closeInput('r', true, '3,5', 'loc')).toEqual({ runId: 'r', outputQty: 3.5, outputLocationId: 'loc' });
+    expect(closeInput('r', false, '3', 'loc')).toEqual({ runId: 'r' });
+  });
+
+  it('refusals in one word: network, forbidden, else the code (unknown = other)', () => {
+    expect(runCode(new ApiFailure(0, 'network'))).toBe('network');
+    expect(runCode(new ApiFailure(503, 'internal'))).toBe('network');
+    expect(runCode(new ApiFailure(403, 'unknown_code'))).toBe('forbidden');
+    expect(runCode(new ApiFailure(409, 'run_not_closable'))).toBe('run_not_closable');
+    expect(runCode(new ApiFailure(409, 'code_taken'))).toBe('other');
+    expect(runCode(new Error('x'))).toBe('other');
+  });
+
+  it('labour columns are drawn only when the server sent a figure (null everywhere = no column)', () => {
+    expect(anyValue(run('closed').steps, 'labourCentimes')).toBe(false);
+    expect(anyValue(run('closed', { costs: true }).steps, 'labourCentimes')).toBe(true);
+  });
+});
+
+describe('Ordres de fabrication', () => {
+  it('the list opens on À faire: the open runs only, with their state', async () => {
+    renderAt('/a/fabrication/ordres');
+    const rows = await screen.findAllByRole('row', { name: /Table chêne 180/ });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('En cours');
+    expect(screen.queryByRole('row', { name: /Meuble vasque/ })).toBeNull();
+  });
+
+  it('the form of an open run: time spent for everyone, no labour without costs.view, the project name', async () => {
+    renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { server: { costs: true } });
+    expect(await screen.findByRole('heading', { level: 1, name: '2026/0001' })).toBeInTheDocument();
+    expect(screen.getByText('3 h 05')).toBeInTheDocument();
+    expect(await screen.findByText('Cuisine Villa Anfa')).toBeInTheDocument();
+    expect(screen.queryByText('Main-d’œuvre')).toBeNull();
+    expect(screen.queryByText("Main-d'œuvre")).toBeNull();
+    expect(screen.getByRole('link', { name: /Vue d'ensemble/ })).toHaveAttribute('href', `/a/fabrication/vue-ensemble?run=${FAB_RUNS.open}`);
+  });
+
+  it('with costs.view and a figure from the server, the labour is shown', async () => {
+    renderAt(`/a/fabrication/ordres/${FAB_RUNS.closed}`, { permissions: [...MANAGER, 'costs.view'], server: { costs: true } });
+    expect(await screen.findByText("Main-d'œuvre")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clôturer' })).toBeNull();
+  });
+
+  it('a person without production.manage sees an open run without its buttons', async () => {
+    renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { permissions: ['production.confirm'] });
+    expect(await screen.findByRole('heading', { level: 1, name: '2026/0001' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clôturer' })).toBeNull();
+  });
+
+  it('Nouveau: product, quantity, project -> runs.create once; the new run opens', async () => {
+    const { user, calls, router } = renderAt('/a/fabrication/ordres/new');
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Table');
+    await user.click(await screen.findByRole('option', { name: 'Table chêne 180' }));
+    const qty = screen.getByLabelText('Quantité');
+    await user.clear(qty);
+    await user.type(qty, '3');
+    await user.click(screen.getByRole('combobox', { name: 'Projet' }));
+    await user.click(await screen.findByRole('option', { name: 'Cuisine Villa Anfa' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toMatch(/\/new$/));
+    const sent = calls(runsCreate.name).map((c) => c.input as OpInput<typeof runsCreate>);
+    expect(sent).toEqual([{ productId: FAB_PRODUCTS.table, quantity: 3, projectId: '00000000-0000-4000-8075-000000000001' }]);
+  });
+
+  it('Clôturer with a line still waiting: the server refuses in plain words, nothing closes', async () => {
+    const { user, fab } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`);
+    await user.click(await screen.findByRole('button', { name: 'Clôturer' }));
+    const dialog = await screen.findByRole('dialog', { name: "Clôturer l'ordre de fabrication" });
+    await user.click(await within(dialog).findByRole('button', { name: 'Clôturer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Impossible de clôturer');
+    expect(fab.runs.get(FAB_RUNS.open)!.run.status).toBe('open');
+  });
+
+  it('Clôturer a run ready to close: the quantity made and the default depot go to runs.close; the run shows Fait', async () => {
+    const first: FixtureEntry[] = [];
+    const { user, calls, fab } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { first });
+    const d = fab.runs.get(FAB_RUNS.open)!;
+    d.run.usages = d.run.usages.filter((u) => u.status === 'confirmed');
+    d.running = {};
+    await user.click(await screen.findByRole('button', { name: 'Clôturer' }));
+    const dialog = await screen.findByRole('dialog', { name: "Clôturer l'ordre de fabrication" });
+    const qty = await within(dialog).findByLabelText('Quantité produite');
+    await user.clear(qty);
+    await user.type(qty, '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
+    await waitFor(() => expect(calls(runsClose.name)).toHaveLength(1));
+    expect(calls(runsClose.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, outputQty: 3, outputLocationId: locId(1) });
+    await waitFor(() => expect(document.querySelector('.o-statusbar__step[aria-current="step"]')).toHaveTextContent('Fait'));
+  });
+
+  it('Marquer anormal sends the reason; the banner says it', async () => {
+    const { user, calls } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`);
+    await user.click(await screen.findByRole('button', { name: 'Marquer anormal' }));
+    const dialog = await screen.findByRole('dialog', { name: "Marquer l'ordre anormal" });
+    await user.type(within(dialog).getByLabelText('Raison'), 'Pièce fendue');
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer anormal' }));
+    await waitFor(() => expect(calls(runsSetAbnormal.name)).toHaveLength(1));
+    expect(calls(runsSetAbnormal.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, abnormal: true, reason: 'Pièce fendue' });
+    expect(await screen.findByText('Ordre marqué anormal : Pièce fendue')).toBeInTheDocument();
+  });
+});
+
+describe('the run’s Vue d’ensemble and the shop floor', () => {
+  it('minutes per step and per employee (names from employees.faces); no labour column without costs.view', async () => {
+    renderAt(`/a/fabrication/vue-ensemble?run=${FAB_RUNS.closed}`, { server: { costs: true } });
+    const steps = await screen.findByRole('table', { name: 'Étapes' });
+    expect(within(steps).getByRole('row', { name: /2\. Assemblage/ })).toHaveTextContent('4 h 00');
+    const work = screen.getByRole('table', { name: 'Temps par employé' });
+    expect(await within(work).findByRole('row', { name: /Hamid/ })).toHaveTextContent('2. Assemblage');
+    expect(within(steps).queryByText("Main-d'œuvre")).toBeNull();
+  });
+
+  it('with costs.view the labour per step is shown', async () => {
+    renderAt(`/a/fabrication/vue-ensemble?run=${FAB_RUNS.closed}`, { permissions: [...MANAGER, 'costs.view'], server: { costs: true } });
+    const steps = await screen.findByRole('table', { name: 'Étapes' });
+    expect(within(steps).getByText("Main-d'œuvre")).toBeInTheDocument();
+  });
+
+  it('a confirmed line can be reversed with a reason (usages.reverse)', async () => {
+    const { user, calls } = renderAt(`/a/fabrication/vue-ensemble?run=${FAB_RUNS.open}`);
+    await user.click(await screen.findByRole('button', { name: 'Annuler la consommation' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler la consommation' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez la raison.');
+    await user.type(within(dialog).getByLabelText('Raison'), 'Mauvais article');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler la consommation' }));
+    await waitFor(() => expect(calls(usagesReverse.name)).toHaveLength(1));
+    expect(calls(usagesReverse.name)[0]!.input).toEqual({ usageId: usageId(2), reason: 'Mauvais article' });
+  });
+
+  it('no run chosen: a plain empty state', async () => {
+    renderAt('/a/fabrication/vue-ensemble');
+    expect(await screen.findByText('Aucun ordre de fabrication choisi.')).toBeInTheDocument();
+  });
+
+  it('floor steps in order with the names of who is on them', () => {
+    const names = new Map([
+      [stepId(1), 'Découpe'],
+      [stepId(2), 'Assemblage'],
+    ]);
+    const nameOf = (id: string) => (id === workerId(2) ? 'Hamid' : '');
+    expect(
+      floorSteps(
+        [
+          { stepId: stepId(2), position: 2, running: [workerId(2), workerId(9)] },
+          { stepId: stepId(1), position: 1, running: [] },
+        ],
+        names,
+        nameOf,
+      ),
+    ).toEqual([
+      { stepId: stepId(1), name: 'Découpe', people: [] },
+      { stepId: stepId(2), name: 'Assemblage', people: ['Hamid'] },
+    ]);
+  });
+
+  it('Atelier en direct: each open run with who is on which step', async () => {
+    renderAt('/a/fabrication/atelier');
+    const cards = await screen.findAllByRole('article', { name: /Table chêne 180/ });
+    expect(cards).toHaveLength(2);
+    const card = cards.find((c) => c.textContent?.includes('2026/0001'))!;
+    const busy = await within(card).findByText('Hamid, Rachid');
+    expect(within(card).getByText('En cours')).toBeInTheDocument();
+    expect(within(cards.find((c) => c !== card)!).getByText('En attente')).toBeInTheDocument();
+    expect(busy.closest('li')).toHaveTextContent('Assemblage');
+  });
+
+  it('Atelier en direct with nothing open: the empty state', async () => {
+    renderAt('/a/fabrication/atelier', { server: { empty: true } });
+    expect(await screen.findByText('Aucun ordre de fabrication en cours.')).toBeInTheDocument();
+  });
+});
+
+describe('Consommations à valider', () => {
+  it('confirm input: the quantity only when the office changed it', () => {
+    expect(confirmInput({ id: 'u', proposedQtyBase: '6.000' }, '6')).toEqual({ usageId: 'u', qtyBase: null });
+    expect(confirmInput({ id: 'u', proposedQtyBase: '6.000' }, '5,5')).toEqual({ usageId: 'u', qtyBase: 5.5 });
+    expect(reasonText('insufficient_stock')).toBe('Pas assez de stock à cet emplacement.');
+    expect(reasonText('something_new')).toBe('something_new');
+    expect(reasonText(null)).toBe('');
+  });
+
+  it('lists the waiting lines with names; Valider with a corrected quantity, Rejeter the other', async () => {
+    const { user, calls } = renderAt('/a/fabrication/consommations');
+    const first = await screen.findByRole('row', { name: /IT-0104 Plinthe chêne/ });
+    expect(first).toHaveTextContent('2026/0001');
+    expect(await within(first).findByText('Youssef')).toBeInTheDocument();
+    const check = screen.getByRole('row', { name: /IT-0101/ });
+    expect(check).toHaveTextContent('À vérifier');
+    expect(check).toHaveTextContent('Pas assez de stock à cet emplacement.');
+    await user.click(within(first).getByRole('button', { name: 'Valider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Valider la consommation' });
+    const qty = within(dialog).getByLabelText(/Quantité/);
+    await user.clear(qty);
+    await user.type(qty, '5');
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+    await waitFor(() => expect(calls(usagesConfirm.name)).toHaveLength(1));
+    expect(calls(usagesConfirm.name)[0]!.input).toEqual({ usageId: usageId(1), qtyBase: 5 });
+    await waitFor(() => expect(screen.queryByRole('row', { name: /IT-0104/ })).toBeNull());
+    await user.click(within(screen.getByRole('row', { name: /IT-0101/ })).getByRole('button', { name: 'Rejeter' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Rejeter la consommation' })).getByRole('button', { name: 'Rejeter' }));
+    await waitFor(() => expect(calls(usagesReject.name)).toHaveLength(1));
+    expect(await screen.findByText('Aucune consommation à valider.')).toBeInTheDocument();
+  });
+
+  it('a line decided meanwhile: already_decided in plain words, the list is read again', async () => {
+    const { user } = renderAt('/a/fabrication/consommations', { first: [failure(usagesReject, 409, 'already_decided')] });
+    const row = await screen.findByRole('row', { name: /IT-0104/ });
+    await user.click(within(row).getByRole('button', { name: 'Rejeter' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rejeter la consommation' });
+    await user.click(within(dialog).getByRole('button', { name: 'Rejeter' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('déjà été décidée');
+  });
+});
+
+describe('Produits fabriqués', () => {
+  it('save inputs: only what changed; steps by id in their order, a removed step left out', () => {
+    const p = product(FAB_PRODUCTS.table);
+    const d = productDraft(p);
+    expect(d.steps.map((s) => s.name)).toEqual(['Découpe', 'Assemblage', 'Ponçage', 'Vernis']);
+    expect(productSaveInput(d, p)).toEqual({ id: p.id });
+    expect(stepsSaveInput(d, p)).toBeNull();
+    expect(productSaveInput({ ...d, name: ' Table 200 ', stockItem: null }, p)).toEqual({ id: p.id, name: 'Table 200', stockItemId: null });
+    const edited = { ...d, steps: [d.steps[1]!, { ...d.steps[0]!, name: 'Découpe CNC' }] };
+    expect(stepsSaveInput(edited, p)).toEqual({ productId: p.id, steps: [{ id: stepId(2) }, { id: stepId(1), name: 'Découpe CNC' }] });
+  });
+
+  it('a step added in the editor without its picture is refused before any call', () => {
+    const d = productDraft(product(FAB_PRODUCTS.table));
+    expect(validateProduct({ ...d, steps: [...d.steps, { key: 'n', id: null, name: 'Emballage' }] })).toEqual({ lines: 'required' });
+    expect(validateProduct({ ...d, name: ' ' })).toEqual({ name: 'required' });
+  });
+
+  it('Ajouter une étape keeps every active step and adds the new one with its picture', () => {
+    const p = product(FAB_PRODUCTS.vasque);
+    expect(addStepInput(p, ' Emballage ', '00000000-0000-4000-8000-000000000009')).toEqual({
+      productId: p.id,
+      steps: [{ id: stepId(11) }, { id: stepId(12) }, { name: 'Emballage', photoPath: 'file:00000000-0000-4000-8000-000000000009' }],
+    });
+  });
+
+  it('the list shows active products with their step count; the form renames a step', async () => {
+    const { user, calls } = renderAt('/a/fabrication/fiches');
+    const row = await screen.findByRole('row', { name: /Table chêne 180/ });
+    expect(row).toHaveTextContent('4');
+    expect(screen.queryByRole('row', { name: /Étagère pin/ })).toBeNull();
+    await user.click(within(row).getByText('Table chêne 180'));
+    const step = await screen.findByLabelText('Étape 1');
+    await user.clear(step);
+    await user.type(step, 'Découpe CNC');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(productsSaveSteps.name)).toHaveLength(1));
+    expect(calls(productsSave.name)).toHaveLength(0);
+    expect((calls(productsSaveSteps.name)[0]!.input as OpInput<typeof productsSaveSteps>).steps[0]).toEqual({ id: stepId(1), name: 'Découpe CNC' });
+  });
+
+  it('Ajouter une étape uploads the picture, then sends the steps', async () => {
+    const { user, calls } = renderAt(`/a/fabrication/fiches/${FAB_PRODUCTS.vasque}`);
+    await user.click(await screen.findByRole('button', { name: 'Ajouter une étape' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter une étape' });
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("Indiquez le nom de l'étape.");
+    await user.type(within(dialog).getByLabelText('Étape'), 'Emballage');
+    await user.upload(within(dialog).getByLabelText('Photo'), new File(['jpg'], 'etape.jpg', { type: 'image/jpeg' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    await waitFor(() => expect(calls(productsSaveSteps.name)).toHaveLength(1));
+    expect(calls('POST /v1/files')).toHaveLength(1);
+    const sent = calls(productsSaveSteps.name)[0]!.input as OpInput<typeof productsSaveSteps>;
+    expect(sent.steps).toHaveLength(3);
+    expect(sent.steps[2]).toMatchObject({ name: 'Emballage', photoPath: expect.stringMatching(/^file:[0-9a-f-]{36}$/) });
+  });
+});
