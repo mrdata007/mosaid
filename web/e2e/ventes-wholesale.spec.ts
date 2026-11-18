@@ -94,7 +94,7 @@ test('Wholesale: the price list rule dialog (Prix fixe needs a product) and toda
   await dialog.getByRole('button', { name: 'Enregistrer & Fermer' }).click();
   await expect(dialog.getByText('Un prix fixe doit nommer un produit.')).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Produit' }).fill('Table');
-  await dialog.getByRole('option', { name: TABLE.name }).click();
+  await dialog.getByRole('option', { name: TABLE.name, exact: true }).click();
   await dialog.getByRole('textbox', { name: 'Prix fixe' }).fill('80');
   await dialog.getByLabel('Quantité minimum').fill('50');
   await dialog.getByRole('button', { name: 'Enregistrer & Fermer' }).click();
