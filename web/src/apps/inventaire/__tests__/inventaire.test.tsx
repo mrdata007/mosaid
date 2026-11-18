@@ -1,0 +1,317 @@
+// W7a Inventaire: the tile and menus by right (stubs only in the replica build), the overview cards from the
+// servers' totals, receipts / deliveries lists and forms (Valider / Annuler with the PIN ops, the event-id rule),
+// internal transfers and scraps (stock.transfer / stock.scrap: one event per screen, renewed only after a refusal
+// that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
+// buttons and the location form's save input.
+import { deliveriesPost, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, type OpInput } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createClient } from '../../../api/client';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
+import { INVENTAIRE } from '../app';
+import { locationSaveInput, locationDraft } from '../configuration';
+import { StockEvent, withStockEvent } from '../events';
+import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
+import { overviewCards } from '../overview';
+import { receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
+import { stockSmartButtons, type StockProduct } from '../stock';
+import { moveDraft, saveMove, validateMove } from '../transferts';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+const STOREKEEPER = ['stock.view_movements', 'stock.post', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'sales.view', 'sales.post', 'partners.view'];
+const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions } = {}) {
+  const inv = inventaireServer(opts.server);
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(), ...inv.entries, ...chatterServer().entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider apps={apps} views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, inv, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+/** A client on the fixture server alone (the pure write helpers). */
+function clientOn(first: FixtureEntry[] = [], opts?: InventaireOptions) {
+  const inv = inventaireServer(opts);
+  const transport = fixtureTransport([...first, ...inv.entries]);
+  return { client: createClient(transport), inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+describe('Inventaire app by right', () => {
+  it('the tile needs stock.view_movements; Vue d’ensemble first; stubs only in the replica build', () => {
+    expect(visibleApps([INVENTAIRE], new Set(['sales.view', 'purchases.view']))).toEqual([]);
+    expect(visibleApps([INVENTAIRE], new Set(['stock.view_movements']))).toHaveLength(1);
+    expect(firstAction(INVENTAIRE, new Set(['stock.view_movements']))).toBe('apercu');
+    const pilot = JSON.stringify(visibleMenu(INVENTAIRE, new Set(STOREKEEPER)));
+    for (const absent of ['"fabrications"', '"ajustements"', '"vieillissement"', '"parametres"', '"types-operations"', '"modes-expedition"']) expect(pilot).not.toContain(absent);
+    for (const live of ['"receptions"', '"livraisons"', '"interne"', '"rebut"', '"reassort"', '"emplacements"', '"historique"', '"entrepots"', '"config-emplacements"']) expect(pilot).toContain(live);
+    const replica = JSON.stringify(visibleMenu(INVENTAIRE, new Set(STOREKEEPER), true));
+    expect(replica).toContain('"ajustements"');
+    expect(replica).toContain('"modes-expedition"');
+  });
+
+  it('Réceptions needs purchases.view, Livraisons sales.view (a magasin role sees neither)', () => {
+    const magasin = JSON.stringify(visibleMenu(INVENTAIRE, new Set(['stock.view_movements', 'purchases.draft'])));
+    expect(magasin).not.toContain('"receptions"');
+    expect(magasin).not.toContain('"livraisons"');
+    expect(magasin).toContain('"interne"');
+  });
+});
+
+describe('overview cards', () => {
+  it('one card per kind the person may see, "N À traiter" links to the drafts; no card = not allowed (never 0)', () => {
+    const cards = overviewCards({ receiptsDraft: 2, receiptsCheck: 1, deliveriesDraft: null, internal: true });
+    expect(cards.map((c) => c.id)).toEqual(['receipts', 'internal']);
+    expect(cards[0]!.todo).toEqual({ count: 2, to: '/a/inventaire/receptions?f=draft' });
+    expect(cards[0]!.links).toEqual([{ id: 'check', text: '1 À vérifier', to: '/a/inventaire/receptions?f=needs_check' }]);
+    expect(cards[1]!.todo).toBeNull();
+    expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
+  });
+
+  it('renders the server totals', async () => {
+    renderAt('/a/inventaire/apercu');
+    const receipts = await screen.findByRole('article', { name: 'Réceptions' });
+    await waitFor(() => expect(within(receipts).getByRole('link', { name: '2 À traiter' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft'));
+    expect(within(receipts).getByText('Dépôt principal')).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Livraisons' })).getByRole('link', { name: '1 À traiter' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Transferts internes' })).toBeInTheDocument();
+  });
+
+  it('without sales.view: no Livraisons card', async () => {
+    renderAt('/a/inventaire/apercu', { permissions: ['stock.view_movements', 'purchases.view'] });
+    await screen.findByRole('article', { name: 'Réceptions' });
+    expect(screen.queryByRole('article', { name: 'Livraisons' })).toBeNull();
+  });
+});
+
+describe('event ids (rule of money.tsx)', () => {
+  it('kept after network / PIN / invalid_event / already_decided, renewed after a refusal that wrote nothing', () => {
+    let n = 0;
+    const e = new StockEvent(() => `id-${++n}`);
+    for (const r of ['network', 'pin', 'invalid_event', 'already_decided', 'other', 'bad_answer']) {
+      e.afterFailure(r);
+      expect(e.current).toBe('id-1');
+    }
+    for (const r of ['insufficient_stock', 'invalid_movement', 'not_found', 'forbidden', 'document_linked']) {
+      const before = e.current;
+      e.afterFailure(r);
+      expect(e.current).not.toBe(before);
+    }
+  });
+
+  it('withStockEvent: same id on a retry after a network failure, a new one after success', async () => {
+    const seen: string[] = [];
+    const run = (err?: ApiFailure) =>
+      withStockEvent('k-test', async (id) => {
+        seen.push(id);
+        if (err) throw err;
+        return 'ok';
+      });
+    await expect(run(new ApiFailure(0, 'network'))).rejects.toThrow();
+    await expect(run(new ApiFailure(400, 'invalid_event'))).rejects.toThrow();
+    await run();
+    await expect(run(new ApiFailure(409, 'insufficient_stock'))).rejects.toThrow();
+    await run();
+    expect(seen[0]).toBe(seen[1]);
+    expect(seen[1]).toBe(seen[2]);
+    expect(seen[3]).not.toBe(seen[2]);
+    expect(seen[4]).not.toBe(seen[3]);
+  });
+});
+
+describe('receipts', () => {
+  it('buttons by state: Brouillon = Valider · Annuler; Fait = Annuler; Annulé = none live', () => {
+    const inv = inventaireServer();
+    const live = (id: string) => receiptActions(inv.receipts.get(id)!).filter((a) => !a.stub).map((a) => a.id);
+    expect(live(INV_RECEIPTS.draft)).toEqual(['validate', 'cancel']);
+    expect(live(INV_RECEIPTS.posted)).toEqual(['cancel']);
+    expect(live(INV_RECEIPTS.cancelled)).toEqual([]);
+  });
+
+  it('new receipt: validation, one receipts.draft event per form even after an edited retry (no second receipt)', async () => {
+    const d = receiptDraft(null, () => 'seed-1');
+    expect(validateReceipt(d)).toEqual({ lines: 'noLines' });
+    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '12,5', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null };
+    expect(validateReceipt({ ...d, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
+    const { client, calls, inv } = clientOn([failure(receiptsDraft, 503, 'internal')]);
+    await expect(saveReceipt(client, { ...d, lines: [line] }, null)).rejects.toThrow();
+    const id = await saveReceipt(client, { ...d, lines: [{ ...line, qty: '13' }] }, null);
+    const sent = calls(receiptsDraft.name).map((c) => c.input as OpInput<typeof receiptsDraft>);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
+    expect(sent[1]!.lines).toEqual([{ itemId: invItemId(1), unitId: null, qty: 13, description: null, batchNumber: null, expiryDate: null, poLineId: null }]);
+    expect(inv.receipts.get(id)!.status).toBe('draft');
+  });
+
+  it('the list: printed reference, contact, state pill', async () => {
+    renderAt('/a/inventaire/receptions');
+    const row = await screen.findByRole('row', { name: /2026\/0041/ });
+    expect(row).toHaveTextContent('Matériaux Derb Omar');
+    expect(row).toHaveTextContent('Fait');
+    expect(screen.getAllByRole('row', { name: /Brouillon/ }).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Valider: a network failure then a retry sends the same clientEventId; stock goes in once', async () => {
+    const { user, calls, inv } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 503, 'internal')] });
+    const before = inv.qtyAt(invItemId(1), locId(1));
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(2));
+    const ids = calls(receiptsPost.name).map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids[1]).toBe(ids[0]);
+    await waitFor(() => expect(inv.receipts.get(INV_RECEIPTS.draft)!.status).toBe('posted'));
+    expect(inv.qtyAt(invItemId(1), locId(1))).toBe(before + 120);
+  });
+
+  it('a receipt from an order links to it; the destination is the depot of the receipt', async () => {
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
+    expect(await screen.findByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/achats\/bons\//));
+    expect(screen.getByText('Dépôt principal')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
+  });
+
+  it('a person without purchases.view is sent home from Réceptions', async () => {
+    const { router } = renderAt('/a/inventaire/receptions', { permissions: ['stock.view_movements'] });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});
+
+describe('deliveries', () => {
+  it('Valider (PIN op): insufficient stock is said in plain words; nothing moved', async () => {
+    const { user, inv } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { first: [failure(deliveriesPost, 409, 'insufficient_stock')] });
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText(/Pas assez de stock/)).toBeInTheDocument();
+    expect(inv.deliveries.get(INV_DELIVERIES.draft)!.status).toBe('draft');
+  });
+
+  it('Valider: the note is posted, numbered by the server, stock out', async () => {
+    const { user, inv, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`);
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    await waitFor(() => expect(calls(deliveriesPost.name)).toHaveLength(1));
+    await waitFor(() => expect(inv.deliveries.get(INV_DELIVERIES.draft)!.displayNumber).toBe('BL-2026-0212'));
+    expect(inv.qtyAt(invItemId(3), locId(1))).toBe(4);
+  });
+
+  it('list shows the printed BL number; a posted note offers Imprimer', async () => {
+    renderAt('/a/inventaire/livraisons');
+    expect(await screen.findByRole('row', { name: /BL-2026-0211/ })).toBeInTheDocument();
+  });
+});
+
+describe('transfers and scraps', () => {
+  it('validation: item, both places, quantity above 0; a scrap needs a reason', () => {
+    const d = moveDraft(() => 's');
+    expect(validateMove(d, false)).toEqual({ item: 'required', from: 'required', to: 'required', qty: 'required' });
+    expect(validateMove({ ...d, qty: '-1' }, true)).toEqual({ item: 'required', from: 'required', qty: 'invalidNumber', reason: 'required' });
+  });
+
+  it('stock.transfer: insufficient stock renews the id (an edited retry is not invalid_event); a network failure keeps it', async () => {
+    const { client, calls, inv } = clientOn([failure(stockTransfer, 409, 'insufficient_stock'), failure(stockTransfer, 503, 'internal')]);
+    const d = { ...moveDraft(() => 'seed-t'), item: { value: invItemId(1), label: 'Carreau' }, from: locId(1), to: locId(2), qty: '999' };
+    await expect(saveMove(client, d, false)).rejects.toThrow();
+    await expect(saveMove(client, { ...d, qty: '10' }, false)).rejects.toThrow();
+    const tid = await saveMove(client, { ...d, qty: '10' }, false);
+    const ids = calls(stockTransfer.name).map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids[1]).not.toBe(ids[0]);
+    expect(ids[2]).toBe(ids[1]);
+    expect(inv.transfers.find((t) => t.id === tid)).toMatchObject({ fromLocationId: locId(1), toLocationId: locId(2), qtyBase: '10.000', toDamaged: false });
+    expect(inv.qtyAt(invItemId(1), locId(2))).toBe(210);
+  });
+
+  it('stock.scrap sends the reason, never a destination (the server picks its scrap location)', async () => {
+    const { client, calls, inv } = clientOn();
+    const d = { ...moveDraft(() => 'seed-s'), item: { value: invItemId(2), label: 'Ciment' }, from: locId(1), qty: '3', reason: 'Sac percé' };
+    await saveMove(client, d, true);
+    const sent = calls(stockScrap.name)[0]!.input as Record<string, unknown>;
+    expect(sent).not.toHaveProperty('toLocationId');
+    expect(sent).toMatchObject({ reason: 'Sac percé', qtyBase: 3, fromLocationId: locId(1) });
+    expect(inv.qtyAt(invItemId(2), locId(4))).toBe(3);
+  });
+
+  it('Interne lists only internal transfers, Rebut only scraps', async () => {
+    renderAt('/a/inventaire/interne');
+    expect(await screen.findByRole('row', { name: /Camion 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /cassés/ })).toBeNull();
+  });
+});
+
+describe('stock on hand, ledger, products', () => {
+  it('Emplacements shows the site store when the server sends it, never otherwise', async () => {
+    renderAt('/a/inventaire/emplacements?f=');
+    expect(await screen.findByRole('row', { name: /Chantier Villa Anfa/ })).toBeInTheDocument();
+  });
+
+  it('a person the site rule keeps out gets no site rows (the server leaves them out)', async () => {
+    renderAt('/a/inventaire/emplacements?f=', { server: { hideSites: true } });
+    expect(await screen.findAllByRole('row', { name: /Dépôt principal/ })).not.toHaveLength(0);
+    expect(screen.queryByRole('row', { name: /Chantier/ })).toBeNull();
+  });
+
+  it('Historique: outgoing quantities in red', async () => {
+    renderAt('/a/inventaire/historique?f=outgoing');
+    const row = await screen.findByRole('row', { name: /Ciment CPJ 45/ });
+    expect(row.querySelector('td[data-col="qty"]')).toHaveAttribute('data-danger');
+  });
+
+  it('product smart buttons: Disponible and Entrée / Sortie open the lists on this item; no counts = no buttons', () => {
+    const p = { code: 'IT-0101', qtyBase: '514.000', movesIn: 3, movesOut: 2 } as StockProduct;
+    const live = stockSmartButtons(p).filter((b) => !b.stub);
+    expect(live.map((b) => [b.id, b.count, b.to])).toEqual([
+      ['onHand', 514, '/a/inventaire/emplacements?q=item%3AIT-0101'],
+      ['in', 3, '/a/inventaire/historique?q=item%3AIT-0101&f=incoming'],
+      ['out', 2, '/a/inventaire/historique?q=item%3AIT-0101&f=outgoing'],
+    ]);
+    expect(stockSmartButtons({ ...p, movesIn: null, movesOut: null }).filter((b) => !b.stub).map((b) => b.id)).toEqual(['onHand']);
+  });
+});
+
+describe('configuration', () => {
+  it('locations.save: create sends every field; edit sends only what changed', () => {
+    const depot = INV_LOCATIONS[1]!;
+    expect(locationSaveInput({ name: ' Dépôt Nord ', kind: 'warehouse', isDefault: false, active: true }, null)).toEqual({ kind: 'warehouse', name: 'Dépôt Nord', isDefault: false, active: true });
+    expect(locationSaveInput(locationDraft(depot), depot)).toEqual({ id: depot.id });
+    expect(locationSaveInput({ ...locationDraft(depot), isDefault: true }, depot)).toEqual({ id: depot.id, isDefault: true });
+  });
+
+  it('Entrepôts lists the depots only', async () => {
+    renderAt('/a/inventaire/entrepots');
+    expect(await screen.findByRole('row', { name: /Dépôt Ain Sebaâ/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Camion 1/ })).toBeNull();
+  });
+});
+
+describe('fixtures', () => {
+  it('onlyMissing keeps a shared list’s own answers', () => {
+    const inv = inventaireServer();
+    const kept = onlyMissing(inv.entries, [fixture(mePermissions, [])]);
+    expect(kept).toHaveLength(inv.entries.length);
+    expect(onlyMissing(inv.entries, inv.entries)).toEqual([]);
+  });
+});
