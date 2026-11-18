@@ -5,6 +5,7 @@ import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/re
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
 import { ChatIcon, MenuIcon, MosaidMark } from '../views/icons';
+import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { ActivityMenu } from './ActivityMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
@@ -145,6 +146,8 @@ export function Navbar() {
             <ChatIcon />
           </button>
         )}
+        {/* W9: the Checker's waiting checks (text.check only) */}
+        <CheckerBadge />
         {/* live since W12: the person's own planned activities */}
         <ActivityMenu />
         <UserMenu />
