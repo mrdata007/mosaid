@@ -14,11 +14,19 @@ import './views/list/list.css';
 // state meanwhile. Heavy views to come (calendar, graph, pivot — W14) are added the same way.
 const ListView = lazy(() => import('./views/list/ListView').then((m) => ({ default: m.ListView })));
 const KanbanView = lazy(() => import('./views/kanban/KanbanView').then((m) => ({ default: m.KanbanView })));
+const CalendarView = lazy(() => import('./views/calendar/CalendarView').then((m) => ({ default: m.CalendarView })));
+const PivotView = lazy(() => import('./views/pivot/PivotView').then((m) => ({ default: m.PivotView })));
+const GraphView = lazy(() => import('./views/graph/GraphView').then((m) => ({ default: m.GraphView })));
+const ActivityView = lazy(() => import('./views/activity/ActivityView').then((m) => ({ default: m.ActivityView })));
 const FormView = lazy(() => import('./views/form/FormView').then((m) => ({ default: m.FormView })));
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
   kanban: (p) => <KanbanView {...p} />,
+  calendar: (p) => <CalendarView {...p} />,
+  pivot: (p) => <PivotView {...p} />,
+  graph: (p) => <GraphView {...p} />,
+  activity: (p) => <ActivityView {...p} />,
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 

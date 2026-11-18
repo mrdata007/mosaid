@@ -364,6 +364,18 @@
     grid-column: 1 / -1;
     grid-row: 2;
   }
+
+  /* with six view buttons (W13 / W14) pager + switcher no longer fit beside Nouveau: their own row */
+  .o-cp__end {
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: space-between;
+  }
+
+  .o-cp__end:empty {
+    display: none;
+  }
 }
 
 .o-breadcrumbs {
@@ -466,6 +478,7 @@
   min-block-size: 0;
 }
 
-.o-view > .o-content {
-  scrollbar-gutter: stable; /* the reference always shows its scrollbar (1265 wide content) */
+.o-kanban-view > .o-content,
+.o-pivot-view > .o-content {
+  scrollbar-gutter: stable; /* these references show their scrollbar (1265 wide content) */
 }

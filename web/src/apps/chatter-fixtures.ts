@@ -6,6 +6,7 @@ import {
   activitiesCancel,
   activitiesDone,
   activitiesForRecord,
+  activitiesMine,
   activitiesMySummary,
   activitiesPlan,
   activityTypesList,
@@ -90,7 +91,7 @@ export interface ChatterServer {
 /**
  * canPost: the caller holds chatter.post. today: the server's "today" for due states (Africa/Casablanca).
  */
-export function chatterServer(opts: { canPost?: boolean; items?: Item[]; followers?: string[]; today?: string } = {}): ChatterServer {
+export function chatterServer(opts: { canPost?: boolean; items?: Item[]; followers?: string[]; today?: string; recordLabel?: (recordId: string) => string | null } = {}): ChatterServer {
   const canPost = opts.canPost ?? true;
   const today = opts.today ?? '2026-11-17';
   const s: ChatterServer = {
@@ -193,6 +194,25 @@ export function chatterServer(opts: { canPost?: boolean; items?: Item[]; followe
           planned: mine.filter((a) => a.dueState === 'planned').length,
         },
       ];
+    }),
+    fixture(activitiesMine, () => {
+      const rows = planned()
+        .filter((a) => a.assignedUserId === DEMO_USER_ID)
+        .sort((x, y) => x.dueDate.localeCompare(y.dueDate))
+        .map((a) => ({
+          id: a.id,
+          recordType: 'quote' as const,
+          recordId: a.recordId,
+          recordLabel: opts.recordLabel?.(a.recordId) ?? null,
+          activityTypeId: a.activityTypeId,
+          typeKey: a.typeKey,
+          typeName: a.typeName,
+          typeIcon: a.typeIcon,
+          summary: a.summary,
+          dueDate: a.dueDate,
+          dueState: a.dueState,
+        }));
+      return { rows, total: rows.length, groups: [], totals: null };
     }),
     fixture(activityTypesList, DEMO_ACTIVITY_TYPES),
     fixture(followersList, () => [...s.followers].map(person)),

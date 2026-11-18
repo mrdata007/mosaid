@@ -1,0 +1,156 @@
+/* Pivot (G-18, V-01-devis-pivot metrics): sizes from odoo-metrics.css, colours from brand-map.css. */
+.o-analysis-content {
+  background: var(--o-color-surface);
+}
+
+.o-analysis__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--o-analysis-btn-gap);
+  padding: var(--o-analysis-toolbar-pad-block) var(--o-cp-pad-inline);
+}
+
+.o-analysis__measures {
+  min-inline-size: var(--o-measures-w);
+}
+
+.o-analysis__measures[aria-expanded="true"] {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-primary-light);
+  color: var(--o-color-primary);
+}
+
+/* the dropdown caret of the reference: a 0.3em triangle, 0.255em after the label */
+.o-caret {
+  gap: 0;
+}
+
+.o-caret::after {
+  display: inline-block;
+  margin-inline-start: 0.255em;
+  border-block-start: 0.3em solid;
+  border-inline: 0.3em solid transparent;
+  vertical-align: 0.255em;
+  content: "";
+}
+
+.o-analysis__group {
+  display: inline-flex;
+  gap: var(--o-analysis-join-gap);
+}
+
+.o-analysis__group > .o-btn {
+  border-radius: 0;
+}
+
+.o-analysis__group > .o-btn:first-child {
+  border-start-start-radius: var(--o-btn-radius);
+  border-end-start-radius: var(--o-btn-radius);
+}
+
+.o-analysis__group > .o-btn:last-child {
+  border-start-end-radius: var(--o-btn-radius);
+  border-end-end-radius: var(--o-btn-radius);
+}
+
+.o-analysis__icon {
+  inline-size: var(--o-analysis-icon-w);
+  padding-inline: 0;
+}
+
+.o-analysis__icon svg {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+.o-analysis__icon[aria-pressed="true"] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+  color: var(--o-color-text-strong);
+}
+
+.o-not-applied {
+  margin: 0;
+  padding: 0 var(--o-cp-pad-inline) var(--o-analysis-toolbar-pad-block);
+  color: var(--o-color-muted);
+}
+
+.o-pivot__scroll {
+  padding: var(--o-analysis-toolbar-pad-block) var(--o-cp-pad-inline) var(--o-cp-pad-inline);
+  overflow-x: auto;
+}
+
+.o-pivot {
+  border-collapse: collapse;
+  color: var(--o-color-text);
+}
+
+.o-pivot th,
+.o-pivot td {
+  padding: var(--o-pivot-pad-block) var(--o-pivot-pad-inline);
+  border: var(--o-hairline) solid var(--o-color-border);
+  font-weight: var(--o-font-weight);
+  line-height: var(--o-line-height);
+  white-space: nowrap;
+}
+
+.o-pivot__corner {
+  border: 0;
+  background: var(--o-color-surface-2);
+}
+
+.o-pivot thead .o-pivot__corner {
+  border-color: transparent;
+}
+
+.o-pivot__col-head {
+  background: var(--o-color-surface-2);
+  text-align: start;
+}
+
+.o-pivot__measure {
+  background: var(--o-color-surface);
+  color: var(--o-color-pivot-measure);
+  text-align: center;
+}
+
+.o-pivot__row-head {
+  background: var(--o-color-surface);
+  text-align: start;
+}
+
+.o-pivot__row-head--child .o-pivot__header-btn {
+  padding-inline-start: var(--o-pivot-indent);
+}
+
+.o-pivot__cell {
+  background: var(--o-color-surface-2);
+  font-weight: var(--o-font-weight-strong);
+  text-align: end;
+}
+
+.o-pivot td.o-pivot__cell {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-pivot__header-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--o-pivot-box-gap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-pivot__header-btn--leaf {
+  cursor: default;
+}
+
+.o-pivot__box {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}

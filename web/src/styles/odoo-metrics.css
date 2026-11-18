@@ -227,6 +227,53 @@
   --o-kanban-activity-h: 19px;
   --o-kanban-col-w: 300px; /* grouped columns: not in the catalogue (no grouped kanban captured) */
 
+  /* pivot / graph toolbar and pivot table (G-18 / G-19, V-01-devis-pivot and -graph metrics) */
+  --o-analysis-toolbar-pad-block: 8px; /* buttons at 111 under the control panel ending 103 */
+  --o-analysis-btn-gap: 4px; /* Mesures 16-106, sheet 110-311, icons from 315 */
+  --o-analysis-join-gap: 1px; /* joined icon buttons: centres 333 / 369 / 405 (35 wide, pitch 36) */
+  --o-analysis-icon-w: 35px; /* btn_icon 35 x 32 */
+  --o-measures-w: 90px; /* btn_measures 90 x 32 (our caret triangle is a little narrower than the reference's) */
+  --o-graph-icon-w: 37px; /* btn_active of the graph 37 x 32 */
+  --o-pivot-pad-block: 7.75px; /* th / td p 8px 4.8px measured; 7.75 so rows are 37.5 as the reference at 150 % (header rows 160 / 197 / 235) */
+  --o-pivot-pad-inline: 4.8px;
+  --o-pivot-indent: 30px; /* V-01-devis-pivot.jpg: child header box at 52, Total box at 21 */
+  --o-pivot-box-gap: 4px;
+  --o-graph-h: 416px; /* canvas 1280 x 416 from 159 (frame 575) */
+  --o-graph-pad-block: 8px;
+
+  /* calendar (G-17, V-01-devis-calendar metrics: toolbar, btn_prev, btn_today, title, grid, day_header, week_no, sidebar, mini_today) */
+  --o-cal-toolbar-h: 49px; /* toolbar 1280 x 49, p 8px 16px, bottom border */
+  --o-cal-today-w: 96px;
+  --o-cal-title-gap: 9px; /* Aujourd'hui ends 255, title at 268 (gap 4 + 9) */
+  --o-cal-head-pad-block: 8px; /* day_header p 8px 0 0, 29 high */
+  --o-cal-row-min: 57px; /* six weeks fill the height (frame 575: 57.5 each; 631: 75) */
+  --o-cal-week-w: 26px;
+  --o-cal-week-h: 23px;
+  --o-cal-week-pad: 4px;
+  --o-cal-week-radius: 3px; /* radius 0 0 3 0 */
+  --o-cal-week-font: 12px;
+  --o-cal-week-line: 15px;
+  --o-cal-today: 26px; /* the red circle (read from the screenshot, not measured) */
+  --o-cal-day-gap: 2px;
+  --o-cal-sidebar-w: 210px;
+  --o-cal-sidebar-pad-block: 8px; /* sidebar p 8px 16px 0 */
+  --o-cal-mini-day: 24px; /* mini_today 24 x 24 */
+  --o-cal-mini-head-h: 40px; /* sidebar from 160: title centred 177-180, weekday letters 200-224 (V-01-devis-calendar.jpg) */
+  --o-cal-scale-w: 63px; /* Mois button 92-155 (same image) */
+  --o-cal-mini-font: 12px;
+  --o-cal-mini-line: 18px;
+
+  /* activity view (G-20, V-01-devis-activity metrics: table, th_first, th_type) */
+  --o-activity-first-w: 300px;
+  --o-activity-head-h: 157px;
+  --o-activity-first-pad: 12px;
+  --o-activity-type-pad: 16px;
+  --o-activity-type-pad-end: 56px; /* labels end at 204 in a header ending 260 (V-01-devis-activity.jpg) */
+  --o-activity-toggle-w: 44px; /* sliders column 1236-1280 (V-01-devis-activity.jpg) */
+  --o-activity-foot-h: 65px; /* table 223 high = header 157 + footer row with the link */
+  --o-activity-foot-pad: 24px; /* "+" at 27 (same image) */
+  --o-activity-plan-gap: 9px; /* "+" ends 37, text from 46 */
+
   /* chatter (G-22; V-03-form-confirmed metrics chatter_topbar / chatter_send / chatter_note; ventes.md V-03-chatter) */
   --o-chatter-topbar-h: 48px;
   --o-chatter-pad-inline: 16px;

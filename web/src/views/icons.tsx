@@ -408,8 +408,15 @@ export function DownloadIcon({ className }: P) {
 export function PlusBoxIcon({ className, minus }: P & { minus?: boolean }) {
   return (
     <svg {...base} className={className}>
-      <rect {...stroke} x="2.5" y="2.5" width="11" height="11" rx="1" />
-      <path {...stroke} d={minus ? 'M5.5 8h5' : 'M5.5 8h5M8 5.5v5'} />
+      {minus ? (
+        <>
+          <rect {...stroke} x="2.5" y="2.5" width="11" height="11" rx="1" />
+          <path {...stroke} d="M5.5 8h5" />
+        </>
+      ) : (
+        // closed: a filled square with the plus cut out (as the reference's closed header)
+        <path fill="currentColor" fillRule="evenodd" d="M3 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm4.25 2.5v2.75H4.5v1.5h2.75v2.75h1.5V8.75h2.75v-1.5H8.75V4.5z" />
+      )}
     </svg>
   );
 }

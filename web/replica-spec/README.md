@@ -95,3 +95,25 @@ ignored even inside chrome, its outline still compared (G-01 tile icons, reason 
 | V-03-form-confirmed-top | pass | 12.7 % | 37.1 % | V-03 gaps: smart button, Créer une facture, bookmark, number DV- vs S0 |
 | V-03-form-devis-state | pass | 9.2 % | 22.3 % | V-03 gaps: draft title Nouveau, bookmark, systray |
 | V-04-form-new-devis | pass | 9.9 % | 32.7 % | V-03 gaps: systray, bookmark, stub buttons, no gear on an unsaved quote |
+
+## W12–W14 results (2026-11-18, `npm run e2e:replica`: 46 tests, all pass)
+
+New spec setup keys: `setup.clock` (fixed browser time: relative dates, today) and `setup.scrollTo`
+(`{ selector, y }`: the page is scrolled so the element's top is at y, for references taken scrolled).
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-01-devis-kanban | pass | 7.5 % | 7.1 % | — (V-01-devis-kanban.gaps.md) |
+| V-01-devis-calendar | pass | 12.2 % | 27.3 % | V-01-devis-views.gaps.md: notice "Pas appliqué … Mes devis" in the toolbar (c), chevrons (d), systray; events of the invented data (a) |
+| V-01-devis-pivot | pass | 11.0 % | 14.7 % | V-01-devis-views.gaps.md: systray, Tout déplier icon (d); one month of invented data (a) |
+| V-01-devis-graph | pass | 8.7 % | 8.7 % | systray (V-01 list gaps); bars of 5 invented customers vs 60 (masked, (a)) |
+| V-01-devis-activity | pass | 24.7 % | 22.7 % | V-01-devis-views.gaps.md: six company types vs nine (three are other products', (b)): every header column moves |
+| V-03-form-chatter | pass | 12.5 % | 10.7 % | V-03-chatter.gaps.md + V-03-form.gaps.md: systray, smart button, bookmark, pager 1 / 80 in the control panel |
+| V-03-chatter-note | pass | 11.4 % | 29.6 % | as V-03-form-chatter; composer icons (b); thread masked (a) |
+| V-03-chatter-followers | pass | 14.1 % | 14.7 % | as V-03-form-chatter; follower rows (a), pencil stub |
+| V-03-dialog-planifier-activite | pass | 23.5 % | 28.0 % | V-03-chatter.gaps.md: Assigné à is a list, not a many2one with avatar (d); the selected text highlight of the reference's focused type field (a); plain-text note |
+
+Earlier screens unchanged (G-01 10.4 %, V-00 menus 6.8 / 5.8 %, V-01 list 9.6 %, V-03 / V-04 forms 9.2–17.9 % chrome).
+Measured in the catalogue but **not gated** (read from the JPEGs only, noted in `odoo-metrics.css`): chatter thread
+rows, composer box, followers dropdown, activity dialog fields, calendar today circle, kanban pill corners
+(metrics file says 800, JPEG square). Cataloguer to measure.

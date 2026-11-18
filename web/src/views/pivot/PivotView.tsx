@@ -1,0 +1,309 @@
+// Pivot (plan W14; catalogue G-18, V-01-pivot): the action's aggregate op drawn as a table. One level per
+// axis (the op groups by one row dimension and one column dimension). Every number is the database's:
+// the cross cells (rows x cols), the row totals (rows only), the column totals (cols only) and the grand
+// total each come from their own call; nothing is added up here.
+import type { OpInput } from '@erp/contract';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useOp } from '../../api/query';
+import { formatNumber2 } from '../../i18n/format';
+import { useAction } from '../../shell/ActionPage';
+import { useLabel, type ViewProps } from '../../shell/context';
+import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
+import type { AggregateViewDef, MeasureId } from '../analysis/types';
+import { useDimensionLabel } from '../analysis/labels';
+import { Dropdown } from '../Dropdown';
+import { CheckIcon, DownloadIcon, ExpandIcon, PlusBoxIcon, SwapIcon } from '../icons';
+import { showStubs } from '../replica';
+import { activeFilters } from '../search/model';
+import { Empty, ErrorState, Loading } from '../states/states';
+import { ViewControlPanel } from '../ViewControlPanel';
+import './pivot.css';
+
+interface Cell {
+  rowKey: string | null;
+  rowLabel: string | null;
+  colKey: string | null;
+  colLabel: string | null;
+  count: number;
+  htCentimes: number;
+  vatCentimes: number;
+  ttcCentimes: number;
+}
+interface Answer {
+  cells: Cell[];
+  truncated: boolean;
+  totals: Omit<Cell, 'rowKey' | 'rowLabel' | 'colKey' | 'colLabel'>;
+}
+
+export function PivotView({ action }: ViewProps) {
+  const def = action.pivot;
+  if (!def) return null;
+  return <PivotScreen def={def} />;
+}
+
+export function formatMeasure(m: MeasureId, v: number): string {
+  return m === 'count' ? new Intl.NumberFormat('fr-MA').format(v).replace(/ |\./g, ' ') : formatNumber2(v / 100);
+}
+
+/** One aggregate call; rows null = not needed (disabled). */
+function useAggregate(def: AggregateViewDef, rows: string | null, cols: string | null, filters: string[], enabled = true) {
+  return useOp(def.op, { rows: rows ?? def.defaultRows, cols, filters, dateFrom: null, dateTo: null } as OpInput<typeof def.op>, { enabled: enabled && rows !== null });
+}
+
+/** The dimension menu of a closed header (G-18: the Regrouper par options, then the custom group stub). */
+function DimensionMenu({ def, label, onPick, exclude }: { def: AggregateViewDef; label: string; onPick: (dim: string) => void; exclude: string | null }) {
+  const { t } = useTranslation('views');
+  const lbl = useLabel();
+  return (
+    <Dropdown
+      label={t('analysis.expand', { label })}
+      buttonClassName="o-pivot__header-btn"
+      menuClassName="o-menu"
+      button={
+        <>
+          <PlusBoxIcon className="o-pivot__box" />
+          {label}
+        </>
+      }
+    >
+      {(close) => (
+        <>
+          {def.dimensions
+            .filter((d) => d.id !== exclude)
+            .map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="menuitem"
+                className="o-menu__item"
+                onClick={() => {
+                  close();
+                  onPick(d.id);
+                }}
+              >
+                {lbl(d.labelKey)}
+              </button>
+            ))}
+          {showStubs() && (
+            <>
+              <hr className="o-menu__sep" />
+              <span role="menuitem" aria-disabled="true" className="o-menu__item">
+                {t('analysis.customGroup')}
+              </span>
+            </>
+          )}
+        </>
+      )}
+    </Dropdown>
+  );
+}
+
+export function MeasuresMenu({ def, measures, onChange, multi }: { def: AggregateViewDef; measures: MeasureId[]; onChange: (m: MeasureId[]) => void; multi: boolean }) {
+  const { t } = useTranslation('views');
+  const lbl = useLabel();
+  const toggle = (id: MeasureId) => {
+    if (!multi) return onChange([id]);
+    const next = measures.includes(id) ? measures.filter((m) => m !== id) : [...measures, id];
+    onChange(next.length ? def.measures.filter((m) => next.includes(m.id)).map((m) => m.id) : measures);
+  };
+  const money = def.measures.filter((m) => m.id !== 'count');
+  const count = def.measures.find((m) => m.id === 'count');
+  const item = (m: { id: MeasureId; labelKey: Parameters<typeof lbl>[0] }) => (
+    <button key={m.id} type="button" role="menuitemcheckbox" aria-checked={measures.includes(m.id)} className="o-menu__item o-menu__item--check" onClick={() => toggle(m.id)}>
+      {measures.includes(m.id) && <CheckIcon className="o-menu__check" />}
+      {lbl(m.labelKey)}
+    </button>
+  );
+  return (
+    <Dropdown
+      buttonClassName="o-btn o-btn--primary o-analysis__measures o-caret"
+      menuClassName="o-menu"
+      button={t('analysis.measures')}
+    >
+      {() => (
+        <>
+          {money.map(item)}
+          {count && (
+            <>
+              <hr className="o-menu__sep" />
+              {item(count)}
+            </>
+          )}
+        </>
+      )}
+    </Dropdown>
+  );
+}
+
+function PivotScreen({ def }: { def: AggregateViewDef }) {
+  const { t } = useTranslation('views');
+  const a = useAction();
+  const dimLabel = useDimensionLabel(def);
+  const lbl = useLabel();
+  const facetDim = a.state.groupBy.map((g) => def.groupByDimension[g]).find((d) => d !== undefined) ?? null;
+  // local layout state: the rows dimension follows the group-by facet when there is one
+  const [layout, setLayout] = useState<{ rows: string | null; cols: string | null; measures: MeasureId[]; facet: string | null }>({
+    rows: facetDim ?? def.defaultRows,
+    cols: null,
+    measures: [def.defaultMeasure],
+    facet: facetDim,
+  });
+  const cur = layout.facet === facetDim ? layout : { ...layout, rows: facetDim ?? def.defaultRows, facet: facetDim };
+  const set = (p: Partial<typeof layout>) => setLayout({ ...cur, ...p });
+  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
+  const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: false, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
+
+  // every number from the database: rows-only sums (row totals), cols-only sums (column totals),
+  // rows x cols (cross cells), and the grand total (the totals of any of them; the same query is shared)
+  const rowDim = cur.rows;
+  const colDim = cur.cols;
+  const byRows = useAggregate(def, rowDim, null, filters);
+  const byCols = useAggregate(def, colDim, null, filters);
+  const crossQ = useAggregate(def, rowDim, colDim, filters, rowDim !== null && colDim !== null);
+  const grandQ = useAggregate(def, rowDim ?? colDim ?? def.defaultRows, null, filters);
+  // the calls in use (a disabled one is idle with no data and no error)
+  const queries = [byRows, byCols, crossQ, grandQ].filter((q) => q.fetchStatus !== 'idle' || q.data !== undefined || q.error !== null);
+
+  let table;
+  const err = queries.find((q) => q.error)?.error;
+  if (queries.some((q) => q.isPending && q.fetchStatus !== 'idle')) table = <Loading rows={4} />;
+  else if (err) table = <ErrorState error={err} onRetry={() => void Promise.all(queries.map((q) => q.refetch()))} />;
+  else {
+    const grand = grandQ.data as Answer | undefined;
+    if (!grand || grand.totals.count === 0) table = <Empty />;
+    else {
+      const ms = cur.measures;
+      const rowsA = byRows.data as Answer | undefined;
+      const colsA = byCols.data as Answer | undefined;
+      const crossA = crossQ.data as Answer | undefined;
+      const rowValues = rowDim && rowsA ? rowsA.cells : [];
+      const colValues = colDim && colsA ? colsA.cells : [];
+      const v = (c: Partial<Cell> | undefined, measure: MeasureId) => (c && typeof c[measure] === 'number' ? formatMeasure(measure, c[measure] as number) : '');
+      const colGroups: { key: string | null; label: string; cell: (rowKey: string | null | undefined) => Partial<Cell> | undefined }[] = [
+        ...colValues.map((c) => ({
+          key: c.rowKey,
+          label: dimLabel(colDim!, c.rowKey, c.rowLabel),
+          // undefined row = the Total row: this column's total
+          cell: (rk: string | null | undefined) => (rk === undefined ? c : crossA?.cells.find((x) => x.rowKey === rk && x.colKey === c.rowKey)),
+        })),
+        {
+          key: '__total',
+          label: t('analysis.total'),
+          cell: (rk: string | null | undefined) => (rk === undefined ? grand.totals : rowsA?.cells.find((x) => x.rowKey === rk)),
+        },
+      ];
+      const headerBtn = (open: boolean, onClose: () => void, onPick: (d: string) => void, exclude: string | null) =>
+        open ? (
+          <button type="button" className="o-pivot__header-btn" aria-expanded="true" aria-label={t('analysis.collapse', { label: t('analysis.total') })} onClick={onClose}>
+            <PlusBoxIcon minus className="o-pivot__box" />
+            {t('analysis.total')}
+          </button>
+        ) : (
+          <DimensionMenu def={def} label={t('analysis.total')} exclude={exclude} onPick={onPick} />
+        );
+      table = (
+        <table className="o-pivot">
+          <thead>
+            <tr>
+              <th className="o-pivot__corner" rowSpan={colDim ? 3 : 2} />
+              <th className="o-pivot__col-head" colSpan={colGroups.length * ms.length}>
+                {headerBtn(colDim !== null, () => set({ cols: null }), (d) => set({ cols: d }), rowDim)}
+              </th>
+            </tr>
+            {colDim && (
+              <tr>
+                {colGroups.map((g) => (
+                  <th key={String(g.key)} className="o-pivot__col-head" colSpan={ms.length}>
+                    <span className="o-pivot__header-btn o-pivot__header-btn--leaf">
+                      {g.key !== '__total' && <PlusBoxIcon className="o-pivot__box" />}
+                      {g.label}
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            )}
+            <tr>
+              {colGroups.map((g) =>
+                ms.map((x) => (
+                  <th key={`${String(g.key)}-${x}`} className="o-pivot__measure">
+                    {lbl(def.measures.find((d) => d.id === x)!.labelKey)}
+                  </th>
+                )),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th className="o-pivot__row-head" scope="row">
+                {headerBtn(rowDim !== null, () => set({ rows: null }), (d) => set({ rows: d }), colDim)}
+              </th>
+              {colGroups.map((g) =>
+                ms.map((x) => (
+                  <td key={`${String(g.key)}-${x}`} className="o-pivot__cell">
+                    {v(g.cell(undefined), x)}
+                  </td>
+                )),
+              )}
+            </tr>
+            {rowValues.map((r) => (
+              <tr key={String(r.rowKey)}>
+                <th className="o-pivot__row-head o-pivot__row-head--child" scope="row">
+                  <span className="o-pivot__header-btn o-pivot__header-btn--leaf">
+                    <PlusBoxIcon className="o-pivot__box" />
+                    {dimLabel(rowDim!, r.rowKey, r.rowLabel)}
+                  </span>
+                </th>
+                {colGroups.map((g) =>
+                  ms.map((x) => (
+                    <td key={`${String(g.key)}-${x}`} className="o-pivot__cell">
+                      {v(g.cell(r.rowKey), x)}
+                    </td>
+                  )),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+  }
+
+  return (
+    <div className="o-view o-pivot-view">
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <div className="o-content o-analysis-content">
+        <div className="o-analysis__toolbar">
+          <MeasuresMenu def={def} measures={cur.measures} multi onChange={(measures) => set({ measures })} />
+          {showStubs() && (
+            <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+              {t('analysis.insertSheet')}
+            </button>
+          )}
+          <span className="o-analysis__group">
+            <button type="button" className="o-btn o-btn--secondary o-analysis__icon" aria-label={t('analysis.flip')} title={t('analysis.flip')} onClick={() => set({ rows: cur.cols, cols: cur.rows })}>
+              <SwapIcon />
+            </button>
+            <button
+              type="button"
+              className="o-btn o-btn--secondary o-analysis__icon"
+              aria-label={t('analysis.expandAll')}
+              title={t('analysis.expandAll')}
+              onClick={() => set({ rows: cur.rows ?? (cur.cols === def.defaultRows ? (def.dimensions.find((d) => d.id !== cur.cols)?.id ?? null) : def.defaultRows) })}
+            >
+              <ExpandIcon />
+            </button>
+            {showStubs() && (
+              <button type="button" className="o-btn o-btn--secondary o-analysis__icon" aria-disabled="true" aria-label={t('analysis.download')} title={t('analysis.download')}>
+                <DownloadIcon />
+              </button>
+            )}
+          </span>
+        </div>
+        <NotApplied def={def.search} ids={unapplied} />
+        {[byRows, byCols, crossQ].some((q) => (q.data as Answer | undefined)?.truncated) && <p className="o-not-applied">{t('analysis.truncated')}</p>}
+        <div className="o-pivot__scroll">{table}</div>
+      </div>
+    </div>
+  );
+}

@@ -18,7 +18,7 @@ Letters = accepted reasons of plan W-D4b §3. Live = backed by an op of `contrac
 | Followers count, dropdown, Ajouter des abonnés, × | live | live (`followers.list|add|remove`); pencil "Modifier abonnement" = stub | notification settings do not exist (c) |
 | Abonné(e) / Suivre, hover Désabonner | live | live (`followers.follow|unfollow`), green text #28a745, hover label | — |
 | Thread message "Devis confirmé" + tracking in one message | one message per event with a body | one line per tracked field (`chatter.thread` kind tracking), creation = "Document créé" | (a) the database records changes, not Odoo's message texts |
-| Tracking old status label | "Devis" | "Devis envoyé" (the stored code `sent`, translated) | (a) invented data |
+| Tracking status labels | "Devis → Bon de commande" | a quote's states read as on its badge ("Devis → Bon de commande") | — |
 | Avatars | company user picture (red "A") | drawn initials on the action teal | DECISIONS 2026-11-18: no photo of a person; (a) |
 | Author names | company users | invented people | (a) |
 | Note delete (author < 24 h, owner) | hover action | not drawn | the session does not give the person's own user id to the web yet (open) |

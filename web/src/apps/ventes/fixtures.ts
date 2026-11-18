@@ -5,6 +5,8 @@ import {
   customersList,
   itemsList,
   quotesAccept,
+  quotesAggregate,
+  quotesCalendar,
   quotesCancel,
   quotesConfirm,
   quotesCreate,
@@ -294,4 +296,63 @@ export function demoQuote(status: Quote['status'], id = uuid(950)): Quote {
     cancelledAt: status === 'cancelled' ? '2026-11-17T15:00:00Z' : null,
     lines,
   };
+}
+
+// ---- quote aggregates and calendar (W14), answered the way the database does it -----------------
+// Test data only: the app never sums. Same rules as api/src/registry/analysis.ts: date = quote date or
+// creation date; 'mine' keeps all (one invented user); no status filter = every status but cancelled.
+
+type AggInput = OpInput<typeof quotesAggregate>;
+
+function aggKey(r: Row, dim: string): { key: string; label: string } {
+  const d = r.quoteDate ?? r.createdAt.slice(0, 10);
+  if (dim === 'status') return { key: r.status, label: r.status };
+  if (dim === 'customer') return { key: r.customerId, label: r.customerName };
+  if (dim === 'month') return { key: d.slice(0, 7), label: d.slice(0, 7) };
+  return { key: d.slice(0, 4), label: d.slice(0, 4) };
+}
+
+export function answerAggregate(all: Row[], q: Partial<AggInput>): OpOutput<typeof quotesAggregate> {
+  const statuses = (q.filters ?? []).filter((f) => f !== 'mine');
+  const rows = all.filter((r) => (statuses.length ? (statuses as string[]).includes(r.status) : r.status !== 'cancelled')).filter((r) => {
+    const d = r.quoteDate ?? r.createdAt.slice(0, 10);
+    return (!q.dateFrom || d >= q.dateFrom) && (!q.dateTo || d <= q.dateTo);
+  });
+  const cells = new Map<string, OpOutput<typeof quotesAggregate>['cells'][number]>();
+  for (const r of rows) {
+    const rk = aggKey(r, q.rows ?? 'month');
+    const ck = q.cols ? aggKey(r, q.cols) : null;
+    const id = `${rk.key}|${ck?.key ?? ''}`;
+    const c = cells.get(id) ?? { rowKey: rk.key, rowLabel: rk.label, colKey: ck?.key ?? null, colLabel: ck?.label ?? null, count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0 };
+    c.count += 1;
+    c.htCentimes += r.htCentimes;
+    c.vatCentimes += r.vatCentimes;
+    c.ttcCentimes += r.ttcCentimes;
+    cells.set(id, c);
+  }
+  const list = [...cells.values()].sort((a, b) => `${a.rowLabel}|${a.colLabel}`.localeCompare(`${b.rowLabel}|${b.colLabel}`));
+  return {
+    cells: list,
+    truncated: false,
+    totals: {
+      count: rows.length,
+      htCentimes: rows.reduce((n, r) => n + r.htCentimes, 0),
+      vatCentimes: rows.reduce((n, r) => n + r.vatCentimes, 0),
+      ttcCentimes: rows.reduce((n, r) => n + r.ttcCentimes, 0),
+    },
+  };
+}
+
+export function aggregateFixture(all = demoQuotes()): FixtureEntry {
+  return fixture(quotesAggregate, (q) => answerAggregate(all, q));
+}
+
+export function calendarFixture(all = demoQuotes()): FixtureEntry {
+  return fixture(quotesCalendar, (q) => ({
+    rows: all
+      .map((r) => ({ r, d: r.quoteDate ?? r.createdAt.slice(0, 10) }))
+      .filter(({ d }) => d >= q.dateFrom && d <= q.dateTo)
+      .map(({ r, d }) => ({ id: r.id, date: d, number: r.number, displayNumber: r.displayNumber, status: r.status, customerName: r.customerName, ttcCentimes: r.ttcCentimes })),
+    truncated: false,
+  }));
 }

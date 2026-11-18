@@ -1,0 +1,20 @@
+{
+  "id": "V-01-devis-pivot",
+  "source": "V-01-devis-pivot.metrics.json (frame 1280x575 @1.5): btn_measures, btn_sheet, btn_icon, table, th_col (corner), th_row, td, measure_row. Left out: widths of the header and value cells (their text: month names and amounts), table height (number of months).",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis?view=pivot",
+  "masks": [{"x":16,"y":235,"width":400,"height":340}],
+  "chrome": [".o-navbar",".o-cp",".o-analysis__toolbar"],
+  "elements": {
+    ".o-switcher__btn[aria-pressed=\"true\"]": {"x": 1156, "y": 54, "width": 35, "height": 32, "color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84"},
+    ".o-analysis__measures": {"x": 16, "y": 111, "width": 90, "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#ffffff", "backgroundColor": "#714b67", "borderColor": "#714b67"},
+    ".o-analysis__toolbar > .o-btn--secondary": {"x": 110, "y": 111, "width": 201, "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"},
+    ".o-analysis__group > .o-btn:first-child": {"x": 315, "y": 111, "width": 35, "height": 32, "color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"},
+    ".o-pivot": {"x": 16, "y": 159, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151"},
+    ".o-pivot__corner": {"x": 16, "y": 160, "height": 75, "backgroundColor": "#f9fafb"},
+    "tbody tr:first-child .o-pivot__row-head": {"x": 16, "y": 235, "height": 38, "paddingBlock": 8, "paddingInline": 4.8, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
+    "tbody tr:first-child .o-pivot__cell": {"y": 235, "height": 38, "paddingBlock": 8, "paddingInline": 4.8, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "backgroundColor": "#f9fafb", "borderColor": "#d8dadd"},
+    ".o-pivot__measure": {"y": 197, "height": 38, "paddingBlock": 8, "paddingInline": 4.8, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "backgroundColor": "#ffffff", "borderColor": "#d8dadd"}
+  }
+}

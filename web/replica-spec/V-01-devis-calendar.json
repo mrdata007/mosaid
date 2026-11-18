@@ -1,0 +1,22 @@
+{
+  "id": "V-01-devis-calendar",
+  "source": "V-01-devis-calendar.metrics.json (measured at 1280x575 @1.5; the JPEG is 1280x631, this spec uses the JPEG's frame: the six weeks fill the height): toolbar, btn_prev, btn_today, title, grid, day_header, week_no, sidebar, mini_today. Left out: today_no (circle and red 'approx, read from the screenshot'), grid height (fills the frame), title width (month name).",
+  "viewport_css": {"width":1280,"height":631},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis?view=calendar",
+  "setup": {"clock": "2026-11-17T10:00:00Z"},
+  "masks": [{"x":0,"y":205,"width":470,"height":55}],
+  "chrome": [".o-navbar",".o-cp",".o-cal__toolbar",".o-cal__head"],
+  "elements": {
+    ".o-switcher__btn[aria-pressed=\"true\"]": {"x": 1120, "y": 54, "width": 35, "height": 32, "color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84"},
+    ".o-cal__toolbar": {"x": 0, "y": 103, "width": 1280, "height": 49, "paddingBlock": 8, "paddingInline": 16, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "borderColor": "#d8dadd"},
+    ".o-cal__arrow:first-child": {"x": 16, "y": 111, "width": 35, "height": 32, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"},
+    ".o-cal__today": {"x": 159, "y": 111, "width": 96, "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"},
+    ".o-cal__title": {"x": 268, "y": 118, "height": 18, "fontSize": 15.4, "fontWeight": 500, "lineHeight": 18.48, "color": "#111827"},
+    ".o-cal__main": {"x": 0, "y": 152, "width": 1070, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151"},
+    ".o-cal__day-head:first-child": {"x": 0, "y": 152, "width": 153, "height": 29, "paddingBlock": 8, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "borderColor": "#d8dadd"},
+    ".o-cal__week:nth-child(2) .o-cal__week-no": {"x": 0, "y": 181, "width": 26, "height": 23, "paddingBlock": 4, "paddingInline": 4, "fontSize": 12, "fontWeight": 400, "lineHeight": 15, "color": "#808080", "backgroundColor": "#f2f2f2"},
+    ".o-cal__sidebar": {"x": 1070, "y": 152, "width": 210, "paddingBlock": 8, "paddingInline": 16, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#ffffff"},
+    ".o-cal__mini-day[data-today]": {"x": 1111, "y": 296, "width": 24, "height": 24, "fontSize": 12, "fontWeight": 400, "lineHeight": 18, "color": "#111827", "borderColor": "#017e84"}
+  }
+}

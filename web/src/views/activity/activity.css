@@ -1,0 +1,97 @@
+/* Activity view (G-20, V-01-devis-activity metrics): sizes from odoo-metrics.css, colours from brand-map.css. */
+.o-activity-content {
+  background: var(--o-color-page);
+}
+
+.o-activity {
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.o-activity th,
+.o-activity td {
+  border: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-activity__first {
+  inline-size: var(--o-activity-first-w);
+  font-weight: var(--o-font-weight-strong);
+  block-size: var(--o-activity-head-h);
+  padding: var(--o-activity-first-pad);
+}
+
+.o-activity__type {
+  padding: var(--o-activity-type-pad) var(--o-activity-type-pad) var(--o-activity-type-pad-end);
+  vertical-align: bottom;
+  font-weight: var(--o-font-weight-strong);
+  text-align: start;
+  overflow-wrap: break-word;
+}
+
+.o-activity__toggle {
+  inline-size: var(--o-activity-toggle-w);
+  text-align: center;
+}
+
+.o-activity__row {
+  cursor: pointer;
+}
+
+.o-activity__row:hover {
+  background: var(--o-color-hover);
+}
+
+.o-activity__record {
+  padding: var(--o-activity-first-pad);
+  font-weight: var(--o-font-weight-strong);
+  text-align: start;
+}
+
+.o-activity__cell {
+  padding: var(--o-activity-first-pad);
+}
+
+.o-activity__chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--o-chatter-btn-gap);
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-badge-success);
+}
+
+.o-activity__cell[data-due="today"] .o-activity__chip {
+  color: var(--o-color-badge-warning);
+}
+
+.o-activity__cell[data-due="overdue"] .o-activity__chip {
+  color: var(--o-color-danger);
+}
+
+.o-activity tfoot td {
+  block-size: var(--o-activity-foot-h);
+  padding: 0 var(--o-activity-foot-pad);
+  border-inline: 0;
+  border-block-end: 0;
+}
+
+.o-activity__plan {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-link);
+  font: inherit;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-activity__plan::before {
+  margin-inline-end: var(--o-activity-plan-gap);
+  content: "+";
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-activity__note {
+  padding-block-start: var(--o-analysis-toolbar-pad-block);
+}

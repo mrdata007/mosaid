@@ -1,0 +1,16 @@
+{
+  "id": "V-01-devis-graph",
+  "source": "V-01-devis-graph.metrics.json (frame 1280x575 @1.5): btn_measures, btn (Insérer dans feuille de calcul), btn_active (bar chart), canvas. Bars, legend and axis labels are drawn on the canvas (data, masked).",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis?view=graph",
+  "masks": [{"x":0,"y":159,"width":1280,"height":416}],
+  "chrome": [".o-navbar",".o-cp",".o-analysis__toolbar"],
+  "elements": {
+    ".o-switcher__btn[aria-pressed=\"true\"]": {"x": 1192, "y": 54, "width": 35, "height": 32, "color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84"},
+    ".o-analysis__measures": {"x": 16, "y": 111, "width": 90, "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#ffffff", "backgroundColor": "#714b67", "borderColor": "#714b67"},
+    ".o-analysis__toolbar > .o-btn--secondary": {"x": 110, "y": 111, "width": 201, "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"},
+    ".o-analysis__group > .o-btn:first-child": {"x": 315, "y": 111, "width": 37, "height": 32, "paddingBlock": 5, "radius": 4, "color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84"},
+    ".o-graph": {"x": 0, "y": 159, "width": 1280, "height": 416, "backgroundColor": "#ffffff"}
+  }
+}

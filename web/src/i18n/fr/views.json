@@ -220,5 +220,61 @@
   "kanban": {
     "add": "+",
     "more": "{{count}} autres : affinez la recherche ou ouvrez la liste"
+  },
+  "analysis": {
+    "notApplied": "Pas appliqué à cette vue : {{names}}.",
+    "truncated": "Trop de cases : seules les 2000 premières sont affichées. Affinez la recherche.",
+    "measures": "Mesures",
+    "insertSheet": "Insérer dans feuille de calcul",
+    "total": "Total",
+    "none": "Aucun",
+    "count": "Nombre",
+    "flip": "Inverser les axes",
+    "expandAll": "Tout déplier",
+    "download": "Télécharger le xlsx",
+    "collapse": "Replier {{label}}",
+    "expand": "Déplier {{label}}",
+    "groupBy": "Regrouper par",
+    "customGroup": "Ajouter un groupe personnalisé",
+    "chart": {
+      "bar": "Graphique à barres",
+      "line": "Graphique linéaire",
+      "pie": "Graphique circulaire",
+      "stacked": "Empilé",
+      "desc": "Descendant",
+      "asc": "Ascendant",
+      "label": "Graphique",
+      "empty": "Aucune donnée à afficher",
+      "tooltip": "{{measure}} : {{value}}"
+    }
+  },
+  "calendar": {
+    "prev": "Précédent",
+    "next": "Suivant",
+    "today": "Aujourd'hui",
+    "scale": "Échelle",
+    "scales": {
+      "day": "Jour",
+      "week": "Semaine",
+      "month": "Mois",
+      "year": "Année"
+    },
+    "weekends": "Afficher les week-ends",
+    "sidebar": "Afficher / masquer le panneau",
+    "weekNo": "Semaine {{n}}",
+    "more": "+{{count}} de plus",
+    "truncated": "Plus de 500 devis sur cette période : seuls les 500 premiers sont affichés.",
+    "periodTooLong": "Période trop longue pour cette vue."
+  },
+  "activityView": {
+    "plan": "Planifier une activité",
+    "columns": "Types d'activité",
+    "mine": "Vos activités planifiées sur ces enregistrements.",
+    "record": "Enregistrement",
+    "due": {
+      "overdue": "En retard",
+      "today": "Aujourd'hui",
+      "planned": "Prévue"
+    }
   }
 }
