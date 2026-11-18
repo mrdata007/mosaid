@@ -30,8 +30,8 @@ export interface FieldDef<D, R> {
   source?: Many2OneSource;
   /** Drawn to match the reference, inert, replica build only (the database has no such field yet). */
   stub?: boolean;
-  /** Extra line under the field (e.g. the customer's city / ICE). */
-  hint?: (draft: D, rec: R | null) => string | null;
+  /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
+  useHint?: (draft: D, rec: R | null) => string | null;
 }
 
 export interface LineColumn<L> {
@@ -69,6 +69,8 @@ export interface FormAction<R> {
   run?: (client: ApiClient, rec: R) => Promise<unknown>;
   /** Opens a server-made PDF of the record. */
   pdf?: 'quote' | 'delivery_note' | 'invoice';
+  /** On 409 already_decided (someone decided it first): reload the record and show it, no error. */
+  reloadOnDecided?: boolean;
 }
 
 export interface Step {
@@ -92,6 +94,8 @@ export interface FormDef<R, D, L = unknown> {
   /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
   extraSteps: Step[];
   actions: (rec: R | null) => FormAction<R>[];
+  /** Entries of the record's gear menu (catalogue V-03-gear); stubs shown in replica builds only. */
+  gear?: (rec: R | null) => FormAction<R>[];
   left: FieldDef<D, R>[];
   right: FieldDef<D, R>[];
   tabs: { id: string; labelKey: LabelKey; stub?: boolean }[];

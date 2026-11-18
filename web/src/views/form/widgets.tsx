@@ -30,7 +30,7 @@ export function FieldRow<D, R>({
   const value = def.get(draft, rec);
   const readOnly = !editable || !def.set || (def.readOnly?.(rec) ?? false) || def.stub === true;
   const set = (v: unknown) => def.set && onChange(def.set(draft, v));
-  const hint = def.hint?.(draft, rec);
+  const hint = def.useHint?.(draft, rec);
   const name = label(def.labelKey);
 
   return (

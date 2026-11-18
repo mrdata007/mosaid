@@ -240,7 +240,8 @@
 }
 
 .o-field__hint {
-  color: var(--o-color-muted);
+  color: var(--o-color-text);
+  white-space: pre-line;
 }
 
 .o-field__error {

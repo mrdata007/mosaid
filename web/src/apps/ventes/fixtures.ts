@@ -18,6 +18,7 @@ import {
   type z,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
+import { quotesCancel, quotesConfirm } from './pending-ops';
 
 type Row = OpOutput<typeof quotesList>['rows'][number];
 // (the form part below uses its own Quote / Line types)
@@ -105,7 +106,7 @@ export const DEMO_UNITS = [
   { id: uuid(801), code: 'm²', icon: null },
 ];
 
-export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quotes: Map<string, Quote> } {
+export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quotes: Map<string, Quote>; cancelled: Set<string> } {
   const quotes = new Map(seed.map((q) => [q.id, structuredClone(q)]));
   let next = 900;
   let number = 1000;
@@ -133,6 +134,8 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
   };
   const notFound = { status: 404, body: { code: 'not_found' } };
   const conflict = { status: 409, body: { code: 'invalid_transition' } };
+  const decided = { status: 409, body: { code: 'already_decided' } };
+  const cancelled = new Set<string>();
   const entries: FixtureEntry[] = [
     fixture(quotesGet, (i) => quotes.get(i.quoteId) ?? null),
     fixture(quotesCreate, (i) => {
@@ -183,6 +186,23 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       quotes.set(q.id, { ...q, status: 'accepted' });
       return { status: 200, body: { data: { orderId: uuid(next++) } } };
     } },
+    // quotes.confirm / quotes.cancel as on the API branch (W10b-7; pending-ops.ts until it merges)
+    { op: quotesConfirm, answer: (input) => {
+      const q = quotes.get((input as { quoteId: string }).quoteId);
+      if (!q) return notFound;
+      if (q.status !== 'draft' && q.status !== 'sent') return decided;
+      const numbered = q.status === 'draft' ? { number: ++number, year: 2026, quoteDate: '2026-11-18' } : {};
+      quotes.set(q.id, { ...q, ...numbered, status: 'accepted' });
+      return { status: 200, body: { data: { orderId: uuid(next++) } } };
+    } },
+    { op: quotesCancel, answer: (input) => {
+      const q = quotes.get((input as { quoteId: string }).quoteId);
+      if (!q) return notFound;
+      if (q.status !== 'draft' && q.status !== 'sent') return decided;
+      // 'cancelled' is not in this branch's contract yet: the stand-in keeps the row and only answers
+      cancelled.add(q.id);
+      return { status: 200, body: { data: { ok: true } } };
+    } },
     { op: quotesRefuse, answer: (input) => {
       const q = quotes.get((input as { quoteId: string }).quoteId);
       if (!q) return notFound;
@@ -197,9 +217,10 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
         name: c.name,
         photoPath: `file:${uuid(600)}`,
         legalName: null,
-        ice: null,
+        // invented: the first customer has an address block and an ICE (form V-03 shows them under the name)
+        ice: c.id === DEMO_CUSTOMERS[0]!.id ? '001122334000055' : null,
         taxId: null,
-        address: null,
+        address: c.id === DEMO_CUSTOMERS[0]!.id ? '12, rue des Artisans, Quartier Industriel' : null,
         city: 'Marrakech',
         phone: null,
         isCompany: true,
@@ -219,7 +240,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       { rateBp: 0, label: 'Exonéré', active: true },
     ]),
   ];
-  return { entries, quotes };
+  return { entries, quotes, cancelled };
 }
 
 /** A quote in the given state, two lines, totals as the database would give them. */

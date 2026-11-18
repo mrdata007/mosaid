@@ -14,6 +14,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
+import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
 import { ChevronIcon, GearIcon, RefreshIcon, SaveIcon } from '../icons';
 import { showStubs } from '../replica';
@@ -134,6 +135,12 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         toast.success(t('form.actionDone'));
       }
     } catch (e) {
+      // someone decided the record first (409 already_decided): reload it and show it as it now is
+      // (an accepted quote is shown in its "Bon de commande" state, i.e. its order), no error
+      if (action.reloadOnDecided && e instanceof ApiFailure && e.code === 'already_decided') {
+        await queryClient.invalidateQueries();
+        return;
+      }
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
     } finally {
       setBusy(false);
@@ -143,9 +150,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const status = def.status(rec);
   const steps = [...def.steps, ...def.extraSteps.filter((s) => s.id === status)];
   const actions = def.actions(rec).filter((x) => !x.stub || showStubs());
+  const gear = (def.gear?.(rec) ?? []).filter((x) => !x.stub || showStubs());
   const title = def.title(rec) ?? t('form.newTitle');
   const ids = (location.state as { ids?: unknown } | null)?.ids;
-  const pagerIds = Array.isArray(ids) ? (ids as string[]) : null;
+  // the list the person came from; opened by URL = "1 / 1" (catalogue V-03-devis); a new record has no pager
+  const pagerIds = Array.isArray(ids) ? (ids as string[]) : rec ? [def.recordId(rec)] : null;
   const index = rec && pagerIds ? pagerIds.indexOf(def.recordId(rec)) : -1;
   const go = (i: number) => pagerIds && a.openRecordFrom(pagerIds[(i + pagerIds.length) % pagerIds.length]!, pagerIds);
   const parent = a.crumbs[0];
@@ -168,10 +177,28 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 {title}
               </span>
             </div>
-            {showStubs() && (
-              <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
-                <GearIcon />
-              </button>
+            {gear.length > 0 && (
+              <Dropdown label={t('actions')} button={<GearIcon />} buttonClassName="o-cp__gear" menuClassName="o-menu">
+                {(close) =>
+                  gear.map((x) => (
+                    <button
+                      key={x.id}
+                      type="button"
+                      role="menuitem"
+                      className="o-menu__item"
+                      aria-disabled={x.stub || undefined}
+                      disabled={busy}
+                      onClick={() => {
+                        if (x.stub) return;
+                        close();
+                        void run(x);
+                      }}
+                    >
+                      {label(x.labelKey)}
+                    </button>
+                  ))
+                }
+              </Dropdown>
             )}
             <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
               <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>

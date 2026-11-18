@@ -7,7 +7,6 @@ import {
   quotesAccept,
   quotesCreate,
   quotesGet,
-  quotesRefuse,
   quotesSend,
   quotesUpdate,
   unitsList,
@@ -17,7 +16,8 @@ import {
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
-import type { FormDef, Many2OneSource, Option } from '../../views/form/types';
+import type { FormAction, FormDef, Many2OneSource, Option } from '../../views/form/types';
+import { quoteConfirmCancelLive, quotesCancel, quotesConfirm } from './pending-ops';
 
 export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
 
@@ -81,6 +81,27 @@ function useVatOptions(): Option[] {
   return (q.data ?? [])
     .filter((r) => r.active)
     .map((r) => ({ value: String(r.rateBp), label: r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') }) }));
+}
+
+/** The customer's address block under the name (catalogue V-03: address lines, city, " – ICE"). */
+function useCustomerBlock(customer: Option | null): string | null {
+  const q = useOp(
+    customersList,
+    {
+      filters: [],
+      groupBy: null,
+      search: customer ? { field: 'name', text: customer.label } : null,
+      sort: { field: 'name', dir: 'asc' },
+      offset: 0,
+      limit: 8,
+      groupKey: null,
+    },
+    { enabled: customer !== null && customer.label !== '' },
+  );
+  const c = customer ? q.data?.rows.find((r) => r.id === customer.value) : undefined;
+  if (!c) return null;
+  const lines = [c.address, c.city, c.ice ? `– ${c.ice}` : null].filter((x): x is string => Boolean(x));
+  return lines.length ? lines.join('\n') : null;
 }
 
 /** Item names for lines already saved (the quote stores the item id, the description and the unit). */
@@ -158,39 +179,56 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   extraSteps: [
     { id: 'refused', labelKey: 'ventes:devisForm.steps.refused' },
     { id: 'expired', labelKey: 'ventes:devisForm.steps.expired' },
+    { id: 'cancelled', labelKey: 'ventes:devisForm.steps.cancelled' },
   ],
+  // Buttons per state as catalogued (ventes.md V-03-devis, V-03, V-03-cancelled, V-04). Confirmer on a draft
+  // and Annuler need quotes.confirm / quotes.cancel (W10b-7): stubs until they are merged (pending-ops.ts).
   actions(r) {
-    const preview = { id: 'preview', labelKey: 'ventes:devisForm.actions.preview', pdf: 'quote' } as const;
-    if (!r)
-      return [
-        { id: 'email', labelKey: 'ventes:devisForm.actions.email', primary: true, stub: true },
-        { id: 'proforma', labelKey: 'ventes:devisForm.actions.proforma', primary: true, stub: true },
-      ];
-    switch (r.status) {
+    const live = quoteConfirmCancelLive();
+    const a = (id: string, extra: Partial<FormAction<Quote>> = {}): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.actions.${id}` as FormAction<Quote>['labelKey'], ...extra });
+    const preview = a('preview', { pdf: 'quote' });
+    const confirm = (primary: boolean) =>
+      a('confirm', live ? { primary, reloadOnDecided: true, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) } : { primary, stub: true });
+    const cancel = a(
+      'cancel',
+      live
+        ? { confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' }, reloadOnDecided: true, run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }) }
+        : { stub: true },
+    );
+    const email = (primary: boolean) => a('email', { primary, stub: true });
+    const proforma = (primary: boolean) => a('proforma', { primary, stub: true });
+    if (!r) return [email(true), proforma(true), a('confirm', { stub: true }), a('preview', { stub: true })];
+    switch (r.status as string) {
       case 'draft':
-        return [
-          { id: 'email', labelKey: 'ventes:devisForm.actions.email', primary: true, stub: true },
-          { id: 'proforma', labelKey: 'ventes:devisForm.actions.proforma', primary: true, stub: true },
-          { id: 'markSent', labelKey: 'ventes:devisForm.actions.markSent', run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) },
-          preview,
-        ];
+        return [email(true), proforma(true), confirm(false), preview, cancel];
       case 'sent':
+        // a sent quote can be confirmed today through quotes.accept (sent -> order), as before W10b
         return [
-          { id: 'confirm', labelKey: 'ventes:devisForm.actions.confirm', primary: true, run: (c, q) => c.callOp(quotesAccept, { quoteId: q.id }) },
-          { id: 'email', labelKey: 'ventes:devisForm.actions.email', stub: true },
+          email(false),
+          live ? confirm(true) : a('confirm', { primary: true, reloadOnDecided: true, run: (c, q) => c.callOp(quotesAccept, { quoteId: q.id }) }),
           preview,
-          {
-            id: 'cancel',
-            labelKey: 'ventes:devisForm.actions.cancel',
-            confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
-            run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }),
-          },
+          cancel,
         ];
       case 'accepted':
-        return [{ id: 'invoice', labelKey: 'ventes:devisForm.actions.invoice', primary: true, stub: true }, preview];
+        return [a('invoice', { primary: true, stub: true }), proforma(false), email(false), preview, a('cancel', { stub: true })];
+      case 'cancelled':
+        // read-only; no "Mettre en devis" (Fable ruling, W10b task D)
+        return [proforma(false), preview];
       default:
         return [preview];
     }
+  },
+  // Gear menu (ventes.md V-03-gear): only "Marquer le devis comme Envoyé" is live (quotes.send, drafts).
+  gear(r) {
+    if (!r) return [];
+    const stub = (id: string): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.gear.${id}` as FormAction<Quote>['labelKey'], stub: true });
+    return [
+      stub('print'),
+      stub('duplicate'),
+      stub('delete'),
+      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      stub('share'),
+    ];
   },
   left: [
     {
@@ -204,6 +242,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       // the database keeps the customer of a saved quote (quotes.update has no customer)
       readOnly: (r) => r !== null,
       source: customers,
+      useHint: (d) => useCustomerBlock(d.customer),
     },
     { id: 'billingAddress', labelKey: 'ventes:devisForm.billingAddress', widget: 'many2one', get: () => null, stub: true },
     { id: 'deliveryAddress', labelKey: 'ventes:devisForm.deliveryAddress', widget: 'many2one', get: () => null, stub: true },

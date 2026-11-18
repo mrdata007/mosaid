@@ -63,7 +63,8 @@
       "sent": "Devis envoyé",
       "accepted": "Bon de commande",
       "refused": "Refusé",
-      "expired": "Expiré"
+      "expired": "Expiré",
+      "cancelled": "Annulé"
     },
     "actions": {
       "createInvoices": "Créer des factures",
@@ -102,15 +103,15 @@
     },
     "steps": {
       "draft": "Devis",
-      "sent": "Devis envoyé",
+      "sent": "Envoyé",
       "accepted": "Bon de commande",
       "refused": "Refusé",
-      "expired": "Expiré"
+      "expired": "Expiré",
+      "cancelled": "Annulé"
     },
     "actions": {
       "email": "Envoyer par email",
       "proforma": "Envoyer la facture PRO FORMA",
-      "markSent": "Marquer comme envoyé",
       "confirm": "Confirmer",
       "preview": "Aperçu",
       "cancel": "Annuler",
@@ -118,8 +119,15 @@
     },
     "cancelConfirm": {
       "title": "Annuler le devis",
-      "body": "Le devis passera à l'état « Refusé ». Continuer ?"
+      "body": "Le devis passera à l'état « Annulé ». Continuer ?"
     },
-    "vatRate": "TVA {{rate}} %"
+    "vatRate": "TVA {{rate}} %",
+    "gear": {
+      "print": "Imprimer",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer",
+      "markSent": "Marquer le devis comme Envoyé",
+      "share": "Partager"
+    }
   }
 }

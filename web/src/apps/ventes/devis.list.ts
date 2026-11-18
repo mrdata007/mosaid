@@ -15,6 +15,7 @@ const STATUS: Record<string, { tone: BadgeTone; s: Status; labelKey: LabelKey }>
   accepted: { tone: 'success', s: 'ok', labelKey: 'ventes:devis.status.accepted' },
   refused: { tone: 'danger', s: 'danger', labelKey: 'ventes:devis.status.refused' },
   expired: { tone: 'warning', s: 'warn', labelKey: 'ventes:devis.status.expired' },
+  cancelled: { tone: 'neutral', s: 'danger', labelKey: 'ventes:devis.status.cancelled' },
 };
 
 export const DEVIS_LIST = defineList({
