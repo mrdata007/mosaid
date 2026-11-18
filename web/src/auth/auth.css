@@ -112,7 +112,8 @@
   place-items: center;
   padding: var(--mo-s-5);
   background: rgb(14 14 20 / 45%);
-  z-index: 100;
+  /* above the app's dialogs (300): the PIN is asked over the dialog whose op needs it (W3 money dialogs, Avoir) */
+  z-index: 400;
 }
 
 .mo-dialog {

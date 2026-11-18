@@ -16,7 +16,7 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
-import { INVOICE_PATH } from './factures.logic';
+import { useAction } from '../../shell/ActionPage';
 import type { Invoice } from './factures.form';
 
 const k = (s: string) => `ventes:creditNoteDialog.${s}` as LabelKey;
@@ -47,6 +47,9 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  // the credit note opens in the menu the invoice was opened from (Ventes › Factures or Comptabilité)
+  const action = useAction();
+  const base = `/a/${action.app.id}/${action.actionId}`;
   // made once, when the dialog opens; a retry sends the same id and body
   const [eventId] = useState(() => crypto.randomUUID());
   const sending = useRef(false);
@@ -62,7 +65,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
       const { id } = await client.callOp(creditNotesCreate, creditInput(rec, eventId));
       await queryClient.invalidateQueries();
       onClose();
-      navigate(`${INVOICE_PATH}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}` } });
+      navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}` } });
     } catch (e) {
       setRefusal(creditRefusalOf(e));
     } finally {

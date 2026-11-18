@@ -13,6 +13,7 @@ import {
   billsReject,
   billsRequestCheck,
   billsUpdate,
+  cashRegisters,
   paymentsAllocate,
   paymentsGet,
   paymentsList,
@@ -464,6 +465,10 @@ export function comptaServer(opts: ComptaOptions = {}) {
 
   const entries: FixtureEntry[] = [
     fixture(accountingDashboard, opts.dashboard ?? demoDashboard()),
+    fixture(cashRegisters, [
+      { id: id('8024', 1), name: 'Caisse atelier', photoPath: null, active: true, balanceCentimes: 1_250_075 },
+      { id: id('8024', 2), name: 'Ancienne caisse', photoPath: null, active: false, balanceCentimes: 0 },
+    ]),
     fixture(paymentsList, listPayments('in')),
     fixture(supplierPaymentsList, listPayments('out')),
     fixture(paymentsGet, (i) => {

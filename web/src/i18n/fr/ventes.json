@@ -751,6 +751,7 @@
     },
     "gear": {
       "print": "Imprimer",
+      "release": "Annuler le lettrage",
       "duplicate": "Dupliquer",
       "delete": "Supprimer",
       "share": "Partager"

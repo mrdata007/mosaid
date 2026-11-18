@@ -1,7 +1,18 @@
 // The Comptabilité screens, loaded on first use of the app (its own chunk, plan W-D4b §5 bundle budget).
+// Customer invoices and customers are the Ventes records: the same form / list definitions.
 import type { AppScreens } from '../registry';
+import { CLIENT_FORM } from '../ventes/clients.form';
+import { CLIENTS_KANBAN, CLIENTS_LIST } from '../ventes/clients.list';
+import { FACTURE_FORM } from '../ventes/factures.form';
+import { AVOIRS_LIST, FACTURES_LIST, PAIEMENT_FORM, PAIEMENT_FOURNISSEUR_FORM, PAIEMENTS_FOURNISSEURS_LIST, PAIEMENTS_LIST } from './clients';
 import { ComptaDashboard } from './dashboard';
+import './money.css';
 
 export const SCREENS: AppScreens = {
   'tableau-de-bord': { page: ComptaDashboard },
+  factures: { list: FACTURES_LIST, form: FACTURE_FORM },
+  avoirs: { list: AVOIRS_LIST, form: FACTURE_FORM },
+  paiements: { list: PAIEMENTS_LIST, form: PAIEMENT_FORM },
+  clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
+  'paiements-fournisseurs': { list: PAIEMENTS_FOURNISSEURS_LIST, form: PAIEMENT_FOURNISSEUR_FORM },
 };

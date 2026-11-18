@@ -1,0 +1,228 @@
+// W3 Clients: the money rules (event id made when a dialog opens, kept on retry after a network failure, renewed
+// after a refusal that wrote nothing; the status moves the database allows; inputs copied, nothing summed) and
+// the screens: Factures clients (Paiement pill, "il y a N jours", nothing without payments.view), payment form
+// (status with PIN, Allouer), invoice form (Enregistrer un paiement, Annuler le lettrage).
+import { mePermissions, paymentsAllocate, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { ordersServer, ordersState } from '../../ventes/commandes.fixtures';
+import { FORM_INVOICES, invoicingServer } from '../../ventes/factures.fixtures';
+import { salesServer } from '../../ventes/fixtures';
+import { dueCell } from '../clients';
+import { comptaServer, ledgerInvoiceId, paymentId } from '../fixtures';
+import { liveAllocations, MoneyEvent, openInvoicesOf, recordInput, refusalOf, statusMoves, todayIso } from '../money';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+const ACCOUNTANT = ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'payments.view', 'payments.record', 'cash.view'];
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; paymentsView?: boolean } = {}) {
+  const orders = ordersState();
+  const inv = invoicingServer(orders, { paymentsView: opts.paymentsView ?? true });
+  const compta = comptaServer({ invoices: inv.invoices, paymentsView: opts.paymentsView ?? true });
+  const transport = fixtureTransport(
+    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ACCOUNTANT), ...companyServer(), ...ordersServer(undefined, orders), ...inv.entries, ...compta.entries, ...salesServer().entries, ...chatterServer().entries],
+    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+  );
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), compta, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+describe('money rules', () => {
+  it('MoneyEvent keeps its id after a network failure or a cancelled PIN, renews it after a refusal', () => {
+    let n = 0;
+    const e = new MoneyEvent(() => `ev-${++n}`);
+    expect(e.current).toBe('ev-1');
+    e.afterFailure('network');
+    e.afterFailure('pin');
+    expect(e.current).toBe('ev-1');
+    e.afterFailure('over_allocated');
+    expect(e.current).toBe('ev-2');
+  });
+
+  it('status moves are the database ones', () => {
+    expect(statusMoves('cheque', 'recorded')).toEqual(['deposited', 'cleared', 'bounced', 'cancelled']);
+    expect(statusMoves('lcn', 'deposited')).toEqual(['cleared', 'bounced']);
+    expect(statusMoves('cheque', 'cleared')).toEqual(['bounced']);
+    expect(statusMoves('transfer', 'cleared')).toEqual(['cancelled']);
+    expect(statusMoves('cash', 'cleared')).toEqual(['cancelled']);
+    expect(statusMoves('cheque', 'bounced')).toEqual([]);
+    expect(statusMoves('transfer', 'cancelled')).toEqual([]);
+  });
+
+  it('refusalOf reads the server code; network and 5xx are retryable', () => {
+    expect(refusalOf(new ApiFailure(0, 'network'))).toBe('network');
+    expect(refusalOf(new ApiFailure(500, 'internal'))).toBe('network');
+    expect(refusalOf(new ApiFailure(401, 'pin_required'))).toBe('pin');
+    expect(refusalOf(new ApiFailure(400, 'over_allocated'))).toBe('over_allocated');
+    expect(refusalOf(new ApiFailure(403, 'forbidden_role'))).toBe('forbidden');
+    expect(refusalOf(new ApiFailure(400, 'value_changed'))).toBe('other');
+  });
+
+  it('recordInput: the typed payment, allocated up to the open amount, instrument only for cheque / LCN', () => {
+    const t = { direction: 'in' as const, partnerId: 'c1', documentId: 'd1', openCentimes: 50_000 };
+    const cheque = recordInput(t, { method: 'cheque', amountCentimes: 80_000, paidOn: '2026-11-18', number: ' 4471 ', bank: '', dueDate: null, cashRegisterId: 'r1' }, 'ev');
+    expect(cheque).toEqual({ clientEventId: 'ev', customerId: 'c1', method: 'cheque', amountCentimes: 80_000, paidOn: '2026-11-18', instrument: { instrumentNumber: '4471' }, cashRegisterId: null, allocations: [{ documentId: 'd1', amountCentimes: 50_000 }] });
+    const cash = recordInput({ ...t, direction: 'out' }, { method: 'cash', amountCentimes: 20_000, paidOn: '2026-11-18', number: 'x', bank: 'y', dueDate: null, cashRegisterId: 'r1' }, 'ev');
+    expect(cash).toMatchObject({ supplierId: 'c1', instrument: {}, cashRegisterId: 'r1', allocations: [{ documentId: 'd1', amountCentimes: 20_000 }] });
+  });
+
+  it('open documents: only this partner, only something owed; live allocations only', () => {
+    const row = (customerId: string, open: number | null) => ({ id: `${customerId}-${open}`, customerId, displayNumber: 'FA', invoiceDate: null, openCentimes: open }) as never;
+    expect(openInvoicesOf([row('a', 10), row('b', 10), row('a', 0), row('a', null)], 'a').map((d) => d.id)).toEqual(['a-10']);
+    const pay = (released: boolean) => ({ allocationId: String(released), paidOn: '2026-11-01', method: 'cash' as const, amountCentimes: 1, released });
+    expect(liveAllocations([pay(true), pay(false)]).map((a) => a.allocationId)).toEqual(['false']);
+  });
+
+  it('dueCell: "il y a N jours" while overdue, else the date', () => {
+    expect(dueCell({ dueDate: '2026-10-20', overdueDays: 29 })).toBe('il y a 29 jours');
+    expect(dueCell({ dueDate: '2026-12-30', overdueDays: null })).toMatch(/30\/12\/2026/);
+    expect(todayIso(new Date('2026-11-18T12:00:00Z'))).toBe('2026-11-18');
+  });
+});
+
+describe('Factures clients (C-10)', () => {
+  it('shows the Paiement pill and "il y a N jours" from the server', async () => {
+    renderAt('/a/comptabilite/factures');
+    const row = (await screen.findByText('FA-2026-0005')).closest('tr')!;
+    expect(within(row).getByText('Non payées')).toBeInTheDocument();
+    expect(within(row).getByText('il y a 29 jours')).toBeInTheDocument();
+    expect(within(row).getByText('il y a 29 jours').closest('td')).toHaveAttribute('data-danger');
+    const paid = screen.getByText('FA-2026-0003').closest('tr')!;
+    expect(within(paid).getByText('Payé')).toBeInTheDocument();
+    // credit notes are on their own menu
+    expect(screen.queryByText('AV-2026-0001')).toBeNull();
+  });
+
+  it('without payments.view: no Paiement column, no pill, no "il y a"', async () => {
+    renderAt('/a/comptabilite/factures', { permissions: ['sales.view'], paymentsView: false });
+    const row = (await screen.findByText('FA-2026-0005')).closest('tr')!;
+    expect(within(row).queryByText('Non payées')).toBeNull();
+    expect(within(row).queryByText(/il y a/)).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Paiement' })).toBeNull();
+  });
+
+  it('Notes de crédit lists the credit notes', async () => {
+    renderAt('/a/comptabilite/avoirs');
+    expect(await screen.findByText('AV-2026-0001')).toBeInTheDocument();
+    expect(screen.queryByText('FA-2026-0005')).toBeNull();
+  });
+});
+
+describe('payments (C-15)', () => {
+  it('a recorded cheque: Marquer comme encaissé asks the date, a retry after a network failure sends the same event id', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(10)}`, { first: [failure(paymentsSetStatus, 503, 'internal')] });
+    await user.click(await screen.findByRole('button', { name: 'Marquer comme encaissé' }));
+    const dialog = screen.getByRole('dialog', { name: 'Paiement encaissé' });
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme encaissé' }));
+    await within(dialog).findByText(/Pas de réponse du serveur/);
+    await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const sent = calls('payments.set_status').map((c) => c.input as { clientEventId: string; status: string; statusOn: string });
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!.clientEventId).toBe(sent[1]!.clientEventId);
+    expect(sent[1]).toMatchObject({ status: 'cleared', statusOn: todayIso() });
+    expect(await screen.findByRole('button', { name: 'Marquer comme rejeté' })).toBeInTheDocument();
+  });
+
+  it('Allouer: the free amount of a payment on an open invoice of the same customer', async () => {
+    const { user, calls, compta } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`);
+    await user.click(await screen.findByRole('button', { name: 'Allouer' }));
+    const dialog = screen.getByRole('dialog', { name: 'Allouer le paiement' });
+    await user.click(await within(dialog).findByRole('radio', { name: /FA-2026-0005/ }));
+    expect(within(dialog).getByLabelText('Montant à allouer')).toHaveValue('3000,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('payments.allocate').map((c) => c.input)).toEqual([expect.objectContaining({ paymentId: paymentId(12), documentId: ledgerInvoiceId(2), amountCentimes: 300_000 })]);
+    expect(compta.invoices.get(ledgerInvoiceId(2))!.paymentState).toBe('partial');
+  });
+
+  it('an over-allocation refusal is said plainly and the next try has a new event id', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`, { first: [failure(paymentsAllocate, 400, 'over_allocated')] });
+    await user.click(await screen.findByRole('button', { name: 'Allouer' }));
+    const dialog = screen.getByRole('dialog', { name: 'Allouer le paiement' });
+    await user.click(await within(dialog).findByRole('radio', { name: /FA-2026-0005/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    await within(dialog).findByText(/Montant trop élevé/);
+    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const ids = calls('payments.allocate').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it('without payments.record: no status or allocation button', async () => {
+    renderAt(`/a/comptabilite/paiements/${paymentId(12)}`, { permissions: ['sales.view', 'payments.view'] });
+    expect(await screen.findByRole('heading', { level: 1, name: '2026/0007' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Allouer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Annuler le paiement' })).toBeNull();
+  });
+});
+
+describe('invoice form: payments (C-11)', () => {
+  it('Enregistrer un paiement records the payment with its allocation (one event id), the invoice is then paid', async () => {
+    const { user, calls, compta } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    expect(within(dialog).getByLabelText('Montant')).toHaveValue('4800,00');
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const sent = calls('payments.record').map((c) => c.input as { clientEventId: string; allocations: unknown[] });
+    expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
+    expect(sent[0]).toMatchObject({ method: 'transfer', amountCentimes: 480_000, allocations: [{ documentId: ledgerInvoiceId(4), amountCentimes: 480_000 }] });
+    expect(compta.invoices.get(ledgerInvoiceId(4))!.paymentState).toBe('paid');
+  });
+
+  it('a cheque needs its number before anything is sent', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'), 'cheque');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(within(dialog).getByText(/numéro du chèque/)).toBeInTheDocument();
+    expect(calls('payments.record')).toHaveLength(0);
+  });
+
+  it('Annuler le lettrage (gear) releases the allocation: the invoice is owed again', async () => {
+    const { user, calls, compta } = renderAt(`/a/comptabilite/factures/${FORM_INVOICES.posted}`);
+    await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Annuler le lettrage' }));
+    const dialog = screen.getByRole('dialog', { name: 'Annuler le lettrage' });
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler le lettrage' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls(paymentsReleaseAllocation.name)).toHaveLength(1);
+    expect(compta.invoices.get(FORM_INVOICES.posted)!.paymentState).toBe('not_paid');
+  });
+
+  it('a posted invoice without payments.view: no Enregistrer un paiement, no Montant dû', async () => {
+    renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`, { permissions: ['sales.view', 'payments.record'], paymentsView: false });
+    await screen.findByRole('heading', { level: 1, name: 'FA-2026-0009' });
+    expect(screen.queryByRole('button', { name: 'Enregistrer un paiement' })).toBeNull();
+    expect(screen.queryByText('Montant dû')).toBeNull();
+    expect(paymentsRecord.name).toBe('payments.record');
+  });
+});

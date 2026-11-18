@@ -20,6 +20,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { CreditNoteDialog } from './factures.avoir';
+import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -117,6 +118,16 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
   run: (c, r) => c.callOp(creditNotesPost, { clientEventId: creditPostEvent(r.id), creditNoteId: r.id }),
 });
 
+/**
+ * W3 "Enregistrer un paiement" (posted invoice with something owed, payments.record): payments.record with its
+ * allocation to this invoice, PIN, one event id per dialog. Without payments.view the open amount is null and
+ * the button is not drawn (nothing owed or not visible: no button, as Odoo hides it "En paiement").
+ */
+export const paymentAction: FormAction<Invoice> = a('payment', { primary: true, needs: ['payments.record'], dialog: InvoicePaymentDialog });
+
+/** W3 "Annuler le lettrage" (C-11 payment popover; here in the gear): payments.release_allocation, PIN. */
+export const releaseAction: FormAction<Invoice> = { id: 'release', labelKey: k('gear.release'), needs: ['payments.record'], dialog: InvoiceReleaseDialog };
+
 /** Avoir (posted invoice): the C-11 dialog, then one draft credit note of the whole invoice. */
 export const creditNoteAction: FormAction<Invoice> = a('creditNote', { needs: MANAGE, dialog: CreditNoteDialog });
 
@@ -187,13 +198,17 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       return [preview];
     }
     if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
-    if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, creditNoteAction];
+    if (r.status === 'posted') {
+      const owed = r.openCentimes !== null && r.openCentimes > 0;
+      return [a('sendPrint', { primary: true, stub: true }), ...(owed ? [paymentAction] : []), preview, creditNoteAction];
+    }
     return [preview];
   },
   gear(r) {
     if (!r) return [];
     const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, stub('duplicate'), stub('delete'), stub('share')];
+    const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...release, stub('duplicate'), stub('delete'), stub('share')];
   },
   smartButtons(r) {
     // C-11: "Bons de commande 1" when the invoice comes from an order

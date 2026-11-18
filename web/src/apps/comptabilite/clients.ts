@@ -1,0 +1,276 @@
+// Comptabilité › Clients: Factures clients (C-10), Notes de crédit (C-13), Paiements (C-15) and, for the
+// Fournisseurs menu, Paiements fournisseurs (C-24). Invoices are the same records as Ventes (invoices.list /
+// invoices.get; the form is Ventes' FACTURE_FORM, with "Enregistrer un paiement" and "Annuler le lettrage").
+// Payment figures (open amount, Paiement pill, "il y a N jours") are the server's (app.document_open) and null
+// without payments.view: nothing is drawn then, never a 0. Payments: payments.list / get (+ supplier twins),
+// status moves (deposited / cleared / bounced / cancelled) and allocation of the free amount, each with the PIN
+// and one event id per dialog (money.tsx).
+import { invoicesList, paymentsGet, paymentsList, supplierPaymentsGet, supplierPaymentsList, type OpOutput } from '@erp/contract';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import type { FormAction, FormDef } from '../../views/form/types';
+import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
+import { formatDateValue } from '../../views/list/widgets';
+import type { Status } from '../../mosaid/Shape';
+import type { LabelKey } from '../registry';
+import { CustomerAllocateDialog, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
+
+const f = (s: string) => `compta:factures.${s}` as LabelKey;
+const p = (s: string) => `compta:paiements.${s}` as LabelKey;
+type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
+
+/** C-10 Statut pill: Brouillon info, Comptabilisé success, Annulé grey. */
+export const INVOICE_STATUS: Record<string, Badge> = {
+  draft: { tone: 'info', s: 'draft', labelKey: f('status.draft') },
+  posted: { tone: 'success', s: 'ok', labelKey: f('status.posted') },
+  cancelled: { tone: 'neutral', s: 'danger', labelKey: f('status.cancelled') },
+};
+
+/** C-10 Paiement pill: Non payées danger; Partiellement réglé / En paiement warning; Payé success. */
+export const PAYMENT_PILL: Record<string, Badge> = {
+  not_paid: { tone: 'danger', s: 'danger', labelKey: f('paymentState.not_paid') },
+  partial: { tone: 'warning', s: 'info', labelKey: f('paymentState.partial') },
+  in_payment: { tone: 'warning', s: 'info', labelKey: f('paymentState.in_payment') },
+  paid: { tone: 'success', s: 'ok', labelKey: f('paymentState.paid') },
+};
+
+type InvoiceRow = OpOutput<typeof invoicesList>['rows'][number];
+
+/** "il y a N jours" (red) while something is owed past the due date; else the due date; nothing without a date. */
+export function dueCell(r: { dueDate: string | null; overdueDays: number | null }): string | null {
+  if (r.overdueDays !== null && r.overdueDays > 0) return i18n.t('factures.overdueDays', { ns: 'compta', count: r.overdueDays });
+  return r.dueDate ? formatDateValue(r.dueDate) : null;
+}
+const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.overdueDays > 0;
+
+function invoicesListDef(kind: 'invoices' | 'credit_notes') {
+  const draftRow = (r: InvoiceRow) => r.status === 'draft';
+  const columns: ColumnDef<InvoiceRow>[] = [
+    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? '/', sort: 'number', strong: true, width: 110, danger: late, info: draftRow },
+    { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
+    { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 144, info: draftRow },
+    { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 126, danger: late, info: draftRow },
+    { id: 'activity', labelKey: f('columns.activity'), widget: 'text', value: () => null, optional: 'show', width: 63, stub: true },
+    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => r.htCentimes, optional: 'show', groupSum: 'htCentimes', width: 122, info: draftRow },
+    { id: 'vat', labelKey: f('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122, info: draftRow },
+    { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 122, info: draftRow },
+    // "Montant dû" (optional, hidden by default as the reference): null without payments.view -> empty cell
+    { id: 'open', labelKey: f('columns.open'), widget: 'money', value: (r) => r.openCentimes, optional: 'hide', width: 122, needs: ['payments.view'] },
+    { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 132, needs: ['payments.view'] },
+    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INVOICE_STATUS[r.status] ?? null, sort: 'status', optional: 'show', width: 100 },
+  ];
+  return defineList({
+    op: invoicesList,
+    key: `compta.${kind}.list`,
+    rowId: (r) => r.id,
+    columns,
+    search: {
+      // C-10: Mes factures — Brouillon · Comptabilisé · Annulé — À vérifier — Impayé · Payé · Retard
+      filters: [
+        { id: 'mine', labelKey: f('filters.mine'), group: 1 },
+        { id: 'draft', labelKey: f('filters.draft'), group: 2 },
+        { id: 'posted', labelKey: f('filters.posted'), group: 2 },
+        { id: 'cancelled', labelKey: f('filters.cancelled'), group: 2 },
+        { id: 'unpaid', labelKey: f('filters.unpaid'), group: 4 },
+        { id: 'paid', labelKey: f('filters.paid'), group: 4 },
+        { id: 'overdue', labelKey: f('filters.overdue'), group: 4 },
+      ],
+      groupBys: [
+        { id: 'customer', labelKey: f('groupBy.customer') },
+        { id: 'status', labelKey: f('groupBy.status') },
+      ],
+      searchFields: [
+        { id: 'customer', labelKey: f('search.customer') },
+        { id: 'number', labelKey: f('search.number') },
+      ],
+      defaultFilters: [],
+      implicitFilters: [{ id: kind, unless: [] }],
+      maxGroupBys: 1,
+    },
+    sortFields: ['date', 'due', 'number', 'customer', 'total', 'status'],
+    defaultSort: { field: 'date', dir: 'desc' },
+    pageSize: 80,
+    // C-10 selection bar: Enregistrer un paiement · Imprimer · Actions (no batch op: replica build only)
+    selectionActions: [
+      { id: 'pay', labelKey: f('selection.pay'), stub: true },
+      { id: 'print', labelKey: f('selection.print'), stub: true },
+    ],
+    actionMenu: [],
+    // invoices are made from an order or delivery notes (Ventes V5); "Nouveau" / "Charger": no free-form create op
+    createStub: true,
+  });
+}
+
+export const FACTURES_LIST = invoicesListDef('invoices');
+export const AVOIRS_LIST = invoicesListDef('credit_notes');
+
+// ---- payments (C-15 / C-24) -------------------------------------------------------------------------
+
+type PaymentRow = OpOutput<typeof paymentsList>['rows'][number];
+export type Payment = NonNullable<OpOutput<typeof paymentsGet>>;
+
+/** C-15 Statut pill. */
+export const PAYMENT_STATUS: Record<string, Badge> = {
+  recorded: { tone: 'info', s: 'draft', labelKey: p('status.recorded') },
+  deposited: { tone: 'info', s: 'info', labelKey: p('status.deposited') },
+  cleared: { tone: 'success', s: 'ok', labelKey: p('status.cleared') },
+  bounced: { tone: 'danger', s: 'danger', labelKey: p('status.bounced') },
+  cancelled: { tone: 'neutral', s: 'danger', labelKey: p('status.cancelled') },
+};
+
+/** A payment's number as the database stores it (no printed form in payments.list: gaps C-15). */
+export function paymentNumber(r: { number: number | null; year: number | null }): string {
+  return r.number === null ? '/' : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
+}
+
+function paymentsListDef(direction: Direction) {
+  const partnerKey = direction === 'in' ? p('columns.customer') : p('columns.supplier');
+  return defineList({
+    op: direction === 'in' ? paymentsList : supplierPaymentsList,
+    key: `compta.paiements.${direction}.list`,
+    rowId: (r: PaymentRow) => r.id,
+    columns: [
+      { id: 'date', labelKey: p('columns.date'), widget: 'date', value: (r: PaymentRow) => r.paidOn, sort: 'date', width: 92 },
+      { id: 'number', labelKey: p('columns.number'), widget: 'text', value: (r: PaymentRow) => paymentNumber(r), width: 130 },
+      { id: 'journal', labelKey: p('columns.journal'), widget: 'text', value: () => null, width: 67, stub: true },
+      { id: 'method', labelKey: p('columns.method'), widget: 'text', value: (r: PaymentRow) => i18n.t(`money.method.${r.method}`, { ns: 'compta' }), width: 141 },
+      { id: 'partner', labelKey: partnerKey, widget: 'text', value: (r: PaymentRow) => r.partnerName, sort: 'partner', grow: true },
+      { id: 'instrument', labelKey: p('columns.instrument'), widget: 'text', value: (r: PaymentRow) => r.instrumentNumber, optional: 'hide', width: 130 },
+      { id: 'amount', labelKey: p('columns.amount'), widget: 'money', value: (r: PaymentRow) => r.amountCentimes, sort: 'amount', groupSum: 'ttcCentimes', width: 121 },
+      { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r: PaymentRow) => r.status, badge: (r: PaymentRow) => PAYMENT_STATUS[r.status] ?? null, sort: 'status', width: 100 },
+    ],
+    search: {
+      filters: [
+        { id: 'recorded', labelKey: p('filters.recorded'), group: 1 },
+        { id: 'deposited', labelKey: p('filters.deposited'), group: 1 },
+        { id: 'cleared', labelKey: p('filters.cleared'), group: 1 },
+        { id: 'bounced', labelKey: p('filters.bounced'), group: 1 },
+        { id: 'cancelled', labelKey: p('filters.cancelled'), group: 1 },
+        { id: 'cash', labelKey: 'compta:money.method.cash', group: 2 },
+        { id: 'cheque', labelKey: 'compta:money.method.cheque', group: 2 },
+        { id: 'transfer', labelKey: 'compta:money.method.transfer', group: 2 },
+        { id: 'lcn', labelKey: 'compta:money.method.lcn', group: 2 },
+      ],
+      groupBys: [
+        { id: 'partner', labelKey: partnerKey },
+        { id: 'status', labelKey: p('columns.status') },
+        { id: 'method', labelKey: p('columns.method') },
+      ],
+      searchFields: [
+        { id: 'partner', labelKey: partnerKey },
+        { id: 'number', labelKey: p('columns.number') },
+      ],
+      defaultFilters: [],
+      maxGroupBys: 1,
+    },
+    sortFields: ['date', 'amount', 'partner', 'status'],
+    defaultSort: { field: 'date', dir: 'desc' },
+    pageSize: 80,
+    selectionActions: [],
+    actionMenu: [],
+    // a payment is recorded from its invoice / bill ("Enregistrer un paiement"); "Nouveau" alone: replica build only
+    createStub: true,
+  });
+}
+
+export const PAIEMENTS_LIST = paymentsListDef('in');
+export const PAIEMENTS_FOURNISSEURS_LIST = paymentsListDef('out');
+
+export interface AllocationLine {
+  key: string;
+  document: string;
+  amount: number;
+  state: string;
+}
+
+interface PaymentDraft {
+  lines: AllocationLine[];
+}
+
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+
+function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, AllocationLine> {
+  const get = direction === 'in' ? paymentsGet : supplierPaymentsGet;
+  const record = direction === 'in' ? 'payments.record' : 'supplier_payments.record';
+  const docPath = direction === 'in' ? '/a/comptabilite/factures' : '/a/comptabilite/factures-fournisseurs';
+  return {
+    key: `compta.paiements.${direction}.form`,
+    createStub: true,
+    useRecord(id) {
+      const q = useOp(get, { paymentId: id ?? NO_ID }, { enabled: id !== null });
+      return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+    },
+    recordId: (r) => r.id,
+    title: (r) => (r ? paymentNumber(r) : null),
+    toDraft: (r) => ({
+      lines: (r?.allocations ?? []).map((a, i) => ({
+        key: `${a.documentId}-${i}`,
+        document: a.displayNumber ?? i18n.t('paiements.document', { ns: 'compta' }),
+        amount: a.amountCentimes,
+        state: i18n.t(a.released ? 'paiements.released' : 'paiements.live', { ns: 'compta' }),
+      })),
+    }),
+    validate: () => ({}),
+    save: () => Promise.reject(new Error('payments are changed by their status buttons only')),
+    canEdit: () => false,
+    status: (r) => r?.status ?? 'recorded',
+    steps: [
+      { id: 'recorded', labelKey: p('status.recorded') },
+      { id: 'deposited', labelKey: p('status.deposited') },
+      { id: 'cleared', labelKey: p('status.cleared') },
+    ],
+    extraSteps: [
+      { id: 'bounced', labelKey: p('status.bounced') },
+      { id: 'cancelled', labelKey: p('status.cancelled') },
+    ],
+    actions(r) {
+      if (!r) return [];
+      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: s === 'cleared' }));
+      // the free part of a payment still in force may pay an open invoice / bill
+      const free = r.amountCentimes > r.allocatedCentimes && r.status !== 'bounced' && r.status !== 'cancelled';
+      const allocate: FormAction<Payment>[] = free ? [{ id: 'allocate', labelKey: p('actions.allocate'), needs: [record], dialog: direction === 'in' ? CustomerAllocateDialog : SupplierAllocateDialog }] : [];
+      return [...allocate, ...moves];
+    },
+    smartButtons(r) {
+      const live = r.allocations.filter((a) => !a.released);
+      // C-15 "1 Facture": the document when there is one
+      return live.length > 0
+        ? [{ id: 'documents', labelKey: p(live.length === 1 ? 'smart.document' : 'smart.documents'), count: live.length, icon: 'invoice', ...(live.length === 1 ? { to: `${docPath}/${encodeURIComponent(live[0]!.documentId)}` } : { inert: true }) }]
+        : [];
+    },
+    left: [
+      { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t(direction === 'in' ? 'paiements.receive' : 'paiements.send', { ns: 'compta' }), readOnly: () => true },
+      { id: 'partner', labelKey: direction === 'in' ? p('columns.customer') : p('columns.supplier'), widget: 'char', get: (_d, r) => r?.partnerName ?? null, readOnly: () => true },
+      { id: 'amount', labelKey: p('fields.amount'), widget: 'money', get: (_d, r) => r?.amountCentimes ?? null, readOnly: () => true },
+      { id: 'allocated', labelKey: p('fields.allocated'), widget: 'money', get: (_d, r) => r?.allocatedCentimes ?? null, readOnly: () => true },
+      { id: 'date', labelKey: p('fields.date'), widget: 'date', get: (_d, r) => r?.paidOn ?? null, readOnly: () => true },
+      { id: 'memo', labelKey: p('fields.memo'), widget: 'char', get: (_d, r) => r?.note ?? null, readOnly: () => true },
+    ],
+    right: [
+      { id: 'journal', labelKey: p('columns.journal'), widget: 'many2one', get: () => null, stub: true },
+      { id: 'method', labelKey: p('columns.method'), widget: 'char', get: (_d, r) => (r ? i18n.t(`money.method.${r.method}`, { ns: 'compta' }) : null), readOnly: () => true },
+      { id: 'instrument', labelKey: p('fields.instrument'), widget: 'char', get: (_d, r) => r?.instrumentNumber ?? null, readOnly: () => true, hidden: (r) => !r?.instrumentNumber },
+      { id: 'bank', labelKey: p('fields.bank'), widget: 'char', get: (_d, r) => r?.bankName ?? null, readOnly: () => true, hidden: (r) => !r?.bankName },
+      { id: 'drawer', labelKey: p('fields.drawer'), widget: 'char', get: (_d, r) => r?.drawerName ?? null, readOnly: () => true, hidden: (r) => !r?.drawerName },
+      { id: 'dueDate', labelKey: p('fields.dueDate'), widget: 'date', get: (_d, r) => r?.dueDate ?? null, readOnly: () => true, hidden: (r) => !r?.dueDate },
+    ],
+    // Mosaid: the allocations as lines (Odoo shows them only behind the "1 Facture" smart button)
+    tabs: [{ id: 'allocations', labelKey: p('tabAllocations') }],
+    lines: {
+      get: (d) => d.lines,
+      set: (d, lines) => ({ ...d, lines }),
+      key: (l) => l.key,
+      newLine: () => ({ key: 'none', document: '', amount: 0, state: '' }),
+      stubLinks: [],
+      columns: [
+        { id: 'document', labelKey: p('line.document'), widget: 'char', get: (l) => l.document },
+        { id: 'state', labelKey: p('line.state'), widget: 'char', width: 160, get: (l) => l.state },
+        { id: 'amount', labelKey: p('line.amount'), widget: 'amount', width: 140, get: (l) => l.amount },
+      ],
+    },
+    chatter: (r) => ({ recordType: 'payment', recordId: r.id }),
+  };
+}
+
+export const PAIEMENT_FORM = paymentForm('in');
+export const PAIEMENT_FOURNISSEUR_FORM = paymentForm('out');
