@@ -11,7 +11,8 @@ import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product } from '../ventes/produits.form';
-import { poNumber } from './commandes.list';
+/** items.purchase_history has no printed number (gaps A-10): the year and number as the database gives them, never a made-up BCF form. */
+const historyNumber = (r: { number: number; year: number }) => `${r.year}/${String(r.number).padStart(4, '0')}`;
 
 const k = (s: string) => `achats:history.${s}` as LabelKey;
 
@@ -37,7 +38,7 @@ export function PurchaseHistory({ itemId }: { itemId: string }) {
           <tr key={`${r.purchaseOrderId}-${r.date}-${r.qty}-${r.lineTotalCentimes}`}>
             <td>{formatDateValue(r.date)}</td>
             <td>
-              <a href={`/a/achats/bons/${r.purchaseOrderId}`}>{poNumber(r)}</a>
+              <a href={`/a/achats/bons/${r.purchaseOrderId}`}>{historyNumber(r)}</a>
             </td>
             <td>{r.supplierName}</td>
             <td className="o-po-history__num" dir="ltr">

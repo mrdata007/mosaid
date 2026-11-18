@@ -5,10 +5,10 @@
 // A partial receipt = smaller quantities than what is left; the order stays "À recevoir" for the rest.
 // Event ids follow the money rule (money.tsx): one per dialog / receipt, kept after a failure of unknown outcome,
 // renewed only after a refusal that wrote nothing; invalid_event never renewed.
-import { purchaseOrdersRemaining, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, itemsList, type OpOutput } from '@erp/contract';
+import { purchaseOrdersGet, purchaseOrdersRemaining, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, itemsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -259,7 +259,37 @@ export function CancelReceiptDialog({ rec, onClose }: { rec: Receipt; onClose: (
 // ---- the receipt list and form ---------------------------------------------------------------------
 
 type ReceiptRow = OpOutput<typeof receiptsList>['rows'][number];
-const receiptNumber = (r: { number: number | null; year: number | null }) => (r.number === null ? i18n.t('receipts.draftNumber', { ns: 'achats' }) : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`);
+/** The printed number the database builds (A3d: BRF-YYYY-NNNN); a draft has none ("Brouillon"). */
+export const receiptNumber = (r: { displayNumber: string | null }) => r.displayNumber ?? i18n.t('receipts.draftNumber', { ns: 'achats' });
+
+/** `?po=<order id>` (the order's "Reçu N" with several receipts): only that order's receipts (receipts.list purchaseOrderId). */
+function useOrderFilter(): { purchaseOrderId: string } | Record<string, never> {
+  const [params] = useSearchParams();
+  const po = params.get('po');
+  return po && UUID.test(po) ? { purchaseOrderId: po } : {};
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The line over the rows while the list shows one order's receipts: which order, and the way back to all. */
+export function OrderReceiptsBanner() {
+  const label = useLabel();
+  const filter = useOrderFilter();
+  const id = 'purchaseOrderId' in filter ? filter.purchaseOrderId : null;
+  const order = useOp(purchaseOrdersGet, { purchaseOrderId: id ?? ITEM_NONE }, { enabled: id !== null });
+  if (id === null) return null;
+  const number = order.data ? poNumber(order.data) : '…';
+  return (
+    <p className="o-form-banner o-po-receipts-of" role="status" data-tone="info">
+      {i18n.t('receipts.ofOrder', { ns: 'achats', number })}
+      <Link className="o-link" to={`/a/achats/bons/${id}`}>
+        {label(k('openOrder'))}
+      </Link>
+      <Link className="o-link" to="/a/achats/receptions">
+        {label(k('allReceipts'))}
+      </Link>
+    </p>
+  );
+}
 
 export const RECEPTIONS_LIST = defineList({
   op: receiptsList,
@@ -299,6 +329,8 @@ export const RECEPTIONS_LIST = defineList({
   createStub: false,
   // a receipt starts from its order ("Recevoir les produits"); no free receipt here
   noCreate: true,
+  useInput: useOrderFilter,
+  banner: OrderReceiptsBanner,
 });
 
 export interface ReceiptLineDraft {

@@ -1,7 +1,8 @@
 // W4 Achats in the built app (every op answered by the invented fixtures): the tile and the RFQ list with its
 // KPI header (list and kanban only), the order form by state (Confirmer la commande, Verrouiller), Recevoir les
 // produits with the PIN (one event id kept across the PIN retry), the receipt, Fournisseurs, the purchase
-// history of a product, Analyse des achats.
+// history of a product, Analyse des achats; A3d: printed numbers, the activity clock, the late tile, priced lines
+// (an older typed line read only), Créer une facture, Aperçu and the receipts of one order.
 import { expect, test, type Page } from '@playwright/test';
 import { receiptsPost } from '@erp/contract';
 import { failure } from '../src/api/transport';
@@ -25,12 +26,18 @@ test.describe('A-01 / A-02 Commandes', () => {
     await expect(page).toHaveURL(/\/a\/achats\/demandes$/);
     const kpis = page.getByRole('region', { name: 'Tableau de bord des achats' });
     await expect(kpis.locator('[data-kpi="late"]')).toContainText('1');
-    await expect(page.getByRole('row', { name: /2026\/0041/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /BCF-2026-0041/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /BCF-2026-0041/ }).locator('.o-activity-clock')).toHaveAttribute('data-state', 'overdue');
     await settle(page);
     await expect(page).toHaveScreenshot('demandes-de-prix.png');
     await kpis.locator('[data-kpi="toSend"]').click();
     await expect(page).toHaveURL(/f=draft/);
-    await expect(page.getByRole('row', { name: /2026\/0041/ })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /BCF-2026-0041/ })).toHaveCount(0);
+    // En retard = the late filter: exactly the late order
+    await kpis.locator('[data-kpi="late"]').click();
+    await expect(page).toHaveURL(/f=late/);
+    await expect(page.getByRole('row', { name: /BCF-2026-0041/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /BCF-2026-0042/ })).toHaveCount(0);
     await page.goto('/a/achats/demandes?view=kanban');
     await expect(page.getByRole('region', { name: 'Tableau de bord des achats' })).toBeVisible();
     await page.goto('/a/achats/demandes?view=pivot');
@@ -41,7 +48,7 @@ test.describe('A-01 / A-02 Commandes', () => {
   test('Bons de commande: confirmed orders, billing status, no KPI header', async ({ page }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto('/a/achats/bons');
-    await expect(page.getByRole('row', { name: /2026\/0043.*À facturer/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /BCF-2026-0043.*À facturer/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Demande de prix/ })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Tableau de bord des achats' })).toHaveCount(0);
   });
@@ -60,7 +67,7 @@ test.describe('A-03 order form', () => {
     expect(seen.filter((r) => r.path === '/v1/op/purchase_orders.send')).toHaveLength(1);
   });
 
-  test('a new request: supplier, a line typed as printed, saved as a draft', async ({ page }) => {
+  test('a new request: supplier, a line as unit price x quantity, saved as a draft (amounts from the server)', async ({ page }) => {
     const seen = await mockApi(page, { permissions: BUYER });
     await page.goto('/a/achats/demandes/new');
     await page.getByRole('combobox', { name: 'Fournisseur' }).fill('Cuivre');
@@ -70,13 +77,45 @@ test.describe('A-03 order form', () => {
     await page.getByRole('option', { name: DEMO_ITEMS[2]!.name }).click();
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('3');
     await page.getByRole('combobox', { name: 'UdM 1' }).selectOption({ label: 'Unité' });
-    await page.getByRole('textbox', { name: 'TVA 1' }).fill('36,00');
-    await page.getByRole('textbox', { name: 'Total TTC 1' }).fill('216,00');
+    await page.getByRole('textbox', { name: 'Prix unitaire 1' }).fill('600,00');
+    await page.getByRole('textbox', { name: 'Référence fournisseur' }).fill('DEV-12');
     await page.getByRole('button', { name: 'Enregistrer' }).first().click();
     await expect(page).toHaveURL(/\/a\/achats\/demandes\/[0-9a-f-]{36}$/);
-    const create = seen.filter((r) => r.path === '/v1/op/purchase_orders.create').map((r) => r.body as { lines: unknown[] });
+    const create = seen.filter((r) => r.path === '/v1/op/purchase_orders.create').map((r) => r.body as { lines: unknown[]; supplierRef: string });
     expect(create).toHaveLength(1);
-    expect(create[0]!.lines).toEqual([expect.objectContaining({ qty: 3, lineTotalCentimes: 21_600, vatCentimes: 3_600 })]);
+    expect(create[0]!.supplierRef).toBe('DEV-12');
+    expect(create[0]!.lines).toEqual([expect.objectContaining({ qty: 3, unitPriceCentimes: 60_000, vatRateBp: 2000 })]);
+    expect(create[0]!.lines[0]).not.toHaveProperty('lineTotalCentimes');
+    // Sous-total and totals come back from the server (the demo: 3 x 600,00 HT, 20 %)
+    await expect(page.locator('.o-lines__row [data-col="ht"]').first()).toContainText(/1\s800,00/);
+  });
+
+  test('an older typed line stays read only with its note; Créer une facture opens the new bill in Comptabilité', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: BUYER });
+    await page.goto(`/a/achats/demandes/${FORM_POS.draft}`);
+    await expect(page.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
+    await expect(page.getByRole('textbox', { name: 'Prix unitaire 2' })).toHaveCount(0);
+    await expect(page.getByText(/ancienne ligne, montant saisi/)).toBeVisible();
+    await page.goto(`/a/achats/bons/${FORM_POS.toBill}`);
+    await page.getByRole('button', { name: 'Créer une facture' }).click();
+    await page.getByRole('dialog', { name: 'Créer une facture' }).getByRole('button', { name: 'Créer la facture' }).click();
+    await expect(page).toHaveURL(/\/a\/comptabilite\/factures-fournisseurs\/[0-9a-f-]{36}$/);
+    const propose = seen.filter((r) => r.path === '/v1/op/bills.propose').map((r) => r.body as { purchaseOrderId: string; lines: unknown[] });
+    expect(propose).toEqual([expect.objectContaining({ purchaseOrderId: FORM_POS.toBill, lines: [] })]);
+  });
+
+  test('Aperçu: the order as the supplier reads it, server figures; Reçu 2 lists the receipts of that order', async ({ page }) => {
+    await mockApi(page, { permissions: BUYER });
+    await page.goto(`/a/achats/bons/${FORM_POS.partial}`);
+    await page.getByRole('button', { name: 'Aperçu' }).click();
+    await expect(page).toHaveURL(/\/apercu$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Bon de commande BCF-2026-0042' })).toBeVisible();
+    await expect(page.getByTestId('preview-totals')).toContainText(/27\s600,00/);
+    await page.goto(`/a/achats/bons/${FORM_POS.partial}`);
+    await page.locator('.o-smart', { hasText: 'Reçu' }).click();
+    await expect(page).toHaveURL(/\/a\/achats\/receptions\?po=/);
+    await expect(page.getByText(/Réceptions de la commande BCF-2026-0042/)).toBeVisible();
+    await expect(page.locator('.o-list tbody').getByRole('row')).toHaveCount(2);
   });
 
   test('Recevoir les produits with the PIN: partial, one event id across the PIN retry; Reçu 1 opens the receipt', async ({ page }) => {
