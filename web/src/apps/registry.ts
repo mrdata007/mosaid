@@ -4,8 +4,6 @@ import type { Namespace } from '../i18n';
 import type { FormDef } from '../views/form/types';
 import type { ListViewDef } from '../views/list/types';
 import { grants, type PermissionCode } from './permissions';
-import { DEVIS_FORM } from './ventes/devis.form';
-import { DEVIS_LIST } from './ventes/devis.list';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
 export type LabelKey = `${Namespace}:${string}`;
@@ -35,6 +33,10 @@ export interface ActionDef {
   form?: FormDef<any, any, any>;
 }
 
+/** The heavy part of an action (its list / form definitions), per action id. */
+// oxlint-disable-next-line typescript/no-explicit-any -- each action has its own op and record types (checked where written)
+export type AppScreens = Record<string, { list?: ListViewDef<any>; form?: FormDef<any, any, any> }>;
+
 export interface AppDef {
   id: string;
   nameKey: LabelKey;
@@ -43,6 +45,8 @@ export interface AppDef {
   needs: PermissionCode[];
   menu: MenuNode[];
   actions: Record<string, ActionDef>;
+  /** Loads the app's screens on first use: one lazy chunk per app (bundle budget, W10b-8). */
+  loadScreens?: () => Promise<AppScreens>;
 }
 
 const sales = (titleKey: LabelKey, views: ViewType[] = []): ActionDef => ({ titleKey, needs: ['sales.view'], views });
@@ -121,8 +125,9 @@ export const VENTES: AppDef = {
       ],
     },
   ],
+  loadScreens: () => import('./ventes/screens').then((m) => m.SCREENS),
   actions: {
-    devis: { ...sales('ventes:menu.devis', ['list']), list: DEVIS_LIST, form: DEVIS_FORM },
+    devis: sales('ventes:menu.devis', ['list']),
     commandes: sales('ventes:menu.commandesList'),
     equipes: sales('ventes:menu.equipes'),
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: [] },

@@ -1,12 +1,12 @@
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, Suspense, use, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { grants } from '../apps/permissions';
-import { findAction, type ActionDef, type AppDef, type ViewType } from '../apps/registry';
+import { findAction, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons';
-import { Empty, ErrorBoundary, ErrorState } from '../views/states/states';
+import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
 
@@ -113,6 +113,31 @@ function ActionBody() {
   return <>{render({ app: a.app, actionId: a.actionId, action: a.action })}</>;
 }
 
+// One load per app for the whole session (the chunk is fetched once; a failed load is retried next time).
+const screensCache = new Map<string, Promise<AppScreens>>();
+function screensOf(app: AppDef): Promise<AppScreens> {
+  let p = screensCache.get(app.id);
+  if (!p) {
+    p = (app.loadScreens?.() ?? Promise.resolve({})).catch((e: unknown) => {
+      screensCache.delete(app.id);
+      throw e;
+    });
+    screensCache.set(app.id, p);
+  }
+  return p;
+}
+
+/** The action with its screens (list / form) from the app's lazy chunk. */
+function WithScreens({ app, actionId, action }: { app: AppDef; actionId: string; action: ActionDef }) {
+  const screens = use(screensOf(app));
+  const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
+  return (
+    <ActionProvider app={app} actionId={actionId} action={full}>
+      <ActionBody />
+    </ActionProvider>
+  );
+}
+
 export function ActionPage() {
   const params = useParams();
   const { apps } = useShellConfig();
@@ -120,10 +145,10 @@ export function ActionPage() {
   const found = findAction(apps, params.app ?? '', params.action ?? '');
   if (!found || !grants(granted, found.app.needs) || !grants(granted, found.action.needs)) return <Navigate to="/" replace />;
   return (
-    <ActionProvider key={`${found.app.id}/${params.action}`} app={found.app} actionId={params.action ?? ''} action={found.action}>
-      <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
-        <ActionBody />
-      </ErrorBoundary>
-    </ActionProvider>
+    <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
+      <Suspense fallback={<Loading rows={6} />}>
+        <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

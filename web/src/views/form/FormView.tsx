@@ -23,7 +23,6 @@ import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import type { FormAction, FormDef } from './types';
 import { FieldRow } from './widgets';
-import './form.css';
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
 type AnyForm = FormDef<any, any, any>;

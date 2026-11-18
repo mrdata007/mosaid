@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node tools/bundle-budget.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c .oxlintrc.json --deny-warnings src e2e && stylelint --allow-empty-input \"src/**/*.css\"",
-    "e2e": "vite build && playwright test",
+    "e2e": "npm run build && playwright test",
     "diff": "node tools/diff.mjs",
     "e2e:api": "vite build && playwright test -c playwright.real-api.config.ts",
     "e2e:replica": "vite build --mode replica --outDir .diff/replica-dist && playwright test -c playwright.replica.config.ts"

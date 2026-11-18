@@ -19,7 +19,6 @@ import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewSwitcher } from '../ViewSwitcher';
 import { ListTable, type ListGroupData } from './ListTable';
 import type { ListViewDef } from './types';
-import './list.css';
 
 interface Page<Row> {
   rows: Row[];
