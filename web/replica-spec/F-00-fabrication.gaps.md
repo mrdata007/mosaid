@@ -47,6 +47,12 @@ usages.confirm / reject / reverse, products.save / save_steps): no event id is m
 replay (a second close answers `run_not_closable`, a second decision `already_decided`: the screen reads again and
 says it). The step picture upload keeps its file id for the dialog (same bytes again = same file).
 
-## Gates (2026-11-18, `e2e:replica` for the F ids on port 4196; references copied locally, not in git)
+## Gates (2026-11-18, full `e2e:replica` run on port 4196 after the rebase on feature/plan-4b-web: 67 passed, 0 failed; gate 2 ran only where a reference was on this PC: the Fabrication screens)
 
-See the table in the commit / STATUS line of W7b (filled after the last run).
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| F-01-mo-list-all | pass | 7.0 % | 10.2 % | — (whole: 4 invented runs vs 7 cancelled MOs, Lancer 100 vs 88 (a), no footer total, no activity clocks (c), systray (b)) |
+| F-02-mo-form-cancelled | pass | 10.9 % | 36.7 % | (c) steps Brouillon › En cours › Fait vs Confirmé, pager 1 / 1 vs 1 / 7 (a), bookmark / systray (b), our smart-button icon (d); whole: field rows (Date de début / Temps passé vs planned dates, no forecast button), our lines' columns (Sens / Proposé / Consommé) and the chatter inside the frame |
+| F-04-mo-new-form | pass | 17.0 % | 43.3 % | (c) no Vue d'ensemble button on a new record (shared form draws smart buttons for saved records), En cours vs Confirmé, bookmark / systray (b); whole: no Date planifiée / Fin / Responsable avatar (no planned dates or user on a run), no Composants / Divers tabs on a new run, À fabriquer on the saved run only |
+
+Gate 3: `e2e/fabrication.spec.ts` (9 tests x desktop + phone), 6 desktop baselines in `e2e/__screenshots__/fabrication.spec.ts/`.
