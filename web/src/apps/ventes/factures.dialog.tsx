@@ -6,6 +6,8 @@
 // The event ids are made when the dialog opens (InvoiceRun) and reused on "Réessayer"; the button is
 // blocked from the first click (a double click sends one request; a retry after a lost answer sends the
 // same id and body, so the database answers the same draft). One order made -> its draft opens.
+// V5-fix (Verdict 0077): an order is invoiced by its lines (invoices.create); 'over' (already invoiced or a
+// draft exists) shows "Voir les factures" (its one live invoice, else the order with its Factures button).
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -14,10 +16,10 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { LabelKey } from '../registry';
 import { i18n } from '../../i18n';
-import { DELIVERIES_KEY, invoiceDeliveries, invoiceOrders, InvoiceRun, type InvoiceResult } from './factures.logic';
+import { DELIVERIES_KEY, INVOICE_PATH, invoiceDeliveries, invoiceOrders, InvoiceRun, type InvoiceResult } from './factures.logic';
 import './factures.css';
 
-export const INVOICE_PATH = '/a/ventes/factures';
+export { INVOICE_PATH };
 
 const k = (s: string) => `ventes:invoiceDialog.${s}` as LabelKey;
 
@@ -33,10 +35,11 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<InvoiceResult[] | null>(null);
 
-  const openInvoice = (id: string) => {
+  const go = (path: string) => {
     onClose();
-    navigate(`${INVOICE_PATH}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}` } });
+    navigate(path, { state: { from: `${location.pathname}${location.search}` } });
   };
+  const openInvoice = (id: string) => go(`${INVOICE_PATH}/${encodeURIComponent(id)}`);
 
   async function create() {
     if (sending.current) return;
@@ -87,7 +90,14 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
                   </button>
                 </>
               ) : (
-                <span role="alert">{label(k(`refusal.${r.refusal ?? 'other'}`))}</span>
+                <>
+                  <span role="alert">{label(k(`refusal.${r.refusal ?? 'other'}`))}</span>
+                  {r.link && (
+                    <button type="button" className="o-link" onClick={() => go(r.link!)}>
+                      {label(k('seeInvoices'))}
+                    </button>
+                  )}
+                </>
               )}
             </li>
           ))}

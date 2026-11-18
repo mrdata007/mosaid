@@ -2,7 +2,7 @@
 // order), the per-order results, the dialog on an order / a selection / delivery notes, the draft invoice
 // form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
 // them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
-import { invoicesCreateFromDeliveries, mePermissions, ordersGet } from '@erp/contract';
+import { invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -18,7 +18,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
-import { demoOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
+import { demoOrder, demoOrderLineId, FORM_ORDERS, ordersServer, ordersState, type DemoOrder } from '../commandes.fixtures';
 import { FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../factures.logic';
 import { salesServer } from '../fixtures';
@@ -67,9 +67,9 @@ describe('V5 logic: event ids and results', () => {
     expect(() => run.eventOf('d')).toThrow();
   });
 
-  it('an order: its posted notes still to invoice, sorted, with the order event; a retry after no answer sends the same id and body', async () => {
+  it('an order: one invoices.create with its lines still to invoice, copied from orders.get; a retry after no answer sends the same id and body', async () => {
     const s = servers();
-    const down = { op: invoicesCreateFromDeliveries, answer: () => ({ status: 503, body: { code: 'internal' } }) };
+    const down = { op: invoicesCreate, answer: () => ({ status: 503, body: { code: 'internal' } }) };
     const t = fixtureTransport([down, ...s.entries]);
     const client = createClient(t);
     const run = new InvoiceRun([FORM_ORDERS.toInvoice]);
@@ -77,12 +77,21 @@ describe('V5 logic: event ids and results', () => {
     expect(first).toEqual([{ key: FORM_ORDERS.toInvoice, label: 'BC-2026-0087', refusal: 'network', retry: true }]);
     const second = await invoiceOrders(client, run, [FORM_ORDERS.toInvoice]);
     expect(second[0]!.invoiceId).toBeDefined();
-    const sent = t.calls.filter((c) => c.name === 'invoices.create_from_deliveries').map((c) => c.input);
+    const sent = t.calls.filter((c) => c.name === 'invoices.create').map((c) => c.input);
     expect(sent).toHaveLength(2);
     expect(sent[1]).toEqual(sent[0]);
-    expect(sent[0]).toEqual({ clientEventId: run.eventOf(FORM_ORDERS.toInvoice), deliveryNoteIds: [demoOrder('toInvoice').deliveries[0]!.id], invoiceDate: null });
-    // the body was built once: the order was read once
+    const o = demoOrder('toInvoice');
+    expect(sent[0]).toEqual({
+      clientEventId: run.eventOf(FORM_ORDERS.toInvoice),
+      customerId: o.customerId,
+      salesOrderId: o.id,
+      invoiceDate: null,
+      dueDate: null,
+      lines: o.lines.map((l) => ({ itemId: l.itemId, description: l.description, unitId: l.unitId, qty: Number(l.toInvoiceLineQty), unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, salesOrderLineId: l.orderLineId })),
+    });
+    // the body was built once: the order was read once; no delivery note read, no create_from_deliveries
     expect(t.calls.filter((c) => c.name === 'orders.get')).toHaveLength(1);
+    expect(t.calls.some((c) => c.name === 'deliveries.get' || c.name === 'invoices.create_from_deliveries')).toBe(false);
   });
 
   it('the same event twice (double click past the guard) makes one draft', async () => {
@@ -110,12 +119,92 @@ describe('V5 logic: event ids and results', () => {
     expect(s.orders.orderOf(FORM_ORDERS.toInvoice)!.invoiceStatus).toBe('fully_invoiced');
   });
 
-  it('service lines with nothing to deliver are refused in plain words (no order-line id to link them)', async () => {
-    const svc = { ...demoOrder('open'), lines: demoOrder('open').lines.map((l) => ({ ...l, deliveredQty: null, deliveredLineQty: null, toInvoiceQty: '1.000', toInvoiceLineQty: '1.000' })) };
-    const t = fixtureTransport([fixture(ordersGet, svc)]);
-    const out = await invoiceOrders(createClient(t), new InvoiceRun([svc.id]), [svc.id]);
-    expect(out[0]!.refusal).toBe('services');
-    expect(t.calls.some((c) => c.name === 'invoices.create_from_deliveries')).toBe(false);
+  describe('by order lines (Verdict 0077, like Odoo)', () => {
+    type Line = DemoOrder['lines'][number];
+    const base = demoOrder('open');
+    const id = base.id;
+    // an item line of 8 (line unit = base unit), nothing delivered or invoiced, 'delivery' policy
+    const ln = (position: number, over: Partial<Line>): Line => ({ ...base.lines[1]!, position, orderLineId: demoOrderLineId(id, position), ...over });
+    const orderItem = (position: number) => ln(position, { invoicePolicy: 'order', toInvoiceQty: '8.000', toInvoiceLineQty: '8.000' });
+    const deliveryItem = (position: number, delivered = '0.000') => ln(position, { deliveredQty: delivered, deliveredLineQty: delivered, toInvoiceQty: delivered, toInvoiceLineQty: delivered });
+    const service = (position: number) =>
+      ln(position, { itemId: null, unitId: null, description: 'Pose sur chantier', qty: '1.000', orderedQty: '1.000', unitPriceCentimes: 150000, invoicePolicy: null, deliveredQty: null, deliveredLineQty: null, toInvoiceQty: '1.000', toInvoiceLineQty: '1.000' });
+
+    function withOrder(lines: Line[], invoicing: InvoicingOptions = {}) {
+      const s = servers({ invoicing });
+      const left = lines.some((l) => Number(l.toInvoiceLineQty) > 0);
+      s.orders.put({ ...base, invoiceStatus: left ? 'to_invoice' : 'nothing_to_invoice', lines });
+      const t = fixtureTransport(s.entries);
+      return { s, t, client: createClient(t), sent: () => t.calls.filter((c) => c.name === 'invoices.create').map((c) => c.input as { lines: { qty: number; salesOrderLineId: string }[] }) };
+    }
+
+    it("an 'order' item not delivered -> one draft with the ordered quantity, which posts without a location", async () => {
+      const { client, s, sent } = withOrder([orderItem(1)], { live: true });
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]!.invoiceId).toBeDefined();
+      expect(sent()[0]!.lines).toEqual([expect.objectContaining({ qty: 8, salesOrderLineId: demoOrderLineId(id, 1) })]);
+      expect(s.inv.created()).toBe(1);
+      await expect(client.callOp(invoicesPost, { invoiceId: out[0]!.invoiceId!, deliverLocationId: null })).resolves.toEqual({ number: 12 });
+      // nothing was delivered by posting (0077: stock moves only on a delivery note)
+      expect(s.orders.orderOf(id)!.lines[0]!.deliveredQty).toBe('0.000');
+    });
+
+    it("a 'delivery' item not delivered -> nothing, no request", async () => {
+      const { client, sent } = withOrder([deliveryItem(1)]);
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]).toMatchObject({ refusal: 'nothing', retry: false });
+      expect(out[0]!.link).toBeUndefined();
+      expect(sent()).toHaveLength(0);
+    });
+
+    it("a 'delivery' item half delivered -> a draft for the delivered half", async () => {
+      const { client, sent } = withOrder([deliveryItem(1, '4.000')]);
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]!.invoiceId).toBeDefined();
+      expect(sent()[0]!.lines.map((l) => l.qty)).toEqual([4]);
+    });
+
+    it('a second click on a fully drafted order -> over with a link to its draft, no second draft', async () => {
+      const { client, s, sent } = withOrder([orderItem(1)]);
+      const made = (await invoiceOrders(client, new InvoiceRun([id]), [id]))[0]!.invoiceId!;
+      const again = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(again[0]).toEqual({ key: id, label: 'BC-2026-0087', refusal: 'over', retry: false, link: `/a/ventes/factures/${made}` });
+      expect(sent()).toHaveLength(1);
+      expect(s.inv.created()).toBe(1);
+    });
+
+    it('the server ceiling (a draft made meanwhile elsewhere) -> over, nothing made', async () => {
+      const { client, s, t } = withOrder([orderItem(1)]);
+      const run = new InvoiceRun([id]);
+      // this dialog read the order before another one made its draft
+      const stale = s.orders.orderOf(id)!;
+      await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      const t2 = fixtureTransport([fixture(ordersGet, stale), ...s.entries]);
+      const out = await invoiceOrders(createClient(t2), run, [id]);
+      expect(out[0]).toMatchObject({ refusal: 'over', retry: false, link: `/a/ventes/commandes/${id}` });
+      expect(s.inv.created()).toBe(1);
+      expect(t.calls.filter((c) => c.name === 'invoices.create')).toHaveLength(1);
+    });
+
+    it("a mixed order (service + 'order' item + 'delivery' item not delivered) -> one draft with the service and the 'order' line", async () => {
+      const { client, s, sent } = withOrder([service(1), orderItem(2), deliveryItem(3)]);
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]!.invoiceId).toBeDefined();
+      expect(s.inv.created()).toBe(1);
+      const lines = sent()[0]!.lines;
+      expect(lines.map((l) => [l.salesOrderLineId, l.qty])).toEqual([
+        [demoOrderLineId(id, 1), 1],
+        [demoOrderLineId(id, 2), 8],
+      ]);
+      // the service line has no item / unit: they are left out, not sent as null
+      expect(lines[0]).toEqual({ description: 'Pose sur chantier', qty: 1, unitPriceCentimes: 150000, vatRateBp: 2000, salesOrderLineId: demoOrderLineId(id, 1) });
+      // the order keeps the undelivered 'delivery' line to invoice later: nothing now
+      expect((await invoiceOrders(client, new InvoiceRun([id]), [id]))[0]!.refusal).toBe('over');
+    });
+
+    it('over_invoiced maps to over', () => {
+      expect(refusalOf(new ApiFailure(400, 'over_invoiced'))).toEqual({ refusal: 'over', retry: false });
+    });
   });
 
   it('delivery notes of two customers -> partner; a note already invoiced -> linked; refusals map to plain reasons', async () => {
@@ -146,7 +235,7 @@ describe('V5 screens', () => {
     const create = within(dialog).getByRole('button', { name: 'Créer une facture brouillon' });
     await user.dblClick(create);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
-    expect(calls('invoices.create_from_deliveries')).toHaveLength(1);
+    expect(calls('invoices.create')).toHaveLength(1);
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
     expect(screen.getByText('Facture client')).toBeInTheDocument();
     expect(screen.getByText(/La facturation n'est pas encore active pour votre société/)).toBeInTheDocument();
@@ -229,7 +318,8 @@ describe('V5 screens', () => {
     expect(dlg).toHaveTextContent('2 commandes choisies.');
     await user.click(within(dlg).getByRole('button', { name: 'Créer une facture brouillon' }));
     await waitFor(() => expect(within(dlg).getAllByRole('listitem')).toHaveLength(2));
-    const sent = calls('invoices.create_from_deliveries').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    const sent = calls('invoices.create').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(sent).toHaveLength(2);
     expect(new Set(sent).size).toBe(sent.length);
     expect(within(dlg.querySelector('.o-dialog__footer') as HTMLElement).getByRole('button', { name: 'Fermer' })).toBeInTheDocument();
   });
