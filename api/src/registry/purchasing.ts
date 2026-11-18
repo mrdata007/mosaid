@@ -216,7 +216,16 @@ export const PURCHASING_ENTRIES = [
                              SELECT json_agg(json_build_object('position', l.position, 'itemId', l.item_id, 'description', l.description,
                                                                'unitId', l.unit_id, 'qty', l.qty::text, 'batchNumber', l.batch_number,
                                                                'expiryDate', l.expiry_date, 'lineTotalCentimes', l.line_total_centimes,
-                                                               'vatCentimes', l.vat_centimes, 'poLineId', l.po_line_id) ORDER BY l.position)
+                                                               'vatCentimes', l.vat_centimes, 'poLineId', l.po_line_id,
+                                                               'overQtyBase', app.receipt_over_qty(l.id)::text,
+                                                               'openDrafts', coalesce((
+                                                                 SELECT json_agg(json_build_object('receiptId', r2.id, 'qtyBase', l2.qty_base::text)
+                                                                                 ORDER BY r2.drafted_at, r2.id)
+                                                                   FROM public.receipt_lines l2
+                                                                   JOIN public.receipts r2 ON r2.company_id = l2.company_id AND r2.id = l2.receipt_id
+                                                                  WHERE l2.company_id = l.company_id AND l.po_line_id IS NOT NULL
+                                                                    AND l2.po_line_id = l.po_line_id AND r2.status = 'draft' AND r2.id <> r.id), '[]'::json))
+                                             ORDER BY l.position)
                                FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
                     FROM public.receipts r
                     LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id

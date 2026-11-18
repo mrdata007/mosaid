@@ -450,7 +450,9 @@ describe('shop probe: every registry op as the shop phone', () => {
     for (const e of REGISTRY.values()) {
       const r = await op(e.op.name, SHOP, await BODIES[e.op.name]!());
       got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
-      want[e.op.name] = e.op.shop ? 'ok' : '403 forbidden_role';
+      // The shop account here sits on the worker role: a shop op its role lacks (receipts.draft needs
+      // purchases.draft, held by Magasin) is refused by the database, with the same code.
+      want[e.op.name] = e.op.shop && allowedFor('worker', e.guard) ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
   });

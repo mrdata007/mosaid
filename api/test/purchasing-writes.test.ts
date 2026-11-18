@@ -196,3 +196,85 @@ describe('Achats writes', () => {
     }
   });
 });
+
+describe('Achats review fixes (Fable 2026-11-18)', () => {
+  const shopTok = async (role: Role) => {
+    const u = (await sql<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ($1, true) RETURNING id::text AS id`, [`shop ${role}`]))[0]!.id;
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [L.co.companyId, u, L.co.roleIds[role]]);
+    const k = `shop.${role}`;
+    contexts.set(k, { ctx: { userId: u, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true }, fresh: true });
+    return k;
+  };
+
+  it('receipts.draft from a shop phone: Magasin -> saved; worker -> 403; a price in a line -> refused', async () => {
+    const mag = await shopTok('magasin');
+    const ok = await op('receipts.draft', mag, { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: [{ itemId: L.cat.wood, qty: 3 }] });
+    expect(ok.status).toBe(200);
+    expect(await sql('SELECT status::text AS s, needs_check FROM receipts WHERE id = $1', [ok.body.data!.id])).toEqual([{ s: 'draft', needs_check: false }]);
+    // The shop cannot read it back (purchases.view) and cannot post it.
+    expect(await op('receipts.get', mag, { receiptId: ok.body.data!.id })).toMatchObject({ status: 403 });
+    const wrk = await shopTok('worker');
+    expect(await op('receipts.draft', wrk, { clientEventId: randomUUID(), lines: [{ itemId: L.cat.wood, qty: 1 }] })).toEqual({
+      status: 403,
+      body: { code: 'forbidden_role' },
+    });
+    const priced = await op('receipts.draft', mag, { clientEventId: randomUUID(), lines: [{ itemId: L.cat.wood, qty: 1, lineTotalCentimes: 500 }] });
+    expect(priced).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    // And the database refuses a price key on its own (0025), whatever the API lets through.
+    await expect(
+      t.asUser({ userId: L.co.userIds.magasin, companyId: L.co.companyId }, (q) =>
+        q(`SELECT app.draft_receipt($1, NULL, NULL, NULL, $2::jsonb)`, [randomUUID(), JSON.stringify([{ item_id: L.cat.wood, qty: 1, line_total_centimes: 500 }])]),
+      ),
+    ).rejects.toThrow(/invalid_event/);
+  });
+
+  it('receipts.draft replay with OTHER content returns the first receipt, unchanged (accepted rule: a draft moves nothing)', async () => {
+    const ev = randomUUID();
+    const a = await op('receipts.draft', tok(L, 'achats'), { clientEventId: ev, supplierId: L.p.supplier, lines: [{ itemId: L.cat.wood, qty: 2 }] });
+    const b = await op('receipts.draft', tok(L, 'achats'), { clientEventId: ev, supplierId: L.p.supplier, lines: [{ itemId: L.cat.screw, qty: 9 }] });
+    expect(b).toEqual(a);
+    expect(await sql('SELECT item_id::text AS i, qty::text AS q FROM receipt_lines WHERE receipt_id = $1', [a.body.data!.id])).toEqual([{ i: L.cat.wood, q: '2.000' }]);
+  });
+
+  it('over-receipt: receipts.get shows the excess and other drafts; posting writes one history note; extra enters at the order line price (CMUP)', async () => {
+    const C = await seedInvoicing(t, 'Atelier C');
+    const own = tok(C, 'owner');
+    const po = (await op('purchase_orders.create', own, {
+      clientEventId: randomUUID(),
+      supplierId: C.p.supplier,
+      lines: [{ itemId: C.cat.wood, unitId: C.cat.piece, qty: 10, lineTotalCentimes: 12000, vatCentimes: 2000 }],
+    })).body.data!.id as string;
+    await op('purchase_orders.send', own, { clientEventId: randomUUID(), purchaseOrderId: po });
+    const line = ((await op('purchase_orders.remaining', own, { purchaseOrderId: po })).body.data as unknown as { poLineId: string }[])[0]!.poLineId;
+    const draft = async (qty: number) =>
+      (await op('receipts.draft', own, { clientEventId: randomUUID(), purchaseOrderId: po, lines: [{ itemId: C.cat.wood, qty, poLineId: line }] })).body.data!.id as string;
+    const big = await draft(12);
+    const other = await draft(3);
+    type G = { lines: { overQtyBase: string | null; openDrafts: { receiptId: string; qtyBase: string }[] }[] };
+    const g = (await op('receipts.get', own, { receiptId: big })).body.data as unknown as G;
+    expect(g.lines[0]).toMatchObject({ overQtyBase: '2.000', openDrafts: [{ receiptId: other, qtyBase: '3.000' }] });
+
+    const ev = randomUUID();
+    expect((await op('receipts.post', own, { clientEventId: ev, receiptId: big })).status).toBe(200);
+    await op('receipts.post', own, { clientEventId: ev, receiptId: big }); // replay: no second note
+    const notes = await t.asAdmin((q) =>
+      q<{ body: string; author: string }>(`SELECT body, author_user_id::text AS author FROM record_notes WHERE record_type = 'receipt' AND record_id = $1`, [big]),
+    );
+    expect(notes).toEqual([{ body: 'Reçu au-delà de la commande : WOOD +2 (commandé 10)', author: C.co.userIds.owner }]);
+    const g2 = (await op('receipts.get', own, { receiptId: big })).body.data as unknown as G;
+    expect(g2.lines[0]!.overQtyBase).toBe('2.000'); // posted: this receipt is not counted twice
+    // The other draft would now be all over: 12 already posted + 3 - 10.
+    expect(((await op('receipts.get', own, { receiptId: other })).body.data as unknown as G).lines[0]!.overQtyBase).toBe('5.000');
+
+    // Price: the 12 enter at the line's own unit price, pro rata (0025): TTC 14400, VAT 2400.
+    const basis = (await sql<{ b: string }>('SELECT cost_basis::text AS b FROM companies WHERE id = $1', [C.co.companyId]))[0]!.b;
+    const unit = basis === 'ht' ? 1000 : 1200;
+    const m = await sql<{ v: string; vat: string }>(
+      `SELECT value_centimes::text AS v, vat_centimes::text AS vat FROM stock_movements WHERE company_id = $1 AND item_id = $2 AND movement_type = 'receipt'`,
+      [C.co.companyId, C.cat.wood],
+    );
+    expect(m).toEqual([{ v: String(12 * unit), vat: '2400' }]);
+    const cm = await sql<{ q: string; v: string }>('SELECT total_qty_base::text AS q, total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [C.cat.wood]);
+    expect(Number(cm[0]!.v) / Number(cm[0]!.q)).toBe(unit);
+  });
+});

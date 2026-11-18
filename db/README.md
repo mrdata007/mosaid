@@ -126,6 +126,7 @@ docker stop erp-pg     # --rm removes the container
 | `0050_run_step_times` | `app.run_step_times(run)`: step, employee, minutes (no labour), same figures as `run_step_minutes`, guard `app.require_member()` (member-level; 0013 list not editable) |
 | `0051_quote_transitions` | quote status only along draft -> sent / cancelled, sent -> accepted / refused / cancelled / expired, for every role (trigger, invalid_transition) |
 | `0052_purchase_events` | idempotent Achats writes as 0047: `create / update / send / cancel_purchase_order_once`, `update_receipt_draft_once`, `post_receipt_once`, `cancel_receipt_once` (same permission, event lock, replay = first result, other content -> invalid_event); client_events kinds extended |
+| `0053_over_receipt_note` | over-receipt allowed, never silent: `app.receipt_over_qty(line)` (purchases.view, from po_remaining); `post_receipt_once` writes one receipt note listing the excess (bill-posted receipts do not) |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 

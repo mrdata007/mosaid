@@ -112,6 +112,10 @@ export const receiptsGet = defineOp({
         lineTotalCentimes: z.number().int().nullable(),
         vatCentimes: z.number().int().nullable(),
         poLineId: Id.nullable(),
+        /** Quantity over what is still open on the order line (app.receipt_over_qty, 0053): 0 when not over, null without an order line. */
+        overQtyBase: Decimal.nullable(),
+        /** Other draft receipts on the same order line (not counted in overQtyBase until posted). */
+        openDrafts: z.array(z.strictObject({ receiptId: Id, qtyBase: Decimal.nullable() })),
       }),
     ),
   }).nullable(),
@@ -137,8 +141,8 @@ export const purchaseOrdersUpdate = defineOp({
   output: Ok,
 });
 /**
- * purchases.manage. draft -> sent: numbered and dated today (no e-mail is sent). This is the
- * database's only order step: Odoo's "Envoyer" and "Confirmer la commande" both map to it.
+ * purchases.manage. draft -> sent: numbered and dated today (no e-mail is sent). The database has one
+ * order step: only the "Confirmer la commande" button calls it (e-mail is off in the pilot).
  * Not a draft -> already_decided; no line -> empty_document.
  */
 export const purchaseOrdersSend = defineOp({
@@ -186,6 +190,8 @@ export const receiptsDraft = defineOp({
     lines: z.array(ReceiptLineIn).max(200),
   }),
   output: IdAnswer,
+  // Shop phones send goods-in drafts (Magasin role holds purchases.draft; the worker template does not).
+  shop: true,
 });
 /**
  * purchases.manage. Edit a draft receipt: header fields given are set (null clears, except the date);
