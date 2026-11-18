@@ -1,0 +1,490 @@
+// Fabrication › Ordres de fabrication (catalogue fabrication.md F-01 list / kanban, F-02 form, F-04 new form) on the
+// production runs: runs.list (every member), runs.get (minutes for every reader; labour and the output value null
+// unless the server lets the caller see them: costs.view, + stock_value.view for the value).
+// States: a run is born open ("En cours"), then closed ("Fait": the output goes into stock at the materials + labour
+// cost) or cancelled ("Annulé", no op makes it from the web). Writes (production.manage, no PIN in the contract):
+// Nouveau = runs.create (product, quantity, open project), Clôturer = runs.close (quantity made, the depot),
+// Marquer anormal / Lever l'anomalie = runs.set_abnormal. None of them takes a clientEventId: the state stops a
+// replayed close (run_not_closable) and the screen never retries a create on its own (a double click is stopped by
+// the form; gaps F-00: runs.create + clientEventId). The components tab shows the run's material lines as the
+// database has them; they are decided on Consommations à valider. The "Vue d'ensemble" button opens the step
+// minutes per step and per employee (F-03).
+import { locationsList, productsGet, productsList, projectsGet, projectsList, runsClose, runsGet, runsList, runsSetAbnormal, runsCreate, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import type { ApiClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
+import { useApiClient, useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { useLabel } from '../../shell/context';
+import { Dialog } from '../../views/dialog/Dialog';
+import { parseQty, qtyInput } from '../../views/form/parse';
+import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
+import { defineKanban } from '../../views/kanban/types';
+import { defineList, type BadgeTone } from '../../views/list/types';
+import { useToast } from '../../views/states/states';
+import type { Status } from '../../mosaid/Shape';
+import type { LabelKey } from '../registry';
+
+const k = (s: string) => `fabrication:runs.${s}` as LabelKey;
+export type RunRow = OpOutput<typeof runsList>['rows'][number];
+export type RunDetail = NonNullable<OpOutput<typeof runsGet>>;
+/** The run as the form shows it: runs.get + the project's name (projects.get; null = no project or not readable). */
+export type Run = RunDetail & { projectName: string | null };
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+const MANAGE = ['production.manage'] as const;
+
+interface Badge {
+  tone: BadgeTone;
+  s: Status;
+  labelKey: LabelKey;
+}
+export const RUN_STATE: Record<RunRow['status'], Badge> = {
+  open: { tone: 'info', s: 'info', labelKey: k('status.open') },
+  closed: { tone: 'success', s: 'ok', labelKey: k('status.closed') },
+  cancelled: { tone: 'danger', s: 'danger', labelKey: k('status.cancelled') },
+};
+
+/** The run's reference: year/number (no printed run number in the database yet, gaps F-00), e.g. "2026/0007". */
+export const runRef = (r: { number: number; year: number }) => `${r.year}/${String(r.number).padStart(4, '0')}`;
+
+/** Minutes as people read them: "45 min", "3 h 05", "0 min" (rounded to the minute; the server's figure, never summed here). */
+export function minutesText(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  if (m < 60) return i18n.t('time.minutes', { ns: 'fabrication', count: m });
+  return i18n.t('time.hours', { ns: 'fabrication', h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') });
+}
+
+// ---- list / kanban (F-01) ------------------------------------------------------------------------------------
+
+export const ORDRES_LIST = defineList({
+  op: runsList,
+  key: 'fabrication.ordres.list',
+  rowId: (r: RunRow) => r.id,
+  columns: [
+    { id: 'priority', labelKey: k('columns.priority'), widget: 'star', value: () => null, width: 28, stub: true },
+    { id: 'reference', labelKey: k('columns.reference'), widget: 'text', value: runRef, sort: 'number', strong: true, width: 114 },
+    { id: 'start', labelKey: k('columns.start'), widget: 'date', value: (r) => r.createdAt, sort: 'date', width: 88 },
+    { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => r.productName, sort: 'product', grow: true },
+    { id: 'activity', labelKey: k('columns.activity'), widget: 'text', value: () => null, width: 121, stub: true },
+    // runs.list has the project id only (gaps F-00: + projectName)
+    { id: 'source', labelKey: k('columns.source'), widget: 'text', value: () => null, width: 118, stub: true },
+    { id: 'check', labelKey: k('columns.check'), widget: 'text', value: (r) => (r.needsCheck ? i18n.t('runs.toCheck', { ns: 'fabrication' }) : null), width: 164 },
+    { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.quantity, width: 97 },
+    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: () => null, width: 56, stub: true },
+    { id: 'abnormal', labelKey: k('columns.abnormal'), widget: 'text', value: (r) => (r.isAbnormal ? i18n.t('runs.abnormalFlag', { ns: 'fabrication' }) : null), optional: 'hide', width: 90 },
+    { id: 'end', labelKey: k('columns.end'), widget: 'date', value: (r) => r.closedAt, optional: 'hide', width: 100 },
+    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => RUN_STATE[r.status], sort: 'status', width: 72 },
+  ],
+  search: {
+    filters: [
+      // "À faire" of the reference = not done, not cancelled = our open runs
+      { id: 'open', labelKey: k('filters.todo'), group: 1 },
+      { id: 'closed', labelKey: k('status.closed'), group: 1 },
+      { id: 'cancelled', labelKey: k('status.cancelled'), group: 1 },
+      { id: 'abnormal', labelKey: k('filters.abnormal'), group: 2 },
+      { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 3 },
+      { id: 'late', labelKey: k('filters.late'), group: 4, stub: true },
+    ],
+    groupBys: [
+      { id: 'product', labelKey: k('columns.product') },
+      { id: 'status', labelKey: k('columns.status') },
+      { id: 'availability', labelKey: k('groups.availability'), stub: true },
+    ],
+    searchFields: [
+      { id: 'product', labelKey: k('columns.product') },
+      { id: 'number', labelKey: k('columns.reference') },
+    ],
+    defaultFilters: ['open'],
+    maxGroupBys: 1,
+  },
+  sortFields: ['date', 'number', 'product', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [
+    { id: 'plan', labelKey: k('actions.plan'), stub: true },
+    { id: 'unreserve', labelKey: k('actions.unreserve'), stub: true },
+    { id: 'availability', labelKey: k('actions.availability'), stub: true },
+    { id: 'cancel', labelKey: k('actions.cancel'), stub: true },
+  ],
+  actionMenu: [],
+  createStub: false,
+  createNeeds: MANAGE,
+});
+
+export const ORDRES_KANBAN = defineKanban({
+  list: ORDRES_LIST,
+  title: (r) => r.productName,
+  subtitle: (r) => [runRef(r), r.createdAt.slice(0, 10).split('-').reverse().join('/')].join(' · '),
+  badge: (r) => RUN_STATE[r.status],
+  groupLabelKey: (groupBy, key) => (groupBy === 'status' && key && key in RUN_STATE ? RUN_STATE[key as RunRow['status']].labelKey : null),
+});
+
+// ---- many2one sources ---------------------------------------------------------------------------------------
+
+/** Active production products (products.list, every member). */
+export const productSource: Many2OneSource = {
+  useOptions(text) {
+    const q = useOp(productsList, {});
+    const t = text.trim().toLowerCase();
+    const all = (q.data ?? []).filter((p) => p.active);
+    const hits = t ? all.filter((p) => p.name.toLowerCase().includes(t)) : all;
+    return { options: hits.slice(0, 8).map((p) => ({ value: p.id, label: p.name })), loading: q.isPending };
+  },
+};
+
+/** Open projects (draft or accepted): a closed project takes no new run (project_closed). */
+export const projectSource: Many2OneSource = {
+  useOptions(text) {
+    const t = text.trim();
+    const q = useOp(projectsList, {
+      filters: ['open'],
+      groupBy: null,
+      search: t ? { field: 'name', text: t.slice(0, 100) } : null,
+      sort: { field: 'created', dir: 'desc' },
+      offset: 0,
+      limit: 8,
+      tagId: null,
+      groupKey: null,
+    });
+    return { options: (q.data?.rows ?? []).map((p) => ({ value: p.id, label: p.name })), loading: q.isPending };
+  },
+};
+
+// ---- the form (F-02 / F-04) ---------------------------------------------------------------------------------
+
+export interface RunDraft {
+  product: Option | null;
+  qty: string;
+  project: Option | null;
+  /** The run's material lines, read only (decided on Consommations à valider). */
+  lines: UsageLine[];
+}
+export interface UsageLine {
+  key: string;
+  item: string;
+  direction: string;
+  proposed: string;
+  qty: string;
+  unit: string;
+  status: string;
+}
+
+const tf = (key: string, o: Record<string, unknown> = {}) => i18n.t(key as 'app', { ns: 'fabrication', ...o });
+const usageLines = (r: Run | null): UsageLine[] =>
+  (r?.usages ?? []).map((u) => ({
+    key: u.id,
+    item: u.itemName,
+    direction: tf(`usage.direction.${u.direction}`),
+    proposed: qtyInput(u.proposedQtyBase),
+    qty: u.qtyBase === null ? '' : qtyInput(u.qtyBase),
+    unit: u.unitCode,
+    status: tf(`usage.status.${u.status}`),
+  }));
+
+export function runDraft(r: Run | null): RunDraft {
+  return { product: r ? { value: r.productId, label: r.productName } : null, qty: r ? qtyInput(r.quantity) : '1', project: r?.projectId ? { value: r.projectId, label: r.projectName ?? '' } : null, lines: usageLines(r) };
+}
+
+export function validateRun(d: RunDraft): Record<string, 'required' | 'invalidNumber'> {
+  const e: Record<string, 'required' | 'invalidNumber'> = {};
+  if (!d.product) e.product = 'required';
+  const q = parseQty(d.qty);
+  if (d.qty.trim() === '') e.qty = 'required';
+  else if (q === null || q <= 0) e.qty = 'invalidNumber';
+  return e;
+}
+
+/** runs.create: the product, the quantity, the project or null. */
+export function runCreateInput(d: RunDraft) {
+  return { productId: d.product!.value, quantity: parseQty(d.qty)!, projectId: d.project?.value ?? null };
+}
+
+export async function createRun(client: ApiClient, d: RunDraft): Promise<string> {
+  return (await client.callOp(runsCreate, runCreateInput(d))).id;
+}
+
+/** runs.get + the project's name; a project the caller cannot read leaves the name null (the id stays). */
+export function useRun(id: string | null) {
+  const q = useOp(runsGet, { runId: id ?? NO_ID }, { enabled: id !== null });
+  const projectId = q.data?.projectId ?? null;
+  const p = useOp(projectsGet, { projectId: projectId ?? NO_ID }, { enabled: projectId !== null });
+  const data: Run | null | undefined = q.data === undefined ? undefined : q.data === null ? null : { ...q.data, projectName: p.data?.name ?? null };
+  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+}
+
+/** The line above the sheet: an abnormal run first, else a run with something to check. */
+export function runBanner(r: Run): { tone: 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null {
+  if (r.isAbnormal) return { tone: 'danger', labelKey: k('banner.abnormal'), text: r.abnormalReason ? tf('runs.banner.abnormalWhy', { reason: r.abnormalReason }) : tf('runs.banner.abnormal') };
+  if (r.needsCheck && r.status === 'open') return { tone: 'warning', labelKey: k('banner.needsCheck') };
+  return null;
+}
+
+const ra = (id: string, extra: Partial<FormAction<Run>> = {}): FormAction<Run> => ({ id, labelKey: k(`actions.${id}`), ...extra });
+
+/** Header buttons by state: En cours = Clôturer · Anormal / Lever l'anomalie (production.manage); Fait / Annulé = none. */
+export function runActions(r: Run | null): FormAction<Run>[] {
+  if (!r) return [];
+  if (r.status !== 'open') return [ra('printLabels', { stub: true })];
+  return [
+    ra('close', { primary: true, needs: MANAGE, dialog: CloseRunDialog }),
+    ra('printLabels', { stub: true }),
+    r.isAbnormal ? ra('clearAbnormal', { needs: MANAGE, dialog: AbnormalDialog }) : ra('markAbnormal', { needs: MANAGE, dialog: AbnormalDialog }),
+  ];
+}
+
+export function runSmartButtons(r: Run): SmartButton[] {
+  return [{ id: 'overview', labelKey: k('smart.overview'), count: null, icon: 'document', fit: true, to: `/a/fabrication/vue-ensemble?run=${encodeURIComponent(r.id)}` }];
+}
+
+type RF = FieldDef<RunDraft, Run>;
+const isSaved = (r: Run | null) => r !== null;
+const ro = () => true;
+
+export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
+  key: 'fabrication.run.form',
+  editNeeds: MANAGE,
+  useRecord: useRun,
+  recordId: (r) => r.id,
+  chatter: (r) => ({ recordType: 'production_run', recordId: r.id }),
+  titleLabelKey: k('titleLabel'),
+  titleStar: true,
+  title: (r) => (r ? runRef(r) : null),
+  toDraft: runDraft,
+  validate: (d) => validateRun(d),
+  save: (client, d) => createRun(client, d),
+  saveErrorKeys: {
+    not_found: k('errors.productGone'),
+    project_closed: k('errors.projectClosed'),
+    invalid_event: k('errors.invalidQty'),
+  },
+  savedKey: () => k('created'),
+  canEdit: (r) => r === null,
+  status: (r) => r?.status ?? 'draft',
+  steps: [
+    { id: 'draft', labelKey: k('status.draft') },
+    { id: 'open', labelKey: k('status.open') },
+    { id: 'closed', labelKey: k('status.closed') },
+  ],
+  extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
+  banner: (r) => runBanner(r),
+  smartButtons: runSmartButtons,
+  actions: (r) => runActions(r),
+  gear: (r) => (r ? [ra('duplicate', { stub: true }), ra('delete', { stub: true }), ra('split', { stub: true })] : []),
+  left: [
+    {
+      id: 'product',
+      labelKey: k('fields.product'),
+      widget: 'many2one',
+      required: true,
+      placeholderKey: k('fields.productPlaceholder'),
+      source: productSource,
+      get: (d, r) => (r ? { value: r.productId, label: r.productName } : d.product),
+      set: (d, v) => ({ ...d, product: (v as Option | null) ?? null }),
+      readOnly: isSaved,
+    } satisfies RF,
+    {
+      id: 'qty',
+      labelKey: k('fields.qty'),
+      widget: 'char',
+      required: true,
+      get: (d, r) => (r ? qtyInput(r.quantity) : d.qty),
+      set: (d, v) => ({ ...d, qty: String(v ?? '') }),
+      suffix: () => tf('runs.fields.toMake'),
+      readOnly: isSaved,
+    } satisfies RF,
+    { id: 'produced', labelKey: k('fields.produced'), widget: 'char', get: (_d, r) => (r?.outputQty ? qtyInput(r.outputQty) : null), readOnly: ro, hidden: (r) => r?.outputQty == null } satisfies RF,
+    { id: 'bom', labelKey: k('fields.bom'), widget: 'char', get: () => null, stub: true } satisfies RF,
+  ],
+  right: [
+    {
+      id: 'project',
+      labelKey: k('fields.project'),
+      widget: 'many2one',
+      source: projectSource,
+      get: (d, r) => (r ? (r.projectId ? { value: r.projectId, label: r.projectName ?? '' } : null) : d.project),
+      set: (d, v) => ({ ...d, project: (v as Option | null) ?? null }),
+      readOnly: isSaved,
+      hidden: (r) => r !== null && r.projectId === null,
+    } satisfies RF,
+    { id: 'start', labelKey: k('fields.start'), widget: 'date', get: (_d, r) => r?.createdAt.slice(0, 10) ?? null, readOnly: ro, hidden: (r) => r === null } satisfies RF,
+    { id: 'end', labelKey: k('fields.end'), widget: 'date', get: (_d, r) => r?.closedAt?.slice(0, 10) ?? null, readOnly: ro, hidden: (r) => !r?.closedAt } satisfies RF,
+    { id: 'minutes', labelKey: k('fields.minutes'), widget: 'char', get: (_d, r) => (r ? minutesText(r.minutes) : null), readOnly: ro, hidden: (r) => r === null } satisfies RF,
+    // labour only with costs.view (ruling: earlier verdict); null from the server = not drawn, never 0
+    { id: 'labour', labelKey: k('fields.labour'), widget: 'money', needs: ['costs.view'], get: (_d, r) => r?.labourCentimes ?? null, readOnly: ro, hidden: (r) => r?.labourCentimes == null } satisfies RF,
+    { id: 'value', labelKey: k('fields.value'), widget: 'money', needs: ['costs.view', 'stock_value.view'], get: (_d, r) => r?.outputValueCentimes ?? null, readOnly: ro, hidden: (r) => r?.outputValueCentimes == null } satisfies RF,
+    { id: 'responsible', labelKey: k('fields.responsible'), widget: 'char', get: () => null, stub: true } satisfies RF,
+    { id: 'delivery', labelKey: k('fields.delivery'), widget: 'date', get: () => null, stub: true } satisfies RF,
+  ],
+  tabs: [
+    { id: 'components', labelKey: k('tabs.components'), when: isSaved },
+    { id: 'misc', labelKey: k('tabs.misc'), stub: true, when: isSaved },
+  ],
+  lines: {
+    get: (d) => d.lines,
+    set: (d, lines) => ({ ...d, lines }),
+    key: (l) => l.key,
+    newLine: () => ({ key: '', item: '', direction: '', proposed: '', qty: '', unit: '', status: '' }),
+    stubLinks: [],
+    columns: [
+      { id: 'item', labelKey: k('lines.item'), widget: 'char', get: (l) => l.item },
+      { id: 'direction', labelKey: k('lines.direction'), widget: 'char', width: 110, get: (l) => l.direction },
+      { id: 'proposed', labelKey: k('lines.proposed'), widget: 'number', width: 110, get: (l) => l.proposed },
+      { id: 'qty', labelKey: k('lines.qty'), widget: 'number', width: 110, get: (l) => l.qty },
+      { id: 'unit', labelKey: k('lines.unit'), widget: 'char', width: 80, get: (l) => l.unit },
+      { id: 'status', labelKey: k('lines.status'), widget: 'char', width: 120, get: (l) => l.status },
+    ],
+  },
+};
+
+// ---- Clôturer / Anormal (dialogs) -----------------------------------------------------------------------------
+
+/** Refusals of the run writes said in plain words (fabrication:errors.*); anything else: the generic sentence. */
+export const RUN_CODES = ['network', 'forbidden', 'not_found', 'run_not_closable', 'invalid_quantity', 'batch_required', 'invalid_movement', 'project_closed', 'already_decided', 'invalid_event', 'expired_only', 'insufficient_stock'] as const;
+export type RunCode = (typeof RUN_CODES)[number] | 'other';
+
+export function runCode(e: unknown): RunCode {
+  if (!(e instanceof ApiFailure)) return 'other';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  if (e.status === 403) return 'forbidden';
+  return (RUN_CODES as readonly string[]).includes(e.code) ? (e.code as RunCode) : 'other';
+}
+export const runRefusalText = (e: unknown) => tf(`errors.${runCode(e)}`);
+
+/** runs.close input: the quantity made and the depot only when the product goes into stock (else nothing moves). */
+export function closeInput(runId: string, goesToStock: boolean, qty: string, locationId: string | null) {
+  if (!goesToStock) return { runId };
+  return { runId, outputQty: parseQty(qty), outputLocationId: locationId };
+}
+
+export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const qtyId = useId();
+  const locId = useId();
+  const product = useOp(productsGet, { productId: rec.productId });
+  const locations = useOp(locationsList, {});
+  const places = (locations.data ?? []).filter((l) => l.active && l.kind !== 'damaged' && l.kind !== 'site');
+  const [qty, setQty] = useState(() => qtyInput(rec.quantity));
+  const [place, setPlace] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const stockItem = product.data?.stockItem ?? null;
+  const chosen = place ?? places.find((l) => l.isDefault)?.id ?? places[0]?.id ?? null;
+  const loading = product.isPending || locations.isPending;
+
+  async function submit() {
+    if (busy || loading) return;
+    if (stockItem) {
+      const q = parseQty(qty);
+      if (q === null || q <= 0) return setMessage(label(k('close.qtyInvalid')));
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      await client.callOp(runsClose, closeInput(rec.id, stockItem !== null, qty, chosen));
+      await queryClient.invalidateQueries();
+      toast.success(label(k('close.done')));
+      onClose();
+    } catch (e) {
+      setMessage(runRefusalText(e));
+      // the run may have changed meanwhile (closed by someone else, a step still running): read it again
+      if (runCode(e) === 'run_not_closable') await queryClient.invalidateQueries();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={label(k('close.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(k('close.confirm')), primary: true, disabled: busy || loading, onClick: () => void submit() },
+        { label: label(k('dialog.back')), onClick: onClose },
+      ]}
+    >
+      <p className="o-fab-dialog__text">{label(stockItem || loading ? k('close.body') : k('close.bodyNoStock'))}</p>
+      {stockItem && (
+        <div className="o-fab-dialog__fields">
+          <label className="o-fab-dialog__label" htmlFor={qtyId}>
+            {label(k('close.qty'))}
+          </label>
+          <input id={qtyId} className="o-field__input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+          <label className="o-fab-dialog__label" htmlFor={locId}>
+            {label(k('close.location'))}
+          </label>
+          <select id={locId} className="o-field__input" value={chosen ?? ''} onChange={(e) => setPlace(e.target.value || null)}>
+            {places.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <p className="o-fab-dialog__hint">{tf('runs.close.item', { item: `${stockItem.code} ${stockItem.name}` })}</p>
+        </div>
+      )}
+      {message && (
+        <p className="o-fab-dialog__error" role="alert">
+          {message}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+export function AbnormalDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const fid = useId();
+  const marking = !rec.isAbnormal;
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function submit() {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await client.callOp(runsSetAbnormal, { runId: rec.id, abnormal: marking, reason: marking ? reason.trim() || null : null });
+      await queryClient.invalidateQueries();
+      toast.success(label(marking ? k('abnormal.marked') : k('abnormal.cleared')));
+      onClose();
+    } catch (e) {
+      setMessage(runRefusalText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={label(marking ? k('abnormal.markTitle') : k('abnormal.clearTitle'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(marking ? k('actions.markAbnormal') : k('actions.clearAbnormal')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('dialog.back')), onClick: onClose },
+      ]}
+    >
+      <p className="o-fab-dialog__text">{label(marking ? k('abnormal.markBody') : k('abnormal.clearBody'))}</p>
+      {marking && (
+        <div className="o-fab-dialog__fields">
+          <label className="o-fab-dialog__label" htmlFor={fid}>
+            {label(k('abnormal.reason'))}
+          </label>
+          <textarea id={fid} className="o-field__input o-field__textarea" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      )}
+      {message && (
+        <p className="o-fab-dialog__error" role="alert">
+          {message}
+        </p>
+      )}
+    </Dialog>
+  );
+}
