@@ -3,7 +3,7 @@
 # Une règle = une entrée. Chaque règle a une source.
 # source "à vérifier" = pas encore confirmé dans le texte officiel (liste dans README.md).
 sector: btp
-version: "1.0.0"
+version: "1.0.1"
 
 glossary:
   # --- Acteurs ---
@@ -236,11 +236,11 @@ doc_types:
       - { key: reference, label_fr: Numéro de l'appel d'offres ou du marché, kind: text, required: true }
       - { key: object, label_fr: Objet des travaux, kind: text, required: true }
       - { key: execution_days, label_fr: Délai d'exécution (jours), kind: number, required: false }
-      - { key: caution_definitive_bp, label_fr: Caution définitive (% du montant initial), kind: percent_bp, required: false }
-      - { key: retenue_bp, label_fr: Retenue de garantie sur chaque acompte (%), kind: percent_bp, required: false }
-      - { key: retenue_cap_bp, label_fr: Plafond de la retenue de garantie (%), kind: percent_bp, required: false }
+      - { key: caution_definitive_pct, label_fr: Caution définitive (% du montant initial), kind: percent_bp, required: false }
+      - { key: retenue_pct, label_fr: Retenue de garantie sur chaque acompte (%), kind: percent_bp, required: false }
+      - { key: retenue_cap_pct, label_fr: Plafond de la retenue de garantie (%), kind: percent_bp, required: false }
       - { key: penalty_per_mille, label_fr: Pénalité de retard (pour mille du montant par jour), kind: number, required: false }
-      - { key: penalty_cap_bp, label_fr: Plafond des pénalités (%), kind: percent_bp, required: false }
+      - { key: penalty_cap_pct, label_fr: Plafond des pénalités (%), kind: percent_bp, required: false }
       - { key: guarantee_months, label_fr: Délai de garantie (mois), kind: number, required: false }
       - { key: payment_days, label_fr: Délai de paiement (jours), kind: number, required: false }
       - { key: price_revision, label_fr: "Révision des prix (oui ou non, et formule)", kind: text, required: false }

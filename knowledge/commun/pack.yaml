@@ -3,7 +3,7 @@
 # Une règle = une entrée. Chaque règle a une source.
 # source "à vérifier" = pas encore confirmé dans le texte officiel : voir knowledge/btp/README.md.
 sector: commun
-version: "1.0.0"
+version: "1.0.1"
 
 glossary:
   # --- Papiers et numéros de l'entreprise ---
@@ -37,11 +37,11 @@ glossary:
     meaning: Toutes taxes comprises ; HT + TVA.
     also: [toutes taxes comprises]
   - term: DH
-    meaning: Dirham marocain. 1 DH = 100 centimes.
+    meaning: Dirham marocain. 1 DH = 100 santim.
     also: [MAD, dirham, dirhams, Dhs, درهم, derham]
   - term: Centime
-    meaning: 1/100 de dirham.
-    also: [centimes, santim, سنتيم]
+    meaning: 1/100 de dirham (le santim).
+    also: [santim, سنتيم]
   - term: Arrêté à la somme de
     meaning: Phrase qui donne le total en toutes lettres en bas d'une facture ou d'un devis. Doit dire le même montant que les chiffres.
     also: [arrêté la présente facture à la somme de, arrêté le présent devis à la somme de]
@@ -96,11 +96,11 @@ glossary:
     meaning: un quart
     also: [ربع, rob3]
   - term: ryal
-    meaning: Unité orale de prix. 1 DH = 20 ryal (1 ryal = 5 centimes). Exemple, "alf ryal" = 50 DH. Toujours convertir en dirhams.
+    meaning: Unité orale de prix. 1 DH = 20 ryal (1 ryal = 5 santim). Exemple, "alf ryal" = 50 DH. Cela explique ce que veut dire l'oral ; sur un document, recopier le montant tel qu'il est écrit.
     also: [ريال, rial, riyal]
   - term: mlyoun
-    meaning: À l'oral, "mlyoun" veut souvent dire un million de centimes = 10 000 DH. Sur un papier écrit, un million de dirhams = 1 000 000 DH. En cas de doute, demander.
-    also: [مليون, melyoun, million de centimes]
+    meaning: À l'oral, "mlyoun" veut souvent dire un million de santim = 10 000 DH. Sur un papier écrit, un million de dirhams = 1 000 000 DH. En cas de doute, demander.
+    also: [مليون, melyoun, million de santim]
 
   # --- Unités ---
   - term: m²
@@ -146,7 +146,7 @@ rules:
     source: règle de lecture Mosaid
     reads: []
   - id: lecture_nombres
-    text_fr: "Les montants sont écrits à la française : espace pour les milliers, virgule pour les centimes (1 234 567,89 DH). L'IA rend le montant en centimes (123456789)."
+    text_fr: "Les montants sont écrits à la française : espace pour les milliers, virgule pour les décimales (1 234 567,89 DH). L'IA recopie le montant exactement comme il est écrit, avec ses espaces, sa virgule et son unité. Le serveur fait la conversion."
     source: règle de lecture Mosaid
     reads: []
   - id: lecture_dates
@@ -154,7 +154,7 @@ rules:
     source: règle de lecture Mosaid
     reads: []
   - id: lecture_pourcentages
-    text_fr: "Un pourcentage est rendu en points de base : 1 % = 100, 7 % = 700. Un pour mille (‰) n'est pas un pour cent : 1 ‰ = 10 points de base."
+    text_fr: "Un pourcentage est recopié tel qu'il est écrit (7 %, 7,5 %). Un pour mille (‰) n'est pas un pour cent : 1 ‰ = 0,1 %. Le serveur fait la conversion."
     source: règle de lecture Mosaid
     reads: []
   - id: lecture_montant_en_lettres
