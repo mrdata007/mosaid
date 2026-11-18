@@ -86,6 +86,11 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'sites.view_all', requires: ['sites.view'], shopSafe: false },
   { code: 'sites.manage', requires: ['sites.view_all'], shopSafe: false },
   { code: 'site_requests.draft', requires: [], shopSafe: true },
+  // Projets (0066): tasks, stages and assignees; log time (own lines; another employee's needs
+  // tasks.manage too); validate lines (a validated line is frozen and counts in the job's labour).
+  { code: 'tasks.manage', requires: [], shopSafe: false },
+  { code: 'timesheets.log', requires: [], shopSafe: false },
+  { code: 'timesheets.approve', requires: ['timesheets.log'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -208,7 +213,20 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload'],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).
   magasin: ['production.draft', 'stock.view_movements', 'purchases.draft'],
-  production: ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload'],
+  production: [
+    'production.draft',
+    'production.manage',
+    'production.confirm',
+    'stock.post',
+    'stock.view_movements',
+    'chatter.post',
+    'drive.view',
+    'drive.upload',
+    // 0066
+    'tasks.manage',
+    'timesheets.log',
+    'timesheets.approve',
+  ],
   checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view'],
   worker: ['production.draft'],
   rep: ['production.draft', 'chatter.post'],

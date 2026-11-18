@@ -18,6 +18,7 @@ import { MONEY_ENTRIES } from './money.js';
 import { PARTNERS_ENTRIES } from './partners.js';
 import { PEOPLE_ENTRIES } from './people.js';
 import { PRODUCTION_ENTRIES } from './production.js';
+import { PROJECTS_ENTRIES } from './projects.js';
 import { PURCHASING_ENTRIES } from './purchasing.js';
 import { SALES_ENTRIES } from './sales.js';
 import { SITES_ENTRIES } from './sites.js';
@@ -44,6 +45,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...INVENTORY_ENTRIES,
   ...DRIVE_ENTRIES,
   ...SITES_ENTRIES,
+  ...PROJECTS_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

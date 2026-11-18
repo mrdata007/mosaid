@@ -8,7 +8,8 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 
 // Plan 3 (0026): supplier_invoice_lines — lines without a stock item (transport, subcontracting).
 // Plan 3 (0034): expenses — paid on the spot, by photo.
-export const COST_TABLES = ['stock_movements', 'production_runs', 'supplier_invoice_lines', 'expenses'] as const;
+// Projets (0066): timesheet_lines — validated lines are labour of the job.
+export const COST_TABLES = ['stock_movements', 'production_runs', 'supplier_invoice_lines', 'expenses', 'timesheet_lines'] as const;
 
 let t: TestDb;
 

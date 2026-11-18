@@ -59,8 +59,8 @@ async function fresh(live = true): Promise<InvoicingCo> {
 // ---------------------------------------------------------------------------------------------
 
 
-/** Codes added to the department templates after 0036 (0045 chatter, 0064 drive). */
-const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload', 'sites.view', 'sites.view_all'];
+/** Codes added to the department templates after 0036 (0045 chatter, 0064 drive, 0066 projets, 0079 chantiers). */
+const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload', 'sites.view', 'sites.view_all', 'tasks.manage', 'timesheets.log', 'timesheets.approve'];
 
 describe('templates of a company created after 0036', () => {
   let companyId: string;
@@ -104,7 +104,8 @@ describe('templates of a company created after 0036', () => {
     );
     expect(sorted(TEMPLATE_ROLES.rh)).toEqual(['chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
     expect(sorted(TEMPLATE_ROLES.production)).toEqual(
-      sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload']),
+      sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload',
+             'tasks.manage', 'timesheets.log', 'timesheets.approve']),
     );
   });
 });

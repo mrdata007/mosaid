@@ -107,5 +107,20 @@ export const READ_OPS = new Set([
   'project_lots.list',
   'site_requests.list',
   'site_requests.get',
+  // Projets (0066)
+  'projects.list',
+  'projects.aggregate',
+  'projects.get',
+  'projects.sheet',
+  'projects.cost_lines',
+  'projects.journal',
+  'project_tags.list',
+  'task_stages.list',
+  'tasks.list',
+  'tasks.aggregate',
+  'tasks.calendar',
+  'tasks.get',
+  'timesheets.list',
+  'timesheets.aggregate',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

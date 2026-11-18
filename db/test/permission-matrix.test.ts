@@ -224,6 +224,30 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q, f) => q(`SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, '', '[{"text": "Ciment", "qty": 1}]'::jsonb)`, [f.site]),
   },
+  // Projets (0066). The two timesheet probes pass their permission check, then meet an unknown
+  // line (not_found), which the DO block swallows: only forbidden_role escapes.
+  {
+    code: 'tasks.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.task_create_once(gen_random_uuid(), $1, 'Probe', NULL, '{}'::jsonb)`, [f.project]),
+  },
+  {
+    code: 'timesheets.log',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.timesheet_delete_draft(gen_random_uuid());
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
+  {
+    code: 'timesheets.approve',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.timesheet_validate(ARRAY[gen_random_uuid()]);
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
 ];
 
 let t: TestDb;
