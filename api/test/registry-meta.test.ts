@@ -68,6 +68,7 @@ const READ_OPS = new Set([
   'purchase_orders.get',
   'receipts.list',
   'receipts.get',
+  'purchase_orders.remaining',
   // Inventaire + Fabrication reads
   'stock.on_hand',
   'stock.items',

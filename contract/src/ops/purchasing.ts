@@ -3,7 +3,7 @@
 // partners.view, so prices and suppliers are visible). Amounts are the stored line values summed.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, GroupKey, Id, listPage, listQuery } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath } from './common.js';
 import { IsoDate } from './sales.js';
 
 export const suppliersList = defineOp({
@@ -117,4 +117,134 @@ export const receiptsGet = defineOp({
   }).nullable(),
 });
 
-export const PURCHASING_OPS = [suppliersList, purchaseOrdersList, purchaseOrdersGet, receiptsList, receiptsGet] as const;
+// ---- writes (0025 functions; 0052 adds the clientEventId replay as 0047 does for money) -----------
+// The same clientEventId with the same content -> the first answer, nothing done twice; with other
+// content or for another kind of write -> invalid_event. A new dialog = a new clientEventId.
+
+const Money = z.number().int().min(0).max(1_000_000_000_000);
+export const PoLine = z.strictObject({ itemId: Id, unitId: Id, qty: z.number().finite().positive(), lineTotalCentimes: Money, vatCentimes: Money });
+
+/** purchases.manage. A draft order ("Demande de prix"), no number. */
+export const purchaseOrdersCreate = defineOp({
+  name: 'purchase_orders.create',
+  input: z.strictObject({ clientEventId: Id, supplierId: Id, lines: z.array(PoLine).max(200), expectedDate: IsoDate.nullable().default(null) }),
+  output: IdAnswer,
+});
+/** purchases.manage. Replaces the lines and expected date of a draft; not a draft -> invalid_transition. */
+export const purchaseOrdersUpdate = defineOp({
+  name: 'purchase_orders.update',
+  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id, lines: z.array(PoLine).max(200), expectedDate: IsoDate.nullable().default(null) }),
+  output: Ok,
+});
+/**
+ * purchases.manage. draft -> sent: numbered and dated today (no e-mail is sent). This is the
+ * database's only order step: Odoo's "Envoyer" and "Confirmer la commande" both map to it.
+ * Not a draft -> already_decided; no line -> empty_document.
+ */
+export const purchaseOrdersSend = defineOp({
+  name: 'purchase_orders.send',
+  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id }),
+  output: z.strictObject({ number: z.number().int() }),
+});
+/** purchases.manage. draft / sent -> cancelled (posted receipts stay). Otherwise invalid_transition. */
+export const purchaseOrdersCancel = defineOp({
+  name: 'purchase_orders.cancel',
+  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id }),
+  output: Ok,
+});
+/** purchases.view. app.po_remaining: per order line, ordered / received on posted receipts / left. */
+export const purchaseOrdersRemaining = defineOp({
+  name: 'purchase_orders.remaining',
+  input: z.strictObject({ purchaseOrderId: Id }),
+  output: z.array(
+    z.strictObject({ poLineId: Id, itemId: Id, orderedQtyBase: Decimal, receivedQtyBase: Decimal, remainingQtyBase: Decimal }),
+  ),
+});
+
+export const ReceiptLineIn = z.strictObject({
+  itemId: Id,
+  unitId: Id.nullable().default(null),
+  qty: z.number().finite().positive(),
+  description: z.string().trim().min(1).max(200).nullable().default(null),
+  batchNumber: z.string().trim().min(1).max(60).nullable().default(null),
+  expiryDate: IsoDate.nullable().default(null),
+  poLineId: Id.nullable().default(null),
+});
+
+/**
+ * purchases.draft. A draft receipt (app.draft_receipt): items and quantities, never a price; the
+ * default warehouse and today's date. Idempotent on clientEventId in the database itself (the same id
+ * again -> the same receipt). Content problems are kept with needs_check, never refused.
+ */
+export const receiptsDraft = defineOp({
+  name: 'receipts.draft',
+  input: z.strictObject({
+    clientEventId: Id,
+    supplierId: Id.nullable().default(null),
+    purchaseOrderId: Id.nullable().default(null),
+    photoPath: PhotoPath.nullable().default(null),
+    lines: z.array(ReceiptLineIn).max(200),
+  }),
+  output: IdAnswer,
+});
+/**
+ * purchases.manage. Edit a draft receipt: header fields given are set (null clears, except the date);
+ * lines given replace them (strict, prices allowed: lineTotalCentimes + vatCentimes together).
+ * Not a draft -> already_decided; a future date -> invalid_date. Clears needs_check.
+ */
+export const receiptsUpdate = defineOp({
+  name: 'receipts.update',
+  input: z.strictObject({
+    clientEventId: Id,
+    receiptId: Id,
+    header: z
+      .strictObject({
+        supplierId: Id.nullable().optional(),
+        receiptDate: IsoDate.optional(),
+        locationId: Id.nullable().optional(),
+        supplierRef: z.string().trim().min(1).max(100).nullable().optional(),
+        purchaseOrderId: Id.nullable().optional(),
+      })
+      .default({}),
+    lines: z
+      .array(ReceiptLineIn.extend({ lineTotalCentimes: Money.nullable().default(null), vatCentimes: Money.nullable().default(null) }))
+      .max(200)
+      .nullable()
+      .default(null),
+  }),
+  output: Ok,
+});
+/** purchases.post, PIN step-up (stock moves). draft -> posted: numbered, one receipt movement per line. */
+export const receiptsPost = defineOp({
+  name: 'receipts.post',
+  input: z.strictObject({ clientEventId: Id, receiptId: Id }),
+  output: z.strictObject({ number: z.number().int() }),
+  stepUp: true,
+});
+/**
+ * purchases.post, PIN step-up. posted -> cancelled (every movement mirrored) or draft -> cancelled.
+ * Reason required. Matched to a confirmed bill -> document_linked; stock gone -> insufficient_stock.
+ */
+export const receiptsCancel = defineOp({
+  name: 'receipts.cancel',
+  input: z.strictObject({ clientEventId: Id, receiptId: Id, reason: z.string().trim().min(1).max(500) }),
+  output: Ok,
+  stepUp: true,
+});
+
+export const PURCHASING_OPS = [
+  suppliersList,
+  purchaseOrdersList,
+  purchaseOrdersGet,
+  receiptsList,
+  receiptsGet,
+  purchaseOrdersCreate,
+  purchaseOrdersUpdate,
+  purchaseOrdersSend,
+  purchaseOrdersCancel,
+  purchaseOrdersRemaining,
+  receiptsDraft,
+  receiptsUpdate,
+  receiptsPost,
+  receiptsCancel,
+] as const;
