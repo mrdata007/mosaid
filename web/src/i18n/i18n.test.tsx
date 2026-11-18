@@ -9,20 +9,20 @@ const plain = (s: string) => s.replace(/\s/g, ' ');
 
 describe('formatMoney', () => {
   it.each([
-    [9072000, '90 720,00 MAD'],
-    [0, '0,00 MAD'],
-    [5, '0,05 MAD'],
-    [100, '1,00 MAD'],
-    [99999, '999,99 MAD'],
-    [123456789, '1 234 567,89 MAD'],
-    [-150050, '-1 500,50 MAD'],
-    [2366543554, '23 665 435,54 MAD'],
+    [9072000, '90 720,00 DH'],
+    [0, '0,00 DH'],
+    [5, '0,05 DH'],
+    [100, '1,00 DH'],
+    [99999, '999,99 DH'],
+    [123456789, '1 234 567,89 DH'],
+    [-150050, '-1 500,50 DH'],
+    [2366543554, '23 665 435,54 DH'],
   ])('%i centimes -> %s', (centimes, shown) => {
     expect(plain(formatMoney(centimes))).toBe(shown);
   });
 
   it('uses no-break spaces, so an amount never wraps', () => {
-    expect(formatMoney(9072000)).toBe('90 720,00 MAD');
+    expect(formatMoney(9072000)).toBe('90 720,00 DH');
   });
 
   it('refuses non-integer centimes', () => {
@@ -33,7 +33,7 @@ describe('formatMoney', () => {
 describe('Money', () => {
   it('is isolated left-to-right', () => {
     render(<Money centimes={9072000} />);
-    const el = screen.getByText((t) => plain(t) === '90 720,00 MAD');
+    const el = screen.getByText((t) => plain(t) === '90 720,00 DH');
     expect(el).toHaveAttribute('dir', 'ltr');
     expect(el).toHaveClass('mo-money');
   });

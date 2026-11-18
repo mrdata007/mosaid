@@ -2,9 +2,12 @@
 // spaces or dots between thousands; comma or dot before decimals). No arithmetic on amounts besides
 // reading the digits: centimes are built from the integer and decimal digits as strings.
 
+/** Currency labels a person may type after an amount, any case (plan W10c): DH, MAD, dhs, or nothing. */
+const CURRENCY_SUFFIX = /(?:dhs|dh|mad)$/i;
+
 /** "1 234,5" -> 123450 centimes; null when it is not an amount (more than 2 decimals, letters, sign). */
 export function parseMoney(text: string): number | null {
-  const s = text.replace(/[\s  ]/g, '').replace(/MAD$/i, '');
+  const s = text.replace(/[\s  ]/g, '').replace(CURRENCY_SUFFIX, '');
   if (s === '') return null;
   const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?$/.exec(s);
   if (!m) return null;

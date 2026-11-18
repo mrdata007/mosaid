@@ -25,7 +25,7 @@ test('new quote from the list: Client, a line, save -> the draft opens with serv
   await page.getByRole('textbox', { name: 'Prix unitaire 1' }).fill('850');
   await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
-  await expect(page.locator('.o-totals')).toContainText('1 020,00 MAD'.replace(' ', ' '));
+  await expect(page.locator('.o-totals')).toContainText('1 020,00 DH'.replace(' ', ' '));
 });
 
 test('leaving with unsaved changes asks first', async ({ page }) => {

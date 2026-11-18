@@ -10,12 +10,18 @@ describe('parseMoney', () => {
     ['1234.5', 123450],
     ['0,05', 5],
     ['90 720,00 MAD', 9072000],
+    ['90 720,00 DH', 9072000],
+    ['1 200,50', 120050],
+    ['1200.5 dh', 120050],
+    ['1 200,50 MAD', 120050],
+    ['1 200,50 Dhs', 120050],
+    ['1 200,50 DH', 120050],
     ['12', 1200],
   ])('%s -> %i', (text, centimes) => {
     expect(parseMoney(text)).toBe(centimes);
   });
 
-  it.each(['', 'abc', '1,234', '12,345', '-5', '1 2 3,4x'])('refuses %j', (text) => {
+  it.each(['', 'abc', '1,234', '12,345', '-5', '1 2 3,4x', 'DH', '12 EUR', 'MAD 12'])('refuses %j', (text) => {
     expect(parseMoney(text)).toBeNull();
   });
 

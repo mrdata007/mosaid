@@ -97,7 +97,7 @@ describe('footer totals', () => {
     const foot = document.querySelector('tfoot')!;
     const all = demoQuotes().reduce((n, q) => n + q.ttcCentimes, 0);
     expect(foot.querySelector('[data-col="total"] .mo-money')?.textContent?.replace(/\s/g, ' ')).toBe(
-      `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(all / 100).replace(/\s/g, ' ')} MAD`,
+      `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(all / 100).replace(/\s/g, ' ')} DH`,
     );
   });
 });
@@ -215,7 +215,7 @@ describe('group by', () => {
       .filter((q) => q.customerName === 'Atelier Atlas')
       .reduce((n, q) => n + q.ttcCentimes, 0);
     expect(groupRow.querySelector('.mo-money')?.textContent?.replace(/\s/g, ' ')).toBe(
-      `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(expected / 100).replace(/\s/g, ' ')} MAD`,
+      `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(expected / 100).replace(/\s/g, ' ')} DH`,
     );
     await user.click(groupButton);
     expect(groupButton).toHaveAttribute('aria-expanded', 'true');
