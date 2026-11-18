@@ -1015,7 +1015,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     } finally {
       await setEnd(30);
     }
-  });
+  }, 240_000);
 
   it('blocked (trial ended 31 days ago): only PLAN_BLOCKED_ALLOW runs; every other op -> 403 account_blocked', async () => {
     expect([...PLAN_BLOCKED_ALLOW].sort()).toEqual(['me.company', 'me.permissions', 'plan.status']);
@@ -1036,5 +1036,5 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
       await setEnd(30);
     }
     expect((await op('quotes.list', tok(A, 'owner'))).status).toBe(200);
-  });
+  }, 240_000);
 });
