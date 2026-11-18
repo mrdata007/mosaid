@@ -37,6 +37,13 @@ describe('buildReadPrompt', () => {
     expect(p.system).toMatch(/as printed/);
     expect(p.system.length).toBeLessThan(900);
   });
+  it('never shows internal kind names', () => {
+    for (const d of packs.flatMap((x) => x.doc_types)) {
+      const c = buildReadPrompt(packs, d.code, []);
+      expect(c.cacheable + c.system).not.toContain('centimes');
+      expect(c.cacheable + c.system).not.toContain('_bp');
+    }
+  });
   it('unknown doc type throws', () => {
     expect(() => buildReadPrompt(packs, 'nope', [])).toThrow(/nope/);
   });

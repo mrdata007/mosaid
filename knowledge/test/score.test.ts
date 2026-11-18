@@ -13,6 +13,9 @@ describe('normalizeValue', () => {
     expect(normalizeValue('amount_centimes', '1 234 567,89 Dhs HT')).toBe(123456789);
     expect(normalizeValue('amount_centimes', '1.234.567,89')).toBe(123456789);
     expect(normalizeValue('amount_centimes', '1234567.89 DH')).toBe(123456789);
+    expect(normalizeValue('amount_centimes', '500DH')).toBe(50000);
+    expect(normalizeValue('amount_centimes', '12000MAD')).toBe(1200000);
+    expect(normalizeValue('amount_centimes', '500 Dhs.')).toBe(50000);
     expect(normalizeValue('amount_centimes', null)).toBeNull();
     expect(normalizeValue('amount_centimes', '')).toBeNull();
   });
@@ -51,6 +54,9 @@ describe('evalCheck', () => {
     expect(evalCheck('a * 0.2 == b', { a: 1001, b: 200 })).toBe('pass'); // 200.2 within half a centime
     expect(evalCheck('a * 0.2 == b', { a: 1010, b: 200 })).toBe('fail');
     expect(evalCheck('-a + 10 == b', { a: 4, b: 6 })).toBe('pass');
+  });
+  it('unknown identifier is missing', () => {
+    expect(evalCheck('a + zzz == b', { a: 1, b: 1 })).toBe('missing');
   });
   it('refuses code', () => {
     expect(() => parseExpr('previous_total ++ ( == )')).toThrow();
@@ -109,8 +115,13 @@ describe('scoreDocument', () => {
     expect(s.invented).toEqual([]);
     expect(s.checks[0]!.result).toBe('missing');
   });
-  it('a reading in dirhams where truth is centimes is not ok', () => {
-    const s = scoreDocument(doc, { previous_total: 123456789 }, { previous_total: 1234567.89 });
+  it('truth and read both as printed (dirhams): same amount is ok', () => {
+    const s = scoreDocument(doc, { previous_total: '1 234 567,89' }, { previous_total: '1 234 567,89' });
+    expect(s.moneyDateTotal).toBe(1);
+    expect(s.moneyDateOk).toBe(1);
+  });
+  it('a model that converted to centimes is not ok', () => {
+    const s = scoreDocument(doc, { previous_total: '1 234 567,89' }, { previous_total: '123456789' });
     expect(s.moneyDateTotal).toBe(1);
     expect(s.moneyDateOk).toBe(0);
   });

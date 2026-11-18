@@ -20,6 +20,15 @@ const SYSTEM =
   'Write each value as printed on the document: do not convert, round or reformat. ' +
   'If a field is not on the document, set it to null. Never guess.';
 
+const KIND_LABEL: Record<string, string> = {
+  amount_centimes: 'montant',
+  percent_bp: 'pourcentage',
+  date: 'date',
+  number: 'nombre',
+  list: 'liste (séparée par ;)',
+  text: 'texte',
+};
+
 export function buildReadPrompt(packs: Pack[], docType: string, companyExamples: CompanyExample[]): ReadPrompt {
   // commun always first, other packs keep the order given
   const ordered = [...packs.filter((p) => p.sector === 'commun'), ...packs.filter((p) => p.sector !== 'commun')];
@@ -41,7 +50,7 @@ export function buildReadPrompt(packs: Pack[], docType: string, companyExamples:
 
   parts.push(
     `## Document type: ${dt.label_fr} (${dt.code})\nLooks like: ${dt.looks_like}\n\nFields:\n` +
-      dt.fields.map((f) => `- ${f.key} (${f.kind}${f.required ? ', usually present' : ''}): ${f.label_fr}`).join('\n'),
+      dt.fields.map((f) => `- ${f.key} (${KIND_LABEL[f.kind] ?? f.kind}${f.required ? ', usually present' : ''}): ${f.label_fr}`).join('\n'),
   );
 
   const rules = ordered.flatMap((p) => p.rules).filter((r) => r.reads.includes(dt.code));

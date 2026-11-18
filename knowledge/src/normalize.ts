@@ -52,7 +52,7 @@ function parseDecimal(input: string): number | null {
 
 function normAmount(raw: string | number): number | null {
   if (typeof raw === 'number') return Number.isFinite(raw) ? Math.round(raw * 100) : null;
-  const s = raw.replace(/\b(?:dhs?|mad|ttc|ht)\b/gi, '').trim();
+  const s = raw.replace(/(?:dhs?|mad|ttc|ht)\.?/gi, '').trim();
   const n = parseDecimal(s);
   return n === null ? null : Math.round(n * 100);
 }

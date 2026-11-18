@@ -31,7 +31,9 @@ const isEmpty = (v: Raw) => v === null || (typeof v === 'string' && v.trim() ===
 
 /**
  * Compare a reading with the truth, field by field. Both sides go through the same
- * normalising. Each amount is compared to its own truth only (no HT/TTC guessing).
+ * normalising. Truth values are typed by a person from a CSV, written as printed on the
+ * document (amounts in dirhams, e.g. "1 234 567,89"), like the G-tender labels. A model
+ * that converts to centimes therefore scores as wrong. Each amount is compared to its own truth only (no HT/TTC guessing).
  */
 export function scoreDocument(
   docType: DocType,
