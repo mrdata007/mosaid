@@ -24,20 +24,31 @@ export function splitTemplate(t: string): TemplatePart[] {
 
 const slotSet = (t: string) => splitTemplate(t).flatMap((p) => (p.kind === 'slot' ? [p.slot] : [])).sort().join(',');
 
+export const CATALOGUE_HEADER = 'key;meaning_fr;display_ary;voice_ary;voice_fr;statut';
+
 export function parseCatalogue(csv: string): CataloguePhrase[] {
   const lines = csv.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines[0]?.trim() !== CATALOGUE_HEADER) throw new Error(`phrases.csv: first line must be the header "${CATALOGUE_HEADER}"`);
+  const seen = new Set<string>();
   return lines.slice(1).map((line) => {
     const cols = line.split(';');
     const key = cols[0] ?? '';
     const fail = (why: string): never => { throw new Error(`phrases.csv row ${key}: ${why}`); };
-    if (cols.length !== 6) fail(`expected 6 columns, got ${cols.length}`);
+    if (cols.length !== 6) fail(`expected 6 columns, got ${cols.length} (no ";" allowed inside text)`);
+    if (seen.has(key)) fail('duplicate key');
+    seen.add(key);
     const [, meaningFr, displayAry, ary, fr, statut] = cols as [string, string, string, string, string, string];
     if (!STATUTS.includes(statut)) fail(`statut must be "à vérifier" or "confirmé"`);
+    if (!displayAry.trim() || !ary.trim() || !fr.trim()) fail('empty text');
+    let sets: string[] = [];
     try {
-      for (const t of [displayAry, ary, fr]) splitTemplate(t);
-      if (slotSet(ary) !== slotSet(fr) || slotSet(ary) !== slotSet(displayAry)) fail('slots differ between columns');
+      for (const t of [displayAry, ary, fr]) {
+        if (splitTemplate(t).some((p) => p.kind === 'text' && /[{}]/.test(p.text))) throw new Error('unbalanced { }');
+      }
+      sets = [displayAry, ary, fr].map(slotSet);
     } catch (e) { fail((e as Error).message); }
-    if (/[0-9٠-٩]/.test(ary + fr)) fail('digits in voice text (numbers must be slots)');
+    if (sets[0] !== sets[1] || sets[1] !== sets[2]) fail('slots differ between columns');
+    if (/\p{Nd}/u.test(ary + fr)) fail('digits in voice text (numbers must be slots)');
     return { key, meaningFr, displayAry, voice: { ary, fr }, checked: statut === 'confirmé' };
   });
 }
