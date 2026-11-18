@@ -296,3 +296,67 @@ describe('(a) activityState on list rows', () => {
     expect(await callsFor('orders.list', { limit: 80 })).toEqual({ rows: 3, calls: 1 });
   });
 });
+
+describe('search text with % and _ matches literally (list, calendar, aggregate: one condition)', () => {
+  let C: InvoicingCo;
+  const names: Record<string, string> = {};
+  beforeAll(async () => {
+    // Own company: the counts of the tests above stay as they are.
+    C = await seedInvoicing(t, 'Atelier C');
+    const customer = async (name: string, ice: string) =>
+      t.asAdmin(async (q) => {
+        const id = (
+          await q<{ id: string }>(
+            `INSERT INTO customers (company_id, name, photo_path, legal_name, ice, city, legal_rev, created_by)
+             VALUES ($1, $2, 'test/partner.jpg', $2, $3, 'Rabat', 1, $4) RETURNING id::text AS id`,
+            [C.co.companyId, name, ice, C.co.userIds.owner],
+          )
+        )[0]!.id;
+        await q(
+          `INSERT INTO text_checks (company_id, subject_type, subject_id, subject_rev, snapshot, status, requested_by, decided_by, decided_at)
+           VALUES ($1, 'customer', $2, 1, '{}'::jsonb, 'approved', $3, $4, now())`,
+          [C.co.companyId, id, C.co.userIds.owner, C.co.userIds.checker],
+        );
+        return id;
+      });
+    // Each literal name has a twin that a LIKE wildcard would also match.
+    const custs: [string, string][] = [
+      ['Bois 100% Atlas', '000000000000081'],
+      ['Bois 1000 Atlas', '000000000000082'],
+      ['Fer_Forge Nord', '000000000000083'],
+      ['Ferxforge Sud', '000000000000084'],
+    ];
+    for (const [name, ice] of custs) {
+      const id = await customer(name, ice);
+      names[(await quote(C, 'owner', id, 1500, 'sent')).id] = name;
+    }
+  });
+
+  const cases: [string, string[]][] = [
+    ['100%', ['Bois 100% Atlas']],
+    ['%', ['Bois 100% Atlas']],
+    ['fer_forge', ['Fer_Forge Nord']],
+    ['_', ['Fer_Forge Nord']],
+    ['100% atlas', ['Bois 100% Atlas']],
+    ['%atlas', []],
+  ];
+
+  it.each(cases)('customer search %j finds exactly %j on quotes.list, quotes.calendar and quotes.aggregate', async (text, expected) => {
+    const k = tok(C, 'owner');
+    const search = { field: 'customer', text };
+    const list = await data<Page>('quotes.list', k, { search, limit: 80 });
+    expect(list.rows.map((r) => names[r.id]).sort()).toEqual(expected);
+    const cal = await data<{ rows: { id: string }[] }>('quotes.calendar', k, { dateFrom: day(-1), dateTo: day(1), search });
+    expect(cal.rows.map((r) => names[r.id]).sort()).toEqual(expected);
+    const agg = await data<Agg>('quotes.aggregate', k, { rows: 'customer', search });
+    expect(agg.totals.count).toBe(expected.length);
+    expect(agg.totals.ttcCentimes).toBe(list.totals.ttcCentimes);
+  });
+
+  it('orders.aggregate takes the same literal rule (as a LIKE wildcard, "_" would match all 3 orders of L)', async () => {
+    const k = tok(L, 'ventes');
+    expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: { field: 'customer', text: '_' } })).totals.count).toBe(0);
+    expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: { field: 'customer', text: '%' } })).totals.count).toBe(0);
+    expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: null })).totals.count).toBe(3);
+  });
+});
