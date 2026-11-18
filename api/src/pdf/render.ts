@@ -32,6 +32,9 @@ export interface PdfDoc {
   creationDate: Date;
 }
 
+/** The currency label printed after every amount (W10c: "DH", as people say it; MAD stays in data exports and code). */
+export const CURRENCY_LABEL = 'DH';
+
 /** 9072000 -> "90 720,00" (plain spaces: WinAnsi has no narrow no-break space). */
 export function money(centimes: number): string {
   const neg = centimes < 0;
@@ -129,7 +132,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       ];
       for (const [k, v] of rows) {
         doc.font(k === 'Total TTC' ? 'Helvetica-Bold' : 'Helvetica').text(k, 350, y, { width: 130, align: 'right' });
-        doc.text(`${money(v)} MAD`, 480, y, { width: W - 520, align: 'right' });
+        doc.text(`${money(v)} ${CURRENCY_LABEL}`, 480, y, { width: W - 520, align: 'right' });
         y += 15;
       }
     }

@@ -53,7 +53,7 @@ export const SALES_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']) OR q.status::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND q.number::text = $4::text))
+                    OR ($3::text = 'number' AND app._doc_number_matches('quote', q.year, q.number, $4::text)))
                -- $9 / $10: open one group (the key of the chosen groupBy, a bound value).
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN q.customer_id::text ELSE q.status::text END) IS NOT DISTINCT FROM $10::text))
@@ -80,7 +80,8 @@ export const SALES_ENTRIES = [
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
                                            'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
-                           'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'quoteDate', r.quote_date,
+                           'id', r.id, 'number', r.number, 'year', r.year, 'displayNumber', app._doc_display_number('quote', r.year, r.number),
+                           'status', r.status, 'quoteDate', r.quote_date,
                            'validUntil', r.valid_until, 'customerId', r.customer_id, 'customerName', r.customer_name,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
                            'createdAt', r.created_at) ORDER BY r.rn)
@@ -105,7 +106,8 @@ export const SALES_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
-                           'id', q.id, 'number', q.number, 'year', q.year, 'status', q.status, 'quoteDate', q.quote_date,
+                           'id', q.id, 'number', q.number, 'year', q.year, 'displayNumber', app._doc_display_number('quote', q.year, q.number),
+                           'status', q.status, 'quoteDate', q.quote_date,
                            'validUntil', q.valid_until, 'customerId', q.customer_id, 'customerName', c.name,
                            'htCentimes', q.ht_centimes, 'vatCentimes', q.vat_centimes, 'ttcCentimes', q.ttc_centimes,
                            'createdAt', q.created_at, 'pricesIncludeVat', q.prices_include_vat, 'projectId', q.project_id,
@@ -229,7 +231,7 @@ export const SALES_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND o.number::text = $4::text))
+                    OR ($3::text = 'number' AND app._doc_number_matches('sales_order', o.year, o.number, $4::text)))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN o.customer_id::text ELSE o.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -255,7 +257,8 @@ export const SALES_ENTRIES = [
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
                                            'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
-                           'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'orderDate', r.order_date,
+                           'id', r.id, 'number', r.number, 'year', r.year, 'displayNumber', app._doc_display_number('sales_order', r.year, r.number),
+                           'status', r.status, 'orderDate', r.order_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'quoteId', r.quote_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
                            'invoiceStatus', r.invoice_status, 'toInvoiceQty', r.qty_left::numeric(14,3)::text,

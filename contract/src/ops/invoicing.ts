@@ -12,6 +12,8 @@ export const DeliveryRow = z.strictObject({
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
+  /** The printed number built by the database (0056: BL-YYYY-NNNN); null for a draft (shown as Brouillon / Nouveau). */
+  displayNumber: z.string().nullable(),
   status: z.enum(['draft', 'posted', 'cancelled']),
   deliveryDate: IsoDate,
   customerId: Id,
@@ -24,7 +26,7 @@ export const DeliveryRow = z.strictObject({
 
 /**
  * sales.view. Filters: 'mine' AND (status filters OR-ed) AND 'to_invoice' (posted, no line on a live
- * invoice: the "À facturer" list). Search: customer (contains) or number (exact). Groups: customer /
+ * invoice: the "À facturer" list). Search: customer (contains) or number (BL-2026-0211, 2026-211, 211 or 0211; 0056). Groups: customer /
  * status (no amounts on a delivery note: sums are null).
  */
 export const DeliveriesQuery = listQuery({
