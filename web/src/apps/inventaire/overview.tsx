@@ -1,0 +1,136 @@
+// Inventaire › Vue d'ensemble (catalogue inventaire.md I-01, "Aperçu du stock"): one card per operation type the
+// person may see, in the reference's order (Réceptions · Transferts internes · Livraisons). Counts are the
+// servers' list totals (receipts.list / deliveries.list with the draft filter, limit 1): "N À traiter" = drafts
+// waiting to be validated, each a link to the list with that filter. A card the person may not see is not drawn
+// (never a 0). Odoo's per-warehouse cards: our operation types are not per depot (gaps I-00); the subtitle is
+// the company's default depot. The ⋮ menu, Retours / Manufacturing / PdV cards and the search are stubs.
+import { deliveriesList, locationsList, receiptsList } from '@erp/contract';
+import { Link } from 'react-router';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useLabel, usePermissions } from '../../shell/context';
+import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
+import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { grants } from '../permissions';
+import type { LabelKey } from '../registry';
+
+const k = (s: string) => `inventaire:overview.${s}` as LabelKey;
+const BASE = '/a/inventaire';
+
+export interface OpCard {
+  id: 'receipts' | 'internal' | 'deliveries';
+  titleKey: LabelKey;
+  to: string;
+  /** "N À traiter" (null = no to-do state for this type: internal transfers are done at once). */
+  todo: { count: number; to: string } | null;
+  links: { id: string; text: string; to: string }[];
+}
+
+export interface OverviewCounts {
+  /** null = not allowed (no card). */
+  receiptsDraft: number | null;
+  receiptsCheck: number | null;
+  deliveriesDraft: number | null;
+  /** stock.view_movements: the internal transfers card. */
+  internal: boolean;
+}
+
+/** The cards, in the reference's order; pure (the figures are the server's totals). */
+export function overviewCards(c: OverviewCounts): OpCard[] {
+  const cards: OpCard[] = [];
+  if (c.receiptsDraft !== null)
+    cards.push({
+      id: 'receipts',
+      titleKey: k('receipts'),
+      to: `${BASE}/receptions`,
+      todo: { count: c.receiptsDraft, to: `${BASE}/receptions?f=draft` },
+      links: c.receiptsCheck ? [{ id: 'check', text: i18n.t('overview.toCheck', { ns: 'inventaire', count: c.receiptsCheck }), to: `${BASE}/receptions?f=needs_check` }] : [],
+    });
+  if (c.internal) cards.push({ id: 'internal', titleKey: k('internal'), to: `${BASE}/interne`, todo: null, links: [] });
+  if (c.deliveriesDraft !== null) cards.push({ id: 'deliveries', titleKey: k('deliveries'), to: `${BASE}/livraisons`, todo: { count: c.deliveriesDraft, to: `${BASE}/livraisons?f=draft` }, links: [] });
+  return cards;
+}
+
+/** A count: one row asked, the total read (deliveries.list takes no groupKey). */
+const COUNT = { groupBy: null, search: null, offset: 0, limit: 1 } as const;
+
+/** The card ⋮ toggle (vertical ellipsis), a glyph not a word. */
+const MENU_GLYPH = '⋮';
+
+function Card({ card, depot }: { card: OpCard; depot: string }) {
+  const label = useLabel();
+  return (
+    <article className="o-opcard" aria-labelledby={`opcard-${card.id}`}>
+      <div className="o-opcard__head">
+        <div className="o-opcard__titles">
+          <Link id={`opcard-${card.id}`} className="o-opcard__title" to={card.to}>
+            {label(card.titleKey)}
+          </Link>
+          <div className="o-opcard__sub">{depot}</div>
+        </div>
+        {showStubs() && (
+          <span className="o-opcard__menu" aria-disabled="true">
+            {MENU_GLYPH}
+          </span>
+        )}
+      </div>
+      <div className="o-opcard__body">
+        <div className="o-opcard__left">
+          {card.todo && (
+            <Link className="o-btn o-btn--primary o-opcard__btn" to={card.todo.to}>
+              {i18n.t('overview.todo', { ns: 'inventaire', count: card.todo.count })}
+            </Link>
+          )}
+        </div>
+        <div className="o-opcard__right">
+          {card.links.map((l) => (
+            <Link key={l.id} className="o-opcard__link" to={l.to}>
+              {l.text}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function InventaireOverview() {
+  const a = useAction();
+  const label = useLabel();
+  const granted = usePermissions();
+  const seeReceipts = grants(granted, ['purchases.view']);
+  const seeDeliveries = grants(granted, ['sales.view']);
+  const receipts = useOp(receiptsList, { ...COUNT, groupKey: null, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
+  const toCheck = useOp(receiptsList, { ...COUNT, groupKey: null, filters: ['draft', 'needs_check'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
+  const deliveries = useOp(deliveriesList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
+  const locations = useOp(locationsList, {});
+  const used = [...(seeReceipts ? [receipts, toCheck] : []), ...(seeDeliveries ? [deliveries] : []), locations];
+  const body = () => {
+    if (used.some((q) => q.isPending)) return <Loading rows={4} />;
+    const failed = used.find((q) => q.error);
+    if (failed) return <ErrorState error={failed.error} onRetry={() => used.forEach((q) => void q.refetch())} />;
+    const cards = overviewCards({
+      receiptsDraft: seeReceipts ? (receipts.data?.total ?? 0) : null,
+      receiptsCheck: seeReceipts ? (toCheck.data?.total ?? 0) : null,
+      deliveriesDraft: seeDeliveries ? (deliveries.data?.total ?? 0) : null,
+      internal: grants(granted, ['stock.view_movements']),
+    });
+    if (cards.length === 0) return <Empty help={label(k('empty'))} />;
+    const depot = locations.data?.find((l) => l.isDefault && l.active)?.name ?? '';
+    return (
+      <div className="o-opcards">
+        {cards.map((c) => (
+          <Card key={c.id} card={c} depot={depot} />
+        ))}
+      </div>
+    );
+  };
+  return (
+    <div className="o-opcards-view">
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <div className="o-content o-opcards-content">{body()}</div>
+    </div>
+  );
+}

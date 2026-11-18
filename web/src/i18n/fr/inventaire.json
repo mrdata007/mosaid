@@ -1,0 +1,374 @@
+{
+  "app": "Inventaire",
+  "menu": {
+    "apercu": "Vue d'ensemble",
+    "operations": "Opérations",
+    "h-transferts": "Transferts",
+    "receptions": "Réceptions",
+    "livraisons": "Livraisons",
+    "interne": "Interne",
+    "fabrications": "Fabrications",
+    "h-ajustements": "Ajustements",
+    "ajustements": "Ajustements de stock",
+    "rebut": "Rebut",
+    "h-approvisionnement": "Approvisionnement",
+    "reassort": "Réassort",
+    "produits-menu": "Produits",
+    "produits": "Produits",
+    "variantes": "Variantes de produit",
+    "analyse-menu": "Analyse",
+    "stock": "Stock",
+    "emplacements": "Emplacements",
+    "historique": "Historique des déplacements",
+    "vieillissement": "Vieillissement de l'inventaire",
+    "performance": "Performance",
+    "configuration-menu": "Configuration",
+    "parametres": "Paramètres",
+    "h-entrepot": "Gestion de l'entrepôt",
+    "entrepots": "Entrepôts",
+    "config-emplacements": "Emplacements",
+    "types-operations": "Types d'opérations",
+    "strategies": "Stratégies de rangement",
+    "h-produits": "Produits",
+    "categories-produits": "Catégories de produits",
+    "attributs": "Attributs",
+    "conditionnements": "Conditionnements de produits",
+    "regles-reassort": "Règles de réassort",
+    "h-udm": "Unités de mesure",
+    "categories-udm": "Catégories d'unités de mesure",
+    "h-livraison": "Livraison",
+    "modes-expedition": "Modes d'expédition"
+  },
+  "overview": {
+    "title": "Aperçu du stock",
+    "receipts": "Réceptions",
+    "internal": "Transferts internes",
+    "deliveries": "Livraisons",
+    "empty": "Aucune opération de stock à afficher pour vos droits.",
+    "todo_one": "{{count}} À traiter",
+    "todo_other": "{{count}} À traiter",
+    "toCheck_one": "{{count}} À vérifier",
+    "toCheck_other": "{{count}} À vérifier"
+  },
+  "picking": {
+    "status": {
+      "draft": "Brouillon",
+      "waiting": "En attente",
+      "done": "Fait",
+      "cancelled": "Annulé"
+    },
+    "columns": {
+      "priority": "Priorité",
+      "reference": "Référence",
+      "from": "De",
+      "to": "Vers",
+      "contact": "Contact",
+      "scheduled": "Date planifiée",
+      "origin": "Document d'origine",
+      "status": "Statut"
+    },
+    "filters": {
+      "mine": "Mes transferts",
+      "late": "En retard",
+      "backorders": "Reliquats"
+    },
+    "actions": {
+      "validate": "Valider",
+      "cancel": "Annuler",
+      "print": "Imprimer",
+      "printLabels": "Imprimer les étiquettes",
+      "return": "Retourner",
+      "unreserve": "Annuler la réservation",
+      "checkAvailability": "Vérifier la disponibilité",
+      "duplicate": "Dupliquer",
+      "scrap": "Rebut"
+    },
+    "cancel": {
+      "title": "Annuler le transfert",
+      "reason": "Motif",
+      "reasonRequired": "Écrivez le motif de l'annulation.",
+      "confirm": "Annuler le transfert",
+      "back": "Retour",
+      "done": "Transfert annulé"
+    },
+    "smart": {
+      "detailed": "Opérations détaillées"
+    },
+    "fields": {
+      "type": "Type d'opération",
+      "scheduled": "Date planifiée",
+      "effective": "Date effective"
+    },
+    "tabs": {
+      "operations": "Opérations",
+      "info": "Info complémentaire",
+      "note": "Note"
+    },
+    "lines": {
+      "product": "Produit",
+      "qty": "Quantité",
+      "unit": "Unité"
+    }
+  },
+  "receipts": {
+    "columns": {
+      "supplierRef": "Référence fournisseur"
+    },
+    "filters": {
+      "needsCheck": "À vérifier"
+    },
+    "fields": {
+      "supplier": "Réception de",
+      "location": "Emplacement de destination"
+    },
+    "cancel": {
+      "bodyDraft": "Cette réception n'a encore rien fait entrer en stock : elle sera simplement annulée.",
+      "bodyPosted": "Les produits de cette réception sortiront du stock (chaque mouvement est annulé). Impossible si une facture fournisseur confirmée y est liée."
+    },
+    "posted": "Réception validée : les produits sont en stock",
+    "banner": {
+      "over": "Plus que ce qui reste à recevoir sur la commande : vérifiez les quantités avant de valider.",
+      "needsCheck": "À vérifier : cette réception a été saisie depuis un téléphone ou une photo."
+    },
+    "smart": {
+      "po": "Bon de commande"
+    }
+  },
+  "deliveries": {
+    "filters": {
+      "toInvoice": "À facturer"
+    },
+    "fields": {
+      "customer": "Adresse de livraison",
+      "location": "Emplacement d'origine"
+    },
+    "cancel": {
+      "bodyDraft": "Ce bon de livraison n'a encore rien fait sortir du stock : il sera simplement annulé.",
+      "bodyPosted": "Les produits reviendront en stock. Impossible si une facture en cours y est liée."
+    },
+    "posted": "Livraison validée : les produits sont sortis du stock",
+    "smart": {
+      "order": "Commande"
+    }
+  },
+  "transfers": {
+    "title": "Transferts internes",
+    "subtitle": "Transfert interne",
+    "done": "Transfert fait : le stock a été déplacé",
+    "columns": {
+      "date": "Date",
+      "product": "Produit",
+      "qty": "Quantité",
+      "unit": "Unité",
+      "batch": "Lot"
+    },
+    "search": {
+      "location": "Emplacement"
+    },
+    "fields": {
+      "from": "Emplacement d'origine",
+      "to": "Emplacement de destination"
+    }
+  },
+  "scrap": {
+    "title": "Ordres de mise au rebut",
+    "subtitle": "Mise au rebut",
+    "done": "Mis au rebut : le produit est sorti du stock utilisable",
+    "columns": {
+      "reason": "Motif"
+    },
+    "fields": {
+      "to": "Emplacement de rebut"
+    }
+  },
+  "adjustments": {
+    "title": "Ajustements d'inventaire"
+  },
+  "performance": {
+    "title": "Analyse d'entrepôt"
+  },
+  "errors": {
+    "network": "Pas de réponse du serveur. Réessayez : rien ne sera fait deux fois.",
+    "pin": "Code PIN annulé ou refusé : rien n'a été fait.",
+    "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
+    "insufficient_stock": "Pas assez de stock à cet emplacement pour cette quantité.",
+    "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
+    "batch_required": "Ce produit est suivi par lots : choisissez un lot.",
+    "expired_only": "Il ne reste que des lots périmés pour ce produit.",
+    "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus ou ne vous est pas visible.",
+    "invalid_event": "Ce mouvement a peut-être déjà été enregistré — rechargez la page et vérifiez avant de recommencer.",
+    "already_decided": "Ce document a déjà été validé ou annulé par quelqu'un d'autre : voici son état actuel.",
+    "document_linked": "Impossible : un document confirmé (facture) est lié à celui-ci.",
+    "empty_document": "Ce document n'a aucune ligne.",
+    "over_delivered": "Plus que la quantité commandée : vérifiez le bon de livraison.",
+    "invalid_transition": "Ce document n'est plus dans un état qui permet cette action.",
+    "invalid_input": "Vérifiez les champs saisis.",
+    "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez."
+  },
+  "locationKind": {
+    "warehouse": "Dépôt",
+    "vehicle": "Véhicule",
+    "damaged": "Rebut",
+    "site": "Chantier"
+  },
+  "stock": {
+    "columns": {
+      "product": "Produit",
+      "unitCost": "Coût unitaire",
+      "value": "Valeur totale",
+      "onHand": "Disponible",
+      "adjust": "Ajustement de stock",
+      "usable": "Utilisable",
+      "virtual": "Virtuellement disponible",
+      "incoming": "Entrant",
+      "outgoing": "Sortant",
+      "unit": "Unité",
+      "min": "Quantité min",
+      "max": "Quantité max",
+      "forecast": "Prévision"
+    },
+    "filters": {
+      "inStock": "Produits disponibles",
+      "belowMin": "Sous le minimum",
+      "batches": "Suivi par lots",
+      "archived": "Archivé",
+      "negativeForecast": "Quantité prévue négative",
+      "manual": "Déclencheur manuel"
+    },
+    "groupBy": {
+      "category": "Catégorie de produit"
+    },
+    "search": {
+      "code": "Référence interne"
+    },
+    "actions": {
+      "orderOnce": "Commander une fois"
+    }
+  },
+  "onHand": {
+    "columns": {
+      "location": "Emplacement",
+      "product": "Produit",
+      "batch": "Lot",
+      "expiry": "Date d'expiration",
+      "qty": "Quantité disponible",
+      "reserved": "Quantité réservée",
+      "unit": "Unité"
+    },
+    "filters": {
+      "inStock": "En stock"
+    }
+  },
+  "moves": {
+    "columns": {
+      "date": "Date",
+      "type": "Mouvement",
+      "product": "Produit",
+      "location": "Emplacement",
+      "qty": "Quantité",
+      "unit": "Unité",
+      "value": "Valeur",
+      "reason": "Motif"
+    },
+    "filters": {
+      "receipts": "Réception",
+      "deliveries": "Sortants",
+      "transfers": "Interne",
+      "production": "Fabrication",
+      "corrections": "Inventaire",
+      "incoming": "Entrées",
+      "outgoing": "Sorties"
+    }
+  },
+  "moveType": {
+    "opening": "Stock initial",
+    "receipt": "Réception",
+    "issue_production": "Sortie fabrication",
+    "return_production": "Retour fabrication",
+    "transfer_out": "Transfert (départ)",
+    "transfer_in": "Transfert (arrivée)",
+    "adjustment": "Ajustement",
+    "to_damaged": "Rebut",
+    "revaluation": "Réévaluation",
+    "reversal": "Annulation",
+    "production_output": "Produit fabriqué",
+    "delivery": "Livraison",
+    "customer_return": "Retour client",
+    "supplier_return": "Retour fournisseur"
+  },
+  "product": {
+    "smart": {
+      "onHand": "Disponible",
+      "forecast": "Prévisions",
+      "in": "Entrée",
+      "out": "Sortie"
+    }
+  },
+  "config": {
+    "nameLabel": "Nom de l'emplacement",
+    "filters": {
+      "archived": "Archivé"
+    },
+    "columns": {
+      "handle": "Séquence",
+      "name": "Lieu",
+      "warehouse": "Entrepôt",
+      "stockLocation": "Emplacement de stock",
+      "address": "Adresse",
+      "default": "Par défaut",
+      "kind": "Type d'emplacement"
+    },
+    "smart": {
+      "putaway": "Stratégies de rangement",
+      "stock": "Stock actuel"
+    },
+    "fields": {
+      "parent": "Emplacement parent",
+      "isDefault": "Dépôt par défaut",
+      "scrap": "Est un emplacement de rebut ?",
+      "barcode": "Code-barres",
+      "active": "Actif",
+      "frequency": "Fréquence de l'inventaire (Jours)",
+      "lastCount": "Dernier inventaire effectif"
+    },
+    "typesOperations": {
+      "name": "Type d'opération",
+      "warehouse": "Entrepôt"
+    },
+    "strategies": {
+      "from": "Quand le produit arrive dans",
+      "product": "Produit",
+      "category": "Catégorie de produit",
+      "to": "Ranger dans la sous-location de"
+    },
+    "conditionnements": {
+      "product": "Produit",
+      "name": "Conditionnement",
+      "qty": "Quantité contenue",
+      "unit": "Unité de mesure",
+      "purchase": "Achats",
+      "sale": "Ventes"
+    },
+    "reglesReassort": {
+      "product": "Produit",
+      "location": "Emplacement",
+      "min": "Quantité min",
+      "max": "Quantité max",
+      "unit": "UdM"
+    },
+    "modesExpedition": {
+      "name": "Mode de livraison",
+      "provider": "Fournisseur"
+    },
+    "ajustements": {
+      "location": "Emplacement",
+      "product": "Produit",
+      "onHand": "Quantité disponible",
+      "unit": "UdM",
+      "counted": "Quantité comptée",
+      "difference": "Différence",
+      "date": "Date planifiée",
+      "user": "Utilisateur"
+    }
+  }
+}
