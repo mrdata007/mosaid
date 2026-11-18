@@ -3,7 +3,7 @@
 # Une règle = une entrée. Chaque règle a une source.
 # source "à vérifier" = pas encore confirmé dans le texte officiel : voir knowledge/btp/README.md (liste, partie « Pack commun »).
 sector: commun
-version: "1.1.0"
+version: "1.2.0"
 
 glossary:
   # --- Papiers et numéros de l'entreprise ---
@@ -174,35 +174,43 @@ doc_types:
 
 rules:
   # --- Règles de lecture (choix de Mosaid, pas des valeurs légales) ---
+  # kind: lecture = envoyée à l'IA quand elle lit un papier. Sans kind (= metier) : savoir du métier, jamais envoyé à la lecture.
   - id: lecture_ne_rien_inventer
     text_fr: Si un chiffre, une date ou un nom n'est pas lisible ou n'est pas sur le papier, le champ reste vide. L'IA ne devine jamais.
     source: règle de lecture Mosaid
     reads: []
+    kind: lecture
   - id: lecture_nombres
     text_fr: "Les montants sont écrits à la française : espace pour les milliers, virgule pour les décimales (1 234 567,89 DH). L'IA recopie le montant exactement comme il est écrit, avec ses espaces, sa virgule et son unité. Le serveur fait la conversion."
     source: règle de lecture Mosaid
     reads: []
+    kind: lecture
   - id: lecture_dates
-    text_fr: "Les dates sont écrites jour/mois/année (05/03/2026 = 5 mars 2026, jamais le 3 mai). L'IA rend la date en AAAA-MM-JJ (2026-03-05)."
+    text_fr: "Les dates sont écrites jour/mois/année (05/03/2026 = 5 mars 2026, jamais le 3 mai). L'IA recopie la date telle qu'elle est écrite. Le serveur fait la conversion."
     source: règle de lecture Mosaid
     reads: []
+    kind: lecture
   - id: lecture_pourcentages
     text_fr: "Un pourcentage est recopié tel qu'il est écrit (7 %, 7,5 %). Un pour mille (‰) n'est pas un pour cent : 1 ‰ = 0,1 %. Le serveur fait la conversion."
     source: règle de lecture Mosaid
     reads: []
+    kind: lecture
   - id: lecture_montant_en_lettres
     text_fr: Si le total en toutes lettres ne dit pas le même montant que le total en chiffres, l'IA lit les deux et signale l'écart. Elle ne choisit pas.
     source: règle de lecture Mosaid
     reads: []
+    kind: lecture
   - id: lecture_tva_du_papier
     text_fr: Le taux et le montant de TVA sont lus sur le papier, jamais recalculés à la place de ce qui est écrit. Un taux qui n'est pas dans la liste connue est signalé.
     source: règle de lecture Mosaid
     reads: []
+    kind: lecture
 
   - id: cheque_ligne_code_ignoree
     text_fr: La ligne de chiffres codés en bas du chèque et le texte imprimé de la banque ne sont pas des montants. Le montant est celui de la case "DH" et de la ligne "Payez contre ce chèque". La souche (talon) peut avoir un autre montant écrit à la main ; si les deux sont lus, signaler un écart.
     source: règle de lecture Mosaid
-    reads: []
+    reads: [cheque]
+    kind: lecture
 
   # --- Valeurs légales pas encore confirmées dans le texte officiel ---
   - id: cheque_lettres_priment

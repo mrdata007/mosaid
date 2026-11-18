@@ -8,7 +8,7 @@ export interface CompanyExample {
 
 export interface ReadPrompt {
   system: string;
-  /** glossary + doc type + rules: same for every company, sent with cache_control */
+  /** glossary + doc type + reading rules: same for every company, sent with cache_control */
   cacheable: string;
   /** this company's examples */
   perCall: string;
@@ -53,8 +53,12 @@ export function buildReadPrompt(packs: Pack[], docType: string, companyExamples:
       dt.fields.map((f) => `- ${f.key} (${KIND_LABEL[f.kind] ?? f.kind}${f.required ? ', usually present' : ''}): ${f.label_fr}`).join('\n'),
   );
 
-  const rules = ordered.flatMap((p) => p.rules).filter((r) => r.reads.includes(dt.code));
-  if (rules.length) parts.push('## Rules\n' + rules.map((r) => `- ${r.text_fr} (${r.source})`).join('\n'));
+  // Only reading rules, from every loaded pack. Trade/legal rules (default values, "à vérifier") stay out: next to
+  // the fields they would invite the model to fill a value that is not on the paper. reads [] = every doc type.
+  const rules = ordered
+    .flatMap((p) => p.rules)
+    .filter((r) => r.kind === 'lecture' && (r.reads.length === 0 || r.reads.includes(dt.code)));
+  if (rules.length) parts.push('## Reading rules\n' + rules.map((r) => `- ${r.text_fr}`).join('\n'));
 
   const perCall = companyExamples.length
     ? '## Corrections made earlier by this company\n' +

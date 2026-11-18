@@ -6,6 +6,9 @@ export type SectorCode = (typeof SECTOR_CODES)[number];
 export const FIELD_KINDS = ['text', 'date', 'amount_centimes', 'percent_bp', 'number', 'list'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
+export const RULE_KINDS = ['lecture', 'metier'] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+
 const nonEmpty = z.string().min(1);
 
 export const glossaryTermSchema = z.strictObject({
@@ -45,6 +48,8 @@ export const tradeRuleSchema = z.strictObject({
   text_fr: nonEmpty,
   source: nonEmpty,
   reads: z.array(z.string()).default([]),
+  /** lecture = how to read a document (sent in read prompts); metier = trade/legal knowledge (advice only, never in a read prompt). */
+  kind: z.enum(RULE_KINDS).default('metier'),
 });
 export type TradeRule = z.infer<typeof tradeRuleSchema>;
 

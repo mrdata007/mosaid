@@ -100,12 +100,32 @@ export function loadPack(dir: string): Pack {
   for (const r of pack.rules) {
     if (seenRules.has(r.id)) throw new PackError(file, `rules.${r.id}`, 'duplicate rule id');
     seenRules.add(r.id);
+    if (r.kind === 'lecture' && fold(r.source) === 'a verifier') {
+      throw new PackError(file, `rules.${r.id}`, 'a reading rule (kind: lecture) cannot be "à vérifier": it would reach the read prompt; use kind: metier');
+    }
   }
 
   return pack;
 }
 
+/** Loads commun first, then the given sectors. A doc type code found in two packs is refused (no silent winner). */
 export function loadPacksFor(root: string, sectors: SectorCode[]): Pack[] {
   const ordered = ['commun', ...sectors.filter((s) => s !== 'commun')] as SectorCode[];
-  return [...new Set(ordered)].map((s) => loadPack(join(root, s)));
+  const packs = [...new Set(ordered)].map((s) => loadPack(join(root, s)));
+  const owner = new Map<string, string>();
+  for (const p of packs) {
+    for (const d of p.doc_types) {
+      const prev = owner.get(d.code);
+      if (prev !== undefined) {
+        throw new PackError(join(root, p.sector, 'pack.yaml'), `doc_types.${d.code}`, `doc type code "${d.code}" is in both pack ${prev} and pack ${p.sector}`);
+      }
+      owner.set(d.code, p.sector);
+    }
+  }
+  return packs;
+}
+
+/** The knowledge version of a reading: every pack in load order, e.g. "commun@1.2.0+btp@1.1.0". Stored as pack_version. */
+export function packVersionString(packs: Pack[]): string {
+  return packs.map((p) => `${p.sector}@${p.version}`).join('+');
 }

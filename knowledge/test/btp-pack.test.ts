@@ -33,7 +33,7 @@ describe('btp pack', () => {
   it('btp pack has the eight doc types and passes the checker', () => {
     const p = btp();
     expect(p.sector).toBe('btp');
-    expect(p.version).toBe('1.0.1');
+    expect(p.version).toBe('1.1.0');
     expect(p.doc_types.map((d) => d.code).sort()).toEqual([...DOC_CODES].sort());
   });
 
@@ -53,7 +53,8 @@ describe('btp pack', () => {
   it('every rule reads only doc types of the btp pack', () => {
     const codes = new Set(DOC_CODES);
     for (const r of btp().rules) for (const c of r.reads) expect(codes.has(c), `${r.id} reads ${c}`).toBe(true);
-    for (const r of commun().rules) expect(r.reads, r.id).toEqual([]);
+    const communCodes = new Set(commun().doc_types.map((d) => d.code));
+    for (const r of commun().rules) for (const c of r.reads) expect(communCodes.has(c), `${r.id} reads ${c}`).toBe(true);
   });
 
   it('has the site words and 5 to 10 owner questions without query', () => {
@@ -71,7 +72,7 @@ describe('btp pack', () => {
     const allowed: Record<string, string[]> = {
       glossary: ['term', 'meaning', 'also'],
       doc_types: ['code', 'label_fr', 'looks_like', 'fields', 'checks', 'examples'],
-      rules: ['id', 'text_fr', 'source', 'reads'],
+      rules: ['id', 'text_fr', 'source', 'reads', 'kind'],
       owner_questions: ['id', 'text_fr', 'query'],
     };
     const stray: string[] = [];
@@ -101,10 +102,10 @@ describe('btp pack', () => {
 });
 
 describe('commun pack', () => {
-  it('is version 1.1.0 with VAT, ICE and Darija numbers', () => {
+  it('is version 1.2.0 with VAT, ICE and Darija numbers', () => {
     const p = commun();
     expect(p.sector).toBe('commun');
-    expect(p.version).toBe('1.1.0');
+    expect(p.version).toBe('1.2.0');
     const ids = p.rules.map((r) => r.id);
     for (const id of ['tva_taux', 'ice_format']) expect(ids).toContain(id);
     const words = new Set(p.glossary.flatMap((g) => [g.term, ...g.also]).map(fold));

@@ -8,6 +8,8 @@ Ce dossier dit à l'IA comment lire les papiers d'un chantier. Le fichier `pack.
 - **doc_types** : les 8 papiers que l'IA sait lire : avis d'appel d'offres, règlement de consultation, CPS, bordereau des prix, ordre de service, attachement, décompte, PV de réception. Pour chacun : à quoi il ressemble (`looks_like`) et les cases à remplir (`fields`). `required: true` = la case doit être sur le papier.
 - **checks** : les calculs que l'IA vérifie. Exemple sur le décompte : décomptes précédents + période = cumul.
 - **rules** : les règles du métier, une par entrée. `source` dit d'où vient la règle (article du CCAG-T 2016, du décret 2-16-344, ou « règle Mosaid » pour nos choix de lecture).
+  `kind: lecture` = règle de lecture (comment lire un papier) : c'est la seule sorte de règle envoyée à l'IA quand elle lit un papier. Sans `kind` (= `metier`) : savoir du métier (valeurs légales, valeurs par défaut du CCAG-T, règles « à vérifier ») ; jamais envoyé à la lecture, gardé pour les conseils (phase 3). Une règle « à vérifier » ne peut pas être `lecture`.
+  `reads` = les papiers concernés ; `reads: []` = tous les papiers.
 - **owner_questions** : les questions qu'un patron BTP pose. Les réponses viendront plus tard (phase 3).
 
 Les chiffres du CCAG-T sont des **valeurs par défaut**. Si le CPS d'un marché dit autre chose, c'est le CPS qui compte, et l'IA lit le CPS.
@@ -17,13 +19,15 @@ Les chiffres du CCAG-T sont des **valeurs par défaut**. Si le CPS d'un marché 
 1. Ouvrir `pack.yaml`, trouver l'entrée par son `id` (règles) ou son `term` (mots).
 2. Changer le texte. Garder les guillemets `"…"` quand le texte contient une virgule ou deux-points.
 3. Quand une règle « à vérifier » est confirmée, remplacer `source: à vérifier` par la vraie source (exemple : `source: décret 2-22-431 art. 24`).
-4. Augmenter la version en haut du fichier (1.0.0 → 1.0.1) et demander à Claude de lancer `npm --prefix knowledge run check-packs`. Il doit répondre `OK btp v…`.
+4. Augmenter la version en haut du fichier (exemple : 1.1.0 → 1.1.1) et demander à Claude de lancer `npm --prefix knowledge run check-packs`. Il doit répondre `OK btp v…`.
+
+Versions actuelles : `commun` 1.2.0, `btp` 1.1.0. Une lecture utilise les deux packs ensemble ; sa version s'écrit `commun@1.2.0+btp@1.1.0` (c'est ce que le rapport sector-test affiche, et ce qu'on donne à `set-ai-switch --pack-version`).
 
 Pour un mot darija faux ou manquant : le dire à Claude, il l'ajoute dans `also`.
 
 ## Règles « à vérifier » (pas encore lues dans le texte officiel)
 
-L'IA peut lire ces règles, mais **aucun chiffre de ces règles n'est montré comme sûr** tant que la source n'est pas confirmée.
+Ces règles ne sont **jamais envoyées à l'IA quand elle lit un papier**, et **aucun chiffre de ces règles n'est montré comme sûr** tant que la source n'est pas confirmée.
 
 **Pack BTP**
 

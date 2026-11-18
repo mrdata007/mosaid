@@ -3,7 +3,7 @@
 # Une règle = une entrée. Chaque règle a une source.
 # source "à vérifier" = pas encore confirmé dans le texte officiel (liste dans README.md).
 sector: btp
-version: "1.0.1"
+version: "1.1.0"
 
 glossary:
   # --- Acteurs ---
@@ -328,14 +328,17 @@ doc_types:
 
 rules:
   # --- Règles de lecture (choix de Mosaid) ---
+  # kind: lecture = envoyée à l'IA quand elle lit un papier. Sans kind (= metier) : savoir du métier, jamais envoyé à la lecture.
   - id: cps_passe_avant_ccagt
     text_fr: Les chiffres du CCAG-T sont des valeurs par défaut. Si le CPS donne un autre chiffre, c'est celui du CPS qui compte. L'IA lit le chiffre du CPS et ne le remplace jamais par la valeur par défaut.
     source: "CCAG-T 2016 art. 15, 65, 75 (le CPS peut fixer une autre valeur)"
     reads: [cps]
+    kind: lecture
   - id: decompte_acheteur_fait_foi
     text_fr: Le décompte approuvé par le maître d'ouvrage fait foi. L'IA lit ses chiffres tels qu'ils sont ; les écarts avec nos chiffres sont montrés ligne par ligne, jamais corrigés en silence.
     source: règle Mosaid (conception §6.12)
     reads: [decompte]
+    kind: lecture
   - id: decompte_cumule
     text_fr: Un décompte est cumulé depuis le début du marché. Le montant de la période = cumul à ce jour moins les décomptes précédents.
     source: règle Mosaid (plan Marchés §6.2)
