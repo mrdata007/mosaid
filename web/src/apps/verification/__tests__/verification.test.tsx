@@ -3,7 +3,7 @@
 // customer / supplier ICE, first invoice, company legal, unknown type), Approuver / Refuser with a reason, the
 // server's self-approval refusal said in French, the owner's own approval flagged, network retry = same decision,
 // already_decided, the session history and the systray counter.
-import { checksDecide, checksGet, checksWaiting, mePermissions } from '@erp/contract';
+import { checksDecide, checksWaiting, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -24,7 +24,6 @@ import { CK, FACE_FILE, PEOPLE, VERIF_NOW, verificationServer, type Verification
 import {
   ageDays,
   clearHistory,
-  checksGetAny,
   checksWaitingAny,
   decideRefusalOf,
   filterWaiting,
