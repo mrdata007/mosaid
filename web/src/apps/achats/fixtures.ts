@@ -41,6 +41,8 @@ const SUPPLIER_NAMES = ['Bois du Moyen Atlas', 'Quincaillerie Derb Omar', 'Cuivr
 export const ME = 'Samir Démo';
 const OTHER = 'Nadia Démo';
 const dec = (n: number) => n.toFixed(3);
+/** A3d printed numbers (the database builds them: 0099 app._doc_display_number). */
+const printed = (prefix: 'BCF' | 'BRF', year: number | null, n: number | null) => (year === null || n === null ? null : `${prefix}-${year}-${String(n).padStart(4, '0')}`);
 const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
 const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 
@@ -56,6 +58,10 @@ function po(n: number, s: { status: DemoPo['status']; supplier: number; number?:
     itemName: DEMO_ITEMS[l.item]!.name,
     unitId: DEMO_UNITS[0]!.id,
     qty: dec(l.qty),
+    priceSource: 'typed_total' as const,
+    unitPriceCentimes: null,
+    vatRateBp: null,
+    htCentimes: l.total - l.vat,
     lineTotalCentimes: l.total,
     vatCentimes: l.vat,
     orderedQtyBase: dec(l.qty),
@@ -68,11 +74,13 @@ function po(n: number, s: { status: DemoPo['status']; supplier: number; number?:
     id: poId(n),
     number: s.number ?? null,
     year: s.number ? 2026 : null,
+    displayNumber: printed('BCF', s.number ? 2026 : null, s.number ?? null),
     status: s.status,
     orderDate: s.orderDate ?? null,
     expectedDate: s.expectedDate ?? null,
     supplierId: supplierId(s.supplier),
     supplierName: SUPPLIER_NAMES[s.supplier - 1]!,
+    supplierRef: null,
     totalCentimes: total,
     vatCentimes: vat,
     htCentimes: total - vat,
@@ -81,6 +89,8 @@ function po(n: number, s: { status: DemoPo['status']; supplier: number; number?:
     billingStatus: 'nothing_to_bill',
     note: null,
     createdByName: s.buyer ?? ME,
+    createdAt: '2026-11-01T09:00:00.000Z',
+    pricesIncludeVat: false,
     receipts: [],
     bills: s.bills ?? [],
     lines,
@@ -92,6 +102,7 @@ function receipt(n: number, p: DemoPo, status: DemoReceipt['status'], number: nu
     id: receiptId(n),
     number,
     year: number === null ? null : 2026,
+    displayNumber: printed('BRF', number === null ? null : 2026, number),
     status,
     receiptDate: '2026-11-12',
     supplierId: p.supplierId,
@@ -170,7 +181,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
   function refresh() {
     for (const p of pos.values()) {
       const mine = [...receipts.values()].filter((r) => r.purchaseOrderId === p.id);
-      p.receipts = mine.map((r) => ({ id: r.id, number: r.number, year: r.year, status: r.status, receiptDate: r.receiptDate }));
+      p.receipts = mine.map((r) => ({ id: r.id, number: r.number, year: r.year, displayNumber: r.displayNumber, status: r.status, receiptDate: r.receiptDate }));
       for (const l of p.lines) {
         const got = mine.filter((r) => r.status === 'posted').flatMap((r) => r.lines).filter((x) => x.poLineId === l.poLineId).reduce((a, x) => a + Number(x.qty ?? 0), 0);
         l.receivedQty = dec(got);
@@ -185,8 +196,8 @@ export function achatsServer(opts: AchatsOptions = {}) {
   refresh();
 
   const row = (p: DemoPo): OpOutput<typeof purchaseOrdersList>['rows'][number] => {
-    const { note: _n, createdByName: _c, receipts: _r, bills: _b, lines: _l, ...r } = p;
-    return r;
+    const { note: _n, createdByName: _c, createdAt: _t, pricesIncludeVat: _v, receipts: _r, bills: _b, lines: _l, ...r } = p;
+    return { ...r, activityState: 'none' };
   };
   const dateOf = (p: DemoPo) => p.orderDate ?? '2026-11-18';
 
@@ -231,8 +242,14 @@ export function achatsServer(opts: AchatsOptions = {}) {
       itemName: DEMO_ITEMS.find((x) => x.id === l.itemId)?.name ?? '',
       unitId: l.unitId,
       qty: dec(l.qty),
-      lineTotalCentimes: l.lineTotalCentimes,
-      vatCentimes: l.vatCentimes,
+      // A3d: a priced line's amounts come from the server; the demo makes HT ones the same way (HT x rate, rounded).
+      ...('lineTotalCentimes' in l
+        ? { priceSource: 'typed_total' as const, unitPriceCentimes: null, vatRateBp: null, htCentimes: l.lineTotalCentimes - l.vatCentimes, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes }
+        : (() => {
+            const ht = Math.round(l.qty * l.unitPriceCentimes);
+            const vat = Math.round((ht * l.vatRateBp) / 10000);
+            return { priceSource: 'unit_price' as const, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: ht, lineTotalCentimes: ht + vat, vatCentimes: vat };
+          })()),
       orderedQtyBase: dec(l.qty),
       receivedQty: dec(0),
       billedQty: dec(0),
@@ -308,7 +325,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
     fixture(purchaseOrdersCalendar, (i) => ({
       rows: matching(i.filters, i.search)
         .filter((p) => dateOf(p) >= i.dateFrom && dateOf(p) <= i.dateTo)
-        .map((p) => ({ id: p.id, date: dateOf(p), number: p.number, year: p.year, status: p.status, supplierName: p.supplierName, expectedDate: p.expectedDate, ttcCentimes: p.totalCentimes, receiptStatus: p.receiptStatus, billingStatus: p.billingStatus })),
+        .map((p) => ({ id: p.id, date: dateOf(p), number: p.number, year: p.year, displayNumber: p.displayNumber, status: p.status, supplierName: p.supplierName, expectedDate: p.expectedDate, ttcCentimes: p.totalCentimes, receiptStatus: p.receiptStatus, billingStatus: p.billingStatus })),
       truncated: false,
     })),
     fixture(purchaseOrdersRemaining, (i) => {
@@ -365,6 +382,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
           p.status = 'sent';
           p.number = ++nextNumber;
           p.year = 2026;
+          p.displayNumber = printed('BCF', 2026, p.number);
           p.orderDate = today;
           refresh();
           return data({ number: p.number });
@@ -417,6 +435,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
               id: id('8034', ++seq),
               number: null,
               year: null,
+              displayNumber: null,
               status: 'draft',
               receiptDate: today,
               supplierId: i.supplierId,
@@ -460,6 +479,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
           r.status = 'posted';
           r.number = ++nextNumber;
           r.year = 2026;
+          r.displayNumber = printed('BRF', 2026, r.number);
           refresh();
           return data({ number: r.number });
         });

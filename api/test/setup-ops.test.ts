@@ -466,6 +466,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'purchase_orders.send': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID() }),
   'purchase_orders.cancel': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID() }),
   'purchase_orders.close': async () => ({ purchaseOrderId: randomUUID() }),
+  'purchase_orders.set_supplier_ref': async () => ({ purchaseOrderId: randomUUID(), supplierRef: 'REF-1' }),
   'purchase_orders.remaining': async () => ({ purchaseOrderId: randomUUID() }),
   'receipts.draft': async () => ({ clientEventId: randomUUID(), lines: [{ itemId: cat.wood, qty: 1 }] }),
   'receipts.update': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID() }),

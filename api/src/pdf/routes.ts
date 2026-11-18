@@ -11,6 +11,8 @@
 // an invoice (no "Facture", no "Pro forma"). Its file id is an HMAC of the order id AND the PDF's
 // hash: the same content asked again gives the same file (no duplicate); a change (cancel, new
 // customer details) gives a new file instead of a clash.
+// A3d: purchase_order / rfq (purchase_orders.get + documents.legal_purchase: purchases.view), file id
+// fixed the same way as an order's (kind, id and content).
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { PdfDocumentParams } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
@@ -44,8 +46,8 @@ export function postedInvoiceFileId(invoiceId: string, key: Buffer): string {
 }
 
 /** File id of an order PDF: fixed for one order and one exact content (see the header). */
-export function orderFileId(orderId: string, sha256: string, key: Buffer): string {
-  const h = createHmac('sha256', key).update(`mosaid-pdf:order:${orderId}:${sha256}`).digest('hex');
+export function orderFileId(orderId: string, sha256: string, key: Buffer, kind: 'order' | 'purchase_order' | 'rfq' = 'order'): string {
+  const h = createHmac('sha256', key).update(`mosaid-pdf:${kind}:${orderId}:${sha256}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -73,6 +75,22 @@ interface Header {
 
 const frDate = (iso: string | null | undefined): string | null => (iso ? iso.split('-').reverse().join('/') : null);
 
+/** purchase_orders.get as the PDF reads it (A3d). */
+interface PoHeader {
+  displayNumber: string | null;
+  status: string;
+  supplierId: string;
+  supplierName: string;
+  supplierRef: string | null;
+  orderDate: string | null;
+  expectedDate: string | null;
+  createdAt: string;
+  htCentimes: number;
+  vatCentimes: number;
+  totalCentimes: number;
+  lines: { itemName: string; qty: string; unitPriceCentimes: number | null; vatRateBp: number | null; htCentimes: number }[];
+}
+
 export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
   const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
   const get = (name: string) => {
@@ -85,7 +103,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     delivery_note: get('deliveries.get'),
     invoice: get('invoices.get'),
     order: get('orders.get'),
+    purchase: get('purchase_orders.get'),
     legal: get('documents.legal'),
+    legalPurchase: get('documents.legal_purchase'),
     fileGet: get('files.get'),
     fileRegister: get('files.register'),
   };
@@ -96,6 +116,46 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const p = PdfDocumentParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
     const { kind, id } = p.data;
+    if (kind === 'purchase_order' || kind === 'rfq') {
+      // A3d: a purchase order ("Bon de commande", prices) or a request for quotation ("Demande de prix", no
+      // prices, as Odoo's): our company issues it (left), the supplier receives it (right). A draft order
+      // carries the draft mark; a request never does (it is a draft by nature). Cancelled -> ANNULÉ.
+      const po = (await runOp(exec, ops.purchase, token, { purchaseOrderId: id })) as PoHeader | null;
+      if (!po) return reply.code(404).send({ code: 'not_found' });
+      const legal = (await runOp(exec, ops.legalPurchase, token, { supplierId: po.supplierId })) as {
+        companyName: string;
+        company: Record<string, unknown> | null;
+        supplier: Record<string, unknown> | null;
+      };
+      const rfq = kind === 'rfq';
+      const dates: [string, string][] = [];
+      const date = frDate(po.orderDate ?? po.createdAt.slice(0, 10));
+      if (date) dates.push(['Date', date]);
+      const expected = frDate(po.expectedDate);
+      if (expected) dates.push(['Livraison prévue', expected]);
+      if (po.supplierRef) dates.push(['Réf. fournisseur', po.supplierRef]);
+      const draft = !rfq && po.status === 'draft';
+      const doc: PdfDoc = {
+        title: rfq ? 'Demande de prix' : 'Bon de commande',
+        // BCF-YYYY-NNNN from the database (0099); none before confirmation.
+        number: draft ? null : po.displayNumber,
+        dates,
+        draft,
+        cancelled: po.status === 'cancelled',
+        seller: { name: (legal.company?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(legal.company) },
+        buyer: {
+          name: (legal.supplier?.legal_name as string | undefined) ?? po.supplierName,
+          lines: legalLines({ ...(legal.supplier ?? {}), legal_name: null }),
+        },
+        // Typed-total lines (priceSource typed_total) have no unit price / rate: printed as a dash.
+        lines: po.lines.map((l) => ({ description: l.itemName, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+        totals: rfq ? null : { ht: po.htCentimes, vat: po.vatCentimes, ttc: po.totalCentimes },
+        creationDate: new Date(po.createdAt),
+      };
+      const bytes = await renderPdf(doc);
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      return saveFixed(token, orderFileId(id, sha256, deps.idKey, kind), bytes, sha256);
+    }
     const input =
       kind === 'quote' ? { quoteId: id } : kind === 'delivery_note' ? { deliveryNoteId: id } : kind === 'order' ? { orderId: id } : { invoiceId: id };
     const h = (await runOp(exec, ops[kind], token, input)) as Header | null;
@@ -161,6 +221,12 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     // fixed: a file id the server derives (posted invoice; order + content); an existing file there is reused.
     const fixed = posted || kind === 'order';
     const fileId = posted ? postedInvoiceFileId(id, deps.idKey) : kind === 'order' ? orderFileId(id, sha256, deps.idKey) : randomUUID();
+    return save(token, fileId, fixed, bytes, sha256);
+  });
+
+  const saveFixed = (token: string, fileId: string, bytes: Buffer, sha256: string) => save(token, fileId, true, bytes, sha256);
+
+  async function save(token: string, fileId: string, fixed: boolean, bytes: Buffer, sha256: string): Promise<{ fileId: string; bytes: number }> {
     // A posted invoice renders to the same bytes every time: an existing file at its id is returned
     // only when it is exactly that PDF (kind, mime, hash); anything else there is refused.
     type Row = { kind: string; mime: string; sha256: string; bytes: number } | null;
@@ -202,5 +268,5 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       throw e;
     }
     return { fileId, bytes: bytes.length };
-  });
+  }
 }

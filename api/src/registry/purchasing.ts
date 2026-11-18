@@ -1,4 +1,5 @@
-// Achats reads and writes (Plan 4b; tables of 0024 / 0025, write wrappers 0052). S1 pattern: permission CTE, JSON under RLS, ListQuery
+// Achats reads and writes (Plan 4b; tables of 0024 / 0025, write wrappers 0052, A3d 0099: priced lines, BCF / BRF numbers,
+// supplier reference, activity states and waiting / late on the list, receipts of one order). S1 pattern: permission CTE, JSON under RLS, ListQuery
 // values compared inside one fixed statement ($1 … $10 as in accounting.ts).
 import {
   AGG_MAX_CELLS,
@@ -13,6 +14,7 @@ import {
   purchaseOrdersList,
   purchaseOrdersRemaining,
   purchaseOrdersSend,
+  purchaseOrdersSetSupplierRef,
   purchaseOrdersUpdate,
   receiptsCancel,
   receiptsDraft,
@@ -126,7 +128,7 @@ export const PURCHASING_ENTRIES = [
   ),
   pos AS (
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
-           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
            CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
@@ -143,9 +145,11 @@ export const PURCHASING_ENTRIES = [
   AND (CASE WHEN $1::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($1::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
   AND (NOT ('to_receive' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
   AND (NOT ('to_bill' = ANY ($1::text[])) OR b.billing_status = 'to_bill')
+  AND (NOT ('waiting' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
+  AND (NOT ('late' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND b.expected_date < app.today()))
   AND ($3::text IS NULL
        OR ($3::text = 'supplier' AND strpos(lower(b.supplier_name), lower($4::text)) > 0)
-       OR ($3::text = 'number' AND b.number::text = $4::text))
+       OR ($3::text = 'number' AND app._doc_number_matches('purchase_order', b.year, b.number, $4::text)))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN b.supplier_id::text
                     ELSE b.status END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -165,17 +169,26 @@ export const PURCHASING_ENTRIES = [
                      CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
                      b.created_at DESC, b.id) AS rn
               FROM base b
+          ),
+          page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
+          -- The clock of the page: ONE call for all its ids (0057, purchases.view checked inside, once).
+          st AS MATERIALIZED (
+            SELECT s.record_id, s.activity_state
+              FROM app.record_activity_states('purchase_order', (SELECT coalesce(array_agg(p.id), '{}'::uuid[]) FROM page p)) s
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(total - vat), 0)::bigint,
                                            'ttcCentimes', coalesce(sum(total), 0)::bigint) FROM base) AS totals,
-                 (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'orderDate', r.order_date,
+                 (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year,
+                                                    'displayNumber', app._doc_display_number('purchase_order', r.year, r.number),
+                                                    'status', r.status, 'orderDate', r.order_date,
                                                     'expectedDate', r.expected_date, 'supplierId', r.supplier_id, 'supplierName', r.supplier_name,
+                                                    'supplierRef', r.supplier_ref,
                                                     'totalCentimes', r.total, 'vatCentimes', r.vat, 'htCentimes', r.total - r.vat,
                                                     'buyerName', r.buyer_name, 'receiptStatus', r.receipt_status,
-                                                    'billingStatus', r.billing_status) ORDER BY r.rn)
-                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                                                    'billingStatus', r.billing_status, 'activityState', coalesce(st.activity_state, 'none')) ORDER BY r.rn)
+                    FROM page r LEFT JOIN st ON st.record_id = r.id) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'supplier' THEN b.supplier_id::text ELSE b.status END AS key,
@@ -229,14 +242,18 @@ export const PURCHASING_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
-                           'id', o.id, 'number', o.number, 'year', o.year, 'status', o.status, 'orderDate', o.order_date,
-                           'expectedDate', o.expected_date, 'supplierId', o.supplier_id, 'supplierName', s.name, 'note', o.note,
+                           'id', o.id, 'number', o.number, 'year', o.year,
+                           'displayNumber', app._doc_display_number('purchase_order', o.year, o.number), 'status', o.status,
+                           'orderDate', o.order_date, 'expectedDate', o.expected_date, 'supplierId', o.supplier_id, 'supplierName', s.name,
+                           'supplierRef', o.supplier_ref, 'note', o.note, 'createdAt', o.created_at, 'pricesIncludeVat', o.prices_include_vat,
                            'totalCentimes', a.total, 'vatCentimes', a.vat, 'htCentimes', a.total - a.vat,
                            'buyerName', u.display_name, 'createdByName', u.display_name,
                            'receiptStatus', CASE WHEN NOT coalesce(a.any_rcv, false) THEN 'nothing' WHEN a.all_rcv THEN 'full' ELSE 'partial' END,
                            'billingStatus', CASE WHEN coalesce(a.any_bill, false) THEN 'to_bill' WHEN coalesce(a.any_rcv, false) THEN 'fully_billed'
                                                  ELSE 'nothing_to_bill' END,
-                           'receipts', coalesce((SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status,
+                           'receipts', coalesce((SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year,
+                                                                                   'displayNumber', app._doc_display_number('receipt', r.year, r.number),
+                                                                                   'status', r.status,
                                                                                    'receiptDate', r.receipt_date) ORDER BY r.drafted_at, r.id)
                                                    FROM rcs r), '[]'::json),
                            'bills', coalesce((SELECT json_agg(json_build_object('id', b.id, 'number', b.number, 'year', b.year, 'kind', b.kind,
@@ -246,7 +263,9 @@ export const PURCHASING_ENTRIES = [
                                                 FROM bls b), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object('poLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'itemName', l.item_name,
-                                                               'unitId', l.unit_id, 'qty', l.qty::text,
+                                                               'unitId', l.unit_id, 'qty', l.qty::text, 'priceSource', l.price_source,
+                                                               'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
+                                                               'htCentimes', l.line_total_centimes - l.vat_centimes,
                                                                'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes,
                                                                'orderedQtyBase', l.qty_base::text, 'receivedQty', l.received::numeric(14,3)::text,
                                                                'billedQty', l.billed::numeric(14,3)::text)
@@ -272,9 +291,14 @@ export const PURCHASING_ENTRIES = [
              WHERE r.company_id = app.current_company_id()
                AND (NOT ($1::text[] && ARRAY['draft', 'posted', 'cancelled']) OR r.status::text = ANY ($1::text[]))
                AND (NOT ('needs_check' = ANY ($1::text[])) OR r.needs_check)
+               -- $11: the receipts of one order (purchase_orders.get's rule: header link, or a line on one of its lines).
+               AND ($11::uuid IS NULL OR r.purchase_order_id = $11::uuid
+                    OR EXISTS (SELECT 1 FROM public.receipt_lines rl
+                                 JOIN public.purchase_order_lines pl ON pl.company_id = rl.company_id AND pl.id = rl.po_line_id
+                                WHERE rl.company_id = r.company_id AND rl.receipt_id = r.id AND pl.purchase_order_id = $11::uuid))
                AND ($3::text IS NULL
                     OR ($3::text = 'supplier' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND r.number::text = $4::text)
+                    OR ($3::text = 'number' AND app._doc_number_matches('receipt', r.year, r.number, $4::text))
                     OR ($3::text = 'reference' AND r.supplier_ref = $4::text))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN r.supplier_id::text
                     ELSE r.status::text END) IS NOT DISTINCT FROM $10::text))
@@ -297,7 +321,9 @@ export const PURCHASING_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
-                 (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'receiptDate', r.receipt_date,
+                 (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year,
+                                                    'displayNumber', app._doc_display_number('receipt', r.year, r.number),
+                                                    'status', r.status, 'receiptDate', r.receipt_date,
                                                     'supplierId', r.supplier_id, 'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref,
                                                     'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
@@ -308,7 +334,7 @@ export const PURCHASING_ENTRIES = [
                                  count(*)::int AS n
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: listParams,
+    params: (i) => [...listParams(i), i.purchaseOrderId],
     guard: { permission: 'purchases.view' },
     map: pageOf,
   }),
@@ -317,7 +343,8 @@ export const PURCHASING_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok)
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
-                           'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'receiptDate', r.receipt_date,
+                           'id', r.id, 'number', r.number, 'year', r.year,
+                           'displayNumber', app._doc_display_number('receipt', r.year, r.number), 'status', r.status, 'receiptDate', r.receipt_date,
                            'supplierId', r.supplier_id, 'supplierName', s.name, 'supplierRef', r.supplier_ref,
                            'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check, 'locationId', r.location_id,
                            'lines', coalesce((
@@ -346,14 +373,14 @@ export const PURCHASING_ENTRIES = [
 
   // ---- writes: one app.* call each (0052 *_once wrappers: permission, event lock, replay) ----------
   registerOp(purchaseOrdersCreate, {
-    sql: `SELECT app.create_purchase_order_once($1, $2, $3::jsonb, $4::date)::text AS id`,
-    params: (i) => [i.clientEventId, i.supplierId, linesJson(i.lines), i.expectedDate],
+    sql: `SELECT app.create_purchase_order_once($1, $2, $3::jsonb, $4::date, $5)::text AS id`,
+    params: (i) => [i.clientEventId, i.supplierId, linesJson(i.lines), i.expectedDate, i.supplierRef ?? null],
     guard: { permission: 'purchases.manage' },
     map: idOf,
   }),
   registerOp(purchaseOrdersUpdate, {
-    sql: `SELECT app.update_purchase_order_once($1, $2, $3::jsonb, $4::date)::text AS id`,
-    params: (i) => [i.clientEventId, i.purchaseOrderId, linesJson(i.lines), i.expectedDate],
+    sql: `SELECT app.update_purchase_order_once($1, $2, $3::jsonb, $4::date, $5)::text AS id`,
+    params: (i) => [i.clientEventId, i.purchaseOrderId, linesJson(i.lines), i.expectedDate, i.supplierRef ?? null],
     guard: { permission: 'purchases.manage' },
     map: ok,
   }),
@@ -372,6 +399,13 @@ export const PURCHASING_ENTRIES = [
   registerOp(purchaseOrdersClose, {
     sql: `SELECT app.close_purchase_order($1) AS done`,
     params: (i) => [i.purchaseOrderId],
+    guard: { permission: 'purchases.manage' },
+    map: ok,
+  }),
+  // 0099: draft or sent; no clientEventId (setting a value twice changes nothing).
+  registerOp(purchaseOrdersSetSupplierRef, {
+    sql: `SELECT app.set_purchase_order_supplier_ref($1, $2) AS done`,
+    params: (i) => [i.purchaseOrderId, i.supplierRef],
     guard: { permission: 'purchases.manage' },
     map: ok,
   }),
@@ -424,7 +458,7 @@ export const PURCHASING_ENTRIES = [
   ),
   pos AS (
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
-           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
            CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
@@ -497,7 +531,7 @@ export const PURCHASING_ENTRIES = [
   ),
   pos AS (
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
-           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
            CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
@@ -514,9 +548,11 @@ export const PURCHASING_ENTRIES = [
   AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND true::boolean) END)
   AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
+  AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
+  AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND b.expected_date < app.today()))
   AND ($6::text IS NULL
        OR ($6::text = 'supplier' AND strpos(lower(b.supplier_name), lower($7::text)) > 0)
-       OR ($6::text = 'number' AND b.number::text = $7::text))
+       OR ($6::text = 'number' AND app._doc_number_matches('purchase_order', b.year, b.number, $7::text)))
                AND ($4::date IS NULL OR b.d >= $4::date)
                AND ($5::date IS NULL OR b.d <= $5::date)
           ),
@@ -603,7 +639,7 @@ export const PURCHASING_ENTRIES = [
   ),
   pos AS (
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
-           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
            CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
@@ -620,13 +656,16 @@ export const PURCHASING_ENTRIES = [
   AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
   AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
+  AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
+  AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND b.expected_date < app.today()))
   AND ($4::text IS NULL
        OR ($4::text = 'supplier' AND strpos(lower(b.supplier_name), lower($5::text)) > 0)
-       OR ($4::text = 'number' AND b.number::text = $5::text))
+       OR ($4::text = 'number' AND app._doc_number_matches('purchase_order', b.year, b.number, $5::text)))
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS n,
-                 (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number, 'year', x.year, 'status', x.status,
+                 (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number, 'year', x.year,
+                                                    'displayNumber', app._doc_display_number('purchase_order', x.year, x.number), 'status', x.status,
                                                     'supplierName', x.supplier_name, 'expectedDate', x.expected_date, 'ttcCentimes', x.total,
                                                     'receiptStatus', x.receipt_status, 'billingStatus', x.billing_status) ORDER BY x.d, x.id)
                     FROM (SELECT * FROM base ORDER BY d, id LIMIT 500) x) AS list

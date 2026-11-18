@@ -1,4 +1,4 @@
-// One fixed A4 template for quotes, delivery notes and invoices (Plan 4b V9). Every value comes from
+// One fixed A4 template for quotes, delivery notes and invoices (Plan 4b V9), sales and purchase orders. Every value comes from
 // the database as read by the caller; nothing is computed here but formatting (centimes -> "1 234,56").
 // Helvetica (a PDF standard font, WinAnsi: French accents and the em dash print as they are).
 // Streams are not compressed: the text stays searchable and the tests read it.
@@ -13,8 +13,9 @@ export interface PdfParty {
 export interface PdfLine {
   description: string;
   qty: string;
-  unitPriceCentimes?: number;
-  vatRateBp?: number;
+  /** null: a purchase order line typed as a total (no unit price / rate, A3d): printed as a dash. */
+  unitPriceCentimes?: number | null;
+  vatRateBp?: number | null;
   htCentimes?: number;
 }
 export interface PdfDoc {
@@ -49,6 +50,7 @@ export function qtyFr(q: string): string {
   return t.replace('.', ',');
 }
 
+const NONE = '—';
 const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 2).replace('.', ',')} %`;
 
 /** Legal lines in the Moroccan order of the design: identity, address, then ICE / IF / RC / Patente / CNSS when present. */
@@ -123,7 +125,13 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     doc.font('Helvetica').fontSize(9);
     for (const l of d.lines) {
       const cells = prices
-        ? [l.description, qtyFr(l.qty), money(l.unitPriceCentimes ?? 0), pct(l.vatRateBp ?? 0), money(l.htCentimes ?? 0)]
+        ? [
+            l.description,
+            qtyFr(l.qty),
+            l.unitPriceCentimes === null ? NONE : money(l.unitPriceCentimes ?? 0),
+            l.vatRateBp === null ? NONE : pct(l.vatRateBp ?? 0),
+            money(l.htCentimes ?? 0),
+          ]
         : [l.description, qtyFr(l.qty)];
       cells.forEach((c, i) => doc.text(c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
       y += 16;
