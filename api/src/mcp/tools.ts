@@ -1,7 +1,7 @@
 // The tools (MCP plan §3.2). M1 ships two read tools that prove the path; M2 / M3 add the rest.
 // Rules: a tool runs EXISTING registry ops through runOp (one op per transaction, the connector's
 // session), never SQL of its own; TOOL_OPS is the allow-list (a tool calling an op outside its list
-// throws before any database work; api/test/mcp-tools-meta pins it); names are ASCII, titles and
+// throws before any database work; api/test/mcp-protocol.test.ts pins it); names are ASCII, titles and
 // descriptions French; tools/list is the same for everyone; a call the person has no right to
 // answers a plain French sentence with isError: true.
 import { McpServer, type AuthInfo, type CallToolResult } from '@modelcontextprotocol/server';
@@ -60,7 +60,8 @@ async function runTool(deps: ToolDeps, auth: AuthInfo | undefined, tool: string,
   const started = Date.now();
   let begin;
   try {
-    begin = await audit.begin(deps.pool, deps.mcp, token, tool, allowed, args);
+    const ip = typeof auth.extra?.ip === 'string' ? auth.extra.ip : null;
+    begin = await audit.begin(deps.pool, deps.mcp, token, tool, allowed, args, ip);
   } catch {
     return errorResult('audit_failed');
   }
@@ -95,7 +96,7 @@ async function runTool(deps: ToolDeps, auth: AuthInfo | undefined, tool: string,
   const bytes = JSON.stringify(result).length;
   let ended = false;
   try {
-    ended = await audit.end(deps.pool, token, begin.callId, { result: code, ops: used, rows, bytes, ms: Date.now() - started, createdId });
+    ended = await audit.end(deps.pool, token, begin.callId as string, { result: code, ops: used, rows, bytes, ms: Date.now() - started, createdId });
   } catch {
     ended = false;
   }

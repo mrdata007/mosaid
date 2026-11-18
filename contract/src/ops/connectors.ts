@@ -131,11 +131,17 @@ export const CONNECTORS_OPS = [
 /** The opaque handle the authorization server put in the consent page's URL (?req=). */
 export const ConsentHandle = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
-/** POST /v1/connectors/request — what the consent screen shows (connectors.link). */
+/**
+ * POST /v1/connectors/request — what the consent screen shows (connectors.link). The first browser that
+ * opens a handle owns it (approve / deny from another device -> 404). IDENTITY = `assistant`, taken from
+ * the redirect URI's host; `clientNameUnverified` is the client's own free text (dynamic registration):
+ * show it only as a secondary line labelled as declared by the client, never as the title.
+ */
 export const ConsentRequestBody = z.strictObject({ req: ConsentHandle });
 export const ConsentRequestAnswer = z.strictObject({
-  clientName: z.string(),
+  assistant: z.enum(['Claude', 'ChatGPT', 'MCP Inspector']),
   vendor: ConnectionVendor,
+  clientNameUnverified: z.string(),
   companyName: z.string(),
   displayName: z.string(),
   roleName: z.string(),

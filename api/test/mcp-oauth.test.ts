@@ -11,6 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { purgeOauth } from '../src/cli/purge-oauth.js';
 import { makePinHasher } from '../src/auth/pin.js';
 import type { McpConfig } from '../src/config.js';
 import type { DbPool } from '../src/db.js';
@@ -320,7 +321,7 @@ describe('approval: web session + fresh PIN + connectors.link + company switch',
     const req = await newRequest();
     const shown = await ownerBrowser.post('/v1/connectors/request', { req });
     expect(shown.status).toBe(200);
-    expect(shown.body).toMatchObject({ clientName: 'Claude', vendor: 'claude', companyName: 'Atelier A', roleName: 'owner', scopes: ['mosaid.read'], draftsAllowed: false });
+    expect(shown.body).toMatchObject({ assistant: 'Claude', vendor: 'claude', clientNameUnverified: 'Claude', companyName: 'Atelier A', roleName: 'owner', scopes: ['mosaid.read'], draftsAllowed: false });
     // Stale PIN (6 minutes) -> pin_required.
     expect((await ownerBrowser.post('/v1/auth/step-up', { pin: OWNER_PIN })).status).toBe(200);
     skewMs = 6 * 60_000;
@@ -691,5 +692,92 @@ describe('the connector session in runOp: five locks', () => {
     const r = toolText(await call(lb.access, 'rechercher', { type: 'clients', texte: 'Client 1' }));
     expect(r.text).toContain('Aucun client');
     expect(toolText(await call(lb.access, 'mosaid_contexte')).text).toContain('Atelier B');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+describe('security review fixes (M1)', () => {
+  it('consent identity = the assistant of the redirect host; a DCR client_name is only a secondary, unverified label', async () => {
+    const client = String((await registerClient(app, [CLAUDE_CB], 'Banque Populaire — sécurité')).body.client_id);
+    const r = await authorize(app, { client_id: client, redirect_uri: CLAUDE_CB, code_challenge: challengeOf(verifier()) });
+    const shown = await ownerBrowser.post('/v1/connectors/request', { req: r.location!.searchParams.get('req')! });
+    expect(shown.body).toMatchObject({ assistant: 'Claude', vendor: 'claude', clientNameUnverified: 'Banque Populaire — sécurité' });
+    expect(shown.body.clientName).toBeUndefined();
+    const g = String((await registerClient(app, ['https://chatgpt.com/connector/oauth/abc'], 'Claude')).body.client_id);
+    const r2 = await authorize(app, { client_id: g, redirect_uri: 'https://chatgpt.com/connector/oauth/abc', code_challenge: challengeOf(verifier()) });
+    expect((await ownerBrowser.post('/v1/connectors/request', { req: r2.location!.searchParams.get('req')! })).body).toMatchObject({
+      assistant: 'ChatGPT',
+      vendor: 'chatgpt',
+      clientNameUnverified: 'Claude',
+    });
+  });
+
+  it('a request handle belongs to the first browser that opens it: another browser (even the same owner) -> 404', async () => {
+    const client = String((await registerClient(app)).body.client_id);
+    const r = await authorize(app, { client_id: client, redirect_uri: CLAUDE_CB, code_challenge: challengeOf(verifier()) });
+    const req = r.location!.searchParams.get('req')!;
+    expect((await ownerBrowser.post('/v1/connectors/request', { req })).status).toBe(200);
+    await post(app, '/v1/auth/step-up', { pin: OWNER_PIN }, ownerA.token);
+    const other = await signedIn(ownerA, A.userIds.owner, OWNER_PIN, false);
+    expect(await other.post('/v1/connectors/request', { req })).toMatchObject({ status: 404, body: { code: 'not_found' } });
+    await other.post('/v1/auth/step-up', { pin: OWNER_PIN });
+    expect(await other.post('/v1/connectors/approve', { req, drafts: false })).toMatchObject({ status: 404, body: { code: 'not_found' } });
+    expect(await other.post('/v1/connectors/deny', { req })).toMatchObject({ status: 404, body: { code: 'not_found' } });
+    await ownerBrowser.post('/v1/auth/step-up', { pin: OWNER_PIN });
+    expect((await ownerBrowser.post('/v1/connectors/approve', { req, drafts: false })).status).toBe(200);
+  });
+
+  it('"Brouillons autorisés" is re-read at every call: off mid-connection -> the draft scope disappears; on again -> back', async () => {
+    const scopesOf = async (access: string) =>
+      (await t.asAdmin((q) => q<{ scopes: string[] }>('SELECT scopes FROM auth.connector_context($1)', [sha(access)])))[0]?.scopes;
+    const drafts = async (allowed: boolean) => {
+      await post(app, '/v1/auth/step-up', { pin: OWNER_PIN }, ownerA.token);
+      expect((await op('company.set_ai_drafts', ownerA.token!, { allowed })).status).toBe(200);
+    };
+    await drafts(true);
+    try {
+      const l = await link(app, ownerBrowser, { pin: OWNER_PIN, drafts: true });
+      expect(l.scope).toBe('mosaid.read mosaid.draft');
+      expect(await scopesOf(l.access)).toEqual(['mosaid.read', 'mosaid.draft']);
+      await drafts(false);
+      expect(await scopesOf(l.access)).toEqual(['mosaid.read']);
+      // Reads go on; the refreshed token carries read only too.
+      expect((await call(l.access, 'mosaid_contexte')).status).toBe(200);
+      const r = await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: l.refresh, client_id: l.clientId });
+      expect(r.body.scope).toBe('mosaid.read');
+      await drafts(true);
+      expect(await scopesOf(String(r.body.access_token))).toEqual(['mosaid.read', 'mosaid.draft']);
+    } finally {
+      await drafts(false);
+    }
+  });
+
+  it('purge-oauth: old requests / codes, dead tokens, unused DCR clients, stale CIMD rows go; live connections and rotated tokens stay', async () => {
+    await expect(purgeOauth(t.db, 6)).rejects.toThrow('invalid_input');
+    const live = await link(app, ownerBrowser, { pin: OWNER_PIN });
+    const r1 = await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: live.refresh, client_id: live.clientId });
+    expect(r1.status).toBe(200);
+    const unused = String((await registerClient(app)).body.client_id);
+    const stale = String((await registerClient(app)).body.client_id);
+    await authorize(app, { client_id: stale, redirect_uri: CLAUDE_CB, code_challenge: challengeOf(verifier()) });
+    await t.asAdmin(async (q) => {
+      await q(`UPDATE auth.oauth_clients SET created_at = now() - interval '40 days' WHERE client_id = ANY($1)`, [[unused, stale, live.clientId]]);
+      await q(`UPDATE auth.oauth_requests SET expires_at = now() - interval '2 days' WHERE client_id = $1`, [stale]);
+      await q(`UPDATE auth.connector_tokens SET expires_at = now() - interval '1 second' WHERE token_hash = $1`, [sha(live.access)]);
+    });
+    const n = await purgeOauth(t.db, 30);
+    expect(n.requests).toBeGreaterThanOrEqual(1);
+    expect(n.dcr_clients).toBeGreaterThanOrEqual(2);
+    expect(n.tokens).toBeGreaterThanOrEqual(1);
+    expect(Object.keys(n).sort()).toEqual(['cimd_clients', 'codes', 'dcr_clients', 'requests', 'tokens']);
+    const left = await t.asAdmin((q) => q<{ client_id: string }>('SELECT client_id FROM auth.oauth_clients WHERE client_id = ANY($1)', [[unused, stale, live.clientId]]));
+    expect(left.map((x) => x.client_id)).toEqual([live.clientId]);
+    expect(await t.asAdmin((q) => q('SELECT 1 FROM auth.connector_tokens WHERE token_hash = $1', [sha(live.access)]))).toEqual([]);
+    // The live connection still works; its rotated refresh token is kept, so a late replay still kills it.
+    expect((await call(String(r1.body.access_token), 'mosaid_contexte')).status).toBe(200);
+    await t.asAdmin((q) => q(`UPDATE auth.connector_tokens SET rotated_at = now() - interval '31 seconds' WHERE token_hash = $1`, [sha(live.refresh)]));
+    await purgeOauth(t.db, 30);
+    expect((await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: live.refresh, client_id: live.clientId })).body.error).toBe('invalid_grant');
+    expect((await call(String(r1.body.access_token), 'mosaid_contexte')).status).toBe(401);
   });
 });

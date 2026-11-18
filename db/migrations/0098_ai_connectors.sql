@@ -38,7 +38,18 @@
 --    is cached in the token: a change applies at the next call.
 -- 7. public.ai_tool_calls: one row per AI call (begin = 'pending' row BEFORE the work; end = result),
 --    plus linked / revoked / replay / refused events. Readable with ai_log.view; no app_user write.
---    Rate limits are counted on it (auth.connector_begin_call).
+--    Rate limits are counted on it (auth.connector_begin_call): refused calls (result 'rate_limited')
+--    never count, and at most one such row is written per minute per (token, IP) (limit_key).
+-- 8. Review fixes (security review M1, edited in place before merge):
+--    - the consent screen's identity is the VENDOR taken from the redirect URI's host (Claude /
+--      ChatGPT), never the free-text DCR client_name (sent only as a secondary, unverified label);
+--    - a request handle is bound to the first browser device that opens it (oauth_requests.viewer_device):
+--      approve / deny / read from another device -> not_found;
+--    - "Brouillons autorisés" is re-read at every call: connector_context drops mosaid.draft while off;
+--    - app.drive_level: the owner's "write everywhere" shortcut does not apply through a connector
+--      (owner via connector = the normal folder-rule path, drive.upload is not connector-safe);
+--    - app.purge_oauth(days) for `npm run purge-oauth` (expired requests / codes, dead tokens, unused
+--      DCR clients, stale CIMD cache rows).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Permissions
@@ -241,6 +252,8 @@ CREATE TABLE auth.oauth_requests (
   decision       text CHECK (decision IN ('approved', 'denied')),
   decided_by     uuid,
   company_id     uuid REFERENCES public.companies (id),
+  -- The first browser device that opened the consent screen; only it may approve or deny.
+  viewer_device  uuid REFERENCES public.enrolled_devices (id),
   CHECK ((decided_at IS NULL) = (decision IS NULL))
 );
 
@@ -285,7 +298,7 @@ CREATE TABLE auth.connector_tokens (
   device_id   uuid NOT NULL REFERENCES auth.connectors (device_id),
   kind        text NOT NULL CHECK (kind IN ('access', 'refresh')),
   token_hash  text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
-  parent_id   uuid REFERENCES auth.connector_tokens (id),
+  parent_id   uuid REFERENCES auth.connector_tokens (id) ON DELETE SET NULL,
   created_at  timestamptz NOT NULL DEFAULT now(),
   expires_at  timestamptz NOT NULL,
   rotated_at  timestamptz,
@@ -327,11 +340,14 @@ CREATE TABLE public.ai_tool_calls (
   bytes            integer CHECK (bytes >= 0),
   duration_ms      integer CHECK (duration_ms >= 0),
   created_id       uuid,
+  -- Refused calls only: hash of (token hash, IP), one 'rate_limited' row per minute per key.
+  limit_key        text CHECK (limit_key ~ '^[0-9a-f]{64}$'),
   at               timestamptz NOT NULL DEFAULT now(),
   finished_at      timestamptz
 );
 CREATE INDEX ai_tool_calls_device_idx ON public.ai_tool_calls (device_id, at);
 CREATE INDEX ai_tool_calls_company_idx ON public.ai_tool_calls (company_id, at);
+CREATE INDEX ai_tool_calls_limit_idx ON public.ai_tool_calls (limit_key, at) WHERE limit_key IS NOT NULL;
 ALTER TABLE public.ai_tool_calls OWNER TO app_owner;
 ALTER TABLE public.ai_tool_calls ENABLE ROW LEVEL SECURITY;
 CREATE POLICY ai_tool_calls_select ON public.ai_tool_calls FOR SELECT TO app_user
@@ -409,9 +425,13 @@ CREATE FUNCTION auth._live_connection(p_device uuid)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
   AS $$
-    SELECT cn.device_id, cn.company_id, cn.user_id, cn.client_id, cn.vendor, cl.client_name, cn.scopes, cn.resource, cn.expires_at
+    SELECT cn.device_id, cn.company_id, cn.user_id, cn.client_id, cn.vendor, cl.client_name,
+           -- "Brouillons autorisés" re-read at every call: off -> the draft scope is not there.
+           CASE WHEN co.ai_drafts_allowed THEN cn.scopes ELSE array_remove(cn.scopes, 'mosaid.draft') END,
+           cn.resource, cn.expires_at
       FROM auth.connectors cn
       JOIN auth.oauth_clients cl ON cl.client_id = cn.client_id
+      JOIN public.companies co ON co.id = cn.company_id
       JOIN public.enrolled_devices d ON d.id = cn.device_id AND d.company_id = cn.company_id AND d.kind = 'connector'
      WHERE cn.device_id = p_device
        AND d.revoked_at IS NULL
@@ -459,37 +479,51 @@ CREATE FUNCTION auth._kill_connection(p_device uuid, p_event text) RETURNS void
   $$;
 
 -- Begin an AI call: counts the connection's calls (per minute, per day) and the company's (per day)
--- under a row lock on the connection, then writes the 'pending' audit row (or a 'rate_limited' one).
--- No row = the token is not valid (the API answers 401). limited: null = go on.
+-- under a row lock on the connection, then writes the 'pending' audit row. Refused calls
+-- ('rate_limited') never count toward a limit, and at most one 'rate_limited' row is written per
+-- minute per (token, IP): a client hammering the endpoint adds no rows. No row = the token is not
+-- valid (the API answers 401). limited: null = go on (call_id set); 'rate_limited' = refused
+-- (call_id null when no row was written).
 CREATE FUNCTION auth.connector_begin_call(p_access_hash text, p_tool text, p_ops text[], p_fingerprint text, p_summary text,
-                                          p_max_minute integer, p_max_day integer, p_company_max_day integer)
+                                          p_ip text, p_max_minute integer, p_max_day integer, p_company_max_day integer)
   RETURNS TABLE (call_id bigint, limited text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
   AS $$
   DECLARE
     c record;
-    v_result text := 'pending';
     v_id bigint;
+    v_key text;
   BEGIN
     SELECT * INTO c FROM auth.connector_context(p_access_hash);
     IF NOT FOUND THEN
       RETURN;
     END IF;
     PERFORM 1 FROM auth.connectors cn WHERE cn.device_id = c.device_id FOR UPDATE;
-    IF (SELECT count(*) FROM public.ai_tool_calls a WHERE a.device_id = c.device_id AND a.event = 'tool_call' AND a.at > now() - interval '1 minute') >= p_max_minute
-       OR (SELECT count(*) FROM public.ai_tool_calls a WHERE a.device_id = c.device_id AND a.event = 'tool_call' AND a.at > now() - interval '1 day') >= p_max_day
-       OR (SELECT count(*) FROM public.ai_tool_calls a WHERE a.company_id = c.company_id AND a.event = 'tool_call' AND a.at > now() - interval '1 day') >= p_company_max_day THEN
-      v_result := 'rate_limited';
+    IF (SELECT count(*) FROM public.ai_tool_calls a WHERE a.device_id = c.device_id AND a.event = 'tool_call' AND a.result <> 'rate_limited' AND a.at > now() - interval '1 minute') >= p_max_minute
+       OR (SELECT count(*) FROM public.ai_tool_calls a WHERE a.device_id = c.device_id AND a.event = 'tool_call' AND a.result <> 'rate_limited' AND a.at > now() - interval '1 day') >= p_max_day
+       OR (SELECT count(*) FROM public.ai_tool_calls a WHERE a.company_id = c.company_id AND a.event = 'tool_call' AND a.result <> 'rate_limited' AND a.at > now() - interval '1 day') >= p_company_max_day THEN
+      v_key := encode(sha256(convert_to(p_access_hash || '|' || coalesce(p_ip, ''), 'UTF8')), 'hex');
+      IF NOT EXISTS (SELECT 1 FROM public.ai_tool_calls a WHERE a.limit_key = v_key AND a.at > now() - interval '1 minute') THEN
+        INSERT INTO public.ai_tool_calls (company_id, user_id, device_id, vendor, client_name, event, tool, ops, args_fingerprint, args_summary,
+                                          result, limit_key, finished_at)
+          VALUES (c.company_id, c.user_id, c.device_id, c.vendor, c.client_name, 'tool_call', p_tool, coalesce(p_ops, '{}'), p_fingerprint,
+                  left(p_summary, 300), 'rate_limited', v_key, now())
+          RETURNING id INTO v_id;
+      END IF;
+      call_id := v_id;
+      limited := 'rate_limited';
+      RETURN NEXT;
+      RETURN;
     END IF;
-    INSERT INTO public.ai_tool_calls (company_id, user_id, device_id, vendor, client_name, event, tool, ops, args_fingerprint, args_summary, result, finished_at)
+    INSERT INTO public.ai_tool_calls (company_id, user_id, device_id, vendor, client_name, event, tool, ops, args_fingerprint, args_summary, result)
       VALUES (c.company_id, c.user_id, c.device_id, c.vendor, c.client_name, 'tool_call', p_tool, coalesce(p_ops, '{}'), p_fingerprint,
-              left(p_summary, 300), v_result, CASE WHEN v_result = 'pending' THEN NULL ELSE now() END)
+              left(p_summary, 300), 'pending')
       RETURNING id INTO v_id;
     UPDATE auth.connectors cn SET last_used_at = now() WHERE cn.device_id = c.device_id;
     UPDATE auth.oauth_clients cl SET last_used_at = now() WHERE cl.client_id = c.client_id;
     call_id := v_id;
-    limited := CASE WHEN v_result = 'pending' THEN NULL ELSE v_result END;
+    limited := NULL;
     RETURN NEXT;
   END
   $$;
@@ -708,7 +742,20 @@ CREATE FUNCTION app._require_personal_device() RETURNS void
   END
   $$;
 
--- A live (not decided, not expired) request; locked when p_lock.
+-- The assistant a redirect URI belongs to, by its host (the identity shown on the consent screen).
+CREATE FUNCTION app._vendor_of_redirect(p_uri text) RETURNS text
+  LANGUAGE sql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT CASE
+             WHEN p_uri LIKE 'https://claude.ai/%' THEN 'claude'
+             WHEN p_uri LIKE 'https://chatgpt.com/%' THEN 'chatgpt'
+             WHEN p_uri ~ '^http://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?/' THEN 'inspector'
+           END
+  $$;
+
+-- A live (not decided, not expired) request, locked. Bound to the first personal device that opens
+-- it: another device gets not_found (a handle copied to someone else's browser is useless).
 CREATE FUNCTION app._live_oauth_request(p_req_hash text) RETURNS auth.oauth_requests
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -718,6 +765,13 @@ CREATE FUNCTION app._live_oauth_request(p_req_hash text) RETURNS auth.oauth_requ
   BEGIN
     SELECT * INTO r FROM auth.oauth_requests q WHERE q.req_hash = p_req_hash FOR UPDATE;
     IF NOT FOUND OR r.decided_at IS NOT NULL OR r.expires_at <= now() THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    PERFORM app._require_personal_device();
+    IF r.viewer_device IS NULL THEN
+      UPDATE auth.oauth_requests q SET viewer_device = app.current_device_id() WHERE q.id = r.id;
+      r.viewer_device := app.current_device_id();
+    ELSIF r.viewer_device IS DISTINCT FROM app.current_device_id() THEN
       RAISE EXCEPTION 'not_found';
     END IF;
     RETURN r;
@@ -749,11 +803,13 @@ CREATE FUNCTION app._link_checks(p_vendor text) RETURNS uuid
   END
   $$;
 
--- What the consent screen shows. Changes nothing.
+-- What the consent screen shows. The identity is the assistant of the redirect URI's host (vendor);
+-- client_name is the client's own free text (DCR), shown only as a secondary, unverified label.
+-- Binds the request to the caller's device (first opener) and changes nothing else.
 CREATE FUNCTION app.connector_request(p_req_hash text)
-  RETURNS TABLE (client_name text, vendor text, company_name text, display_name text, role_name text,
+  RETURNS TABLE (vendor text, client_name text, company_name text, display_name text, role_name text,
                  scopes text[], drafts_allowed boolean, expires_at timestamptz)
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   #variable_conflict use_column
@@ -761,15 +817,23 @@ CREATE FUNCTION app.connector_request(p_req_hash text)
     r auth.oauth_requests;
     cl auth.oauth_clients;
     v_company uuid;
+    v_vendor text;
   BEGIN
-    SELECT * INTO r FROM auth.oauth_requests q WHERE q.req_hash = p_req_hash;
-    IF NOT FOUND OR r.decided_at IS NOT NULL OR r.expires_at <= now() THEN
-      RAISE EXCEPTION 'not_found';
+    IF app.current_company_id() IS NULL THEN
+      RAISE EXCEPTION 'not_member';
     END IF;
+    IF NOT app.has_permission('connectors.link') THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    r := app._live_oauth_request(p_req_hash);
     SELECT * INTO cl FROM auth.oauth_clients c WHERE c.client_id = r.client_id;
-    v_company := app._link_checks(cl.vendor);
+    v_vendor := app._vendor_of_redirect(r.redirect_uri);
+    IF v_vendor IS DISTINCT FROM cl.vendor THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_company := app._link_checks(v_vendor);
     RETURN QUERY
-      SELECT cl.client_name, cl.vendor, co.name, u.display_name, ro.name, r.scopes, co.ai_drafts_allowed, r.expires_at
+      SELECT v_vendor, cl.client_name, co.name, u.display_name, ro.name, r.scopes, co.ai_drafts_allowed, r.expires_at
         FROM public.companies co
         JOIN public.memberships m ON m.company_id = co.id AND m.user_id = app.current_user_id()
         JOIN public.users u ON u.id = m.user_id
@@ -795,8 +859,17 @@ CREATE FUNCTION app.connector_approve(p_req_hash text, p_drafts boolean, p_code_
     IF p_drafts IS NULL OR p_code_hash IS NULL OR p_code_hash !~ '^[0-9a-f]{64}$' THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
+    IF app.current_company_id() IS NULL THEN
+      RAISE EXCEPTION 'not_member';
+    END IF;
+    IF NOT app.has_permission('connectors.link') THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
     r := app._live_oauth_request(p_req_hash);
     SELECT * INTO cl FROM auth.oauth_clients c WHERE c.client_id = r.client_id;
+    IF app._vendor_of_redirect(r.redirect_uri) IS DISTINCT FROM cl.vendor THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
     v_company := app._link_checks(cl.vendor);
     IF p_drafts THEN
       IF NOT (SELECT c.ai_drafts_allowed FROM public.companies c WHERE c.id = v_company) THEN
@@ -826,7 +899,6 @@ CREATE FUNCTION app.connector_deny(p_req_hash text)
     IF app.current_company_id() IS NULL THEN
       RAISE EXCEPTION 'not_member';
     END IF;
-    PERFORM app._require_personal_device();
     r := app._live_oauth_request(p_req_hash);
     UPDATE auth.oauth_requests q SET decided_at = now(), decision = 'denied', decided_by = app.current_user_id(), company_id = app.current_company_id()
      WHERE q.id = r.id;
@@ -978,6 +1050,130 @@ CREATE FUNCTION app.list_ai_tool_calls(p_limit integer, p_before bigint)
   END
   $$;
 
+-- 0064's drive_level: the owner's "write everywhere" shortcut is skipped through a connector, so an
+-- owner's assistant takes the normal path (folder rules of the owner role, drive.view / drive.upload).
+CREATE OR REPLACE FUNCTION app.drive_level(p_folder uuid) RETURNS text
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+    v_role uuid;
+    v_owner boolean;
+    v_rule_folder uuid;
+    v_level text;
+  BEGIN
+    IF c IS NULL OR p_folder IS NULL THEN
+      RETURN 'none';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.drive_folders f WHERE f.company_id = c AND f.id = p_folder) THEN
+      RETURN 'none';
+    END IF;
+    SELECT r.id, r.is_owner INTO v_role, v_owner
+      FROM public.memberships m
+      JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+     WHERE m.company_id = c AND m.user_id = app.current_user_id() AND r.active;
+    IF v_role IS NULL THEN
+      RETURN 'none';
+    END IF;
+    IF v_owner AND NOT app.is_connector() THEN
+      RETURN 'write';
+    END IF;
+    IF NOT app.has_permission('drive.view') THEN
+      RETURN 'none';
+    END IF;
+    -- The nearest folder with a rule: the folder itself, then its parents (depth bound: moves refuse cycles).
+    WITH RECURSIVE up (id, parent_id, depth) AS (
+      SELECT f.id, f.parent_id, 0 FROM public.drive_folders f WHERE f.company_id = c AND f.id = p_folder
+      UNION ALL
+      SELECT f.id, f.parent_id, u.depth + 1
+        FROM public.drive_folders f JOIN up u ON f.company_id = c AND f.id = u.parent_id
+       WHERE u.depth < 64
+    )
+    SELECT u.id INTO v_rule_folder
+      FROM up u
+     WHERE EXISTS (SELECT 1 FROM public.drive_folder_access a WHERE a.company_id = c AND a.folder_id = u.id)
+     ORDER BY u.depth
+     LIMIT 1;
+    IF v_rule_folder IS NULL THEN
+      v_level := 'write';
+      -- Verdict D1 F2: the RH system root without any rule is closed to whoever lacks employees.view.
+      IF EXISTS (
+        WITH RECURSIVE up2 (id, parent_id, system_key, depth) AS (
+          SELECT f.id, f.parent_id, f.system_key, 0 FROM public.drive_folders f WHERE f.company_id = c AND f.id = p_folder
+          UNION ALL
+          SELECT f.id, f.parent_id, f.system_key, u.depth + 1
+            FROM public.drive_folders f JOIN up2 u ON f.company_id = c AND f.id = u.parent_id
+           WHERE u.depth < 64
+        )
+        SELECT 1 FROM up2 WHERE up2.parent_id IS NULL AND up2.system_key = 'rh'
+      ) AND NOT app.has_permission('employees.view') THEN
+        RETURN 'none';
+      END IF;
+    ELSE
+      SELECT a.level INTO v_level FROM public.drive_folder_access a
+       WHERE a.company_id = c AND a.folder_id = v_rule_folder AND a.role_id = v_role;
+      v_level := coalesce(v_level, 'none');
+    END IF;
+    IF v_level = 'write' AND NOT app.has_permission('drive.upload') THEN
+      v_level := 'read';
+    END IF;
+    RETURN v_level;
+  END
+  $$;
+
+-- Housekeeping (`npm run purge-oauth`, run as the migration login; nothing is scheduled here).
+-- Deletes: requests expired more than a day ago (and their unused codes); codes used or expired more
+-- than a day ago that made no connection; tokens expired, or revoked more than a day ago (a ROTATED
+-- refresh token is kept until its own expiry, at most 30 days, so its replay still kills the
+-- connection); DCR clients created and unused for p_days (no connection, no live request); CIMD
+-- cache rows not refreshed for p_days and no connection (they are fetched again on the next
+-- authorize). p_days >= 7 (default 30 in the CLI). Returns one row per kind with its count.
+CREATE FUNCTION app.purge_oauth(p_days integer) RETURNS TABLE (kind text, n bigint)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_codes bigint;
+    v_requests bigint;
+    v_tokens bigint;
+    v_dcr bigint;
+    v_cimd bigint;
+  BEGIN
+    IF p_days IS NULL OR p_days < 7 THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    DELETE FROM auth.oauth_codes k
+     WHERE (k.used_at IS NOT NULL OR k.expires_at < now()) AND k.created_at < now() - interval '1 day'
+       AND NOT EXISTS (SELECT 1 FROM auth.connectors cn WHERE cn.code_id = k.id);
+    GET DIAGNOSTICS v_codes = ROW_COUNT;
+    DELETE FROM auth.oauth_requests q
+     WHERE q.expires_at < now() - interval '1 day'
+       AND NOT EXISTS (SELECT 1 FROM auth.oauth_codes k WHERE k.request_id = q.id);
+    GET DIAGNOSTICS v_requests = ROW_COUNT;
+    DELETE FROM auth.connector_tokens x
+     WHERE x.expires_at < now() OR x.revoked_at < now() - interval '1 day';
+    GET DIAGNOSTICS v_tokens = ROW_COUNT;
+    DELETE FROM auth.oauth_clients c
+     WHERE c.registration = 'dcr'
+       AND c.created_at < now() - make_interval(days => p_days)
+       AND coalesce(c.last_used_at, c.created_at) < now() - make_interval(days => p_days)
+       AND NOT EXISTS (SELECT 1 FROM auth.connectors cn WHERE cn.client_id = c.client_id)
+       AND NOT EXISTS (SELECT 1 FROM auth.oauth_requests q WHERE q.client_id = c.client_id)
+       AND NOT EXISTS (SELECT 1 FROM auth.oauth_codes k WHERE k.client_id = c.client_id);
+    GET DIAGNOSTICS v_dcr = ROW_COUNT;
+    DELETE FROM auth.oauth_clients c
+     WHERE c.registration = 'cimd'
+       AND c.refreshed_at < now() - make_interval(days => p_days)
+       AND NOT EXISTS (SELECT 1 FROM auth.connectors cn WHERE cn.client_id = c.client_id)
+       AND NOT EXISTS (SELECT 1 FROM auth.oauth_requests q WHERE q.client_id = c.client_id)
+       AND NOT EXISTS (SELECT 1 FROM auth.oauth_codes k WHERE k.client_id = c.client_id);
+    GET DIAGNOSTICS v_cimd = ROW_COUNT;
+    RETURN QUERY VALUES ('codes', v_codes), ('requests', v_requests), ('tokens', v_tokens), ('dcr_clients', v_dcr), ('cimd_clients', v_cimd);
+  END
+  $$;
+
 -- 0039's list_devices, plus the device kind; a connection's "last seen" is its last call.
 DROP FUNCTION app.list_devices();
 CREATE FUNCTION app.list_devices()
@@ -1015,7 +1211,7 @@ ALTER FUNCTION auth._live_connection(uuid) OWNER TO app_owner;
 ALTER FUNCTION auth.connector_context(text) OWNER TO app_owner;
 ALTER FUNCTION auth._log(uuid, text, text) OWNER TO app_owner;
 ALTER FUNCTION auth._kill_connection(uuid, text) OWNER TO app_owner;
-ALTER FUNCTION auth.connector_begin_call(text, text, text[], text, text, integer, integer, integer) OWNER TO app_owner;
+ALTER FUNCTION auth.connector_begin_call(text, text, text[], text, text, text, integer, integer, integer) OWNER TO app_owner;
 ALTER FUNCTION auth.connector_end_call(text, bigint, text, text[], integer, integer, integer, uuid) OWNER TO app_owner;
 ALTER FUNCTION auth.oauth_client(text) OWNER TO app_owner;
 ALTER FUNCTION auth.oauth_save_client(text, text, text, text, text[]) OWNER TO app_owner;
@@ -1025,6 +1221,8 @@ ALTER FUNCTION auth.oauth_refresh(text, text, text, text, text) OWNER TO app_own
 ALTER FUNCTION auth.oauth_revoke(text, text) OWNER TO app_owner;
 ALTER FUNCTION app._require_personal_device() OWNER TO app_owner;
 ALTER FUNCTION app._live_oauth_request(text) OWNER TO app_owner;
+ALTER FUNCTION app._vendor_of_redirect(text) OWNER TO app_owner;
+ALTER FUNCTION app.purge_oauth(integer) OWNER TO app_owner;
 ALTER FUNCTION app._link_checks(text) OWNER TO app_owner;
 ALTER FUNCTION app.connector_request(text) OWNER TO app_owner;
 ALTER FUNCTION app.connector_approve(text, boolean, text) OWNER TO app_owner;
@@ -1045,7 +1243,7 @@ REVOKE EXECUTE ON FUNCTION auth._live_connection(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.connector_context(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._log(uuid, text, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._kill_connection(uuid, text) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION auth.connector_begin_call(text, text, text[], text, text, integer, integer, integer) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION auth.connector_begin_call(text, text, text[], text, text, text, integer, integer, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.connector_end_call(text, bigint, text, text[], integer, integer, integer, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.oauth_client(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth.oauth_save_client(text, text, text, text, text[]) FROM PUBLIC;
@@ -1055,6 +1253,8 @@ REVOKE EXECUTE ON FUNCTION auth.oauth_refresh(text, text, text, text, text) FROM
 REVOKE EXECUTE ON FUNCTION auth.oauth_revoke(text, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._require_personal_device() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._live_oauth_request(text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._vendor_of_redirect(text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.purge_oauth(integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app._link_checks(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.connector_request(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.connector_approve(text, boolean, text) FROM PUBLIC;
@@ -1070,7 +1270,7 @@ REVOKE EXECUTE ON FUNCTION app.list_devices() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION auth.redeem_web_enrolment(text, text) TO app_auth;
 GRANT EXECUTE ON FUNCTION app.is_connector() TO app_user;
 GRANT EXECUTE ON FUNCTION auth.connector_context(text) TO app_auth;
-GRANT EXECUTE ON FUNCTION auth.connector_begin_call(text, text, text[], text, text, integer, integer, integer) TO app_auth;
+GRANT EXECUTE ON FUNCTION auth.connector_begin_call(text, text, text[], text, text, text, integer, integer, integer) TO app_auth;
 GRANT EXECUTE ON FUNCTION auth.connector_end_call(text, bigint, text, text[], integer, integer, integer, uuid) TO app_auth;
 GRANT EXECUTE ON FUNCTION auth.oauth_client(text) TO app_auth;
 GRANT EXECUTE ON FUNCTION auth.oauth_save_client(text, text, text, text, text[]) TO app_auth;

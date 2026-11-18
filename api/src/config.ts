@@ -50,6 +50,11 @@ const EnvSchema = z.object({
   MCP_CONSENT_URL: z.string().default(''),
   // Redirect URIs a client may use (comma-separated, exact; an entry ending in {id} matches one path
   // segment of letters, digits, '-' and '_'). Default: Claude and ChatGPT only (plan §3.1).
+  // Why the ChatGPT {id} entry stays (security review M1): OpenAI's apps-sdk auth page lists two
+  // callbacks, connector_platform_oauth_redirect (servers with RFC 9207 `iss`, as here) and
+  // connector/oauth/{callback_id}; a ChatGPT DCR may list both, and one off-list URI refuses the whole
+  // registration. The pattern is host-fixed to chatgpt.com and one safe path segment, so a code can
+  // only ever go back to ChatGPT. Drop it from MCP_REDIRECT_URIS once M4 shows ChatGPT never sends it.
   MCP_REDIRECT_URIS: z
     .string()
     .default('https://claude.ai/api/mcp/auth_callback,https://chatgpt.com/connector_platform_oauth_redirect,https://chatgpt.com/connector/oauth/{id}'),

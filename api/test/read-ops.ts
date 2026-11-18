@@ -171,6 +171,5 @@ export const READ_OPS = new Set([
   'ai_connections.list',
   'ai_connections.mine',
   'ai_tool_calls.list',
-  'connectors.request_get',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

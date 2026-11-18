@@ -13,6 +13,7 @@
     "seed-demo": "tsx src/cli/seed-demo.ts",
     "purge-events": "tsx src/cli/purge-events.ts",
     "purge-drive": "tsx src/cli/purge-drive.ts",
+    "purge-oauth": "tsx src/cli/purge-oauth.ts",
     "set-plan": "tsx src/cli/set-plan.ts",
     "drive-backup": "tsx src/cli/drive-backup.ts"
   },

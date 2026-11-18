@@ -113,12 +113,16 @@ export const CONNECTORS_ENTRIES = [
 
 const Hash = z.string().regex(/^[0-9a-f]{64}$/);
 
+const ASSISTANT = { claude: 'Claude', chatgpt: 'ChatGPT', inspector: 'MCP Inspector' } as const;
+
+/** Binds the request to the caller's browser device (first opener), hence not a read. */
 export const connectorsRequestGet = defineOp({
   name: 'connectors.request_get',
   input: z.strictObject({ requestHash: Hash }),
   output: z.strictObject({
-    clientName: z.string(),
+    assistant: z.enum(['Claude', 'ChatGPT', 'MCP Inspector']),
     vendor: z.enum(['claude', 'chatgpt', 'inspector']),
+    clientNameUnverified: z.string(),
     companyName: z.string(),
     displayName: z.string(),
     roleName: z.string(),
@@ -144,15 +148,16 @@ export const connectorsDeny = defineOp({
 
 export const CONNECTORS_INTERNAL_ENTRIES = [
   registerOp(connectorsRequestGet, {
-    sql: `SELECT client_name, vendor, company_name, display_name, role_name, scopes, drafts_allowed, expires_at
-            FROM app.connector_request($1)`,
+    sql: `SELECT * FROM app.connector_request($1)`,
     params: (i) => [i.requestHash],
     guard: { permission: 'connectors.link' },
     map: (rows) => {
       const r = rows[0] ?? {};
+      const vendor = r.vendor as 'claude' | 'chatgpt' | 'inspector';
       return {
-        clientName: String(r.client_name),
-        vendor: r.vendor as 'claude' | 'chatgpt' | 'inspector',
+        assistant: ASSISTANT[vendor],
+        vendor,
+        clientNameUnverified: String(r.client_name),
         companyName: String(r.company_name),
         displayName: String(r.display_name),
         roleName: String(r.role_name),

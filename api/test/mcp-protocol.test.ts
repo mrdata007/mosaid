@@ -249,23 +249,27 @@ describe('audit and rate limits', () => {
     }
   });
 
-  it('rate limit per connection and minute trips (French sentence, logged) and recovers', async () => {
+  it('rate limit per connection and minute trips (French sentence) and recovers; refused calls never count; one rate_limited row per minute per (token, IP)', async () => {
     const limited = makeApp({ ...MCP, callsPerMinute: 2 });
     await limited.ready();
+    const shift = async (where: string) => {
+      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls DISABLE TRIGGER ai_tool_calls_guard`));
+      await t.asAdmin((q) => q(`UPDATE ai_tool_calls SET at = at - interval '2 minutes' WHERE company_id = $1 AND ${where}`, [A.companyId]));
+      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`));
+    };
+    const refusedRows = async () =>
+      (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ai_tool_calls WHERE company_id = $1 AND result = 'rate_limited'`, [A.companyId])))[0]!.n;
     try {
       // Calls of the last minute already count (earlier tests); push them out of the window.
-      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls DISABLE TRIGGER ai_tool_calls_guard`));
-      await t.asAdmin((q) => q(`UPDATE ai_tool_calls SET at = at - interval '2 minutes' WHERE company_id = $1`, [A.companyId]));
-      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`));
+      await shift('true');
       const go = () => modern(limited, access, 'tools/call', { name: 'mosaid_contexte', arguments: {} }).then(toolText);
       expect((await go()).isError).toBe(false);
       expect((await go()).isError).toBe(false);
-      const third = await go();
-      expect(third).toMatchObject({ isError: true, text: 'Trop de demandes. Réessayez dans une minute.' });
-      expect((await calls()).at(-1)!.result).toBe('rate_limited');
-      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls DISABLE TRIGGER ai_tool_calls_guard`));
-      await t.asAdmin((q) => q(`UPDATE ai_tool_calls SET at = at - interval '2 minutes' WHERE company_id = $1`, [A.companyId]));
-      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`));
+      const before = await refusedRows();
+      for (let i = 0; i < 4; i++) expect(await go()).toMatchObject({ isError: true, text: 'Trop de demandes. Réessayez dans une minute.' });
+      expect(await refusedRows()).toBe(before + 1);
+      // Only the two good calls leave the window: the refused row (still recent) does not count.
+      await shift(`result <> 'rate_limited'`);
       expect((await go()).isError).toBe(false);
     } finally {
       await limited.close();

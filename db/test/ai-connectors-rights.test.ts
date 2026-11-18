@@ -124,6 +124,22 @@ describe('every template role through a connector device', () => {
   });
 });
 
+describe('Drive: no owner shortcut through a connector (review M1)', () => {
+  it('owner phone: write everywhere; owner connector: the normal path (no rule -> read, a rule without the owner role -> none)', async () => {
+    const owner = ctx('owner', A.deviceId);
+    const via = ctx('owner', connector.owner);
+    const folder = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.drive_save_folder_once(gen_random_uuid(), NULL, NULL, 'Probe IA', '', 0)::text AS id`))
+    )[0]!.id;
+    const level = (c: UserCtx) => t.asUser(c, (q) => q<{ l: string }>('SELECT app.drive_level($1) AS l', [folder])).then((r) => r[0]!.l);
+    expect(await level(owner)).toBe('write');
+    expect(await level(via)).toBe('read');
+    await t.asUser(owner, (q) => q('SELECT app.drive_set_folder_access($1, $2::jsonb)', [folder, JSON.stringify([{ role_id: A.roleIds.ventes, level: 'write' }])]));
+    expect(await level(owner)).toBe('write');
+    expect(await level(via)).toBe('none');
+  });
+});
+
 describe('device kind (0098)', () => {
   it('a connector device never takes a device secret; kind never moves back or to connector', async () => {
     await expect(

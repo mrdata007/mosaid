@@ -89,7 +89,8 @@ export function registerMcpRoute(app: FastifyInstance, deps: McpRouteDeps): void
         return sendWeb(reply, bearerAuthChallengeResponse(err, { requiredScopes: CHALLENGE_SCOPES, resourceMetadataUrl: metadataUrl }));
       }
       reply.hijack();
-      (req.raw as typeof req.raw & { auth?: AuthInfo }).auth = auth;
+      // The client's IP rides with the token: the AI log keys its one 'rate_limited' row per minute on both.
+      (req.raw as typeof req.raw & { auth?: AuthInfo }).auth = { ...auth, extra: { ...(auth.extra ?? {}), ip: req.ip } };
       await node(req.raw, reply.raw, req.body);
       return reply;
     },
