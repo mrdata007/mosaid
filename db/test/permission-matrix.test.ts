@@ -26,6 +26,9 @@ interface Fixture {
   deliveryNote: string;
   register: string;
   expense: string;
+  /** 0079: a chantier every user of A is a member of, and one with no member. */
+  site: string;
+  siteHidden: string;
 }
 
 interface Probe {
@@ -210,6 +213,17 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q) => q(`SELECT app.drive_save_folder_once(gen_random_uuid(), NULL, NULL, 'Probe ' || gen_random_uuid(), '', 0)`),
   },
+  // Chantiers (0079). site: every user of A is a member (the row rule passes for all), so only the
+  // code decides; siteHidden has no member: only sites.view_all (or the owner) reads it.
+  { code: 'sites.view', deny: 'forbidden_role', kind: 'call', run: (q, f) => q('SELECT * FROM app.chantier_progress($1)', [f.site]) },
+  { code: 'sites.view_all', deny: 'zero_rows', kind: 'rows', run: (q, f) => q('SELECT project_id FROM chantiers WHERE project_id = $1', [f.siteHidden]) },
+  { code: 'sites.manage', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.update_chantier($1, '{"city": "Fès"}'::jsonb)`, [f.siteHidden]) },
+  {
+    code: 'site_requests.draft',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, '', '[{"text": "Ciment", "qty": 1}]'::jsonb)`, [f.site]),
+  },
 ];
 
 let t: TestDb;
@@ -292,7 +306,18 @@ beforeAll(async () => {
       ]),
     )
   )[0]!.id;
-  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register, expense };
+  const chantier = async (name: string) =>
+    (
+      await t.asUser(owner, (q) =>
+        q<{ id: string }>(`SELECT app.create_chantier_once(gen_random_uuid(), NULL, $1, NULL, '{}'::jsonb, 'suivi', NULL)::text AS id`, [name]),
+      )
+    )[0]!.id;
+  const site = await chantier('Villa');
+  const siteHidden = await chantier('Immeuble');
+  await t.asUser(owner, (q) =>
+    q('SELECT app.set_chantier_members($1, $2::jsonb)', [site, JSON.stringify(Object.values(A.userIds).map((u) => ({ user_id: u, role: 'lecture' })))]),
+  );
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register, expense, site, siteHidden };
 });
 
 afterAll(async () => {
