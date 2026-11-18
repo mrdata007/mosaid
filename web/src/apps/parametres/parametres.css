@@ -1,0 +1,128 @@
+/* Paramètres (and the Employés new-employee page): the Odoo look of the settings page and the form sheet
+   (o-settings, o-sheet, o-field, o-form-banner) plus a few local pieces: the permission ticks grouped by app, the
+   enrolment QR, the device choices. Sizes are local properties (Mosaid-only pieces: our own baselines, gate 3). */
+.mo-admin__sheet {
+  --mo-admin-gap: 8px;
+  --mo-admin-face: 96px;
+}
+
+.mo-admin__note {
+  margin: 0;
+}
+
+.mo-admin__face-preview {
+  display: block;
+  inline-size: 96px;
+  block-size: 96px;
+  object-fit: cover;
+  margin-block-start: 8px;
+  border-radius: 4px;
+}
+
+.mo-admin__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mo-admin__grid-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.mo-admin__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px 32px;
+}
+
+.mo-admin__group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.mo-admin__legend {
+  inline-size: 100%;
+  padding: 0;
+  margin-block-end: 6px;
+}
+
+.mo-admin__code {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding-block: 3px;
+}
+
+.mo-admin__code[data-disabled] {
+  opacity: 0.55;
+}
+
+.mo-admin__code-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.mo-admin__code-id {
+  font-size: 12px;
+  color: var(--o-color-muted, #6b7280);
+}
+
+.mo-admin__later {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--o-color-muted, #6b7280);
+}
+
+.mo-admin__enrol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.mo-admin__qr {
+  inline-size: 220px;
+  block-size: 220px;
+  flex: none;
+}
+
+.mo-admin__enrol-text {
+  flex: 1;
+  min-inline-size: 220px;
+}
+
+.mo-admin__link {
+  inline-size: 100%;
+  font-size: 12px;
+}
+
+.mo-admin__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.mo-admin__choice {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.mo-admin__devices {
+  inline-size: 100%;
+}
+
+.mo-admin__go,
+.mo-admin__app-link {
+  text-decoration: none;
+}

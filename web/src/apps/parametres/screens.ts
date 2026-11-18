@@ -1,0 +1,18 @@
+// The Paramètres screens, loaded on first use of the app (its own chunk).
+import type { AppScreens } from '../registry';
+import { COMPANIES_LIST, COMPANY_FORM } from './company';
+import { DEVICE_FORM, DEVICES_LIST } from './devices';
+import { GeneralSettingsPage } from './general';
+import { NewPersonPage } from './new-person';
+import { ROLE_FORM, RolesPage } from './roles';
+import { USER_FORM, USERS_KANBAN, USERS_LIST } from './users';
+import './parametres.css';
+
+export const SCREENS: AppScreens = {
+  general: { page: GeneralSettingsPage },
+  utilisateurs: { list: USERS_LIST, kanban: USERS_KANBAN, form: USER_FORM },
+  'nouvel-utilisateur': { page: NewPersonPage },
+  roles: { page: RolesPage, form: ROLE_FORM },
+  appareils: { list: DEVICES_LIST, form: DEVICE_FORM },
+  societes: { list: COMPANIES_LIST, form: COMPANY_FORM },
+};

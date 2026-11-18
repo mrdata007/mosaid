@@ -1,0 +1,156 @@
+// Paramètres › Utilisateurs › Nouveau: a person (people.create: name, mobile number, role, face photo; the face is
+// what the person touches to log in) or the shop phone account (people.create_shop: a label and a draft-only
+// role). No e-mail invitation (P-01 "Inviter" is not built): the new person's phone is added afterwards from the
+// form, with a one-time link / QR shown on the screen. Both ops ask the admin's PIN again.
+import { peopleCreate, peopleCreateShop, rolesAssignable } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../../api/errors';
+import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
+import { Breadcrumbs } from '../../shell/ActionPage';
+import { ControlPanel } from '../../views/ControlPanel';
+import { ErrorState } from '../../views/states/states';
+import { normalizePhone, roleChoices } from './logic';
+import { FacePicker, Field, uploadFace } from './ui';
+
+const REFUSALS = ['phone_taken', 'forbidden_role', 'draft_only_role', 'role_inactive'] as const;
+
+export function NewPersonPage() {
+  const { t } = useTranslation('parametres');
+  const client = useApiClient();
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const roles = useOp(rolesAssignable, {});
+  const ids = { name: useId(), phone: useId(), role: useId() };
+  const [shop, setShop] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [roleId, setRoleId] = useState('');
+  const [face, setFace] = useState<File | null>(null);
+  const [fileId, setFileId] = useState(() => crypto.randomUUID());
+  const uploaded = useRef<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+
+  const choices = roleChoices(roles.data ?? [], shop);
+  const e164 = normalizePhone(phone);
+  const errors = {
+    name: name.trim() === '' ? t('newPerson.required') : null,
+    phone: !shop && e164 === null ? t(phone.trim() ? 'newPerson.badPhone' : 'newPerson.required') : null,
+    role: choices.some((r) => r.id === roleId) ? null : t('newPerson.required'),
+    face: !shop && !face ? t('newPerson.faceRequired') : null,
+  };
+  const ok = Object.values(errors).every((x) => x === null);
+
+  async function save() {
+    setTried(true);
+    if (!ok || busy) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      let id: string;
+      if (shop) id = (await client.callOp(peopleCreateShop, { label: name.trim(), roleId })).id;
+      else {
+        uploaded.current ??= await uploadFace(session.transport, fileId, face!);
+        id = (await client.callOp(peopleCreate, { displayName: name.trim(), phone: e164!, roleId, facePhotoPath: uploaded.current })).id;
+      }
+      await queryClient.invalidateQueries();
+      navigate(`/a/parametres/utilisateurs/${encodeURIComponent(id)}`, { replace: true });
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const refusal = failure instanceof ApiFailure && (REFUSALS as readonly string[]).includes(failure.code) ? t(`newPerson.refused.${failure.code as (typeof REFUSALS)[number]}`) : failure instanceof Error && (failure.message === 'too_large' || failure.message === 'unsupported') ? t(`newPerson.${failure.message}`) : undefined;
+  const show = (e: string | null) => (tried ? e : null);
+  return (
+    <div className="o-form-view">
+      <ControlPanel
+        start={
+          <>
+            <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void save()}>
+              {t('newPerson.save')}
+            </button>
+            <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => navigate('/a/parametres/utilisateurs')}>
+              {t('newPerson.cancel')}
+            </button>
+            <Breadcrumbs crumbs={[{ label: t('menu.utilisateurs'), to: '/a/parametres/utilisateurs' }, { label: t('newPerson.title') }]} />
+          </>
+        }
+      />
+      <div className="o-form-bg">
+        <div className="o-sheet mo-admin__sheet">
+          <div className="o-sheet__radio" role="radiogroup" aria-label={t('newPerson.kind')}>
+            {(['person', 'shop'] as const).map((x) => (
+              <label key={x} className="o-radio">
+                <input
+                  type="radio"
+                  name="new-person-kind"
+                  checked={shop === (x === 'shop')}
+                  disabled={busy}
+                  onChange={() => {
+                    setShop(x === 'shop');
+                    setRoleId('');
+                  }}
+                />
+                {t(`users.kind.${x}`)}
+              </label>
+            ))}
+          </div>
+          <h1 className="o-sheet__title">{t('newPerson.title')}</h1>
+          <p className="o-settings__desc">{t(shop ? 'newPerson.helpShop' : 'newPerson.help')}</p>
+          {failure !== null && <ErrorState error={failure} message={refusal} />}
+          {roles.error && <ErrorState error={roles.error} onRetry={() => void roles.refetch()} />}
+          <div className="o-sheet__groups">
+            <div className="o-sheet__group">
+              <Field label={t(shop ? 'newPerson.label' : 'users.fields.name')} htmlFor={ids.name} error={show(errors.name)}>
+                <input id={ids.name} className="o-field__input" value={name} maxLength={shop ? 60 : 120} disabled={busy} onChange={(e) => setName(e.target.value)} />
+              </Field>
+              {!shop && (
+                <Field label={t('users.fields.phone')} htmlFor={ids.phone} error={show(errors.phone)}>
+                  <input id={ids.phone} className="o-field__input" type="tel" dir="ltr" inputMode="tel" placeholder="06 12 34 56 78" value={phone} disabled={busy} onChange={(e) => setPhone(e.target.value)} />
+                </Field>
+              )}
+              <Field label={t('users.fields.role')} htmlFor={ids.role} error={show(errors.role)}>
+                <select id={ids.role} className="o-field__input" value={roleId} disabled={busy || roles.isPending} onChange={(e) => setRoleId(e.target.value)}>
+                  <option value="" />
+                  {choices.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            {!shop && (
+              <div className="o-sheet__group">
+                <FacePicker
+                  label={t('newPerson.face')}
+                  file={face}
+                  disabled={busy}
+                  onChange={(f) => {
+                    setFace(f);
+                    setFileId(crypto.randomUUID());
+                    uploaded.current = null;
+                  }}
+                />
+                {show(errors.face) && (
+                  <div className="o-field__error" role="alert">
+                    {errors.face}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
