@@ -67,7 +67,7 @@ describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
       expect(health.json()).toEqual({ ok: true, migrations: lastMigrationName() });
       const owner = await ownerPhone(t, api.app, A.companyId, A.userIds.rh, '815204');
       const perms = await post(api.app, '/v1/op/me.permissions', {}, owner.token);
-      expect(perms).toEqual({ status: 200, body: { data: ['chatter.post', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view'] } });
+      expect(perms).toEqual({ status: 200, body: { data: ['chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view'] } });
     } finally {
       await api.app.close();
       await apiPool.end();

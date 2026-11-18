@@ -749,13 +749,12 @@ GRANT EXECUTE ON FUNCTION app.drive_open_file(uuid) TO app_user;
 -- 10. Internal helpers of the write functions
 -- ---------------------------------------------------------------------------------------------
 
-ALTER TABLE public.client_events DROP CONSTRAINT client_events_kind_check;
-ALTER TABLE public.client_events ADD CONSTRAINT client_events_kind_check CHECK (kind IN (
-  'customer_payment', 'supplier_payment', 'credit_note', 'bill_confirm',
-  'po_create', 'po_update', 'po_send', 'po_cancel', 'receipt_update', 'receipt_post', 'receipt_cancel',
-  'stock_transfer', 'stock_scrap', 'stock_revalue', 'stock_reverse',
-  'credit_note_post', 'payment_status',
-  'drive_create', 'drive_version', 'drive_version_restore', 'drive_folder'));
+-- client_events kinds: no list in the database any more (rule of 2026-11-18: two branches rewriting
+-- one list would wipe each other's kinds depending on merge order). The kinds are documented in
+-- db/README.md "client_events kinds"; Drive adds drive_create, drive_version, drive_version_restore,
+-- drive_folder. The kind still separates writes: app._event_begin refuses an event replayed with
+-- another kind (invalid_event).
+ALTER TABLE public.client_events DROP CONSTRAINT IF EXISTS client_events_kind_check;
 
 CREATE FUNCTION app._drive_log(p_action text, p_document uuid, p_folder uuid, p_version integer, p_detail jsonb) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER
