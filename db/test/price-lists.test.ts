@@ -1,0 +1,378 @@
+// 0089 (wholesale G2, REVIEW STOP money): price lists, quantity rules, customer prices, the line discount
+// columns and the discount limit. Every expected price below is worked out by hand from the setup.
+// Test values only (prices, rates).
+//
+// Setup (company first WITHOUT VAT in prices = HT):
+//   item Carreau: base unit piece, packaging box = 12 pieces; sale price 1 000 / piece HT, VAT 2000 bp.
+//   list "Gros" (made HT), customer A's list:
+//     R1  item, unit box, min 0     fixed 11 000 / box
+//     R2  item, unit box, min 10    discount 1500 bp (off 1 000 x 12 = 12 000 -> 10 200)
+//     R3  item, no unit, min 0      fixed 900 / piece, valid_to = yesterday (ended)
+//     R4  item, no unit, min 50     discount 1000 bp (min in pieces)
+//   customer B: own price 950 / piece (no unit), no list. customer C: nothing.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+
+let t: TestDb;
+let c: InvoicingCo;
+let other: InvoicingCo;
+let item = '';
+let gros = '';
+let A = '';
+let B = '';
+let C = '';
+const rules: Record<string, string> = {};
+
+async function val<T>(who: UserCtx, sql: string, params: unknown[] = []): Promise<T> {
+  const rows = await t.asUser(who, (q) => q<{ v: T }>(sql, params));
+  return rows[0]!.v;
+}
+const owner = () => c.as('owner');
+const json = (o: unknown) => JSON.stringify(o);
+const saveList = (p: object, who: UserCtx = owner()) => val<string>(who, 'SELECT app.save_price_list($1::jsonb)::text AS v', [json(p)]);
+const saveRule = (p: object, who: UserCtx = owner()) => val<string>(who, 'SELECT app.save_price_list_rule($1::jsonb)::text AS v', [json(p)]);
+const saveCustomerPrice = (p: object, who: UserCtx = owner()) =>
+  val<string>(who, 'SELECT app.save_customer_price($1::jsonb)::text AS v', [json(p)]);
+const newCustomer = (name: string, co: InvoicingCo = c) =>
+  val<string>(co.as('owner'), 'SELECT app.create_customer($1, $2)::text AS v', [name, `file:${randomUUID()}`]);
+const setMode = (incl: boolean) => t.asUser(owner(), (q) => q('SELECT app.set_company_prices_include_vat($1)', [incl]));
+
+type Answer = { price: number | null; list: number | null; discount: number | null; source: string | null; rule: string | null };
+async function price(customer: string | null, unit: string | null, qty: number, who: UserCtx = owner(), on: string | null = null): Promise<Answer> {
+  const rows = await t.asUser(who, (q) =>
+    q<{ price: string | null; list: string | null; discount: number | null; source: string | null; rule: string | null }>(
+      `SELECT (a).price_centimes::text AS price, (a).list_price_centimes::text AS list, (a).discount_bp AS discount, (a).source,
+              (a).rule_id::text AS rule
+         FROM (SELECT app.price_for($1, $2, $3, $4, $5::date) AS a) x`,
+      [customer, item, unit, qty, on],
+    ),
+  );
+  const r = rows[0]!;
+  return { price: r.price === null ? null : Number(r.price), list: r.list === null ? null : Number(r.list), discount: r.discount, source: r.source, rule: r.rule };
+}
+const box = () => c.cat.box;
+const piece = () => c.cat.piece;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  c = await seedInvoicing(t, 'Grossiste G2');
+  other = await seedInvoicing(t, 'Grossiste Voisin G2');
+  await setMode(false);
+  item = await val<string>(owner(), 'SELECT app.save_item($1::jsonb)::text AS v', [
+    json({
+      name: 'Carreau 60x60',
+      base_unit_id: c.cat.piece,
+      sale_price_centimes: 1000,
+      sale_vat_rate_bp: 2000,
+      packagings: [{ unit_id: c.cat.box, factor_to_base: 12, label: 'Carton de 12' }],
+    }),
+  ]);
+  gros = await saveList({ name: 'Gros' });
+  const yesterday = await val<string>(owner(), `SELECT (app.today() - 1)::text AS v`);
+  rules.R1 = await saveRule({ price_list_id: gros, item_id: item, unit_id: c.cat.box, fixed_price_centimes: 11000 });
+  rules.R2 = await saveRule({ price_list_id: gros, item_id: item, unit_id: c.cat.box, min_qty: 10, discount_bp: 1500 });
+  rules.R3 = await saveRule({ price_list_id: gros, item_id: item, fixed_price_centimes: 900, valid_to: yesterday });
+  rules.R4 = await saveRule({ price_list_id: gros, item_id: item, min_qty: 50, discount_bp: 1000 });
+  A = await newCustomer('Client A');
+  B = await newCustomer('Client B');
+  C = await newCustomer('Client C');
+  await t.asUser(owner(), (q) => q('SELECT app.set_customer_price_list($1, $2)', [A, gros]));
+  await saveCustomerPrice({ customer_id: B, item_id: item, price_centimes: 950 });
+});
+afterAll(async () => {
+  await t.db.close();
+});
+
+describe('the proposed price, hand-checked (HT company, then TTC)', () => {
+  it('HT: eight calls to the centime', async () => {
+    // 1. A, 1 piece: no rule reached (R3 ended, R4 needs 50 pieces, R1 / R2 are box rules) -> item price.
+    expect(await price(A, piece(), 1)).toEqual({ price: 1000, list: 1000, discount: null, source: 'item', rule: null });
+    // 2. A, 1 box: R1 (box rule, min 0).
+    expect(await price(A, box(), 1)).toEqual({ price: 11000, list: 11000, discount: null, source: 'rule', rule: rules.R1 });
+    // 3. A, 10 boxes: R2 (highest min reached) -> 12 000 - 15 % = 10 200.
+    expect(await price(A, box(), 10)).toEqual({ price: 10200, list: 12000, discount: 1500, source: 'rule', rule: rules.R2 });
+    // 4. A, 60 pieces: R4 (min 50 pieces) -> 1 000 - 10 % = 900.
+    expect(await price(A, piece(), 60)).toEqual({ price: 900, list: 1000, discount: 1000, source: 'rule', rule: rules.R4 });
+    // 5. A, 5 boxes (= 60 pieces): a rule naming the unit beats a rule without one -> R1.
+    expect(await price(A, box(), 5)).toEqual({ price: 11000, list: 11000, discount: null, source: 'rule', rule: rules.R1 });
+    // 6. B, own price: 950 / piece; 2 boxes -> 950 x 12 = 11 400 per box.
+    expect(await price(B, piece(), 1)).toEqual({ price: 950, list: 950, discount: null, source: 'customer', rule: null });
+    expect(await price(B, box(), 2)).toEqual({ price: 11400, list: 11400, discount: null, source: 'customer', rule: null });
+    // 7. C, no list, no default list: 1 000 x 12 per box.
+    expect(await price(C, box(), 10)).toEqual({ price: 12000, list: 12000, discount: null, source: 'item', rule: null });
+    // 8. "Gros" becomes the default list: C, 10 boxes -> R2.
+    await saveList({ id: gros, is_default: true });
+    expect(await price(C, box(), 10)).toEqual({ price: 10200, list: 12000, discount: 1500, source: 'rule', rule: rules.R2 });
+    // no customer at all: default list too
+    expect(await price(null, box(), 10)).toMatchObject({ price: 10200, rule: rules.R2 });
+    // R3 still applies on a date inside its validity
+    const yesterday = await val<string>(owner(), `SELECT (app.today() - 1)::text AS v`);
+    expect(await price(A, piece(), 1, owner(), yesterday)).toEqual({ price: 900, list: 900, discount: null, source: 'rule', rule: rules.R3 });
+  });
+
+  it('TTC: the same calls after the company switches to prices with VAT (stored rows untouched)', async () => {
+    await setMode(true);
+    try {
+      // item 1 000 HT -> 1 200 TTC
+      expect(await price(A, piece(), 1)).toMatchObject({ price: 1200, source: 'item' });
+      // R1 fixed 11 000 in a HT list -> 13 200
+      expect(await price(A, box(), 1)).toMatchObject({ price: 13200, list: 13200, rule: rules.R1 });
+      // R2: list 12 000 HT -> 14 400 TTC, net round(14 400 x 0.85) = 12 240
+      expect(await price(A, box(), 10)).toEqual({ price: 12240, list: 14400, discount: 1500, source: 'rule', rule: rules.R2 });
+      // R4: 1 200 - 10 % = 1 080
+      expect(await price(A, piece(), 60)).toMatchObject({ price: 1080, list: 1200, discount: 1000 });
+      // B: 950 HT -> 1 140; per box 11 400 HT -> 13 680
+      expect(await price(B, piece(), 1)).toMatchObject({ price: 1140, source: 'customer' });
+      expect(await price(B, box(), 2)).toMatchObject({ price: 13680, source: 'customer' });
+      expect(await price(C, box(), 10)).toMatchObject({ price: 12240, rule: rules.R2 });
+      // a customer price typed now (TTC) is converted back when the company returns to HT:
+      // 1 500 TTC -> 1 500 - round(1 500 x 2000 / 12000) = 1 250 HT
+      const D = await newCustomer('Client D');
+      await saveCustomerPrice({ customer_id: D, item_id: item, price_centimes: 1500 });
+      expect(await price(D, piece(), 1)).toMatchObject({ price: 1500 });
+      await setMode(false);
+      expect(await price(D, piece(), 1)).toMatchObject({ price: 1250 });
+    } finally {
+      await setMode(false);
+    }
+  });
+
+  it('customer price on the box beats the per-piece one; an ended customer price is ignored', async () => {
+    const E = await newCustomer('Client E');
+    await saveCustomerPrice({ customer_id: E, item_id: item, price_centimes: 800 });
+    const onBox = await saveCustomerPrice({ customer_id: E, item_id: item, unit_id: box(), price_centimes: 9000 });
+    expect(await price(E, box(), 1)).toMatchObject({ price: 9000, source: 'customer' });
+    expect(await price(E, piece(), 3)).toMatchObject({ price: 800, source: 'customer' });
+    const yesterday = await val<string>(owner(), `SELECT (app.today() - 1)::text AS v`);
+    await saveCustomerPrice({ id: onBox, valid_to: yesterday });
+    expect(await price(E, box(), 1)).toMatchObject({ price: 9600, source: 'customer' });
+  });
+
+  it('an item without a sale price: discount rules skipped, fixed rules apply, else null (no proposal)', async () => {
+    const bare = await val<string>(owner(), 'SELECT app.save_item($1::jsonb)::text AS v', [json({ name: 'Sans prix', base_unit_id: piece() })]);
+    const list = await saveList({ name: 'Bare' });
+    const F = await newCustomer('Client F');
+    await t.asUser(owner(), (q) => q('SELECT app.set_customer_price_list($1, $2)', [F, list]));
+    await saveRule({ price_list_id: list, item_id: bare, min_qty: 1, discount_bp: 500 });
+    const ask = async () =>
+      (await t.asUser(owner(), (q) => q<{ p: string | null }>('SELECT (app.price_for($1, $2, NULL, 1)).price_centimes::text AS p', [F, bare])))[0]!.p;
+    expect(await ask()).toBeNull();
+    // the discount rule (min 1) would come first but cannot apply: the fixed one (min 0) does
+    await saveRule({ price_list_id: list, item_id: bare, fixed_price_centimes: 777 });
+    expect(await ask()).toBe('777');
+  });
+
+  it('an archived or out-of-date customer list falls back to the default list', async () => {
+    const old = await saveList({ name: 'Ancienne', valid_to: '2020-01-01' });
+    const G = await newCustomer('Client G');
+    await t.asUser(owner(), (q) => q('SELECT app.set_customer_price_list($1, $2)', [G, old]));
+    await saveRule({ price_list_id: old, item_id: item, fixed_price_centimes: 1 });
+    expect(await price(G, box(), 10)).toMatchObject({ price: 10200, rule: rules.R2 });
+  });
+
+  it('deleted rule no longer applies; errors: unknown / other company item or customer -> not_found, unit not packaged -> no_conversion', async () => {
+    const list = await saveList({ name: 'Temp' });
+    const H = await newCustomer('Client H');
+    await t.asUser(owner(), (q) => q('SELECT app.set_customer_price_list($1, $2)', [H, list]));
+    const r = await saveRule({ price_list_id: list, item_id: item, fixed_price_centimes: 5 });
+    expect(await price(H, piece(), 1)).toMatchObject({ price: 5, rule: r });
+    await t.asUser(owner(), (q) => q('SELECT app.delete_price_list_rule($1)', [r]));
+    expect(await price(H, piece(), 1)).toMatchObject({ price: 1000, source: 'item' });
+    await expect(t.asUser(owner(), (q) => q('SELECT app.delete_price_list_rule($1)', [r]))).rejects.toThrow('not_found');
+    const otherCustomer = await newCustomer('Voisin', other);
+    await expect(price(otherCustomer, piece(), 1)).rejects.toThrow('not_found');
+    await expect(t.asUser(owner(), (q) => q('SELECT app.price_for(NULL, $1, NULL, 1)', [other.cat.wood]))).rejects.toThrow('not_found');
+    await expect(t.asUser(owner(), (q) => q('SELECT app.price_for(NULL, $1, $2, 1)', [c.cat.wood, box()]))).rejects.toThrow('no_conversion');
+  });
+
+  it('rights: sale_prices.view to read (checker yes, worker / magasin no)', async () => {
+    expect(await price(A, box(), 10, c.as('checker'))).toMatchObject({ price: 10200 });
+    await expect(price(A, box(), 10, c.as('worker'))).rejects.toThrow('forbidden_role');
+    await expect(price(A, box(), 10, c.as('magasin'))).rejects.toThrow('forbidden_role');
+  });
+});
+
+describe('writes and their checks', () => {
+  it('pricelists.manage: ventes and admin may, checker / finance may not', async () => {
+    await saveList({ name: 'Ventes' }, c.as('ventes'));
+    await saveList({ name: 'Admin' }, c.as('admin'));
+    await expect(saveList({ name: 'Non' }, c.as('checker'))).rejects.toThrow('forbidden_role');
+    await expect(saveList({ name: 'Non' }, c.as('finance'))).rejects.toThrow('forbidden_role');
+    await expect(saveRule({ price_list_id: gros, item_id: item, fixed_price_centimes: 1 }, c.as('checker'))).rejects.toThrow('forbidden_role');
+    await expect(t.asUser(c.as('checker'), (q) => q('SELECT app.set_customer_price_list($1, NULL)', [A]))).rejects.toThrow('forbidden_role');
+  });
+
+  it('one default list per company; archiving clears it; prices_include_vat copied at creation', async () => {
+    const x = await saveList({ name: 'Défaut 2', is_default: true });
+    const rows = await t.asAdmin((q) =>
+      q<{ id: string; is_default: boolean }>('SELECT id::text, is_default FROM price_lists WHERE company_id = $1 AND is_default', [c.co.companyId]),
+    );
+    expect(rows).toEqual([{ id: x, is_default: true }]);
+    await t.asUser(owner(), (q) => q('SELECT app.archive_price_list($1)', [x]));
+    const after = await t.asAdmin((q) => q<{ active: boolean; is_default: boolean; incl: boolean }>(
+      'SELECT active, is_default, prices_include_vat AS incl FROM price_lists WHERE id = $1', [x]));
+    expect(after).toEqual([{ active: false, is_default: false, incl: false }]);
+    await expect(saveList({ id: x, is_default: true })).rejects.toThrow('invalid_event');
+    await saveList({ id: gros, is_default: true });
+  });
+
+  it('rule checks: one of fixed / discount, unit needs item, packaging only, duplicate, bad numbers and dates', async () => {
+    const L = await saveList({ name: 'Checks' });
+    await expect(saveRule({ price_list_id: L, item_id: item })).rejects.toThrow('invalid_event');
+    await expect(saveRule({ price_list_id: L, item_id: item, fixed_price_centimes: 1, discount_bp: 1 })).rejects.toThrow('invalid_event');
+    await expect(saveRule({ price_list_id: L, unit_id: box(), fixed_price_centimes: 1 })).rejects.toThrow('invalid_event');
+    await expect(saveRule({ price_list_id: L, item_id: c.cat.wood, unit_id: box(), fixed_price_centimes: 1 })).rejects.toThrow('no_conversion');
+    await expect(saveRule({ price_list_id: L, item_id: item, discount_bp: 10001 })).rejects.toThrow('invalid_amount');
+    await expect(saveRule({ price_list_id: L, item_id: item, fixed_price_centimes: -1 })).rejects.toThrow('invalid_amount');
+    await expect(saveRule({ price_list_id: L, item_id: item, min_qty: -1, fixed_price_centimes: 1 })).rejects.toThrow('invalid_quantity');
+    await expect(saveRule({ price_list_id: L, item_id: item, fixed_price_centimes: 1, valid_from: '2026-02-01', valid_to: '2026-01-01' })).rejects.toThrow(
+      'invalid_date',
+    );
+    await expect(saveRule({ price_list_id: other.cat.wood, item_id: item, fixed_price_centimes: 1 })).rejects.toThrow('not_found');
+    await expect(saveRule({ price_list_id: L, item_id: other.cat.wood, fixed_price_centimes: 1 })).rejects.toThrow('not_found');
+    // base unit sent = stored as no unit -> same key as the rule without unit
+    await saveRule({ price_list_id: L, item_id: item, unit_id: piece(), fixed_price_centimes: 1 });
+    await expect(saveRule({ price_list_id: L, item_id: item, fixed_price_centimes: 2 })).rejects.toThrow('duplicate_rule');
+    // switching a rule from fixed to discount on update
+    const r = await saveRule({ price_list_id: L, item_id: item, min_qty: 5, fixed_price_centimes: 3 });
+    await saveRule({ id: r, discount_bp: 250 });
+    const row = await t.asAdmin((q) => q<{ f: string | null; d: number | null }>('SELECT fixed_price_centimes::text AS f, discount_bp AS d FROM price_list_rules WHERE id = $1', [r]));
+    expect(row).toEqual([{ f: null, d: 250 }]);
+    await expect(saveRule({ id: r, price_list_id: gros })).rejects.toThrow('invalid_event');
+  });
+
+  it('customer price checks: duplicate key, unit, amount; delete; other company', async () => {
+    await expect(saveCustomerPrice({ customer_id: B, item_id: item, price_centimes: 1 })).rejects.toThrow('duplicate_rule');
+    await expect(saveCustomerPrice({ customer_id: B, item_id: c.cat.wood, unit_id: box(), price_centimes: 1 })).rejects.toThrow('no_conversion');
+    await expect(saveCustomerPrice({ customer_id: B, item_id: c.cat.wood, price_centimes: -5 })).rejects.toThrow('invalid_amount');
+    await expect(saveCustomerPrice({ customer_id: B, item_id: other.cat.wood, price_centimes: 5 })).rejects.toThrow('not_found');
+    const id = await saveCustomerPrice({ customer_id: B, item_id: c.cat.wood, price_centimes: 5 });
+    await expect(t.asUser(other.as('owner'), (q) => q('SELECT app.delete_customer_price($1)', [id]))).rejects.toThrow('not_found');
+    await t.asUser(owner(), (q) => q('SELECT app.delete_customer_price($1)', [id]));
+    await expect(t.asUser(owner(), (q) => q('SELECT app.delete_customer_price($1)', [id]))).rejects.toThrow('not_found');
+  });
+
+  it('no direct write; RLS hides lists from a member without sale_prices.view and from another company; audited', async () => {
+    await expect(t.asUser(owner(), (q) => q(`UPDATE price_lists SET name = 'x' WHERE id = $1`, [gros]))).rejects.toThrow();
+    await expect(t.asUser(owner(), (q) => q(`DELETE FROM price_list_rules WHERE id = $1`, [rules.R1]))).rejects.toThrow();
+    const n = async (who: UserCtx) => (await t.asUser(who, (q) => q<{ n: number }>('SELECT count(*)::int AS n FROM price_lists')))[0]!.n;
+    expect(await n(c.as('worker'))).toBe(0);
+    expect(await n(other.as('owner'))).toBe(0);
+    expect(await n(c.as('checker'))).toBeGreaterThan(0);
+    const audit = await t.asAdmin((q) =>
+      q<{ table_name: string }>(`SELECT DISTINCT table_name FROM audit_log WHERE table_name IN ('price_lists', 'price_list_rules', 'customer_item_prices') ORDER BY 1`),
+    );
+    expect(audit.map((r) => r.table_name)).toEqual(['customer_item_prices', 'price_list_rules', 'price_lists']);
+  });
+
+  it('preview: each live rule with the price it gives its own item', async () => {
+    const rows = await t.asUser(owner(), (q) =>
+      q<{ rule_id: string; item_price: string | null; price: string | null }>(
+        'SELECT rule_id::text, item_price_centimes::text AS item_price, price_centimes::text AS price FROM app.price_list_preview($1)',
+        [gros],
+      ),
+    );
+    const by = Object.fromEntries(rows.map((r) => [r.rule_id, [r.item_price, r.price]]));
+    expect(by[rules.R1!]).toEqual(['12000', '11000']);
+    expect(by[rules.R2!]).toEqual(['12000', '10200']);
+    expect(by[rules.R3!]).toEqual(['1000', '900']);
+    expect(by[rules.R4!]).toEqual(['1000', '900']);
+  });
+});
+
+describe('lines: list price, discount, rule (G-2) and the discount limit', () => {
+  const line = (unitPrice: number, extra: object = {}) => ({ item_id: item, unit_id: box(), qty: 10, unit_price_centimes: unitPrice, vat_rate_bp: 2000, ...extra });
+  const quote = (lines: object[], who: UserCtx = owner(), customer = A) =>
+    val<string>(who, 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [customer, json(lines)]);
+
+  it('the net must equal round(list x (10000 - discount) / 10000); totals use the net only', async () => {
+    const q = await quote([line(10200, { list_price_centimes: 12000, discount_bp: 1500, price_rule_id: rules.R2 })]);
+    const rows = await t.asAdmin((x) =>
+      x<{ l: string; d: number; r: string; ht: string }>(
+        'SELECT list_price_centimes::text AS l, discount_bp AS d, price_rule_id::text AS r, ht_centimes::text AS ht FROM quote_lines WHERE quote_id = $1',
+        [q],
+      ),
+    );
+    expect(rows).toEqual([{ l: '12000', d: 1500, r: rules.R2, ht: '102000' }]);
+    await expect(quote([line(10201, { list_price_centimes: 12000, discount_bp: 1500 })])).rejects.toThrow('invalid_event');
+    await expect(quote([line(10200, { discount_bp: 1500 })])).rejects.toThrow('invalid_event');
+    await expect(quote([line(10200, { list_price_centimes: 12000 })])).rejects.toThrow('invalid_event');
+    await expect(quote([line(10200, { list_price_centimes: 12000, discount_bp: 10001 })])).rejects.toThrow('invalid_event');
+    await expect(quote([line(10200, { list_price_centimes: 12000, discount_bp: 1500, price_rule_id: randomUUID() })])).rejects.toThrow('not_found');
+    await expect(quote([line(10200, { list_price_centimes: 12000, discount_bp: '15' })])).rejects.toThrow('invalid_event');
+    // a line without the keys works as before
+    await quote([line(10200)]);
+  });
+
+  it('the order made from the quote copies the three; a direct order takes them too', async () => {
+    const q = await quote([line(10200, { list_price_centimes: 12000, discount_bp: 1500, price_rule_id: rules.R2 })]);
+    const order = await val<string>(owner(), 'SELECT app.confirm_quote($1)::text AS v', [q]);
+    const o = await t.asAdmin((x) =>
+      x<{ l: string; d: number; r: string }>('SELECT list_price_centimes::text AS l, discount_bp AS d, price_rule_id::text AS r FROM sales_order_lines WHERE sales_order_id = $1', [order]),
+    );
+    expect(o).toEqual([{ l: '12000', d: 1500, r: rules.R2 }]);
+    const direct = await val<string>(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
+      A,
+      json([line(9000, { list_price_centimes: 10000, discount_bp: 1000 })]),
+    ]);
+    const d = await t.asAdmin((x) => x<{ l: string; d: number }>('SELECT list_price_centimes::text AS l, discount_bp AS d FROM sales_order_lines WHERE sales_order_id = $1', [direct]));
+    expect(d).toEqual([{ l: '10000', d: 1000 }]);
+    await expect(
+      val(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [A, json([line(9001, { list_price_centimes: 10000, discount_bp: 1000 })])]),
+    ).rejects.toThrow('invalid_event');
+  });
+
+  it('limit 0 by default for every role but the owner: at the proposal ok, one centime under -> discount_over_limit (nothing written)', async () => {
+    const ventes = c.as('ventes');
+    const before = (await t.asAdmin((x) => x<{ n: number }>('SELECT count(*)::int AS n FROM quotes WHERE company_id = $1', [c.co.companyId])))[0]!.n;
+    await quote([line(10200)], ventes);
+    await expect(quote([line(10199)], ventes)).rejects.toThrow('discount_over_limit');
+    await expect(quote([line(10199, { list_price_centimes: 10199 })], ventes)).rejects.toThrow('discount_over_limit');
+    const after = (await t.asAdmin((x) => x<{ n: number }>('SELECT count(*)::int AS n FROM quotes WHERE company_id = $1', [c.co.companyId])))[0]!.n;
+    expect(after).toBe(before + 1);
+    // above the proposal, a service line, an item without any price: never limited
+    await quote([line(20000), { description: 'Pose', qty: 1, unit_price_centimes: 1, vat_rate_bp: 2000 }], ventes);
+    await quote([{ item_id: c.cat.wood, qty: 1, unit_price_centimes: 1, vat_rate_bp: 2000 }], ventes);
+    // the owner has no limit
+    await quote([line(1)], owner());
+    // also on quotes.update and on a direct order
+    const q = await quote([line(10200)], ventes);
+    await expect(t.asUser(ventes, (x) => x('SELECT app.update_quote($1, $2::jsonb, NULL)', [q, json([line(100)])]))).rejects.toThrow('discount_over_limit');
+    await expect(val(ventes, 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [A, json([line(100)])])).rejects.toThrow('discount_over_limit');
+  });
+
+  it('role limit 5 %, person override, guards on who sets what', async () => {
+    const ventes = c.as('ventes');
+    const set = (role: string | null, user: string | null, bp: number | null, who: UserCtx = owner()) =>
+      t.asUser(who, (x) => x('SELECT app.set_discount_limit($1, $2, $3)', [role, user, bp]));
+    await set(c.co.roleIds.ventes, null, 500);
+    // 10 200 x 0.95 = 9 690
+    await quote([line(9690)], ventes);
+    await expect(quote([line(9689)], ventes)).rejects.toThrow('discount_over_limit');
+    const mine = async (who: UserCtx) => val<number>(who, 'SELECT app.my_max_discount_bp() AS v');
+    expect(await mine(ventes)).toBe(500);
+    expect(await mine(owner())).toBe(10000);
+    expect(await mine(c.as('rep'))).toBe(0);
+    // person row beats the role row
+    await set(null, c.co.userIds.ventes, 0);
+    await expect(quote([line(9690)], ventes)).rejects.toThrow('discount_over_limit');
+    await set(null, c.co.userIds.ventes, null);
+    expect(await mine(ventes)).toBe(500);
+    // guards
+    await expect(set(c.co.roleIds.ventes, null, 10000, ventes)).rejects.toThrow('forbidden_role');
+    await expect(set(null, c.co.userIds.ventes, 10000, ventes)).rejects.toThrow('forbidden_role');
+    await expect(set(c.co.roleIds.owner, null, 100, c.as('admin'))).rejects.toThrow('owner_role_locked');
+    await expect(set(null, c.co.userIds.owner, 100, c.as('admin'))).rejects.toThrow('owner_role_locked');
+    await expect(set(c.co.roleIds.rep, null, 100, c.as('checker'))).rejects.toThrow('forbidden_role');
+    await expect(set(c.co.roleIds.rep, c.co.userIds.rep, 100)).rejects.toThrow('invalid_event');
+    await expect(set(c.co.roleIds.rep, null, 10001)).rejects.toThrow('invalid_amount');
+    await expect(set(other.co.roleIds.rep, null, 100)).rejects.toThrow('not_found');
+    await set(c.co.roleIds.rep, null, 300, ventes); // ventes may set another role
+    await set(c.co.roleIds.ventes, null, 700, c.as('admin')); // admin sets ventes
+    expect(await mine(ventes)).toBe(700);
+    const audit = await t.asAdmin((x) => x<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'discount_limits'`));
+    expect(audit[0]!.n).toBeGreaterThan(0);
+  });
+});
