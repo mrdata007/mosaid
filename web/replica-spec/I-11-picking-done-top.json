@@ -1,12 +1,12 @@
 {
   "id": "I-11-picking-done-top",
-  "source": "inventaire.md I-11 + I-11-picking-done.metrics.json (transfer state Fait, read-only; frame 1280 x 631 @1.5). Ours: a posted receipt (Brouillon › Fait), buttons Imprimer les étiquettes (stub) · Imprimer (stub) · Annuler (receipts.cancel). Left out: field y positions (our title row has no star line height of the reference; sheet values are data), the Retourner button (ours: Annuler), the line rows (data, below the frame top), the smart button Opérations détaillées (stub, drawn).",
+  "source": "inventaire.md I-11 + I-11-picking-done.metrics.json (transfer state Fait, read-only; frame 1280 x 631 @1.5). Ours: a posted receipt of the shared replica fixtures (the Achats server answers receipts.*; Brouillon › Fait), buttons Imprimer les étiquettes (stub) · Imprimer (stub) · Annuler (receipts.cancel). Left out: field y positions (our title row has no star line height of the reference; sheet values are data), the Retourner button (ours: Annuler), the line rows (data, below the frame top), the smart button Opérations détaillées (stub, drawn).",
   "viewport_css": {
     "width": 1280,
     "height": 631
   },
   "dpr": 1.5,
-  "route": "/a/inventaire/receptions/00000000-0000-4000-8063-000000000002",
+  "route": "/a/inventaire/receptions/00000000-0000-4000-8032-000000000001",
   "masks": [
     {
       "x": 200,

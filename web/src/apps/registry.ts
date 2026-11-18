@@ -8,6 +8,7 @@ import type { KanbanViewDef } from '../views/kanban/types';
 import type { ListViewDef } from '../views/list/types';
 import type { SettingsDef } from '../views/settings/types';
 import { grants, type PermissionCode } from './permissions';
+import { INVENTAIRE } from './inventaire/app';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
 export type LabelKey = `${Namespace}:${string}`;
@@ -362,7 +363,7 @@ export const ACHATS: AppDef = {
 };
 
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE, ACHATS];
+export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE, ACHATS, INVENTAIRE];
 
 /** The menu without the entries whose action is not granted; empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {

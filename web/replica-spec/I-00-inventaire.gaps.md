@@ -35,11 +35,11 @@ Shared view gaps (engines frozen, noted only): no left search panel (I-22, I-40:
 buttons (Historique / Réassort / Copier / Appliquer) do not exist in the list engine; an empty i18n string is read as
 missing by i18next (`returnEmptyString: false`): blank headers (☆, pencil) use a no-break space.
 
-## Gates (2026-11-18, `npm run e2e:replica` on port 4195, replica build)
+## Gates (2026-11-18, full `e2e:replica` run on port 4195 after the rebase on feature/plan-4b-web: 112 passed)
 
 | Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
 |---|---|---|---|---|
 | I-01-vue-ensemble | pass | 26.7 % | 52.5 % | (c) control panel without search box / pager / gear (no search on our cards), systray (b); whole: 3 cards vs 11 (no per-warehouse operation types, no Retours / Manufacturing / PdV), colour bars, "En retard" / "Reliquats" links (c); counts are data (a) |
-| I-10-receptions-list | pass | 12.4 % | 16.2 % | (c) the facet "Réceptions" in the search box (our list is receipts only), pager 1-5 / 5 vs 1-80 / 4634 (a), systray (b); rows: De / Vers / Document d'origine stub columns are empty (c), 5 invented receipts vs 80 (a) |
-| I-11-picking-done-top | pass | 13.8 % | 36.5 % | (c) steps Brouillon › Fait (no Prêt state), Annuler instead of Retourner, smart button Bon de commande added, bookmark / systray (b); whole: field rows (Référence fournisseur instead of Date planifiée), Demande / Conditionnement line columns, chatter in the frame |
-| I-40-analyse-stock | pass | 8.7 % | 21 % | (c) no left search panel (Entrepôts / Catégorie): every column starts 231 px further left; row buttons and pencil absent; systray (b) |
+| I-10-receptions-list | pass | 12.2 % | 16.0 % | (c) the facet "Réceptions" in the search box (our list is receipts only), pager 1-5 / 5 vs 1-80 / 4634 (a), systray (b); rows: De / Vers / Document d'origine stub columns are empty (c), the Achats replica receipts vs 80 (a) |
+| I-11-picking-done-top | pass | 13.7 % | 38.4 % | (c) steps Brouillon › Fait (no Prêt state), Annuler instead of Retourner, smart button Bon de commande added, bookmark / systray (b); whole: field rows (Référence fournisseur instead of Date planifiée), Demande / Conditionnement line columns, chatter in the frame |
+| I-40-analyse-stock | pass | 8.7 % | 21.2 % | (c) no left search panel (Entrepôts / Catégorie): every column starts 231 px further left; row buttons and pencil absent; systray (b) |
