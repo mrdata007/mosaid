@@ -133,7 +133,7 @@
   --o-badge-line: 13.2px;
   --o-badge-radius: 800px;
   --o-selection-gap: 4px;
-  --o-selection-clear-pad: 12.64px; /* the count box measures 149 wide with "1 sélectionné(s)" */
+  --o-selection-clear-pad: 11.4px; /* the count box measures 149 wide with "1 sélectionné(s)" (bold count and 1 px border included, W10c) */
   --o-optcols-menu-w: 275px;
   --o-optcols-menu-shift: -1.2px; /* the menu ends at x 1257, 1.2 px past the icon */
 

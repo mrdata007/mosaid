@@ -3,6 +3,9 @@
 | Element | Reference | Ours | Why / when |
 |---|---|---|---|
 | Numéro of a draft quote | a number from creation (S00965 on "Devis" rows) | "Brouillon" | the database numbers a quote when it is sent (no backdating, gap-free); lead decision 2026-11-18 |
+| Numéro of a numbered quote | S00974 | DV-2026-0974 (server displayNumber; search also takes 2026-974, 974, 0974) | (a) Mosaid numbering, W10c ruling |
+| Currency | DH | DH (W10c; MAD only in exports and code) | — |
+| Refusé badge | not in the reference's data | grey pill like Annulé | W10c ruling |
 | Vendeur column + avatar | salesperson with letter avatar | not drawn | no salesperson on quotes in the database |
 | Activités column | clock per row | stub (replica build only) | activities arrive with the chatter (W12) |
 | Nouveau | opens a new quote | stub until W11 makes the form | W11 |
@@ -18,7 +21,11 @@
 | Systray: Présences dot, upgrade, VoIP, Studio, Messages / Activités counters | shown | Messages and Activités icons only (stubs), no counters | (b) dropped / (c) W12 |
 | Company rows, amounts, avatars | company data | invented rows | (a) |
 | Search panel entries (V-01-search-dropdown, -favoris-save) | Filtres: Devis, Bons de commandes, Date de création ▸ (expanded: months, quarters, years); Regrouper par: Vendeur, Client, Date de la commande ▸ | the database's quote states, Client, Statut; no date filter | (c) contract enums (no date filter, no Vendeur) |
-| Search toggle while the panel is open | filled (darker) | plain | to measure: the open-state fill is not catalogued (cataloguer, with W10b-9) |
+| Search toggle while the panel is open | filled grey | filled grey #e7e9ed (W10c-7; JPEG samples #e6e9ee / #e9eef5 = the catalogued button grey; gate 1 key on V-01-search-dropdown) | — |
+| Header checkbox with some rows ticked | unchecked | unchecked (W10c-7: no "partly" state; checked only when every row of the page is) | — |
+| Selection pill "1 sélectionné(s) ×" | teal-light box, bold count, dark-teal text, grey-teal border | same; text #145d60 and border #6d8585 SAMPLED from V-01-selection-bar.jpg (not in the catalogue's tables) | cataloguer to measure and replace in brand-map.css (open) |
+| Selected row | bg #d1ecf1, bottom border #bcd4d9 | same, through brand-map.css (gate 1 keys) | — |
+| "Ajouter un champ personnalisé" (optional columns menu) | live (Studio) | drop: inert in the replica build, not drawn in the pilot build | (b) Studio |
 | Optional columns menu (V-01-optional-columns) | 17 columns incl. Date de livraison, Date prévue, Vendeur, Équipe commerciale, Étiquettes, Entrepôt, Statut de la facture, Référence client; scrolls | the 8 columns the database has | (c) not in the database |
 | Optional columns menu, widget | a checkbox per column | a checkbox per column (fixed in W10b; was a tick mark) | — |
 | Actions menu (V-01-actions-menu-open) | Exporter, Dupliquer, Supprimer with icons; Saisie des revenus courus … | same entries, our own icons, all stubs | (d) icons; (c) no batch ops |

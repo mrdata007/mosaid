@@ -18,7 +18,9 @@
 
 | Element | Reference | Ours | Reason |
 |---|---|---|---|
-| Record number of a draft (title, breadcrumb) | S00965 | Brouillon | (a)/(c) the database numbers a quote when it is sent or confirmed |
+| Record number of a draft (title, breadcrumb) | S00965 | Nouveau (W10c ruling; list says Brouillon) | (a)/(c) the database numbers a quote when it is sent or confirmed (gap-free) |
+| Record number once numbered | S00965 | DV-2026-0211 (the server's displayNumber, 0056) | (a) Mosaid numbering ruled in W10c: DV- quote, BC- order, BL- delivery note, year required |
+| Amounts | "415 824,00 DH" | "415 824,00 DH" (was MAD before W10c) | — |
 | Knowledge bookmark icon before the pager | shown | not drawn | (b) Odoo-only app (Connaissances) |
 | Pager | 60 / 80 (opened from the list) | 1 / 1 (the gate opens the record by URL) | same widget; the reference state was opened from the list |
 | Smart button Livraison 1 (confirmed and cancelled orders) | shown | none | (c) delivery link ops arrive with S2 |
@@ -29,3 +31,8 @@
 | Autres informations tab content (V-03-form-devis-state reference is on that tab) | Vendeur, Équipe, … groups | masked below the tab strip; our Autres informations tab is a stub | (c) not in the database |
 | Lines: Qté de conditionnements, Conditionnement, Livré, Facturé columns; long product names wrapping | shown | not drawn | (a) data / (c) not in the database |
 | Address block text | company's customer | invented customer | (a) |
+| Gear menu of a sent quote: "Marquer comme refusé" | not in the reference | live (quotes.refuse), sent quotes only, needs sales.manage | W10c ruling: the database keeps "refused" (a lost quote is not a cancelled one); state Refusé grey like Annulé |
+| Gear menu entries without sales.manage | shown | Confirmer, Annuler, Marquer… not drawn | the person may not write quotes (no 403 after a click) |
+| 409 already_decided on Confirmer | — | the quote is reloaded in its "Bon de commande" state and a line names the order (quotes.get orderDisplayNumber) | the order screen (orders.get) comes with the Commandes list; until then the quote's order state is the order view |
+| Client many2one (V-04) | focused on arrival, teal underline, triangle caret | same (W10c-7: first field of a new record focused; list opens on click / typing; caret 8.4 x 4.2 as the reference's 0.3em triangle) | — |
+| Aperçu (PDF) | opens the report | a tab opened inside the click, its address set when the server answers (popup blockers), closed if the request fails | — |

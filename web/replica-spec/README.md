@@ -73,3 +73,25 @@ and **whole screen**. Over 8 % = every remaining difference is a line in the scr
 Before W10b (colours ignored, no chrome split): G-01 85.4 %, forms 35–50 %, menus 17–25 %.
 The QA pass (a different agent) opens every `side.png` / `overlay.png` and files each difference as a defect or
 an accepted reason (a)–(f).
+
+## W10c results (2026-11-18, `npm run e2e:replica` after the W10c fixes and the API merge at 33dee23)
+
+Gate 1: all 13 specs pass (V-01-search-dropdown gains the open toggle fill; V-01-selection-bar unchanged at 149
+wide with the bold count and border). Gate 2 adds `artMasks` (selector + inset): the inside of our own artwork is
+ignored even inside chrome, its outline still compared (G-01 tile icons, reason (d)).
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| G-01-home-grid | pass | 10.4 % | 11.2 % | G-01 gaps: company background image (a), systray (b)/(c), captions on the image; icon interiors masked (d) |
+| V-00-menu-commandes | pass | 6.3 % | 6.2 % | — |
+| V-00-menu-configuration-open | pass | 4.9 % | 4.8 % | — (Paiements en ligne drawn inert: 5.2 -> 4.9) |
+| V-01-actions-menu-open | pass | 7.8 % | 7.8 % | — |
+| V-01-devis-list | pass | 7.4 % | 7.0 % | — |
+| V-01-optional-columns | pass | 16.9 % | 16.8 % | V-01 gaps: 17 vs 8 columns (c) |
+| V-01-search-dropdown | pass | 20.5 % | 20.3 % | V-01 gaps: panel entries (c) |
+| V-01-search-favoris-save | pass | 19.9 % | 19.7 % | V-01 gaps: reference has the date filter expanded (c) |
+| V-01-selection-bar | pass | 7.0 % | 6.9 % | — |
+| V-03-form-cancelled-state | pass | 17.8 % | 40.4 % | V-03 gaps: cancelled ORDER vs cancelled quote |
+| V-03-form-confirmed-top | pass | 12.6 % | 37.1 % | V-03 gaps: smart button, Créer une facture, bookmark, number DV- vs S0 |
+| V-03-form-devis-state | pass | 9.2 % | 22.3 % | V-03 gaps: draft title Nouveau, bookmark, systray |
+| V-04-form-new-devis | pass | 9.9 % | 32.7 % | V-03 gaps: systray, bookmark, stub buttons |
