@@ -6,7 +6,11 @@
  *
  * The set comes from --set, else env MOSAID_SECTOR_SET, else C:\dev\erp-data\a-deposer\sector-<sector>.
  * Layout: <set>/<document files> and <set>/truth.csv with columns file,doc_type,group,field_key,value
- * (one row per field; group = printed | handwritten; values written as printed on the document).
+ * (one row per field; group = printed | handwritten; values written as printed on the document, amounts in dirhams).
+ * Columns separated by "," or ";" (French Excel), read from the header line. In a "," file, a value containing a
+ * comma (1 234,56) must be in double quotes; a row with the wrong number of columns stops the run, naming the row.
+ * Every non-empty value must read under its field's kind (amount, percent, number, date, list, text), else the run
+ * stops in the free estimate step, naming file, row, field and kind. "1.234" and "1,234.56" are ambiguous amounts.
  * TRUTH RULE: list every field that is printed on the document, one row each. A field with NO row means "not on the
  * document": if the model answers it, that counts as an invented value and the group fails. So a field that is on the
  * document but missing from truth.csv makes a correct reading look wrong. Absent from the document = no row.
@@ -15,7 +19,8 @@
  * Without --confirm-spend: validates truth.csv, prints the estimate and exits 0. No API client is created.
  * With --confirm-spend: needs ANTHROPIC_API_KEY. Per doc type, runs the ladder Haiku -> Sonnet -> Opus and stops at the
  * first model that passes (judged on the printed documents; on all of them if the type has none). Never lets the worst
- * case of the next call go over --max-usd. Writes out/sector-test-<sector>-<time>.md and .json (no document content).
+ * case of the next call go over --max-usd. Writes out/sector-test-<sector>-<time>.md and .json (no document content),
+ * with the pack version string (e.g. commun@1.2.0+btp@1.1.0): give that exact string to set-ai-switch --pack-version.
  * Exit code: 0 when the printed group is PASS (or has no documents), 1 when it is FAIL or INCOMPLETE or on any error.
  * The handwritten group gets its own verdict in the report and never changes the exit code.
  */
@@ -28,13 +33,13 @@ import { EST_OUTPUT_TOKENS_PER_DOC, formatUSD, LADDER, PRICES, targetSize } from
 import { estimateCallUSD, estimateUnit, promptTokens, usageCostUSD, worstCaseUSD } from './cost.js';
 import { DEFAULT_PYTHON } from '../doc/reader.js';
 import { pythonPdfTool, type PageSize, type PdfTool } from '../tender/pdf.js';
-import { loadPacksFor } from '../../../../knowledge/src/load.js';
+import { loadPacksFor, packVersionString } from '../../../../knowledge/src/load.js';
 import { buildReadPrompt } from '../../../../knowledge/src/prompt.js';
 import { SECTOR_CODES, type SectorCode } from '../../../../knowledge/src/schema.js';
 import { passesPhase1, scoreDocument, summarizeDocs } from '../../../../knowledge/src/score.js';
 import { readDoc } from './reader.js';
 import { groupResults, isInfra, renderReport, reportJson, type Attempt, type DocRow, type TypeResult } from './report.js';
-import { readTruth, type TruthDoc } from './truth.js';
+import { checkTruthValues, readTruth, type TruthDoc } from './truth.js';
 
 export interface RunDeps {
   createClient: () => Anthropic;
@@ -114,15 +119,17 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
 
   const packs = loadPacksFor(deps.knowledgeRoot ?? KNOWLEDGE_ROOT, [sector]);
   const docTypes = packs.flatMap((p) => p.doc_types);
+  const packVersion = packVersionString(packs);
 
   const truthPath = join(setDir, 'truth.csv');
   if (!existsSync(truthPath)) {
     if (confirm) throw new Error(`No truth.csv in ${setDir}. Nothing was sent.`);
-    deps.log(`No files yet: ${truthPath} does not exist. Put the documents and a truth.csv (columns file,doc_type,group,field_key,value; list EVERY field printed on each document, one row each; a field not on the document gets NO row, otherwise a correct empty answer is not penalised but an answer for it counts as invented) in ${setDir} (or set MOSAID_SECTOR_SET), then run again.`);
+    deps.log(`No files yet: ${truthPath} does not exist. Put the documents and a truth.csv (columns file,doc_type,group,field_key,value, separated by "," or ";"; values as printed, amounts in dirhams; list EVERY field printed on each document, one row each; a field not on the document gets NO row, otherwise a correct empty answer is not penalised but an answer for it counts as invented) in ${setDir} (or set MOSAID_SECTOR_SET), then run again.`);
     return 0;
   }
-  // Validates every row before any client exists.
+  // Validates every row, and that every value reads under its field's kind, before any client exists.
   const allTruth = readTruth(truthPath, docTypes);
+  checkTruthValues(allTruth, docTypes);
   if (allTruth.length === 0) {
     if (confirm) throw new Error('truth.csv has no rows. Nothing was sent.');
     deps.log(`No files yet: ${truthPath} has no rows.`);
@@ -157,7 +164,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
 
   const n0 = (x: number): string => x.toLocaleString('en-US');
   deps.log(`Set: ${setDir}`);
-  deps.log(`Sector: ${sector} (packs: ${packs.map((p) => p.sector).join(', ')}). Documents in truth.csv: ${allTruth.length}, to read: ${units.length}, pages: ${n0(units.reduce((s, u) => s + u.total, 0))}`);
+  deps.log(`Sector: ${sector} (packs: ${packVersion}). Documents in truth.csv: ${allTruth.length}, to read: ${units.length}, pages: ${n0(units.reduce((s, u) => s + u.total, 0))}`);
   deps.log(`Printed: ${units.filter((u) => u.doc.group === 'printed').length}, handwritten: ${units.filter((u) => u.doc.group === 'handwritten').length}`);
   if (capped.length > 0) deps.log(`Pages per call capped at ${maxPages} (only the first ${maxPages} pages are sent): ${capped.join(', ')}`);
   if (untested.length > 0) deps.log(`Non testé (no truth rows): ${untested.join(', ')}`);
@@ -270,7 +277,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
 
   const expected = { printed: chosen.filter((d) => d.group === 'printed').length, handwritten: chosen.filter((d) => d.group === 'handwritten').length };
   const groups = groupResults(types, globalWhy, expected);
-  const input = { sector, types, groups, globalWhy, untested, maxPages };
+  const input = { sector, packVersion, types, groups, globalWhy, untested, maxPages };
   const stamp = (deps.now ?? (() => new Date()))().toISOString().replace(/[:.]/g, '-');
   mkdirSync(deps.outDir, { recursive: true });
   const mdPath = join(deps.outDir, `sector-test-${sector}-${stamp}.md`);

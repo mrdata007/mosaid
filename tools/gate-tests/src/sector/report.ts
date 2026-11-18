@@ -36,7 +36,8 @@ export interface GroupResult {
   verdict: Verdict;
   why: string[];
   /** Per doc type: model that gave the final reading and its summary for this group. */
-  types: { docType: string; model: string; docs: number; summary: Summary; passes: boolean }[];
+  /** `notRead` = documents of the type not read (infra error): the type cannot meet the marks then. */
+  types: { docType: string; model: string; docs: number; notRead: number; summary: Summary; passes: boolean }[];
 }
 
 const finalAttempt = (t: TypeResult): Attempt | undefined => t.attempts[t.attempts.length - 1];
@@ -57,7 +58,7 @@ export function groupResults(types: TypeResult[], globalWhy: string[], expected:
       if (bad.length > 0) why.push(`${t.docType}: ${bad.length} document(s) not read (${[...new Set(bad.map((d) => d.error))].join(', ')})`);
       const scores = mine.flatMap((d) => (d.score === null ? [] : [d.score]));
       const summary = summarizeDocs(scores);
-      rows.push({ docType: t.docType, model: a.model, docs: mine.length, summary, passes: scores.length > 0 && passesPhase1(summary) });
+      rows.push({ docType: t.docType, model: a.model, docs: mine.length, notRead: bad.length, summary, passes: bad.length === 0 && scores.length > 0 && passesPhase1(summary) });
     }
     if (docs === 0 && expected[group] === 0) return { group, verdict: 'NONE', why: [], types: [] };
     const allWhy = [...globalWhy, ...why];
@@ -70,6 +71,8 @@ const pct = (r: number): string => `${(r * 100).toFixed(1)}%`;
 
 export interface ReportInput {
   sector: string;
+  /** Packs used for every reading, e.g. commun@1.2.0+btp@1.1.0 (the string set-ai-switch --pack-version takes). */
+  packVersion: string;
   types: TypeResult[];
   groups: GroupResult[];
   globalWhy: string[];
@@ -79,7 +82,7 @@ export interface ReportInput {
 }
 
 export function renderReport(r: ReportInput): string {
-  const out: string[] = [`# sector-test: ${r.sector}`, ''];
+  const out: string[] = [`# sector-test: ${r.sector}`, '', `Packs: ${r.packVersion}`, ''];
   out.push('Verdict per group (the exit code follows the printed group only):', '');
   for (const g of r.groups) out.push(`- ${g.group}: ${g.verdict}${g.why.length > 0 ? ` (${g.why.join('; ')})` : ''}`);
   if (r.globalWhy.length > 0) out.push('', `Incomplete because: ${r.globalWhy.join('; ')}`);
@@ -89,7 +92,7 @@ export function renderReport(r: ReportInput): string {
     if (g.types.length === 0) continue;
     out.push('', `## Group ${g.group}: ${g.verdict}`, '', '| Doc type | Model (final) | Docs | Dates + amounts | Other fields | Invented | Failed checks | Meets marks |', '|---|---|---|---|---|---|---|---|');
     for (const t of g.types) {
-      out.push(`| ${t.docType} | ${t.model} | ${t.docs} | ${pct(t.summary.moneyDateRate)} | ${pct(t.summary.otherRate)} | ${t.summary.invented} | ${t.summary.checkFails} | ${t.passes ? 'yes' : 'NO'} |`);
+      out.push(`| ${t.docType} | ${t.model} | ${t.docs} | ${pct(t.summary.moneyDateRate)} | ${pct(t.summary.otherRate)} | ${t.summary.invented} | ${t.summary.checkFails} | ${t.notRead > 0 ? 'incomplete' : t.passes ? 'yes' : 'NO'} |`);
     }
   }
   for (const t of r.types) {
@@ -110,5 +113,5 @@ export function renderReport(r: ReportInput): string {
 }
 
 export function reportJson(r: ReportInput): unknown {
-  return { sector: r.sector, maxPages: r.maxPages, groups: r.groups, globalWhy: r.globalWhy, untested: r.untested, types: r.types };
+  return { sector: r.sector, packVersion: r.packVersion, maxPages: r.maxPages, groups: r.groups, globalWhy: r.globalWhy, untested: r.untested, types: r.types };
 }

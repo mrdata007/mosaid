@@ -104,7 +104,7 @@ describe('truth.csv', () => {
   const dt = loadPacksFor(knowledgeRoot(), ['btp']).flatMap((p) => p.doc_types);
   it('groups rows per file and keeps values as printed', () => {
     const [a] = parseTruth(`${HEAD}\n${rows('a.pdf', 'printed', 'AO 1')}\n`, dt);
-    expect(a).toEqual({ file: 'a.pdf', docType: 'avis_ao', group: 'printed', truth: { reference: 'AO 1', deadline_date: '12/03/2026', caution_provisoire: '12 000,00' } });
+    expect(a).toMatchObject({ file: 'a.pdf', docType: 'avis_ao', group: 'printed', truth: { reference: 'AO 1', deadline_date: '12/03/2026', caution_provisoire: '12 000,00' } });
   });
   it('names file and row for an unknown doc type, field or group', () => {
     expect(() => parseTruth(`${HEAD}\na.pdf,facture_x,printed,reference,1\n`, dt)).toThrow(/row 2.*a\.pdf.*facture_x/);
@@ -321,5 +321,52 @@ describe('sector cost', () => {
     const plain = usageCostUSD('claude-sonnet-5-5', { input: e.inputTokens, cacheWrite: 0, cacheRead: 0, output: 8000 });
     expect(worstCaseUSD('claude-sonnet-5-5', e)).toBeGreaterThan(plain);
     expect(worstCaseUSD('claude-sonnet-5-5', e)).toBeCloseTo((e.inputTokens * 2 * 1.25 + 8000 * 10) / 1e6, 8);
+  });
+});
+
+describe('truth.csv: delimiter, column count, values checked before paying', () => {
+  const dt = loadPacksFor(knowledgeRoot(), ['btp']).flatMap((p) => p.doc_types);
+  it('reads a French-Excel ";" file (unquoted "12 000,00" kept whole)', () => {
+    const csv = 'file;doc_type;group;field_key;value\na.pdf;avis_ao;printed;caution_provisoire;12 000,00\na.pdf;avis_ao;printed;reference;AO 1\n';
+    const [a] = parseTruth(csv, dt);
+    expect(a!.truth).toEqual({ caution_provisoire: '12 000,00', reference: 'AO 1' });
+  });
+  it('a row with the wrong column count names the row and says to quote', () => {
+    const csv = `${HEAD}\na.pdf,avis_ao,printed,reference,AO 1\na.pdf,avis_ao,printed,caution_provisoire,1 234,56\n`;
+    expect(() => parseTruth(csv, dt)).toThrow(/row 3.*quote|quote.*row 3/is);
+  });
+  it('estimate step: a truth value that does not read under its kind exits 1, naming file, row, field and kind', async () => {
+    const d = deps({ env: {} });
+    const set = fixtureSet('bad.pdf,avis_ao,printed,caution_provisoire,beaucoup');
+    expect(await main(['--sector', 'btp', '--set', set], d)).toBe(1);
+    const t = text(d);
+    expect(t).toMatch(/bad\.pdf/);
+    expect(t).toMatch(/row 11/);
+    expect(t).toMatch(/caution_provisoire/);
+    expect(t).toMatch(/amount_centimes|montant/);
+    expect(t).not.toMatch(/No API call made/);
+  });
+  it('estimate step: an ambiguous amount ("1.234") is refused too', async () => {
+    const d = deps({ env: {} });
+    expect(await main(['--sector', 'btp', '--set', fixtureSet('bad.pdf,avis_ao,printed,caution_provisoire,1.234')], d)).toBe(1);
+  });
+});
+
+describe('report: pack version and incomplete doc types', () => {
+  it('md and json print the pack version string', async () => {
+    const { client } = fakeClient(() => true);
+    const d = deps({ createClient: () => client });
+    expect(await main(['--sector', 'btp', '--set', fixtureSet(), '--confirm-spend', '--models', 'claude-haiku-5-5'], d)).toBe(0);
+    expect(report(d.outDir, 'md')).toMatch(/commun@1\+btp@1/);
+    expect(JSON.parse(report(d.outDir, 'json')).packVersion).toBe('commun@1+btp@1');
+  });
+  it('a doc type with a document not read never shows "Meets marks: yes"', async () => {
+    const { client } = fakeClient(() => true);
+    const d = deps({ createClient: () => client }, ['p2.pdf']);
+    await main(['--sector', 'btp', '--set', fixtureSet(), '--confirm-spend', '--models', 'claude-haiku-5-5'], d);
+    const row = report(d.outDir, 'md').split('\n').find((l) => l.startsWith('| avis_ao | claude-haiku-5-5 | 2 |'))!;
+    expect(row).toBeDefined();
+    expect(row).not.toMatch(/\| yes \|$/);
+    expect(row).toMatch(/\| incomplete \|$/);
   });
 });
