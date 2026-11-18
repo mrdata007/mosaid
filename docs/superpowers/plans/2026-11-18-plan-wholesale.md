@@ -325,3 +325,13 @@ Secondary: https://medias24.com/2024/12/27/loi-sur-les-delais-de-paiement-quelle
 Could not be read: https://www.fiscamaroc.com/dispositions-communes-208/article-193-sanction-pour-infraction-aux-dispositions-relatives-au-reglement-des-transactions-284.htm (certificate error) · https://faolex.fao.org/docs/pdf/mor106652.pdf (scanned PDF)
 
 Not verified, builder must check: whether delivery post already refuses an expired batch; how the counter-sale path posts (credit trigger); the cost a credit-note return comes back at (`0029`) for the bon de retour; whether a supplier return path exists (`0026`); whether a product category table exists when `0089` is cut; whether the credit and discount rules can live in triggers without restating `app.confirm_quote` / the line writers (if not, say so before writing: the number rule of plan-new-apps §7 then decides); BarcodeDetector support per browser (MDN).
+
+## Ali's decisions (2026-11-18)
+
+1. **Pilot wholesaler = distributor of materials for aménagement and BTP** (same trade as the construction pilot; no food/cosmetics → G8 expiry list stays after the pilot unless a product needs lots).
+2. **Invoice every sale** (not BL + monthly invoice): each delivery/sale gets its invoice; the "one invoice from several BLs" path stays available but is not the default.
+3. **Delivery rounds + driver phone after the pilot starts** (G7 outside the gate).
+4. **Credit:** uncashed cheques/LCN and open orders count as owed. **Release of a blocked order: Admin** — implement as a permission (e.g. `credit.release`) held by the Admin template (and owner), not hard-wired to the owner.
+5. **Reps: flexible** — whether a rep sees only own customers, and the maximum discount, are settings (per role, overridable per person), not fixed rules. Defaults: own customers only, max discount 0 % until the owner/admin sets it.
+6. **OK to tick price lists, discounts, credit limit and lots on the Odoo TRIAL account** to capture those screens (trial only, ZZ-TEST records).
+7. **Construction company does private fit-out: BTP quotes with sections (C5) come first after its start.**
