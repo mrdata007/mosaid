@@ -5,12 +5,14 @@
 // sheet_get / sheet_save / list / workers.proposals; proposing (ID photo) needs a personal login and
 // signing needs a fresh PIN
 // (never a shop session) and the database refuses a shop account as signer too. No day rate or gross
-// leaves the database without wages.view; no CIN / CNSS number without employees.view.
+// leaves the database without wages.view; no CIN / CNSS number without employees.view; the CIN typed
+// on the site (0105, workers.propose idNumber) only for whoever may see the worker's RH folder.
 import {
   attendanceDayCorrect,
   attendanceExport,
   attendanceList,
   attendanceMonth,
+  attendanceMySites,
   attendanceSheetGet,
   attendanceSheetReject,
   attendanceSheetSave,
@@ -89,6 +91,13 @@ export const ATTENDANCE_ENTRIES = [
     map: (rows) => arr(rows, 'v'),
   }),
 
+  registerOp(attendanceMySites, {
+    sql: `SELECT app.attendance_my_sites() AS v`,
+    params: () => [],
+    guard: { permission: 'attendance.draft' },
+    map: (rows) => arr(rows, 'v'),
+  }),
+
   registerOp(attendanceMonth, {
     sql: `SELECT coalesce(json_agg(json_build_object(
                    'employeeId', m.employee_id, 'displayName', m.display_name, 'workerKind', m.worker_kind, 'trade', m.trade,
@@ -122,8 +131,8 @@ export const ATTENDANCE_ENTRIES = [
 
   // ---- workers ------------------------------------------------------------------------------------
   registerOp(workersPropose, {
-    sql: `SELECT app.propose_worker_once($1, $2, $3, $4, $5, $6, $7)::text AS id`,
-    params: (i) => [i.clientEventId, i.projectId, i.displayName, i.trade, i.facePhotoPath, i.idFileId, i.note],
+    sql: `SELECT app.propose_worker_once($1, $2, $3, $4, $5, $6, $7, $8)::text AS id`,
+    params: (i) => [i.clientEventId, i.projectId, i.displayName, i.trade, i.facePhotoPath, i.idFileId, i.note, i.idNumber],
     guard: { permission: 'attendance.draft' },
     map: idOf,
   }),
