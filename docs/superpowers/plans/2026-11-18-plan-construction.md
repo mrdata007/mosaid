@@ -426,3 +426,5 @@ Merge order (integration branch `feature/plan-4b-web`; each merge redoes the pin
 - When the integration branch meets `main` (which holds `0097`): `0080` is then a lower number merged late; run the "late" order once (`0080` on a database already at `0097`).
 
 Costs: none. For Ali: (1) the two keeping periods above — 30 days after a refusal, 12 months after a worker leaves — OK as defaults? (2) RH folder: finance also loses it under (a) — OK?
+
+**Ali (2026-11-18): retention defaults approved** — refused worker proposal: ID + face photos purged 30 days after refusal; worker who left: ID photo purged 12 months after `left_on` (or 12 months inactive with no validated day); unattached uploads purged after 24 hours. Each period stays a company setting (owner + PIN), run by the nightly Drive purge job.
