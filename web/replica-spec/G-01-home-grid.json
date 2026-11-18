@@ -1,15 +1,20 @@
 {
   "id": "G-01-home-grid",
-  "source": "G-01-home-grid.metrics.json (frame 1280x575 @1.5). Left out: tile_col2 / tile_row2 (one built app today: Ventes), caption colour and the background image (Mosaid colours).",
-  "viewport_css": { "width": 1280, "height": 575 },
+  "source": "G-01-home-grid.metrics.json (frame 1280x575 @1.5) + 00-global.md G-01 (6 columns, pitch 137 x 131; 33 tiles, the replica build draws the 32 not built as stubs). Left out: caption colour (the catalogued white is on the company image; the plain-background value waits for the cataloguer, W10b-9) and the company background image (company data).",
+  "viewport_css": {"width":1280,"height":575},
   "dpr": 1.5,
   "route": "/",
   "masks": [],
   "elements": {
-    ".o-navbar": { "x": 0, "y": 0, "width": 1280, "height": 46, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 },
-    ".o-apps": { "x": 223, "y": 94, "width": 818 },
-    ".o-apps > li:first-child .o-app": { "x": 223, "y": 94, "width": 136, "height": 115, "paddingBlock": 8, "paddingInline": 8, "radius": 6, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 },
-    ".o-apps > li:first-child .o-app__icon": { "x": 257, "y": 102, "width": 70, "height": 70, "paddingBlock": 10, "paddingInline": 10, "radius": 6 },
-    ".o-apps > li:first-child .o-app__caption": { "x": 231, "y": 180, "width": 120, "height": 21, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 }
+    ".o-navbar": {"x": 0, "y": 0, "width": 1280, "height": 46, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#ffffff"},
+    ".o-apps": {"x": 223, "y": 94, "width": 818},
+    ".o-apps > li:first-child .o-app": {"x": 223, "y": 94, "width": 136, "height": 115, "paddingBlock": 8, "paddingInline": 8, "radius": 6, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#017e84"},
+    ".o-apps > li:first-child .o-app__icon": {"x": 257, "y": 102, "width": 70, "height": 70, "paddingBlock": 10, "paddingInline": 10, "radius": 6, "backgroundColor": "#ffffff"},
+    ".o-apps > li:first-child .o-app__caption": {"x": 231, "y": 180, "width": 120, "height": 21, "fontSize": 14, "fontWeight": 400, "lineHeight": 21},
+    ".o-home": {"backgroundColor": "#e7e9ed"},
+    ".o-apps > li:nth-child(6) .o-app": {"x": 908, "y": 94, "width": 136, "height": 115, "color": "#017e84"},
+    ".o-apps > li:nth-child(7) .o-app": {"x": 223, "y": 225, "width": 136, "height": 115},
+    ".o-apps > li:nth-child(7) .o-app__icon": {"x": 257, "y": 233, "width": 70, "height": 70, "backgroundColor": "#ffffff"},
+    ".o-apps > li:last-child .o-app": {"x": 497, "y": 749, "width": 136, "height": 115}
   }
 }

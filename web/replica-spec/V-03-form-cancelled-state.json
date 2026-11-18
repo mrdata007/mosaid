@@ -1,50 +1,23 @@
 {
   "id": "V-03-form-cancelled-state",
   "source": "Same anatomy as V-03-form-confirmed; the reference is a cancelled order (\"Annulé\"), ours the closest state the database has: a refused quote (\"Refusé\").",
-  "viewport_css": {
-    "width": 1280,
-    "height": 575
-  },
+  "viewport_css": {"width":1280,"height":575},
   "dpr": 1.5,
   "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000953",
   "masks": [],
   "elements": {
-    ".o-cp": {
-      "x": 0,
-      "y": 46,
-      "width": 1280,
-      "height": 59
-    },
-    ".o-statusbar": {
-      "x": 16,
-      "y": 113,
-      "width": 1233,
-      "height": 32
-    },
-    ".o-sheet": {
-      "x": 16,
-      "y": 153,
-      "width": 1233,
-      "paddingBlock": 24,
-      "paddingInline": 24,
-      "radius": 4,
-      "borderWidth": 1
-    },
-    ".o-sheet__title": {
-      "x": 41,
-      "y": 178,
-      "height": 55,
-      "fontSize": 33.6,
-      "fontWeight": 500,
-      "lineHeight": 40.32
-    },
-    ".o-field__label": {
-      "x": 41,
-      "y": 233,
-      "height": 21,
-      "fontSize": 14,
-      "fontWeight": 500,
-      "lineHeight": 21
-    }
+    ".o-cp": {"x": 0, "y": 46, "width": 1280, "height": 59, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
+    ".o-statusbar": {"x": 16, "y": 113, "width": 1233, "height": 32},
+    ".o-sheet": {"x": 16, "y": 153, "width": 1233, "paddingBlock": 24, "paddingInline": 24, "radius": 4, "borderWidth": 1, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
+    ".o-sheet__title": {"x": 41, "y": 178, "height": 55, "fontSize": 33.6, "fontWeight": 500, "lineHeight": 40.32, "color": "#111827"},
+    ".o-field__label": {"x": 41, "y": 233, "height": 21, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#111827"},
+    ".o-navbar": {"color": "#374151", "backgroundColor": "#ffffff"},
+    ".o-statusbar__step[aria-current=\"step\"]": {"color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84"},
+    ".o-statusbar__step:not([aria-current])": {"color": "#374151", "backgroundColor": "#e7e9ed"},
+    ".o-form-crumbs__parent": {"color": "#017e84"},
+    ".o-form-crumbs__current": {"color": "#374151"},
+    ".o-form-bg": {"backgroundColor": "#f9fafb"},
+    ".o-cp__start .o-btn--outline": {"color": "#714b67", "borderColor": "#714b67"},
+    ".o-statusbar__buttons .o-btn--secondary": {"color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"}
   }
 }

@@ -1,13 +1,14 @@
 {
   "id": "V-01-search-favoris-save",
   "source": "00-global.md G-10 Favoris: name input 119x24, bottom border only.",
-  "viewport_css": { "width": 1280, "height": 575 },
+  "viewport_css": {"width":1280,"height":575},
   "dpr": 1.5,
   "route": "/a/ventes/devis",
-  "setup": { "clicks": [".o-searchview__toggle", ".o-search-panel__col:nth-child(3) .o-search-panel__item[aria-expanded]"] },
+  "setup": {"clicks":[".o-searchview__toggle",".o-search-panel__col:nth-child(3) .o-search-panel__item[aria-expanded]"]},
   "masks": [],
   "elements": {
-    ".o-search-panel__name": { "width": 119, "height": 24, "fontSize": 14, "fontWeight": 400 },
-    ".o-search-panel__save .o-btn--primary": { "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21 }
+    ".o-search-panel__name": {"width": 119, "height": 24, "fontSize": 14, "fontWeight": 400, "borderColor": "#e7e9ed"},
+    ".o-search-panel__save .o-btn--primary": {"height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#ffffff", "backgroundColor": "#714b67", "borderColor": "#714b67"},
+    ".o-navbar": {"color": "#374151", "backgroundColor": "#ffffff"}
   }
 }

@@ -1,13 +1,16 @@
 {
   "id": "V-01-selection-bar",
   "source": "ventes.md V-01-select: \"1 sélectionné(s) ×\" box 149x32 replaces the search; secondary buttons (G-00 Button 32 high, p 5 10, r 4).",
-  "viewport_css": { "width": 1280, "height": 575 },
+  "viewport_css": {"width":1280,"height":575},
   "dpr": 1.5,
   "route": "/a/ventes/devis",
-  "setup": { "clicks": [".o-list__row .o-list__check input"] },
+  "setup": {"clicks":[".o-list__row .o-list__check input"]},
   "masks": [],
   "elements": {
-    ".o-selection__count": { "width": 149, "height": 32, "fontSize": 14, "fontWeight": 400, "lineHeight": 21 },
-    ".o-selection .o-btn--secondary": { "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21 }
+    ".o-selection__count": {"width": 149, "height": 32, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "backgroundColor": "#e6f2f3"},
+    ".o-selection .o-btn--secondary": {"height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"},
+    ".o-navbar": {"color": "#374151", "backgroundColor": "#ffffff"},
+    ".o-list__row[aria-selected=\"true\"]": {"backgroundColor": "#d1ecf1"},
+    ".o-list__row[aria-selected=\"true\"] td:nth-child(2)": {"borderColor": "#bcd4d9"}
   }
 }

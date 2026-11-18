@@ -103,21 +103,25 @@
 }
 
 .o-btn--primary {
+  border-color: var(--o-color-primary);
   background: var(--o-color-primary);
   color: var(--o-color-on-primary);
 }
 
 .o-btn--primary:hover {
+  border-color: var(--o-color-primary-hover);
   background: var(--o-color-primary-hover);
 }
 
 .o-btn--secondary {
+  border-color: var(--o-color-secondary-border);
   background: var(--o-color-secondary-bg);
   color: var(--o-color-secondary-text);
 }
 
 .o-btn--secondary:hover {
   border-color: var(--o-color-border-strong);
+  background: var(--o-color-border-strong);
 }
 
 /* a stub (aria-disabled, replica build only) is drawn exactly as the reference button; a busy button fades */

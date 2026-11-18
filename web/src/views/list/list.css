@@ -476,12 +476,12 @@
 }
 
 .o-list [data-strong],
-.o-list [data-info] {
-  color: var(--o-color-info-amount);
-}
-
 .o-list [data-emphasis] > * {
   font-weight: var(--o-font-weight-strong);
+}
+
+.o-list [data-info] {
+  color: var(--o-color-info-amount);
 }
 
 .o-list .o-list__check {
