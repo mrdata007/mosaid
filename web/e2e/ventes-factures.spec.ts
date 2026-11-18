@@ -73,6 +73,21 @@ test('already invoiced or a draft exists (over_invoiced): plain reason and Voir 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('Avoir on a posted invoice: Extourner makes one draft credit note (Note de crédit client), Confirmer posts it', async ({ page }) => {
+  const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
+  await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+  await page.getByRole('button', { name: 'Avoir', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: 'Avoir' });
+  await dlg.getByRole('button', { name: 'Extourner', exact: true }).dblclick();
+  await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
+  await expect(page.getByText('Note de crédit client')).toBeVisible();
+  const creates = seen.filter((r) => r.path === '/v1/op/credit_notes.create').map((r) => r.body as { clientEventId: string; lines: unknown[] });
+  expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
+  expect(creates[0]!.lines).toHaveLength(2);
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeVisible();
+});
+
 test('Confirmer while invoicing is not live: banner on the draft, then the not_live dialog in plain French', async ({ page }) => {
   await mockApi(page);
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
