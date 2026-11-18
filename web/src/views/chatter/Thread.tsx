@@ -11,12 +11,14 @@ import { dayKey, dayLabel, initial, relativeTime } from './time';
 export type ThreadItem = OpOutput<typeof chatterThread>['items'][number];
 
 /** Old / new value of a tracking line as text: status codes and field names go through the catalogue. */
-function useValueText() {
+function useValueText(recordType: string) {
   const { t, i18n } = useTranslation('views');
   return (kind: ThreadItem['valueKind'], v: string | null): string => {
     if (v === null || v === '') return '—';
     switch (kind) {
       case 'status':
+        // a quote's states read as on its badge (a draft quote is "Devis", as the reference's tracking line)
+        if (recordType === 'quote' && i18n.exists(`ventes:devis.status.${v}`)) return i18n.t(`ventes:devis.status.${v}` as 'ventes:devis.status.draft');
         return i18n.exists(`views:chatter.statuses.${v}`) ? t(`chatter.statuses.${v}` as 'chatter.statuses.draft') : v;
       case 'money':
         return /^-?\d+$/.test(v) ? formatMoney(Number(v)) : v;
@@ -36,9 +38,9 @@ function Avatar({ name }: { name: string | null }) {
   );
 }
 
-function Message({ item, now }: { item: ThreadItem; now: Date }) {
+function Message({ item, now, recordType }: { item: ThreadItem; now: Date; recordType: string }) {
   const { t, i18n } = useTranslation('views');
-  const value = useValueText();
+  const value = useValueText(recordType);
   const field = item.labelKey && i18n.exists(`views:chatter.fields.${item.labelKey}`) ? t(`chatter.fields.${item.labelKey}` as 'chatter.fields.status') : (item.labelKey ?? '');
   return (
     <article className="o-chatter__msg" data-kind={item.kind}>
@@ -75,7 +77,7 @@ function Message({ item, now }: { item: ThreadItem; now: Date }) {
 }
 
 /** Items newest first (as the op gives them), cut into days. */
-export function Thread({ items, now }: { items: ThreadItem[]; now: Date }) {
+export function Thread({ items, now, recordType }: { items: ThreadItem[]; now: Date; recordType: string }) {
   return (
     <div className="o-chatter__thread">
       {items.map((item, i) => {
@@ -88,7 +90,7 @@ export function Thread({ items, now }: { items: ThreadItem[]; now: Date }) {
                 <span>{dayLabel(item.at)}</span>
               </div>
             )}
-            <Message item={item} now={now} />
+            <Message item={item} now={now} recordType={recordType} />
           </Fragment>
         );
       })}

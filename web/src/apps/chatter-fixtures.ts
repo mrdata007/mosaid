@@ -60,7 +60,7 @@ export function demoThread(at = '2026-11-16T15:31:42Z'): Item[] {
       body: null,
       labelKey: 'status',
       valueKind: 'status',
-      oldValue: 'sent',
+      oldValue: 'draft',
       newValue: 'accepted',
     },
     {

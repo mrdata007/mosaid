@@ -76,7 +76,8 @@
       "createInvoicesMenu": "Créer les factures",
       "markSent": "Marquer le devis comme Envoyé"
     },
-    "draftNumber": "Brouillon"
+    "draftNumber": "Brouillon",
+    "kanbanSub": "{{number}} {{date}}"
   },
   "devisForm": {
     "draftTitle": "Nouveau",

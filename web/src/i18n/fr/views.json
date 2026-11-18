@@ -216,5 +216,9 @@
       "project": "Projet",
       "employee": "Employé"
     }
+  },
+  "kanban": {
+    "add": "+",
+    "more": "{{count}} autres : affinez la recherche ou ouvrez la liste"
   }
 }

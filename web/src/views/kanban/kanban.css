@@ -1,0 +1,144 @@
+/* Kanban (G-16, V-01-devis-kanban metrics): sizes from odoo-metrics.css, colours from brand-map.css. */
+.o-kanban-content {
+  background: var(--o-color-page);
+}
+
+.o-kanban {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--o-kanban-card-min), 1fr));
+  gap: var(--o-kanban-card-gap-block) var(--o-kanban-card-gap-inline);
+  padding: var(--o-kanban-pad-block) calc(var(--o-kanban-pad-inline) + var(--o-kanban-card-margin-inline));
+  color: var(--o-color-text);
+}
+
+.o-kanban__card {
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--o-kanban-card-h);
+  padding: var(--o-kanban-card-pad) var(--o-kanban-card-pad) var(--o-kanban-card-pad-end);
+  border: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-surface);
+  cursor: pointer;
+}
+
+.o-kanban__line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--o-kanban-card-pad);
+  min-inline-size: 0;
+}
+
+.o-kanban__line--end {
+  align-items: flex-end;
+  margin-block-start: auto;
+}
+
+.o-kanban__title {
+  min-inline-size: 0;
+  margin-block-start: var(--o-kanban-title-pad-block);
+  padding-block-end: calc(var(--o-line-height) * var(--o-font-size) - var(--o-kanban-title-line));
+  overflow: hidden;
+  font-size: var(--o-kanban-title-font);
+  font-weight: var(--o-font-weight-strong);
+  line-height: var(--o-kanban-title-line);
+  color: var(--o-color-text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-kanban__amount {
+  flex: none;
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-kanban__sub {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--o-kanban-card-pad);
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--o-color-muted);
+  white-space: nowrap;
+}
+
+.o-kanban__activity {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--o-kanban-activity-w);
+  block-size: var(--o-kanban-activity-h);
+  color: var(--o-color-link);
+}
+
+.o-kanban__activity svg {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+.o-kanban .o-kanban__badge,
+.o-kanban__column .o-kanban__badge {
+  flex: none;
+  padding: var(--o-kanban-badge-pad-block) var(--o-kanban-badge-pad-inline);
+  border-radius: var(--o-kanban-badge-radius);
+  font-size: var(--o-kanban-badge-font);
+  font-weight: var(--o-font-weight);
+  line-height: var(--o-kanban-badge-line);
+}
+
+/* grouped: one column per group, side by side, the page scrolls sideways inside the content */
+.o-kanban--grouped {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+}
+
+.o-kanban__column {
+  display: grid;
+  flex: none;
+  gap: var(--o-kanban-card-gap-block);
+  inline-size: var(--o-kanban-col-w);
+}
+
+.o-kanban__column-head {
+  display: flex;
+  align-items: center;
+  gap: var(--o-kanban-card-pad);
+  min-block-size: var(--o-btn-h);
+}
+
+.o-kanban__column-title {
+  overflow: hidden;
+  font-size: var(--o-kanban-title-font);
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-kanban__column-count {
+  color: var(--o-color-muted);
+}
+
+.o-kanban__quick {
+  margin-inline-start: auto;
+  padding: 0 var(--o-kanban-card-pad);
+  color: var(--o-color-text);
+  font-size: var(--o-kanban-title-font);
+  text-decoration: none;
+}
+
+.o-kanban__progress {
+  block-size: var(--o-hairline);
+  background: var(--o-color-border);
+}
+
+.o-kanban__more {
+  margin: 0;
+  color: var(--o-color-muted);
+}
+
+@media (width < 48em) {
+  .o-kanban {
+    grid-template-columns: 1fr;
+  }
+}

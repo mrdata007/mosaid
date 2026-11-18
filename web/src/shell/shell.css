@@ -457,3 +457,15 @@
   justify-content: center;
   text-align: center;
 }
+
+/* a record view (kanban, calendar, pivot, graph, activity): control panel on top, its content scrolls */
+.o-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-view > .o-content {
+  scrollbar-gutter: stable; /* the reference always shows its scrollbar (1265 wide content) */
+}

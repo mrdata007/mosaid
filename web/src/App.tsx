@@ -13,10 +13,12 @@ import './views/list/list.css';
 // Each view engine is its own chunk, loaded on first use (W10b-8); the action page shows the loading
 // state meanwhile. Heavy views to come (calendar, graph, pivot — W14) are added the same way.
 const ListView = lazy(() => import('./views/list/ListView').then((m) => ({ default: m.ListView })));
+const KanbanView = lazy(() => import('./views/kanban/KanbanView').then((m) => ({ default: m.KanbanView })));
 const FormView = lazy(() => import('./views/form/FormView').then((m) => ({ default: m.FormView })));
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 

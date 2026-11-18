@@ -439,7 +439,7 @@ function ThreadLoader({ record, q, now }: { record: ChatterRecord; q: string | n
 
   return (
     <>
-      <Thread items={items} now={now} />
+      <Thread items={items} now={now} recordType={record.recordType} />
       {hasMore && (
         <button type="button" className="o-chatter__link o-chatter__more" disabled={loading} onClick={() => void more()}>
           {t('chatter.loadMore')}

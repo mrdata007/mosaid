@@ -1,0 +1,29 @@
+// A kanban screen is data (plan W-D2): the cards of an action, drawn from the rows of its list op. The
+// search, sort and paging are the list definition's (one op, one search model for every view).
+import type { OpDef } from '@erp/contract';
+import type { LabelKey } from '../../apps/registry';
+import type { Status } from '../../mosaid/Shape';
+import type { BadgeTone, ListViewDef, RowOf } from '../list/types';
+
+export interface KanbanViewDef<T extends OpDef = OpDef> {
+  list: ListViewDef<T>;
+  /** Card line 1, start: the record's name (15.4 / 500). */
+  title: (row: RowOf<T>) => string;
+  /** Card line 1, end: an amount in centimes (14 / 700), from the server. */
+  amount?: (row: RowOf<T>) => number | null;
+  /** Card line 2, muted (reference + date). */
+  subtitle: (row: RowOf<T>) => string;
+  /** Bottom end: the status pill. */
+  badge?: (row: RowOf<T>) => { tone: BadgeTone; s: Status; labelKey: LabelKey };
+  /**
+   * The activity clock of line 2. Drawn as a stub (replica build only) while the list op gives no
+   * activity state per row.
+   */
+  activityStub?: boolean;
+  /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
+  groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
+}
+
+export function defineKanban<T extends OpDef>(def: KanbanViewDef<T>): KanbanViewDef<T> {
+  return def;
+}

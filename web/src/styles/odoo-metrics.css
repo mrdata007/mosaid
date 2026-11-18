@@ -204,6 +204,29 @@
   --o-sheet-max: 1233px;
   --o-chatter-w: 400px;
 
+  /* kanban (G-16, V-01-devis-kanban.metrics.json: area, card, title, amount, badge, activity) */
+  --o-kanban-pad-inline: 8px; /* area p 8 */
+  --o-kanban-pad-block: 12px; /* area p 8 + card m 4: first card at 103 + 12 = 115 (measured 116, +-1) */
+  --o-kanban-card-gap-inline: 16px; /* card m 4px 8px: pitch 416 = 400 + 16 */
+  --o-kanban-card-gap-block: 8px; /* row pitch 84 (cards 77 + 2 x 4, minus the 0.67 border) */
+  --o-kanban-card-margin-inline: 8px;
+  --o-kanban-card-min: 300px; /* 3 columns at 1280 (1233 / 300 = 4 would be too many: 3 x 400 + 2 x 16 = 1232) */
+  --o-kanban-card-h: 77px;
+  --o-kanban-card-pad: 8px;
+  --o-kanban-card-pad-end: 9px; /* badge ends 183 and the clock 182 in a card ending 193: one px above the 8 px padding */
+  --o-kanban-title-font: 15.4px;
+  --o-kanban-title-line: 18.48px;
+  --o-kanban-title-pad-block: 3px; /* title box 127-148 under the amount line 124-145 */
+  --o-kanban-line-gap: 18px; /* line 2 at 163 (activity) after line 1 ends 145 */
+  --o-kanban-badge-font: 10.5px;
+  --o-kanban-badge-line: 11.55px;
+  --o-kanban-badge-pad-block: 2.625px;
+  --o-kanban-badge-pad-inline: 8.61px;
+  --o-kanban-badge-radius: 2px; /* V-01-devis-kanban.jpg: square corners; the metrics file says 800 (to re-measure, gaps file) */
+  --o-kanban-activity-w: 24px;
+  --o-kanban-activity-h: 19px;
+  --o-kanban-col-w: 300px; /* grouped columns: not in the catalogue (no grouped kanban captured) */
+
   /* chatter (G-22; V-03-form-confirmed metrics chatter_topbar / chatter_send / chatter_note; ventes.md V-03-chatter) */
   --o-chatter-topbar-h: 48px;
   --o-chatter-pad-inline: 16px;

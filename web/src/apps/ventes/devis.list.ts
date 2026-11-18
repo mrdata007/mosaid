@@ -9,7 +9,7 @@ import { defineList, type BadgeTone } from '../../views/list/types';
 // tone = the reference pill (ventes.md V-01: Devis info, Bon de commande success, Annulé neutral; Devis envoyé
 // = the reference's primary decoration, not yet seen by the cataloguer); Refusé is grey like Annulé (W10c
 // ruling); Expiré uses the measured warning fill (W-D4b §1).
-const STATUS: Record<string, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
+export const DEVIS_STATUS: Record<string, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
   draft: { tone: 'info', s: 'draft', labelKey: 'ventes:devis.status.draft' },
   sent: { tone: 'primary', s: 'info', labelKey: 'ventes:devis.status.sent' },
   accepted: { tone: 'success', s: 'ok', labelKey: 'ventes:devis.status.accepted' },
@@ -36,7 +36,7 @@ export const DEVIS_LIST = defineList({
       labelKey: 'ventes:devis.columns.status',
       widget: 'badge',
       value: (r) => r.status,
-      badge: (r) => STATUS[r.status] ?? { tone: 'neutral', s: 'draft', labelKey: 'ventes:devis.status.draft' },
+      badge: (r) => DEVIS_STATUS[r.status] ?? { tone: 'neutral', s: 'draft', labelKey: 'ventes:devis.status.draft' },
       sort: 'status',
       optional: 'show',
       width: 131,
