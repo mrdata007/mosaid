@@ -4,6 +4,7 @@ import { initReactI18next } from 'react-i18next';
 import auth from './fr/auth.json';
 import common from './fr/common.json';
 import achats from './fr/achats.json';
+import chantiers from './fr/chantiers.json';
 import compta from './fr/compta.json';
 import documents from './fr/documents.json';
 import fabrication from './fr/fabrication.json';
@@ -17,7 +18,7 @@ import ventes from './fr/ventes.json';
 import verification from './fr/verification.json';
 
 export const defaultNS = 'common';
-export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification } } as const;
+export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification, chantiers } } as const;
 export const LOCALE = 'fr-MA';
 export type Namespace = keyof (typeof resources)['fr'];
 
