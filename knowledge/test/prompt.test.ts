@@ -37,10 +37,10 @@ describe('buildReadPrompt', () => {
     expect(p.system).toMatch(/as printed/);
     expect(p.system.length).toBeLessThan(900);
   });
-  it('never shows internal kind names', () => {
+  it('never shows internal kind names (pack texts may still say centimes)', () => {
     for (const d of packs.flatMap((x) => x.doc_types)) {
       const c = buildReadPrompt(packs, d.code, []);
-      expect(c.cacheable + c.system).not.toContain('centimes');
+      expect(c.cacheable + c.system).not.toContain('amount_centimes');
       expect(c.cacheable + c.system).not.toContain('_bp');
     }
   });
