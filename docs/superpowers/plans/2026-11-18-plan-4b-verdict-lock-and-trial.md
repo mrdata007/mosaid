@@ -220,7 +220,7 @@ is drawn with the Mosaid layer and excluded from the replica gates.
 
 - **Now (T1):** companies are still created by us (`create-company`). The trial starts that day. Owner
   opens his one-time link, picks his PIN, lands on the home grid with the gold banner (J01-06).
-- **Next (T2, migration 0061, own brief):** owner's first-run set-up in Odoo's shape — app choice
+- **Next (T2, migration 0062, renumbered by the V6 API ruling in plan-new-apps: 0061 = item placeholder + sale price; own brief):** owner's first-run set-up in Odoo's shape — app choice
   (J01-02 / J01-03, blue box "30 jours d'essai gratuit. Aucune carte demandée.") -> company (J01-04 /
   J01-05, only fields we really have) -> building animation (J01b, slot for the spoken Darija welcome)
   -> first home (J01-06). Data: `companies.setup_done_at`, `companies.chosen_apps text[]` (tile display
@@ -260,7 +260,7 @@ Web:
 4. **Brief T (api/db):** 0060 + executor gate + `plan.status` + CLI + tests. **REVIEW STOP:** security
    read (Sonnet) + verdict before the web part.
 5. **Brief T (web):** banner, lock page, `/abonnement`, error sentences.
-6. T2 (first-run set-up, 0061) as its own brief after the owner's answers.
+6. T2 (first-run set-up, 0062) as its own brief after the owner's answers.
 
 ## Risks
 

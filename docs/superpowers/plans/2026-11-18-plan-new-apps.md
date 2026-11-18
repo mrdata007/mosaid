@@ -36,7 +36,7 @@ Ali's request: "Obviously You will need to build the screens for marchés public
 | Web engines: list, kanban (**no drag**), form, calendar (own grid), pivot, graph, activity, chatter | yes | `web/src/views/*` (STATUS 2026-11-18) |
 | Gantt, grid (timesheet week), map views | **no** | — |
 | Catalogue of the screens to copy | CRM 16 ids (2 with measures), Projet 16 ids (5 with measures), Documents 11 ids (1 with measures), Feuilles de temps 8 ids (2 with measures) | `replica/odoo-catalogue/{crm,projet,documents,feuilles-de-temps}.md`, `replica/screens/…` |
-| Migrations | last on `main` line: `0058`. `0059_order_lock` built on `feature/plan-4b-lock-trial`; `0060` (trial) with a running builder; `0061` reserved for the first-run set-up (lock / trial verdict, T2) | `db/migrations/` |
+| Migrations | `0059_order_lock` + `0060_plan_and_trial` merged into the web branch (5854ca5); `0061` = V6 item photo placeholder + sale price (V6 API ruling, end of this file); `0062` reserved for the first-run set-up (lock / trial verdict, T2) | `db/migrations/` |
 
 Design doc links: §6.11 (project history), §6.12 (tender CRM, win and run), §0 (Checker approves bids), §7.1 (owner-only costs and margins), §9 (tenders = own phase, gate: rules from the decree / CCAG and tender type chosen).
 
@@ -51,19 +51,21 @@ Design doc links: §6.11 (project history), §6.12 (tender CRM, win and run), §
 
 ### Migration numbers
 
-`0059` lock and `0060` trial are taken. `0061` is reserved (first-run set-up). The WhatsApp plan's `0059_inbox` / `0060_wa` are renumbered below (the lead edits that plan; it is not touched here).
+`0059` lock and `0060` trial are taken. `0061` = `item_placeholder_and_sale_price` (V6 API ruling, end of this file). `0062` is reserved (first-run set-up). Renumbered 2026-11-18, twice: the V6 ruling moved every number below up by one; the notice import (§6.10) took `0069` and moved the three after it up by one more. The WhatsApp plan's `0059_inbox` / `0060_wa` are `0065` / `0072` (that plan is updated too).
 
 | No. | File | Slice | Review |
 |---|---|---|---|
-| 0062 | `new_apps_enum_values` (chatter types: `drive_document`, `project_task`, `opportunity`, `tender`, `public_contract`, `guarantee`, `decompte`, `inbox_item`) | D1 | normal |
-| 0063 | `drive` | D1 | **REVIEW STOP** |
-| 0064 | `inbox` (was WhatsApp 0059) | S1 | **REVIEW STOP** |
-| 0065 | `project_tasks_and_timesheets` | PJ1 | **REVIEW STOP** (changes a cost figure) |
-| 0066 | `crm` | CR1 | normal |
-| 0067 | `tenders` | MP1 | **REVIEW STOP** |
-| 0068 | `public_contracts` | MP3a | **REVIEW STOP** |
-| 0069 | `decomptes_and_payment_tracking` | MP3b | **REVIEW STOP** (money) |
-| 0070 | `wa` (was WhatsApp 0060) | S3 | **REVIEW STOP** |
+| 0063 | `new_apps_enum_values` (chatter types: `drive_document`, `project_task`, `opportunity`, `tender`, `public_contract`, `guarantee`, `decompte`, `inbox_item`) | D1 | normal |
+| 0064 | `drive` | D1 | **REVIEW STOP** |
+| 0065 | `inbox` (was WhatsApp 0059) | S1 | **REVIEW STOP** |
+| 0066 | `project_tasks_and_timesheets` | PJ1 | **REVIEW STOP** (changes a cost figure) |
+| 0067 | `crm` | CR1 | normal |
+| 0068 | `tenders` | MP1 | **REVIEW STOP** |
+| 0069 | `tender_notices` (shared notice table, import runs, importer login) | MI1 | **REVIEW STOP** (outside fetch, table shared by all companies) |
+| 0070 | `public_contracts` | MP3a | **REVIEW STOP** |
+| 0071 | `decomptes_and_payment_tracking` | MP3b | **REVIEW STOP** (money) |
+| 0072 | `wa` (was WhatsApp 0060) | S3 | **REVIEW STOP** |
+| 0073 | `marches_ai` (company tender profile, notice scores, file readings; Ali's decision 6, see §7) | A10 | **REVIEW STOP** (AI path) |
 
 Rule: the table fixes the **order**. A Block 3 gap migration takes the next free number when its branch is cut and the rest shifts; a file is never renumbered once merged into the web branch. The lead keeps one line "next free migration" in `STATUS.md`.
 
@@ -112,7 +114,7 @@ Pick **server disk now**. It matches the hosting decision (DECISIONS 2026-11-17)
 
 **D-9. Not in v1 (drawn as stubs or dropped):** public share links (DO-22: a new door without login; later, with its own review), workflow actions (DO-21), spreadsheets (DO-23), "Demander un document", e-mail aliases, text search inside files, PDF thumbnails (v1: the picture itself for images, a type icon for the rest), zip import (comes with Marchés, own review).
 
-### Data model — `0063_drive`
+### Data model — `0064_drive`
 
 - `files`: kind adds `drive`; mime list and 25 MB limit for that kind only; new columns `enc` (`none` | `aesgcm-v1`) and `key_id`. `app.register_file` restated. Existing rows stay `none` and readable.
 - `company_file_keys` (company, key id, wrapped key, created, retired): no grant to `app_user`; read only by the file service role.
@@ -152,7 +154,7 @@ Pick **server disk now**. It matches the hosting decision (DECISIONS 2026-11-17)
 - Web: vitest + e2e upload -> tag -> move -> new version -> restore -> bin; a user without the folder right sees neither the card nor the file; gates 1-3 on DO-01, DO-02, DO-10, DO-11.
 - Restore drill written in the deploy notes: one file restored from the backup with the key.
 
-**Slices:** D1 API + DB (0062, 0063) — **REVIEW STOP** (files, keys, rights). D2 web. D3 attachments on every chatter form (W12b). **Size: L** (D1 M, D2 M, D3 S).
+**Slices:** D1 API + DB (0063, 0064) — **REVIEW STOP** (files, keys, rights). D2 web. D3 attachments on every chatter form (W12b). **Size: L** (D1 M, D2 M, D3 S).
 
 ---
 
@@ -170,7 +172,7 @@ Pick **server disk now**. It matches the hosting decision (DECISIONS 2026-11-17)
 - Private tasks without a project = the To-do app: not here.
 - Double counting guard: a line that overlaps a step tap of the same employee the same day is not refused, it is flagged in the "to validate" list.
 
-### Data model — `0065_project_tasks_and_timesheets`
+### Data model — `0066_project_tasks_and_timesheets`
 
 - `projects` gains: `customer_id` (if not already there — builder checks `0023` / `0028`), `manager_user_id`, `health` (enum above, null), `allocated_minutes`, `description`, `task_label`. `photo_path` keeps its NOT NULL: the web sends the shared placeholder as for customers.
 - `project_tags`, `project_tag_links`.
@@ -230,7 +232,7 @@ Pick **server disk now**. It matches the hosting decision (DECISIONS 2026-11-17)
 - **Reps see their own cards** unless they hold `crm.view_all` (fits the distributor reps of the design doc).
 - No money, no stock, no PIN.
 
-### Data model — `0066_crm`
+### Data model — `0067_crm`
 
 - `crm_stages` (company, name, position, folded, is_won); seeded Nouveau · Qualifié · Proposition · Gagné.
 - `crm_lost_reasons` (seeded: Trop cher · Nous ne disposons pas de personnes/compétences · Pas assez de stock), `crm_tags`.
@@ -320,13 +322,13 @@ Pick **server disk now**. It matches the hosting decision (DECISIONS 2026-11-17)
 - **Interest is shown, never booked:** "the State is 47 days late, about X DH of interest to claim", computed by the formula above from a dated rate table typed in by us each quarter. No rate for the quarter -> no amount, a notice instead.
 - **Guarantees are commitments, not payments.** They are tracked with amounts, bank, dates and reminders. Bank fees are entered as normal expenses on the project.
 - **Deadlines are computed on the server** from the orders of service (stop / restart / extension) by one function with hand-checked cases. Reminders are chatter activities created by the system (they show in the clock everywhere) plus one calendar.
-- **Veille without scraping.** v1: "Nouvel appel d'offres" with the portal link pasted (host allow-list `marchespublics.gov.ma`), the downloaded files dropped into the tender's Drive folder, buttons that open the portal's own search in a new tab. Automatic import comes only if the portal allows it in writing or offers an export. Reading forwarded alert e-mails would need a mail service (a cost): not now.
+- **Veille without scraping.** v1: "Nouvel appel d'offres" with the portal link pasted (host allow-list `marchespublics.gov.ma`), the downloaded files dropped into the tender's Drive folder, buttons that open the portal's own search in a new tab. **Changed by Ali, 2026-11-18: notices are imported automatically from the official portal only, see §6.10; the pasted link stays as the fallback.** Reading forwarded alert e-mails would need a mail service (a cost): not now.
 - **AI reading of the tender file** (deadlines, papers asked, caution, lots, price lines) is slice MP5: it needs the server AI module of the inbox (S1) and its own measured test on real tender files (spend: Ali's OK). Until then the price lines are pasted or imported from CSV by a literate person.
 - **The actual filing stays on the national portal** with the company's certificate. Mosaid prepares, checks and records.
 
 ### 6.3 Data model
 
-**`0067_tenders`**
+**`0068_tenders`**
 - `customers`: `is_public_buyer`, `buyer_type` (`etat` | `collectivite` | `etablissement_public` | `autre`).
 - `tenders` (id, company, reference, buyer customer null + buyer name text, object, nature `travaux` | `fournitures` | `services`, procedure, portal url, buyer's estimate, submission deadline (date + hour), opening date, site visit, questions deadline, offer validity days, place, stage `repere` | `etude` | `preparation` | `depose` | `gagne` | `perdu` | `annule`, go / no-go + by whom, responsible user, opportunity null, project null, result: winner name, winning amount, our rank, lost reason, bid revision, submitted at / by, portal receipt document).
 - `tender_lots` (tender, no., object, estimate, caution provisoire amount, we bid yes / no, result).
@@ -338,7 +340,7 @@ Pick **server disk now**. It matches the hosting decision (DECISIONS 2026-11-17)
 - `text_checks`: new subjects `tender_bid`, `contract_terms`, `guarantee`, `decompte_approved`.
 - Permissions: `tenders.view`, `tenders.manage`, `tenders.submit` (PIN).
 
-**`0068_public_contracts`**
+**`0070_public_contracts`**
 - `public_contracts` (id, company, tender / lot null, buyer customer, number, object, nature, project, initial amount HT / VAT / TTC frozen, approval notified on, execution period, status `notifie` | `en_cours` | `ajourne` | `recu_provisoire` | `recu_definitif` | `solde` | `resilie`; **terms**: default set used, caution définitive bp + days to set up, retenue bp per instalment + cap bp + replaced by caution yes / no, penalty per-mille per day + cap bp, payment days, guarantee months, revisable yes / no + formula text, advance terms, VAT rates, covered by the payment-delay decree yes / no; terms revision + check status).
 - `contract_price_lines` (frozen copy of the bid lines; lines added by an avenant carry its id).
 - `service_orders` (contract, no., kind `approbation` | `commencement` | `arret` | `reprise` | `prolongation` | `travaux_supplementaires` | `augmentation_masse` | `autre`, notified on, effective on, days, document).
@@ -347,7 +349,7 @@ Pick **server disk now**. It matches the hosting decision (DECISIONS 2026-11-17)
 - Functions: `app.contract_deadline(contract)`, `app.contract_current_amount(contract)`, `app.guarantee_due_dates(contract)`.
 - Permissions: `contracts.view`, `contracts.manage`, `contracts.post` (PIN).
 
-**`0069_decomptes_and_payment_tracking`**
+**`0071_decomptes_and_payment_tracking`**
 - `attachements` (contract, no., period, status `brouillon` | `remis` | `accepte`, filed on, signed on, document) + lines (price line, quantity this period, kind `termine` | `non_termine` | `approvisionnement`).
 - `decomptes` (contract, no., kind `provisoire` | `dernier_provisoire` | `definitif`, attachement, status `brouillon` | `propose` | `approuve` | `facture` | `paye`, our totals, buyer's totals, buyer's document, invoice id).
 - `decompte_adjustments` (décompte, code `retenue_garantie` | `penalite` | `avance_remboursement` | `revision_prix` | `retenue_source` | `autre`, label, sign, basis `rule` | `manual`, our amount, buyer's amount).
@@ -420,43 +422,174 @@ Drive: each tender gets a folder `Marchés publics / <year> / <reference>` with 
 | Slice | What | Review | Size |
 |---|---|---|---|
 | MP0 | No code. Ali picks the first nature (works or supplies); two real tender files and one finished contract with its décomptes are collected; the Checker / lawyer confirms the default set and the papers list | gate | — |
-| MP1 | `0067` + tender, lots, requirements, lines, guarantees (provisoire), vault types, checks | **REVIEW STOP** (rights, owner-only costs, Checker gate) | L |
+| MP1 | `0068` + tender, lots, requirements, lines, guarantees (provisoire), vault types, checks | **REVIEW STOP** (rights, owner-only costs, Checker gate) | L |
 | MP2 | Web: M-MP-00 … 12, 40, calendar | QA by a different agent | L |
-| MP3a | `0068` + contracts, terms, orders of service, deadline function, avenants, receptions, guarantees (all kinds) | **REVIEW STOP** | M |
-| MP3b | `0069` + attachements, décomptes, adjustments, invoice from décompte, holdbacks, payment clocks, interest | **REVIEW STOP (money)** + reconciliation test on the real contract | L |
+| MI0 | No app code. Probe from the future server: robots.txt, one list page, one notice page, with our real user agent; write down what the portal answers and how the pages are built (§6.10) | gate: refused or form-only -> stop, keep the pasted link | S |
+| MI1 | `0069` + importer CLI (nightly), parser, notice ops, `tenders.create_from_notice` | **REVIEW STOP** (outside fetch, untrusted HTML, shared table) | M |
+| MI2 | Web: M-MP-05 Avis publiés, M-MP-06 notice sheet, J-n chip everywhere | QA by a different agent | S |
+| MP3a | `0070` + contracts, terms, orders of service, deadline function, avenants, receptions, guarantees (all kinds) | **REVIEW STOP** | M |
+| MP3b | `0071` + attachements, décomptes, adjustments, invoice from décompte, holdbacks, payment clocks, interest | **REVIEW STOP (money)** + reconciliation test on the real contract | L |
 | MP4 | Web: M-MP-20 … 31, 50, 60, 90 | QA by a different agent | L |
 | MP5 | AI reading of the tender file into a proposal (never auto-accepted), after its own measured test | spend = Ali; REVIEW STOP on the AI path | M |
+
+### 6.10 Automatic import of public notices (slices MI0-MI2) — Ali, 2026-11-18
+
+**Decision (Ali): "les marchés publics is public for everyone".** Mosaid imports tender notices by itself from the official portal **marchespublics.gov.ma only**. Never from j360.info or maroc-business.com (their terms forbid it, `replica/marches-inspiration.md` §5). No permission request to the TGR. This replaces the "only with written permission" line of that file's §5.
+
+**Checked today:** `https://www.marchespublics.gov.ma/robots.txt` answered **403** to a plain automated request (no browser, foreign address). So robots.txt is **not read yet**, and the portal may refuse non-browser clients. Hence MI0 before any code.
+
+**Rules of the importer (fixed)**
+- **One host:** `www.marchespublics.gov.ma`, https, hard-coded. A redirect to another host is not followed. No user can make the server fetch a link (the pasted link is stored, never fetched on demand).
+- **robots.txt first, every night.** A path it disallows is not fetched. robots.txt unreadable -> no run that night.
+- **Honest user agent, no personal data:** `MosaidBot/1.0 (+<public page that says who we are and how to reach us>)`. Never a fake browser, no captcha solving, no changing addresses to get round a refusal. A 403 / 429 / captcha page = stop for the night and raise the alert; three nights in a row = stop until a person looks.
+- **Slow:** one request at a time, at least 10 s between two, at most 300 requests a night, between 01:00 and 05:00 Morocco time. Numbers live in config; MI0 may lower them, never raise them without Ali.
+- **Each notice once:** the list pages give the new notices; one page read per new notice; the result is cached and never asked again. (Question 13 in §10: one re-read for followed notices, to catch a postponed deadline.)
+- **Public notice fields + the official link only.** No DCE / CPS file is downloaded: the user downloads the file himself on the portal and drops it in the tender's Drive folder, as in v1. No person's name, phone or e-mail is stored. No login to the portal, no certificate, no e-caution module.
+- **A page we cannot read is an alert, not a crash and not a guess.** A field we cannot read stays empty and shows "à vérifier sur le portail"; an amount or a date is kept only if it parses strictly (fr format, Africa/Casablanca). More than 20 % unreadable notices in one run = "the portal changed": the run stops and nothing half-read is published.
+- **The portal stays the authority.** Every card and sheet has "Ouvrir sur le portail" and the date we read it. Imported text is shown as plain text, never as HTML.
+- **The pasted link stays** ("Nouvel appel d'offres" of v1) for a notice we missed or when the import is stopped. A pasted link that matches a cached notice fills the form from the cache.
+
+**Fields per notice** (list of `replica/marches-inspiration.md` §4.2): procedure type (AOO / AOR / concours / consultation / bon de commande), n° AO (référence), objet, acheteur public, lieu d'exécution, date limite de remise des plis **with the hour**, estimation TTC, **caution provisoire**, **qualification / classification asked** (secteur, qualification, classe, as written), visite des lieux (date), séance d'ouverture des plis (date + hour), official link. The list page shows the first seven (seen 2026-11-18); where the other four are is for MI0 to find. **If they are only inside the DCE file, they stay empty until the user or MP5 reads the file** (we do not download it).
+
+**Data model — `0069_tender_notices` (REVIEW STOP)**
+- `tender_notices`: **no company column, one row per notice for every company** (the first shared business table; everything else keeps the company wall). Columns: source (`pmmp`), portal id + official url (unique), procedure, reference, object, buyer name, buyer key, place, estimate centimes null, caution centimes null, qualification text null, submission deadline (timestamptz), site visit null, opening null, first seen, read at, parse status `ok` | `partiel` | `illisible`, missing fields. **Dedupe: unique (normalised n° AO, normalised acheteur)**; a second sighting updates nothing.
+- `notice_import_runs` (started, ended, requests, new, already known, unreadable, stopped reason).
+- `tenders.notice_id` null + unique (company, notice): a company follows a notice once.
+- **Rights:** read = any member holding `tenders.view`, never the shop phone. Nobody writes through the API. A **new database login `erp_notice_importer`** may insert into these two tables and nothing else: the process that reads pages from the internet cannot see or touch any company's data.
+- No new enum value for chatter (a notice has no chatter; the company's own `tender` has).
+
+**Importer:** a command, `npm run import-notices`, started nightly by the server's own scheduler (same way as `purge-events`; no new service, no queue). Not part of the API process. Fetch with Node's built-in `fetch`; one HTML parser library to pick in MI0 (candidates `cheerio` or `node-html-parser`, licence and upkeep to check on their own pages; install = Ali's OK). Raw pages kept 30 days on the server disk for parser repair, then removed by the same command.
+
+**Ops:** `tender_notices.list` (ListQuery: type, acheteur, lieu, deadline window, estimate range, caution up to, qualification text, words; closed notices hidden by default), `tender_notices.get`, `tender_notices.status` (last good run: "Mis à jour le …", or "import arrêté"), `tenders.create_from_notice` (`tenders.manage`; copies the fields into the company's own tender at stage `repere`, safe to repeat). The copy belongs to the company and can be corrected; the notice row is never edited by a company.
+
+**The five ideas of `replica/marches-inspiration.md`, where they land**
+1. **Deadline chip "J-12 · 09 déc. 2026, 10:00"**: green above 14 days, orange 7 and under, red 2 and under, grey once closed (8 to 14 days: neutral). One shared component, days computed by the server in Morocco time; used on notices, tender cards (M-MP-01), lists, the tender form and the Échéances calendar. Replaces the vaguer "countdown chip" of M-MP-01.
+2. **Card fields** = the fields above, estimate in big digits, caution and qualification always on the card (the two things a BTP company checks first; neither aggregator shows them). Amounts `1 404 000,00 DH`.
+3. **"Prêt à déposer ?" checklist**: already `tender_requirements` against the Drive papers with `expires_on` (ready only if valid on the deadline day). Added here: the ring on the card is green / orange / red (orange = a paper expires before the deadline but can be renewed, red = missing), and following a notice applies the paper template at once so the ring is never empty.
+4. **Caution tracker**: already `guarantees` + M-MP-40. Added here: the total "argent bloqué en banque" (active + to release) on top of the list and on the Marchés home; a lost tender creates the activity "récupérer la caution provisoire"; a followed notice with a caution amount prepares the `provisoire` guarantee as `a_constituer`.
+5. **Pipeline found -> won / lost -> contract**: Avis publiés -> "Suivre" -> `repere` -> `etude` -> `preparation` -> `depose` -> `gagne` / `perdu` (result: winner, amount, our rank) -> "Créer le marché" (`contracts.create_from_tender`). No new stage: the opening date shows on the card instead of a column.
+
+**Screens:** **M-MP-05 Avis publiés** (list + cards, filters above, "Mis à jour le …" line, a notice already followed is marked) · **M-MP-06 notice sheet** (fields, missing ones marked "à vérifier sur le portail", buttons **Suivre cet appel d'offres** and **Ouvrir sur le portail**). Menu: Appels d'offres › Avis publiés.
+
+**Tests:** parser on saved pages (real pages outside git in `C:\dev\erp-data\…`, invented ones in git); robots rules obeyed; pace and night budget with a fake clock; 403 / 429 / captcha stops the night; host allow-list and no off-host redirect; dedupe on n° AO + acheteur with spacing / case differences; unreadable page -> flagged row + run alert + exit code 0; 20 % rule stops the run; `erp_notice_importer` cannot select any company table (PG16); a member without `tenders.view` and the shop phone read nothing; follow twice = one tender; company A's followed tender invisible to company B; trial-ended company can read notices, cannot follow.
+
+**Not in these slices:** saved searches and alerts, sector tree, results / PV / prévisionnels import, any second source.
+
+**Cost:** no monthly cost, no new service. One library to install (Ali's OK). Needs the deployed server (P3), so MI1 can be built and tested on saved pages before, but only runs for real after deploy.
 
 **Size of the app: XL** (about Ventes and Comptabilité together).
 
 ---
 
-## 7. New overall build order
+## 7. Overall build order — two lanes, pilot with both kinds of company
 
-Two lanes run side by side as today: **web** (`web/`) and **API** (`api/` + `contract/` + `db/`); never two agents in one folder. The API lane is ahead (most Block 3 ops exist), so it takes the new apps' server halves while the web lane copies screens.
+*Rewritten 2026-11-18 (Fable) after Ali's decisions 1, 6 and 7. Replaces the single table of the same day. Nothing was built or run for this section; branches, worktrees and migration files were read only.*
 
-| # | Web lane | API lane (in parallel) | Why here |
-|---|---|---|---|
-| 1 | **Lock + trial screens** (in flight) | 0059 merged, **0060 trial** (REVIEW STOP), then 0061 set-up | Already specified and half built. The trial is an access rule on every op: land it before more ops are added so its "every op" test covers them. |
-| 2 | **Ventes rest: V5 À facturer -> V9 PDF / aperçu -> V7 Analyse -> V8 Configuration**; Block 2 sign-off | **S0** document-reading test (tools only, Ali's spend OK); **D1 Drive** (0062, 0063) | V5 is the money path (deliver, invoice); V9 is what the customer receives; V7 / V8 add little and go last. Drive's server half has no dependency, so it starts now. |
-| 3 | **Comptabilité** (invoices, payments, bills) | D1 review fixes; **S1 inbox** pipeline (0064) | Getting paid closes the sell loop. The inbox needs the payment form and the bill form. |
-| 4 | **Achats** | **PJ1 Projets** (0065) | Buying feeds stock and costs; bills are the inbox's first target. |
-| 5 | **Drive web (D2) + attachments (D3)** | **CR1 CRM** (0066) | Every later app files papers; bills get their PDF beside them. |
-| 6 | **Inbox S2** (upload path, no WhatsApp yet) | MP1 tenders (0067) starts once MP0 is answered | The "nobody types" promise for invoices and delivery slips; needs Achats, Comptabilité, Drive. |
-| 7 | **Inventaire -> Fabrication** | MP1 review; MP3a (0068) | Stock and production memory = the workshop's core (design §1). |
-| 8 | **Projets (PJ2, PJ3)** | MP3b (0069) | The pain Ali named first: nobody knows what a job really cost. Needs Fabrication (runs) and Employés data (already in the API). Builds the kanban drag. |
-| 9 | **Contacts -> Employés -> Paramètres** (users, roles, devices: J06) | review fixes; deploy preparation | Needed to run a pilot without us at the keyboard. |
-| 10 | **Block 4, pilot set: L5 Checker list -> L2 face login -> L4 shop floor (with tasks) -> L3 owner home -> L1 picture layer** | dashboard read ops; L6 material proposals reuse the S1 AI module | The owner and the workers do not read: without these the workshop pilot cannot start, whatever else exists. L5 first because Marchés leans on the Checker. |
-| — | **Deploy P3** (Ali: server, DNS) -> **workshop pilot can start** | **S3 WhatsApp** (0070) as soon as Meta's set-up is done; S4 voice after its test | The webhook needs a public address. |
-| 11 | **CRM (CR2)** | — | Cheap now (drag, lost dialog, stages exist from Projets). Low value for a workshop with known customers; the reference account's own CRM is empty. |
-| 12 | **Marchés publics: MP2 (win) -> MP4 (run)** | MP5 AI reading | Biggest app; needs Drive, Projets, invoicing, payments, the Checker list and real files. It is the design's phase 3, placed after the first pilot on purpose. |
-| 13 | Phones P1 / P2; remaining catalogue apps | — | As Plan 4b. |
+**Where we are:** `main` = Ventes V1–V4. `feature/plan-4b-web` (not on main) = V6 Produits web + lock `0059` + trial `0060`. In flight: **Brief W** (lock / trial web) on `feature/plan-4b-web`; **`0061`** built on `feature/plan-4b-v6-api` (5d9756f), waiting for its Sonnet read; **S0** tool built on `feature/g-doc`, waiting for Ali's API-key run.
 
-**What moved against the earlier plans:** the inbox (was "Block 4 L7") moves up to step 6, right after Drive; Projets enters Block 3 between Fabrication and Contacts; CRM and Marchés come after the pilot set, not before. If Ali wants Marchés sooner (a tender company as first pilot instead of a workshop), steps 10 and 12 swap, and L5 moves in front of MP2: it costs the workshop pilot roughly the length of Marchés.
+### Lane rules
+
+- **Web lane** = `web/` only, **one writer at a time**, on `feature/plan-4b-web`.
+- **API lane** = `api/` + `contract/` + `db/`, each step in its own worktree and branch cut from the tip of `feature/plan-4b-web` (plus any API branch not merged yet that it builds on). **One writer at a time on `db/migrations/`, the op registry and the contract index.** A second API worktree may run only when its brief lists files that no other open brief lists.
+- **Side lane** = `tools/` and `docs/` only (gate tests, probes, audits). No migration, never touches `web/`, `api/`, `contract/`, `db/migrations/`.
+- An API step is merged into `feature/plan-4b-web` only after its check (and its REVIEW STOP when marked). The web step that needs it starts after that merge. `main` moves only at a block sign-off, with Ali's OK.
+- **Migration numbers** are the reserved ones of §2. A lower number may merge **after** a higher one (the migrator applies any pending file) only if it restates no function or trigger that a merged higher file restated; the reviewer proves it with one Postgres 16 run from an empty database. If not, it takes the next free number.
+- **Next free migration: `0074`.** Built: up to `0061` (not merged yet). Reserved and not built: `0062` set-up, `0063` enums, `0064` drive, `0065` inbox, `0066` tasks / timesheets, `0067` crm, `0068` tenders, `0069` notices, `0070` contracts, `0071` décomptes, `0072` wa, `0073` marchés AI (new, below). The lead copies this line into `STATUS.md` and updates it at every branch cut.
+
+### What decisions 6 and 7 add to the slices
+
+- **Decision 7 (cost and journal per marché) = no second cost engine.** The database already ties supplier-bill lines and confirmed expenses to a project (`0026`, `0034`) and `app.project_actuals` already has materials, labour and other. Added: **PJ1** gives the "other" figure by kind (sous-traitance, matériel, transport, frais bancaires, pénalités, autre) and one read op `projects.journal` (dated events of the project and of its linked records, from chatter + the records' own dates); **MP3a** makes every contract own a project; **MP3b** feeds penalties, retenue and "owed by the State" into the same Bilan. Builder checks first whether `0034` expenses already carry a category.
+- **Decision 6 (AI in the four steps) = four small slices on the inbox's AI module (S1), each with its own measured test and spend OK:**
+  - **AI-2 = MP5** read the DCE (after the G-tender test).
+  - **AI-3** pre-fill the bordereau from costs and past prices (suggestion only; price stays a person's, Checker confirms).
+  - **AI-1** rank notices per company + "3 appels d'offres pour vous" (needs MI1 and a company profile: trade, qualification / classe, region, caution ceiling). Spoken Darija summary waits for the voice decision.
+  - **AI-4** inbox classes for ordre de service / PV / attachement, filed on the contract (needs S1, S2, MP3a).
+  - Tables for these (company tender profile, notice scores, file readings) = **`0073_marches_ai`**, REVIEW STOP (AI path). The AI never submits, never writes to the buyer.
+- **MP0 is split** so Marchés does not wait at the start: **MP0a** nature = works (the only verified set; Ali confirms) gates MP1. **MP0b** real files gate the MP3b reconciliation and the AI tests. The expert check of the default set and papers list gates **pilot use**, not the build (values are per contract, ticked by the Checker, templates marked "to check").
+
+### API lane
+
+| # | Step | Migration | Review | Waits on |
+|---|---|---|---|---|
+| A1 | Item placeholder + sale price (built) | `0061` | Sonnet security read, then merge | nothing |
+| A2 | **D1 Drive**: chatter enum values, then folders, versions, rights, log, encryption, quota | `0063`, `0064` | **REVIEW STOP** (files, keys, rights) | A1 merged. **Ali:** nothing to build; key procedure before real papers go in |
+| A3 | Missing ops for the next web steps (V5 / V9, Comptabilité, Achats), from the audit of Brief 3 | none expected; else next free | REVIEW STOP only if a money op is added | Brief 3 |
+| A4 | **PJ1 Projets**: tasks, stages, timesheets, cost by kind, `projects.journal` | `0066` | **REVIEW STOP** (changes an owner-only cost figure; hand-checked case) | A2 (uses the `0063` values) |
+| A5 | **S1 inbox** pipeline + server AI module (`DocReader`), upload path | `0065` | **REVIEW STOP** (files, AI path, rights) | A2. **Ali: S0 run with his API key + spend OK**, pass marks |
+| A6 | **MP1 tenders**: tender, lots, papers, price lines, cautions, vault types, checks | `0068` | **REVIEW STOP** (rights, owner-only costs, Checker gate) | A2, A4. **Ali: MP0a** (works first) |
+| A7 | **MP3a contracts**: terms, ordres de service, deadline function, avenants, receptions, contract owns a project. Hand-checked cases of §6.8 written first | `0070` | **REVIEW STOP** | A6 |
+| A8 | **MP3b décomptes**: attachements, décomptes, invoice from décompte, holdbacks, payment clocks, interest | `0071` | **REVIEW STOP (money)** + reconciled to a real contract to the centime | A7. **Ali: MP0b** finished contract with its décomptes; accountant on retenue / penalties |
+| A9 | **MI1 notice import**: shared notice table, importer login, nightly command, re-read at J-7 / J-2 | `0069` | **REVIEW STOP** (outside fetch, shared table) | A6; MI0 probe passed. **Ali:** public page on mosaid.ma + contact address; OK given for the HTML library |
+| A10 | **Marchés AI**: MP5 (AI-2), AI-3, AI-1, AI-4 in that order | `0073` | **REVIEW STOP** each AI path | A5, A6 (AI-1: A9; AI-4: A7). **Ali:** G-tender run + spend OK |
+| A11 | Block 4 read ops (owner home, Checker list), deploy preparation, backup + restore drill | none expected | security read of the deploy notes | **Ali:** server, DNS, backup box, master key copies |
+| — | **Pilot gate** (below) | | | |
+| A12 | **S3 WhatsApp** webhook + senders | `0072` | **REVIEW STOP** (public endpoint, identity) | deploy; **Ali:** Meta set-up |
+| A13 | **CR1 CRM**; first-run set-up (T2) | `0067`; `0062` | normal; T2 normal | after the pilot starts. T2: **Ali's** answers (lock / trial questions) |
+
+### Web lane (`feature/plan-4b-web`, one writer)
+
+| # | Step | Needs from the API lane | Review | Waits on |
+|---|---|---|---|---|
+| W1 | **Brief W**: lock + trial screens (in flight) | `0059`, `0060` (merged) | QA by a different agent | nothing |
+| W2 | **Ventes rest**: sale price on V6 (`0061`) -> V5 À facturer -> V9 PDF / aperçu -> V7 -> V8 | A1, A3 | **REVIEW STOP: Block 2 sign-off**, then `main` (Ali's OK) | cataloguer values; **Ali:** trial reference sign-in |
+| W3 | **Comptabilité**: invoices, payments, bills, aging | A3 | QA; money screens = security check | **Ali:** accountant on invoice mentions |
+| W4 | **Achats**: orders, receipts, bills | A3 | QA | — |
+| W5 | **Drive**: D2 app + D3 "Documents N" on every form | A2 | QA; gates 1-3 | cataloguer: inspector, preview, upload dialog (**Ali:** sign-in) |
+| W6 | **Inbox S2** (upload path) | A5 | QA | S0 passed (**Ali**) |
+| W7 | **Inventaire -> Fabrication** | ops exist | QA | — |
+| W8 | **Projets**: PJ2 boards with drag (`@dnd-kit/core`, OK given), PJ3 timesheets + Bilan + journal | A4 | QA; owner-only figures checked per role | cataloguer: board of one project |
+| W9 | **L5 Checker waiting list** (moved up: Marchés leans on it) | A11 read ops | QA | — |
+| W10 | **Marchés, win half**: MP2 (tenders, papers, bordereau, cautions, Échéances) + MI2 Avis publiés | A6, A9 | QA; our own baselines (M- screens) | — |
+| W11 | **Marchés, run half**: MP4 (contracts, attachements, décomptes, payments, analyse) + the AI panels of A10 | A7, A8, A10 | **REVIEW STOP: Marchés sign-off** on the real contract | **Ali:** MP0b files; expert check of the default set |
+| W12 | **Contacts -> Employés -> Paramètres** (users, roles, devices) | ops exist | QA; roles / devices = security check | — |
+| W13 | **Block 4 pilot set**: L2 face login -> L4 shop floor (with tasks) -> L3 owner home -> L1 picture layer | A11 | REVIEW STOP on L2 (login) | **Ali:** photos, Darija clips, voice decision |
+| — | **Deploy P3 -> pilot gate** | A11 | Fable final review | **Ali:** server, DNS, publish |
+| W14 | CRM (CR2); first-run set-up screens (T2); WhatsApp sender screens (S3) | A12, A13 | QA | after the pilot starts |
+| W15 | Phones P1 / P2; remaining catalogue apps | — | as Plan 4b | — |
+
+If the web lane is waiting for an API step, it takes the next step that is not blocked (W7 and W12 need nothing new) rather than standing still.
+
+### Pilot gate — must exist before a workshop and a tender company start
+
+1. **Both:** Ventes complete (W2), Comptabilité (W3), Achats (W4), Drive with the nightly backup copy and one restore drill done (W5, A11), Projets with the Bilan (W8), users / roles / devices (W12), trial + lock (W1), deploy with the security headers (P3).
+2. **Workshop:** Inventaire + Fabrication (W7), Block 4 pilot set (W9, W13).
+3. **Tender company:** Marchés win + run (W10, W11), notice import running or stopped on purpose with the pasted link as fallback (A9), one real contract's décomptes reconciled to the centime (A8), the Checker list (W9), inbox by upload (W6), the AI steps that passed their measured test (A10; a step whose test failed stays off, the screen works by hand).
+4. **Papers, all Ali's:** lawyer's CNDP view (hosting, Drive, AI provider), accountant's answers (retenue, penalties, keeping period, invoice mentions), expert check of the "Travaux — CCAG-T 2016" set and the papers list, Drive master key in its two places.
+5. **Not in the gate:** CRM, WhatsApp number (S3: starts the day Meta's set-up and the deploy exist), voice notes (S4), first-run set-up (T2), public sign-up (T3), phones.
+
+**What moved against the morning's table:** Marchés (both halves, the import and the AI steps) and the Checker list are now before the pilot; CRM, the set-up wizard and WhatsApp are after. The pilot date moves later by about the size of Marchés (XL).
+
+### The three briefs to launch now (none touches `web/`)
+
+**Brief 1 — D1 Drive, server half** (dev-builder, Opus; API lane)
+- **Goal:** §3 of this plan: `0063_new_apps_enum_values` + `0064_drive`, the Drive ops, encrypted storage behind the existing `FileStore`, streamed upload to 25 MB for kind `drive`, download log.
+- **Branch:** `feature/drive-api`, own worktree, cut from `feature/plan-4b-v6-api` (so `0061` is under it). Merges after A1.
+- **Files owned:** `db/migrations/0063_*.sql`, `0064_*.sql`, `db/test/drive-*.test.ts`, `contract/src/ops/drive.ts` (new) + its line in the contract index, `api/src/files/*`, `api/src/registry/drive*` + its lines in `api/src/op-registry.ts`, `api/test/drive-*.test.ts`, the "last migration" pin, `db/README.md`. Nothing under `web/` except fixtures if a contract type forces it (say so in the report).
+- **Rules:** no new library (`node:crypto` only); master key from the environment, never in git or logs; existing files stay readable (`enc = none`); upload refused unless plan access is `full`, download allowed in read-only and writes its one log line (check the read-only transaction does not block it); ask before any install.
+- **Done when (outputs pasted):** every test of §3 "Tests" DB + API lines, PGlite and Postgres 16; all earlier suites green and untouched; root typecheck clean; a run from an empty database to `0064`.
+- **Then:** Sonnet security read (keys, rights matrix, file route) + Fable verdict before merge. **Report:** Done · Tested · Failed · Left · Your call.
+
+**Brief 2 — G-tender: reading test on tender files** (dev-builder, Sonnet; side lane, no migration)
+- **Goal:** the measured test Ali asked for before any AI step of Marchés (decision 6; MP5). Same shape as G-doc: model ladder, stop at the first pass, tokens and cost per file.
+- **Branch:** `feature/g-tender`, cut from `feature/g-doc` (reuses its runner and cost guard).
+- **Files owned:** `tools/gate-tests/src/tender/**`, its tests, its `package.json` script line. Nothing else.
+- **Reads:** RC, CPS, BPU from a folder given by an environment value (`C:\dev\erp-data\a-deposer\6-marches-publics\`); a labels file beside them with the expected values: deadline day and hour, caution provisoire, estimate, qualification / classe, visite, ouverture, penalty rate, payment days, list of papers, price lines (no., unit, quantity).
+- **Rules:** without `--confirm-spend` it prints an estimate and makes **no** call; copies nothing into the repo; the report holds scores only, no page content; the key comes from the environment; invented files only in git.
+- **Done when:** vitest green on invented files, `tsc` clean, the dry run prints the estimate; a one-page note says what Ali must put in the folder and how to write the labels. **The real run is Ali's** (key + spend OK), like S0.
+- **Report:** Done · Tested · Failed · Left · Your call.
+
+**Brief 3 — ops the next web steps will miss** (dev-qa, Sonnet; side lane, read only, no migration)
+- **Goal:** stop the web lane from finding missing ops in the middle of a screen (it happened on V4 and V6). For V5 À facturer, V9 PDF / aperçu, Comptabilité and Achats: every catalogued screen, column, filter, button and smart button against the contract and the registry.
+- **Reads:** `replica/odoo-catalogue/{ventes,comptabilite,achats}.md` and the buttons files, `contract/src/ops/{sales,invoicing,money,purchasing,accounting}.ts`, `db/gaps/*.md`.
+- **Files owned:** one new file, `docs/superpowers/plans/2026-11-18-web-next-ops-audit.md`. Changes no code.
+- **Done when:** one table per app: screen id · what it needs · op that gives it (name) or **missing** · size S / M · money or stock touched yes / no · needs a migration yes / no. Ends with the list of ops for step A3, in build order, and anything that should be a stub instead.
+- **Report:** Done · Tested (nothing run, read only) · Failed · Left · Your call.
+
+Not launched now, and why: **MI0 probe** needs the public page on mosaid.ma (Ali) so the user agent is honest; **PJ1** and **MP1** write the same registry and migration folder as Brief 1, so they follow it; **S1** waits for the S0 run.
 
 ## 8. Risks
 
-1. **Scope.** Four apps add roughly one more "Block 3". Marchés alone is XL. The pilot date moves unless the order above is kept (pilot set before CRM and Marchés).
+1. **Scope.** Four apps add roughly one more "Block 3". Marchés alone is XL. Since Ali's decision 1 Marchés is inside the pilot gate (§7), so the pilot date moves later by about the size of Marchés; only CRM, WhatsApp and the set-up wizard stay after it.
 2. **Legal figures.** Only works contracts and the payment-delay decree were read in the official text. A wrong default on a bid or a décompte is the design's named failure. Brake: values per contract, Checker tick, empty defaults for unverified natures, reconciliation to a real décompte before sign-off.
 3. **The 2016 CCAG-T under the 2023 decree.** Its cross-references point at the old decree. A lawyer or a practising tender officer must confirm nothing in it was overridden.
 4. **Master key of the Drive.** Lost key = lost files; leaked key + stolen disk = readable files. Needs a written key procedure before real documents go in.
@@ -465,7 +598,7 @@ Two lanes run side by side as today: **web** (`web/`) and **API** (`api/` + `con
 7. **Holdbacks change the receivables picture.** A mistake shows wrong "who owes us" totals. Brake: existing aging suite unchanged with no holdback; review stop.
 8. **Timesheets + step taps can double-count labour.** Flagged, not blocked; watch in the pilot.
 9. **Catalogue gaps** (task board of one project, CRM lost dialog and quick add, Documents inspector and upload). These need the trial account sign-in that is still waiting; without them those screens are built on provisional values.
-10. **No scraping** means tender entry is by hand until AI reading (MP5) works; that is slower than the companies selling tender alerts.
+10. **Notice import depends on the portal** (§6.10): it has no written rule for or against reuse, it answered 403 to a plain automated request on 2026-11-18, and its pages can change without notice. If it refuses us or changes, entry is by hand (pasted link) until fixed. A postponed deadline is not seen when a notice is read only once.
 11. **Kanban drag ordering under concurrency** (two people moving cards): positions must be server-assigned; PG16 test in PJ1.
 
 ## 9. Costs
@@ -489,13 +622,16 @@ Two lanes run side by side as today: **web** (`web/`) and **API** (`api/` + `con
 9. CRM: do reps see only their own cards (recommended) or everyone's?
 10. Timesheets: hours typed by the office now, shop-floor taps later — agreed?
 11. OK to install `@dnd-kit/core` when the Projets board is built?
+12. Notice import (§6.10): which public page and which general contact address go in the importer's user agent (needs the product's web address; no personal name or e-mail)?
+13. Notice import: each notice is read once. Allow one more read, only for notices a company follows, at J-7 and J-2, to catch a postponed deadline (recommended)? Without it the card can show an old date.
+14. Notice import: OK to install one HTML reading library (free, picked in MI0)?
 
 **Legal / expert checks (lawyer, accountant, or a tender officer)**
 - Décret 2-22-431: text in hand; list of papers per envelope; caution provisoire rule (art. 24); what replaced the old articles the CCAG-T cites.
 - Supplies and services: which general conditions apply, with their caution, retenue, penalty and guarantee figures.
 - Price revision and advance payment rules.
 - Accountant: how retenue de garantie, penalties and withholding at source are booked; how long business papers must be kept; "DH" on décompte invoices.
-- marchespublics.gov.ma: terms of use; is there an export, an alert service, or an official data feed? (A letter to the portal's operator is the clean way.)
+- marchespublics.gov.ma: Ali decided 2026-11-18 to import the public notices without asking the TGR (§6.10). Still worth one question to the lawyer: any rule on reusing the portal's public notices inside a paid product.
 - CNDP: tender files and bank guarantees stored in the Drive; ciphertext backups outside Morocco, if wanted.
 
 **Provide when the slice comes**
@@ -523,3 +659,26 @@ Not verified, builder or expert must check: every item under "Not verified at al
 2. **Real tender files:** Ali provides 2 tender files + 1 finished contract with its décomptes in `C:\dev\erp-data\a-deposer\6-marches-publics\` (outside git).
 3. **Drive storage:** files on the server disk, encrypted; one nightly backup copy to a storage box at a different provider (Ali picks and pays when the server is chosen); master key held by the server to work, plus two copies kept only by Ali (password manager + printed paper in a safe place).
 4. **`@dnd-kit/core`:** OK to install when drag-and-drop is built.
+5. **Tender notices are public: automatic import, official portal only.** "Les marchés publics is public for everyone": Mosaid imports notices by itself from marchespublics.gov.ma, and only from there (not j360, not maroc-business: their terms forbid it). No permission request to the TGR. Polite rules, fields, slices MI0-MI2 and migration `0069`: §6.10. The pasted link stays as the fallback.
+
+## V6 API ruling (Fable, 2026-11-18)
+
+Read: `feature/plan-4b-v6-api` (edba3b9, a627c30; base 5854ca5), `api/test/items-v6.test.ts`, `app.save_item` (0041), the `item_costs` policy (0013), `prices_include_vat` (0028), the partner placeholder (verdict V4 §6).
+
+1. **Unit cost = `costs.view` AND `stock_value.view`: ACCEPTED.** Same rule as the run output value (0050). Quantity is shown to every member, so a unit cost alone gives the stock value away. One change: write both checks in the SQL `CASE` (stock.items and items.get). Today the second one holds only because of the `item_costs` policy; the rule must not depend on a policy somebody may loosen later. Tests stay as they are.
+2. **Product without photo: ACCEPTED.** `app.save_item` create without `photo_path` stores `placeholder:web` (same constant as customers, `PHOTO_PLACEHOLDER_WEB`). A photo that is sent must still be `file:<uuid>`; on update the key cannot be emptied or set back to a placeholder (`invalid_event`); a client can never send a `placeholder:` text itself. Imported products already carry `placeholder:odoo-import`, so the screens draw a placeholder already.
+3. **Sale price: ACCEPTED with three changes.** Table `item_sale_prices (company_id, item_id PK, price_centimes >= 0 and under the existing amount cap, vat_rate_bp NOT NULL and active in the company's `vat_rates` else `invalid_rate`, price_includes_vat NOT NULL, updated_by, updated_at)` + audit; RLS read = own company + `sale_prices.view`; no direct write grant.
+   - **Change 1: `price_includes_vat` on the row** (copied from the company setting at write, as quotes / orders / invoices do). Without it, flipping the company setting would turn every stored HT price into a TTC price in silence (about 17 % lost on each new quote at 20 % VAT). Reads always answer in the company's **current** mode; the conversion is one SQL function, server side, never in the web.
+   - **Change 2: one write path.** `app.save_item` gains the keys `sale_price_centimes` + `sale_vat_rate_bp` and calls `app.set_item_sale_price` in the same transaction (the form saves in one go; no new op, so the trial "every write op" list does not change). Rights for these keys: `catalog.edit` + `sale_prices.view`, else 403 and nothing is saved. No PIN (a default, not a money move). `sale_price_centimes: null` deletes the row (audited). The price is **per base unit**.
+   - **Change 3: reads.** `salePriceCentimes` + `saleVatRateBp` on `stock.items`, `items.get` **and `items.list`** (check which op feeds the quote line picker; that one must carry it); null, not 0, without `sale_prices.view`; never sent to the shop phone.
+   - **Quote lines: yes, as a pre-fill in the web only.** Picking an item on a line fills unit price + VAT rate from the item when the line's unit is the base unit; the user can overwrite; changing to another unit empties the price. The server does **not** fill a missing price: `price_required` stays, a line keeps the price it was written with, and a later price change never touches an existing document. Not in this slice: price per other unit, price lists per customer, loading Odoo's `list_price` in the importer (own small task; Ali to say if his Odoo prices are HT).
+4. **Number: `0061_item_placeholder_and_sale_price`** (one file: both parts restate `app.save_item`). Review: Sonnet security read of the read rule and the 403 path, then merge; no second Fable verdict unless Sonnet finds a high. No branch has a migration above 0060 (checked), so the reserved list moves up by one: set-up 0062, enums 0063, drive 0064, inbox 0065, tasks / timesheets 0066, crm 0067, tenders 0068, contracts 0069, décomptes 0070, wa 0071. Same day, the notice import (§6.10) took 0069, so the final list is: tenders 0068, **notices 0069**, contracts 0070, décomptes 0071, wa 0072. Updated in this file, in the WhatsApp plan and in the lock / trial verdict (its two T2 lines).
+
+**Tests to add (api, PGlite + PG16):** create without photo -> `placeholder:web`; update with an empty photo -> 400; price read null for a role without `sale_prices.view` and absent for the shop phone; write refused with `catalog.edit` alone (the item fields of the same call not saved either); inactive rate -> `invalid_rate`; company wall (another company's item id -> `not_found`); flip `prices_include_vat` -> the read answers the converted price, the stored row unchanged; null deletes + one audit line; a read-only (trial ended) company cannot write it.
+
+## Ali's decisions (2026-11-18, continued)
+
+6. **AI assists all four steps of Marchés publics, in this order:** (1) find & rank notices for each company (trade, qualification/classe, region, past wins, affordable caution) + daily "3 tenders for you" with a spoken Darija summary; (2) read the DCE (RC, CPS, BPU) → caution, papers, qualification, visite/ouverture, penalties, payment terms, risky clauses → plain summary + "ready to bid?" checklist against Drive papers with expiry; (3) pre-fill the bordereau des prix from the company's costs and past prices with a margin suggestion (person decides every price, Checker confirms) + bid file list; (4) after award, read OS / PV / attachments sent by photo or WhatsApp and file them on the contract, prepare décomptes, warn on delays, penalties, late payment. AI suggests, a person confirms; it never submits a bid or sends anything to the buyer. Cost measured first on Ali's real tender files (MP5 test).
+7. **Full cost and event tracking per marché:** every cost incurred during a marché is tied to it — purchases and supplier bills, stock used, labour/timesheets, subcontractors, equipment, transport, bank fees for cautions, penalties — plus a timeline of everything that happened (OS, visits, PVs, décomptes, payments, messages, documents). The owner sees, per marché: budget vs real, margin so far and at completion, money blocked (cautions, retenue), money owed by the State, and the journal. Reuse Projets (project_actuals, "Bilan" planned vs real) — a public contract owns a project — rather than a second cost engine.
+8. **Notice importer:** re-read followed notices at J-7 and J-2 — yes. HTML parser library — OK to install when MI1 is built. Importer identity: **mosaid.ma** (registered 2026-11-18, active; mousaid.ma also owned — can redirect) with a public page + general contact address, no personal data.
+9. **Odoo sale prices (`list_price`) are HT** — a later price import stores them with price_includes_vat = false.

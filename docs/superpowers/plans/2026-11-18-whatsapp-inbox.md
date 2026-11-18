@@ -157,16 +157,16 @@ A payment row is `recorded` from birth and changes "who owes what" at once. So a
 
 ## Data model
 
-Next free migration numbers (renumbered 2026-11-18 per plan-new-apps: 0064 inbox, 0070 wa; 0059 lock, 0060 trial, 0061 first-run set-up).
+Next free migration numbers (renumbered 2026-11-18 per plan-new-apps, and again after its V6 API ruling: 0065 inbox, 0072 wa; 0059 lock, 0060 trial, 0061 item placeholder + sale price, 0062 first-run set-up).
 
-**`0064_inbox.sql`**
+**`0065_inbox.sql`**
 - `files`: kind adds `inbox`; mime adds `audio/ogg` (kind `inbox` only, <= 2 MB). `files_select` for kind `inbox`: the uploader, or `inbox.view`. `register_file` restated with the new kind.
 - `inbox_items`: id, company_id, channel (`upload | whatsapp`), sender_user_id, received_at, class (enum of D3), status (`received | reading | proposed | needs_check | drafted | done | rejected | failed | not_read`), text_body, transcript, extracted (jsonb: fields with confidence), ai_proposal_id, check_reason, partner_type + partner_id + match_basis (`ice | name | manual`), linked_type + linked_id (`supplier_invoice | receipt | quote | payment | customer | supplier | project ...`), duplicate_of, client_event_id (unique per company), decided_by, decided_at, created_at. Constraints in the style of `0026` (status vs decided_by, needs_check vs reason).
 - `inbox_item_files`: item_id, file_id, page_no (unique per item).
 - Row security on items: same company AND (own item, or `inbox.view` AND the right to see that class: `purchases.view` for invoice / BL, `payments.view` or `supplier_payments.view` for payment proofs, `sales.view` for orders, `inbox.view` alone for `other`). The sender always sees the status of their own items, not the extracted amounts unless they hold the view right.
 - Audited like other documents; `done` / `rejected` items immutable.
 
-**`0070_wa.sql`**
+**`0072_wa.sql`**
 - `wa_senders` (D2), RLS by company, written only through functions.
 - Schema `intake` (no grant to `app_user`, like `auth`): `wa_messages` (message id PK, received_at, sender phone or hash, state, company_id, item_id), `jobs`, `unknown_senders` (hash, day, count). New DB role `app_intake` with execute on three definer functions only: resolve sender by phone, record message, claim job.
 - Company setting: monthly AI cap (micro-USD) and counters read from `ai_proposals`.
@@ -212,9 +212,9 @@ Costs, margins and stock value stay owner-only as decided on 2026-11-17; the inb
 | Slice | What | Needs | Gate |
 |---|---|---|---|
 | **S0** | Gate test G-doc on the 133 pages; result and cost per document written into this plan | Ali's OK to spend and to send the redacted pages to the AI provider | can start now, `tools/` only |
-| **S1** | `0064_inbox`, inbox ops, `DocReader` + job queue, `inbox.upload`; pipeline for supplier invoice + BL | S0 passed; Block 3 **Achats** forms built (bills, receipts) | **REVIEW STOP** (files, AI path, permissions) |
+| **S1** | `0065_inbox`, inbox ops, `DocReader` + job queue, `inbox.upload`; pipeline for supplier invoice + BL | S0 passed; Block 3 **Achats** forms built (bills, receipts) | **REVIEW STOP** (files, AI path, permissions) |
 | **S2** | Web app Boîte de réception (kanban, list, form, Checker action); payment proof + customer order classes | S1; Block 2 Ventes signed off; Comptabilité payment form | QA by a different agent |
-| **S3** | `0070_wa`, webhook, transport, sender activation, replies | S2; a public HTTPS address (Block 5 P3 deploy, or a staging host Ali approves); Ali's Meta set-up | **REVIEW STOP** (public endpoint, identity); live smoke test by Ali |
+| **S3** | `0072_wa`, webhook, transport, sender activation, replies | S2; a public HTTPS address (Block 5 P3 deploy, or a staging host Ali approves); Ali's Meta set-up | **REVIEW STOP** (public endpoint, identity); live smoke test by Ali |
 | **S4** | Darija voice notes: transcription, then voice -> draft quote | a speech-recognition test like the design's §5.1 voice test (candidates already listed in the design doc); provider choice + cost to Ali | voice test passed, else voice notes stay "listen" items |
 
 Place in Plan 4b: S1-S2 are a new **Block 4 layer L7**, built after Block 3 Achats and before L5 / L6. S1 builds the server AI module that L6 (material proposals) will reuse, so L6 gets cheaper. S3 comes after Block 5 P3.
