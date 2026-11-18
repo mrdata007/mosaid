@@ -269,3 +269,52 @@ Read: `git diff 0f242ca..feature/money-a3` (9fd55c2, 39c0e1d, d04c351): `0074`, 
 ### For Ali
 - Self-approval: the owner may approve his own bill without a file (flagged on screen); nobody else may approve a bill they entered. Say so if you want the owner blocked too (then a company where the owner is the only reader cannot enter a bill without a scan).
 - No new cost, no new service, no install.
+
+## Verdict A3b (Fable, 2026-11-18)
+
+Read: `git diff 21a53af..feature/money-a3b` (edb5bb6, f519cd5, 79ef4c4, 2c4fe96): `0076` in full, the registry diffs (accounting, analysis, invoicing, partners, sales), the files-route hook, the test titles; against `_document_open_rows` of `0074`, `create_invoice` / `update_invoice` (0029 / 0031), `decide_text_check` (0024), `save_unit` (0039). **I ran nothing.** The builder reports PG16.16 from empty db 814/814, api 345/345, typecheck clean: a claim, not re-run here.
+
+**Verdict: SHIP**, once the Sonnet security read has no high finding (REVIEW STOP money asks for both). No FIX FIRST.
+
+### Does it match Brief A3b: yes, except the Achats reads
+- One-pass `_document_open_rows`: compared clause by clause with the 0074 text. Same documents, same credit notes, same live allocations, same "status that day", payments without a history row still left out, direction still checked. `_aging` untouched.
+- Self-approval guard: only for `supplier_invoice`, asked OR proposed, owner let through by one switch function that `app_user` cannot call. The rest of `decide_text_check` is the 0024 text.
+- `checks.get`: `text.check` only, company wall, the bill's own figures and nothing else of purchasing. A Checker can open any check id of his company, decided ones too (so any bill that once had a check): accepted.
+- `invoices.update` -> `update_invoice_draft`: ceiling checked after the write, the error rolls the write back. `save_unit`: only the error name changed.
+- Lists: one `document_open` call per list; sums are null (not 0) without the payment view code.
+
+### Rulings on the seven points
+1. **Over-invoice guard on create: add it now, migration `0077`, before V5 web merges. Not a blocker for merging A3b.** Reason: today two separate clicks (two event ids) make two drafts for the same order, and `update_invoice_draft` then refuses every line edit on either of them, even a reduction. Build: move the ceiling query into one helper `app._invoice_over_order(invoice_id)`; call it at the end of `create_invoice`, in `update_invoice_draft`, and in the post function (the last gate: a delivery note may be cancelled after the draft was made, and two drafts edited at the same moment each pass alone). `create_invoice_from_delivery_notes` already has its own `document_linked` guard: leave it. This makes "invoice an item line of an order before it is delivered" impossible (a free line without the order link still works): question for Ali below. If existing tests invoice undelivered order lines, the builder lists them, he does not loosen the guard.
+2. **`duplicate_unit`: OK.** No web code reads `code_taken` for units (grep on `web/src`, `web/e2e`: nothing). `code_taken` stays for items, folders, tags.
+3. **Timing test without the old function: enough.** The 10k test checks exact figures to the centime, and the small fixture keeps the equality with aging at five dates (bounced, released, credit notes). Known hole: the 10k data is uniform (no bounced, no released, no pending); it proves speed, the small fixture proves the rules.
+4. **ANALYZE in the Odoo importer: yes.** One `ANALYZE` on the tables it loaded as its last step (run by the role that owns them). Nothing in the app or the migrations; autovacuum does it later anyway, the importer just removes the slow first minutes.
+5. **Open amounts over all candidate rows: OK at pilot size.** ~150 ms at 10 000 on PG16 by the builder's figure. Same limit and same next step as Verdict A3 ruling 4(b): stored open amount per document if 50 000 fails, its own REVIEW STOP. No index work now.
+6. **Achats reads: yes, separate Brief A3c, before W4 Achats.** No migration, no money write, no REVIEW STOP (Sonnet QA is enough; they read purchase prices, so a role test is required).
+7. **Owner self-approval: kept allowed and flagged.** Unchanged from Verdict A3 ruling 2; one function to flip if Ali says no.
+
+### Smaller notes (no action before merge)
+- `accounting.dashboard` calls `document_open('out')` twice (unpaid, overdue): merge into one sub-select when the screen is built.
+- Dashboard and list `unpaid.centimes` sum every open amount, the count only those above 0: an over-credited document (negative open) lowers the sum. Decide with the Comptabilité screen (sum only the positive ones is my pick).
+- `app.update_invoice` (no ceiling) is still granted to `app_user`; no op calls it any more. Revoke the grant in `0077`.
+
+### Brief A3b-fix (API lane, migration `0077`, REVIEW STOP money, small)
+- Goal: one over-invoice rule for create, update and post.
+- Do: helper `app._invoice_over_order`; call in `create_invoice`, `update_invoice_draft`, the invoice post function; revoke `app.update_invoice` from `app_user`.
+- Done when: second `invoices.create` on a fully invoiced order -> `over_invoiced`, no draft left; a draft that is over can be reduced back under the ceiling; post refuses a draft that went over after a delivery note was cancelled; the parallel same-event test still gives one draft; PG16 from empty, output shown.
+- Rules: no change to `_aging`, `document_open`, `create_invoice_from_delivery_notes`.
+
+### Brief A3c: Achats reads (API lane, after A3b merges; no migration; before W4 Achats)
+- Goal: the reads rows A-2 to A-6 and A-14 of the Achats table above.
+- Ops (all `purchases.view`, read): `purchase_orders.list` extension (`buyerName`, `receiptStatus`, `billingStatus`, `htCentimes`; filters `mine`, `to_receive`, `to_bill`); `purchase_orders.get` extension (`createdByName`, the two statuses, `receipts[]`, `bills[]` through receipt lines, per line `itemName`, `receivedQty`, `billedQty`); `purchase_orders.kpis`; `purchase_orders.aggregate` (shape of `orders.aggregate`, 2000-cell cap, `truncated`); `purchase_orders.calendar` (shape of `orders.calendar`: 92 days, 500 rows); `items.purchase_history` (limit 20, last).
+- Rules: every sum, average and status computed in SQL; statuses from `po_remaining` / `receipt_line_open_qty`, one grouped query per page (never one per row); "late" on the Africa/Casablanca day; the aggregate uses the same filters as the list so cells equal the list totals; if any op turns out to need a migration, stop and say so (next free after `0077`).
+- Done when: list totals = aggregate totals on one fixture; statuses right for nothing / partial / full received and billed; a role without `purchases.view` (ventes, checker) -> 403 on all six; another company sees nothing; contract tests; PG16 from empty, output shown; `db/gaps` for Achats updated.
+
+### For Ali
+- May a customer be invoiced for goods before they are delivered? Today the screen says no ("to invoice" = delivered) but the server lets it through. `0077` closes it. If you want invoice-before-delivery, say so before `0077` is built (it then becomes a per-company switch).
+- Owner approving his own bill without a file: still allowed and shown on screen. Say so if you want it blocked.
+- No new cost, no new service, no install.
+
+## Ali's decisions (2026-11-18, continued)
+
+- **Invoicing before delivery: like Odoo, per product** (invoice policy `order` = "Quantités commandées" / `delivery` = "Quantités livrées"; default `order`). Built as 0077.
+- **Owner self-approval of a bill without a file: allowed and flagged** ("auto-approuvé · sans pièce scannée").

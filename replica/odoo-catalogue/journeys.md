@@ -33,3 +33,5 @@ expiry banners over time, "Enregistrer votre abonnement" / "Acheter un abonnemen
 `mosaid-test-2.odoo.com/odoo` redirected to the login page: the trial is signed out in Chrome. Signing in is
 forbidden to the agent, so first-run tours / set-up checklists, trial banners and the subscription pages (up to the card
 field) are still to do. Needs Ali to sign in to the trial in Chrome first.
+
+2026-11-18 (second try): still signed out - `mosaid-test-2.odoo.com/odoo` redirected to `/web/login?redirect=/odoo`. Nothing captured; waits for Ali's sign-in in Chrome.
