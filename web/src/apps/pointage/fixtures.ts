@@ -9,6 +9,8 @@
 import {
   attendanceExport,
   attendanceList,
+  attendanceMySites,
+  attendanceSheetGet,
   attendanceMonth,
   attendanceSheetReject,
   attendanceSheetSave,
@@ -19,13 +21,13 @@ import {
   driveDocumentsGet,
   workersAccept,
   workersPropose,
-  workersReject,
+  workersProposals,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
-import { addDays, attendanceSheetGetLocal, workersProposalsLocal, type DayState } from './logic';
+import { addDays, workersDeleteIdNumber, workersRejectDeletingCin, type DayState } from './logic';
 
 /** "Now" of every fixture and e2e clock: 18/11/2026 10:00 (Casablanca = UTC+1). */
 export const POINTAGE_NOW = '2026-11-18T09:00:00Z';
@@ -121,8 +123,8 @@ export const PROPOSALS = { omar: id(301), mine: id(302) } as const;
 export const ID_DOCS = { omar: id(401), mine: id(402) } as const;
 export const ID_FILE = id(411);
 
-/** The server's Casablanca text of the same moment (invented here; the web prints it as is). */
-const local = (iso: string, hour: number) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${String(hour).padStart(2, '0')}:00`;
+/** The server's Casablanca wall-clock text of the same moment, 'YYYY-MM-DDTHH:MM' (0105; invented here). */
+const local = (iso: string, hour: number) => `${iso}T${String(hour).padStart(2, '0')}:00`;
 const at = (iso: string, hour: number) => `${iso}T${String(hour - 1).padStart(2, '0')}:00:00Z`;
 const day = (n: number, employeeId: string | null, state: DayState, overtimeMinutes = 0, proposalId: string | null = null): Day => ({ id: id(1000 + n), employeeId, proposalId, state, overtimeMinutes });
 
@@ -135,6 +137,8 @@ export interface PointageOptions {
   employeesView?: boolean;
   /** The session is a shared site phone: it never proposes a worker (403 forbidden_role). */
   shopPhone?: boolean;
+  /** A server without the CIN deletion yet (deleteIdNumber refused as invalid_input, no delete op). */
+  noCinDelete?: boolean;
   /** No sheet, no proposal at all (empty states). */
   empty?: boolean;
 }
@@ -297,7 +301,7 @@ export function pointageServer(opts: PointageOptions = {}) {
     };
   };
 
-  const view = (projectId: string, workDate: string): OpOutput<typeof attendanceSheetGetLocal> => {
+  const view = (projectId: string, workDate: string): OpOutput<typeof attendanceSheetGet> => {
     if (!site(projectId)) return null;
     const s = sheetOf(projectId, workDate);
     return {
@@ -313,7 +317,7 @@ export function pointageServer(opts: PointageOptions = {}) {
             signedBy: s.signedBy,
             signedByName: personName(s.signedBy),
             signedAt: s.signedAt,
-            // the server's Casablanca text (server step in progress): printed as is, never computed by the web
+            // the server's Casablanca wall-clock text (0105): laid out by the web, never computed
             signedAtLocal: s.signedAtLocal,
             validatedBy: s.validatedAt ? PEOPLE.hassan.id : null,
             validatedByName: s.validatedAt ? PEOPLE.hassan.name : null,
@@ -342,6 +346,7 @@ export function pointageServer(opts: PointageOptions = {}) {
     pendingProposals: pendingOf(s),
     signedByName: personName(s.signedBy),
     signedAt: s.signedAt,
+    signedAtLocal: s.signedAtLocal,
     validatedAt: s.validatedAt,
     rejectNote: s.rejectNote,
     updatedAt: s.updatedAt,
@@ -355,7 +360,8 @@ export function pointageServer(opts: PointageOptions = {}) {
     trade: p.trade,
     facePhotoPath: FACE_PATH,
     idDocumentId: employeesView ? p.idDocumentId : null,
-    note: p.note,
+    // the office only (0105): the site gets ''
+    note: employeesView ? p.note : '',
     status: p.status,
     proposedBy: p.proposedBy,
     proposedByName: personName(p.proposedBy),
@@ -453,7 +459,7 @@ export function pointageServer(opts: PointageOptions = {}) {
         return ok({ rows, total: rows.length, groups: [], totals: null });
       },
     },
-    { op: attendanceSheetGetLocal, answer: (raw) => ok(view((raw as OpInput<typeof attendanceSheetGetLocal>).projectId, (raw as OpInput<typeof attendanceSheetGetLocal>).workDate)) },
+    { op: attendanceSheetGet, answer: (raw) => ok(view((raw as OpInput<typeof attendanceSheetGet>).projectId, (raw as OpInput<typeof attendanceSheetGet>).workDate)) },
     {
       op: attendanceSheetSave,
       answer: (raw) => {
@@ -554,7 +560,7 @@ export function pointageServer(opts: PointageOptions = {}) {
             proposedBy: PEOPLE.me.id,
             proposedAt: POINTAGE_NOW,
             proposedAtLocal: local(TODAY, 10),
-            cin: null,
+            cin: i.idNumber ?? null,
             decidedAt: null,
             decisionNote: null,
             employeeId: null,
@@ -567,9 +573,9 @@ export function pointageServer(opts: PointageOptions = {}) {
       },
     },
     {
-      op: workersProposalsLocal,
+      op: workersProposals,
       answer: (raw) => {
-        const i = workersProposalsLocal.input.parse(raw);
+        const i = workersProposals.input.parse(raw);
         return ok(proposals.filter((p) => (!i.projectId || p.projectId === i.projectId) && (i.statuses.length === 0 || i.statuses.includes(p.status))).map(proposalRow));
       },
     },
@@ -581,7 +587,10 @@ export function pointageServer(opts: PointageOptions = {}) {
         if (!p) return fail(404, 'not_found');
         if (p.status !== 'propose') return fail(409, 'already_decided');
         if (p.proposedBy === PEOPLE.me.id && !opts.isOwner) return fail(403, 'forbidden_role');
-        const cin = i.idNumber.replace(/[\s./-]/g, '').toUpperCase();
+        // omitted = the CIN typed on the site (0105), when the caller may see it, else invalid_event
+        const typed = i.idNumber ?? (employeesView ? p.cin : null);
+        if (!typed) return fail(400, 'invalid_event');
+        const cin = typed.replace(/[\s./-]/g, '').toUpperCase();
         if (workers.some((w) => w.cin === cin)) return fail(409, 'duplicate_id_number');
         const wid = nextId();
         workers.push({ id: wid, name: i.displayName ?? p.name, trade: i.trade ?? p.trade, kind: i.workerKind ?? 'journalier', cin, cnss: i.cnssNumber ?? null, rate: i.dayRateCentimes ?? null });
@@ -593,9 +602,11 @@ export function pointageServer(opts: PointageOptions = {}) {
       },
     },
     {
-      op: workersReject,
+      // workers.reject with the optional deleteIdNumber (server op being added: logic.ts workersRejectDeletingCin)
+      op: workersRejectDeletingCin,
       answer: (raw) => {
-        const i = raw as OpInput<typeof workersReject>;
+        const i = raw as OpInput<typeof workersRejectDeletingCin>;
+        if (opts.noCinDelete && 'deleteIdNumber' in (raw as object)) return fail(400, 'invalid_input');
         const p = proposal(i.proposalId);
         if (!p) return fail(404, 'not_found');
         if (p.status !== 'propose') return fail(409, 'already_decided');
@@ -604,8 +615,25 @@ export function pointageServer(opts: PointageOptions = {}) {
         p.decidedAt = POINTAGE_NOW;
         p.decisionNote = i.note;
         p.selfDecided = p.proposedBy === PEOPLE.me.id;
+        // Ali 2026-11-18: deleted = gone for good
+        if (i.deleteIdNumber) p.cin = null;
         return ok({ ok: true });
       },
+    },
+    {
+      op: workersDeleteIdNumber,
+      answer: (raw) => {
+        const p = proposal((raw as OpInput<typeof workersDeleteIdNumber>).proposalId);
+        if (opts.noCinDelete) return { status: 404, body: { code: 'unknown_op' } };
+        if (!p) return fail(404, 'not_found');
+        if (p.status !== 'refuse') return fail(409, 'invalid_transition');
+        p.cin = null;
+        return ok({ ok: true });
+      },
+    },
+    {
+      op: attendanceMySites,
+      answer: () => ok(opts.empty ? [] : Object.values(SITES).map((x) => ({ projectId: x.id, name: x.name })).sort((a, b) => a.name.localeCompare(b.name, 'fr'))),
     },
     {
       op: driveDocumentsGet,

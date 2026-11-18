@@ -13,7 +13,8 @@ import {
   marksFrom,
   monthLabel,
   normalizeIdRef,
-  PROPOSE_TAKES_CIN,
+  normalizeSiteCin,
+  wallClock,
   NOTHING_WRITTEN,
   parseMonth,
   photoProblem,
@@ -157,8 +158,19 @@ describe('photos and identity', () => {
     expect(normalizeIdRef('AB12=+')).toBeNull();
   });
 
-  it('the site collects no CIN while the contract has no idNumber on workers.propose', () => {
-    expect(PROPOSE_TAKES_CIN).toBe(false);
+  it('the site CIN as the contract takes it: 1 or 2 letters then digits', () => {
+    expect(normalizeSiteCin('bk 556-677')).toBe('BK556677');
+    expect(normalizeSiteCin('a.12/345')).toBe('A12345');
+    expect(normalizeSiteCin('ABC123')).toBeNull();
+    expect(normalizeSiteCin('123456')).toBeNull();
+    expect(normalizeSiteCin('')).toBeNull();
+  });
+
+  it("the server's wall-clock text is laid out, never computed", () => {
+    expect(wallClock('2026-11-18T10:05')).toBe('18/11/2026 10:05');
+    expect(wallClock('2026-11-18T23:59:00')).toBe('18/11/2026 23:59');
+    expect(wallClock('hier soir')).toBe('hier soir');
+    expect(wallClock(null)).toBe('');
   });
 });
 

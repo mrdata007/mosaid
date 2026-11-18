@@ -11,7 +11,7 @@
 // The decisions carry no clientEventId: the sheet's / proposal's state is the key (one decision each), so after an
 // answer whose outcome is unknown the SAME decision goes again; invalid_transition / already_decided = it was
 // written (by this click or someone else): the list is read again.
-import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, workersAccept, workersReject, WORKER_TRADES, type OpOutput } from '@erp/contract';
+import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetGet, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, workersAccept, workersProposals, WORKER_TRADES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +28,6 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { photoUrl } from '../ventes/produits.values';
 import { useSites } from './rollcall';
 import {
-  attendanceSheetGetLocal,
   dayLabel,
   dayTotal,
   formatDays,
@@ -41,7 +40,9 @@ import {
   rollCallRows,
   shiftMonth,
   type Refusal,
-  workersProposalsLocal,
+  wallClock,
+  workersDeleteIdNumber,
+  workersRejectDeletingCin,
 } from './logic';
 import { FacePhoto, RefusalLine, SheetBadge } from './ui';
 import './pointage.css';
@@ -95,14 +96,37 @@ function useDecision(selfMeans: boolean) {
 }
 
 /** A reason dialog (refuse a sheet / a worker): 1 to 1000 characters. */
-function ReasonDialog({ title, help, busy, refusal, onSend, onClose }: { title: string; help: string; busy: boolean; refusal: Refusal | null; onSend: (note: string) => void; onClose: () => void }) {
+/** Keep (default) or delete for good the CIN typed on the site (Ali 2026-11-18: their choice, deletion is forever). */
+function CinChoice({ del, onChange }: { del: boolean; onChange: (del: boolean) => void }) {
+  const { t } = useTranslation('pointage');
+  const name = useId();
+  return (
+    <fieldset className="o-pt-cin-choice">
+      <legend className="o-field__label">{t('office.cinChoice')}</legend>
+      <label className="o-pt-radio">
+        <input type="radio" name={name} checked={!del} onChange={() => onChange(false)} />
+        {t('office.keepCin')}
+      </label>
+      <label className="o-pt-radio">
+        <input type="radio" name={name} checked={del} onChange={() => onChange(true)} />
+        {t('office.deleteCin')}
+      </label>
+      <p className="o-pt-warning" data-on={del || undefined}>
+        {t('office.deleteCinForever')}
+      </p>
+    </fieldset>
+  );
+}
+
+function ReasonDialog({ title, help, busy, refusal, onSend, onClose, cinChoice = false }: { title: string; help: string; busy: boolean; refusal: Refusal | null; onSend: (note: string, deleteCin: boolean) => void; onClose: () => void; cinChoice?: boolean }) {
   const { t } = useTranslation('pointage');
   const id = useId();
   const [note, setNote] = useState('');
   const [missing, setMissing] = useState(false);
+  const [deleteCin, setDeleteCin] = useState(false);
   const send = () => {
     if (!note.trim()) return setMissing(true);
-    onSend(note.trim());
+    onSend(note.trim(), deleteCin);
   };
   return (
     <Dialog title={title} onClose={onClose} buttons={[{ label: t('office.refuse'), primary: true, disabled: busy, onClick: send }, { label: t('add.cancel'), onClick: onClose }]}>
@@ -120,7 +144,36 @@ function ReasonDialog({ title, help, busy, refusal, onSend, onClose }: { title: 
           )}
         </div>
       </div>
-      <RefusalLine refusal={refusal} />
+      {cinChoice && <CinChoice del={deleteCin} onChange={setDeleteCin} />}
+      {cinChoice && deleteCin && (refusal === 'invalid_input' || refusal === 'other') ? (
+        <p className="o-pt-refusal" role="alert">
+          {t('office.deleteCinNotYet')}
+        </p>
+      ) : (
+        <RefusalLine refusal={refusal} />
+      )}
+    </Dialog>
+  );
+}
+
+/** Delete for good the CIN of an already refused proposal: one plain warning, then the delete op. */
+function DeleteCinDialog({ p, onClose }: { p: { id: string; displayName: string }; onClose: () => void }) {
+  const { t } = useTranslation('pointage');
+  const client = useApiClient();
+  const d = useDecision(true);
+  return (
+    <Dialog
+      title={t('office.deleteCinTitle', { name: p.displayName })}
+      onClose={onClose}
+      buttons={[
+        { label: t('office.deleteCinConfirm'), primary: true, disabled: d.busy, onClick: () => void d.run(() => client.callOp(workersDeleteIdNumber, { proposalId: p.id }), t('office.cinDeleted'), onClose) },
+        { label: t('add.cancel'), onClick: onClose },
+      ]}
+    >
+      <p className="o-pt-warning" data-on>
+        {t('office.deleteCinForever')}
+      </p>
+      <RefusalLine refusal={d.refusal} />
     </Dialog>
   );
 }
@@ -134,7 +187,7 @@ type SheetListRow = OpOutput<typeof attendanceList>[number];
 function SheetDetail({ row }: { row: { id: string; projectId: string; projectName: string; workDate: string } }) {
   const { t } = useTranslation('pointage');
   const client = useApiClient();
-  const q = useOp(attendanceSheetGetLocal, { projectId: row.projectId, workDate: row.workDate });
+  const q = useOp(attendanceSheetGet, { projectId: row.projectId, workDate: row.workDate });
   const d = useDecision(true);
   const [rejecting, setRejecting] = useState(false);
   const crumbs = useCrumbs(`${row.projectName} · ${dayLabel(row.workDate)}`, ['s', 'p', 'd']);
@@ -154,7 +207,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
             <h2 className="o-pt-roll__site">{row.projectName}</h2>
             <p className="o-pt-muted">
               {formatDateValue(row.workDate)}
-              {sheet.signedByName && ` · ${sheet.signedAtLocal ? t('office.signedByAt', { name: sheet.signedByName, at: sheet.signedAtLocal }) : t('office.signedBy', { name: sheet.signedByName })}`}
+              {sheet.signedByName && ` · ${sheet.signedAtLocal ? t('office.signedByAt', { name: sheet.signedByName, at: wallClock(sheet.signedAtLocal) }) : t('office.signedBy', { name: sheet.signedByName })}`}
             </p>
           </div>
           <SheetBadge status={sheet.status} />
@@ -346,7 +399,7 @@ export function SheetsPage() {
 
 // ---- M-PT-11 Nouveaux journaliers ----
 
-type ProposalRow = OpOutput<typeof workersProposalsLocal>[number];
+type ProposalRow = OpOutput<typeof workersProposals>[number];
 const PROPOSAL_FILTERS = ['propose', 'accepte', 'refuse'] as const;
 type ProposalFilter = (typeof PROPOSAL_FILTERS)[number];
 
@@ -466,10 +519,11 @@ export function ProposalsPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('st');
   const filter: ProposalFilter = PROPOSAL_FILTERS.includes(raw as ProposalFilter) ? (raw as ProposalFilter) : 'propose';
-  const q = useOp(workersProposalsLocal, { projectId: null, statuses: [filter] }, { keepPrevious: true });
+  const q = useOp(workersProposals, { projectId: null, statuses: [filter] }, { keepPrevious: true });
   const crumbs = useCrumbs(null, []);
   const [accepting, setAccepting] = useState<ProposalRow | null>(null);
   const [rejecting, setRejecting] = useState<ProposalRow | null>(null);
+  const [deletingCin, setDeletingCin] = useState<ProposalRow | null>(null);
   const [card, setCard] = useState<ProposalRow | null>(null);
   const reject = useDecision(true);
   const canAccept = granted.has('employees.edit');
@@ -498,7 +552,7 @@ export function ProposalsPage() {
                 <p className="o-pt-face__trade">{[p.trade, p.projectName].filter(Boolean).join(' · ')}</p>
                 {cin && <p className="o-pt-muted">{t('office.cinTyped', { cin })}</p>}
                 {note && <p className="o-pt-muted">{note}</p>}
-                <p className="o-pt-muted">{p.proposedAtLocal ? t('office.proposedByAt', { name: p.proposedByName ?? '', at: p.proposedAtLocal }) : t('office.proposedBy', { name: p.proposedByName ?? '' })}</p>
+                <p className="o-pt-muted">{p.proposedAtLocal ? t('office.proposedByAt', { name: p.proposedByName ?? '', at: wallClock(p.proposedAtLocal) }) : t('office.proposedBy', { name: p.proposedByName ?? '' })}</p>
                 {p.decisionNote && <p className="o-pt-muted">{t('office.decisionNote', { note: p.decisionNote })}</p>}
                 {p.selfDecided && (
                   <span className="o-pt-chip" data-tone="warning">
@@ -527,6 +581,11 @@ export function ProposalsPage() {
                     }}
                   >
                     {t('office.refuse')}
+                  </button>
+                )}
+                {p.status === 'refuse' && p.idNumber !== null && (
+                  <button type="button" className="o-btn o-btn--secondary" onClick={() => setDeletingCin(p)}>
+                    {t('office.deleteCin')}
                   </button>
                 )}
               </div>
@@ -559,9 +618,18 @@ export function ProposalsPage() {
           busy={reject.busy}
           refusal={reject.refusal}
           onClose={() => setRejecting(null)}
-          onSend={(note) => void reject.run(() => client.callOp(workersReject, { proposalId: rejecting.id, note }), t('office.refusedDone'), () => setRejecting(null))}
+          cinChoice
+          onSend={(note, deleteCin) =>
+            void reject.run(
+              // deleteIdNumber only when chosen: "Garder la CIN" sends the plain refusal
+              () => client.callOp(workersRejectDeletingCin, { proposalId: rejecting.id, note, ...(deleteCin ? { deleteIdNumber: true } : {}) }),
+              t('office.refusedDone'),
+              () => setRejecting(null),
+            )
+          }
         />
       )}
+      {deletingCin && <DeleteCinDialog p={deletingCin} onClose={() => setDeletingCin(null)} />}
       {card?.idDocumentId && <IdCardDialog documentId={card.idDocumentId} name={card.displayName} onClose={() => setCard(null)} />}
     </div>
   );

@@ -178,7 +178,15 @@
     },
     "refuseWorker": "Refuser {{name}}",
     "refuseWorkerHelp": "Ses photos partent à la corbeille. Il ne comptera sur aucune feuille.",
-    "refusedDone": "Journalier refusé"
+    "refusedDone": "Journalier refusé",
+    "cinChoice": "N° de CIN saisi sur le chantier",
+    "keepCin": "Garder la CIN",
+    "deleteCin": "Supprimer la CIN",
+    "deleteCinForever": "Si vous la supprimez, elle est supprimée pour toujours : impossible de la récupérer.",
+    "deleteCinTitle": "Supprimer la CIN de {{name}}",
+    "deleteCinConfirm": "Supprimer pour toujours",
+    "cinDeleted": "CIN supprimée",
+    "deleteCinNotYet": "La suppression de la CIN n'est pas encore possible. Rien n'a été refusé : choisissez « Garder la CIN » pour refuser maintenant."
   },
   "month": {
     "title": "État du mois",

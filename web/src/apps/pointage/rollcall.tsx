@@ -4,7 +4,7 @@
 // (attendance.sheet_save) and Signer (save if changed, then attendance.sheet_sign: the API asks the chief's PIN).
 // A signed / validated sheet is read only; a sheet refused by the office opens again with the office's reason.
 // What the site sees: names, faces, trade, a red "Sans CNSS" chip. Never a CIN, a CNSS number, a rate or a gross.
-import { attendanceList, attendanceSheetSave, attendanceSheetSign, chantiersList } from '@erp/contract';
+import { attendanceList, attendanceMySites, attendanceSheetGet, attendanceSheetSave, attendanceSheetSign, chantiersList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,6 @@ import { withEvent } from './events';
 import { AddWorkerDialog } from './journalier';
 import {
   addDays,
-  attendanceSheetGetLocal,
   countMarks,
   dayLabel,
   daysInput,
@@ -34,6 +33,7 @@ import {
   type Mark,
   type Marks,
   type Refusal,
+  wallClock,
 } from './logic';
 import { FacePhoto, RefusalLine, SheetBadge } from './ui';
 import './pointage.css';
@@ -45,21 +45,19 @@ export interface SiteOption {
 
 /**
  * The sites the caller may call the roll for. With sites.view: chantiers.list (row rule: owner, sites.view_all,
- * members). A shared site phone holds attendance.draft only (sites.view is not shop-safe): the sites of its
- * sheets (attendance.list, shop-safe). Gap: no shop-safe "my sites" read for a site phone with no sheet yet.
+ * members). A shared site phone holds attendance.draft only (sites.view is not shop-safe): attendance.my_sites
+ * (0105, shop-safe: visible and open sites, by name).
  */
 export function useSites(): { sites: SiteOption[]; isPending: boolean; error: unknown; refetch: () => void } {
   const granted = usePermissions();
   const bySites = granted.has('sites.view');
   const list = useOp(chantiersList, { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null }, { enabled: bySites });
-  const sheets = useOp(attendanceList, { projectId: null, statuses: [], from: null, to: null, limit: 200 }, { enabled: !bySites });
-  const q = bySites ? list : sheets;
-  const sites = useMemo<SiteOption[]>(() => {
-    if (bySites) return (list.data?.rows ?? []).filter((r) => !r.archived).map((r) => ({ id: r.projectId, name: r.name }));
-    const seen = new Map<string, string>();
-    for (const s of sheets.data ?? []) if (!seen.has(s.projectId)) seen.set(s.projectId, s.projectName);
-    return [...seen.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  }, [bySites, list.data, sheets.data]);
+  const mine = useOp(attendanceMySites, {}, { enabled: !bySites });
+  const q = bySites ? list : mine;
+  const sites = useMemo<SiteOption[]>(
+    () => (bySites ? (list.data?.rows ?? []).filter((r) => !r.archived).map((r) => ({ id: r.projectId, name: r.name })) : (mine.data ?? []).map((r) => ({ id: r.projectId, name: r.name }))),
+    [bySites, list.data, mine.data],
+  );
   return { sites, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
 }
 
@@ -131,11 +129,11 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const q = useOp(attendanceSheetGetLocal, { projectId: siteId, workDate: day });
+  const q = useOp(attendanceSheetGet, { projectId: siteId, workDate: day });
   // the site's team: the faces of its previous sheet
   const prevList = useOp(attendanceList, { projectId: siteId, statuses: [], from: null, to: addDays(day, -1), limit: 1 });
   const prevDay = prevList.data?.[0]?.workDate ?? null;
-  const prev = useOp(attendanceSheetGetLocal, { projectId: siteId, workDate: prevDay ?? day }, { enabled: prevDay !== null });
+  const prev = useOp(attendanceSheetGet, { projectId: siteId, workDate: prevDay ?? day }, { enabled: prevDay !== null });
   const [edit, setEdit] = useState<{ key: string; marks: Marks } | null>(null);
   const [showOthers, setShowOthers] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -210,7 +208,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
           </button>
         )}
       </header>
-      {sheet?.status === 'signe' && <p className="o-pt-note" data-tone="info">{sheet.signedAtLocal ? t('roll.signedNoteAt', { name: sheet.signedByName ?? '', time: sheet.signedAtLocal }) : t('roll.signedNote', { name: sheet.signedByName ?? '' })}</p>}
+      {sheet?.status === 'signe' && <p className="o-pt-note" data-tone="info">{sheet.signedAtLocal ? t('roll.signedNoteAt', { name: sheet.signedByName ?? '', time: wallClock(sheet.signedAtLocal) }) : t('roll.signedNote', { name: sheet.signedByName ?? '' })}</p>}
       {sheet?.status === 'valide' && <p className="o-pt-note" data-tone="success">{t('roll.validNote', { name: sheet.validatedByName ?? '' })}</p>}
       {sheet?.status === 'rejete' && (
         <p className="o-pt-note" data-tone="danger" role="status">

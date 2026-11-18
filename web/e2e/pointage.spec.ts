@@ -69,7 +69,7 @@ test.describe('M-PT-01 / 02 site day', () => {
     await page.getByRole('button', { name: 'Ajouter un journalier' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ajouter un journalier' });
     await dialog.getByLabel('Nom et prénom').fill('Driss Kabbaj');
-    await expect(dialog.getByLabel('N° de CIN')).toHaveCount(0);
+    await dialog.getByLabel('N° de CIN').fill('BK556677');
     await dialog.getByLabel('Métier').selectOption('Coffreur');
     await dialog.getByLabel('Photo du visage').setInputFiles({ name: 'visage.png', mimeType: 'image/png', buffer: PNG });
     await dialog.getByLabel('Photo de la carte (CIN)').setInputFiles({ name: 'carte.png', mimeType: 'image/png', buffer: PNG });
@@ -81,7 +81,7 @@ test.describe('M-PT-01 / 02 site day', () => {
     await dialog.getByRole('button', { name: 'Envoyer au bureau' }).click();
     await expect(dialog).toHaveCount(0);
     expect(uploads.map((q) => new URLSearchParams(q).get('kind'))).toEqual(['drive', 'catalog']);
-    expect(bodies(seen, 'workers.propose')[0]).toMatchObject({ displayName: 'Driss Kabbaj', note: '', idFileId: new URLSearchParams(uploads[0]).get('id') });
+    expect(bodies(seen, 'workers.propose')[0]).toMatchObject({ displayName: 'Driss Kabbaj', note: '', idNumber: 'BK556677', idFileId: new URLSearchParams(uploads[0]).get('id') });
 
     await face(page, 'Driss Kabbaj').getByRole('button', { name: 'Présent' }).click();
     await page.getByRole('button', { name: 'Signer' }).click();

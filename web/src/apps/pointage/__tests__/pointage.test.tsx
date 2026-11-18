@@ -122,9 +122,10 @@ describe('M-PT-01 Appel du jour', () => {
 
   it('the shared site phone (no sites.view) drafts the roll call but cannot sign it: said in words', async () => {
     const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`, { permissions: SITE_PHONE, server: { shopPhone: true } });
-    // no sites.view on a site phone: the sites come from its sheets (attendance.list)
+    // no sites.view on a site phone: its sites come from attendance.my_sites (shop-safe)
     await screen.findByRole('list', { name: 'Ouvriers' });
     expect(calls('chantiers.list')).toHaveLength(0);
+    expect(calls('attendance.my_sites')).toHaveLength(1);
     await user.click(within(card('Ahmed Benali')).getByRole('button', { name: 'Présent' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await screen.findByText('Brouillon');
@@ -163,26 +164,29 @@ describe('M-PT-01 Appel du jour', () => {
 describe('M-PT-02 Ajouter un journalier', () => {
   const jpeg = (name: string) => new File(['photo-bytes'], name, { type: 'image/jpeg', lastModified: 7 });
 
-  it('ID card first (kind drive), face (kind catalog), then workers.propose; no CIN collected or sent from the site; the card is never drawn', async () => {
+  it('ID card first (kind drive), face (kind catalog), then workers.propose with the CIN as idNumber (never in the note); the card is never drawn', async () => {
     const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
     await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
     const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Le nom est obligatoire.');
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss Kabbaj');
-    expect(within(dialog).queryByLabelText('N° de CIN')).toBeNull();
+    await user.type(within(dialog).getByLabelText('N° de CIN'), 'bk 556-677X');
     await user.selectOptions(within(dialog).getByLabelText('Métier'), 'Coffreur');
     await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
     expect(within(dialog).getByText('Carte prise')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('N° de CIN non valable');
+    await user.clear(within(dialog).getByLabelText('N° de CIN'));
+    await user.type(within(dialog).getByLabelText('N° de CIN'), 'bk 556-677');
     expect(within(dialog).queryAllByRole('img')).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const uploads = calls('POST /v1/files').map((c) => new URLSearchParams((c.input as { query: string }).query));
     expect(uploads.map((u) => u.get('kind'))).toEqual(['drive', 'catalog']);
     const propose = calls('workers.propose')[0]!.input as Record<string, string>;
-    expect(propose).toMatchObject({ projectId: SITES.anfa.id, displayName: 'Driss Kabbaj', trade: 'Coffreur', idFileId: uploads[0]!.get('id'), facePhotoPath: `file:${uploads[1]!.get('id')}`, note: '' });
-    expect(propose).not.toHaveProperty('idNumber');
+    expect(propose).toMatchObject({ projectId: SITES.anfa.id, displayName: 'Driss Kabbaj', trade: 'Coffreur', idFileId: uploads[0]!.get('id'), facePhotoPath: `file:${uploads[1]!.get('id')}`, note: '', idNumber: 'BK556677' });
     // the new face is on the grid, ready to tap
     expect(await screen.findByRole('group', { name: 'Driss Kabbaj' })).toBeInTheDocument();
   });
@@ -197,6 +201,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
     await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss');
+    await user.type(within(dialog).getByLabelText('N° de CIN'), 'BK556677');
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Seul le chef connecté avec son visage et son code');
     expect(calls('workers.propose')).toHaveLength(1);
@@ -304,6 +309,54 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Pas venu.' });
+  });
+
+  it('refuse: "Garder la CIN" by default sends a plain refusal; "Supprimer la CIN" warns it is forever and sends deleteIdNumber', async () => {
+    const { user, calls } = renderAt('/a/pointage/journaliers', { permissions: OFFICE });
+    const omar = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
+    await user.click(within(omar).getByRole('button', { name: 'Refuser' }));
+    const dialog = screen.getByRole('dialog', { name: 'Refuser Omar Nouri' });
+    expect(within(dialog).getByRole('radio', { name: 'Garder la CIN' })).toBeChecked();
+    expect(within(dialog).getByText(/supprimée pour toujours : impossible de la récupérer/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Motif'), 'Pas venu.');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Pas venu.' });
+    // kept: the refused list offers to delete it later, with the same warning
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Afficher' }), 'refuse');
+    const refused = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
+    expect(within(refused).getByText('CIN : BB334455')).toBeInTheDocument();
+    await user.click(within(refused).getByRole('button', { name: 'Supprimer la CIN' }));
+    const confirm = screen.getByRole('dialog', { name: 'Supprimer la CIN de Omar Nouri' });
+    expect(confirm).toHaveTextContent('impossible de la récupérer');
+    await user.click(within(confirm).getByRole('button', { name: 'Supprimer pour toujours' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('workers.delete_id_number')[0]!.input).toEqual({ proposalId: PROPOSALS.omar });
+    expect(within((await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement).queryByText(/CIN :/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Supprimer la CIN' })).toBeNull();
+  });
+
+  it('refuse and delete the CIN at once: deleteIdNumber true; a server without it says so and nothing is refused', async () => {
+    const { user, calls } = renderAt('/a/pointage/journaliers', { permissions: OFFICE });
+    const omar = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
+    await user.click(within(omar).getByRole('button', { name: 'Refuser' }));
+    const dialog = screen.getByRole('dialog', { name: 'Refuser Omar Nouri' });
+    await user.click(within(dialog).getByRole('radio', { name: 'Supprimer la CIN' }));
+    await user.type(within(dialog).getByLabelText('Motif'), 'Faux papiers.');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('workers.reject')[0]!.input).toEqual({ proposalId: PROPOSALS.omar, note: 'Faux papiers.', deleteIdNumber: true });
+  });
+
+  it('a server without the CIN deletion yet: the refusal with deletion is refused in words, nothing changes', async () => {
+    const { user } = renderAt('/a/pointage/journaliers', { permissions: OFFICE, server: { noCinDelete: true } });
+    const omar = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
+    await user.click(within(omar).getByRole('button', { name: 'Refuser' }));
+    const dialog = screen.getByRole('dialog', { name: 'Refuser Omar Nouri' });
+    await user.click(within(dialog).getByRole('radio', { name: 'Supprimer la CIN' }));
+    await user.type(within(dialog).getByLabelText('Motif'), 'Faux papiers.');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("La suppression de la CIN n'est pas encore possible");
   });
 
   it('without employees.view no card button (the server sends no document id)', async () => {
