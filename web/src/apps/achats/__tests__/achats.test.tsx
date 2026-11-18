@@ -366,6 +366,16 @@ describe('screens', () => {
     expect(ids[0]).toBe(ids[1]);
   });
 
+  it('Créer une facture refused as invalid_event: reload-and-check text, the button locked (no retry)', async () => {
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.toBill}`, { first: [failure(billsPropose, 400, 'invalid_event')] });
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une facture' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/rechargez la page et vérifiez/);
+    expect(within(dialog).getByRole('button', { name: 'Créer la facture' })).toBeDisabled();
+    expect(calls(billsPropose.name)).toHaveLength(1);
+  });
+
   it('Référence fournisseur on a sent order (gear): purchase_orders.set_supplier_ref', async () => {
     const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`);
     await screen.findByRole('button', { name: 'Recevoir les produits' });

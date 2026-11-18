@@ -53,9 +53,11 @@ export function CreateBillDialog({ rec, onClose }: { rec: PurchaseOrder; onClose
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // invalid_event: the bill may already exist — no retry, the person reloads and checks (money rule)
+  const [blocked, setBlocked] = useState(false);
 
   async function submit() {
-    if (sending.current) return;
+    if (sending.current || blocked) return;
     sending.current = true;
     setBusy(true);
     setMessage(null);
@@ -67,6 +69,7 @@ export function CreateBillDialog({ rec, onClose }: { rec: PurchaseOrder; onClose
       navigate(`/a/comptabilite/factures-fournisseurs/${id}`);
     } catch (e) {
       setMessage(writeRefusalText('bill', e));
+      if (e instanceof ApiFailure && e.code === 'invalid_event') setBlocked(true);
       if (e instanceof ApiFailure && (e.code === 'invalid_transition' || e.code === 'empty_document')) await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
@@ -79,7 +82,7 @@ export function CreateBillDialog({ rec, onClose }: { rec: PurchaseOrder; onClose
       title={label(k('bill.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('bill.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('bill.confirm')), primary: true, disabled: busy || blocked, onClick: () => void submit() },
         { label: label(k('cancelConfirm.back')), onClick: onClose },
       ]}
     >
@@ -101,12 +104,15 @@ export function SupplierRefDialog({ rec, onClose }: { rec: PurchaseOrder; onClos
   const toast = useToast();
   const id = useId();
   const [value, setValue] = useState(rec.supplierRef ?? '');
+  const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   async function submit() {
     const ref = value.trim();
     if (ref.length > 100) return setMessage(label(k('refErrors.tooLong')));
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setMessage(null);
     try {
@@ -119,6 +125,7 @@ export function SupplierRefDialog({ rec, onClose }: { rec: PurchaseOrder; onClos
       setMessage(writeRefusalText('ref', e));
       if (e instanceof ApiFailure && e.code === 'invalid_transition') await queryClient.invalidateQueries();
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
