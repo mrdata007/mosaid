@@ -66,6 +66,18 @@ Design doc links: §6.11 (project history), §6.12 (tender CRM, win and run), §
 | 0071 | `decomptes_and_payment_tracking` | MP3b | **REVIEW STOP** (money) |
 | 0072 | `wa` (was WhatsApp 0060) | S3 | **REVIEW STOP** |
 | 0073 | `marches_ai` (company tender profile, notice scores, file readings; Ali's decision 6, see §7) | A10 | **REVIEW STOP** (AI path) |
+| 0074–0077 | **built** (not reserved): `document_open_and_money_once`, `bill_without_file`, `money_a3b`, `invoice_policy` | A3 | done |
+| 0078 | `construction_enum_values` (chatter types `site_log`, `attendance_sheet`, `site_request`, `equipment`, `maintenance_request`; location kind `site`) | C1 | normal |
+| 0079 | `chantiers` | C1 | **REVIEW STOP** |
+| 0080 | `site_attendance` | C2a | **REVIEW STOP** (personal data, wages) |
+| 0081 | `site_logs` | C3 | normal + security read |
+| 0082 | `equipment` | C4 | normal |
+| 0083 | `btp_estimates` | C5 | **REVIEW STOP** |
+| 0084 | `private_contract_extras` | C6 | **REVIEW STOP** (money) |
+| 0085 | `subcontracts` | C7 | **REVIEW STOP** (money) |
+| 0086 | `construction_cost_bridges` | C8 | **REVIEW STOP** (cost figure) |
+
+*Added 2026-11-18 (construction layer, `2026-11-18-plan-construction.md` §4; proposed, waiting for Ali):* `0078`–`0086` are reserved for it. Built today: up to `0061`, `0063`, `0064`, `0074`–`0077`. That plan also asks for three changes inside migrations reserved here and **not built yet**, with no new number: `0068` gains `company_qualifications`; `0070` names its table `contracts` with `client_kind` (`public` | `private`) and `direction` (`sale` only until `0085`), private term set empty; `0071` keeps the State payment clock for public contracts only. `0066` keeps `timesheet_lines.source` as a checked text and `0065` keeps the inbox class list extensible.
 
 Rule: the table fixes the **order**. A Block 3 gap migration takes the next free number when its branch is cut and the rest shifts; a file is never renumbered once merged into the web branch. The lead keeps one line "next free migration" in `STATUS.md`.
 
@@ -494,7 +506,7 @@ Drive: each tender gets a folder `Marchés publics / <year> / <reference>` with 
 - **Side lane** = `tools/` and `docs/` only (gate tests, probes, audits). No migration, never touches `web/`, `api/`, `contract/`, `db/migrations/`.
 - An API step is merged into `feature/plan-4b-web` only after its check (and its REVIEW STOP when marked). The web step that needs it starts after that merge. `main` moves only at a block sign-off, with Ali's OK.
 - **Migration numbers** are the reserved ones of §2. A lower number may merge **after** a higher one (the migrator applies any pending file) only if it restates no function or trigger that a merged higher file restated; the reviewer proves it with one Postgres 16 run from an empty database. If not, it takes the next free number.
-- **Next free migration: `0074`.** Built: up to `0061` (not merged yet). Reserved and not built: `0062` set-up, `0063` enums, `0064` drive, `0065` inbox, `0066` tasks / timesheets, `0067` crm, `0068` tenders, `0069` notices, `0070` contracts, `0071` décomptes, `0072` wa, `0073` marchés AI (new, below). The lead copies this line into `STATUS.md` and updates it at every branch cut.
+- **Next free migration: `0087`** (updated 2026-11-18 with the construction plan; was `0074`, then `0078`). Built: up to `0061`, `0063`, `0064`, `0074`–`0077`. Reserved and not built: `0062` set-up, `0065` inbox, `0066` tasks / timesheets, `0067` crm, `0068` tenders, `0069` notices, `0070` contracts, `0071` décomptes, `0072` wa, `0073` marchés AI, and the construction layer `0078` enums, `0079` chantiers, `0080` pointage, `0081` site logs, `0082` equipment, `0083` BTP estimates, `0084` private contract extras, `0085` subcontracts, `0086` cost bridges. The lead copies this line into `STATUS.md` and updates it at every branch cut.
 
 ### What decisions 6 and 7 add to the slices
 
@@ -517,8 +529,8 @@ Drive: each tender gets a folder `Marchés publics / <year> / <reference>` with 
 | A4 | **PJ1 Projets**: tasks, stages, timesheets, cost by kind, `projects.journal` | `0066` | **REVIEW STOP** (changes an owner-only cost figure; hand-checked case) | A2 (uses the `0063` values) |
 | A5 | **S1 inbox** pipeline + server AI module (`DocReader`), upload path | `0065` | **REVIEW STOP** (files, AI path, rights) | A2. **Ali: S0 run with his API key + spend OK**, pass marks |
 | A6 | **MP1 tenders**: tender, lots, papers, price lines, cautions, vault types, checks | `0068` | **REVIEW STOP** (rights, owner-only costs, Checker gate) | A2, A4. **Ali: MP0a** (works first) |
-| A7 | **MP3a contracts**: terms, ordres de service, deadline function, avenants, receptions, contract owns a project. Hand-checked cases of §6.8 written first | `0070` | **REVIEW STOP** | A6 |
-| A8 | **MP3b décomptes**: attachements, décomptes, invoice from décompte, holdbacks, payment clocks, interest | `0071` | **REVIEW STOP (money)** + reconciled to a real contract to the centime | A7. **Ali: MP0b** finished contract with its décomptes; accountant on retenue / penalties |
+| A7 | **MP3a contracts**: terms, ordres de service, deadline function, avenants, receptions, contract owns a project. Hand-checked cases of §6.8 written first. **Before the branch is cut: construction plan C-2** (table `contracts`, public or private, `direction`) — Ali's call | `0070` | **REVIEW STOP** | A6 |
+| A8 | **MP3b décomptes**: attachements, décomptes, invoice from décompte, holdbacks, payment clocks, interest (same function for private situations, construction plan C-2) | `0071` | **REVIEW STOP (money)** + reconciled to a real contract to the centime | A7. **Ali: MP0b** finished contract with its décomptes; accountant on retenue / penalties |
 | A9 | **MI1 notice import**: shared notice table, importer login, nightly command, re-read at J-7 / J-2 | `0069` | **REVIEW STOP** (outside fetch, shared table) | A6; MI0 probe passed. **Ali:** public page on mosaid.ma + contact address; OK given for the HTML library |
 | A10 | **Marchés AI**: MP5 (AI-2), AI-3, AI-1, AI-4 in that order | `0073` | **REVIEW STOP** each AI path | A5, A6 (AI-1: A9; AI-4: A7). **Ali:** G-tender run + spend OK |
 | A11 | Block 4 read ops (owner home, Checker list), deploy preparation, backup + restore drill | none expected | security read of the deploy notes | **Ali:** server, DNS, backup box, master key copies |
@@ -586,6 +598,23 @@ If the web lane is waiting for an API step, it takes the next step that is not b
 - **Report:** Done · Tested (nothing run, read only) · Failed · Left · Your call.
 
 Not launched now, and why: **MI0 probe** needs the public page on mosaid.ma (Ali) so the user agent is honest; **PJ1** and **MP1** write the same registry and migration folder as Brief 1, so they follow it; **S1** waits for the S0 run.
+
+### Construction layer in the two lanes (added 2026-11-18, proposed — Ali's call)
+
+Full design: `2026-11-18-plan-construction.md` (§9 for the order, §4 for the migrations). Nothing here is decided until Ali answers its questions 1 and 2.
+
+| # | Step | Migration | Waits on | Pilot gate (if Ali says yes) |
+|---|---|---|---|---|
+| A14 | **C1 chantiers**: site = project + address, lots, team, site store, material requests | `0078`, `0079` | the writer slot of the lane | yes |
+| A15 | **C2a pointage**: workers, roll call, validation, month list | `0080` | A14 | yes |
+| A16 | **C3 site diary**: photos, notes, incidents (inbox part after A5) | `0081` | A14 | yes (upload path) |
+| A17 | **C8 cost bridges**: pointage -> timesheet lines, costs by lot | `0086` | A4, A15 | yes |
+| A18 | **C6 private contract extras**: advances, réserves, avenant budget | `0084` | A8 | only if the pilot company runs a private contract |
+| A19 | C4 machines | `0082` | A14 | after the pilot starts |
+| A20 | C5 BTP quotes (sections, métrés, price library) | `0083` | A14, A7 | after |
+| A21 | C7 subcontracts | `0085` | A8 | after |
+
+Web lane: CW1 chantier screens after W8; CW2 pointage + CW3 journal after W12; CW4–CW6 with W14 / W15. Pilot gate, line to add under "Tender company" if Ali says yes: chantier + pointage + diary by upload in use on one real site. Recommendation: the pilot's tender company is a construction company (works-first already implies it); no third pilot company. The pilot date moves later by about one L.
 
 ## 8. Risks
 
