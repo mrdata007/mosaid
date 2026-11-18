@@ -7,7 +7,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "photo-test": "tsx src/photo/run.ts",
-    "voice-kit": "tsx src/voice/run.ts"
+    "voice-kit": "tsx src/voice/run.ts",
+    "g-doc": "tsx src/doc/run.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -16,7 +17,7 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.9.0",
+    "@anthropic-ai/sdk": "1.9.0",
     "csv-parse": "^7.0.3",
     "exceljs": "^4.4.0",
     "zod": "^4.6.7"
