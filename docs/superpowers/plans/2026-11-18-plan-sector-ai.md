@@ -4,7 +4,7 @@
 
 **Goal:** Give the AI a construction (BTP) knowledge pack, a pass/fail test that proves it reads construction documents correctly, and the database side that keeps every correction and the on/off switch per document type.
 
-**Architecture:** Packs are YAML files under `knowledge/<sector>/`, read and checked by a small new package `knowledge/` (no workspace; imported by relative path like `api` imports `db/src`). A new gate test `doc-test` in `tools/gate-tests` reuses the photo test's shape (estimate first, `--confirm-spend`, PASS / FAIL / INCOMPLETE). Migration `0097_ai_knowledge` adds company sectors, the corrections table and the per-document-type switch. Wiring into the server `DocReader` waits for S1 (`0065`), outlined in Later phases.
+**Architecture:** Packs are YAML files under `knowledge/<sector>/`, read and checked by a small new package `knowledge/` (no workspace; imported by relative path like `api` imports `db/src`). A new gate test `sector-test` in `tools/gate-tests` reuses the G-tender test's shape and helpers (estimate first, `--confirm-spend`, PASS / FAIL / INCOMPLETE). Migration `0097_ai_knowledge` adds company sectors, the corrections table and the per-document-type switch. Wiring into the server `DocReader` waits for S1 (`0065`), outlined in Later phases.
 
 **Tech Stack:** TypeScript strict, Node 24, vitest, zod 4, `yaml` (free npm package, new), `@anthropic-ai/sdk` (already in gate-tests), PostgreSQL 16.
 
@@ -19,7 +19,7 @@
 - Money is integer centimes, MAD. Arithmetic checks are computed in code, never by the model.
 - Packs are text a non-coder can read: YAML, French field labels, one rule per entry, every rule has a `source`.
 - Corrections and company examples are company-only (RLS on `company_id`). No company data in a sector pack.
-- Real test documents live under `tools/gate-tests/data/` (git-ignored, already the case for `data/`); only templates are committed.
+- Real test documents stay outside the repo (`C:\dev\erp-data\a-deposer\...`, as G-tender does); only templates are committed.
 - Next free migration is `0097`; take it at branch cut and update the "next free" line in `docs/superpowers/plans/2026-11-18-plan-new-apps.md` and `STATUS.md`.
 
 ## Review Focus
@@ -114,33 +114,35 @@ Content rules: fields for each doc type come from `docs/superpowers/plans/2026-1
 - [ ] **Step 4: Run** `npm --prefix knowledge test` → pass.
 - [ ] **Step 5: Commit** `feat(knowledge): read prompt, value normalising and document scoring`
 
-### Task 4: `doc-test` gate test (construction)
+### Task 4: `sector-test` gate test (construction)
+
+*Amended at pre-flight: branch `feature/g-tender` (with `feature/g-doc`) is merged into this branch. `src/doc/` and `src/tender/` belong to those tests and are not changed. This task gets its own folder and reuses their cost and PDF helpers.*
 
 **Files:**
-- Create: `tools/gate-tests/src/doc/reader.ts`, `src/doc/truth.ts`, `src/doc/report.ts`, `src/doc/run.ts`
-- Modify: `tools/gate-tests/src/photo/cost.ts` — export `PRICES` unchanged; add `EST_INPUT_TOKENS_PER_PAGE = 2_000`, `EST_OUTPUT_TOKENS_PER_DOC = 800`, `estimateDocCostUSD(model, pages, docs)`
-- Modify: `tools/gate-tests/package.json` — script `"doc-test": "tsx src/doc/run.ts"`
-- Create: `tools/gate-tests/data-templates/doc-truth.csv` (columns `file,doc_type,group,field_key,value`; one row per field; `group` = `printed` | `handwritten` — handwritten and Darija documents are scored and given a verdict separately, so a weak handwritten result never blocks printed ones)
-- Test: `tools/gate-tests/test/doc/*.test.ts`
+- Create: `tools/gate-tests/src/sector/reader.ts`, `src/sector/truth.ts`, `src/sector/report.ts`, `src/sector/run.ts`
+- Modify: `tools/gate-tests/package.json` — script `"sector-test": "tsx src/sector/run.ts"`; tsconfig include if `../../knowledge/src` needs it
+- Create: `tools/gate-tests/data-templates/sector-truth.csv` (columns `file,doc_type,group,field_key,value`; one row per field; `group` = `printed` | `handwritten` — handwritten and Darija documents are scored and given a verdict separately, so a weak handwritten result never blocks printed ones)
+- Test: `tools/gate-tests/test/sector/*.test.ts`
 
 **Interfaces:**
-- Consumes: `loadPacksFor`, `buildReadPrompt`, `scoreDocument`, `summarizeDocs`, `passesPhase1` via `../../../../knowledge/src/*.js`; `PRICES`, `actualCostUSD`, `formatUSD` from `src/photo/cost.ts`; the photo runner's `RunDeps` pattern.
-- Produces: CLI `npm run doc-test -- --docs <dir> --truth <doc-truth.csv> --sector btp [--model M] [--limit N] [--confirm-spend]`; report `out/doc-test-<sector>-<model>-<timestamp>.md` with per doc type rates, invented fields, failed checks, cost per document, and verdict `PASS` / `FAIL` / `INCOMPLETE`.
+- Consumes: `loadPacksFor`, `buildReadPrompt`, `scoreDocument`, `summarizeDocs`, `passesPhase1` via relative import of `knowledge/src/*.js`; from `src/doc/cost.ts`: `LADDER`, `PRICES`, `callCostUSD`, `estimateDoc`, `worstCaseCallUSD`, `targetSize`, `formatUSD`, `MAX_OUTPUT_TOKENS`; from `src/tender/pdf.ts`: `PdfTool`, `pythonPdfTool` (PDF pages rendered to JPEG, first `--max-pages`); the `RunDeps` injection pattern of `src/tender/run.ts`.
+- Produces: CLI `npm run sector-test -- --sector btp [--set <dir>] [--models a,b,c] [--max-pages 20] [--limit N] [--confirm-spend] [--max-usd 10]`. Set from `--set`, else env `MOSAID_SECTOR_SET`, else `C:\dev\erp-data-deposer\sector-<sector>`; layout `<set>/<files>` + `<set>/truth.csv`; files read in place, nothing copied into the repo. Ladder Haiku → Sonnet → Opus, stop at the first model that passes **per doc type**, never let the worst case of the next call go over `--max-usd`. Report `out/sector-test-<sector>-<time>.md` and `.json`: per doc type and group rates, invented field keys (no values), failed checks, tokens and cost per document, verdict `PASS` / `FAIL` / `INCOMPLETE`; **no document content** in the report.
 
-Reader: same structure as `src/photo/reader.ts` (never throws, `messages.parse` with a zod schema built from the doc type's fields, all values as strings or null), PDFs sent as `document` blocks (`application/pdf`), images as `image` blocks; `cacheable` part sent with `cache_control: { type: 'ephemeral' }`.
+Reader: same structure as `src/tender/reader.ts` (never throws, strict JSON answer validated by a zod schema built from the doc type's fields, all values as strings or null), pages as JPEG `image` blocks; `cacheable` part sent with `cache_control: { type: 'ephemeral' }`.
 
 - [ ] **Step 1: Write failing tests** (fake client through `RunDeps`, no network):
   - `no --confirm-spend → prints estimate, creates no client, exit 0`.
   - `truth names a field the pack does not declare → exit 1 before any client, message names file and field`.
-  - `a doc over 32 MB is INCOMPLETE, others still run`.
+  - `a file the PDF tool cannot open is INCOMPLETE, others still run`.
+  - `budget cap stops before a call whose worst case passes --max-usd`.
   - `report verdict PASS when all docs meet the marks, FAIL otherwise, INCOMPLETE when any doc errored or --limit used`.
   - `reader builds the schema from the doc type fields` (schema keys equal field keys).
   - `printed and handwritten groups get separate verdicts` (printed PASS + handwritten FAIL → report shows both; exit code reflects printed only).
 - [ ] **Step 2: Run** `npm --prefix tools/gate-tests test` → new tests FAIL.
 - [ ] **Step 3: Implement** the four files and the cost helpers.
 - [ ] **Step 4: Run** `npm --prefix tools/gate-tests test` and `typecheck` → all pass (old 62 + new).
-- [ ] **Step 5: Commit** `feat(gate-tests): doc-test for sector packs (construction first)`
-- [ ] **Step 6 (Ali):** when Ali has put redacted construction documents and their filled `doc-truth.csv` in `tools/gate-tests/data/btp/`, run without `--confirm-spend`, show him the estimate, and run the ladder (`haiku` first) only after his OK. Record results in `STATUS.md` and the chosen model per doc type in `knowledge/btp/pack.yaml` (`model:` per doc type, added to the schema in this step with a test).
+- [ ] **Step 5: Commit** `feat(gate-tests): sector-test for sector packs (construction first)`
+- [ ] **Step 6 (Ali):** when Ali has put redacted construction documents and their filled `truth.csv` in `C:\dev\erp-data\a-deposer\sector-btp`, run without `--confirm-spend`, show him the estimate, and run the ladder (`haiku` first) only after his OK. Record results in `STATUS.md` and the chosen model per doc type in `knowledge/btp/pack.yaml` (`model:` per doc type, added to the schema in this step with a test).
 
 ### Task 5: Migration `0097_ai_knowledge` (sectors, corrections, switches)
 
@@ -180,4 +182,4 @@ Reader: same structure as `src/photo/reader.ts` (never throws, `messages.parse` 
 - **Phase 2 — use corrections:** `recent_ai_corrections` ordered by same doc type → same supplier/customer → same field; up to N in `perCall`; product nicknames copied into the item's other names. Waits for the lawyer/CNDP answer on sending fixes to the provider.
 - **Phase 3 — owner advice (BTP):** owner questions → read-only queries (built per question) → plain-words answer with rule and source; owner-only for costs and margins; "I don't know" when no data.
 - **Phase 4 — sector library:** passages table with source, Postgres full-text search, quoted in answers; pgvector only if tests show misses.
-- **Next sectors:** aménagement (shares `btp` where documents overlap), then négoce and fabrication, each with its own pack, truth set and `doc-test` run.
+- **Next sectors:** aménagement (shares `btp` where documents overlap), then négoce and fabrication, each with its own pack, truth set and `sector-test` run.
