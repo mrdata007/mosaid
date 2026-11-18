@@ -1,8 +1,8 @@
 // Stock in by hand (stock.post) and the Inventaire writes of 0054 (transfer, scrap, revalue, reverse).
 // The source type is fixed here ('manual'), never chosen by the client.
-import { stockPost, stockRevalue, stockReverse, stockScrap, stockTransfer } from '@erp/contract';
+import { stockCount, stockPost, stockRevalue, stockReverse, stockScrap, stockTransfer } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, str } from '../rows.js';
+import { idOf, str, strOrNull } from '../rows.js';
 
 export const STOCK_ENTRIES = [
   registerOp(stockPost, {
@@ -36,5 +36,12 @@ export const STOCK_ENTRIES = [
     params: (i) => [i.clientEventId, i.movementId, i.reason],
     guard: { permission: 'stock.correct' },
     map: idOf,
+  }),
+  // 0102: a count in a depot; the difference is computed in the database (NULL = nothing moved).
+  registerOp(stockCount, {
+    sql: `SELECT app.count_stock_once($1, $2, $3, $4, $5::numeric)::text AS id`,
+    params: (i) => [i.clientEventId, i.itemId, i.locationId, i.batchId, i.countedQtyBase],
+    guard: { permission: 'stock.post' },
+    map: (rows) => ({ movementId: strOrNull(rows[0]?.id) }),
   }),
 ];

@@ -196,6 +196,25 @@ export const stockMoves = defineOp({
   ),
 });
 
+export const TransferRow = z.strictObject({
+  id: Id,
+  occurredAt: Timestamp,
+  toDamaged: z.boolean(),
+  itemId: Id,
+  itemCode: z.string(),
+  itemName: z.string(),
+  unitCode: z.string(),
+  fromLocationId: Id,
+  fromLocationName: z.string(),
+  toLocationId: Id,
+  toLocationName: z.string(),
+  batchId: Id.nullable(),
+  batchNumber: z.string().nullable(),
+  qtyBase: Decimal,
+  /** Why (stock.scrap requires one); null for a plain transfer. */
+  reason: z.string().nullable(),
+});
+
 /**
  * Internal transfers (app.transfer_stock): one row per transfer_id (its two legs).
  * Filters OR-ed: internal (transfer_out / transfer_in), to_damaged. stock.view_movements.
@@ -209,26 +228,14 @@ export const transfersList = defineOp({
     sortFields: ['date', 'item', 'qty'],
     defaultSort: { field: 'date', dir: 'desc' },
   }).extend(GroupKey),
-  output: listPage(
-    z.strictObject({
-      id: Id,
-      occurredAt: Timestamp,
-      toDamaged: z.boolean(),
-      itemId: Id,
-      itemCode: z.string(),
-      itemName: z.string(),
-      unitCode: z.string(),
-      fromLocationId: Id,
-      fromLocationName: z.string(),
-      toLocationId: Id,
-      toLocationName: z.string(),
-      batchId: Id.nullable(),
-      batchNumber: z.string().nullable(),
-      qtyBase: Decimal,
-      /** Why (stock.scrap requires one); null for a plain transfer. */
-      reason: z.string().nullable(),
-    }),
-  ),
+  output: listPage(TransferRow),
+});
+
+/** stock.view_movements (0102). One transfer / scrap by its id (the transfers.list row); null if not found. */
+export const transfersGet = defineOp({
+  name: 'transfers.get',
+  input: z.strictObject({ transferId: Id }),
+  output: TransferRow.nullable(),
 });
 
 // ---- batches ------------------------------------------------------------------------------------
@@ -284,6 +291,10 @@ export const RunRow = z.strictObject({
   isAbnormal: z.boolean(),
   needsCheck: z.boolean(),
   projectId: Id.nullable(),
+  /** 0102 (SP1): the project's name (null without a project). */
+  projectName: z.string().nullable(),
+  /** 0102 (SP1): base unit of the product's stock item (null: the product puts nothing in stock). */
+  unitCode: z.string().nullable(),
   createdAt: Timestamp,
   closedAt: Timestamp.nullable(),
 });
@@ -378,6 +389,7 @@ export const INVENTORY_OPS = [
   stockReorder,
   stockMoves,
   transfersList,
+  transfersGet,
   batchesList,
   batchesSuggest,
   runsList,

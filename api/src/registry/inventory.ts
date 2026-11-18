@@ -15,6 +15,7 @@ import {
   stockMoves,
   stockOnHand,
   stockReorder,
+  transfersGet,
   transfersList,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
@@ -371,6 +372,30 @@ export const INVENTORY_ENTRIES = [
     map: pageOf,
   }),
 
+  // 0102: one transfer by its transfer_id (the transfers.list row); null if not found / not this company's.
+  registerOp(transfersGet, {
+    sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object('id', o.transfer_id, 'occurredAt', o.occurred_at, 'toDamaged', o.movement_type = 'to_damaged',
+                                           'itemId', o.item_id, 'itemCode', i.code, 'itemName', i.name, 'unitCode', u.code,
+                                           'fromLocationId', o.location_id, 'fromLocationName', lf.name, 'toLocationId', n.location_id,
+                                           'toLocationName', lt.name, 'batchId', o.batch_id, 'batchNumber', b.batch_number,
+                                           'qtyBase', n.qty_base::text, 'reason', o.reason)
+                    FROM public.stock_movements o
+                    JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
+                    JOIN public.items i ON i.company_id = o.company_id AND i.id = o.item_id
+                    JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+                    JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
+                    JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
+                    LEFT JOIN public.batches b ON b.company_id = o.company_id AND b.id = o.batch_id
+                   WHERE o.company_id = app.current_company_id() AND o.transfer_id = $1 AND o.qty_base < 0
+                   LIMIT 1) AS transfer
+            FROM g`,
+    params: (i) => [i.transferId],
+    guard: { permission: 'stock.view_movements' },
+    map: (rows) => col(rows, 'transfer') as never,
+  }),
+
   registerOp(batchesList, {
     sql: `WITH base AS (
             SELECT b.id, b.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, b.batch_number, b.expiry_date, b.created_at,
@@ -435,9 +460,12 @@ export const INVENTORY_ENTRIES = [
   registerOp(runsList, {
     sql: `WITH base AS (
             SELECT r.id, r.number, r.year, r.status::text AS status, r.product_id, p.name AS product_name, r.quantity, r.output_qty,
-                   r.is_abnormal, r.needs_check, r.project_id, r.created_at, r.closed_at
+                   r.is_abnormal, r.needs_check, r.project_id, pj.name AS project_name, un.code AS unit_code, r.created_at, r.closed_at
               FROM public.production_runs r
               JOIN public.products p ON p.company_id = r.company_id AND p.id = r.product_id
+              LEFT JOIN public.projects pj ON pj.company_id = r.company_id AND pj.id = r.project_id
+              LEFT JOIN public.items it ON it.company_id = p.company_id AND it.id = p.stock_item_id
+              LEFT JOIN public.units un ON un.company_id = it.company_id AND un.id = it.base_unit_id
              WHERE r.company_id = app.current_company_id()
                AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR r.status::text = ANY ($1::text[]))
                AND (NOT ('abnormal' = ANY ($1::text[])) OR r.is_abnormal)
@@ -468,6 +496,7 @@ export const INVENTORY_ENTRIES = [
                  (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
                                                     'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
                                                     'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
+                                                    'projectName', r.project_name, 'unitCode', r.unit_code,
                                                     'createdAt', r.created_at, 'closedAt', r.closed_at) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
@@ -487,10 +516,14 @@ export const INVENTORY_ENTRIES = [
   // else gets null. The output value holds labour too: costs.view AND stock_value.view.
   registerOp(runsGet, {
     sql: `WITH r AS (
-            SELECT r.*, p.name AS product_name, (SELECT app.has_permission('costs.view')) AS cv,
+            SELECT r.*, p.name AS product_name, pj.name AS project_name, un.code AS unit_code,
+                   (SELECT app.has_permission('costs.view')) AS cv,
                    (SELECT app.has_permission('stock_value.view')) AS sv
               FROM public.production_runs r
               JOIN public.products p ON p.company_id = r.company_id AND p.id = r.product_id
+              LEFT JOIN public.projects pj ON pj.company_id = r.company_id AND pj.id = r.project_id
+              LEFT JOIN public.items it ON it.company_id = p.company_id AND it.id = p.stock_item_id
+              LEFT JOIN public.units un ON un.company_id = it.company_id AND un.id = it.base_unit_id
              WHERE r.company_id = app.current_company_id() AND r.id = $1
           ),
           tm AS (
@@ -510,6 +543,7 @@ export const INVENTORY_ENTRIES = [
                     'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
                     'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
                     'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
+                    'projectName', r.project_name, 'unitCode', r.unit_code,
                     'createdAt', r.created_at, 'closedAt', r.closed_at, 'abnormalReason', r.abnormal_reason,
                     'outputValueCentimes', CASE WHEN r.cv AND r.sv THEN
                       (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = r.output_movement_id) END,

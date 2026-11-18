@@ -29,8 +29,8 @@ export const stockPost = defineOp({
 
 /**
  * stock.post. Move a quantity between two locations of the company (app.transfer_stock), at CMUP.
- * A batch-tracked item needs one batch per call (FEFO order: batches.suggest), an untracked item
- * none (invalid_movement). Not enough in that location / batch -> insufficient_stock. Into the
+ * A batch-tracked item needs one batch per call (FEFO order: batches.suggest; none -> batch_required,
+ * 0102), an untracked item none (invalid_movement); a batch of another item -> invalid_movement. Not enough in that location / batch -> insufficient_stock. Into the
  * damaged location = scrap (stock.scrap does that without choosing the location).
  */
 export const stockTransfer = defineOp({
@@ -43,6 +43,7 @@ export const stockTransfer = defineOp({
 /**
  * stock.post. Scrap: transfer into the company's damaged location ("Rebut") with a required reason,
  * written on both ledger rows and part of the replay content. No damaged location -> not_found.
+ * Batches as stock.transfer (batch_required when the item tracks them).
  * A mistaken scrap is undone with stock.transfer from the damaged location back.
  */
 export const stockScrap = defineOp({
@@ -77,4 +78,24 @@ export const stockReverse = defineOp({
   stepUp: true,
 });
 
-export const STOCK_OPS = [stockPost, stockTransfer, stockScrap, stockRevalue, stockReverse] as const;
+/**
+ * stock.post (0102). A count in a depot (warehouse, vehicle, damaged; a site store -> invalid_movement:
+ * site_stock.count): one 'adjustment' of (counted - ledger level) computed in the database at CMUP,
+ * source 'stock_count'; the same quantity -> movementId null. A batch-tracked item needs its batch
+ * (batch_required), one count per batch. Same clientEventId + same content -> the first answer;
+ * other content -> invalid_event.
+ */
+export const stockCount = defineOp({
+  name: 'stock.count',
+  input: z.strictObject({
+    clientEventId: Id,
+    itemId: Id,
+    locationId: Id,
+    batchId: Id.nullable().default(null),
+    countedQtyBase: z.number().min(0).max(99_999_999_999),
+  }),
+  output: z.strictObject({ movementId: Id.nullable() }),
+  stepUp: true,
+});
+
+export const STOCK_OPS = [stockPost, stockTransfer, stockScrap, stockRevalue, stockReverse, stockCount] as const;

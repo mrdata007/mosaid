@@ -40,8 +40,9 @@ export const PRODUCTION_ENTRIES = [
       })),
   }),
   registerOp(runsCreate, {
-    sql: `SELECT app.create_production_run($1::uuid, $2::numeric, $3::uuid)::text AS id`,
-    params: (i) => [i.productId, i.quantity, i.projectId ?? null],
+    // 0102: replay-safe on clientEventId (none = the plain function, as before).
+    sql: `SELECT app.create_production_run_once($1::uuid, $2::uuid, $3::numeric, $4::uuid)::text AS id`,
+    params: (i) => [i.clientEventId ?? null, i.productId, i.quantity, i.projectId ?? null],
     guard: { permission: 'production.manage' },
     map: idOf,
   }),
@@ -70,10 +71,17 @@ export const PRODUCTION_ENTRIES = [
     map: ok,
   }),
   registerOp(usagesToConfirm, {
-    sql: `SELECT id::text AS id, run_id::text AS run_id, item_id::text AS item_id, location_id::text AS location_id, direction,
-                 proposed_qty_base::text AS proposed_qty_base, source, status, check_reason, photo_path,
-                 employee_id::text AS employee_id, created_at
-            FROM app.usages_to_confirm()`,
+    sql: `SELECT x.id::text AS id, x.run_id::text AS run_id, x.item_id::text AS item_id, x.location_id::text AS location_id, x.direction,
+                 x.proposed_qty_base::text AS proposed_qty_base, x.source, x.status, x.check_reason, x.photo_path,
+                 x.employee_id::text AS employee_id, x.created_at,
+                 r.number AS run_number, r.year AS run_year, i.code AS item_code, i.name AS item_name, u.code AS unit_code,
+                 l.name AS location_name
+            FROM app.usages_to_confirm() WITH ORDINALITY AS x
+            JOIN public.production_runs r ON r.company_id = app.current_company_id() AND r.id = x.run_id
+            JOIN public.items i ON i.company_id = r.company_id AND i.id = x.item_id
+            JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+            JOIN public.locations l ON l.company_id = r.company_id AND l.id = x.location_id
+           ORDER BY x.ordinality`,
     params: () => [],
     guard: { permission: 'production.confirm' },
     map: (rows) =>
@@ -90,6 +98,12 @@ export const PRODUCTION_ENTRIES = [
         photoPath: strOrNull(r.photo_path),
         employeeId: str(r.employee_id),
         createdAt: iso(r.created_at),
+        runNumber: int(r.run_number),
+        runYear: int(r.run_year),
+        itemCode: str(r.item_code),
+        itemName: str(r.item_name),
+        unitCode: str(r.unit_code),
+        locationName: str(r.location_name),
       })),
   }),
   // The source is fixed: a phone sends tap-and-count; AI lines are written on the server (Task 13).
