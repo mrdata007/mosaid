@@ -48,7 +48,7 @@ export const INVOICING_ENTRIES = [
                AND (NOT ('to_invoice' = ANY ($1::text[])) OR n.to_invoice)
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(n.customer_name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND n.number::text = $4::text))
+                    OR ($3::text = 'number' AND app._doc_number_matches('delivery_note', n.year, n.number, $4::text)))
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -68,7 +68,8 @@ export const INVOICING_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_agg(json_build_object(
-                           'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'deliveryDate', r.delivery_date,
+                           'id', r.id, 'number', r.number, 'year', r.year, 'displayNumber', app._doc_display_number('delivery_note', r.year, r.number),
+                           'status', r.status, 'deliveryDate', r.delivery_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'toInvoice', r.to_invoice, 'createdAt', r.created_at) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
@@ -89,7 +90,8 @@ export const INVOICING_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
-                           'id', d.id, 'number', d.number, 'year', d.year, 'status', d.status, 'deliveryDate', d.delivery_date,
+                           'id', d.id, 'number', d.number, 'year', d.year, 'displayNumber', app._doc_display_number('delivery_note', d.year, d.number),
+                           'status', d.status, 'deliveryDate', d.delivery_date,
                            'customerId', d.customer_id, 'customerName', c.name, 'salesOrderId', d.sales_order_id,
                            'toInvoice', (d.status = 'posted' AND NOT EXISTS (
                               SELECT 1 FROM public.delivery_note_lines dl

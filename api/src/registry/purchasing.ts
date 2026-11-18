@@ -2,6 +2,7 @@
 // values compared inside one fixed statement ($1 … $10 as in accounting.ts).
 import {
   purchaseOrdersCancel,
+  purchaseOrdersClose,
   purchaseOrdersCreate,
   purchaseOrdersGet,
   purchaseOrdersList,
@@ -258,6 +259,12 @@ export const PURCHASING_ENTRIES = [
   registerOp(purchaseOrdersCancel, {
     sql: `SELECT app.cancel_purchase_order_once($1, $2)::text AS id`,
     params: (i) => [i.clientEventId, i.purchaseOrderId],
+    guard: { permission: 'purchases.manage' },
+    map: ok,
+  }),
+  registerOp(purchaseOrdersClose, {
+    sql: `SELECT app.close_purchase_order($1) AS done`,
+    params: (i) => [i.purchaseOrderId],
     guard: { permission: 'purchases.manage' },
     map: ok,
   }),

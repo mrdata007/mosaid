@@ -99,13 +99,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const draft = kind === 'invoice' ? !posted : h.status === 'draft';
     const cancelled = kind !== 'invoice' && h.status === 'cancelled';
     const title = kind === 'quote' ? 'Devis' : kind === 'delivery_note' ? 'Bon de livraison' : h.kind === 'credit_note' ? 'Avoir' : 'Facture';
-    const number = draft
-      ? null
-      : kind === 'invoice'
-        ? (h.displayNumber ?? null)
-        : h.number !== null && h.year !== null
-          ? `n° ${h.year}-${String(h.number).padStart(4, '0')}`
-          : null;
+    // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
+    // DV- / BL-YYYY-NNNN); the PDF never builds it.
+    const number = draft ? null : (h.displayNumber ?? null);
     const dates: [string, string][] = [];
     const add = (k: string, v: string | null | undefined) => {
       const f = frDate(v);

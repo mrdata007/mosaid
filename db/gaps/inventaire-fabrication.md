@@ -12,12 +12,12 @@ with steps (0007, 0021).
 | Vue d'ensemble (operation-type cards) | I-01 | counts from `receipts.list`, `deliveries.list`, `transfers.list`, `runs.list` totals | partial: no operation types, no "Prêt / En attente / En retard" (no reservation, no scheduled date on our documents) |
 | Réceptions list / form | I-10, I-11 | `receipts.list` / `receipts.get` (purchases.view) | live (read); Odoo "Prêt" = our draft; no kanban stages beyond status |
 | Livraisons list / form | I-15, I-11 | `deliveries.list` / `deliveries.get` (sales.view) | live (read) |
-| Interne (internal transfers) | I-00 | `transfers.list` (stock.view_movements) | live (read); a transfer is two ledger rows, no draft / validate document, no chatter record type |
+| Interne (internal transfers) | I-00 | `transfers.list` (stock.view_movements) | live: `transfers.list`, `stock.transfer` (step-up, 0054); a transfer is two ledger rows, no draft / validate document, no chatter record type |
 | Opérations détaillées / Mouvement de stock dialog | I-12 | `stock.moves` (filter by item / location / batch) | live (read) |
 | Prévision de Stock (forecast) | I-13 | none: no reservations, no expected dates on open orders tied to stock | stub |
 | Fabrications (from Inventaire) | I-00 | `runs.list` / `runs.get` | live (read) |
-| Ajustements de stock (physical count screen, "Appliquer") | I-00 | history: `stock.moves` filter `corrections`; writing: `stock.post` type adjustment (one line), app.revalue_item / app.reverse_stock_movement (no op yet) | partial: no count session (counted vs theoretical qty, apply all) table |
-| Rebut | I-00 | transfer into the damaged location (`transfers.list` filter `to_damaged`) | partial: no scrap reason / scrap document |
+| Ajustements de stock (physical count screen, "Appliquer") | I-00 | history: `stock.moves` filter `corrections`; writing: `stock.post` type adjustment (one line), `stock.revalue` / `stock.reverse` (stock.correct, step-up, 0054) | partial: no count session (counted vs theoretical qty, apply all) table |
+| Rebut | I-00 | `stock.scrap` (into the damaged location, step-up, 0054); `transfers.list` filter `to_damaged` | partial: no scrap reason / scrap document |
 | Réassort (replenishment) | I-00 | `stock.reorder` (app.low_stock_items: min only) | partial: no max qty, no preferred supplier, no "Commander" action |
 | Produits / Variantes | I-00 | `items.list`, `stock.items` | partial: no variants, categories, product types, barcodes |
 | Analyse › Stock | I-00 | `stock.items` (qty, usable, value with stock_value.view), `stock.on_hand` | live (read); total stock value: not in ListTotals (no value measure in the shared shape) |

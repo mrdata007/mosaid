@@ -2,7 +2,9 @@
 // movement type belongs to a document or to production and is refused by the database.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, Qty } from './common.js';
+import { Id, IdAnswer, PositiveQty, Qty } from './common.js';
+
+const Reason = z.string().trim().min(1).max(500);
 
 export const stockPost = defineOp({
   name: 'stock.post',
@@ -21,4 +23,58 @@ export const stockPost = defineOp({
   output: IdAnswer,
 });
 
-export const STOCK_OPS = [stockPost] as const;
+// ---- Inventaire writes (0054: the existing functions wrapped for an idempotent clientEventId, as the
+// money writes; the same id with other content -> invalid_event). Every one moves stock or its value:
+// PIN step-up. Not for shop phones (stock.post / stock.correct are not shop-safe).
+
+/**
+ * stock.post. Move a quantity between two locations of the company (app.transfer_stock), at CMUP.
+ * A batch-tracked item needs one batch per call (FEFO order: batches.suggest), an untracked item
+ * none (invalid_movement). Not enough in that location / batch -> insufficient_stock. Into the
+ * damaged location = scrap (stock.scrap does that without choosing the location).
+ */
+export const stockTransfer = defineOp({
+  name: 'stock.transfer',
+  input: z.strictObject({ clientEventId: Id, itemId: Id, fromLocationId: Id, toLocationId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty }),
+  output: z.strictObject({ transferId: Id }),
+  stepUp: true,
+});
+
+/**
+ * stock.post. Scrap: transfer into the company's damaged location ("Rebut") with a required reason,
+ * written on both ledger rows and part of the replay content. No damaged location -> not_found.
+ * A mistaken scrap is undone with stock.transfer from the damaged location back.
+ */
+export const stockScrap = defineOp({
+  name: 'stock.scrap',
+  input: z.strictObject({ clientEventId: Id, itemId: Id, fromLocationId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty, reason: Reason }),
+  output: z.strictObject({ transferId: Id }),
+  stepUp: true,
+});
+
+/**
+ * stock.correct. Set the item's total stock value (all locations) with one revaluation row
+ * (app.revalue_item), only if the value is still expectedTotalValueCentimes (the one the user saw;
+ * else 409 value_changed: reload and ask again). Quantity 0 or no change -> invalid_movement.
+ */
+const Centimes = z.number().int().min(0).max(1_000_000_000_000);
+export const stockRevalue = defineOp({
+  name: 'stock.revalue',
+  input: z.strictObject({ clientEventId: Id, itemId: Id, expectedTotalValueCentimes: Centimes, newTotalValueCentimes: Centimes, reason: Reason }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
+ * stock.correct. Exact mirror of one manual movement (app.reverse_stock_movement). A document's row
+ * -> invalid_movement (cancel the document); already reversed -> already_reversed; the mirror the
+ * stock no longer allows -> insufficient_stock / reversal_not_possible.
+ */
+export const stockReverse = defineOp({
+  name: 'stock.reverse',
+  input: z.strictObject({ clientEventId: Id, movementId: Id, reason: Reason }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+export const STOCK_OPS = [stockPost, stockTransfer, stockScrap, stockRevalue, stockReverse] as const;

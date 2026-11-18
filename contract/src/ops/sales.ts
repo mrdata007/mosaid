@@ -25,6 +25,8 @@ export const QuoteRow = z.strictObject({
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
+  /** The printed number built by the database (0056: DV-YYYY-NNNN); null for a draft (shown as Brouillon / Nouveau). */
+  displayNumber: z.string().nullable(),
   status: QuoteStatus,
   quoteDate: IsoDate.nullable(),
   validUntil: IsoDate.nullable(),
@@ -45,7 +47,7 @@ export const vatRates = defineOp({
 
 /**
  * sales.view. Filters: 'mine' (made by me) AND (any of the status filters, OR-ed). Search: customer
- * name (contains, case-insensitive) or number (exact). Groups: per customer or per status, with
+ * name (contains, case-insensitive) or number (DV-2026-0211, 2026-211, 211 or 0211; 0056). Groups: per customer or per status, with
  * count and HT / TTC sums from the database.
  */
 export const QuotesQuery = listQuery({
@@ -119,6 +121,8 @@ export const OrderRow = z.strictObject({
   id: Id,
   number: z.number().int(),
   year: z.number().int(),
+  /** The printed number built by the database (0056: BC-YYYY-NNNN). */
+  displayNumber: z.string(),
   status: z.enum(['open', 'closed', 'cancelled']),
   orderDate: IsoDate,
   customerId: Id,
@@ -138,7 +142,7 @@ export const OrderRow = z.strictObject({
 /**
  * sales.view. Sales orders. Filters: 'mine' AND (any status filter, OR-ed) AND 'to_invoice'
  * (invoiceStatus = to_invoice: the "Commandes à facturer" list). Search: customer name
- * (contains) or number (exact). Groups: per customer or status, with server sums.
+ * (contains) or number (BC-2026-0211, 2026-211, 211 or 0211; 0056). Groups: per customer or status, with server sums.
  */
 export const OrdersQuery = listQuery({
   filters: ['mine', 'open', 'closed', 'cancelled', 'to_invoice'],

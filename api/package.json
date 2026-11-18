@@ -10,7 +10,8 @@
     "migrate": "tsx src/cli/migrate.ts",
     "create-company": "tsx src/cli/create-company.ts",
     "reset-owner": "tsx src/cli/reset-owner.ts",
-    "seed-demo": "tsx src/cli/seed-demo.ts"
+    "seed-demo": "tsx src/cli/seed-demo.ts",
+    "purge-events": "tsx src/cli/purge-events.ts"
   },
   "dependencies": {
     "@erp/contract": "file:../contract",

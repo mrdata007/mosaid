@@ -48,6 +48,7 @@ const CONFLICT: readonly DbCode[] = [
   'role_name_taken',
   'run_closed',
   'run_not_closable',
+  'value_changed',
 ];
 
 function statusOf(code: DbCode): number {
@@ -74,5 +75,7 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode }
   if (sqlstate === '42501') return { status: 403, code: 'forbidden_role' };
   // Bad text for a type (e.g. not a uuid) that passed the input schema.
   if (sqlstate === '22P02') return { status: 400, code: 'invalid_input' };
+  // numeric_value_out_of_range: a number too big for its column that passed the input schema.
+  if (sqlstate === '22003') return { status: 400, code: 'invalid_input' };
   return null;
 }

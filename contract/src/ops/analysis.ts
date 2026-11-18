@@ -81,6 +81,8 @@ export const quotesCalendar = defineOp({
         id: Id,
         date: IsoDate,
         number: z.number().int().nullable(),
+        /** DV-YYYY-NNNN (0056); null for a draft. */
+        displayNumber: z.string().nullable(),
         status: QuoteStatus,
         customerName: z.string(),
         ttcCentimes: z.number().int(),

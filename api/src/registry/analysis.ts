@@ -152,7 +152,7 @@ export const ANALYSIS_ENTRIES = [
   registerOp(quotesCalendar, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
           base AS (
-            SELECT q.id, coalesce(q.quote_date, q.created_at::date) AS d, q.number, q.status, c.name AS customer_name, q.ttc_centimes
+            SELECT q.id, coalesce(q.quote_date, q.created_at::date) AS d, q.number, q.year, q.status, c.name AS customer_name, q.ttc_centimes
               FROM public.quotes q
               JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
              WHERE q.company_id = app.current_company_id()
@@ -160,7 +160,8 @@ export const ANALYSIS_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS n,
-                 (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number, 'status', x.status,
+                 (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number,
+                                                    'displayNumber', app._doc_display_number('quote', x.year, x.number), 'status', x.status,
                                                     'customerName', x.customer_name, 'ttcCentimes', x.ttc_centimes) ORDER BY x.d, x.id)
                     FROM (SELECT * FROM base ORDER BY d, id LIMIT 500) x) AS list
             FROM g`,

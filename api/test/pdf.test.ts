@@ -95,10 +95,12 @@ describe('PDFs', () => {
     const text = pdfText(f.rawPayload);
     expect(text).toContain('BROUILLON — sans valeur');
     expect(text).toContain('Devis');
-    expect(text).not.toContain('n°');
+    expect(text).not.toMatch(/DV-/);
     expect(text).toContain('Table chêne');
-    expect(text).toContain('3 000,00 MAD'); // HT 300000
-    expect(text).toContain('3 600,00 MAD'); // TTC
+    // W10c: the currency label is DH, never MAD.
+    expect(text).toContain('3 000,00 DH'); // HT 300000
+    expect(text).toContain('3 600,00 DH'); // TTC
+    expect(text).not.toMatch(/,\d\d MAD/); // (the seller's capital text '100 000 MAD' is its own data)
     expect(text).toContain('Client 1 SARL');
   });
 
@@ -114,15 +116,15 @@ describe('PDFs', () => {
     const t1 = await textOf(d);
     expect(t1).toContain('ANNULÉ');
     expect(t1).not.toContain('BROUILLON');
-    expect(t1).not.toContain('n°');
+    expect(t1).not.toMatch(/DV-/);
     const { id: s } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
     const { number } = await op<{ number: number }>('quotes.send', ventes, { quoteId: s });
     await op('quotes.cancel', ventes, { quoteId: s });
     const t2 = await textOf(s);
     expect(t2).toContain('ANNULÉ');
     expect(t2).not.toContain('BROUILLON');
-    expect(t2).toContain('n°');
-    expect(t2).toContain('-' + String(number).padStart(4, '0'));
+    const year = new Date().getFullYear();
+    expect(t2).toContain(`Devis DV-${year}-${String(number).padStart(4, '0')}`);
   });
 
   it('posted invoice: printed number, seller mentions (ICE, IF, RC, Patente, CNSS), no watermark; made once', async () => {
@@ -140,7 +142,7 @@ describe('PDFs', () => {
     for (const m of ['ICE : 000000000000001', 'IF : IF-TEST', 'RC : RC-TEST', 'Patente : TP-TEST', 'CNSS : CNSS-TEST', 'ICE : 000000000000002']) {
       expect(text, m).toContain(m);
     }
-    expect(text).toContain('1 800,00 MAD');
+    expect(text).toContain('1 800,00 DH');
     expect(text).not.toContain('BROUILLON');
     const r2 = await pdf(ventes, 'invoice', id);
     expect((r2.json() as { fileId: string }).fileId).toBe(a.fileId);
@@ -168,7 +170,9 @@ describe('PDFs', () => {
     await op('deliveries.post', owner, { deliveryNoteId: id });
     const r = await pdf(owner, 'delivery_note', id);
     const text = pdfText((await download(owner, (r.json() as { fileId: string }).fileId)).rawPayload);
-    expect(text).toContain('Bon de livraison n°');
+    const dn = await op<{ displayNumber: string }>('deliveries.get', owner, { deliveryNoteId: id });
+    expect(dn.displayNumber).toMatch(/^BL-\d{4}-\d{4,}$/);
+    expect(text).toContain(`Bon de livraison ${dn.displayNumber}`);
     expect(text.split('\n')).toContain('3');
     expect(text).not.toContain('3.000');
     expect(text).not.toContain('Total TTC');

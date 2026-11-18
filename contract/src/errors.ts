@@ -27,6 +27,8 @@ export const API_ONLY_CODES = [
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
 export const DB_CODES = [
+  // 0054: stock.revalue when the value changed since the user saw it.
+  'value_changed',
   'already_decided',
   'already_reversed',
   'backdated',
