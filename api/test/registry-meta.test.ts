@@ -62,6 +62,12 @@ const READ_OPS = new Set([
   'payables.aging',
   'vat.summary',
   'cash.registers',
+  // Achats reads
+  'suppliers.list',
+  'purchase_orders.list',
+  'purchase_orders.get',
+  'receipts.list',
+  'receipts.get',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 

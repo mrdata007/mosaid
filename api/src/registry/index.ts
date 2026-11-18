@@ -12,9 +12,11 @@ import { CORE_ENTRIES } from './core.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { FILES_INTERNAL_ENTRIES } from './files.js';
 import { INVOICING_ENTRIES } from './invoicing.js';
+import { MONEY_ENTRIES } from './money.js';
 import { PARTNERS_ENTRIES } from './partners.js';
 import { PEOPLE_ENTRIES } from './people.js';
 import { PRODUCTION_ENTRIES } from './production.js';
+import { PURCHASING_ENTRIES } from './purchasing.js';
 import { SALES_ENTRIES } from './sales.js';
 import { STOCK_ENTRIES } from './stock.js';
 
@@ -34,6 +36,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...ANALYSIS_ENTRIES,
   ...CHATTER_ENTRIES,
   ...ACCOUNTING_ENTRIES,
+  ...MONEY_ENTRIES,
+  ...PURCHASING_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
