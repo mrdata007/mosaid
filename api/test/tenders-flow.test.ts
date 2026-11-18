@@ -326,6 +326,29 @@ describe('the lost path, guarantees, qualifications, vault, buyers, templates', 
     ]);
   });
 
+  it('the bid figure is one rule: list = get = the bid lots of tender_lines.list (two-rate lot counted, lot not bid left out)', async () => {
+    const v = tok(A, 'ventes');
+    await t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, 'test 10') ON CONFLICT DO NOTHING`, [A.companyId]));
+    const T = (await data<{ id: string }>('tenders.create', v, { clientEventId: randomUUID(), reference: 'BID-FIG', buyerName: 'Office Test', object: 'Mixte', nature: 'fournitures' })).id;
+    const lot1 = (await data<{ id: string }>('tender_lots.save', v, { tenderId: T, lotNo: 1, object: 'Deux taux' })).id;
+    const lot2 = (await data<{ id: string }>('tender_lots.save', v, { tenderId: T, lotNo: 2, object: 'Non soumissionné', weBid: false })).id;
+    await data('tender_lines.import', v, {
+      tenderId: T,
+      lotId: lot1,
+      lines: [
+        { designation: 'A', quantity: 1, unitPriceCentimes: 1000, vatRateBp: 2000 },
+        { designation: 'B', quantity: 1, unitPriceCentimes: 1005, vatRateBp: 1000 },
+      ],
+    });
+    await data('tender_lines.import', v, { tenderId: T, lotId: lot2, lines: [{ designation: 'C', quantity: 3, unitPriceCentimes: 99999, vatRateBp: 2000 }] });
+    const lines = await data<{ totals: Row[] }>('tender_lines.list', v, { tenderId: T });
+    const lot1Ttc = lines.totals.find((x) => x.lotId === lot1)!.ttcCentimes;
+    expect(lot1Ttc).toBe(2005 + 200 + 101);
+    const row = (await data<Page<Row>>('tenders.list', v, { search: { field: 'reference', text: 'BID-FIG' } })).rows[0]!;
+    const got = await data<Row>('tenders.get', v, { tenderId: T });
+    expect([row.bidTtcCentimes, got.bidTtcCentimes, got.bidHtCentimes, got.bidVatCentimes]).toEqual([lot1Ttc, lot1Ttc, 2005, 301]);
+  });
+
   it('the shop phone is refused every tender op; B sees none of A', async () => {
     expect(await op('tenders.list', 'shop', {})).toEqual(refused('forbidden_role', 403));
     expect(await op('guarantees.list', 'shop', {})).toEqual(refused('forbidden_role', 403));

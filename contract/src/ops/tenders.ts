@@ -100,7 +100,7 @@ export const TenderRow = z.strictObject({
   papersReady: z.number().int(),
   papersTotal: z.number().int(),
   papersRing: PapersRing.nullable(),
-  /** Sum of the priced lines (TTC). */
+  /** The bid's TTC: the lots we bid on (and lines without a lot), each lot's HT + VAT per rate, summed (same rule as tender_lines.list). */
   bidTtcCentimes: z.number().int(),
   goDecision: z.enum(['go', 'no_go']).nullable(),
   responsibleUserId: Id.nullable(),

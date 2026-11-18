@@ -101,7 +101,8 @@ export const TENDERS_ENTRIES = [
               FROM filtered b
           ),
           page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
-          papers AS MATERIALIZED (SELECT * FROM app.tender_papers(ARRAY(SELECT page.id FROM page)))
+          papers AS MATERIALIZED (SELECT * FROM app.tender_papers(ARRAY(SELECT page.id FROM page))),
+          bid AS MATERIALIZED (SELECT * FROM app.tender_bid_amounts(ARRAY(SELECT page.id FROM page)))
           SELECT (SELECT count(*)::int FROM filtered) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM filtered) AS totals,
                  (SELECT json_agg(json_build_object(
@@ -112,8 +113,7 @@ export const TENDERS_ENTRIES = [
                            'daysLeft', r.days_left, 'deadlineChip', r.chip, 'openingLocal', app.casablanca_local(r.opening_at),
                            'place', r.place, 'qualificationText', r.qualification_text,
                            'papersReady', coalesce(p.ready, 0), 'papersTotal', coalesce(p.total, 0), 'papersRing', p.ring,
-                           'bidTtcCentimes', (SELECT coalesce(sum(x.ttc_centimes), 0)::bigint FROM public.tender_price_lines x
-                                               WHERE x.company_id = app.current_company_id() AND x.tender_id = r.id AND x.kind = 'prix'),
+                           'bidTtcCentimes', coalesce((SELECT b.ttc_centimes FROM bid b WHERE b.tender_id = r.id), 0),
                            'goDecision', r.go_decision, 'responsibleUserId', r.responsible_user_id, 'responsibleName', r.responsible_name,
                            'portalUrl', r.portal_url, 'createdAt', r.created_at)
                            ORDER BY r.rn)
@@ -198,7 +198,8 @@ export const TENDERS_ENTRIES = [
              WHERE t.company_id = app.current_company_id() AND t.id = $1::uuid AND EXISTS (SELECT 1 FROM g)
           ),
           p AS MATERIALIZED (SELECT * FROM app.tender_papers(ARRAY(SELECT t.id FROM t))),
-          tot AS MATERIALIZED (SELECT * FROM app.tender_totals($1::uuid) x WHERE x.is_total)
+          tot AS MATERIALIZED (SELECT * FROM app.tender_totals($1::uuid) x WHERE x.is_total),
+          bid AS MATERIALIZED (SELECT * FROM app.tender_bid_amounts(ARRAY[$1::uuid]))
           SELECT (SELECT jsonb_build_object(
                     'id', t.id, 'reference', t.reference, 'object', t.object, 'buyerName', t.buyer_name, 'buyerCustomerId', t.buyer_customer_id,
                     'nature', t.nature, 'procedure', t.procedure, 'stage', t.stage, 'estimateCentimes', t.estimate_centimes,
@@ -206,7 +207,7 @@ export const TENDERS_ENTRIES = [
                     'submissionDeadlineLocal', app.casablanca_local(t.submission_deadline), 'daysLeft', t.days_left, 'deadlineChip', t.chip,
                     'openingLocal', app.casablanca_local(t.opening_at), 'place', t.place, 'qualificationText', t.qualification_text,
                     'papersReady', coalesce((SELECT p.ready FROM p), 0), 'papersTotal', coalesce((SELECT p.total FROM p), 0),
-                    'papersRing', (SELECT p.ring FROM p), 'bidTtcCentimes', coalesce((SELECT tot.ttc_centimes FROM tot), 0),
+                    'papersRing', (SELECT p.ring FROM p), 'bidTtcCentimes', coalesce((SELECT bid.ttc_centimes FROM bid), 0),
                     'goDecision', t.go_decision, 'responsibleUserId', t.responsible_user_id, 'responsibleName', t.responsible_name,
                     'portalUrl', t.portal_url, 'createdAt', t.created_at)
                   || jsonb_build_object(
@@ -226,7 +227,7 @@ export const TENDERS_ENTRIES = [
                                         'cautionCentimes', l.caution_centimes, 'weBid', l.we_bid, 'result', l.result) ORDER BY l.lot_no)
                                         FROM public.tender_lots l WHERE l.company_id = t.company_id AND l.tender_id = t.id), '[]'::jsonb),
                     'papersExpired', coalesce((SELECT p.expired FROM p), 0), 'papersMissing', coalesce((SELECT p.missing FROM p), 0),
-                    'bidHtCentimes', coalesce((SELECT tot.ht_centimes FROM tot), 0), 'bidVatCentimes', coalesce((SELECT tot.vat_centimes FROM tot), 0),
+                    'bidHtCentimes', coalesce((SELECT bid.ht_centimes FROM bid), 0), 'bidVatCentimes', coalesce((SELECT bid.vat_centimes FROM bid), 0),
                     'unpricedLines', coalesce((SELECT tot.unpriced_lines FROM tot), 0),
                     'guaranteeCount', (SELECT count(*)::int FROM public.guarantees x WHERE x.company_id = t.company_id AND x.tender_id = t.id),
                     'documentCount', (SELECT count(*)::int FROM public.drive_documents d

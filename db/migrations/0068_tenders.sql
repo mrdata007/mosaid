@@ -703,6 +703,28 @@ CREATE FUNCTION app.tender_amounts(p_tender uuid)
              GROUP BY x.lot_id, x.vat_rate_bp) g
   $$;
 
+-- tenders.view. The bid figure of each tender (lists, cards, tenders.get): the lots we bid on (and the
+-- lines without a lot), each lot's HT + VAT from app.tender_amounts, summed. A lot not bid is left out.
+CREATE FUNCTION app.tender_bid_amounts(p_tenders uuid[])
+  RETURNS TABLE (tender_id uuid, ht_centimes bigint, vat_centimes bigint, ttc_centimes bigint)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+  BEGIN
+    PERFORM app.require_permission('tenders.view');
+    RETURN QUERY
+      SELECT t.id, coalesce(sum(a.ht_centimes), 0)::bigint, coalesce(sum(a.vat_centimes), 0)::bigint,
+             coalesce(sum(a.ht_centimes + a.vat_centimes), 0)::bigint
+        FROM public.tenders t
+        LEFT JOIN LATERAL app.tender_amounts(t.id) a ON true
+        LEFT JOIN public.tender_lots l ON l.id = a.lot_id
+       WHERE t.company_id = c AND t.id = ANY (p_tenders) AND (a.lot_id IS NULL OR l.we_bid)
+       GROUP BY t.id;
+  END
+  $$;
+
 -- tenders.view. Per lot (lot_id NULL = lines without a lot) and the whole tender (is_total): HT, VAT
 -- and TTC from app.tender_amounts (VAT per lot and rate, never the sum of the lines' VAT), the split
 -- by rate (vat_by_rate: [{rateBp, htCentimes, vatCentimes}]; on the total row the lots' figures added
@@ -2626,6 +2648,7 @@ BEGIN
     'app.tender_requirement_states(uuid)',
     'app.tender_papers(uuid[])',
     'app.tender_totals(uuid)',
+    'app.tender_bid_amounts(uuid[])',
     'app.tender_line_costs(uuid)',
     'app.tender_create_once(uuid, jsonb)',
     'app.tender_update(uuid, jsonb)',
