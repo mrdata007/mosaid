@@ -18,8 +18,9 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
     routes,
     ops: [
       ...demoFixtures().filter((f) => f.op !== mePermissions),
-      // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable
-      fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view']),
+      // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable;
+      // company.edit: the live tick of V-20 Paramètres (the reference account is an administrator)
+      fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit']),
       quotesFixture(demoQuotes(308)),
       aggregateFixture(demoQuotes(308)),
       calendarFixture(demoQuotes(308)),

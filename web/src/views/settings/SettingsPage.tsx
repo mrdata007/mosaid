@@ -76,9 +76,12 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       className="o-check o-settings__check"
                       id={`setting-${b.id}`}
                       checked={checked}
-                      disabled={!live || busy}
+                      // a stub keeps its catalogued look (teal when on): inert, not greyed by "disabled"
+                      disabled={live && busy}
                       aria-disabled={live ? undefined : true}
-                      onChange={(e) => live && setDraft({ ...draft, [b.live!]: e.target.checked })}
+                      onChange={(e) => {
+                        if (live) setDraft({ ...draft, [b.live!]: e.target.checked });
+                      }}
                     />
                   )}
                 </div>

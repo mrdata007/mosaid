@@ -391,7 +391,9 @@
   --o-settings-boxes-pad-inline-start: 32px; /* box at x 249, band at 217 */
   --o-settings-box-w: 472px;
   --o-settings-box-pad-inline: 16px;
-  --o-settings-left-w: 37px; /* checkbox at x 265, title at 302 */
+  --o-settings-left-w: 24px; /* checkbox at x 265; the right pane's line at 289 (read from the JPEG) */
+  --o-settings-right-pad: 12px; /* title at 302 = 289 + 1 line + 12 */
+  --o-settings-search-w: 412px; /* search box 434 -> 846 in V-20-parametres.jpg, centred */
   --o-settings-check-top: 4px; /* checkbox y 171, title y 167 */
   --o-settings-desc-opacity: 0.76;
   --o-settings-link-gap: 17px; /* description ends at 231, link at 248 */

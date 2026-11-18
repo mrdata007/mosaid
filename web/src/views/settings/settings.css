@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   gap: var(--o-facet-gap);
-  inline-size: var(--o-search-w);
+  inline-size: var(--o-settings-search-w);
   block-size: var(--o-btn-h);
   padding: var(--o-search-pad-block) var(--o-search-pad-inline);
   border: var(--o-hairline) solid var(--o-color-border);
@@ -95,6 +95,7 @@
 
 .o-settings__box {
   display: flex;
+  align-items: flex-start; /* the line beside the text is as tall as the text (V-20: shorter box beside a taller one) */
   box-sizing: border-box;
   inline-size: var(--o-settings-box-w);
   padding-inline: var(--o-settings-box-pad-inline);
@@ -109,6 +110,12 @@
 .o-settings__right {
   flex: 1;
   min-inline-size: 0;
+  padding-inline-start: var(--o-settings-right-pad);
+  border-inline-start: var(--o-hairline) solid var(--o-color-separator);
+}
+
+.o-settings__check[aria-disabled='true'] {
+  pointer-events: none;
 }
 
 .o-settings__title {

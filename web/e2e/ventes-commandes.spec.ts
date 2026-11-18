@@ -1,8 +1,9 @@
-// V4a + verdict V4 Brief B in the built app (orders.* answered by invented fixtures): open the Commandes
-// list, filter "À facturer", open an order; cancel an order, close ("Clôturer") an order; the calendar keeps
-// the list's filter and search (each orders.calendar request carries them).
+// V4a + verdict V4 Brief B + plan 4b Brief W in the built app (orders.* answered by invented fixtures): open
+// the Commandes list, filter "À facturer", open an order; cancel an order; turn on "Verrouiller les ventes
+// confirmées", lock, unlock, cancel; the calendar keeps the list's filter and search.
 import { expect, test, type Page } from '@playwright/test';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
+import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { mockApi } from './mock-api';
 
 test.beforeEach(async ({ page }) => {
@@ -63,22 +64,44 @@ test('an order with a posted delivery note: cancel answers in a plain sentence',
   await expect(page.getByRole('alert')).toContainText('Un bon de livraison ou une facture existe déjà pour cette commande.');
 });
 
-test('Clôturer an order from the gear: exact dialog, Clôturer / Retour; confirm -> Clôturée', async ({ page }) => {
-  const seen = await mockApi(page);
+test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> badge, no Annuler; Déverrouiller; then cancel', async ({ page, isMobile }) => {
+  const seen = await mockApi(page, { permissions: [...DEMO_PERMISSIONS, 'company.edit'] });
+  // setting off: the open order has no Verrouiller
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
-  await page.getByRole('button', { name: 'Actions' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Verrouiller' })).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'Clôturer' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Clôturer la commande BC-2026-0087 de Atelier Atlas ?');
-  await expect(dialog).toContainText(
-    'Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon est annulé. Ce qui est déjà livré reste facturable. Pas de réouverture.',
-  );
-  await expect(dialog.getByRole('button', { name: 'Retour' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Clôturer' }).click();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Clôturée');
-  expect(seen.filter((r) => r.path === '/v1/op/orders.close').map((r) => r.body)).toEqual([{ orderId: FORM_ORDERS.open }]);
+  await expect(page.getByRole('button', { name: 'Annuler', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Verrouiller', exact: true })).toHaveCount(0);
+  // Ventes › Configuration › Paramètres: tick, Enregistrer
+  if (isMobile) await page.goto('/a/ventes/parametres');
+  else {
+    await page.getByRole('button', { name: 'Configuration', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Paramètres', exact: true }).click();
+  }
+  await expect(page).toHaveURL(/\/a\/ventes\/parametres$/);
+  const tick = page.getByRole('checkbox', { name: 'Verrouiller les ventes confirmées' });
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
+  expect(seen.filter((r) => r.path === '/v1/op/company.set_lock_confirmed_orders').map((r) => r.body)).toEqual([{ on: true }]);
+  // back on the order: Verrouiller after Annuler, one click, no dialog
+  await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Aperçu', 'Annuler', 'Verrouiller']);
+  await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.o-sheet__badge')).toHaveText('Verrouillé');
+  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Aperçu', 'Déverrouiller']);
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+  // unlock, then cancel works
+  await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
+  await expect(page.locator('.o-sheet__badge')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Annuler la commande' }).click();
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');
+  const ops = seen.filter((r) => /orders\.(lock|unlock|cancel)$/.test(r.path)).map((r) => r.path.replace('/v1/op/', ''));
+  expect(ops).toEqual(['orders.lock', 'orders.unlock', 'orders.cancel']);
+  // no "Clôturer" anywhere
+  await expect(page.getByText(/Clôturer/)).toHaveCount(0);
 });
 
 test('Commandes calendar keeps the filter and the search: each orders.calendar request carries them', async ({ page, isMobile }) => {
