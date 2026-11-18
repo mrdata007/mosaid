@@ -1,0 +1,257 @@
+import { mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport } from '../../../api/transport';
+import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { ListView } from '../../list/ListView';
+import { FormView } from '../FormView';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+function renderForm(path: string, seed = [demoQuote('draft')], routes = {}) {
+  const server = salesServer(seed);
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), quotesFixture(), ...server.entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    ...routes,
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const user = userEvent.setup();
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  const calls = (name: string) => transport.calls.filter((c) => c.name === name);
+  return { router, user, server, calls };
+}
+
+const QUOTE = demoQuote('draft');
+const path = (id = QUOTE.id) => `/a/ventes/devis/${id}`;
+const lineRows = () => screen.getAllByRole('row').filter((r) => r.classList.contains('o-lines__row'));
+
+beforeEach(() => vi.restoreAllMocks());
+
+describe('form: read and states', () => {
+  it('draft quote: title, statusbar on Devis, customer read-only once saved, lines and server totals', async () => {
+    renderForm(path());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    expect(screen.getByText('Devis', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    // read-only: the customer of a saved quote is not an input
+    expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull();
+    expect(screen.getByText(DEMO_CUSTOMERS[0]!.name)).toBeInTheDocument();
+    expect(lineRows()).toHaveLength(2);
+    const totals = screen.getByText('Total :').closest('.o-totals__row')!;
+    expect(totals.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 MAD');
+    // the item name of a saved line comes from items.list
+    await waitFor(() => expect(within(lineRows()[0]!).getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer'));
+  });
+
+  it.each([
+    ['sent', 'Devis envoyé', ['Confirmer', 'Aperçu', 'Annuler']],
+    ['accepted', 'Bon de commande', ['Aperçu']],
+    ['refused', 'Refusé', ['Aperçu']],
+  ] as const)('%s quote: current step "%s", buttons %j, nothing editable', async (status, step, buttons) => {
+    renderForm(path(), [demoQuote(status)]);
+    expect(await screen.findByText(step, { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    const bar = document.querySelector('.o-statusbar__buttons')!;
+    expect(within(bar as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(buttons);
+    expect(screen.queryByRole('button', { name: 'Ajouter un produit' })).toBeNull();
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+  });
+
+  it('a quote that does not exist -> empty state', async () => {
+    renderForm(path('00000000-0000-4000-8000-000000000999'));
+    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+  });
+});
+
+describe('form: editing', () => {
+  it('editing a line shows the dirty indicator; amounts of edited lines wait for the server; save sends quotes.update', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    const save = screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    expect(save).toBeDisabled();
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '3');
+    expect(save).toBeEnabled();
+    expect(within(lineRows()[0]!).getByText('—')).toBeInTheDocument();
+    await user.click(save);
+    await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
+    expect(calls('quotes.update')[0]!.input).toMatchObject({ quoteId: QUOTE.id, lines: [{ qty: 3, unitPriceCentimes: 450000, vatRateBp: 2000 }, { qty: 8 }] });
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    // after the save the totals are the server's again (3 x 4 500 + 8 x 650 = 18 700 HT)
+    await waitFor(() => expect(screen.getByText('Montant hors taxes :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 MAD'));
+    expect(save).toBeDisabled();
+  });
+
+  it('invalid amount and empty lines are refused before sending', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    const price = within(lineRows()[1]!).getByRole('textbox', { name: 'Prix unitaire 2' });
+    await user.clear(price);
+    await user.type(price, '12,345');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Montant invalide');
+    expect(calls('quotes.update')).toHaveLength(0);
+    // delete both lines -> "add at least one line"
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 2' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 1' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ajoutez au moins une ligne');
+  });
+
+  it('discard (↺) puts the saved values back', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '7');
+    await user.click(screen.getByRole('button', { name: 'Ignorer les changements' }));
+    expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('2');
+  });
+
+  it('new quote: Client is required; pick one by typing; add a line; save creates and opens the record', async () => {
+    const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
+    const client = screen.getByRole('combobox', { name: 'Client' });
+    expect(client).toHaveAttribute('aria-invalid', 'true');
+    await user.type(client, 'Ourika');
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('option', { name: 'Tapis Ourika' })).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(client).toHaveValue('Tapis Ourika');
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
+    expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+  });
+});
+
+describe('form: leaving with unsaved changes', () => {
+  it('asks; "Rester" keeps the page and the change; "Ignorer" leaves', async () => {
+    const { user, router } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '5');
+    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifications non enregistrées' });
+    await user.click(within(dialog).getByRole('button', { name: 'Rester sur la page' }));
+    expect(router.state.location.pathname).toBe(path());
+    expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('5');
+    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ignorer les modifications' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
+  });
+
+  it('"Enregistrer" saves then leaves', async () => {
+    const { user, router, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '4');
+    await act(() => router.navigate('/'));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(calls('quotes.update')).toHaveLength(1);
+  });
+
+  it('no question when nothing changed', async () => {
+    const { user, router } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('form: actions', () => {
+  it('draft -> "Marquer comme envoyé" (quotes.send): numbered by the server, step moves', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await user.click(screen.getByRole('button', { name: 'Marquer comme envoyé' }));
+    await waitFor(() => expect(calls('quotes.send')).toHaveLength(1));
+    expect(await screen.findByRole('heading', { level: 1, name: '1001' })).toBeInTheDocument();
+    expect(screen.getByText('Devis envoyé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('sent -> Annuler asks in a dialog, then quotes.refuse', async () => {
+    const { user, calls } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: '1042' });
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Annuler le devis' });
+    expect(calls('quotes.refuse')).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls('quotes.refuse')).toHaveLength(1));
+    expect(await screen.findByText('Refusé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('sent -> Confirmer (quotes.accept) -> Bon de commande', async () => {
+    const { user } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: '1042' });
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('Aperçu asks the server for the PDF and opens it', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const fileId = '00000000-0000-4000-8000-00000000f11e';
+    const { user } = renderForm(path(), [demoQuote('sent')], { [`POST /v1/documents/quote/${QUOTE.id}/pdf`]: { status: 200, body: { fileId, bytes: 1200 } } });
+    await screen.findByRole('heading', { level: 1, name: '1042' });
+    await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(`/v1/files/${fileId}`, '_blank', 'noopener'));
+  });
+
+  it('a refused transition from the server is shown (409)', async () => {
+    const { user, server } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: '1042' });
+    server.quotes.set(QUOTE.id, demoQuote('accepted')); // someone else confirmed it meanwhile
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
+  });
+});
+
+describe('form: record pager and keyboard', () => {
+  it('a row opened from the list has "N / M" and next goes to the next row', async () => {
+    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, lines: [] }));
+    const { user, router } = renderForm('/a/ventes/devis', seed);
+    await screen.findByText('1-80 / 95');
+    const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));
+    await user.click(rows[0]!);
+    expect(await screen.findByText('1 / 80')).toBeInTheDocument();
+    const first = router.state.location.pathname;
+    await user.click(screen.getByRole('button', { name: 'Suivant' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toBe(first));
+    expect(screen.getByText('2 / 80')).toBeInTheDocument();
+  });
+
+  it('many2one: Esc closes the list without choosing', async () => {
+    const { user } = renderForm('/a/ventes/devis/new', []);
+    const client = await screen.findByRole('combobox', { name: 'Client' });
+    await user.type(client, 'Safi');
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(client).toHaveValue('');
+  });
+});

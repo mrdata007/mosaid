@@ -73,5 +73,53 @@
       "markSent": "Marquer le devis comme Envoyé"
     },
     "draftNumber": "Brouillon"
+  },
+  "devisForm": {
+    "customer": "Client",
+    "customerPlaceholder": "Tapez pour trouver un client...",
+    "validUntil": "Expiration",
+    "quoteDate": "Date du devis",
+    "billingAddress": "Adresse de facturation",
+    "deliveryAddress": "Adresse de livraison",
+    "paymentTerms": "Conditions de paiement",
+    "pricesIncludeVat": "Prix TTC",
+    "tabLines": "Lignes de la commande",
+    "tabOptional": "Produits optionnels",
+    "tabOther": "Autres informations",
+    "line": {
+      "product": "Produit",
+      "description": "Description",
+      "qty": "Quantité",
+      "unit": "UdM",
+      "price": "Prix unitaire",
+      "vat": "Taxes",
+      "ht": "Hors taxes"
+    },
+    "totals": {
+      "ht": "Montant hors taxes :",
+      "vat": "TVA :",
+      "ttc": "Total :"
+    },
+    "steps": {
+      "draft": "Devis",
+      "sent": "Devis envoyé",
+      "accepted": "Bon de commande",
+      "refused": "Refusé",
+      "expired": "Expiré"
+    },
+    "actions": {
+      "email": "Envoyer par email",
+      "proforma": "Envoyer la facture PRO FORMA",
+      "markSent": "Marquer comme envoyé",
+      "confirm": "Confirmer",
+      "preview": "Aperçu",
+      "cancel": "Annuler",
+      "invoice": "Créer une facture"
+    },
+    "cancelConfirm": {
+      "title": "Annuler le devis",
+      "body": "Le devis passera à l'état « Refusé ». Continuer ?"
+    },
+    "vatRate": "TVA {{rate}} %"
   }
 }

@@ -5,7 +5,7 @@ import { mePermissions } from '@erp/contract';
 import { fixture } from '../../src/api/transport';
 import { demoFixtures } from '../../src/apps/fixtures';
 import { demoQuotes, quotesFixture } from '../../src/apps/ventes/fixtures';
-import { mockApi, signedIn } from '../mock-api';
+import { formServer, mockApi, signedIn } from '../mock-api';
 
 export async function replicaApi(page: Page, extra: Record<string, unknown>) {
   const routes = { ...signedIn };
@@ -16,6 +16,7 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       ...demoFixtures().filter((f) => f.op !== mePermissions),
       fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit']),
       quotesFixture(demoQuotes(308)),
+      ...formServer().entries,
     ],
   });
 }

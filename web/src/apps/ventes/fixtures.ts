@@ -1,10 +1,26 @@
 // Invented quotes for tests and Playwright (no company data). quotes.list is answered the way the API
 // does it (filters, search, sort, page, groups with sums); the answer is still checked by the op's
 // output schema inside callOp, so it cannot drift from the contract. Test data only: the app never sums.
-import { quotesList, type OpInput, type OpOutput } from '@erp/contract';
+import {
+  customersList,
+  itemsList,
+  quotesAccept,
+  quotesCreate,
+  quotesGet,
+  quotesList,
+  quotesRefuse,
+  quotesSend,
+  quotesUpdate,
+  unitsList,
+  vatRates,
+  type OpInput,
+  type OpOutput,
+  type z,
+} from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 
 type Row = OpOutput<typeof quotesList>['rows'][number];
+// (the form part below uses its own Quote / Line types)
 
 const CUSTOMERS = ['Atelier Atlas', 'Menuiserie Bab Doukkala', 'Ferronnerie Zitoune', 'Tapis Ourika', 'Céramique Safi'];
 const STATUSES = ['draft', 'sent', 'accepted', 'refused', 'expired'] as const;
@@ -69,4 +85,165 @@ export function answerQuotes(all: Row[], q: Partial<Query>): OpOutput<typeof quo
 
 export function quotesFixture(all = demoQuotes()): FixtureEntry {
   return fixture(quotesList, (q) => answerQuotes(all, q));
+}
+
+// ---- a small stateful sales "server" for the form tests and Playwright -------------------------
+// Invented customers, items, units and VAT rates; quotes kept in memory. It plays the database's part
+// (numbers, totals) only so the screens can be exercised: the app itself never computes them.
+
+type Quote = NonNullable<OpOutput<typeof quotesGet>>;
+type Line = Quote['lines'][number];
+
+export const DEMO_CUSTOMERS = CUSTOMERS.map((name, i) => ({ id: uuid(500 + i), name }));
+export const DEMO_ITEMS = [
+  { id: uuid(700), code: 'IT-0001', name: 'Table en noyer' },
+  { id: uuid(701), code: 'IT-0002', name: 'Chaise paillée' },
+  { id: uuid(702), code: 'IT-0003', name: 'Lampe en cuivre' },
+];
+export const DEMO_UNITS = [
+  { id: uuid(800), code: 'Unité', icon: null },
+  { id: uuid(801), code: 'm²', icon: null },
+];
+
+export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quotes: Map<string, Quote> } {
+  const quotes = new Map(seed.map((q) => [q.id, structuredClone(q)]));
+  let next = 900;
+  let number = 1000;
+  const lineOf = (l: z.output<typeof quotesCreate.input>['lines'][number], i: number): Line => {
+    const ht = Math.round(l.qty * l.unitPriceCentimes);
+    const vat = Math.round((ht * l.vatRateBp) / 10000);
+    const item = DEMO_ITEMS.find((x) => x.id === l.itemId);
+    return {
+      position: i + 1,
+      itemId: l.itemId ?? null,
+      description: l.description ?? item?.name ?? '',
+      unitId: l.unitId ?? null,
+      qty: l.qty.toFixed(3),
+      unitPriceCentimes: l.unitPriceCentimes,
+      vatRateBp: l.vatRateBp,
+      htCentimes: ht,
+      vatCentimes: vat,
+      ttcCentimes: ht + vat,
+    };
+  };
+  const withTotals = (q: Quote): Quote => {
+    const ht = q.lines.reduce((n, l) => n + l.htCentimes, 0);
+    const vat = q.lines.reduce((n, l) => n + l.vatCentimes, 0);
+    return { ...q, htCentimes: ht, vatCentimes: vat, ttcCentimes: ht + vat };
+  };
+  const notFound = { status: 404, body: { code: 'not_found' } };
+  const conflict = { status: 409, body: { code: 'invalid_transition' } };
+  const entries: FixtureEntry[] = [
+    fixture(quotesGet, (i) => quotes.get(i.quoteId) ?? null),
+    fixture(quotesCreate, (i) => {
+      const c = DEMO_CUSTOMERS.find((x) => x.id === i.customerId)!;
+      const id = uuid(next++);
+      quotes.set(
+        id,
+        withTotals({
+          id,
+          number: null,
+          year: null,
+          status: 'draft',
+          quoteDate: null,
+          validUntil: i.validUntil ?? null,
+          customerId: c.id,
+          customerName: c.name,
+          htCentimes: 0,
+          vatCentimes: 0,
+          ttcCentimes: 0,
+          createdAt: '2026-11-18T09:00:00Z',
+          pricesIncludeVat: false,
+          projectId: null,
+          lines: i.lines.map(lineOf),
+        }),
+      );
+      return { id };
+    }),
+    { op: quotesUpdate, answer: (input) => {
+      const i = input as z.output<typeof quotesUpdate.input>;
+      const q = quotes.get(i.quoteId);
+      if (!q) return notFound;
+      if (q.status !== 'draft') return conflict;
+      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines.map(lineOf) }));
+      return { status: 200, body: { data: { ok: true } } };
+    } },
+    { op: quotesSend, answer: (input) => {
+      const q = quotes.get((input as { quoteId: string }).quoteId);
+      if (!q) return notFound;
+      if (q.status !== 'draft') return conflict;
+      const n = ++number;
+      quotes.set(q.id, { ...q, status: 'sent', number: n, year: 2026, quoteDate: '2026-11-18' });
+      return { status: 200, body: { data: { number: n } } };
+    } },
+    { op: quotesAccept, answer: (input) => {
+      const q = quotes.get((input as { quoteId: string }).quoteId);
+      if (!q) return notFound;
+      if (q.status !== 'sent') return conflict;
+      quotes.set(q.id, { ...q, status: 'accepted' });
+      return { status: 200, body: { data: { orderId: uuid(next++) } } };
+    } },
+    { op: quotesRefuse, answer: (input) => {
+      const q = quotes.get((input as { quoteId: string }).quoteId);
+      if (!q) return notFound;
+      if (q.status !== 'sent') return conflict;
+      quotes.set(q.id, { ...q, status: 'refused' });
+      return { status: 200, body: { data: { ok: true } } };
+    } },
+    fixture(customersList, (i) => {
+      const t = i.search?.text.toLowerCase() ?? '';
+      const rows = DEMO_CUSTOMERS.filter((c) => c.name.toLowerCase().includes(t)).map((c) => ({
+        id: c.id,
+        name: c.name,
+        photoPath: `file:${uuid(600)}`,
+        legalName: null,
+        ice: null,
+        taxId: null,
+        address: null,
+        city: 'Marrakech',
+        phone: null,
+        isCompany: true,
+        paymentTermsDays: 30,
+        active: true,
+      }));
+      return { rows: rows.slice(0, i.limit), total: rows.length, groups: [], totals: { count: rows.length, htCentimes: null, ttcCentimes: null } };
+    }),
+    fixture(
+      itemsList,
+      DEMO_ITEMS.map((x) => ({ ...x, photoPath: `file:${uuid(601)}`, baseUnitId: DEMO_UNITS[0]!.id, minQtyBase: null, tracksBatches: false, active: true, qtyBase: '10.000' })),
+    ),
+    fixture(unitsList, DEMO_UNITS),
+    fixture(vatRates, [
+      { rateBp: 2000, label: null, active: true },
+      { rateBp: 1400, label: null, active: true },
+      { rateBp: 0, label: 'Exonéré', active: true },
+    ]),
+  ];
+  return { entries, quotes };
+}
+
+/** A quote in the given state, two lines, totals as the database would give them. */
+export function demoQuote(status: Quote['status'], id = uuid(950)): Quote {
+  const lines: Line[] = [
+    { position: 1, itemId: DEMO_ITEMS[0]!.id, description: 'Table en noyer', unitId: DEMO_UNITS[0]!.id, qty: '2.000', unitPriceCentimes: 450000, vatRateBp: 2000, htCentimes: 900000, vatCentimes: 180000, ttcCentimes: 1080000 },
+    { position: 2, itemId: DEMO_ITEMS[1]!.id, description: 'Chaise paillée', unitId: DEMO_UNITS[0]!.id, qty: '8.000', unitPriceCentimes: 65000, vatRateBp: 2000, htCentimes: 520000, vatCentimes: 104000, ttcCentimes: 624000 },
+  ];
+  const numbered = status !== 'draft';
+  return {
+    id,
+    number: numbered ? 1042 : null,
+    year: numbered ? 2026 : null,
+    status,
+    quoteDate: numbered ? '2026-11-16' : null,
+    validUntil: '2026-12-16',
+    customerId: DEMO_CUSTOMERS[0]!.id,
+    customerName: DEMO_CUSTOMERS[0]!.name,
+    htCentimes: 1420000,
+    vatCentimes: 284000,
+    ttcCentimes: 1704000,
+    createdAt: '2026-11-16T10:31:00Z',
+    pricesIncludeVat: false,
+    projectId: null,
+    lines,
+  };
 }

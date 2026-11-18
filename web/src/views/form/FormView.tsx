@@ -1,0 +1,308 @@
+// A record screen from its FormDef (plan W11; catalogue V-03 / V-04 / G-21): control panel with the
+// two-line breadcrumb and the save / discard indicator, statusbar, sheet with title, two field groups,
+// notebook with the editable lines and the server's totals. Leaving with unsaved changes asks first.
+import { useQueryClient } from '@tanstack/react-query';
+import { PdfDocumentAnswer } from '@erp/contract';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
+import { request } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
+import { useApiClient } from '../../api/query';
+import { useSession } from '../../auth/session';
+import { Money } from '../../i18n/Money';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useLabel } from '../../shell/context';
+import { ControlPanel } from '../ControlPanel';
+import { Dialog } from '../dialog/Dialog';
+import { ChevronIcon, GearIcon, RefreshIcon, SaveIcon } from '../icons';
+import { showStubs } from '../replica';
+import { Empty, ErrorState, Loading, useToast } from '../states/states';
+import { LinesEditor } from './LinesEditor';
+import { Statusbar } from './Statusbar';
+import type { FormAction, FormDef } from './types';
+import { FieldRow } from './widgets';
+import './form.css';
+
+// oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
+type AnyForm = FormDef<any, any, any>;
+
+export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) {
+  const isNew = recordId === 'new';
+  const q = def.useRecord(isNew ? null : recordId);
+  if (!isNew && q.isPending) return <Loading rows={6} />;
+  if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
+  if (!isNew && !q.data) return <NotFound />;
+  return <FormScreen key={recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} />;
+}
+
+/** The record does not exist (or is another company's): the way back stays. */
+function NotFound() {
+  const a = useAction();
+  return (
+    <div className="o-form-view">
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <div className="o-content">
+        <Empty />
+      </div>
+    </div>
+  );
+}
+
+function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: boolean }) {
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const a = useAction();
+  const client = useApiClient();
+  const session = useSession();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const base = useMemo(() => def.toDraft(rec), [def, rec]);
+  const [draft, setDraft] = useState<unknown>(null); // null = untouched
+  const current = draft ?? base;
+  const dirty = draft !== null;
+  // the leave guard reads this at navigation time (state updates land a render later)
+  const dirtyRef = useRef(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [asking, setAsking] = useState<FormAction<unknown> | null>(null);
+  const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
+  const editable = def.canEdit(rec) && !busy;
+  const listPath = `/a/${a.app.id}/${a.actionId}`;
+
+  // Leaving with unsaved changes: ask (in-app links) or let the browser ask (reload, close).
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const change = (d: unknown) => {
+    dirtyRef.current = true;
+    setDraft(d);
+    setErrors({});
+  };
+
+  async function save(): Promise<boolean> {
+    const errs = def.validate(current, rec);
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return false;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      const id = await def.save(client, current, rec);
+      dirtyRef.current = false;
+      setDraft(null);
+      await queryClient.invalidateQueries();
+      toast.success(t('form.saved'));
+      if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: location.state });
+      return true;
+    } catch (e) {
+      setFailure(e);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function discard() {
+    dirtyRef.current = false;
+    setDraft(null);
+    setErrors({});
+    setFailure(null);
+    if (isNew) navigate(listPath);
+  }
+
+  async function run(action: FormAction<unknown>) {
+    if (dirty && !(await save())) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      if (action.pdf && rec) {
+        const answer = await request(() => session.transport.post(`/v1/documents/${action.pdf}/${def.recordId(rec)}/pdf`, {}), PdfDocumentAnswer, false);
+        window.open(`/v1/files/${answer.fileId}`, '_blank', 'noopener');
+      } else if (action.run && rec) {
+        await action.run(client, rec);
+        await queryClient.invalidateQueries();
+        toast.success(t('form.actionDone'));
+      }
+    } catch (e) {
+      setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const status = def.status(rec);
+  const steps = [...def.steps, ...def.extraSteps.filter((s) => s.id === status)];
+  const actions = def.actions(rec).filter((x) => !x.stub || showStubs());
+  const title = def.title(rec) ?? t('form.newTitle');
+  const ids = (location.state as { ids?: unknown } | null)?.ids;
+  const pagerIds = Array.isArray(ids) ? (ids as string[]) : null;
+  const index = rec && pagerIds ? pagerIds.indexOf(def.recordId(rec)) : -1;
+  const go = (i: number) => pagerIds && a.openRecordFrom(pagerIds[(i + pagerIds.length) % pagerIds.length]!, pagerIds);
+  const parent = a.crumbs[0];
+
+  return (
+    <div className="o-form-view">
+      <ControlPanel
+        start={
+          <>
+            <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={`${listPath}/new`}>
+              {t('new')}
+            </Link>
+            <div className="o-form-crumbs">
+              {parent?.to !== undefined || !isNew ? (
+                <Link className="o-form-crumbs__parent" to={(location.state as { from?: string } | null)?.from ?? listPath}>
+                  {parent?.label}
+                </Link>
+              ) : null}
+              <span className="o-form-crumbs__current" aria-current="page">
+                {title}
+              </span>
+            </div>
+            {showStubs() && (
+              <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
+                <GearIcon />
+              </button>
+            )}
+            <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
+              <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>
+                <SaveIcon />
+              </button>
+              <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
+                <RefreshIcon />
+              </button>
+            </span>
+          </>
+        }
+        end={
+          pagerIds && index >= 0 ? (
+            <nav className="o-pager" aria-label={t('form.record', { index: index + 1, count: pagerIds.length })}>
+              <span className="o-pager__value" dir="ltr">
+                {t('form.record', { index: index + 1, count: pagerIds.length })}
+              </span>
+              <span className="o-pager__buttons">
+                <button type="button" className="o-btn o-btn--secondary o-pager__btn" aria-label={t('pager.previous')} onClick={() => go(index - 1)}>
+                  <ChevronIcon className="o-pager__prev" />
+                </button>
+                <button type="button" className="o-btn o-btn--secondary o-pager__btn" aria-label={t('pager.next')} onClick={() => go(index + 1)}>
+                  <ChevronIcon />
+                </button>
+              </span>
+            </nav>
+          ) : null
+        }
+      />
+      <div className="o-content">
+        <div className="o-form-bg">
+        <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={(x) => (x.confirm ? setAsking(x) : void run(x))} />
+        {failure !== null && <ErrorState error={failure} />}
+        <div className="o-sheet">
+          <h1 className="o-sheet__title">{title}</h1>
+          <div className="o-sheet__groups">
+            {[def.left, def.right].map((group, gi) => (
+              <div key={gi} className="o-sheet__group">
+                {group
+                  .filter((f) => !f.stub || showStubs())
+                  .map((f) => (
+                    <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} onChange={change} />
+                  ))}
+              </div>
+            ))}
+          </div>
+          <div className="o-notebook">
+            <div className="o-notebook__tabs" role="tablist" aria-label={t('form.tabs')}>
+              {def.tabs
+                .filter((x) => !x.stub || showStubs())
+                .map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${x.id}`}
+                    aria-selected={tab === x.id}
+                    aria-controls={`panel-${x.id}`}
+                    aria-disabled={x.stub || undefined}
+                    className="o-notebook__tab"
+                    onClick={() => !x.stub && setTab(x.id)}
+                  >
+                    {label(x.labelKey)}
+                  </button>
+                ))}
+            </div>
+            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="o-notebook__panel">
+              <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />
+              <dl className="o-totals">
+                {def.totals(rec).map((x) => (
+                  <div key={x.labelKey} className="o-totals__row" data-big={x.big || undefined}>
+                    <dt>{label(x.labelKey)}</dt>
+                    <dd>
+                      <Money centimes={x.centimes} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+      {asking && (
+        <Dialog
+          title={label(asking.confirm!.titleKey)}
+          onClose={() => setAsking(null)}
+          buttons={[
+            {
+              label: t('dialog.confirm'),
+              primary: true,
+              onClick: () => {
+                const x = asking;
+                setAsking(null);
+                void run(x);
+              },
+            },
+            { label: t('dialog.cancel'), onClick: () => setAsking(null) },
+          ]}
+        >
+          <p>{label(asking.confirm!.bodyKey)}</p>
+        </Dialog>
+      )}
+      {blocker.state === 'blocked' && (
+        <Dialog
+          title={t('leave.title')}
+          onClose={() => blocker.reset()}
+          buttons={[
+            {
+              label: t('leave.save'),
+              primary: true,
+              onClick: () =>
+                void save().then((ok) => {
+                  if (ok) blocker.proceed();
+                  else blocker.reset();
+                }),
+            },
+            {
+              label: t('leave.discard'),
+              onClick: () => {
+                dirtyRef.current = false;
+                setDraft(null);
+                blocker.proceed();
+              },
+            },
+            { label: t('leave.stay'), onClick: () => blocker.reset() },
+          ]}
+        >
+          <p>{t('leave.body')}</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -3,6 +3,7 @@
 import type { OpInput } from '@erp/contract';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { isStringArray, readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -194,7 +195,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             const ids = rows.map(def.rowId);
             setSelected(ids.every((id) => selected.has(id)) ? new Set() : new Set(ids));
           }}
-          onOpen={(id) => a.openRecord(id)}
+          onOpen={(id) => a.openRecord(id, rows.map(def.rowId))}
         />
       </div>
     );
@@ -204,10 +205,16 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <ControlPanel
         start={
           <>
-            {(!def.createStub || showStubs()) && (
-              <button type="button" className="o-btn o-btn--primary" aria-disabled={def.createStub || undefined}>
+            {!def.createStub ? (
+              <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
                 {t('new')}
-              </button>
+              </Link>
+            ) : (
+              showStubs() && (
+                <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
+                  {t('new')}
+                </button>
+              )
             )}
             <Breadcrumbs crumbs={a.crumbs} />
             {showStubs() && (

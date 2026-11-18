@@ -236,7 +236,8 @@ describe('optional columns', () => {
     renderList();
     await screen.findByText('1-80 / 95');
     expect(screen.queryByRole('columnheader', { name: 'Activités' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
+    // Nouveau is live now (the quote form exists, W11)
+    expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
   });
 
   it('with VITE_REPLICA=1 the stubs are drawn, inert', async () => {
@@ -244,7 +245,6 @@ describe('optional columns', () => {
     renderList();
     await screen.findByText('1-80 / 95');
     expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nouveau' })).toHaveAttribute('aria-disabled', 'true');
     vi.unstubAllEnvs();
   });
 });

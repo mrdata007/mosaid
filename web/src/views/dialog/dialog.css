@@ -1,0 +1,67 @@
+/* Dialog (G-13): sizes from the metrics file, colours from brand-map.css. */
+.o-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: var(--o-dialog-top) var(--o-cp-pad-inline);
+  background: color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
+}
+
+.o-dialog {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, var(--o-dialog-w));
+  max-block-size: calc(100dvh - 2 * var(--o-dialog-top));
+  background: var(--o-color-surface);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  box-shadow: var(--mo-e-3);
+}
+
+.o-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--o-dialog-pad);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-dialog__title {
+  margin: 0;
+  font-size: var(--o-dialog-title-font);
+  font-weight: var(--o-font-weight-strong);
+  line-height: var(--o-breadcrumb-line);
+  color: var(--o-color-text-strong);
+}
+
+.o-dialog__close {
+  display: grid;
+  place-items: center;
+  inline-size: var(--o-dialog-close);
+  block-size: var(--o-dialog-close);
+  border: 0;
+  background: none;
+  color: var(--o-color-muted);
+  cursor: pointer;
+}
+
+.o-dialog__close svg {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+.o-dialog__body {
+  overflow: auto;
+  padding: var(--o-dialog-pad);
+}
+
+.o-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-cp-gap);
+  padding: var(--o-dialog-pad);
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+}

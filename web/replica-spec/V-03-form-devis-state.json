@@ -1,0 +1,50 @@
+{
+  "id": "V-03-form-devis-state",
+  "source": "Same form anatomy as V-03-form-confirmed (one metrics file per form): control panel 59 high, statusbar at y 113, sheet at x 16 / y 153, title and first label. The quote is a draft (\"Devis\" step).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000950",
+  "masks": [],
+  "elements": {
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 59
+    },
+    ".o-statusbar": {
+      "x": 16,
+      "y": 113,
+      "width": 1233,
+      "height": 32
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "borderWidth": 1
+    },
+    ".o-sheet__title": {
+      "x": 41,
+      "y": 178,
+      "height": 55,
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "lineHeight": 40.32
+    },
+    ".o-field__label": {
+      "x": 41,
+      "y": 233,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21
+    }
+  }
+}

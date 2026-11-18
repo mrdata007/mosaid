@@ -69,5 +69,5 @@ export const DEVIS_LIST = defineList({
     { id: 'createInvoicesMenu', labelKey: 'ventes:devis.actions.createInvoicesMenu', stub: true },
     { id: 'markSent', labelKey: 'ventes:devis.actions.markSent', stub: true },
   ],
-  createStub: true,
+  createStub: false,
 });

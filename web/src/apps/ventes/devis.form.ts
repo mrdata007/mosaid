@@ -1,0 +1,260 @@
+// Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
+// update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
+// edited show no amount until saved.
+import {
+  customersList,
+  itemsList,
+  quotesAccept,
+  quotesCreate,
+  quotesGet,
+  quotesRefuse,
+  quotesSend,
+  quotesUpdate,
+  unitsList,
+  vatRates,
+  type OpOutput,
+} from '@erp/contract';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import type { FormDef, Many2OneSource, Option } from '../../views/form/types';
+
+export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
+
+export interface LineDraft {
+  key: string;
+  item: Option | null;
+  description: string;
+  qty: string;
+  unitId: string | null;
+  price: string;
+  vatRateBp: string | null;
+  /** The database's amounts of the saved line; dropped as soon as the line is edited. */
+  saved: { ht: number } | null;
+}
+
+export interface QuoteDraft {
+  customer: Option | null;
+  validUntil: string | null;
+  lines: LineDraft[];
+}
+
+let seq = 0;
+const newKey = () => `new-${++seq}`;
+
+// ---- choices --------------------------------------------------------------------------------
+
+const customers: Many2OneSource = {
+  useOptions(text) {
+    const t = text.trim();
+    const q = useOp(customersList, {
+      filters: ['active'],
+      groupBy: null,
+      search: t ? { field: 'name', text: t } : null,
+      sort: { field: 'name', dir: 'asc' },
+      offset: 0,
+      limit: 8,
+      groupKey: null,
+    });
+    return { options: (q.data?.rows ?? []).map((c) => ({ value: c.id, label: c.name })), loading: q.isPending };
+  },
+};
+
+/** The catalogue's items (one small list for the company); typing narrows it by code or name. */
+const items: Many2OneSource = {
+  useOptions(text) {
+    const q = useOp(itemsList, {});
+    const t = text.trim().toLowerCase();
+    const all = (q.data ?? []).filter((i) => i.active);
+    const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
+    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
+  },
+};
+
+function useUnitOptions(): Option[] {
+  const q = useOp(unitsList, {});
+  return (q.data ?? []).map((u) => ({ value: u.id, label: u.code }));
+}
+
+function useVatOptions(): Option[] {
+  const q = useOp(vatRates, {});
+  return (q.data ?? [])
+    .filter((r) => r.active)
+    .map((r) => ({ value: String(r.rateBp), label: r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') }) }));
+}
+
+/** Item names for lines already saved (the quote stores the item id, the description and the unit). */
+function useItemName(id: string | null): string {
+  const q = useOp(itemsList, {}, { enabled: id !== null });
+  return q.data?.find((i) => i.id === id)?.name ?? '';
+}
+
+// ---- record <-> draft ---------------------------------------------------------------------------
+
+function toDraft(rec: Quote | null): QuoteDraft {
+  if (!rec) return { customer: null, validUntil: null, lines: [] };
+  return {
+    customer: { value: rec.customerId, label: rec.customerName },
+    validUntil: rec.validUntil,
+    lines: rec.lines.map((l) => ({
+      key: `${rec.id}-${l.position}`,
+      item: l.itemId ? { value: l.itemId, label: '' } : null,
+      description: l.description,
+      qty: qtyInput(l.qty),
+      unitId: l.unitId,
+      price: moneyInput(l.unitPriceCentimes),
+      vatRateBp: String(l.vatRateBp),
+      saved: { ht: l.htCentimes },
+    })),
+  };
+}
+
+function linesInput(d: QuoteDraft) {
+  return d.lines.map((l) => ({
+    ...(l.item ? { itemId: l.item.value } : {}),
+    ...(l.description.trim() ? { description: l.description.trim() } : {}),
+    ...(l.unitId ? { unitId: l.unitId } : {}),
+    qty: parseQty(l.qty) ?? 0,
+    unitPriceCentimes: parseMoney(l.price) ?? 0,
+    vatRateBp: Number(l.vatRateBp ?? 0),
+  }));
+}
+
+const edited = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => ({ ...l, ...patch, saved: null });
+
+export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
+  key: 'ventes.devis.form',
+  useRecord(id) {
+    const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+  },
+  recordId: (r) => r.id,
+  title: (r) => (r ? (r.number === null ? i18n.t('devis.draftNumber', { ns: 'ventes' }) : String(r.number)) : null),
+  toDraft,
+  validate(d) {
+    const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
+    if (!d.customer) e.customer = 'required';
+    if (d.lines.length === 0) e.lines = 'noLines';
+    else if (d.lines.some((l) => parseQty(l.qty) === null)) e.lines = 'invalidNumber';
+    else if (d.lines.some((l) => parseMoney(l.price) === null)) e.lines = 'invalidAmount';
+    else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';
+    return e;
+  },
+  async save(client, d, rec) {
+    if (!rec) {
+      const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines: linesInput(d), projectId: null, validUntil: d.validUntil });
+      return r.id;
+    }
+    await client.callOp(quotesUpdate, { quoteId: rec.id, lines: linesInput(d), validUntil: d.validUntil });
+    return rec.id;
+  },
+  canEdit: (r) => r === null || r.status === 'draft',
+  status: (r) => r?.status ?? 'draft',
+  steps: [
+    { id: 'draft', labelKey: 'ventes:devisForm.steps.draft' },
+    { id: 'sent', labelKey: 'ventes:devisForm.steps.sent' },
+    { id: 'accepted', labelKey: 'ventes:devisForm.steps.accepted' },
+  ],
+  extraSteps: [
+    { id: 'refused', labelKey: 'ventes:devisForm.steps.refused' },
+    { id: 'expired', labelKey: 'ventes:devisForm.steps.expired' },
+  ],
+  actions(r) {
+    const preview = { id: 'preview', labelKey: 'ventes:devisForm.actions.preview', pdf: 'quote' } as const;
+    if (!r)
+      return [
+        { id: 'email', labelKey: 'ventes:devisForm.actions.email', primary: true, stub: true },
+        { id: 'proforma', labelKey: 'ventes:devisForm.actions.proforma', primary: true, stub: true },
+      ];
+    switch (r.status) {
+      case 'draft':
+        return [
+          { id: 'email', labelKey: 'ventes:devisForm.actions.email', primary: true, stub: true },
+          { id: 'proforma', labelKey: 'ventes:devisForm.actions.proforma', primary: true, stub: true },
+          { id: 'markSent', labelKey: 'ventes:devisForm.actions.markSent', run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) },
+          preview,
+        ];
+      case 'sent':
+        return [
+          { id: 'confirm', labelKey: 'ventes:devisForm.actions.confirm', primary: true, run: (c, q) => c.callOp(quotesAccept, { quoteId: q.id }) },
+          { id: 'email', labelKey: 'ventes:devisForm.actions.email', stub: true },
+          preview,
+          {
+            id: 'cancel',
+            labelKey: 'ventes:devisForm.actions.cancel',
+            confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
+            run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }),
+          },
+        ];
+      case 'accepted':
+        return [{ id: 'invoice', labelKey: 'ventes:devisForm.actions.invoice', primary: true, stub: true }, preview];
+      default:
+        return [preview];
+    }
+  },
+  left: [
+    {
+      id: 'customer',
+      labelKey: 'ventes:devisForm.customer',
+      widget: 'many2one',
+      required: true,
+      placeholderKey: 'ventes:devisForm.customerPlaceholder',
+      get: (d) => d.customer,
+      set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }),
+      // the database keeps the customer of a saved quote (quotes.update has no customer)
+      readOnly: (r) => r !== null,
+      source: customers,
+    },
+    { id: 'billingAddress', labelKey: 'ventes:devisForm.billingAddress', widget: 'many2one', get: () => null, stub: true },
+    { id: 'deliveryAddress', labelKey: 'ventes:devisForm.deliveryAddress', widget: 'many2one', get: () => null, stub: true },
+  ],
+  right: [
+    {
+      id: 'validUntil',
+      labelKey: 'ventes:devisForm.validUntil',
+      widget: 'date',
+      get: (d) => d.validUntil,
+      set: (d, v) => ({ ...d, validUntil: (v as string | null) ?? null }),
+    },
+    { id: 'quoteDate', labelKey: 'ventes:devisForm.quoteDate', widget: 'date', get: (_d, r) => r?.quoteDate ?? null },
+    { id: 'paymentTerms', labelKey: 'ventes:devisForm.paymentTerms', widget: 'many2one', get: () => null, stub: true },
+  ],
+  tabs: [
+    { id: 'lines', labelKey: 'ventes:devisForm.tabLines' },
+    { id: 'optional', labelKey: 'ventes:devisForm.tabOptional', stub: true },
+    { id: 'other', labelKey: 'ventes:devisForm.tabOther', stub: true },
+  ],
+  lines: {
+    get: (d) => d.lines,
+    set: (d, lines) => ({ ...d, lines }),
+    key: (l) => l.key,
+    newLine: () => ({ key: newKey(), item: null, description: '', qty: '1', unitId: null, price: '', vatRateBp: '2000', saved: null }),
+    stubLinks: ['views:form.addSection', 'views:form.addNote', 'views:form.catalog'],
+    columns: [
+      {
+        id: 'product',
+        labelKey: 'ventes:devisForm.line.product',
+        widget: 'many2one',
+        width: 160,
+        get: (l) => l.item,
+        set: (l, v) => edited(l, { item: (v as Option | null) ?? null }),
+        source: items,
+        useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '',
+      },
+      { id: 'description', labelKey: 'ventes:devisForm.line.description', widget: 'char', get: (l) => l.description, set: (l, v) => edited(l, { description: String(v) }) },
+      { id: 'qty', labelKey: 'ventes:devisForm.line.qty', widget: 'number', width: 94, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
+      { id: 'unit', labelKey: 'ventes:devisForm.line.unit', widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
+      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
+      { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
+      { id: 'ht', labelKey: 'ventes:devisForm.line.ht', widget: 'amount', width: 120, get: (l) => l.saved?.ht ?? null },
+    ],
+  },
+  totals: (r) =>
+    r
+      ? [
+          { labelKey: 'ventes:devisForm.totals.ht', centimes: r.htCentimes },
+          { labelKey: 'ventes:devisForm.totals.vat', centimes: r.vatCentimes },
+          { labelKey: 'ventes:devisForm.totals.ttc', centimes: r.ttcCentimes, big: true },
+        ]
+      : [],
+};

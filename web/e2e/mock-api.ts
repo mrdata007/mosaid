@@ -3,7 +3,19 @@
 import type { Page } from '@playwright/test';
 import { fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { demoFixtures } from '../src/apps/fixtures';
-import { quotesFixture } from '../src/apps/ventes/fixtures';
+import { demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
+
+/** Quotes the form screens open in e2e: one per state (invented). */
+export const FORM_QUOTES = {
+  draft: '00000000-0000-4000-8000-000000000950',
+  sent: '00000000-0000-4000-8000-000000000951',
+  accepted: '00000000-0000-4000-8000-000000000952',
+  refused: '00000000-0000-4000-8000-000000000953',
+} as const;
+
+export function formServer() {
+  return salesServer([demoQuote('draft', FORM_QUOTES.draft), demoQuote('sent', FORM_QUOTES.sent), demoQuote('accepted', FORM_QUOTES.accepted), demoQuote('refused', FORM_QUOTES.refused)]);
+}
 
 export interface SeenRequest {
   method: string;
@@ -18,7 +30,7 @@ export const signedIn: RouteFixtures = {
 };
 
 export async function mockApi(page: Page, opts: { routes?: RouteFixtures; ops?: FixtureEntry[] } = {}): Promise<SeenRequest[]> {
-  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture()], opts.routes ?? signedIn);
+  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture(), ...formServer().entries], opts.routes ?? signedIn);
   const seen: SeenRequest[] = [];
   await page.route('**/v1/**', async (route) => {
     const req = route.request();

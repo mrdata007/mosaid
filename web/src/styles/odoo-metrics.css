@@ -131,9 +131,61 @@
   --o-optcols-menu-w: 275px;
   --o-optcols-menu-shift: -1.2px; /* the menu ends at x 1257, 1.2 px past the icon */
 
-  /* form (G-21, V-03 metrics) — W11 */
-  --o-sheet-max: 1140px;
+  /* dialog (G-13) */
+  --o-dialog-top: 28px;
+  --o-dialog-w: 980px;
+  --o-dialog-pad: 16px;
+  --o-dialog-title-font: 16.8px;
+  --o-dialog-close: 30px;
+
+  /* form (G-21, V-03-form-confirmed metrics) */
+  --o-form-cp-h: 59px;
+  --o-breadcrumb-parent-font: 13px;
+  --o-breadcrumb-parent-line: 16.25px;
+  --o-breadcrumb-current-font: 14px;
+  --o-breadcrumb-current-line: 17.5px;
+  --o-dirty-icon-w: 26px;
+  --o-dirty-icon-h: 18px;
+  --o-smart-w: 105px;
+  --o-smart-h: 33px;
+  --o-smart-font: 12px;
+  --o-smart-label-line: 15px;
+  --o-smart-value-line: 12px;
+  --o-statusbar-h: 32px;
+  --o-statusbar-gap: 8px;
+  --o-status-pad-start: 21px;
+  --o-status-pad-end: 16px;
+  --o-status-arrow: 10px;
+  --o-sheet-bg-pad-block: 8px;
+  --o-sheet-bg-pad-inline: 16px;
+  --o-sheet-pad: 24px;
   --o-sheet-radius: 4px;
+  --o-title-font: 33.6px;
+  --o-title-line: 40.32px;
+  --o-title-h: 55px;
+  --o-label-col: 159px;
+  --o-label-gap: 5px;
+  --o-group-gap: 24px;
+  --o-field-h: 24px;
+  --o-field-pad-block: 1px;
+  --o-field-pad-end: 10px;
+  --o-separator-font: 13px;
+  --o-separator-line: 19.5px;
+  --o-separator-gap-start: 24px;
+  --o-separator-gap-end: 16px;
+  --o-tab-h: 38px;
+  --o-tab-pad-block: 8px;
+  --o-tab-pad-inline: 16px;
+  --o-lines-th-h: 40px;
+  --o-lines-handle-w: 34px;
+  --o-lines-trash-w: 33px;
+  --o-tag-font: 13px;
+  --o-tag-line: 13px;
+  --o-tag-pad-block: 3.25px;
+  --o-tag-pad-inline: 10.66px;
+  --o-totals-w: 300px;
+  --o-total-big-font: 19px;
+  --o-sheet-max: 1233px;
   --o-chatter-w: 400px;
 
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */

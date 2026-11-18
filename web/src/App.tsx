@@ -4,9 +4,13 @@ import { RouterProvider } from 'react-router';
 import { useState } from 'react';
 import { createAppRouter } from './router';
 import { ShellConfigProvider, type ViewRenderers } from './shell/context';
+import { FormView } from './views/form/FormView';
 import { ListView } from './views/list/ListView';
 
-const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
 
 export function App() {
   const [router] = useState(createAppRouter);

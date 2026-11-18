@@ -50,5 +50,43 @@
     "export": "Exporter",
     "duplicate": "Dupliquer",
     "delete": "Supprimer"
+  },
+  "form": {
+    "save": "Enregistrer manuellement",
+    "discard": "Ignorer les changements",
+    "saved": "Enregistré",
+    "newTitle": "Nouveau",
+    "required": "Ce champ est obligatoire",
+    "invalidNumber": "Nombre invalide",
+    "invalidAmount": "Montant invalide (ex. 1 234,50)",
+    "noLines": "Ajoutez au moins une ligne",
+    "searchMore": "Rechercher plus...",
+    "noResult": "Aucun résultat",
+    "open": "Ouvrir la liste",
+    "help": "Aide",
+    "addLine": "Ajouter un produit",
+    "addSection": "Ajouter une section",
+    "addNote": "Ajouter une note",
+    "catalog": "Catalogue",
+    "deleteLine": "Supprimer la ligne",
+    "notSaved": "—",
+    "pdfFailed": "Le document n'a pas pu être préparé.",
+    "actionDone": "C'est fait",
+    "record": "{{index}} / {{count}}",
+    "tabs": "Onglets",
+    "removeTag": "Retirer {{tag}}",
+    "addTag": "Ajouter"
+  },
+  "leave": {
+    "title": "Modifications non enregistrées",
+    "body": "Les modifications de cet enregistrement ne sont pas enregistrées. Que voulez-vous faire ?",
+    "stay": "Rester sur la page",
+    "discard": "Ignorer les modifications",
+    "save": "Enregistrer"
+  },
+  "dialog": {
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "confirm": "Confirmer"
   }
 }

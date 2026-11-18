@@ -1,0 +1,100 @@
+// A form screen is data too (plan W11): a FormDef says which fields, lines, buttons, steps and totals a
+// record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
+import type { ApiClient } from '../../api/client';
+import type { LabelKey } from '../../apps/registry';
+
+export type FieldWidget = 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags';
+
+export interface Option {
+  value: string;
+  label: string;
+}
+
+/** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
+export interface Many2OneSource {
+  useOptions: (text: string) => { options: Option[]; loading: boolean };
+}
+
+export interface FieldDef<D, R> {
+  id: string;
+  labelKey: LabelKey;
+  widget: FieldWidget;
+  get: (draft: D, rec: R | null) => unknown;
+  set?: (draft: D, value: unknown) => D;
+  required?: boolean;
+  readOnly?: (rec: R | null) => boolean;
+  placeholderKey?: LabelKey;
+  /** selection / tags */
+  useOptions?: () => Option[];
+  /** many2one */
+  source?: Many2OneSource;
+  /** Drawn to match the reference, inert, replica build only (the database has no such field yet). */
+  stub?: boolean;
+  /** Extra line under the field (e.g. the customer's city / ICE). */
+  hint?: (draft: D, rec: R | null) => string | null;
+}
+
+export interface LineColumn<L> {
+  id: string;
+  labelKey: LabelKey;
+  widget: 'many2one' | 'char' | 'number' | 'money' | 'selection' | 'amount';
+  get: (line: L) => unknown;
+  set?: (line: L, value: unknown) => L;
+  width?: number;
+  required?: boolean;
+  useOptions?: () => Option[];
+  source?: Many2OneSource;
+  /** Hook: the label of a many2one value (e.g. an item name looked up from its id). Called on every render. */
+  useDisplay?: (line: L) => string;
+}
+
+export interface LinesDef<D, L> {
+  get: (draft: D) => L[];
+  set: (draft: D, lines: L[]) => D;
+  newLine: () => L;
+  key: (line: L) => string;
+  columns: LineColumn<L>[];
+  /** Section / note lines: the database has none yet (stubs). */
+  stubLinks: LabelKey[];
+}
+
+export interface FormAction<R> {
+  id: string;
+  labelKey: LabelKey;
+  primary?: boolean;
+  /** Drawn only in replica builds; never fakes the action. */
+  stub?: boolean;
+  /** Asks first (a dialog), then runs. */
+  confirm?: { titleKey: LabelKey; bodyKey: LabelKey };
+  run?: (client: ApiClient, rec: R) => Promise<unknown>;
+  /** Opens a server-made PDF of the record. */
+  pdf?: 'quote' | 'delivery_note' | 'invoice';
+}
+
+export interface Step {
+  id: string;
+  labelKey: LabelKey;
+}
+
+export interface FormDef<R, D, L = unknown> {
+  key: string;
+  /** Loads the record; null = it does not exist (or is another company's). */
+  useRecord: (id: string | null) => { data: R | null | undefined; isPending: boolean; error: unknown; refetch: () => void };
+  recordId: (rec: R) => string;
+  title: (rec: R | null) => string | null;
+  toDraft: (rec: R | null) => D;
+  /** Field errors before saving: field id -> message key (views:form.*). */
+  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'>;
+  save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
+  canEdit: (rec: R | null) => boolean;
+  status: (rec: R | null) => string;
+  steps: Step[];
+  /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
+  extraSteps: Step[];
+  actions: (rec: R | null) => FormAction<R>[];
+  left: FieldDef<D, R>[];
+  right: FieldDef<D, R>[];
+  tabs: { id: string; labelKey: LabelKey; stub?: boolean }[];
+  lines: LinesDef<D, L>;
+  totals: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];
+}

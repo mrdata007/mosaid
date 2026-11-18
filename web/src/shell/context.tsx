@@ -12,9 +12,11 @@ export interface ViewProps {
   app: AppDef;
   actionId: string;
   action: ActionDef;
+  /** Form only: the record ("new" for a new one). */
+  recordId?: string;
 }
 
-export type ViewRenderers = Partial<Record<ViewType, (p: ViewProps) => ReactNode>>;
+export type ViewRenderers = Partial<Record<ViewType | 'form', (p: ViewProps) => ReactNode>>;
 
 interface ShellConfig {
   apps: readonly AppDef[];

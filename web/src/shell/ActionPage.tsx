@@ -23,7 +23,9 @@ interface ActionValue {
   state: ViewState;
   /** Change the view state; pushes a history entry (back restores the previous one). */
   setState(next: ViewState, opts?: { replace?: boolean }): void;
-  openRecord(id: string): void;
+  openRecord(id: string, ids?: string[]): void;
+  /** Record pager: next / previous record of the same list, keeping where the list was. */
+  openRecordFrom(id: string, ids: string[]): void;
   recordId: string | undefined;
   crumbs: Crumb[];
 }
@@ -70,14 +72,18 @@ function ActionProvider({ app, actionId, action, children }: { app: AppDef; acti
     [setParams],
   );
   const openRecord = useCallback(
-    (id: string) => navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}` } }),
+    (id: string, ids?: string[]) => navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}`, ids } }),
     [navigate, base, location.pathname, location.search],
+  );
+  const openRecordFrom = useCallback(
+    (id: string, ids: string[]) => navigate(`${base}/${encodeURIComponent(id)}`, { replace: true, state: { ...(location.state as object | null), ids } }),
+    [navigate, base, location.state],
   );
   const title = label(action.titleKey);
   const value = useMemo<ActionValue>(() => {
     const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
-    return { app, actionId, action, view, state, setState, openRecord, recordId, crumbs };
-  }, [app, actionId, action, view, state, setState, openRecord, recordId, title, from]);
+    return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, crumbs };
+  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, title, from]);
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
@@ -85,6 +91,10 @@ function ActionBody() {
   const { t } = useTranslation('shell');
   const a = useAction();
   const { views } = useShellConfig();
+  if (a.recordId) {
+    const form = views.form;
+    if (form && a.action.form) return <>{form({ app: a.app, actionId: a.actionId, action: a.action, recordId: a.recordId })}</>;
+  }
   const render = a.view ? views[a.view] : undefined;
   if (!render || a.recordId) {
     return (

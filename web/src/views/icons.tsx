@@ -216,3 +216,20 @@ export function MenuIcon({ className }: P) {
     </svg>
   );
 }
+
+export function SaveIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M4.5 12.5h7a3 3 0 0 0 .4-6A4 4 0 0 0 4.2 5.8 3.4 3.4 0 0 0 4.5 12.5z" />
+      <path {...stroke} d="M8 7v4M6.4 9.4L8 11l1.6-1.6" />
+    </svg>
+  );
+}
+
+export function RefreshIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3" />
+    </svg>
+  );
+}

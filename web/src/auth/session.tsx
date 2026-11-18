@@ -21,6 +21,8 @@ export interface SessionValue {
   failure: ApiFailure | null;
   auth: AuthApi;
   client: ApiClient;
+  /** For the few non-op routes the screens call (document PDFs). */
+  transport: Transport;
   refresh(): Promise<void>;
   go(view: SessionView): void;
   /** After a PIN was accepted: re-read who is signed in. */
@@ -124,6 +126,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       failure,
       auth,
       client,
+      transport,
       refresh,
       go: setView,
       signedIn,
@@ -131,7 +134,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       stepUpOpen,
       finishStepUp,
     }),
-    [view, displayName, enrolCode, failure, auth, client, refresh, signedIn, logout, stepUpOpen, finishStepUp],
+    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, finishStepUp],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
