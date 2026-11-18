@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openPg, type Db } from '../src/db.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
-import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { approveInvoiceText, seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -130,5 +130,97 @@ describe.skipIf(!url)('two concurrent drafts on one order line (real Postgres)',
     }
     const n = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM invoices WHERE sales_order_id = $1`, [o2]));
     expect(n[0]!.n).toBe(20);
+  });
+
+  // Sonnet re-read: cancel_delivery_note vs post_invoice on the same 'delivery' order line. Both
+  // lock the order line (FOR NO KEY UPDATE, id order) before summing, so exactly one wins and
+  // posted invoiced - posted credits <= delivered always holds.
+  it('cancel of a posted note vs post of the invoice that bills it, 20 rounds: one wins, never invoiced above delivered', async () => {
+    const C = await seedInvoicing(t, 'Atelier course');
+    await t.asUser(C.as('owner'), async (q) => {
+      await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [C.chair, C.cat.warehouse]);
+      await q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: C.chair, invoice_policy: 'delivery' })]);
+    });
+    // the customer's first invoice needs the Checker once
+    const first = (
+      await t.asUser(C.as('ventes'), (q) =>
+        q<{ v: string }>('SELECT app.create_invoice($1, $2::jsonb)::text AS v', [
+          C.p.customer,
+          JSON.stringify([{ description: 'Pose', qty: 1, unit_price_centimes: 1000, vat_rate_bp: 2000 }]),
+        ]),
+      )
+    )[0]!.v;
+    await approveInvoiceText(t, C, first);
+    await t.asUser(C.as('office'), (q) => q('SELECT app.post_invoice($1, NULL)', [first]));
+
+    const [a, b] = conns as [Db, Db];
+    const tally = { post: 0, cancel: 0 };
+    for (let round = 0; round < 20; round++) {
+      const { line, dn, inv } = await t.asUser(C.as('ventes'), async (q) => {
+        const o = (
+          await q<{ v: string }>('SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
+            C.p.customer,
+            JSON.stringify([{ item_id: C.chair, qty: 2, unit_price_centimes: 40000, vat_rate_bp: 2000 }]),
+          ])
+        )[0]!.v;
+        const line = (await q<{ v: string }>('SELECT id::text AS v FROM sales_order_lines WHERE sales_order_id = $1', [o]))[0]!.v;
+        const dn = (
+          await q<{ v: string }>('SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS v', [
+            C.p.customer,
+            JSON.stringify([{ item_id: C.chair, qty: 2, sales_order_line_id: line }]),
+            o,
+            C.cat.warehouse,
+          ])
+        )[0]!.v;
+        await q('SELECT app.post_delivery_note($1)', [dn]);
+        const inv = (
+          await q<{ v: string }>('SELECT app.create_invoice($1, $2::jsonb, NULL, NULL, $3)::text AS v', [
+            C.p.customer,
+            JSON.stringify([{ item_id: C.chair, qty: 2, unit_price_centimes: 40000, vat_rate_bp: 2000, sales_order_line_id: line }]),
+            o,
+          ])
+        )[0]!.v;
+        return { line, dn, inv };
+      });
+      const run = async (x: Db, sql: string, params: unknown[]) => {
+        await x.exec('BEGIN');
+        await x.exec('SET LOCAL ROLE app_user');
+        await x.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [C.co.userIds.office, C.co.companyId]);
+        try {
+          await x.query(sql, params);
+          await x.exec('COMMIT');
+          return 'ok';
+        } catch (e) {
+          await x.exec('ROLLBACK');
+          return (e as Error).message;
+        }
+      };
+      const [p, k] = await Promise.all([
+        run(a, 'SELECT app.post_invoice($1, NULL)', [inv]),
+        run(b, `SELECT app.cancel_delivery_note($1, 'course')`, [dn]),
+      ]);
+      // exactly one wins; the loser gets its guard
+      expect([p, k].filter((r) => r === 'ok')).toHaveLength(1);
+      if (p === 'ok') {
+        tally.post++;
+        expect(k).toContain('document_linked');
+      } else {
+        tally.cancel++;
+        expect(p).toContain('over_invoiced');
+      }
+      const r = await t.asAdmin((q) =>
+        q<{ inv: string; del: string }>(
+          `SELECT (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * il.qty_base), 0)::numeric(14,3)::text
+                     FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
+                    WHERE il.sales_order_line_id = $1 AND i.status = 'posted') AS inv,
+                  (SELECT coalesce(sum(dl.qty_base), 0)::numeric(14,3)::text
+                     FROM delivery_note_lines dl JOIN delivery_notes d ON d.id = dl.delivery_note_id
+                    WHERE dl.sales_order_line_id = $1 AND d.status = 'posted') AS del`,
+          [line],
+        ),
+      );
+      expect(Number(r[0]!.inv)).toBeLessThanOrEqual(Number(r[0]!.del));
+    }
+    expect(tally.post + tally.cancel).toBe(20);
   });
 });

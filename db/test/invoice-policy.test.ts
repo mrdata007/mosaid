@@ -179,6 +179,25 @@ describe("policy 'order': up to the ordered quantity, delivered or not", () => {
     await draft(o, [chair(o.lines[0]!, 3)]);
   });
 
+  it("CLOSED order, 'order' item: cancelling a posted note is refused when posted invoices would stay above delivered", async () => {
+    const o = await order([{ item_id: c.chair, qty: 4, unit_price_centimes: 40000, vat_rate_bp: 2000 }]);
+    const dn1 = await deliver(o, [{ item_id: c.chair, qty: 2, sales_order_line_id: o.lines[0] }]);
+    await deliver(o, [{ item_id: c.chair, qty: 1, sales_order_line_id: o.lines[0] }]);
+    const inv = await draft(o, [chair(o.lines[0]!, 2)]);
+    await approveOnce(inv);
+    await post(inv, null);
+    const cancel = (dn: string) => t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dn, 'erreur']));
+    // open 'order' order: the ordered quantity is the basis, the cancel is allowed by this rule
+    // (checked on a copy below); closed: delivered is the basis -> 2 invoiced > 3 - 2 -> refused
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.close_sales_order($1)', [o.id]));
+    await expect(cancel(dn1)).rejects.toThrow('document_linked');
+    const o2 = await order([{ item_id: c.chair, qty: 4, unit_price_centimes: 40000, vat_rate_bp: 2000 }]);
+    const dnOpen = await deliver(o2, [{ item_id: c.chair, qty: 2, sales_order_line_id: o2.lines[0] }]);
+    const inv2 = await draft(o2, [chair(o2.lines[0]!, 2)]);
+    await post(inv2, null);
+    await cancel(dnOpen);
+  });
+
   it('service line: always the ordered quantity', async () => {
     const o = await order([{ description: 'Pose', qty: 2, unit_price_centimes: 10000, vat_rate_bp: 2000 }]);
     const svc = (qty: number) => ({ description: 'Pose', qty, unit_price_centimes: 10000, vat_rate_bp: 2000, sales_order_line_id: o.lines[0] });

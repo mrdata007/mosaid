@@ -35,7 +35,8 @@
 --    counter-sale item line (no delivery note line, no order line) is delivered with the invoice.
 --    "Invoice before delivery" (policy 'order') bills without touching stock; goods leave by a note.
 -- 7. (Verdict 0077) app._delivery_note_linked: cancelling a posted note is also refused when a
---    'delivery' order line would keep posted invoices (minus posted credit notes) above delivered.
+--    'delivery' (or closed-order) item line would keep posted invoices minus credits above delivered;
+--    the note's order lines are locked first (same lock order as the ceiling).
 -- 8. (Verdict 0077) app.delivery_notes_to_invoice(ids): the "à facturer" rule of deliveries.list/get.
 --
 -- Error codes: over_invoiced, invalid_event, and those of the functions called.
@@ -589,16 +590,26 @@ CREATE OR REPLACE FUNCTION app.save_item(p jsonb) RETURNS uuid
 
 -- ---------------------------------------------------------------------------------------------
 -- 9. Cancelling a posted delivery note (Verdict 0077, point 2): app._delivery_note_linked (0029
---    body: a line on a live invoice) OR the cancel would leave an order line of a 'delivery' item
---    with POSTED invoices minus POSTED credit notes above what stays delivered -> document_linked
---    (app.cancel_delivery_note, 0028). Drafts are caught at post (app._invoice_over_order).
+--    body: a line on a live invoice) OR the cancel would leave an item order line whose basis is
+--    the delivered quantity ('delivery' item, or any item of a CLOSED order) with POSTED invoices
+--    minus POSTED credit notes above what stays delivered -> document_linked
+--    (app.cancel_delivery_note, 0028, its only caller). Drafts are caught at post.
+--    Now plpgsql VOLATILE: the note's order lines are locked FOR NO KEY UPDATE (id order, as
+--    app._invoice_over_order) BEFORE summing, so a cancel and a post_invoice on the same order line
+--    run one after the other and the second sees the first (no posted invoice above delivered).
 -- ---------------------------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION app._delivery_note_linked(p_delivery_note_id uuid) RETURNS boolean
-  LANGUAGE sql STABLE
+  LANGUAGE plpgsql VOLATILE
   SET search_path = app, public, pg_temp
   AS $$
-    SELECT EXISTS (SELECT 1 FROM public.delivery_note_lines dl
+  BEGIN
+    PERFORM 1 FROM public.sales_order_lines ol
+     WHERE ol.company_id = app.current_company_id()
+       AND ol.id IN (SELECT x.sales_order_line_id FROM public.delivery_note_lines x
+                      WHERE x.company_id = app.current_company_id() AND x.delivery_note_id = p_delivery_note_id)
+     ORDER BY ol.id FOR NO KEY UPDATE;
+    RETURN EXISTS (SELECT 1 FROM public.delivery_note_lines dl
                     WHERE dl.company_id = app.current_company_id() AND dl.delivery_note_id = p_delivery_note_id
                       AND app._dn_line_invoiced(dl.id))
         OR EXISTS (
@@ -613,13 +624,15 @@ CREATE OR REPLACE FUNCTION app._delivery_note_linked(p_delivery_note_id uuid) RE
                                                     WHERE x.company_id = app.current_company_id()
                                                       AND x.delivery_note_id = p_delivery_note_id
                                                       AND x.sales_order_line_id IS NOT NULL)) f ON f.order_line_id = n.ol
-              WHERE f.invoice_policy = 'delivery'
+               JOIN public.sales_orders o ON o.company_id = app.current_company_id() AND o.id = f.sales_order_id
+              WHERE f.delivered IS NOT NULL AND (f.invoice_policy = 'delivery' OR o.status = 'closed')
                 AND (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
                        FROM public.invoice_lines il
                        JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
                       WHERE il.company_id = app.current_company_id() AND il.sales_order_line_id = n.ol
                         AND i.status = 'posted' AND i.kind IN ('invoice', 'credit_note'))
-                    > f.delivered - n.q)
+                    > f.delivered - n.q);
+  END
   $$;
 
 -- ---------------------------------------------------------------------------------------------
