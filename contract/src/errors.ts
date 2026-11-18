@@ -44,11 +44,15 @@ export const DB_CODES = [
   'code_taken',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
+  // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
+  'connectors_off',
   'delivery_required',
   // 0089: a quote / order line under the proposed price by more than the writer's discount limit (400)
   'discount_over_limit',
   'document_linked',
   'draft_only_role',
+  // 0098: "Préparer des brouillons" ticked while the company's "Brouillons autorisés" switch is off (409)
+  'drafts_off',
   'duplicate_document',
   // 0080: workers.save / workers.accept, a CIN already used by another employee of the company (409)
   'duplicate_id_number',

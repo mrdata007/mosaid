@@ -770,6 +770,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
   'voice.set_language': async () => ({ language: 'ary' }),
+  // AI connectors (0098)
+  'ai_connectors.settings': async () => ({}),
+  'company.set_ai_connectors': async () => ({ allowed: false }),
+  'company.set_ai_drafts': async () => ({ allowed: false }),
+  'ai_connections.list': async () => ({}),
+  'ai_connections.mine': async () => ({}),
+  // Unknown connection -> not_found, past the guard (any member but the shop phone).
+  'ai_connections.revoke_mine': async () => ({ deviceId: randomUUID() }),
+  'ai_tool_calls.list': async () => ({ limit: 5 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

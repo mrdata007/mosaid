@@ -84,7 +84,8 @@ describe('every template role through a connector device', () => {
         q<{ code: string; ok: boolean }>('SELECT p.code, app.has_permission(p.code) AS ok FROM permissions p ORDER BY p.code'),
       );
       const want = PERMISSION_CODES.map((c) => ({ code: c, ok: held.has(c) && SAFE.has(c) })).sort((a, b) => (a.code < b.code ? -1 : 1));
-      expect(got).toEqual(want);
+      // Sorted here: Postgres 16's collation orders '_' and '.' unlike PGlite / JS.
+      expect([...got].sort((a, b) => (a.code < b.code ? -1 : 1))).toEqual(want);
       for (const c of PERMISSION_CODES.filter((x) => !SAFE.has(x))) {
         await expect(t.asUser(ctx(role, connector[role]), (q) => q('SELECT app.require_permission($1)', [c])), `${role} ${c}`).rejects.toThrow(/forbidden_role/);
       }
