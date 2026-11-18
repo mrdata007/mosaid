@@ -11,6 +11,8 @@
 // (orders.close stays in the contract; it comes back with the delivery screens as "Solder le reliquat").
 // V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
+import { packagingCellOf } from './wholesale/lines';
+import { percentText } from './wholesale/pricing';
 import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
@@ -29,6 +31,8 @@ export interface OrderLine {
   invoiced: string;
   unitId: string | null;
   price: string;
+  /** GW2 (V-47): Rem.% kept on the line ("10,00"), '' = none; price is then the list price. */
+  discount: string;
   vatRateBp: string;
   ht: number;
 }
@@ -53,7 +57,9 @@ function toDraft(rec: Order | null): OrderDraft {
       delivered: l.deliveredLineQty === null ? '' : formatNumber2(Number(l.deliveredLineQty)),
       invoiced: formatNumber2(Number(l.invoicedLineQty)),
       unitId: l.unitId,
-      price: formatNumber2(l.unitPriceCentimes / 100),
+      // GW2: a line kept with its list price and Rem.% shows them (as the quote), else its net
+      price: formatNumber2((l.discountBp !== null && l.discountBp !== undefined && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined ? l.listPriceCentimes : l.unitPriceCentimes) / 100),
+      discount: l.discountBp !== null && l.discountBp !== undefined && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined ? percentText(l.discountBp) : '',
       vatRateBp: String(l.vatRateBp),
       ht: l.htCentimes,
     })),
@@ -187,7 +193,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: 'none', item: null, description: '', qty: '', delivered: '', invoiced: '', unitId: null, price: '', vatRateBp: '', ht: 0 }),
+    newLine: () => ({ key: 'none', item: null, description: '', qty: '', delivered: '', invoiced: '', unitId: null, price: '', discount: '', vatRateBp: '', ht: 0 }),
     stubLinks: [],
     // widths as measured (V-03 §5)
     columns: [
@@ -197,7 +203,12 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       { id: 'delivered', labelKey: 'ventes:commandeForm.line.delivered', widget: 'number', width: 94, get: (l) => l.delivered },
       { id: 'invoiced', labelKey: 'ventes:commandeForm.line.invoiced', widget: 'number', width: 94, get: (l) => l.invoiced },
       { id: 'unit', labelKey: 'ventes:commandeForm.line.unit', widget: 'selection', width: 53, get: (l) => l.unitId, useOptions: useUnitOptions },
+      // I-103 / I-104 (optional, hidden): the line's unit when it is a packaging, and its quantity
+      { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
+      { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
       { id: 'price', labelKey: 'ventes:commandeForm.line.price', widget: 'money', width: 99, get: (l) => l.price },
+      // V-48: Rem.% (optional, hidden on the order: shown from the menu)
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, optional: 'hide', get: (l) => l.discount },
       { id: 'vat', labelKey: 'ventes:commandeForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, useOptions: useVatOptions },
       { id: 'ht', labelKey: 'ventes:commandeForm.line.ht', widget: 'amount', width: 106, get: (l) => l.ht },
     ],

@@ -18,6 +18,7 @@ import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../v
 import { formatQty } from '../../views/list/widgets';
 import { useUnitOptions } from './devis.form';
 import { photoUrl } from './produits.values';
+import { ProductSalePanel } from './wholesale/ProductSalePanel';
 
 type Item = OpOutput<typeof itemsList>[number];
 
@@ -125,6 +126,15 @@ const fields = {
     hintStyle: 'note',
   } satisfies F,
   unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
+  // GW1 (I-93): the sale price "par Unité(s)", read-only (items.list sends it with sale_prices.view only)
+  salePrice: {
+    id: 'salePrice',
+    labelKey: f('salePrice'),
+    widget: 'money',
+    needs: ['sale_prices.view'],
+    get: (_d, r) => (r ? r.salePriceCentimes : null),
+    suffix: (_d, r) => (r?.unitCode && r.salePriceCentimes !== null ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
+  } satisfies F,
   // read-only: the server's unit cost (CMUP), only with costs.view AND stock_value.view
   cost: {
     id: 'cost',
@@ -201,10 +211,11 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
       id: 'general',
       labelKey: 'ventes:produitForm.tabs.general',
       left: [stub('type', 'selection'), fields.invoicePolicy, fields.unit, stub('purchaseUnit')],
-      right: [stub('salePrice', 'money'), stub('saleTaxes', 'tags'), fields.cost, stub('category'), fields.code, stub('barcode'), stub('tags', 'tags')],
+      right: [fields.salePrice, stub('saleTaxes', 'tags'), fields.cost, stub('category'), fields.code, stub('barcode'), stub('tags', 'tags')],
     },
     { id: 'variants', labelKey: 'ventes:produitForm.tabs.variants', stub: true },
-    { id: 'sale', labelKey: 'ventes:produitForm.tabs.sale', stub: true },
+    // GW1 (I-94 .. I-98): Conditionnements (the item's unit conversions) + "-> Codes-barres", its barcodes, its weight
+    { id: 'sale', labelKey: 'ventes:produitForm.tabs.sale', panel: ProductSalePanel },
     // ours: quantity in stock (every location), the minimum (reorder list), batch tracking (FEFO)
     { id: 'inventory', labelKey: 'ventes:produitForm.tabs.inventory', left: [fields.onHand, fields.minQty, fields.tracksBatches], right: [] },
     { id: 'accounting', labelKey: 'ventes:produitForm.tabs.accounting', stub: true },

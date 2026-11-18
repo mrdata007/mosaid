@@ -28,6 +28,9 @@ import { A_FACTURER_CALENDAR, A_FACTURER_GRAPH, A_FACTURER_KANBAN, A_FACTURER_LI
 import { FACTURE_FORM } from './factures.form';
 import { FACTURES_LIST } from './factures.list';
 import { PRODUITS_KANBAN, PRODUITS_LIST, VARIANTES_KANBAN, VARIANTES_LIST } from './produits.list';
+import { DiscountLimitsPage } from './wholesale/DiscountLimits';
+import { CODES_BARRES_LIST, CONDITIONNEMENTS_LIST } from './wholesale/packaging.lists';
+import { LISTE_PRIX_FORM, LISTES_PRIX_LIST } from './wholesale/pricelists';
 
 export const SCREENS: AppScreens = {
   devis: { list: DEVIS_LIST, form: DEVIS_FORM, kanban: DEVIS_KANBAN, calendar: DEVIS_CALENDAR, pivot: DEVIS_PIVOT, graph: DEVIS_GRAPH, activity: DEVIS_ACTIVITY },
@@ -50,4 +53,9 @@ export const SCREENS: AppScreens = {
   'analyse-vendeurs': { graph: ANALYSE_VENDEURS_GRAPH, pivot: ANALYSE_VENDEURS_PIVOT },
   'analyse-produits': { graph: ANALYSE_PRODUITS_GRAPH, pivot: ANALYSE_PRODUITS_PIVOT },
   'analyse-clients': { graph: ANALYSE_CLIENTS_GRAPH, pivot: ANALYSE_CLIENTS_PIVOT },
+  // wholesale GW1 / GW2
+  'listes-prix': { list: LISTES_PRIX_LIST, form: LISTE_PRIX_FORM },
+  'limites-remise': { page: DiscountLimitsPage },
+  conditionnements: { list: CONDITIONNEMENTS_LIST },
+  'codes-barres': { list: CODES_BARRES_LIST },
 };

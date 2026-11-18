@@ -9,6 +9,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
+import { CustomerPricesPanel } from './wholesale/CustomerPricesPanel';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
@@ -152,5 +153,6 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     char('legalName', 'ventes:clientForm.legalName'),
   ],
   right: [char('phone', 'ventes:clientForm.phone'), char('paymentTermsDays', 'ventes:clientForm.paymentTerms')],
-  tabs: [],
+  // GW2 (V-45): tab Ventes & Achats = the customer's price list + its own prices (sale_prices.view; saved customers)
+  tabs: [{ id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, needs: ['sale_prices.view'], panel: CustomerPricesPanel }],
 };
