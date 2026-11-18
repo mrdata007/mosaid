@@ -261,6 +261,31 @@ let attToday = '';
 const attDay = async () => (attToday ||= (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d);
 const attSheet = async () =>
   asOwner(`SELECT app.attendance_sheet_save_once(gen_random_uuid(), $1, $2::date, NULL, NULL, '[]'::jsonb)::text AS id`, [await newSite(), await attDay()]);
+// Marchés publics (0068) fixtures: one open tender for reads and edits; fresh tenders, lines, papers,
+// lots and guarantees where a call changes their state (cancel, go, delete, release, called).
+let mpTenderId = '';
+let mpLotNo = 0;
+const newTender = (extra: object = {}) =>
+  asOwner(`SELECT app.tender_create_once(gen_random_uuid(), $1::jsonb)::text AS id`, [
+    JSON.stringify({ reference: `AO ${uniq()}`, buyer_name: 'Commune', object: 'Probe', nature: 'travaux', submission_deadline: '2030-12-01T10:00', ...extra }),
+  ]);
+const mpTender = async () => (mpTenderId ||= await newTender());
+const mpLine = async () => asOwner(`SELECT app.tender_line_save($1, NULL, '{"designation": "Probe", "quantity": 1}'::jsonb)::text AS id`, [await mpTender()]);
+const mpLot = async () =>
+  asOwner(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [await mpTender(), JSON.stringify({ lot_no: ++mpLotNo, object: 'Lot' })]);
+const mpReq = async () =>
+  asOwner(`SELECT app.tender_requirement_save($1, NULL, $2::jsonb)::text AS id`, [
+    await mpTender(),
+    JSON.stringify({ envelope: 'technique', label: `Probe ${uniq()}` }),
+  ]);
+const mpGuarantee = async (active = false) => {
+  const tender = await newTender({ caution_centimes: 10000 });
+  const g = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM guarantees WHERE tender_id = $1', [tender])))[0]!.id;
+  if (active)
+    await asOwner(`SELECT app.guarantee_save($1, '{"status": "active", "form": "depot", "issued_on": "2026-11-01"}'::jsonb)::text AS id`, [g]);
+  return g;
+};
+const mpQual = () => asOwner(`SELECT app.company_qualification_save(NULL, '{"sector_code": "A"}'::jsonb)::text AS id`);
 
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
@@ -635,6 +660,48 @@ const BODIES: Record<string, () => Promise<object>> = {
   'workers.list': async () => ({}),
   'workers.save': async () => ({ id: prod.e1, trade: 'Maçon' }),
   'workers.identity_check': async () => ({ checkId: randomUUID() }),
+  // Marchés publics (0068)
+  'tenders.list': async () => ({ filters: ['open', 'mine'], groupBy: 'stage', search: { field: 'reference', text: 'ao' } }),
+  'tenders.aggregate': async () => ({}),
+  'tenders.calendar': async () => ({ from: '2030-11-01', to: '2030-12-31' }),
+  'tenders.get': async () => ({ tenderId: await mpTender() }),
+  'tenders.create': async () => ({ clientEventId: randomUUID(), reference: `AO ${uniq()}`, buyerName: 'Commune', object: 'Probe', nature: 'travaux' }),
+  'tenders.update': async () => ({ tenderId: await mpTender(), fields: { place: `Probe ${uniq()}` } }),
+  'tenders.set_stage': async () => ({ tenderId: await mpTender(), stage: 'etude' }),
+  'tenders.decide_go': async () => ({ tenderId: await newTender(), go: true }),
+  'tenders.request_check': async () => ({ tenderId: await mpTender() }),
+  'tenders.mark_submitted': async () => ({ tenderId: await newTender() }),
+  'tenders.mark_won': async () => ({ tenderId: await mpTender() }),
+  'tenders.mark_lost': async () => ({ tenderId: await mpTender(), reason: 'Probe' }),
+  'tenders.cancel': async () => ({ tenderId: await newTender(), reason: 'Probe' }),
+  'public_buyers.set': async () => ({ customerId: customer, isPublicBuyer: true, buyerType: 'etat' }),
+  'public_buyers.list': async () => ({}),
+  'tender_lots.save': async () => ({ tenderId: await mpTender(), lotNo: ++mpLotNo, object: 'Lot' }),
+  'tender_lots.delete': async () => ({ lotId: await mpLot() }),
+  'tender_requirements.list': async () => ({ tenderId: await mpTender() }),
+  'tender_requirements.save': async () => ({ tenderId: await mpTender(), fields: { envelope: 'technique', label: `Probe ${uniq()}` } }),
+  'tender_requirements.delete': async () => ({ requirementId: await mpReq() }),
+  'tender_requirements.attach': async () => ({ requirementId: await mpReq(), documentId: null }),
+  'tender_requirements.apply_template': async () => ({ tenderId: await mpTender() }),
+  'tender_templates.list': async () => ({ nature: 'travaux' }),
+  'tender_templates.save': async () => ({ fields: { nature: 'services', envelope: 'technique', label: `Probe ${uniq()}` } }),
+  'tender_lines.list': async () => ({ tenderId: await mpTender() }),
+  'tender_lines.save': async () => ({ tenderId: await mpTender(), fields: { designation: 'Probe', quantity: 2 } }),
+  'tender_lines.delete': async () => ({ lineId: await mpLine() }),
+  'tender_lines.import': async () => ({ tenderId: await mpTender(), lines: [{ designation: 'Probe' }] }),
+  'tender_lines.price_from_estimate': async () => ({ lineId: await mpLine(), marginBp: 1000 }),
+  'guarantees.list': async () => ({ filters: ['to_set_up', 'active'], groupBy: 'status', search: { field: 'bank', text: 'b' } }),
+  'guarantees.get': async () => ({ guaranteeId: await mpGuarantee() }),
+  'guarantees.save': async () => ({ guaranteeId: await mpGuarantee(), fields: { bank: 'Banque' } }),
+  'guarantees.request_release': async () => ({ guaranteeId: await mpGuarantee(true) }),
+  'guarantees.mark_released': async () => ({ guaranteeId: await mpGuarantee(true) }),
+  'guarantees.mark_called': async () => ({ guaranteeId: await mpGuarantee(true), note: 'Probe' }),
+  'guarantees.request_check': async () => ({ guaranteeId: await mpGuarantee(true) }),
+  'company_qualifications.list': async () => ({}),
+  'company_qualifications.save': async () => ({ fields: { sectorCode: 'A', class: '3' } }),
+  'company_qualifications.delete': async () => ({ qualificationId: await mpQual() }),
+  'company_qualifications.request_check': async () => ({ qualificationId: await mpQual() }),
+  'vault.expiring': async () => ({ withinDays: 30 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -857,6 +924,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'drive_folders.save': 'drive_folders',
     'chantiers.create': 'chantiers',
     'site_requests.draft': 'site_requests',
+    'tenders.create': 'tenders',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

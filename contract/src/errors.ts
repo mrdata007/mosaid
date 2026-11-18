@@ -42,6 +42,8 @@ export const DB_CODES = [
   'budget_frozen',
   'check_required',
   'code_taken',
+  // 0068: the bid's filing deadline is past (request a check, mark filed)
+  'deadline_passed',
   'delivery_required',
   'document_linked',
   'draft_only_role',
@@ -97,6 +99,8 @@ export const DB_CODES = [
   'role_name_taken',
   'run_closed',
   'run_not_closable',
+  // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
+  'tender_not_ready',
   'totals_mismatch',
   'unknown_permission',
   // 0080: a worker counted more than one full day on one date across sites (409)

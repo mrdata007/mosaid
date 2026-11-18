@@ -98,6 +98,24 @@ export const customersUpdate = defineOp({
   output: Ok,
 });
 
+/**
+ * What a text check is about. 0075: 'supplier_invoice' = a vendor bill entered without a file. 0080:
+ * 'worker_identity' = a worker's name / CIN / CNSS against his ID photo. 0068:
+ * 'tender_bid' = a bid revision (tenders.get / tender_lines.list, never a cost), 'guarantee' = a caution
+ * against the bank's paper (guarantees.get), 'company_qualification' = a qualification certificate row.
+ */
+export const CheckSubjectType = z.enum([
+  'company_legal',
+  'customer',
+  'supplier',
+  'invoice',
+  'supplier_invoice',
+  'worker_identity',
+  'tender_bid',
+  'guarantee',
+  'company_qualification',
+]);
+
 /** text.check. The Checker's to-do list, oldest first. */
 export const checksWaiting = defineOp({
   name: 'checks.waiting',
@@ -108,8 +126,9 @@ export const checksWaiting = defineOp({
       /**
        * 0075: 'supplier_invoice' = a vendor bill entered without a file (bills.request_check).
        * 0080: 'worker_identity' = name / CIN / CNSS of a worker against his ID photo (workers.identity_check).
+       * 0068 / 0100: 'tender_bid', 'guarantee', 'company_qualification' (Marchés publics).
        */
-      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice', 'worker_identity']),
+      subjectType: CheckSubjectType,
       subjectId: Id,
       requestedAt: Timestamp,
       /** Who asked (0075: shown so a self-approval is visible). */
@@ -167,7 +186,7 @@ export const checksGet = defineOp({
   output: z
     .strictObject({
       id: Id,
-      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice', 'worker_identity']),
+      subjectType: CheckSubjectType,
       subjectId: Id,
       subjectRev: z.number().int(),
       status: z.enum(['waiting', 'approved', 'rejected', 'superseded']),

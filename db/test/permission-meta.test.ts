@@ -29,6 +29,9 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   // Projets (0066): the hourly cost copied on a timesheet line; read through app.timesheet_line_cost
   // and app.project_actuals (costs.view).
   ['timesheet_lines', 'hourly_cost_centimes'],
+  // Marchés publics (0068): the owner's cost of a bid line; read through app.tender_line_costs and
+  // app.tender_totals (costs.view).
+  ['tender_price_lines', 'estimated_cost_centimes'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
@@ -223,11 +226,13 @@ describe('sensitive columns', () => {
     // (0028), invoices, invoice_lines (0029) — SELECT policy sales.view. cash_movements,
     // bank_balance_entries (0032) — SELECT policy cash.view. payments, payment_allocations (0033) —
     // payments.view ('in' rows) / supplier_payments.view ('out' rows). expenses (0034) —
-    // expenses.view. item_sale_prices (0061) — sale_prices.view.
+    // expenses.view. item_sale_prices (0061) — sale_prices.view. tenders, tender_lots,
+    // tender_price_lines, guarantees (0068) — tenders.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'cash_movements',
       'expenses',
+      'guarantees',
       'invoice_lines',
       'invoices',
       'item_costs',
@@ -245,6 +250,9 @@ describe('sensitive columns', () => {
       'sales_orders',
       'supplier_invoice_lines',
       'supplier_invoices',
+      'tender_lots',
+      'tender_price_lines',
+      'tenders',
     ]);
   });
 });

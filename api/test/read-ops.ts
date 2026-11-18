@@ -131,5 +131,18 @@ export const READ_OPS = new Set([
   'workers.proposals',
   'workers.list',
   'workers.identity_check',
+  // Marchés publics (0068)
+  'tenders.list',
+  'tenders.aggregate',
+  'tenders.calendar',
+  'tenders.get',
+  'public_buyers.list',
+  'tender_requirements.list',
+  'tender_templates.list',
+  'tender_lines.list',
+  'guarantees.list',
+  'guarantees.get',
+  'company_qualifications.list',
+  'vault.expiring',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

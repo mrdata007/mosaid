@@ -25,6 +25,7 @@ const CONFLICT: readonly DbCode[] = [
   'budget_frozen',
   'check_required',
   'code_taken',
+  'deadline_passed',
   'document_linked',
   'duplicate_document',
   'duplicate_id_number',
@@ -52,6 +53,7 @@ const CONFLICT: readonly DbCode[] = [
   'role_name_taken',
   'run_closed',
   'run_not_closable',
+  'tender_not_ready',
   'value_changed',
   'worker_busy',
 ];
