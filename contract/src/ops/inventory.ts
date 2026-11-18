@@ -39,7 +39,8 @@ export const MovementType = z.enum([
 /**
  * One row per stock level (item x location x batch). Filters: location kinds OR-ed, AND 'in_stock'
  * (quantity > 0; levels emptied to 0 stay in the table). Search: item (code or name contains),
- * location (contains), batch (number contains).
+ * location (contains), batch (number contains). locationId (0104): that location only (exact id); a
+ * location of another company, unknown, or the store of a site the caller may not see -> not_found.
  */
 export const stockOnHand = defineOp({
   name: 'stock.on_hand',
@@ -49,7 +50,9 @@ export const stockOnHand = defineOp({
     searchFields: ['item', 'location', 'batch'],
     sortFields: ['item', 'location', 'qty', 'expiry'],
     defaultSort: { field: 'item', dir: 'asc' },
-  }).extend(GroupKey),
+  })
+    .extend(GroupKey)
+    .extend({ locationId: Id.nullable().default(null) }),
   output: listPage(
     z.strictObject({
       itemId: Id,
@@ -160,7 +163,9 @@ export const stockReorder = defineOp({
  *   corrections adjustment, revaluation, reversal
  * AND incoming (qty > 0) / outgoing (qty < 0). A revaluation has qty 0 and no location.
  * Search: item, location, batch (contains), reason (contains). valueCentimes from
- * stock_movement_values (null when the caller may not see it).
+ * stock_movement_values (null when the caller may not see it). locationId (0104): rows of that
+ * location only (exact id; checked as in stock.on_hand: not_found for another company's or an unseen
+ * site's store).
  */
 export const stockMoves = defineOp({
   name: 'stock.moves',
@@ -170,7 +175,9 @@ export const stockMoves = defineOp({
     searchFields: ['item', 'location', 'batch', 'reason'],
     sortFields: ['date', 'item', 'qty', 'type'],
     defaultSort: { field: 'date', dir: 'desc' },
-  }).extend(GroupKey),
+  })
+    .extend(GroupKey)
+    .extend({ locationId: Id.nullable().default(null) }),
   output: listPage(
     z.strictObject({
       id: Id,

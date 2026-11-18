@@ -96,8 +96,10 @@ export const ChantierRow = z.strictObject({
 });
 
 /**
- * sites.view. The sites the caller may see (row rule). Filters: active / archived (OR-ed), mine (a
- * member). Search: name (project name contains), city.
+ * Every member, the site phone included (0104 follow-up, gaps M-CW-00 item 4): the sites the caller
+ * may see by the row rule alone (owner, sites.view_all, or a member of the site; a member of none ->
+ * empty), as site_requests.list. progressBp needs sites.view (null without it: the shop phone).
+ * Filters: active / archived (OR-ed), mine (a member). Search: name (project name contains), city.
  */
 export const chantiersList = defineOp({
   name: 'chantiers.list',
@@ -109,6 +111,7 @@ export const chantiersList = defineOp({
     defaultSort: { field: 'number', dir: 'desc' },
   }).extend(GroupKey),
   output: listPage(ChantierRow),
+  shop: true,
 });
 
 /** sites.view. Counts of the visible sites by one dimension (same filters / search as the list). */
@@ -405,6 +408,23 @@ export const siteStockCount = defineOp({
   stepUp: true,
 });
 
+/**
+ * stock.correct AND purchases.post + PIN (+ sees the site). 0104: undo a receipt received into a
+ * 'direct' site store in ONE step: its automatic use rows are reversed (the project's materials go
+ * back down), then the receipt is cancelled as receipts.cancel does. Refused: not a direct site
+ * store -> invalid_movement (use receipts.cancel); a draft -> invalid_transition; cancelled ->
+ * already_decided; matched to a confirmed supplier invoice -> document_linked; closed project ->
+ * project_closed; the store moved after the receipt on that item (a use, a count, a transfer, a hand
+ * reversal) -> stock_moved_after. Same clientEventId + same content -> the receipt id; other content
+ * -> invalid_event.
+ */
+export const siteStockCancelDirectReceipt = defineOp({
+  name: 'site_stock.cancel_direct_receipt',
+  input: z.strictObject({ clientEventId: Id, receiptId: Id, reason: z.string().trim().min(1).max(500) }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
 export const SITES_OPS = [
   chantiersList,
   chantiersAggregate,
@@ -425,4 +445,5 @@ export const SITES_OPS = [
   siteRequestsToTransfer,
   siteStockUse,
   siteStockCount,
+  siteStockCancelDirectReceipt,
 ] as const;

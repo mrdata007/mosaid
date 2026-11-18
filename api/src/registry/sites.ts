@@ -2,8 +2,9 @@
 // the site tables under row security (app.can_see_site: owner, sites.view_all, or a member of the
 // site), with the app permission checked once in a CTE; writes are one app.* definer call each (they
 // check the permission first, then the row rule: not visible -> not_found). Declared guards are what
-// the matrix test (setup-ops) sees for its sample bodies. site_requests.list / get are open to every
-// member (the shop phone of a site included): the row rule alone decides which rows come back.
+// the matrix test (setup-ops) sees for its sample bodies. site_requests.list / get and (0104)
+// chantiers.list are open to every member (the shop phone of a site included): the row rule alone
+// decides which rows come back.
 // No price is read here: the lot's planned amount goes through app.lot_planned_amount (costs.view).
 import {
   chantiersAggregate,
@@ -23,6 +24,7 @@ import {
   siteRequestsList,
   siteRequestsToPurchaseOrder,
   siteRequestsToTransfer,
+  siteStockCancelDirectReceipt,
   siteStockCount,
   siteStockUse,
 } from '@erp/contract';
@@ -37,8 +39,10 @@ export const SITES_ENTRIES = [
   // ---- chantiers ----------------------------------------------------------------------------------
   // $1 filters, $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir, $7 offset,
   // $8 limit, $9 / $10 open one group.
+  // 0104 follow-up: open to every member and the site phone (as site_requests.list): the row rule on
+  // chantiers alone decides; the progress (app.chantier_progress needs sites.view) is null without it.
   registerOp(chantiersList, {
-    sql: `WITH g AS (SELECT app.require_permission('sites.view') AS ok),
+    sql: `WITH g AS (SELECT NULL::boolean AS ok, app.has_permission('sites.view') AS can_view),
           base AS (
             SELECT c.project_id, c.company_id, p.number, p.year, p.name, p.status::text AS project_status, c.city, c.address, c.archived,
                    l.site_mode, c.site_location_id, c.site_chief_employee_id, e.display_name AS chief_name, c.planned_start, c.planned_end,
@@ -89,7 +93,7 @@ export const SITES_ENTRIES = [
                            'myRole', r.my_role,
                            'memberCount', (SELECT count(*)::int FROM public.chantier_members m WHERE m.company_id = r.company_id AND m.project_id = r.project_id),
                            'plannedStart', r.planned_start, 'plannedEnd', r.planned_end,
-                           'progressBp', (SELECT pr.physical_bp FROM app.chantier_progress(r.project_id) pr),
+                           'progressBp', CASE WHEN g.can_view THEN (SELECT pr.physical_bp FROM app.chantier_progress(r.project_id) pr) END,
                            'openRequests', (SELECT count(*)::int FROM public.site_requests q
                                              WHERE q.company_id = r.company_id AND q.project_id = r.project_id AND q.status = 'demande'))
                            ORDER BY r.rn)
@@ -110,7 +114,7 @@ export const SITES_ENTRIES = [
       i.groupKey !== null,
       i.groupKey?.value ?? null,
     ],
-    guard: { permission: 'sites.view' },
+    guard: 'member',
     map: pageOf,
   }),
 
@@ -383,5 +387,14 @@ export const SITES_ENTRIES = [
     params: (i) => [i.clientEventId, i.projectId, i.itemId, i.batchId, i.countedQtyBase],
     guard: { permission: 'stock.post' },
     map: (rows) => ({ movementId: (col(rows, 'id') as string | null) ?? null }),
+  }),
+  // 0104: the uses of a direct-store receipt reversed and the receipt cancelled, one transaction.
+  // The database checks stock.correct AND purchases.post (the declared guard is the rarer one: only
+  // the owner holds stock.correct among the templates, 0037).
+  registerOp(siteStockCancelDirectReceipt, {
+    sql: `SELECT app.cancel_direct_receipt_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.receiptId, i.reason],
+    guard: { permission: 'stock.correct' },
+    map: idOf,
   }),
 ];
