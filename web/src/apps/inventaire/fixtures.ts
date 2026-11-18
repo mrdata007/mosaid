@@ -121,6 +121,7 @@ function receipt(n: number, s: { status: Receipt['status']; supplier: number | n
     id: invReceiptId(n),
     number: s.number ?? null,
     year: s.number ? 2026 : null,
+    displayNumber: s.number ? `BRF-2026-${String(s.number).padStart(4, '0')}` : null,
     status: s.status,
     receiptDate: s.date,
     supplierId: s.supplier ? invSupplierId(s.supplier) : null,

@@ -102,8 +102,8 @@ export function InventaireOverview() {
   const granted = usePermissions();
   const seeReceipts = grants(granted, ['purchases.view']);
   const seeDeliveries = grants(granted, ['sales.view']);
-  const receipts = useOp(receiptsList, { ...COUNT, groupKey: null, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
-  const toCheck = useOp(receiptsList, { ...COUNT, groupKey: null, filters: ['draft', 'needs_check'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
+  const receipts = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
+  const toCheck = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft', 'needs_check'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
   const deliveries = useOp(deliveriesList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
   const locations = useOp(locationsList, {});
   const used = [...(seeReceipts ? [receipts, toCheck] : []), ...(seeDeliveries ? [deliveries] : []), locations];
