@@ -20,6 +20,7 @@ import { PEOPLE_ENTRIES } from './people.js';
 import { PRODUCTION_ENTRIES } from './production.js';
 import { PURCHASING_ENTRIES } from './purchasing.js';
 import { SALES_ENTRIES } from './sales.js';
+import { SITES_ENTRIES } from './sites.js';
 import { STOCK_ENTRIES } from './stock.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
@@ -42,6 +43,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PURCHASING_ENTRIES,
   ...INVENTORY_ENTRIES,
   ...DRIVE_ENTRIES,
+  ...SITES_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

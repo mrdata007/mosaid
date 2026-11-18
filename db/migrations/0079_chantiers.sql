@@ -20,7 +20,8 @@
 --    it. projects themselves stay readable by every member, as before. A non-member (other site's
 --    chief) reads nothing of the site: no row, every write -> not_found. A site chief never reads a
 --    price, a cost or a day rate: project_lots.planned_amount_centimes is not granted (read through
---    app.lot_planned_amount: costs.view), project_cost_lots needs costs.view too.
+--    app.lot_planned_amount: costs.view). project_cost_lots (ids only, no amount) is read with
+--    costs.view or sites.manage.
 -- 3. Site store = a location of kind 'site' tied to the project (decision C-5): locations.project_id,
 --    locations.site_mode ('suivi' | 'direct'), kind 'site' <=> project set <=> mode set (CHECK), at
 --    most one site location per project (unique index), never the default warehouse (0005 CHECK
@@ -60,7 +61,7 @@
 --      app.save_project_lot(project, lot)                 sites.manage; planned amount + costs.view
 --      app.set_lot_progress(lot, bp)                      sites.manage, or a member 'chef' / 'conducteur'
 --      app.lot_planned_amount(lot)                        costs.view, else NULL
---      app.assign_cost_lot(project, source type, id, lot) sites.manage + costs.view; tags a cost row of
+--      app.assign_cost_lot(project, source type, id, lot) sites.manage; tags a cost row of
 --                                                         that project (stock movement, supplier bill
 --                                                         line, expense); NULL lot = untag. Never
 --                                                         touches the cost row ('timesheet_line'
@@ -414,7 +415,9 @@ CREATE POLICY chantiers_select ON public.chantiers FOR SELECT TO app_user
 CREATE POLICY project_lots_select ON public.project_lots FOR SELECT TO app_user
   USING (company_id = (SELECT app.current_company_id()) AND app.can_see_site(project_id));
 CREATE POLICY project_cost_lots_select ON public.project_cost_lots FOR SELECT TO app_user
-  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('costs.view')) AND app.can_see_site(project_id));
+  USING (company_id = (SELECT app.current_company_id())
+         AND ((SELECT app.has_permission('costs.view')) OR (SELECT app.has_permission('sites.manage')))
+         AND app.can_see_site(project_id));
 CREATE POLICY chantier_members_select ON public.chantier_members FOR SELECT TO app_user
   USING (company_id = (SELECT app.current_company_id()) AND app.can_see_site(project_id));
 CREATE POLICY site_requests_select ON public.site_requests FOR SELECT TO app_user
@@ -812,8 +815,9 @@ CREATE FUNCTION app.chantier_progress(p_project uuid)
   END
   $$;
 
--- sites.manage + costs.view. Tags one cost row of the project with a lot of the same project (NULL =
--- untag, back to "non affecté"). The row must carry that project today. Never writes the cost row.
+-- sites.manage. Tags one cost row of the project with a lot of the same project (NULL = untag, back
+-- to "non affecté"). The row must carry that project today. Never writes the cost row and never
+-- returns an amount (a tag holds ids only; costs by lot are C8's, costs.view).
 CREATE FUNCTION app.assign_cost_lot(p_project uuid, p_source_type text, p_source_id uuid, p_lot uuid) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -823,7 +827,6 @@ CREATE FUNCTION app.assign_cost_lot(p_project uuid, p_source_type text, p_source
     v_ok boolean;
   BEGIN
     PERFORM app.require_permission('sites.manage');
-    PERFORM app.require_permission('costs.view');
     PERFORM app._require_site(p_project);
     c := app.current_company_id();
     IF p_source_type IS NULL OR p_source_id IS NULL THEN

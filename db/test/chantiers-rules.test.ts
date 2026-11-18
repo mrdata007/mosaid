@@ -530,7 +530,7 @@ describe('lots, progress, cost tags, budget lines', () => {
     expect((await rows(o, 'SELECT physical_bp, physical_source FROM app.chantier_progress($1)', [empty]))[0]).toEqual({ physical_bp: null, physical_source: null });
   });
 
-  it('cost tags: a cost row of the project gets one lot, moves to another, comes back to none; foreign rows refused; costs.view needed', async () => {
+  it('cost tags: a cost row of the project gets one lot, moves to another, comes back to none; foreign rows refused; sites.manage needed; read with costs.view or sites.manage', async () => {
     const o = C.as('owner');
     const site = await createSite(o, 'Tags', 'suivi', {}, ['L1', 'L2']);
     const [l1, l2] = (await admin<{ id: string }>('SELECT id::text FROM project_lots WHERE project_id = $1 ORDER BY no', [site])).map((x) => x.id);
@@ -543,10 +543,12 @@ describe('lots, progress, cost tags, budget lines', () => {
     expect(await admin<{ lot: string }>(`SELECT lot_id::text AS lot FROM project_cost_lots WHERE source_id = $1`, [m])).toEqual([{ lot: l2 }]);
     await expect(tag(o, other, l1!)).rejects.toThrow('not_found');
     await expect(tag(o, m, (await admin<{ id: string }>('SELECT id::text FROM project_lots WHERE project_id = $1 LIMIT 1', [siteA]))[0]!.id)).rejects.toThrow('not_found');
-    await expect(tag(C.as('admin'), m, l1!)).rejects.toThrow('forbidden_role');
+    await expect(tag(C.as('finance'), m, l1!)).rejects.toThrow('forbidden_role'); // costs.view alone does not tag
     await expect(t.asUser(o, (q) => q(`SELECT app.assign_cost_lot($1, 'timesheet_line', $2, $3)`, [site, uuid(), l1]))).rejects.toThrow('not_found');
     expect((await rows(C.as('finance'), 'SELECT 1 FROM project_cost_lots')).length).toBe(0); // costs.view, not on the site
     expect((await rows(o, 'SELECT 1 FROM project_cost_lots WHERE source_id = $1', [m])).length).toBe(1);
+    expect((await rows(C.as('admin'), 'SELECT 1 FROM project_cost_lots WHERE source_id = $1', [m])).length).toBe(1); // sites.manage
+    expect((await rows(chief(chiefA), 'SELECT 1 FROM project_cost_lots')).length).toBe(0); // the chief: neither
     await tag(o, m, null);
     expect((await admin('SELECT 1 FROM project_cost_lots WHERE source_id = $1', [m])).length).toBe(0);
   });

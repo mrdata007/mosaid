@@ -47,7 +47,8 @@ export const DriveMime = z.enum(DRIVE_MIMES);
 export const DRIVE_INLINE_MIMES: readonly string[] = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 export const DriveLevel = z.enum(['none', 'read', 'write']);
-export const DRIVE_SYSTEM_KEYS = ['societe', 'ventes', 'achats', 'rh', 'projets', 'marches', 'inbox_classes'] as const;
+/** 'chantiers' (0079): made at a company's first chantier (Chantiers / <year> / <site>). */
+export const DRIVE_SYSTEM_KEYS = ['societe', 'ventes', 'achats', 'rh', 'projets', 'marches', 'inbox_classes', 'chantiers'] as const;
 export const DriveSystemKey = z.enum(DRIVE_SYSTEM_KEYS);
 /** expires_on vs Casablanca today: expired (past), soon (within 30 days), valid; null = no date. M-DO-31 colours red / orange / green. */
 export const DriveExpiry = z.enum(['expired', 'soon', 'valid']);
