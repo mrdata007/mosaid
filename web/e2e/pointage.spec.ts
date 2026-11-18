@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { attendanceSheetSign, mePermissions } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { demoFixtures } from '../src/apps/fixtures';
-import { FACE_FILE, ID_FILE, photoUploadRoute, pointageServer, POINTAGE_NOW, SHEETS, SITES, TODAY, type PointageOptions } from '../src/apps/pointage/fixtures';
+import { FACE_FILE, ID_FILE, photoUploadRoute, pointageServer, POINTAGE_NOW, PROPOSALS, SHEETS, SITES, TODAY, type PointageOptions } from '../src/apps/pointage/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 const CHIEF = ['attendance.draft', 'sites.view'];
@@ -139,6 +139,21 @@ test.describe('M-PT-10 / 11 / 12 office day', () => {
     await dialog.getByRole('button', { name: 'Accepter' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('li.o-pt-proposal')).toHaveCount(1);
+  });
+
+  test('refuse a new worker: keep the CIN by default, or delete it for good with a plain warning', async ({ page }) => {
+    const { seen } = await open(page, '/a/pointage/journaliers', OFFICE);
+    const omar = page.locator('li.o-pt-proposal', { hasText: 'Omar Nouri' });
+    await omar.getByRole('button', { name: 'Refuser' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Refuser Omar Nouri' });
+    await expect(dialog.getByRole('radio', { name: 'Garder la CIN' })).toBeChecked();
+    await dialog.getByRole('radio', { name: 'Supprimer la CIN' }).check();
+    await dialog.getByLabel('Motif').fill('Faux papiers.');
+    await settle(page);
+    await expect(page).toHaveScreenshot('pointage-refuse-delete-cin.png');
+    await dialog.getByRole('button', { name: 'Refuser' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(bodies(seen, 'workers.reject')).toEqual([{ proposalId: PROPOSALS.omar, note: 'Faux papiers.', deleteIdNumber: true }]);
   });
 
   test('month: days per worker, red "Sans n° CNSS", gross with wages.view, CSV export', async ({ page }) => {
