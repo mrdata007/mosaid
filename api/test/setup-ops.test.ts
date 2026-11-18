@@ -569,6 +569,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'drive_documents.lock': async () => ({ id: await driveDoc(), locked: true }),
   'drive_documents.trash': async () => ({ id: await driveDoc() }),
   'drive_documents.restore': async () => ({ id: await driveDoc() }),
+  'drive_documents.delete_permanently': async () => ({ id: await driveDoc(), confirmPermanent: true }),
   'drive_versions.list': async () => ({ documentId: await driveDoc() }),
   'drive_versions.restore': async () => {
     const d = await driveDoc();

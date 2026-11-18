@@ -121,11 +121,11 @@ test.describe('0107 cancelled records (Ali: kept, shown, deleted only by choice)
     const seen = await mockApi(page, { permissions: OWNER, drive: { withCancelled: true } });
     await page.goto(`/a/documents/documents?ws=${FOLDERS.ventes}`);
     const card = page.getByRole('button', { name: /Bon de commande annulé/ });
-    await expect(card.getByText('Annulé')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Bon de commande en cours/ }).getByText('Annulé')).toHaveCount(0);
+    await expect(card.getByText('Annulé', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Bon de commande en cours/ }).getByText('Annulé', { exact: true })).toHaveCount(0);
     await card.click();
     await expect(inspector(page)).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledOrder);
-    await expect(inspector(page).getByText('Annulé')).toBeVisible();
+    await expect(inspector(page).getByText('Annulé', { exact: true })).toBeVisible();
     await inspector(page).getByRole('button', { name: 'Supprimer définitivement' }).click();
     const dialog = page.getByRole('dialog', { name: 'Supprimer définitivement' });
     await expect(dialog.getByText('Supprimé pour toujours — impossible de le récupérer.')).toBeVisible();

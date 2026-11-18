@@ -17,11 +17,11 @@ import {
 } from '../src/index.js';
 
 describe('drive contract', () => {
-  it('30 ops, all in ALL_OPS, none for the shop phone, step-up only on drive.set_retention (0101)', () => {
-    expect(DRIVE_OPS.length).toBe(30);
+  it('31 ops, all in ALL_OPS, none for the shop phone, step-up only on drive.set_retention (0101) and drive_documents.delete_permanently (0107)', () => {
+    expect(DRIVE_OPS.length).toBe(31);
     for (const o of DRIVE_OPS) {
       expect(ALL_OPS).toContain(o);
-      expect([o.name, o.shop, o.stepUp]).toEqual([o.name, false, o.name === 'drive.set_retention']);
+      expect([o.name, o.shop, o.stepUp]).toEqual([o.name, false, ['drive.set_retention', 'drive_documents.delete_permanently'].includes(o.name)]);
       expect(o.name).toMatch(/^(drive_folders|drive_documents|drive_versions|drive_tags|drive_events|drive)\.[a-z_]+$/);
     }
   });
