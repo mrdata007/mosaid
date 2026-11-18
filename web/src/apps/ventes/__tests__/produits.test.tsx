@@ -1,0 +1,187 @@
+// V6: Ventes › Produits — kanban / list (stock.items; Coût only with costs.view), Variantes (same rows), and
+// the product form (items.list + stock.items by code; items.save with only the changed keys; Archiver).
+import { mePermissions, itemsList } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { salesServer } from '../fixtures';
+import { changedFields, type Product } from '../produits.form';
+import { answerProducts, demoProducts, productsServer } from '../produits.fixtures';
+import { photoUrl, unitCostCentimes } from '../produits.values';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+const SALES = ['sales.view'];
+const FULL = ['sales.view', 'catalog.edit', 'costs.view', 'stock_value.view'];
+
+function renderAt(path: string, permissions = FULL, products = demoProducts()) {
+  const server = productsServer(products);
+  const sales = salesServer().entries.filter((e) => e.op !== itemsList);
+  const transport = fixtureTransport([fixture(mePermissions, permissions), ...sales, ...server.entries, ...chatterServer().entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), server, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+const all = demoProducts();
+const active = all.filter((p) => p.active);
+const FIRST = all[0]!;
+
+describe('values', () => {
+  it('photoUrl: a file path becomes the API address; placeholders draw the placeholder', () => {
+    expect(photoUrl('file:0000000A-0000-4000-8000-000000000001')).toBe('/v1/files/0000000a-0000-4000-8000-000000000001');
+    expect(photoUrl('placeholder:odoo-import')).toBeNull();
+    expect(photoUrl('file:../../etc/passwd')).toBeNull();
+    expect(photoUrl(null)).toBeNull();
+  });
+
+  it('unitCostCentimes: value / quantity rounded; null without the value or without stock (never an invented 0)', () => {
+    expect(unitCostCentimes(10000, '3.000')).toBe(3333);
+    expect(unitCostCentimes(null, '3.000')).toBeNull();
+    expect(unitCostCentimes(0, '0.000')).toBeNull();
+    expect(unitCostCentimes(500, '-1.000')).toBeNull();
+  });
+
+  it('changedFields: only the keys that changed, the id always', () => {
+    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', unitCode: 'Unité', valueCentimes: null };
+    const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false };
+    expect(changedFields(same, rec)).toEqual({ id: FIRST.id });
+    expect(changedFields({ ...same, name: ' Table basse ', minQty: '', tracksBatches: true }, rec)).toEqual({ id: FIRST.id, name: 'Table basse', minQtyBase: null, tracksBatches: true });
+    expect(changedFields({ ...same, minQty: '5,5', unit: { value: 'u2', label: 'm²' } }, rec)).toEqual({ id: FIRST.id, minQtyBase: 5.5, baseUnitId: 'u2' });
+  });
+
+  it('fixture answer follows stock.items: archived OR active, search code, sort qty', () => {
+    const page = answerProducts(all, { filters: ['archived'] });
+    expect(page.rows.every((p) => !p.active)).toBe(true);
+    expect(answerProducts(all, { search: { field: 'code', text: 'it-000' } }).total).toBe(9);
+    const byQty = answerProducts(all, { sort: { field: 'qty', dir: 'desc' } }).rows;
+    expect(Number(byQty[0]!.qtyBase)).toBeGreaterThanOrEqual(Number(byQty[1]!.qtyBase));
+  });
+});
+
+describe('Produits kanban / list (V-10)', () => {
+  it('kanban by default: archived left out without a facet, placeholder picture, the stock line; no Nouveau (stub)', async () => {
+    const { calls } = renderAt('/a/ventes/produits');
+    expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
+    expect(calls('stock.items')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
+    const card = screen.getByText(FIRST.name).closest('article')!;
+    expect(card.querySelector('.o-kanban__image svg')).not.toBeNull();
+    expect(within(card).getByText(/En stock : \d/)).toBeInTheDocument();
+    // the pilot build shows no stub: no star, no Nouveau (items.save needs a photo)
+    expect(card.querySelector('.o-kanban__star')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+  });
+
+  it('list with costs.view: Coût = stock value / quantity; En stock; stub columns absent in the pilot build', async () => {
+    renderAt('/a/ventes/produits?view=list');
+    const row = (await screen.findByRole('cell', { name: FIRST.name })).closest('tr')!;
+    expect(screen.getByRole('columnheader', { name: 'Coût' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Prix de vente' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Prévu' })).toBeNull();
+    const cost = unitCostCentimes(FIRST.valueCentimes, FIRST.qtyBase)!;
+    const costCell = row.querySelector('td[data-col="cost"]')!;
+    expect(costCell.textContent).toContain(String(Math.floor(cost / 100)));
+    expect(row.querySelector('td[data-col="onHand"]')!.textContent).toMatch(/\d,\d\d/);
+  });
+
+  it('list without costs.view: no Coût column, not even in the optional columns menu', async () => {
+    const { user } = renderAt('/a/ventes/produits?view=list', SALES);
+    await screen.findByRole('cell', { name: FIRST.name });
+    expect(screen.queryByRole('columnheader', { name: 'Coût' })).toBeNull();
+    expect(document.querySelector('td[data-col="cost"]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Colonnes optionnelles' }));
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Coût' })).toBeNull();
+    expect(screen.getByRole('menuitemcheckbox', { name: 'En stock' })).toBeInTheDocument();
+  });
+
+  it('search by internal reference sends the code search; Archivé shows only archived items', async () => {
+    const { user, calls } = renderAt('/a/ventes/produits?view=list');
+    await screen.findByRole('cell', { name: FIRST.name });
+    await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archivé' }));
+    await waitFor(() => expect(calls('stock.items').at(-1)!.input).toMatchObject({ filters: ['archived'] }));
+    const archived = all.filter((p) => !p.active);
+    expect(await screen.findByText(`1-${archived.length} / ${archived.length}`)).toBeInTheDocument();
+  });
+
+  it('Variantes de produit: list by default on the same rows, Référence interne first', async () => {
+    renderAt('/a/ventes/variantes');
+    expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim()).filter(Boolean);
+    expect(heads[0]).toBe('Référence interne');
+    expect(heads).toContain('Nom');
+  });
+});
+
+describe('Product form (V-11)', () => {
+  it('opens from the list: label above the name, tabs, unit and internal reference, Coût with its unit', async () => {
+    const { user } = renderAt('/a/ventes/produits?view=list');
+    await user.click(await screen.findByRole('cell', { name: FIRST.name }));
+    expect(await screen.findByRole('textbox', { name: 'Nom du produit' })).toHaveValue(FIRST.name);
+    expect(screen.getByText('Nom du produit', { selector: '.o-sheet__title-label' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Informations générales' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('textbox', { name: 'Référence interne' })).toHaveValue(FIRST.code);
+    expect(screen.getByText(`par ${FIRST.unitCode}`)).toBeInTheDocument();
+    // stubs are not in the pilot build: no Prix de vente, no Attributs tab, no smart buttons
+    expect(screen.queryByText('Prix de vente')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Attributs & Variantes' })).toBeNull();
+    expect(document.querySelector('.o-smart')).toBeNull();
+    expect(document.querySelector('.o-sheet__photo svg')).not.toBeNull();
+  });
+
+  it('save sends only the changed keys (name, minimum on the Inventaire tab)', async () => {
+    const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`);
+    const name = await screen.findByRole('textbox', { name: 'Nom du produit' });
+    await user.clear(name);
+    await user.type(name, 'Table basse');
+    await user.click(screen.getByRole('tab', { name: 'Inventaire' }));
+    const min = screen.getByRole('textbox', { name: 'Stock minimum' });
+    await user.clear(min);
+    await user.type(min, '3');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, name: 'Table basse', minQtyBase: 3 }]));
+  });
+
+  it('without costs.view: no Coût field; without catalog.edit: read-only', async () => {
+    renderAt(`/a/ventes/produits/${FIRST.id}`, SALES);
+    expect(await screen.findByRole('heading', { level: 1, name: FIRST.name })).toBeInTheDocument();
+    expect(screen.queryByText('Coût')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Nom du produit' })).toBeNull();
+  });
+
+  it('unknown id = the empty page with the way back', async () => {
+    renderAt('/a/ventes/produits/00000000-0000-4000-8000-000000009999');
+    await waitFor(() => expect(document.querySelector('.o-state--empty, .o-empty')).not.toBeNull());
+  });
+
+  it('Archiver from the gear sends items.save active false', async () => {
+    const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`);
+    await screen.findByRole('textbox', { name: 'Nom du produit' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Archiver' }));
+    await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, active: false }]));
+  });
+});

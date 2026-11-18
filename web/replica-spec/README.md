@@ -167,3 +167,20 @@ read from the JPEGs are `provisional` in `odoo-metrics.css` (styles test lists t
 Every other screen unchanged (same numbers as the V4 run). Not gated (no reference screenshot): order cancel /
 Clôturer dialogs, the Commandes calendar, the customer create form (same widgets as gated screens).
 
+
+## V6 Produits (2026-11-18, `npm run e2e:replica`: 62 tests, all pass)
+
+Built: Produits kanban (default) / list, Variantes de produit list / kanban (one item = one variant), product form
+(label above the name, star stub, photo box, check row stubs, five tabs: Informations générales and Inventaire live,
+the rest stubs; smart buttons + Plus menu stubs). Coût only with `costs.view`. Values read from the JPEGs are
+`provisional` in `odoo-metrics.css` (styles test lists them). Gate 1: every spec passes.
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-10-produits-kanban | pass | 12.4 % | 6.1 % | V-10-produits.gaps.md: "Peut être vendu" facet (c), systray (b), own view icons (d), cursor (a) |
+| V-10-produits-list | pass | 7.5 % | 7.4 % | — |
+| V-11-produit-form | pass | 9.8 % | 15.4 % | smart buttons without counts, own icons (c, d), "FR" badge, systray, bookmark (b); whole: help texts / tooltips / stub values (c) |
+| V-11-produit-form-plus-menu | pass | 12.2 % | 13.9 % | as V-11-produit-form; menu items without counts (c) |
+| V-12-variantes-list | pass | 8.3 % | 8.1 % | facet (c), systray (b), own view icons (d) |
+
+Every other screen unchanged.

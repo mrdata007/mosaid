@@ -167,8 +167,9 @@ export const VENTES: AppDef = {
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
     'a-facturer': sales('ventes:menu.commandesAFacturer'),
     'ventes-incitatives': sales('ventes:menu.ventesIncitatives'),
-    produits: sales('ventes:menu.produitsList'),
-    variantes: sales('ventes:menu.variantes'),
+    // V-10: kanban by default, list (Activité = stub); V-12: list by default, kanban (one item = one variant)
+    produits: { ...sales('ventes:menu.produitsList', ['kanban', 'list']), refViews: ['kanban', 'list', 'activity'] },
+    variantes: { ...sales('ventes:menu.variantes', ['list', 'kanban']), refViews: ['list', 'kanban', 'activity'] },
     'analyse-ventes': sales('ventes:menu.analyseVentes'),
     'analyse-vendeurs': sales('ventes:menu.analyseVendeurs'),
     'analyse-produits': sales('ventes:menu.analyseProduits'),

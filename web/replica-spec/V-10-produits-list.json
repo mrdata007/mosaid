@@ -1,0 +1,303 @@
+{
+  "id": "V-10-produits-list",
+  "source": "ventes.md V-10 (V-10-produits-list.jpg, 768x345 = 1280x575 at 0.6). No metrics file: list chrome as V-05-commandes-list (V-01 metrics, G-02 anatomy); column x and widths read off the JPEG (provisional, cataloguer to measure). Coût needs costs.view (granted in the replica fixtures). Left out: facet \"Peut etre vendu\" (gaps), pager x.",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/produits?view=list",
+  "masks": [
+    {
+      "x": 41,
+      "y": 143,
+      "width": 1224,
+      "height": 432
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-list thead"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-navbar__brand": {
+      "x": 47,
+      "y": 10,
+      "width": 49,
+      "height": 26,
+      "paddingInline": 0,
+      "radius": 4,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 26,
+      "color": "#374151"
+    },
+    ".o-navbar__sections > li:first-child .o-navbar__item": {
+      "x": 106,
+      "y": 10,
+      "width": 99,
+      "height": 26,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 57,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-cp__start .o-btn--primary": {
+      "x": 16,
+      "y": 54,
+      "width": 79,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-searchview__box": {
+      "x": 434,
+      "y": 54,
+      "width": 384,
+      "height": 32,
+      "paddingBlock": 4,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-searchview__toggle": {
+      "x": 817,
+      "y": 54,
+      "width": 29,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 0,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21
+    },
+    ".o-breadcrumbs [aria-current=\"page\"]": {
+      "x": 99,
+      "y": 58,
+      "height": 25,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 25.2,
+      "color": "#374151"
+    },
+    ".o-pager__value": {
+      "y": 60,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-list thead .o-check": {
+      "x": 16,
+      "y": 116,
+      "width": 14,
+      "height": 14
+    },
+    ".o-list__opt-btn svg": {
+      "x": 1238,
+      "y": 117,
+      "width": 18,
+      "height": 14
+    },
+    ".o-list__row": {
+      "x": 0,
+      "y": 143,
+      "width": 1265,
+      "height": 41
+    },
+    ".o-list thead th[data-col=\"star\"]": {
+      "x": 41,
+      "width": 27,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "y": 103,
+      "paddingBlock": 8,
+      "borderColor": "#d8dadd"
+    },
+    ".o-list__row td[data-col=\"star\"]": {
+      "x": 41,
+      "width": 27,
+      "height": 41
+    },
+    ".o-list thead th[data-col=\"name\"]": {
+      "x": 68,
+      "width": 362,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"name\"]": {
+      "x": 68,
+      "width": 362,
+      "height": 41,
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-list thead th[data-col=\"code\"]": {
+      "x": 430,
+      "width": 135,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"code\"]": {
+      "x": 430,
+      "width": 135,
+      "height": 41
+    },
+    ".o-list thead th[data-col=\"tags\"]": {
+      "x": 565,
+      "width": 215,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"tags\"]": {
+      "x": 565,
+      "width": 215,
+      "height": 41
+    },
+    ".o-list thead th[data-col=\"salePrice\"]": {
+      "x": 780,
+      "width": 104,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"salePrice\"]": {
+      "x": 780,
+      "width": 104,
+      "height": 41
+    },
+    ".o-list thead th[data-col=\"cost\"]": {
+      "x": 884,
+      "width": 104,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"cost\"]": {
+      "x": 884,
+      "width": 104,
+      "height": 41,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 400
+    },
+    ".o-list thead th[data-col=\"onHand\"]": {
+      "x": 988,
+      "width": 102,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"onHand\"]": {
+      "x": 988,
+      "width": 102,
+      "height": 41
+    },
+    ".o-list thead th[data-col=\"forecast\"]": {
+      "x": 1090,
+      "width": 80,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"forecast\"]": {
+      "x": 1090,
+      "width": 80,
+      "height": 41
+    },
+    ".o-list thead th[data-col=\"unit\"]": {
+      "x": 1170,
+      "width": 63,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"unit\"]": {
+      "x": 1170,
+      "width": 63,
+      "height": 41
+    },
+    ".o-switcher__btn:nth-child(2)": {
+      "x": 1193,
+      "y": 54,
+      "width": 35,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 0,
+      "fontWeight": 500,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    }
+  }
+}

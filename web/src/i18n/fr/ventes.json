@@ -322,5 +322,82 @@
       "sales": "Ventes",
       "invoices": "Factures"
     }
+  },
+  "produits": {
+    "columns": {
+      "star": "",
+      "name": "Nom du produit",
+      "code": "Référence interne",
+      "tags": "Étiquettes de modèle de produit",
+      "salePrice": "Prix de vente",
+      "cost": "Coût",
+      "onHand": "En stock",
+      "forecast": "Prévu",
+      "unit": "Unité",
+      "variantName": "Nom",
+      "variantValues": "Valeurs de la variante"
+    },
+    "filters": {
+      "archived": "Archivé"
+    },
+    "groupBy": {
+      "unit": "Unité de mesure"
+    },
+    "search": {
+      "name": "Produit",
+      "code": "Référence interne"
+    },
+    "kanbanStock": "En stock : {{qty}} {{unit}}"
+  },
+  "produitForm": {
+    "nameLabel": "Nom du produit",
+    "name": "Nom du produit",
+    "namePlaceholder": "par ex. Cheeseburger",
+    "checks": {
+      "canSell": "Peut être vendu",
+      "canBuy": "Peut être acheté",
+      "canExpense": "Peut être inséré dans une note de frais"
+    },
+    "tabs": {
+      "general": "Informations générales",
+      "variants": "Attributs & Variantes",
+      "sale": "Vente",
+      "inventory": "Inventaire",
+      "accounting": "Comptabilité"
+    },
+    "fields": {
+      "type": "Product Type",
+      "invoicePolicy": "Politique de facturation",
+      "unit": "Unité de mesure",
+      "purchaseUnit": "UdM achat",
+      "salePrice": "Prix de vente",
+      "saleTaxes": "Taxes à la vente",
+      "cost": "Coût",
+      "category": "Catégorie de produit",
+      "code": "Référence interne",
+      "barcode": "Code-barres",
+      "tags": "Étiquettes de modèle de produit",
+      "onHand": "En stock",
+      "minQty": "Stock minimum",
+      "tracksBatches": "Suivi par lots"
+    },
+    "costPer": "par {{unit}}",
+    "smart": {
+      "documents": "Documents",
+      "in": "Entrée :",
+      "out": "Sortie :",
+      "bom": "Nomenclature",
+      "putaway": "Stratégies de rangement",
+      "quality": "Points qualité",
+      "sold": "Vendu"
+    },
+    "actions": {
+      "replenish": "Réapprovisionner",
+      "printLabels": "Imprimer les étiquettes",
+      "archive": "Archiver",
+      "unarchive": "Désarchiver",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer"
+    }
   }
 }

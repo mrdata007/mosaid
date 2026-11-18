@@ -1,0 +1,188 @@
+// Ventes › Produits — record (catalogue V-11: label "Nom du produit", star, name, picture box, the "Peut être
+// vendu / acheté / note de frais" row, five tabs, smart buttons + Plus menu, Réapprovisionner / Imprimer les
+// étiquettes, chatter). Our product = a stock item.
+// Read: items.list (the item's own fields) + stock.items searched by its code (unit, quantity, stock value);
+// there is no items.get yet (STATUS: missing op), so the whole item list is read once and cached.
+// Write: items.save (catalog.edit), only the changed keys: name, internal reference (code), unit, minimum,
+// batch tracking; Archiver / Désarchiver in the gear. "Nouveau" is a stub: items.save needs a photo on create
+// and the web has no upload yet.
+// Prices follow permissions: "Coût" only with costs.view (and a value only with stock_value.view, the
+// server's rule). Everything Odoo shows that the database lacks (type, invoicing policy, purchase unit, sale
+// price, taxes, category, barcode, tags, the Attributs / Vente / Comptabilité tabs, the smart buttons) is a
+// stub: drawn inert in the replica build, absent in the pilot build (gaps file V-10-produits.gaps.md).
+import { itemsList, itemsSave, stockItems, type OpOutput } from '@erp/contract';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
+import { formatQty } from '../../views/list/widgets';
+import { useUnitOptions } from './devis.form';
+import { photoUrl, unitCostCentimes } from './produits.values';
+
+type Item = OpOutput<typeof itemsList>[number];
+
+export interface Product extends Item {
+  /** From stock.items: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
+  unitCode: string;
+  valueCentimes: number | null;
+}
+
+export interface ProductDraft {
+  name: string;
+  code: string;
+  unit: Option | null;
+  minQty: string;
+  tracksBatches: boolean;
+}
+
+function toDraft(rec: Product | null): ProductDraft {
+  return {
+    name: rec?.name ?? '',
+    code: rec?.code ?? '',
+    unit: rec ? { value: rec.baseUnitId, label: rec.unitCode } : null,
+    minQty: rec?.minQtyBase === null || rec?.minQtyBase === undefined ? '' : String(Number(rec.minQtyBase)),
+    tracksBatches: rec?.tracksBatches ?? false,
+  };
+}
+
+const QTY = /^\d{1,11}([.,]\d{1,3})?$/;
+const qtyOf = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
+
+/** items.save input: the id and only the keys that changed (an absent key = unchanged). */
+export function changedFields(d: ProductDraft, rec: Product) {
+  const before = toDraft(rec);
+  const out: { id: string; name?: string; code?: string; baseUnitId?: string; minQtyBase?: number | null; tracksBatches?: boolean } = { id: rec.id };
+  if (d.name.trim() !== before.name) out.name = d.name.trim();
+  if (d.code.trim() !== before.code) out.code = d.code.trim();
+  if (d.unit && d.unit.value !== rec.baseUnitId) out.baseUnitId = d.unit.value;
+  if (qtyOf(d.minQty) !== qtyOf(before.minQty)) out.minQtyBase = qtyOf(d.minQty);
+  if (d.tracksBatches !== before.tracksBatches) out.tracksBatches = d.tracksBatches;
+  return out;
+}
+
+/** The item (items.list) joined with its stock.items row (searched by its code, matched by id). */
+export function useProduct(id: string | null) {
+  const all = useOp(itemsList, {}, { enabled: id !== null });
+  const item = id === null ? undefined : all.data?.find((x) => x.id === id);
+  const stock = useOp(
+    stockItems,
+    { filters: [], groupBy: null, search: { field: 'code', text: item?.code || '-' }, sort: { field: 'code', dir: 'asc' }, offset: 0, limit: 80, groupKey: null },
+    { enabled: item !== undefined && item.code !== '' },
+  );
+  const row = item ? stock.data?.rows.find((r) => r.id === item.id) : undefined;
+  const data: Product | null | undefined =
+    all.data === undefined ? undefined : !item ? null : stock.data === undefined ? undefined : { ...item, unitCode: row?.unitCode ?? '', valueCentimes: row?.valueCentimes ?? null, qtyBase: row?.qtyBase ?? item.qtyBase };
+  return {
+    data,
+    isPending: all.isPending || (item !== undefined && stock.isPending),
+    error: all.error ?? stock.error,
+    refetch: () => {
+      void all.refetch();
+      void stock.refetch();
+    },
+  };
+}
+
+const unitSource = {
+  useOptions(text: string) {
+    const options = useUnitOptions();
+    const t = text.trim().toLowerCase();
+    return { options: t ? options.filter((o) => o.label.toLowerCase().includes(t)) : options, loading: false };
+  },
+};
+
+type F = FieldDef<ProductDraft, Product>;
+type Key = F['labelKey'];
+const f = (id: string): Key => `ventes:produitForm.fields.${id}` as Key;
+
+/** A field the database does not have: drawn inert, replica build only, never a value. */
+const stub = (id: string, widget: F['widget'] = 'char'): F => ({ id, labelKey: f(id), widget, get: () => null, stub: true });
+
+const EDIT = ['catalog.edit'] as const;
+
+const fields = {
+  unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
+  // read-only: the CMUP of the stock (server value / quantity), only with costs.view
+  cost: {
+    id: 'cost',
+    labelKey: f('cost'),
+    widget: 'money',
+    needs: ['costs.view'],
+    get: (_d, r) => (r ? unitCostCentimes(r.valueCentimes, r.qtyBase) : null),
+    suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
+  } satisfies F,
+  code: { id: 'code', labelKey: f('code'), widget: 'char', get: (d) => d.code, set: (d, v) => ({ ...d, code: String(v) }) } satisfies F,
+  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => (r ? `${formatQty(r.qtyBase)} ${r.unitCode}` : '') } satisfies F,
+  minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
+  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
+};
+
+const check = (id: string): F => ({ id, labelKey: `ventes:produitForm.checks.${id}` as Key, widget: 'boolean', get: () => null, stub: true });
+const smart = (id: string, icon: SmartButton['icon'], label2?: string): SmartButton => ({
+  id,
+  labelKey: `ventes:produitForm.smart.${id}` as SmartButton['labelKey'],
+  count: null,
+  icon,
+  stub: true,
+  ...(label2 ? { label2Key: `ventes:produitForm.smart.${label2}` as SmartButton['labelKey'] } : {}),
+});
+const action = (id: string): FormAction<Product> => ({ id, labelKey: `ventes:produitForm.actions.${id}` as FormAction<Product>['labelKey'], stub: true });
+
+export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
+  key: 'ventes.produits.form',
+  createStub: true,
+  editNeeds: EDIT,
+  useRecord: useProduct,
+  recordId: (r) => r.id,
+  chatter: (r) => ({ recordType: 'item', recordId: r.id }),
+  title: (r) => r?.name ?? null,
+  toDraft,
+  validate(d) {
+    const e: Record<string, 'required' | 'invalidNumber'> = {};
+    if (!d.name.trim()) e.name = 'required';
+    if (!d.code.trim()) e.code = 'required';
+    if (!d.unit) e.unit = 'required';
+    if (d.minQty.trim() !== '' && !QTY.test(d.minQty.trim())) e.minQty = 'invalidNumber';
+    return e;
+  },
+  async save(client, d, rec) {
+    if (!rec) throw new Error('no create: items.save needs a photo');
+    const input = changedFields(d, rec);
+    if (Object.keys(input).length > 1) await client.callOp(itemsSave, input);
+    return rec.id;
+  },
+  canEdit: (r) => r !== null && r.active,
+  status: () => '',
+  steps: [],
+  extraSteps: [],
+  // V-11: Réapprovisionner · Imprimer les étiquettes (no replenishment / label printing yet)
+  actions: () => [action('replenish'), action('printLabels')],
+  gear(r) {
+    if (!r) return [];
+    const archive: FormAction<Product> = r.active
+      ? { id: 'archive', labelKey: 'ventes:produitForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(itemsSave, { id: x.id, active: false }) }
+      : { id: 'unarchive', labelKey: 'ventes:produitForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(itemsSave, { id: x.id, active: true }) };
+    return [archive, action('duplicate'), action('delete')];
+  },
+  smartButtons: () => [smart('documents', 'document'), smart('in', 'inout', 'out'), smart('bom', 'flask'), smart('putaway', 'swap')],
+  smartMore: () => [smart('quality', 'document'), smart('sold', 'sales')],
+  titleLabelKey: 'ventes:produitForm.nameLabel',
+  titleStar: true,
+  titleField: { id: 'name', labelKey: 'ventes:produitForm.name', widget: 'char', required: true, placeholderKey: 'ventes:produitForm.namePlaceholder', get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) },
+  photo: (r) => photoUrl(r?.photoPath),
+  headerChecks: [check('canSell'), check('canBuy'), check('canExpense')],
+  left: [],
+  right: [],
+  tabs: [
+    {
+      id: 'general',
+      labelKey: 'ventes:produitForm.tabs.general',
+      left: [stub('type', 'selection'), stub('invoicePolicy', 'selection'), fields.unit, stub('purchaseUnit')],
+      right: [stub('salePrice', 'money'), stub('saleTaxes', 'tags'), fields.cost, stub('category'), fields.code, stub('barcode'), stub('tags', 'tags')],
+    },
+    { id: 'variants', labelKey: 'ventes:produitForm.tabs.variants', stub: true },
+    { id: 'sale', labelKey: 'ventes:produitForm.tabs.sale', stub: true },
+    // ours: quantity in stock (every location), the minimum (reorder list), batch tracking (FEFO)
+    { id: 'inventory', labelKey: 'ventes:produitForm.tabs.inventory', left: [fields.onHand, fields.minQty, fields.tracksBatches], right: [] },
+    { id: 'accounting', labelKey: 'ventes:produitForm.tabs.accounting', stub: true },
+  ],
+};
