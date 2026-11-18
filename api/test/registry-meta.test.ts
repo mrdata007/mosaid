@@ -9,7 +9,7 @@ import { DB_ERRORS } from '../src/errors.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 
 // An op is a read when its name starts with one of these; everything else is a write.
-const READ_PREFIXES = ['me.', 'devices.list'];
+const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 const READ_OPS = new Set([
   'people.list',

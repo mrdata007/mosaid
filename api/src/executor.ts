@@ -1,10 +1,15 @@
 // The trust boundary. A request names an operation; the executor runs that operation's fixed SQL in
 // one transaction:
 //   BEGIN -> (session check) -> SET LOCAL ROLE app_user -> set_config(app.user_id | app.company_id |
-//   app.device_id, ..., true) -> the one statement -> COMMIT;  any error -> ROLLBACK.
+//   app.device_id, ..., true) -> plan gate (0060) -> the one statement -> COMMIT;  any error -> ROLLBACK.
+// Plan gate: app.plan_status().access of the caller's company. 'blocked' -> only PLAN_BLOCKED_ALLOW
+// runs (403 account_blocked); 'read_only' -> SET TRANSACTION READ ONLY before the statement, so
+// PostgreSQL itself refuses any write (SQLSTATE 25006 -> 403 account_read_only): default-deny, no
+// per-op read / write flag to keep right. 'full' -> as before.
 // SET LOCAL and set_config(..., true) end with the transaction, so nothing reaches the next request
 // on the same connection. No SQL text, table or column name ever comes from the client.
 import type { DbConn, DbPool } from './db.js';
+import { PLAN_BLOCKED_ALLOW } from '@erp/contract';
 import { ApiError } from './errors.js';
 import type { RegistryEntry } from './op-registry.js';
 
@@ -68,8 +73,38 @@ export function stepUpFresh(s: Session, now: Date): boolean {
   return s.pinVerifiedAt !== null && now.getTime() - s.pinVerifiedAt.getTime() <= STEP_UP_MS;
 }
 
+export type PlanAccess = 'full' | 'read_only' | 'blocked';
+
+export interface RunOpOptions {
+  /**
+   * Lets this one call write while the company is read-only (never when blocked). Only for the
+   * server's own PDF of a document the caller may read (pdf/routes.ts registers the rendered file):
+   * an owner must always be able to print his invoices.
+   */
+  allowWriteWhenReadOnly?: boolean;
+}
+
+/**
+ * The plan gate, inside the request's transaction, after setUserContext. Returns the access it
+ * applied. Exported for the tests.
+ */
+export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOptions = {}): Promise<PlanAccess> {
+  const r = await conn.query<{ access: string }>('SELECT access FROM app.plan_status()');
+  const access = r[0]?.access;
+  if (access === 'full') return 'full';
+  if (access === 'read_only') {
+    if (!opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
+    return 'read_only';
+  }
+  // 'blocked', or anything unexpected: deny.
+  if (!PLAN_BLOCKED_ALLOW.includes(opName)) throw new ApiError(403, 'account_blocked');
+  // An allowed op on a blocked account still never writes.
+  await conn.query('SET TRANSACTION READ ONLY');
+  return 'blocked';
+}
+
 /** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
-export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown): Promise<unknown> {
+export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown, opts: RunOpOptions = {}): Promise<unknown> {
   const rows = await inTransaction(deps.pool, async (conn) => {
     const session = await deps.sessions(conn, token);
     if (!session) throw new ApiError(401, 'no_session');
@@ -78,6 +113,7 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
     if (session.isShop && !entry.op.shop) throw new ApiError(403, 'forbidden_role');
     if (entry.op.stepUp && !stepUpFresh(session, deps.now())) throw new ApiError(401, 'pin_required');
     await setUserContext(conn, session);
+    await applyPlanGate(conn, entry.op.name, opts);
     return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
   });
   const mapped = entry.map ? entry.map(rows) : rows;

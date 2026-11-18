@@ -174,7 +174,15 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     }
     const staged = await deps.files.stage(bytes);
     try {
-      const row = (await runOp(exec, ops.fileRegister, token, { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 })) as {
+      // 0060: a read-only (expired trial) company may still print: this one registration of the
+      // server-rendered PDF is let through (never when blocked: the reads above already refused).
+      const row = (await runOp(
+        exec,
+        ops.fileRegister,
+        token,
+        { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 },
+        { allowWriteWhenReadOnly: true },
+      )) as {
         companyId: string;
       };
       await staged.commit(row.companyId, fileId);

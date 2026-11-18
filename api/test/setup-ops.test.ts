@@ -4,9 +4,14 @@
 //     rest get 403 forbidden_role from the API itself (0041), before any step-up check
 //   - matrix: EVERY registry op for EVERY template role -> allowed / denied exactly as the entry's
 //     declared guard says (the answer comes from the database; the API only adds the shop rule)
+//   - plan gate (0060) over the whole registry: read-only -> no read op (list / get / aggregate /
+//     calendar / ...) answers account_read_only (catches a "read" that writes), one write op per
+//     module answers it and changes no row; blocked -> every op but PLAN_BLOCKED_ALLOW answers
+//     account_blocked
 //   - round trip with real logins: an admin (users.manage) adds a person, enrols her phone, resets
 //     her PIN, and is refused when touching the owner
 import { randomUUID } from 'node:crypto';
+import { PLAN_BLOCKED_ALLOW } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
 import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
@@ -166,6 +171,7 @@ const ownerActivity = async () =>
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
+  'plan.status': async () => ({}),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
@@ -566,5 +572,72 @@ describe('delegated admin round trip with real logins', () => {
     for (const s of [owner.secret, owner.token!, admin.secret, admin.token!, nadia.secret, nadia2.secret, '591736', '820461', '702418', '374015']) {
       expect(logs).not.toContain(s);
     }
+  });
+});
+
+describe('plan gate (0060) over the whole registry, company A as its owner', () => {
+  const setEnd = (offsetDays: number) =>
+    t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) + $2::int WHERE id = $1`, [A.companyId, offsetDays]));
+  // A name that says "read": it must never need a write.
+  const READ = /\.(list|get|aggregate|calendar|summary|thread|waiting|rates|faces|assignable|mine|on_hand|items|reorder|moves|suggest|remaining|margin_analysis|status|permissions|company)$/;
+  // One write per module -> the table whose row count must not move.
+  const WRITES: Record<string, string> = {
+    'quotes.create': 'quotes',
+    'purchase_orders.create': 'purchase_orders',
+    'stock.transfer': 'stock_movements',
+    'payments.record': 'payments',
+    'people.create': 'users',
+    'notes.post': 'record_notes',
+    'activity_types.save': 'activity_types',
+    'customers.create': 'customers',
+  };
+  const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
+
+  it('read-only (trial ended 5 days ago): no read op answers account_read_only; one write per module does and changes no row; plan.status says read_only', async () => {
+    await setEnd(-5);
+    try {
+      const k = tok(A, 'owner');
+      const readOnlyRefused: string[] = [];
+      const errors: string[] = [];
+      for (const e of REGISTRY.values()) {
+        const name = e.op.name;
+        const table = WRITES[name];
+        const before = table ? await count(table) : 0;
+        const res = await op(name, k, await BODIES[name]!());
+        if (res.status === 500 || res.body.code === 'invalid_input') errors.push(`${name}:${res.status}:${res.body.code}`);
+        if (res.body.code === 'account_read_only') readOnlyRefused.push(name);
+        if (table) {
+          expect([name, res.status, res.body.code]).toEqual([name, 403, 'account_read_only']);
+          expect([name, await count(table)]).toEqual([name, before]);
+        }
+      }
+      expect(errors).toEqual([]);
+      expect(readOnlyRefused.filter((n) => READ.test(n))).toEqual([]);
+      // Sanity: the read pattern matches a good part of the registry, and writes were refused.
+      expect([...REGISTRY.keys()].filter((n) => READ.test(n)).length).toBeGreaterThan(40);
+      expect(readOnlyRefused.length).toBeGreaterThan(40);
+      expect((await op('plan.status', k)).body.data).toMatchObject({ state: 'trial', access: 'read_only', daysLeft: -5, isOwner: true });
+    } finally {
+      await setEnd(30);
+    }
+  });
+
+  it('blocked (trial ended 31 days ago): only PLAN_BLOCKED_ALLOW runs; every other op -> 403 account_blocked', async () => {
+    expect([...PLAN_BLOCKED_ALLOW].sort()).toEqual(['me.company', 'me.permissions', 'plan.status']);
+    await setEnd(-31);
+    try {
+      const got: Record<string, string> = {};
+      const want: Record<string, string> = {};
+      for (const e of REGISTRY.values()) {
+        const res = await op(e.op.name, tok(A, 'owner'), await BODIES[e.op.name]!());
+        got[e.op.name] = res.status === 200 ? 'ok' : `${res.status}:${res.body.code}`;
+        want[e.op.name] = PLAN_BLOCKED_ALLOW.includes(e.op.name) ? 'ok' : '403:account_blocked';
+      }
+      expect(got).toEqual(want);
+      expect((await op('plan.status', tok(A, 'worker'))).body.data).toEqual({ state: 'trial', access: 'blocked', daysLeft: null, trialEndsOn: null, isOwner: false });
+    } finally {
+      await setEnd(30);
+    }
+    expect((await op('quotes.list', tok(A, 'owner'))).status).toBe(200);
   });
 });
