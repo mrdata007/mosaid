@@ -61,6 +61,11 @@
   /* ---- list (G-15) ---- */
   --o-color-row-selected-bg: #d1ecf1;
   --o-color-row-selected-border: #bcd4d9;
+  /* selection pill "1 sélectionné(s) ×" (V-01-selection-bar.jpg; bg = teal light as catalogued). Text and border
+     are not in the catalogue's tables: sampled from the JPEG (darkest glyph pixel, border pixel row) until the
+     cataloguer measures them (listed in V-01-devis-list.gaps.md). */
+  --o-color-selection-text: #145d60;
+  --o-color-selection-border: #6d8585;
 
   /* ---- status badges: solid pill, measured fills ---- */
   --o-color-badge-text: #ffffff;

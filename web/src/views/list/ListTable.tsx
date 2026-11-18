@@ -47,7 +47,6 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const label = useLabel();
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
-  const some = !all && ids.some((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money';
   // group rows: the label spans up to the first column that carries a server sum
   const firstSum = p.columns.findIndex((c) => c.groupSum);
@@ -98,10 +97,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               type="checkbox"
               className="o-check"
               aria-label={t('list.selectAll')}
+              // as the reference: unchecked until every row of the page is ticked (no "partly" state)
               checked={all}
-              ref={(el) => {
-                if (el) el.indeterminate = some;
-              }}
               onChange={p.onSelectPage}
             />
           </th>

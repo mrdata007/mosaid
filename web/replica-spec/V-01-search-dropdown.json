@@ -1,6 +1,6 @@
 {
   "id": "V-01-search-dropdown",
-  "source": "00-global.md G-10 (dropdown 625 wide, p 16 0, columns 208 p 0 16, title 15.4/500/18.48, items 14/500 p 3 20 h 27) + ventes.md V-01-search (box at x 221). Height left out: the filter lists differ (the database's quote states).",
+  "source": "00-global.md G-10 (dropdown 625 wide, p 16 0, columns 208 p 0 16, title 15.4/500/18.48, items 14/500 p 3 20 h 27) + ventes.md V-01-search (box at x 221). Height left out: the filter lists differ (the database's quote states). Toggle while open: grey fill (V-01-search-dropdown.jpg samples #e6e9ee / #e9eef5 = the catalogued #e7e9ed button grey; W10c-7).",
   "viewport_css": {"width":1280,"height":575},
   "dpr": 1.5,
   "route": "/a/ventes/devis",
@@ -12,6 +12,7 @@
     ".o-search-panel__col": {"width": 208, "paddingInline": 16, "borderColor": "#d8dadd"},
     ".o-search-panel__title": {"fontSize": 15.4, "fontWeight": 500, "lineHeight": 18.48, "color": "#111827"},
     ".o-search-panel__item": {"height": 27, "paddingBlock": 3, "paddingInline": 20, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151"},
+    ".o-searchview__toggle": {"width": 29, "height": 32, "backgroundColor": "#e7e9ed"},
     ".o-navbar": {"color": "#374151", "backgroundColor": "#ffffff"}
   }
 }

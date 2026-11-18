@@ -2,7 +2,7 @@
 // Every state: loading skeleton, error + retry, empty, rows; selection bar; optional columns per browser.
 import type { OpInput } from '@erp/contract';
 import { useMemo, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { isStringArray, readPref, writePref } from '../../lib/prefs';
@@ -111,7 +111,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const selectionBar = selected.size > 0 && (
     <div className="o-selection" role="region" aria-label={t('list.selected', { count: selected.size })}>
       <span className="o-selection__count">
-        {t('list.selected', { count: selected.size })}
+        <span className="o-selection__label">
+          <Trans t={t} i18nKey="list.selectedRich" values={{ count: selected.size }} components={{ n: <strong className="o-selection__n" /> }} />
+        </span>
         <button type="button" className="o-selection__clear" aria-label={t('list.clearSelection')} onClick={() => setSelected(new Set())}>
           <CloseIcon />
         </button>

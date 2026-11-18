@@ -35,6 +35,7 @@
     "selectAll": "Tout sélectionner sur la page",
     "selectRow": "Sélectionner la ligne",
     "selected": "{{count}} sélectionné(s)",
+    "selectedRich": "<n>{{count}}</n> sélectionné(s)",
     "clearSelection": "Désélectionner",
     "selectAllTotal": "Tout sélectionner {{total}}",
     "optionalColumns": "Colonnes optionnelles",

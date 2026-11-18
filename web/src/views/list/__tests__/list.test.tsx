@@ -116,12 +116,22 @@ describe('selection', () => {
     expect(screen.getByRole('combobox', { name: 'Rechercher...' })).toBeInTheDocument();
   });
 
-  it('one row ticked -> header box is indeterminate', async () => {
+  it('one row ticked -> header box stays unchecked (no partly state, as the reference); pill: bold count + label', async () => {
     const { user } = renderList();
     await screen.findByText('1-80 / 95');
     await user.click(within(dataRows()[3]!).getByRole('checkbox'));
-    expect(screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' })).toHaveProperty('indeterminate', true);
-    expect(screen.getByText('1 sélectionné(s)')).toBeInTheDocument();
+    const head = screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' });
+    expect(head).not.toBeChecked();
+    expect(head).toHaveProperty('indeterminate', false);
+    const region = screen.getByRole('region', { name: '1 sélectionné(s)' });
+    expect(region.querySelector('.o-selection__label')?.textContent).toBe('1 sélectionné(s)');
+    expect(region.querySelector('strong.o-selection__n')?.textContent).toBe('1');
+    // every row ticked -> the header box is checked
+    for (const r of dataRows()) {
+      const box = within(r).getByRole('checkbox');
+      if (!(box as HTMLInputElement).checked) await user.click(box);
+    }
+    expect(head).toBeChecked();
   });
 });
 
