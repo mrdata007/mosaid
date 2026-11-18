@@ -16,7 +16,10 @@
 --    for a line without an item): ordered; delivered (posted notes; NULL for a service line);
 --    invoiced = lines of invoices that are not cancelled (drafts included) minus lines of POSTED
 --    credit notes (a draft credit note does not lower it); basis = delivered for an item with
---    policy 'delivery', else ordered; to_invoice = max(basis - invoiced, 0). Invoker, own company
+--    policy 'delivery', else ordered; to_invoice = max(basis - invoiced, 0). A CLOSED order
+--    (orders.close: "the undelivered rest is closed") uses delivered for every item line whatever
+--    the policy: its rest will never be delivered, and posting an invoice that delivers goods on a
+--    closed order is refused anyway (_post_delivery_note: invalid_transition). Invoker, own company
 --    only. Read by orders.list / orders.get / orders.aggregate / orders.calendar (api) and by:
 -- 3. app._invoice_over_order(invoice_id): locks the order lines the invoice names (FOR UPDATE, id
 --    order) and THEN sums, so two drafts on the same line made at the same moment wait for each
@@ -53,9 +56,11 @@ CREATE FUNCTION app.order_line_invoicing(p_line_ids uuid[])
   AS $$
     WITH co AS (SELECT app.current_company_id() AS id),
     ol AS MATERIALIZED (
-      SELECT l.id, l.sales_order_id, l.item_id, coalesce(l.qty_base, l.qty) AS ordered, it.invoice_policy
+      SELECT l.id, l.sales_order_id, l.item_id, coalesce(l.qty_base, l.qty) AS ordered, it.invoice_policy,
+             o.status = 'closed' AS closed
         FROM public.sales_order_lines l
         JOIN co ON l.company_id = co.id
+        JOIN public.sales_orders o ON o.company_id = l.company_id AND o.id = l.sales_order_id
         LEFT JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
        WHERE l.id = ANY (p_line_ids)
     ),
@@ -81,7 +86,8 @@ CREATE FUNCTION app.order_line_invoicing(p_line_ids uuid[])
       SELECT ol.id, ol.sales_order_id, ol.invoice_policy, ol.ordered,
              CASE WHEN ol.item_id IS NOT NULL THEN coalesce(dl.q, 0) END AS delivered,
              coalesce(il.q, 0) AS invoiced,
-             CASE WHEN ol.item_id IS NOT NULL AND ol.invoice_policy = 'delivery' THEN coalesce(dl.q, 0) ELSE ol.ordered END AS basis
+             CASE WHEN ol.item_id IS NOT NULL AND (ol.invoice_policy = 'delivery' OR ol.closed) THEN coalesce(dl.q, 0)
+                  ELSE ol.ordered END AS basis
         FROM ol
         LEFT JOIN dl ON dl.id = ol.id
         LEFT JOIN il ON il.id = ol.id

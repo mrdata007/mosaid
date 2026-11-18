@@ -61,6 +61,8 @@ beforeAll(async () => {
     await t.asUser(c.as('owner'), async (q) => {
       await q('SELECT app.set_company_prices_include_vat(false)');
       await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]);
+      // 0077: this flow is "invoice what is delivered" (the default is now 'order').
+      await q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: c.cat.wood, invoice_policy: 'delivery' })]);
     });
   }
   pool = poolFor(t, 4);

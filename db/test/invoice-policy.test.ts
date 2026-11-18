@@ -147,6 +147,16 @@ describe("policy 'order': up to the ordered quantity, delivered or not", () => {
     expect(await figures(o.lines[0]!)).toMatchObject({ delivered: '3.000', invoiced: '3.000', to_invoice: '1.000' });
   });
 
+  it('a CLOSED order (undelivered rest closed): item lines up to the delivered quantity whatever the policy', async () => {
+    const o = await order([{ item_id: c.chair, qty: 5, unit_price_centimes: 40000, vat_rate_bp: 2000 }]);
+    await deliver(o, [{ item_id: c.chair, qty: 3, sales_order_line_id: o.lines[0] }]);
+    expect(await figures(o.lines[0]!)).toMatchObject({ basis: '5.000', to_invoice: '5.000' });
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.close_sales_order($1)', [o.id]));
+    expect(await figures(o.lines[0]!)).toMatchObject({ invoice_policy: 'order', delivered: '3.000', basis: '3.000', to_invoice: '3.000' });
+    await expect(draft(o, [chair(o.lines[0]!, 4)])).rejects.toThrow('over_invoiced');
+    await draft(o, [chair(o.lines[0]!, 3)]);
+  });
+
   it('service line: always the ordered quantity', async () => {
     const o = await order([{ description: 'Pose', qty: 2, unit_price_centimes: 10000, vat_rate_bp: 2000 }]);
     const svc = (qty: number) => ({ description: 'Pose', qty, unit_price_centimes: 10000, vat_rate_bp: 2000, sales_order_line_id: o.lines[0] });

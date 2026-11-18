@@ -112,7 +112,8 @@ describe('orders.get', () => {
     expect(svc).toMatchObject({ displayNumber: `BC-${year}-0001`, quoteId: sent, quoteDisplayNumber: `DV-${year}-0011`, invoiceStatus: 'to_invoice', deliveries: [], invoices: [] });
     expect((svc.lines as unknown[])[0]).toMatchObject({ orderedQty: '1.000', deliveredQty: null, invoicedQty: '0.000', toInvoiceQty: '1.000' });
 
-    // An order of 5 wood: 3 delivered (posted), 2 of them invoiced.
+    // An order of 5 wood: 3 delivered (posted), 2 of them invoiced. 0077: wood invoiced on delivered quantities.
+    await t.asUser(L.as('owner'), (x) => x('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: L.cat.wood, invoice_policy: 'delivery' })]));
     const wood = JSON.stringify([{ item_id: L.cat.wood, qty: 5, unit_price_centimes: 1000, vat_rate_bp: 2000 }]);
     const o2 = (await t.asUser(L.as('owner'), (x) => x<{ id: string }>('SELECT app.create_sales_order($1, $2::jsonb)::text AS id', [L.p.customer, wood])))[0]!.id;
     const line = (await t.asAdmin((x) => x<{ id: string }>('SELECT id::text AS id FROM sales_order_lines WHERE sales_order_id = $1', [o2])))[0]!.id;

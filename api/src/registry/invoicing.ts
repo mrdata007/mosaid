@@ -237,7 +237,7 @@ export const INVOICING_ENTRIES = [
                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
-                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id)

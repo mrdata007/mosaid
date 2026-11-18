@@ -172,6 +172,8 @@ export const invoicesGet = defineOp({
     payments: z.array(DocumentPayment),
     lines: z.array(
       z.strictObject({
+        /** The invoice line id (credit_notes.create names it as invoiceLineId). */
+        lineId: Id,
         position: z.number().int(),
         itemId: Id.nullable(),
         description: z.string(),

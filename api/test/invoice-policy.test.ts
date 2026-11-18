@@ -200,3 +200,28 @@ describe('orders follow the policy; the ceiling on create / update / post', () =
     expect(await data('orders.get', tok(B, 'ventes'), { orderId: o.id })).toBeNull();
   });
 });
+
+describe('line ids for the V5 screens: orders.get orderLineId, invoices.get lineId', () => {
+  it('orders.get gives each line its id; invoices.create links a SERVICE line with it; invoices.get lineId feeds credit_notes.create', async () => {
+    const o = await newOrder(1, [{ description: 'Pose', qty: 2, unit_price_centimes: 10000, vat_rate_bp: 2000 }]);
+    const g = await data<{ lines: { orderLineId: string; itemId: string | null }[] }>('orders.get', tok(L, 'ventes'), { orderId: o.id });
+    const ids = await sql<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1 ORDER BY position', [o.id]);
+    expect(g.lines.map((l) => l.orderLineId)).toEqual(ids.map((r) => r.id));
+    const svc = g.lines.find((l) => l.itemId === null)!;
+    const svcLine = (qty: number) => ({ description: 'Pose', qty, unitPriceCentimes: 10000, vatRateBp: 2000, salesOrderLineId: svc.orderLineId });
+    expect(await create(o.id, [svcLine(3)])).toEqual({ status: 400, body: { code: 'over_invoiced' } });
+    const r = await create(o.id, [svcLine(2)]);
+    expect(r.status).toBe(200);
+    const id = (r.body.data as { id: string }).id;
+    const { checkId } = await data<{ checkId: string }>('invoices.request_check', tok(L, 'ventes'), { invoiceId: id });
+    await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await data('invoices.post', tok(L, 'office'), { invoiceId: id });
+
+    const inv = await data<{ lines: { lineId: string; salesOrderLineId: string | null }[] }>('invoices.get', tok(L, 'ventes'), { invoiceId: id });
+    const stored = await sql<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [id]);
+    expect(inv.lines.map((l) => l.lineId)).toEqual(stored.map((x) => x.id));
+    expect(inv.lines[0]!.salesOrderLineId).toBe(svc.orderLineId);
+    const cn = await op('credit_notes.create', tok(L, 'office'), { clientEventId: randomUUID(), invoiceId: id, lines: [{ invoiceLineId: inv.lines[0]!.lineId, qty: 1 }] });
+    expect(cn.status).toBe(200);
+  });
+});

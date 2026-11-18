@@ -108,9 +108,16 @@ describe('invoices.update', () => {
     expect(await op('invoices.update', v, { invoiceId: id, lines: [orderLine(4)] })).toEqual({ status: 400, body: { code: 'over_invoiced' } });
     expect(await data('invoices.update', v, { invoiceId: id, dueDate: null })).toEqual({ ok: true });
     expect(await data<{ ttcCentimes: number; dueDate: string | null }>('invoices.get', v, { invoiceId: id })).toMatchObject({ ttcCentimes: 180000, dueDate: null });
-    // A second draft on the same order line: nothing left.
+    // A second draft on the same order line: nothing left. 0077: refused at create, no draft left.
+    expect(await op('invoices.create', v, { clientEventId: randomUUID(), customerId: L.p.customer, salesOrderId: order, lines: [orderLine(1)] })).toEqual({
+      status: 400,
+      body: { code: 'over_invoiced' },
+    });
+    expect((await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM invoices WHERE sales_order_id = $1 AND status <> 'cancelled'`, [order])))[0]!.n).toBe(1);
+    // ... and a draft made while room was left cannot be raised over it.
+    await data('invoices.update', v, { invoiceId: id, lines: [orderLine(2)] });
     const second = await data<{ id: string }>('invoices.create', v, { clientEventId: randomUUID(), customerId: L.p.customer, salesOrderId: order, lines: [orderLine(1)] });
-    expect(await op('invoices.update', v, { invoiceId: second.id, lines: [orderLine(1)] })).toEqual({ status: 400, body: { code: 'over_invoiced' } });
+    expect(await op('invoices.update', v, { invoiceId: second.id, lines: [orderLine(2)] })).toEqual({ status: 400, body: { code: 'over_invoiced' } });
     await data('invoices.cancel_draft', v, { invoiceId: second.id });
     await data('invoices.cancel_draft', v, { invoiceId: id });
   });
