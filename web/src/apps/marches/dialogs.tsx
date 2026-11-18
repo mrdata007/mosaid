@@ -3,7 +3,8 @@
 // list from the reads (rule 6), so tender_not_ready / check_required never arrive as a bare error. After the deadline
 // (the server's grey chip on an open bid) the dialog becomes "Dépôt déjà fait sur le portail ?" (rule 7, Verdict MP1
 // F5): the filing time as Casablanca wall-clock TEXT, a note of 10 to 500 characters and the portal receipt are all
-// required; the receipt goes into the tender's Drive folder first (drive_documents.create, its own event + file id).
+// required; the receipt goes into the tender's Drive folder first (drive_documents.create, its own event + file id;
+// not linked to the record: 0064 _drive_check_link refuses the type 'tender' — the folder is the tender's).
 import { driveDocumentsCreate, tendersMarkLost, tendersMarkSubmitted } from '@erp/contract';
 import { useRef, useState } from 'react';
 import { useApiClient } from '../../api/query';
@@ -46,7 +47,7 @@ export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
       if (late && !receiptId.current && file) {
         const folderId = rec.driveFolderId!;
         const out = await uploadThen(session.transport, uploadKey(`receipt:${rec.id}`, file), file, (fileId, eventId) =>
-          client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId, name: file.name.slice(0, 200) || 'recu.pdf', fileId, linked: { recordType: 'tender', recordId: rec.id }, docType: null, issuedOn: null, expiresOn: null }),
+          client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId, name: file.name.slice(0, 200) || 'recu.pdf', fileId, linked: null, docType: null, issuedOn: null, expiresOn: null }),
         );
         receiptId.current = out.id;
       }

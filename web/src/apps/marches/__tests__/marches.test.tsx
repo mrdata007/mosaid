@@ -330,7 +330,8 @@ describe('M-MP-10 form', () => {
     expect(sent.receiptDocumentId).toMatch(/^[0-9a-f-]{36}$/);
     // one receipt document, even though mark_submitted went twice (PIN)
     expect(calls('drive_documents.create')).toHaveLength(1);
-    expect((calls('drive_documents.create')[0]!.input as { linked: unknown }).linked).toEqual({ recordType: 'tender', recordId: tenderId(3) });
+    // in the tender's folder, not linked (0064 refuses a link to a tender)
+    expect(calls('drive_documents.create')[0]!.input).toMatchObject({ folderId: expect.stringMatching(/^[0-9a-f-]{36}$/), linked: null });
   });
 
   it('Perdu (M-MP-11): winner, amount, rank, reason; the caution goes "à libérer"', async () => {

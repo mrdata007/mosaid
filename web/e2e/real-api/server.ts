@@ -53,6 +53,20 @@ createServer((req, res) => {
     );
     return;
   }
+  // W10a Marchés: a tender's deadline moved into the past (a filing typed late, F5): yesterday, on the hour
+  const past = /^\/sql\/tender-past\?id=([0-9a-f-]{36})$/.exec(req.url ?? '');
+  if (req.method === 'POST' && past) {
+    t.asAdmin((q) =>
+      q(`UPDATE tenders SET submission_deadline = date_trunc('hour', now() - interval '1 day') WHERE company_id = $1 AND id = $2`, [company.companyId, past[1]]),
+    ).then(
+      () => res.end('ok'),
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   res.end(String(shiftMs));
 }).listen(8081, '127.0.0.1');
 
@@ -120,5 +134,12 @@ const projetCodes = {
   ventes: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.ventes, isShop: false, label: 'e2e projets ventes' }),
 };
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes }));
+// W10a Marchés: links for the owner (go, filing with PIN), ventes (prepares, asks the checks) and the Checker
+const marchesCodes = {
+  owner: await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e marches owner' }),
+  ventes: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.ventes, isShop: false, label: 'e2e marches ventes' }),
+  checker: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.checker, isShop: false, label: 'e2e marches checker' }),
+};
+
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes }));
 console.log(`real API ready on ${PORT}`);

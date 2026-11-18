@@ -1,0 +1,236 @@
+// W10a Marchés publics against the REAL API (api/src on PGlite, every migration incl. 0068 / 0100): ventes creates a
+// tender (pasted portal link), adds a lot, pastes 7 lines of 1 x 10,12 DH (the screen's foot = tender_lines.list to
+// the centime: TVA 14,17 on the lot's total, not 14,14), clears the papers, asks the check; the Checker approves it;
+// the owner says go; the caution is set up and its check approved through the API (W10b's caution form is not built
+// yet); the "prêt à déposer ?" list turns green; the owner files with the PIN and marks it won. A second tender is
+// filed and lost (its caution goes "à libérer"); a third is typed after its deadline (the harness moves the
+// deadline into the past) with time + note + receipt and is marked. Role run: ventes has no Go / Déposé and sends
+// no cost request; the Checker edits nothing.
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const PIN = '482913';
+type Codes = { owner: string; ventes: string; checker: string };
+const codes = () => (JSON.parse(readFileSync(join(tmpdir(), 'mosaid-real-api-e2e.json'), 'utf8')) as { marchesCodes: Codes }).marchesCodes;
+// formatMoney of src/i18n/format.ts (that module loads the i18n JSON, which Node cannot import here)
+const n2 = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
+const money = (c: number) => `${n2.formatToParts(c / 100).map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value)).join('')} DH`;
+const flat = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
+
+async function signIn(browser: Browser, code: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 631 }, deviceScaleFactor: 1.5 });
+  const page = await ctx.newPage();
+  await page.goto(`/enrol#c=${code}`);
+  await page.getByLabel(/^Code PIN/).fill(PIN);
+  await page.getByLabel(/encore une fois/).fill(PIN);
+  await page.getByRole('button', { name: 'Enregistrer le code PIN' }).click();
+  await expect(page.locator('#app')).toHaveAttribute('data-permissions', /^[1-9][0-9]*$/);
+  return page;
+}
+
+function op<T = unknown>(page: Page, name: string, input: object): Promise<{ status: number; data: T; code?: string }> {
+  return page.evaluate(
+    async ([n, body]) => {
+      const r = await fetch(`/v1/op/${n}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Mosaid-Web': '1' }, body: JSON.stringify(body) });
+      const j = (await r.json()) as { data?: unknown; code?: string };
+      return { status: r.status, data: j.data as never, code: j.code };
+    },
+    [name, input] as const,
+  );
+}
+
+async function ok<T>(p: Promise<{ status: number; data: T; code?: string }>): Promise<T> {
+  const r = await p;
+  expect(r.code ?? 'ok', JSON.stringify(r)).toBe('ok');
+  return r.data;
+}
+
+type Req = { id: string; docType: string | null; askedFrom: string };
+type Totals = { isTotal: boolean; lotId: string | null; htCentimes: number; vatCentimes: number; ttcCentimes: number; vatByRate: { rateBp: number; vatCentimes: number }[] };
+
+/** Every paper cleared through the API: no doc type -> ready, a doc type -> sans objet (no company papers in this database). */
+async function clearPapers(page: Page, tenderId: string) {
+  const list = await ok(op<{ rows: Req[] }>(page, 'tender_requirements.list', { tenderId }));
+  for (const r of list.rows) await ok(op(page, 'tender_requirements.save', { tenderId, requirementId: r.id, fields: r.docType ? { notApplicable: true } : { markedReady: true } }));
+}
+
+/** The Checker approves the waiting check of this subject. */
+async function approve(checker: Page, subjectId: string) {
+  const waiting = await ok(op<{ id: string; subjectId: string }[]>(checker, 'checks.waiting', {}));
+  const c = waiting.find((w) => w.subjectId === subjectId);
+  expect(c, `a waiting check for ${subjectId}`).toBeTruthy();
+  await ok(op(checker, 'checks.decide', { checkId: c!.id, approve: true, note: null }));
+}
+
+/** The tender's provisoire set up (bank paper typed) and its check asked by ventes, approved by the Checker. */
+async function cautionReady(ventes: Page, checker: Page, tenderId: string) {
+  const gl = await ok(op<{ rows: { id: string; kind: string }[] }>(ventes, 'guarantees.list', { tenderId }));
+  const g = gl.rows.find((x) => x.kind === 'provisoire')!;
+  await ok(op(ventes, 'guarantees.save', { guaranteeId: g.id, fields: { status: 'active', bank: 'Banque E2E', reference: `CP-${tenderId.slice(0, 6)}`, issuedOn: new Date().toISOString().slice(0, 10) } }));
+  await ok(op(ventes, 'guarantees.request_check', { guaranteeId: g.id }));
+  await approve(checker, g.id);
+  return g.id;
+}
+
+/** A tender made ready through the API (lines, papers, checks, go, caution): what the UI test did by hand. */
+async function readyTender(ventes: Page, checker: Page, owner: Page, ref: string, deadline: string): Promise<string> {
+  const { id } = await ok(op<{ id: string }>(ventes, 'tenders.create', { clientEventId: crypto.randomUUID(), reference: ref, buyerName: 'Commune E2E', object: `Objet ${ref}`, nature: 'travaux', submissionDeadline: deadline, cautionCentimes: 150_000 }));
+  await ok(op(ventes, 'tender_lines.import', { tenderId: id, lotId: null, lines: [{ designation: 'Ligne unique', unit: 'U', quantity: 2, unitPriceCentimes: 50_000, vatRateBp: 2000 }] }));
+  await clearPapers(ventes, id);
+  await ok(op(ventes, 'tenders.request_check', { tenderId: id }));
+  await approve(checker, id);
+  await ok(op(owner, 'tenders.decide_go', { tenderId: id, go: true, note: null }));
+  await cautionReady(ventes, checker, id);
+  return id;
+}
+
+async function pinIfAsked(page: Page) {
+  const pin = page.getByLabel(/^Code PIN/);
+  await pin.waitFor({ timeout: 10_000 }).catch(() => undefined);
+  if (await pin.isVisible()) {
+    await pin.fill(PIN);
+    await page.getByRole('button', { name: 'Valider' }).click();
+  }
+}
+
+test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (ventes asks, Checker approves) -> go -> caution checked -> filed with PIN -> won; lost; late filing; roles', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const c = codes();
+  const ventes = await signIn(browser, c.ventes);
+  const owner = await signIn(browser, c.owner);
+  const checker = await signIn(browser, c.checker);
+  const asked: string[] = [];
+  for (const p of [ventes, checker]) p.on('request', (r) => asked.push(new URL(r.url()).pathname));
+
+  // 1. ventes creates the tender with the pasted portal link (the deadline as Casablanca text)
+  await ventes.goto('/a/marches/appels-offres');
+  await ventes.getByRole('link', { name: 'Nouveau' }).click();
+  const create = ventes.getByRole('dialog', { name: "Nouvel appel d'offres" });
+  await create.getByLabel("Lien de l'avis").fill('https://www.marchespublics.gov.ma/index.php?refConsultation=REALAPI1');
+  await create.getByLabel('Référence').fill('AO E2E-1');
+  await create.getByLabel('Acheteur', { exact: true }).fill('Commune E2E');
+  await create.getByLabel('Objet').fill('Réfection de la voirie E2E');
+  await create.getByLabel('Date limite de dépôt').fill('15/03/2027 10:00');
+  await create.getByLabel('Caution provisoire').fill('1 500');
+  await create.getByRole('button', { name: 'Créer' }).click();
+  await expect(ventes).toHaveURL(/\/a\/marches\/appels-offres\/[0-9a-f-]{36}$/);
+  const id = ventes.url().split('/').at(-1)!;
+  const got = await ok(op<{ submissionDeadlineLocal: string; stage: string; canSubmit: boolean }>(ventes, 'tenders.get', { tenderId: id }));
+  expect(got.submissionDeadlineLocal).toBe('2027-03-15T10:00');
+  expect(got.canSubmit).toBe(false);
+  // ventes prepares: no Go, no Marquer déposé
+  await expect(ventes.getByRole('button', { name: 'Demander la vérification' })).toBeVisible();
+  await expect(ventes.getByRole('button', { name: 'Go', exact: true })).toHaveCount(0);
+  await expect(ventes.getByRole('button', { name: 'Marquer déposé' })).toHaveCount(0);
+
+  // 2. a lot
+  await ventes.getByRole('tab', { name: 'Lots' }).click();
+  await ventes.getByRole('button', { name: 'Ajouter un lot' }).click();
+  const lot = ventes.getByRole('dialog', { name: 'Ajouter un lot' });
+  await lot.getByLabel('Objet du lot').fill('Lot unique E2E');
+  await lot.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(ventes.getByRole('cell', { name: 'Lot unique E2E', exact: true })).toBeVisible();
+
+  // 3. seven lines of 1 x 10,12 DH pasted into it: the foot on screen = tender_lines.list (TVA on the total: 14,17)
+  await ventes.getByRole('tab', { name: 'Bordereau des prix' }).click();
+  await ventes.getByRole('button', { name: 'Coller depuis un tableur' }).click();
+  const paste = ventes.getByRole('dialog', { name: 'Coller des lignes' });
+  await paste.getByLabel('Lignes collées').fill(Array.from({ length: 7 }, (_, i) => `${i + 1}\tPrise E2E ${i + 1}\tU\t1\t10,12`).join('\n'));
+  await paste.getByRole('button', { name: 'Ajouter 7 lignes' }).click();
+  const bpu = ventes.getByRole('table', { name: 'Bordereau des prix' });
+  await expect(bpu.getByRole('cell', { name: 'Prise E2E 7', exact: true })).toBeVisible();
+  const lines = await ok(op<{ totals: Totals[]; lines: { estimatedCostCentimes: number | null }[] }>(ventes, 'tender_lines.list', { tenderId: id }));
+  const lotTotal = lines.totals.find((t) => !t.isTotal && t.lotId !== null)!;
+  expect([lotTotal.htCentimes, lotTotal.vatCentimes, lotTotal.ttcCentimes]).toEqual([7084, 1417, 8501]);
+  const text = flat(await bpu.textContent());
+  expect(text).toContain(`Total HT${flat(money(lotTotal.htCentimes))}`);
+  expect(text).toContain(`TVA 20 %${flat(money(lotTotal.vatByRate[0]!.vatCentimes))}`);
+  expect(text).toContain(`Total TTC${flat(money(lotTotal.ttcCentimes))}`);
+  await expect(bpu.getByRole('columnheader', { name: 'Coût estimé' })).toHaveCount(0);
+
+  // 4. papers: the UI ticks one, the API clears the rest; the gate's papers line turns green
+  await ventes.getByRole('tab', { name: 'Dossier' }).click();
+  const decl = ventes.getByRole('row').filter({ hasText: 'Déclaration sur l' });
+  await decl.getByRole('checkbox', { name: 'Prête' }).click();
+  await expect(decl.getByRole('checkbox', { name: 'Prête' })).toBeChecked();
+  await clearPapers(ventes, id);
+  await ventes.reload();
+
+  // 5. ventes asks the check; the Checker cannot edit and approves it
+  await ventes.getByRole('button', { name: 'Demander la vérification' }).click();
+  await expect(ventes.getByText('En attente du vérificateur')).toBeVisible();
+  await checker.goto(`/a/marches/appels-offres/${id}`);
+  await expect(checker.getByRole('list', { name: 'Prêt à déposer ?' })).toBeVisible();
+  for (const b of ['Demander la vérification', 'Marquer déposé', 'Go']) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
+  await approve(checker, id);
+
+  // 6. the owner says go
+  await owner.goto(`/a/marches/appels-offres/${id}`);
+  await expect(owner.getByText('Approuvée', { exact: true })).toBeVisible();
+  await owner.getByRole('button', { name: 'Go', exact: true }).click();
+  await owner.getByRole('dialog', { name: "On répond à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
+  const gate = owner.getByRole('list', { name: 'Prêt à déposer ?' });
+  await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
+  await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
+
+  // 7. the caution: set up, check asked by ventes, approved by the Checker (W10b's form is not built yet)
+  await cautionReady(ventes, checker, id);
+  await owner.reload();
+  await expect(owner.getByText("Tout est prêt pour marquer l'offre déposée.")).toBeVisible();
+
+  // 8. filed with the PIN, then won
+  await owner.getByRole('button', { name: 'Marquer déposé' }).click();
+  const file = owner.getByRole('dialog', { name: "Marquer l'offre déposée" });
+  await expect(file.getByText('Caution vérifiée par le vérificateur')).toBeVisible();
+  await file.getByRole('button', { name: 'Marquer déposé' }).click();
+  await pinIfAsked(owner);
+  await expect(owner.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
+  await owner.getByRole('button', { name: 'Gagné' }).click();
+  await owner.getByRole('dialog', { name: 'Marché gagné ?' }).getByRole('button', { name: 'Confirmer' }).click();
+  await expect(owner.getByRole('button', { name: 'Gagné' })).toHaveCount(0);
+  expect((await ok(op<{ stage: string; winningAmountCentimes: number }>(owner, 'tenders.get', { tenderId: id }))).stage).toBe('gagne');
+
+  // 9. a second tender filed then lost: its caution goes "à libérer"
+  const id2 = await readyTender(ventes, checker, owner, 'AO E2E-2', '2027-04-01T10:00');
+  const filed = await op(owner, 'tenders.mark_submitted', { tenderId: id2 });
+  expect(filed.code ?? 'ok').toBe('ok');
+  await owner.goto(`/a/marches/appels-offres/${id2}`);
+  await owner.getByRole('button', { name: 'Perdu' }).click();
+  const lost = owner.getByRole('dialog', { name: 'Marché perdu' });
+  await lost.getByLabel('Attributaire').fill('Société Concurrente E2E');
+  await lost.getByLabel('Montant retenu').fill('950,00');
+  await lost.getByRole('button', { name: 'Perdu' }).click();
+  await expect(owner.getByRole('button', { name: 'Perdu' })).toHaveCount(0);
+  await owner.goto('/a/marches/cautions');
+  await expect(owner.getByRole('row').filter({ hasText: 'AO E2E-2' }).getByText('À libérer')).toBeVisible();
+
+  // 10. a third tender, typed after its deadline: time + note + receipt, then marked
+  const id3 = await readyTender(ventes, checker, owner, 'AO E2E-3', '2027-05-01T10:00');
+  const moved = await fetch('http://127.0.0.1:8081/sql/tender-past?id=' + id3, { method: 'POST' });
+  expect(await moved.text()).toBe('ok');
+  const t3 = await ok(op<{ submissionDeadlineLocal: string; deadlineChip: string }>(owner, 'tenders.get', { tenderId: id3 }));
+  expect(t3.deadlineChip).toBe('grey');
+  // one hour before the deadline, as wall-clock text (test side only; the screen never converts)
+  const [day, hm] = t3.submissionDeadlineLocal.split('T') as [string, string];
+  const h = Number(hm.slice(0, 2));
+  const before = h >= 1 ? `${day.split('-').reverse().join('/')} ${String(h - 1).padStart(2, '0')}:${hm.slice(3)}` : `${day.split('-').reverse().join('/')} 00:00`;
+  await owner.goto(`/a/marches/appels-offres/${id3}`);
+  await expect(owner.getByText(/La date limite est passée/)).toBeVisible();
+  await owner.getByRole('button', { name: 'Marquer déposé' }).click();
+  const late = owner.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
+  await expect(late.getByText('Offre vérifiée par le vérificateur')).toBeVisible();
+  await late.getByLabel('Heure du dépôt sur le portail').fill(before);
+  await late.getByLabel('Pourquoi le dépôt est saisi maintenant').fill('Déposé à temps sur le portail, saisi le lendemain au bureau.');
+  await late.getByLabel('Reçu du portail').setInputFiles({ name: 'recu-portail-e2e.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% e2e receipt\n') });
+  await late.getByRole('button', { name: 'Enregistrer le dépôt' }).click();
+  await pinIfAsked(owner);
+  await expect(owner.getByText(/Dépôt saisi après la date limite : Déposé à temps/)).toBeVisible();
+  const t3b = await ok(op<{ stage: string; submittedLateEntry: boolean; portalReceiptDocumentId: string | null }>(owner, 'tenders.get', { tenderId: id3 }));
+  expect(t3b).toMatchObject({ stage: 'depose', submittedLateEntry: true });
+  expect(t3b.portalReceiptDocumentId).toMatch(/^[0-9a-f-]{36}$/);
+
+  // role run: neither ventes nor the Checker sent a cost request from the screens
+  expect(asked.filter((p) => p.endsWith('/tender_lines.price_from_estimate'))).toEqual([]);
+});
