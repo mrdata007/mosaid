@@ -61,7 +61,7 @@ describe('drive contract', () => {
     expect(driveDocumentsCreate.input.safeParse({ ...base, name: 'x'.repeat(201) }).success).toBe(false);
     expect(driveDocumentsCreate.input.safeParse({ ...base, name: 'x', docType: 'Attestation CNSS' }).success).toBe(false);
     expect(driveDocumentsCreate.input.safeParse({ ...base, name: 'x', docType: 'attestation_cnss', expiresOn: '2027-01-31' }).success).toBe(true);
-    expect(driveDocumentsCreate.input.safeParse({ ...base, name: 'x', linked: { recordType: 'tender', recordId: base.fileId } }).success).toBe(false);
+    expect(driveDocumentsCreate.input.safeParse({ ...base, name: 'x', linked: { recordType: 'not_a_record_type', recordId: base.fileId } }).success).toBe(false);
     expect(driveFoldersSetAccess.input.safeParse({ folderId: base.folderId, rules: [{ roleId: base.fileId, level: 'admin' }] }).success).toBe(false);
     expect(driveEventsList.input.safeParse({ beforeSeq: '12; DROP' }).success).toBe(false);
     expect(driveEventsList.input.safeParse({ limit: 101 }).success).toBe(false);
