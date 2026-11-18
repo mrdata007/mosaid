@@ -50,11 +50,12 @@ const AggAnswer = z.strictObject({ cells: z.array(AggCell), truncated: z.boolean
 
 /**
  * sales.view. Quotes summed by one or two dimensions (date = quote date, or creation date for a
- * draft). Filters as quotes.list ('mine' AND status filters OR-ed); optional period, both ends kept.
+ * draft). Filters as quotes.list ('mine' AND status filters OR-ed; no status filter = every status but
+ * cancelled); optional period, both ends kept.
  */
 export const quotesAggregate = defineOp({
   name: 'quotes.aggregate',
-  input: aggInput(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired']),
+  input: aggInput(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']),
   output: AggAnswer,
 });
 
@@ -91,11 +92,11 @@ export const quotesCalendar = defineOp({
 
 /**
  * costs.view. Quotes made from an estimate (they keep the estimate cost): HT and estimate cost summed
- * by one dimension. Margin = HT - cost, given by the database too.
+ * by one dimension. Margin = HT - cost, given by the database too. No status filter = all but cancelled.
  */
 export const quotesMarginAnalysis = defineOp({
   name: 'quotes.margin_analysis',
-  input: z.strictObject({ rows: AggDimension, filters: z.array(z.enum(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired'])).max(6).default([]), ...Period }),
+  input: z.strictObject({ rows: AggDimension, filters: z.array(z.enum(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'])).max(7).default([]), ...Period }),
   output: z.strictObject({
     cells: z.array(
       z.strictObject({

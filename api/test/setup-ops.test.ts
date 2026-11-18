@@ -262,6 +262,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'quotes.send': async () => ({ quoteId: await draftQuote() }),
   'quotes.accept': async () => ({ quoteId: await sentQuote() }),
   'quotes.refuse': async () => ({ quoteId: await sentQuote() }),
+  'quotes.confirm': async () => ({ quoteId: await draftQuote() }),
+  'quotes.cancel': async () => ({ quoteId: await draftQuote() }),
   'orders.list': async () => ({}),
   'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
@@ -317,6 +319,16 @@ const BODIES: Record<string, () => Promise<object>> = {
   'purchase_orders.get': async () => ({ purchaseOrderId: randomUUID() }),
   'receipts.list': async () => ({ filters: ['needs_check'] }),
   'receipts.get': async () => ({ receiptId: randomUUID() }),
+  'stock.on_hand': async () => ({ groupBy: 'location', filters: ['in_stock'] }),
+  'stock.items': async () => ({ filters: ['below_min'], sort: { field: 'value', dir: 'desc' } }),
+  'stock.reorder': async () => ({}),
+  'stock.moves': async () => ({ groupBy: 'type', filters: ['corrections'] }),
+  'transfers.list': async () => ({ groupBy: 'to_location' }),
+  'batches.list': async () => ({ filters: ['in_stock'] }),
+  'batches.suggest': async () => ({ itemId: cat.wood, locationId: cat.warehouse, qtyBase: 1 }),
+  'runs.list': async () => ({ groupBy: 'product' }),
+  'runs.get': async () => ({ runId: randomUUID() }),
+  'products.get': async () => ({ productId: randomUUID() }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));

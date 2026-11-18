@@ -28,6 +28,8 @@ export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice'] as const
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';
+/** A cancelled quote or delivery note: same place and weight as the draft mark, number kept if it has one. */
+export const CANCELLED_MARK = 'ANNULÉ';
 
 /** The value a photo column holds for an uploaded file. */
 export const filePath = (id: string): string => `file:${id}`;

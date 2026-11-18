@@ -1,0 +1,493 @@
+// Inventaire + Fabrication reads (Plan 4b Block 3). Fixed SELECTs only, no writes, no new rule:
+// quantities from stock_levels, the ledger from stock_movements (stock.view_movements, checked in a
+// CTE referenced in FROM), values only through item_costs / stock_movement_values (their own
+// permission filters), minutes and labour only through app.run_step_minutes (costs.view, called only
+// when the caller holds it). ListQuery values are compared inside one statement ($1 … $10, as in
+// purchasing.ts).
+import {
+  batchesList,
+  batchesSuggest,
+  productsGet,
+  runsGet,
+  runsList,
+  stockItems,
+  stockMoves,
+  stockOnHand,
+  stockReorder,
+  transfersList,
+} from '@erp/contract';
+import { registerOp } from '../op-registry.js';
+import { pageOf, str, strOrNull } from '../rows.js';
+
+const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
+type LQ = {
+  filters: readonly string[];
+  groupBy: string | null;
+  search: { field: string; text: string } | null;
+  sort: { field: string; dir: string };
+  offset: number;
+  limit: number;
+  groupKey: { value: string | null } | null;
+};
+const listParams = (i: LQ) => [
+  i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
+  i.groupKey !== null, i.groupKey?.value ?? null,
+];
+
+export const INVENTORY_ENTRIES = [
+  // Every member reads levels, items, locations and batches (RLS: own company).
+  registerOp(stockOnHand, {
+    sql: `WITH base AS (
+            SELECT l.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, l.location_id,
+                   loc.name AS location_name, loc.kind::text AS location_kind, l.batch_id, b.batch_number, b.expiry_date, l.qty_base
+              FROM public.stock_levels l
+              JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+              JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+              JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
+              LEFT JOIN public.batches b ON b.company_id = l.company_id AND b.id = l.batch_id
+             WHERE l.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['warehouse', 'vehicle', 'damaged']) OR loc.kind::text = ANY ($1::text[]))
+               AND (NOT ('in_stock' = ANY ($1::text[])) OR l.qty_base > 0)
+               AND ($3::text IS NULL
+                    OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
+                    OR ($3::text = 'location' AND strpos(lower(loc.name), lower($4::text)) > 0)
+                    OR ($3::text = 'batch' AND strpos(lower(coalesce(b.batch_number, '')), lower($4::text)) > 0))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN l.item_id::text
+                    ELSE l.location_id::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'item' AND $6::text = 'asc' THEN lower(b.item_code) END ASC,
+                     CASE WHEN $5::text = 'item' AND $6::text = 'desc' THEN lower(b.item_code) END DESC,
+                     CASE WHEN $5::text = 'location' AND $6::text = 'asc' THEN lower(b.location_name) END ASC,
+                     CASE WHEN $5::text = 'location' AND $6::text = 'desc' THEN lower(b.location_name) END DESC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'asc' THEN b.qty_base END ASC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'desc' THEN b.qty_base END DESC,
+                     CASE WHEN $5::text = 'expiry' AND $6::text = 'asc' THEN b.expiry_date END ASC NULLS LAST,
+                     CASE WHEN $5::text = 'expiry' AND $6::text = 'desc' THEN b.expiry_date END DESC NULLS LAST,
+                     lower(b.item_code), lower(b.location_name), b.batch_number, b.location_id, b.batch_id) AS rn
+              FROM base b
+          )
+          SELECT (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object('itemId', r.item_id, 'itemCode', r.item_code, 'itemName', r.item_name,
+                                                    'unitCode', r.unit_code, 'locationId', r.location_id, 'locationName', r.location_name,
+                                                    'locationKind', r.location_kind, 'batchId', r.batch_id, 'batchNumber', r.batch_number,
+                                                    'expiryDate', r.expiry_date, 'qtyBase', r.qty_base::text) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'item' THEN b.item_id::text ELSE b.location_id::text END AS key,
+                                 CASE $2::text WHEN 'item' THEN b.item_code || ' ' || b.item_name ELSE b.location_name END AS label,
+                                 count(*)::int AS n
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups`,
+    params: listParams,
+    guard: 'member_no_shop',
+    map: pageOf,
+  }),
+
+  // belowMin = the item is in app.low_stock_items() (the database's reorder rule). The value is the
+  // item_costs total: that table's policy shows it with stock_value.view only, and the CASE keeps it
+  // null (not 0) for everyone else.
+  registerOp(stockItems, {
+    sql: `WITH low AS (SELECT s.item_id FROM app.low_stock_items() s),
+          base AS (
+            SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base,
+                   coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
+                              WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::numeric(14,3) AS qty,
+                   coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
+                              JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
+                              WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3) AS usable,
+                   EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id) AS below_min,
+                   CASE WHEN (SELECT app.has_permission('stock_value.view'))
+                        THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
+                                        WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END AS value
+              FROM public.items i
+              JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+             WHERE i.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['active', 'archived'])
+                    OR ('active' = ANY ($1::text[]) AND i.active) OR ('archived' = ANY ($1::text[]) AND NOT i.active))
+               AND (NOT ('below_min' = ANY ($1::text[])) OR EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id))
+               AND (NOT ('tracks_batches' = ANY ($1::text[])) OR i.tracks_batches)
+               AND ($3::text IS NULL
+                    OR ($3::text = 'name' AND strpos(lower(i.name), lower($4::text)) > 0)
+                    OR ($3::text = 'code' AND strpos(lower(i.code), lower($4::text)) > 0))
+               AND (NOT $9::boolean OR ($2::text = 'unit' AND i.base_unit_id::text IS NOT DISTINCT FROM $10::text))
+          ),
+          kept AS (SELECT * FROM base b WHERE NOT ('in_stock' = ANY ($1::text[])) OR b.qty > 0),
+          ranked AS (
+            SELECT k.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'code' AND $6::text = 'asc' THEN lower(k.code) END ASC,
+                     CASE WHEN $5::text = 'code' AND $6::text = 'desc' THEN lower(k.code) END DESC,
+                     CASE WHEN $5::text = 'name' AND $6::text = 'asc' THEN lower(k.name) END ASC,
+                     CASE WHEN $5::text = 'name' AND $6::text = 'desc' THEN lower(k.name) END DESC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'asc' THEN k.qty END ASC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'desc' THEN k.qty END DESC,
+                     CASE WHEN $5::text = 'value' AND $6::text = 'asc' THEN k.value END ASC,
+                     CASE WHEN $5::text = 'value' AND $6::text = 'desc' THEN k.value END DESC,
+                     lower(k.code), k.id) AS rn
+              FROM kept k
+          )
+          SELECT (SELECT count(*)::int FROM kept) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM kept) AS totals,
+                 (SELECT json_agg(json_build_object('id', r.id, 'code', r.code, 'name', r.name, 'photoPath', r.photo_path,
+                                                    'unitId', r.base_unit_id, 'unitCode', r.unit_code, 'active', r.active,
+                                                    'tracksBatches', r.tracks_batches, 'minQtyBase', r.min_qty_base::text,
+                                                    'qtyBase', r.qty::text, 'usableQtyBase', r.usable::text, 'belowMin', r.below_min,
+                                                    'valueCentimes', r.value) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT k.base_unit_id::text AS key, k.unit_code AS label, count(*)::int AS n
+                            FROM kept k WHERE $2::text = 'unit' GROUP BY 1, 2) x) AS groups`,
+    params: listParams,
+    guard: 'member_no_shop',
+    map: pageOf,
+  }),
+
+  registerOp(stockReorder, {
+    sql: `SELECT s.item_id::text AS item_id, i.code, i.name, u.code AS unit_code, s.qty_base::text AS qty_base,
+                 s.min_qty_base::text AS min_qty_base
+            FROM app.low_stock_items() s
+            JOIN public.items i ON i.company_id = app.current_company_id() AND i.id = s.item_id
+            JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+           ORDER BY i.code, i.id`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) =>
+      rows.map((r) => ({
+        itemId: str(r.item_id),
+        code: str(r.code),
+        name: str(r.name),
+        unitCode: str(r.unit_code),
+        qtyBase: str(r.qty_base),
+        minQtyBase: str(r.min_qty_base),
+      })),
+  }),
+
+  // The ledger: stock.view_movements (the table's policy says the same; the CTE turns "no rows" into
+  // forbidden_role). Values from stock_movement_values, which filters by permission itself.
+  registerOp(stockMoves, {
+    sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok),
+          base AS (
+            SELECT m.id, m.seq, m.occurred_at, m.movement_type::text AS type, m.item_id, i.code AS item_code, i.name AS item_name,
+                   u.code AS unit_code, m.location_id, loc.name AS location_name, m.batch_id, b.batch_number, m.qty_base,
+                   m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, m.reason, v.value_centimes
+              FROM g, public.stock_movements m
+              JOIN public.items i ON i.company_id = m.company_id AND i.id = m.item_id
+              JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+              LEFT JOIN public.locations loc ON loc.company_id = m.company_id AND loc.id = m.location_id
+              LEFT JOIN public.batches b ON b.company_id = m.company_id AND b.id = m.batch_id
+              LEFT JOIN public.stock_movement_values v ON v.id = m.id
+             WHERE m.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['receipts', 'deliveries', 'production', 'transfers', 'corrections'])
+                    OR ('receipts' = ANY ($1::text[]) AND m.movement_type::text IN ('opening', 'receipt', 'supplier_return'))
+                    OR ('deliveries' = ANY ($1::text[]) AND m.movement_type::text IN ('delivery', 'customer_return'))
+                    OR ('production' = ANY ($1::text[]) AND m.movement_type::text IN ('issue_production', 'return_production', 'production_output'))
+                    OR ('transfers' = ANY ($1::text[]) AND m.movement_type::text IN ('transfer_out', 'transfer_in', 'to_damaged'))
+                    OR ('corrections' = ANY ($1::text[]) AND m.movement_type::text IN ('adjustment', 'revaluation', 'reversal')))
+               AND (NOT ('incoming' = ANY ($1::text[])) OR m.qty_base > 0)
+               AND (NOT ('outgoing' = ANY ($1::text[])) OR m.qty_base < 0)
+               AND ($3::text IS NULL
+                    OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
+                    OR ($3::text = 'location' AND strpos(lower(coalesce(loc.name, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'batch' AND strpos(lower(coalesce(b.batch_number, '')), lower($4::text)) > 0)
+                    OR ($3::text = 'reason' AND strpos(lower(coalesce(m.reason, '')), lower($4::text)) > 0))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN m.item_id::text
+                    WHEN 'location' THEN m.location_id::text ELSE m.movement_type::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.occurred_at END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.seq END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.occurred_at END DESC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.seq END DESC,
+                     CASE WHEN $5::text = 'item' AND $6::text = 'asc' THEN lower(b.item_code) END ASC,
+                     CASE WHEN $5::text = 'item' AND $6::text = 'desc' THEN lower(b.item_code) END DESC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'asc' THEN b.qty_base END ASC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'desc' THEN b.qty_base END DESC,
+                     CASE WHEN $5::text = 'type' AND $6::text = 'asc' THEN b.type END ASC,
+                     CASE WHEN $5::text = 'type' AND $6::text = 'desc' THEN b.type END DESC,
+                     b.seq DESC) AS rn
+              FROM base b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object('id', r.id, 'occurredAt', r.occurred_at, 'type', r.type, 'itemId', r.item_id,
+                                                    'itemCode', r.item_code, 'itemName', r.item_name, 'unitCode', r.unit_code,
+                                                    'locationId', r.location_id, 'locationName', r.location_name, 'batchId', r.batch_id,
+                                                    'batchNumber', r.batch_number, 'qtyBase', r.qty_base::text, 'sourceType', r.source_type,
+                                                    'sourceId', r.source_id, 'transferId', r.transfer_id, 'projectId', r.project_id,
+                                                    'reversesId', r.reverses_id, 'reason', r.reason, 'valueCentimes', r.value_centimes)
+                                  ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'item' THEN b.item_id::text WHEN 'location' THEN b.location_id::text ELSE b.type END AS key,
+                                 CASE $2::text WHEN 'item' THEN b.item_code || ' ' || b.item_name WHEN 'location' THEN b.location_name
+                                      ELSE b.type END AS label,
+                                 count(*)::int AS n
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+            FROM g`,
+    params: listParams,
+    guard: { permission: 'stock.view_movements' },
+    map: pageOf,
+  }),
+
+  // A transfer = the two legs app.transfer_stock writes under one transfer_id (out: qty < 0, in: qty > 0).
+  registerOp(transfersList, {
+    sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok),
+          base AS (
+            SELECT o.transfer_id AS id, o.seq, o.occurred_at, (o.movement_type = 'to_damaged') AS to_damaged, o.item_id,
+                   i.code AS item_code, i.name AS item_name, u.code AS unit_code,
+                   o.location_id AS from_id, lf.name AS from_name, n.location_id AS to_id, lt.name AS to_name,
+                   o.batch_id, b.batch_number, n.qty_base
+              FROM g, public.stock_movements o
+              JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
+              JOIN public.items i ON i.company_id = o.company_id AND i.id = o.item_id
+              JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+              JOIN public.locations lf ON lf.company_id = o.company_id AND lf.id = o.location_id
+              JOIN public.locations lt ON lt.company_id = n.company_id AND lt.id = n.location_id
+              LEFT JOIN public.batches b ON b.company_id = o.company_id AND b.id = o.batch_id
+             WHERE o.company_id = app.current_company_id()
+               AND o.transfer_id IS NOT NULL AND o.qty_base < 0
+               AND (NOT ($1::text[] && ARRAY['internal', 'to_damaged'])
+                    OR ('internal' = ANY ($1::text[]) AND o.movement_type = 'transfer_out')
+                    OR ('to_damaged' = ANY ($1::text[]) AND o.movement_type = 'to_damaged'))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
+                    OR ($3::text = 'location' AND (strpos(lower(lf.name), lower($4::text)) > 0 OR strpos(lower(lt.name), lower($4::text)) > 0)))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN o.item_id::text
+                    WHEN 'from_location' THEN o.location_id::text ELSE n.location_id::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.occurred_at END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.seq END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.occurred_at END DESC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.seq END DESC,
+                     CASE WHEN $5::text = 'item' AND $6::text = 'asc' THEN lower(b.item_code) END ASC,
+                     CASE WHEN $5::text = 'item' AND $6::text = 'desc' THEN lower(b.item_code) END DESC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'asc' THEN b.qty_base END ASC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'desc' THEN b.qty_base END DESC,
+                     b.seq DESC) AS rn
+              FROM base b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object('id', r.id, 'occurredAt', r.occurred_at, 'toDamaged', r.to_damaged, 'itemId', r.item_id,
+                                                    'itemCode', r.item_code, 'itemName', r.item_name, 'unitCode', r.unit_code,
+                                                    'fromLocationId', r.from_id, 'fromLocationName', r.from_name, 'toLocationId', r.to_id,
+                                                    'toLocationName', r.to_name, 'batchId', r.batch_id, 'batchNumber', r.batch_number,
+                                                    'qtyBase', r.qty_base::text) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'item' THEN b.item_id::text WHEN 'from_location' THEN b.from_id::text ELSE b.to_id::text END AS key,
+                                 CASE $2::text WHEN 'item' THEN b.item_code || ' ' || b.item_name WHEN 'from_location' THEN b.from_name
+                                      ELSE b.to_name END AS label,
+                                 count(*)::int AS n
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+            FROM g`,
+    params: listParams,
+    guard: { permission: 'stock.view_movements' },
+    map: pageOf,
+  }),
+
+  registerOp(batchesList, {
+    sql: `WITH base AS (
+            SELECT b.id, b.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, b.batch_number, b.expiry_date, b.created_at,
+                   coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
+                              WHERE l.company_id = b.company_id AND l.batch_id = b.id), 0)::numeric(14,3) AS qty
+              FROM public.batches b
+              JOIN public.items i ON i.company_id = b.company_id AND i.id = b.item_id
+              JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+             WHERE b.company_id = app.current_company_id()
+               AND (NOT ('expired' = ANY ($1::text[])) OR b.expiry_date < app.today())
+               AND (NOT ('no_expiry' = ANY ($1::text[])) OR b.expiry_date IS NULL)
+               AND ($3::text IS NULL
+                    OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
+                    OR ($3::text = 'batch' AND strpos(lower(b.batch_number), lower($4::text)) > 0))
+               AND (NOT $9::boolean OR ($2::text = 'item' AND b.item_id::text IS NOT DISTINCT FROM $10::text))
+          ),
+          kept AS (SELECT * FROM base b WHERE NOT ('in_stock' = ANY ($1::text[])) OR b.qty > 0),
+          ranked AS (
+            SELECT k.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'expiry' AND $6::text = 'asc' THEN k.expiry_date END ASC NULLS LAST,
+                     CASE WHEN $5::text = 'expiry' AND $6::text = 'desc' THEN k.expiry_date END DESC NULLS LAST,
+                     CASE WHEN $5::text = 'item' AND $6::text = 'asc' THEN lower(k.item_code) END ASC,
+                     CASE WHEN $5::text = 'item' AND $6::text = 'desc' THEN lower(k.item_code) END DESC,
+                     CASE WHEN $5::text = 'batch' AND $6::text = 'asc' THEN k.batch_number END ASC,
+                     CASE WHEN $5::text = 'batch' AND $6::text = 'desc' THEN k.batch_number END DESC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'asc' THEN k.qty END ASC,
+                     CASE WHEN $5::text = 'qty' AND $6::text = 'desc' THEN k.qty END DESC,
+                     k.expiry_date ASC NULLS LAST, k.batch_number, k.id) AS rn
+              FROM kept k
+          )
+          SELECT (SELECT count(*)::int FROM kept) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM kept) AS totals,
+                 (SELECT json_agg(json_build_object('id', r.id, 'itemId', r.item_id, 'itemCode', r.item_code, 'itemName', r.item_name,
+                                                    'unitCode', r.unit_code, 'batchNumber', r.batch_number, 'expiryDate', r.expiry_date,
+                                                    'qtyBase', r.qty::text, 'createdAt', r.created_at) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT k.item_id::text AS key, k.item_code || ' ' || k.item_name AS label, count(*)::int AS n
+                            FROM kept k WHERE $2::text = 'item' GROUP BY 1, 2) x) AS groups`,
+    params: listParams,
+    guard: 'member_no_shop',
+    map: pageOf,
+  }),
+
+  registerOp(batchesSuggest, {
+    sql: `SELECT s.batch_id::text AS batch_id, b.batch_number, b.expiry_date::text AS expiry_date, s.qty_base::text AS qty_base
+            FROM app.suggest_batches($1::uuid, $2::uuid, $3::numeric) WITH ORDINALITY AS s (batch_id, qty_base, n)
+            JOIN public.batches b ON b.company_id = app.current_company_id() AND b.id = s.batch_id
+           ORDER BY s.n`,
+    params: (i) => [i.itemId, i.locationId, i.qtyBase],
+    guard: 'member_no_shop',
+    map: (rows) =>
+      rows.map((r) => ({
+        batchId: str(r.batch_id),
+        batchNumber: str(r.batch_number),
+        expiryDate: strOrNull(r.expiry_date),
+        qtyBase: str(r.qty_base),
+      })),
+  }),
+
+  registerOp(runsList, {
+    sql: `WITH base AS (
+            SELECT r.id, r.number, r.year, r.status::text AS status, r.product_id, p.name AS product_name, r.quantity, r.output_qty,
+                   r.is_abnormal, r.needs_check, r.project_id, r.created_at, r.closed_at
+              FROM public.production_runs r
+              JOIN public.products p ON p.company_id = r.company_id AND p.id = r.product_id
+             WHERE r.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR r.status::text = ANY ($1::text[]))
+               AND (NOT ('abnormal' = ANY ($1::text[])) OR r.is_abnormal)
+               AND (NOT ('needs_check' = ANY ($1::text[])) OR r.needs_check)
+               AND ($3::text IS NULL
+                    OR ($3::text = 'product' AND strpos(lower(p.name), lower($4::text)) > 0)
+                    OR ($3::text = 'number' AND r.number::text = $4::text))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'product' THEN r.product_id::text
+                    ELSE r.status::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.created_at END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.created_at END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.year END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.number END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.year END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.number END DESC,
+                     CASE WHEN $5::text = 'product' AND $6::text = 'asc' THEN lower(b.product_name) END ASC,
+                     CASE WHEN $5::text = 'product' AND $6::text = 'desc' THEN lower(b.product_name) END DESC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN b.status END ASC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
+                     b.created_at DESC, b.id) AS rn
+              FROM base b
+          )
+          SELECT (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
+                                                    'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
+                                                    'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
+                                                    'createdAt', r.created_at, 'closedAt', r.closed_at) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'product' THEN b.product_id::text ELSE b.status END AS key,
+                                 CASE $2::text WHEN 'product' THEN b.product_name ELSE b.status END AS label,
+                                 count(*)::int AS n
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups`,
+    params: listParams,
+    guard: 'member_no_shop',
+    map: pageOf,
+  }),
+
+  // Runs and usage lines are open to every member. Minutes: app.run_step_times (any member, 0050).
+  // Labour: app.run_step_minutes raises without costs.view, so it is reached only inside CASE WHEN
+  // has_permission('costs.view') (a correlated sub-select, evaluated only for that branch); everyone
+  // else gets null. The output value holds labour too: costs.view AND stock_value.view.
+  registerOp(runsGet, {
+    sql: `WITH r AS (
+            SELECT r.*, p.name AS product_name, (SELECT app.has_permission('costs.view')) AS cv,
+                   (SELECT app.has_permission('stock_value.view')) AS sv
+              FROM public.production_runs r
+              JOIN public.products p ON p.company_id = r.company_id AND p.id = r.product_id
+             WHERE r.company_id = app.current_company_id() AND r.id = $1
+          ),
+          tm AS (
+            SELECT m.step_id, m.employee_id, m.minutes FROM r CROSS JOIN LATERAL app.run_step_times(r.id) m
+          ),
+          lw AS (
+            SELECT CASE WHEN r.cv THEN (
+                     SELECT json_agg(json_build_object('stepId', m.step_id, 'employeeId', m.employee_id, 'labour', m.labour_centimes))
+                       FROM app.run_step_minutes(r.id) m) END AS lab
+              FROM r
+          ),
+          lab AS (
+            SELECT (x ->> 'stepId')::uuid AS step_id, (x ->> 'employeeId')::uuid AS employee_id, (x ->> 'labour')::bigint AS labour
+              FROM lw, json_array_elements(lw.lab) x
+          )
+          SELECT (SELECT json_build_object(
+                    'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
+                    'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
+                    'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
+                    'createdAt', r.created_at, 'closedAt', r.closed_at, 'abnormalReason', r.abnormal_reason,
+                    'outputValueCentimes', CASE WHEN r.cv AND r.sv THEN
+                      (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = r.output_movement_id) END,
+                    'minutes', (SELECT coalesce(sum(tm.minutes), 0) FROM tm),
+                    'labourCentimes', CASE WHEN r.cv THEN (SELECT coalesce(sum(lab.labour), 0) FROM lab) END,
+                    'steps', coalesce((
+                      SELECT json_agg(json_build_object(
+                               'stepId', s.id, 'position', s.position, 'name', s.name, 'photoPath', s.photo_path, 'active', s.active,
+                               'minutes', (SELECT coalesce(sum(tm.minutes), 0) FROM tm WHERE tm.step_id = s.id),
+                               'labourCentimes', CASE WHEN r.cv THEN (SELECT coalesce(sum(lab.labour), 0) FROM lab WHERE lab.step_id = s.id) END)
+                             ORDER BY s.position)
+                        FROM public.product_steps s WHERE s.company_id = r.company_id AND s.product_id = r.product_id), '[]'::json),
+                    'work', coalesce((
+                      SELECT json_agg(json_build_object('stepId', tm.step_id, 'employeeId', tm.employee_id, 'minutes', tm.minutes,
+                                                        'labourCentimes', CASE WHEN r.cv THEN coalesce(lab.labour, 0) END)
+                                      ORDER BY tm.step_id, tm.employee_id)
+                        FROM tm LEFT JOIN lab ON lab.step_id = tm.step_id AND lab.employee_id = tm.employee_id), '[]'::json),
+                    'usages', coalesce((
+                      SELECT json_agg(json_build_object(
+                               'id', u.id, 'itemId', u.item_id, 'itemCode', i.code, 'itemName', i.name, 'unitCode', un.code,
+                               'locationId', u.location_id, 'batchId', u.batch_id, 'direction', u.direction,
+                               'proposedQtyBase', u.proposed_qty_base::text, 'qtyBase', u.qty_base::text, 'status', u.status,
+                               'source', u.source, 'checkReason', u.check_reason, 'employeeId', u.employee_id, 'createdAt', u.created_at,
+                               'decidedAt', u.decided_at, 'stockMovementId', u.stock_movement_id,
+                               'valueCentimes', (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = u.stock_movement_id))
+                             ORDER BY u.created_at, u.id)
+                        FROM public.material_usages u
+                        JOIN public.items i ON i.company_id = u.company_id AND i.id = u.item_id
+                        JOIN public.units un ON un.company_id = i.company_id AND un.id = i.base_unit_id
+                       WHERE u.company_id = r.company_id AND u.run_id = r.id), '[]'::json))
+                    FROM r) AS run`,
+    params: (i) => [i.runId],
+    guard: 'member_no_shop',
+    map: (rows) => col(rows, 'run') as never,
+  }),
+
+  registerOp(productsGet, {
+    sql: `SELECT (SELECT json_build_object(
+                    'id', p.id, 'name', p.name, 'photoPath', p.photo_path, 'active', p.active,
+                    'stockItem', (SELECT json_build_object('id', i.id, 'code', i.code, 'name', i.name)
+                                    FROM public.items i WHERE i.company_id = p.company_id AND i.id = p.stock_item_id),
+                    'runs', (SELECT json_build_object('open', count(*) FILTER (WHERE r.status = 'open'),
+                                                      'closed', count(*) FILTER (WHERE r.status = 'closed'),
+                                                      'cancelled', count(*) FILTER (WHERE r.status = 'cancelled'))
+                               FROM public.production_runs r WHERE r.company_id = p.company_id AND r.product_id = p.id),
+                    'steps', coalesce((
+                      SELECT json_agg(json_build_object('id', s.id, 'position', s.position, 'name', s.name, 'photoPath', s.photo_path,
+                                                        'active', s.active) ORDER BY s.position)
+                        FROM public.product_steps s WHERE s.company_id = p.company_id AND s.product_id = p.id), '[]'::json))
+                    FROM public.products p
+                   WHERE p.company_id = app.current_company_id() AND p.id = $1) AS product`,
+    params: (i) => [i.productId],
+    guard: 'member_no_shop',
+    map: (rows) => col(rows, 'product') as never,
+  }),
+];

@@ -102,6 +102,29 @@ describe('PDFs', () => {
     expect(text).toContain('Client 1 SARL');
   });
 
+  it('cancelled quote: ANNULÉ mark (not BROUILLON); without a number if cancelled as a draft, with it if it was sent', async () => {
+    const ventes = tok(A, 'ventes');
+    const textOf = async (id: string) => {
+      const r = await pdf(ventes, 'quote', id);
+      expect(r.statusCode).toBe(200);
+      return pdfText((await download(ventes, (r.json() as { fileId: string }).fileId)).rawPayload);
+    };
+    const { id: d } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    await op('quotes.cancel', ventes, { quoteId: d });
+    const t1 = await textOf(d);
+    expect(t1).toContain('ANNULÉ');
+    expect(t1).not.toContain('BROUILLON');
+    expect(t1).not.toContain('n°');
+    const { id: s } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    const { number } = await op<{ number: number }>('quotes.send', ventes, { quoteId: s });
+    await op('quotes.cancel', ventes, { quoteId: s });
+    const t2 = await textOf(s);
+    expect(t2).toContain('ANNULÉ');
+    expect(t2).not.toContain('BROUILLON');
+    expect(t2).toContain('n°');
+    expect(t2).toContain('-' + String(number).padStart(4, '0'));
+  });
+
   it('posted invoice: printed number, seller mentions (ICE, IF, RC, Patente, CNSS), no watermark; made once', async () => {
     const ventes = tok(L, 'ventes');
     const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 150000)] });
