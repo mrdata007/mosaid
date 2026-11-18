@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "photo-test": "tsx src/photo/run.ts",
     "voice-kit": "tsx src/voice/run.ts",
+    "voice-pack": "tsx src/voice-pack/run.ts",
     "g-doc": "tsx src/doc/run.ts",
     "g-tender": "tsx src/tender/run.ts",
     "sector-test": "tsx src/sector/run.ts"
