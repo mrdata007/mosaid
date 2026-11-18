@@ -269,3 +269,100 @@ Read: `git diff 0f242ca..feature/money-a3` (9fd55c2, 39c0e1d, d04c351): `0074`, 
 ### For Ali
 - Self-approval: the owner may approve his own bill without a file (flagged on screen); nobody else may approve a bill they entered. Say so if you want the owner blocked too (then a company where the owner is the only reader cannot enter a bill without a scan).
 - No new cost, no new service, no install.
+
+## Verdict A3b (Fable, 2026-11-18)
+
+Read: `git diff 21a53af..feature/money-a3b` (edb5bb6, f519cd5, 79ef4c4, 2c4fe96): `0076` in full, the registry diffs (accounting, analysis, invoicing, partners, sales), the files-route hook, the test titles; against `_document_open_rows` of `0074`, `create_invoice` / `update_invoice` (0029 / 0031), `decide_text_check` (0024), `save_unit` (0039). **I ran nothing.** The builder reports PG16.16 from empty db 814/814, api 345/345, typecheck clean: a claim, not re-run here.
+
+**Verdict: SHIP**, once the Sonnet security read has no high finding (REVIEW STOP money asks for both). No FIX FIRST.
+
+### Does it match Brief A3b: yes, except the Achats reads
+- One-pass `_document_open_rows`: compared clause by clause with the 0074 text. Same documents, same credit notes, same live allocations, same "status that day", payments without a history row still left out, direction still checked. `_aging` untouched.
+- Self-approval guard: only for `supplier_invoice`, asked OR proposed, owner let through by one switch function that `app_user` cannot call. The rest of `decide_text_check` is the 0024 text.
+- `checks.get`: `text.check` only, company wall, the bill's own figures and nothing else of purchasing. A Checker can open any check id of his company, decided ones too (so any bill that once had a check): accepted.
+- `invoices.update` -> `update_invoice_draft`: ceiling checked after the write, the error rolls the write back. `save_unit`: only the error name changed.
+- Lists: one `document_open` call per list; sums are null (not 0) without the payment view code.
+
+### Rulings on the seven points
+1. **Over-invoice guard on create: add it now, migration `0077`, before V5 web merges. Not a blocker for merging A3b.** Reason: today two separate clicks (two event ids) make two drafts for the same order, and `update_invoice_draft` then refuses every line edit on either of them, even a reduction. Build: move the ceiling query into one helper `app._invoice_over_order(invoice_id)`; call it at the end of `create_invoice`, in `update_invoice_draft`, and in the post function (the last gate: a delivery note may be cancelled after the draft was made, and two drafts edited at the same moment each pass alone). `create_invoice_from_delivery_notes` already has its own `document_linked` guard: leave it. This makes "invoice an item line of an order before it is delivered" impossible (a free line without the order link still works): question for Ali below. If existing tests invoice undelivered order lines, the builder lists them, he does not loosen the guard.
+2. **`duplicate_unit`: OK.** No web code reads `code_taken` for units (grep on `web/src`, `web/e2e`: nothing). `code_taken` stays for items, folders, tags.
+3. **Timing test without the old function: enough.** The 10k test checks exact figures to the centime, and the small fixture keeps the equality with aging at five dates (bounced, released, credit notes). Known hole: the 10k data is uniform (no bounced, no released, no pending); it proves speed, the small fixture proves the rules.
+4. **ANALYZE in the Odoo importer: yes.** One `ANALYZE` on the tables it loaded as its last step (run by the role that owns them). Nothing in the app or the migrations; autovacuum does it later anyway, the importer just removes the slow first minutes.
+5. **Open amounts over all candidate rows: OK at pilot size.** ~150 ms at 10 000 on PG16 by the builder's figure. Same limit and same next step as Verdict A3 ruling 4(b): stored open amount per document if 50 000 fails, its own REVIEW STOP. No index work now.
+6. **Achats reads: yes, separate Brief A3c, before W4 Achats.** No migration, no money write, no REVIEW STOP (Sonnet QA is enough; they read purchase prices, so a role test is required).
+7. **Owner self-approval: kept allowed and flagged.** Unchanged from Verdict A3 ruling 2; one function to flip if Ali says no.
+
+### Smaller notes (no action before merge)
+- `accounting.dashboard` calls `document_open('out')` twice (unpaid, overdue): merge into one sub-select when the screen is built.
+- Dashboard and list `unpaid.centimes` sum every open amount, the count only those above 0: an over-credited document (negative open) lowers the sum. Decide with the Comptabilité screen (sum only the positive ones is my pick).
+- `app.update_invoice` (no ceiling) is still granted to `app_user`; no op calls it any more. Revoke the grant in `0077`.
+
+### Brief A3b-fix (API lane, migration `0077`, REVIEW STOP money, small)
+- Goal: one over-invoice rule for create, update and post.
+- Do: helper `app._invoice_over_order`; call in `create_invoice`, `update_invoice_draft`, the invoice post function; revoke `app.update_invoice` from `app_user`.
+- Done when: second `invoices.create` on a fully invoiced order -> `over_invoiced`, no draft left; a draft that is over can be reduced back under the ceiling; post refuses a draft that went over after a delivery note was cancelled; the parallel same-event test still gives one draft; PG16 from empty, output shown.
+- Rules: no change to `_aging`, `document_open`, `create_invoice_from_delivery_notes`.
+
+### Brief A3c: Achats reads (API lane, after A3b merges; no migration; before W4 Achats)
+- Goal: the reads rows A-2 to A-6 and A-14 of the Achats table above.
+- Ops (all `purchases.view`, read): `purchase_orders.list` extension (`buyerName`, `receiptStatus`, `billingStatus`, `htCentimes`; filters `mine`, `to_receive`, `to_bill`); `purchase_orders.get` extension (`createdByName`, the two statuses, `receipts[]`, `bills[]` through receipt lines, per line `itemName`, `receivedQty`, `billedQty`); `purchase_orders.kpis`; `purchase_orders.aggregate` (shape of `orders.aggregate`, 2000-cell cap, `truncated`); `purchase_orders.calendar` (shape of `orders.calendar`: 92 days, 500 rows); `items.purchase_history` (limit 20, last).
+- Rules: every sum, average and status computed in SQL; statuses from `po_remaining` / `receipt_line_open_qty`, one grouped query per page (never one per row); "late" on the Africa/Casablanca day; the aggregate uses the same filters as the list so cells equal the list totals; if any op turns out to need a migration, stop and say so (next free after `0077`).
+- Done when: list totals = aggregate totals on one fixture; statuses right for nothing / partial / full received and billed; a role without `purchases.view` (ventes, checker) -> 403 on all six; another company sees nothing; contract tests; PG16 from empty, output shown; `db/gaps` for Achats updated.
+
+### For Ali
+- May a customer be invoiced for goods before they are delivered? Today the screen says no ("to invoice" = delivered) but the server lets it through. `0077` closes it. If you want invoice-before-delivery, say so before `0077` is built (it then becomes a per-company switch).
+- Owner approving his own bill without a file: still allowed and shown on screen. Say so if you want it blocked.
+- No new cost, no new service, no install.
+
+## Ali's decisions (2026-11-18, continued)
+
+- **Invoicing before delivery: like Odoo, per product** (invoice policy `order` = "Quantités commandées" / `delivery` = "Quantités livrées"; default `order`). Built as 0077.
+- **Owner self-approval of a bill without a file: allowed and flagged** ("auto-approuvé · sans pièce scannée").
+
+## Verdict 0077 (Fable, 2026-11-18)
+
+Read: `git diff 2c4fe96..feature/invoice-policy-0077` (0f6728d, 16a28ad, d0ad8a0, 9e993bf): `0077` in full, the `sales.ts` / `invoicing.ts` registry and contract diffs, `_post_delivery_note` (0028, `over_delivered`), `deliveries.get` `toInvoice`, the web `factures.logic.ts` on `feature/plan-4b-web`. **I ran nothing.** The builder reports PG16.16 from empty db 830/830, api 353/353, contract 22/22: a claim, not re-run here.
+
+**Verdict: FIX FIRST (one point, small), then SHIP** once the Sonnet security read has no high finding.
+
+### Does it match Brief A3b-fix + Ali's decision: yes, except what posting does to stock
+- Column, default `order`, check, audit on change, `save_item` key: as decided.
+- `app.order_line_invoicing` is the one rule for the reads and the ceiling. `_invoice_over_order` locks the order lines (id order) and then sums: two drafts at the same moment cannot both pass.
+- Ceiling at create / from notes / update / post; `app.update_invoice` revoked. Bodies otherwise the 0029 / 0035 / 0076 text.
+- Not as decided: Ali said "invoice before delivery, like Odoo". In `post_invoice` an item line that names an order line and no delivery note line still makes and posts a delivery note (test "posting delivers the goods with the invoice"). So today "invoice before delivery" takes the goods out of stock on the invoice day, needs a location (the web sends none -> `delivery_required`, the draft cannot be posted from the screen), and for a `delivery` item partly delivered it ships a second time what already left.
+
+### FIX FIRST (before merge, edit `0077` in place: it is applied nowhere)
+1. **An invoice line that names an order line never moves stock at post.** In `post_invoice` the "goods delivered with the invoice" loop takes only item lines with no delivery note line AND no order line (the counter sale, unchanged: location required). Order goods leave by a delivery note only. Tests: `order` item 4 ordered, invoice 3, post without location -> posted, delivered stays 0, stock unchanged, a later note for 4 passes; `delivery` item 5 of 10 delivered, invoice 5 by order line, post -> no second note, stock unchanged; counter sale (no order line) still needs a location and ships. The builder lists every existing test that relied on shipping an order line at post and rewrites it to deliver by a note first; he does not keep the old path behind a flag.
+
+### Before the web change below merges (same pass or `0078`, API lane, REVIEW STOP money)
+2. **Cancelling a posted delivery note**: refused (`document_linked`) when it would leave an order line of a `delivery` item with posted invoices minus posted credit notes above what stays delivered. (Drafts are caught at post, as ruled in A3b.)
+3. **`deliveries.list` / `deliveries.get` `toInvoice`** (doubt 5): true only when the note is posted, none of its lines is on a live invoice, and at least one line has no order line or an order line with `to_invoice > 0` (`app.order_line_invoicing`). Else every note of an order invoiced by its lines stays "à facturer" for ever and each click ends in `over_invoiced`.
+
+### Rulings on the eight doubts
+1. **Stock at post: see FIX FIRST 1. Blocks merge.** Not "refuse order-line invoicing of `delivery` items": the ceiling already limits them to the delivered quantity, so with no stock move at post there is nothing left to refuse, and the web gets one path for both policies.
+2. **Closed order = delivered for every item line: keep.** The rest will never be delivered, so it must not be billed. Known hole, no action now: an `order` item fully invoiced then closed half delivered shows nothing (a credit note is due); flag it on the order screen later.
+3. **Existing items all `order`: OK, no migration.** It is Ali's default and Odoo's. Imported items get Odoo's own value through the importer (8). Not checked: whether any real database already holds items; invoicing is not live, so no posted figure changes.
+4. **Audit on change only: OK.** The first change logs the old value, so the starting policy is never lost.
+5. **`toInvoice` ignores the policy: fix, point 3 above.** Not a merge blocker (the click is refused safely), a blocker for the web change.
+6. **Credit-note returns do not lower delivered: follow-up `0078`, not a blocker.** Today a `delivery` item returned and credited shows "à facturer" again and may be invoiced again without the goods. Build: delivered in `app.order_line_invoicing` = posted notes minus posted credit-note lines with `return_to`; decide there whether the returned quantity may be delivered again (`over_delivered`).
+7. **Ceiling also in `create_invoice_from_delivery_notes`: OK, my "leave it alone" is withdrawn.** With `order` items an order line can be invoiced without any note; `document_linked` cannot see that, the ceiling can.
+8. **Odoo importer reads `invoice_policy`: follow-up on `feature/odoo-import`**, before the first real import (map `order` / `delivery`; anything else -> `order` and listed in the import report).
+
+### Smaller notes (no action before merge)
+- `invoiced` counts drafts: one forgotten draft blocks the order line. The `over_invoiced` message on screen must say "un brouillon existe déjà" and link to it.
+- `orders.list` status `fully_invoiced` needs invoiced >= ordered: a closed order billed for its delivered part stays "nothing to invoice", never "Facturé". Decide with the screen.
+- An invoice with an order in the header but a free item line (no order line) still ships at post and is not counted as delivered on the order: unchanged from 0029.
+
+### Web brief V5-fix "Créer les factures" (web lane, `feature/plan-4b-web`, after `0077` + points 2-3 are merged)
+- Goal: an order is invoiced by its lines, like Odoo: one draft per order, delivered or not.
+- Do: `planOrder` reads `orders.get` only (no `deliveries.get` calls); lines = every order line with `toInvoiceLineQty > 0` -> `invoices.create` `{ customerId, salesOrderId, lines: [{ itemId, description, unitId, qty: toInvoiceLineQty, unitPriceCentimes, vatRateBp, salesOrderLineId: orderLineId }] }`, same `clientEventId` rules (made on open, reused on retry, body fixed once built). No line left -> `nothing`. Drop the `services` refusal (service lines now have `orderLineId`). New refusal `over` for `over_invoiced` ("déjà facturé ou brouillon existant", link to the order's invoices). Post stays `deliverLocationId: null`.
+- Keep: "Bons de livraison à facturer" on `invoices.create_from_deliveries`, unchanged.
+- Order form: per line show "Facturé sur commande / sur livraison" from `invoicePolicy` only if the Odoo replica shows it; else nothing.
+- Done when: unit + e2e: an `order` item not delivered -> one draft with the ordered quantity, posts without a location; a `delivery` item not delivered -> `nothing`; half delivered -> draft for the delivered half; second click on a fully drafted order -> `over` and no second draft; double click -> one draft; mixed order (service + `order` + `delivery`) -> one draft; replica gates 1-3 re-run, baselines updated only where the dialog text changed.
+- Rules: no quantity or amount computed in the browser (quantities and prices copied from `orders.get`); fixtures typed from the contract.
+- [x] **Built 2026-11-18** on `feature/plan-4b-web` (not merged): planOrder on `orders.get` only -> one `invoices.create` per order, refusal `over` (+ "Voir les factures"), `services` dropped, post `deliverLocationId: null`; deliveries path unchanged. Order form per-line policy: not added (the V-03 replica shows no such column). Also: product form "Politique de facturation" (catalog.edit), Avoir wired (`credit_notes.create` by `lineId`, `credit_notes.post`). See STATUS.
+
+### For Ali
+- With "like Odoo", confirming an invoice no longer takes the goods out of stock: stock moves only on the delivery note. A counter sale without an order still does both in one step. Say so if you want "invoice + deliver in one click" on an order too (it would be a button that posts the note first).
+- Imported products will take the policy they have in your Odoo; new ones start on "Quantités commandées".
+- No new cost, no new service, no install.

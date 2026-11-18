@@ -1,0 +1,168 @@
+// V5 "Créer une facture" — what the dialog sends, kept apart from the screen so it can be tested.
+// Rules (verdict A3, web brief V5): one clientEventId per click target, made when the dialog OPENS and
+// reused on every retry (the database answers the same draft for the same id + content, 0074); for a
+// selection, one id per order for the whole loop, and one result per order (made / refused + reason).
+// The content of a request is fixed the first time it is built, so a retry sends exactly the same body.
+//
+// Web brief V5-fix (Verdict 0077, like Odoo): an order is invoiced by its LINES, delivered or not. One
+// invoices.create per order with every order line that still has something to invoice (orders.get
+// toInvoiceLineQty > 0; the basis follows the item's invoice policy, the server's rule): item, text,
+// unit, price and rate copied from orders.get, qty = toInvoiceLineQty, salesOrderLineId = orderLineId.
+// Nothing is computed here. No line left: 'over' when something is already invoiced or on a draft,
+// else 'nothing'. The server's ceiling (over_invoiced) gives 'over' too. Posting moves no stock for
+// order lines (0077), so the draft posts without a location.
+// "Bons de livraison à facturer" stays on invoices.create_from_deliveries (one draft from chosen notes).
+import { invoicesCreate, invoicesCreateFromDeliveries, ordersGet, type OpInput, type OpOutput } from '@erp/contract';
+import type { ApiClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
+
+export type OrderInput = Omit<OpInput<typeof invoicesCreate>, 'clientEventId'>;
+export type DeliveriesInput = Omit<OpInput<typeof invoicesCreateFromDeliveries>, 'clientEventId'>;
+export type CreateInput = OrderInput | DeliveriesInput;
+type Order = NonNullable<OpOutput<typeof ordersGet>>;
+
+export type Refusal = 'nothing' | 'over' | 'cancelled' | 'linked' | 'partner' | 'changed' | 'price' | 'network' | 'forbidden' | 'other';
+
+export const ORDER_PATH = '/a/ventes/commandes';
+export const INVOICE_PATH = '/a/ventes/factures';
+
+export interface InvoiceResult {
+  /** The order id, or 'deliveries' for one invoice from chosen delivery notes. */
+  key: string;
+  /** The order's BC number when known (else empty). */
+  label: string;
+  invoiceId?: string;
+  refusal?: Refusal;
+  /** 'over': where the order's invoices are (its one live invoice, else the order and its Factures button). */
+  link?: string;
+  /** Asking again can help (no answer, server error); the same event id is reused. */
+  retry: boolean;
+}
+
+/** One dialog's run: its event ids (made at once, when the dialog opens) and the request bodies once built. */
+export class InvoiceRun {
+  private readonly events = new Map<string, string>();
+  private readonly inputs = new Map<string, CreateInput>();
+  private readonly labels = new Map<string, string>();
+  private readonly links = new Map<string, string>();
+
+  constructor(keys: readonly string[], newId: () => string = () => crypto.randomUUID()) {
+    for (const k of keys) this.events.set(k, newId());
+  }
+
+  eventOf(key: string): string {
+    const id = this.events.get(key);
+    if (!id) throw new Error(`no event for ${key}`);
+    return id;
+  }
+
+  input(key: string): CreateInput | undefined {
+    return this.inputs.get(key);
+  }
+
+  keep(key: string, input: CreateInput, label = '', link = ''): void {
+    if (!this.inputs.has(key)) this.inputs.set(key, input);
+    if (label) this.labels.set(key, label);
+    if (link) this.links.set(key, link);
+  }
+
+  label(key: string): string {
+    return this.labels.get(key) ?? '';
+  }
+
+  link(key: string): string | undefined {
+    return this.links.get(key);
+  }
+}
+
+/** A failed call -> the plain reason shown in the dialog. */
+export function refusalOf(e: unknown): { refusal: Refusal; retry: boolean } {
+  if (!(e instanceof ApiFailure)) return { refusal: 'other', retry: false };
+  if (e.code === 'network' || e.status >= 500) return { refusal: 'network', retry: true };
+  if (e.code === 'over_invoiced') return { refusal: 'over', retry: false };
+  if (e.code === 'document_linked') return { refusal: 'linked', retry: false };
+  if (e.code === 'partner_mismatch') return { refusal: 'partner', retry: false };
+  if (e.code === 'invalid_event') return { refusal: 'changed', retry: false };
+  if (e.code === 'price_required') return { refusal: 'price', retry: false };
+  if (e.status === 403) return { refusal: 'forbidden', retry: false };
+  return { refusal: 'other', retry: false };
+}
+
+/** Where the order's invoices are: its one live invoice, else the order (its "Factures N" button). */
+export function invoicesLink(order: Order): string {
+  const live = order.invoices.filter((x) => x.kind === 'invoice' && x.status !== 'cancelled');
+  return live.length === 1 ? `${INVOICE_PATH}/${encodeURIComponent(live[0]!.id)}` : `${ORDER_PATH}/${encodeURIComponent(order.id)}`;
+}
+
+/** One invoice line per order line still to invoice, copied from orders.get (nothing computed). */
+function lineOf(l: Order['lines'][number]): OrderInput['lines'][number] {
+  return {
+    ...(l.itemId ? { itemId: l.itemId } : {}),
+    ...(l.description ? { description: l.description } : {}),
+    ...(l.unitId ? { unitId: l.unitId } : {}),
+    qty: Number(l.toInvoiceLineQty),
+    unitPriceCentimes: l.unitPriceCentimes,
+    vatRateBp: l.vatRateBp,
+    salesOrderLineId: l.orderLineId,
+  };
+}
+
+/** What to send for one order: its lines still to invoice, or why there is nothing. */
+export async function planOrder(client: ApiClient, orderId: string): Promise<{ label: string; input?: OrderInput; refusal?: Refusal; link?: string }> {
+  const order = await client.callOp(ordersGet, { orderId });
+  if (!order) return { label: '', refusal: 'nothing' };
+  const label = order.displayNumber;
+  if (order.status === 'cancelled') return { label, refusal: 'cancelled' };
+  const link = invoicesLink(order);
+  const lines = order.lines.filter((l) => Number(l.toInvoiceLineQty) > 0).map(lineOf);
+  if (lines.length > 0) return { label, link, input: { customerId: order.customerId, salesOrderId: order.id, lines, invoiceDate: null, dueDate: null } };
+  // nothing left: already on an invoice or a draft, or nothing invoiceable yet ('delivery' items not delivered)
+  if (order.lines.some((l) => Number(l.invoicedLineQty) > 0)) return { label, refusal: 'over', link };
+  return { label, refusal: 'nothing' };
+}
+
+async function send(client: ApiClient, run: InvoiceRun, key: string, input: CreateInput): Promise<InvoiceResult> {
+  const clientEventId = run.eventOf(key);
+  try {
+    const { id } =
+      'deliveryNoteIds' in input ? await client.callOp(invoicesCreateFromDeliveries, { clientEventId, ...input }) : await client.callOp(invoicesCreate, { clientEventId, ...input });
+    return { key, label: run.label(key), invoiceId: id, retry: false };
+  } catch (e) {
+    const r = refusalOf(e);
+    const link = r.refusal === 'over' ? run.link(key) : undefined;
+    return { key, label: run.label(key), ...r, ...(link ? { link } : {}) };
+  }
+}
+
+/** One draft per order, one after the other; a refusal of one order never stops the others. */
+export async function invoiceOrders(client: ApiClient, run: InvoiceRun, orderIds: readonly string[]): Promise<InvoiceResult[]> {
+  const out: InvoiceResult[] = [];
+  for (const orderId of orderIds) {
+    let input = run.input(orderId);
+    if (!input) {
+      try {
+        const plan = await planOrder(client, orderId);
+        if (!plan.input) {
+          const link = plan.refusal === 'over' ? plan.link : undefined;
+          out.push({ key: orderId, label: plan.label, refusal: plan.refusal ?? 'nothing', retry: false, ...(link ? { link } : {}) });
+          continue;
+        }
+        run.keep(orderId, plan.input, plan.label, plan.link);
+        input = plan.input;
+      } catch (e) {
+        out.push({ key: orderId, label: run.label(orderId), ...refusalOf(e) });
+        continue;
+      }
+    }
+    out.push(await send(client, run, orderId, input));
+  }
+  return out;
+}
+
+export const DELIVERIES_KEY = 'deliveries';
+
+/** One draft from chosen posted delivery notes (one customer; the database checks it). */
+export async function invoiceDeliveries(client: ApiClient, run: InvoiceRun, noteIds: readonly string[]): Promise<InvoiceResult> {
+  run.keep(DELIVERIES_KEY, { deliveryNoteIds: [...noteIds].sort(), invoiceDate: null });
+  return send(client, run, DELIVERIES_KEY, run.input(DELIVERIES_KEY)!);
+}

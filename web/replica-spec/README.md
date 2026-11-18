@@ -203,3 +203,21 @@ the rest stubs; smart buttons + Plus menu stubs). Coût only with `costs.view`. 
 | V-12-variantes-list | pass | 8.3 % | 8.1 % | facet (c), systray (b), own view icons (d) |
 
 Every other screen unchanged.
+
+## V5 À facturer (2026-11-18, `npm run e2e:replica`: 96 tests, all pass)
+
+Built: Commandes à facturer (V-08: `to_invoice` sent without a facet, no Nouveau, the reference's view order), the
+"Créer les factures" dialog (R-A1: Facture normale live, the two Acompte options disabled with "Bientôt"; one
+clientEventId per order made when the dialog opens and reused on retry), the customer invoice form (C-11: Confirmer /
+Aperçu / Annuler on a draft, `not_live` and `check_required` dialogs, ribbon / Montant dû / payment lines only when the
+server sends them), Ventes incitatives (V-09: always empty, the help box), Bons de livraison à facturer (Mosaid, not
+gated). The gates' company has invoicing live, as the reference account. Gaps: `V-08-a-facturer.gaps.md`.
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-08-commandes-a-facturer-list (new) | pass | 7.5 % | 7.0 % | — (Vendeur column (c), Numéro 110 (a), systray (b)) |
+| R-A1-creer-facture-dialog (new) | pass | 3.6 % | 6.9 % | — |
+| C-11-invoice-draft-top (new) | pass | 15.8 % | 34.0 % | navbar of the Comptabilité app vs Ventes (c), breadcrumb "Facture brouillon F-…" vs "Brouillon" (a), bookmark / systray (b); whole: field values and the reference's taller field rows (amount in words, address) (a)/(c), lines tab further down |
+| V-09-vente-incitative-empty-state (new) | pass | 6.4 % | 13.4 % | whole: faded sample rows behind the reference's box (c), our illustration (d) |
+
+Every other screen unchanged (V-20 6.2 % with the company's invoicing switch on; the tick is read-only).

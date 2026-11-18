@@ -129,6 +129,13 @@ export function searchOf(def: SearchDef, s: SearchState): { field: string; text:
 }
 
 /** View state -> the op's ListQuery. Only enum values of this view survive. */
+/** The filters sent to the op: the chosen ones plus the implicit ones (never a facet; e.g. "À facturer" on V-08). */
+export function filtersInForce(def: SearchDef, s: SearchState): string[] {
+  const chosen = activeFilters(def, s);
+  const implicit = (def.implicitFilters ?? []).filter((f) => !f.unless.some((u) => chosen.includes(u))).map((f) => f.id);
+  return [...chosen, ...implicit];
+}
+
 export function toListQuery(
   def: SearchDef,
   v: ViewState,
@@ -137,10 +144,8 @@ export function toListQuery(
   const search = searchOf(def, v);
   const sort = v.sort && o.sortFields.includes(v.sort.field) ? v.sort : o.defaultSort;
   const groupBy = v.groupBy.find((g) => liveGroupBy(def, g)) ?? null;
-  const chosen = activeFilters(def, v);
-  const implicit = (def.implicitFilters ?? []).filter((f) => !f.unless.some((u) => chosen.includes(u))).map((f) => f.id);
   return {
-    filters: [...chosen, ...implicit],
+    filters: filtersInForce(def, v),
     groupBy,
     search,
     sort,

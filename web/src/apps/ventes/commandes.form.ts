@@ -9,12 +9,14 @@
 // PIN, and a refusal because the order already moved (invalid_transition) reloads it without an error box.
 // A locked order stays "Bon de commande" and shows the grey "Verrouillé" pill. "Clôturer" left the screen
 // (orders.close stays in the contract; it comes back with the delivery screens as "Solder le reliquat").
-// Invoicing from an order is V5; e-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
+// V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
+// E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
 import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import type { FormAction, FormDef, Option } from '../../views/form/types';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
+import { INVOICE_PATH, OrderInvoiceDialog } from './factures.dialog';
 
 export type Order = NonNullable<OpOutput<typeof ordersGet>>;
 
@@ -127,7 +129,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   // (V-03-invoiced) = all grey; cancelled (V-03-cancelled) = PRO FORMA, Aperçu, Mettre en devis. Live:
   // Aperçu (every state), Annuler (open, unlocked), Verrouiller / Déverrouiller after it (Odoo 17 header).
   // With the setting off (the default and the reference account) an unlocked order shows no lock button,
-  // so the form equals the catalogued V-03. Stubs: invoicing (V5), e-mail (Ali's OK), PRO FORMA (later);
+  // so the form equals the catalogued V-03. Live since V5: Créer une facture. Stubs: e-mail (Ali's OK), PRO FORMA (later);
   // "Mettre en devis" never becomes live (a cancelled order keeps its number; a new deal = a new quote).
   actions(r, ctx) {
     if (!r) return [];
@@ -137,7 +139,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview, a('toQuote', { stub: true })];
     const toInvoice = r.invoiceStatus === 'to_invoice';
     return [
-      ...(toInvoice ? [a('invoice', { primary: true, stub: true }), a('proforma', { stub: true })] : []),
+      ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog }), a('proforma', { stub: true })] : []),
       a('email', { stub: true, opens: 'email' }),
       preview,
       ...(r.status !== 'open' ? [] : r.locked ? [unlockAction] : [cancelAction, ...(ctx.company?.lockConfirmedOrders ? [lockAction] : [])]),
@@ -155,7 +157,10 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   smartButtons(r) {
     return [
       ...(r.deliveries.length > 0 ? [{ id: 'deliveries', labelKey: 'ventes:commandeForm.smart.deliveries' as const, count: r.deliveries.length, icon: 'truck' as const, inert: true }] : []),
-      ...(r.invoices.length > 0 ? [{ id: 'invoices', labelKey: 'ventes:commandeForm.smart.invoices' as const, count: r.invoices.length, icon: 'invoice' as const, inert: true }] : []),
+      // V5: one invoice opens it; several stay inert until the invoice list can filter on an order
+      ...(r.invoices.length > 0
+        ? [{ id: 'invoices', labelKey: 'ventes:commandeForm.smart.invoices' as const, count: r.invoices.length, icon: 'invoice' as const, ...(r.invoices.length === 1 ? { to: `${INVOICE_PATH}/${encodeURIComponent(r.invoices[0]!.id)}` } : { inert: true }) }]
+        : []),
     ];
   },
   left: [

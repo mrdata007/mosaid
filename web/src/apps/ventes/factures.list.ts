@@ -1,0 +1,70 @@
+// Ventes › Factures clients (V5: where an invoice's breadcrumb leads; not in the Ventes menu, as Odoo keeps
+// invoices in Comptabilité C-10). invoices.list: number (FA-… once posted, "Brouillon" before), client, dates,
+// totals from the server, the payment pill (null without payments.view: nothing drawn, never "Non payées"),
+// the status pill. The full C-10 screen (optional columns, kanban, Comptabilité menus) is the W3 step.
+import { invoicesList } from '@erp/contract';
+import { i18n } from '../../i18n';
+import { defineList, type BadgeTone } from '../../views/list/types';
+import type { Status } from '../../mosaid/Shape';
+import type { LabelKey } from '../registry';
+
+const f = (s: string) => `ventes:factures.${s}` as LabelKey;
+type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
+
+export const INVOICE_STATE: Record<string, Badge> = {
+  draft: { tone: 'neutral', s: 'draft', labelKey: f('status.draft') },
+  posted: { tone: 'success', s: 'ok', labelKey: f('status.posted') },
+  cancelled: { tone: 'neutral', s: 'danger', labelKey: f('status.cancelled') },
+};
+
+/** Paiement pill (C-10: Non payées danger, Partiellement réglé / En paiement warning-info, Payé success). */
+export const PAYMENT_STATE: Record<string, Badge> = {
+  not_paid: { tone: 'danger', s: 'danger', labelKey: f('paymentState.not_paid') },
+  partial: { tone: 'warning', s: 'info', labelKey: f('paymentState.partial') },
+  in_payment: { tone: 'info', s: 'info', labelKey: f('paymentState.in_payment') },
+  paid: { tone: 'success', s: 'ok', labelKey: f('paymentState.paid') },
+};
+
+export const FACTURES_LIST = defineList({
+  op: invoicesList,
+  key: 'ventes.factures.list',
+  rowId: (r) => r.id,
+  columns: [
+    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? i18n.t('factureForm.draftTitle', { ns: 'ventes' }), sort: 'number', strong: true, width: 110 },
+    { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
+    { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', width: 150 },
+    { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'date', value: (r) => r.dueDate, sort: 'due', optional: 'show', width: 150 },
+    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
+    { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, width: 122 },
+    { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_STATE[r.paymentState] ?? null)), optional: 'show', width: 150 },
+    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INVOICE_STATE[r.status] ?? null, sort: 'status', width: 131 },
+  ],
+  search: {
+    filters: [
+      { id: 'mine', labelKey: f('filters.mine'), group: 1 },
+      { id: 'draft', labelKey: f('filters.draft'), group: 2 },
+      { id: 'posted', labelKey: f('filters.posted'), group: 2 },
+      { id: 'unpaid', labelKey: f('filters.unpaid'), group: 3 },
+      { id: 'overdue', labelKey: f('filters.overdue'), group: 3 },
+    ],
+    groupBys: [
+      { id: 'customer', labelKey: f('groupBy.customer') },
+      { id: 'status', labelKey: f('groupBy.status') },
+    ],
+    searchFields: [
+      { id: 'customer', labelKey: f('search.customer') },
+      { id: 'number', labelKey: f('search.number') },
+    ],
+    defaultFilters: [],
+    // invoices only (credit notes are the Comptabilité step)
+    implicitFilters: [{ id: 'invoices', unless: [] }],
+    maxGroupBys: 1,
+  },
+  sortFields: ['date', 'due', 'number', 'customer', 'total', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  noCreate: true,
+});

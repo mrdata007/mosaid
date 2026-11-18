@@ -156,3 +156,16 @@ Breadcrumb "Sociétés / <name>" + gear; pager; **no smart buttons, no statusbar
 - Branches — embedded list Nom de la société · Partenaire · Branches + "Ajouter une ligne" (empty).
 - Gear: Imprimer · Supprimer · Ouvrir l'URL du kiosque.
 - Chatter below the sheet (Envoyer un message primary · Note · WhatsApp | 🔍 📎 followers Suivre).
+
+## Trial measurements — `mosaid-test-2` (2026-11-18, Odoo 20.0+e, dark mode) — for V-20 / V-21 gaps
+Screen `replica/screens/parametres/V-20-T01-parametres-generaux.jpg` (git-ignored; shows an invited e-mail).
+- Left app list `.settings_tab` 201 wide, bg `#1f1f23`. Row `.tab` 201×**40**, 13/400 line 40, p `0 32 0 16`,
+  r `0 8 8 0`; **selected** bg `#1f2f31` + inset bar `2px 0 0 0 #1cbcb1` (left). App icon box 23 px wide,
+  **m-right 10** (icon ↔ name gap 10, not 12).
+- Section header `.app_settings_header` 1030×40, 15/500/18, bg `#3e3f47`, p `11.2 16 11.2 32`.
+- `.o_settings_container` p `0 16 0 32`, m `16 0 24`; boxes two per row, `.o_setting_box` 472 wide, p `0 16`,
+  m `8 0` (so **16 between rows**); right pane p-left 12, m-left 8, **left line 1 device px `#3e3f47`**.
+- Label `.o_form_label` 14/500/21, m-bottom 16; help `.text-muted` 14/400 `#b3b4b8/0.76`.
+- "?" doc link `a.o_doc_link` 18×19, glyph 14 px, teal `#1cbcb1`, m-right 8.
+- Link buttons ("→ Gérer les utilisateurs") 14/500 teal, p `5 10`, h 32. Invitation pill 13/500, p `3 8`, b + text
+  primary `#c175ad`, r 800.

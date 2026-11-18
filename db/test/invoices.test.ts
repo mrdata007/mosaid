@@ -122,7 +122,7 @@ describe('immutability and arithmetic', () => {
       }),
     ).rejects.toThrow('immutable_row');
     await expect(
-      t.asUser(c.as('office'), (q) => q(`SELECT app.update_invoice($1, '{}'::jsonb, NULL)`, [posted])),
+      t.asUser(c.as('office'), (q) => q(`SELECT app.update_invoice_draft($1, '{}'::jsonb, NULL)`, [posted])),
     ).rejects.toThrow('already_decided');
     await expect(postInvoice(t, c.as('office'), posted)).rejects.toThrow('already_decided');
   });
@@ -233,11 +233,11 @@ describe('Checker gate (D6)', () => {
     const d = await createInvoice(t, c.as('office'), other, [serviceLine(12000, 'Pose')]);
     await approveInvoiceText(t, c, d);
     // Quantity / price change: no new revision.
-    await t.asUser(c.as('office'), (q) => q('SELECT app.update_invoice($1, NULL, $2::jsonb)', [d, JSON.stringify([serviceLine(13000, 'Pose')])]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [d, JSON.stringify([serviceLine(13000, 'Pose')])]));
     expect((await adminRows<{ r: number }>('SELECT text_rev AS r FROM invoices WHERE id = $1', [d]))[0]!.r).toBe(1);
     // Description change: revision 2, the approval of revision 1 no longer counts.
     await t.asUser(c.as('office'), (q) =>
-      q('SELECT app.update_invoice($1, NULL, $2::jsonb)', [d, JSON.stringify([serviceLine(13000, 'Pose et réglage')])]),
+      q('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [d, JSON.stringify([serviceLine(13000, 'Pose et réglage')])]),
     );
     expect((await adminRows<{ r: number }>('SELECT text_rev AS r FROM invoices WHERE id = $1', [d]))[0]!.r).toBe(2);
     await expect(postInvoice(t, c.as('office'), d)).rejects.toThrow('check_required');

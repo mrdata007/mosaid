@@ -140,11 +140,117 @@ export const checksWaiting = defineOp({
   ),
 });
 
-/** text.check. Approve or reject one waiting check. */
+/**
+ * text.check. Approve or reject one waiting check. 0076: on a 'supplier_invoice' check, a caller who
+ * asked the check or proposed the bill -> 403 forbidden_role, except the owner (allowed, then shown
+ * as selfApproved by checks.get / bills.get).
+ */
 export const checksDecide = defineOp({
   name: 'checks.decide',
   input: z.strictObject({ checkId: Id, approve: z.boolean(), note: z.string().trim().max(500).nullable().default(null) }),
   output: Ok,
 });
 
-export const PARTNERS_OPS = [customersList, customersGet, customersCreate, customersUpdate, checksWaiting, checksDecide] as const;
+/**
+ * text.check (0076 app.text_check_get). One check, any status; null for an unknown id or another
+ * company's. selfApproved: decided by the person who asked (or, for a bill, who proposed it).
+ * bill: subjectType 'supplier_invoice' only, the bill AS IT IS NOW (the Checker's only read of a
+ * bill; the Checker never holds purchases.view): contentChanged = it no longer matches what was
+ * asked (checks.waiting.bill keeps what was asked). Null for the other subjects.
+ */
+export const checksGet = defineOp({
+  name: 'checks.get',
+  input: z.strictObject({ checkId: Id }),
+  output: z
+    .strictObject({
+      id: Id,
+      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice']),
+      subjectId: Id,
+      subjectRev: z.number().int(),
+      status: z.enum(['waiting', 'approved', 'rejected', 'superseded']),
+      requestedBy: Id,
+      requestedByName: z.string().nullable(),
+      requestedAt: Timestamp,
+      decidedBy: Id.nullable(),
+      decidedByName: z.string().nullable(),
+      decidedAt: Timestamp.nullable(),
+      selfApproved: z.boolean(),
+      bill: z
+        .strictObject({
+          id: Id,
+          kind: z.enum(['invoice', 'credit_note', 'opening']),
+          status: z.enum(['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']),
+          supplierName: z.string().nullable(),
+          supplierRef: z.string().nullable(),
+          invoiceDate: z.string().nullable(),
+          dueDate: z.string().nullable(),
+          totalCentimes: z.number().int().nullable(),
+          vatCentimes: z.number().int().nullable(),
+          fileAttached: z.boolean(),
+          proposedBy: Id,
+          proposedByName: z.string().nullable(),
+          contentChanged: z.boolean(),
+          lines: z.array(
+            z.strictObject({
+              position: z.number().int(),
+              description: z.string().nullable(),
+              qty: z.string().nullable(),
+              unitPriceCentimes: z.number().int().nullable(),
+              vatCentimes: z.number().int().nullable(),
+              vatRateBp: z.number().int().nullable(),
+              lineTotalCentimes: z.number().int().nullable(),
+            }),
+          ),
+        })
+        .nullable(),
+    })
+    .nullable(),
+});
+
+// ---- suppliers (mirror of the customer ops; database 0024 create_supplier / update_supplier) ----
+
+/**
+ * partners.view. One supplier: the customer fields, its activity clock, checkStatus (its legal text,
+ * as customers.get) and two counters, purchaseOrderCount (not cancelled) and billCount (confirmed
+ * invoices), both null without purchases.view. Null for an unknown id or another company's.
+ */
+export const suppliersGet = defineOp({
+  name: 'suppliers.get',
+  input: z.strictObject({ supplierId: Id }),
+  output: Customer.extend({
+    activityState: ActivityState,
+    checkStatus: CheckStatus,
+    purchaseOrderCount: z.number().int().nullable(),
+    billCount: z.number().int().nullable(),
+  }).nullable(),
+});
+
+/** partners.edit. As customers.create (opens a Checker check; no photoPath -> PHOTO_PLACEHOLDER_WEB; duplicate ICE -> 409 duplicate_partner). */
+export const suppliersCreate = defineOp({
+  name: 'suppliers.create',
+  input: customersCreate.input,
+  output: IdAnswer,
+});
+
+/** partners.edit. As customers.update. */
+export const suppliersUpdate = defineOp({
+  name: 'suppliers.update',
+  input: z.strictObject({
+    supplierId: Id,
+    fields: PartnerLegal.extend({ name: Name.optional(), photoPath: PhotoPath.optional(), active: z.boolean().optional() }),
+  }),
+  output: Ok,
+});
+
+export const PARTNERS_OPS = [
+  customersList,
+  customersGet,
+  customersCreate,
+  customersUpdate,
+  checksWaiting,
+  checksDecide,
+  checksGet,
+  suppliersGet,
+  suppliersCreate,
+  suppliersUpdate,
+] as const;

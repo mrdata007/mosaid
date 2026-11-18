@@ -1,6 +1,11 @@
 // Achats reads and writes (Plan 4b; tables of 0024 / 0025, write wrappers 0052). S1 pattern: permission CTE, JSON under RLS, ListQuery
 // values compared inside one fixed statement ($1 … $10 as in accounting.ts).
 import {
+  AGG_MAX_CELLS,
+  itemsPurchaseHistory,
+  purchaseOrdersAggregate,
+  purchaseOrdersCalendar,
+  purchaseOrdersKpis,
   purchaseOrdersCancel,
   purchaseOrdersClose,
   purchaseOrdersCreate,
@@ -37,6 +42,19 @@ const listParams = (i: LQ) => [
   i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
   i.groupKey !== null, i.groupKey?.value ?? null,
 ];
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+// ---- Achats reads A3c: ONE text of CTEs repeated word for word in purchase_orders.list / .aggregate /
+// .calendar / .kpis (sql must be a literal: registry-meta; no SQL function: no migration), and ONE
+// filter condition (the "b.created_by … b.number::text" block) in list / aggregate / calendar.
+// test/achats-a3c.test.ts checks the copies are identical. Grouped once per statement, per company
+// (never one query per row):
+//   rcv  received base qty per order line on POSTED receipts (app.po_remaining's rule, 0025)
+//   bld  billed base qty per order line on CONFIRMED bills through receipt lines
+//        (app._receipt_line_invoiced_qty's rule, 0030: matched_qty_base, else the receipt line's qty)
+//   pol  order lines with ordered / received / billed
+//   pos  one row per order: totals, buyer, receipt_status, billing_status, d (order date, or the
+//        creation day of a draft: the list's date sort, the aggregate's month / year, the calendar day)
 
 export const PURCHASING_ENTRIES = [
   registerOp(suppliersList, {
@@ -77,22 +95,59 @@ export const PURCHASING_ENTRIES = [
 
   registerOp(purchaseOrdersList, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
+  rcv AS (
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty
+      FROM public.receipt_lines rl
+      JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
+     WHERE rl.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND rc.status = 'posted'
+     GROUP BY rl.po_line_id
+  ),
+  bld AS (
+    SELECT rl.po_line_id, sum(coalesce(il.matched_qty_base, rl.qty_base)) AS qty
+      FROM public.supplier_invoice_lines il
+      JOIN public.supplier_invoices si ON si.company_id = il.company_id AND si.id = il.supplier_invoice_id
+      JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
+     WHERE il.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND si.status = 'confirmed'
+     GROUP BY rl.po_line_id
+  ),
+  pol AS (
+    SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
+           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed
+      FROM public.purchase_order_lines l
+      LEFT JOIN rcv r ON r.po_line_id = l.id
+      LEFT JOIN bld b ON b.po_line_id = l.id
+     WHERE l.company_id = app.current_company_id()
+  ),
+  prog AS (
+    SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
+           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received > billed) AS any_bill
+      FROM pol GROUP BY po_id
+  ),
+  pos AS (
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
+           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+                ELSE 'nothing_to_bill' END AS billing_status
+      FROM public.purchase_orders o
+      JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
+      LEFT JOIN public.users u ON u.id = o.created_by
+      LEFT JOIN prog p ON p.po_id = o.id
+     WHERE o.company_id = app.current_company_id()
+  ),
           base AS (
-            SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
-                   o.created_at,
-                   (SELECT coalesce(sum(l.line_total_centimes), 0) FROM public.purchase_order_lines l
-                     WHERE l.company_id = o.company_id AND l.purchase_order_id = o.id)::bigint AS total,
-                   (SELECT coalesce(sum(l.vat_centimes), 0) FROM public.purchase_order_lines l
-                     WHERE l.company_id = o.company_id AND l.purchase_order_id = o.id)::bigint AS vat
-              FROM public.purchase_orders o
-              JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
-             WHERE o.company_id = app.current_company_id()
-               AND (cardinality($1::text[]) = 0 OR o.status::text = ANY ($1::text[]))
-               AND ($3::text IS NULL
-                    OR ($3::text = 'supplier' AND strpos(lower(s.name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND o.number::text = $4::text))
-               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN o.supplier_id::text
-                    ELSE o.status::text END) IS NOT DISTINCT FROM $10::text))
+            SELECT b.* FROM pos b
+             WHERE (NOT ('mine' = ANY ($1::text[])) OR b.created_by = app.current_user_id())
+  AND (CASE WHEN $1::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($1::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
+  AND (NOT ('to_receive' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
+  AND (NOT ('to_bill' = ANY ($1::text[])) OR b.billing_status = 'to_bill')
+  AND ($3::text IS NULL
+       OR ($3::text = 'supplier' AND strpos(lower(b.supplier_name), lower($4::text)) > 0)
+       OR ($3::text = 'number' AND b.number::text = $4::text))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN b.supplier_id::text
+                    ELSE b.status END) IS NOT DISTINCT FROM $10::text))
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -117,7 +172,9 @@ export const PURCHASING_ENTRIES = [
                                            'ttcCentimes', coalesce(sum(total), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'orderDate', r.order_date,
                                                     'expectedDate', r.expected_date, 'supplierId', r.supplier_id, 'supplierName', r.supplier_name,
-                                                    'totalCentimes', r.total, 'vatCentimes', r.vat) ORDER BY r.rn)
+                                                    'totalCentimes', r.total, 'vatCentimes', r.vat, 'htCentimes', r.total - r.vat,
+                                                    'buyerName', r.buyer_name, 'receiptStatus', r.receipt_status,
+                                                    'billingStatus', r.billing_status) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
                                   ORDER BY x.label, x.key)
@@ -132,23 +189,73 @@ export const PURCHASING_ENTRIES = [
   }),
 
   registerOp(purchaseOrdersGet, {
-    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok)
+    // Same rules as the shared CTEs above, read for this one order only (lines of $1; receipts and bills through them).
+    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
+          o AS (SELECT o.* FROM public.purchase_orders o WHERE o.company_id = app.current_company_id() AND o.id = $1),
+          pol AS (
+            SELECT l.*, it.name AS item_name,
+                   coalesce((SELECT sum(rl.qty_base) FROM public.receipt_lines rl
+                               JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
+                              WHERE rl.company_id = l.company_id AND rl.po_line_id = l.id AND rc.status = 'posted'), 0) AS received,
+                   coalesce((SELECT sum(coalesce(il.matched_qty_base, rl.qty_base)) FROM public.supplier_invoice_lines il
+                               JOIN public.supplier_invoices si ON si.company_id = il.company_id AND si.id = il.supplier_invoice_id
+                               JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
+                              WHERE il.company_id = l.company_id AND rl.po_line_id = l.id AND si.status = 'confirmed'), 0) AS billed
+              FROM public.purchase_order_lines l
+              JOIN o ON o.id = l.purchase_order_id
+              JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
+             WHERE l.company_id = app.current_company_id()
+          ),
+          rcs AS (
+            SELECT rc.* FROM public.receipts rc, o
+             WHERE rc.company_id = app.current_company_id()
+               AND (rc.purchase_order_id = o.id
+                    OR EXISTS (SELECT 1 FROM public.receipt_lines rl JOIN pol ON pol.id = rl.po_line_id
+                                WHERE rl.company_id = rc.company_id AND rl.receipt_id = rc.id))
+          ),
+          bls AS (
+            SELECT si.* FROM public.supplier_invoices si
+             WHERE si.company_id = app.current_company_id()
+               AND EXISTS (SELECT 1 FROM public.supplier_invoice_lines il
+                             JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
+                             JOIN rcs ON rcs.id = rl.receipt_id
+                            WHERE il.company_id = si.company_id AND il.supplier_invoice_id = si.id)
+          ),
+          agg AS (
+            SELECT coalesce(sum(line_total_centimes), 0)::bigint AS total, coalesce(sum(vat_centimes), 0)::bigint AS vat,
+                   bool_or(received > 0) AS any_rcv, bool_and(received >= qty_base) AS all_rcv,
+                   bool_or(received > billed) AS any_bill
+              FROM pol
+          )
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
                            'id', o.id, 'number', o.number, 'year', o.year, 'status', o.status, 'orderDate', o.order_date,
                            'expectedDate', o.expected_date, 'supplierId', o.supplier_id, 'supplierName', s.name, 'note', o.note,
-                           'totalCentimes', (SELECT coalesce(sum(l.line_total_centimes), 0) FROM public.purchase_order_lines l
-                                              WHERE l.company_id = o.company_id AND l.purchase_order_id = o.id),
-                           'vatCentimes', (SELECT coalesce(sum(l.vat_centimes), 0) FROM public.purchase_order_lines l
-                                            WHERE l.company_id = o.company_id AND l.purchase_order_id = o.id),
+                           'totalCentimes', a.total, 'vatCentimes', a.vat, 'htCentimes', a.total - a.vat,
+                           'buyerName', u.display_name, 'createdByName', u.display_name,
+                           'receiptStatus', CASE WHEN NOT coalesce(a.any_rcv, false) THEN 'nothing' WHEN a.all_rcv THEN 'full' ELSE 'partial' END,
+                           'billingStatus', CASE WHEN coalesce(a.any_bill, false) THEN 'to_bill' WHEN coalesce(a.any_rcv, false) THEN 'fully_billed'
+                                                 ELSE 'nothing_to_bill' END,
+                           'receipts', coalesce((SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status,
+                                                                                   'receiptDate', r.receipt_date) ORDER BY r.drafted_at, r.id)
+                                                   FROM rcs r), '[]'::json),
+                           'bills', coalesce((SELECT json_agg(json_build_object('id', b.id, 'number', b.number, 'year', b.year, 'kind', b.kind,
+                                                                                'status', b.status, 'supplierRef', b.supplier_ref,
+                                                                                'invoiceDate', b.invoice_date, 'totalCentimes', b.total_centimes)
+                                                              ORDER BY b.proposed_at, b.id)
+                                                FROM bls b), '[]'::json),
                            'lines', coalesce((
-                             SELECT json_agg(json_build_object('position', l.position, 'itemId', l.item_id, 'unitId', l.unit_id, 'qty', l.qty::text,
-                                                               'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes)
+                             SELECT json_agg(json_build_object('poLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'itemName', l.item_name,
+                                                               'unitId', l.unit_id, 'qty', l.qty::text,
+                                                               'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes,
+                                                               'orderedQtyBase', l.qty_base::text, 'receivedQty', l.received::numeric(14,3)::text,
+                                                               'billedQty', l.billed::numeric(14,3)::text)
                                              ORDER BY l.position)
-                               FROM public.purchase_order_lines l WHERE l.company_id = o.company_id AND l.purchase_order_id = o.id), '[]'::json))
-                    FROM public.purchase_orders o
+                               FROM pol l), '[]'::json))
+                    FROM o
                     JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
-                   WHERE o.company_id = app.current_company_id() AND o.id = $1) AS po
+                    LEFT JOIN public.users u ON u.id = o.created_by
+                    CROSS JOIN agg a) AS po
             FROM g`,
     params: (i) => [i.purchaseOrderId],
     guard: { permission: 'purchases.view' },
@@ -283,6 +390,277 @@ export const PURCHASING_ENTRIES = [
         remainingQtyBase: str(r.remaining),
       })),
   }),
+  // Header figures (A-3): one pass over pos; today = app.today() (Africa/Casablanca).
+  registerOp(purchaseOrdersKpis, {
+    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
+  rcv AS (
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty
+      FROM public.receipt_lines rl
+      JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
+     WHERE rl.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND rc.status = 'posted'
+     GROUP BY rl.po_line_id
+  ),
+  bld AS (
+    SELECT rl.po_line_id, sum(coalesce(il.matched_qty_base, rl.qty_base)) AS qty
+      FROM public.supplier_invoice_lines il
+      JOIN public.supplier_invoices si ON si.company_id = il.company_id AND si.id = il.supplier_invoice_id
+      JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
+     WHERE il.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND si.status = 'confirmed'
+     GROUP BY rl.po_line_id
+  ),
+  pol AS (
+    SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
+           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed
+      FROM public.purchase_order_lines l
+      LEFT JOIN rcv r ON r.po_line_id = l.id
+      LEFT JOIN bld b ON b.po_line_id = l.id
+     WHERE l.company_id = app.current_company_id()
+  ),
+  prog AS (
+    SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
+           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received > billed) AS any_bill
+      FROM pol GROUP BY po_id
+  ),
+  pos AS (
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
+           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+                ELSE 'nothing_to_bill' END AS billing_status
+      FROM public.purchase_orders o
+      JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
+      LEFT JOIN public.users u ON u.id = o.created_by
+      LEFT JOIN prog p ON p.po_id = o.id
+     WHERE o.company_id = app.current_company_id()
+  ),
+          k AS (
+            SELECT b.*, b.created_by = app.current_user_id() AS mine,
+                   b.status = 'sent' AND b.receipt_status <> 'full' AS open_rcv,
+                   b.status IN ('sent', 'closed') AND b.order_date BETWEEN app.today() - 6 AND app.today() AS last7
+              FROM pos b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'toSend', count(*) FILTER (WHERE status = 'draft'),
+                           'waiting', count(*) FILTER (WHERE open_rcv AND (expected_date IS NULL OR expected_date >= app.today())),
+                           'late', count(*) FILTER (WHERE open_rcv AND expected_date < app.today()),
+                           'mine', json_build_object(
+                             'toSend', count(*) FILTER (WHERE mine AND status = 'draft'),
+                             'waiting', count(*) FILTER (WHERE mine AND open_rcv AND (expected_date IS NULL OR expected_date >= app.today())),
+                             'late', count(*) FILTER (WHERE mine AND open_rcv AND expected_date < app.today())),
+                           'avgOrderCentimes', round(avg(total) FILTER (WHERE last7))::bigint,
+                           'bought7dCentimes', coalesce(sum(total) FILTER (WHERE last7), 0)::bigint,
+                           'leadDays', round(avg((order_date - (created_at AT TIME ZONE 'Africa/Casablanca')::date)::numeric) FILTER (WHERE last7), 1),
+                           'sent7d', count(*) FILTER (WHERE last7))
+                    FROM k) AS kpis
+            FROM g`,
+    params: () => [],
+    guard: { permission: 'purchases.view' },
+    map: (rows) => col(rows, 'kpis') as never,
+  }),
+
+  // A-4: $1 rows, $2 cols, $3 filters, $4 from, $5 to, $6 / $7 search. base = the list's rows for the
+  // same filters (the list condition, except: no status filter = cancelled hidden, the "true::boolean"
+  // of the status line, as orders.aggregate; list / calendar have false there); cells sum the lines of those orders, so per order they equal its totals.
+  registerOp(purchaseOrdersAggregate, {
+    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
+  rcv AS (
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty
+      FROM public.receipt_lines rl
+      JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
+     WHERE rl.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND rc.status = 'posted'
+     GROUP BY rl.po_line_id
+  ),
+  bld AS (
+    SELECT rl.po_line_id, sum(coalesce(il.matched_qty_base, rl.qty_base)) AS qty
+      FROM public.supplier_invoice_lines il
+      JOIN public.supplier_invoices si ON si.company_id = il.company_id AND si.id = il.supplier_invoice_id
+      JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
+     WHERE il.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND si.status = 'confirmed'
+     GROUP BY rl.po_line_id
+  ),
+  pol AS (
+    SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
+           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed
+      FROM public.purchase_order_lines l
+      LEFT JOIN rcv r ON r.po_line_id = l.id
+      LEFT JOIN bld b ON b.po_line_id = l.id
+     WHERE l.company_id = app.current_company_id()
+  ),
+  prog AS (
+    SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
+           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received > billed) AS any_bill
+      FROM pol GROUP BY po_id
+  ),
+  pos AS (
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
+           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+                ELSE 'nothing_to_bill' END AS billing_status
+      FROM public.purchase_orders o
+      JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
+      LEFT JOIN public.users u ON u.id = o.created_by
+      LEFT JOIN prog p ON p.po_id = o.id
+     WHERE o.company_id = app.current_company_id()
+  ),
+          base AS (
+            SELECT b.* FROM pos b
+             WHERE (NOT ('mine' = ANY ($3::text[])) OR b.created_by = app.current_user_id())
+  AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND true::boolean) END)
+  AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
+  AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
+  AND ($6::text IS NULL
+       OR ($6::text = 'supplier' AND strpos(lower(b.supplier_name), lower($7::text)) > 0)
+       OR ($6::text = 'number' AND b.number::text = $7::text))
+               AND ($4::date IS NULL OR b.d >= $4::date)
+               AND ($5::date IS NULL OR b.d <= $5::date)
+          ),
+          keyed AS (
+            SELECT b.id, CASE $1::text WHEN 'status' THEN b.status
+                   WHEN 'supplier' THEN b.supplier_id::text
+                   WHEN 'item' THEN x.item_id::text
+                   WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS rk, CASE $1::text WHEN 'status' THEN b.status
+                   WHEN 'supplier' THEN b.supplier_name
+                   WHEN 'item' THEN it.name
+                   WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS rl,
+                   CASE $2::text WHEN 'status' THEN b.status
+                   WHEN 'supplier' THEN b.supplier_id::text
+                   WHEN 'item' THEN x.item_id::text
+                   WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS ck, CASE $2::text WHEN 'status' THEN b.status
+                   WHEN 'supplier' THEN b.supplier_name
+                   WHEN 'item' THEN it.name
+                   WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS cl,
+                   coalesce(x.line_total_centimes, 0) - coalesce(x.vat_centimes, 0) AS ht, coalesce(x.vat_centimes, 0) AS vat,
+                   coalesce(x.line_total_centimes, 0) AS ttc, coalesce(x.ordered, 0) AS ordered, coalesce(x.received, 0) AS received
+              FROM base b
+              LEFT JOIN pol x ON x.po_id = b.id
+              LEFT JOIN public.items it ON it.company_id = app.current_company_id() AND it.id = x.item_id
+          ),
+          cells AS (
+            SELECT rk, rl, ck, cl, count(DISTINCT id)::int AS n, sum(ht)::bigint AS ht, sum(vat)::bigint AS vat, sum(ttc)::bigint AS ttc,
+                   sum(ordered)::numeric(18,3)::text AS ordered, sum(received)::numeric(18,3)::text AS received
+              FROM keyed GROUP BY rk, rl, ck, cl
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM cells) AS ncells,
+                 (SELECT json_agg(json_build_object('rowKey', x.rk, 'rowLabel', x.rl, 'colKey', x.ck, 'colLabel', x.cl, 'count', x.n,
+                                                    'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc,
+                                                    'orderedQty', x.ordered, 'receivedQty', x.received)
+                                  ORDER BY x.rl, x.rk, x.cl, x.ck)
+                    FROM (SELECT * FROM cells ORDER BY rl, rk, cl, ck LIMIT 2000) x) AS list,
+                 (SELECT json_build_object('count', count(DISTINCT id)::int, 'htCentimes', coalesce(sum(ht), 0)::bigint,
+                                           'vatCentimes', coalesce(sum(vat), 0)::bigint, 'ttcCentimes', coalesce(sum(ttc), 0)::bigint,
+                                           'orderedQty', coalesce(sum(ordered), 0)::numeric(18,3)::text,
+                                           'receivedQty', coalesce(sum(received), 0)::numeric(18,3)::text)
+                    FROM keyed) AS totals
+            FROM g`,
+    params: (i) => [i.rows, i.cols, i.filters, i.dateFrom, i.dateTo, i.search?.field ?? null, i.search?.text ?? null],
+    guard: { permission: 'purchases.view' },
+    map: (rows) =>
+      ({
+        cells: arr(col(rows, 'list')),
+        truncated: Number(col(rows, 'ncells') ?? 0) > AGG_MAX_CELLS,
+        totals: col(rows, 'totals'),
+      }) as never,
+  }),
+
+  // A-5: day d in [$1, $2], filters + search as the list; at most 500 + truncated.
+  registerOp(purchaseOrdersCalendar, {
+    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
+  rcv AS (
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty
+      FROM public.receipt_lines rl
+      JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
+     WHERE rl.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND rc.status = 'posted'
+     GROUP BY rl.po_line_id
+  ),
+  bld AS (
+    SELECT rl.po_line_id, sum(coalesce(il.matched_qty_base, rl.qty_base)) AS qty
+      FROM public.supplier_invoice_lines il
+      JOIN public.supplier_invoices si ON si.company_id = il.company_id AND si.id = il.supplier_invoice_id
+      JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
+     WHERE il.company_id = app.current_company_id() AND rl.po_line_id IS NOT NULL AND si.status = 'confirmed'
+     GROUP BY rl.po_line_id
+  ),
+  pol AS (
+    SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
+           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed
+      FROM public.purchase_order_lines l
+      LEFT JOIN rcv r ON r.po_line_id = l.id
+      LEFT JOIN bld b ON b.po_line_id = l.id
+     WHERE l.company_id = app.current_company_id()
+  ),
+  prog AS (
+    SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
+           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received > billed) AS any_bill
+      FROM pol GROUP BY po_id
+  ),
+  pos AS (
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+           o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
+           coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
+           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+                ELSE 'nothing_to_bill' END AS billing_status
+      FROM public.purchase_orders o
+      JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
+      LEFT JOIN public.users u ON u.id = o.created_by
+      LEFT JOIN prog p ON p.po_id = o.id
+     WHERE o.company_id = app.current_company_id()
+  ),
+          base AS (
+            SELECT b.* FROM pos b
+             WHERE b.d BETWEEN $1::date AND $2::date AND (NOT ('mine' = ANY ($3::text[])) OR b.created_by = app.current_user_id())
+  AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
+  AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
+  AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
+  AND ($4::text IS NULL
+       OR ($4::text = 'supplier' AND strpos(lower(b.supplier_name), lower($5::text)) > 0)
+       OR ($4::text = 'number' AND b.number::text = $5::text))
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS n,
+                 (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number, 'year', x.year, 'status', x.status,
+                                                    'supplierName', x.supplier_name, 'expectedDate', x.expected_date, 'ttcCentimes', x.total,
+                                                    'receiptStatus', x.receipt_status, 'billingStatus', x.billing_status) ORDER BY x.d, x.id)
+                    FROM (SELECT * FROM base ORDER BY d, id LIMIT 500) x) AS list
+            FROM g`,
+    params: (i) => [i.dateFrom, i.dateTo, i.filters, i.search?.field ?? null, i.search?.text ?? null],
+    guard: { permission: 'purchases.view' },
+    map: (rows) => ({ rows: arr(col(rows, 'list')), truncated: Number(col(rows, 'n') ?? 0) > 500 }) as never,
+  }),
+
+  // A-14: last lines of an item on sent / closed orders, newest first.
+  registerOp(itemsPurchaseHistory, {
+    sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 coalesce((SELECT json_agg(json_build_object('purchaseOrderId', x.po_id, 'date', x.order_date, 'number', x.number, 'year', x.year,
+                                                             'status', x.status, 'supplierId', x.supplier_id, 'supplierName', x.supplier_name,
+                                                             'unitId', x.unit_id, 'qty', x.qty::text, 'lineTotalCentimes', x.line_total_centimes,
+                                                             'vatCentimes', x.vat_centimes,
+                                                             'unitPriceHtCentimes', round((x.line_total_centimes - x.vat_centimes) / x.qty)::bigint)
+                                           ORDER BY x.rn)
+                             FROM (SELECT o.id AS po_id, o.order_date, o.number, o.year, o.status, o.supplier_id, s.name AS supplier_name,
+                                          l.unit_id, l.qty, l.line_total_centimes, l.vat_centimes,
+                                          row_number() OVER (ORDER BY o.order_date DESC, o.year DESC, o.number DESC, l.position) AS rn
+                                     FROM public.purchase_order_lines l
+                                     JOIN public.purchase_orders o ON o.company_id = l.company_id AND o.id = l.purchase_order_id
+                                     JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
+                                    WHERE l.company_id = app.current_company_id() AND l.item_id = $1
+                                      AND o.status IN ('sent', 'closed') AND ($2::uuid IS NULL OR o.supplier_id = $2::uuid)
+                                    ORDER BY rn LIMIT $3::int) x), '[]'::json) AS list
+            FROM g`,
+    params: (i) => [i.itemId, i.supplierId, i.limit],
+    guard: { permission: 'purchases.view' },
+    map: (rows) => arr(col(rows, 'list')) as never,
+  }),
+
   // Idempotent on its own client_event_id (0025). No AI proposal from the web: NULL.
   registerOp(receiptsDraft, {
     sql: `SELECT app.draft_receipt($1, $2, $3, NULL, $4::jsonb, $5)::text AS id`,

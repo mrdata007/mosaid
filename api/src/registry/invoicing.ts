@@ -29,14 +29,15 @@ const listParams = (i: {
 export const INVOICING_ENTRIES = [
   registerOp(deliveriesList, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          -- 0077: posted, no line on a live invoice, and something left to invoice by the policy.
+          ti AS MATERIALIZED (
+            SELECT v FROM app.delivery_notes_to_invoice(ARRAY(SELECT x.id FROM public.delivery_notes x
+                                                            WHERE x.company_id = app.current_company_id() AND x.status = 'posted')) v
+          ),
           notes AS (
             SELECT d.id, d.number, d.year, d.status, d.delivery_date, d.customer_id, c.name AS customer_name, d.sales_order_id,
                    d.created_at, d.created_by,
-                   (d.status = 'posted' AND NOT EXISTS (
-                      SELECT 1 FROM public.delivery_note_lines dl
-                        JOIN public.invoice_lines il ON il.company_id = dl.company_id AND il.delivery_note_line_id = dl.id
-                        JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                       WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id AND i.status <> 'cancelled')) AS to_invoice
+                   EXISTS (SELECT 1 FROM ti WHERE ti.v = d.id) AS to_invoice
               FROM public.delivery_notes d
               JOIN public.customers c ON c.company_id = d.company_id AND c.id = d.customer_id
              WHERE d.company_id = app.current_company_id()
@@ -93,11 +94,7 @@ export const INVOICING_ENTRIES = [
                            'id', d.id, 'number', d.number, 'year', d.year, 'displayNumber', app._doc_display_number('delivery_note', d.year, d.number),
                            'status', d.status, 'deliveryDate', d.delivery_date,
                            'customerId', d.customer_id, 'customerName', c.name, 'salesOrderId', d.sales_order_id,
-                           'toInvoice', (d.status = 'posted' AND NOT EXISTS (
-                              SELECT 1 FROM public.delivery_note_lines dl
-                                JOIN public.invoice_lines il ON il.company_id = dl.company_id AND il.delivery_note_line_id = dl.id
-                                JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                               WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id AND i.status <> 'cancelled')),
+                           'toInvoice', EXISTS (SELECT 1 FROM app.delivery_notes_to_invoice(ARRAY[d.id]) v),
                            'createdAt', d.created_at, 'locationId', d.location_id,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
@@ -151,16 +148,16 @@ export const INVOICING_ENTRIES = [
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN i.customer_id::text ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
-          -- 0074 open amounts: for the payment filters only, over the candidate ids (never the whole
-          -- company), the page's own figures come from a second call on the page's ids.
-          po AS (
-            SELECT o.* FROM app.document_open('in',
-                     CASE WHEN $1::text[] && ARRAY['unpaid', 'paid', 'overdue']
-                          THEN (SELECT coalesce(array_agg(x.id), ARRAY[]::uuid[]) FROM cand x) ELSE ARRAY[]::uuid[] END,
-                     app.today()) o
+          -- Open amounts (0074 / 0076 one pass): ONE call over the candidate ids (never the whole
+          -- company): it feeds the payment filters, the page's fields and the openCentimes sums.
+          -- No rows without payments.view (pv: the sums are then null, not 0).
+          po AS MATERIALIZED (
+            SELECT o.* FROM app.document_open('in', (SELECT coalesce(array_agg(x.id), ARRAY[]::uuid[]) FROM cand x), app.today()) o
           ),
+          pv AS MATERIALIZED (SELECT app.has_permission('payments.view') AS ok),
           base AS (
-            SELECT x.* FROM cand x
+            SELECT x.*, o.open_centimes AS open_c, o.state AS pay_state, o.overdue_days AS overdue
+              FROM cand x
               LEFT JOIN po o ON o.document_id = x.id
              WHERE NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
                 OR ('unpaid' = ANY ($1::text[]) AND o.open_centimes > 0)
@@ -186,27 +183,28 @@ export const INVOICING_ENTRIES = [
                      b.created_at DESC, b.id) AS rn
               FROM base b
           ),
-          page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
-          op AS (
-            SELECT o.* FROM app.document_open('in', (SELECT coalesce(array_agg(p.id), ARRAY[]::uuid[]) FROM page p), app.today()) o
-          )
+          page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
-                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint,
+                                           'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
+                    FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year,
                            'displayNumber', r.display_number, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
-                           'createdAt', r.created_at, 'openCentimes', o.open_centimes, 'paymentState', o.state,
-                           'overdueDays', o.overdue_days) ORDER BY r.rn)
-                    FROM page r LEFT JOIN op o ON o.document_id = r.id) AS list,
-                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
+                           'createdAt', r.created_at, 'openCentimes', r.open_c, 'paymentState', r.pay_state,
+                           'overdueDays', r.overdue) ORDER BY r.rn)
+                    FROM page r) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc,
+                                                    'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN x.open END)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
                                  CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
-                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc
+                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc,
+                                 coalesce(sum(b.open_c), 0)::bigint AS open
                             FROM base b WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
             FROM g`,
@@ -236,7 +234,7 @@ export const INVOICING_ENTRIES = [
                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
-                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id)

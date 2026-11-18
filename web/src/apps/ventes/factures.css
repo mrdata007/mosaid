@@ -1,0 +1,75 @@
+/* V5 "Créer les factures" (buttons-ventes A1): label column, three radio rows 21 high (p-left 21), the two
+   Acompte options disabled with a "Bientôt" mark; the per-order result list after a selection. */
+.o-invoice-choice {
+  display: grid;
+  grid-template-columns: var(--o-invoice-choice-label-w) 1fr;
+  align-items: start;
+  padding-block: var(--o-invoice-choice-pad-top) var(--o-invoice-choice-pad-bottom);
+}
+
+.o-invoice-choice__label {
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+  line-height: var(--o-invoice-choice-row);
+}
+
+.o-invoice-choice__help {
+  margin-inline-start: var(--mo-s-1);
+  color: var(--o-color-link);
+  cursor: help;
+}
+
+.o-invoice-choice__options {
+  display: grid;
+  gap: var(--o-invoice-choice-row-gap);
+}
+
+.o-invoice-choice__option {
+  position: relative;
+  min-block-size: var(--o-invoice-choice-row);
+  margin: 0;
+  padding-inline-start: var(--o-invoice-choice-indent);
+  line-height: var(--o-invoice-choice-row);
+}
+
+.o-invoice-choice__option input {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+
+.o-invoice-choice__option[data-soon] {
+  color: var(--o-color-muted);
+}
+
+.o-invoice-choice__soon {
+  margin-inline-start: var(--mo-s-2);
+  font-size: var(--o-invoice-soon-font);
+  font-style: italic;
+}
+
+.o-invoice-choice__count {
+  grid-column: 1 / -1;
+  margin: var(--mo-s-3) 0 0;
+  color: var(--o-color-muted);
+}
+
+.o-invoice-results {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-invoice-results__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mo-s-2);
+}
+
+.o-invoice-results__row:not([data-made]) [role="alert"] {
+  color: var(--o-color-danger);
+}

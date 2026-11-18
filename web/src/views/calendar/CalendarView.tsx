@@ -15,7 +15,7 @@ import type { CalendarViewDef } from '../analysis/types';
 import { dayKey } from '../chatter/time';
 import { Dropdown } from '../Dropdown';
 import { CheckIcon, ChevronIcon, SidebarIcon } from '../icons';
-import { activeFilters, searchOf } from '../search/model';
+import { filtersInForce, searchOf } from '../search/model';
 import { ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import { addDays, chipLines, fitChips, isoWeek, monthGrid, periods, startOfMonth, startOfWeek, step, type Scale } from './dates';
@@ -50,7 +50,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   const [sidebar, setSidebar] = useState(true);
 
   // the op takes the list's filters and search (0057, same condition as the list); a group-by cannot be drawn
-  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
+  const filters = filtersInForce(def.search, a.state).filter((f) => def.opFilters.includes(f));
   const search = searchOf(def.search, a.state);
   const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: false });
   const input = (p: { from: string; to: string }) => ({ dateFrom: p.from, dateTo: p.to, filters, search }) as OpInput<typeof def.op>;

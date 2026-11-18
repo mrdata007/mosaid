@@ -1,5 +1,6 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
 import { defineOp, listPage, z, type OpDef, type OpOutput } from '@erp/contract';
+import type { ComponentType } from 'react';
 import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
@@ -24,7 +25,7 @@ export interface ColumnDef<Row> {
   /** The value shown (text / date ISO string / centimes / avatar name). */
   value: (row: Row) => string | number | null;
   /** Badge: the reference pill's fill (tone) + label; s = the Mosaid status shape (layer off until Block 4). */
-  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey };
+  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey } | null;
   /** Sort field of the op when the header is clicked. */
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */
@@ -47,11 +48,21 @@ export interface ColumnDef<Row> {
   needs?: readonly PermissionCode[];
 }
 
+/** What a live selection action's dialog gets: the chosen rows' ids (in the list's order) and a way to close. */
+export interface SelectionDialogProps {
+  ids: string[];
+  onClose: () => void;
+}
+
 export interface SelectionAction {
   id: string;
   labelKey: LabelKey;
   /** Live actions call an op; stubs are drawn only in replica builds. */
   stub: boolean;
+  /** A live action opens this dialog on the selection (e.g. V5 "Créer des factures"). */
+  dialog?: ComponentType<SelectionDialogProps>;
+  /** Permissions the action needs (me.permissions); without them it is not drawn. */
+  needs?: readonly PermissionCode[];
 }
 
 export interface ListViewDef<T extends OpDef = OpDef> {
@@ -79,7 +90,16 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * done in the page by `page` (see localPage). 'none': a stub of a table the database lacks (replica build
    * only; the pilot build shows "not built"): no op is called, the header and blank rows are drawn.
    */
-  source?: { kind: 'local'; page: (all: unknown, query: ListQueryLike) => LocalPage<unknown> } | { kind: 'none' };
+  source?: { kind: 'local'; page: (all: unknown, query: ListQueryLike) => LocalPage<unknown> } | { kind: 'none' } | { kind: 'empty' };
+  /**
+   * 'empty' source (catalogue V-09 / V-27 / V-29 pattern): a list the database never fills (e.g. Ventes incitatives:
+   * no upsell rule), shown in every build: the header and a centred help box with this title and these paragraphs.
+   */
+  emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[] };
+  /** No "Nouveau" at all, not even as a stub (catalogue V-08 Commandes à facturer has none). */
+  noCreate?: boolean;
+  /** false: a row opens nothing (no form screen for these records yet). Default true. */
+  rowOpens?: boolean;
   /** Odoo pads a short list with blank rows up to this many (configuration lists: 4); such a list has no empty-state box. */
   minRows?: number;
 }
@@ -131,6 +151,11 @@ export function defineLocalList<T extends OpDef, Row = OpOutput<T> extends reado
 /** A stub list of a table the database lacks (source 'none'): its columns and search only, never rows. */
 export function defineStubList(def: Omit<ListViewDef<typeof NO_DATA>, 'op' | 'rowId' | 'source' | 'createStub' | 'selectionActions' | 'actionMenu' | 'pageSize'>): ListViewDef<typeof NO_DATA> {
   return { ...def, op: NO_DATA, rowId: () => '', source: { kind: 'none' }, createStub: true, selectionActions: [], actionMenu: [], pageSize: 80 };
+}
+
+/** A list the database never fills (source 'empty'): its header and the help box, in every build. */
+export function defineEmptyList(def: Omit<ListViewDef<typeof NO_DATA>, 'op' | 'rowId' | 'source' | 'createStub' | 'actionMenu' | 'pageSize'> & { emptyHelp: NonNullable<ListViewDef['emptyHelp']> }): ListViewDef<typeof NO_DATA> {
+  return { ...def, op: NO_DATA, rowId: () => '', source: { kind: 'empty' }, createStub: true, actionMenu: [], pageSize: 80 };
 }
 
 /** Helper so a definition is checked against its op's row type. */

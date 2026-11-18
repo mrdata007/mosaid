@@ -13,7 +13,7 @@
 // A value the caller may not see is null, never 0.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, GroupKey, Id, listPage, listQuery, PositiveQty, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, InvoicePolicy, listPage, listQuery, PositiveQty, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
 
 const LocationKind = z.enum(['warehouse', 'vehicle', 'damaged']);
@@ -93,6 +93,8 @@ export const StockItemRow = z.strictObject({
   /** Sale price per base unit in the company's current mode + its VAT rate; null without sale_prices.view. */
   salePriceCentimes: z.number().int().nullable(),
   saleVatRateBp: z.number().int().nullable(),
+  /** 0077: order | delivery (see InvoicePolicy). */
+  invoicePolicy: InvoicePolicy,
 });
 
 /**

@@ -256,7 +256,7 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
     ...customers.entries,
     fixture(
       itemsList,
-      DEMO_ITEMS.map((x) => ({ ...x, photoPath: `file:${uuid(601)}`, baseUnitId: DEMO_UNITS[0]!.id, minQtyBase: null, tracksBatches: false, active: true, qtyBase: '10.000', salePriceCentimes: null, saleVatRateBp: null })),
+      DEMO_ITEMS.map((x) => ({ ...x, photoPath: `file:${uuid(601)}`, baseUnitId: DEMO_UNITS[0]!.id, minQtyBase: null, tracksBatches: false, active: true, qtyBase: '10.000', salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' as const })),
     ),
     ...unitsServer(DEMO_UNITS).entries,
     fixture(vatRates, [

@@ -6,7 +6,8 @@ import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
 import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
-import { ordersServer } from '../src/apps/ventes/commandes.fixtures';
+import { ordersServer, ordersState, type DemoOrder } from '../src/apps/ventes/commandes.fixtures';
+import { invoicingServer, type InvoicingOptions } from '../src/apps/ventes/factures.fixtures';
 import { productsServer } from '../src/apps/ventes/produits.fixtures';
 import { aggregateFixture, calendarFixture, demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
 
@@ -47,10 +48,19 @@ export interface MockOptions {
   plan?: DemoPlan[];
   lockConfirmedOrders?: boolean;
   permissions?: string[];
+  /** The company's invoicing switch (me.company and invoices.post agree). Default off, as the demo company. */
+  invoicingLive?: boolean;
+  /** V5 invoicing server options (customers not checked, payments.view). */
+  invoicing?: Omit<InvoicingOptions, 'live'>;
+  /** Orders that replace the demo order of the same id (e.g. demoPolicyOrder). */
+  orders?: DemoOrder[];
 }
 
 export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
-  const demo = demoFixtures({ plan: opts.plan, lockConfirmedOrders: opts.lockConfirmedOrders }).filter((f) => !(opts.permissions && f.op === mePermissions));
+  const demo = demoFixtures({ plan: opts.plan, lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }).filter((f) => !(opts.permissions && f.op === mePermissions));
+  // one in-memory set of orders for the orders and the invoicing servers (a draft moves the order's Facturé)
+  const orders = ordersState();
+  for (const o of opts.orders ?? []) orders.put(o);
   return [
     ...(opts.first ?? []),
     ...(opts.permissions ? [fixture(mePermissions, opts.permissions)] : []),
@@ -60,7 +70,8 @@ export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
     calendarFixture(),
     ...withoutItems(formServer().entries),
     ...productsServer().entries,
-    ...ordersServer(),
+    ...ordersServer(undefined, orders),
+    ...invoicingServer(orders, { ...opts.invoicing, live: opts.invoicingLive ?? false }).entries,
     ...chatterServer().entries,
   ];
 }

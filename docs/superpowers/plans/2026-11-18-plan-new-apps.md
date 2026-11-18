@@ -725,3 +725,5 @@ Read: `feature/drive-api` (a4515a6, d2fd495, b72b9d8, 2051a45; base 7de25bd): `0
 
 - Nothing to pay now. Before real papers go in: the master key in its two places (decision 3), the backup box chosen (A11), one restore drill seen.
 - Your calls: Drive daily limits 300 files per person / 1 000 per company (F4)? RH folder closed by default to everyone without the HR right (F2)?
+10. **Drive RH folder closed by default (2026-11-18):** only the owner and people with HR rights see it — **the Checker included is kept out** (today the Checker template holds `employees.view`, so D1's F2 rule alone lets it in). Fix in the next Drive API step: either a default access rule on the RH system root (owner + rh roles) or drop `employees.view` from the Checker template if no Checker task needs it — builder checks which Checker checks read employee data and picks the narrower fix; test that the Checker can't see RH.
+11. **Owner approving his own bill without a file: allowed, flagged** (on screen: "auto-approuvé · sans pièce scannée"). `app._owner_may_self_approve()` stays true.

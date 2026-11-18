@@ -25,7 +25,7 @@ import { EmailPreview } from '../preview/EmailPreview';
 import { documentPdfUrl, openBlankTab } from '../preview/pdf';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
-import type { FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
+import type { ErrorDialog, FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
 import { FieldRow } from './widgets';
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
@@ -76,6 +76,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   // a known refusal said in a plain sentence (FormAction.errorKeys) instead of the generic error
   const [failureText, setFailureText] = useState<string | null>(null);
   const [asking, setAsking] = useState<FormAction<unknown> | null>(null);
+  // an action's own dialog (FormAction.dialog, e.g. "Créer une facture") and a refusal's dialog (errorDialogs)
+  const [dialogFor, setDialogFor] = useState<FormAction<unknown> | null>(null);
+  const [refusal, setRefusal] = useState<ErrorDialog<unknown> | null>(null);
   // V9: the "Envoyer par email" composer, as a preview (nothing is ever sent)
   const [emailing, setEmailing] = useState(false);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
@@ -162,7 +165,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       } else if (action.run && rec) {
         await action.run(client, rec);
         await queryClient.invalidateQueries();
-        toast.success(t('form.actionDone'));
+        toast.success(action.doneKey ? label(action.doneKey) : t('form.actionDone'));
       }
     } catch (e) {
       // someone decided the record first (409 already_decided): reload it and show it as it now is
@@ -176,6 +179,12 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       // the record moved meanwhile (e.g. invalid_transition: already cancelled / closed): show it as it now is
       if (e instanceof ApiFailure && action.reloadOn?.includes(e.code)) {
         await queryClient.invalidateQueries();
+        return;
+      }
+      // a refusal with its own plain-French dialog (e.g. not_live, check_required on Confirmer)
+      const dlg = e instanceof ApiFailure ? action.errorDialogs?.[e.code] : undefined;
+      if (dlg) {
+        setRefusal(dlg);
         return;
       }
       const known = e instanceof ApiFailure ? action.errorKeys?.[e.code] : undefined;
@@ -192,7 +201,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const actions = def.actions(rec, ctx).filter(allowed);
   const gear = (def.gear?.(rec) ?? []).filter(allowed);
   const title = def.title(rec) ?? t('form.newTitle');
-  const banner = rec && def.banner ? def.banner(rec) : null;
+  const banner = rec && def.banner ? def.banner(rec, ctx) : null;
+  const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
+  // the click on a button: its own dialog, a question first, or run it
+  const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm ? setAsking(x) : void run(x));
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
@@ -206,7 +218,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const smart = rec && def.smartButtons ? def.smartButtons(rec).filter(seen) : [];
   const more = rec && def.smartMore ? def.smartMore(rec).filter(seen) : [];
   // a field the person may not see (e.g. Coût without costs.view) is not drawn; stubs only in the replica build
-  const shownField = (f: FieldDef<unknown, unknown>) => seen(f) && grants(granted, f.needs ?? []);
+  const shownField = (f: FieldDef<unknown, unknown>) => seen(f) && grants(granted, f.needs ?? []) && !(f.hidden?.(rec) ?? false);
   const tabs = def.tabs.filter((x) => seen(x) && (x.when?.(rec) ?? true));
   const openTab = tabs.find((x) => x.id === tab && !x.stub);
   const fieldGroups = (groups: FieldDef<unknown, unknown>[][], first: boolean) => (
@@ -262,8 +274,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                           onClick={() => {
                             if (x.stub) return;
                             close();
-                            if (x.confirm) setAsking(x);
-                            else void run(x);
+                            press(x);
                           }}
                         >
                           {label(x.labelKey)}
@@ -329,7 +340,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <div className="o-content">
         <div className="o-form-bg">
         {(steps.length > 0 || actions.length > 0) && (
-          <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={(x) => (x.confirm ? setAsking(x) : void run(x))} />
+          <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={press} />
         )}
         {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
         {banner && (
@@ -338,6 +349,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           </p>
         )}
         <div className="o-sheet">
+          {ribbon && (
+            <div className="o-ribbon" data-tone={ribbon.tone}>
+              <span>{label(ribbon.labelKey)}</span>
+            </div>
+          )}
           {sheetBadge && (
             <span className="o-sheet__badge">
               <LockIcon className="o-sheet__badge-icon" />
@@ -350,7 +366,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             </div>
           )}
           {def.photo && <SheetPhoto src={def.photo(rec)} alt={title} />}
-          {def.titleLabelKey && <div className="o-sheet__title-label">{label(def.titleLabelKey)}</div>}
+          {def.titleLabelKey && <div className="o-sheet__title-label">{label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey)}</div>}
           {def.topRadio && <TopRadio def={def.topRadio} draft={current} rec={rec} editable={editable} onChange={change} />}
           {(() => {
             const titleNode = (
@@ -425,9 +441,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 <>
                   {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />}
                   <dl className="o-totals">
-                    {(def.totals?.(rec) ?? []).map((x) => (
-                      <div key={x.labelKey} className="o-totals__row" data-big={x.big || undefined}>
-                        <dt>{label(x.labelKey)}</dt>
+                    {(def.totals?.(rec) ?? []).map((x, i) => (
+                      <div key={`${x.labelKey}-${i}`} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
+                        <dt>{x.text ?? label(x.labelKey)}</dt>
                         <dd>
                           <Money centimes={x.centimes} />
                         </dd>
@@ -444,6 +460,31 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         </div>
       </div>
       {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}
+      {dialogFor?.dialog && rec !== null && <dialogFor.dialog rec={rec} onClose={() => setDialogFor(null)} />}
+      {refusal && (
+        <Dialog
+          title={label(refusal.titleKey)}
+          onClose={() => setRefusal(null)}
+          buttons={[
+            ...(refusal.follow
+              ? [
+                  {
+                    label: label(refusal.follow.labelKey),
+                    primary: true,
+                    onClick: () => {
+                      const next = refusal.follow!;
+                      setRefusal(null);
+                      void run(next);
+                    },
+                  },
+                ]
+              : []),
+            { label: t('dialog.close'), primary: !refusal.follow, onClick: () => setRefusal(null) },
+          ]}
+        >
+          <p className="o-dialog__text">{label(refusal.bodyKey)}</p>
+        </Dialog>
+      )}
       {asking && (
         <Dialog
           title={ask(asking.confirm!.titleKey)}
@@ -528,8 +569,20 @@ const SMART_ICONS: Record<SmartButton['icon'], (p: { className?: string }) => Re
 function SmartButtonView({ b, menu = false }: { b: SmartButton; menu?: boolean }) {
   const label = useLabel();
   const Icon = SMART_ICONS[b.icon];
+  const location = useLocation();
+  if (b.to && !menu)
+    return (
+      // the opened record's breadcrumb leads back here
+      <Link className={b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} to={b.to} state={{ from: `${location.pathname}${location.search}` }}>
+        <Icon className="o-smart__icon" />
+        <span className="o-smart__text">
+          <span className="o-smart__label">{label(b.labelKey)}</span>
+          {b.count !== null && <span className="o-smart__value">{b.count}</span>}
+        </span>
+      </Link>
+    );
   return (
-    <button type="button" className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} aria-disabled={b.inert || b.stub || undefined}>
+    <button type="button" className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} aria-disabled={b.inert || b.stub || undefined}>
       <Icon className="o-smart__icon" />
       <span className="o-smart__text">
         <span className="o-smart__label">{label(b.labelKey)}</span>

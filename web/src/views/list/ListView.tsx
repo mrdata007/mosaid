@@ -19,7 +19,7 @@ import { SearchBar } from '../search/SearchBar';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewSwitcher } from '../ViewSwitcher';
 import { ListTable, type ListGroupData } from './ListTable';
-import type { ListViewDef } from './types';
+import type { ListViewDef, SelectionAction } from './types';
 
 interface Page<Row> {
   rows: Row[];
@@ -87,11 +87,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const query = toListQuery(def.search, a.state, def);
   const source = def.source;
   // 'local': the op answers the whole set once (one cache entry), the page is cut here; 'none': no op at all
-  const q = useOp(def.op, (source ? {} : query) as OpInput<typeof def.op>, { keepPrevious: true, enabled: source?.kind !== 'none' });
+  const noOp = source?.kind === 'none' || source?.kind === 'empty';
+  const q = useOp(def.op, (source ? {} : query) as OpInput<typeof def.op>, { keepPrevious: true, enabled: !noOp });
   const page = (
-    source?.kind === 'none' ? NO_ROWS : source?.kind === 'local' ? (q.data === undefined ? undefined : { ...source.page(q.data, query), groups: [], totals: null }) : q.data
+    noOp ? NO_ROWS : source?.kind === 'local' ? (q.data === undefined ? undefined : { ...source.page(q.data, query), groups: [], totals: null }) : q.data
   ) as Page<never> | undefined; // rows typed by the definition (defineList)
-  const pending = source?.kind === 'none' ? false : q.isPending;
+  const pending = noOp ? false : q.isPending;
+  // a live selection action's dialog (e.g. V5 "Créer des factures"), on the ids chosen when it was clicked
+  const [acting, setActing] = useState<{ action: SelectionAction; ids: string[] } | null>(null);
   const queryKey = JSON.stringify(query);
 
   // selection belongs to one query: a new page / filter starts empty
@@ -154,9 +157,15 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         </button>
       )}
       {def.selectionActions
-        .filter((s) => !s.stub || showStubs())
+        .filter((s) => (!s.stub || showStubs()) && grants(granted, s.needs ?? []))
         .map((s) => (
-          <button key={s.id} type="button" className="o-btn o-btn--secondary" aria-disabled={s.stub || undefined}>
+          <button
+            key={s.id}
+            type="button"
+            className="o-btn o-btn--secondary"
+            aria-disabled={s.stub || undefined}
+            onClick={s.stub || !s.dialog ? undefined : () => setActing({ action: s, ids: rows.map(def.rowId).filter((id) => selected.has(id)) })}
+          >
             {label(s.labelKey)}
           </button>
         ))}
@@ -208,6 +217,31 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   let body;
   if (pending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (source?.kind === 'empty' && def.emptyHelp)
+    body = (
+      <div className="o-list__scroll o-list--help">
+        <ListTable
+          columns={columns}
+          optional={optional}
+          shownOptional={shownOptional}
+          onToggleOptional={toggleOptional}
+          rows={[]}
+          rowId={def.rowId}
+          groups={null}
+          GroupRows={null}
+          totals={null}
+          expanded={expanded}
+          onToggleGroup={() => undefined}
+          sort={{ field: '', dir: 'desc' }}
+          onSort={() => undefined}
+          selected={selected}
+          onSelect={() => undefined}
+          onSelectPage={() => undefined}
+          onOpen={() => undefined}
+        />
+        <HelpBox help={def.emptyHelp} />
+      </div>
+    );
   else if (!page || (page.total === 0 && !def.minRows)) body = <Empty />;
   else
     body = (
@@ -243,7 +277,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             const ids = rows.map(def.rowId);
             setSelected(ids.every((id) => selected.has(id)) ? new Set() : new Set(ids));
           }}
-          onOpen={(id) => a.openRecord(id, rows.map(def.rowId))}
+          onOpen={def.rowOpens === false ? () => undefined : (id) => a.openRecord(id, rows.map(def.rowId))}
           minRows={def.minRows}
         />
       </div>
@@ -254,7 +288,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <ControlPanel
         start={
           <>
-            {!def.createStub ? (
+            {def.noCreate ? null : !def.createStub ? (
               grants(granted, def.createNeeds ?? []) && (
               <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
                 {t('new')}
@@ -284,6 +318,40 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         }
       />
       <div className="o-content">{body}</div>
+      {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
     </div>
+  );
+}
+
+/** The centred help box of a list the database never fills (catalogue V-09: picture, title, paragraphs). */
+function HelpBox({ help }: { help: NonNullable<ListViewDef['emptyHelp']> }) {
+  const label = useLabel();
+  return (
+    <div className="o-list-help" role="status">
+      <div className="o-list-help__box">
+        <p className="o-list-help__title">
+          <HelpArt />
+          {label(help.titleKey)}
+        </p>
+        {help.bodyKeys.map((k) => (
+          <p key={k} className="o-list-help__text">
+            {label(k)}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Our own drawing in the place of the reference's smiling document (reason (d)). */
+function HelpArt() {
+  return (
+    <svg className="o-list-help__art" viewBox="0 0 120 100" aria-hidden="true">
+      <circle cx="60" cy="56" r="40" className="o-list-help__disc" />
+      <rect x="40" y="18" width="40" height="52" rx="4" className="o-list-help__page" />
+      <circle cx="53" cy="40" r="2.5" className="o-list-help__ink" />
+      <circle cx="67" cy="40" r="2.5" className="o-list-help__ink" />
+      <path d="M51 50 q9 8 18 0" className="o-list-help__smile" />
+    </svg>
   );
 }

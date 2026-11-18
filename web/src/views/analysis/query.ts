@@ -2,7 +2,7 @@
 // filter may stand for several), the text search, and the period of the date filter's option (V7: "Date de la
 // commande : 365 derniers jours", a month, a quarter or a year). Everything else active in the search is
 // listed as "not applied" (a view never shows data that looks filtered but is not).
-import { activeFilters, searchOf, type SearchState } from '../search/model';
+import { filtersInForce, searchOf, type SearchState } from '../search/model';
 import { unappliedFacets } from './NotApplied';
 import type { AggregateViewDef } from './types';
 
@@ -52,7 +52,7 @@ export interface AggregateQuery {
 }
 
 export function aggregateQuery(def: AggregateViewDef, state: SearchState, today: Date = new Date()): AggregateQuery {
-  const active = activeFilters(def.search, state);
+  const active = filtersInForce(def.search, state);
   const filters: string[] = [];
   const applied: string[] = [];
   let period: Period | null = null;

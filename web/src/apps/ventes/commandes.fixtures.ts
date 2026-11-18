@@ -111,6 +111,11 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
   });
 }
 
+/** The delivery note of a demo order: one per order (its id derived from the order's), for the V5 invoicing server. */
+export const demoDeliveryId = (orderId: string) => `00000000-0000-4000-8001-${orderId.slice(-12)}`;
+/** An order line id (unique per order and position, as the database's). */
+export const demoOrderLineId = (orderId: string, position: number) => `00000000-0000-4000-8006-${orderId.slice(-10)}${String(position).padStart(2, '0')}`;
+
 /**
  * Orders the form screens open in tests: one per state (invented). `open` = nothing delivered yet
  * (cancellable); `locked` = the same, locked (0059: "Déverrouiller", no Annuler, the "Verrouillé" pill).
@@ -150,7 +155,10 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
       htCentimes: ht,
       vatCentimes: Math.round(ht * 0.2),
       ttcCentimes: Math.round(ht * 1.2),
+      orderLineId: demoOrderLineId(FORM_ORDERS[kind], position),
       orderedQty: qty,
+      // 0077: these demo figures follow delivered quantities (to invoice = delivered - invoiced)
+      invoicePolicy: 'delivery' as const,
       deliveredQty,
       invoicedQty,
       toInvoiceQty,
@@ -182,9 +190,46 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
     projectId: null,
     createdAt: '2026-11-16T10:31:00Z',
     lines,
-    deliveries: fresh ? [] : [{ id: uuid(3950), displayNumber: kind === 'cancelled' ? null : 'BL-2026-0031', status: kind === 'cancelled' ? 'cancelled' : 'posted' }],
+    deliveries: fresh ? [] : [{ id: demoDeliveryId(FORM_ORDERS[kind]), displayNumber: kind === 'cancelled' ? null : 'BL-2026-0031', status: kind === 'cancelled' ? 'cancelled' : 'posted' }],
     invoices: invoiced ? [{ id: uuid(3960), kind: 'invoice', displayNumber: 'FA-2026-0012', status: 'posted' }] : [],
   };
+}
+
+/**
+ * Invoice policies (0077) on the `open` demo order (nothing delivered, nothing invoiced), one line per
+ * kind given, as the server would send them: 'order' = an item of 8 invoiced on the ordered quantity
+ * (to invoice 8); 'delivery' = the same item on delivered quantities, not delivered (to invoice 0);
+ * 'half' = 'delivery' with 4 of 8 delivered (to invoice 4); 'service' = a service line of 1 (no item).
+ */
+export function demoPolicyOrder(kinds: readonly ('order' | 'delivery' | 'half' | 'service')[]): DemoOrder {
+  const base = demoOrder('open');
+  type Line = DemoOrder['lines'][number];
+  const lines = kinds.map((kind, n): Line => {
+    const position = n + 1;
+    const l: Line = { ...base.lines[1]!, position, orderLineId: demoOrderLineId(base.id, position) };
+    if (kind === 'order') return { ...l, invoicePolicy: 'order', toInvoiceQty: '8.000', toInvoiceLineQty: '8.000' };
+    if (kind === 'half') return { ...l, deliveredQty: '4.000', deliveredLineQty: '4.000', toInvoiceQty: '4.000', toInvoiceLineQty: '4.000' };
+    if (kind === 'delivery') return l;
+    return {
+      ...l,
+      itemId: null,
+      unitId: null,
+      description: 'Pose sur chantier',
+      qty: '1.000',
+      orderedQty: '1.000',
+      unitPriceCentimes: 150000,
+      htCentimes: 150000,
+      vatCentimes: 30000,
+      ttcCentimes: 180000,
+      invoicePolicy: null,
+      deliveredQty: null,
+      deliveredLineQty: null,
+      toInvoiceQty: '1.000',
+      toInvoiceLineQty: '1.000',
+    };
+  });
+  const left = lines.some((l) => Number(l.toInvoiceLineQty) > 0);
+  return { ...base, invoiceStatus: left ? 'to_invoice' : 'nothing_to_invoice', lines };
 }
 
 type CalRow = OpOutput<typeof ordersCalendar>['rows'][number];
@@ -201,8 +246,18 @@ export function answerOrdersCalendar(all: Row[], q: OpInput<typeof ordersCalenda
  * The orders "server" of tests and Playwright: list, aggregate, calendar, get, cancel, close, lock and unlock over one
  * in-memory set (the form orders plus every list row; a list row opens as an order with the demo lines).
  */
-export function ordersServer(all = demoOrders()): FixtureEntry[] {
-  const rows = all.map((r) => ({ ...r }));
+/** The in-memory orders of one test / page: shared by the orders server and the V5 invoicing server. */
+export interface OrdersState {
+  rows: Row[];
+  orderOf(id: string): DemoOrder | null;
+  /** Replaces an order (form and list row stay equal). */
+  put(order: DemoOrder): void;
+  /** Every order: the form orders, then the list rows. */
+  all(): DemoOrder[];
+}
+
+export function ordersState(initial = demoOrders()): OrdersState {
+  const rows = initial.map((r) => ({ ...r }));
   const forms = new Map((Object.keys(FORM_ORDERS) as (keyof typeof FORM_ORDERS)[]).map((k) => [FORM_ORDERS[k], demoOrder(k)]));
   const orderOf = (id: string): DemoOrder | null => {
     const f = forms.get(id);
@@ -210,13 +265,30 @@ export function ordersServer(all = demoOrders()): FixtureEntry[] {
     const r = rows.find((x) => x.id === id);
     if (!r) return null;
     const { activityState: _a, ...row } = r;
-    return { ...demoOrder('toInvoice'), ...row, quoteDisplayNumber: null };
+    const base = demoOrder('toInvoice');
+    // list rows: lines and delivery note as the toInvoice demo, invoice state as the row says
+    const invoiced = row.invoiceStatus === 'fully_invoiced';
+    const lines = base.lines.map((b) => {
+      const l = { ...b, orderLineId: demoOrderLineId(row.id, b.position) };
+      return invoiced ? { ...l, invoicedQty: l.toInvoiceQty, invoicedLineQty: l.toInvoiceLineQty, toInvoiceQty: '0.000', toInvoiceLineQty: '0.000' } : l;
+    });
+    return { ...base, ...row, quoteDisplayNumber: null, lines, deliveries: [{ id: demoDeliveryId(row.id), displayNumber: `BL-2026-${String(row.number).padStart(4, '0')}`, status: 'posted' }] };
   };
+  const put = (o: DemoOrder) => {
+    forms.set(o.id, o);
+    const r = rows.find((x) => x.id === o.id);
+    if (r) Object.assign(r, { status: o.status, invoiceStatus: o.invoiceStatus, toInvoiceQty: o.toInvoiceQty, toInvoiceHtCentimes: o.toInvoiceHtCentimes });
+  };
+  const every = () => [...new Set([...Object.values(FORM_ORDERS), ...rows.map((r) => r.id)])].map((id) => orderOf(id)!);
+  return { rows, orderOf, put, all: every };
+}
+
+export function ordersServer(all = demoOrders(), state: OrdersState = ordersState(all)): FixtureEntry[] {
+  const { rows, orderOf } = state;
+  const forms = { set: (_id: string, o: DemoOrder) => state.put(o) };
   const setStatus = (id: string, status: 'closed' | 'cancelled') => {
     const nothing = status === 'cancelled' ? { invoiceStatus: 'nothing_to_invoice' as const, toInvoiceQty: '0.000', toInvoiceHtCentimes: 0 } : {};
     forms.set(id, { ...orderOf(id)!, status, ...nothing });
-    const r = rows.find((x) => x.id === id);
-    if (r) Object.assign(r, { status, ...nothing });
   };
   const notFound = { status: 404, body: { code: 'not_found' } };
   const moved = { status: 409, body: { code: 'invalid_transition' } };

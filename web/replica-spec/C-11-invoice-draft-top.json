@@ -1,0 +1,124 @@
+{
+  "id": "C-11-invoice-draft-top",
+  "source": "comptabilite.md C-11 + C-11-invoice-draft.metrics.json (state Brouillon, frame 1280 x 631 @1.5). The gate's company has invoicing live (as the reference account), so the draft shows no invoicing_live notice and the sheet starts at y 153. Left out: title text (Brouillon vs F-202303009: no number before posting), Aperçu width (text width 67.1 vs 66), field values.",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/factures/00000000-0000-4000-8002-000000000900",
+  "masks": [
+    {
+      "x": 200,
+      "y": 255,
+      "width": 430,
+      "height": 100
+    },
+    {
+      "x": 810,
+      "y": 255,
+      "width": 200,
+      "height": 80
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-statusbar": {
+      "x": 16,
+      "y": 113,
+      "width": 1233,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-statusbar__buttons .o-btn--primary": {
+      "x": 16,
+      "y": 113,
+      "width": 85,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-statusbar__buttons .o-btn--secondary": {
+      "x": 105,
+      "y": 113,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed",
+      "borderColor": "#e7e9ed"
+    },
+    ".o-statusbar__step[aria-current=\"step\"]": {
+      "x": 1042,
+      "y": 113,
+      "width": 85,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-smart": {
+      "x": 563,
+      "y": 54,
+      "width": 154,
+      "height": 33,
+      "fontWeight": 500,
+      "color": "#374151",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd",
+      "y": 153
+    },
+    ".o-sheet__title-label": {
+      "x": 41,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-sheet__title": {
+      "x": 41,
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "color": "#111827"
+    },
+    ".o-notebook__tab[aria-selected=\"true\"]": {
+      "x": 41,
+      "height": 38,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#111827"
+    }
+  }
+}

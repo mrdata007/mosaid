@@ -47,6 +47,8 @@ export const DB_CODES = [
   'draft_only_role',
   'duplicate_document',
   'duplicate_partner',
+  // 0076: units.save, a unit code already used in the company (409)
+  'duplicate_unit',
   'empty_document',
   'expired_only',
   // 0075: the file is already the file of another document

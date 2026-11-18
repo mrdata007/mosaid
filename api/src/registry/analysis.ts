@@ -5,7 +5,7 @@
 // same condition as quotes.list / orders.list and quotes.calendar, so cells and totals follow the list.
 // With no status filter both aggregates leave cancelled documents out (p_hide_cancelled: quotes 0049,
 // orders 0058); the lists and calendars pass false and show every status.
-import { AGG_MAX_CELLS, ordersAggregate, ordersCalendar, quotesAggregate, quotesCalendar, quotesMarginAnalysis } from '@erp/contract';
+import { AGG_MAX_CELLS, invoicesAggregate, ordersAggregate, ordersCalendar, quotesAggregate, quotesCalendar, quotesMarginAnalysis } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
@@ -75,18 +75,10 @@ export const ANALYSIS_ENTRIES = [
   // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts).
   registerOp(ordersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          lines AS (
-            SELECT l.sales_order_id, l.ht_centimes, coalesce(l.qty_base, l.qty) AS ordered,
-                   CASE WHEN l.item_id IS NOT NULL THEN
-                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
-                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
-                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
-                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
-                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
-                      FROM public.invoice_lines il
-                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+          -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
+          -- posted credit notes only), the same as the ceiling on invoices.create / update / post.
+          picked AS (
+            SELECT l.id, l.ht_centimes
               FROM public.sales_order_lines l
              WHERE l.company_id = app.current_company_id()
                AND l.sales_order_id IN (
@@ -95,6 +87,11 @@ export const ANALYSIS_ENTRIES = [
                         AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, true)
                         AND ($4::date IS NULL OR o.order_date >= $4::date)
                         AND ($5::date IS NULL OR o.order_date <= $5::date))
+          ),
+          lines AS (
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+              FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
+              JOIN picked p ON p.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -152,6 +149,62 @@ export const ANALYSIS_ENTRIES = [
     map: aggMap,
   }),
 
+  // Invoices (C-51): the filters / search of invoices.list (registry/invoicing.ts), written out here
+  // (no shared SQL function for invoices); no status filter = all but cancelled; credit notes
+  // negative (sgn); openings left out. $1 rows, $2 cols, $3 filters, $4 from, $5 to, $6 / $7 search.
+  registerOp(invoicesAggregate, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          base AS (
+            SELECT i.status::text AS status, i.customer_id::text AS customer_id, c.name AS customer_name,
+                   coalesce(i.invoice_date, i.created_at::date) AS d,
+                   CASE WHEN i.kind = 'credit_note' THEN -1 ELSE 1 END AS sgn, i.ht_centimes, i.vat_centimes, i.ttc_centimes
+              FROM public.invoices i
+              JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
+             WHERE i.company_id = app.current_company_id()
+               AND i.kind IN ('invoice', 'credit_note')
+               AND (NOT ('mine' = ANY ($3::text[])) OR i.created_by = app.current_user_id())
+               AND (CASE WHEN $3::text[] && ARRAY['draft', 'posted', 'cancelled'] THEN i.status::text = ANY ($3::text[])
+                         ELSE i.status <> 'cancelled' END)
+               AND (NOT ($3::text[] && ARRAY['invoices', 'credit_notes'])
+                    OR ('invoices' = ANY ($3::text[]) AND i.kind = 'invoice')
+                    OR ('credit_notes' = ANY ($3::text[]) AND i.kind = 'credit_note'))
+               AND ($6::text IS NULL
+                    OR ($6::text = 'customer' AND strpos(lower(c.name), lower($7::text)) > 0)
+                    OR ($6::text = 'number' AND (i.display_number = $7::text OR i.number::text = $7::text)))
+               AND ($4::date IS NULL OR coalesce(i.invoice_date, i.created_at::date) >= $4::date)
+               AND ($5::date IS NULL OR coalesce(i.invoice_date, i.created_at::date) <= $5::date)
+          ),
+          keyed AS (
+            SELECT CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rk,
+                   CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rl,
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS ck,
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS cl,
+                   b.sgn * b.ht_centimes AS ht, b.sgn * b.vat_centimes AS vat, b.sgn * b.ttc_centimes AS ttc
+              FROM base b
+          ),
+          cells AS (
+            SELECT rk, rl, ck, cl, count(*)::int AS n, sum(ht)::bigint AS ht, sum(vat)::bigint AS vat, sum(ttc)::bigint AS ttc
+              FROM keyed GROUP BY rk, rl, ck, cl
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM cells) AS ncells,
+                 (SELECT json_agg(json_build_object('rowKey', x.rk, 'rowLabel', x.rl, 'colKey', x.ck, 'colLabel', x.cl, 'count', x.n,
+                                                    'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc)
+                                  ORDER BY x.rl, x.rk, x.cl, x.ck)
+                    FROM (SELECT * FROM cells ORDER BY rl, rk, cl, ck LIMIT 2000) x) AS list,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht), 0)::bigint,
+                                           'vatCentimes', coalesce(sum(vat), 0)::bigint, 'ttcCentimes', coalesce(sum(ttc), 0)::bigint)
+                    FROM keyed) AS totals
+            FROM g`,
+    params: aggParams,
+    guard: { permission: 'sales.view' },
+    map: aggMap,
+  }),
+
   registerOp(quotesCalendar, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
           base AS (
@@ -180,18 +233,10 @@ export const ANALYSIS_ENTRIES = [
   // progress as in registry/sales.ts and orders.aggregate above). At most 500 rows + truncated.
   registerOp(ordersCalendar, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          lines AS (
-            SELECT l.sales_order_id, coalesce(l.qty_base, l.qty) AS ordered,
-                   CASE WHEN l.item_id IS NOT NULL THEN
-                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
-                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
-                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
-                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
-                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
-                      FROM public.invoice_lines il
-                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+          -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
+          -- posted credit notes only), the same as the ceiling on invoices.create / update / post.
+          picked AS (
+            SELECT l.id, l.ht_centimes
               FROM public.sales_order_lines l
              WHERE l.company_id = app.current_company_id()
                AND l.sales_order_id IN (
@@ -199,6 +244,11 @@ export const ANALYSIS_ENTRIES = [
                       WHERE o.company_id = app.current_company_id()
                         AND o.order_date BETWEEN $1::date AND $2::date
                         AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, false))
+          ),
+          lines AS (
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+              FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
+              JOIN picked p ON p.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,

@@ -1,0 +1,383 @@
+// V5 À facturer: the event ids of "Créer une facture" (made when the dialog opens, reused on retry, one per
+// order), the per-order results, the dialog on an order / a selection / delivery notes, the draft invoice
+// form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
+// them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
+import { creditNotesCreate, invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createClient } from '../../../api/client';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { demoOrder, demoOrderLineId, demoPolicyOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
+import { creditInput, creditRefusalOf } from '../factures.avoir';
+import { demoInvoice, FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
+import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../factures.logic';
+import { salesServer } from '../fixtures';
+import { ApiFailure } from '../../../api/errors';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+const ALL = ['sales.view', 'sales.manage', 'sales.post', 'payments.view'];
+
+function servers(opts: { invoicing?: InvoicingOptions; first?: FixtureEntry[] } = {}) {
+  const orders = ordersState();
+  const inv = invoicingServer(orders, opts.invoicing);
+  return { orders, inv, entries: [...(opts.first ?? []), ...ordersServer(undefined, orders), ...inv.entries] };
+}
+
+function renderAt(path: string, opts: { permissions?: string[]; invoicing?: InvoicingOptions; first?: FixtureEntry[] } = {}) {
+  const s = servers(opts);
+  const transport = fixtureTransport(
+    [fixture(mePermissions, opts.permissions ?? ALL), ...companyServer({ invoicingLive: opts.invoicing?.live ?? false }), ...s.entries, ...salesServer().entries, ...chatterServer().entries],
+    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+  );
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), inv: s.inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(7000 + i).padStart(12, '0')}`);
+
+describe('V5 logic: event ids and results', () => {
+  it('InvoiceRun makes one event id per order when it is built, and keeps it', () => {
+    const made = ids(3);
+    let n = 0;
+    const run = new InvoiceRun(['a', 'b', 'c'], () => made[n++]!);
+    expect(n).toBe(3);
+    expect([run.eventOf('a'), run.eventOf('b'), run.eventOf('c')]).toEqual(made);
+    expect(run.eventOf('a')).toBe(made[0]);
+    expect(() => run.eventOf('d')).toThrow();
+  });
+
+  it('an order: one invoices.create with its lines still to invoice, copied from orders.get; a retry after no answer sends the same id and body', async () => {
+    const s = servers();
+    const down = { op: invoicesCreate, answer: () => ({ status: 503, body: { code: 'internal' } }) };
+    const t = fixtureTransport([down, ...s.entries]);
+    const client = createClient(t);
+    const run = new InvoiceRun([FORM_ORDERS.toInvoice]);
+    const first = await invoiceOrders(client, run, [FORM_ORDERS.toInvoice]);
+    expect(first).toEqual([{ key: FORM_ORDERS.toInvoice, label: 'BC-2026-0087', refusal: 'network', retry: true }]);
+    const second = await invoiceOrders(client, run, [FORM_ORDERS.toInvoice]);
+    expect(second[0]!.invoiceId).toBeDefined();
+    const sent = t.calls.filter((c) => c.name === 'invoices.create').map((c) => c.input);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    const o = demoOrder('toInvoice');
+    expect(sent[0]).toEqual({
+      clientEventId: run.eventOf(FORM_ORDERS.toInvoice),
+      customerId: o.customerId,
+      salesOrderId: o.id,
+      invoiceDate: null,
+      dueDate: null,
+      lines: o.lines.map((l) => ({ itemId: l.itemId, description: l.description, unitId: l.unitId, qty: Number(l.toInvoiceLineQty), unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, salesOrderLineId: l.orderLineId })),
+    });
+    // the body was built once: the order was read once; no delivery note read, no create_from_deliveries
+    expect(t.calls.filter((c) => c.name === 'orders.get')).toHaveLength(1);
+    expect(t.calls.some((c) => c.name === 'deliveries.get' || c.name === 'invoices.create_from_deliveries')).toBe(false);
+  });
+
+  it('the same event twice (double click past the guard) makes one draft', async () => {
+    const s = servers();
+    const t = fixtureTransport(s.entries);
+    const client = createClient(t);
+    const run = new InvoiceRun([FORM_ORDERS.toInvoice]);
+    const [a, b] = await Promise.all([invoiceOrders(client, run, [FORM_ORDERS.toInvoice]), invoiceOrders(client, run, [FORM_ORDERS.toInvoice])]);
+    expect(a[0]!.invoiceId).toBe(b[0]!.invoiceId);
+    expect(s.inv.created()).toBe(1);
+  });
+
+  it('a selection: one event per order, one result per order (made / nothing delivered / cancelled)', async () => {
+    const s = servers();
+    const t = fixtureTransport(s.entries);
+    const keys = [FORM_ORDERS.toInvoice, FORM_ORDERS.open, FORM_ORDERS.cancelled];
+    const run = new InvoiceRun(keys);
+    const out = await invoiceOrders(createClient(t), run, keys);
+    expect(out.map((r) => [r.key, r.invoiceId ? 'made' : r.refusal])).toEqual([
+      [FORM_ORDERS.toInvoice, 'made'],
+      [FORM_ORDERS.open, 'nothing'],
+      [FORM_ORDERS.cancelled, 'cancelled'],
+    ]);
+    expect(new Set(keys.map((k) => run.eventOf(k))).size).toBe(3);
+    expect(s.orders.orderOf(FORM_ORDERS.toInvoice)!.invoiceStatus).toBe('fully_invoiced');
+  });
+
+  describe('by order lines (Verdict 0077, like Odoo)', () => {
+    const id = FORM_ORDERS.open;
+    type Kind = Parameters<typeof demoPolicyOrder>[0][number];
+
+    function withOrder(kinds: Kind[], invoicing: InvoicingOptions = {}) {
+      const s = servers({ invoicing });
+      s.orders.put(demoPolicyOrder(kinds));
+      const t = fixtureTransport(s.entries);
+      return { s, t, client: createClient(t), sent: () => t.calls.filter((c) => c.name === 'invoices.create').map((c) => c.input as { lines: { qty: number; salesOrderLineId: string }[] }) };
+    }
+
+    it("an 'order' item not delivered -> one draft with the ordered quantity, which posts without a location", async () => {
+      const { client, s, sent } = withOrder(['order'], { live: true });
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]!.invoiceId).toBeDefined();
+      expect(sent()[0]!.lines).toEqual([expect.objectContaining({ qty: 8, salesOrderLineId: demoOrderLineId(id, 1) })]);
+      expect(s.inv.created()).toBe(1);
+      await expect(client.callOp(invoicesPost, { invoiceId: out[0]!.invoiceId!, deliverLocationId: null })).resolves.toEqual({ number: 12 });
+      // nothing was delivered by posting (0077: stock moves only on a delivery note)
+      expect(s.orders.orderOf(id)!.lines[0]!.deliveredQty).toBe('0.000');
+    });
+
+    it("a 'delivery' item not delivered -> nothing, no request", async () => {
+      const { client, sent } = withOrder(['delivery']);
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]).toMatchObject({ refusal: 'nothing', retry: false });
+      expect(out[0]!.link).toBeUndefined();
+      expect(sent()).toHaveLength(0);
+    });
+
+    it("a 'delivery' item half delivered -> a draft for the delivered half", async () => {
+      const { client, sent } = withOrder(['half']);
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]!.invoiceId).toBeDefined();
+      expect(sent()[0]!.lines.map((l) => l.qty)).toEqual([4]);
+    });
+
+    it('a second click on a fully drafted order -> over with a link to its draft, no second draft', async () => {
+      const { client, s, sent } = withOrder(['order']);
+      const made = (await invoiceOrders(client, new InvoiceRun([id]), [id]))[0]!.invoiceId!;
+      const again = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(again[0]).toEqual({ key: id, label: 'BC-2026-0087', refusal: 'over', retry: false, link: `/a/ventes/factures/${made}` });
+      expect(sent()).toHaveLength(1);
+      expect(s.inv.created()).toBe(1);
+    });
+
+    it('the server ceiling (a draft made meanwhile elsewhere) -> over, nothing made', async () => {
+      const { client, s, t } = withOrder(['order']);
+      const run = new InvoiceRun([id]);
+      // this dialog read the order before another one made its draft
+      const stale = s.orders.orderOf(id)!;
+      await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      const t2 = fixtureTransport([fixture(ordersGet, stale), ...s.entries]);
+      const out = await invoiceOrders(createClient(t2), run, [id]);
+      expect(out[0]).toMatchObject({ refusal: 'over', retry: false, link: `/a/ventes/commandes/${id}` });
+      expect(s.inv.created()).toBe(1);
+      expect(t.calls.filter((c) => c.name === 'invoices.create')).toHaveLength(1);
+    });
+
+    it("a mixed order (service + 'order' item + 'delivery' item not delivered) -> one draft with the service and the 'order' line", async () => {
+      const { client, s, sent } = withOrder(['service', 'order', 'delivery']);
+      const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
+      expect(out[0]!.invoiceId).toBeDefined();
+      expect(s.inv.created()).toBe(1);
+      const lines = sent()[0]!.lines;
+      expect(lines.map((l) => [l.salesOrderLineId, l.qty])).toEqual([
+        [demoOrderLineId(id, 1), 1],
+        [demoOrderLineId(id, 2), 8],
+      ]);
+      // the service line has no item / unit: they are left out, not sent as null
+      expect(lines[0]).toEqual({ description: 'Pose sur chantier', qty: 1, unitPriceCentimes: 150000, vatRateBp: 2000, salesOrderLineId: demoOrderLineId(id, 1) });
+      // the order keeps the undelivered 'delivery' line to invoice later: nothing now
+      expect((await invoiceOrders(client, new InvoiceRun([id]), [id]))[0]!.refusal).toBe('over');
+    });
+
+    it('over_invoiced maps to over', () => {
+      expect(refusalOf(new ApiFailure(400, 'over_invoiced'))).toEqual({ refusal: 'over', retry: false });
+    });
+  });
+
+  it('delivery notes of two customers -> partner; a note already invoiced -> linked; refusals map to plain reasons', async () => {
+    const s = servers();
+    const client = createClient(fixtureTransport(s.entries));
+    const a = demoOrder('toInvoice').deliveries[0]!.id;
+    const rows = s.orders.rows.filter((r) => r.invoiceStatus === 'to_invoice' && r.status === 'open');
+    const other = rows.find((r) => r.customerId !== demoOrder('toInvoice').customerId)!;
+    const b = s.orders.orderOf(other.id)!.deliveries[0]!.id;
+    expect((await invoiceDeliveries(client, new InvoiceRun(['deliveries']), [a, b])).refusal).toBe('partner');
+    expect((await invoiceDeliveries(client, new InvoiceRun(['deliveries']), [a])).invoiceId).toBeDefined();
+    expect((await invoiceDeliveries(client, new InvoiceRun(['deliveries']), [a])).refusal).toBe('linked');
+    expect(refusalOf(new ApiFailure(0, 'network'))).toEqual({ refusal: 'network', retry: true });
+    expect(refusalOf(new ApiFailure(400, 'invalid_event'))).toEqual({ refusal: 'changed', retry: false });
+    expect(refusalOf(new ApiFailure(403, 'forbidden_role'))).toEqual({ refusal: 'forbidden', retry: false });
+  });
+});
+
+describe('V5 screens', () => {
+  it('order -> Créer une facture: the dialog (Acompte disabled, Bientôt) -> one draft opens, not_live banner and dialog on Confirmer', async () => {
+    const { user, router, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
+    expect(within(dialog).getByRole('radio', { name: 'Facture normale' })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeDisabled();
+    expect(within(dialog).getAllByText('Bientôt')).toHaveLength(2);
+    const create = within(dialog).getByRole('button', { name: 'Créer une facture brouillon' });
+    await user.dblClick(create);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
+    expect(calls('invoices.create')).toHaveLength(1);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    expect(screen.getByText('Facture client')).toBeInTheDocument();
+    expect(screen.getByText(/La facturation n'est pas encore active pour votre société/)).toBeInTheDocument();
+    // no payment figure on a draft
+    expect(screen.queryByText('Montant dû')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    const refused = await screen.findByRole('dialog', { name: "La facturation n'est pas encore active" });
+    expect(within(refused).getByText(/la facture reste un brouillon, sans numéro/)).toBeInTheDocument();
+    await user.click(within(refused.querySelector('.o-dialog__footer') as HTMLElement).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('check_required: its dialog asks the Checker (invoices.request_check), then posting works once allowed', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, unchecked: [demoOrder('invoiced').customerId] } });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dlg = await screen.findByRole('dialog', { name: "Le client doit d'abord être vérifié" });
+    await user.click(within(dlg).getByRole('button', { name: 'Demander la vérification' }));
+    await waitFor(() => expect(calls('invoices.request_check').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
+    expect(await screen.findByText('Demande envoyée au Vérificateur')).toBeInTheDocument();
+  });
+
+  it('Confirmer on a live company: posted, number in the title, Comptabilisé, Montant dû from the server', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
+    expect(calls('invoices.post').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft, deliverLocationId: null }]);
+    expect(screen.getByText('Comptabilisé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Montant dû')).toBeInTheDocument();
+  });
+
+  it('posted with payments.view: ribbon, payment line, Montant dû; without it (nulls): nothing drawn, never 0', async () => {
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+    expect(await screen.findByText('PARTIEL')).toBeInTheDocument();
+    expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
+    expect(screen.getByText('Montant dû :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
+    document.body.innerHTML = '';
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view'], invoicing: { paymentsView: false } });
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
+    expect(screen.queryByText('PARTIEL')).toBeNull();
+    expect(screen.queryByText('Montant dû')).toBeNull();
+    expect(screen.queryByText('Montant dû :')).toBeNull();
+    expect(screen.queryByText(/Payé le/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+  });
+
+  it('Avoir on a posted invoice: the dialog, Extourner -> one draft credit note of every line (line ids), Note de crédit client, Confirmer = credit_notes.post', async () => {
+    const { user, router, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { invoicing: { live: true } });
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const dlg = screen.getByRole('dialog', { name: 'Avoir' });
+    expect(dlg).toHaveTextContent('toutes les lignes de la facture FA-2026-0012');
+    // no op behind it: not drawn in the pilot build
+    expect(within(dlg).queryByRole('button', { name: 'Extourner et créer une facture' })).toBeNull();
+    await user.dblClick(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
+    const sent = calls('credit_notes.create').map((c) => c.input as { clientEventId: string });
+    expect(new Set(sent.map((c) => c.clientEventId)).size).toBe(1);
+    const inv = demoInvoice('posted', demoOrder('invoiced'));
+    expect(sent[0]).toEqual({ clientEventId: sent[0]!.clientEventId, invoiceId: FORM_INVOICES.posted, lines: inv.lines.map((l) => ({ invoiceLineId: l.lineId, qty: Number(l.qty) })), date: null });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    expect(screen.getByText('Note de crédit client')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
+    expect(calls('credit_notes.post')).toHaveLength(1);
+    expect(calls('invoices.post')).toHaveLength(0);
+  });
+
+  it('Avoir twice on the same invoice: the server refuses the second (over_credit), the dialog says so; no Avoir without sales.manage', async () => {
+    const s = servers();
+    const client = createClient(fixtureTransport(s.entries));
+    const rec = s.inv.invoices.get(FORM_INVOICES.posted)!;
+    const [e1, e2] = ids(2);
+    expect((await client.callOp(creditNotesCreate, creditInput(rec, e1!))).id).toBeDefined();
+    await expect(client.callOp(creditNotesCreate, creditInput(rec, e2!))).rejects.toMatchObject({ code: 'over_credit' });
+    expect(creditRefusalOf(new ApiFailure(400, 'over_credit'))).toBe('over');
+    expect(creditRefusalOf(new ApiFailure(0, 'network'))).toBe('network');
+
+    const over = { op: creditNotesCreate, answer: () => ({ status: 400, body: { code: 'over_credit' } }) };
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { first: [over] });
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const dlg = screen.getByRole('dialog', { name: 'Avoir' });
+    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Cette facture est déjà couverte par des notes de crédit.');
+    expect(within(dlg).queryByRole('button', { name: 'Extourner' })).toBeNull();
+    document.body.innerHTML = '';
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view', 'sales.post'] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
+  });
+
+  it('draft: Annuler asks, then invoices.cancel_draft; the order is to invoice again', async () => {
+    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture brouillon' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    const ask = screen.getByRole('dialog');
+    expect(ask).toHaveTextContent('Annuler la facture brouillon de Atelier Atlas ?');
+    await user.click(within(ask).getByRole('button', { name: 'Annuler le brouillon' }));
+    expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(calls('invoices.cancel_draft')).toHaveLength(1);
+  });
+
+  it('a role without sales.manage sees no Créer une facture; without sales.post no Confirmer', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`, { permissions: ['sales.view'] });
+    expect(await screen.findByRole('button', { name: 'Aperçu' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
+    document.body.innerHTML = '';
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { permissions: ['sales.view', 'sales.manage'] });
+    expect(await screen.findByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+  });
+
+  it('Commandes à facturer (V-08): to_invoice sent without a facet, no Nouveau; Créer des factures on a selection gives one result per order', async () => {
+    const { user, calls } = renderAt('/a/ventes/a-facturer');
+    await screen.findAllByText('À facturer', { selector: '.o-badge' });
+    expect(calls('orders.list')[0]!.input).toMatchObject({ filters: ['to_invoice'] });
+    expect(document.querySelector('.o-searchview__facet')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));
+    await user.click(within(rows[0]!).getByRole('checkbox'));
+    await user.click(within(rows[1]!).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Créer des factures' }));
+    const dlg = screen.getByRole('dialog', { name: 'Créer les factures' });
+    expect(dlg).toHaveTextContent('2 commandes choisies.');
+    await user.click(within(dlg).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await waitFor(() => expect(within(dlg).getAllByRole('listitem')).toHaveLength(2));
+    const sent = calls('invoices.create').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(sent).toHaveLength(2);
+    expect(new Set(sent).size).toBe(sent.length);
+    expect(within(dlg.querySelector('.o-dialog__footer') as HTMLElement).getByRole('button', { name: 'Fermer' })).toBeInTheDocument();
+  });
+
+  it('Bons de livraison à facturer: deliveries to_invoice; Créer une facture on chosen notes opens the draft', async () => {
+    const { user, router, calls } = renderAt('/a/ventes/livraisons-a-facturer');
+    await screen.findAllByText('Validé', { selector: '.o-badge' });
+    expect(calls('deliveries.list')[0]!.input).toMatchObject({ filters: ['to_invoice'] });
+    const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));
+    await user.click(within(rows[0]!).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Créer une facture' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\//));
+    expect(calls('invoices.create_from_deliveries')).toHaveLength(1);
+  });
+
+  it('V-09 Ventes incitatives: header and help box, no call', async () => {
+    const { calls } = renderAt('/a/ventes/ventes-incitatives');
+    expect(await screen.findByText('Aucune vente incitative à réaliser.')).toBeInTheDocument();
+    expect(screen.getByText(/Mosaid vous recommande/)).toBeInTheDocument();
+    expect(calls('orders.list')).toHaveLength(0);
+  });
+});

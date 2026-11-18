@@ -13,8 +13,8 @@ Gate 2 (`npm run e2e:replica`, 2026-11-18). Letters = accepted reasons of plan W
 |---|---|---|---|---|
 | V-10-produits-kanban | pass | 12.4 % | 6.1 % | default facet "Peut être vendu" not drawn (c), systray (b), our view-button icons (d), Nouveau indigo (f), cursor / drop marker (a) |
 | V-10-produits-list | pass | 7.5 % | 7.4 % | — (facet (c), systray (b), header words cut differently (a)) |
-| V-11-produit-form | pass | 9.8 % | 15.4 % | smart buttons without counts + own icons (c, d), language badge "FR" not drawn (b), systray / bookmark (b), pager 1 / 1 (opened by URL); whole: field help texts, "?" tooltips, stub values (c), invented name (a) |
-| V-11-produit-form-plus-menu | pass | 12.2 % | 13.9 % | as V-11-produit-form; menu items without counts (c), own icons (d), the open "Plus" teal border not drawn |
+| V-11-produit-form | pass | 9.8 % | 16.8 % (V5-fix: was 15.4, the live policy + its help) | smart buttons without counts + own icons (c, d), language badge "FR" not drawn (b), systray / bookmark (b), pager 1 / 1 (opened by URL); whole: field help texts, "?" tooltips, stub values (c), invented name (a) |
+| V-11-produit-form-plus-menu | pass | 12.2 % | 15.2 % | as V-11-produit-form; menu items without counts (c), own icons (d), the open "Plus" teal border not drawn |
 | V-12-variantes-list | pass | 8.3 % | 8.1 % | facet "Peut être vendu" (c), systray (b), our view icons (d) |
 
 All numbers placed from the JPEGs (card, sheet label / star / photo / check row, list column x) are marked
@@ -46,7 +46,8 @@ All numbers placed from the JPEGs (card, sheet label / star / photo / check row,
 | Star, language badge "FR" | shown | star stub; badge not drawn | (c) favourites; (b) translations UI |
 | Peut être vendu / acheté / note de frais | checkboxes | stubs (unchecked, inert) | (c) no such flags |
 | Picture box (camera +) | upload | the photo or the empty box, inert | no web upload yet |
-| Informations générales: Product Type, Politique de facturation (+ help texts), UdM achat, Prix de vente, Taxes à la vente, Catégorie de produit, Code-barres, Étiquettes, Notes internes | shown | stubs (Notes internes and help texts not drawn) | (c) not in the database |
+| Politique de facturation | selection + italic help "Vous pouvez les facturer avant qu'ils ne soient livrés." | **live** (0077 `invoicePolicy`, items.save with catalog.edit): Quantités commandées / Quantités livrées, our help for each value (the 'livrées' sentence is ours, not captured) | — |
+| Informations générales: Product Type (+ its help text), UdM achat, Prix de vente, Taxes à la vente, Catégorie de produit, Code-barres, Étiquettes, Notes internes | shown | stubs (Notes internes and help texts not drawn) | (c) not in the database |
 | Unité de mesure, Référence interne | shown | live (items.save baseUnitId / code) | — |
 | Coût "par Unités" | shown | live read-only with `costs.view` | plan V6 rule |
 | Tabs Attributs & Variantes, Vente, Comptabilité | shown | stub tabs (inert) | (c) no variants, sale descriptions / PdV, accounts |

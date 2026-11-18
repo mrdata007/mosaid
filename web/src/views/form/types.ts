@@ -1,5 +1,6 @@
 // A form screen is data too (plan W11): a FormDef says which fields, lines, buttons, steps and totals a
 // record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
+import type { ComponentType } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
 import type { PermissionCode } from '../../apps/permissions';
@@ -35,10 +36,14 @@ export interface FieldDef<D, R> {
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
   useHint?: (draft: D, rec: R | null) => string | null;
+  /** 'note': the hint as Odoo's italic grey help text under a field (e.g. V-11 invoice policy). */
+  hintStyle?: 'note';
   /** Words after the value on the same line (e.g. a product's cost "par Unité", catalogue V-11). */
   suffix?: (draft: D, rec: R | null) => string | null;
   /** Permissions the field needs (me.permissions); without them it is not drawn (e.g. Coût without costs.view). */
   needs?: readonly PermissionCode[];
+  /** Not drawn at all for this record (e.g. "Montant dû" when the server sends null: nothing, never 0). */
+  hidden?: (rec: R | null) => boolean;
 }
 
 export interface LineColumn<L> {
@@ -94,6 +99,22 @@ export interface FormAction<R> {
   errorKeys?: Partial<Record<FailureCode, LabelKey>>;
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
   needs?: readonly PermissionCode[];
+  /** Opens this dialog instead of running (e.g. V5 "Créer une facture": the invoice type, then the op). */
+  dialog?: ComponentType<{ rec: R; onClose: () => void }>;
+  /**
+   * A known refusal answered by its own dialog (plain French, e.g. not_live / check_required on Confirmer),
+   * with an optional follow-up button (`follow`) (e.g. "Demander la vérification").
+   */
+  errorDialogs?: Partial<Record<FailureCode, ErrorDialog<R>>>;
+  /** The toast after a successful run (default "Fait"). */
+  doneKey?: LabelKey;
+}
+
+export interface ErrorDialog<R> {
+  titleKey: LabelKey;
+  bodyKey: LabelKey;
+  /** The follow-up button (primary), e.g. "Demander la vérification". */
+  follow?: FormAction<R>;
 }
 
 /** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
@@ -147,6 +168,10 @@ export interface SmartButton {
   stub?: boolean;
   /** A second label line instead of the count (e.g. "Entrée : / Sortie :"). */
   label2Key?: LabelKey;
+  /** Opens this path (in the app), e.g. "Factures 1" -> the invoice. */
+  to?: string;
+  /** As wide as its label (e.g. C-11 "Bons de commande 1", 154 wide), never wrapped. */
+  fit?: boolean;
 }
 
 /**
@@ -154,7 +179,7 @@ export interface SmartButton {
  * the form asks for them (FormDef.usesCompany). null while loading or when not asked.
  */
 export interface FormContext {
-  company: { lockConfirmedOrders: boolean } | null;
+  company: { lockConfirmedOrders: boolean; invoicingLive: boolean } | null;
 }
 
 export interface FormDef<R, D, L = unknown> {
@@ -180,13 +205,15 @@ export interface FormDef<R, D, L = unknown> {
   titleField?: FieldDef<D, R>;
   picture?: (draft: D) => 'company' | 'person';
   /** A line above the sheet about the record's state (e.g. a customer's Checker status), or null. */
-  banner?: (rec: R) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey } | null;
+  banner?: (rec: R, ctx: FormContext) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey } | null;
+  /** The ribbon across the sheet's top end corner (catalogue C-11: PARTIEL, EN PAIEMENT, PAYÉ), or null. */
+  ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */
   smartButtons?: (rec: R) => SmartButton[];
   /** The "Plus" dropdown after the smart buttons (catalogue V-11-plus-menu); stubs only today (replica build). */
   smartMore?: (rec: R) => SmartButton[];
-  /** Product-style sheet (catalogue V-11): a small label above the title ("Nom du produit"). */
-  titleLabelKey?: LabelKey;
+  /** A small label above the title (catalogue V-11 "Nom du produit"; C-11 / C-13 "Facture client" / "Note de crédit client" by record). */
+  titleLabelKey?: LabelKey | ((rec: R | null) => LabelKey);
   /** The favourite star before the title (no favourites in the database: stub, replica build only). */
   titleStar?: boolean;
   /** Product-style picture box at the top end: the record's photo URL, or the drawn empty box (camera +). */
@@ -228,7 +255,8 @@ export interface FormDef<R, D, L = unknown> {
   }[];
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;
-  totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];
+  /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
+  totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** The customer's view of the document (Aperçu) and the e-mail preview (V9). */

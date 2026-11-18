@@ -1,0 +1,15 @@
+{
+  "id": "V-09-vente-incitative-empty-state",
+  "source": "ventes.md V-09 + V-09-vente-incitative-empty-state.metrics.json (frame 1280 x 575 @1.5): help_box 650 wide at x 315 y 143, p 15, white, glow; title_p 620 at x 330 y 158, 20.125 / 700 / 30.19 #111827, 170 high with the illustration; body_p at x 330, 16.1 / 400 / 24.15. Left out: the faded sample rows behind (we draw the header only), the illustration (ours, reason (d)), help_box height (our text wraps on other words).",
+  "viewport_css": { "width": 1280, "height": 575 },
+  "dpr": 1.5,
+  "route": "/a/ventes/ventes-incitatives",
+  "masks": [{ "x": 0, "y": 103, "width": 1280, "height": 40 }],
+  "chrome": [".o-navbar", ".o-cp"],
+  "artMasks": [{ "selector": ".o-list-help__art", "inset": 0 }],
+  "elements": {
+    ".o-list-help__box": { "x": 315, "y": 143, "width": 650, "paddingBlock": 15, "paddingInline": 15, "fontSize": 16.1, "fontWeight": 400, "lineHeight": 24.15, "color": "#374151", "backgroundColor": "#ffffff" },
+    ".o-list-help__title": { "x": 330, "y": 158, "width": 620, "height": 170, "fontSize": 20.125, "fontWeight": 700, "lineHeight": 30.19, "color": "#111827" },
+    ".o-list-help__text": { "x": 330, "y": 344, "width": 620, "fontSize": 16.1, "fontWeight": 400, "lineHeight": 24.15, "color": "#374151" }
+  }
+}

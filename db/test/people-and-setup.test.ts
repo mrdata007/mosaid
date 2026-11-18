@@ -422,7 +422,7 @@ describe('0039 setup functions', () => {
     const u = await one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ code: 'metre', icon: 'icons/m.svg' })]);
     await one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ id: u, code: 'm' })]);
     expect(await t.asAdmin((q) => q('SELECT code FROM units WHERE id = $1', [u]))).toEqual([{ code: 'm' }]);
-    await expect(one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ code: 'piece' })])).rejects.toThrow('code_taken');
+    await expect(one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ code: 'piece' })])).rejects.toThrow('duplicate_unit');
 
     const l = await one(office(), 'SELECT app.save_location($1::jsonb)::text AS id', [JSON.stringify({ kind: 'vehicle', name: 'Camion 2' })]);
     expect(await t.asAdmin((q) => q('SELECT kind::text, name FROM locations WHERE id = $1', [l]))).toEqual([{ kind: 'vehicle', name: 'Camion 2' }]);

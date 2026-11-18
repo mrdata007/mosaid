@@ -81,8 +81,8 @@ describe('Order form (V-03 order states)', () => {
     expect(within(rows[0]!).queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajouter un produit' })).toBeNull();
     expect(screen.getByText('Total :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
-    // pilot build: live buttons only (invoicing, PRO FORMA and e-mail stay stubs): Aperçu, Annuler
-    expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu', 'Annuler']);
+    // pilot build: live buttons only (PRO FORMA and e-mail stay stubs): Créer une facture (V5), Aperçu, Annuler
+    expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Créer une facture', 'Aperçu', 'Annuler']);
     // Livré / Facturé in the line unit (line 1 sold in packs of 12: base 24 delivered = 2 packs), never the base figure
     const cells = within(rows[0]!).getAllByRole('cell').map((c) => c.textContent);
     expect(cells.filter((c) => c === '2,00')).toHaveLength(2);
@@ -91,9 +91,9 @@ describe('Order form (V-03 order states)', () => {
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
   });
 
-  it('fully invoiced: Livraison 1 and Factures 1', async () => {
+  it('fully invoiced: Livraison 1 and Factures 1 (V5: opens the invoice)', async () => {
     renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
-    expect(await screen.findByRole('button', { name: /Factures\s*1/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Factures\s*1/ })).toHaveAttribute('href', '/a/ventes/factures/00000000-0000-4000-8000-000000003960');
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
   });
 

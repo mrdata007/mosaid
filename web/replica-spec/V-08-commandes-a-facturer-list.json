@@ -1,0 +1,248 @@
+{
+  "id": "V-08-commandes-a-facturer-list",
+  "source": "ventes.md V-08 (columns as V-05, no Nouveau, views List, Calendar, Graphique, Tableau croisé, Kanban, Activity); chrome numbers as V-05-commandes-list (V-01 metrics, G-02 anatomy); breadcrumb at x 16 (no Nouveau), search 434, pager 896, switcher 1048 read from V-08-commandes-a-facturer-list.jpg (half size, x 1.667). Numéro 110 (BC-) and no Vendeur column as V-05. Left out: pager text width (316 vs our count). Optional-columns icon: y not compared (ours 115.75 with the control panel exactly 57; V-05 passes at 116.75 only because its control panel is 58). No \"Entièrement facturé\" pill: every row is to invoice.",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/a-facturer",
+  "masks": [
+    {
+      "x": 41,
+      "y": 143,
+      "width": 1224,
+      "height": 432
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-list thead"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-navbar__brand": {
+      "x": 47,
+      "y": 10,
+      "width": 49,
+      "height": 26,
+      "paddingInline": 0,
+      "radius": 4,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 26,
+      "color": "#374151"
+    },
+    ".o-navbar__sections > li:first-child .o-navbar__item": {
+      "x": 106,
+      "y": 10,
+      "width": 99,
+      "height": 26,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 57,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-searchview__box": {
+      "x": 434,
+      "y": 54,
+      "width": 384,
+      "height": 32,
+      "paddingBlock": 4,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-searchview__toggle": {
+      "x": 817,
+      "y": 54,
+      "width": 29,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 0,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21
+    },
+    ".o-pager__value": {
+      "x": 896,
+      "y": 60,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-pager__buttons > button:first-child": {
+      "x": 968,
+      "y": 54,
+      "width": 31,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 8,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed",
+      "borderColor": "#e7e9ed"
+    },
+    ".o-switcher__btn[aria-pressed=\"true\"]": {
+      "x": 1048,
+      "y": 54,
+      "width": 35,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontWeight": 500,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-switcher__btn:nth-child(2)": {
+      "x": 1084,
+      "y": 54,
+      "width": 35,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 0,
+      "fontWeight": 500,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed",
+      "borderColor": "#e7e9ed"
+    },
+    ".o-list thead th:nth-child(2)": {
+      "x": 41,
+      "y": 103,
+      "width": 110,
+      "height": 40,
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "borderColor": "#d8dadd"
+    },
+    ".o-list__row": {
+      "x": 0,
+      "y": 143,
+      "width": 1265,
+      "height": 41
+    },
+    ".o-list__row td:nth-child(2)": {
+      "x": 41,
+      "y": 143,
+      "width": 110,
+      "height": 41,
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "transparent",
+      "borderColor": "#d8dadd"
+    },
+    ".o-list thead .o-check": {
+      "x": 16,
+      "y": 116,
+      "width": 14,
+      "height": 14
+    },
+    ".o-list__opt-btn svg": {
+      "x": 1238,
+      "width": 18,
+      "height": 14
+    },
+    ".o-breadcrumbs [aria-current=\"page\"]": {
+      "x": 16,
+      "y": 58,
+      "height": 25,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 25.2,
+      "color": "#374151"
+    },
+    ".o-list thead th:nth-child(3)": {
+      "x": 151,
+      "width": 160,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-list__row td[data-col=\"activity\"]": {
+      "x": 908,
+      "width": 63,
+      "height": 41
+    },
+    ".o-list__row td[data-col=\"total\"]": {
+      "x": 971,
+      "width": 122,
+      "height": 41,
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21
+    },
+    ".o-list__row td[data-col=\"invoiceStatus\"]": {
+      "x": 1093,
+      "width": 139,
+      "height": 41
+    },
+    ".o-list__row .o-badge[data-tone=\"info\"]": {
+      "height": 19,
+      "paddingBlock": 3,
+      "paddingInline": 9.84,
+      "radius": 800,
+      "fontSize": 12,
+      "fontWeight": 500,
+      "lineHeight": 13.2,
+      "color": "#ffffff",
+      "backgroundColor": "#17a2b8"
+    },
+    ".o-list__row td[data-info]": {
+      "color": "#0180a5"
+    }
+  }
+}

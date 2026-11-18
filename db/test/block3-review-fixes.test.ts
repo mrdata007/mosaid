@@ -69,7 +69,7 @@ const createCredit = (c: InvoicingCo, invoice: string, lines: object[]): Promise
 const postCredit = (c: InvoicingCo, cn: string): Promise<number> => val<number>(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
 
 const updateHeader = (c: InvoicingCo, inv: string, header: object): Promise<unknown> =>
-  t.asUser(c.as('office'), (q) => q('SELECT app.update_invoice($1, $2::jsonb, NULL)', [inv, JSON.stringify(header)]));
+  t.asUser(c.as('office'), (q) => q('SELECT app.update_invoice_draft($1, $2::jsonb, NULL)', [inv, JSON.stringify(header)]));
 
 describe('1. payment terms are part of the approved text', () => {
   it('first invoice approved, then payment_terms_text changed -> new text_rev, waiting check superseded, post -> check_required; approve -> posts', async () => {
@@ -104,7 +104,7 @@ describe('1. payment terms are part of the approved text', () => {
     await updateHeader(c, d, { due_date: '2099-01-01' });
     expect(await textRev(d)).toBe(2);
     await t.asUser(c.as('office'), (q) =>
-      q('SELECT app.update_invoice($1, $2::jsonb, $3::jsonb)', [d, JSON.stringify({ payment_terms_text: '60 jours' }), JSON.stringify([serviceLine(12000, 'Pose et réglage')])]),
+      q('SELECT app.update_invoice_draft($1, $2::jsonb, $3::jsonb)', [d, JSON.stringify({ payment_terms_text: '60 jours' }), JSON.stringify([serviceLine(12000, 'Pose et réglage')])]),
     );
     expect(await textRev(d)).toBe(3);
   });

@@ -230,18 +230,21 @@ describe('open amounts, allocate, release, status', () => {
     const t0 = await data<Tot>('invoices.list', tok(L, 'finance'), {});
     const sums = (await t.asAdmin((q) => q<{ n: number; ht: string; ttc: string }>(
       'SELECT count(*)::int AS n, sum(ht_centimes)::text AS ht, sum(ttc_centimes)::text AS ttc FROM invoices WHERE company_id = $1', [L.co.companyId])))[0]!;
-    expect(t0.totals).toEqual({ count: sums.n, htCentimes: Number(sums.ht), ttcCentimes: Number(sums.ttc) });
+    // 0076: openCentimes = the sum of the documents' open amounts (checked page by page below).
+    expect(t0.totals).toEqual({ count: sums.n, htCentimes: Number(sums.ht), ttcCentimes: Number(sums.ttc), openCentimes: expect.any(Number) });
     const full = await data<Tot>('invoices.list', tok(L, 'finance'), { filters: ['unpaid'] });
     let seen = 0;
     let ttc = 0;
+    let open = 0;
     for (let off = 0; off < full.total; off += 2) {
       const pg = await data<Tot & { rows: { ttcCentimes: number; openCentimes: number | null }[] }>('invoices.list', tok(L, 'finance'), { filters: ['unpaid'], offset: off, limit: 2 });
       expect(pg.totals).toEqual(full.totals);
       expect(pg.rows.every((r) => (r.openCentimes ?? 0) > 0)).toBe(true);
       seen += pg.rows.length;
       ttc += pg.rows.reduce((s, r) => s + r.ttcCentimes, 0);
+      open += pg.rows.reduce((s, r) => s + (r.openCentimes ?? 0), 0);
     }
-    expect([seen, ttc]).toEqual([full.total, full.totals.ttcCentimes]);
+    expect([seen, ttc, open]).toEqual([full.total, full.totals.ttcCentimes, (full.totals as { openCentimes?: number }).openCentimes]);
     expect((await list(['unpaid'], 'checker')).total).toBe(0);
     expect((await list([], 'checker')).rows.every((r) => r.openCentimes === null && r.paymentState === null)).toBe(true);
   });
