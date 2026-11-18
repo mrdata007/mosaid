@@ -1,5 +1,12 @@
 // me.permissions, me.company, company settings (0059), plan.status (0060).
-import { companySetLockConfirmedOrders, meCompany, mePermissions, planStatus } from '@erp/contract';
+import {
+  companySetInvoiceNumberFormat,
+  companySetInvoicingLive,
+  companySetLockConfirmedOrders,
+  meCompany,
+  mePermissions,
+  planStatus,
+} from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { registerOp } from '../op-registry.js';
 import { ok } from '../rows.js';
@@ -12,7 +19,8 @@ export const CORE_ENTRIES = [
     map: (rows) => (rows[0]?.codes as string[] | undefined) ?? [],
   }),
   registerOp(meCompany, {
-    sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat
+    sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
+                 c.invoice_number_format, app.is_owner() AS is_owner
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
     params: () => [],
@@ -26,6 +34,8 @@ export const CORE_ENTRIES = [
         invoicingLive: r.invoicing_live === true,
         pricesIncludeVat: r.prices_include_vat === true,
         lockConfirmedOrders: r.lock_confirmed_orders === true,
+        invoiceNumberFormat: String(r.invoice_number_format),
+        isOwner: r.is_owner === true,
       };
     },
   }),
@@ -33,6 +43,20 @@ export const CORE_ENTRIES = [
     sql: `SELECT app.set_company_lock_confirmed_orders($1) AS done`,
     params: (i) => [i.on],
     guard: { permission: 'company.edit' },
+    map: ok,
+  }),
+  // Owner switches (0035 / 0036): the database refuses anyone but the owner (forbidden_role); the
+  // contract asks a fresh PIN.
+  registerOp(companySetInvoicingLive, {
+    sql: `SELECT app.set_invoicing_live($1) AS done`,
+    params: (i) => [i.on],
+    guard: 'owner',
+    map: ok,
+  }),
+  registerOp(companySetInvoiceNumberFormat, {
+    sql: `SELECT app.set_invoice_number_format($1) AS done`,
+    params: (i) => [i.format],
+    guard: 'owner',
     map: ok,
   }),
   // 0060: the caller's plan; dates for the owner only (the function returns null for others).

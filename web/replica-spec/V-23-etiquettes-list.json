@@ -1,0 +1,165 @@
+{
+  "id": "V-23-etiquettes-list",
+  "source": "ventes.md V-2x table (V-23-etiquettes-list.jpg, 768x345 = 1280x575 at 0.6). No metrics file: list chrome as V-12-variantes-list; column x read off the JPEG (header text x - 4.8 px padding), provisional. stub list (no sales tag table): header + blank rows, no data, no pager.",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/etiquettes",
+  "masks": [
+    {
+      "x": 41,
+      "y": 143,
+      "width": 1224,
+      "height": 432
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-list thead"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-navbar__brand": {
+      "x": 47,
+      "y": 10,
+      "width": 49,
+      "height": 26,
+      "paddingInline": 0,
+      "radius": 4,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 26,
+      "color": "#374151"
+    },
+    ".o-navbar__sections > li:first-child .o-navbar__item": {
+      "x": 106,
+      "y": 10,
+      "width": 99,
+      "height": 26,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 57,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-cp__start .o-btn--primary": {
+      "x": 16,
+      "y": 54,
+      "width": 79,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-searchview__box": {
+      "x": 434,
+      "y": 54,
+      "width": 384,
+      "height": 32,
+      "paddingBlock": 4,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-searchview__toggle": {
+      "x": 817,
+      "y": 54,
+      "width": 29,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 0,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21
+    },
+    ".o-breadcrumbs [aria-current=\"page\"]": {
+      "x": 99,
+      "y": 58,
+      "height": 25,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 25.2,
+      "color": "#374151"
+    },
+    ".o-list thead .o-check": {
+      "x": 16,
+      "y": 116,
+      "width": 14,
+      "height": 14
+    },
+    ".o-list__opt-btn svg": {
+      "x": 1253,
+      "y": 117,
+      "width": 18,
+      "height": 14
+    },
+    ".o-list__blank": {
+      "x": 0,
+      "y": 143,
+      "width": 1280,
+      "height": 38
+    },
+    ".o-list thead th[data-col=\"name\"]": {
+      "x": 41,
+      "width": 1147,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "y": 103,
+      "paddingBlock": 8,
+      "borderColor": "#d8dadd"
+    },
+    ".o-list thead th[data-col=\"color\"]": {
+      "x": 1188,
+      "width": 60,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    }
+  }
+}

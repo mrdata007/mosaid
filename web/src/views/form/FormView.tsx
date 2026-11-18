@@ -2,11 +2,10 @@
 // two-line breadcrumb and the save / discard indicator, statusbar, sheet with title, two field groups,
 // notebook with the editable lines and the server's totals. Leaving with unsaved changes asks first.
 import { useQueryClient } from '@tanstack/react-query';
-import { meCompany, PdfDocumentAnswer } from '@erp/contract';
+import { meCompany } from '@erp/contract';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
-import { request } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -22,6 +21,8 @@ import { BuildingIcon, CameraPlusIcon, CaretDownIcon, ChevronIcon, FlaskIcon, Ge
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
+import { EmailPreview } from '../preview/EmailPreview';
+import { documentPdfUrl, openBlankTab } from '../preview/pdf';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import type { FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
@@ -37,16 +38,6 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
   if ((!isNew && !q.data) || (isNew && def.createStub)) return <NotFound />;
   return <FormScreen key={recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} />;
-}
-
-/**
- * An empty tab opened synchronously (inside the click) for a document that arrives later. Not opened with
- * "noopener" because that returns no handle to give it its address; the opener link is cut by hand instead.
- */
-function openBlankTab(): Window | null {
-  const tab = window.open('', '_blank');
-  if (tab) tab.opener = null;
-  return tab;
 }
 
 /** The record does not exist (or is another company's): the way back stays. */
@@ -85,6 +76,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   // a known refusal said in a plain sentence (FormAction.errorKeys) instead of the generic error
   const [failureText, setFailureText] = useState<string | null>(null);
   const [asking, setAsking] = useState<FormAction<unknown> | null>(null);
+  // V9: the "Envoyer par email" composer, as a preview (nothing is ever sent)
+  const [emailing, setEmailing] = useState(false);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
   // the company's flags, only for a form whose buttons depend on them (e.g. Verrouiller on an order)
   const company = useOp(meCompany, {}, { enabled: def.usesCompany === true });
@@ -153,10 +146,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     setFailure(null);
     setFailureText(null);
     try {
-      if (action.pdf && rec) {
+      if (action.opens === 'preview' && rec) {
+        navigate(`${listPath}/${encodeURIComponent(def.recordId(rec))}/apercu`, { state: location.state });
+      } else if (action.opens === 'email' && rec) {
+        setEmailing(true);
+      } else if (action.pdf && rec) {
         try {
-          const answer = await request(() => session.transport.post(`/v1/documents/${action.pdf}/${def.recordId(rec)}/pdf`, {}), PdfDocumentAnswer, false);
-          const url = `/v1/files/${answer.fileId}`;
+          const url = await documentPdfUrl(session.transport, action.pdf, def.recordId(rec));
           if (tab) tab.location.href = url;
           else window.open(url, '_blank', 'noopener');
         } catch (e) {
@@ -447,6 +443,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         {rec !== null && def.chatter && <Chatter record={def.chatter(rec)} />}
         </div>
       </div>
+      {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}
       {asking && (
         <Dialog
           title={ask(asking.confirm!.titleKey)}

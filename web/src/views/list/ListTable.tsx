@@ -38,6 +38,8 @@ export interface ListTableProps<Row> {
   onSelect: (id: string) => void;
   onSelectPage: () => void;
   onOpen: (id: string) => void;
+  /** Blank rows after the rows up to this many (Odoo pads its short configuration lists to 4). */
+  minRows?: number | undefined;
 }
 
 const groupId = (key: string | null) => key ?? '\u0000none';
@@ -52,6 +54,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const firstSum = p.columns.findIndex((c) => c.groupSum);
   const span = firstSum < 0 ? p.columns.length + 1 : firstSum + 1;
   const rest = firstSum < 0 ? [] : p.columns.slice(firstSum);
+  // the flexible column may be a stub hidden in the pilot build (e.g. V-28 Catégorie): then the last column takes the rest
+  const growId = p.columns.some((c) => c.grow) ? null : (p.columns.at(-1)?.id ?? null);
 
   const rowKey = (e: KeyboardEvent, id: string) => {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id);
@@ -86,7 +90,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         <col className="o-list__col-check" />
         {p.columns.map((c) => (
           // width measured on the reference, set through the CSSOM (allowed by the CSP, unlike style attributes in HTML)
-          <col key={c.id} style={c.width && !c.grow ? { width: `${c.width}px` } : undefined} />
+          <col key={c.id} style={c.width && !c.grow && c.id !== growId ? { width: `${c.width}px` } : undefined} />
         ))}
         <col className="o-list__col-opt" />
       </colgroup>
@@ -124,7 +128,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             );
           })}
           <th className="o-list__opt">
-            {p.optional.length > 0 && (
+            {(p.optional.length > 0 || showStubs()) && (
               <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
                 {() => (
                   <>
@@ -178,6 +182,12 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               return [head, open ? <GroupRows key={`r-${groupId(g.key)}`} groupKey={g.key} render={(rows) => rows.map(renderRow)} /> : null];
             })
           : p.rows.map(renderRow)}
+        {!p.groups &&
+          Array.from({ length: Math.max(0, (p.minRows ?? 0) - p.rows.length) }, (_, i) => (
+            <tr key={`blank-${i}`} className="o-list__blank" aria-hidden="true">
+              <td colSpan={p.columns.length + 2} />
+            </tr>
+          ))}
       </tbody>
       {p.totals && firstSum >= 0 && (
         <tfoot>

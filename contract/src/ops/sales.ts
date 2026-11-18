@@ -217,6 +217,8 @@ export const ordersGet = defineOp({
 export const invoicesCreate = defineOp({
   name: 'invoices.create',
   input: z.strictObject({
+    /** 0074: replay-safe (a double click makes one draft). Same id + same content -> the same draft; other content -> invalid_event. */
+    clientEventId: Id,
     customerId: Id,
     /** Lines may name the order line they invoice (invoice from an order, S2). */
     lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200),

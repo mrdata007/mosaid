@@ -1,0 +1,235 @@
+// V8: Ventes › Configuration — Unités de mesure on units.list / units.save (page cut in the web, one row per
+// unit), the stub lists V-21 … V-25 (replica build only, never a row, never a request), and the Facturation
+// boxes of Paramètres (read-only from me.company / vat.rates: their setters are missing ops).
+import { mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import { i18n } from '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { ListView } from '../../../views/list/ListView';
+import { localPage } from '../../../views/list/types';
+import { SettingsPage } from '../../../views/settings/SettingsPage';
+import { companyServer } from '../../fixtures';
+import { VENTES, visibleMenu } from '../../registry';
+import { unitSaveInput, type Unit } from '../configuration';
+import { unitsServer } from '../configuration.fixtures';
+import { salesServer } from '../fixtures';
+import { vatRatesText } from '../parametres';
+import { unitsList, unitsSave } from '@erp/contract';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+  settings: (p) => (p.action.settings ? <SettingsPage def={p.action.settings} /> : null),
+};
+
+const UNITS: Unit[] = [
+  { id: '00000000-0000-4000-8000-000000000801', code: 'm²', icon: null },
+  { id: '00000000-0000-4000-8000-000000000800', code: 'Unité', icon: null },
+  { id: '00000000-0000-4000-8000-000000000802', code: 'kg', icon: null },
+];
+const MANAGER = ['sales.view', 'sales.manage'];
+const ADMIN = [...MANAGER, 'catalog.edit'];
+
+function renderAt(path: string, opts: { permissions?: string[]; company?: { pricesIncludeVat?: boolean; invoicingLive?: boolean } } = {}) {
+  const units = unitsServer(UNITS);
+  const sales = salesServer().entries.filter((e) => e.op !== unitsList && e.op !== unitsSave);
+  const transport = fixtureTransport([fixture(mePermissions, opts.permissions ?? ADMIN), ...companyServer(opts.company), ...units.entries, ...sales], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  const calls = (name?: string) => transport.calls.filter((c) => (name ? c.name === name : !c.name.startsWith('GET ') && !['me.permissions', 'me.company', 'plan.status', 'activities.my_summary'].includes(c.name)));
+  return { router, user: userEvent.setup(), units: units.units, calls };
+}
+
+const cells = () => [...document.querySelectorAll('.o-list__row td[data-col="code"]')].map((td) => td.textContent);
+
+describe('values', () => {
+  const q = { filters: [], groupBy: null, search: null, sort: { field: 'code', dir: 'asc' as const }, offset: 0, limit: 80 };
+  const fields = { search: { code: (u: Unit) => u.code }, sort: { code: (u: Unit) => u.code } };
+
+  it('localPage: contains-search without case, sort both ways (French order), offset / limit, total = matches', () => {
+    expect(localPage(UNITS, q, fields).rows.map((u) => u.code)).toEqual(['kg', 'm²', 'Unité']);
+    expect(localPage(UNITS, { ...q, sort: { field: 'code', dir: 'desc' } }, fields).rows.map((u) => u.code)).toEqual(['Unité', 'm²', 'kg']);
+    expect(localPage(UNITS, { ...q, search: { field: 'code', text: 'UNI' } }, fields)).toEqual({ rows: [UNITS[1]], total: 1 });
+    expect(localPage(UNITS, { ...q, offset: 1, limit: 1 }, fields)).toEqual({ rows: [UNITS[0]], total: 3 });
+    // an unknown search field filters nothing (the URL may carry anything)
+    expect(localPage(UNITS, { ...q, search: { field: 'nope', text: 'x' } }, fields).total).toBe(3);
+  });
+
+  it('unitSaveInput: create sends the code; edit sends the id, and the code only when it changed', () => {
+    expect(unitSaveInput({ code: ' kg ' }, null)).toEqual({ code: 'kg' });
+    expect(unitSaveInput({ code: 'kg' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id });
+    expect(unitSaveInput({ code: 'Kilogramme ' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id, code: 'Kilogramme' });
+  });
+
+  it('vatRatesText: active rates only, highest first, the label with its rate', () => {
+    expect(
+      vatRatesText([
+        { rateBp: 1400, label: null, active: true },
+        { rateBp: 0, label: 'Exonéré', active: true },
+        { rateBp: 2000, label: null, active: true },
+        { rateBp: 550, label: null, active: true },
+        { rateBp: 700, label: null, active: false },
+      ]),
+    ).toBe('20 %, 14 %, 5,5 %, Exonéré (0 %)');
+    expect(vatRatesText([{ rateBp: 700, label: null, active: false }])).toBe('Aucun taux actif');
+  });
+});
+
+describe('Unités de mesure (V-28 on units.list)', () => {
+  it('one row per unit, sorted by name, padded to 4 rows; units.list asked once with {}; sorting asks nothing more', async () => {
+    const { user, calls } = renderAt('/a/ventes/categories-udm');
+    expect(await screen.findByText('1-3 / 3')).toBeInTheDocument();
+    expect(cells()).toEqual(['kg', 'm²', 'Unité']);
+    expect(document.querySelectorAll('.o-list__blank')).toHaveLength(1);
+    expect(document.querySelector('.o-breadcrumbs [aria-current="page"]')).toHaveTextContent('Unités de mesure');
+    // pilot build: no stub "Catégorie" column, no view switcher
+    expect(screen.queryByRole('columnheader', { name: 'Catégorie' })).toBeNull();
+    expect(document.querySelector('.o-switcher')).toBeNull();
+    // the flexible column (Catégorie) is a hidden stub: the last shown column takes the rest, no fixed width
+    const cols = [...document.querySelectorAll('.o-list colgroup col')] as HTMLElement[];
+    expect(cols.map((c) => c.style.width)).toEqual(['', '', '']);
+    expect(calls('units.list').map((c) => c.input)).toEqual([{}]);
+    await user.click(screen.getByRole('button', { name: 'Unité de mesure' }));
+    await waitFor(() => expect(cells()).toEqual(['Unité', 'm²', 'kg']));
+    expect(calls('units.list')).toHaveLength(1);
+  });
+
+  it('search in the URL filters in the page (q=code:…)', async () => {
+    renderAt('/a/ventes/categories-udm?q=code:m');
+    await waitFor(() => expect(cells()).toEqual(['m²']));
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
+    expect(document.querySelectorAll('.o-list__blank')).toHaveLength(3);
+  });
+
+  it('Nouveau (catalog.edit) -> units.save { code } -> the new unit opens, and the list has it', async () => {
+    const { user, calls, router, units } = renderAt('/a/ventes/categories-udm');
+    await screen.findByText('1-3 / 3');
+    await user.click(screen.getByRole('link', { name: 'Nouveau' }));
+    expect(router.state.location.pathname).toBe('/a/ventes/categories-udm/new');
+    // required
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(calls('units.save')).toHaveLength(0);
+    await user.type(screen.getByRole('textbox', { name: 'Unité de mesure' }), ' Litre ');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('units.save').map((c) => c.input)).toEqual([{ code: 'Litre' }]));
+    const created = [...units.values()].find((u) => u.code === 'Litre')!;
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/ventes/categories-udm/${created.id}`));
+    await router.navigate('/a/ventes/categories-udm');
+    await waitFor(() => expect(cells()).toEqual(['kg', 'Litre', 'm²', 'Unité']));
+  });
+
+  it('rename: units.save { id, code }; a code already used shows the error and keeps the draft', async () => {
+    const { user, calls } = renderAt(`/a/ventes/categories-udm/${UNITS[2]!.id}`);
+    const input = await screen.findByRole('textbox', { name: 'Unité de mesure' });
+    expect(input).toHaveValue('kg');
+    await user.clear(input);
+    await user.type(input, 'm²');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    const again = screen.getByRole('textbox', { name: 'Unité de mesure' });
+    expect(again).toHaveValue('m²');
+    await user.clear(again);
+    await user.type(again, 'Kilogramme');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('units.save').map((c) => c.input)).toEqual([{ id: UNITS[2]!.id, code: 'm²' }, { id: UNITS[2]!.id, code: 'Kilogramme' }]));
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+  });
+
+  it('without catalog.edit: no Nouveau, the unit is read-only', async () => {
+    renderAt('/a/ventes/categories-udm', { permissions: MANAGER });
+    await screen.findByText('1-3 / 3');
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    const { calls } = renderAt(`/a/ventes/categories-udm/${UNITS[0]!.id}`, { permissions: MANAGER });
+    expect(await screen.findAllByText('m²')).not.toHaveLength(0);
+    expect(screen.queryByRole('textbox', { name: 'Unité de mesure' })).toBeNull();
+    expect(calls('units.save')).toHaveLength(0);
+  });
+
+  it('an unknown id is "not found"', async () => {
+    renderAt('/a/ventes/categories-udm/00000000-0000-4000-8000-000000000999');
+    expect(await screen.findByText(i18n.t('states.empty'))).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
+
+describe('stub lists V-21 … V-25 (no table in the database)', () => {
+  const STUBS = ['config-equipes', 'modes-expedition', 'etiquettes', 'attributs', 'categories-produits'];
+
+  it('pilot build: not in the menu; opened by URL = "not built", no request', async () => {
+    const menu = JSON.stringify(visibleMenu(VENTES, new Set(MANAGER)));
+    for (const id of STUBS) expect(menu).not.toContain(`"action":"${id}"`);
+    expect(menu).toContain('"action":"categories-udm"');
+    expect(menu).toContain('"action":"parametres"');
+    const { calls } = renderAt('/a/ventes/etiquettes');
+    expect(await screen.findByText('Cet écran arrive bientôt.')).toBeInTheDocument();
+    expect(calls().map((c) => c.name)).toEqual([]);
+  });
+
+  it('replica build: the reference header, 4 blank rows, no data, no request, no view switcher', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      const { calls } = renderAt('/a/ventes/modes-expedition');
+      expect(await screen.findByRole('columnheader', { name: 'Mode de livraison' })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: 'Fournisseur' })).toBeInTheDocument();
+      expect(document.querySelectorAll('.o-list__blank')).toHaveLength(4);
+      expect(document.querySelectorAll('.o-list__row')).toHaveLength(0);
+      expect(document.querySelector('.o-switcher')).toBeNull();
+      expect(document.querySelector('.o-pager')).toBeNull();
+      expect(within(document.querySelector('.o-cp')!).getByRole('button', { name: 'Nouveau' })).toHaveAttribute('aria-disabled', 'true');
+      expect(calls().map((c) => c.name)).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('replica build: units list gains the stub "Catégorie" column, still one row per unit', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      renderAt('/a/ventes/categories-udm');
+      expect(await screen.findByRole('columnheader', { name: 'Catégorie' })).toBeInTheDocument();
+      expect(cells()).toEqual(['kg', 'm²', 'Unité']);
+      // measured width on the reference, Catégorie takes the rest
+      const cols = [...document.querySelectorAll('.o-list colgroup col')] as HTMLElement[];
+      expect(cols.map((c) => c.style.width)).toEqual(['', '441px', '', '']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('Paramètres › Facturation (V8, read-only)', () => {
+  it('Prix TTC and Facturation en service show me.company, disabled, with the note; TVA lists vat.rates; Enregistrer sends nothing for them', async () => {
+    const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true } });
+    const ttc = await screen.findByRole('checkbox', { name: 'Prix TTC' });
+    expect(ttc).toBeChecked();
+    expect(ttc).toBeDisabled();
+    const live = screen.getByRole('checkbox', { name: 'Facturation en service' });
+    expect(live).not.toBeChecked();
+    expect(live).toBeDisabled();
+    expect(screen.getAllByText('Ne se change pas encore depuis cette page.')).toHaveLength(2);
+    expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
+    expect(screen.getByText('20 %, 14 %, Exonéré (0 %)')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);
+    await user.click(ttc);
+    expect(ttc).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);
+    expect(calls().filter((c) => /set_|save/.test(c.name))).toHaveLength(0);
+  });
+});

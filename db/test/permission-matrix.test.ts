@@ -196,6 +196,20 @@ export const MATRIX: readonly Probe[] = [
   { code: 'users.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.list_members()') },
   // Plan 4b (0045): an item is visible to every member, so only chatter.post decides.
   { code: 'chatter.post', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.post_note('item', $1, 'probe', gen_random_uuid())`, [f.cat.wood]) },
+  // Drive (0064)
+  { code: 'drive.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.drive_usage()') },
+  {
+    code: 'drive.upload',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT * FROM app.drive_upload_key(gen_random_uuid(), 'k1:' || repeat('A', 80))`),
+  },
+  {
+    code: 'drive.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.drive_save_folder_once(gen_random_uuid(), NULL, NULL, 'Probe ' || gen_random_uuid(), '', 0)`),
+  },
 ];
 
 let t: TestDb;

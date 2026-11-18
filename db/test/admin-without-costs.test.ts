@@ -32,7 +32,7 @@ function reaching(roots: readonly string[]): string[] {
 
 const REMOVED = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
 // Codes added by migrations after 0037: absent from a database migrated only up to 0037.
-const ADDED_AFTER_0037 = ['users.manage', 'chatter.post'];
+const ADDED_AFTER_0037 = ['users.manage', 'chatter.post', 'drive.view', 'drive.upload', 'drive.manage'];
 // Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
 // Only used with the full catalogue and the admin template, which both held them.
 const REMOVED_AFTER_0037 = ['devices.manage'];
@@ -179,7 +179,7 @@ describe('upgrade of a database at 0036', () => {
     const rows = async (k: string): Promise<string[]> =>
       sorted((await db.query<{ c: string }>('SELECT permission_code AS c FROM template_role_permissions WHERE template_key = $1', [k])).map((r) => r.c));
     expect(await rows('admin')).toEqual(at0037(TEMPLATE_ROLES.admin));
-    expect(await rows('finance')).toEqual(sorted(TEMPLATE_ROLES.finance.filter((c) => c !== 'chatter.post')));
+    expect(await rows('finance')).toEqual(sorted(TEMPLATE_ROLES.finance.filter((c) => !['chatter.post', 'drive.view', 'drive.upload'].includes(c))));
   });
 
   it('an untouched admin role loses the 5 codes and equals the new template', async () => {

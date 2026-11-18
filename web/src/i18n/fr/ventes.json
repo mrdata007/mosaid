@@ -150,6 +150,9 @@
       "markSent": "Marquer le devis comme Envoyé",
       "markRefused": "Marquer comme refusé",
       "share": "Partager"
+    },
+    "preview": {
+      "doc": "Devis"
     }
   },
   "commandes": {
@@ -259,7 +262,10 @@
     },
     "locked": "Verrouillé",
     "confirmBack": "Retour",
-    "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande."
+    "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande.",
+    "preview": {
+      "doc": "Bon de commande"
+    }
   },
   "parametres": {
     "apps": {
@@ -301,7 +307,10 @@
       "shiprocket": "Shiprocket",
       "invoicingPolicy": "Politique de facturation",
       "downPayments": "Acomptes",
-      "amazon": "Synchronisation Amazon"
+      "amazon": "Synchronisation Amazon",
+      "pricesIncludeVat": "Prix TTC",
+      "invoicingLive": "Facturation en service",
+      "vatRates": "Taux de TVA"
     },
     "desc": {
       "variants": "Vendre les variantes d'un produit en utilisant les attributs (taille, couleur, ect.)",
@@ -309,12 +318,15 @@
       "uom": "Acheter et vendre des produits dans des unités de mesure différentes",
       "emailContent": "Envoyer un email spécifique quand la facture est validée",
       "packaging": "Vendre les produits par multiple du # d'unités par paquet",
-      "lockConfirmedOrders": "Ne plus modifier les commandes une fois confirmées"
+      "lockConfirmedOrders": "Ne plus modifier les commandes une fois confirmées",
+      "pricesIncludeVat": "Les prix des devis, des commandes et des factures sont saisis TVA comprise.",
+      "invoicingLive": "Les factures reçoivent leur numéro légal. Le propriétaire la met en service après la vérification des mentions légales."
     },
     "links": {
       "attributes": "Attributs",
       "uom": "Unités de mesure"
-    }
+    },
+    "noVatRate": "Aucun taux actif"
   },
   "clients": {
     "columns": {
@@ -450,6 +462,108 @@
       "unarchive": "Désarchiver",
       "duplicate": "Dupliquer",
       "delete": "Supprimer"
+    }
+  },
+  "analyse": {
+    "title": {
+      "ventes": "Analyse des ventes",
+      "vendeurs": "Analyse des ventes par vendeurs",
+      "produits": "Analyse des produits de la vente",
+      "clients": "Analyse des ventes par clients"
+    },
+    "filters": {
+      "quotes": "Devis",
+      "orders": "Bons de commandes",
+      "date": "Date de la commande",
+      "last365": "365 derniers jours",
+      "toInvoice": "À facturer",
+      "fullyInvoiced": "Entièrement facturé"
+    },
+    "groupBy": {
+      "salesperson": "Vendeur",
+      "team": "Équipe commerciale",
+      "customer": "Client",
+      "country": "Pays du client",
+      "sector": "Secteur d'activité du client",
+      "product": "Produit",
+      "variant": "Variante de produit",
+      "category": "Catégorie de produit",
+      "status": "Statut",
+      "date": "Date de la commande"
+    },
+    "measures": {
+      "lines": "# de lignes",
+      "discount": "Montant de la remise",
+      "toInvoiceHt": "Montant hors taxes à facturer",
+      "invoicedHt": "Montant hors taxes facturé",
+      "weight": "Poids brut",
+      "qtyToInvoice": "Qté à facturer",
+      "qtyToDeliver": "Qté à livrer",
+      "qtyOrdered": "Qté commandée",
+      "qtyInvoiced": "Qté facturée",
+      "qtyDelivered": "Qté livrée",
+      "discountPct": "Remise %",
+      "total": "Total",
+      "ht": "Total hors taxes",
+      "volume": "Volume",
+      "count": "Nombre"
+    }
+  },
+  "configuration": {
+    "columns": {
+      "handle": ""
+    },
+    "filters": {
+      "archived": "Archivé"
+    },
+    "groupBy": {
+      "leader": "Chef d'équipe",
+      "provider": "Fournisseur"
+    },
+    "equipes": {
+      "columns": {
+        "name": "Équipe commerciale",
+        "alias": "Alias",
+        "leader": "Chef d'équipe"
+      }
+    },
+    "modesExpedition": {
+      "columns": {
+        "name": "Mode de livraison",
+        "provider": "Fournisseur"
+      }
+    },
+    "etiquettes": {
+      "columns": {
+        "name": "Nom de l'étiquette",
+        "color": "Couleur"
+      }
+    },
+    "attributs": {
+      "columns": {
+        "name": "Attribut",
+        "display": "Type d'affichage",
+        "variants": "Mode de création des variantes"
+      }
+    },
+    "categoriesProduits": {
+      "columns": {
+        "name": "Catégorie de produit"
+      }
+    },
+    "units": {
+      "title": "Unités de mesure",
+      "columns": {
+        "code": "Unité de mesure",
+        "category": "Catégorie"
+      },
+      "search": {
+        "code": "Unité de mesure"
+      },
+      "fields": {
+        "code": "Unité de mesure",
+        "codePlaceholder": "par ex. Unité, m², kg"
+      }
     }
   }
 }

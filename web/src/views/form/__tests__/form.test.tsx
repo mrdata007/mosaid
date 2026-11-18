@@ -240,8 +240,16 @@ describe('form: actions', () => {
       await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
       expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par email', 'Envoyer la facture PRO FORMA', 'Confirmer', 'Aperçu', 'Annuler']);
+      // V9: the stub opens the composer as a preview; its Envoyer is inert, nothing is sent or written
       await user.click(within(bar).getByRole('button', { name: 'Envoyer par email' }));
-      expect(within(bar).getByRole('button', { name: 'Envoyer par email' })).toHaveAttribute('aria-disabled', 'true');
+      const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
+      const send = within(dialog).getByRole('button', { name: 'Envoyer' });
+      expect(send).toHaveAttribute('aria-disabled', 'true');
+      await user.click(send);
+      expect(within(dialog).getByText('Devis - brouillon.pdf')).toBeInTheDocument();
+      expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Devis');
+      await user.click(within(dialog).getByRole('button', { name: 'Ignorer' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(calls('quotes.send')).toHaveLength(0);
     } finally {
       vi.unstubAllEnvs();
@@ -291,7 +299,12 @@ describe('form: actions', () => {
     expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
-  describe('Aperçu (server PDF) and popup blockers (W10c-7)', () => {
+  // V9: the PDF moved from Aperçu (now the preview page) to the gear's Imprimer, as in the reference
+  describe('Imprimer (server PDF, gear) and popup blockers (W10c-7)', () => {
+    const print = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Imprimer' }));
+    };
     const fileId = '00000000-0000-4000-8000-00000000f11e';
     const pdfRoute = (status = 200) => ({ [`POST /v1/documents/quote/${QUOTE.id}/pdf`]: status === 200 ? { status, body: { fileId, bytes: 1200 } } : { status, body: { code: 'internal' } } });
 
@@ -305,7 +318,7 @@ describe('form: actions', () => {
         return tab as unknown as Window;
       });
       await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
-      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      await print(user);
       expect(open).toHaveBeenCalledTimes(1);
       expect(open).toHaveBeenCalledWith('', '_blank');
       // the tab existed before the request left: nothing for a popup blocker to eat
@@ -321,7 +334,7 @@ describe('form: actions', () => {
       vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
       const { user } = renderForm(path(), [demoQuote('sent')], pdfRoute(500));
       await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
-      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      await print(user);
       await waitFor(() => expect(tab.close).toHaveBeenCalled());
       expect(await screen.findByRole('alert')).toBeInTheDocument();
       expect(tab.location.href).toBe('');
@@ -331,7 +344,7 @@ describe('form: actions', () => {
       const open = vi.spyOn(window, 'open').mockImplementation(() => null);
       const { user } = renderForm(path(), [demoQuote('sent')], pdfRoute());
       await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
-      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      await print(user);
       await waitFor(() => expect(open).toHaveBeenLastCalledWith(`/v1/files/${fileId}`, '_blank', 'noopener'));
     });
   });
@@ -402,8 +415,8 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
     expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Aperçu']);
-    // the gear has no live entry left in the pilot build, so it is not drawn
-    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
+    // the gear keeps Imprimer only (a PDF needs sales.view, nothing more)
+    expect(await gearItems(userEvent.setup())).toEqual(['Imprimer']);
   });
 
   it('409 already_decided on a quote that became an order: reloaded in its Bon de commande state, with a line saying so', async () => {

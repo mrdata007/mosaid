@@ -43,7 +43,9 @@ test('expired (read-only): the red strip; the order PDF still opens; a new custo
   await page.context().route(`**/v1/files/${fileId}`, (route) => route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' }));
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
   await expect(page.locator('.o-plan-strip')).toContainText(READ_ONLY);
-  const [tab] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Aperçu' }).click()]);
+  // V9: the PDF is the gear's Imprimer (Aperçu is now the in-app preview page)
+  await page.getByRole('button', { name: 'Actions' }).click();
+  const [tab] = await Promise.all([page.waitForEvent('popup'), page.getByRole('menuitem', { name: 'Imprimer' }).click()]);
   await expect.poll(() => tab.url()).toContain(`/v1/files/${fileId}`);
   await tab.close();
   // Nouveau (a customer): the write is refused by the server; the person reads the sentence, never a code

@@ -124,6 +124,7 @@
   --o-list-font: 14px;
   --o-list-head-h: 40px;
   --o-list-row-h: 41px;
+  --o-list-blank-row-h: 38px; /* provisional (V-22 / V-24 JPEG): the padding rows of a short configuration list, 4 rows from y 143 to 296 */
   --o-list-cell-pad-block: 8px;
   --o-list-cell-pad-inline: 4.8px;
   --o-list-check-col: 41px;
@@ -412,6 +413,30 @@
   --o-plan-offers-max: 1040px;
   --o-plan-offer-min: 260px;
   --o-plan-offer-band: 6px; /* J01-01: coloured band on top of each card */
+
+  /* V9 e-mail composer preview (V-03-email; read from V-03-dialog-envoyer-par-email.jpg, frame 1280 x 575) */
+  --o-email-label-w: 98px; /* provisional (V9, read from the JPEG): labels at x 167, values at x 265 */
+  --o-email-row-gap: 16px; /* provisional (V9, read from the JPEG): Destinataires 121 + 2 lines, Sujet 180, text 219 */
+  --o-email-body-pad-inline: 4px; /* provisional (V9, read from the JPEG): body text at x 171, labels at 167 */
+  --o-email-par-gap: 18px; /* provisional (V9, read from the JPEG): paragraphs 39 px apart, line 21 */
+  --o-email-file-w: 566px; /* provisional (V9, read from the JPEG): card x 172 -> 738 */
+  --o-email-file-pad: 6px 8px; /* provisional (V9, read from the JPEG) */
+  --o-email-file-gap: 8px; /* provisional (V9, read from the JPEG): icon 32 at x 179, name at x 218 */
+  --o-email-file-icon: 32px; /* provisional (V9, read from the JPEG) */
+  --o-email-pad-top: 7px; /* provisional (V9, read from the JPEG): Destinataires at y 121, header line at 86 */
+  --o-email-body-pad-top: 2px; /* provisional (V9, read from the JPEG): Bonjour at y 219, Sujet at 180 */
+  --o-email-body-min: 208px; /* provisional (V9, read from the JPEG): the editor ends with the line at y 430 */
+  --o-email-file-top: 11px; /* provisional (V9, read from the JPEG): card at y 441 */
+
+  /* V9 document preview page (Aperçu): Mosaid-only, J12 never captured */
+  --o-portal-gap: 24px;
+  --o-portal-side-w: 300px;
+  --o-portal-side-gap: 12px;
+  --o-portal-doc-min: 560px;
+  --o-portal-amount-font: 24px;
+  --o-portal-title-font: 24px;
+  --o-portal-icon-gap: 6px;
+  --o-portal-mark-spacing: 0.04em;
 
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
   --o-toast-w: 320px;

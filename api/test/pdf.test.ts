@@ -1,5 +1,6 @@
 // Plan 4b V9 (server half of old Task 19): PDFs of quotes, delivery notes and invoices.
 // Text is read back from the PDF (uncompressed streams, standard-font hex strings).
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -129,7 +130,7 @@ describe('PDFs', () => {
 
   it('posted invoice: printed number, seller mentions (ICE, IF, RC, Patente, CNSS), no watermark; made once', async () => {
     const ventes = tok(L, 'ventes');
-    const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 150000)] });
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 150000)] });
     const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
     await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
     await op('invoices.post', ventes, { invoiceId: id });
@@ -152,7 +153,7 @@ describe('PDFs', () => {
 
   it('invoice of a company not live: BROUILLON and no FA- number', async () => {
     const ventes = tok(A, 'ventes');
-    const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: A.p.customer, lines: [line(1, 1000)] });
     const r = await pdf(ventes, 'invoice', id);
     const text = pdfText((await download(ventes, (r.json() as { fileId: string }).fileId)).rawPayload);
     expect(text).toContain('BROUILLON — sans valeur');
@@ -182,7 +183,7 @@ describe('PDFs', () => {
 
   it('M1 attack: a file placed at the posted invoice PDF id (even knowing it) is never served as the PDF; another person cannot reuse a file id', async () => {
     const ventes = tok(L, 'ventes');
-    const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 2000)] });
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 2000)] });
     const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
     await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
     await op('invoices.post', ventes, { invoiceId: id });
@@ -200,7 +201,7 @@ describe('PDFs', () => {
     const r = await pdf(ventes, 'invoice', id);
     expect(r.statusCode).toBe(409);
     // Normal case on another invoice: made once, served to a second person, never re-registered by them.
-    const { id: id2 } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 3000)] });
+    const { id: id2 } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 3000)] });
     await op('invoices.post', ventes, { invoiceId: id2 });
     const a = (await pdf(ventes, 'invoice', id2)).json() as { fileId: string };
     const b = (await pdf(tok(L, 'owner'), 'invoice', id2)).json() as { fileId: string };

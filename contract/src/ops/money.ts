@@ -77,12 +77,21 @@ export const creditNotesPost = defineOp({
 });
 
 /**
- * Cheque / LCN status (0055 wrapper of app.set_payment_status). cleared: the bank paid. bounced: it did
- * not; every allocation is released, so the invoices / bills are owed again (a cleared cheque may still
- * bounce). statusOn: the bank's day, not before the last change, not in the future (invalid_date).
- * Cash / transfer, or a move the database does not allow -> invalid_transition.
+ * Payment status (0055 wrapper of app.set_payment_status; A3 widened to every move the database has).
+ *   cheque / LCN: recorded -> deposited | cleared | bounced | cancelled; deposited -> cleared | bounced;
+ *                 cleared -> bounced (the bank reverses it).
+ *   cash / transfer: cleared -> cancelled. A cancelled CASH payment posts a cash reversal (the register
+ *                 gives the money back / gets it back).
+ * bounced / cancelled release every allocation, so the invoices / bills are owed again. statusOn: the
+ * bank's day, not before the last change, not in the future (invalid_date). Any other move ->
+ * invalid_transition.
  */
-const PaymentStatus = { clientEventId: Id, paymentId: Id, status: z.enum(['cleared', 'bounced']), statusOn: IsoDate };
+const PaymentStatus = {
+  clientEventId: Id,
+  paymentId: Id,
+  status: z.enum(['deposited', 'cleared', 'bounced', 'cancelled']),
+  statusOn: IsoDate,
+};
 
 /** A customer payment (money in): payments.record. A supplier payment id -> not_found. */
 export const paymentsSetStatus = defineOp({
@@ -111,6 +120,160 @@ export const billsReject = defineOp({
   output: Ok,
 });
 
+// ---- allocation (0074, REVIEW STOP: money) ------------------------------------------------------
+
+/**
+ * Put part of an existing payment on one posted invoice / opening (C-11 "allouer", C-15). Replay-safe:
+ * same clientEventId + same content -> the same allocation id; other content -> invalid_event.
+ * Errors (database): over_allocated (above the payment's free amount or the document's open amount),
+ * partner_mismatch, invalid_transition (draft document, bounced / cancelled payment), invalid_event (a
+ * credit note), not_found (a payment / document of another company or of the other direction).
+ */
+const Allocate = {
+  clientEventId: Id,
+  paymentId: Id,
+  documentId: Id,
+  amountCentimes: z.number().int().min(1).max(1_000_000_000_000),
+};
+/** payments.record. A customer payment on a customer invoice. */
+export const paymentsAllocate = defineOp({ name: 'payments.allocate', input: z.strictObject(Allocate), output: IdAnswer, stepUp: true });
+/** supplier_payments.record. A supplier payment on a vendor bill. */
+export const supplierPaymentsAllocate = defineOp({
+  name: 'supplier_payments.allocate',
+  input: z.strictObject(Allocate),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
+ * "Annuler le lettrage": the allocation stops paying its document (the document is owed again). The id
+ * comes from invoices.get / bills.get payments[].allocationId. Replay with the same clientEventId ->
+ * the same id; already released (another event) -> already_decided; other direction -> not_found.
+ */
+const Release = { clientEventId: Id, allocationId: Id };
+/** payments.record. */
+export const paymentsReleaseAllocation = defineOp({
+  name: 'payments.release_allocation',
+  input: z.strictObject(Release),
+  output: IdAnswer,
+  stepUp: true,
+});
+/** supplier_payments.record. */
+export const supplierPaymentsReleaseAllocation = defineOp({
+  name: 'supplier_payments.release_allocation',
+  input: z.strictObject(Release),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+// ---- vendor bills entered by hand (0075, Ali 2026-11-18: a bill may have no file) ----------------
+
+const BillHeader = {
+  supplierRef: z.string().trim().min(1).max(100).nullable(),
+  invoiceDate: IsoDate.nullable(),
+  dueDate: IsoDate.nullable(),
+  /** TTC and VAT AS PRINTED on the supplier's bill (never recomputed). */
+  totalCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable(),
+  vatCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable(),
+  /** A credit note may name the confirmed invoice it corrects. */
+  correctsId: Id.nullable(),
+};
+const BillLine = z.strictObject({
+  itemId: Id.optional(),
+  description: z.string().trim().min(1).max(300).optional(),
+  unitId: Id.optional(),
+  qty: PositiveQty.optional(),
+  lineTotalCentimes: z.number().int().min(0).max(1_000_000_000_000).optional(),
+  vatCentimes: z.number().int().min(0).max(1_000_000_000_000).optional(),
+  vatRateBp: z.number().int().min(0).max(10000).optional(),
+  /** Item line matched to a posted receipt line (purchase_orders.get / receipts.get). */
+  receiptLineId: Id.optional(),
+  /** Credit note item line: quantity sent back to the supplier (stock out at confirmation). */
+  returnQty: PositiveQty.optional(),
+  /** Line without an item: a job cost of this project. */
+  projectId: Id.optional(),
+});
+
+/**
+ * purchases.draft. A vendor bill / supplier credit note typed by hand (C-20 "Créer manuellement",
+ * A-03 "Créer une facture"). fileId: a 'document' file from POST /v1/files (kind document), or null =
+ * "sans pièce" (withoutFile on bills.list / bills.get; confirming it then needs the Checker:
+ * bills.request_check). Never fails on content: a problem makes the bill needs_check with a reason.
+ * Replay-safe: same clientEventId + same content -> the same bill; other content -> invalid_event.
+ * Unknown file -> not_found.
+ */
+export const billsPropose = defineOp({
+  name: 'bills.propose',
+  input: z.strictObject({
+    clientEventId: Id,
+    fileId: Id.nullable().default(null),
+    kind: z.enum(['invoice', 'credit_note']).default('invoice'),
+    header: z.strictObject({
+      supplierId: Id,
+      supplierRef: BillHeader.supplierRef.default(null),
+      invoiceDate: BillHeader.invoiceDate.default(null),
+      dueDate: BillHeader.dueDate.default(null),
+      totalCentimes: BillHeader.totalCentimes.default(null),
+      vatCentimes: BillHeader.vatCentimes.default(null),
+      correctsId: BillHeader.correctsId.default(null),
+    }),
+    lines: z.array(BillLine).max(200).default([]),
+  }),
+  output: IdAnswer,
+});
+
+/**
+ * purchases.manage. Edit a proposed / needs_check bill (app.update_supplier_invoice): a header key
+ * given replaces the value (null clears it), an absent one is kept; lines null keeps them, an array
+ * replaces them (strict: a bad value raises: not_found, invalid_quantity, invalid_amount,
+ * invalid_rate, invalid_event). Confirmed / rejected -> already_decided. The status is recomputed.
+ * An edit after the Checker's approval of a bill without a file needs a new check.
+ */
+export const billsUpdate = defineOp({
+  name: 'bills.update',
+  input: z.strictObject({
+    billId: Id,
+    header: z
+      .strictObject({
+        supplierId: Id.nullable().optional(),
+        supplierRef: BillHeader.supplierRef.optional(),
+        invoiceDate: BillHeader.invoiceDate.optional(),
+        dueDate: BillHeader.dueDate.optional(),
+        totalCentimes: BillHeader.totalCentimes.optional(),
+        vatCentimes: BillHeader.vatCentimes.optional(),
+        correctsId: BillHeader.correctsId.optional(),
+      })
+      .default({}),
+    lines: z.array(BillLine).max(200).nullable().default(null),
+  }),
+  output: Ok,
+});
+
+/**
+ * purchases.manage. Attach the scan / photo to a bill entered without one (any status but rejected;
+ * a confirmed bill too). Once set it never changes: the same file again -> ok; another file ->
+ * already_decided. The file must be a 'document' file of the company (not_found).
+ */
+export const billsAttachFile = defineOp({
+  name: 'bills.attach_file',
+  input: z.strictObject({ billId: Id, fileId: Id }),
+  output: IdAnswer,
+});
+
+/**
+ * purchases.manage. Ask the Checker to approve a bill without a file, for its current content (the
+ * answer is the check id; checks.waiting shows it as subjectType 'supplier_invoice', checks.decide
+ * decides). Asking again for the same content returns the same check; that content rejected ->
+ * already_decided (edit the bill first). A bill with a file needs none -> invalid_event; not
+ * proposed / needs_check -> already_decided. bills.confirm of a bill without a file and without an
+ * approval of its exact content -> check_required.
+ */
+export const billsRequestCheck = defineOp({
+  name: 'bills.request_check',
+  input: z.strictObject({ billId: Id }),
+  output: z.strictObject({ checkId: Id }),
+});
+
 export const MONEY_OPS = [
   paymentsRecord,
   supplierPaymentsRecord,
@@ -120,4 +283,12 @@ export const MONEY_OPS = [
   paymentsSetStatus,
   supplierPaymentsSetStatus,
   billsReject,
+  paymentsAllocate,
+  supplierPaymentsAllocate,
+  paymentsReleaseAllocation,
+  supplierPaymentsReleaseAllocation,
+  billsPropose,
+  billsUpdate,
+  billsAttachFile,
+  billsRequestCheck,
 ] as const;

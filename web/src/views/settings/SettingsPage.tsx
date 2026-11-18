@@ -31,7 +31,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const mayEdit = grants(granted, def.live.needs);
   const stubs = showStubs();
 
-  const shown = (b: SettingBox) => (b.live ? mayEdit : stubs);
+  // a read-only or text box shows the database to everyone who may open the page; a writable one needs live.needs
+  const shown = (b: SettingBox) => (b.readOnly || b.text ? true : b.live ? mayEdit : stubs);
   const sections = def.sections.map((s) => ({ ...s, boxes: s.boxes.filter(shown) })).filter((s) => s.boxes.length > 0);
   const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => values.data?.[k] !== v));
 
@@ -65,22 +66,24 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
         </h2>
         <div className="o-settings__boxes">
           {s.boxes.map((b) => {
-            const live = b.live !== undefined;
-            const checked = live ? (draft[b.live!] ?? values.data?.[b.live!] ?? false) : b.on === true;
+            const live = b.live !== undefined || b.text !== undefined;
+            const writable = b.live !== undefined && !b.readOnly;
+            const checked = b.live !== undefined ? (draft[b.live] ?? values.data?.[b.live] ?? false) : b.on === true;
+            const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
                 <div className="o-settings__left">
-                  {b.checkbox !== false && (
+                  {b.checkbox !== false && b.text === undefined && (
                     <input
                       type="checkbox"
                       className="o-check o-settings__check"
                       id={`setting-${b.id}`}
                       checked={checked}
                       // a stub keeps its catalogued look (teal when on): inert, not greyed by "disabled"
-                      disabled={live && busy}
+                      disabled={(writable && busy) || b.readOnly}
                       aria-disabled={live ? undefined : true}
                       onChange={(e) => {
-                        if (live) setDraft({ ...draft, [b.live!]: e.target.checked });
+                        if (writable) setDraft({ ...draft, [b.live!]: e.target.checked });
                       }}
                     />
                   )}
@@ -91,6 +94,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                     {b.help && <span className="o-settings__help" aria-hidden="true" />}
                   </label>
                   {b.descKey && <div className="o-settings__desc">{label(b.descKey)}</div>}
+                  {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
+                  {b.readOnly && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
                   {b.linkKey && (
                     <span className="o-settings__link" aria-disabled="true">
                       <ArrowRightIcon className="o-settings__link-icon" />

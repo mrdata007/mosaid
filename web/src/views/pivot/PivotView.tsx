@@ -9,13 +9,13 @@ import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
-import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
-import type { AggregateViewDef, MeasureId } from '../analysis/types';
+import { NotApplied } from '../analysis/NotApplied';
+import { aggregateQuery } from '../analysis/query';
+import type { AggregateViewDef, MeasureDef, MeasureId } from '../analysis/types';
 import { useDimensionLabel } from '../analysis/labels';
 import { Dropdown } from '../Dropdown';
 import { CheckIcon, DownloadIcon, ExpandIcon, PlusBoxIcon, SwapIcon } from '../icons';
 import { showStubs } from '../replica';
-import { activeFilters, searchOf } from '../search/model';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import './pivot.css';
@@ -29,6 +29,7 @@ interface Cell {
   htCentimes: number;
   vatCentimes: number;
   ttcCentimes: number;
+  toInvoiceHtCentimes?: number;
 }
 interface Answer {
   cells: Cell[];
@@ -38,7 +39,9 @@ interface Answer {
 
 export function PivotView({ action }: ViewProps) {
   const def = action.pivot;
+  const { t } = useTranslation('shell');
   if (!def) return null;
+  if (def.stub && !showStubs()) return <Empty help={t('notBuilt')} />;
   return <PivotScreen def={def} />;
 }
 
@@ -46,9 +49,11 @@ export function formatMeasure(m: MeasureId, v: number): string {
   return m === 'count' ? new Intl.NumberFormat('fr-MA').format(v).replace(/ |\./g, ' ') : formatNumber2(v / 100);
 }
 
-/** One aggregate call; rows null = not needed (disabled). */
-function useAggregate(def: AggregateViewDef, rows: string | null, cols: string | null, filters: string[], search: { field: string; text: string } | null, enabled = true) {
-  return useOp(def.op, { rows: rows ?? def.defaultRows, cols, filters, search, dateFrom: null, dateTo: null } as OpInput<typeof def.op>, { enabled: enabled && rows !== null });
+type Input = Omit<ReturnType<typeof aggregateQuery>, 'unapplied'>;
+
+/** One aggregate call; rows null = not needed (disabled); a stub definition never asks. */
+function useAggregate(def: AggregateViewDef, rows: string | null, cols: string | null, input: Input, enabled = true) {
+  return useOp(def.op, { rows: rows ?? def.defaultRows, cols, ...input } as OpInput<typeof def.op>, { enabled: enabled && rows !== null && !def.stub });
 }
 
 /** The dimension menu of a closed header (G-18: the Regrouper par options, then the custom group stub). */
@@ -105,16 +110,23 @@ export function MeasuresMenu({ def, measures, onChange, multi }: { def: Aggregat
   const toggle = (id: MeasureId) => {
     if (!multi) return onChange([id]);
     const next = measures.includes(id) ? measures.filter((m) => m !== id) : [...measures, id];
-    onChange(next.length ? def.measures.filter((m) => next.includes(m.id)).map((m) => m.id) : measures);
+    onChange(next.length ? live.filter((m) => next.includes(m.id)).map((m) => m.id) : measures);
   };
-  const money = def.measures.filter((m) => m.id !== 'count');
+  const live = def.measures.flatMap((m) => (m.stub ? [] : [m]));
+  // the reference's order; stubs (no figure in the database) inert, replica build only
+  const money = def.measures.filter((m) => m.id !== 'count' && (!m.stub || showStubs()));
   const count = def.measures.find((m) => m.id === 'count');
-  const item = (m: { id: MeasureId; labelKey: Parameters<typeof lbl>[0] }) => (
-    <button key={m.id} type="button" role="menuitemcheckbox" aria-checked={measures.includes(m.id)} className="o-menu__item o-menu__item--check" onClick={() => toggle(m.id)}>
-      {measures.includes(m.id) && <CheckIcon className="o-menu__check" />}
-      {lbl(m.labelKey)}
-    </button>
-  );
+  const item = (m: MeasureDef) =>
+    m.stub ? (
+      <span key={m.labelKey} role="menuitemcheckbox" aria-checked="false" aria-disabled="true" className="o-menu__item o-menu__item--check">
+        {lbl(m.labelKey)}
+      </span>
+    ) : (
+      <button key={m.id} type="button" role="menuitemcheckbox" aria-checked={measures.includes(m.id)} className="o-menu__item o-menu__item--check" onClick={() => toggle(m.id)}>
+        {measures.includes(m.id) && <CheckIcon className="o-menu__check" />}
+        {lbl(m.labelKey)}
+      </button>
+    );
   return (
     <Dropdown
       buttonClassName="o-btn o-btn--primary o-analysis__measures o-caret"
@@ -151,24 +163,23 @@ function PivotScreen({ def }: { def: AggregateViewDef }) {
   });
   const cur = layout.facet === facetDim ? layout : { ...layout, rows: facetDim ?? def.defaultRows, facet: facetDim };
   const set = (p: Partial<typeof layout>) => setLayout({ ...cur, ...p });
-  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
-  const search = searchOf(def.search, a.state);
-  const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
+  const { unapplied, ...input } = aggregateQuery(def, a.state);
 
   // every number from the database: rows-only sums (row totals), cols-only sums (column totals),
   // rows x cols (cross cells), and the grand total (the totals of any of them; the same query is shared)
   const rowDim = cur.rows;
   const colDim = cur.cols;
-  const byRows = useAggregate(def, rowDim, null, filters, search);
-  const byCols = useAggregate(def, colDim, null, filters, search);
-  const crossQ = useAggregate(def, rowDim, colDim, filters, search, rowDim !== null && colDim !== null);
-  const grandQ = useAggregate(def, rowDim ?? colDim ?? def.defaultRows, null, filters, search);
+  const byRows = useAggregate(def, rowDim, null, input);
+  const byCols = useAggregate(def, colDim, null, input);
+  const crossQ = useAggregate(def, rowDim, colDim, input, rowDim !== null && colDim !== null);
+  const grandQ = useAggregate(def, rowDim ?? colDim ?? def.defaultRows, null, input);
   // the calls in use (a disabled one is idle with no data and no error)
   const queries = [byRows, byCols, crossQ, grandQ].filter((q) => q.fetchStatus !== 'idle' || q.data !== undefined || q.error !== null);
 
   let table;
   const err = queries.find((q) => q.error)?.error;
-  if (queries.some((q) => q.isPending && q.fetchStatus !== 'idle')) table = <Loading rows={4} />;
+  if (def.stub) table = null;
+  else if (queries.some((q) => q.isPending && q.fetchStatus !== 'idle')) table = <Loading rows={4} />;
   else if (err) table = <ErrorState error={err} onRetry={() => void Promise.all(queries.map((q) => q.refetch()))} />;
   else {
     const grand = grandQ.data as Answer | undefined;

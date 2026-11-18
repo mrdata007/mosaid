@@ -74,6 +74,11 @@ export const PERMISSIONS: readonly Permission[] = [
   // Plan 4b W12a (0045): post notes, plan / complete activities, follow records (reading = the
   // record's own See code). Office templates get it; worker, driver and the shop account do not.
   { code: 'chatter.post', requires: [], shopSafe: false },
+  // Drive (0064): open the app; upload / new version / rename / move / tag / link (folder write level
+  // too); folders, rights, tags, lock and bin. Folder rules (drive_folder_access) narrow them further.
+  { code: 'drive.view', requires: [], shopSafe: false },
+  { code: 'drive.upload', requires: ['drive.view'], shopSafe: false },
+  { code: 'drive.manage', requires: ['drive.view'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -147,6 +152,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'supplier_payments.view',
     'supplier_payments.record',
     'chatter.post',
+    'drive.view',
+    'drive.upload',
   ],
   // Customers = partners.edit (the same code covers suppliers). No costs.view.
   ventes: [
@@ -161,6 +168,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'payments.view',
     'payments.record',
     'chatter.post',
+    'drive.view',
+    'drive.upload',
   ],
   finance: [
     'cash.view',
@@ -183,12 +192,14 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'wages.view',
     'employees.view',
     'chatter.post',
+    'drive.view',
+    'drive.upload',
   ],
-  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post'],
+  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload'],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).
   magasin: ['production.draft', 'stock.view_movements', 'purchases.draft'],
-  production: ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post'],
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post'],
+  production: ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view'],
   worker: ['production.draft'],
   rep: ['production.draft', 'chatter.post'],
   driver: ['production.draft', 'expenses.draft'],

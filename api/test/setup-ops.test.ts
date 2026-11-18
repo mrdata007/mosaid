@@ -171,6 +171,36 @@ const ownerActivity = async () =>
     A.userIds.owner,
   ]);
 
+// Drive (0064) fixtures. Files are inserted as the admin (the 100-files-a-day cap per person would stop
+// this test long before the matrix ends); folders and documents go through the real functions.
+let driveKeyId = '';
+let driveFolderId = '';
+let driveCategoryId = '';
+const driveKey = async () =>
+  (driveKeyId ||= await asOwner(`SELECT key_id::text AS id FROM app.drive_upload_key(gen_random_uuid(), $1)`, [`k1:${'A'.repeat(80)}`]));
+const driveFile = async (): Promise<string> => {
+  const id = randomUUID();
+  const key = await driveKey();
+  await t.asAdmin((q) =>
+    q(`INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by, enc, key_id) VALUES ($1, $2, 'drive', 'application/pdf', 100, $3, $4, 'aesgcm-v1', $5)`, [
+      id,
+      A.companyId,
+      '0'.repeat(64),
+      A.userIds.owner,
+      key,
+    ]),
+  );
+  return id;
+};
+const newDriveFolder = () => asOwner(`SELECT app.drive_save_folder_once(gen_random_uuid(), NULL, NULL, $1, '', 0)::text AS id`, [`Probe ${uniq()}`]);
+const driveFolder = async () => (driveFolderId ||= await newDriveFolder());
+const driveDoc = async () =>
+  asOwner(`SELECT app.drive_create_document_once(gen_random_uuid(), $1, 'Probe', $2, NULL, NULL, NULL, NULL, NULL)::text AS id`, [
+    await driveFolder(),
+    await driveFile(),
+  ]);
+const driveTagCategory = async () => (driveCategoryId ||= await asOwner(`SELECT app.drive_save_tag_category(NULL, $1, NULL, 0)::text AS id`, [`Cat ${uniq()}`]));
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -285,7 +315,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     await t.asAdmin((q) => q('UPDATE sales_orders SET locked = true WHERE id = $1', [o]));
     return { orderId: o };
   },
-  'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
+  'invoices.create': async () => ({ clientEventId: randomUUID(), customerId: customer, lines: [LINE] }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.post': async () => ({ invoiceId: await draftInvoice() }),
   'deliveries.list': async () => ({ filters: ['to_invoice'] }),
@@ -295,7 +325,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'deliveries.cancel': async () => ({ deliveryNoteId: await draftDn(), reason: 'probe' }),
   'invoices.list': async () => ({ groupBy: 'status' }),
   'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
-  'invoices.create_from_deliveries': async () => ({ deliveryNoteIds: [await postedDn()] }),
+  'invoices.create_from_deliveries': async () => ({ clientEventId: randomUUID(), deliveryNoteIds: [await postedDn()] }),
   'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
   'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),
   'orders.aggregate': async () => ({ rows: 'customer' }),
@@ -339,6 +369,17 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
+  // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
+  'company.set_invoicing_live': async () => ({ on: false }),
+  'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
+  'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
+  'supplier_payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
+  'payments.release_allocation': async () => ({ clientEventId: randomUUID(), allocationId: randomUUID() }),
+  'supplier_payments.release_allocation': async () => ({ clientEventId: randomUUID(), allocationId: randomUUID() }),
+  'bills.propose': async () => ({ clientEventId: randomUUID(), header: { supplierId: supplier, supplierRef: `P-${uniq()}` } }),
+  'bills.update': async () => ({ billId: randomUUID(), header: { supplierRef: 'X' } }),
+  'bills.attach_file': async () => ({ billId: randomUUID(), fileId: randomUUID() }),
+  'bills.request_check': async () => ({ billId: randomUUID() }),
   'suppliers.list': async () => ({ groupBy: 'city' }),
   'purchase_orders.list': async () => ({ groupBy: 'status' }),
   'purchase_orders.get': async () => ({ purchaseOrderId: randomUUID() }),
@@ -378,6 +419,41 @@ const BODIES: Record<string, () => Promise<object>> = {
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));
     return { usageId: u, reason: 'probe' };
   },
+  // Drive (0064): an owner folder without rules (every drive code holder writes there), a fresh owner
+  // document per call. create / new_version use an owner file: for another role the database answers
+  // invalid_event (a file is used by the person who uploaded it), which is past the guard.
+  'drive_folders.list': async () => ({ includeArchived: true }),
+  'drive_folders.get': async () => ({ id: await driveFolder() }),
+  'drive_folders.save': async () => ({ clientEventId: randomUUID(), name: `Dossier ${uniq()}`, parentId: await driveFolder() }),
+  'drive_folders.move': async () => ({ id: await newDriveFolder(), parentId: await driveFolder() }),
+  'drive_folders.archive': async () => ({ id: await newDriveFolder(), archived: true }),
+  'drive_folders.set_access': async () => ({ folderId: await newDriveFolder(), rules: [{ roleId: A.roleIds.ventes, level: 'read' }] }),
+  'drive_documents.list': async () => ({ groupBy: 'folder', filters: ['unlinked'], search: { field: 'name', text: 'probe' } }),
+  'drive_documents.aggregate': async () => ({ trashed: false }),
+  'drive_documents.get': async () => ({ id: await driveDoc() }),
+  'drive_documents.create': async () => ({ clientEventId: randomUUID(), folderId: await driveFolder(), name: 'Probe', fileId: await driveFile() }),
+  'drive_documents.new_version': async () => ({ clientEventId: randomUUID(), documentId: await driveDoc(), fileId: await driveFile() }),
+  'drive_documents.rename': async () => ({ id: await driveDoc(), name: 'Renamed' }),
+  'drive_documents.set_details': async () => ({ id: await driveDoc(), docType: 'attestation_fiscale', issuedOn: '2026-01-01', expiresOn: '2026-12-31' }),
+  'drive_documents.move': async () => ({ id: await driveDoc(), folderId: await newDriveFolder() }),
+  'drive_documents.set_tags': async () => ({ id: await driveDoc(), tagIds: [] }),
+  'drive_documents.link': async () => ({ id: await driveDoc(), recordType: 'item', recordId: cat.wood }),
+  'drive_documents.unlink': async () => ({ id: await driveDoc() }),
+  'drive_documents.lock': async () => ({ id: await driveDoc(), locked: true }),
+  'drive_documents.trash': async () => ({ id: await driveDoc() }),
+  'drive_documents.restore': async () => ({ id: await driveDoc() }),
+  'drive_versions.list': async () => ({ documentId: await driveDoc() }),
+  'drive_versions.restore': async () => {
+    const d = await driveDoc();
+    await asOwner('SELECT app.drive_new_version_once(gen_random_uuid(), $1, $2, NULL)::text AS id', [d, await driveFile()]);
+    return { clientEventId: randomUUID(), documentId: d, versionNo: 1 };
+  },
+  'drive_tags.list': async () => ({}),
+  'drive_tags.save': async () => ({ categoryId: await driveTagCategory(), name: `Tag ${uniq()}` }),
+  'drive_tags.save_category': async () => ({ name: `Cat ${uniq()}` }),
+  'drive_events.list': async () => ({ limit: 5 }),
+  'drive.usage': async () => ({}),
+  'drive.record_documents': async () => ITEM(),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -594,6 +670,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'notes.post': 'record_notes',
     'activity_types.save': 'activity_types',
     'customers.create': 'customers',
+    'drive_documents.create': 'drive_documents',
+    'drive_folders.save': 'drive_folders',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

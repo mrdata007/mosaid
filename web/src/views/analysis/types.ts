@@ -6,12 +6,13 @@ import type { LabelKey } from '../../apps/registry';
 import type { BadgeTone } from '../list/types';
 import type { SearchDef } from '../search/model';
 
-export type MeasureId = 'count' | 'htCentimes' | 'vatCentimes' | 'ttcCentimes';
+export type MeasureId = 'count' | 'htCentimes' | 'vatCentimes' | 'ttcCentimes' | 'toInvoiceHtCentimes';
 
-export interface MeasureDef {
-  id: MeasureId;
-  labelKey: LabelKey;
-}
+/**
+ * A measure of the Mesures menu. A stub (no figure in the database: quantities, discount, weight…) is drawn
+ * inert in the replica build only, in the reference's order; it never gets a value.
+ */
+export type MeasureDef = { id: MeasureId; labelKey: LabelKey; stub?: undefined } | { id: null; labelKey: LabelKey; stub: true };
 
 export interface DimensionDef {
   id: string;
@@ -35,6 +36,20 @@ export interface AggregateViewDef {
   defaultRows: string;
   /** Label of a dimension value the server gives as a code (status), else null = the server's label. */
   valueLabelKey?: (dimension: string, key: string | null) => LabelKey | null;
+  /**
+   * Search filters that stand for several op filters (e.g. "Bons de commandes" = open + closed). A mapped
+   * filter is applied (never shown as "not applied").
+   */
+  filterMap?: Record<string, readonly string[]>;
+  /** The search's date filter whose option sets the op's period (dateFrom / dateTo; see analysis/query.ts). */
+  periodFilter?: string;
+  /** Graph only: the reference's starting chart (V-13 line, V-15 pie, V-16 sorted descending). */
+  graph?: { mode?: 'bar' | 'line' | 'pie'; order?: 'asc' | 'desc' | null };
+  /**
+   * No op gives these figures yet (e.g. sales per salesperson, per product): the view's chrome is drawn in the
+   * replica build, nothing is asked and no number is shown; the pilot build shows "not built".
+   */
+  stub?: true;
 }
 
 /** Calendar: a period op (dateFrom, dateTo, filters, search; at most maxDays) returning dated records. */

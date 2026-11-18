@@ -55,8 +55,29 @@ function GroupRowsLoader({ def, query, groupKey, render }: { def: ListViewDef<an
 export function ListView({ action }: ViewProps) {
   const def = action.list;
   if (!def) return null;
+  // a stub list (a table the database lacks) exists in the replica build only
+  if (def.source?.kind === 'none' && !showStubs()) return <NotBuilt />;
   return <ListScreen def={def} />;
 }
+
+function NotBuilt() {
+  const { t } = useTranslation('shell');
+  const a = useAction();
+  return (
+    <>
+      <div className="o-cp">
+        <div className="o-cp__start">
+          <Breadcrumbs crumbs={a.crumbs} />
+        </div>
+      </div>
+      <div className="o-content">
+        <Empty help={t('notBuilt')} />
+      </div>
+    </>
+  );
+}
+
+const NO_ROWS: Page<never> = { rows: [], total: 0, groups: [], totals: null };
 
 // oxlint-disable-next-line typescript/no-explicit-any -- rows are typed by each definition (defineList)
 function ListScreen({ def }: { def: ListViewDef<any> }) {
@@ -64,8 +85,13 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const label = useLabel();
   const a = useAction();
   const query = toListQuery(def.search, a.state, def);
-  const q = useOp(def.op, query as OpInput<typeof def.op>, { keepPrevious: true });
-  const page = q.data as Page<never> | undefined; // rows typed by the definition (defineList)
+  const source = def.source;
+  // 'local': the op answers the whole set once (one cache entry), the page is cut here; 'none': no op at all
+  const q = useOp(def.op, (source ? {} : query) as OpInput<typeof def.op>, { keepPrevious: true, enabled: source?.kind !== 'none' });
+  const page = (
+    source?.kind === 'none' ? NO_ROWS : source?.kind === 'local' ? (q.data === undefined ? undefined : { ...source.page(q.data, query), groups: [], totals: null }) : q.data
+  ) as Page<never> | undefined; // rows typed by the definition (defineList)
+  const pending = source?.kind === 'none' ? false : q.isPending;
   const queryKey = JSON.stringify(query);
 
   // selection belongs to one query: a new page / filter starts empty
@@ -180,9 +206,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   );
 
   let body;
-  if (q.isPending) body = <Loading rows={5} />;
+  if (pending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (!page || page.total === 0) body = <Empty />;
+  else if (!page || (page.total === 0 && !def.minRows)) body = <Empty />;
   else
     body = (
       <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
@@ -218,6 +244,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             setSelected(ids.every((id) => selected.has(id)) ? new Set() : new Set(ids));
           }}
           onOpen={(id) => a.openRecord(id, rows.map(def.rowId))}
+          minRows={def.minRows}
         />
       </div>
     );
@@ -228,9 +255,11 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         start={
           <>
             {!def.createStub ? (
+              grants(granted, def.createNeeds ?? []) && (
               <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
                 {t('new')}
               </Link>
+              )
             ) : (
               showStubs() && (
                 <button type="button" className="o-btn o-btn--primary" aria-disabled="true">

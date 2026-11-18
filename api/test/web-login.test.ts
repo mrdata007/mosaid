@@ -483,7 +483,7 @@ describe('dev mode (COOKIE_SECURE=false, loopback only)', () => {
   });
 
   it('config: COOKIE_SECURE=false off loopback, an origin with a path, or plain http off loopback -> config_invalid naming the variable', () => {
-    const base = { DATABASE_URL: 'postgres://x/y', PIN_PEPPER: 'p'.repeat(40) };
+    const base = { DATABASE_URL: 'postgres://x/y', PIN_PEPPER: 'p'.repeat(40), FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64') }; // test key, not a secret
     expect(() => loadConfig({ ...base, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
     expect(() => loadConfig({ ...base, COOKIE_SECURE: 'false', HOST: '127.0.0.1' })).not.toThrow();
     expect(() => loadConfig({ ...base, WEB_ORIGINS: 'https://app.mosaid.ma/' })).toThrow(/WEB_ORIGINS/);
@@ -566,7 +566,7 @@ describe('review fixes (W4 review)', () => {
     expect(() => loadConfig({ ...dev, WEB_ORIGINS: 'https://app.mosaid.ma' })).toThrow(/COOKIE_SECURE/);
     expect(() => loadConfig({ ...dev, WEB_ORIGINS: 'http://localhost:5173,https://app.mosaid.ma' })).toThrow(/COOKIE_SECURE/);
     // Production mode itself is unaffected.
-    expect(() => loadConfig({ ...dev, COOKIE_SECURE: 'true', HOST: '0.0.0.0', NODE_ENV: 'production', TRUST_PROXY: 'true', WEB_ORIGINS: 'https://app.mosaid.ma' })).not.toThrow();
+    expect(() => loadConfig({ ...dev, COOKIE_SECURE: 'true', HOST: '0.0.0.0', NODE_ENV: 'production', TRUST_PROXY: 'true', WEB_ORIGINS: 'https://app.mosaid.ma', FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64') })).not.toThrow(); // test key (0064 F3)
   });
 
   it('dev mode logs a startup warning', async () => {

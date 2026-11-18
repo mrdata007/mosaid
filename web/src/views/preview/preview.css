@@ -1,0 +1,287 @@
+/* V9: the e-mail composer preview (V-03-email, read from V-03-dialog-envoyer-par-email.jpg) and the document
+   preview page (Aperçu, J12 not captured: Mosaid's own layout). Sizes from odoo-metrics.css, colours from
+   brand-map.css. */
+
+/* ---------- e-mail composer (V-03-email) ---------- */
+.o-email {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-email-row-gap);
+  padding-block-start: var(--o-email-pad-top);
+  color: var(--o-color-text-strong);
+}
+
+.o-email__row {
+  display: grid;
+  grid-template-columns: var(--o-email-label-w) 1fr;
+  align-items: start;
+}
+
+.o-email__label {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-email__value {
+  display: flex;
+  flex-direction: column;
+}
+
+.o-email__add {
+  position: relative;
+  min-block-size: var(--o-line-height);
+  color: var(--o-color-placeholder);
+  border-block-end: var(--o-hairline) solid transparent;
+}
+
+.o-email__caret {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 0;
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+  color: var(--o-color-action);
+}
+
+.o-email__body {
+  min-block-size: var(--o-email-body-min);
+  padding: var(--o-email-body-pad-top) var(--o-email-body-pad-inline) 0;
+  color: var(--o-color-text);
+}
+
+.o-email__body p {
+  margin: 0 0 var(--o-email-par-gap);
+}
+
+.o-email__sep {
+  margin: 0;
+  border: 0;
+  border-block-start: var(--o-hairline) solid var(--o-color-separator);
+}
+
+.o-email__file {
+  /* the card sits closer under the line than the rows are apart, and starts with the body text */
+  margin-block-start: calc(var(--o-email-file-top) - var(--o-email-row-gap));
+  margin-inline-start: var(--o-email-body-pad-inline);
+  display: flex;
+  align-items: center;
+  gap: var(--o-email-file-gap);
+  inline-size: var(--o-email-file-w);
+  max-inline-size: 100%;
+  padding: var(--o-email-file-pad);
+  border: 0;
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-text-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-email__file-icon {
+  inline-size: var(--o-email-file-icon);
+  block-size: var(--o-email-file-icon);
+  flex: none;
+  color: var(--o-color-danger);
+}
+
+.o-email__file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.o-email__file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-email__file-ok {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+  color: var(--o-color-following);
+}
+
+.o-email__btn-icon {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+  margin-inline-end: var(--o-email-file-gap);
+  vertical-align: middle;
+}
+
+.o-email__note {
+  margin: 0;
+  max-inline-size: none;
+}
+
+/* ---------- document preview page (Aperçu) ---------- */
+.o-preview__back {
+  margin-inline-start: var(--o-portal-icon-gap);
+  color: var(--o-color-link);
+}
+
+.o-preview-bg {
+  min-block-size: 100%;
+  padding: var(--o-sheet-bg-pad-block) var(--o-sheet-bg-pad-inline);
+  background: var(--o-color-page);
+}
+
+.o-portal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-portal-gap);
+  align-items: flex-start;
+  max-inline-size: var(--o-sheet-max);
+  margin-inline: auto;
+}
+
+.o-portal__side {
+  display: flex;
+  flex: 0 1 var(--o-portal-side-w);
+  flex-direction: column;
+  gap: var(--o-portal-side-gap);
+  padding: var(--o-sheet-pad);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+}
+
+.o-portal__amount {
+  margin: 0;
+  font-size: var(--o-portal-amount-font);
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+  text-align: center;
+}
+
+.o-portal__wide {
+  justify-content: center;
+}
+
+.o-portal__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-cp-gap);
+}
+
+.o-portal__tools .o-btn {
+  flex: 1;
+  justify-content: center;
+  gap: var(--o-portal-icon-gap);
+}
+
+.o-portal__icon {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
+.o-portal__contact-title {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-muted);
+}
+
+.o-portal__doc {
+  overflow-x: auto;
+  flex: 1 1 var(--o-portal-doc-min);
+  min-inline-size: 0;
+  padding: var(--o-sheet-pad);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.o-portal__mark {
+  margin: 0 0 var(--o-portal-side-gap);
+  padding: var(--o-form-banner-pad);
+  border: var(--o-hairline) solid var(--o-color-danger);
+  border-radius: var(--o-sheet-radius);
+  color: var(--o-color-danger);
+  font-weight: var(--o-font-weight-bold);
+  text-align: center;
+  letter-spacing: var(--o-portal-mark-spacing);
+}
+
+.o-portal__company {
+  margin: 0;
+  color: var(--o-color-muted);
+}
+
+.o-portal__title {
+  margin: 0 0 var(--o-portal-side-gap);
+  font-size: var(--o-portal-title-font);
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-portal__info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-portal-side-gap) var(--o-portal-gap);
+  margin: 0 0 var(--o-portal-side-gap);
+}
+
+.o-portal__info dt {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-portal__info dd {
+  margin: 0;
+}
+
+.o-portal__lines {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.o-portal__lines th,
+.o-portal__lines td {
+  padding: var(--o-list-cell-pad-block) var(--o-list-cell-pad-inline);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  text-align: start;
+}
+
+.o-portal__lines th {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-portal__lines .o-portal__num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.o-portal__totals {
+  display: grid;
+  justify-content: end;
+  margin: var(--o-portal-side-gap) 0 0;
+}
+
+.o-portal__totals div {
+  display: flex;
+  gap: var(--o-portal-gap);
+  justify-content: space-between;
+}
+
+.o-portal__totals dt {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-portal__totals dd {
+  margin: 0;
+}
+
+.o-portal__totals [data-big] {
+  font-size: var(--o-total-big-font);
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+/* phone: the side card takes the whole width above the document */
+@media (width < 48em) {
+  .o-portal__side {
+    flex-basis: 100%;
+  }
+}

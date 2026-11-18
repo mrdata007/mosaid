@@ -120,8 +120,10 @@ describe('home grid and menus', () => {
     const { user } = renderShell('/a/ventes/devis', ['sales.view', 'sales.manage']);
     await user.click(await screen.findByRole('button', { name: 'Configuration' }));
     const menu = screen.getByRole('menu');
-    expect(within(menu).getByRole('group', { name: 'Bons de commandes' })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: "Modes d'expédition" })).toHaveClass('o-menu__item--indent');
+    // V8: the pilot build keeps only what the database backs (Paramètres, units); stub lists are replica-only
+    expect(within(menu).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Unités de mesure']);
+    expect(within(menu).getByRole('menuitem', { name: "Catégories d'unités de mesure" })).toHaveClass('o-menu__item--indent');
+    expect(within(menu).queryByRole('menuitem', { name: "Modes d'expédition" })).toBeNull();
   });
 
   it('"Paiements en ligne" (drop, W10c-7): not in the pilot build; inert in the replica build', async () => {

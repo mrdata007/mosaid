@@ -5,6 +5,7 @@
 //   - aggregates: every number equals the same total made by plain SQL on the fixture; margin only
 //     with costs.view
 //   - another company's ids -> null / 404
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -115,7 +116,7 @@ describe('À facturer: order -> delivery note -> invoice', () => {
     expect(sqlLeft[0]!.n).toBeGreaterThanOrEqual(1);
     expect(agg.totals.toInvoiceHtCentimes).toBe(300000);
 
-    const { id: inv } = await data<{ id: string }>('invoices.create_from_deliveries', ventes, { deliveryNoteIds: [dn] });
+    const { id: inv } = await data<{ id: string }>('invoices.create_from_deliveries', ventes, { clientEventId: randomUUID(), deliveryNoteIds: [dn] });
     expect(await toInvoice()).not.toContain(dn);
     // A draft invoice already counts (Fable, W12a review): the order is no longer "à facturer".
     expect(await orderRow()).toMatchObject({ invoiceStatus: 'fully_invoiced', toInvoiceHtCentimes: 0 });
@@ -151,7 +152,7 @@ describe('À facturer: order -> delivery note -> invoice', () => {
   it('not live: an invoice from an order -> draft with the order; post -> 409 not_live, nothing numbered; cancel the draft', async () => {
     const ventes = tok(A, 'ventes');
     const orderId = await order(A, 1, 40000);
-    const { id } = await data<{ id: string }>('invoices.create', ventes, {
+    const { id } = await data<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(),
       customerId: A.p.customer,
       salesOrderId: orderId,
       lines: [{ itemId: A.cat.wood, qty: 1, unitPriceCentimes: 40000, vatRateBp: 2000 }],
@@ -175,7 +176,7 @@ describe('À facturer: order -> delivery note -> invoice', () => {
       })
     ).id;
     const aInv = (
-      await data<{ id: string }>('invoices.create', tok(A, 'owner'), {
+      await data<{ id: string }>('invoices.create', tok(A, 'owner'), { clientEventId: randomUUID(),
         customerId: A.p.customer,
         lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 1000, vatRateBp: 2000 }],
       })
@@ -190,7 +191,7 @@ describe('À facturer: order -> delivery note -> invoice', () => {
     ] as const) {
       expect(await op(name, l, body), name).toMatchObject({ status: 404, body: { code: 'not_found' } });
     }
-    const cross = await op('invoices.create_from_deliveries', l, { deliveryNoteIds: [aDn] });
+    const cross = await op('invoices.create_from_deliveries', l, { clientEventId: randomUUID(), deliveryNoteIds: [aDn] });
     expect([403, 404, 409], JSON.stringify(cross)).toContain(cross.status);
     const st = await t.asAdmin((q) => q<{ s: string }>('SELECT status::text AS s FROM delivery_notes WHERE id = $1', [aDn]));
     expect(st[0]!.s).toBe('draft');

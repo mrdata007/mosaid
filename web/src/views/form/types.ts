@@ -78,7 +78,14 @@ export interface FormAction<R> {
   confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey };
   run?: (client: ApiClient, rec: R) => Promise<unknown>;
   /** Opens a server-made PDF of the record. */
-  pdf?: 'quote' | 'delivery_note' | 'invoice' | 'order';
+  pdf?: PdfKind;
+  /**
+   * Opens a screen of the form's FormDef.preview (V9): 'preview' = the document as the customer would see it
+   * (Aperçu, J12, inside the app only); 'email' = the "Envoyer par email" composer as a preview (never sends).
+   * A stub with `opens` is drawn in the replica build only and opens its preview there (the e-mail button: no
+   * e-mail is sent before Ali's OK and a mail service).
+   */
+  opens?: 'preview' | 'email';
   /** On 409 already_decided (someone decided it first): reload the record and show it, no error. */
   reloadOnDecided?: boolean;
   /** Other codes meaning "the record changed meanwhile" (e.g. invalid_transition): reload and show it, no error box. */
@@ -87,6 +94,39 @@ export interface FormAction<R> {
   errorKeys?: Partial<Record<FailureCode, LabelKey>>;
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
   needs?: readonly PermissionCode[];
+}
+
+/** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
+export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order';
+
+/** One line of the previewed document, as the database gives it. */
+export interface PreviewLine {
+  key: string;
+  description: string;
+  /** Decimal string of the database ("2.000"). */
+  qty: string;
+  unitPriceCentimes: number;
+  vatRateBp: number;
+  htCentimes: number;
+}
+
+/**
+ * The document of a record as its customer would see it (V9: Aperçu / e-mail preview, journey J12). Every
+ * figure is the record's (the database's); the official file stays the server's PDF.
+ */
+export interface PreviewDef<R> {
+  pdf: 'quote' | 'order';
+  /** The document's name: "Devis", "Bon de commande". */
+  docKey: LabelKey;
+  /** The printed number, or null (a draft has none: it carries the draft mark instead). */
+  number: (rec: R) => string | null;
+  /** The server's mark on the PDF (contract DRAFT_MARK / CANCELLED_MARK), or null. */
+  mark: (rec: R) => 'draft' | 'cancelled' | null;
+  customer: (rec: R) => string;
+  dates: (rec: R) => { labelKey: LabelKey; date: string | null }[];
+  lines: (rec: R) => PreviewLine[];
+  /** Accepter et signer / Refuser on the customer page: a quote waiting for an answer (stubs: no portal). */
+  awaitsAnswer: (rec: R) => boolean;
 }
 
 export interface Step {
@@ -191,4 +231,6 @@ export interface FormDef<R, D, L = unknown> {
   totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
+  /** The customer's view of the document (Aperçu) and the e-mail preview (V9). */
+  preview?: PreviewDef<R>;
 }

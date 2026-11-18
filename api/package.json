@@ -12,7 +12,8 @@
     "reset-owner": "tsx src/cli/reset-owner.ts",
     "seed-demo": "tsx src/cli/seed-demo.ts",
     "purge-events": "tsx src/cli/purge-events.ts",
-    "set-plan": "tsx src/cli/set-plan.ts"
+    "set-plan": "tsx src/cli/set-plan.ts",
+    "drive-backup": "tsx src/cli/drive-backup.ts"
   },
   "dependencies": {
     "@erp/contract": "file:../contract",

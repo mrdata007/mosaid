@@ -29,6 +29,7 @@ const CONFLICT: readonly DbCode[] = [
   'duplicate_document',
   'duplicate_partner',
   'expired_only',
+  'file_in_use',
   'format_locked',
   'immutable_row',
   'insufficient_cash',

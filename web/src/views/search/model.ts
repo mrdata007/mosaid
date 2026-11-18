@@ -16,11 +16,17 @@ export interface FilterDef {
   group: number;
   /** Sub-options (e.g. a date filter's months / quarters / years); the value sent is "id:option". */
   options?: FilterOption[];
+  /** One option at a time: choosing one replaces the other (a period filter: the op takes one period). */
+  single?: true;
+  /** No op filter behind it: drawn inert in the replica build only, never active. */
+  stub?: true;
 }
 
 export interface GroupByDef {
   id: string;
   labelKey: LabelKey;
+  /** No op dimension behind it: drawn inert in the replica build only, never active. */
+  stub?: true;
 }
 
 export interface SearchFieldDef {
@@ -49,7 +55,8 @@ export type Facet =
   | { kind: 'groupBy'; values: string[] }
   | { kind: 'search'; field: string; text: string };
 
-const filterIds = (def: SearchDef) => new Set(def.filters.flatMap((f) => [f.id, ...(f.options ?? []).map((o) => `${f.id}:${o.id}`)]));
+const filterIds = (def: SearchDef) => new Set(def.filters.filter((f) => !f.stub).flatMap((f) => [f.id, ...(f.options ?? []).map((o) => `${f.id}:${o.id}`)]));
+const liveGroupBy = (def: SearchDef, id: string) => def.groupBys.some((d) => d.id === id && !d.stub);
 
 /** The filters in force: the URL's, or the view's defaults when the URL never chose. */
 export function activeFilters(def: SearchDef, s: SearchState): string[] {
@@ -59,10 +66,14 @@ export function activeFilters(def: SearchDef, s: SearchState): string[] {
 
 export function toggleFilter(def: SearchDef, s: SearchState, id: string): SearchState {
   const cur = activeFilters(def, s);
-  return { ...s, filters: cur.includes(id) ? cur.filter((f) => f !== id) : [...cur, id] };
+  if (cur.includes(id)) return { ...s, filters: cur.filter((f) => f !== id) };
+  const [base, opt] = id.split(':');
+  const single = opt !== undefined && def.filters.some((f) => f.id === base && f.single);
+  return { ...s, filters: [...(single ? cur.filter((f) => !f.startsWith(`${base}:`)) : cur), id] };
 }
 
 export function toggleGroupBy(def: SearchDef, s: SearchState, id: string): SearchState {
+  if (!liveGroupBy(def, id) && !s.groupBy.includes(id)) return s;
   if (s.groupBy.includes(id)) return { ...s, groupBy: s.groupBy.filter((g) => g !== id) };
   const kept = s.groupBy.length >= def.maxGroupBys ? s.groupBy.slice(0, def.maxGroupBys - 1) : s.groupBy;
   return { ...s, groupBy: [...kept, id] };
@@ -83,7 +94,7 @@ export function facets(def: SearchDef, s: SearchState): Facet[] {
     const values = active.filter((id) => def.filters.find((f) => f.id === id.split(':')[0])?.group === g);
     if (values.length) out.push({ kind: 'filter', group: g, values });
   }
-  const gb = s.groupBy.filter((g) => def.groupBys.some((d) => d.id === g));
+  const gb = s.groupBy.filter((g) => liveGroupBy(def, g));
   if (gb.length) out.push({ kind: 'groupBy', values: gb });
   for (const q of s.search) if (def.searchFields.some((f) => f.id === q.field)) out.push({ kind: 'search', field: q.field, text: q.text });
   return out;
@@ -125,7 +136,7 @@ export function toListQuery(
 ): ListQueryLike {
   const search = searchOf(def, v);
   const sort = v.sort && o.sortFields.includes(v.sort.field) ? v.sort : o.defaultSort;
-  const groupBy = v.groupBy.find((g) => def.groupBys.some((d) => d.id === g)) ?? null;
+  const groupBy = v.groupBy.find((g) => liveGroupBy(def, g)) ?? null;
   const chosen = activeFilters(def, v);
   const implicit = (def.implicitFilters ?? []).filter((f) => !f.unless.some((u) => chosen.includes(u))).map((f) => f.id);
   return {

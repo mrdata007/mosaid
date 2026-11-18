@@ -131,12 +131,14 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   // "Mettre en devis" never becomes live (a cancelled order keeps its number; a new deal = a new quote).
   actions(r, ctx) {
     if (!r) return [];
-    const preview = a('preview', { pdf: 'order' });
+    // V9: Aperçu = the order as the customer would see it (in the app only); e-mail = stub, composer preview
+    // in the replica build only (no e-mail is sent)
+    const preview = a('preview', { opens: 'preview' });
     if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview, a('toQuote', { stub: true })];
     const toInvoice = r.invoiceStatus === 'to_invoice';
     return [
       ...(toInvoice ? [a('invoice', { primary: true, stub: true }), a('proforma', { stub: true })] : []),
-      a('email', { stub: true }),
+      a('email', { stub: true, opens: 'email' }),
       preview,
       ...(r.status !== 'open' ? [] : r.locked ? [unlockAction] : [cancelAction, ...(ctx.company?.lockConfirmedOrders ? [lockAction] : [])]),
     ];
@@ -145,7 +147,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   gear(r) {
     if (!r) return [];
     const stub = (id: string): FormAction<Order> => ({ id, labelKey: `ventes:commandeForm.gear.${id}` as FormAction<Order>['labelKey'], stub: true });
-    return [stub('print'), stub('duplicate'), stub('delete'), stub('share')];
+    // V9: Imprimer = the server's order PDF ("Bon de commande"; ANNULÉ on a cancelled order)
+    return [{ id: 'print', labelKey: 'ventes:commandeForm.gear.print', pdf: 'order' }, stub('duplicate'), stub('delete'), stub('share')];
   },
   // V-03 / V-03-invoiced: "Livraison N" and "Factures N", shown once there is one. No screen to open yet
   // (delivery notes: Inventaire; invoices: V5), so they are drawn without a target.
@@ -193,6 +196,16 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       { id: 'vat', labelKey: 'ventes:commandeForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, useOptions: useVatOptions },
       { id: 'ht', labelKey: 'ventes:commandeForm.line.ht', widget: 'amount', width: 106, get: (l) => l.ht },
     ],
+  },
+  preview: {
+    pdf: 'order',
+    docKey: 'ventes:commandeForm.preview.doc',
+    number: (r) => r.displayNumber,
+    mark: (r) => (r.status === 'cancelled' ? 'cancelled' : null),
+    customer: (r) => r.customerName,
+    dates: (r) => [{ labelKey: 'ventes:commandeForm.orderDate', date: r.orderDate }],
+    lines: (r) => r.lines.map((l) => ({ key: String(l.position), description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    awaitsAnswer: () => false,
   },
   totals: (r) =>
     r

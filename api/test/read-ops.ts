@@ -78,5 +78,16 @@ export const READ_OPS = new Set([
   'orders.calendar',
   // Plan 4b V6 Produits
   'items.get',
+  // Drive (0064)
+  'drive_folders.list',
+  'drive_folders.get',
+  'drive_documents.list',
+  'drive_documents.aggregate',
+  'drive_documents.get',
+  'drive_versions.list',
+  'drive_tags.list',
+  'drive_events.list',
+  'drive.usage',
+  'drive.record_documents',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

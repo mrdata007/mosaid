@@ -25,9 +25,10 @@ export function Statusbar<R>({
             key={a.id}
             type="button"
             className={a.primary ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
-            aria-disabled={a.stub || undefined}
+            // a stub is inert, except one that opens a preview screen (V9 e-mail composer, replica build only)
+            aria-disabled={(a.stub && !a.opens) || undefined}
             disabled={busy}
-            onClick={() => !a.stub && onAction(a)}
+            onClick={() => (!a.stub || a.opens) && onAction(a)}
           >
             {label(a.labelKey)}
           </button>

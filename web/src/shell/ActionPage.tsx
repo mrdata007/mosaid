@@ -1,6 +1,6 @@
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
-import { createContext, Suspense, use, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { grants } from '../apps/permissions';
@@ -27,6 +27,8 @@ interface ActionValue {
   /** Record pager: next / previous record of the same list, keeping where the list was. */
   openRecordFrom(id: string, ids: string[]): void;
   recordId: string | undefined;
+  /** A page under the record (/apercu: the document preview, J12), else null. */
+  sub: 'preview' | null;
   crumbs: Crumb[];
 }
 
@@ -55,7 +57,7 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   );
 }
 
-function ActionProvider({ app, actionId, action, children }: { app: AppDef; actionId: string; action: ActionDef; children: ReactNode }) {
+function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null; children: ReactNode }) {
   const { recordId } = useParams();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -79,11 +81,18 @@ function ActionProvider({ app, actionId, action, children }: { app: AppDef; acti
     (id: string, ids: string[]) => navigate(`${base}/${encodeURIComponent(id)}`, { replace: true, state: { ...(location.state as object | null), ids } }),
     [navigate, base, location.state],
   );
+  // the action's opening facets (ActionDef.initialQuery), once, only when the URL brought none
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    if (action.initialQuery && !recordId && params.size === 0) setParams(new URLSearchParams(action.initialQuery), { replace: true });
+  }, [action.initialQuery, recordId, params, setParams]);
   const title = label(action.titleKey);
   const value = useMemo<ActionValue>(() => {
     const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
-    return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, crumbs };
-  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, title, from]);
+    return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
+  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
@@ -91,7 +100,9 @@ function ActionBody() {
   const { t } = useTranslation('shell');
   const a = useAction();
   const { views } = useShellConfig();
-  if (a.recordId) {
+  if (a.recordId && a.sub === 'preview') {
+    if (views.preview && a.action.form?.preview) return <>{views.preview({ app: a.app, actionId: a.actionId, action: a.action, recordId: a.recordId })}</>;
+  } else if (a.recordId) {
     const form = views.form;
     if (form && a.action.form) return <>{form({ app: a.app, actionId: a.actionId, action: a.action, recordId: a.recordId })}</>;
   }
@@ -129,17 +140,17 @@ function screensOf(app: AppDef): Promise<AppScreens> {
 }
 
 /** The action with its screens (list / form) from the app's lazy chunk. */
-function WithScreens({ app, actionId, action }: { app: AppDef; actionId: string; action: ActionDef }) {
+function WithScreens({ app, actionId, action, sub }: { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null }) {
   const screens = use(screensOf(app));
   const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
   return (
-    <ActionProvider app={app} actionId={actionId} action={full}>
+    <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>
       <ActionBody />
     </ActionProvider>
   );
 }
 
-export function ActionPage() {
+export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const params = useParams();
   const { apps } = useShellConfig();
   const granted = usePermissions();
@@ -148,7 +159,7 @@ export function ActionPage() {
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
       <Suspense fallback={<Loading rows={6} />}>
-        <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} />
+        <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
     </ErrorBoundary>
   );

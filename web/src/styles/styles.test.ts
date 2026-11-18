@@ -10,7 +10,7 @@ describe('styles', () => {
     expect(read('src/styles/tokens.css').equals(read('../design/tokens.css'))).toBe(true);
   });
 
-  it('metrics are measured: provisional only on the verdict F1-F3, V4 polish, V6 and plan 4b values (read from JPEGs or not captured, cataloguer to measure); every variable has a value', () => {
+  it('metrics are measured: provisional only on the verdict F1-F3, V4 polish, V6, V8 and plan 4b values (read from JPEGs or not captured, cataloguer to measure); every variable has a value', () => {
     const css = read('src/styles/odoo-metrics.css').toString('utf8');
     const provisional = css
       .split(/\r?\n/)
@@ -42,6 +42,7 @@ describe('styles', () => {
         '--o-kanban-product-image',
         '--o-kanban-product-gap',
         '--o-kanban-star-w',
+        '--o-list-blank-row-h',
         '--o-kanban-star-h',
         '--o-product-star-w',
         '--o-product-star-gap',
@@ -52,6 +53,19 @@ describe('styles', () => {
         '--o-tab-fields-pad',
         '--o-smart-more-w',
         '--o-smart-menu-w',
+        // V9: the e-mail composer preview, read from V-03-dialog-envoyer-par-email.jpg (no metrics file)
+        '--o-email-label-w',
+        '--o-email-row-gap',
+        '--o-email-body-pad-inline',
+        '--o-email-par-gap',
+        '--o-email-file-w',
+        '--o-email-file-pad',
+        '--o-email-file-gap',
+        '--o-email-file-icon',
+        '--o-email-pad-top',
+        '--o-email-body-pad-top',
+        '--o-email-body-min',
+        '--o-email-file-top',
         // plan 4b Brief W: the "Verrouillé" pill (lock states never captured), V-20 values read from the JPEG,
         // the plan strip (Mosaid-only, no reference)
         '--o-lock-badge-font',

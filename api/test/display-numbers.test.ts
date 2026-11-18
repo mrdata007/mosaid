@@ -1,5 +1,6 @@
 // W10c-3: displayNumber on quotes.list / quotes.get / quotes.calendar, orders.list, deliveries.list /
 // deliveries.get (null for a draft), and the number search ('DV-2026-0211', '2026-211', '211', '0211').
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -123,7 +124,7 @@ describe('orders.get', () => {
     expect(g).toMatchObject({ displayNumber: `BC-${year}-0002`, quoteId: null, quoteDisplayNumber: null, invoiceStatus: 'to_invoice', toInvoiceQty: '3.000' });
     expect((g.lines as unknown[])[0]).toMatchObject({ orderedQty: '5.000', deliveredQty: '3.000', invoicedQty: '0.000', toInvoiceQty: '3.000' });
     expect(g.deliveries).toEqual([{ id: dn, displayNumber: expect.stringMatching(/^BL-\d{4}-\d{4}$/), status: 'posted' }]);
-    const inv = (await op<{ id: string }>('invoices.create_from_deliveries', { deliveryNoteIds: [dn] })).id;
+    const inv = (await op<{ id: string }>('invoices.create_from_deliveries', { clientEventId: randomUUID(), deliveryNoteIds: [dn] })).id;
     g = await op<Record<string, unknown>>('orders.get', { orderId: o2 });
     expect((g.lines as unknown[])[0]).toMatchObject({ deliveredQty: '3.000', invoicedQty: '3.000', toInvoiceQty: '0.000' });
     expect(g).toMatchObject({ invoiceStatus: 'nothing_to_invoice', invoices: [{ id: inv, kind: 'invoice', displayNumber: null, status: 'draft' }] });

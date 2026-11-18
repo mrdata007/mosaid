@@ -556,3 +556,23 @@ export function FlaskIcon({ className }: P) {
     </svg>
   );
 }
+
+/** A document with a folded corner and "PDF" band (e-mail attachment card, V-03-email); our own drawing. */
+export function PdfFileIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3.5 1.8h6l3 3v9.4h-9z" />
+      <path {...stroke} d="M9.5 1.8v3h3" />
+      <path fill="currentColor" d="M2 8.5h10v4H2z" />
+    </svg>
+  );
+}
+
+/** A cloud with an up arrow ("Enregistrer le modèle", V-03-email); our own drawing. */
+export function CloudUpIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M4.5 12.5H4a3 3 0 0 1-.4-6 4 4 0 0 1 7.8-.6A3.2 3.2 0 0 1 12 12.5h-.5M8 13.8V8.5M6 10.3l2-2 2 2" />
+    </svg>
+  );
+}

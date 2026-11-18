@@ -413,8 +413,9 @@ export const SALES_ENTRIES = [
   }),
 
   registerOp(invoicesCreate, {
-    sql: `SELECT app.create_invoice($1, $2::jsonb, $3::date, $4::date, $5)::text AS id`,
-    params: (i) => [i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId],
+    // 0074: replay-safe (same event + same content -> the same draft).
+    sql: `SELECT app.create_invoice_once($1, $2, $3::jsonb, $4::date, $5::date, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
