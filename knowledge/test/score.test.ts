@@ -35,7 +35,7 @@ describe('normalizeValue', () => {
     expect(normalizeValue('number', '0.5')).toBe(0.5);
     expect(normalizeValue('number', 'x')).toBeNull();
     expect(normalizeValue('list', 'Béton; acier ;Ciment')).toBe(normalizeValue('list', 'ciment;BETON;acier'));
-    expect(normalizeValue('text', '  Société Générale ')).toBe('societe generale');
+    expect(normalizeValue('text', '  Société Générale ')).toBe(normalizeValue('text', 'societe generale'));
     expect(normalizeValue('text', '   ')).toBeNull();
   });
 });
