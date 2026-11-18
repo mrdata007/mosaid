@@ -8,6 +8,7 @@ import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
 import { CATALOG_ENTRIES } from './catalog.js';
 import { CHATTER_ENTRIES } from './chatter.js';
 import { CORE_ENTRIES } from './core.js';
+import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { FILES_INTERNAL_ENTRIES } from './files.js';
 import { INVOICING_ENTRIES } from './invoicing.js';
 import { PARTNERS_ENTRIES } from './partners.js';
@@ -34,4 +35,4 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
-export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([...AUTH_INTERNAL_ENTRIES, ...FILES_INTERNAL_ENTRIES]);
+export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([...AUTH_INTERNAL_ENTRIES, ...FILES_INTERNAL_ENTRIES, ...DOCUMENTS_INTERNAL_ENTRIES]);

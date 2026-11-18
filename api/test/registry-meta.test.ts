@@ -49,6 +49,8 @@ const READ_OPS = new Set([
   'activity_types.list',
   'followers.list',
   'members.pick',
+  // Plan 4b V9 (internal, PDF route)
+  'documents.legal',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 

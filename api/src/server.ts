@@ -12,6 +12,7 @@ import { registerWebRoutes } from './auth/web-routes.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
+import { registerPdfRoutes } from './pdf/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, type SessionResolver } from './executor.js';
@@ -132,6 +133,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       uploadIpMax: config.filesIpMax,
       readIpMax: config.opIpMax,
     });
+  });
+
+  // PDFs of sales documents (Plan 4b V9): POST makes the file, GET /v1/files/:id serves it.
+  void app.register(async (scope) => {
+    registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax });
   });
 
   return app;
