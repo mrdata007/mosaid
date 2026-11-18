@@ -585,7 +585,7 @@ Order inside track S is construction, wholesale, construction, wholesale on purp
 | GW1 | Packaging + barcode on product and lines, price lists, Remise % | A22 | QA; price visibility per role | wholesale (done here because it changes the Ventes forms just built) |
 | GW2 | Credit on the customer, blocked order + release | A23 | QA; money screen | wholesale |
 | W7b | **Fabrication** | ops exist | QA | workshop |
-| W8 | **Projets**: boards with drag, timesheets, Bilan, journal | A4 | QA; owner-only figures per role | workshop, construction |
+| W8 | **Projets**: boards with drag, timesheets, Bilan, journal (built 2026-11-18, QA next) | A4 | QA; owner-only figures per role | workshop, construction |
 | CW1 | Chantier screens | A14 | QA; site row rule per role | construction |
 | W12 | **Contacts -> Employés -> Paramètres** (users, roles, devices) | ops exist | QA; security check | all |
 | CW2 + CW3 | Pointage + journal de chantier (phone width first) | A15, A16 | QA | construction |
@@ -602,6 +602,8 @@ Order inside track S is construction, wholesale, construction, wholesale on purp
 | W15 | Phones P1 / P2 (outbox); remaining catalogue apps | — | as Plan 4b | after |
 
 - [x] **W3 built 2026-11-18** on `feature/plan-4b-web` (web/ only, 4 commits f8b5d54 … 9256a83 + gates commit; not merged): Tableau de bord (accounting.dashboard, null section = no card), Factures clients / Notes de crédit / Paiements (Enregistrer un paiement, Allouer, Annuler le lettrage, statuts déposé / encaissé / rejeté / annulé, PIN, one event id per dialog), Factures fournisseurs sans pièce (Checker, auto-approuvé flag, pièce jointe une fois, file_in_use), paiements fournisseurs, Fournisseurs (suppliers.*), Paramètres (owner switches, PIN) + Taxes. Missing fields / ops: `web/replica-spec/C-00-comptabilite.gaps.md`. Not in W3: aging / VAT / invoice-analysis screens (data exists), Checker list (W9).
+
+- [x] **W8 built 2026-11-18** on `feature/plan-4b-web` (W8a + W8b; not merged; QA next): first commit `project_task` in the chatter `RecordType` + label (ruling 6); `@dnd-kit/core` 6.3.1 pinned; one shared drag board (`web/src/views/kanban/DragBoard.tsx`: drop = "after which card", `tasks.set_stage`, columns read again, refusal = card back + sentence). Projets kanban / list / form (lifecycle Accepter · Clôturer · Annuler · Rouvrir by canManage / canClose, closed = read-only, `project_not_closable` sentence + link to À valider), PR-11 dialog, board of one project (quick create, stage dialog with the "Étape de clôture" note, + Étape), tasks list / cards / calendar / form + sub-tasks, Feuilles de temps (lines, À valider with Valider on the ticked lines, par employé, line form, task / project tabs; h:mm, no future day, lock on validated lines, no-cost and step-overlap flags), Bilan (costs.view only, not fetched otherwise, figures = `projects.sheet`), Journal (projects.manage, `before` = last item), analysis, tags. Gaps / missing ops: `web/replica-spec/PR-00-projet.gaps.md`. Board of one project = Odoo 20 trial capture only (behaviour, no gate).
 
 If the web lane is waiting for an API step, it takes the next step that is not blocked rather than standing still. The table is in the order that lets the gates close **workshop, then wholesale, then construction** (construction has the longest API chain). The total work is the same in any order.
 
