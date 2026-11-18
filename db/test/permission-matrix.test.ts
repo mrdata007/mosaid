@@ -268,6 +268,25 @@ export const MATRIX: readonly Probe[] = [
       q(`DO $$ BEGIN PERFORM app.attendance_sheet_validate(gen_random_uuid());
            EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
   },
+  // Marchés publics (0068). The manage and submit probes pass their permission check, then meet an
+  // unknown tender (not_found), which the DO block swallows: only forbidden_role escapes.
+  { code: 'tenders.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.guarantees_blocked()') },
+  {
+    code: 'tenders.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.tender_set_stage(gen_random_uuid(), 'etude');
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
+  {
+    code: 'tenders.submit',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.tender_decide_go(gen_random_uuid(), true, NULL);
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
 ];
 
 let t: TestDb;

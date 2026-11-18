@@ -95,6 +95,11 @@ export const PERMISSIONS: readonly Permission[] = [
   // never signs, never proposes); validate / reject / correct sheets, accept workers, month list.
   { code: 'attendance.draft', requires: [], shopSafe: true },
   { code: 'attendance.approve', requires: ['employees.view', 'sites.view_all'], shopSafe: false },
+  // Marchés publics (0068): read tenders, papers, lines (never a cost), guarantees, qualifications;
+  // write them; go / no-go and "Marquer déposé" (with a fresh PIN in the API).
+  { code: 'tenders.view', requires: [], shopSafe: false },
+  { code: 'tenders.manage', requires: ['tenders.view'], shopSafe: false },
+  { code: 'tenders.submit', requires: ['tenders.manage'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -189,6 +194,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'chatter.post',
     'drive.view',
     'drive.upload',
+    // 0068: prepares the bids (no go / no-go, no filing, no cost).
+    'tenders.view',
+    'tenders.manage',
   ],
   finance: [
     'cash.view',
@@ -231,7 +239,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'timesheets.log',
     'timesheets.approve',
   ],
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view'],
+  // 0068 tenders.view: the Checker reads the bid it approves (never a cost).
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view'],
   worker: ['production.draft'],
   rep: ['production.draft', 'chatter.post'],
   driver: ['production.draft', 'expenses.draft'],

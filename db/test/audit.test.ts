@@ -72,6 +72,14 @@ export const AUDITED_TABLES = [
   // Projets (0066): tasks (chatter tracking) and timesheet lines (labour cost of a job)
   'project_tasks',
   'timesheet_lines',
+  // Marchés publics (0068): the bid (header, lots, papers list, price lines with the owner's cost),
+  // cautions and qualification rows
+  'tenders',
+  'tender_lots',
+  'tender_requirements',
+  'tender_price_lines',
+  'guarantees',
+  'company_qualifications',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
