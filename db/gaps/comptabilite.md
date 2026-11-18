@@ -40,5 +40,5 @@ guard (a non-owner who asked the check or proposed the bill -> `forbidden_role`;
 `selfApproved`; one switch `app._owner_may_self_approve()`), `openCentimes` in list totals / group sums,
 `app._document_open_rows` in one pass (10 000 documents under 300 ms, test `db/test/money-a3b.test.ts`).
 Dropped (verdict A3): `receivables.open_items` / `payables.open_items`, `cash.position` (inside the dashboard).
-Still open: `vat.save_rate`, `company.set_prices_include_vat`, credit-note reason, the Achats reads
-(`purchase_orders.kpis / aggregate / calendar`, `purchase_orders.get` / `.list` extensions, `items.purchase_history`).
+Still open: `vat.save_rate`, `company.set_prices_include_vat`, credit-note reason. The Achats reads are built (A3c,
+no migration): see `db/gaps/achats.md`. `accounting.dashboard` reads `document_open('out')` once (A3c).
