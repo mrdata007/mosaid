@@ -8,6 +8,8 @@ export interface DocScore {
   otherTotal: number;
   otherOk: number;
   invented: string[];
+  /** Keys of fields present in the truth that the reading got wrong or left empty (keys only, never values). */
+  missed: string[];
   checks: { id: string; result: CheckResult }[];
 }
 
@@ -40,7 +42,7 @@ export function scoreDocument(
   truth: Record<string, unknown>,
   read: Record<string, unknown>,
 ): DocScore {
-  const score: DocScore = { moneyDateTotal: 0, moneyDateOk: 0, otherTotal: 0, otherOk: 0, invented: [], checks: [] };
+  const score: DocScore = { moneyDateTotal: 0, moneyDateOk: 0, otherTotal: 0, otherOk: 0, invented: [], missed: [], checks: [] };
   const numeric: Record<string, number | null> = {};
 
   for (const f of docType.fields) {
@@ -66,6 +68,8 @@ export function scoreDocument(
     if (nt !== null && nr !== null && nt === nr) {
       if (money) score.moneyDateOk++;
       else score.otherOk++;
+    } else {
+      score.missed.push(f.key);
     }
   }
 

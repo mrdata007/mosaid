@@ -114,6 +114,12 @@ describe('scoreDocument', () => {
     expect(s.moneyDateOk).toBe(3);
     expect(s.invented).toEqual([]);
     expect(s.checks[0]!.result).toBe('missing');
+    expect(s.missed).toEqual(['period_total']);
+  });
+  it('lists missed field keys (wrong or empty where truth exists), never values', () => {
+    const s = scoreDocument(doc, truth, { ...truth, site: 'Chantier Atlas Sud', signed_on: null });
+    expect(s.missed).toEqual(['signed_on', 'site']);
+    expect(JSON.stringify(s)).not.toContain('Atlas');
   });
   it('truth and read both as printed (dirhams): same amount is ok', () => {
     const s = scoreDocument(doc, { previous_total: '1 234 567,89' }, { previous_total: '1 234 567,89' });
@@ -138,6 +144,7 @@ describe('summary and phase 1', () => {
     otherTotal: oTotal,
     otherOk: oOk,
     invented,
+    missed: [],
     checks: [{ id: 'c', result: 'fail' }],
   });
   it('sums', () => {

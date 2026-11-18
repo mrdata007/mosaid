@@ -99,11 +99,12 @@ export function renderReport(r: ReportInput): string {
     out.push('', `## Doc type ${t.docType}`);
     for (const a of t.attempts) {
       const cost = a.docs.reduce((s, d) => s + d.costUSD, 0);
-      out.push('', `### ${a.model}: ${a.passed ? 'passed' : 'did not pass'} (${formatUSD(cost)})`, '', '| Doc | Group | Tokens in | Tokens out | Cost | Invented keys | Failed checks | Error |', '|---|---|---|---|---|---|---|---|');
+      out.push('', `### ${a.model}: ${a.passed ? 'passed' : 'did not pass'} (${formatUSD(cost)})`, '', '| Doc | Group | Tokens in | Tokens out | Cost | Invented keys | Missed keys | Failed checks | Error |', '|---|---|---|---|---|---|---|---|---|');
       for (const d of a.docs) {
         const inv = d.score?.invented.join(', ') ?? '';
+        const miss = d.score?.missed.join(', ') ?? '';
         const fc = d.score?.checks.filter((c) => c.result === 'fail').map((c) => c.id).join(', ') ?? '';
-        out.push(`| #${d.n} | ${d.group} | ${d.inputTokens} | ${d.outputTokens} | ${formatUSD(d.costUSD)} | ${inv || '-'} | ${fc || '-'} | ${d.error ?? '-'} |`);
+        out.push(`| #${d.n} | ${d.group} | ${d.inputTokens} | ${d.outputTokens} | ${formatUSD(d.costUSD)} | ${inv || '-'} | ${miss || '-'} | ${fc || '-'} | ${d.error ?? '-'} |`);
       }
     }
   }
