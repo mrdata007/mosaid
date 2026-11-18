@@ -405,3 +405,4 @@ Names used here: **GW1 = packaging + barcodes, GW2 = price lists + discount** (t
 1. Price lists are edited by Admin and you only, not by the sales office, unless you tick it on (F2). OK?
 2. On set-up day, each pilot owner gives one number: the % his sales office may go under the price (0 until then). Admin has no cap. OK?
 3. Cost: zero. No new service, no new library.
+10. **Price lists (Ali, 2026-11-18): edited by Admin and the owner only** (`pricelists.manage` out of the ventes template; the owner can tick it on a role). Still open: discount limits on set-up day (default proposal: Admin uncapped, one % for the sales office given by each pilot owner).
