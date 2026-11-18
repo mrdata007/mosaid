@@ -106,7 +106,7 @@ Numbers follow the current maximum (`0077`). The reserved list of plan-new-apps 
 | 0085 | `subcontracts` | C7 | **REVIEW STOP (money)** |
 | 0086 | `construction_cost_bridges` (pointage -> timesheet lines; costs by lot) | C8 | **REVIEW STOP** (changes an owner-only cost figure; hand-checked case) |
 
-**Next free after this plan: `0087`.** Changes to migrations reserved by other plans and not built yet (no new number): `0068` gains `company_qualifications` (C-11); `0070` / `0071` take the three changes of C-2; `0066` keeps `timesheet_lines.source` as a checked text so `0086` can add `attendance`; `0065` keeps the inbox class list extensible (`site_photo`, `site_note` come with `0081`). If MP1 is already cut when this is read, `company_qualifications` moves into `0079`.
+**Next free after this plan: `0087`.** *(Update, same day: the wholesale plan reserves `0087`–`0096`, so the next free is `0097`; and `0083` will take a new number when it is cut, because `0089` price lists touches the same quote lines first — plan-new-apps §2 / §7.)* Changes to migrations reserved by other plans and not built yet (no new number): `0068` gains `company_qualifications` (C-11); `0070` / `0071` take the three changes of C-2; `0066` keeps `timesheet_lines.source` as a checked text so `0086` can add `attendance`; `0065` keeps the inbox class list extensible (`site_photo`, `site_note` come with `0081`). If MP1 is already cut when this is read, `company_qualifications` moves into `0079`.
 
 **`0079_chantiers`**
 - `chantiers` (project id = primary key, company, address, city, region, latitude / longitude null, client contact text, architect / bureau d'études / bureau de contrôle as text, site chief employee null, site location id null, planned start / end (the project budget's dates stay the frozen ones), progress mode `bordereau` | `lots`, safety officer text null, archived).
@@ -362,3 +362,4 @@ Not verified, builder must check: whether `app.confirm_expense` can take two mor
 2. **`0070` / `0071` contracts are public AND private from day one** (`contracts`, `client_kind`, `direction`).
 3. **Pointage = roll call by the site chief** (face + PIN on a site phone); worker kiosk later.
 4. **The site chief may add a day labourer on the spot** (face + ID photo); the office validates.
+5. **Build order and pilot gate for the three kinds of company:** plan-new-apps §7 (rewritten 2026-11-18). The site core (C1, C2a, C3, C8) is inside the construction gate; C6 only if a private contract runs.
