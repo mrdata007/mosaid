@@ -131,8 +131,3 @@ export function directRows<R extends { locationId: string | null; sourceType: st
 export function canCancelDirect(granted: ReadonlySet<string>): boolean {
   return granted.has('stock.correct') && granted.has('purchases.post');
 }
-
-/** Today in Casablanca as yyyy-mm-dd (a date field's default). */
-export function todayCasablanca(d: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d);
-}

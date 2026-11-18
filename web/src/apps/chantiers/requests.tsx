@@ -32,6 +32,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
 import { parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, SmartButton } from '../../views/form/types';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
@@ -40,7 +41,7 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { grants } from '../permissions';
 import { photoUrl } from '../ventes/produits.values';
 import { withSiteEvent } from './events';
-import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requestErrors, requestLinesInput, statusKey, todayCasablanca, type OrderLineDraft, type RequestLineDraft, type TransferLineDraft } from './logic';
+import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requestErrors, requestLinesInput, statusKey, type OrderLineDraft, type RequestLineDraft, type TransferLineDraft } from './logic';
 import { useWrite } from './panels';
 import { BigButton, Refusal, Row } from './ui';
 
@@ -264,7 +265,7 @@ function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }
           </select>
         )}
       </Row>
-      <Row labelKey={ck('order.expected')}>{(id) => <input id={id} type="date" className="o-field__input" value={expected} onChange={(e) => setExpected(e.target.value)} />}</Row>
+      <Row labelKey={ck('order.expected')}>{(id) => <DateInput id={id} value={expected || null} onChange={(v) => setExpected(v ?? '')} invalid={false} />}</Row>
       <table className="o-cw-table o-cw-office">
         <thead>
           <tr>
@@ -594,7 +595,7 @@ function RequestForm({ projectId }: { projectId: string }) {
       <BigButton icon="ask" labelKey={ck('request.addLine')} onClick={() => setLines((ls) => [...ls, newRequestLine()])} />
       <div className="o-cw-line__label">
         <label htmlFor={dateId}>{label(ck('request.neededOn'))}</label>
-        <input id={dateId} type="date" className="o-field__input o-cw-input" min={todayCasablanca()} value={neededOn} onChange={(e) => setNeededOn(e.target.value)} />
+        <DateInput id={dateId} value={neededOn || null} onChange={(v) => setNeededOn(v ?? '')} invalid={false} />
       </div>
       <div className="o-cw-line__label">
         <label htmlFor={noteId}>{label(ck('request.note'))}</label>

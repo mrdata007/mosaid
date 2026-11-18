@@ -330,7 +330,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
     decidedByName: r.decidedAt ? 'Samir Démo' : null,
   });
   const reqRow = (r: Req): OpOutput<typeof siteRequestsList>['rows'][number] => {
-    const { decisionNote: _n, transferIds: _t, lines: _l, ...rest } = reqOut(r);
+    const { decisionNote: _n, transferIds: _t, lines: _l, decidedByName: _d, ...rest } = reqOut(r);
     return rest;
   };
 

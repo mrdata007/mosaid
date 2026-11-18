@@ -312,6 +312,25 @@ describe('chantier form', () => {
 });
 
 describe('material requests', () => {
+  it('Demandes list: the requests of the visible sites; the chief does not see the other site’s request', async () => {
+    renderAt('/a/chantiers/demandes');
+    await screen.findByText('DM-2026-0001');
+    expect(screen.getByText('DM-2026-0002')).toBeInTheDocument();
+    document.body.innerHTML = '';
+    renderAt('/a/chantiers/demandes', { role: 'chef' });
+    await screen.findByText('DM-2026-0001');
+    expect(screen.queryByText('DM-2026-0002')).toBeNull();
+  });
+
+  it('the form tab Demandes lists this site’s requests with a link to each', async () => {
+    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Demandes' }));
+    const table = await screen.findByRole('table', { name: 'Demandes' });
+    expect(within(table).getByRole('link', { name: 'DM-2026-0001' })).toHaveAttribute('href', `/a/chantiers/demandes/${reqId(1)}`);
+    expect(within(table).queryByText('DM-2026-0002')).toBeNull();
+  });
+
   it('the chief asks from the phone page: text + quantity, a blank line dropped; the request opens', async () => {
     const { user, router, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
     await user.type(await screen.findByPlaceholderText('par ex. ciment 50 kg'), 'Treillis soudé');
@@ -392,6 +411,8 @@ describe('Sur le chantier (the chief’s phone page)', () => {
   it('his only site opens by itself; Demander leads to the request page; Stock shows the store', async () => {
     const { user, router } = renderAt('/a/chantiers/terrain', { role: 'chef' });
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('button', { name: 'Demandes' }));
+    expect(await within(await screen.findByRole('region', { name: 'Demandes' })).findByText('DM-2026-0001')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Stock' }));
     const stock = await screen.findByRole('region', { name: 'Stock' });
     expect(await within(stock).findByText('Ciment CPJ45 50 kg')).toBeInTheDocument();
