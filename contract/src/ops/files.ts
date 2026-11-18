@@ -36,7 +36,13 @@ export const FileParams = z.strictObject({ id: z.uuid() });
 // invoice's PDF is made once and kept: asking again gives the same file.
 // 'order' (verdict V4 §5): "Bon de commande", BC number, line-unit quantities, ANNULÉ when cancelled;
 // the same content asked again gives the same file id (no duplicate file).
-export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order'] as const;
+// 'purchase_order' / 'rfq' (A3d; purchase_orders.get: purchases.view): our company on the left, the
+// supplier on the right. purchase_order = "Bon de commande", BCF number, unit price / VAT / HT per line and
+// the server totals in DH, a draft carries the draft mark; rfq = "Demande de prix", quantities and the
+// expected date only (no prices, as Odoo's request for quotation), never the draft mark (a request is a
+// draft by nature), its BCF number once confirmed; printed in every state, as Odoo (review A3d: kept). Both: ANNULÉ when cancelled; the same content asked
+// again gives the same file id.
+export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';

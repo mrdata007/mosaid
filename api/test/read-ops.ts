@@ -44,6 +44,7 @@ export const READ_OPS = new Set([
   'members.pick',
   // Plan 4b V9 (internal, PDF route)
   'documents.legal',
+  'documents.legal_purchase',
   // Comptabilité reads
   'payments.list',
   'supplier_payments.list',

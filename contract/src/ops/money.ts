@@ -201,24 +201,39 @@ const BillLine = z.strictObject({
  * bills.request_check). Never fails on content: a problem makes the bill needs_check with a reason.
  * Replay-safe: same clientEventId + same content -> the same bill; other content -> invalid_event.
  * Unknown file -> not_found.
+ *
+ * purchaseOrderId (A3d, Odoo "Créer une facture", billing on received quantities; 0099): the lines are
+ * made by the database and `lines` must be empty, kind 'invoice', header.supplierId = the order's
+ * supplier, no correctsId (else invalid_input / invalid_event). Needs purchases.view too. One line per
+ * posted receipt line of the order with something left (received - quantity on the order's bills that
+ * are not rejected, drafts included), qty in the item's base unit; amounts: priced order line ->
+ * unit price x that quantity in the line unit (app._line_amounts), typed line -> its TTC / VAT pro rata;
+ * one order line's shares add up to its amount to the centime. totalCentimes and vatCentimes both null
+ * -> set to the sums of the lines. Draft order -> invalid_transition; nothing left -> empty_document.
+ * The replay key covers the order id: the same clientEventId again -> the same bill.
  */
 export const billsPropose = defineOp({
   name: 'bills.propose',
-  input: z.strictObject({
-    clientEventId: Id,
-    fileId: Id.nullable().default(null),
-    kind: z.enum(['invoice', 'credit_note']).default('invoice'),
-    header: z.strictObject({
-      supplierId: Id,
-      supplierRef: BillHeader.supplierRef.default(null),
-      invoiceDate: BillHeader.invoiceDate.default(null),
-      dueDate: BillHeader.dueDate.default(null),
-      totalCentimes: BillHeader.totalCentimes.default(null),
-      vatCentimes: BillHeader.vatCentimes.default(null),
-      correctsId: BillHeader.correctsId.default(null),
+  input: z
+    .strictObject({
+      clientEventId: Id,
+      purchaseOrderId: Id.nullable().optional(),
+      fileId: Id.nullable().default(null),
+      kind: z.enum(['invoice', 'credit_note']).default('invoice'),
+      header: z.strictObject({
+        supplierId: Id,
+        supplierRef: BillHeader.supplierRef.default(null),
+        invoiceDate: BillHeader.invoiceDate.default(null),
+        dueDate: BillHeader.dueDate.default(null),
+        totalCentimes: BillHeader.totalCentimes.default(null),
+        vatCentimes: BillHeader.vatCentimes.default(null),
+        correctsId: BillHeader.correctsId.default(null),
+      }),
+      lines: z.array(BillLine).max(200).default([]),
+    })
+    .refine((v) => v.purchaseOrderId == null || (v.kind === 'invoice' && v.lines.length === 0 && v.header.correctsId === null), {
+      message: 'purchaseOrderId: an invoice, no lines, no correctsId',
     }),
-    lines: z.array(BillLine).max(200).default([]),
-  }),
   output: IdAnswer,
 });
 

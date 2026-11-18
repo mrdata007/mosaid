@@ -3,8 +3,8 @@
 // partners.view, so prices and suppliers are visible). Amounts are the stored line values summed.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty } from './common.js';
-import { IsoDate } from './sales.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty, Timestamp } from './common.js';
+import { ActivityState, IsoDate } from './sales.js';
 
 export const suppliersList = defineOp({
   name: 'suppliers.list',
@@ -30,8 +30,12 @@ export const suppliersList = defineOp({
 });
 
 export const PO_STATUSES = ['draft', 'sent', 'closed', 'cancelled'] as const;
-/** Filters of the order list, calendar and aggregate (one SQL condition, registry/purchasing.ts). */
-export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill'] as const;
+/**
+ * Filters of the order list, calendar and aggregate (one SQL condition, registry/purchasing.ts).
+ * waiting / late (A3d) = the purchase_orders.kpis counts, word for word: sent, not fully received,
+ * expected date today or later or none (waiting) / before today (late); today = Africa/Casablanca.
+ */
+export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'waiting', 'late'] as const;
 /**
  * Received = base quantity on POSTED receipts (app.po_remaining's rule), per order line: nothing = no
  * line received; full = every line received >= ordered; partial otherwise. No lines -> nothing.
@@ -50,11 +54,15 @@ export const PurchaseOrderRow = z.strictObject({
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
+  /** BCF-YYYY-NNNN (0099, app._doc_display_number); null for a draft ("demande de prix": no number yet). */
+  displayNumber: z.string().nullable(),
   status: z.enum(PO_STATUSES),
   orderDate: IsoDate.nullable(),
   expectedDate: IsoDate.nullable(),
   supplierId: Id,
   supplierName: z.string(),
+  /** The supplier's own reference of the order (Odoo "Référence fournisseur", 0099). */
+  supplierRef: z.string().nullable(),
   /** TTC: the stored line totals summed. */
   totalCentimes: z.number().int(),
   vatCentimes: z.number().int(),
@@ -65,10 +73,13 @@ export const PurchaseOrderRow = z.strictObject({
   receiptStatus: PoReceiptStatus,
   billingStatus: PoBillingStatus,
 });
+/** A list row: activityState = the worst planned activity on the order (one app.record_activity_states call per page, 0057). */
+export const PurchaseOrderListRow = PurchaseOrderRow.extend({ activityState: ActivityState });
 /**
  * purchases.view. Filters: 'mine' (made by me) AND (status filters, OR-ed) AND 'to_receive' (sent and
- * not fully received) AND 'to_bill' (billingStatus = to_bill); every status by default. Search:
- * supplier (contains) or number (exact). Totals: HT / TTC.
+ * not fully received) AND 'to_bill' (billingStatus = to_bill) AND 'waiting' / 'late' (the KPI rules);
+ * every status by default. Search: supplier (contains) or number ('BCF-2026-0041', '2026-41', '41':
+ * app._doc_number_matches). Totals: HT / TTC.
  */
 export const purchaseOrdersList = defineOp({
   name: 'purchase_orders.list',
@@ -79,7 +90,7 @@ export const purchaseOrdersList = defineOp({
     sortFields: ['date', 'number', 'supplier', 'total', 'status'],
     defaultSort: { field: 'date', dir: 'desc' },
   }).extend(GroupKey),
-  output: listPage(PurchaseOrderRow),
+  output: listPage(PurchaseOrderListRow),
 });
 /**
  * purchases.view. One order in full. receipts = receipts of the order (header link, or a line on one
@@ -92,11 +103,15 @@ export const purchaseOrdersGet = defineOp({
   output: PurchaseOrderRow.extend({
     note: z.string().nullable(),
     createdByName: z.string().nullable(),
+    createdAt: Timestamp,
+    /** Copied from the company when the order was made (0099): true = unit prices include VAT, false = HT. */
+    pricesIncludeVat: z.boolean(),
     receipts: z.array(
       z.strictObject({
         id: Id,
         number: z.number().int().nullable(),
         year: z.number().int().nullable(),
+        displayNumber: z.string().nullable(),
         status: z.enum(['draft', 'posted', 'cancelled']),
         receiptDate: IsoDate.nullable(),
       }),
@@ -121,6 +136,16 @@ export const purchaseOrdersGet = defineOp({
         itemName: z.string(),
         unitId: Id,
         qty: Decimal,
+        /**
+         * 0099: 'unit_price' = unitPriceCentimes (per unit of the line, HT or TTC as pricesIncludeVat) and
+         * vatRateBp set, the amounts made by the database (app._line_amounts); 'typed_total' = an older line
+         * (or one typed as printed) whose TTC / VAT could not be turned into a unit price: both null.
+         */
+        priceSource: z.enum(['unit_price', 'typed_total']),
+        unitPriceCentimes: z.number().int().nullable(),
+        vatRateBp: z.number().int().nullable(),
+        /** lineTotalCentimes - vatCentimes. */
+        htCentimes: z.number().int(),
         lineTotalCentimes: z.number().int(),
         vatCentimes: z.number().int(),
         orderedQtyBase: Decimal,
@@ -228,6 +253,7 @@ export const purchaseOrdersCalendar = defineOp({
         date: IsoDate,
         number: z.number().int().nullable(),
         year: z.number().int().nullable(),
+        displayNumber: z.string().nullable(),
         status: z.enum(PO_STATUSES),
         supplierName: z.string(),
         expectedDate: IsoDate.nullable(),
@@ -270,6 +296,8 @@ export const ReceiptRow = z.strictObject({
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
+  /** BRF-YYYY-NNNN (0099); null for a draft. */
+  displayNumber: z.string().nullable(),
   status: z.enum(['draft', 'posted', 'cancelled']),
   receiptDate: IsoDate.nullable(),
   supplierId: Id.nullable(),
@@ -278,7 +306,11 @@ export const ReceiptRow = z.strictObject({
   purchaseOrderId: Id.nullable(),
   needsCheck: z.boolean(),
 });
-/** Filters: status values OR-ed, AND 'needs_check'. Search: supplier, number, supplier reference. */
+/**
+ * Filters: status values OR-ed, AND 'needs_check'. Search: supplier, number ('BRF-2026-0012', '2026-12',
+ * '12'), supplier reference. purchaseOrderId (A3d): only the receipts of that order, by the rule of
+ * purchase_orders.get receipts[] (header link, or a line on one of its lines); another company's id -> none.
+ */
 export const receiptsList = defineOp({
   name: 'receipts.list',
   input: listQuery({
@@ -287,7 +319,9 @@ export const receiptsList = defineOp({
     searchFields: ['supplier', 'number', 'reference'],
     sortFields: ['date', 'number', 'supplier', 'status'],
     defaultSort: { field: 'date', dir: 'desc' },
-  }).extend(GroupKey),
+  })
+    .extend(GroupKey)
+    .extend({ purchaseOrderId: Id.nullable().default(null) }),
   output: listPage(ReceiptRow),
 });
 export const receiptsGet = defineOp({
@@ -321,18 +355,56 @@ export const receiptsGet = defineOp({
 // content or for another kind of write -> invalid_event. A new dialog = a new clientEventId.
 
 const Money = z.number().int().min(0).max(1_000_000_000_000);
-export const PoLine = z.strictObject({ itemId: Id, unitId: Id, qty: PositiveQty, lineTotalCentimes: Money, vatCentimes: Money });
+/**
+ * An order line as Odoo (0099): unit price per unit of the line (HT, or TTC when the company's prices
+ * include VAT: the order copies prices_include_vat when it is made) + quantity + unit + VAT rate (active
+ * in the company list, else invalid_rate). HT / VAT / TTC are made by the database (app._line_amounts,
+ * the quote / invoice maths), never by the client.
+ */
+export const PoLinePriced = z.strictObject({
+  itemId: Id,
+  unitId: Id,
+  qty: PositiveQty,
+  unitPriceCentimes: Money,
+  vatRateBp: z.number().int().min(0).max(10000),
+});
+/** @deprecated The 0025 line (TTC and VAT as the supplier printed them; priceSource 'typed_total'). Kept until the web and site requests move to PoLinePriced. */
+export const PoLineTyped = z.strictObject({ itemId: Id, unitId: Id, qty: PositiveQty, lineTotalCentimes: Money, vatCentimes: Money });
+export const PoLine = z.union([PoLinePriced, PoLineTyped]);
+const SupplierRef = z.string().trim().min(1).max(100);
 
-/** purchases.manage. A draft order ("Demande de prix"), no number. */
+/** purchases.manage. A draft order ("Demande de prix"), no number. supplierRef: the supplier's reference (optional). */
 export const purchaseOrdersCreate = defineOp({
   name: 'purchase_orders.create',
-  input: z.strictObject({ clientEventId: Id, supplierId: Id, lines: z.array(PoLine).max(200), expectedDate: IsoDate.nullable().default(null) }),
+  input: z.strictObject({
+    clientEventId: Id,
+    supplierId: Id,
+    lines: z.array(PoLine).max(200),
+    expectedDate: IsoDate.nullable().default(null),
+    supplierRef: SupplierRef.nullable().optional(),
+  }),
   output: IdAnswer,
 });
-/** purchases.manage. Replaces the lines and expected date of a draft; not a draft -> invalid_transition. */
+/** purchases.manage. Replaces the lines, expected date and supplierRef (absent or null clears it, as expectedDate) of a draft; not a draft -> invalid_transition. */
 export const purchaseOrdersUpdate = defineOp({
   name: 'purchase_orders.update',
-  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id, lines: z.array(PoLine).max(200), expectedDate: IsoDate.nullable().default(null) }),
+  input: z.strictObject({
+    clientEventId: Id,
+    purchaseOrderId: Id,
+    lines: z.array(PoLine).max(200),
+    expectedDate: IsoDate.nullable().default(null),
+    supplierRef: SupplierRef.nullable().optional(),
+  }),
+  output: Ok,
+});
+/**
+ * purchases.manage. Sets (null clears) the supplier's reference of a draft or sent order (it often
+ * arrives with the supplier's confirmation); closed / cancelled -> invalid_transition. Setting the same
+ * value again changes nothing (no clientEventId needed).
+ */
+export const purchaseOrdersSetSupplierRef = defineOp({
+  name: 'purchase_orders.set_supplier_ref',
+  input: z.strictObject({ purchaseOrderId: Id, supplierRef: SupplierRef.nullable() }),
   output: Ok,
 });
 /**
@@ -453,6 +525,7 @@ export const PURCHASING_OPS = [
   purchaseOrdersSend,
   purchaseOrdersCancel,
   purchaseOrdersClose,
+  purchaseOrdersSetSupplierRef,
   purchaseOrdersRemaining,
   purchaseOrdersKpis,
   purchaseOrdersAggregate,
