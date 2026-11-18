@@ -388,3 +388,41 @@ PJ1 (track M, `0066`) — clash and merge order
 - Rule for later: `0086` (C8) is the only construction file allowed to restate `app.project_actuals`, and it restates PJ1's version.
 
 Costs: none. For Ali: nothing new to decide here; decisions 5 (site store default — built as `direct`), 6 and 9 of §10 are still open.
+
+## Verdict C2a (2026-11-18, Fable — review stop `0080`)
+
+Read: `feature/pointage-api` 54a4f3f, 3ef003e, e2549b8 against 5c552d2 (migration `0080`, the file route, registry and contract `attendance.ts`, the shared lists, the test lists). Run by me, PGlite only: `db/test/attendance-rules.test.ts` + `permission-matrix.test.ts` = 41 / 41. **Not run by me:** the full suites, the API suite and Postgres 16 (builder's figures in STATUS.md: db 927 passed / 3 skipped, api 400 / 400). **Not seen:** the Sonnet security read the brief asks for; it must be done and clean before the merge.
+
+**Verdict: SHIP after one small fix** (inside `0080`, frozen by its checksum once merged). No merged migration file was edited: the diff adds `0080` only. "Rewritten in place" is a DO block inside `0080` that takes the current body of `app.drive_upload_key` and `app.register_file` and swaps one call (count checked) — accepted, it holds in both migration orders.
+
+Fix first
+1. **Self-approval guard on `worker_identity`** (restate `app.decide_text_check` in `0080` from the `0076` body, adding one branch): refused when the decider asked the check (`requested_by`) or proposed the worker (`worker_proposals.proposed_by` for that employee); the owner passes under the same switch `app._owner_may_self_approve()` and stays flagged `selfApproved`. Reason: the admin template can accept a worker and tick his identity alone, and that tick is the brake against invented workers (C-6). Tests: the accepter gets `forbidden_role`, a second `text.check` holder passes, the owner passes and is flagged; the bill guard suite stays green and untouched.
+
+Rulings on the builder's doubts
+1. **Drive rewrite: accepted** (above). **Quota pre-check skipped when the usage read is refused: OK** — `register_file` stays the real check under its row lock. Rule for later: any migration that restates these two functions keeps `app._require_drive_file_upload()`; the test "chief stores an encrypted drive file without drive.upload" is the alarm. Known issue: a chief can store unlinked encrypted files of any type up to the company quota (nobody can read them); the purge job below sweeps them.
+2. **Shop phone cannot propose a worker or sign: OK.** It is decision 3: the chief logs in with his own face + PIN on the site phone. The shared account only drafts.
+3. **`attendance.approve` requires `sites.view_all`: OK.** The office validates every site and the month list is company-wide. An approver limited to his own sites is not for the pilot.
+4. **Existing companies' Chef de chantier roles do not get `attendance.draft` (rule of `0012`): OK.** No company is live; a new company gets it from the template; on an older one the owner ticks it.
+5. **Yes, add the guard** — fix 1.
+6. **CSV: OK** (`attendance.approve`, which carries `employees.view`; gross column only with `wages.view`).
+7. **Overtime minutes counted, not valued: OK** (C-7: Mosaid counts, no pay rule in code). The CSV shows the minutes.
+8. **Checker and the ID photo: not fixed in `0080`** (it opens nothing new; it uses the RH rules as they are). It goes in the pending RH-folder fix (decision 10), which must land **before CW2 and before the first real ID photo**. That fix does three things: (a) RH with no explicit rule needs `employees.edit` instead of `employees.view` (owner + HR only; covers existing companies with no template change; the Checker and finance lose the folder); (b) the Checker gets **one photo, through the check only**: a read (`text.check`, subject `worker_identity`, check still waiting) that serves the ID document of that check and nothing else; (c) the pin in `attendance-rules.test.ts` ("rh / checker can") flips to "checker cannot browse RH, can open the photo of a waiting check". It restates `app.drive_level` from MP1's `0068` body, so it merges after MP1.
+
+**Keeping and deleting ID photos (default, since the lawyer is not a gate; marked [Verify], Ali's to change):**
+- Refused proposal: ID photo and face photo deleted for good **30 days** after the refusal (it is already in the bin and unreadable from the refusal).
+- Worker who left: ID photo deleted **12 months after `left_on`**; a worker with no end date counts as left when inactive with no validated day for 12 months. Name, CIN, CNSS number and counted days stay (the month lists need them).
+- Encrypted files stored and never attached to a proposal: deleted after 24 hours.
+- Both periods are one company setting each (owner + PIN to change), run by the nightly Drive purge job (bytes removal, not built yet: `0064` leaves it for its own review). One purge line per file in the Drive log. Built with the RH-folder fix slice or the Drive purge slice, whichever comes first; nothing needed in `0080` (`decided_at`, `left_on` exist).
+
+Notes, no action before the merge: the head-count fixed at signature still includes a worker refused afterwards (trail only; the month list never counts him); the roster on the site phone lists every active employee of the company (name, face, trade) — CW2 filters to site workers on screen; `worker_busy` tells a chief that a worker is on another site that day (inherent to the rule).
+
+Merge order (integration branch `feature/plan-4b-web`; each merge redoes the pins — 57 codes after C2a — and the run from an empty database)
+1. **C2a `0080`** first (fix 1 + clean Sonnet read). Text conflicts only, in the shared lists.
+2. **Wholesale G1 / G2 `0087`–`0089`**: no database clash found with `0080` (it restates none of the functions `0080` touches). Either side of C2a; second is simplest.
+3. **MP1 tenders `0068`** after C2a, with two changes on its side: its subjects file **cannot stay `0099`** (Achats A3d holds `0099`) — renumber to the next free (`0100`); and its `text_checks` subject list must carry **all nine** (the six of `0080` incl. `worker_identity` + its three). As written it drops `worker_identity` and fails on a database that holds one such check. C2a after MP1 would be worse (`0080` would drop the tender subjects on a database already past them).
+4. **RH-folder fix** (ruling 8) after MP1.
+5. **Achats A3d `0099`**: independent; any time after C2a for the pins.
+6. **MCP M1 `0098`** last: it restates `has_permission` / `is_owner` / `my_permissions`, so its connector-safe list is checked once against every new code (`attendance.*`, tender and price-list codes must all stay closed to connectors).
+- When the integration branch meets `main` (which holds `0097`): `0080` is then a lower number merged late; run the "late" order once (`0080` on a database already at `0097`).
+
+Costs: none. For Ali: (1) the two keeping periods above — 30 days after a refusal, 12 months after a worker leaves — OK as defaults? (2) RH folder: finance also loses it under (a) — OK?
