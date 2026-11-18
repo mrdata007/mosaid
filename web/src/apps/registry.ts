@@ -13,6 +13,7 @@ import { PROJET } from './projets/app';
 import { FABRICATION } from './fabrication/app';
 import { VERIFICATION } from './verification/app';
 import { MARCHES } from './marches/app';
+import { ACCUEIL } from './accueil/app';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
 export type LabelKey = `${Namespace}:${string}`;
@@ -413,7 +414,7 @@ export const DOCUMENTS: AppDef = {
 };
 
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION];
+export const APPS: readonly AppDef[] = [ACCUEIL, VENTES, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION];
 
 /** The menu without the entries whose action is not granted; empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {

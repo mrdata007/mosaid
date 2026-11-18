@@ -42,6 +42,8 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     const card = page.getByRole('region', { name: 'Repéré' }).getByRole('article', { name: 'AO 21/2026' });
     await expect(card.getByText('J-28')).toBeVisible();
     await settle(page);
+    // the pointer off the board: the grid tap (Accueil is the first tile now) must not leave a hover on a card
+    await page.mouse.move(1, (page.viewportSize()?.height ?? 600) - 1);
     await expect(page).toHaveScreenshot(`mp-01-board-${size()}.png`);
     await page.goto('/a/marches/appels-offres?view=list');
     await expect(page.getByRole('cell', { name: 'AO 14/2026' })).toBeVisible();

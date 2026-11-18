@@ -26,8 +26,8 @@ test('keyboard: Tab goes navbar first, then the grid; every stop shows a focus r
       }),
     );
   }
-  // systray: Activités (live since W12), then the user menu
-  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Activités', 'Menu utilisateur', 'Ventes']);
+  // systray: Activités (live since W12), then the user menu; the grid starts with Accueil
+  expect(stops.map((s) => s.name)).toEqual(["Menu d'accueil", 'Activités', 'Menu utilisateur', 'Accueil']);
   for (const s of stops) expect(s.ring).not.toBe('none');
 });
 

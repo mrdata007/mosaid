@@ -15,9 +15,10 @@ import shell from './fr/shell.json';
 import views from './fr/views.json';
 import ventes from './fr/ventes.json';
 import verification from './fr/verification.json';
+import accueil from './fr/accueil.json';
 
 export const defaultNS = 'common';
-export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification } } as const;
+export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification, accueil } } as const;
 export const LOCALE = 'fr-MA';
 export type Namespace = keyof (typeof resources)['fr'];
 
