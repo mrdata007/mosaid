@@ -3,9 +3,10 @@
 // card photo goes first as an encrypted Drive file (POST /v1/files?kind=drive: jpeg / png / webp), the face as a
 // photo (kind catalog), then workers.propose with both. The ID photo is never shown back on this screen (no
 // preview before or after the upload: only "Carte prise"); the office reads it. A shared site phone cannot propose
-// (403: the chief logs in with his own face + PIN). workers.propose has no CIN field yet: the CIN goes in the
-// note's first line ("CIN : …", gaps file) and the office types it again from the card when accepting.
-import { WORKER_TRADES, workersPropose } from '@erp/contract';
+// (403: the chief logs in with his own face + PIN). The CIN: collected here only once the contract's
+// workers.propose takes idNumber (server step in progress, gaps file); until then the site does not collect it
+// and the office types it from the card when accepting. It never travels in the note (proposals are shop-readable).
+import { WORKER_TRADES, workersPropose, type OpInput } from '@erp/contract';
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/query';
@@ -13,7 +14,7 @@ import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import { fileKey, uploadPhoto, withEvent } from './events';
-import { FACE_MAX_BYTES, ID_MAX_BYTES, idRefOk, noteWithCin, PHOTO_TYPES, photoProblem, refusalOf, type PhotoProblem, type Refusal } from './logic';
+import { FACE_MAX_BYTES, ID_MAX_BYTES, normalizeIdRef, PHOTO_TYPES, PROPOSE_TAKES_CIN, photoProblem, refusalOf, type PhotoProblem, type Refusal } from './logic';
 
 type FieldError = 'name' | 'cin' | 'face' | 'id' | null;
 
@@ -83,7 +84,9 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
 
   const submit = async () => {
     if (sending.current) return;
-    const missing: FieldError = !name.trim() ? 'name' : !idRefOk(cin) ? 'cin' : !face ? 'face' : !card ? 'id' : null;
+    // the CIN only once the contract takes it (idNumber); until then the office types it from the card
+    const cinRef = PROPOSE_TAKES_CIN ? normalizeIdRef(cin) : null;
+    const missing: FieldError = !name.trim() ? 'name' : PROPOSE_TAKES_CIN && !cinRef ? 'cin' : !face ? 'face' : !card ? 'id' : null;
     setError(missing);
     if (missing || !face || !card) return;
     sending.current = true;
@@ -93,8 +96,12 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
       // the ID card first (encrypted Drive file), then the face; both ids stay the same on "Réessayer"
       const idFileId = await uploadPhoto(session.transport, fileKey('id', card), 'drive', card);
       const faceId = await uploadPhoto(session.transport, fileKey('face', face), 'catalog', face);
-      const input = { projectId: siteId, displayName: name.trim(), trade: trade.trim(), facePhotoPath: `file:${faceId}`, idFileId, note: noteWithCin(cin, note) };
-      await withEvent(`propose|${JSON.stringify(input)}`, (clientEventId) => client.callOp(workersPropose, { clientEventId, ...input }));
+      const input = { projectId: siteId, displayName: name.trim(), trade: trade.trim(), facePhotoPath: `file:${faceId}`, idFileId, note: note.trim(), ...(cinRef ? { idNumber: cinRef } : {}) };
+      await withEvent(`propose|${JSON.stringify(input)}`, (clientEventId) => client.callOp(workersPropose, { clientEventId, ...input } as OpInput<typeof workersPropose>));
+      // the face's local preview is freed as soon as it is sent
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+      previewRef.current = null;
+      setPreview(null);
       toast.success(t('add.done', { name: input.displayName }));
       onDone();
     } catch (e) {
@@ -139,15 +146,17 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
             {fieldError('name')}
           </div>
         </div>
-        <div className="o-field">
-          <label className="o-field__label" htmlFor={`${ids}-cin`}>
-            {t('add.cin')}
-          </label>
-          <div className="o-field__value">
-            <input id={`${ids}-cin`} className="o-field__input o-pt-input" maxLength={30} autoComplete="off" autoCapitalize="characters" value={cin} onChange={(e) => setCin(e.target.value)} />
-            {fieldError('cin')}
+        {PROPOSE_TAKES_CIN && (
+          <div className="o-field">
+            <label className="o-field__label" htmlFor={`${ids}-cin`}>
+              {t('add.cin')}
+            </label>
+            <div className="o-field__value">
+              <input id={`${ids}-cin`} className="o-field__input o-pt-input" maxLength={30} autoComplete="off" autoCapitalize="characters" value={cin} onChange={(e) => setCin(e.target.value)} />
+              {fieldError('cin')}
+            </div>
           </div>
-        </div>
+        )}
         <div className="o-field">
           <label className="o-field__label" htmlFor={`${ids}-trade`}>
             {t('add.trade')}

@@ -2,11 +2,38 @@
 // office screens. The site chief taps each face (présent / demi-journée / absent, overtime minutes) and signs
 // with his PIN; the office validates. Mosaid COUNTS days: no amount is computed here (the gross comes from the
 // server, wages.view only).
-import type { OpInput, OpOutput } from '@erp/contract';
-import type { attendanceSheetGet, attendanceSheetSave } from '@erp/contract';
+import { attendanceSheetGet, defineOp, workersPropose, workersProposals, z, type OpInput, type OpOutput } from '@erp/contract';
+import type { attendanceSheetSave } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 
-export type SheetView = NonNullable<OpOutput<typeof attendanceSheetGet>>;
+// ---- the two reads with the server's Casablanca text times (server step in progress; gaps file) ----
+// The web never converts a time: it prints signedAtLocal / proposedAtLocal as the server writes them, and nothing
+// when they are absent. Same op names and inputs as the contract, outputs opened by optional fields only (the
+// contract's objects are strict: a field the server adds would otherwise turn the whole answer into bad_answer).
+const LocalText = z.string().nullable().optional();
+const SheetCore = attendanceSheetGet.output.unwrap();
+const SheetHead = SheetCore.shape.sheet.unwrap().extend({ signedAtLocal: LocalText });
+
+/** attendance.sheet_get + sheet.signedAtLocal (Casablanca text, optional). */
+export const attendanceSheetGetLocal = defineOp({
+  name: attendanceSheetGet.name,
+  input: attendanceSheetGet.input,
+  output: SheetCore.extend({ sheet: SheetHead.nullable() }).nullable(),
+  shop: true,
+});
+
+/** workers.proposals + proposedAtLocal (Casablanca text) and idNumber (employees.view only), both optional. */
+export const workersProposalsLocal = defineOp({
+  name: workersProposals.name,
+  input: workersProposals.input,
+  output: z.array(workersProposals.output.element.extend({ proposedAtLocal: LocalText, idNumber: LocalText })),
+  shop: true,
+});
+
+/** True once the contract's workers.propose takes the CIN (idNumber): only then does the site collect it. */
+export const PROPOSE_TAKES_CIN = 'idNumber' in workersPropose.input.shape;
+
+export type SheetView = NonNullable<OpOutput<typeof attendanceSheetGetLocal>>;
 export type DayRow = SheetView['days'][number];
 export type RosterRow = SheetView['roster'][number];
 export type DayState = 'present' | 'demi' | 'absent';
@@ -229,34 +256,13 @@ export function photoProblem(file: { type: string; size: number }, maxBytes: num
   return null;
 }
 
-/** The CIN typed on the site travels in the proposal's note (workers.propose has no idNumber yet: gaps file). */
-export const CIN_PREFIX = 'CIN : ';
-
-export function noteWithCin(cin: string, note: string): string {
-  const c = cin.trim().toUpperCase();
-  const n = note.trim();
-  return [c ? `${CIN_PREFIX}${c}` : '', n].filter(Boolean).join('\n').slice(0, 500);
-}
-
-/** The CIN the site typed, read back from the note (the office checks it against the ID card photo). */
-export function cinFromNote(note: string): string {
-  const line = note.split('\n').find((l) => l.startsWith(CIN_PREFIX));
-  return line ? line.slice(CIN_PREFIX.length).trim() : '';
-}
-
-/** The note without the CIN line. */
-export function noteWithoutCin(note: string): string {
-  return note
-    .split('\n')
-    .filter((l) => !l.startsWith(CIN_PREFIX))
-    .join('\n')
-    .trim();
-}
-
-/** CIN / CNSS as the contract takes them (4 to 30 characters). */
-export function idRefOk(v: string): boolean {
-  const t = v.trim();
-  return t.length >= 4 && t.length <= 30;
+/**
+ * CIN / CNSS as typed: spaces, dashes, dots and slashes dropped, upper case; null unless 4 to 20 letters / digits.
+ * The server normalises the same way (contract attendance.ts IdRef).
+ */
+export function normalizeIdRef(v: string): string | null {
+  const n = v.replace(/[\s\-./]/g, '').toUpperCase();
+  return /^[A-Z0-9]{4,20}$/.test(n) ? n : null;
 }
 
 // ---- the month ----

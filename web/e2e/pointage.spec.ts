@@ -69,7 +69,7 @@ test.describe('M-PT-01 / 02 site day', () => {
     await page.getByRole('button', { name: 'Ajouter un journalier' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ajouter un journalier' });
     await dialog.getByLabel('Nom et prénom').fill('Driss Kabbaj');
-    await dialog.getByLabel('N° de CIN').fill('BK556677');
+    await expect(dialog.getByLabel('N° de CIN')).toHaveCount(0);
     await dialog.getByLabel('Métier').selectOption('Coffreur');
     await dialog.getByLabel('Photo du visage').setInputFiles({ name: 'visage.png', mimeType: 'image/png', buffer: PNG });
     await dialog.getByLabel('Photo de la carte (CIN)').setInputFiles({ name: 'carte.png', mimeType: 'image/png', buffer: PNG });
@@ -81,13 +81,13 @@ test.describe('M-PT-01 / 02 site day', () => {
     await dialog.getByRole('button', { name: 'Envoyer au bureau' }).click();
     await expect(dialog).toHaveCount(0);
     expect(uploads.map((q) => new URLSearchParams(q).get('kind'))).toEqual(['drive', 'catalog']);
-    expect(bodies(seen, 'workers.propose')[0]).toMatchObject({ displayName: 'Driss Kabbaj', note: 'CIN : BK556677', idFileId: new URLSearchParams(uploads[0]).get('id') });
+    expect(bodies(seen, 'workers.propose')[0]).toMatchObject({ displayName: 'Driss Kabbaj', note: '', idFileId: new URLSearchParams(uploads[0]).get('id') });
 
     await face(page, 'Driss Kabbaj').getByRole('button', { name: 'Présent' }).click();
     await page.getByRole('button', { name: 'Signer' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider', exact: true }).click();
-    await expect(page.getByText(/Signée par Samir Démo à \d\d:00/)).toBeVisible();
+    await expect(page.getByText(/Signée par Samir Démo \(18\/11\/2026 10:00\)/)).toBeVisible();
     const signs = bodies(seen, 'attendance.sheet_sign');
     expect(signs).toHaveLength(2);
     expect(new Set(signs.map((s) => s.clientEventId)).size).toBe(1);
@@ -122,10 +122,10 @@ test.describe('M-PT-10 / 11 / 12 office day', () => {
     expect(bodies(seen, 'attendance.sheet_validate')).toEqual([{ sheetId: SHEETS.riadMine }, { sheetId: SHEETS.riadToday }]);
   });
 
-  test('new workers: the ID card on demand, accept with the CIN read from the card', async ({ page }) => {
+  test('new workers: the ID card on demand, accept with the CIN typed from the card', async ({ page }) => {
     const { seen } = await open(page, '/a/pointage/journaliers', OFFICE);
     const omar = page.locator('li.o-pt-proposal', { hasText: 'Omar Nouri' });
-    await expect(omar).toContainText('CIN saisi sur le chantier : BB334455');
+    await expect(omar).toContainText('CIN : BB334455');
     await settle(page);
     await expect(page).toHaveScreenshot('pointage-workers.png');
     expect(bodies(seen, 'drive_documents.get')).toHaveLength(0);

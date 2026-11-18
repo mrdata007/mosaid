@@ -8,9 +8,9 @@ M-CH-20 / 21 / 22, Verdict C2a; Ali decisions 10, 16, 18–19 (simple screens: b
 | Id | Screen | Route | Ops | Baseline |
 |---|---|---|---|---|
 | M-PT-01 | Appel du jour (site chief, phone width first): site + day (today or the 7 days before), faces grid (the site's team first, "Autres ouvriers (N)"), Présent / ½ journée / Absent, overtime ± 30 min, Enregistrer, Signer (PIN by the API's step-up); signed / validated = read only; refused = the office's reason, edit and sign again | `/a/pointage/appel?site=&d=` | `chantiers.list` (sites.view) or `attendance.list` (site phone), `attendance.sheet_get` (+ the previous sheet for the team), `attendance.sheet_save`, `attendance.sheet_sign` | `pointage-roll`, `pointage-signed` |
-| M-PT-02 | Ajouter un journalier: face photo + ID card photo (jpeg / png / webp only), name, CIN, trade, note | dialog | `POST /v1/files?kind=drive` (ID card, encrypted), `POST /v1/files?kind=catalog` (face), `workers.propose` | `pointage-add-worker` |
+| M-PT-02 | Ajouter un journalier: face photo + ID card photo (jpeg / png / webp only), name, trade, note | dialog | `POST /v1/files?kind=drive` (ID card, encrypted), `POST /v1/files?kind=catalog` (face), `workers.propose` (no CIN from the site yet) | `pointage-add-worker` |
 | M-PT-10 | Feuilles à valider (office): signed sheets (filter: refused / validated / drafts / all), one sheet: days, Valider / Refuser (reason); four-eyes refusal and "a new worker waits" said in words | `/a/pointage/a-valider?st=&s=&p=&d=` | `attendance.list`, `attendance.sheet_get`, `attendance.sheet_validate`, `attendance.sheet_reject` | `pointage-sheets`, `pointage-self-refused` |
-| M-PT-11 | Nouveaux journaliers (office): face, trade, site, CIN typed on the site, Voir la carte (on demand), Accepter (CIN / CNSS / trade / type; day rate with wages.edit only), Refuser (reason) | `/a/pointage/journaliers?st=` | `workers.proposals`, `drive_documents.get` + `GET /v1/files/:fileId`, `workers.accept`, `workers.reject` | `pointage-workers` |
+| M-PT-11 | Nouveaux journaliers (office): face, trade, site, CIN from the server (idNumber, employees.view; when sent), Voir la carte (on demand), Accepter (CIN / CNSS / trade / type; day rate with wages.edit only), Refuser (reason) | `/a/pointage/journaliers?st=` | `workers.proposals`, `drive_documents.get` + `GET /v1/files/:fileId`, `workers.accept`, `workers.reject` | `pointage-workers` |
 | M-PT-12 | État du mois (office): per worker days / half-days / total / overtime / sites, red "Sans n° CNSS", identity check state, gross with wages.view only (server figure), Exporter (CSV) | `/a/pointage/mois?m=&site=` | `attendance.month`, `attendance.without_cnss`, `attendance.export` | `pointage-month` |
 
 Event ids (rule of Comptabilité money.tsx, `pointage/events.ts`): one id per write AND content while pending
@@ -20,9 +20,18 @@ until the proposal is made. Office decisions carry no event id (the state is the
 
 ## Gaps (missing ops / fields; proposed contracts)
 
-- **CIN on the proposal**: `workers.propose` has no `idNumber`. The CIN typed on the site goes in the note's first
-  line (`CIN : …`); the office's accept dialog reads it back and the office checks it against the ID card photo.
-  Proposed: `workers.propose` input `idNumber: IdRef.nullable().default(null)` and `ProposalRow.idNumber` (employees.view only).
+- **Times are never converted in the browser** (QA blocker 1). The screens print the server's Casablanca text
+  and nothing when it is absent. Server step in progress: `attendance.sheet_get` `sheet.signedAtLocal` and
+  `workers.proposals` `proposedAtLocal` (text). Read here through local copies of the two ops with these optional
+  fields (`pointage/logic.ts` `attendanceSheetGetLocal`, `workersProposalsLocal`); drop them once the contract has
+  the fields. Until then: "Signée par X." / "Ajouté par X." with no time.
+- **CIN on the proposal** (QA blocker 2). `workers.proposals` is shop-readable, so the CIN never travels in the note.
+  Server step in progress: `workers.propose` input `idNumber` and `ProposalRow.idNumber` (employees.view only). The
+  site collects the CIN only once the contract's `workers.propose` has `idNumber` (`PROPOSE_TAKES_CIN`); until then
+  the office types it from the ID card photo in the accept dialog (prefilled from `idNumber` when the server sends it).
+  CIN / CNSS typed: spaces, dashes, dots, slashes dropped, upper case, `^[A-Z0-9]{4,20}$`.
+- **CSV** (QA): the file is the server's `attendance.export` text, saved unchanged (UTF-8 BOM added). Cells starting with
+  `= + - @` must be quoted by the server (spreadsheet formula injection); the web does not rewrite the server's file.
 - **Sites of a shared site phone**: `sites.view` is not shop-safe, so a site phone (attendance.draft only) learns its
   sites from its existing sheets (`attendance.list`). A site phone whose site has no sheet yet sees "Aucun chantier".
   Proposed: `attendance.my_sites` (shop: true) → `[{ projectId, name }]` for the visible sites.

@@ -75,13 +75,14 @@
     "signForbidden": "Signer demande le chef connecté avec son visage et son code.",
     "saved": "Appel enregistré",
     "signed": "Feuille signée : le bureau va la valider",
-    "signedNote": "Signée par {{name}} à {{time}}. Le bureau va la valider.",
+    "signedNote": "Signée par {{name}}. Le bureau va la valider.",
+    "signedNoteAt": "Signée par {{name}} ({{time}}). Le bureau va la valider.",
     "validNote": "Validée par le bureau ({{name}}).",
     "rejectedNote": "Refusée par le bureau : {{note}} Corrigez puis signez à nouveau."
   },
   "add": {
     "title": "Ajouter un journalier",
-    "help": "Deux photos sur place : son visage, puis sa carte d'identité. La carte part au bureau, elle ne s'affiche pas ici.",
+    "help": "Deux photos sur place : son visage, puis sa carte d'identité. La carte part au bureau, elle ne s'affiche pas ici. Le bureau recopie le n° de CIN depuis la carte.",
     "face": "Photo du visage",
     "faceTaken": "Visage pris",
     "card": "Photo de la carte (CIN)",
@@ -102,7 +103,7 @@
     "forbidden": "Seul le chef connecté avec son visage et son code peut ajouter un journalier.",
     "required": {
       "name": "Le nom est obligatoire.",
-      "cin": "Le n° de CIN est obligatoire (4 à 30 caractères).",
+      "cin": "N° de CIN non valable (4 à 20 lettres ou chiffres).",
       "face": "La photo du visage est obligatoire.",
       "id": "La photo de la carte est obligatoire."
     }
@@ -126,7 +127,8 @@
     "newWorkers_one": "{{count}} nouveau",
     "newWorkers_other": "{{count}} nouveaux",
     "sheetGone": "Cette feuille n'existe plus.",
-    "signedBy": "signée par {{name}} le {{at}}",
+    "signedBy": "signée par {{name}}",
+    "signedByAt": "signée par {{name}} ({{at}})",
     "rejectedWith": "Refusée : {{note}}",
     "waitingWorkers_one": "{{count}} nouveau journalier attend une décision (Nouveaux journaliers) avant la validation.",
     "waitingWorkers_other": "{{count}} nouveaux journaliers attendent une décision (Nouveaux journaliers) avant la validation.",
@@ -150,8 +152,9 @@
       "accepte": "Acceptés",
       "refuse": "Refusés"
     },
-    "cinTyped": "CIN saisi sur le chantier : {{cin}}",
-    "proposedBy": "Ajouté par {{name}} le {{at}}",
+    "cinTyped": "CIN : {{cin}}",
+    "proposedBy": "Ajouté par {{name}}",
+    "proposedByAt": "Ajouté par {{name}} ({{at}})",
     "decisionNote": "Motif : {{note}}",
     "selfDecided": "Décidé par la personne qui l'a ajouté",
     "seeCard": "Voir la carte",
@@ -169,8 +172,8 @@
     "rate": "Taux journalier",
     "acceptErrors": {
       "name": "Le nom est obligatoire.",
-      "cin": "Le n° de CIN est obligatoire (4 à 30 caractères).",
-      "cnss": "Le n° CNSS doit avoir 4 à 30 caractères.",
+      "cin": "N° de CIN non valable (4 à 20 lettres ou chiffres).",
+      "cnss": "N° CNSS non valable (4 à 20 lettres ou chiffres).",
       "rate": "Montant non valable."
     },
     "refuseWorker": "Refuser {{name}}",

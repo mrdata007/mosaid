@@ -10,7 +10,6 @@ import {
   attendanceExport,
   attendanceList,
   attendanceMonth,
-  attendanceSheetGet,
   attendanceSheetReject,
   attendanceSheetSave,
   attendanceSheetSign,
@@ -19,7 +18,6 @@ import {
   chantiersList,
   driveDocumentsGet,
   workersAccept,
-  workersProposals,
   workersPropose,
   workersReject,
   type OpInput,
@@ -27,7 +25,7 @@ import {
 } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
-import { addDays, type DayState } from './logic';
+import { addDays, attendanceSheetGetLocal, workersProposalsLocal, type DayState } from './logic';
 
 /** "Now" of every fixture and e2e clock: 18/11/2026 10:00 (Casablanca = UTC+1). */
 export const POINTAGE_NOW = '2026-11-18T09:00:00Z';
@@ -94,6 +92,7 @@ interface Sheet {
   days: Day[];
   signedBy: string | null;
   signedAt: string | null;
+  signedAtLocal: string | null;
   validatedAt: string | null;
   rejectNote: string | null;
   updatedAt: string;
@@ -108,6 +107,8 @@ interface Proposal {
   status: 'propose' | 'accepte' | 'refuse';
   proposedBy: string;
   proposedAt: string;
+  proposedAtLocal: string;
+  cin: string | null;
   decidedAt: string | null;
   decisionNote: string | null;
   employeeId: string | null;
@@ -120,6 +121,8 @@ export const PROPOSALS = { omar: id(301), mine: id(302) } as const;
 export const ID_DOCS = { omar: id(401), mine: id(402) } as const;
 export const ID_FILE = id(411);
 
+/** The server's Casablanca text of the same moment (invented here; the web prints it as is). */
+const local = (iso: string, hour: number) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${String(hour).padStart(2, '0')}:00`;
 const at = (iso: string, hour: number) => `${iso}T${String(hour - 1).padStart(2, '0')}:00:00Z`;
 const day = (n: number, employeeId: string | null, state: DayState, overtimeMinutes = 0, proposalId: string | null = null): Day => ({ id: id(1000 + n), employeeId, proposalId, state, overtimeMinutes });
 
@@ -150,6 +153,7 @@ export function pointageServer(opts: PointageOptions = {}) {
           days: [day(1, W.ahmed, 'present', 60), day(2, W.brahim, 'present'), day(3, W.hamid, 'demi'), day(4, W.youssef, 'absent')],
           signedBy: PEOPLE.karim.id,
           signedAt: at(yesterday, 18),
+          signedAtLocal: local(yesterday, 18),
           validatedAt: at(TODAY, 9),
           rejectNote: null,
           updatedAt: at(TODAY, 9),
@@ -162,6 +166,7 @@ export function pointageServer(opts: PointageOptions = {}) {
           days: [day(11, W.mustapha, 'present', 90), day(12, W.rachid, 'demi')],
           signedBy: PEOPLE.karim.id,
           signedAt: at(TODAY, 9),
+          signedAtLocal: local(TODAY, 9),
           validatedAt: null,
           rejectNote: null,
           updatedAt: at(TODAY, 9),
@@ -174,6 +179,7 @@ export function pointageServer(opts: PointageOptions = {}) {
           days: [day(21, W.mustapha, 'present')],
           signedBy: PEOPLE.me.id,
           signedAt: at(addDays(TODAY, -2), 18),
+          signedAtLocal: local(addDays(TODAY, -2), 18),
           validatedAt: null,
           rejectNote: null,
           updatedAt: at(addDays(TODAY, -2), 18),
@@ -186,6 +192,7 @@ export function pointageServer(opts: PointageOptions = {}) {
           days: [day(31, W.ahmed, 'present'), day(32, null, 'present', 0, PROPOSALS.omar)],
           signedBy: PEOPLE.karim.id,
           signedAt: at(addDays(TODAY, -3), 18),
+          signedAtLocal: local(addDays(TODAY, -3), 18),
           validatedAt: null,
           rejectNote: null,
           updatedAt: at(addDays(TODAY, -3), 18),
@@ -198,6 +205,7 @@ export function pointageServer(opts: PointageOptions = {}) {
           days: [day(41, W.mustapha, 'present', 240)],
           signedBy: PEOPLE.karim.id,
           signedAt: at(addDays(TODAY, -4), 18),
+          signedAtLocal: local(addDays(TODAY, -4), 18),
           validatedAt: null,
           rejectNote: 'Quatre heures sup. : à confirmer avec le conducteur.',
           updatedAt: at(addDays(TODAY, -4), 19),
@@ -211,10 +219,12 @@ export function pointageServer(opts: PointageOptions = {}) {
           projectId: SITES.anfa.id,
           name: 'Omar Nouri',
           trade: 'Manœuvre',
-          note: 'CIN : BB334455\nVenu avec Brahim.',
+          note: 'Venu avec Brahim.',
+          cin: 'BB334455',
           status: 'propose',
           proposedBy: PEOPLE.karim.id,
           proposedAt: at(addDays(TODAY, -3), 8),
+          proposedAtLocal: local(addDays(TODAY, -3), 8),
           decidedAt: null,
           decisionNote: null,
           employeeId: null,
@@ -226,10 +236,12 @@ export function pointageServer(opts: PointageOptions = {}) {
           projectId: SITES.riad.id,
           name: 'Said Alaoui',
           trade: 'Peintre',
-          note: 'CIN : BC556677',
+          note: '',
+          cin: 'BC556677',
           status: 'propose',
           proposedBy: PEOPLE.me.id,
           proposedAt: at(addDays(TODAY, -1), 8),
+          proposedAtLocal: local(addDays(TODAY, -1), 8),
           decidedAt: null,
           decisionNote: null,
           employeeId: null,
@@ -285,7 +297,7 @@ export function pointageServer(opts: PointageOptions = {}) {
     };
   };
 
-  const view = (projectId: string, workDate: string): OpOutput<typeof attendanceSheetGet> => {
+  const view = (projectId: string, workDate: string): OpOutput<typeof attendanceSheetGetLocal> => {
     if (!site(projectId)) return null;
     const s = sheetOf(projectId, workDate);
     return {
@@ -301,6 +313,8 @@ export function pointageServer(opts: PointageOptions = {}) {
             signedBy: s.signedBy,
             signedByName: personName(s.signedBy),
             signedAt: s.signedAt,
+            // the server's Casablanca text (server step in progress): printed as is, never computed by the web
+            signedAtLocal: s.signedAtLocal,
             validatedBy: s.validatedAt ? PEOPLE.hassan.id : null,
             validatedByName: s.validatedAt ? PEOPLE.hassan.name : null,
             validatedAt: s.validatedAt,
@@ -346,6 +360,8 @@ export function pointageServer(opts: PointageOptions = {}) {
     proposedBy: p.proposedBy,
     proposedByName: personName(p.proposedBy),
     proposedAt: p.proposedAt,
+    proposedAtLocal: p.proposedAtLocal,
+    idNumber: employeesView ? p.cin : null,
     decidedAt: p.decidedAt,
     decisionNote: p.decisionNote,
     employeeId: p.employeeId,
@@ -437,7 +453,7 @@ export function pointageServer(opts: PointageOptions = {}) {
         return ok({ rows, total: rows.length, groups: [], totals: null });
       },
     },
-    { op: attendanceSheetGet, answer: (raw) => ok(view((raw as OpInput<typeof attendanceSheetGet>).projectId, (raw as OpInput<typeof attendanceSheetGet>).workDate)) },
+    { op: attendanceSheetGetLocal, answer: (raw) => ok(view((raw as OpInput<typeof attendanceSheetGetLocal>).projectId, (raw as OpInput<typeof attendanceSheetGetLocal>).workDate)) },
     {
       op: attendanceSheetSave,
       answer: (raw) => {
@@ -456,7 +472,7 @@ export function pointageServer(opts: PointageOptions = {}) {
             if (elsewhere) return fail(409, 'worker_busy');
           }
           if (!s) {
-            s = { id: nextId(), projectId: i.projectId, workDate: i.workDate, status: 'brouillon', days: [], signedBy: null, signedAt: null, validatedAt: null, rejectNote: null, updatedAt: POINTAGE_NOW };
+            s = { id: nextId(), projectId: i.projectId, workDate: i.workDate, status: 'brouillon', days: [], signedBy: null, signedAt: null, signedAtLocal: null, validatedAt: null, rejectNote: null, updatedAt: POINTAGE_NOW };
             sheets.push(s);
           }
           s.status = 'brouillon';
@@ -478,6 +494,7 @@ export function pointageServer(opts: PointageOptions = {}) {
           s.status = 'signe';
           s.signedBy = PEOPLE.me.id;
           s.signedAt = POINTAGE_NOW;
+          s.signedAtLocal = local(TODAY, 10);
           return ok({ id: s.id });
         });
       },
@@ -536,6 +553,8 @@ export function pointageServer(opts: PointageOptions = {}) {
             status: 'propose',
             proposedBy: PEOPLE.me.id,
             proposedAt: POINTAGE_NOW,
+            proposedAtLocal: local(TODAY, 10),
+            cin: null,
             decidedAt: null,
             decisionNote: null,
             employeeId: null,
@@ -548,9 +567,9 @@ export function pointageServer(opts: PointageOptions = {}) {
       },
     },
     {
-      op: workersProposals,
+      op: workersProposalsLocal,
       answer: (raw) => {
-        const i = workersProposals.input.parse(raw);
+        const i = workersProposalsLocal.input.parse(raw);
         return ok(proposals.filter((p) => (!i.projectId || p.projectId === i.projectId) && (i.statuses.length === 0 || i.statuses.includes(p.status))).map(proposalRow));
       },
     },

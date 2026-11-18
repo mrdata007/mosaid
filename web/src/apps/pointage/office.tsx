@@ -11,7 +11,7 @@
 // The decisions carry no clientEventId: the sheet's / proposal's state is the key (one decision each), so after an
 // answer whose outcome is unknown the SAME decision goes again; invalid_transition / already_decided = it was
 // written (by this click or someone else): the list is read again.
-import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetGet, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, workersAccept, workersProposals, workersReject, WORKER_TRADES, type OpOutput } from '@erp/contract';
+import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, workersAccept, workersReject, WORKER_TRADES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,22 +28,22 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { photoUrl } from '../ventes/produits.values';
 import { useSites } from './rollcall';
 import {
-  cinFromNote,
+  attendanceSheetGetLocal,
   dayLabel,
   dayTotal,
   formatDays,
   formatMinutes,
-  idRefOk,
   monthLabel,
   monthParam,
-  noteWithoutCin,
+  normalizeIdRef,
   parseMonth,
   refusalOf,
   rollCallRows,
   shiftMonth,
   type Refusal,
+  workersProposalsLocal,
 } from './logic';
-import { FacePhoto, formatDayTime, RefusalLine, SheetBadge } from './ui';
+import { FacePhoto, RefusalLine, SheetBadge } from './ui';
 import './pointage.css';
 
 const rowKey = (open: () => void) => (e: KeyboardEvent) => {
@@ -134,7 +134,7 @@ type SheetListRow = OpOutput<typeof attendanceList>[number];
 function SheetDetail({ row }: { row: { id: string; projectId: string; projectName: string; workDate: string } }) {
   const { t } = useTranslation('pointage');
   const client = useApiClient();
-  const q = useOp(attendanceSheetGet, { projectId: row.projectId, workDate: row.workDate });
+  const q = useOp(attendanceSheetGetLocal, { projectId: row.projectId, workDate: row.workDate });
   const d = useDecision(true);
   const [rejecting, setRejecting] = useState(false);
   const crumbs = useCrumbs(`${row.projectName} · ${dayLabel(row.workDate)}`, ['s', 'p', 'd']);
@@ -154,7 +154,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
             <h2 className="o-pt-roll__site">{row.projectName}</h2>
             <p className="o-pt-muted">
               {formatDateValue(row.workDate)}
-              {sheet.signedByName && ` · ${t('office.signedBy', { name: sheet.signedByName, at: sheet.signedAt ? formatDayTime(sheet.signedAt) : '' })}`}
+              {sheet.signedByName && ` · ${sheet.signedAtLocal ? t('office.signedByAt', { name: sheet.signedByName, at: sheet.signedAtLocal }) : t('office.signedBy', { name: sheet.signedByName })}`}
             </p>
           </div>
           <SheetBadge status={sheet.status} />
@@ -346,7 +346,7 @@ export function SheetsPage() {
 
 // ---- M-PT-11 Nouveaux journaliers ----
 
-type ProposalRow = OpOutput<typeof workersProposals>[number];
+type ProposalRow = OpOutput<typeof workersProposalsLocal>[number];
 const PROPOSAL_FILTERS = ['propose', 'accepte', 'refuse'] as const;
 type ProposalFilter = (typeof PROPOSAL_FILTERS)[number];
 
@@ -375,7 +375,7 @@ function AcceptDialog({ p, onClose }: { p: ProposalRow; onClose: () => void }) {
   const ids = useId();
   const d = useDecision(true);
   const [name, setName] = useState(p.displayName);
-  const [cin, setCin] = useState(cinFromNote(p.note));
+  const [cin, setCin] = useState(p.idNumber ?? '');
   const [cnss, setCnss] = useState('');
   const [trade, setTrade] = useState(p.trade);
   const [kind, setKind] = useState<'journalier' | 'tacheron' | 'permanent'>('journalier');
@@ -383,16 +383,18 @@ function AcceptDialog({ p, onClose }: { p: ProposalRow; onClose: () => void }) {
   const [error, setError] = useState<'name' | 'cin' | 'cnss' | 'rate' | null>(null);
   const send = () => {
     const rateCentimes = wagesEdit && rate.trim() ? parseMoney(rate) : null;
-    const e = !name.trim() ? 'name' : !idRefOk(cin) ? 'cin' : cnss.trim() && !idRefOk(cnss) ? 'cnss' : wagesEdit && rate.trim() && rateCentimes === null ? 'rate' : null;
+    const cinRef = normalizeIdRef(cin);
+    const cnssRef = cnss.trim() ? normalizeIdRef(cnss) : null;
+    const e = !name.trim() ? 'name' : !cinRef ? 'cin' : cnss.trim() && !cnssRef ? 'cnss' : wagesEdit && rate.trim() && rateCentimes === null ? 'rate' : null;
     setError(e);
-    if (e) return;
+    if (e || !cinRef) return;
     void d.run(
       () =>
         client.callOp(workersAccept, {
           proposalId: p.id,
           displayName: name.trim(),
-          idNumber: cin.trim(),
-          cnssNumber: cnss.trim() ? cnss.trim() : null,
+          idNumber: cinRef,
+          cnssNumber: cnssRef,
           trade: trade.trim(),
           workerKind: kind,
           payBasis: 'jour',
@@ -464,7 +466,7 @@ export function ProposalsPage() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('st');
   const filter: ProposalFilter = PROPOSAL_FILTERS.includes(raw as ProposalFilter) ? (raw as ProposalFilter) : 'propose';
-  const q = useOp(workersProposals, { projectId: null, statuses: [filter] }, { keepPrevious: true });
+  const q = useOp(workersProposalsLocal, { projectId: null, statuses: [filter] }, { keepPrevious: true });
   const crumbs = useCrumbs(null, []);
   const [accepting, setAccepting] = useState<ProposalRow | null>(null);
   const [rejecting, setRejecting] = useState<ProposalRow | null>(null);
@@ -486,8 +488,8 @@ export function ProposalsPage() {
     body = (
       <ul className="o-pt-proposals">
         {q.data.map((p) => {
-          const cin = cinFromNote(p.note);
-          const note = noteWithoutCin(p.note);
+          const cin = p.idNumber ?? '';
+          const note = p.note;
           return (
             <li key={p.id} className="o-pt-proposal" data-proposal={p.id}>
               <FacePhoto path={p.facePhotoPath} name={p.displayName} size="lg" />
@@ -496,7 +498,7 @@ export function ProposalsPage() {
                 <p className="o-pt-face__trade">{[p.trade, p.projectName].filter(Boolean).join(' · ')}</p>
                 {cin && <p className="o-pt-muted">{t('office.cinTyped', { cin })}</p>}
                 {note && <p className="o-pt-muted">{note}</p>}
-                <p className="o-pt-muted">{t('office.proposedBy', { name: p.proposedByName ?? '', at: formatDayTime(p.proposedAt) })}</p>
+                <p className="o-pt-muted">{p.proposedAtLocal ? t('office.proposedByAt', { name: p.proposedByName ?? '', at: p.proposedAtLocal }) : t('office.proposedBy', { name: p.proposedByName ?? '' })}</p>
                 {p.decisionNote && <p className="o-pt-muted">{t('office.decisionNote', { note: p.decisionNote })}</p>}
                 {p.selfDecided && (
                   <span className="o-pt-chip" data-tone="warning">

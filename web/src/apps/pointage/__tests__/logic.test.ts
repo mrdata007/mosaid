@@ -6,16 +6,14 @@ import { fixtureTransport } from '../../../api/transport';
 import { fileKey, resetPending, uploadPhoto, withEvent } from '../events';
 import { photoUploadRoute } from '../fixtures';
 import {
-  cinFromNote,
   countMarks,
   daysInput,
   faces,
   formatMinutes,
-  idRefOk,
   marksFrom,
   monthLabel,
-  noteWithCin,
-  noteWithoutCin,
+  normalizeIdRef,
+  PROPOSE_TAKES_CIN,
   NOTHING_WRITTEN,
   parseMonth,
   photoProblem,
@@ -151,14 +149,16 @@ describe('photos and identity', () => {
     expect(photoProblem({ type: 'image/png', size: 0 }, 100)).toBe('size');
   });
 
-  it('the CIN typed on the site travels as the first line of the note and comes back', () => {
-    const note = noteWithCin(' bb334455 ', 'Venu avec Brahim.');
-    expect(note).toBe('CIN : BB334455\nVenu avec Brahim.');
-    expect(cinFromNote(note)).toBe('BB334455');
-    expect(noteWithoutCin(note)).toBe('Venu avec Brahim.');
-    expect(cinFromNote('rien')).toBe('');
-    expect(idRefOk('AB1')).toBe(false);
-    expect(idRefOk('AB12')).toBe(true);
+  it('CIN / CNSS: spaces, dashes, dots, slashes dropped, upper case, 4 to 20 letters or numbers', () => {
+    expect(normalizeIdRef(' bk-556.677/ ')).toBe('BK556677');
+    expect(normalizeIdRef('AB1')).toBeNull();
+    expect(normalizeIdRef('AB12')).toBe('AB12');
+    expect(normalizeIdRef('A'.repeat(21))).toBeNull();
+    expect(normalizeIdRef('AB12=+')).toBeNull();
+  });
+
+  it('the site collects no CIN while the contract has no idNumber on workers.propose', () => {
+    expect(PROPOSE_TAKES_CIN).toBe(false);
   });
 });
 

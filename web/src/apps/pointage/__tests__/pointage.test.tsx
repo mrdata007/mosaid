@@ -91,7 +91,7 @@ describe('M-PT-01 Appel du jour', () => {
     expect(screen.getByText(/Présents : 2 · ½ : 1 · Absents : 1/)).toBeInTheDocument();
     expect(screen.getByText('1 sans réponse')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Signer' }));
-    expect(await screen.findByText(/Signée par Samir Démo à 10:00/)).toBeInTheDocument();
+    expect(await screen.findByText(/Signée par Samir Démo \(18\/11\/2026 10:00\)/)).toBeInTheDocument();
     const saved = calls('attendance.sheet_save')[0]!.input as { days: unknown[]; workDate: string; projectId: string };
     expect(saved.workDate).toBe(TODAY);
     expect(saved.projectId).toBe(SITES.anfa.id);
@@ -144,7 +144,7 @@ describe('M-PT-01 Appel du jour', () => {
 
   it('a signed sheet is read only; a refused sheet shows the reason and can be signed again', async () => {
     const { user, router } = renderAt(`/a/pointage/appel?site=${SITES.riad.id}`);
-    expect(await screen.findByText(/Signée par Karim Chef à 09:00/)).toBeInTheDocument();
+    expect(await screen.findByText(/Signée par Karim Chef \(18\/11\/2026 09:00\)/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajouter un journalier' })).toBeNull();
     await router.navigate(`/a/pointage/appel?site=${SITES.riad.id}&d=2026-11-14`);
     expect(await screen.findByText(/Refusée par le bureau : Quatre heures sup./)).toBeInTheDocument();
@@ -163,14 +163,14 @@ describe('M-PT-01 Appel du jour', () => {
 describe('M-PT-02 Ajouter un journalier', () => {
   const jpeg = (name: string) => new File(['photo-bytes'], name, { type: 'image/jpeg', lastModified: 7 });
 
-  it('ID card first (kind drive), face (kind catalog), then workers.propose with the CIN in the note; the card is never drawn', async () => {
+  it('ID card first (kind drive), face (kind catalog), then workers.propose; no CIN collected or sent from the site; the card is never drawn', async () => {
     const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
     await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
     const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Le nom est obligatoire.');
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss Kabbaj');
-    await user.type(within(dialog).getByLabelText('N° de CIN'), 'bk 556 677');
+    expect(within(dialog).queryByLabelText('N° de CIN')).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText('Métier'), 'Coffreur');
     await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
@@ -181,7 +181,8 @@ describe('M-PT-02 Ajouter un journalier', () => {
     const uploads = calls('POST /v1/files').map((c) => new URLSearchParams((c.input as { query: string }).query));
     expect(uploads.map((u) => u.get('kind'))).toEqual(['drive', 'catalog']);
     const propose = calls('workers.propose')[0]!.input as Record<string, string>;
-    expect(propose).toMatchObject({ projectId: SITES.anfa.id, displayName: 'Driss Kabbaj', trade: 'Coffreur', idFileId: uploads[0]!.get('id'), facePhotoPath: `file:${uploads[1]!.get('id')}`, note: 'CIN : BK 556 677' });
+    expect(propose).toMatchObject({ projectId: SITES.anfa.id, displayName: 'Driss Kabbaj', trade: 'Coffreur', idFileId: uploads[0]!.get('id'), facePhotoPath: `file:${uploads[1]!.get('id')}`, note: '' });
+    expect(propose).not.toHaveProperty('idNumber');
     // the new face is on the grid, ready to tap
     expect(await screen.findByRole('group', { name: 'Driss Kabbaj' })).toBeInTheDocument();
   });
@@ -196,7 +197,6 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
     await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss');
-    await user.type(within(dialog).getByLabelText('N° de CIN'), 'BK556677');
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Seul le chef connecté avec son visage et son code');
     expect(calls('workers.propose')).toHaveLength(1);
@@ -254,10 +254,10 @@ describe('M-PT-10 Feuilles à valider', () => {
 });
 
 describe('M-PT-11 Nouveaux journaliers', () => {
-  it('accept: CIN read from the note, no day rate without wages.edit; my own proposal refused in words', async () => {
+  it('accept: CIN from the server (employees.view), no day rate without wages.edit; my own proposal refused in words', async () => {
     const { user, calls } = renderAt('/a/pointage/journaliers', { permissions: OFFICE });
     const omar = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
-    expect(within(omar).getByText('CIN saisi sur le chantier : BB334455')).toBeInTheDocument();
+    expect(within(omar).getByText('CIN : BB334455')).toBeInTheDocument();
     expect(within(omar).getByText('Venu avec Brahim.')).toBeInTheDocument();
     await user.click(within(omar).getByRole('button', { name: 'Accepter' }));
     const dialog = screen.getByRole('dialog', { name: 'Accepter Omar Nouri' });
@@ -278,10 +278,16 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.click(within(omar).getByRole('button', { name: 'Accepter' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Taux journalier'), '150');
-    await user.type(within(dialog).getByLabelText('N° CNSS'), '9988776');
+    await user.type(within(dialog).getByLabelText('N° CNSS'), '99-887 76');
+    await user.clear(within(dialog).getByLabelText('N° de CIN'));
+    await user.type(within(dialog).getByLabelText('N° de CIN'), 'bb 33=4455');
+    await user.click(within(dialog).getByRole('button', { name: 'Accepter' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('N° de CIN non valable');
+    await user.clear(within(dialog).getByLabelText('N° de CIN'));
+    await user.type(within(dialog).getByLabelText('N° de CIN'), 'bb-334.455');
     await user.click(within(dialog).getByRole('button', { name: 'Accepter' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('workers.accept')[0]!.input).toMatchObject({ dayRateCentimes: 15_000, cnssNumber: '9988776' });
+    expect(calls('workers.accept')[0]!.input).toMatchObject({ dayRateCentimes: 15_000, cnssNumber: '9988776', idNumber: 'BB334455' });
   });
 
   it('the ID card only on demand, through the Drive; refuse with a reason', async () => {

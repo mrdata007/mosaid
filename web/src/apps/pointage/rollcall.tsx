@@ -4,7 +4,7 @@
 // (attendance.sheet_save) and Signer (save if changed, then attendance.sheet_sign: the API asks the chief's PIN).
 // A signed / validated sheet is read only; a sheet refused by the office opens again with the office's reason.
 // What the site sees: names, faces, trade, a red "Sans CNSS" chip. Never a CIN, a CNSS number, a rate or a gross.
-import { attendanceList, attendanceSheetGet, attendanceSheetSave, attendanceSheetSign, chantiersList } from '@erp/contract';
+import { attendanceList, attendanceSheetSave, attendanceSheetSign, chantiersList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import { withEvent } from './events';
 import { AddWorkerDialog } from './journalier';
 import {
   addDays,
+  attendanceSheetGetLocal,
   countMarks,
   dayLabel,
   daysInput,
@@ -34,7 +35,7 @@ import {
   type Marks,
   type Refusal,
 } from './logic';
-import { FacePhoto, formatTime, RefusalLine, SheetBadge } from './ui';
+import { FacePhoto, RefusalLine, SheetBadge } from './ui';
 import './pointage.css';
 
 export interface SiteOption {
@@ -130,11 +131,11 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const q = useOp(attendanceSheetGet, { projectId: siteId, workDate: day });
+  const q = useOp(attendanceSheetGetLocal, { projectId: siteId, workDate: day });
   // the site's team: the faces of its previous sheet
   const prevList = useOp(attendanceList, { projectId: siteId, statuses: [], from: null, to: addDays(day, -1), limit: 1 });
   const prevDay = prevList.data?.[0]?.workDate ?? null;
-  const prev = useOp(attendanceSheetGet, { projectId: siteId, workDate: prevDay ?? day }, { enabled: prevDay !== null });
+  const prev = useOp(attendanceSheetGetLocal, { projectId: siteId, workDate: prevDay ?? day }, { enabled: prevDay !== null });
   const [edit, setEdit] = useState<{ key: string; marks: Marks } | null>(null);
   const [showOthers, setShowOthers] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -209,7 +210,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
           </button>
         )}
       </header>
-      {sheet?.status === 'signe' && <p className="o-pt-note" data-tone="info">{t('roll.signedNote', { name: sheet.signedByName ?? '', time: sheet.signedAt ? formatTime(sheet.signedAt) : '' })}</p>}
+      {sheet?.status === 'signe' && <p className="o-pt-note" data-tone="info">{sheet.signedAtLocal ? t('roll.signedNoteAt', { name: sheet.signedByName ?? '', time: sheet.signedAtLocal }) : t('roll.signedNote', { name: sheet.signedByName ?? '' })}</p>}
       {sheet?.status === 'valide' && <p className="o-pt-note" data-tone="success">{t('roll.validNote', { name: sheet.validatedByName ?? '' })}</p>}
       {sheet?.status === 'rejete' && (
         <p className="o-pt-note" data-tone="danger" role="status">

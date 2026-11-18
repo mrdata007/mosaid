@@ -43,11 +43,3 @@ export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
     </p>
   ) : null;
 }
-
-const timeFmt = new Intl.DateTimeFormat('fr-MA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' });
-const dateTimeFmt = new Intl.DateTimeFormat('fr-MA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' });
-
-/** "10:00" (Casablanca). */
-export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
-/** "18/11 10:00" (Casablanca). */
-export const formatDayTime = (iso: string) => dateTimeFmt.format(new Date(iso));
