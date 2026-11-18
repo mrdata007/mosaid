@@ -337,3 +337,71 @@ Not verified, builder must check: whether delivery post already refuses an expir
 7. **Construction company does private fit-out: BTP quotes with sections (C5) come first after its start.**
 8. **Pilot start: ONE date for all three companies** (workshop, wholesaler, construction) — not three waves. The single pilot gate = the common base + all three sector lists in plan-new-apps §7; the date is set by the slowest (construction / Marchés).
 9. **Credit limit = warn only, like Odoo (replaces decision 4's blocking):** over the limit, the quote/order shows Odoo's orange warning (V-46) and can still be confirmed — no blocked state, no PIN release, no `credit.release` permission. Uncashed cheques/LCN and open orders still count in the amount owed shown in the warning. G3 shrinks accordingly (warning + figures only).
+
+---
+
+## Verdict G1/G2 (Fable, 2026-11-18)
+
+Read: `feature/wholesale-api` (7982734, 3593505, b9147fe, 33ece2b, ae5aeec; base ffd3493): `0087`, `0088` (function list), `0089` (whole file), `api/src/registry/wholesale.ts` (whole file), the `0028` / `0029` / `0077` line writers it sits on, the other waiting migrations (`0068`, `0080`, `0098`, `0099`, `0100`) for clashes, catalogue V-40..V-49 and I-86..I-104. **I ran no test**; the figures in STATUS are the builder's. No code edited.
+
+**Verdict: FIX FIRST (four fixes inside `0089` and its tests, same branch; then Sonnet re-reads F1–F4 and it merges; no second Fable verdict).** G1 (`0087`, `0088`) is fine as built. The price function is sound: one resolver for the proposal, the preview and the check; company wall on every table; no direct write; net rule in a trigger; no invoice function restated; quantity breaks behave as the reference (I-100: 3 cartons of 10 reach the "from 10 units" rule).
+
+### Fixes before the merge
+
+- **F1 — the discount limit stops at the order; the invoice walks past it.** `app.create_invoice` and `app.update_invoice_draft` (`sales.manage`, the same right that writes quotes and orders) take typed prices through `app._write_invoice_lines` (`0029`), with or without an order, and nothing compares them with the proposal. `_invoice_over_order` only catches invoicing too much, not too cheap. Ali's decision 2 makes the invoice the normal sale document, so today every person the limit binds can go round it. Fix **without restating an invoice function** (G-2 holds): a BEFORE INSERT trigger on `invoice_lines` that runs the same check (`_price_resolve` with the invoice's customer and its `prices_include_vat`, `my_max_discount_bp()`), for `kind = 'invoice'` only (never a credit note), lines with an item only. A line tied to an order line, in the same unit, at the order line's net or above, is not re-checked (it was checked when the order was written; a later price rise must not block invoicing it). Tests: direct invoice one centime under -> `discount_over_limit` for ventes, accepted for the owner; invoice of an order at the order's price passes after the list price went up; under the order's price is checked; `update_invoice_draft` the same; `create_invoice_from_delivery_notes` and credit notes untouched.
+- **F2 — `pricelists.manage` leaves the `ventes` template (admin and owner only; the owner may tick it on a role).** Whoever writes price lists also writes the proposal: a holder can save a customer price of 1 DH and the limit says nothing. And two holders in the same role can raise each other's person limit. So the limit only means something for people who cannot edit prices. Replaces §6 "ventes gains `pricelists.manage`". Touches the `0089` template insert, `db/src/permissions.ts`, `web/src/apps/permissions.ts`, the matrix lists and the rights test.
+- **F3 — a fixed-price rule must name an item** (`invalid_event` in `save_price_list_rule` + a CHECK on the table). Today "every item = 5 DH" can be saved by one wrong click and becomes the proposal of the whole catalogue. A discount on every item stays allowed.
+- **F4 — editing a quote must not re-judge the lines nobody touched.** `_write_quote_lines` re-checks every line against today's prices and the editor's limit, so an office person cannot change a quantity on a quote where the owner granted 15 % on another line, nor edit any old quote after a price rise. A line identical to a stored line of the same quote (item, unit, quantity, net) is skipped by the check. Test with both cases.
+- Same pass, small: the net-rule trigger also fires on UPDATE OF `unit_price_centimes`, `list_price_centimes`, `discount_bp` (no writer updates them today; cheap lock).
+
+### Rulings on the builder's doubts
+
+1. **Strict limit: confirmed.** Any item line whose net is under the server's proposal is a discount; 0 % for every role but the owner until someone sets it (decision 5). No proposal (no sale price, no rule) = no check, so a company with no prices typed sees no change. **Pilot seed: the migration seeds nothing. The pilot set-up script, run as the owner, sets the Admin role to 100 % (no cap: the admin edits the price lists anyway) and leaves ventes and every other role at 0 %** until the company's owner gives his figure on set-up day. The web line shows the person's maximum (`prices.for_line` already returns it).
+2. **Who sets limits: OK as built** (holder of `pricelists.manage`; never the owner role or an owner; never your own role or yourself unless you are the owner), **with F2**, which makes the holders admin + owner. Two admins can still raise each other: accepted, every change is in the audit.
+3. **Minimum quantity: OK** — in base units when the rule names no unit (the reference, I-100), in the named unit otherwise; order item rule > every-item rule, unit rule > no unit, highest quantity, position. **VAT mode: OK to skip, do not convert.** A rule or customer price stored in the other mode for an item with no sale VAT rate is skipped; we never guess a rate. It only happens after a company switched HT / TTC. GW2 shows it: a label on a list typed in the other mode, and "TVA de vente manquante" on a rule whose preview price is empty.
+4. **Not done:**
+   - Document PDF "Prix · Remise % · Net": **needed for the pilot gate, not for this merge.** Slice **G2b** (API, no migration): quote, order and invoice PDFs show the two extra columns only when a line carries a discount; the invoice reads them from its order line; an invoice with no order prints the net only.
+   - `for_sale` / `for_purchase`: **not enforced on the server, by decision.** They filter the unit picker in the web (GW1).
+   - Chatter on a price list: **after the pilot.** Every write is already in the audit.
+
+### Accepted as built (written down so nobody "fixes" them later)
+
+- A line without an item (free text) is not checked.
+- The list price and discount on a line are display: the server checks the net against its own proposal, not that the list price shown is the proposal.
+- `create_quote_from_estimate` is not checked (needs `costs.view`; its price comes from cost + margin).
+- The check uses today's proposal, not the document date; the quantity break is per line, not summed over the lines of an item.
+- The limit is counted under the proposed net (after the rule's own discount).
+
+### Merge order
+
+`C2a (0080)` -> `MP1 (0068 + 0100)` -> `RH-folder fix (0101)` (Verdict MP1, unchanged) -> `A3d (0099)` (free on either side of MP1) -> **wholesale (`0087`–`0089`) as soon as F1–F4 are re-read; it need not wait for A3d** -> **`MCP (0098)` last.**
+- Checked: `0068`, `0080`, `0098`, `0099`, `0100` restate none of `_write_quote_lines`, `_insert_sales_order`, `create_sales_order`, `save_item`, `_item_unit_in_use`, and touch no quote, order or packaging column. The only meeting point is the shared lists. `0101` does not exist on any branch yet: not read.
+- MCP last because `0098` adds `permissions.connector_safe` and decides it code by code: merged last it sees every code. `pricelists.manage` stays **not** connector-safe (default false).
+- Shared lists (permission codes and count, error codes, registry and contract indexes, audit / matrix / meta lists, read-ops, setup-ops, health pin, db README, STATUS): **one agent, one merge at a time**, each branch rebased on the tip just before its merge; counts taken from the test output after the rebase, never added by hand. Wholesale brings +1 permission code and +2 DB error codes; once `0101` is in, the "last migration" pin stays `0101` and wholesale no longer touches it.
+- `0083` (BTP estimates) is still cut after `0089` and builds on its `_write_quote_lines` body (§4 clash note holds, now including F4).
+
+### Web brief — outline
+
+Names used here: **GW1 = packaging + barcodes, GW2 = price lists + discount** (the old GW1 split in two). The credit screens (old GW2) become **GW2c** and wait for G3. Both start only after wholesale is merged. The quote / order line component has one owner at a time (the shared views are being changed for W8 now).
+
+**GW1 (S–M), Odoo look per I-86..I-104**
+- Product form: unit after the prices "par Unité(s)" (I-93); tab Ventes: **Conditionnements** tags with the ratio in grey in the dropdown (I-94..I-96), link "-> Codes-barres" (I-97 / I-98); Code-barres field; weight. Ops `items.packaging`, `items.save` keys.
+- Lists: Unités et conditionnements (I-88), unit form (I-89, I-91 / I-92), Codes-barres d'emballage, inline rows (I-90). Ops `packagings.list`, `barcodes.list`.
+- Lines: **Unité** column on quote / order lines limited to the item's units marked for sale (I-99), purchase lines to those marked for purchase (I-101); optional columns Qté de conditionnements · Conditionnement (I-103 / I-104), drawn from the line's unit and quantity (G-4).
+- Scan: on a line's product cell a typed code + Enter calls `items.find_by_code` and fills item + unit; unknown code = "introuvable". The full scan screen stays GW5.
+- Settings box I-86 / I-87: drawn, always on.
+
+**GW2 (M), Odoo look per V-40..V-49**
+- Listes de prix: list with "Par défaut" (V-41), form with tab Règles (V-42, V-44), rule dialog (V-43) with **Remise** and **Prix fixe** only; Surcharge, category and country groups left out and listed in the gaps file. Preview column from `price_lists.preview`. Archive.
+- Customer form: **Liste de prix** field (V-45) + M- table "Prix du client" (`customer_prices.*`).
+- Lines: when customer, item, unit or quantity changes, one `prices.for_line` call for the changed lines fills Prix unitaire (the list price) and **Rem.%** (V-47; optional column V-48); the net uses the server's rounding and the line sends `listPriceCentimes`, `discountBp`, `priceRuleId`. A price the person typed is not overwritten unless he changes item, unit or quantity. Orange mark under the proposal; `discount_over_limit` -> a French message with his maximum. The I-100 case (3 cartons of 10) is an e2e step.
+- Button **Remise** (V-49): only "Sur toutes les lignes de commande" (the % goes on each line); global and fixed amount left out (gaps file).
+- M- screen **Limites de remise** (Ventes › Configuration): roles then people, effective %, own row read-only (`discount_limits.*`).
+- Rights: nothing of this without `sale_prices.view`; write buttons only with `pricelists.manage`.
+- Tests: gates 1–3 on the copied screens, own baselines on the M- screens at both sizes; e2e: proposal -> quantity break -> carton -> under the price refused for ventes -> owner sets 5 % -> accepted -> order keeps the three -> invoice under the price refused (F1).
+
+### For Ali
+
+1. Price lists are edited by Admin and you only, not by the sales office, unless you tick it on (F2). OK?
+2. On set-up day, each pilot owner gives one number: the % his sales office may go under the price (0 until then). Admin has no cap. OK?
+3. Cost: zero. No new service, no new library.
