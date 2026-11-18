@@ -66,22 +66,27 @@ export async function adminEnrolment(
 export async function createCompany(
   db: Db,
   o: { name: string; ownerName: string; ownerPhone: string },
-): Promise<{ companyId: string; ownerId: string; code: string }> {
+): Promise<{ companyId: string; ownerId: string; code: string; trialEndsOn: string | null }> {
   if (!o.name.trim() || !o.ownerName.trim()) throw new Error('invalid_event');
   if (!PHONE_RE.test(o.ownerPhone)) throw new Error('invalid_phone');
-  const { companyId, ownerId } = await tx(db, async () => {
-    const c = await db.query<{ id: string }>('INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id', [o.name.trim()]);
+  const { companyId, ownerId, trialEndsOn } = await tx(db, async () => {
+    // 0060: a new company starts its 30-day trial (column defaults: 'trial', Casablanca-today + 30).
+    const c = await db.query<{ id: string; e: string | null }>(
+      'INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id, trial_ends_on::text AS e',
+      [o.name.trim()],
+    );
     const companyId = c[0]!.id;
+    const trialEndsOn = c[0]!.e;
     await db.query('SELECT app.create_template_roles($1)', [companyId]);
     const role = await db.query<{ id: string }>('SELECT id::text AS id FROM company_roles WHERE company_id = $1 AND is_owner', [companyId]);
     const u = await db.query<{ id: string }>('INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id', [o.ownerName.trim()]);
     const ownerId = u[0]!.id;
     await db.query('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [companyId, ownerId, role[0]!.id]);
     await db.query('INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, $2)', [ownerId, o.ownerPhone]);
-    return { companyId, ownerId };
+    return { companyId, ownerId, trialEndsOn };
   });
   const code = await adminEnrolment(db, { companyId, userId: ownerId, isShop: false, label: 'owner phone' });
-  return { companyId, ownerId, code };
+  return { companyId, ownerId, code, trialEndsOn };
 }
 
 function arg(name: string): string {
@@ -100,6 +105,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const r = await createCompany(db, { name: arg('name'), ownerName: arg('owner'), ownerPhone: arg('phone') });
     console.log(`company ${r.companyId}`);
     console.log(`owner   ${r.ownerId}`);
+    console.log(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
     console.log('enrolment code (10 minutes, single use; show as QR):');
     console.log(`erp-enrol:${r.code}`);
     console.log('or, on a computer, open once (same code, same 10 minutes):');

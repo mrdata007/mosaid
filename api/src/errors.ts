@@ -71,6 +71,8 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode }
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     return DB_ERRORS[message] ?? null;
   }
+  // read_only_sql_transaction: the company's trial is over (0060); runOp made the transaction READ ONLY.
+  if (sqlstate === '25006') return { status: 403, code: 'account_read_only' };
   // insufficient_privilege: a grant or a row-level policy said no.
   if (sqlstate === '42501') return { status: 403, code: 'forbidden_role' };
   // Bad text for a type (e.g. not a uuid) that passed the input schema.
