@@ -301,6 +301,48 @@ describe('purchase_orders.get, kpis, calendar, items.purchase_history', () => {
   });
 });
 
+describe('caps and the calendar period', () => {
+  let C: InvoicingCo;
+  beforeAll(async () => {
+    C = await seedInvoicing(t, 'Atelier A3c-caps');
+    // Drafts written by the admin (test data only): 2001 on 1 January of the years 1000 … 3000
+    // (2001 year cells), and 501 on 2026-02-01 (one calendar day).
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO purchase_orders (company_id, supplier_id, status, created_by, created_at)
+         SELECT $1::uuid, $2::uuid, 'draft'::app.po_status, $3::uuid, make_timestamptz(y, 1, 1, 12, 0, 0, 'UTC') FROM generate_series(1000, 3000) y
+         UNION ALL
+         SELECT $1::uuid, $2::uuid, 'draft'::app.po_status, $3::uuid, timestamptz '2026-02-01 12:00:00+00' FROM generate_series(1, 501)`,
+        [C.co.companyId, C.p.supplier, C.co.userIds.owner],
+      ),
+    );
+  });
+
+  it('aggregate: 2001 cells -> 2000 returned + truncated; totals still count every order', async () => {
+    const a = await data<Agg>('purchase_orders.aggregate', tok(C, 'owner'), { rows: 'year' });
+    expect([a.cells.length, a.truncated, a.totals.count]).toEqual([2000, true, 2001 + 501]);
+    const m = await data<Agg>('purchase_orders.aggregate', tok(C, 'owner'), { rows: 'year', dateFrom: '2000-01-01', dateTo: '2999-12-31' });
+    expect([m.cells.length, m.truncated]).toEqual([1000, false]);
+  });
+
+  it('calendar: 501 orders on a day -> 500 rows + truncated; 500 or fewer -> not truncated', async () => {
+    type Cal = { rows: unknown[]; truncated: boolean };
+    const c = await data<Cal>('purchase_orders.calendar', tok(C, 'owner'), { dateFrom: '2026-02-01', dateTo: '2026-02-01' });
+    expect([c.rows.length, c.truncated]).toEqual([500, true]);
+    const y = await data<Cal>('purchase_orders.calendar', tok(C, 'owner'), { dateFrom: '2025-12-15', dateTo: '2026-01-15' });
+    expect([y.rows.length, y.truncated]).toEqual([1, false]);
+  });
+
+  it('calendar period = quotes.calendar rule: dateTo - dateFrom of 92 days accepted, 93 refused, reversed refused', async () => {
+    const k = tok(C, 'owner');
+    const st = async (dateFrom: string, dateTo: string) => (await op('purchase_orders.calendar', k, { dateFrom, dateTo })).status;
+    const q = async (dateFrom: string, dateTo: string) => (await op('quotes.calendar', tok(L, 'owner'), { dateFrom, dateTo })).status;
+    // 2026-01-01 + 92 days = 2026-04-03; + 93 = 2026-04-04.
+    expect([await st('2026-01-01', '2026-04-03'), await st('2026-01-01', '2026-04-04'), await st('2026-01-02', '2026-01-01')]).toEqual([200, 400, 400]);
+    expect([await q('2026-01-01', '2026-04-03'), await q('2026-01-01', '2026-04-04')]).toEqual([200, 400]);
+  });
+});
+
 describe('one rule in four statements', () => {
   it('the shared CTEs (rcv … pos) and the list condition are the same text in list / aggregate / calendar / kpis', () => {
     const sql = (n: string) => REGISTRY.get(n)!.sql.replace(/\s+/g, ' ');

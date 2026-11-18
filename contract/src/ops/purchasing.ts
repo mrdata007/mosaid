@@ -200,8 +200,10 @@ export const purchaseOrdersAggregate = defineOp({
 });
 
 /**
- * purchases.view. Orders of a period (order date, or the creation day of a draft; at most 92 days,
- * both ends kept) for the calendar; at most 500 + truncated. Filters and search as the list.
+ * purchases.view. Orders of a period (order date, or the creation day of a draft) for the calendar;
+ * at most 500 + truncated. Filters and search as the list. Period: the rule of quotes.calendar /
+ * orders.calendar (periodOk, analysis.ts), dateTo - dateFrom between 0 and 92 days, both ends kept
+ * (so up to 93 calendar days: a 3-month view with its edges).
  */
 export const purchaseOrdersCalendar = defineOp({
   name: 'purchase_orders.calendar',
