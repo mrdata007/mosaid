@@ -281,7 +281,7 @@ Assumptions (to be replaced by measured numbers in the pilot): 26 working days; 
 | Gate | Check | If it fails |
 |---|---|---|
 | G1 Numbers table | Ali ticks the ~215-row number table | fix rules; nothing ships |
-| G2 Stitched amounts | Ali, then the 5 owners of design §5.1: all repeat back 10 **stitched** amounts and 5 alerts built from pieces, in both voices | numbers switch to "whole on demand" (option B) |
+| G2 Stitched amounts (**Ali's ear: passed 2026-11-18**; 5 owners still to do) | Ali, then the 5 owners of design §5.1: all repeat back 10 **stitched** amounts and 5 alerts built from pieces, in both voices | numbers switch to "whole on demand" (option B) |
 | G3 Names | 30 real names (Arabic and French, people and products) spoken by v4 and by the half-price model; Ali marks each | wrong ones get a spelling-for-the-voice; cheaper model only if equal |
 | G4 Listening | 100 real recorded owner questions (workshop noise, Darija + French mix): right question among the 3 tiles ≥ 90 %, wrong tile offered alone ≤ 2 % | voice questions stay off; picture menu only |
 | G6 French | Ali listens to 15 French test phrases + 20 stitched amounts in both voices | a French-only replacement voice (§8b) |
