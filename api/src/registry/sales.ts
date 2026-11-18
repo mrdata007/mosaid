@@ -215,7 +215,7 @@ export const SALES_ENTRIES = [
                      SELECT o.id FROM public.sales_orders o
                       WHERE o.company_id = app.current_company_id()
                         -- pre-filter (superset): to_invoice and search are applied in base.
-                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL))
+                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL, false))
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -239,7 +239,7 @@ export const SALES_ENTRIES = [
              WHERE o.company_id = app.current_company_id()
                -- filters + search: the one condition shared with orders.aggregate (0057).
                AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
-                                         $1::text[], $3::text, $4::text)
+                                         $1::text[], $3::text, $4::text, false)
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN o.customer_id::text ELSE o.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
