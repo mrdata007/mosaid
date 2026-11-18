@@ -336,3 +336,4 @@ Not verified, builder must check: whether delivery post already refuses an expir
 6. **OK to tick price lists, discounts, credit limit and lots on the Odoo TRIAL account** to capture those screens (trial only, ZZ-TEST records).
 7. **Construction company does private fit-out: BTP quotes with sections (C5) come first after its start.**
 8. **Pilot start: ONE date for all three companies** (workshop, wholesaler, construction) — not three waves. The single pilot gate = the common base + all three sector lists in plan-new-apps §7; the date is set by the slowest (construction / Marchés).
+9. **Credit limit = warn only, like Odoo (replaces decision 4's blocking):** over the limit, the quote/order shows Odoo's orange warning (V-46) and can still be confirmed — no blocked state, no PIN release, no `credit.release` permission. Uncashed cheques/LCN and open orders still count in the amount owed shown in the warning. G3 shrinks accordingly (warning + figures only).
