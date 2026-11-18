@@ -1,5 +1,6 @@
 // 0097 (REVIEW STOP: AI path + company data): company sectors, AI corrections, per-document AI switch.
-//   - app.save_ai_correction: any member; company and user from the session, never from arguments
+//   - app.save_ai_correction / app.recent_ai_corrections: purchase_prices.view (interim rule, fix round 1);
+//     company and user from the session, never from arguments; no direct SELECT on ai_corrections
 //   - app.delete_ai_corrections: owner only; another company's ids are silently not found
 //   - app.set_ai_doc_switch / app.admin_add_company_sector: admin login only (CLI), not app_user
 //   - app.recent_ai_corrections: own company, newest first, limit capped at 50
@@ -39,7 +40,7 @@ describe('corrections', () => {
   it('user saves a correction and reads it back (company and user from the session)', async () => {
     const who = as(A, 'achats');
     const id = await save(who, 'decompte', 'inbox:1', 'montant_ttc', '12 500,00', '12 800,00');
-    const rows = await t.asUser(who, (q) =>
+    const rows = await t.asAdmin((q) =>
       q<Record<string, unknown>>(
         `SELECT company_id::text, doc_type, source_ref, field_key, read_value, fixed_value, pack_version, fixed_by::text
            FROM public.ai_corrections WHERE id = $1`,
@@ -79,6 +80,27 @@ describe('corrections', () => {
     expect(s[0]!.sector).toBe('commun');
   });
 
+  it('without purchase_prices.view (worker, magasin, driver) -> forbidden_role on save and on recent', async () => {
+    for (const role of ['worker', 'magasin', 'driver'] as const) {
+      await expect(save(as(A, role), 'decompte', 'inbox:w', 'k', null, 'x')).rejects.toThrow('forbidden_role');
+      await expect(recent(as(A, role), 'decompte', 10)).rejects.toThrow('forbidden_role');
+    }
+    // achats holds purchase_prices.view: allowed.
+    expect((await recent(as(A, 'achats'), 'decompte', 10)).length).toBeGreaterThan(0);
+  });
+
+  it('app_user has no direct SELECT on ai_corrections (even the owner) -> permission denied', async () => {
+    await expect(t.asUser(as(A, 'owner'), (q) => q('SELECT 1 FROM public.ai_corrections'))).rejects.toThrow(/permission denied/);
+    await expect(t.asUser(as(A, 'achats'), (q) => q('SELECT 1 FROM public.ai_corrections'))).rejects.toThrow(/permission denied/);
+  });
+
+  it('recent_ai_corrections: NULL or empty doc_type -> invalid_input', async () => {
+    await expect(recent(as(A, 'achats'), '', 10)).rejects.toThrow('invalid_input');
+    await expect(
+      t.asUser(as(A, 'achats'), (q) => q('SELECT 1 FROM app.recent_ai_corrections(NULL, 10)')),
+    ).rejects.toThrow('invalid_input');
+  });
+
   it('app_user cannot write the table directly', async () => {
     await expect(
       t.asUser(as(A, 'owner'), (q) =>
@@ -107,10 +129,11 @@ describe('company isolation', () => {
   it("company B cannot read A's corrections, sectors or switches", async () => {
     await t.asAdmin((q) => q(`SELECT app.admin_add_company_sector($1, 'btp')`, [A.companyId]));
     await save(as(A, 'achats'), 'decompte', 'inbox:iso', 'k', null, 'x');
-    expect(await countRows(as(A, 'owner'), 'ai_corrections')).toBeGreaterThan(0);
+    const allA = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM ai_corrections WHERE company_id = $1', [A.companyId]));
+    expect(allA[0]!.n).toBeGreaterThan(0);
     expect(await countRows(as(A, 'worker'), 'company_sectors')).toBe(1);
     expect(await countRows(as(A, 'worker'), 'ai_doc_switches')).toBeGreaterThan(0);
-    for (const table of ['ai_corrections', 'company_sectors', 'ai_doc_switches']) {
+    for (const table of ['company_sectors', 'ai_doc_switches']) {
       expect([table, await countRows(as(B, 'owner'), table)]).toEqual([table, 0]);
     }
     expect(await recent(as(B, 'owner'), 'decompte', 50)).toEqual([]);

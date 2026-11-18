@@ -15,13 +15,19 @@
 -- 3. ai_corrections: what the user fixed on a field the AI read (read_value -> fixed_value, either
 --    may be NULL), with the pack version in force. source_ref is free text until 0065 exists (then
 --    the inbox item id). sector is copied from the doc type's switch when there is one.
---    app.save_ai_correction: any member (the people who confirm documents); company and user come
---    from the session, never from arguments. app.delete_ai_corrections: owner only; ids of another
+--    app.save_ai_correction and app.recent_ai_corrections need purchase_prices.view (INTERIM rule,
+--    security review fix round 1, until phase 1b maps each doc type to its own permission):
+--    read_value / fixed_value hold document amounts (supplier documents = purchase prices), and a
+--    low-trust role must not plant examples that phase 2 feeds to the AI. Owners pass (they hold
+--    every code). Company and user come from the session, never from arguments.
+--    app.delete_ai_corrections: owner only; ids of another
 --    company (or unknown ids) are simply not deleted, never an error that reveals them; returns
 --    the number deleted. app.recent_ai_corrections(doc_type, limit): own company, newest first,
 --    limit 1..50 (above 50 -> 50). Phase 2 will order by same supplier / customer first.
--- 4. RLS on the three tables: company_id = app.current_company_id(); app_user has SELECT only
---    (writes through the functions above). Audited (audit_row): company_sectors and ai_doc_switches
+-- 4. RLS on the three tables: company_id = app.current_company_id(). app_user has SELECT on
+--    company_sectors and ai_doc_switches only; ai_corrections has NO app_user privilege (read
+--    through app.recent_ai_corrections; its policy stays as defence in depth). Writes go through
+--    the functions above. Audited (audit_row): company_sectors and ai_doc_switches
 --    (every change), ai_corrections (deletes).
 --
 -- Error codes: invalid_input, not_found, not_member, forbidden_role.
@@ -80,7 +86,7 @@ CREATE POLICY ai_corrections_select ON public.ai_corrections FOR SELECT TO app_u
   USING (company_id = (SELECT app.current_company_id()));
 
 REVOKE ALL ON public.company_sectors, public.ai_doc_switches, public.ai_corrections FROM PUBLIC;
-GRANT SELECT ON public.company_sectors, public.ai_doc_switches, public.ai_corrections TO app_user;
+GRANT SELECT ON public.company_sectors, public.ai_doc_switches TO app_user;
 
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.company_sectors
   FOR EACH ROW EXECUTE FUNCTION app.audit_row('sector');
@@ -149,7 +155,7 @@ CREATE FUNCTION app.set_ai_doc_switch(p_company_id uuid, p_doc_type text, p_enab
 -- App functions
 -- ---------------------------------------------------------------------------------------------
 
--- Any member. Returns the new correction's id. See the header (3).
+-- purchase_prices.view (interim). Returns the new correction's id. See the header (3).
 CREATE FUNCTION app.save_ai_correction(p_doc_type text, p_source_ref text, p_field_key text, p_read_value text,
                                        p_fixed_value text, p_pack_version text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -159,7 +165,7 @@ CREATE FUNCTION app.save_ai_correction(p_doc_type text, p_source_ref text, p_fie
     v_company uuid;
     v_id uuid;
   BEGIN
-    PERFORM app.require_member();
+    PERFORM app.require_permission('purchase_prices.view');
     v_company := app.current_company_id();
     IF p_doc_type IS NULL OR p_doc_type !~ '^[a-z][a-z0-9_]{0,63}$'
        OR coalesce(length(btrim(p_source_ref)), 0) NOT BETWEEN 1 AND 200
@@ -194,7 +200,8 @@ CREATE FUNCTION app.delete_ai_corrections(p_ids uuid[]) RETURNS integer
   END
   $$;
 
--- Any member. The company's latest corrections of one doc type, newest first; limit 1..50.
+-- purchase_prices.view (interim). The company's latest corrections of one doc type, newest first;
+-- limit 1..50; NULL / empty doc_type -> invalid_input.
 CREATE FUNCTION app.recent_ai_corrections(p_doc_type text, p_limit integer) RETURNS SETOF public.ai_corrections
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -202,9 +209,9 @@ CREATE FUNCTION app.recent_ai_corrections(p_doc_type text, p_limit integer) RETU
   DECLARE
     v_company uuid;
   BEGIN
-    PERFORM app.require_member();
+    PERFORM app.require_permission('purchase_prices.view');
     v_company := app.current_company_id();
-    IF p_limit IS NULL OR p_limit < 1 THEN
+    IF p_limit IS NULL OR p_limit < 1 OR coalesce(btrim(p_doc_type), '') = '' THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     RETURN QUERY
