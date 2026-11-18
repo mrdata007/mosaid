@@ -414,6 +414,22 @@ describe('verdict D1 / Sonnet fixes', () => {
     }
   });
 
+  it('A3b: a CSV (text) leaves only as an attachment, text/plain; a 404 on a Drive id carries the CSP too', async () => {
+    const { file } = await createDoc(tok('ventes'), CSV, 'export.csv');
+    const res = await download(tok('ventes'), file);
+    expect([res.statusCode, res.headers['content-type'], String(res.headers['content-disposition']).split(';')[0]]).toEqual([
+      200,
+      'text/plain; charset=utf-8',
+      'attachment',
+    ]);
+    const missing = await download(tok('ventes'), randomUUID());
+    expect([missing.statusCode, missing.headers['content-security-policy'], missing.headers['x-content-type-options']]).toEqual([
+      404,
+      "sandbox; default-src 'none'",
+      'nosniff',
+    ]);
+  });
+
   it('S2: a declared size over the quota -> 409 quota_exceeded before the body is read', async () => {
     const used = Number((await t.asAdmin((q) => q<{ u: string }>('SELECT bytes_used::text AS u FROM company_storage WHERE company_id = $1', [A.companyId])))[0]!.u);
     await t.asAdmin((q) => q('SELECT app.admin_set_storage_quota($1, $2)', [A.companyId, used + 10]));

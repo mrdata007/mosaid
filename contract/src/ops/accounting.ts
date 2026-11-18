@@ -123,7 +123,8 @@ export const billsGet = defineOp({
     /**
      * 0075: the latest Checker check of a bill made without a file (null: none asked). matchesCurrent:
      * it covers the bill as it is now (an edit or a file attached since needs a new check).
-     * selfApproved: the person who asked also decided (allowed today; Ali to decide on a block).
+     * selfApproved: the decider asked the check or proposed the bill (0076: only the owner may; for
+     * anybody else checks.decide answers 403 forbidden_role).
      */
     fileCheck: z
       .strictObject({
@@ -194,7 +195,30 @@ export const cashRegisters = defineOp({
   ),
 });
 
+const CountSum = z.strictObject({ count: z.number().int(), centimes: z.number().int() });
+
+/**
+ * Every member but the shop phone. The Comptabilité home cards (C-01), today (Casablanca). Each
+ * section is null when the caller may not see it (never 0 for "not allowed"):
+ *   sales  (sales.view AND payments.view): draft invoices (count, TTC); unpaid = posted invoices /
+ *          openings with something owed (count, sum of openCentimes); overdue = those past due.
+ *   bills  (purchases.view): toValidate = bills proposed / needs_check (count, sum of the known
+ *          totals); unpaid / overdue as sales, null without supplier_payments.view.
+ *   cash   (cash.view): app.cash_position (cash registers, last bank balance typed and its date).
+ * unpaid / overdue use app.document_open (0074 / 0076), the same figures as invoices.list / bills.list.
+ */
+export const accountingDashboard = defineOp({
+  name: 'accounting.dashboard',
+  input: z.strictObject({}),
+  output: z.strictObject({
+    sales: z.strictObject({ draft: CountSum, unpaid: CountSum, overdue: CountSum }).nullable(),
+    bills: z.strictObject({ toValidate: CountSum, unpaid: CountSum.nullable(), overdue: CountSum.nullable() }).nullable(),
+    cash: z.strictObject({ cashCentimes: z.number().int(), bankCentimes: z.number().int().nullable(), bankAsOf: IsoDate.nullable() }).nullable(),
+  }),
+});
+
 export const ACCOUNTING_OPS = [
+  accountingDashboard,
   paymentsList,
   supplierPaymentsList,
   paymentsGet,

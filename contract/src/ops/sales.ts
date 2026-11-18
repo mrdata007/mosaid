@@ -230,6 +230,27 @@ export const invoicesCreate = defineOp({
   output: IdAnswer,
 });
 
+/**
+ * sales.manage, no PIN (0076 app.update_invoice_draft over app.update_invoice). Edits a DRAFT invoice
+ * (else 409 already_decided; a credit note -> 400 invalid_event). A key left out = unchanged; null
+ * clears invoiceDate / dueDate / paymentTermsText. `lines` replaces every line (not on an invoice
+ * made from delivery notes: 409 document_linked). Lines naming an order line may not take that line
+ * above what is left to invoice (orders.get toInvoiceQty, this draft's own lines counted once):
+ * 400 over_invoiced, nothing changed. A changed text (description, rate, terms) needs a new Checker
+ * approval (invoices.request_check). Not replay-guarded: sending the same content twice is harmless.
+ */
+export const invoicesUpdate = defineOp({
+  name: 'invoices.update',
+  input: z.strictObject({
+    invoiceId: Id,
+    invoiceDate: IsoDate.nullable().optional(),
+    dueDate: IsoDate.nullable().optional(),
+    paymentTermsText: z.string().trim().min(1).max(300).nullable().optional(),
+    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200).optional(),
+  }),
+  output: Ok,
+});
+
 /** sales.manage. Sends the draft's text to the Checker (needed before a customer's first invoice). */
 export const invoicesRequestCheck = defineOp({
   name: 'invoices.request_check',
@@ -306,6 +327,7 @@ export const SALES_OPS = [
   ordersList,
   ordersGet,
   invoicesCreate,
+  invoicesUpdate,
   invoicesRequestCheck,
   invoicesPost,
 ] as const;

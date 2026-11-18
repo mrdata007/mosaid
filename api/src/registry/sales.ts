@@ -11,6 +11,7 @@ import {
   invoicesCreate,
   invoicesPost,
   invoicesRequestCheck,
+  invoicesUpdate,
   ordersCancel,
   ordersClose,
   ordersGet,
@@ -418,6 +419,18 @@ export const SALES_ENTRIES = [
     params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId],
     guard: { permission: 'sales.manage' },
     map: idOf,
+  }),
+  // 0076: app.update_invoice_draft = app.update_invoice + the order's to-invoice ceiling
+  // (over_invoiced). Only the header keys sent are passed (absent = unchanged, null = cleared).
+  registerOp(invoicesUpdate, {
+    sql: `SELECT app.update_invoice_draft($1, $2::jsonb, $3::jsonb) AS done`,
+    params: (i) => [
+      i.invoiceId,
+      JSON.stringify(snakeKeys({ invoiceDate: i.invoiceDate, dueDate: i.dueDate, paymentTermsText: i.paymentTermsText })),
+      i.lines === undefined ? null : linesJson(i.lines),
+    ],
+    guard: { permission: 'sales.manage' },
+    map: ok,
   }),
   registerOp(invoicesRequestCheck, {
     sql: `SELECT app.request_invoice_check($1)::text AS check_id`,
