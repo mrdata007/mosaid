@@ -4,7 +4,7 @@
 // supplier_payments.record, sales.manage (credit note), purchases.post (vendor bill).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, PositiveQty } from './common.js';
+import { Id, IdAnswer, Ok, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
 
 const Payment = {
@@ -63,4 +63,61 @@ export const billsConfirm = defineOp({
   stepUp: true,
 });
 
-export const MONEY_OPS = [paymentsRecord, supplierPaymentsRecord, creditNotesCreate, billsConfirm] as const;
+/**
+ * Post a draft credit note (0055 wrapper of app.post_credit_note, sales.post): numbered, dated, stock
+ * returns posted. Replay with the same clientEventId -> the same id, nothing posted twice. Not a draft
+ * -> already_decided; over what the invoice still carries -> over_credit; missing legal text ->
+ * missing_mentions / check_required; invoicing not live -> not_live.
+ */
+export const creditNotesPost = defineOp({
+  name: 'credit_notes.post',
+  input: z.strictObject({ clientEventId: Id, creditNoteId: Id }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
+ * Cheque / LCN status (0055 wrapper of app.set_payment_status). cleared: the bank paid. bounced: it did
+ * not; every allocation is released, so the invoices / bills are owed again (a cleared cheque may still
+ * bounce). statusOn: the bank's day, not before the last change, not in the future (invalid_date).
+ * Cash / transfer, or a move the database does not allow -> invalid_transition.
+ */
+const PaymentStatus = { clientEventId: Id, paymentId: Id, status: z.enum(['cleared', 'bounced']), statusOn: IsoDate };
+
+/** A customer payment (money in): payments.record. A supplier payment id -> not_found. */
+export const paymentsSetStatus = defineOp({
+  name: 'payments.set_status',
+  input: z.strictObject(PaymentStatus),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** A supplier payment (money out): supplier_payments.record. A customer payment id -> not_found. */
+export const supplierPaymentsSetStatus = defineOp({
+  name: 'supplier_payments.set_status',
+  input: z.strictObject(PaymentStatus),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/**
+ * Reject a proposed vendor bill (app.reject_supplier_invoice, purchases.manage; 0026): proposed /
+ * needs_check -> rejected, its AI proposal too. Moves no money or stock, no clientEventId; a second
+ * call -> already_decided (the screen reloads the bill).
+ */
+export const billsReject = defineOp({
+  name: 'bills.reject',
+  input: z.strictObject({ billId: Id }),
+  output: Ok,
+});
+
+export const MONEY_OPS = [
+  paymentsRecord,
+  supplierPaymentsRecord,
+  creditNotesCreate,
+  billsConfirm,
+  creditNotesPost,
+  paymentsSetStatus,
+  supplierPaymentsSetStatus,
+  billsReject,
+] as const;

@@ -156,6 +156,15 @@ export const purchaseOrdersCancel = defineOp({
   input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id }),
   output: Ok,
 });
+/**
+ * purchases.manage. sent -> closed: nothing more is expected on the order ("Verrouiller"; no unlock).
+ * app.close_purchase_order (0025); moves no stock, no clientEventId. Not sent -> invalid_transition.
+ */
+export const purchaseOrdersClose = defineOp({
+  name: 'purchase_orders.close',
+  input: z.strictObject({ purchaseOrderId: Id }),
+  output: Ok,
+});
 /** purchases.view. app.po_remaining: per order line, ordered / received on posted receipts / left. */
 export const purchaseOrdersRemaining = defineOp({
   name: 'purchase_orders.remaining',
@@ -248,6 +257,7 @@ export const PURCHASING_OPS = [
   purchaseOrdersUpdate,
   purchaseOrdersSend,
   purchaseOrdersCancel,
+  purchaseOrdersClose,
   purchaseOrdersRemaining,
   receiptsDraft,
   receiptsUpdate,
