@@ -1,0 +1,57 @@
+/* Base rules for every screen. Logical properties only (stylelint), sizes and colours from the two maps. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--o-font);
+  font-size: var(--o-font-size);
+  font-weight: var(--o-font-weight);
+  line-height: var(--o-line-height);
+  color: var(--o-color-text);
+  background: var(--o-color-page);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  padding-block-start: env(safe-area-inset-top);
+  padding-block-end: env(safe-area-inset-bottom);
+  padding-inline-start: env(safe-area-inset-left);
+  padding-inline-end: env(safe-area-inset-right);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--o-focus);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Money and numbers: never mirrored, isolated from the text direction around them. */
+.mo-money {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Icons that point (chevrons, arrows) turn round in right-to-left. */
+[dir="rtl"] .mo-mirror {
+  transform: scaleX(-1);
+}
+
+.mo-wordmark {
+  font-family: var(--mo-font-display);
+  font-weight: var(--mo-weight-wordmark);
+}

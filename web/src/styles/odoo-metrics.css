@@ -1,0 +1,200 @@
+/* Measured sizes of the copied screens, one variable per number (plan W-D4). Source of each number:
+   the catalogue 00-global.md (G-xx) and its metrics files (V-01-devis-list,
+   G-01-home-grid), measured at 1280 x 575 CSS px, device scale 1.5. Checked by gate 1 (e2e:replica). */
+:root {
+  /* type (G-00b): the system stack, Segoe UI on Windows; Arabic falls back to IBM Plex Sans Arabic */
+  --o-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", Arial, "IBM Plex Sans Arabic", sans-serif;
+  --o-font-size: 14px;
+  --o-line-height: 1.5;
+  --o-font-weight: 400;
+  --o-font-weight-strong: 500;
+  --o-font-weight-bold: 700; /* the count of the selection pill (V-01-selection-bar.jpg) */
+  --o-icon: 16px;
+  --o-icon-sm: 14px;
+  --o-hairline: 1px;
+
+  /* navbar (G-02, V-01 metrics: navbar, brand, menu_btn) */
+  --o-navbar-h: 46px;
+  --o-navbar-pad-block: 10px;
+  --o-navbar-pad-inline: 0px;
+  --o-navbar-home-start: 16px;
+  --o-navbar-home-w: 31px;
+  --o-navbar-app-icon: 26px; /* G-02: home toggle = the open app's icon, 26 x 26 */
+  --o-navbar-item-h: 26px;
+  --o-navbar-item-pad-inline: 10.74px; /* menu_btn measured 99 wide for "Commandes" (the notes say 8.82: the measured box decides) */
+  --o-navbar-item-radius: 4px;
+  --o-navbar-brand-font: 16.8px;
+  --o-navbar-brand-line: 26px;
+  --o-navbar-brand-gap: 10px;
+  --o-avatar: 24px;
+  --o-avatar-radius: 4px;
+
+  /* dropdown menus (G-07) */
+  --o-dropdown-gap: 4px;
+  --o-dropdown-radius: 4px;
+  --o-dropdown-pad-block: 8px;
+  --o-dropdown-min-w: 160px;
+  --o-dropdown-max-h: 403px;
+  --o-menu-item-h: 27px;
+  --o-menu-item-pad-block: 3px;
+  --o-menu-item-pad-inline: 20px;
+  --o-menu-item-indent: 32px;
+  --o-menu-header-font: 13px;
+  --o-menu-header-line: 19.5px;
+  --o-menu-header-pad-start: 8px;
+  --o-menu-header-pad-end: 1.3px;
+  --o-menu-header-gap: 3.9px;
+
+  /* home grid (G-01, G-01-home-grid metrics) */
+  --o-home-pad-block: 48px;
+  --o-home-w: 818px;
+  --o-home-cols: 6;
+  --o-home-tile-w: 136px;
+  --o-home-tile-h: 115px;
+  --o-home-tile-pad: 8px;
+  --o-home-col-gap: 1px;
+  --o-home-row-gap: 16px;
+  --o-home-icon: 70px;
+  --o-home-icon-pad: 10px;
+  --o-home-radius: 6px;
+  --o-home-caption-gap: 8px;
+
+  /* control panel (G-08, V-01 metrics: cp, bc_active, btn_new) */
+  --o-cp-pad-block-start: 8px;
+  --o-cp-pad-block-end: 16px;
+  --o-cp-pad-inline: 16px;
+  --o-cp-gap: 4px;
+  --o-breadcrumb-font: 16.8px;
+  --o-breadcrumb-line: 25.2px;
+
+  /* buttons (G-00 "Button") */
+  --o-btn-h: 32px;
+  --o-btn-pad-block: 5px;
+  --o-btn-pad-inline: 10px;
+  --o-btn-radius: 4px;
+  --o-btn-font-weight: 500;
+  --o-input-h: 32px;
+
+  /* search (G-10, V-01 metrics: search, facet, facet_label, search_toggle) */
+  --o-search-w: 384px;
+  --o-search-pad-block: 4px;
+  --o-search-pad-inline: 10px;
+  --o-search-icon-w: 23px;
+  --o-search-toggle-w: 29px;
+  --o-search-toggle-icon: 9px;
+  /* many2one caret (V-04-form-new-devis.jpg: teal triangle 0.3em high, 0.6em wide at 14 px; ends 4 px before the field end) */
+  --o-m2o-caret-h: 4.2px;
+  --o-m2o-caret-half-w: 4.2px;
+  --o-m2o-caret-end: 4px;
+  --o-facet-remove-icon: 11.7px;
+  --o-facet-h: 23px;
+  --o-facet-radius: 4px;
+  --o-facet-gap: 4px;
+  --o-facet-label-w: 27px;
+  --o-facet-label-pad: 4px;
+  --o-facet-value-pad: 8px;
+  --o-facet-remove-pad: 8px;
+  --o-search-menu-w: 625px;
+  --o-search-menu-gap: 8px;
+  --o-search-menu-pad: 16px;
+  --o-search-col-w: 208px;
+  --o-search-title-font: 15.4px;
+  --o-search-title-line: 18.48px;
+  --o-search-fav-input-w: 119px;
+  --o-search-fav-input-h: 24px;
+
+  /* pager and view switcher (G-11, G-12, V-01 metrics: pager_value, pager_prev, view_active, view) */
+  --o-pager-gap: 8px;
+  --o-pager-btn-w: 31px;
+  --o-pager-btn-pad-inline: 8px;
+  --o-switch-btn-w: 35px;
+  --o-switch-gap: 18px;
+
+  /* list (G-15, V-01 metrics: th, row, td, td_num, badge, checkbox, optcols) */
+  --o-list-font: 14px;
+  --o-list-head-h: 40px;
+  --o-list-row-h: 41px;
+  --o-list-cell-pad-block: 8px;
+  --o-list-cell-pad-inline: 4.8px;
+  --o-list-check-col: 41px;
+  --o-list-check-pad-inline: 16px;
+  --o-check: 14px;
+  --o-list-optional-col: 32px;
+  --o-list-opt-icon-w: 18px;
+  --o-list-opt-icon-h: 14px;
+  --o-list-foot-h: 37px;
+  --o-list-group-h: 32px;
+  --o-list-group-pad-block: 5px;
+  --o-list-group-pad-inline: 16px;
+  --o-list-sum-font-weight: 500;
+  --o-badge-pad-block: 3px;
+  --o-badge-pad-inline: 9.84px;
+  --o-badge-font: 12px;
+  --o-badge-line: 13.2px;
+  --o-badge-radius: 800px;
+  --o-selection-gap: 4px;
+  --o-selection-clear-pad: 11.4px; /* the count box measures 149 wide with "1 sélectionné(s)" (bold count and 1 px border included, W10c) */
+  --o-optcols-menu-w: 275px;
+  --o-optcols-menu-shift: -1.2px; /* the menu ends at x 1257, 1.2 px past the icon */
+
+  /* dialog (G-13) */
+  --o-dialog-top: 28px;
+  --o-dialog-w: 980px;
+  --o-dialog-pad: 16px;
+  --o-dialog-title-font: 16.8px;
+  --o-dialog-close: 30px;
+
+  /* form (G-21, V-03-form-confirmed metrics) */
+  --o-form-cp-h: 59px;
+  --o-breadcrumb-parent-font: 13px;
+  --o-breadcrumb-parent-line: 16.25px;
+  --o-breadcrumb-current-font: 14px;
+  --o-breadcrumb-current-line: 17.5px;
+  --o-dirty-icon-w: 26px;
+  --o-dirty-icon-h: 18px;
+  --o-smart-w: 105px;
+  --o-smart-h: 33px;
+  --o-smart-font: 12px;
+  --o-smart-label-line: 15px;
+  --o-smart-value-line: 12px;
+  --o-statusbar-h: 32px;
+  --o-statusbar-gap: 8px;
+  --o-status-pad-start: 21px;
+  --o-status-pad-end: 16px;
+  --o-status-arrow: 10px;
+  --o-sheet-bg-pad-block: 8px;
+  --o-sheet-bg-pad-inline: 16px;
+  --o-sheet-pad: 24px;
+  --o-sheet-radius: 4px;
+  --o-title-font: 33.6px;
+  --o-title-line: 40.32px;
+  --o-title-h: 55px;
+  --o-label-col: 159px;
+  --o-label-gap: 5px;
+  --o-group-gap: 24px;
+  --o-field-h: 24px;
+  --o-field-pad-block: 1px;
+  --o-field-pad-end: 10px;
+  --o-separator-font: 13px;
+  --o-separator-line: 19.5px;
+  --o-separator-gap-start: 24px;
+  --o-separator-gap-end: 16px;
+  --o-tab-h: 38px;
+  --o-tab-pad-block: 8px;
+  --o-tab-pad-inline: 16px;
+  --o-lines-th-h: 40px;
+  --o-lines-handle-w: 34px;
+  --o-lines-trash-w: 33px;
+  --o-tag-font: 13px;
+  --o-tag-line: 13px;
+  --o-tag-pad-block: 3.25px;
+  --o-tag-pad-inline: 10.66px;
+  --o-totals-w: 300px;
+  --o-total-big-font: 19px;
+  --o-sheet-max: 1233px;
+  --o-chatter-w: 400px;
+
+  /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
+  --o-toast-w: 320px;
+  --o-skeleton-h: 14px;
+}

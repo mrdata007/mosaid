@@ -1,0 +1,197 @@
+// The table (catalogue G-15): select-all, sortable headers, rows, group rows with count and server sums,
+// optional-columns menu in the last header cell. No total is computed here: group sums are the server's.
+import type { KeyboardEvent, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Money } from '../../i18n/Money';
+import { useLabel } from '../../shell/context';
+import { Dropdown } from '../Dropdown';
+import { CaretDownIcon, ChevronIcon, SlidersIcon } from '../icons';
+import { showStubs } from '../replica';
+import type { ColumnDef, GroupSum } from './types';
+import { Cell } from './widgets';
+
+export interface ListGroupData {
+  key: string | null;
+  label: string | null;
+  count: number;
+  htCentimes: number | null;
+  ttcCentimes: number | null;
+}
+
+export interface ListTableProps<Row> {
+  columns: ColumnDef<Row>[];
+  optional: ColumnDef<Row>[];
+  shownOptional: ReadonlySet<string>;
+  onToggleOptional: (id: string) => void;
+  rows: Row[];
+  rowId: (r: Row) => string;
+  groups: ListGroupData[] | null;
+  /** Loads and draws the rows of one open group (the op with groupKey). */
+  GroupRows: ((props: { groupKey: string | null; render: (rows: Row[]) => ReactNode }) => ReactNode) | null;
+  /** Sums of the whole filtered set, from the server (ListPage.totals); null = no footer row. */
+  totals: { htCentimes: number | null; ttcCentimes: number | null } | null;
+  expanded: ReadonlySet<string>;
+  onToggleGroup: (key: string) => void;
+  sort: { field: string; dir: 'asc' | 'desc' };
+  onSort: (field: string) => void;
+  selected: ReadonlySet<string>;
+  onSelect: (id: string) => void;
+  onSelectPage: () => void;
+  onOpen: (id: string) => void;
+}
+
+const groupId = (key: string | null) => key ?? '\u0000none';
+
+export function ListTable<Row>(p: ListTableProps<Row>) {
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const ids = p.rows.map(p.rowId);
+  const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
+  const isNum = (c: ColumnDef<Row>) => c.widget === 'money';
+  // group rows: the label spans up to the first column that carries a server sum
+  const firstSum = p.columns.findIndex((c) => c.groupSum);
+  const span = firstSum < 0 ? p.columns.length + 1 : firstSum + 1;
+  const rest = firstSum < 0 ? [] : p.columns.slice(firstSum);
+
+  const rowKey = (e: KeyboardEvent, id: string) => {
+    if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id);
+  };
+
+  const renderRow = (r: Row) => {
+    const id = p.rowId(r);
+    const sel = p.selected.has(id);
+    return (
+      <tr key={id} className="o-list__row" aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id)} onKeyDown={(e) => rowKey(e, id)}>
+        <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
+          <input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} />
+        </td>
+        {p.columns.map((c) => (
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined}>
+            <Cell col={c} row={r} />
+          </td>
+        ))}
+        <td className="o-list__opt" />
+      </tr>
+    );
+  };
+
+  const sum = (g: { htCentimes: number | null; ttcCentimes: number | null }, key: GroupSum | undefined) => {
+    const v = key ? g[key] : null;
+    return typeof v === 'number' ? <Money centimes={v} /> : null;
+  };
+
+  return (
+    <table className="o-list">
+      <colgroup>
+        <col className="o-list__col-check" />
+        {p.columns.map((c) => (
+          // width measured on the reference, set through the CSSOM (allowed by the CSP, unlike style attributes in HTML)
+          <col key={c.id} style={c.width && !c.grow ? { width: `${c.width}px` } : undefined} />
+        ))}
+        <col className="o-list__col-opt" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th className="o-list__check">
+            <input
+              type="checkbox"
+              className="o-check"
+              aria-label={t('list.selectAll')}
+              // as the reference: unchecked until every row of the page is ticked (no "partly" state)
+              checked={all}
+              onChange={p.onSelectPage}
+            />
+          </th>
+          {p.columns.map((c) => {
+            const sorted = c.sort && p.sort.field === c.sort ? p.sort.dir : null;
+            return (
+              <th
+                key={c.id}
+                className="o-list__head"
+                data-col={c.id}
+                data-num={isNum(c) || undefined}
+                aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+              >
+                {c.sort ? (
+                  <button type="button" className="o-list__sort" onClick={() => p.onSort(c.sort!)}>
+                    {label(c.labelKey)}
+                    {sorted && <CaretDownIcon className={sorted === 'asc' ? 'o-list__arrow o-list__arrow--up' : 'o-list__arrow'} />}
+                  </button>
+                ) : (
+                  label(c.labelKey)
+                )}
+              </th>
+            );
+          })}
+          <th className="o-list__opt">
+            {p.optional.length > 0 && (
+              <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
+                {() => (
+                  <>
+                    {p.optional.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={p.shownOptional.has(c.id)}
+                        className="o-menu__item"
+                        onClick={() => p.onToggleOptional(c.id)}
+                      >
+                        {/* V-01-optcols: a checkbox per column, as the reference (not a tick mark) */}
+                        <input type="checkbox" className="o-check o-list__opt-check" checked={p.shownOptional.has(c.id)} readOnly tabIndex={-1} aria-hidden="true" />
+                        {label(c.labelKey)}
+                      </button>
+                    ))}
+                    {showStubs() && (
+                      <button type="button" role="menuitem" aria-disabled="true" className="o-menu__item">
+                        {t('list.addCustomField')}
+                      </button>
+                    )}
+                  </>
+                )}
+              </Dropdown>
+            )}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {p.groups && p.GroupRows
+          ? p.groups.flatMap((g) => {
+              const open = p.expanded.has(groupId(g.key));
+              const head = (
+                <tr key={`g-${groupId(g.key)}`} className="o-list__group">
+                  <th scope="row" colSpan={span} className="o-list__group-head">
+                    <button type="button" aria-expanded={open} className="o-list__group-btn" onClick={() => p.onToggleGroup(groupId(g.key))}>
+                      <ChevronIcon className={open ? 'o-list__caret o-list__caret--open' : 'o-list__caret'} />
+                      {t('list.groupRow', { label: g.label ?? t('list.noGroup'), count: g.count })}
+                    </button>
+                  </th>
+                  {rest.map((c) => (
+                    <td key={c.id} className="o-list__cell" data-num={isNum(c) || undefined}>
+                      {sum(g, c.groupSum)}
+                    </td>
+                  ))}
+                  <td className="o-list__opt" />
+                </tr>
+              );
+              const GroupRows = p.GroupRows!;
+              return [head, open ? <GroupRows key={`r-${groupId(g.key)}`} groupKey={g.key} render={(rows) => rows.map(renderRow)} /> : null];
+            })
+          : p.rows.map(renderRow)}
+      </tbody>
+      {p.totals && firstSum >= 0 && (
+        <tfoot>
+          <tr>
+            <td colSpan={span} />
+            {rest.map((c) => (
+              <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined}>
+                {sum(p.totals!, c.groupSum)}
+              </td>
+            ))}
+            <td className="o-list__opt" />
+          </tr>
+        </tfoot>
+      )}
+    </table>
+  );
+}

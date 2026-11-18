@@ -1,0 +1,146 @@
+/* Loading, empty, error, toast. Sizes and colours from the two maps only. */
+.o-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--mo-s-3);
+  padding: var(--mo-s-9) var(--o-cp-pad-inline);
+  color: var(--o-color-muted);
+  text-align: center;
+}
+
+.o-state__title {
+  margin: 0;
+  font-size: var(--mo-text-lg);
+  color: var(--o-color-text-strong);
+}
+
+.o-state__help {
+  margin: 0;
+}
+
+.o-state__shape {
+  inline-size: var(--mo-s-8);
+  block-size: var(--mo-s-8);
+}
+
+.o-state--loading {
+  justify-items: stretch;
+}
+
+.o-skeleton {
+  display: block;
+  block-size: var(--o-skeleton-h);
+  border-radius: var(--o-btn-radius);
+  background: linear-gradient(90deg, var(--o-color-surface-2), var(--o-color-border), var(--o-color-surface-2));
+  background-size: 200% 100%;
+  animation: o-shimmer 1.2s linear infinite;
+}
+
+@keyframes o-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o-skeleton { animation: none; }
+}
+
+.o-toasts {
+  position: fixed;
+  inset-block-end: var(--mo-s-5);
+  inset-inline-end: var(--mo-s-5);
+  z-index: 200;
+}
+
+.o-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  inline-size: var(--o-toast-w);
+  max-inline-size: calc(100vw - 2 * var(--mo-s-5));
+  padding: var(--mo-s-4);
+  background: var(--o-color-surface);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  box-shadow: var(--o-shadow-dropdown);
+  color: var(--o-color-text);
+}
+
+.o-toast > span {
+  flex: 1;
+}
+
+.o-toast__close {
+  display: grid;
+  place-items: center;
+  inline-size: var(--mo-tap-min);
+  block-size: var(--mo-tap-min);
+  border: 0;
+  background: none;
+  color: var(--o-color-muted);
+  cursor: pointer;
+}
+
+.o-toast__close svg {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+/* shared buttons */
+.o-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--o-btn-h);
+  padding: var(--o-btn-pad-block) var(--o-btn-pad-inline);
+  border: var(--o-hairline) solid transparent;
+  border-radius: var(--o-btn-radius);
+  font-weight: var(--o-btn-font-weight);
+  line-height: var(--o-line-height);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.o-btn--primary {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
+}
+
+.o-btn--primary:hover {
+  border-color: var(--o-color-primary-hover);
+  background: var(--o-color-primary-hover);
+}
+
+.o-btn--secondary {
+  border-color: var(--o-color-secondary-border);
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-secondary-text);
+}
+
+.o-btn--secondary:hover {
+  border-color: var(--o-color-border-strong);
+  background: var(--o-color-border-strong);
+}
+
+.o-btn__icon {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+/* an open menu button (Actions) shows the active teal state, as the reference */
+.o-btn--secondary[aria-expanded="true"] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+}
+
+/* a stub (aria-disabled, replica build only) is drawn exactly as the reference button; a busy button fades */
+.o-btn[aria-disabled="true"] {
+  cursor: default;
+}
+
+.o-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

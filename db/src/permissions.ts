@@ -71,6 +71,9 @@ export const PERMISSIONS: readonly Permission[] = [
   // deactivate them, reset PINs, unlock, phone codes and revocations, give an existing role — never
   // on an owner, never a role or a person holding a code the holder lacks. Role editing stays owner-only.
   { code: 'users.manage', requires: [], shopSafe: false },
+  // Plan 4b W12a (0045): post notes, plan / complete activities, follow records (reading = the
+  // record's own See code). Office templates get it; worker, driver and the shop account do not.
+  { code: 'chatter.post', requires: [], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -143,6 +146,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'stock.view_movements',
     'supplier_payments.view',
     'supplier_payments.record',
+    'chatter.post',
   ],
   // Customers = partners.edit (the same code covers suppliers). No costs.view.
   ventes: [
@@ -156,6 +160,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'stock.view_movements',
     'payments.view',
     'payments.record',
+    'chatter.post',
   ],
   finance: [
     'cash.view',
@@ -177,14 +182,15 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'partners.view',
     'wages.view',
     'employees.view',
+    'chatter.post',
   ],
-  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit'],
+  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post'],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).
   magasin: ['production.draft', 'stock.view_movements', 'purchases.draft'],
-  production: ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements'],
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view'],
+  production: ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post'],
   worker: ['production.draft'],
-  rep: ['production.draft'],
+  rep: ['production.draft', 'chatter.post'],
   driver: ['production.draft', 'expenses.draft'],
   // LEGACY (before 0036): sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
   office: [

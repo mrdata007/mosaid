@@ -1,0 +1,253 @@
+// Sales (Plan 4b S1; database: 0028 quotes / orders, 0029 + 0035 invoices). No total, VAT or number
+// is computed outside the database: every amount here is read back from it.
+// The invoice ops are the minimum the sales flow needs to reach the posting gates (not_live,
+// check_required, pin_required); the rest of invoicing (lists, delivery notes) is S2.
+import { z } from 'zod';
+import { defineOp } from '../op.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+
+export const IsoDate = z.iso.date();
+
+/** One line as the app types it. Prices are HT or TTC as the company's setting says (0036: HT). */
+export const SalesLineInput = z.strictObject({
+  itemId: Id.optional(),
+  description: z.string().trim().min(1).max(300).optional(),
+  unitId: Id.optional(),
+  qty: Qty,
+  unitPriceCentimes: z.number().int().min(0),
+  vatRateBp: z.number().int().min(0).max(10000),
+});
+const Lines = z.array(SalesLineInput).min(1).max(200);
+
+export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
+
+export const QuoteRow = z.strictObject({
+  id: Id,
+  number: z.number().int().nullable(),
+  year: z.number().int().nullable(),
+  /** The printed number built by the database (0056: DV-YYYY-NNNN); null for a draft (shown as Brouillon / Nouveau). */
+  displayNumber: z.string().nullable(),
+  status: QuoteStatus,
+  quoteDate: IsoDate.nullable(),
+  validUntil: IsoDate.nullable(),
+  customerId: Id,
+  customerName: z.string(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+  createdAt: Timestamp,
+});
+
+/** sales.view. vat_rates of the company (pick list for lines). */
+export const vatRates = defineOp({
+  name: 'vat.rates',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ rateBp: z.number().int(), label: z.string().nullable(), active: z.boolean() })),
+});
+
+/**
+ * sales.view. Filters: 'mine' (made by me) AND (any of the status filters, OR-ed). Search: customer
+ * name (contains, case-insensitive) or number (DV-2026-0211, 2026-211, 211 or 0211; 0056). Groups: per customer or per status, with
+ * count and HT / TTC sums from the database.
+ */
+export const QuotesQuery = listQuery({
+  filters: ['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'],
+  groupBys: ['customer', 'status'],
+  searchFields: ['customer', 'number'],
+  sortFields: ['date', 'number', 'customer', 'total', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+}).extend(GroupKey);
+export const quotesList = defineOp({ name: 'quotes.list', input: QuotesQuery, output: listPage(QuoteRow) });
+
+export const QuoteLine = z.strictObject({
+  position: z.number().int(),
+  itemId: Id.nullable(),
+  description: z.string(),
+  unitId: Id.nullable(),
+  qty: Decimal,
+  unitPriceCentimes: z.number().int(),
+  vatRateBp: z.number().int(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+});
+
+/** sales.view. One quote with its lines; null when it does not exist (or another company's). */
+export const quotesGet = defineOp({
+  name: 'quotes.get',
+  input: z.strictObject({ quoteId: Id }),
+  output: QuoteRow.extend({
+    pricesIncludeVat: z.boolean(),
+    projectId: Id.nullable(),
+    /** The sales order made when the quote was accepted (quotes.accept / quotes.confirm), else null. */
+    orderId: Id.nullable(),
+    /** That order's printed number (BC-YYYY-NNNN), else null. */
+    orderDisplayNumber: z.string().nullable(),
+    cancelledAt: Timestamp.nullable(),
+    lines: z.array(QuoteLine),
+  }).nullable(),
+});
+
+/** sales.manage. A draft quote; totals come from the database. */
+export const quotesCreate = defineOp({
+  name: 'quotes.create',
+  input: z.strictObject({ customerId: Id, lines: Lines, projectId: Id.nullable().default(null), validUntil: IsoDate.nullable().default(null) }),
+  output: IdAnswer,
+});
+
+/** sales.manage. Replaces the lines of a draft. */
+export const quotesUpdate = defineOp({
+  name: 'quotes.update',
+  input: z.strictObject({ quoteId: Id, lines: Lines, validUntil: IsoDate.nullable().default(null) }),
+  output: Ok,
+});
+
+/** sales.manage. draft -> sent: dated today, numbered by the database. */
+export const quotesSend = defineOp({
+  name: 'quotes.send',
+  input: z.strictObject({ quoteId: Id }),
+  output: z.strictObject({ number: z.number().int() }),
+});
+
+/** sales.manage. sent -> accepted: the database makes the sales order ("Bon de commande"). */
+export const quotesAccept = defineOp({
+  name: 'quotes.accept',
+  input: z.strictObject({ quoteId: Id }),
+  output: z.strictObject({ orderId: Id }),
+});
+
+/** sales.manage. sent -> refused. */
+export const quotesRefuse = defineOp({ name: 'quotes.refuse', input: z.strictObject({ quoteId: Id }), output: Ok });
+
+export const OrderRow = z.strictObject({
+  id: Id,
+  number: z.number().int(),
+  year: z.number().int(),
+  /** The printed number built by the database (0056: BC-YYYY-NNNN). */
+  displayNumber: z.string(),
+  status: z.enum(['open', 'closed', 'cancelled']),
+  orderDate: IsoDate,
+  customerId: Id,
+  customerName: z.string(),
+  quoteId: Id.nullable(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+  /** Invoice status badge ("À facturer" / "Entièrement facturé" / "Rien à facturer"); rule in the registry SQL. */
+  invoiceStatus: z.enum(['to_invoice', 'fully_invoiced', 'nothing_to_invoice']),
+  /** Quantity left to invoice, all lines (base units for items). */
+  toInvoiceQty: Decimal,
+  /** HT left to invoice, in proportion to each line's HT (rounded by the database). */
+  toInvoiceHtCentimes: z.number().int(),
+});
+
+/**
+ * sales.view. Sales orders. Filters: 'mine' AND (any status filter, OR-ed) AND 'to_invoice'
+ * (invoiceStatus = to_invoice: the "Commandes à facturer" list). Search: customer name
+ * (contains) or number (BC-2026-0211, 2026-211, 211 or 0211; 0056). Groups: per customer or status, with server sums.
+ */
+export const OrdersQuery = listQuery({
+  filters: ['mine', 'open', 'closed', 'cancelled', 'to_invoice'],
+  groupBys: ['customer', 'status'],
+  searchFields: ['customer', 'number'],
+  sortFields: ['date', 'number', 'customer', 'total', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+}).extend(GroupKey);
+export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, output: listPage(OrderRow) });
+
+/**
+ * sales.view. One sales order (the same row and invoice status rule as orders.list) with its lines and
+ * their progress: deliveredQty = on posted delivery notes (item lines; null for a service line),
+ * invoicedQty = on live invoices minus live credit notes, toInvoiceQty = max(basis - invoiced, 0)
+ * (basis = delivered for an item line, ordered for a service line). Quantities in base units for
+ * item lines. Its delivery notes and invoices / credit notes (all of them, cancelled ones too, with
+ * their status) for the smart buttons. Null when it does not exist (or another company's).
+ */
+export const ordersGet = defineOp({
+  name: 'orders.get',
+  input: z.strictObject({ orderId: Id }),
+  output: OrderRow.extend({
+    quoteDisplayNumber: z.string().nullable(),
+    projectId: Id.nullable(),
+    createdAt: Timestamp,
+    lines: z.array(
+      QuoteLine.extend({
+        orderedQty: Decimal,
+        deliveredQty: Decimal.nullable(),
+        invoicedQty: Decimal,
+        toInvoiceQty: Decimal,
+      }),
+    ),
+    deliveries: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted', 'cancelled']) })),
+    invoices: z.array(
+      z.strictObject({
+        id: Id,
+        kind: z.enum(['invoice', 'credit_note']),
+        displayNumber: z.string().nullable(),
+        status: z.enum(['draft', 'posted', 'cancelled']),
+      }),
+    ),
+  }).nullable(),
+});
+
+/** sales.manage. A draft invoice typed by hand or from an order (no number until posted). */
+export const invoicesCreate = defineOp({
+  name: 'invoices.create',
+  input: z.strictObject({
+    customerId: Id,
+    /** Lines may name the order line they invoice (invoice from an order, S2). */
+    lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200),
+    invoiceDate: IsoDate.nullable().default(null),
+    dueDate: IsoDate.nullable().default(null),
+    /** Invoice from a sales order (S2): the database checks customer and quantities. */
+    salesOrderId: Id.nullable().default(null),
+  }),
+  output: IdAnswer,
+});
+
+/** sales.manage. Sends the draft's text to the Checker (needed before a customer's first invoice). */
+export const invoicesRequestCheck = defineOp({
+  name: 'invoices.request_check',
+  input: z.strictObject({ invoiceId: Id }),
+  output: z.strictObject({ checkId: Id }),
+});
+
+/** sales.post, step-up. Posts (numbers) the invoice; refused with not_live until the company's switch. */
+export const invoicesPost = defineOp({
+  name: 'invoices.post',
+  input: z.strictObject({ invoiceId: Id, deliverLocationId: Id.nullable().default(null) }),
+  output: z.strictObject({ number: z.number().int() }),
+  stepUp: true,
+});
+
+/**
+ * sales.manage. Confirmer: draft OR sent -> accepted + sales order in one transaction (a draft is
+ * numbered and dated today exactly as quotes.send, then accepted; a failure leaves it a draft).
+ * Errors: those of quotes.send / quotes.accept (already_decided on a decided or cancelled quote).
+ */
+export const quotesConfirm = defineOp({
+  name: 'quotes.confirm',
+  input: z.strictObject({ quoteId: Id }),
+  output: z.strictObject({ orderId: Id }),
+});
+
+/** sales.manage. Annuler: draft or sent -> cancelled (0049). Otherwise already_decided. */
+export const quotesCancel = defineOp({ name: 'quotes.cancel', input: z.strictObject({ quoteId: Id }), output: Ok });
+
+export const SALES_OPS = [
+  quotesConfirm,
+  quotesCancel,
+  vatRates,
+  quotesList,
+  quotesGet,
+  quotesCreate,
+  quotesUpdate,
+  quotesSend,
+  quotesAccept,
+  quotesRefuse,
+  ordersList,
+  ordersGet,
+  invoicesCreate,
+  invoicesRequestCheck,
+  invoicesPost,
+] as const;

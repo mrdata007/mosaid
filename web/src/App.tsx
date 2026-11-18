@@ -1,0 +1,30 @@
+// Signed-in root: the router with the shell (navbar, home grid, actions). The list view of W7 is
+// registered here as the renderer of the "list" view type.
+import { RouterProvider } from 'react-router';
+import { lazy, useState } from 'react';
+import { createAppRouter } from './router';
+import { ShellConfigProvider, type ViewRenderers } from './shell/context';
+import './views/dialog/dialog.css';
+// view CSS is shared between the lazy view chunks (pager, buttons, tags): loaded once, up front,
+// in the order the views had before they became lazy (form, then list)
+import './views/form/form.css';
+import './views/list/list.css';
+
+// Each view engine is its own chunk, loaded on first use (W10b-8); the action page shows the loading
+// state meanwhile. Heavy views to come (calendar, graph, pivot — W14) are added the same way.
+const ListView = lazy(() => import('./views/list/ListView').then((m) => ({ default: m.ListView })));
+const FormView = lazy(() => import('./views/form/FormView').then((m) => ({ default: m.FormView })));
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+export function App() {
+  const [router] = useState(createAppRouter);
+  return (
+    <ShellConfigProvider views={VIEWS}>
+      <RouterProvider router={router} />
+    </ShellConfigProvider>
+  );
+}

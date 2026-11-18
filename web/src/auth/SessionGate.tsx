@@ -1,0 +1,47 @@
+// Shows the login screen the session needs, or the app once signed in (with the step-up dialog on top).
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import type { Transport } from '../api/transport';
+import { ApiProvider } from '../api/query';
+import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionErrorPage, SessionExpiredPage, SessionLoading } from './pages';
+import { SessionProvider, useSession } from './session';
+import { StepUpDialog } from './StepUpDialog';
+
+function Gate({ children }: { children: ReactNode }) {
+  const s = useSession();
+  switch (s.view) {
+    case 'loading':
+      return <SessionLoading />;
+    case 'enrol':
+      return <EnrolPage />;
+    case 'no_device':
+      return <NoDevicePage />;
+    case 'choose_pin':
+      return <ChoosePinPage />;
+    case 'login':
+      return <LoginPage />;
+    case 'expired':
+      return <SessionExpiredPage />;
+    case 'locked':
+      return <LockedPage />;
+    case 'error':
+      return <SessionErrorPage />;
+    case 'signed_in':
+      return (
+        <ApiProvider client={s.client}>
+          {children}
+          {s.stepUpOpen && <StepUpDialog />}
+        </ApiProvider>
+      );
+  }
+}
+
+export function SessionGate({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider transport={transport} queryClient={queryClient}>
+        <Gate>{children}</Gate>
+      </SessionProvider>
+    </QueryClientProvider>
+  );
+}

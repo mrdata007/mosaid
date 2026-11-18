@@ -1,0 +1,139 @@
+{
+  "app": "Ventes",
+  "menu": {
+    "commandes": "Commandes",
+    "devis": "Devis",
+    "commandesList": "Commandes",
+    "equipes": "Équipes commerciales",
+    "clients": "Clients",
+    "aFacturer": "À facturer",
+    "commandesAFacturer": "Commandes à facturer",
+    "ventesIncitatives": "Commandes faisant l'objet d'une vente incitative",
+    "produits": "Produits",
+    "produitsList": "Produits",
+    "variantes": "Variantes de produit",
+    "analyse": "Analyse",
+    "analyseVentes": "Ventes",
+    "analyseVendeurs": "Vendeurs",
+    "analyseProduits": "Produits",
+    "analyseClients": "Clients",
+    "configuration": "Configuration",
+    "parametres": "Paramètres",
+    "configEquipes": "Équipes commerciales",
+    "bonsDeCommandes": "Bons de commandes",
+    "modesExpedition": "Modes d'expédition",
+    "etiquettes": "Étiquettes",
+    "configProduits": "Produits",
+    "attributs": "Attributs",
+    "categoriesProduits": "Catégories de produits",
+    "unitesMesure": "Unités de mesure",
+    "categoriesUdm": "Catégories d'unités de mesure",
+    "paiementsEnLigne": "Paiements en ligne",
+    "fournisseursPaiement": "Fournisseurs de paiement",
+    "modesPaiement": "Modes de paiement"
+  },
+  "devis": {
+    "columns": {
+      "number": "Numéro",
+      "createdAt": "Date de création",
+      "quoteDate": "Date du devis",
+      "customer": "Client",
+      "activity": "Activités",
+      "ht": "Montant hors taxes",
+      "vat": "Taxes",
+      "total": "Total",
+      "status": "Statut",
+      "validUntil": "Expiration"
+    },
+    "filters": {
+      "mine": "Mes devis",
+      "draft": "Devis",
+      "sent": "Devis envoyé",
+      "accepted": "Bons de commandes",
+      "refused": "Refusés",
+      "expired": "Expirés"
+    },
+    "groupBy": {
+      "customer": "Client",
+      "status": "Statut"
+    },
+    "search": {
+      "customer": "Client",
+      "number": "Numéro"
+    },
+    "status": {
+      "draft": "Devis",
+      "sent": "Devis envoyé",
+      "accepted": "Bon de commande",
+      "refused": "Refusé",
+      "expired": "Expiré",
+      "cancelled": "Annulé"
+    },
+    "actions": {
+      "createInvoices": "Créer des factures",
+      "accrual": "Saisie des revenus courus",
+      "cancel": "Annuler les devis",
+      "createInvoicesMenu": "Créer les factures",
+      "markSent": "Marquer le devis comme Envoyé"
+    },
+    "draftNumber": "Brouillon"
+  },
+  "devisForm": {
+    "draftTitle": "Nouveau",
+    "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
+    "customer": "Client",
+    "customerPlaceholder": "Tapez pour trouver un client...",
+    "validUntil": "Expiration",
+    "quoteDate": "Date du devis",
+    "billingAddress": "Adresse de facturation",
+    "deliveryAddress": "Adresse de livraison",
+    "paymentTerms": "Conditions de paiement",
+    "pricesIncludeVat": "Prix TTC",
+    "tabLines": "Lignes de la commande",
+    "tabOptional": "Produits optionnels",
+    "tabOther": "Autres informations",
+    "line": {
+      "product": "Produit",
+      "description": "Description",
+      "qty": "Quantité",
+      "unit": "UdM",
+      "price": "Prix unitaire",
+      "vat": "Taxes",
+      "ht": "Hors taxes"
+    },
+    "totals": {
+      "ht": "Montant hors taxes :",
+      "vat": "TVA :",
+      "ttc": "Total :"
+    },
+    "steps": {
+      "draft": "Devis",
+      "sent": "Envoyé",
+      "accepted": "Bon de commande",
+      "refused": "Refusé",
+      "expired": "Expiré",
+      "cancelled": "Annulé"
+    },
+    "actions": {
+      "email": "Envoyer par email",
+      "proforma": "Envoyer la facture PRO FORMA",
+      "confirm": "Confirmer",
+      "preview": "Aperçu",
+      "cancel": "Annuler",
+      "invoice": "Créer une facture"
+    },
+    "cancelConfirm": {
+      "title": "Annuler le devis",
+      "body": "Le devis passera à l'état « Annulé ». Continuer ?"
+    },
+    "vatRate": "TVA {{rate}} %",
+    "gear": {
+      "print": "Imprimer",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer",
+      "markSent": "Marquer le devis comme Envoyé",
+      "markRefused": "Marquer comme refusé",
+      "share": "Partager"
+    }
+  }
+}

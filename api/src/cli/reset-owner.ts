@@ -4,7 +4,7 @@
 // --revoke-devices: his other phones stop at once (lost or stolen phone).
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
-import { adminEnrolment } from './create-company.js';
+import { adminEnrolment, enrolLink } from './create-company.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
 export async function resetOwner(db: Db, o: { companyId: string; userId: string; revokeDevices: boolean }): Promise<string> {
@@ -54,6 +54,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const code = await resetOwner(db, { companyId, userId, revokeDevices: process.argv.includes('--revoke-devices') });
     console.log('enrolment code (10 minutes, single use; show as QR):');
     console.log(`erp-enrol:${code}`);
+    console.log('or, on a computer, open once (same code, same 10 minutes):');
+    console.log(enrolLink(code));
   } finally {
     await db.close();
   }

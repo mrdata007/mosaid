@@ -1,0 +1,143 @@
+// Search box with facets (catalogue G-10): facets, a text input that proposes "Rechercher <champ> pour : …",
+// and the toggler that opens the panel. Backspace in an empty box removes the last facet.
+import { useState, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { readPref, writePref } from '../../lib/prefs';
+import { useLabel } from '../../shell/context';
+import { Dropdown } from '../Dropdown';
+import { CaretDownIcon, CloseIcon, FilterIcon, LayersIcon, SearchIcon } from '../icons';
+import type { ViewState } from '../url-state';
+import { facets, removeFacet, removeLastFacet, setSearch, type Facet, type SearchDef, type SearchState } from './model';
+import { SearchPanel, type Favorite } from './SearchPanel';
+
+const isFavorites = (v: unknown): v is Favorite[] =>
+  Array.isArray(v) && v.every((f) => typeof f === 'object' && f !== null && typeof (f as Favorite).name === 'string' && typeof (f as Favorite).state === 'object');
+
+export function SearchBar({ def, prefsKey, state, onChange, title }: { def: SearchDef; prefsKey: string; state: ViewState; onChange: (s: SearchState) => void; title: string }) {
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const [text, setText] = useState('');
+  const [active, setActive] = useState(0);
+  const [favorites, setFavorites] = useState<Favorite[]>(() => readPref(`${prefsKey}.favorites`, [], isFavorites));
+  const shown = facets(def, state);
+  const suggestions = text.trim() ? def.searchFields : [];
+
+  const facetLabel = (f: Facet): string => {
+    if (f.kind === 'search') {
+      const field = def.searchFields.find((s) => s.id === f.field);
+      return t('search.facetField', { field: field ? label(field.labelKey) : f.field, text: f.text });
+    }
+    if (f.kind === 'groupBy') return f.values.map((v) => label(def.groupBys.find((g) => g.id === v)!.labelKey)).join(t('search.groupSep'));
+    return f.values
+      .map((v) => {
+        const [id, opt] = v.split(':');
+        const fd = def.filters.find((x) => x.id === id);
+        const optLabel = opt ? fd?.options?.find((o) => o.id === opt)?.label : undefined;
+        return fd ? (optLabel ? t('search.filterOption', { filter: label(fd.labelKey), option: optLabel }) : label(fd.labelKey)) : v;
+      })
+      .join(t('search.orSep'));
+  };
+
+  function pick(i: number) {
+    const field = suggestions[i];
+    if (!field) return;
+    onChange(setSearch(def, state, field.id, text));
+    setText('');
+    setActive(0);
+  }
+
+  function onKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      pick(active);
+    } else if (e.key === 'ArrowDown' && suggestions.length) {
+      e.preventDefault();
+      setActive((active + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp' && suggestions.length) {
+      e.preventDefault();
+      setActive((active - 1 + suggestions.length) % suggestions.length);
+    } else if (e.key === 'Escape') {
+      setText('');
+    } else if (e.key === 'Backspace' && text === '') {
+      onChange(removeLastFacet(def, state));
+    }
+  }
+
+  const saveFavorites = (list: Favorite[]) => {
+    setFavorites(list);
+    writePref(`${prefsKey}.favorites`, list);
+  };
+
+  return (
+    <div className="o-searchview">
+      <div className="o-searchview__box">
+        <SearchIcon className="o-searchview__icon" />
+        <ul className="o-searchview__facets">
+          {shown.map((f, i) => (
+            <li key={i} className="o-facet" data-kind={f.kind}>
+              {f.kind !== 'search' && (
+                <span className="o-facet__kind" aria-hidden="true">
+                  {f.kind === 'groupBy' ? <LayersIcon /> : <FilterIcon />}
+                </span>
+              )}
+              <span className="o-facet__values">{facetLabel(f)}</span>
+              <button type="button" className="o-facet__remove" aria-label={t('search.removeFacet', { facet: facetLabel(f) })} onClick={() => onChange(removeFacet(def, state, f))}>
+                <CloseIcon />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <input
+          className="o-searchview__input"
+          placeholder={t('search.placeholder')}
+          aria-label={t('search.placeholder')}
+          role="combobox"
+          aria-expanded={suggestions.length > 0}
+          aria-controls="o-search-suggestions"
+          aria-activedescendant={suggestions.length ? `o-search-sugg-${active}` : undefined}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKey}
+        />
+        {suggestions.length > 0 && (
+          <ul id="o-search-suggestions" className="o-searchview__suggestions" role="listbox">
+            {suggestions.map((s, i) => (
+              // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard handled on the input (combobox)
+              <li
+                key={s.id}
+                id={`o-search-sugg-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className="o-searchview__suggestion"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(i);
+                }}
+              >
+                {t('search.for', { field: label(s.labelKey), text: text.trim() })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Dropdown label={t('search.toggle')} button={<CaretDownIcon />} buttonClassName="o-searchview__toggle" menuClassName="o-search-menu" align="end">
+        {() => (
+          <SearchPanel
+            def={def}
+            state={state}
+            onChange={onChange}
+            favorites={favorites}
+            defaultFavoriteName={title}
+            onSaveFavorite={(name) =>
+              saveFavorites([...favorites.filter((f) => f.name !== name), { name, state: { filters: state.filters, groupBy: state.groupBy, search: state.search } }])
+            }
+            onDeleteFavorite={(name) => saveFavorites(favorites.filter((f) => f.name !== name))}
+          />
+        )}
+      </Dropdown>
+    </div>
+  );
+}

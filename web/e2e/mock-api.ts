@@ -1,0 +1,49 @@
+// Answers /v1/* inside Playwright from the same fixtures the unit tests use (each parsed by the op's
+// output schema, so they cannot drift from the contract). No API, no database, invented data only.
+import type { Page } from '@playwright/test';
+import { fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
+import { demoFixtures } from '../src/apps/fixtures';
+import { demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
+
+/** Quotes the form screens open in e2e: one per state (invented). */
+export const FORM_QUOTES = {
+  draft: '00000000-0000-4000-8000-000000000950',
+  sent: '00000000-0000-4000-8000-000000000951',
+  accepted: '00000000-0000-4000-8000-000000000952',
+  refused: '00000000-0000-4000-8000-000000000953',
+  cancelled: '00000000-0000-4000-8000-000000000954',
+} as const;
+
+export function formServer() {
+  return salesServer([demoQuote('draft', FORM_QUOTES.draft), demoQuote('sent', FORM_QUOTES.sent), demoQuote('accepted', FORM_QUOTES.accepted), demoQuote('refused', FORM_QUOTES.refused), demoQuote('cancelled', FORM_QUOTES.cancelled)]);
+}
+
+export interface SeenRequest {
+  method: string;
+  path: string;
+  body: unknown;
+  webHeader: string | undefined;
+}
+
+export const signedIn: RouteFixtures = {
+  'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+  'POST /v1/web/logout': { status: 200, body: { ok: true } },
+};
+
+export async function mockApi(page: Page, opts: { routes?: RouteFixtures; ops?: FixtureEntry[] } = {}): Promise<SeenRequest[]> {
+  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture(), ...formServer().entries], opts.routes ?? signedIn);
+  const seen: SeenRequest[] = [];
+  await page.route('**/v1/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const body = req.method() === 'POST' ? (req.postDataJSON() as unknown) : undefined;
+    seen.push({ method: req.method(), path, body, webHeader: req.headers()['x-mosaid-web'] });
+    try {
+      const answer = req.method() === 'GET' ? await transport.get(path) : await transport.post(path, body);
+      await route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
+    } catch {
+      await route.abort('internetdisconnected');
+    }
+  });
+  return seen;
+}

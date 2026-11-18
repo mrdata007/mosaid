@@ -1,0 +1,280 @@
+import { mePermissions, quotesList } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { ListView } from '../ListView';
+
+const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
+const PERMS = ['sales.view', 'sales.manage'];
+
+function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()]) {
+  const transport = fixtureTransport([fixture(mePermissions, PERMS), ...ops], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const user = userEvent.setup();
+  const view = render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  const lastQuery = () => [...transport.calls].reverse().find((c) => c.name === 'quotes.list')?.input as Record<string, unknown>;
+  return { router, user, transport, lastQuery, view };
+}
+
+const dataRows = () => screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));
+
+beforeEach(() => localStorage.clear());
+
+describe('list view: loading, rows, pager', () => {
+  it('shows the skeleton, then 80 rows, the pager and the default facet', async () => {
+    const { lastQuery } = renderList();
+    expect(await screen.findByRole('status', { name: 'Chargement…' })).toBeInTheDocument();
+    expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
+    expect(dataRows()).toHaveLength(80);
+    expect(screen.getByText('Mes devis')).toBeInTheDocument();
+    expect(lastQuery()).toEqual({ filters: ['mine'], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
+    // money from the server, French format, isolated LTR; badge with its shape
+    const first = dataRows()[0]!;
+    expect(first.querySelector('.mo-money')).toHaveAttribute('dir', 'ltr');
+    expect(first.querySelector('.o-badge svg.mo-shape')).not.toBeNull();
+    // reference pill tones (W-D4b): Devis info, Devis envoyé primary, Bon de commande success; confirmed totals text-info
+    const tones = new Map(dataRows().map((r) => [r.querySelector('.o-badge')?.textContent, r.querySelector('.o-badge')?.getAttribute('data-tone')]));
+    expect(tones.get('Devis')).toBe('info');
+    expect(tones.get('Devis envoyé')).toBe('primary');
+    expect(tones.get('Bon de commande')).toBe('success');
+    // W10c ruling: Refusé is grey like Annulé (a lost quote, not an error)
+    expect(tones.get('Refusé')).toBe('neutral');
+    for (const r of dataRows()) {
+      const accepted = r.querySelector('.o-badge')?.getAttribute('data-tone') === 'success';
+      expect(r.querySelector('td[data-col="total"]')!.hasAttribute('data-info')).toBe(accepted);
+    }
+  });
+
+  it('next page -> offset 80, "81-95 / 95"; next again wraps to page 1', async () => {
+    const { user, lastQuery, router } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.click(screen.getByRole('button', { name: 'Suivant' }));
+    expect(await screen.findByText('81-95 / 95')).toBeInTheDocument();
+    expect(lastQuery().offset).toBe(80);
+    expect(router.state.location.search).toBe('?page=2');
+    await user.click(screen.getByRole('button', { name: 'Suivant' }));
+    expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
+  });
+
+  it('column sort: click = ascending, again = descending, kept in the URL', async () => {
+    const { user, lastQuery, router } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.click(screen.getByRole('button', { name: 'Total' }));
+    await waitFor(() => expect(lastQuery().sort).toEqual({ field: 'total', dir: 'asc' }));
+    expect(screen.getByRole('columnheader', { name: /Total/ })).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(screen.getByRole('button', { name: 'Total' }));
+    await waitFor(() => expect(lastQuery().sort).toEqual({ field: 'total', dir: 'desc' }));
+    expect(router.state.location.search).toBe('?sort=-total');
+  });
+
+  it('a row opens the record (breadcrumb back to the list)', async () => {
+    const { user, router } = renderList('/a/ventes/devis?page=2');
+    await screen.findByText('81-95 / 95');
+    await user.click(dataRows()[0]!);
+    expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
+    expect(screen.getByRole('link', { name: 'Devis' })).toHaveAttribute('href', '/a/ventes/devis?page=2');
+  });
+});
+
+describe('footer totals', () => {
+  it('the sum row under Total comes from the server (ListPage.totals), for the whole filtered set', async () => {
+    renderList();
+    await screen.findByText('1-80 / 95');
+    const foot = document.querySelector('tfoot')!;
+    const all = demoQuotes().reduce((n, q) => n + q.ttcCentimes, 0);
+    expect(foot.querySelector('[data-col="total"] .mo-money')?.textContent?.replace(/\s/g, ' ')).toBe(
+      `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(all / 100).replace(/\s/g, ' ')} DH`,
+    );
+  });
+});
+
+describe('selection', () => {
+  it('select all on the page -> selection bar replaces the search; clear', async () => {
+    const { user } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' }));
+    expect(screen.getByRole('region', { name: '80 sélectionné(s)' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Rechercher...' })).toBeNull();
+    expect(dataRows().every((r) => r.getAttribute('aria-selected') === 'true')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Désélectionner' }));
+    expect(screen.getByRole('combobox', { name: 'Rechercher...' })).toBeInTheDocument();
+  });
+
+  it('one row ticked -> header box stays unchecked (no partly state, as the reference); pill: bold count + label', async () => {
+    const { user } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.click(within(dataRows()[3]!).getByRole('checkbox'));
+    const head = screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' });
+    expect(head).not.toBeChecked();
+    expect(head).toHaveProperty('indeterminate', false);
+    const region = screen.getByRole('region', { name: '1 sélectionné(s)' });
+    expect(region.querySelector('.o-selection__label')?.textContent).toBe('1 sélectionné(s)');
+    expect(region.querySelector('strong.o-selection__n')?.textContent).toBe('1');
+    // every row ticked -> the header box is checked
+    for (const r of dataRows()) {
+      const box = within(r).getByRole('checkbox');
+      if (!(box as HTMLInputElement).checked) await user.click(box);
+    }
+    expect(head).toBeChecked();
+  });
+});
+
+describe('search', () => {
+  it('typing proposes "Rechercher Client pour : …"; Enter adds the facet and searches', async () => {
+    const { user, lastQuery } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.type(screen.getByRole('combobox', { name: 'Rechercher...' }), 'Atlas');
+    expect(screen.getByRole('option', { name: 'Rechercher Client pour : Atlas' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(lastQuery().search).toEqual({ field: 'customer', text: 'Atlas' }));
+    expect(await screen.findByText('Client : Atlas')).toBeInTheDocument();
+    expect(await screen.findByText('1-19 / 19')).toBeInTheDocument();
+  });
+
+  it('removing the default facet is kept (f= in the URL); Backspace removes the last facet', async () => {
+    const { user, router, lastQuery } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.click(screen.getByRole('button', { name: 'Supprimer Mes devis' }));
+    await waitFor(() => expect(lastQuery().filters).toEqual([]));
+    expect(router.state.location.search).toBe('?f=');
+    await user.type(screen.getByRole('combobox', { name: 'Rechercher...' }), 'Safi{Enter}');
+    await screen.findByText('Client : Safi');
+    await user.keyboard('{Backspace}');
+    await waitFor(() => expect(screen.queryByText('Client : Safi')).toBeNull());
+  });
+
+  it('a search with no match -> empty state, search still there', async () => {
+    const { user } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.type(screen.getByRole('combobox', { name: 'Rechercher...' }), 'Personne{Enter}');
+    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(screen.getByText('Client : Personne')).toBeInTheDocument();
+  });
+
+  it('panel: Enter opens, arrows move, Enter toggles a filter, Esc closes and returns focus', async () => {
+    const { user, lastQuery } = renderList();
+    await screen.findByText('1-80 / 95');
+    const toggle = screen.getByRole('button', { name: 'Afficher les options de recherche' });
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Mes devis' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(lastQuery().filters).toEqual(['mine', 'draft']));
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Devis' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Devis', { selector: '.o-facet__values' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(toggle).toHaveFocus();
+  });
+
+  it('two status filters share one facet ("ou")', async () => {
+    const { user, lastQuery } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis envoyé' }));
+    await waitFor(() => expect(lastQuery().filters).toEqual(['mine', 'draft', 'sent']));
+    expect(screen.getByText('Devis ou Devis envoyé')).toBeInTheDocument();
+  });
+
+  it('favourites: save the current search, it is listed and applies', async () => {
+    const { user, router } = renderList('/a/ventes/devis?f=draft');
+    await screen.findByText('1-19 / 19');
+    await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Enregistrer la recherche actuelle' }));
+    const name = screen.getByRole('textbox', { name: 'Nom de la recherche' });
+    await user.clear(name);
+    await user.type(name, 'Mes brouillons');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByRole('menuitem', { name: 'Mes brouillons' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Devis' })); // untick
+    await waitFor(() => expect(router.state.location.search).toBe('?f='));
+    await user.click(screen.getByRole('menuitem', { name: 'Mes brouillons' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?f=draft'));
+  });
+});
+
+describe('group by', () => {
+  it('Regrouper par Client -> group rows with count and server sums; expand shows its rows', async () => {
+    const { user, lastQuery } = renderList();
+    await screen.findByText('1-80 / 95');
+    await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Client' }));
+    await waitFor(() => expect(lastQuery().groupBy).toBe('customer'));
+    const groupButton = await screen.findByRole('button', { name: 'Atelier Atlas (19)' });
+    expect(groupButton).toHaveAttribute('aria-expanded', 'false');
+    expect(dataRows()).toHaveLength(0);
+    const groupRow = groupButton.closest('tr')!;
+    const expected = demoQuotes()
+      .filter((q) => q.customerName === 'Atelier Atlas')
+      .reduce((n, q) => n + q.ttcCentimes, 0);
+    expect(groupRow.querySelector('.mo-money')?.textContent?.replace(/\s/g, ' ')).toBe(
+      `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2 }).format(expected / 100).replace(/\s/g, ' ')} DH`,
+    );
+    await user.click(groupButton);
+    expect(groupButton).toHaveAttribute('aria-expanded', 'true');
+    // the open group asks the server for its own rows (groupKey), nothing is matched in the browser
+    await waitFor(() => expect(lastQuery()).toMatchObject({ groupBy: 'customer', groupKey: { value: demoQuotes()[0]!.customerId }, offset: 0 }));
+    await waitFor(() => expect(dataRows()).toHaveLength(19));
+    expect(dataRows().every((r) => r.textContent?.includes('Atelier Atlas'))).toBe(true);
+    expect(screen.getByText('Client', { selector: '.o-facet__values' })).toBeInTheDocument();
+  });
+});
+
+describe('optional columns', () => {
+  it('ticking "Montant hors taxes" shows it, and it is kept for this browser', async () => {
+    const { user, view } = renderList();
+    await screen.findByText('1-80 / 95');
+    expect(screen.queryByRole('columnheader', { name: 'Montant hors taxes' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Colonnes optionnelles' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Montant hors taxes' }));
+    expect(screen.getByRole('columnheader', { name: 'Montant hors taxes' })).toBeInTheDocument();
+    view.unmount();
+    renderList();
+    await screen.findByText('1-80 / 95');
+    expect(screen.getByRole('columnheader', { name: 'Montant hors taxes' })).toBeInTheDocument();
+  });
+
+  it('the activity column is a stub: absent from the pilot build', async () => {
+    renderList();
+    await screen.findByText('1-80 / 95');
+    expect(screen.queryByRole('columnheader', { name: 'Activités' })).toBeNull();
+    // Nouveau is live now (the quote form exists, W11)
+    expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
+  });
+
+  it('with VITE_REPLICA=1 the stubs are drawn, inert', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    renderList();
+    await screen.findByText('1-80 / 95');
+    expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+});
+
+describe('error', () => {
+  it('a refused list -> error state with retry', async () => {
+    const { user } = renderList('/a/ventes/devis', [failure(quotesList, 403, 'forbidden_role'), quotesFixture()]);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Vous n'avez pas l'autorisation");
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
+  });
+});

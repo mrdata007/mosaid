@@ -1,0 +1,149 @@
+// One fixed A4 template for quotes, delivery notes and invoices (Plan 4b V9). Every value comes from
+// the database as read by the caller; nothing is computed here but formatting (centimes -> "1 234,56").
+// Helvetica (a PDF standard font, WinAnsi: French accents and the em dash print as they are).
+// Streams are not compressed: the text stays searchable and the tests read it.
+// [Docs: pdfkit.org/docs (Getting started, Text, Vector graphics), pdfkit 0.20.2]
+import { CANCELLED_MARK, DRAFT_MARK } from '@erp/contract';
+import PDFDocument from 'pdfkit';
+
+export interface PdfParty {
+  name: string;
+  lines: string[];
+}
+export interface PdfLine {
+  description: string;
+  qty: string;
+  unitPriceCentimes?: number;
+  vatRateBp?: number;
+  htCentimes?: number;
+}
+export interface PdfDoc {
+  title: string;
+  number: string | null;
+  dates: [string, string][];
+  draft: boolean;
+  /** Cancelled document (quote, delivery note): ANNULÉ mark instead of the draft one. */
+  cancelled: boolean;
+  seller: PdfParty;
+  buyer: PdfParty;
+  lines: PdfLine[];
+  totals: { ht: number; vat: number; ttc: number } | null;
+  /** Fixed for a posted invoice so the bytes are the same every time. */
+  creationDate: Date;
+}
+
+/** The currency label printed after every amount (W10c: "DH", as people say it; MAD stays in data exports and code). */
+export const CURRENCY_LABEL = 'DH';
+
+/** 9072000 -> "90 720,00" (plain spaces: WinAnsi has no narrow no-break space). */
+export function money(centimes: number): string {
+  const neg = centimes < 0;
+  const abs = Math.abs(centimes);
+  const units = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${neg ? '-' : ''}${units},${String(abs % 100).padStart(2, '0')}`;
+}
+
+/** "2.000" -> "2", "2.500" -> "2,5" (French decimal comma, no trailing zeros). */
+export function qtyFr(q: string): string {
+  const t = q.includes('.') ? q.replace(/0+$/, '').replace(/\.$/, '') : q;
+  return t.replace('.', ',');
+}
+
+const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 2).replace('.', ',')} %`;
+
+/** Legal lines in the Moroccan order of the design: identity, address, then ICE / IF / RC / Patente / CNSS when present. */
+export function legalLines(l: Record<string, unknown> | null): string[] {
+  if (!l) return [];
+  const get = (...keys: string[]): string | null => {
+    for (const k of keys) {
+      const v = l[k];
+      if (typeof v === 'string' && v.trim() !== '') return v.trim();
+    }
+    return null;
+  };
+  const out: string[] = [];
+  const identity = [get('legal_name'), get('legal_form'), get('capital', 'capital_text') ? `capital ${get('capital', 'capital_text')}` : null].filter(Boolean);
+  if (identity.length) out.push(identity.join(' — '));
+  const place = [get('address'), get('city')].filter(Boolean);
+  if (place.length) out.push(place.join(', '));
+  const ids: [string, string | null][] = [
+    ['ICE', get('ice')],
+    ['IF', get('if', 'tax_id')],
+    ['RC', get('rc', 'trade_register')],
+    ['Patente', get('patente', 'professional_tax')],
+    ['CNSS', get('cnss', 'cnss_number')],
+  ];
+  for (const [k, v] of ids) if (v) out.push(`${k} : ${v}`);
+  const contact = [get('phone'), get('email')].filter(Boolean);
+  if (contact.length) out.push(contact.join(' — '));
+  return out;
+}
+
+export function renderPdf(d: PdfDoc): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      margin: 40,
+      compress: false,
+      info: { Title: d.number ? `${d.title} ${d.number}` : d.title, Producer: 'Mosaid', Creator: 'Mosaid', CreationDate: d.creationDate },
+    });
+    const chunks: Buffer[] = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const W = doc.page.width;
+    doc.font('Helvetica-Bold').fontSize(12).text(d.seller.name, 40, 40, { width: 260 });
+    doc.font('Helvetica').fontSize(8);
+    for (const l of d.seller.lines) doc.text(l, { width: 260 });
+
+    doc.font('Helvetica-Bold').fontSize(16).text(d.number ? `${d.title} ${d.number}` : d.title, 320, 40, { width: W - 360, align: 'right' });
+    doc.font('Helvetica').fontSize(9);
+    for (const [k, v] of d.dates) doc.text(`${k} : ${v}`, { width: W - 360, align: 'right' });
+
+    doc.font('Helvetica-Bold').fontSize(10).text(d.buyer.name, 320, 140, { width: W - 360 });
+    doc.font('Helvetica').fontSize(8);
+    for (const l of d.buyer.lines) doc.text(l, { width: W - 360 });
+
+    // Lines
+    let y = 230;
+    const prices = d.totals !== null;
+    const head = prices ? ['Désignation', 'Qté', 'Prix unitaire', 'TVA', 'Montant HT'] : ['Désignation', 'Qté'];
+    const xs = prices ? [40, 300, 350, 440, 490] : [40, 450];
+    const ws = prices ? [255, 45, 85, 45, W - 530] : [400, W - 490];
+    doc.font('Helvetica-Bold').fontSize(9);
+    head.forEach((h, i) => doc.text(h, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
+    y += 16;
+    doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
+    doc.font('Helvetica').fontSize(9);
+    for (const l of d.lines) {
+      const cells = prices
+        ? [l.description, qtyFr(l.qty), money(l.unitPriceCentimes ?? 0), pct(l.vatRateBp ?? 0), money(l.htCentimes ?? 0)]
+        : [l.description, qtyFr(l.qty)];
+      cells.forEach((c, i) => doc.text(c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
+      y += 16;
+    }
+    if (d.totals) {
+      y += 10;
+      const rows: [string, number][] = [
+        ['Total HT', d.totals.ht],
+        ['TVA', d.totals.vat],
+        ['Total TTC', d.totals.ttc],
+      ];
+      for (const [k, v] of rows) {
+        doc.font(k === 'Total TTC' ? 'Helvetica-Bold' : 'Helvetica').text(k, 350, y, { width: 130, align: 'right' });
+        doc.text(`${money(v)} ${CURRENCY_LABEL}`, 480, y, { width: W - 520, align: 'right' });
+        y += 15;
+      }
+    }
+
+    if (d.draft || d.cancelled) {
+      doc.save();
+      doc.rotate(-40, { origin: [W / 2, doc.page.height / 2] });
+      doc.font('Helvetica-Bold').fontSize(34).fillColor('#cc0000', 0.25);
+      doc.text(d.draft ? DRAFT_MARK : CANCELLED_MARK, 0, doc.page.height / 2 - 30, { width: W, align: 'center', lineBreak: false });
+      doc.restore();
+    }
+    doc.end();
+  });
+}

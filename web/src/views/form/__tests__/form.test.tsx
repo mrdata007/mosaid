@@ -1,0 +1,435 @@
+import { mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport } from '../../../api/transport';
+import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { ListView } from '../../list/ListView';
+import { FormView } from '../FormView';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage']) {
+  const server = salesServer(seed);
+  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    ...routes,
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const user = userEvent.setup();
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  const calls = (name: string) => transport.calls.filter((c) => c.name === name);
+  return { router, user, server, calls };
+}
+
+const QUOTE = demoQuote('draft');
+const path = (id = QUOTE.id) => `/a/ventes/devis/${id}`;
+const lineRows = () => screen.getAllByRole('row').filter((r) => r.classList.contains('o-lines__row'));
+
+beforeEach(() => vi.restoreAllMocks());
+
+describe('form: read and states', () => {
+  it('draft quote: title, statusbar on Devis, customer read-only once saved, lines and server totals', async () => {
+    renderForm(path());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+    expect(screen.getByText('Devis', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    // read-only: the customer of a saved quote is not an input
+    expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull();
+    expect(screen.getByText(DEMO_CUSTOMERS[0]!.name)).toBeInTheDocument();
+    // V-03: the customer's address block and ICE under the name (from customers.list)
+    expect(await screen.findByText(/12, rue des Artisans, Quartier Industriel\s+Marrakech\s+– 001122334000055/)).toBeInTheDocument();
+    // V-03-devis: opened by URL -> record pager "1 / 1" with its arrows
+    expect(screen.getByText('1 / 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Suivant' })).toBeInTheDocument();
+    expect(lineRows()).toHaveLength(2);
+    const totals = screen.getByText('Total :').closest('.o-totals__row')!;
+    expect(totals.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
+    // the item name of a saved line comes from items.list
+    await waitFor(() => expect(within(lineRows()[0]!).getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer'));
+  });
+
+  it.each([
+    // pilot build: stubs (Envoyer par email, PRO FORMA, Créer une facture) are not drawn
+    ['sent', 'Envoyé', ['Confirmer', 'Aperçu', 'Annuler']],
+    // cancelled: read-only, no "Mettre en devis" (Fable task D)
+    ['cancelled', 'Annulé', ['Aperçu']],
+    ['accepted', 'Bon de commande', ['Aperçu']],
+    ['refused', 'Refusé', ['Aperçu']],
+  ] as const)('%s quote: current step "%s", buttons %j, nothing editable', async (status, step, buttons) => {
+    renderForm(path(), [demoQuote(status)]);
+    expect(await screen.findByText(step, { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    const bar = document.querySelector('.o-statusbar__buttons')!;
+    expect(within(bar as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(buttons);
+    expect(screen.queryByRole('button', { name: 'Ajouter un produit' })).toBeNull();
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+  });
+
+  it('replica build: "Produits optionnels" only on a quote; a locked record shows the customer as a teal link', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      renderForm(path(), [demoQuote('cancelled')]);
+      await screen.findByText('Annulé', { selector: '.o-statusbar__step' });
+      expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Lignes de la commande', 'Autres informations']);
+      expect(screen.getByText(DEMO_CUSTOMERS[0]!.name)).toHaveClass('o-field__text--link');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('a quote that does not exist -> empty state', async () => {
+    renderForm(path('00000000-0000-4000-8000-000000000999'));
+    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+  });
+});
+
+describe('form: editing', () => {
+  it('editing a line shows the dirty indicator; amounts of edited lines wait for the server; save sends quotes.update', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const save = screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    expect(save).toBeDisabled();
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '3');
+    expect(save).toBeEnabled();
+    expect(within(lineRows()[0]!).getByText('—')).toBeInTheDocument();
+    await user.click(save);
+    await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
+    expect(calls('quotes.update')[0]!.input).toMatchObject({ quoteId: QUOTE.id, lines: [{ qty: 3, unitPriceCentimes: 450000, vatRateBp: 2000 }, { qty: 8 }] });
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    // after the save the totals are the server's again (3 x 4 500 + 8 x 650 = 18 700 HT)
+    await waitFor(() => expect(screen.getByText('Montant hors taxes :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 DH'));
+    expect(save).toBeDisabled();
+  });
+
+  it('Expiration typed as 20/12/2026 is sent to the API as ISO 2026-12-20', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    expect(exp).toHaveValue('16/12/2026');
+    await user.clear(exp);
+    await user.type(exp, '20/12/2026');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
+    expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-12-20' });
+  });
+
+  it('invalid amount and empty lines are refused before sending', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const price = within(lineRows()[1]!).getByRole('textbox', { name: 'Prix unitaire 2' });
+    await user.clear(price);
+    await user.type(price, '12,345');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Montant invalide');
+    expect(calls('quotes.update')).toHaveLength(0);
+    // delete both lines -> "add at least one line"
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 2' }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 1' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ajoutez au moins une ligne');
+  });
+
+  it('discard (↺) puts the saved values back', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '7');
+    await user.click(screen.getByRole('button', { name: 'Ignorer les changements' }));
+    expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('2');
+  });
+
+  it('new quote: Client is required; pick one by typing; add a line; save creates and opens the record', async () => {
+    const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
+    const client = screen.getByRole('combobox', { name: 'Client' });
+    expect(client).toHaveAttribute('aria-invalid', 'true');
+    await user.type(client, 'Ourika');
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('option', { name: 'Tapis Ourika' })).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(client).toHaveValue('Tapis Ourika');
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
+    expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+  });
+});
+
+describe('form: leaving with unsaved changes', () => {
+  it('asks; "Rester" keeps the page and the change; "Ignorer" leaves', async () => {
+    const { user, router } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '5');
+    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifications non enregistrées' });
+    await user.click(within(dialog).getByRole('button', { name: 'Rester sur la page' }));
+    expect(router.state.location.pathname).toBe(path());
+    expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('5');
+    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ignorer les modifications' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
+  });
+
+  it('"Enregistrer" saves then leaves', async () => {
+    const { user, router, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '4');
+    await act(() => router.navigate('/'));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(calls('quotes.update')).toHaveLength(1);
+  });
+
+  it('no question when nothing changed', async () => {
+    const { user, router } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('form: actions', () => {
+  it('draft -> gear "Marquer le devis comme Envoyé" (quotes.send): numbered by the server, step moves', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    // not in the button row any more (V-03-devis), in the gear menu (V-03-gear)
+    expect(screen.queryByRole('button', { name: /Marquer/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Marquer le devis comme Envoyé' }));
+    await waitFor(() => expect(calls('quotes.send')).toHaveLength(1));
+    expect(await screen.findByRole('heading', { level: 1, name: 'DV-2026-1001' })).toBeInTheDocument();
+    expect(screen.getByText('Envoyé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('replica build: the draft row is as catalogued (stubs inert)', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      const { user, calls } = renderForm(path());
+      await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+      const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par email', 'Envoyer la facture PRO FORMA', 'Confirmer', 'Aperçu', 'Annuler']);
+      await user.click(within(bar).getByRole('button', { name: 'Envoyer par email' }));
+      expect(within(bar).getByRole('button', { name: 'Envoyer par email' })).toHaveAttribute('aria-disabled', 'true');
+      expect(calls('quotes.send')).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  describe('Confirmer (quotes.confirm) and Annuler (quotes.cancel)', () => {
+    it('draft -> Confirmer: one quotes.confirm call (no send + accept), numbered, Bon de commande', async () => {
+      const { user, calls } = renderForm(path());
+      await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+      const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Confirmer', 'Aperçu', 'Annuler']);
+      await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
+      await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
+      expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+      expect(await screen.findByRole('heading', { level: 1, name: 'DV-2026-1001' })).toBeInTheDocument();
+      expect([...calls('quotes.send'), ...calls('quotes.accept')]).toHaveLength(0);
+    });
+
+    it('Confirmer answered 409 already_decided: the quote is reloaded and shown as it now is, no error', async () => {
+      const { user, server } = renderForm(path());
+      await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+      server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
+      await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+      expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('sent -> Annuler asks in a dialog, then quotes.cancel', async () => {
+      const { user, calls, server } = renderForm(path(), [demoQuote('sent')]);
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Annuler le devis' });
+      expect(calls('quotes.cancel')).toHaveLength(0);
+      await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+      await waitFor(() => expect(calls('quotes.cancel')).toHaveLength(1));
+      expect(server.cancelled.has(QUOTE.id)).toBe(true);
+      expect(calls('quotes.refuse')).toHaveLength(0);
+      expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    });
+  });
+
+  it('sent -> Confirmer (quotes.confirm) -> Bon de commande', async () => {
+    const { user } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+  });
+
+  describe('Aperçu (server PDF) and popup blockers (W10c-7)', () => {
+    const fileId = '00000000-0000-4000-8000-00000000f11e';
+    const pdfRoute = (status = 200) => ({ [`POST /v1/documents/quote/${QUOTE.id}/pdf`]: status === 200 ? { status, body: { fileId, bytes: 1200 } } : { status, body: { code: 'internal' } } });
+
+    it('opens the tab inside the click, before the PDF request, then gives it the file address', async () => {
+      const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+      const pdfPost = `POST /v1/documents/quote/${QUOTE.id}/pdf`;
+      let postsWhenOpened = -1;
+      const { user, calls } = renderForm(path(), [demoQuote('sent')], pdfRoute());
+      const open = vi.spyOn(window, 'open').mockImplementation(() => {
+        postsWhenOpened = calls(pdfPost).length;
+        return tab as unknown as Window;
+      });
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledWith('', '_blank');
+      // the tab existed before the request left: nothing for a popup blocker to eat
+      expect(postsWhenOpened).toBe(0);
+      await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${fileId}`));
+      expect(calls(pdfPost)).toHaveLength(1);
+      expect(tab.opener).toBeNull();
+      expect(tab.close).not.toHaveBeenCalled();
+    });
+
+    it('the request fails: the empty tab is closed and the error shown', async () => {
+      const tab = { opener: null, location: { href: '' }, close: vi.fn() };
+      vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
+      const { user } = renderForm(path(), [demoQuote('sent')], pdfRoute(500));
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      await waitFor(() => expect(tab.close).toHaveBeenCalled());
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(tab.location.href).toBe('');
+    });
+
+    it('a blocked tab (null) still opens the file once the answer is there', async () => {
+      const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+      const { user } = renderForm(path(), [demoQuote('sent')], pdfRoute());
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      await waitFor(() => expect(open).toHaveBeenLastCalledWith(`/v1/files/${fileId}`, '_blank', 'noopener'));
+    });
+  });
+
+  it('any other failure of an action is shown (not reloaded away)', async () => {
+    const { user, server, calls } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    server.quotes.delete(QUOTE.id); // gone meanwhile: quotes.confirm answers 404
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('form: record pager and keyboard', () => {
+  it('a row opened from the list has "N / M" and next goes to the next row', async () => {
+    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, orderDisplayNumber: null, cancelledAt: null, lines: [] }));
+    const { user, router } = renderForm('/a/ventes/devis', seed);
+    await screen.findByText('1-80 / 95');
+    const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));
+    await user.click(rows[0]!);
+    expect(await screen.findByText('1 / 80')).toBeInTheDocument();
+    const first = router.state.location.pathname;
+    await user.click(screen.getByRole('button', { name: 'Suivant' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toBe(first));
+    expect(screen.getByText('2 / 80')).toBeInTheDocument();
+  });
+
+  it('many2one: Esc closes the list without choosing', async () => {
+    const { user } = renderForm('/a/ventes/devis/new', []);
+    const client = await screen.findByRole('combobox', { name: 'Client' });
+    await user.type(client, 'Safi');
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(client).toHaveValue('');
+  });
+});
+
+describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
+  const gearItems = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    return screen.getAllByRole('menuitem').map((m) => m.textContent);
+  };
+
+  it('sent quote: gear "Marquer comme refusé" -> quotes.refuse, step Refusé, no Confirmer, no order', async () => {
+    const { user, calls, server } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    expect(await gearItems(user)).toContain('Marquer comme refusé');
+    await user.click(screen.getByRole('menuitem', { name: 'Marquer comme refusé' }));
+    await waitFor(() => expect(calls('quotes.refuse')).toHaveLength(1));
+    expect(await screen.findByText('Refusé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+    expect([...calls('quotes.confirm'), ...calls('quotes.accept'), ...calls('quotes.cancel')]).toHaveLength(0);
+    expect(server.quotes.get(QUOTE.id)?.orderId).toBeNull();
+  });
+
+  it('draft quote: no "Marquer comme refusé" (sent quotes only)', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const items = await gearItems(user);
+    expect(items).toContain('Marquer le devis comme Envoyé');
+    expect(items).not.toContain('Marquer comme refusé');
+  });
+
+  it('without sales.manage: no Confirmer, no Annuler, no refuse or send in the gear', async () => {
+    renderForm(path(), [demoQuote('sent')], {}, ['sales.view']);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Aperçu']);
+    // the gear has no live entry left in the pilot build, so it is not drawn
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
+  });
+
+  it('409 already_decided on a quote that became an order: reloaded in its Bon de commande state, with a line saying so', async () => {
+    const { user, server, calls } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Ce devis a déjà été confirmé : bon de commande BC-2026-0087.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(calls('quotes.get').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('form: many2one as the reference (W10c-7)', () => {
+  it('a new record opens with Client focused (teal underline), its list closed until a click; caret drawn', async () => {
+    const { user } = renderForm('/a/ventes/devis/new');
+    const client = await screen.findByRole('combobox', { name: 'Client' });
+    await waitFor(() => expect(client).toHaveFocus());
+    expect(client).toHaveAttribute('aria-expanded', 'false');
+    expect(client.parentElement!.querySelector('.o-m2o__caret')).not.toBeNull();
+    await user.click(client);
+    expect(client).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('a saved record does not steal the focus', async () => {
+    renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    expect(document.activeElement?.getAttribute('role')).not.toBe('combobox');
+  });
+});

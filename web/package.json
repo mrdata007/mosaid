@@ -1,0 +1,51 @@
+{
+  "name": "@erp/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node tools/bundle-budget.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint -c .oxlintrc.json --deny-warnings src e2e && stylelint --allow-empty-input \"src/**/*.css\"",
+    "e2e": "npm run build && playwright test",
+    "diff": "node tools/diff.mjs",
+    "e2e:api": "vite build && playwright test -c playwright.real-api.config.ts",
+    "e2e:replica": "vite build --mode replica --outDir .diff/replica-dist && playwright test -c playwright.replica.config.ts"
+  },
+  "dependencies": {
+    "@erp/contract": "file:../contract",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "@fontsource/outfit": "^5.3.0",
+    "@tanstack/react-query": "^5.108.0",
+    "i18next": "^27.1.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.2",
+    "react-router": "^8.5.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.12",
+    "@types/node": "^26.6.6",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "jpeg-js": "^0.4.4",
+    "jsdom": "^31.0.1",
+    "oxlint": "^1.94.0",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "stylelint": "^18.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}

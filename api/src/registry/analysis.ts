@@ -1,0 +1,208 @@
+// Aggregates for V3 (quote views) and V7 (Analyse). One fixed statement each: the dimension enums
+// pick a CASE branch, the sums are made here by the database, at most 2000 cells (truncated flag).
+// quotes.aggregate / orders.aggregate: $1 rows dim, $2 cols dim, $3 filters, $4 from, $5 to.
+import { AGG_MAX_CELLS, ordersAggregate, quotesAggregate, quotesCalendar, quotesMarginAnalysis } from '@erp/contract';
+import { registerOp } from '../op-registry.js';
+
+const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const aggMap = (rows: Record<string, unknown>[]) =>
+  ({
+    cells: arr(col(rows, 'list')),
+    truncated: Number(col(rows, 'ncells') ?? 0) > AGG_MAX_CELLS,
+    totals: col(rows, 'totals'),
+  }) as never;
+const aggParams = (i: { rows: string; cols: string | null; filters: readonly string[]; dateFrom: string | null; dateTo: string | null }) => [
+  i.rows,
+  i.cols,
+  i.filters,
+  i.dateFrom,
+  i.dateTo,
+];
+
+export const ANALYSIS_ENTRIES = [
+  registerOp(quotesAggregate, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          base AS (
+            SELECT q.status::text AS status, q.customer_id::text AS customer_id, c.name AS customer_name,
+                   coalesce(q.quote_date, q.created_at::date) AS d, q.ht_centimes, q.vat_centimes, q.ttc_centimes
+              FROM public.quotes q
+              JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+             WHERE q.company_id = app.current_company_id()
+               AND (NOT ('mine' = ANY ($3::text[])) OR q.created_by = app.current_user_id())
+               AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] THEN q.status::text = ANY ($3::text[]) ELSE q.status::text <> 'cancelled' END)
+               AND ($4::date IS NULL OR coalesce(q.quote_date, q.created_at::date) >= $4::date)
+               AND ($5::date IS NULL OR coalesce(q.quote_date, q.created_at::date) <= $5::date)
+          ),
+          keyed AS (
+            SELECT CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rk,
+                   CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rl,
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS ck,
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS cl,
+                   b.ht_centimes, b.vat_centimes, b.ttc_centimes
+              FROM base b
+          ),
+          cells AS (
+            SELECT rk, rl, ck, cl, count(*)::int AS n, sum(ht_centimes)::bigint AS ht, sum(vat_centimes)::bigint AS vat,
+                   sum(ttc_centimes)::bigint AS ttc
+              FROM keyed GROUP BY rk, rl, ck, cl
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM cells) AS ncells,
+                 (SELECT json_agg(json_build_object('rowKey', x.rk, 'rowLabel', x.rl, 'colKey', x.ck, 'colLabel', x.cl, 'count', x.n,
+                                                    'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc)
+                                  ORDER BY x.rl, x.rk, x.cl, x.ck)
+                    FROM (SELECT * FROM cells ORDER BY rl, rk, cl, ck LIMIT 2000) x) AS list,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
+                                           'vatCentimes', coalesce(sum(vat_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint)
+                    FROM base) AS totals
+            FROM g`,
+    params: aggParams,
+    guard: { permission: 'sales.view' },
+    map: aggMap,
+  }),
+
+  // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts).
+  registerOp(ordersAggregate, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          lines AS (
+            SELECT l.sales_order_id, l.ht_centimes, coalesce(l.qty_base, l.qty) AS ordered,
+                   CASE WHEN l.item_id IS NOT NULL THEN
+                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
+                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
+                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
+                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
+                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
+                      FROM public.invoice_lines il
+                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
+                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
+                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+              FROM public.sales_order_lines l
+             WHERE l.company_id = app.current_company_id()
+               AND l.sales_order_id IN (
+                     SELECT o.id FROM public.sales_orders o
+                      WHERE o.company_id = app.current_company_id()
+                        AND (NOT ('mine' = ANY ($3::text[])) OR o.created_by = app.current_user_id())
+                        AND (NOT ($3::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($3::text[]))
+                        AND ($4::date IS NULL OR o.order_date >= $4::date)
+                        AND ($5::date IS NULL OR o.order_date <= $5::date))
+          ),
+          progress AS (
+            SELECT x.sales_order_id,
+                   bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
+                   bool_and(x.invoiced >= x.ordered) AS all_done,
+                   sum(greatest(x.basis - x.invoiced, 0)) AS qty_left,
+                   sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left
+              FROM lines x GROUP BY x.sales_order_id
+          ),
+          base AS (
+            SELECT o.status::text AS status, o.customer_id::text AS customer_id, c.name AS customer_name, o.order_date AS d,
+                   o.ht_centimes, o.vat_centimes, o.ttc_centimes,
+                   CASE WHEN o.status = 'cancelled' THEN 0 ELSE coalesce(p.ht_left, 0) END AS ht_left
+              FROM public.sales_orders o
+              JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
+              LEFT JOIN progress p ON p.sales_order_id = o.id
+             WHERE o.company_id = app.current_company_id()
+               AND (NOT ('to_invoice' = ANY ($3::text[])) OR (o.status <> 'cancelled' AND coalesce(p.any_left, false)))
+               AND (NOT ('mine' = ANY ($3::text[])) OR o.created_by = app.current_user_id())
+               AND (NOT ($3::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($3::text[]))
+               AND ($4::date IS NULL OR o.order_date >= $4::date)
+               AND ($5::date IS NULL OR o.order_date <= $5::date)
+          ),
+          keyed AS (
+            SELECT CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rk,
+                   CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rl,
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS ck,
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS cl,
+                   b.ht_centimes, b.vat_centimes, b.ttc_centimes, b.ht_left
+              FROM base b
+          ),
+          cells AS (
+            SELECT rk, rl, ck, cl, count(*)::int AS n, sum(ht_centimes)::bigint AS ht, sum(vat_centimes)::bigint AS vat,
+                   sum(ttc_centimes)::bigint AS ttc, sum(ht_left)::bigint AS left_ht
+              FROM keyed GROUP BY rk, rl, ck, cl
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM cells) AS ncells,
+                 (SELECT json_agg(json_build_object('rowKey', x.rk, 'rowLabel', x.rl, 'colKey', x.ck, 'colLabel', x.cl, 'count', x.n,
+                                                    'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc,
+                                                    'toInvoiceHtCentimes', x.left_ht)
+                                  ORDER BY x.rl, x.rk, x.cl, x.ck)
+                    FROM (SELECT * FROM cells ORDER BY rl, rk, cl, ck LIMIT 2000) x) AS list,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
+                                           'vatCentimes', coalesce(sum(vat_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint,
+                                           'toInvoiceHtCentimes', coalesce(sum(ht_left), 0)::bigint)
+                    FROM base) AS totals
+            FROM g`,
+    params: aggParams,
+    guard: { permission: 'sales.view' },
+    map: aggMap,
+  }),
+
+  registerOp(quotesCalendar, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          base AS (
+            SELECT q.id, coalesce(q.quote_date, q.created_at::date) AS d, q.number, q.year, q.status, c.name AS customer_name, q.ttc_centimes
+              FROM public.quotes q
+              JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+             WHERE q.company_id = app.current_company_id()
+               AND coalesce(q.quote_date, q.created_at::date) BETWEEN $1::date AND $2::date
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS n,
+                 (SELECT json_agg(json_build_object('id', x.id, 'date', x.d, 'number', x.number,
+                                                    'displayNumber', app._doc_display_number('quote', x.year, x.number), 'status', x.status,
+                                                    'customerName', x.customer_name, 'ttcCentimes', x.ttc_centimes) ORDER BY x.d, x.id)
+                    FROM (SELECT * FROM base ORDER BY d, id LIMIT 500) x) AS list
+            FROM g`,
+    params: (i) => [i.dateFrom, i.dateTo],
+    guard: { permission: 'sales.view' },
+    map: (rows) => ({ rows: arr(col(rows, 'list')), truncated: Number(col(rows, 'n') ?? 0) > 500 }) as never,
+  }),
+
+  // costs.view: the estimate cost is read only through app.quote_margin (definer, costs.view inside);
+  // quotes without an estimate have none and are left out. One call per quote of the filter: fine for
+  // the pilot's volumes, revisit with an aggregate function if it grows.
+  registerOp(quotesMarginAnalysis, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS sv, app.require_permission('costs.view') AS cv),
+          base AS (
+            SELECT q.status::text AS status, q.customer_id::text AS customer_id, c.name AS customer_name,
+                   coalesce(q.quote_date, q.created_at::date) AS d, q.ht_centimes, m.estimate_cost_centimes AS cost
+              FROM public.quotes q
+              JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+              CROSS JOIN LATERAL app.quote_margin(q.id) m
+             WHERE q.company_id = app.current_company_id()
+               AND m.estimate_cost_centimes IS NOT NULL
+               AND (NOT ('mine' = ANY ($2::text[])) OR q.created_by = app.current_user_id())
+               AND (CASE WHEN $2::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] THEN q.status::text = ANY ($2::text[]) ELSE q.status::text <> 'cancelled' END)
+               AND ($3::date IS NULL OR coalesce(q.quote_date, q.created_at::date) >= $3::date)
+               AND ($4::date IS NULL OR coalesce(q.quote_date, q.created_at::date) <= $4::date)
+          ),
+          cells AS (
+            SELECT CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rk,
+                   CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                                 WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rl,
+                   count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.cost)::bigint AS cost
+              FROM base b GROUP BY 1, 2
+          )
+          SELECT (g.sv IS NULL AND g.cv IS NULL) AS checked,
+                 (SELECT json_agg(json_build_object('rowKey', x.rk, 'rowLabel', x.rl, 'count', x.n, 'htCentimes', x.ht,
+                                                    'costCentimes', x.cost, 'marginCentimes', x.ht - x.cost) ORDER BY x.rl, x.rk)
+                    FROM (SELECT * FROM cells ORDER BY rl, rk LIMIT 2000) x) AS list
+            FROM g`,
+    params: (i) => [i.rows, i.filters, i.dateFrom, i.dateTo],
+    guard: { permission: 'costs.view' },
+    map: (rows) => ({ cells: arr(col(rows, 'list')) }) as never,
+  }),
+];

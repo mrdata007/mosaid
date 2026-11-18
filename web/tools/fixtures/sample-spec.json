@@ -1,0 +1,24 @@
+{
+  "id": "SAMPLE-button",
+  "source": "synthetic: tools/fixtures (format example, not a real screen)",
+  "viewport_css": { "width": 1280, "height": 631 },
+  "dpr": 1.5,
+  "route": "/",
+  "masks": [{ "x": 0, "y": 100, "width": 400, "height": 40 }],
+  "elements": {
+    "#btn": {
+      "x": 16,
+      "y": 10,
+      "width": 85,
+      "height": 32,
+      "paddingInline": 10,
+      "paddingBlock": 5,
+      "gap": 4,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "borderWidth": 1
+    }
+  }
+}

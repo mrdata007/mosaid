@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
-import { ROLES, seedCatalog, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
+import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
@@ -26,6 +26,8 @@ let cat: SeededCatalog;
 let prod: SeededProduction;
 let shopUser = '';
 let run = '';
+let customer = '';
+let supplier = '';
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 
@@ -67,6 +69,7 @@ beforeAll(async () => {
   cat = await seedCatalog(t, A.companyId);
   await seedCatalog(t, B.companyId);
   prod = await seedProduction(t, A.companyId);
+  ({ customer, supplier } = await seedPartners(t, A));
   await seedProduction(t, B.companyId);
   await t.asAdmin(async (q) => {
     const u = await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop A', true) RETURNING id::text AS id`);
@@ -119,6 +122,46 @@ const usage = () =>
       ]),
     )
     .then((r) => r[0]!.id);
+
+// Plan 4b S1: sales fixtures, made as the owner through the real functions.
+const LINE = { description: 'Pose', qty: 1, unitPriceCentimes: 15000, vatRateBp: 2000 };
+const DB_LINE = JSON.stringify([{ description: 'Pose', qty: 1, unit_price_centimes: 15000, vat_rate_bp: 2000 }]);
+const draftQuote = () => asOwner('SELECT app.create_quote($1, $2::jsonb)::text AS id', [customer, DB_LINE]);
+const sentQuote = async () => {
+  const q = await draftQuote();
+  await asOwner('SELECT app.send_quote($1)::text AS id', [q]);
+  return q;
+};
+const newCustomer = () => asOwner('SELECT app.create_customer($1, $2)::text AS id', [`Client ${uniq()}`, fileRef()]);
+const draftInvoice = () => asOwner('SELECT app.create_invoice($1, $2::jsonb)::text AS id', [customer, DB_LINE]);
+
+// Plan 4b S2: an order on the stocked item, delivery notes from it.
+const WOOD_LINE = () => JSON.stringify([{ item_id: cat.wood, qty: 1, unit_price_centimes: 5000, vat_rate_bp: 2000 }]);
+const order = () => asOwner('SELECT app.create_sales_order($1, $2::jsonb)::text AS id', [customer, WOOD_LINE()]);
+const draftDn = async () =>
+  asOwner('SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS id', [
+    customer,
+    JSON.stringify([{ item_id: cat.wood, qty: 1 }]),
+    await order(),
+    cat.warehouse,
+  ]);
+const postedDn = async () => {
+  const d = await draftDn();
+  await asOwner('SELECT app.post_delivery_note($1)::text AS id', [d]);
+  return d;
+};
+
+// Plan 4b W12a: chatter on an item (every member may see it; writes need chatter.post).
+const ITEM = () => ({ recordType: 'item', recordId: cat.wood });
+const todoType = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM activity_types WHERE company_id = $1 AND key = 'todo'`, [A.companyId])))[0]!.id;
+const ownerNote = () => asOwner(`SELECT app.post_note('item', $1, 'probe', gen_random_uuid())::text AS id`, [cat.wood]);
+const ownerActivity = async () =>
+  asOwner(`SELECT app.plan_activity('item', $1, $2, 'probe', '', current_date, $3, gen_random_uuid())::text AS id`, [
+    cat.wood,
+    await todoType(),
+    A.userIds.owner,
+  ]);
 
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
@@ -202,6 +245,113 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'usages.confirm': async () => ({ usageId: await usage() }),
   'usages.reject': async () => ({ usageId: await usage() }),
+  'customers.list': async () => ({}),
+  'customers.create': async () => ({ name: `Client ${uniq()}`, photoPath: fileRef(), legal: { city: 'Casablanca' } }),
+  'customers.update': async () => ({ customerId: await newCustomer(), fields: { phone: '0522000000' } }),
+  'checks.waiting': async () => ({}),
+  'checks.decide': async () => {
+    const c = await newCustomer();
+    const r = await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM text_checks WHERE subject_id = $1 AND status = 'waiting'`, [c]));
+    return { checkId: r[0]!.id, approve: true };
+  },
+  'vat.rates': async () => ({}),
+  'quotes.list': async () => ({}),
+  'quotes.get': async () => ({ quoteId: await draftQuote() }),
+  'quotes.create': async () => ({ customerId: customer, lines: [LINE] }),
+  'quotes.update': async () => ({ quoteId: await draftQuote(), lines: [LINE, LINE] }),
+  'quotes.send': async () => ({ quoteId: await draftQuote() }),
+  'quotes.accept': async () => ({ quoteId: await sentQuote() }),
+  'quotes.refuse': async () => ({ quoteId: await sentQuote() }),
+  'quotes.confirm': async () => ({ quoteId: await draftQuote() }),
+  'quotes.cancel': async () => ({ quoteId: await draftQuote() }),
+  'orders.list': async () => ({}),
+  'orders.get': async () => ({ orderId: await order() }),
+  'invoices.create': async () => ({ customerId: customer, lines: [LINE] }),
+  'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.post': async () => ({ invoiceId: await draftInvoice() }),
+  'deliveries.list': async () => ({ filters: ['to_invoice'] }),
+  'deliveries.get': async () => ({ deliveryNoteId: await draftDn() }),
+  'deliveries.create': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }], locationId: cat.warehouse }),
+  'deliveries.post': async () => ({ deliveryNoteId: await draftDn() }),
+  'deliveries.cancel': async () => ({ deliveryNoteId: await draftDn(), reason: 'probe' }),
+  'invoices.list': async () => ({ groupBy: 'status' }),
+  'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.create_from_deliveries': async () => ({ deliveryNoteIds: [await postedDn()] }),
+  'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
+  'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),
+  'orders.aggregate': async () => ({ rows: 'customer' }),
+  'quotes.calendar': async () => ({ dateFrom: '2020-01-01', dateTo: '2020-03-01' }),
+  'quotes.margin_analysis': async () => ({ rows: 'month' }),
+  'chatter.summary': async () => ITEM(),
+  'chatter.thread': async () => ({ ...ITEM(), limit: 5 }),
+  'notes.post': async () => ({ ...ITEM(), body: 'note', clientEventId: randomUUID() }),
+  'notes.delete': async () => ({ noteId: await ownerNote() }),
+  'activities.for_record': async () => ITEM(),
+  'activities.plan': async () => ({ ...ITEM(), activityTypeId: await todoType(), dueDate: '2030-01-01', assignedUserId: A.userIds.owner, clientEventId: randomUUID() }),
+  'activities.done': async () => ({ activityId: await ownerActivity() }),
+  'activities.cancel': async () => ({ activityId: await ownerActivity() }),
+  'activities.reschedule': async () => ({ activityId: await ownerActivity(), dueDate: '2030-02-01' }),
+  'activities.mine': async () => ({ groupBy: 'due_state' }),
+  'activities.my_summary': async () => ({}),
+  'activity_types.list': async () => ({}),
+  'activity_types.save': async () => ({ key: `k_${uniq().replace(/[^a-z]/g, 'x')}`, name: 'Visite' }),
+  'followers.list': async () => ITEM(),
+  'followers.follow': async () => ITEM(),
+  'followers.unfollow': async () => ITEM(),
+  'followers.add': async () => ({ ...ITEM(), userId: A.userIds.owner }),
+  'followers.remove': async () => ({ ...ITEM(), userId: A.userIds.owner }),
+  'members.pick': async () => ({ q: null }),
+  'payments.list': async () => ({ groupBy: 'method' }),
+  'supplier_payments.list': async () => ({}),
+  'payments.get': async () => ({ paymentId: randomUUID() }),
+  'supplier_payments.get': async () => ({ paymentId: randomUUID() }),
+  'bills.list': async () => ({ filters: ['confirmed'] }),
+  'bills.get': async () => ({ billId: randomUUID() }),
+  'receivables.aging': async () => ({}),
+  'payables.aging': async () => ({ asOf: '2026-01-31' }),
+  'vat.summary': async () => ({ year: 2026, month: 1 }),
+  'cash.registers': async () => ({}),
+  'payments.record': async () => ({ clientEventId: randomUUID(), customerId: customer, method: 'transfer', amountCentimes: 1000, paidOn: '2026-01-15' }),
+  'supplier_payments.record': async () => ({ clientEventId: randomUUID(), supplierId: supplier, method: 'transfer', amountCentimes: 1000, paidOn: '2026-01-15' }),
+  'credit_notes.create': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }),
+  'bills.confirm': async () => ({ clientEventId: randomUUID(), billId: randomUUID() }),
+  'credit_notes.post': async () => ({ clientEventId: randomUUID(), creditNoteId: randomUUID() }),
+  'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
+  'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
+  'bills.reject': async () => ({ billId: randomUUID() }),
+  'suppliers.list': async () => ({ groupBy: 'city' }),
+  'purchase_orders.list': async () => ({ groupBy: 'status' }),
+  'purchase_orders.get': async () => ({ purchaseOrderId: randomUUID() }),
+  'receipts.list': async () => ({ filters: ['needs_check'] }),
+  'receipts.get': async () => ({ receiptId: randomUUID() }),
+  'purchase_orders.create': async () => ({
+    clientEventId: randomUUID(),
+    supplierId: supplier,
+    lines: [{ itemId: cat.wood, unitId: cat.piece, qty: 1, lineTotalCentimes: 1000, vatCentimes: 0 }],
+  }),
+  'purchase_orders.update': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID(), lines: [] }),
+  'purchase_orders.send': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID() }),
+  'purchase_orders.cancel': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID() }),
+  'purchase_orders.close': async () => ({ purchaseOrderId: randomUUID() }),
+  'purchase_orders.remaining': async () => ({ purchaseOrderId: randomUUID() }),
+  'receipts.draft': async () => ({ clientEventId: randomUUID(), lines: [{ itemId: cat.wood, qty: 1 }] }),
+  'receipts.update': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID() }),
+  'receipts.post': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID() }),
+  'receipts.cancel': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID(), reason: 'probe' }),
+  'stock.transfer': async () => ({ clientEventId: randomUUID(), itemId: cat.wood, fromLocationId: cat.warehouse, toLocationId: cat.vehicle, qtyBase: 1 }),
+  'stock.scrap': async () => ({ clientEventId: randomUUID(), itemId: cat.wood, fromLocationId: cat.warehouse, qtyBase: 1, reason: 'probe' }),
+  'stock.revalue': async () => ({ clientEventId: randomUUID(), itemId: randomUUID(), expectedTotalValueCentimes: 0, newTotalValueCentimes: 1, reason: 'probe' }),
+  'stock.reverse': async () => ({ clientEventId: randomUUID(), movementId: randomUUID(), reason: 'probe' }),
+  'stock.on_hand': async () => ({ groupBy: 'location', filters: ['in_stock'] }),
+  'stock.items': async () => ({ filters: ['below_min'], sort: { field: 'value', dir: 'desc' } }),
+  'stock.reorder': async () => ({}),
+  'stock.moves': async () => ({ groupBy: 'type', filters: ['corrections'] }),
+  'transfers.list': async () => ({ groupBy: 'to_location' }),
+  'batches.list': async () => ({ filters: ['in_stock'] }),
+  'batches.suggest': async () => ({ itemId: cat.wood, locationId: cat.warehouse, qtyBase: 1 }),
+  'runs.list': async () => ({ groupBy: 'product' }),
+  'runs.get': async () => ({ runId: randomUUID() }),
+  'products.get': async () => ({ productId: randomUUID() }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));
@@ -211,7 +361,7 @@ const BODIES: Record<string, () => Promise<object>> = {
 
 function allowedFor(r: Role, g: Guard): boolean {
   const held = TEMPLATE_ROLES[r];
-  if (g === 'member') return true;
+  if (g === 'member' || g === 'member_no_shop') return true;
   if (g === 'owner') return r === 'owner';
   if (g === 'users_admin') return held.includes('users.manage');
   return held.includes(g.permission);
@@ -310,7 +460,9 @@ describe('shop probe: every registry op as the shop phone', () => {
     for (const e of REGISTRY.values()) {
       const r = await op(e.op.name, SHOP, await BODIES[e.op.name]!());
       got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
-      want[e.op.name] = e.op.shop ? 'ok' : '403 forbidden_role';
+      // The shop account here sits on the worker role: a shop op its role lacks (receipts.draft needs
+      // purchases.draft, held by Magasin) is refused by the database, with the same code.
+      want[e.op.name] = e.op.shop && allowedFor('worker', e.guard) ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
   });

@@ -156,10 +156,10 @@ describe('has_permission / require_permission / is_owner / my_permissions', () =
   });
 
   // 4 codes in Plan 2b; Plan 3 adds partners.view and text.check (0024).
-  it('my_permissions as checker = the 4 (+3) checker codes, sorted', async () => {
+  it('my_permissions as checker = the 4 (+4) checker codes, sorted', async () => {
     const rows = await t.asUser(ctx(A, 'checker'), (q) => q<{ p: string[] }>('SELECT app.my_permissions() AS p'));
     expect(rows[0]!.p).toEqual(sorted(TEMPLATE_ROLES.checker));
-    expect(rows[0]!.p.length).toBe(4 + 3);
+    expect(rows[0]!.p.length).toBe(4 + 4);
   });
 
   it("A's office pointed at B, or no context -> false / not_member", async () => {

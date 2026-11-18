@@ -25,3 +25,14 @@ export function snakeKeys(o: Record<string, unknown>): Record<string, unknown> {
 }
 
 export const jsonOf = (o: Record<string, unknown>): string => JSON.stringify(snakeKeys(o));
+
+/** A list read with ListQuery: one row with `total`, `list` (json_agg: null when empty) and `groups`. */
+export const pageOf = (rows: Record<string, unknown>[]): never => {
+  const r = rows[0] ?? {};
+  return {
+    rows: Array.isArray(r.list) ? r.list : [],
+    total: Number(r.total ?? 0),
+    groups: Array.isArray(r.groups) ? r.groups : [],
+    totals: r.totals ?? null,
+  } as never;
+};

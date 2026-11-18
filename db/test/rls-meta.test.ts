@@ -11,7 +11,8 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // company is created; RLS on, no policy, no grant to app_user.
 // `invoice_mention_rules` (Plan 3, 0029) is the global, provisional list of required invoice
 // mentions [Verify]; RLS on, no policy, no grant (read through app.invoice_missing_mentions).
-const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules']);
+// chatter_tracked_fields (0045): global read-only reference, no company, no app_user privilege.
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields']);
 
 let t: TestDb;
 
@@ -105,8 +106,11 @@ describe('RLS meta', () => {
     expect(users?.policies).toBeGreaterThan(0);
   });
 
-  it('every policy is written TO app_user only', async () => {
-    const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0).map((r) => r.name);
+  // 0045 chatter tables: RLS FORCED, app_user has no privilege, the policy is for the owner (the
+  // definer functions); web-login / chatter tests probe that app_user cannot touch them.
+  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events']);
+  it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
+    const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);
   });
 

@@ -1,0 +1,22 @@
+// The API as the replica gates see it: signed in, Ventes rights, 308 invented quotes (the reference list
+// shows "1-80 / 308", so the pager text has the same width).
+import type { Page } from '@playwright/test';
+import { mePermissions } from '@erp/contract';
+import { fixture } from '../../src/api/transport';
+import { demoFixtures } from '../../src/apps/fixtures';
+import { demoQuotes, quotesFixture } from '../../src/apps/ventes/fixtures';
+import { formServer, mockApi, signedIn } from '../mock-api';
+
+export async function replicaApi(page: Page, extra: Record<string, unknown>) {
+  const routes = { ...signedIn };
+  for (const [path, body] of Object.entries(extra)) routes[`GET ${path}`] = { status: 200, body };
+  await mockApi(page, {
+    routes,
+    ops: [
+      ...demoFixtures().filter((f) => f.op !== mePermissions),
+      fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit']),
+      quotesFixture(demoQuotes(308)),
+      ...formServer().entries,
+    ],
+  });
+}

@@ -1,0 +1,37 @@
+// "No code path stores a token" (plan W3, W-D3): the session lives in an httpOnly cookie the script
+// cannot read. No file under src/ (tests aside) may touch browser storage or document.cookie, except
+// lib/prefs.ts, which keeps screen preferences (optional columns, favourites) — never a token, a PIN or
+// business data; checked below.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) return n === '__tests__' ? [] : sources(p);
+    return /\.(ts|tsx)$/.test(n) && !/\.test\.(ts|tsx)$/.test(n) ? [p] : [];
+  });
+}
+
+describe('no token storage', () => {
+  it('no source but lib/prefs.ts touches localStorage, sessionStorage, indexedDB or document.cookie', () => {
+    const banned = /\b(localStorage|sessionStorage|indexedDB|document\.cookie)\b/;
+    const files = sources(join(process.cwd(), 'src'));
+    expect(files.length).toBeGreaterThan(5);
+    const allowed = join(process.cwd(), 'src', 'lib', 'prefs.ts');
+    expect(files.filter((f) => f !== allowed && banned.test(readFileSync(f, 'utf8')))).toEqual([]);
+  });
+
+  it('lib/prefs.ts is only called with screen-preference keys', () => {
+    const callers = sources(join(process.cwd(), 'src')).filter((f) => /\b(readPref|writePref)\(/.test(readFileSync(f, 'utf8')) && !f.endsWith('prefs.ts'));
+    expect(callers.length).toBeGreaterThan(0);
+    for (const f of callers) {
+      const text = readFileSync(f, 'utf8');
+      const keys = [...text.matchAll(/(?:readPref|writePref)\(\s*`([^`]*)`/g)].map((m) => m[1]);
+      expect(keys.length).toBeGreaterThan(0);
+      for (const k of keys) expect(k).toMatch(/\.(columns|favorites)$/);
+      expect(text).not.toMatch(/(?:readPref|writePref)\([^)]*\b(pin|token|secret|session)/i);
+    }
+  });
+});

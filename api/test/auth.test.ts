@@ -155,7 +155,7 @@ describe('login', () => {
     keep(p.secret);
     const r = await permissions(p.token!);
     expect(r.status).toBe(200);
-    expect(r.body.data).toEqual(['employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
+    expect(r.body.data).toEqual(['chatter.post', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
   });
 
   it("someone's right PIN on another person's phone -> 401", async () => {
@@ -404,14 +404,17 @@ describe('logs', () => {
   it('no PIN, hash, secret or token in any log line of this file', () => {
     const text = h.logs.join('\n');
     expect(h.logs.length).toBeGreaterThan(20); // sanity: requests were logged
-    for (const s of secrets) expect(text.includes(s), 'leaked a secret into the logs').toBe(false);
+    // Short all-digit secrets (PINs) are matched as whole numbers only: a 6-digit PIN can turn up
+    // by chance inside a timestamp or a request id, which is not a leak.
+    const leaked = (s: string) => (/^\d{1,8}$/.test(s) ? new RegExp(`(?<!\\d)${s}(?!\\d)`).test(text) : text.includes(s));
+    for (const s of secrets) expect(leaked(s), 'leaked a secret into the logs').toBe(false);
     expect(text).not.toMatch(/scrypt\$/);
     expect(text).not.toContain(PEPPER);
   });
 });
 
 describe('create-company and reset-owner (server commands)', () => {
-  it('create-company -> owner phone -> PIN -> login -> all 44 codes; locked owner -> reset-owner -> new phone works', async () => {
+  it('create-company -> owner phone -> PIN -> login -> all 45 codes (0045: chatter.post); locked owner -> reset-owner -> new phone works', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
@@ -423,7 +426,7 @@ describe('create-company and reset-owner (server commands)', () => {
     expect((await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('274910') })).status).toBe(200);
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274910' });
     const token = keep(String(l.body.token));
-    expect(((await permissions(token)).body.data as string[]).length).toBe(44);
+    expect(((await permissions(token)).body.data as string[]).length).toBe(45);
 
     for (let i = 0; i < 5; i++) await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274911' });
     expect((await permissions(token)).status).toBe(401);
@@ -436,7 +439,7 @@ describe('create-company and reset-owner (server commands)', () => {
     const fresh = await enrolAndLogin(h.app, code, keep('630418'));
     keep(fresh.secret);
     keep(fresh.token!);
-    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(44);
+    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(45);
   });
 
   it('adminEnrolment refuses a user outside the company', async () => {

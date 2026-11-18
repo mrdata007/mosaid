@@ -1,0 +1,66 @@
+// Turning what a person types into the values an op takes. French style: "1 234,50" (spaces, no-break
+// spaces or dots between thousands; comma or dot before decimals). No arithmetic on amounts besides
+// reading the digits: centimes are built from the integer and decimal digits as strings.
+
+/** Currency labels a person may type after an amount, any case (plan W10c): DH, MAD, dhs, or nothing. */
+const CURRENCY_SUFFIX = /(?:dhs|dh|mad)$/i;
+
+/** "1 234,5" -> 123450 centimes; null when it is not an amount (more than 2 decimals, letters, sign). */
+export function parseMoney(text: string): number | null {
+  const s = text.replace(/[\s  ]/g, '').replace(CURRENCY_SUFFIX, '');
+  if (s === '') return null;
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?$/.exec(s);
+  if (!m) return null;
+  const units = m[1]!.replace(/\./g, '');
+  const cents = (m[2] ?? '').padEnd(2, '0');
+  const n = Number(`${units}${cents}`);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/** Centimes -> "1234,50" for an input (no grouping, so it can be typed over). */
+export function moneyInput(centimes: number): string {
+  const neg = centimes < 0;
+  const abs = String(Math.abs(centimes)).padStart(3, '0');
+  return `${neg ? '-' : ''}${abs.slice(0, -2)},${abs.slice(-2)}`;
+}
+
+/** "1,5" or "1.5" -> 1.5; null when not a number. Quantities only (the database rounds to 3 decimals). */
+export function parseQty(text: string): number | null {
+  const s = text.replace(/[\s  ]/g, '').replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** "12.500" from the database -> "12,5" for display and editing. */
+export function qtyInput(decimal: string): string {
+  const [i, f = ''] = decimal.split('.');
+  const frac = f.replace(/0+$/, '');
+  return frac ? `${i},${frac}` : (i ?? '0');
+}
+
+/** ISO "2026-12-16" -> "16/12/2026", whatever the browser or Windows locale (plan W-D4b §5). */
+export function dateText(iso: string | null): string {
+  const m = iso ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null;
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+/**
+ * What a person typed in a date field -> ISO "yyyy-mm-dd". Accepts dd/mm/yyyy, d/m/yy, d-m-yyyy, d.m.yyyy,
+ * ddmmyyyy and ddmmyy (two-digit years are 20yy). '' -> null (empty). A day that does not exist
+ * (31/02/2026) or anything else -> 'invalid'.
+ */
+export function parseDateText(text: string): string | null | 'invalid' {
+  const s = text.trim();
+  if (s === '') return null;
+  let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(s);
+  if (!m) m = /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(s);
+  if (!m) return 'invalid';
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  const y = m[3]!.length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  if (y < 1900 || y > 2999 || mo < 1 || mo > 12 || d < 1) return 'invalid';
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  if (d > last) return 'invalid';
+  return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}

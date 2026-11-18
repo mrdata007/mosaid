@@ -1,0 +1,15 @@
+{
+  "id": "V-01-optional-columns",
+  "source": "ventes.md V-01-optcols: dropdown 275 wide at the right (x 982); items per G-07.",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis",
+  "setup": {"clicks":[".o-list__opt-btn"]},
+  "masks": [{"x":0,"y":143,"width":1280,"height":488}],
+  "chrome": [".o-navbar",".o-cp",".o-list thead",".o-list__opt .o-dropdown__menu"],
+  "elements": {
+    ".o-list__opt .o-dropdown__menu": {"x": 982, "width": 275, "paddingBlock": 8, "radius": 4, "borderWidth": 1, "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
+    ".o-list__opt .o-menu__item": {"height": 27, "paddingBlock": 3, "paddingInline": 20, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151"},
+    ".o-navbar": {"color": "#374151", "backgroundColor": "#ffffff"}
+  }
+}

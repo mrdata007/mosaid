@@ -1,0 +1,225 @@
+// Plan 4b V9 (server half of old Task 19): PDFs of quotes, delivery notes and invoices.
+// Text is read back from the PDF (uncompressed streams, standard-font hex strings).
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Role } from '../../db/src/seed.js';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import type { DbPool } from '../src/db.js';
+import type { Session, SessionResolver } from '../src/executor.js';
+import { money, qtyFr } from '../src/pdf/render.js';
+import { postedInvoiceFileId } from '../src/pdf/routes.js';
+import { buildServer } from '../src/server.js';
+import { bearer, poolFor, testConfig } from './helpers.js';
+
+let t: TestDb;
+let A: InvoicingCo; // not live
+let L: InvoicingCo; // live
+let pool: DbPool;
+let dir: string;
+let app: ReturnType<typeof buildServer>;
+
+const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
+const sessions: SessionResolver = async (_c, token) => {
+  const c = contexts.get(token);
+  return c ? { ...c, pinVerifiedAt: new Date() } : null;
+};
+const tok = (c: InvoicingCo, role: Role) => {
+  const k = `${c.co.companyId}.${role}`;
+  contexts.set(k, { userId: c.co.userIds[role], companyId: c.co.companyId, deviceId: c.co.deviceId, isShop: false });
+  return k;
+};
+async function op<T>(name: string, token: string, payload: object = {}): Promise<T> {
+  const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+  if (res.statusCode !== 200) throw new Error(`${name} ${res.statusCode} ${res.body}`);
+  return (res.json() as { data: T }).data;
+}
+const pdf = (token: string | null, kind: string, id: string) =>
+  app.inject({ method: 'POST', url: `/v1/documents/${kind}/${id}/pdf`, headers: token ? bearer(token) : {} });
+const download = (token: string, id: string) => app.inject({ method: 'GET', url: `/v1/files/${id}`, headers: bearer(token) });
+
+const WIN = new Map([[0x97, '—'], [0x96, '–'], [0x92, '’'], [0x80, '€']]);
+/** Text drawn by the PDF: every <hex> string of a Tj / TJ, decoded as WinAnsi, one TJ array = one piece. */
+function pdfText(buf: Buffer): string {
+  const s = buf.toString('latin1');
+  const pieces: string[] = [];
+  for (const m of s.matchAll(/\[((?:<[0-9a-fA-F]*>\s*-?[\d.]*\s*)+)\]\s*TJ/g)) {
+    let piece = '';
+    for (const h of m[1]!.matchAll(/<([0-9a-fA-F]*)>/g)) {
+      const bytes = Buffer.from(h[1]!, 'hex');
+      for (const b of bytes) piece += WIN.get(b) ?? String.fromCharCode(b);
+    }
+    pieces.push(piece);
+  }
+  return pieces.join('\n');
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedInvoicing(t, 'Atelier A', { live: false });
+  L = await seedInvoicing(t, 'Atelier L', { live: true });
+  for (const c of [A, L]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+  pool = poolFor(t, 4);
+  dir = mkdtempSync(join(tmpdir(), 'erp-pdf-'));
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  await app.ready();
+});
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+  await t.db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const line = (qty: number, price: number) => ({ description: 'Table chêne', qty, unitPriceCentimes: price, vatRateBp: 2000 });
+
+describe('PDFs', () => {
+  it('money() formats centimes the French way', () => {
+    expect(money(9072000)).toBe('90 720,00');
+    expect(money(5)).toBe('0,05');
+    expect([qtyFr('2.000'), qtyFr('2.500'), qtyFr('0.125'), qtyFr('10.000'), qtyFr('7')]).toEqual(['2', '2,5', '0,125', '10', '7']);
+  });
+
+  it('draft quote: BROUILLON — sans valeur, no number, lines and totals from the database; served by GET /v1/files', async () => {
+    const ventes = tok(A, 'ventes');
+    const { id } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(2, 150000)] });
+    const r = await pdf(ventes, 'quote', id);
+    expect(r.statusCode).toBe(200);
+    const { fileId, bytes } = r.json() as { fileId: string; bytes: number };
+    const f = await download(ventes, fileId);
+    expect(f.statusCode).toBe(200);
+    expect(f.headers['content-type']).toBe('application/pdf');
+    expect(f.rawPayload.length).toBe(bytes);
+    const text = pdfText(f.rawPayload);
+    expect(text).toContain('BROUILLON — sans valeur');
+    expect(text).toContain('Devis');
+    expect(text).not.toMatch(/DV-/);
+    expect(text).toContain('Table chêne');
+    // W10c: the currency label is DH, never MAD.
+    expect(text).toContain('3 000,00 DH'); // HT 300000
+    expect(text).toContain('3 600,00 DH'); // TTC
+    expect(text).not.toContain('MAD');
+    expect(text).toContain('Client 1 SARL');
+  });
+
+  it('cancelled quote: ANNULÉ mark (not BROUILLON); without a number if cancelled as a draft, with it if it was sent', async () => {
+    const ventes = tok(A, 'ventes');
+    const textOf = async (id: string) => {
+      const r = await pdf(ventes, 'quote', id);
+      expect(r.statusCode).toBe(200);
+      return pdfText((await download(ventes, (r.json() as { fileId: string }).fileId)).rawPayload);
+    };
+    const { id: d } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    await op('quotes.cancel', ventes, { quoteId: d });
+    const t1 = await textOf(d);
+    expect(t1).toContain('ANNULÉ');
+    expect(t1).not.toContain('BROUILLON');
+    expect(t1).not.toMatch(/DV-/);
+    const { id: s } = await op<{ id: string }>('quotes.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    const { number } = await op<{ number: number }>('quotes.send', ventes, { quoteId: s });
+    await op('quotes.cancel', ventes, { quoteId: s });
+    const t2 = await textOf(s);
+    expect(t2).toContain('ANNULÉ');
+    expect(t2).not.toContain('BROUILLON');
+    const year = new Date().getFullYear();
+    expect(t2).toContain(`Devis DV-${year}-${String(number).padStart(4, '0')}`);
+  });
+
+  it('posted invoice: printed number, seller mentions (ICE, IF, RC, Patente, CNSS), no watermark; made once', async () => {
+    const ventes = tok(L, 'ventes');
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 150000)] });
+    const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
+    await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await op('invoices.post', ventes, { invoiceId: id });
+    const inv = await op<{ displayNumber: string }>('invoices.get', ventes, { invoiceId: id });
+    const r1 = await pdf(ventes, 'invoice', id);
+    expect(r1.statusCode).toBe(200);
+    const a = r1.json() as { fileId: string };
+    const text = pdfText((await download(ventes, a.fileId)).rawPayload);
+    expect(text).toContain(`Facture ${inv.displayNumber}`);
+    for (const m of ['ICE : 000000000000001', 'IF : IF-TEST', 'RC : RC-TEST', 'Patente : TP-TEST', 'CNSS : CNSS-TEST', 'ICE : 000000000000002']) {
+      expect(text, m).toContain(m);
+    }
+    expect(text).toContain('1 800,00 DH');
+    expect(text).not.toContain('BROUILLON');
+    const r2 = await pdf(ventes, 'invoice', id);
+    expect((r2.json() as { fileId: string }).fileId).toBe(a.fileId);
+    const files = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM files WHERE id = $1', [a.fileId]));
+    expect(files[0]!.n).toBe(1);
+  });
+
+  it('invoice of a company not live: BROUILLON and no FA- number', async () => {
+    const ventes = tok(A, 'ventes');
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    const r = await pdf(ventes, 'invoice', id);
+    const text = pdfText((await download(ventes, (r.json() as { fileId: string }).fileId)).rawPayload);
+    expect(text).toContain('BROUILLON — sans valeur');
+    expect(text).not.toMatch(/FA-/);
+  });
+
+  it('delivery note: quantities, no price', async () => {
+    const owner = tok(A, 'owner');
+    await t.asUser(A.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [A.cat.wood, A.cat.warehouse]));
+    const { id } = await op<{ id: string }>('deliveries.create', owner, {
+      customerId: A.p.customer,
+      lines: [{ itemId: A.cat.wood, qty: 3 }],
+      locationId: A.cat.warehouse,
+    });
+    await op('deliveries.post', owner, { deliveryNoteId: id });
+    const r = await pdf(owner, 'delivery_note', id);
+    const text = pdfText((await download(owner, (r.json() as { fileId: string }).fileId)).rawPayload);
+    const dn = await op<{ displayNumber: string }>('deliveries.get', owner, { deliveryNoteId: id });
+    expect(dn.displayNumber).toMatch(/^BL-\d{4}-\d{4,}$/);
+    expect(text).toContain(`Bon de livraison ${dn.displayNumber}`);
+    expect(text.split('\n')).toContain('3');
+    expect(text).not.toContain('3.000');
+    expect(text).not.toContain('Total TTC');
+    expect(text).not.toContain('Prix unitaire');
+    expect(text).not.toContain('BROUILLON');
+  });
+
+  it('M1 attack: a file placed at the posted invoice PDF id (even knowing it) is never served as the PDF; another person cannot reuse a file id', async () => {
+    const ventes = tok(L, 'ventes');
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 2000)] });
+    const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
+    await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await op('invoices.post', ventes, { invoiceId: id });
+    // The id is not the old guessable sha256(invoice) one.
+    const { createHash, createHmac } = await import('node:crypto');
+    const h = createHash('sha256').update(`mosaid-pdf:invoice:${id}`).digest('hex');
+    const guessable = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    // An insider who somehow knows the server id (here: computed with the test secret) uploads first.
+    const key = createHmac('sha256', testConfig().pinPepper).update('mosaid-pdf-file-id').digest();
+    const serverId = postedInvoiceFileId(id, key);
+    expect(serverId).not.toBe(guessable);
+    const fake = Buffer.from('%PDF-1.7\n% fake invoice with other bank details\n');
+    const up = await app.inject({ method: 'POST', url: `/v1/files?id=${serverId}&kind=document`, headers: { ...bearer(tok(L, 'finance')), 'content-type': 'application/pdf' }, payload: fake });
+    expect(up.statusCode).toBe(200);
+    const r = await pdf(ventes, 'invoice', id);
+    expect(r.statusCode).toBe(409);
+    // Normal case on another invoice: made once, served to a second person, never re-registered by them.
+    const { id: id2 } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 3000)] });
+    await op('invoices.post', ventes, { invoiceId: id2 });
+    const a = (await pdf(ventes, 'invoice', id2)).json() as { fileId: string };
+    const b = (await pdf(tok(L, 'owner'), 'invoice', id2)).json() as { fileId: string };
+    expect(b.fileId).toBe(a.fileId);
+    // 0048: another person uploading the same bytes at an existing id -> invalid_event.
+    const bytes = (await download(ventes, a.fileId)).rawPayload;
+    const again = await app.inject({ method: 'POST', url: `/v1/files?id=${a.fileId}&kind=document`, headers: { ...bearer(tok(L, 'owner')), 'content-type': 'application/pdf' }, payload: bytes });
+    expect(again.statusCode).toBe(400);
+    expect(again.json()).toEqual({ code: 'invalid_event' });
+  });
+
+  it('permissions: no session -> 401; worker -> 403 and cannot read a document file; company L on A -> 404; bad kind -> 400', async () => {
+    const { id } = await op<{ id: string }>('quotes.create', tok(A, 'owner'), { customerId: A.p.customer, lines: [line(1, 100)] });
+    expect((await pdf(null, 'quote', id)).statusCode).toBe(401);
+    expect((await pdf(tok(A, 'worker'), 'quote', id)).statusCode).toBe(403);
+    expect((await pdf(tok(L, 'owner'), 'quote', id)).statusCode).toBe(404);
+    expect((await pdf(tok(A, 'owner'), 'payslip', id)).statusCode).toBe(400);
+    const made = (await pdf(tok(A, 'owner'), 'quote', id)).json() as { fileId: string };
+    expect((await download(tok(A, 'worker'), made.fileId)).statusCode).toBe(404);
+    expect((await download(tok(L, 'owner'), made.fileId)).statusCode).toBe(404);
+  });
+});

@@ -1,0 +1,26 @@
+// Routes (plan W6): / home grid, /a/:app/:action, /a/:app/:action/:recordId; anything else -> home.
+// React Router 8, data mode, client only. View state is in the query string (views/url-state.ts).
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { ActionPage } from './shell/ActionPage';
+import { HomeGrid } from './shell/HomeGrid';
+import { RouteError, Shell } from './shell/Shell';
+
+export function appRoutes(): RouteObject[] {
+  return [
+    {
+      path: '/',
+      element: <Shell />,
+      errorElement: <RouteError />,
+      children: [
+        { index: true, element: <HomeGrid /> },
+        { path: 'a/:app/:action', element: <ActionPage /> },
+        { path: 'a/:app/:action/:recordId', element: <ActionPage /> },
+        { path: '*', element: <Navigate to="/" replace /> },
+      ],
+    },
+  ];
+}
+
+export function createAppRouter() {
+  return createBrowserRouter(appRoutes());
+}

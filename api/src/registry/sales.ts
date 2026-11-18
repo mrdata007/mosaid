@@ -1,0 +1,385 @@
+// Sales (Plan 4b S1): quotes, orders, VAT rates and the invoice posting gates. Writes are one app.*
+// call each (0028 / 0029 / 0035); every amount, number and date comes from the database.
+// Reads return one row: the first column calls app.require_permission (forbidden_role for a role
+// without the code), the data is JSON built by the statement under RLS.
+// quotes.list: every ListQuery value is an enum of the contract, passed as a parameter and compared
+// inside this one fixed statement (no SQL text from the client, no dynamic ORDER BY).
+import {
+  invoicesCreate,
+  invoicesPost,
+  invoicesRequestCheck,
+  ordersGet,
+  ordersList,
+  quotesAccept,
+  quotesCancel,
+  quotesConfirm,
+  quotesCreate,
+  quotesGet,
+  quotesList,
+  quotesRefuse,
+  quotesSend,
+  quotesUpdate,
+  vatRates,
+} from '@erp/contract';
+import { registerOp } from '../op-registry.js';
+import { idOf, int, ok, pageOf, snakeKeys, str } from '../rows.js';
+
+const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
+const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(rows[0]?.list) ? (rows[0]!.list as unknown[]) : []);
+const linesJson = (lines: readonly Record<string, unknown>[]): string => JSON.stringify(lines.map((l) => snakeKeys(l)));
+
+export const SALES_ENTRIES = [
+  registerOp(vatRates, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_agg(json_build_object('rateBp', r.rate_bp, 'label', r.label, 'active', r.active) ORDER BY r.rate_bp)
+                    FROM public.vat_rates r WHERE r.company_id = app.current_company_id()) AS list
+            FROM g`,
+    params: () => [],
+    guard: { permission: 'sales.view' },
+    map: (rows) => listOf(rows) as never,
+  }),
+
+  // $1 filters text[], $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir,
+  // $7 offset, $8 limit.
+  registerOp(quotesList, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          base AS (
+            SELECT q.id, q.number, q.year, q.status, q.quote_date, q.valid_until, q.customer_id, c.name AS customer_name,
+                   q.ht_centimes, q.vat_centimes, q.ttc_centimes, q.created_at
+              FROM public.quotes q
+              JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+             WHERE q.company_id = app.current_company_id()
+               AND (NOT ('mine' = ANY ($1::text[])) OR q.created_by = app.current_user_id())
+               AND (NOT ($1::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']) OR q.status::text = ANY ($1::text[]))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
+                    OR ($3::text = 'number' AND app._doc_number_matches('quote', q.year, q.number, $4::text)))
+               -- $9 / $10: open one group (the key of the chosen groupBy, a bound value).
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL
+                    AND (CASE $2::text WHEN 'customer' THEN q.customer_id::text ELSE q.status::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN coalesce(b.quote_date, b.created_at::date) END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN coalesce(b.quote_date, b.created_at::date) END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.year END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.number END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.year END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.number END DESC,
+                     CASE WHEN $5::text = 'customer' AND $6::text = 'asc' THEN lower(b.customer_name) END ASC,
+                     CASE WHEN $5::text = 'customer' AND $6::text = 'desc' THEN lower(b.customer_name) END DESC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'asc' THEN b.ttc_centimes END ASC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'desc' THEN b.ttc_centimes END DESC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN b.status END ASC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
+                     b.created_at DESC, b.id) AS rn
+              FROM base b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object(
+                           'id', r.id, 'number', r.number, 'year', r.year, 'displayNumber', app._doc_display_number('quote', r.year, r.number),
+                           'status', r.status, 'quoteDate', r.quote_date,
+                           'validUntil', r.valid_until, 'customerId', r.customer_id, 'customerName', r.customer_name,
+                           'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
+                           'createdAt', r.created_at) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
+                                 CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
+                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc
+                            FROM base b WHERE $2::text IS NOT NULL
+                           GROUP BY 1, 2) x) AS groups
+            FROM g`,
+    params: (i) => [
+      i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
+      i.groupKey !== null, i.groupKey?.value ?? null,
+    ],
+    guard: { permission: 'sales.view' },
+    map: pageOf,
+  }),
+
+  registerOp(quotesGet, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', q.id, 'number', q.number, 'year', q.year, 'displayNumber', app._doc_display_number('quote', q.year, q.number),
+                           'status', q.status, 'quoteDate', q.quote_date,
+                           'validUntil', q.valid_until, 'customerId', q.customer_id, 'customerName', c.name,
+                           'htCentimes', q.ht_centimes, 'vatCentimes', q.vat_centimes, 'ttcCentimes', q.ttc_centimes,
+                           'createdAt', q.created_at, 'pricesIncludeVat', q.prices_include_vat, 'projectId', q.project_id,
+                           'orderId', (SELECT o.id FROM public.sales_orders o WHERE o.company_id = q.company_id AND o.quote_id = q.id),
+                           'orderDisplayNumber', (SELECT app._doc_display_number('sales_order', o.year, o.number)
+                                                    FROM public.sales_orders o WHERE o.company_id = q.company_id AND o.quote_id = q.id),
+                           'cancelledAt', q.cancelled_at,
+                           'lines', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
+                                      'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes)
+                                    ORDER BY l.position)
+                               FROM public.quote_lines l WHERE l.company_id = q.company_id AND l.quote_id = q.id), '[]'::json))
+                    FROM public.quotes q
+                    JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+                   WHERE q.company_id = app.current_company_id() AND q.id = $1) AS quote
+            FROM g`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.view' },
+    map: (rows) => col(rows, 'quote') as never,
+  }),
+
+  registerOp(quotesCreate, {
+    sql: `SELECT app.create_quote($1, $2::jsonb, $3, $4::date)::text AS id`,
+    params: (i) => [i.customerId, linesJson(i.lines), i.projectId, i.validUntil],
+    guard: { permission: 'sales.manage' },
+    map: idOf,
+  }),
+  registerOp(quotesUpdate, {
+    sql: `SELECT app.update_quote($1, $2::jsonb, $3::date) AS done`,
+    params: (i) => [i.quoteId, linesJson(i.lines), i.validUntil],
+    guard: { permission: 'sales.manage' },
+    map: ok,
+  }),
+  registerOp(quotesSend, {
+    sql: `SELECT app.send_quote($1) AS number`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.manage' },
+    map: (rows) => ({ number: int(col(rows, 'number')) }),
+  }),
+  registerOp(quotesAccept, {
+    sql: `SELECT app.accept_quote($1)::text AS order_id`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.manage' },
+    map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
+  }),
+  // One function = one transaction: send (draft only) then accept (0049).
+  registerOp(quotesConfirm, {
+    sql: `SELECT app.confirm_quote($1)::text AS order_id`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.manage' },
+    map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
+  }),
+  registerOp(quotesCancel, {
+    sql: `SELECT app.cancel_quote($1) AS done`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.manage' },
+    map: ok,
+  }),
+  registerOp(quotesRefuse, {
+    sql: `SELECT app.refuse_quote($1) AS done`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.manage' },
+    map: ok,
+  }),
+
+  // Invoice status of an order (V-08 "Commandes à facturer"), from existing data only, the same
+  // quantities as app.order_progress / app._order_line_delivered / app._order_line_invoiced (0028,
+  // 0029, quantities only): per line, invoiced = invoices minus credit notes that are not cancelled,
+  // drafts included (Fable, W12a review: a draft already made from the order is not "to invoice"
+  // again; app.order_progress in the database stays posted-only) (base unit for items);
+  // basis = delivered on posted notes for an item line, the ordered quantity for a service line;
+  // left = max(basis - invoiced, 0). Order: cancelled -> nothing_to_invoice; some line left > 0 ->
+  // to_invoice; every line invoiced >= ordered -> fully_invoiced; else nothing_to_invoice (goods not
+  // delivered yet). HT left = line HT x left / ordered, rounded, summed. Only the lines of the orders
+  // the status / 'mine' filters keep are read.
+  // Same parameters as quotes.list.
+  registerOp(ordersList, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          lines AS (
+            SELECT l.sales_order_id, l.ht_centimes, coalesce(l.qty_base, l.qty) AS ordered,
+                   CASE WHEN l.item_id IS NOT NULL THEN
+                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
+                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
+                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
+                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
+                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
+                      FROM public.invoice_lines il
+                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
+                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
+                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+              FROM public.sales_order_lines l
+             WHERE l.company_id = app.current_company_id()
+               AND l.sales_order_id IN (
+                     SELECT o.id FROM public.sales_orders o
+                      WHERE o.company_id = app.current_company_id()
+                        AND (NOT ('mine' = ANY ($1::text[])) OR o.created_by = app.current_user_id())
+                        AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[])))
+          ),
+          progress AS (
+            SELECT x.sales_order_id,
+                   bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
+                   bool_and(x.invoiced >= x.ordered) AS all_done,
+                   sum(greatest(x.basis - x.invoiced, 0)) AS qty_left,
+                   sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left
+              FROM lines x GROUP BY x.sales_order_id
+          ),
+          base AS (
+            SELECT o.id, o.number, o.year, o.status, o.order_date, o.customer_id, c.name AS customer_name, o.quote_id,
+                   o.ht_centimes, o.vat_centimes, o.ttc_centimes, o.created_at,
+                   CASE WHEN o.status = 'cancelled' THEN 'nothing_to_invoice'
+                        WHEN coalesce(p.any_left, false) THEN 'to_invoice'
+                        WHEN coalesce(p.all_done, false) THEN 'fully_invoiced'
+                        ELSE 'nothing_to_invoice' END AS invoice_status,
+                   coalesce(p.qty_left, 0) AS qty_left, coalesce(p.ht_left, 0) AS ht_left
+              FROM public.sales_orders o
+              JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
+              LEFT JOIN progress p ON p.sales_order_id = o.id
+             WHERE o.company_id = app.current_company_id()
+               AND (NOT ('to_invoice' = ANY ($1::text[])) OR (o.status <> 'cancelled' AND coalesce(p.any_left, false)))
+               AND (NOT ('mine' = ANY ($1::text[])) OR o.created_by = app.current_user_id())
+               AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[]))
+               AND ($3::text IS NULL
+                    OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
+                    OR ($3::text = 'number' AND app._doc_number_matches('sales_order', o.year, o.number, $4::text)))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL
+                    AND (CASE $2::text WHEN 'customer' THEN o.customer_id::text ELSE o.status::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          ranked AS (
+            SELECT b.*, row_number() OVER (ORDER BY
+                     CASE WHEN $5::text = 'date' AND $6::text = 'asc' THEN b.order_date END ASC,
+                     CASE WHEN $5::text = 'date' AND $6::text = 'desc' THEN b.order_date END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.year END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'asc' THEN b.number END ASC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.year END DESC,
+                     CASE WHEN $5::text = 'number' AND $6::text = 'desc' THEN b.number END DESC,
+                     CASE WHEN $5::text = 'customer' AND $6::text = 'asc' THEN lower(b.customer_name) END ASC,
+                     CASE WHEN $5::text = 'customer' AND $6::text = 'desc' THEN lower(b.customer_name) END DESC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'asc' THEN b.ttc_centimes END ASC,
+                     CASE WHEN $5::text = 'total' AND $6::text = 'desc' THEN b.ttc_centimes END DESC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN b.status END ASC,
+                     CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
+                     b.year DESC, b.number DESC, b.id) AS rn
+              FROM base b
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
+                 (SELECT json_agg(json_build_object(
+                           'id', r.id, 'number', r.number, 'year', r.year, 'displayNumber', app._doc_display_number('sales_order', r.year, r.number),
+                           'status', r.status, 'orderDate', r.order_date,
+                           'customerId', r.customer_id, 'customerName', r.customer_name, 'quoteId', r.quote_id,
+                           'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
+                           'invoiceStatus', r.invoice_status, 'toInvoiceQty', r.qty_left::numeric(14,3)::text,
+                           'toInvoiceHtCentimes', r.ht_left) ORDER BY r.rn)
+                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                 (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
+                                  ORDER BY x.label, x.key)
+                    FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
+                                 CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
+                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc
+                            FROM base b WHERE $2::text IS NOT NULL
+                           GROUP BY 1, 2) x) AS groups
+            FROM g`,
+    params: (i) => [
+      i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
+      i.groupKey !== null, i.groupKey?.value ?? null,
+    ],
+    guard: { permission: 'sales.view' },
+    map: pageOf,
+  }),
+
+  // One order: the same per-line rule as orders.list (basis = delivered on posted notes for an item
+  // line, ordered for a service line; invoiced = live invoices minus live credit notes; left =
+  // max(basis - invoiced, 0)) and the same invoice status. Its delivery notes / invoices: linked by
+  // the header or by a line.
+  registerOp(ordersGet, {
+    sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          o AS (
+            SELECT o.*, c.name AS customer_name FROM public.sales_orders o
+              JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
+             WHERE o.company_id = app.current_company_id() AND o.id = $1
+          ),
+          lines AS (
+            SELECT l.*, coalesce(l.qty_base, l.qty) AS ordered,
+                   CASE WHEN l.item_id IS NOT NULL THEN
+                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
+                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
+                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted') END AS delivered,
+                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
+                      FROM public.invoice_lines il
+                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
+                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
+                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+              FROM public.sales_order_lines l JOIN o ON o.id = l.sales_order_id
+             WHERE l.company_id = app.current_company_id()
+          ),
+          p AS (
+            SELECT bool_or(greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0) > 0) AS any_left,
+                   bool_and(x.invoiced >= x.ordered) AS all_done,
+                   coalesce(sum(greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0)), 0) AS qty_left,
+                   coalesce(sum(round(x.ht_centimes * greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0) / x.ordered)), 0)::bigint AS ht_left
+              FROM lines x
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', o.id, 'number', o.number, 'year', o.year,
+                           'displayNumber', app._doc_display_number('sales_order', o.year, o.number),
+                           'status', o.status, 'orderDate', o.order_date, 'customerId', o.customer_id, 'customerName', o.customer_name,
+                           'quoteId', o.quote_id,
+                           'quoteDisplayNumber', (SELECT app._doc_display_number('quote', q.year, q.number) FROM public.quotes q
+                                                   WHERE q.company_id = o.company_id AND q.id = o.quote_id),
+                           'projectId', o.project_id, 'createdAt', o.created_at,
+                           'htCentimes', o.ht_centimes, 'vatCentimes', o.vat_centimes, 'ttcCentimes', o.ttc_centimes,
+                           'invoiceStatus', CASE WHEN o.status = 'cancelled' THEN 'nothing_to_invoice'
+                                                 WHEN coalesce(p.any_left, false) THEN 'to_invoice'
+                                                 WHEN coalesce(p.all_done, false) THEN 'fully_invoiced'
+                                                 ELSE 'nothing_to_invoice' END,
+                           'toInvoiceQty', p.qty_left::numeric(14,3)::text, 'toInvoiceHtCentimes', p.ht_left,
+                           'lines', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
+                                      'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
+                                      'orderedQty', l.ordered::numeric(14,3)::text,
+                                      'deliveredQty', l.delivered::numeric(14,3)::text,
+                                      'invoicedQty', l.invoiced::numeric(14,3)::text,
+                                      'toInvoiceQty', greatest(coalesce(l.delivered, l.ordered) - l.invoiced, 0)::numeric(14,3)::text)
+                                    ORDER BY l.position)
+                               FROM lines l), '[]'::json),
+                           'deliveries', coalesce((
+                             SELECT json_agg(json_build_object('id', d.id, 'displayNumber', app._doc_display_number('delivery_note', d.year, d.number),
+                                                               'status', d.status) ORDER BY d.created_at, d.id)
+                               FROM public.delivery_notes d
+                              WHERE d.company_id = o.company_id
+                                AND (d.sales_order_id = o.id OR EXISTS (
+                                       SELECT 1 FROM public.delivery_note_lines dl JOIN lines l ON l.id = dl.sales_order_line_id
+                                        WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id))), '[]'::json),
+                           'invoices', coalesce((
+                             SELECT json_agg(json_build_object('id', i.id, 'kind', i.kind, 'displayNumber', i.display_number, 'status', i.status)
+                                             ORDER BY i.created_at, i.id)
+                               FROM public.invoices i
+                              WHERE i.company_id = o.company_id AND i.kind IN ('invoice', 'credit_note')
+                                AND (i.sales_order_id = o.id OR EXISTS (
+                                       SELECT 1 FROM public.invoice_lines il JOIN lines l ON l.id = il.sales_order_line_id
+                                        WHERE il.company_id = i.company_id AND il.invoice_id = i.id))), '[]'::json))
+                    FROM o CROSS JOIN p) AS order_row
+            FROM g`,
+    params: (i) => [i.orderId],
+    guard: { permission: 'sales.view' },
+    map: (rows) => col(rows, 'order_row') as never,
+  }),
+
+  registerOp(invoicesCreate, {
+    sql: `SELECT app.create_invoice($1, $2::jsonb, $3::date, $4::date, $5)::text AS id`,
+    params: (i) => [i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId],
+    guard: { permission: 'sales.manage' },
+    map: idOf,
+  }),
+  registerOp(invoicesRequestCheck, {
+    sql: `SELECT app.request_invoice_check($1)::text AS check_id`,
+    params: (i) => [i.invoiceId],
+    guard: { permission: 'sales.manage' },
+    map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
+  }),
+  registerOp(invoicesPost, {
+    sql: `SELECT app.post_invoice($1, $2) AS number`,
+    params: (i) => [i.invoiceId, i.deliverLocationId],
+    guard: { permission: 'sales.post' },
+    map: (rows) => ({ number: int(col(rows, 'number')) }),
+  }),
+];
