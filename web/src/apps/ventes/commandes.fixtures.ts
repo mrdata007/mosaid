@@ -1,10 +1,11 @@
 // Invented sales orders for tests and Playwright (no company data). orders.list / orders.aggregate are
 // answered the way the API does it (filters mine / status / to_invoice, search, sort, page, groups with
-// sums); orders.get gives one order per state; orders.calendar as the list over a period; orders.cancel /
-// orders.close change the order in memory with the database's refusals (invalid_transition when not open,
-// document_linked when a posted delivery note or an invoice exists). Every answer is still parsed by the
-// op's output schema. Test data only: the app never sums.
-import { ordersAggregate, ordersCalendar, ordersCancel, ordersClose, ordersGet, ordersList, type OpInput, type OpOutput } from '@erp/contract';
+// sums; with no status filter a cancelled order is left out, as 0058); orders.get gives one order per state;
+// orders.calendar as the list over a period; orders.cancel / orders.close / orders.lock / orders.unlock
+// change the order in memory with the database's refusals (invalid_transition when not open or locked,
+// document_linked when a posted delivery note or an invoice exists; 0059). Every answer is still parsed by
+// the op's output schema. Test data only: the app never sums.
+import { ordersAggregate, ordersCalendar, ordersCancel, ordersClose, ordersGet, ordersList, ordersLock, ordersUnlock, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { demoActivityState, demoOrderNumber, DEMO_CUSTOMERS, DEMO_ITEMS, DEMO_UNITS } from './fixtures';
 
@@ -45,10 +46,11 @@ export function demoOrders(count = 95): Row[] {
 
 type Query = OpInput<typeof ordersList>;
 
-/** The list's filter + search condition (as app._order_list_match, 0057). */
-export function orderMatches(r: Row, filters: readonly string[], search: { field: string; text: string } | null | undefined): boolean {
+/** The list's filter + search condition (as app._order_list_match, 0057; hideCancelled = the aggregate rule of 0058). */
+export function orderMatches(r: Row, filters: readonly string[], search: { field: string; text: string } | null | undefined, hideCancelled = false): boolean {
   const statuses = filters.filter((f) => f === 'open' || f === 'closed' || f === 'cancelled');
   if (statuses.length > 0 && !statuses.includes(r.status)) return false;
+  if (statuses.length === 0 && hideCancelled && r.status === 'cancelled') return false;
   if (filters.includes('to_invoice') && r.invoiceStatus !== 'to_invoice') return false;
   if (!search) return true;
   if (search.field === 'customer') return r.customerName.toLowerCase().includes(search.text.toLowerCase());
@@ -83,7 +85,7 @@ export function ordersFixture(all = demoOrders()): FixtureEntry {
 
 export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
   return fixture(ordersAggregate, (q) => {
-    const rows = all.filter((r) => orderMatches(r, q.filters, q.search));
+    const rows = all.filter((r) => orderMatches(r, q.filters, q.search, true));
     const keyOf = (r: Row, dim: string) =>
       dim === 'status' ? { key: r.status, label: r.status } : dim === 'customer' ? { key: r.customerId, label: r.customerName } : dim === 'month' ? { key: r.orderDate.slice(0, 7), label: r.orderDate.slice(0, 7) } : { key: r.orderDate.slice(0, 4), label: r.orderDate.slice(0, 4) };
     const cells = new Map<string, OpOutput<typeof ordersAggregate>['cells'][number]>();
@@ -103,19 +105,23 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
   });
 }
 
-/** Orders the form screens open in tests: one per state (invented). `open` = nothing delivered yet (cancellable). */
+/**
+ * Orders the form screens open in tests: one per state (invented). `open` = nothing delivered yet
+ * (cancellable); `locked` = the same, locked (0059: "Déverrouiller", no Annuler, the "Verrouillé" pill).
+ */
 export const FORM_ORDERS = {
   toInvoice: uuid(3900),
   invoiced: uuid(3901),
   cancelled: uuid(3902),
   open: uuid(3903),
+  locked: uuid(3904),
 } as const;
 
 /** One order in the given state: two lines, a delivery note, and an invoice once invoiced. */
 export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(1)[0]!): DemoOrder {
   const { activityState: _list, ...base } = row;
   const invoiced = kind === 'invoiced';
-  const fresh = kind === 'open';
+  const fresh = kind === 'open' || kind === 'locked';
   const delivered = kind === 'cancelled' || fresh ? '0.000' : '2.000';
   const line = (position: number, item: (typeof DEMO_ITEMS)[number], qty: string, price: number) => {
     const ht = Math.round(Number(qty) * price);
@@ -155,7 +161,7 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
     number: 87,
     displayNumber: demoOrderNumber(87),
     status: kind === 'cancelled' ? 'cancelled' : 'open',
-    locked: false,
+    locked: kind === 'locked',
     customerId: DEMO_CUSTOMERS[0]!.id,
     customerName: DEMO_CUSTOMERS[0]!.name,
     orderDate: '2026-11-16',
@@ -186,7 +192,7 @@ export function answerOrdersCalendar(all: Row[], q: OpInput<typeof ordersCalenda
 }
 
 /**
- * The orders "server" of tests and Playwright: list, aggregate, calendar, get, cancel and close over one
+ * The orders "server" of tests and Playwright: list, aggregate, calendar, get, cancel, close, lock and unlock over one
  * in-memory set (the form orders plus every list row; a list row opens as an order with the demo lines).
  */
 export function ordersServer(all = demoOrders()): FixtureEntry[] {
@@ -219,7 +225,7 @@ export function ordersServer(all = demoOrders()): FixtureEntry[] {
       answer: (input) => {
         const o = orderOf((input as { orderId: string }).orderId);
         if (!o) return notFound;
-        if (o.status !== 'open') return moved;
+        if (o.status !== 'open' || o.locked) return moved;
         if (o.deliveries.some((d) => d.status === 'posted') || o.invoices.some((x) => x.status !== 'cancelled')) return { status: 409, body: { code: 'document_linked' } };
         setStatus(o.id, 'cancelled');
         return ok;
@@ -230,8 +236,28 @@ export function ordersServer(all = demoOrders()): FixtureEntry[] {
       answer: (input) => {
         const o = orderOf((input as { orderId: string }).orderId);
         if (!o) return notFound;
-        if (o.status !== 'open') return moved;
+        if (o.status !== 'open' || o.locked) return moved;
         setStatus(o.id, 'closed');
+        return ok;
+      },
+    },
+    {
+      op: ordersLock,
+      answer: (input) => {
+        const o = orderOf((input as { orderId: string }).orderId);
+        if (!o) return notFound;
+        if (o.status !== 'open' || o.locked) return moved;
+        forms.set(o.id, { ...o, locked: true });
+        return ok;
+      },
+    },
+    {
+      op: ordersUnlock,
+      answer: (input) => {
+        const o = orderOf((input as { orderId: string }).orderId);
+        if (!o) return notFound;
+        if (!o.locked) return moved;
+        forms.set(o.id, { ...o, locked: false });
         return ok;
       },
     },

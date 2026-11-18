@@ -109,8 +109,20 @@ export interface SmartButton {
   label2Key?: LabelKey;
 }
 
+/**
+ * What a form's buttons may depend on besides the record: the company's flags (me.company), read only when
+ * the form asks for them (FormDef.usesCompany). null while loading or when not asked.
+ */
+export interface FormContext {
+  company: { lockConfirmedOrders: boolean } | null;
+}
+
 export interface FormDef<R, D, L = unknown> {
   key: string;
+  /** The buttons depend on me.company (e.g. "Verrouiller" only with "Verrouiller les ventes confirmées" on). */
+  usesCompany?: boolean;
+  /** A grey pill at the sheet's top end (catalogue: Odoo's "Verrouillé" badge with a padlock), or null. */
+  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon: 'lock' } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
@@ -154,7 +166,7 @@ export interface FormDef<R, D, L = unknown> {
   steps: Step[];
   /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
   extraSteps: Step[];
-  actions: (rec: R | null) => FormAction<R>[];
+  actions: (rec: R | null, ctx: FormContext) => FormAction<R>[];
   /**
    * After a 409 already_decided: what became of the record (read again from the server). Returns the
    * text to show (already translated), e.g. "already confirmed: sales order BC-2026-0087", or null.

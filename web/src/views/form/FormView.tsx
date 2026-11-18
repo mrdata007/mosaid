@@ -2,13 +2,13 @@
 // two-line breadcrumb and the save / discard indicator, statusbar, sheet with title, two field groups,
 // notebook with the editable lines and the server's totals. Leaving with unsaved changes asks first.
 import { useQueryClient } from '@tanstack/react-query';
-import { PdfDocumentAnswer } from '@erp/contract';
+import { meCompany, PdfDocumentAnswer } from '@erp/contract';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { request } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
-import { useApiClient } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -18,13 +18,13 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
-import { BuildingIcon, CameraPlusIcon, CaretDownIcon, ChevronIcon, FlaskIcon, GearIcon, InOutIcon, InvoiceIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, StarIcon, SwapIcon, TruckIcon } from '../icons';
+import { BuildingIcon, CameraPlusIcon, CaretDownIcon, ChevronIcon, FlaskIcon, GearIcon, InOutIcon, InvoiceIcon, LockIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, StarIcon, SwapIcon, TruckIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
-import type { FieldDef, FormAction, FormDef, SmartButton } from './types';
+import type { FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
 import { FieldRow } from './widgets';
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
@@ -86,6 +86,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const [failureText, setFailureText] = useState<string | null>(null);
   const [asking, setAsking] = useState<FormAction<unknown> | null>(null);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
+  // the company's flags, only for a form whose buttons depend on them (e.g. Verrouiller on an order)
+  const company = useOp(meCompany, {}, { enabled: def.usesCompany === true });
+  const ctx: FormContext = { company: def.usesCompany && company.data ? company.data : null };
   const editable = def.canEdit(rec) && grants(granted, def.editNeeds ?? []) && !busy;
   const listPath = `/a/${a.app.id}/${a.actionId}`;
 
@@ -190,10 +193,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const status = def.status(rec);
   const steps = [...def.steps, ...def.extraSteps.filter((s) => s.id === status)];
   const allowed = (x: FormAction<unknown>) => (!x.stub || showStubs()) && grants(granted, x.needs ?? []);
-  const actions = def.actions(rec).filter(allowed);
+  const actions = def.actions(rec, ctx).filter(allowed);
   const gear = (def.gear?.(rec) ?? []).filter(allowed);
   const title = def.title(rec) ?? t('form.newTitle');
   const banner = rec && def.banner ? def.banner(rec) : null;
+  const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
   const ids = (location.state as { ids?: unknown } | null)?.ids;
@@ -338,6 +342,12 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           </p>
         )}
         <div className="o-sheet">
+          {sheetBadge && (
+            <span className="o-sheet__badge">
+              <LockIcon className="o-sheet__badge-icon" />
+              {label(sheetBadge.labelKey)}
+            </span>
+          )}
           {def.picture && (
             <div className="o-sheet__picture" aria-hidden="true">
               {def.picture(current) === 'company' ? <BuildingIcon /> : <PersonIcon />}

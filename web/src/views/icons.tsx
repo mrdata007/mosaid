@@ -208,6 +208,25 @@ export function ClockIcon({ className }: P) {
   );
 }
 
+/** Arrow to the inline end ("→ Attributs" links of the settings page, V-20). */
+export function ArrowRightIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2.5 8h11M9.5 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+/** Padlock (the order's "Verrouillé" pill, the lock page). */
+export function LockIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="3" y="7" width="10" height="7" rx="1.2" />
+      <path {...stroke} d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
+  );
+}
+
 export function ChatIcon({ className }: P) {
   return (
     <svg {...base} className={className}>

@@ -1,13 +1,16 @@
 // Ventes › Commandes › Commandes — record (catalogue V-03 "Bon de commande", V-03-invoiced, V-03-cancelled).
 // Backed by orders.get: the order, its lines with ordered / delivered / invoiced quantities, its delivery
 // notes and invoices (smart buttons). An order's lines are written once by the database (no update), so
-// the form is read-only. Live buttons (verdict V4 Brief B + addendum): Aperçu (PDF kind order), Annuler
-// (orders.cancel) and the gear's "Clôturer" (orders.close: no more deliveries, what was delivered stays
-// invoiceable; never "Verrouiller"). Both writes need sales.manage, ask first naming the order and the
-// customer, take no PIN (they move no money or stock, the database refuses a cancel once goods left or an
-// invoice exists), and a refusal because the order already moved (invalid_transition) reloads it.
+// the form is read-only. Live buttons: Aperçu (PDF kind order), Annuler (orders.cancel, asks first) and the
+// lock as Odoo 17 (plan 4b verdict, 0059): "Verrouiller" (orders.lock) after Annuler on an open, unlocked
+// order when the company setting "Verrouiller les ventes confirmées" is on; "Déverrouiller" (orders.unlock)
+// in that place on a locked order, with Annuler gone (the database refuses a cancel while locked). Neither
+// asks first (no dialog, as Odoo). All three writes need sales.manage (a shop phone never has it), take no
+// PIN, and a refusal because the order already moved (invalid_transition) reloads it without an error box.
+// A locked order stays "Bon de commande" and shows the grey "Verrouillé" pill. "Clôturer" left the screen
+// (orders.close stays in the contract; it comes back with the delivery screens as "Solder le reliquat").
 // Invoicing from an order is V5; e-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
-import { ordersCancel, ordersClose, ordersGet, type OpOutput } from '@erp/contract';
+import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import type { FormAction, FormDef, Option } from '../../views/form/types';
@@ -55,7 +58,7 @@ function toDraft(rec: Order | null): OrderDraft {
   };
 }
 
-/** The statusbar step: open = "Bon de commande"; closed = our "Clôturée" step after it; cancelled = "Annulé". */
+/** The statusbar step: open (locked or not) = "Bon de commande"; cancelled = "Annulé"; an old closed row keeps its "Clôturée" step. */
 const stepOf = (r: Order | null): string => (r?.status === 'cancelled' ? 'cancelled' : r?.status === 'closed' ? 'closed' : 'sale');
 
 const a = (id: string, extra: Partial<FormAction<Order>> = {}): FormAction<Order> => ({ id, labelKey: `ventes:commandeForm.actions.${id}` as FormAction<Order>['labelKey'], ...extra });
@@ -78,24 +81,24 @@ export const cancelAction: FormAction<Order> = a('cancel', {
   run: (c, r) => c.callOp(ordersCancel, { orderId: r.id }),
 });
 
-/** Gear "Clôturer" (open orders only): orders.close, one way. */
-export const closeAction: FormAction<Order> = {
-  id: 'close',
-  labelKey: 'ventes:commandeForm.gear.close',
+/** Verrouiller (open, unlocked, setting on): orders.lock, no dialog. */
+export const lockAction: FormAction<Order> = a('lock', {
   needs: MANAGE,
-  confirm: {
-    titleKey: 'ventes:commandeForm.closeConfirm.title',
-    bodyKey: 'ventes:commandeForm.closeConfirm.body',
-    confirmKey: 'ventes:commandeForm.closeConfirm.confirm',
-    backKey: 'ventes:commandeForm.confirmBack',
-    values: named,
-  },
   reloadOn: ['invalid_transition'],
-  run: (c, r) => c.callOp(ordersClose, { orderId: r.id }),
-};
+  run: (c, r) => c.callOp(ordersLock, { orderId: r.id }),
+});
+
+/** Déverrouiller (locked): orders.unlock, no dialog. */
+export const unlockAction: FormAction<Order> = a('unlock', {
+  needs: MANAGE,
+  reloadOn: ['invalid_transition'],
+  run: (c, r) => c.callOp(ordersUnlock, { orderId: r.id }),
+});
 
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
+  usesCompany: true,
+  sheetBadge: (r) => (r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null),
   // V-03: "Nouveau" on an order starts a new quotation
   newPath: '/a/ventes/devis/new',
   useRecord(id) {
@@ -122,9 +125,11 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   ],
   // Buttons per state as catalogued: to invoice (V-03) = Créer une facture primary; nothing / fully invoiced
   // (V-03-invoiced) = all grey; cancelled (V-03-cancelled) = PRO FORMA, Aperçu, Mettre en devis. Live:
-  // Aperçu (every state) and Annuler (open only). Stubs: invoicing (V5), e-mail (Ali's OK), PRO FORMA
-  // (later); "Mettre en devis" never becomes live (a cancelled order keeps its number; a new deal = a new quote).
-  actions(r) {
+  // Aperçu (every state), Annuler (open, unlocked), Verrouiller / Déverrouiller after it (Odoo 17 header).
+  // With the setting off (the default and the reference account) an unlocked order shows no lock button,
+  // so the form equals the catalogued V-03. Stubs: invoicing (V5), e-mail (Ali's OK), PRO FORMA (later);
+  // "Mettre en devis" never becomes live (a cancelled order keeps its number; a new deal = a new quote).
+  actions(r, ctx) {
     if (!r) return [];
     const preview = a('preview', { pdf: 'order' });
     if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview, a('toQuote', { stub: true })];
@@ -133,14 +138,14 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       ...(toInvoice ? [a('invoice', { primary: true, stub: true }), a('proforma', { stub: true })] : []),
       a('email', { stub: true }),
       preview,
-      ...(r.status === 'open' ? [cancelAction] : []),
+      ...(r.status !== 'open' ? [] : r.locked ? [unlockAction] : [cancelAction, ...(ctx.company?.lockConfirmedOrders ? [lockAction] : [])]),
     ];
   },
-  // Gear: "Clôturer" sits where the reference has "Verrouiller" (wanted difference, gaps V-05).
+  // Gear: the catalogued entries (V-03-gear), stubs in the replica build only.
   gear(r) {
     if (!r) return [];
     const stub = (id: string): FormAction<Order> => ({ id, labelKey: `ventes:commandeForm.gear.${id}` as FormAction<Order>['labelKey'], stub: true });
-    return [stub('print'), stub('duplicate'), stub('delete'), ...(r.status === 'open' ? [closeAction] : []), stub('share')];
+    return [stub('print'), stub('duplicate'), stub('delete'), stub('share')];
   },
   // V-03 / V-03-invoiced: "Livraison N" and "Factures N", shown once there is one. No screen to open yet
   // (delivery notes: Inventaire; invoices: V5), so they are drawn without a target.

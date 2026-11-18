@@ -18,6 +18,7 @@ const CalendarView = lazy(() => import('./views/calendar/CalendarView').then((m)
 const PivotView = lazy(() => import('./views/pivot/PivotView').then((m) => ({ default: m.PivotView })));
 const GraphView = lazy(() => import('./views/graph/GraphView').then((m) => ({ default: m.GraphView })));
 const ActivityView = lazy(() => import('./views/activity/ActivityView').then((m) => ({ default: m.ActivityView })));
+const SettingsPage = lazy(() => import('./views/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const FormView = lazy(() => import('./views/form/FormView').then((m) => ({ default: m.FormView })));
 
 const VIEWS: ViewRenderers = {
@@ -28,6 +29,7 @@ const VIEWS: ViewRenderers = {
   graph: (p) => <GraphView {...p} />,
   activity: (p) => <ActivityView {...p} />,
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+  settings: (p) => (p.action.settings ? <SettingsPage def={p.action.settings} /> : null),
 };
 
 export function App() {

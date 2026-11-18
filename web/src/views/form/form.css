@@ -720,3 +720,24 @@
   min-inline-size: var(--o-smart-w);
   white-space: nowrap;
 }
+
+/* "Verrouillé" pill at the sheet's top end (Odoo 17 sale order, plan 4b): grey pill with a padlock, only on
+   a locked order. Not captured: sizes and colours provisional. */
+.o-sheet__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-lock-badge-gap);
+  float: inline-end;
+  padding: var(--o-lock-badge-pad-block) var(--o-lock-badge-pad-inline);
+  border-radius: var(--o-lock-badge-radius);
+  background: var(--o-color-lock-badge-bg);
+  color: var(--o-color-lock-badge-text);
+  font-size: var(--o-lock-badge-font);
+  font-weight: var(--o-font-weight-strong);
+  line-height: var(--o-line-height);
+}
+
+.o-sheet__badge-icon {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}

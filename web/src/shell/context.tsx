@@ -16,7 +16,7 @@ export interface ViewProps {
   recordId?: string;
 }
 
-export type ViewRenderers = Partial<Record<ViewType | 'form', (p: ViewProps) => ReactNode>>;
+export type ViewRenderers = Partial<Record<ViewType | 'form' | 'settings', (p: ViewProps) => ReactNode>>;
 
 interface ShellConfig {
   apps: readonly AppDef[];

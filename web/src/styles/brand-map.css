@@ -93,6 +93,19 @@
   --o-color-tag-bg: #e6dddd;
   --o-color-tag-text: #3c3c3c;
 
+  /* ---- order "Verrouillé" pill: Odoo's secondary badge (not captured; plan 4b) ---- */
+  --o-color-lock-badge-bg: #e7e9ed; /* provisional: the secondary grey */
+  --o-color-lock-badge-text: #374151; /* provisional */
+
+  /* ---- plan strips and offers (Mosaid-only, plan 4b): read from the J01 screenshots, never measured ---- */
+  --o-color-plan-trial-bg: #a06c3a; /* provisional: J01-06 trial box (gold, sampled from the JPEG) */
+  --o-color-plan-trial-text: #ffffff; /* provisional */
+  --o-color-plan-read-only-bg: #8d2122; /* provisional: J01b-38 red box (sampled from the JPEG) */
+  --o-color-plan-read-only-text: #ffffff; /* provisional */
+  --o-color-plan-offer-1: #1ab0e8; /* provisional: J01-01 first card band (blue) */
+  --o-color-plan-offer-2: #f0787a; /* provisional: J01-01 second card band (salmon) */
+  --o-color-plan-offer-3: #00c5a1; /* provisional: J01-01 third card band (teal) */
+
   /* ---- shadows as measured ---- */
   --o-shadow-dropdown: 0 4.8px 16px rgb(0 0 0 / 10%);
   --o-shadow-dialog: 0 4.8px 16px rgb(0 0 0 / 10%);

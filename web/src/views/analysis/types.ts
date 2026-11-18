@@ -26,8 +26,6 @@ export interface AggregateViewDef {
   op: OpDef;
   /** Filter ids of the search that the op takes (the text search is always sent); any other active filter is shown as "not applied". */
   opFilters: readonly string[];
-  /** The filters actually sent, from the applied ones (e.g. Commandes: no status picked = open + closed). Default: as they are. */
-  sendFilters?: (filters: readonly string[]) => string[];
   dimensions: DimensionDef[];
   /** Search group-by id -> dimension (a group-by facet sets the rows / the x axis). */
   groupByDimension: Record<string, string>;

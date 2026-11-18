@@ -151,8 +151,7 @@ function PivotScreen({ def }: { def: AggregateViewDef }) {
   });
   const cur = layout.facet === facetDim ? layout : { ...layout, rows: facetDim ?? def.defaultRows, facet: facetDim };
   const set = (p: Partial<typeof layout>) => setLayout({ ...cur, ...p });
-  const applied = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
-  const filters = def.sendFilters ? def.sendFilters(applied) : applied;
+  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
   const search = searchOf(def.search, a.state);
   const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
 

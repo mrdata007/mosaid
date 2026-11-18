@@ -284,5 +284,12 @@
     "overdue": "Activité en retard",
     "today": "Activité aujourd'hui",
     "planned": "Activité planifiée"
+  },
+  "settings": {
+    "save": "Enregistrer",
+    "discard": "Ignorer",
+    "search": "Rechercher...",
+    "apps": "Applications",
+    "nothing": "Aucun paramètre de cette page ne vous est ouvert."
   }
 }

@@ -363,6 +363,54 @@
   --o-activity-row-gap: 13px; /* provisional (verdict F3, read from the JPEG): rows 37 apart (170 / 207) with fields 24 high */
   --o-activity-note-h: 178px; /* provisional (verdict F3, read from the JPEG): note area 232-410, its line at y 411 */
 
+  /* order "Verrouillé" pill (Odoo 17 sale order: rounded pill, secondary colours, padlock, sheet top end): the
+     lock states were never captured (trial sign-in), cataloguer to measure (V-05 gaps) */
+  --o-lock-badge-font: 13px; /* provisional (plan 4b, not captured) */
+  --o-lock-badge-pad-block: 3px; /* provisional (plan 4b, not captured) */
+  --o-lock-badge-pad-inline: 9px; /* provisional (plan 4b, not captured) */
+  --o-lock-badge-gap: 4px; /* provisional (plan 4b, not captured) */
+  --o-lock-badge-radius: 10rem; /* pill */
+
+  /* settings page (V-20-parametres.metrics.json: sidebar, tab, section_h2, setting_box / title / desc / link, checkbox) */
+  --o-settings-title-gap: 5px; /* title "Paramètres" at x 187, Ignorer ends at 178, cp gap 4 */
+  --o-settings-sidebar-w: 217px;
+  --o-settings-tab-h: 40px;
+  --o-settings-tab-font: 13px;
+  --o-settings-tab-pad-start: 16px;
+  --o-settings-tab-pad-end: 32px;
+  --o-settings-tab-gap: 12px; /* provisional (V-20 JPEG): icon 16 + 12 = name at 49 */
+  --o-settings-tab-icon: 20px; /* provisional (V-20 JPEG): app icon in the sidebar */
+  --o-settings-tab-bar: 2px; /* selected row: inset bar at the start */
+  --o-settings-h2-h: 40px;
+  --o-settings-h2-font: 15px;
+  --o-settings-h2-line: 18px;
+  --o-settings-h2-pad-block: 11.2px;
+  --o-settings-h2-pad-start: 32px;
+  --o-settings-h2-pad-end: 16px;
+  --o-settings-boxes-pad-block-start: 24px; /* first box at y 167, band ends at 143 */
+  --o-settings-boxes-pad-inline-start: 32px; /* box at x 249, band at 217 */
+  --o-settings-box-w: 472px;
+  --o-settings-box-pad-inline: 16px;
+  --o-settings-left-w: 37px; /* checkbox at x 265, title at 302 */
+  --o-settings-check-top: 4px; /* checkbox y 171, title y 167 */
+  --o-settings-desc-opacity: 0.76;
+  --o-settings-link-gap: 17px; /* description ends at 231, link at 248 */
+  --o-settings-row-gap: 16px; /* provisional (V-20 JPEG): next box title centre 297 = 167 + 103 + 16 + 10.5 */
+  --o-settings-boxes-pad-block-end: 49px; /* provisional (V-20 JPEG): next band at y 496, last box ends 447 */
+  --o-settings-help: 14px; /* provisional (V-20 JPEG): "?" mark after Variantes */
+  --o-settings-help-gap: 6px; /* provisional (V-20 JPEG) */
+  --o-settings-help-font: 10px; /* provisional (V-20 JPEG) */
+
+  /* Mosaid-only: plan strip, lock page, offers (plan 4b Brief W; no reference measured) */
+  --o-plan-strip-pad-block: 6px; /* provisional (plan 4b: thin strip, J01-06 JPEG) */
+  --o-plan-strip-pad-inline: 16px; /* provisional (plan 4b) */
+  --o-plan-strip-gap: 8px; /* provisional (plan 4b) */
+  --o-plan-card-max: 480px;
+  --o-plan-lock-icon: 48px;
+  --o-plan-offers-max: 1040px;
+  --o-plan-offer-min: 260px;
+  --o-plan-offer-band: 6px; /* J01-01: coloured band on top of each card */
+
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
   --o-toast-w: 320px;
   --o-skeleton-h: 14px;

@@ -11,6 +11,7 @@ import { COMMANDES_KANBAN } from './commandes.kanban';
 import { COMMANDES_LIST } from './commandes.list';
 import { CLIENT_FORM } from './clients.form';
 import { CLIENTS_KANBAN, CLIENTS_LIST } from './clients.list';
+import { PARAMETRES } from './parametres';
 import { PRODUIT_FORM } from './produits.form';
 import { PRODUITS_KANBAN, PRODUITS_LIST, VARIANTES_KANBAN, VARIANTES_LIST } from './produits.list';
 
@@ -20,4 +21,5 @@ export const SCREENS: AppScreens = {
   clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
   produits: { list: PRODUITS_LIST, kanban: PRODUITS_KANBAN, form: PRODUIT_FORM },
   variantes: { list: VARIANTES_LIST, kanban: VARIANTES_KANBAN, form: PRODUIT_FORM },
+  parametres: { settings: PARAMETRES },
 };

@@ -1,0 +1,43 @@
+{
+  "trial": {
+    "days": "Essai gratuit : il vous reste {{n}} jours.",
+    "oneDay": "Essai gratuit : il vous reste 1 jour.",
+    "lastDay": "Votre essai gratuit se termine aujourd'hui.",
+    "hide": "Masquer pour aujourd'hui"
+  },
+  "readOnly": {
+    "owner": "Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.",
+    "other": "Compte en lecture seule. Parlez-en au patron."
+  },
+  "blocked": {
+    "title": "Votre essai est terminé. Vos données sont gardées.",
+    "other": "Voyez le patron."
+  },
+  "links": {
+    "offers": "Voir les offres",
+    "contact": "Nous contacter",
+    "logout": "Se déconnecter"
+  },
+  "offers": {
+    "title": "Nos offres",
+    "price": "Prix sur demande",
+    "back": "Retour",
+    "cards": {
+      "essential": {
+        "name": "Essentiel",
+        "included": "Une application au choix",
+        "more": "Mosaid en ligne"
+      },
+      "standard": {
+        "name": "Standard",
+        "included": "Toutes les applications",
+        "more": "Mosaid en ligne"
+      },
+      "custom": {
+        "name": "Sur mesure",
+        "included": "Toutes les applications",
+        "more": "Aide à la mise en route"
+      }
+    }
+  }
+}

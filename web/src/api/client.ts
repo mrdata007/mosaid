@@ -1,6 +1,8 @@
 // callOp(): the one way the app calls the API (plan W3; W-D7: the phone outbox slots in here later).
 // Input is parsed by the op's schema before sending, the answer by its output schema after.
 // 401 no_session -> onSignedOut; 401 pin_required -> ask the PIN (step-up dialog) and retry once.
+// 403 account_read_only / account_blocked (the company's plan, 0060) -> onAccountRefused, never retried:
+// the shell re-reads plan.status and says it in plain words (toast / red strip / lock page).
 import type { OpDef, OpInput, OpOutput, z } from '@erp/contract';
 import { ApiFailure, failureFromAnswer } from './errors';
 import type { Answer, Transport } from './transport';
@@ -10,6 +12,16 @@ export interface ClientHooks {
   onSignedOut?: () => void;
   /** Ask the PIN again; resolves true once the API accepted it, false if the person cancelled. */
   requestStepUp?: () => Promise<boolean>;
+  /** The company's plan refused the call (read-only: a write; blocked: anything outside the allow-list). */
+  onAccountRefused?: (code: AccountCode) => void;
+}
+
+/** The two plan refusals (contract errors.ts, 0060). */
+export const ACCOUNT_CODES = ['account_read_only', 'account_blocked'] as const;
+export type AccountCode = (typeof ACCOUNT_CODES)[number];
+
+export function isAccountRefusal(e: unknown): e is ApiFailure & { code: AccountCode } {
+  return e instanceof ApiFailure && e.status === 403 && (ACCOUNT_CODES as readonly string[]).includes(e.code);
 }
 
 export interface ApiClient {
@@ -53,6 +65,7 @@ export function createClient(transport: Transport, hooks: ClientHooks = {}): Api
 
   function signedOutIf(e: unknown): void {
     if (e instanceof ApiFailure && e.status === 401 && e.code === 'no_session') hooks.onSignedOut?.();
+    if (isAccountRefusal(e)) hooks.onAccountRefused?.(e.code);
   }
 
   return {
