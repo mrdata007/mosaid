@@ -1,8 +1,7 @@
 // Many2one: a text box that searches as you type and offers the matching records in a list
 // (catalogue V-04: "Tapez pour trouver un client...", teal caret). Arrow keys move, Enter picks, Esc closes.
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CaretDownIcon } from '../icons';
 import type { Many2OneSource, Option } from './types';
 
 export function Many2One({
@@ -14,6 +13,7 @@ export function Many2One({
   invalid,
   required,
   label,
+  focusOnArrival = false,
 }: {
   id: string;
   value: Option | null;
@@ -23,6 +23,7 @@ export function Many2One({
   invalid?: boolean;
   required?: boolean;
   label?: string;
+  focusOnArrival?: boolean;
 }) {
   const { t } = useTranslation('views');
   const [text, setText] = useState<string | null>(null); // null = not typing: show the value
@@ -31,6 +32,12 @@ export function Many2One({
   const query = text ?? '';
   const { options, loading } = source.useOptions(open ? query : '');
   const listId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusOnArrival) input.current?.focus();
+    // once, when the field appears
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pick = (o: Option) => {
     onChange(o);
@@ -60,6 +67,7 @@ export function Many2One({
   return (
     <div className="o-m2o">
       <input
+        ref={input}
         id={id}
         className="o-field__input"
         role="combobox"
@@ -79,14 +87,17 @@ export function Many2One({
           setActive(0);
           if (e.target.value === '') onChange(null);
         }}
-        onFocus={() => setOpen(true)}
+        // the list opens on a click, typing or ArrowDown; not on focus, so a field focused on arrival
+        // (first field of a new record, as the reference) shows its teal underline without a list over the form
+        onClick={() => setOpen(true)}
         onBlur={() => {
           setOpen(false);
           setText(null);
         }}
         onKeyDown={onKey}
       />
-      <CaretDownIcon className="o-m2o__caret" />
+      {/* V-04: a small teal triangle at the end of the underline (drawn with borders, as the reference) */}
+      <span className="o-m2o__caret" aria-hidden="true" />
       {open && (
         <ul id={listId} role="listbox" className="o-m2o__list">
           {options.map((o, i) => (

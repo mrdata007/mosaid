@@ -267,11 +267,12 @@
 
 .o-m2o__caret {
   position: absolute;
-  inset-inline-end: 0;
+  inset-inline-end: var(--o-m2o-caret-end);
   inset-block-start: 50%;
-  inline-size: var(--o-search-toggle-icon);
-  block-size: var(--o-search-toggle-icon);
-  color: var(--o-color-action);
+  inline-size: 0;
+  block-size: 0;
+  border-block-start: var(--o-m2o-caret-h) solid var(--o-color-action);
+  border-inline: var(--o-m2o-caret-half-w) solid transparent;
   transform: translateY(-50%);
   pointer-events: none;
 }

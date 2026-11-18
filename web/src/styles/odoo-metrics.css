@@ -81,6 +81,10 @@
   --o-search-icon-w: 23px;
   --o-search-toggle-w: 29px;
   --o-search-toggle-icon: 9px;
+  /* many2one caret (V-04-form-new-devis.jpg: teal triangle 0.3em high, 0.6em wide at 14 px; ends 4 px before the field end) */
+  --o-m2o-caret-h: 4.2px;
+  --o-m2o-caret-half-w: 4.2px;
+  --o-m2o-caret-end: 4px;
   --o-facet-remove-icon: 11.7px;
   --o-facet-h: 23px;
   --o-facet-radius: 4px;

@@ -269,8 +269,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               <div key={gi} className="o-sheet__group">
                 {group
                   .filter((f) => !f.stub || showStubs())
-                  .map((f) => (
-                    <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} onChange={change} />
+                  .map((f, fi) => (
+                    // a new record opens with its first field focused, as the reference (V-04: Client, teal underline)
+                    <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} onChange={change} focusOnArrival={isNew && gi === 0 && fi === 0} />
                   ))}
               </div>
             ))}

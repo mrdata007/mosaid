@@ -415,3 +415,21 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     expect(calls('quotes.get').length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('form: many2one as the reference (W10c-7)', () => {
+  it('a new record opens with Client focused (teal underline), its list closed until a click; caret drawn', async () => {
+    const { user } = renderForm('/a/ventes/devis/new');
+    const client = await screen.findByRole('combobox', { name: 'Client' });
+    await waitFor(() => expect(client).toHaveFocus());
+    expect(client).toHaveAttribute('aria-expanded', 'false');
+    expect(client.parentElement!.querySelector('.o-m2o__caret')).not.toBeNull();
+    await user.click(client);
+    expect(client).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('a saved record does not steal the focus', async () => {
+    renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    expect(document.activeElement?.getAttribute('role')).not.toBe('combobox');
+  });
+});

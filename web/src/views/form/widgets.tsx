@@ -17,6 +17,7 @@ export function FieldRow<D, R>({
   editable,
   error,
   onChange,
+  focusOnArrival = false,
 }: {
   def: FieldDef<D, R>;
   draft: D;
@@ -24,6 +25,8 @@ export function FieldRow<D, R>({
   editable: boolean;
   error?: string | undefined;
   onChange: (d: D) => void;
+  /** Focus the field once when the screen opens (many2one only today: the first field of a new record). */
+  focusOnArrival?: boolean;
 }) {
   const { t } = useTranslation('views');
   const label = useLabel();
@@ -40,7 +43,7 @@ export function FieldRow<D, R>({
         {name}
       </label>
       <div className="o-field__value">
-        <Widget def={def} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} />
+        <Widget def={def} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
         {hint && <div className="o-field__hint">{hint}</div>}
         {error && (
           <div className="o-field__error" role="alert">
@@ -61,6 +64,7 @@ function Widget<D, R>({
   locked,
   invalid,
   onChange,
+  focusOnArrival,
 }: {
   def: FieldDef<D, R>;
   id: string;
@@ -71,6 +75,7 @@ function Widget<D, R>({
   locked: boolean;
   invalid: boolean;
   onChange: (v: unknown) => void;
+  focusOnArrival: boolean;
 }) {
   const label = useLabel();
   const { t } = useTranslation('views');
@@ -87,7 +92,7 @@ function Widget<D, R>({
             {v?.label ?? ''}
           </span>
         );
-      return <Many2One id={id} label={name} value={v} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} required={def.required} />;
+      return <Many2One id={id} label={name} value={v} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} required={def.required} focusOnArrival={focusOnArrival} />;
     }
     case 'date': {
       const v = typeof value === 'string' ? value : '';
