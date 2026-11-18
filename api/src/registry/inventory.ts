@@ -406,44 +406,52 @@ export const INVENTORY_ENTRIES = [
     map: pageOf,
   }),
 
-  // Runs and usage lines are open to every member. Minutes / labour: app.run_step_minutes raises
-  // without costs.view, so it is reached only inside CASE WHEN has_permission('costs.view') (a
-  // correlated sub-select, evaluated only for that branch); everyone else gets null.
+  // Runs and usage lines are open to every member. Minutes: app.run_step_times (any member, 0050).
+  // Labour: app.run_step_minutes raises without costs.view, so it is reached only inside CASE WHEN
+  // has_permission('costs.view') (a correlated sub-select, evaluated only for that branch); everyone
+  // else gets null. The output value holds labour too: costs.view AND stock_value.view.
   registerOp(runsGet, {
     sql: `WITH r AS (
-            SELECT r.*, p.name AS product_name, (SELECT app.has_permission('costs.view')) AS cv
+            SELECT r.*, p.name AS product_name, (SELECT app.has_permission('costs.view')) AS cv,
+                   (SELECT app.has_permission('stock_value.view')) AS sv
               FROM public.production_runs r
               JOIN public.products p ON p.company_id = r.company_id AND p.id = r.product_id
              WHERE r.company_id = app.current_company_id() AND r.id = $1
           ),
-          w AS (
+          tm AS (
+            SELECT m.step_id, m.employee_id, m.minutes FROM r CROSS JOIN LATERAL app.run_step_times(r.id) m
+          ),
+          lw AS (
             SELECT CASE WHEN r.cv THEN (
-                     SELECT coalesce(json_agg(json_build_object('stepId', m.step_id, 'employeeId', m.employee_id,
-                                                                'minutes', m.minutes, 'labourCentimes', m.labour_centimes)
-                                              ORDER BY m.step_id, m.employee_id), '[]'::json)
-                       FROM app.run_step_minutes(r.id) m) END AS work
+                     SELECT json_agg(json_build_object('stepId', m.step_id, 'employeeId', m.employee_id, 'labour', m.labour_centimes))
+                       FROM app.run_step_minutes(r.id) m) END AS lab
               FROM r
           ),
-          wr AS (
-            SELECT (x ->> 'stepId')::uuid AS step_id, (x ->> 'minutes')::numeric AS minutes, (x ->> 'labourCentimes')::bigint AS labour
-              FROM w, json_array_elements(w.work) x
+          lab AS (
+            SELECT (x ->> 'stepId')::uuid AS step_id, (x ->> 'employeeId')::uuid AS employee_id, (x ->> 'labour')::bigint AS labour
+              FROM lw, json_array_elements(lw.lab) x
           )
           SELECT (SELECT json_build_object(
                     'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
                     'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
                     'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
                     'createdAt', r.created_at, 'closedAt', r.closed_at, 'abnormalReason', r.abnormal_reason,
-                    'outputValueCentimes', (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = r.output_movement_id),
-                    'minutes', CASE WHEN r.cv THEN (SELECT coalesce(sum(wr.minutes), 0) FROM wr) END,
-                    'labourCentimes', CASE WHEN r.cv THEN (SELECT coalesce(sum(wr.labour), 0) FROM wr) END,
+                    'outputValueCentimes', CASE WHEN r.cv AND r.sv THEN
+                      (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = r.output_movement_id) END,
+                    'minutes', (SELECT coalesce(sum(tm.minutes), 0) FROM tm),
+                    'labourCentimes', CASE WHEN r.cv THEN (SELECT coalesce(sum(lab.labour), 0) FROM lab) END,
                     'steps', coalesce((
                       SELECT json_agg(json_build_object(
                                'stepId', s.id, 'position', s.position, 'name', s.name, 'photoPath', s.photo_path, 'active', s.active,
-                               'minutes', CASE WHEN r.cv THEN (SELECT coalesce(sum(wr.minutes), 0) FROM wr WHERE wr.step_id = s.id) END,
-                               'labourCentimes', CASE WHEN r.cv THEN (SELECT coalesce(sum(wr.labour), 0) FROM wr WHERE wr.step_id = s.id) END)
+                               'minutes', (SELECT coalesce(sum(tm.minutes), 0) FROM tm WHERE tm.step_id = s.id),
+                               'labourCentimes', CASE WHEN r.cv THEN (SELECT coalesce(sum(lab.labour), 0) FROM lab WHERE lab.step_id = s.id) END)
                              ORDER BY s.position)
                         FROM public.product_steps s WHERE s.company_id = r.company_id AND s.product_id = r.product_id), '[]'::json),
-                    'work', (SELECT w.work FROM w),
+                    'work', coalesce((
+                      SELECT json_agg(json_build_object('stepId', tm.step_id, 'employeeId', tm.employee_id, 'minutes', tm.minutes,
+                                                        'labourCentimes', CASE WHEN r.cv THEN coalesce(lab.labour, 0) END)
+                                      ORDER BY tm.step_id, tm.employee_id)
+                        FROM tm LEFT JOIN lab ON lab.step_id = tm.step_id AND lab.employee_id = tm.employee_id), '[]'::json),
                     'usages', coalesce((
                       SELECT json_agg(json_build_object(
                                'id', u.id, 'itemId', u.item_id, 'itemCode', i.code, 'itemName', i.name, 'unitCode', un.code,

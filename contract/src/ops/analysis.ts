@@ -50,7 +50,8 @@ const AggAnswer = z.strictObject({ cells: z.array(AggCell), truncated: z.boolean
 
 /**
  * sales.view. Quotes summed by one or two dimensions (date = quote date, or creation date for a
- * draft). Filters as quotes.list ('mine' AND status filters OR-ed); optional period, both ends kept.
+ * draft). Filters as quotes.list ('mine' AND status filters OR-ed; no status filter = every status but
+ * cancelled); optional period, both ends kept.
  */
 export const quotesAggregate = defineOp({
   name: 'quotes.aggregate',
@@ -91,7 +92,7 @@ export const quotesCalendar = defineOp({
 
 /**
  * costs.view. Quotes made from an estimate (they keep the estimate cost): HT and estimate cost summed
- * by one dimension. Margin = HT - cost, given by the database too.
+ * by one dimension. Margin = HT - cost, given by the database too. No status filter = all but cancelled.
  */
 export const quotesMarginAnalysis = defineOp({
   name: 'quotes.margin_analysis',

@@ -205,11 +205,11 @@ describe('Fabrication reads', () => {
     labourCentimes: number | null;
     outputValueCentimes: number | null;
     steps: { stepId: string; minutes: number | null }[];
-    work: unknown[] | null;
+    work: { minutes: number; labourCentimes: number | null }[];
     usages: { qtyBase: string; status: string; valueCentimes: number | null }[];
   };
 
-  it('runs.get: minutes / labour = app.run_step_minutes for costs.view; null for the others; values by permission', async () => {
+  it('runs.get: minutes for every member, labour only with costs.view, output value with costs.view AND stock_value.view', async () => {
     const own = await data<RunGet>('runs.get', tok(L, 'owner'), { runId: run });
     const sm = await t.asUser(as(L, 'owner'), (q) =>
       q<{ m: string; l: string }>('SELECT sum(minutes)::text AS m, sum(labour_centimes)::text AS l FROM app.run_step_minutes($1)', [run]),
@@ -227,14 +227,18 @@ describe('Fabrication reads', () => {
     );
     expect(own.outputValueCentimes).toBe(Number(out[0]!.v));
 
+    // finance: costs.view without stock_value.view -> labour yes, output value (it holds labour + stock value) no.
     const fin = await data<RunGet>('runs.get', tok(L, 'finance'), { runId: run });
-    expect(fin.minutes).toBe(60);
-    for (const role of ['admin', 'worker'] as const) {
+    expect([fin.minutes, fin.labourCentimes, fin.outputValueCentimes]).toEqual([60, Number(sm[0]!.l), null]);
+    const times = await t.asUser(as(L, 'worker'), (q) => q<{ m: string }>('SELECT sum(minutes)::text AS m FROM app.run_step_times($1)', [run]));
+    expect(Number(times[0]!.m)).toBe(Number(sm[0]!.m));
+    for (const role of ['admin', 'worker', 'magasin'] as const) {
       const r = await data<RunGet>('runs.get', tok(L, role), { runId: run });
-      expect([role, r.minutes, r.labourCentimes, r.work, r.outputValueCentimes, r.usages[0]!.valueCentimes, r.steps[0]!.minutes]).toEqual([
-        role, null, null, null, null, null, null,
-      ]);
+      expect([role, r.minutes, r.steps.find((x) => x.stepId === L.prod.s1)!.minutes, r.work.map((w) => w.minutes)]).toEqual([role, 60, 60, [60]]);
+      expect([role, r.labourCentimes, r.work.map((w) => w.labourCentimes), r.outputValueCentimes]).toEqual([role, null, [null], null]);
+      expect(JSON.stringify(r)).not.toMatch(/"labourCentimes":d/);
     }
+    expect((await data<RunGet>('runs.get', tok(L, 'admin'), { runId: run })).usages[0]!.valueCentimes).toBeNull();
     expect(await data('runs.get', tok(B, 'owner'), { runId: run })).toBeNull();
   });
 

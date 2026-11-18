@@ -7,7 +7,9 @@
 //   stock moves and transfers                                     stock.view_movements
 //   values (item stock value, movement values)                    stock_value.view (receipt / opening
 //                                                                 values also with purchase_prices.view)
-//   minutes and labour of a run                                   costs.view (app.run_step_minutes)
+//   minutes of a run                                              every member (app.run_step_times, 0050)
+//   labour of a run                                               costs.view (app.run_step_minutes)
+//   output value of a run (materials + labour)                    costs.view AND stock_value.view
 // A value the caller may not see is null, never 0.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
@@ -265,9 +267,10 @@ export const runsList = defineOp({
 });
 
 /**
- * One run: its product steps, the usage lines, and (costs.view only, else null) minutes and labour
- * per step / employee from app.run_step_minutes (frozen at close, live while open). Usage and output
- * values come from stock_movement_values (null when the caller may not see them).
+ * One run: its product steps, the usage lines, minutes per step / employee for every member
+ * (app.run_step_times: frozen at close, live while open) and labour only with costs.view (else null).
+ * Usage values come from stock_movement_values (null when the caller may not see them); the output
+ * value (materials + labour) needs costs.view AND stock_value.view.
  */
 export const runsGet = defineOp({
   name: 'runs.get',
@@ -275,7 +278,7 @@ export const runsGet = defineOp({
   output: RunRow.extend({
     abnormalReason: z.string().nullable(),
     outputValueCentimes: z.number().int().nullable(),
-    minutes: z.number().nullable(),
+    minutes: z.number(),
     labourCentimes: z.number().int().nullable(),
     steps: z.array(
       z.strictObject({
@@ -284,13 +287,11 @@ export const runsGet = defineOp({
         name: z.string(),
         photoPath: z.string(),
         active: z.boolean(),
-        minutes: z.number().nullable(),
+        minutes: z.number(),
         labourCentimes: z.number().int().nullable(),
       }),
     ),
-    work: z
-      .array(z.strictObject({ stepId: Id, employeeId: Id, minutes: z.number(), labourCentimes: z.number().int() }))
-      .nullable(),
+    work: z.array(z.strictObject({ stepId: Id, employeeId: Id, minutes: z.number(), labourCentimes: z.number().int().nullable() })),
     usages: z.array(
       z.strictObject({
         id: Id,

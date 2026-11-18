@@ -3,7 +3,7 @@
 // Helvetica (a PDF standard font, WinAnsi: French accents and the em dash print as they are).
 // Streams are not compressed: the text stays searchable and the tests read it.
 // [Docs: pdfkit.org/docs (Getting started, Text, Vector graphics), pdfkit 0.20.2]
-import { DRAFT_MARK } from '@erp/contract';
+import { CANCELLED_MARK, DRAFT_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
 
 export interface PdfParty {
@@ -22,6 +22,8 @@ export interface PdfDoc {
   number: string | null;
   dates: [string, string][];
   draft: boolean;
+  /** Cancelled document (quote, delivery note): ANNULÉ mark instead of the draft one. */
+  cancelled: boolean;
   seller: PdfParty;
   buyer: PdfParty;
   lines: PdfLine[];
@@ -132,11 +134,11 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       }
     }
 
-    if (d.draft) {
+    if (d.draft || d.cancelled) {
       doc.save();
       doc.rotate(-40, { origin: [W / 2, doc.page.height / 2] });
       doc.font('Helvetica-Bold').fontSize(34).fillColor('#cc0000', 0.25);
-      doc.text(DRAFT_MARK, 0, doc.page.height / 2 - 30, { width: W, align: 'center', lineBreak: false });
+      doc.text(d.draft ? DRAFT_MARK : CANCELLED_MARK, 0, doc.page.height / 2 - 30, { width: W, align: 'center', lineBreak: false });
       doc.restore();
     }
     doc.end();

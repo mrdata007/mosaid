@@ -30,7 +30,7 @@ export const ANALYSIS_ENTRIES = [
               JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
              WHERE q.company_id = app.current_company_id()
                AND (NOT ('mine' = ANY ($3::text[])) OR q.created_by = app.current_user_id())
-               AND (NOT ($3::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']) OR q.status::text = ANY ($3::text[]))
+               AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] THEN q.status::text = ANY ($3::text[]) ELSE q.status::text <> 'cancelled' END)
                AND ($4::date IS NULL OR coalesce(q.quote_date, q.created_at::date) >= $4::date)
                AND ($5::date IS NULL OR coalesce(q.quote_date, q.created_at::date) <= $5::date)
           ),
@@ -183,7 +183,7 @@ export const ANALYSIS_ENTRIES = [
              WHERE q.company_id = app.current_company_id()
                AND m.estimate_cost_centimes IS NOT NULL
                AND (NOT ('mine' = ANY ($2::text[])) OR q.created_by = app.current_user_id())
-               AND (NOT ($2::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']) OR q.status::text = ANY ($2::text[]))
+               AND (CASE WHEN $2::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] THEN q.status::text = ANY ($2::text[]) ELSE q.status::text <> 'cancelled' END)
                AND ($3::date IS NULL OR coalesce(q.quote_date, q.created_at::date) >= $3::date)
                AND ($4::date IS NULL OR coalesce(q.quote_date, q.created_at::date) <= $4::date)
           ),

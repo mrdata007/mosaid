@@ -33,9 +33,9 @@ with steps (0007, 0021).
 
 | Screen | Ops / data | State |
 |---|---|---|
-| Ordres de fabrication list / form | `runs.list` / `runs.get` (steps, usage lines, minutes and labour with costs.view) | live (read); writes: `runs.create`, `runs.close`, `runs.set_abnormal`, usages ops (existing) |
+| Ordres de fabrication list / form | `runs.list` / `runs.get` (steps, usage lines, minutes for every member, labour with costs.view) | live (read); writes: `runs.create`, `runs.close`, `runs.set_abnormal`, usages ops (existing) |
 | Nomenclatures (BoM) | none: a product has steps, not a component list; materials are counted per run | stub (estimate functions use past runs instead) |
 | Postes de travail | none: steps are per product, no work-centre table | stub |
 | Produits | `products.list` / `products.get` (steps, stock item, run counts) | live (read) |
-| Minutes per worker without costs.view | step_events are readable, but minutes are only computed by app.run_step_minutes (costs.view); `runs.get` gives null minutes to others | gap: needs a minutes-only read (no labour) if the floor should see time — Fable / Ali to decide |
+| Minutes per worker without costs.view | `runs.get` minutes from app.run_step_times (0050, every member; Fable 2026-11-18 "time is not money"); labour stays costs.view; output value needs costs.view AND stock_value.view | live (read) |
 | Planification, OEE, Rebuts de production | none | stub |

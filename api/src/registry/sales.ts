@@ -109,6 +109,8 @@ export const SALES_ENTRIES = [
                            'validUntil', q.valid_until, 'customerId', q.customer_id, 'customerName', c.name,
                            'htCentimes', q.ht_centimes, 'vatCentimes', q.vat_centimes, 'ttcCentimes', q.ttc_centimes,
                            'createdAt', q.created_at, 'pricesIncludeVat', q.prices_include_vat, 'projectId', q.project_id,
+                           'orderId', (SELECT o.id FROM public.sales_orders o WHERE o.company_id = q.company_id AND o.quote_id = q.id),
+                           'cancelledAt', q.cancelled_at,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,

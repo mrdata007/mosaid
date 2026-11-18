@@ -3,7 +3,8 @@
 // the files policy). Everything is read AS THE CALLER through registry ops (quotes.get /
 // deliveries.get / invoices.get: sales.view, company term; documents.legal), so another company's id
 // or a role without sales.view gets the same 404 / 403 as the ops.
-// Drafts (and invoices not posted) carry "BROUILLON — sans valeur" and no number. A posted invoice's
+// Drafts (and invoices not posted) carry "BROUILLON — sans valeur" and no number; a cancelled quote or
+// delivery note carries "ANNULÉ" in the same place (its number if it has one). A posted invoice's
 // PDF gets a fixed file id derived from the invoice id and is made once: asking again returns it.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { PdfDocumentParams } from '@erp/contract';
@@ -96,6 +97,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const seller = posted && legal.sellerSnapshot ? legal.sellerSnapshot : legal.seller;
     const buyer = posted && legal.buyerSnapshot ? legal.buyerSnapshot : legal.buyer;
     const draft = kind === 'invoice' ? !posted : h.status === 'draft';
+    const cancelled = kind !== 'invoice' && h.status === 'cancelled';
     const title = kind === 'quote' ? 'Devis' : kind === 'delivery_note' ? 'Bon de livraison' : h.kind === 'credit_note' ? 'Avoir' : 'Facture';
     const number = draft
       ? null
@@ -118,6 +120,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       number,
       dates,
       draft,
+      cancelled,
       seller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller) },
       buyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }) },
       lines: h.lines.map((l) => ({ ...l })),

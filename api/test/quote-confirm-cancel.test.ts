@@ -143,3 +143,41 @@ describe('quotes.cancel', () => {
     expect(await quote(d)).toMatchObject({ status: 'draft' });
   });
 });
+
+describe('review fixes (Fable 2026-11-18)', () => {
+  type Got = { orderId: string | null; cancelledAt: string | null; status: string };
+  it('quotes.get gives the order id of an accepted quote (the web app opens it after a 409 replay), null otherwise', async () => {
+    const q = await draft();
+    expect(((await op('quotes.get', tok(L, 'ventes'), { quoteId: q })).body.data as unknown as Got).orderId).toBeNull();
+    const r = await op('quotes.confirm', tok(L, 'ventes'), { quoteId: q });
+    expect(await op('quotes.confirm', tok(L, 'ventes'), { quoteId: q })).toMatchObject({ status: 409 });
+    const g = (await op('quotes.get', tok(L, 'ventes'), { quoteId: q })).body.data as unknown as Got;
+    expect(g).toMatchObject({ status: 'accepted', orderId: r.body.data!.orderId, cancelledAt: null });
+  });
+
+  it('cancel records who and when, and the quote chatter shows the status change', async () => {
+    const q = await sent();
+    expect((await op('quotes.cancel', tok(L, 'ventes'), { quoteId: q })).status).toBe(200);
+    const row = await t.asAdmin((x) => x<{ by: string; at: string | null }>('SELECT cancelled_by::text AS by, cancelled_at::text AS at FROM quotes WHERE id = $1', [q]));
+    expect(row[0]!.by).toBe(L.co.userIds.ventes);
+    expect(row[0]!.at).not.toBeNull();
+    expect(((await op('quotes.get', tok(L, 'ventes'), { quoteId: q })).body.data as unknown as Got).cancelledAt).not.toBeNull();
+    const th = (await op('chatter.thread', tok(L, 'ventes'), { recordType: 'quote', recordId: q })).body.data as unknown as {
+      items: { kind: string; labelKey: string | null; oldValue: string | null; newValue: string | null }[];
+    };
+    expect(th.items).toContainEqual(expect.objectContaining({ kind: 'tracking', labelKey: 'status', oldValue: 'sent', newValue: 'cancelled' }));
+  });
+
+  it('quotes.aggregate and quotes.margin_analysis leave cancelled quotes out unless the cancelled filter is chosen', async () => {
+    const count = async (filters: string[]) =>
+      ((await op('quotes.aggregate', tok(L, 'owner'), { rows: 'status', filters })).body.data as unknown as { cells: { rowKey: string; count: number }[] }).cells;
+    const all = await count([]);
+    expect(all.map((c) => c.rowKey)).not.toContain('cancelled');
+    const n = await t.asAdmin((x) => x<{ n: number }>(`SELECT count(*)::int AS n FROM quotes WHERE company_id = $1 AND status = 'cancelled'`, [L.co.companyId]));
+    expect(n[0]!.n).toBeGreaterThan(0);
+    expect((await count(['cancelled'])).find((c) => c.rowKey === 'cancelled')?.count).toBe(n[0]!.n);
+    const m = await op('quotes.margin_analysis', tok(L, 'owner'), { rows: 'status' });
+    expect(m.status).toBe(200);
+    expect((m.body.data as unknown as { cells: { rowKey: string }[] }).cells.map((c) => c.rowKey)).not.toContain('cancelled');
+  });
+});

@@ -74,7 +74,14 @@ export const QuoteLine = z.strictObject({
 export const quotesGet = defineOp({
   name: 'quotes.get',
   input: z.strictObject({ quoteId: Id }),
-  output: QuoteRow.extend({ pricesIncludeVat: z.boolean(), projectId: Id.nullable(), lines: z.array(QuoteLine) }).nullable(),
+  output: QuoteRow.extend({
+    pricesIncludeVat: z.boolean(),
+    projectId: Id.nullable(),
+    /** The sales order made when the quote was accepted (quotes.accept / quotes.confirm), else null. */
+    orderId: Id.nullable(),
+    cancelledAt: Timestamp.nullable(),
+    lines: z.array(QuoteLine),
+  }).nullable(),
 });
 
 /** sales.manage. A draft quote; totals come from the database. */
