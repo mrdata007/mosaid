@@ -71,6 +71,31 @@ describe('home grid and menus', () => {
     expect(screen.getByText('Aucun enregistrement trouvé')).toBeInTheDocument();
   });
 
+  it('replica build: the 33 catalogued tiles in order, Ventes live at 8, the others inert stubs', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      renderShell('/', ['sales.view']);
+      const grid = await screen.findByRole('region', { name: 'Applications' });
+      const tiles = grid.querySelectorAll('.o-apps > li');
+      expect(tiles).toHaveLength(33);
+      expect(tiles[0]!.textContent).toBe('Discussion');
+      expect(tiles[5]!.textContent).toBe('Contacts');
+      expect(tiles[6]!.textContent).toBe('CRM');
+      expect(tiles[32]!.textContent).toBe('Paramètres');
+      expect(within(tiles[7] as HTMLElement).getByRole('link', { name: 'Ventes' })).toBeInTheDocument();
+      expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(32);
+      expect(grid.querySelectorAll('a.o-app')).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('pilot build: only the apps the person may open (no stub tile)', async () => {
+    renderShell('/', ['sales.view']);
+    const grid = await screen.findByRole('region', { name: 'Applications' });
+    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(1);
+  });
+
   it('with sales.view the Ventes tile opens its first action', async () => {
     const { user, router } = renderShell('/', ['sales.view']);
     await user.click(await screen.findByRole('link', { name: 'Ventes' }));

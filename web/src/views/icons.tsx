@@ -152,6 +152,18 @@ export function AppGlyph({ icon, className }: P & { icon: AppIcon }) {
   }
 }
 
+/** Generic tile icon for catalogued apps not built yet (replica build stubs). */
+export function StubAppIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+      <rect {...stroke} x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+      <rect {...stroke} x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+      <rect {...stroke} x="9" y="9" width="4.5" height="4.5" rx="1" />
+    </svg>
+  );
+}
+
 export function CalendarViewIcon({ className }: P) {
   return (
     <svg {...base} className={className}>

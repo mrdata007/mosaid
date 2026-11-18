@@ -301,7 +301,11 @@
   white-space: nowrap;
 }
 
-.o-app:hover .o-app__icon {
+.o-app[data-stub] {
+  cursor: default;
+}
+
+.o-app:not([data-stub]):hover .o-app__icon {
   box-shadow: var(--o-shadow-app-icon), var(--o-shadow-dropdown);
 }
 
