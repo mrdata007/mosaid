@@ -13,6 +13,7 @@
 //   - round trip with real logins: an admin (users.manage) adds a person, enrols her phone, resets
 //     her PIN, and is refused when touching the owner
 import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
 import { PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
@@ -65,9 +66,18 @@ const uniq = () => randomUUID().slice(0, 8);
 /** A photo reference as POST /v1/files gives it (0041: the only form accepted). */
 const fileRef = () => `file:${randomUUID()}`;
 
+const errorLogs: string[] = [];
+/** errCode the server logged for this request id (internal_error), or ?. */
+const errCodeOf = (requestId: unknown): string => {
+  for (const l of errorLogs) {
+    const j = JSON.parse(l) as { reqId?: unknown; errCode?: string };
+    if (j.reqId === requestId && j.errCode) return j.errCode;
+  }
+  return '?';
+};
 async function op(name: string, token: string, payload: object = {}) {
   const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
-  return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string } };
+  return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string; requestId?: string } };
 }
 
 beforeAll(async () => {
@@ -88,7 +98,13 @@ beforeAll(async () => {
   await asOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);
   run = await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]);
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  // Error lines only: a 500 then names its SQLSTATE (errCode) in the read-only test's message.
+  app = buildServer({
+    db: pool,
+    config: testConfig({ logLevel: 'error' }),
+    sessions,
+    logStream: new Writable({ write(c, _e, cb) { errorLogs.push(String(c)); cb(); } }),
+  });
   await app.ready();
 });
 
@@ -397,6 +413,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'suppliers.list': async () => ({ groupBy: 'city' }),
   'purchase_orders.list': async () => ({ groupBy: 'status' }),
   'purchase_orders.get': async () => ({ purchaseOrderId: randomUUID() }),
+  'purchase_orders.kpis': async () => ({}),
+  'purchase_orders.aggregate': async () => ({ rows: 'item', cols: 'status', filters: ['to_receive'] }),
+  'purchase_orders.calendar': async () => ({ dateFrom: '2020-01-01', dateTo: '2020-03-01', filters: ['mine'] }),
+  'items.purchase_history': async () => ({ itemId: cat.wood }),
   'receipts.list': async () => ({ filters: ['needs_check'] }),
   'receipts.get': async () => ({ receiptId: randomUUID() }),
   'purchase_orders.create': async () => ({
@@ -704,7 +724,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
         const before = table ? await count(table) : 0;
         const body = await BODIES[name]!();
         const res = await op(name, k, body);
-        if (res.status === 500 || res.body.code === 'invalid_input') errors.push(`${name}:${res.status}:${res.body.code}`);
+        if (res.status === 500 || res.body.code === 'invalid_input') errors.push(`${name}:${res.status}:${res.body.code}:${errCodeOf(res.body.requestId)}`);
         if (isRead(name) || READ.test(name)) {
           reads++;
           if (res.body.code === 'account_read_only') readRefused.push(name);
