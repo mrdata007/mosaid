@@ -99,9 +99,9 @@ export interface FormDef<R, D, L = unknown> {
   actions: (rec: R | null) => FormAction<R>[];
   /**
    * After a 409 already_decided: what became of the record (read again from the server). Returns the
-   * message to show, e.g. "already confirmed: this is its sales order", or null to just show it.
+   * text to show (already translated), e.g. "already confirmed: sales order BC-2026-0087", or null.
    */
-  onDecided?: (client: ApiClient, rec: R) => Promise<LabelKey | null>;
+  onDecided?: (client: ApiClient, rec: R) => Promise<string | null>;
   /** Entries of the record's gear menu (catalogue V-03-gear); stubs shown in replica builds only. */
   gear?: (rec: R | null) => FormAction<R>[];
   left: FieldDef<D, R>[];

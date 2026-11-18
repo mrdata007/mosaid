@@ -165,7 +165,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       if (action.reloadOnDecided && e instanceof ApiFailure && e.code === 'already_decided') {
         await queryClient.invalidateQueries();
         const note = rec && def.onDecided ? await def.onDecided(client, rec).catch(() => null) : null;
-        if (note) toast.success(label(note));
+        if (note) toast.success(note);
         return;
       }
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));

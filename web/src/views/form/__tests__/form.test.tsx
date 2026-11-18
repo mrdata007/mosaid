@@ -346,7 +346,7 @@ describe('form: actions', () => {
 
 describe('form: record pager and keyboard', () => {
   it('a row opened from the list has "N / M" and next goes to the next row', async () => {
-    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, cancelledAt: null, lines: [] }));
+    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, orderDisplayNumber: null, cancelledAt: null, lines: [] }));
     const { user, router } = renderForm('/a/ventes/devis', seed);
     await screen.findByText('1-80 / 95');
     const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));
@@ -410,7 +410,7 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
-    expect(await screen.findByText('Ce devis a déjà été confirmé : voici son bon de commande.')).toBeInTheDocument();
+    expect(await screen.findByText('Ce devis a déjà été confirmé : bon de commande BC-2026-0087.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(calls('quotes.get').length).toBeGreaterThanOrEqual(2);
   });

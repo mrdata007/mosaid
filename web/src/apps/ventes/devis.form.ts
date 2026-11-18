@@ -217,11 +217,12 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         return [preview];
     }
   },
-  // 409 already_decided: quotes.get says whether the quote became an order meanwhile (orderId). The order is
-  // shown as the quote's "Bon de commande" state (no separate order screen yet), with a line saying so.
+  // 409 already_decided: quotes.get says whether the quote became an order meanwhile (orderId and the
+  // order's printed number). The order is shown as the quote's "Bon de commande" state (the order screen
+  // comes with the Commandes list, orders.get), with a line naming the order.
   async onDecided(c, q) {
     const now = await c.callOp(quotesGet, { quoteId: q.id });
-    return now?.orderId ? 'ventes:devisForm.decidedToOrder' : null;
+    return now?.orderId ? i18n.t('devisForm.decidedToOrder', { ns: 'ventes', order: now.orderDisplayNumber ?? '' }) : null;
   },
   // Gear menu (ventes.md V-03-gear): live entries are "Marquer le devis comme Envoyé" (quotes.send, drafts) and
   // "Marquer comme refusé" (quotes.refuse, sent quotes; W10c ruling: a lost quote is not a cancelled one).

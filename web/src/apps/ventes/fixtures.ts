@@ -30,6 +30,9 @@ const STATUSES = ['draft', 'sent', 'accepted', 'refused', 'expired'] as const;
 /** What the database prints for a quote (0056 app._doc_display_number); fixtures stand in for the server. */
 export const demoDisplayNumber = (year: number, n: number) => `DV-${year}-${String(n).padStart(4, '0')}`;
 
+/** The sales order's printed number (BC-YYYY-NNNN), as the database gives it in quotes.get. */
+export const demoOrderNumber = (n: number) => `BC-2026-${String(n).padStart(4, '0')}`;
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 export function demoQuotes(count = 95): Row[] {
@@ -122,6 +125,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
   const quotes = new Map(seed.map((q) => [q.id, structuredClone(q)]));
   let next = 900;
   let number = 1000;
+  let orders = 200;
   const lineOf = (l: z.output<typeof quotesCreate.input>['lines'][number], i: number): Line => {
     const ht = Math.round(l.qty * l.unitPriceCentimes);
     const vat = Math.round((ht * l.vatRateBp) / 10000);
@@ -172,6 +176,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
           pricesIncludeVat: false,
           projectId: null,
           orderId: null,
+          orderDisplayNumber: null,
           cancelledAt: null,
           lines: i.lines.map(lineOf),
         }),
@@ -199,7 +204,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       if (!q) return notFound;
       if (q.status !== 'sent') return conflict;
       const orderId = uuid(next++);
-      quotes.set(q.id, { ...q, status: 'accepted', orderId });
+      quotes.set(q.id, { ...q, status: 'accepted', orderId, orderDisplayNumber: demoOrderNumber(++orders) });
       return { status: 200, body: { data: { orderId } } };
     } },
     // quotes.confirm / quotes.cancel as on the API branch (W10b-7; pending-ops.ts until it merges)
@@ -209,7 +214,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       if (q.status !== 'draft' && q.status !== 'sent') return decided;
       const numbered = q.status === 'draft' ? { number: ++number, year: 2026, displayNumber: demoDisplayNumber(2026, number), quoteDate: '2026-11-18' } : {};
       const orderId = uuid(next++);
-      quotes.set(q.id, { ...q, ...numbered, status: 'accepted', orderId });
+      quotes.set(q.id, { ...q, ...numbered, status: 'accepted', orderId, orderDisplayNumber: demoOrderNumber(++orders) });
       return { status: 200, body: { data: { orderId } } };
     } },
     { op: quotesCancel, answer: (input) => {
@@ -285,6 +290,7 @@ export function demoQuote(status: Quote['status'], id = uuid(950)): Quote {
     pricesIncludeVat: false,
     projectId: null,
     orderId: status === 'accepted' ? uuid(951) : null,
+    orderDisplayNumber: status === 'accepted' ? demoOrderNumber(87) : null,
     cancelledAt: status === 'cancelled' ? '2026-11-17T15:00:00Z' : null,
     lines,
   };

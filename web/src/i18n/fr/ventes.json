@@ -80,7 +80,7 @@
   },
   "devisForm": {
     "draftTitle": "Nouveau",
-    "decidedToOrder": "Ce devis a déjà été confirmé : voici son bon de commande.",
+    "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
     "customer": "Client",
     "customerPlaceholder": "Tapez pour trouver un client...",
     "validUntil": "Expiration",
