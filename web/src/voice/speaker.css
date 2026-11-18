@@ -1,0 +1,52 @@
+/* Speaker button (voice design §0, §6.5): big round target, indigo when ready, crossed-out orange when
+   the pack cannot be reached. Logical properties only (RTL works as is). */
+.mo-speaker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 56px;
+  block-size: 56px;
+  padding: 0;
+  border: 2px solid var(--mo-indigo);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-surface);
+  color: var(--mo-indigo);
+  cursor: pointer;
+}
+
+.mo-speaker:hover { background: var(--mo-indigo-50); }
+.mo-speaker:focus-visible { outline: 3px solid var(--mo-indigo-300); outline-offset: 2px; }
+
+.mo-speaker[data-state="speaking"] {
+  background: var(--mo-indigo);
+  color: var(--mo-surface);
+}
+
+.mo-speaker[data-state="loading"] { opacity: 0.7; }
+
+.mo-speaker[data-state="off"] {
+  border-color: var(--mo-warn);
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
+  cursor: not-allowed;
+}
+
+.mo-speaker__icon {
+  inline-size: 30px;
+  block-size: 30px;
+}
+
+.mo-speaker__body { fill: currentcolor; }
+
+.mo-speaker__wave,
+.mo-speaker__cross {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.mo-speaker__cross { stroke: var(--mo-warn); stroke-width: 2.4; }
+
+[dir="rtl"] .mo-speaker__icon { transform: scaleX(-1); }

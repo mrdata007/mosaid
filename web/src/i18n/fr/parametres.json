@@ -394,5 +394,24 @@
     "ai_log_view": "Voir le journal de l'IA",
     "chatter_post": "Écrire des notes et activités",
     "connectors_link": "Relier un assistant IA"
+  },
+  "voice": {
+    "title": "Voix",
+    "voiceTitle": "La voix de l'application",
+    "voiceHelp": "Une seule voix pour toute la société. Appuyez sur ▶ pour l'écouter, sur l'image pour la choisir.",
+    "voiceReadOnly": "Le propriétaire choisit la voix de la société.",
+    "badr": "Badr (voix d'homme)",
+    "ghalia": "Ghalia (voix de femme)",
+    "listen": "Écouter {{name}}",
+    "stopListen": "Arrêter {{name}}",
+    "packOff": "Cette voix n'est pas disponible pour le moment (pas de connexion ?).",
+    "languageTitle": "Ma langue",
+    "languageHelp": "La langue dans laquelle l'application vous parle.",
+    "ary": "Darija",
+    "fr": "Français",
+    "spendTitle": "Dépense voix ce mois-ci",
+    "spendLabel": "Dépense voix du mois",
+    "spendAmount": "{{spent}} $ sur {{cap}} $",
+    "saveError": "Le choix n'a pas été enregistré. Réessayez."
   }
 }

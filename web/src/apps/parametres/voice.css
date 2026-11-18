@@ -1,0 +1,149 @@
+/* Paramètres › Voix (voice slice 5 Part C): big picture tiles (voice, language) with the green tick on the
+   chosen one, a round ▶ under each voice, and the month's voice spend bar. Mosaid-only pieces: local sizes. */
+.mo-voice {
+  --mo-voice-tile: 112px;
+  --mo-voice-play: 48px;
+  --mo-voice-tick: 28px;
+  --mo-voice-bar-h: 12px;
+}
+
+.mo-voice__tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-block-start: 8px;
+}
+
+.mo-voice__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.mo-voice__tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--mo-voice-tile);
+  block-size: var(--mo-voice-tile);
+  padding: 12px;
+  border: 2px solid var(--o-color-border);
+  border-radius: 12px;
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  cursor: pointer;
+}
+
+div.mo-voice__tile {
+  cursor: default;
+}
+
+.mo-voice__tile[data-chosen='true'] {
+  border-color: var(--o-color-badge-success);
+}
+
+.mo-voice__tile:focus-visible {
+  outline: 2px solid var(--o-color-action-focus);
+  outline-offset: 2px;
+}
+
+.mo-voice__pic {
+  inline-size: 100%;
+  block-size: 100%;
+  fill: currentColor;
+}
+
+.mo-voice__face {
+  fill: var(--o-color-surface);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.mo-voice__tile--flag {
+  padding: 16px;
+}
+
+.mo-voice__flag {
+  inline-size: 100%;
+  border: 1px solid var(--o-color-border);
+}
+
+.mo-voice__tick {
+  position: absolute;
+  inset-block-start: -10px;
+  inset-inline-end: -10px;
+  inline-size: var(--mo-voice-tick);
+  block-size: var(--mo-voice-tick);
+  fill: var(--o-color-badge-success);
+  stroke: var(--o-color-on-primary);
+}
+
+.mo-voice__play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--mo-voice-play);
+  block-size: var(--mo-voice-play);
+  padding: 0;
+  border-radius: 50%;
+}
+
+.mo-voice__triangle {
+  inline-size: 0;
+  block-size: 0;
+  border-block: 9px solid transparent;
+  border-inline-start: 15px solid currentColor;
+  margin-inline-start: 4px;
+}
+
+[dir='rtl'] .mo-voice__triangle {
+  margin-inline-start: 0;
+  margin-inline-end: 4px;
+}
+
+.mo-voice__stop {
+  inline-size: 14px;
+  block-size: 14px;
+  background: currentColor;
+}
+
+.mo-voice__speaker {
+  inline-size: 24px;
+  block-size: 24px;
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.mo-voice__play[data-off='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mo-voice__bar {
+  inline-size: 100%;
+  max-inline-size: 320px;
+  block-size: var(--mo-voice-bar-h);
+  margin-block-start: 8px;
+  border-radius: 6px;
+  background: var(--o-color-badge-neutral);
+  overflow: hidden;
+}
+
+.mo-voice__bar-fill {
+  block-size: 100%;
+  background: var(--o-color-badge-success);
+}
+
+.mo-voice__bar[data-level='warn'] .mo-voice__bar-fill {
+  background: var(--o-color-badge-warning);
+}
+
+.mo-voice__bar[data-level='over'] .mo-voice__bar-fill {
+  background: var(--o-color-badge-danger);
+}
+
+.mo-voice__error {
+  color: var(--o-color-text-danger);
+}

@@ -16,6 +16,7 @@ import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading } from '../../views/states/states';
 import '../../views/settings/settings.css';
+import { VoiceSection } from './voice';
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
 export const SETTINGS_LINKS = [
@@ -177,6 +178,7 @@ export function GeneralSettingsPage() {
         <div className="o-settings__main">
           {manage && <UsersSection />}
           <CompanySection canEdit={companyEdit} />
+          <VoiceSection />
           {manage && <ConnectorsSection />}
         </div>
       </div>
