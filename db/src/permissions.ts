@@ -161,6 +161,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'chatter.post',
     'drive.view',
     'drive.upload',
+    // 0079: orders from site requests (no money on a site).
+    'sites.view',
+    'sites.view_all',
   ],
   // Customers = partners.edit (the same code covers suppliers). No costs.view.
   ventes: [

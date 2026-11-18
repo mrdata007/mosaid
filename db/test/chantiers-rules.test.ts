@@ -206,12 +206,12 @@ describe('the row rule: a site chief sees only his sites', () => {
     expect(b.lines).toBe(2);
   });
 
-  it('owner and admin (sites.view_all) see both; ventes / checker / worker (not members) see none', async () => {
-    for (const r of ['owner', 'admin'] as const) {
+  it('owner, admin and achats (sites.view_all) see both; ventes / checker / worker / production (not members) see none', async () => {
+    for (const r of ['owner', 'admin', 'achats'] as const) {
       const v = await visible(C.as(r));
       expect([r, v.sites.includes(siteA) && v.sites.includes(siteB), v.requests.length]).toEqual([r, true, 2]);
     }
-    for (const r of ['ventes', 'checker', 'worker', 'achats'] as const) {
+    for (const r of ['ventes', 'checker', 'worker', 'production'] as const) {
       expect([r, await visible(C.as(r))]).toEqual([r, { sites: [], lots: [], members: [], requests: [], lines: 0 }]);
     }
   });
@@ -488,11 +488,39 @@ describe('material requests', () => {
     ).rejects.toThrow('invalid_transition');
   });
 
-  it('achats (purchases.manage, no sites.view_all, not a member) cannot see the request -> not_found', async () => {
+  it('a buyer role without the site codes (purchases.manage only, not a member) cannot see the request -> not_found', async () => {
     const r = await draftRequest(chief(chiefA), siteA);
+    const role = await val<string>(C.as('owner'), `SELECT app.create_role('Acheteur sans chantier')::text AS v`);
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, '{purchases.manage}')`, [role]));
+    const buyer = await val<string>(C.as('owner'), `SELECT app.create_member('Acheteur', '+212600000903', $1, $2)::text AS v`, [role, `file:${uuid()}`]);
     await expect(
-      t.asUser(C.as('achats'), (q) => q(`SELECT app.site_request_to_po_once($1, $2, $3, '[]'::jsonb, NULL)`, [uuid(), r, C.p.supplier])),
+      t.asUser(chief(buyer), (q) => q(`SELECT app.site_request_to_po_once($1, $2, $3, '[]'::jsonb, NULL)`, [uuid(), r, C.p.supplier])),
     ).rejects.toThrow('not_found');
+  });
+
+  it('achats template (sites.view_all) orders from a request', async () => {
+    const r = await draftRequest(chief(chiefA), siteA);
+    const lines = JSON.stringify([{ item_id: C.cat.wood, unit_id: C.cat.piece, qty: 1, line_total_centimes: 1000, vat_centimes: 0 }]);
+    await t.asUser(C.as('achats'), (q) => q(`SELECT app.site_request_to_po_once($1, $2, $3, $4::jsonb, NULL)`, [uuid(), r, C.p.supplier, lines]));
+    expect((await admin<{ s: string }>('SELECT status AS s FROM site_requests WHERE id = $1', [r]))[0]!.s).toBe('commande');
+  });
+
+  it('order / transfer refused on a cancelled project or an archived site (project_closed)', async () => {
+    const o = C.as('owner');
+    const lines = JSON.stringify([{ item_id: C.cat.wood, unit_id: C.cat.piece, qty: 1, line_total_centimes: 1000, vat_centimes: 0 }]);
+    const tr = JSON.stringify([{ item_id: C.cat.wood, qty_base: 1 }]);
+    const s1 = await createSite(o, 'A annuler', 'suivi');
+    const r1 = await draftRequest(o, s1);
+    await t.asUser(o, (q) => q(`SELECT app.cancel_project($1, 'test')`, [s1]));
+    await expect(t.asUser(o, (q) => q(`SELECT app.site_request_to_po_once($1, $2, $3, $4::jsonb, NULL)`, [uuid(), r1, C.p.supplier, lines]))).rejects.toThrow('project_closed');
+    const s2 = await createSite(o, 'A archiver', 'suivi');
+    const r2 = await draftRequest(o, s2);
+    const r3 = await draftRequest(o, s2);
+    await t.asUser(o, (q) => q(`SELECT app.update_chantier($1, '{"archived": true}'::jsonb)`, [s2]));
+    await expect(t.asUser(o, (q) => q(`SELECT app.site_request_to_po_once($1, $2, $3, $4::jsonb, NULL)`, [uuid(), r2, C.p.supplier, lines]))).rejects.toThrow('project_closed');
+    await expect(t.asUser(o, (q) => q(`SELECT app.site_request_to_transfer_once($1, $2, $3, $4::jsonb)`, [uuid(), r3, C.cat.warehouse, tr]))).rejects.toThrow('project_closed');
+    const st = await admin<{ s: string }>('SELECT DISTINCT status AS s FROM site_requests WHERE id = ANY($1::uuid[])', [[r1, r2, r3]]);
+    expect(st.map((x) => x.s)).toEqual(['demande']);
   });
 
   it('closed project or archived site: no new request (project_closed)', async () => {
@@ -571,5 +599,60 @@ describe('lots, progress, cost tags, budget lines', () => {
     ).rejects.toThrow(/foreign key/);
     await admin(`UPDATE project_budgets SET frozen_at = now() WHERE project_id = $1`, [site]);
     await expect(admin(`UPDATE project_budget_lines SET lot_id = NULL WHERE project_id = $1`, [site])).rejects.toThrow('budget_frozen');
+  });
+});
+
+describe('the site wall on every stock write (Sonnet review)', () => {
+  // production: stock.post, not a member, no sites.view_all. A custom role with purchases.post only
+  // posts receipts. Neither sees the site; owner / admin (view_all) and a member pass.
+  let site = '';
+  let store = '';
+  let poster = '';
+  const prod = () => C.as('production');
+  beforeAll(async () => {
+    site = await createSite(C.as('owner'), 'Mur', 'suivi');
+    store = (await admin<{ id: string }>('SELECT site_location_id::text AS id FROM chantiers WHERE project_id = $1', [site]))[0]!.id;
+    const role = await val<string>(C.as('owner'), `SELECT app.create_role('Reception seule')::text AS v`);
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, '{purchases.post}')`, [role]));
+    poster = await val<string>(C.as('owner'), `SELECT app.create_member('Recep', '+212600000904', $1, $2)::text AS v`, [role, `file:${uuid()}`]);
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [C.cat.wood, store]));
+  });
+  const moves = async () => (await admin<{ n: number }>('SELECT count(*)::int AS n FROM stock_movements WHERE location_id = $1', [store]))[0]!.n;
+
+  it('stock.post (receipt / adjustment) into the store, transfer in and out of it: not_found for a non-member, nothing posted', async () => {
+    const n = await moves();
+    await expect(t.asUser(prod(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'test', NULL)`, [C.cat.wood, store]))).rejects.toThrow('not_found');
+    await expect(t.asUser(prod(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store]))).rejects.toThrow('not_found');
+    await expect(t.asUser(prod(), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, C.cat.warehouse, store]))).rejects.toThrow('not_found');
+    await expect(t.asUser(prod(), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, store, C.cat.warehouse]))).rejects.toThrow('not_found');
+    expect(await moves()).toBe(n);
+    expect(await level(C.cat.wood, store)).toBe('5.000');
+  });
+
+  it('receipts post into the store by a receipt poster who does not see the site: not_found, the receipt stays a draft; admin posts it', async () => {
+    const r = await val<string>(C.as('owner'), `SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb)::text AS v`, [
+      uuid(),
+      C.p.supplier,
+      JSON.stringify([{ item_id: C.cat.wood, unit_id: C.cat.piece, qty: 1 }]),
+    ]);
+    await t.asUser(C.as('owner'), (q) =>
+      q('SELECT app.update_receipt_draft($1, $2::jsonb, $3::jsonb)', [
+        r,
+        JSON.stringify({ location_id: store }),
+        JSON.stringify([{ item_id: C.cat.wood, unit_id: C.cat.piece, qty: 1, line_total_centimes: 100, vat_centimes: 0 }]),
+      ]),
+    );
+    await expect(t.asUser(chief(poster), (q) => q('SELECT app.post_receipt($1)', [r]))).rejects.toThrow('not_found');
+    expect((await admin<{ s: string }>('SELECT status::text AS s FROM receipts WHERE id = $1', [r]))[0]!.s).toBe('draft');
+    await t.asUser(C.as('admin'), (q) => q('SELECT app.post_receipt($1)', [r]));
+    expect(await level(C.cat.wood, store)).toBe('6.000');
+  });
+
+  it('a member (production user added to the site), owner and admin pass', async () => {
+    await setMembers(C.as('admin'), site, [{ user_id: C.co.userIds.production, role: 'magasinier' }]);
+    await t.asUser(prod(), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, store, C.cat.warehouse]));
+    await t.asUser(C.as('admin'), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, C.cat.warehouse, store]));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store]));
+    expect(await level(C.cat.wood, store)).toBe('5.000');
   });
 });

@@ -10,6 +10,7 @@
 --      sites.view_all       see every site (+ sites.view)
 --      sites.manage         create / edit sites, lots, members, refuse requests (+ sites.view_all)
 --      site_requests.draft  ask for materials from a site (shop-safe: a site phone may hold it)
+--    Achats template: sites.view + sites.view_all (orders from site requests; no money on a site).
 --    New template role chef_chantier "Chef de chantier" (own login, not draft-only): sites.view,
 --    site_requests.draft, purchases.draft, expenses.draft, stock.view_movements. No price, no cost, no
 --    pay. Added to every company (new ones by app.create_template_roles, existing ones now; a role
@@ -76,6 +77,11 @@
 --                                                         posting, CMUP, source 'site_use')
 --      app.site_stock_count_once(event, project, item, batch, counted)  stock.post: an adjustment of
 --                                                         (counted - level) with the project
+--    THE SITE WALL ON STOCK: a BEFORE INSERT trigger on stock_movements refuses (not_found) any row on
+--    a location of kind 'site' whose chantier the caller may not see (app.can_see_site). It covers
+--    every path at once (stock.post, stock.transfer, scrap, receipts, supplier bills received there,
+--    delivery notes, reversals) without restating any of them. Rows written with no user in the
+--    session (migrations, admin scripts) are not checked.
 --    No cost function is restated: app.project_actuals, app._post_stock_movement, app.save_employee
 --    and every bill / expense function are untouched. No cost figure changes.
 -- New client_events kinds (db/README.md): chantier_create, site_request, site_request_po,
@@ -98,6 +104,8 @@ ALTER TABLE public.template_role_permissions ADD CONSTRAINT template_role_permis
 
 INSERT INTO public.template_role_permissions (template_key, permission_code)
 SELECT 'admin', c FROM unnest(ARRAY['sites.view', 'sites.view_all', 'sites.manage', 'site_requests.draft']) AS c
+UNION ALL
+SELECT 'achats', c FROM unnest(ARRAY['sites.view', 'sites.view_all']) AS c
 UNION ALL
 SELECT 'chef_chantier', c FROM unnest(ARRAY['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft',
                                             'stock.view_movements']) AS c;
@@ -949,6 +957,21 @@ CREATE FUNCTION app._open_site_request(p_request uuid) RETURNS public.site_reque
 ALTER FUNCTION app._open_site_request(uuid) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._open_site_request(uuid) FROM PUBLIC;
 
+-- Internal: project closed / cancelled or site archived -> project_closed.
+CREATE FUNCTION app._require_open_site(p_project uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app._require_open_project(p_project);
+    IF EXISTS (SELECT 1 FROM public.chantiers x WHERE x.company_id = app.current_company_id() AND x.project_id = p_project AND x.archived) THEN
+      RAISE EXCEPTION 'project_closed';
+    END IF;
+  END
+  $$;
+ALTER FUNCTION app._require_open_site(uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._require_open_site(uuid) FROM PUBLIC;
+
 -- sites.manage. demande -> refuse, with a reason (blank -> invalid_event).
 CREATE FUNCTION app.refuse_site_request(p_request uuid, p_note text) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -987,6 +1010,7 @@ CREATE FUNCTION app.site_request_to_po_once(p_event uuid, p_request uuid, p_supp
       RETURN v;
     END IF;
     r := app._open_site_request(p_request);
+    PERFORM app._require_open_site(r.project_id);
     v := app.create_purchase_order(p_supplier, p_lines, coalesce(p_expected, r.needed_on));
     UPDATE public.site_requests x
        SET status = 'commande', purchase_order_id = v, decided_by = app.current_user_id(), decided_at = now()
@@ -1018,7 +1042,7 @@ CREATE FUNCTION app.site_request_to_transfer_once(p_event uuid, p_request uuid, 
       RETURN v;
     END IF;
     r := app._open_site_request(p_request);
-    PERFORM app._require_open_project(r.project_id);
+    PERFORM app._require_open_site(r.project_id);
     SELECT x.site_location_id INTO v_site FROM public.chantiers x WHERE x.company_id = c AND x.project_id = r.project_id;
     IF v_site IS NULL THEN
       RAISE EXCEPTION 'not_found';
@@ -1130,6 +1154,31 @@ CREATE FUNCTION app.site_stock_count_once(p_event uuid, p_project uuid, p_item u
     RETURN v;
   END
   $$;
+
+-- The site wall on every stock row (see the header). Definer: reads locations / chantier_members
+-- whatever the caller may read.
+CREATE FUNCTION app.tg_stock_site_wall() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_project uuid;
+  BEGIN
+    IF NEW.location_id IS NULL OR app.current_user_id() IS NULL THEN
+      RETURN NEW;
+    END IF;
+    SELECT l.project_id INTO v_project FROM public.locations l
+     WHERE l.company_id = NEW.company_id AND l.id = NEW.location_id AND l.kind = 'site';
+    IF v_project IS NOT NULL AND NOT app.can_see_site(v_project) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    RETURN NEW;
+  END
+  $$;
+CREATE TRIGGER stock_movements_site_wall BEFORE INSERT ON public.stock_movements
+  FOR EACH ROW EXECUTE FUNCTION app.tg_stock_site_wall();
+ALTER FUNCTION app.tg_stock_site_wall() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.tg_stock_site_wall() FROM PUBLIC;
 
 -- Direct mode: a receipt row into a 'direct' site store is used at once, at its own value, by the
 -- site's project, in the same transaction. Runs as the definer owner (the posting functions run so

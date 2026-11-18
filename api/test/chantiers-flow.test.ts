@@ -271,6 +271,52 @@ describe('direct store through the receipt ops', () => {
   });
 });
 
+describe('plan gate on every chantier write: read-only and blocked refuse, nothing changes', () => {
+  const setEnd = (days: number) =>
+    t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) + $2::int WHERE id = $1`, [C.co.companyId, days]));
+  it('to_transfer, use, count, to_purchase_order, chantiers.create / update, draft -> account_read_only (-5 days) and account_blocked (-31 days)', async () => {
+    const chief = tok(C, 'chef_chantier');
+    const req = (await data<{ id: string }>('site_requests.draft', chief, { clientEventId: randomUUID(), projectId: siteA, lines: [{ text: 'Gate', qty: 1 }] })).id;
+    const bodies: [string, object][] = [
+      ['site_requests.to_transfer', { clientEventId: randomUUID(), requestId: req, fromLocationId: C.cat.warehouse, lines: [{ itemId: C.cat.wood, qtyBase: 1 }] }],
+      ['site_stock.use', { clientEventId: randomUUID(), projectId: siteA, itemId: C.cat.wood, qtyBase: 1 }],
+      ['site_stock.count', { clientEventId: randomUUID(), projectId: siteA, itemId: C.cat.wood, countedQtyBase: 0 }],
+      [
+        'site_requests.to_purchase_order',
+        { clientEventId: randomUUID(), requestId: req, supplierId: C.p.supplier, lines: [{ itemId: C.cat.wood, unitId: C.cat.piece, qty: 1, lineTotalCentimes: 100, vatCentimes: 0 }] },
+      ],
+      ['chantiers.create', { clientEventId: randomUUID(), name: 'Gate', lots: [] }],
+      ['chantiers.update', { projectId: siteA, fields: { city: 'Gate' } }],
+      ['site_requests.draft', { clientEventId: randomUUID(), projectId: siteA, lines: [{ text: 'x', qty: 1 }] }],
+    ];
+    const snapshot = async () =>
+      (
+        await t.asAdmin((q) =>
+          q<{ v: string }>(
+            `SELECT (SELECT count(*) FROM chantiers WHERE company_id = $1)::text || '/' || (SELECT count(*) FROM site_requests WHERE company_id = $1)::text || '/' ||
+                    (SELECT count(*) FROM stock_movements WHERE company_id = $1)::text || '/' || (SELECT count(*) FROM purchase_orders WHERE company_id = $1)::text || '/' ||
+                    (SELECT city FROM chantiers WHERE project_id = $2) AS v`,
+            [C.co.companyId, siteA],
+          ),
+        )
+      )[0]!.v;
+    const before = await snapshot();
+    try {
+      for (const [days, code] of [[-5, 'account_read_only'], [-31, 'account_blocked']] as const) {
+        await setEnd(days);
+        for (const [name, body] of bodies) {
+          const who = name === 'site_requests.draft' ? chief : tok(C, 'owner');
+          expect([days, name, await call(name, who, body)]).toEqual([days, name, err(403, code)]);
+        }
+      }
+    } finally {
+      await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'active', trial_ends_on = NULL WHERE id = $1`, [C.co.companyId]));
+    }
+    expect(await snapshot()).toBe(before);
+    expect(await data('site_requests.get', chief, { requestId: req })).toMatchObject({ status: 'demande' });
+  });
+});
+
 describe('read-only company (trial ended)', () => {
   it('lists and gets work; a draft is refused with account_read_only', async () => {
     await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 5 WHERE id = $1`, [C.co.companyId]));
