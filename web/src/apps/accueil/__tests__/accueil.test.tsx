@@ -4,6 +4,8 @@
 import { accountingDashboard, mePermissions, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
@@ -17,7 +19,7 @@ import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
 import { accueilServer, CHECKER_ONLY, dashboardFor, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
-import { homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
+import { isOfficeMember, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, stockReorder.name, projectsList.name];
 
@@ -62,6 +64,17 @@ describe('logic', () => {
     expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, sites: true });
     expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, sites: true });
     expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, sites: true });
+  });
+
+  it('shop phone / site device (only shop-safe codes): projects.list and stock.reorder never asked', () => {
+    const src = readFileSync(join(process.cwd(), '../db/src/permissions.ts'), 'utf8');
+    const db = [...src.matchAll(/code: '([a-z_]+\.[a-z_]+)'[^}]*shopSafe: true/g)].map((m) => m[1]);
+    expect([...SHOP_SAFE_CODES].sort()).toEqual(db.sort());
+    const shop = new Set(['stock.view_movements', 'production.draft', 'attendance.draft']);
+    expect(isOfficeMember(shop)).toBe(false);
+    expect(isOfficeMember(new Set())).toBe(false);
+    expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, sites: false });
+    expect(wanted(new Set(['stock.view_movements', 'sales.view']))).toMatchObject({ stock: true, sites: true });
   });
 
   it('a null section or a figure not asked has no tile (never a 0)', () => {
@@ -160,6 +173,14 @@ describe('Accueil page', () => {
     expect(await tileIds()).toEqual(['check', 'sites']);
     expect(asked()).toEqual([checksWaitingAny.name, projectsList.name].sort());
     expect(tile('check').querySelector('a')?.getAttribute('href')).toBe('/a/verification/attente');
+  });
+
+  it('shop-only account: no op asked, the empty state, never a Réessayer', async () => {
+    const { asked } = renderAt('/a/accueil/accueil', ['stock.view_movements', 'production.draft']);
+    expect(await screen.findByText('Rien à afficher ici pour vous.')).toBeInTheDocument();
+    expect(asked()).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    expect(document.querySelector('[data-tile]')).toBeNull();
   });
 
   it('one figure fails: its tile is left out, one line offers Réessayer', async () => {

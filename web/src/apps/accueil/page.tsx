@@ -175,7 +175,7 @@ export function AccueilPage() {
       kpis: w.kpis ? kpis.data : undefined,
       tenders: w.tenders ? tenders.data?.rows : undefined,
       lowStock: w.stock ? stock.data?.length : undefined,
-      sites: sites.data?.total,
+      sites: w.sites ? sites.data?.total : undefined,
     };
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const retry = () => failed.forEach((q) => void q.refetch());

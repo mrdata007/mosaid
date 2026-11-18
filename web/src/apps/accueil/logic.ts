@@ -64,17 +64,28 @@ export interface Wanted {
   sites: boolean;
 }
 
+/**
+ * The codes a shared shop phone (or a site device account) may hold: db/src/permissions.ts `shopSafe: true`
+ * (a test keeps them equal). The web has no "is shop" flag, so a person holding only these may be such a device:
+ * the ops guarded "every member but the shop phone" (projects.list, stock.reorder) are then never asked.
+ */
+export const SHOP_SAFE_CODES: readonly string[] = ['stock.view_movements', 'production.draft', 'purchases.draft', 'expenses.draft', 'site_requests.draft', 'attendance.draft'];
+
+/** Holds a code no shop phone can hold: an office member for sure. */
+export const isOfficeMember = (granted: ReadonlySet<string>): boolean => [...granted].some((c) => !SHOP_SAFE_CODES.includes(c));
+
 export function wanted(granted: ReadonlySet<string>): Wanted {
+  const office = isOfficeMember(granted);
   return {
     // every member but the shop phone; its sections come back null without their right (compta home rule)
     dashboard: ['payments.view', 'purchases.view', 'cash.view', 'supplier_payments.view'].some((c) => granted.has(c)),
     checks: granted.has('text.check'),
     kpis: granted.has('purchases.view'),
     tenders: granted.has('tenders.view'),
-    // stock.reorder is every member's but the shop phone; the tile is for those who may open Inventaire
-    stock: granted.has('stock.view_movements'),
-    // projects.list: every member
-    sites: true,
+    // stock.reorder: every member but the shop phone; the tile is for those who may open Inventaire
+    stock: office && granted.has('stock.view_movements'),
+    // projects.list: every member but the shop phone
+    sites: office,
   };
 }
 
