@@ -14,13 +14,15 @@ import { invoicingServer } from '../../src/apps/ventes/factures.fixtures';
 import { aggregateFixture, calendarFixture, demoQuotes, quotesFixture } from '../../src/apps/ventes/fixtures';
 import { formServer, mockApi, signedIn, withoutItems } from '../mock-api';
 import { demoProducts, productsServer } from '../../src/apps/ventes/produits.fixtures';
+import { withInventaire } from '../../src/apps/inventaire/fixtures';
 
 export async function replicaApi(page: Page, extra: Record<string, unknown>) {
   const routes = { ...signedIn };
   for (const [path, body] of Object.entries(extra)) routes[`GET ${path}`] = { status: 200, body };
   await mockApi(page, {
     routes,
-    ops: [
+    // W7a: the Inventaire fixtures answer only the ops no server below answers
+    ops: withInventaire([
       // invoicing live, as the reference account (C-11 draft without the not-live notice)
       ...demoFixtures({ invoicingLive: true }).filter((f) => f.op !== mePermissions),
       // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable;
@@ -31,6 +33,8 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
         'payments.view', 'payments.record', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'supplier_payments.view', 'supplier_payments.record', 'cash.view', 'purchase_prices.view',
         // W5: the reference account manages Documents (every Configuration entry)
         'drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view',
+        // W7a: the Inventaire tile needs stock.view_movements
+        'stock.view_movements', 'stock.post',
       ]),
       // W5 Documents: the invented Drive (folders, papers, tags, quota)
       ...driveServer().entries,
@@ -51,6 +55,6 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       // the reference thread, plus one older invented note so the page can scroll the chatter to where the
       // reference shows it (the thread under the top bar is data, masked in gate 2)
       ...chatterServer({ items: [...demoThread(), { ...demoThread()[1]!, id: 'note-older', kind: 'note', at: '2026-11-15T10:00:00Z', cursorAt: '2026-11-15T10:00:00Z', body: 'Premier contact avec le client.' }] }).entries,
-    ],
+    ]),
   });
 }

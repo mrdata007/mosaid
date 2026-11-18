@@ -1,0 +1,137 @@
+/* Inventaire I-01 Vue d'ensemble (inventaire.md I-01, I-01-vue-ensemble.metrics.json): renderer #f9fafb p 8,
+   three columns of cards 400 x 158 (m 4px 8px), card white, 1px border, p 8px 16px; title 16/500/24 teal,
+   depot 14/400/21; "N À traiter" primary button (h 32, p 5px 10px, r 4); right column of teal links; the ⋮
+   toggle 37 x 39 at the card's top end. */
+.o-opcards-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* the reference's control panel row holds a search box: content starts at y 103 */
+.o-opcards-view .o-cp__start {
+  min-block-size: var(--o-jdash-cp-row);
+}
+
+.o-opcards-content {
+  background: var(--o-color-page);
+}
+
+.o-opcards {
+  display: grid;
+  /* a card is 400 wide plus its 8 px side margins */
+  grid-template-columns: repeat(3, 416px);
+  align-content: start;
+  padding: 9px 8px 8px;
+}
+
+.o-opcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-block-size: 158px;
+  margin: 4px 8px;
+  padding: 8px 16px;
+  border: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.o-opcard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.o-opcard__titles {
+  min-inline-size: 0;
+  line-height: 24px;
+}
+
+.o-opcard__title {
+  color: var(--o-color-link);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  text-decoration: none;
+}
+
+.o-opcard__title:hover {
+  text-decoration: underline;
+}
+
+.o-opcard__sub {
+  /* measured: the depot line starts 22 px under the title's line (the reference's title line box is 22 high) */
+  margin-block-start: -2px;
+  color: var(--o-color-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+.o-opcard__menu {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 37px;
+  block-size: 39px;
+  color: var(--o-color-text);
+  cursor: default;
+}
+
+.o-opcard__body {
+  display: grid;
+  grid-template-columns: 183px 1fr;
+  margin-block-start: 17px;
+}
+
+.o-opcard__btn {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 32px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.o-opcard__right {
+  display: flex;
+  flex-direction: column;
+  padding-inline-start: 16px;
+}
+
+.o-opcard__link {
+  color: var(--o-color-link);
+  text-decoration: none;
+}
+
+.o-opcard__link:hover {
+  text-decoration: underline;
+}
+
+/* the favourite star of the transfer lists (I-10 ☆ column, stub): a 16 px glyph in the 21 px line, rows stay 40 */
+.o-list td[data-col="priority"] .o-cell__star {
+  display: block;
+  inline-size: 16px;
+  block-size: 21px;
+}
+
+/* a refused stock write, in plain words, inside its dialog */
+.o-inv-refusal {
+  color: var(--o-color-danger);
+}
+
+@media (width <= 767px) {
+  .o-opcards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

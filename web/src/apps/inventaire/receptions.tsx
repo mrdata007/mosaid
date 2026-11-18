@@ -1,0 +1,408 @@
+// Inventaire › Réceptions (catalogue inventaire.md I-10 list / kanban, I-11 transfer form) on the purchasing
+// receipts (receipts.list / get, purchases.view). Our receipt states: draft "Brouillon" (waiting to be validated:
+// the overview's "À traiter"), posted "Fait", cancelled "Annulé" (Odoo's Prêt / En attente do not exist: a
+// receipt moves no stock until it is validated).
+// Writes: Nouveau = receipts.draft (purchases.draft; the database replays the same clientEventId: one event per
+// new form, kept after an edited retry, so a network failure never makes a second receipt); a draft's lines =
+// receipts.update (purchases.manage); Valider = receipts.post and Annuler = receipts.cancel (purchases.post, PIN:
+// stock moves). Event ids by the rule of events.ts (renewed only after a refusal that wrote nothing; never on
+// invalid_event). Columns without data in receipts.list (De, Vers, Document d'origine) are replica stubs (gaps).
+import { itemsList, locationsList, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, unitsList, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import type { ApiClient } from '../../api/client';
+import { useApiClient, useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { useLabel } from '../../shell/context';
+import { Dialog } from '../../views/dialog/Dialog';
+import { parseQty, qtyInput } from '../../views/form/parse';
+import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
+import { defineKanban } from '../../views/kanban/types';
+import { defineList, type BadgeTone } from '../../views/list/types';
+import type { Status } from '../../mosaid/Shape';
+import { useToast } from '../../views/states/states';
+import { suppliers } from '../comptabilite/fournisseurs';
+import type { LabelKey } from '../registry';
+import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
+
+const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
+const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
+export type Receipt = NonNullable<OpOutput<typeof receiptsGet>>;
+type ReceiptRow = OpOutput<typeof receiptsList>['rows'][number];
+type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+
+export const PICKING_STATE: Record<string, Badge> = {
+  draft: { tone: 'neutral', s: 'draft', labelKey: p('status.draft') },
+  posted: { tone: 'success', s: 'ok', labelKey: p('status.done') },
+  cancelled: { tone: 'danger', s: 'danger', labelKey: p('status.cancelled') },
+};
+
+/** The printed reference of a receipt: year/number (no printed receipt number in the database), "Brouillon" before. */
+export const receiptNumber = (r: { number: number | null; year: number | null }) =>
+  r.number === null ? i18n.t('picking.status.draft', { ns: 'inventaire' }) : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
+
+/** A plain sentence for a refused stock / receipt write. */
+export function refusalText(e: unknown): string {
+  return i18n.t(`errors.${stockCode(e)}` as 'errors.other', { ns: 'inventaire' });
+}
+
+// ---- list / kanban ----------------------------------------------------------------------------------
+
+export const RECEPTIONS_LIST = defineList({
+  op: receiptsList,
+  key: 'inventaire.receptions.list',
+  rowId: (r: ReceiptRow) => r.id,
+  columns: [
+    { id: 'priority', labelKey: p('columns.priority'), widget: 'star', value: () => null, width: 31, stub: true },
+    { id: 'reference', labelKey: p('columns.reference'), widget: 'text', value: receiptNumber, sort: 'number', strong: true, width: 124 },
+    { id: 'from', labelKey: p('columns.from'), widget: 'text', value: () => null, width: 151, stub: true },
+    { id: 'to', labelKey: p('columns.to'), widget: 'text', value: () => null, width: 151, stub: true },
+    { id: 'contact', labelKey: p('columns.contact'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true },
+    { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
+    { id: 'reference2', labelKey: k('columns.supplierRef'), widget: 'text', value: (r) => r.supplierRef, optional: 'hide', width: 140 },
+    { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 194, stub: true },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 78 },
+  ],
+  search: {
+    filters: [
+      { id: 'draft', labelKey: p('status.draft'), group: 1 },
+      { id: 'posted', labelKey: p('status.done'), group: 1 },
+      { id: 'cancelled', labelKey: p('status.cancelled'), group: 1 },
+      { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 2 },
+      { id: 'late', labelKey: p('filters.late'), group: 3, stub: true },
+      { id: 'backorders', labelKey: p('filters.backorders'), group: 4, stub: true },
+    ],
+    groupBys: [
+      { id: 'status', labelKey: p('columns.status') },
+      { id: 'supplier', labelKey: p('columns.contact') },
+      { id: 'origin', labelKey: p('columns.origin'), stub: true },
+    ],
+    searchFields: [
+      { id: 'number', labelKey: p('columns.reference') },
+      { id: 'supplier', labelKey: p('columns.contact') },
+      { id: 'reference', labelKey: k('columns.supplierRef') },
+    ],
+    defaultFilters: [],
+    maxGroupBys: 1,
+  },
+  sortFields: ['date', 'number', 'supplier', 'status'],
+  defaultSort: { field: 'date', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [
+    { id: 'unreserve', labelKey: p('actions.unreserve'), stub: true },
+    { id: 'checkAvailability', labelKey: p('actions.checkAvailability'), stub: true },
+    { id: 'print', labelKey: p('actions.print'), stub: true },
+  ],
+  actionMenu: [],
+  createStub: false,
+  createNeeds: ['purchases.draft'],
+});
+
+export const RECEPTIONS_KANBAN = defineKanban({
+  list: RECEPTIONS_LIST,
+  title: (r) => receiptNumber(r),
+  subtitle: (r) => [r.supplierName ?? '', r.receiptDate ? r.receiptDate.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '),
+  badge: (r) => PICKING_STATE[r.status]!,
+});
+
+// ---- choices --------------------------------------------------------------------------------------
+
+/** The catalogue's active items; typing narrows by code or name. */
+export const itemSource: Many2OneSource = {
+  useOptions(text) {
+    const q = useOp(itemsList, {});
+    const t = text.trim().toLowerCase();
+    const all = (q.data ?? []).filter((i) => i.active);
+    const hits = t ? all.filter((i) => i.name.toLowerCase().includes(t) || i.code.toLowerCase().includes(t)) : all;
+    return { options: hits.slice(0, 8).map((i) => ({ value: i.id, label: i.name })), loading: q.isPending };
+  },
+};
+
+export function useItemName(id: string | null): string {
+  const q = useOp(itemsList, {}, { enabled: id !== null });
+  return q.data?.find((i) => i.id === id)?.name ?? '';
+}
+export function useUnitCode(id: string | null): string {
+  const q = useOp(unitsList, {}, { enabled: id !== null });
+  return q.data?.find((u) => u.id === id)?.code ?? '';
+}
+/** A new document goes to the company's default depot (the database's choice): shown under this value. */
+export const DEFAULT_LOCATION = 'default';
+/** Every location the person may see (locations.list), plus the default depot under DEFAULT_LOCATION. */
+export function useLocationOptions(): Option[] {
+  const q = useOp(locationsList, {});
+  const all = q.data ?? [];
+  const def = all.find((l) => l.isDefault);
+  return [...all.map((l) => ({ value: l.id, label: l.name })), ...(def ? [{ value: DEFAULT_LOCATION, label: def.name }] : [])];
+}
+
+// ---- form ------------------------------------------------------------------------------------------
+
+export interface ReceiptLineDraft {
+  key: string;
+  item: Option | null;
+  qty: string;
+  unitId: string | null;
+  description: string | null;
+  batchNumber: string | null;
+  expiryDate: string | null;
+  poLineId: string | null;
+  lineTotalCentimes: number | null;
+  vatCentimes: number | null;
+}
+export interface ReceiptDraft {
+  /** A new receipt's form: keys its receipts.draft event (one receipt per new form). */
+  seed: string;
+  supplier: Option | null;
+  lines: ReceiptLineDraft[];
+}
+
+let seq = 0;
+const newKey = () => `rc-new-${++seq}`;
+
+export function receiptDraft(r: Receipt | null, seed: () => string = () => crypto.randomUUID()): ReceiptDraft {
+  if (!r) return { seed: seed(), supplier: null, lines: [] };
+  return {
+    seed: r.id,
+    supplier: r.supplierId ? { value: r.supplierId, label: r.supplierName ?? '' } : null,
+    lines: r.lines.map((l) => ({
+      key: `${r.id}-${l.position}`,
+      item: l.itemId ? { value: l.itemId, label: l.description ?? '' } : null,
+      qty: l.qty === null ? '' : qtyInput(l.qty),
+      unitId: l.unitId,
+      description: l.description,
+      batchNumber: l.batchNumber,
+      expiryDate: l.expiryDate,
+      poLineId: l.poLineId,
+      lineTotalCentimes: l.lineTotalCentimes,
+      vatCentimes: l.vatCentimes,
+    })),
+  };
+}
+
+export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'invalidNumber' | 'noLines'> {
+  const e: Record<string, 'required' | 'invalidNumber' | 'noLines'> = {};
+  if (d.lines.length === 0) e.lines = 'noLines';
+  else if (d.lines.some((l) => !l.item)) e.lines = 'required';
+  else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
+  return e;
+}
+
+/** receipts.draft lines: item and quantity in the item's unit (unit null = the base unit), never a price. */
+export function newReceiptLines(lines: ReceiptLineDraft[]) {
+  return lines.map((l) => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)!, description: null, batchNumber: null, expiryDate: null, poLineId: null }));
+}
+
+/** receipts.update lines: every line as typed, the database's prices kept as they are (both or none). */
+export function updateReceiptLines(lines: ReceiptLineDraft[]) {
+  return lines.map((l) => ({
+    itemId: l.item!.value,
+    unitId: l.unitId,
+    qty: parseQty(l.qty)!,
+    description: l.description,
+    batchNumber: l.batchNumber,
+    expiryDate: l.expiryDate,
+    poLineId: l.poLineId,
+    lineTotalCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.lineTotalCentimes,
+    vatCentimes: l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.vatCentimes,
+  }));
+}
+
+const createEvents = new Map<string, StockEvent>();
+/** One receipts.draft event per new form (its seed): the database answers the same receipt for the same id. */
+export function receiptCreateEvent(seed: string): StockEvent {
+  let e = createEvents.get(seed);
+  if (!e) createEvents.set(seed, (e = new StockEvent()));
+  return e;
+}
+
+export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Receipt | null): Promise<string> {
+  if (!rec) {
+    const event = receiptCreateEvent(d.seed);
+    try {
+      return (await client.callOp(receiptsDraft, { clientEventId: event.current, supplierId: d.supplier?.value ?? null, purchaseOrderId: null, photoPath: null, lines: newReceiptLines(d.lines) })).id;
+    } catch (e) {
+      event.afterFailure(stockRefusal(e));
+      throw e;
+    }
+  }
+  const lines = updateReceiptLines(d.lines);
+  const header = (d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {};
+  await withStockEvent(`receipt-update:${rec.id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec.id, header, lines }));
+  return rec.id;
+}
+
+// ---- Annuler (reason required, PIN) ------------------------------------------------------------------
+
+export function CancelReceiptDialog({ rec, onClose }: { rec: Receipt; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const fid = useId();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  async function submit() {
+    if (!reason.trim()) return setMessage(label(p('cancel.reasonRequired')));
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await withStockEvent(`receipt-cancel:${rec.id}:${reason.trim()}`, (clientEventId) => client.callOp(receiptsCancel, { clientEventId, receiptId: rec.id, reason: reason.trim() }));
+      await queryClient.invalidateQueries();
+      toast.success(label(p('cancel.done')));
+      onClose();
+    } catch (e) {
+      setMessage(refusalText(e));
+      const c = stockCode(e);
+      if (c === 'already_decided' || c === 'invalid_event') await queryClient.invalidateQueries();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      title={label(p('cancel.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(p('cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(p('cancel.back')), onClick: onClose },
+      ]}
+    >
+      <p className="o-dialog__text">{label(rec.status === 'posted' ? k('cancel.bodyPosted') : k('cancel.bodyDraft'))}</p>
+      <div className="o-field">
+        <label className="o-field__label" htmlFor={fid}>
+          {label(p('cancel.reason'))}
+        </label>
+        <div className="o-field__value">
+          <textarea id={fid} className="o-field__input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      </div>
+      {message && (
+        <p className="o-inv-refusal" role="alert">
+          {message}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
+// ---- buttons ----------------------------------------------------------------------------------------
+
+const ra = (id: string, extra: Partial<FormAction<Receipt>> = {}): FormAction<Receipt> => ({ id, labelKey: p(`actions.${id}`), ...extra });
+const STOCK_ERRORS = {
+  insufficient_stock: 'inventaire:errors.insufficient_stock',
+  document_linked: 'inventaire:errors.document_linked',
+  empty_document: 'inventaire:errors.empty_document',
+  invalid_event: 'inventaire:errors.invalid_event',
+} as const satisfies FormAction<Receipt>['errorKeys'];
+
+export const validateReceiptAction = ra('validate', {
+  primary: true,
+  needs: ['purchases.post'],
+  reloadOnDecided: true,
+  doneKey: k('posted'),
+  errorKeys: STOCK_ERRORS,
+  run: (c, r) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id })),
+});
+const cancelAction = ra('cancel', { needs: ['purchases.post'], dialog: CancelReceiptDialog });
+const printAction = ra('print', { stub: true });
+const labelsAction = ra('printLabels', { stub: true });
+
+/** Buttons by state (I-11): Brouillon = Valider · Annuler; Fait = Annuler (Odoo: Retourner, mirrored here); Annulé = none. */
+export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
+  if (!r) return [];
+  if (r.status === 'draft') return [validateReceiptAction, printAction, labelsAction, cancelAction];
+  if (r.status === 'posted') return [labelsAction, printAction, cancelAction];
+  return [labelsAction];
+}
+
+export function receiptSmartButtons(r: Receipt): SmartButton[] {
+  return [
+    { id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document', stub: true },
+    ...(r.purchaseOrderId ? [{ id: 'po', labelKey: k('smart.po'), count: null, icon: 'sales' as const, fit: true, to: `/a/achats/bons/${r.purchaseOrderId}` }] : []),
+  ];
+}
+
+type RF = FieldDef<ReceiptDraft, Receipt>;
+const ro = () => true;
+
+export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = {
+  key: 'inventaire.receipt.form',
+  editNeeds: (r) => (r ? ['purchases.manage'] : ['purchases.draft']),
+  useRecord(rid) {
+    const q = useOp(receiptsGet, { receiptId: rid ?? NO_ID }, { enabled: rid !== null });
+    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+  },
+  recordId: (r) => r.id,
+  chatter: (r) => ({ recordType: 'receipt', recordId: r.id }),
+  titleStar: true,
+  title: (r) => (r ? receiptNumber(r) : null),
+  toDraft: (r) => receiptDraft(r),
+  validate: (d) => validateReceipt(d),
+  save: saveReceipt,
+  saveErrorKeys: { already_decided: 'inventaire:errors.already_decided', invalid_event: 'inventaire:errors.invalid_event' },
+  canEdit: (r) => r === null || r.status === 'draft',
+  status: (r) => r?.status ?? 'draft',
+  steps: [
+    { id: 'draft', labelKey: p('status.draft') },
+    { id: 'posted', labelKey: p('status.done') },
+  ],
+  extraSteps: [{ id: 'cancelled', labelKey: p('status.cancelled') }],
+  banner: (r) =>
+    r.lines.some((l) => l.overQtyBase !== null && Number(l.overQtyBase) > 0)
+      ? { tone: 'warning', labelKey: k('banner.over') }
+      : r.needsCheck
+        ? { tone: 'warning', labelKey: k('banner.needsCheck') }
+        : null,
+  smartButtons: receiptSmartButtons,
+  actions: (r) => receiptActions(r),
+  gear: (r) => (r ? [ra('duplicate', { stub: true }), ra('unreserve', { stub: true }), ra('scrap', { stub: true })] : []),
+  left: [
+    {
+      id: 'supplier',
+      labelKey: k('fields.supplier'),
+      widget: 'many2one',
+      source: suppliers,
+      get: (d) => d.supplier,
+      set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }),
+    } satisfies RF,
+    { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t('menu.receptions', { ns: 'inventaire' }), readOnly: ro } satisfies RF,
+    { id: 'location', labelKey: k('fields.location'), widget: 'selection', get: (_d, r) => r?.locationId ?? DEFAULT_LOCATION, useOptions: useLocationOptions, readOnly: ro } satisfies RF,
+  ],
+  right: [
+    { id: 'date', labelKey: p('fields.scheduled'), widget: 'date', get: (_d, r) => r?.receiptDate ?? null, readOnly: ro, hidden: (r) => r === null || r.status === 'posted' } satisfies RF,
+    { id: 'doneDate', labelKey: p('fields.effective'), widget: 'date', get: (_d, r) => r?.receiptDate ?? null, readOnly: ro, hidden: (r) => r === null || r.status !== 'posted' } satisfies RF,
+    { id: 'supplierRef', labelKey: k('columns.supplierRef'), widget: 'char', get: (_d, r) => r?.supplierRef ?? null, readOnly: ro, hidden: (r) => !r?.supplierRef } satisfies RF,
+    { id: 'origin', labelKey: p('columns.origin'), widget: 'char', get: () => null, stub: true } satisfies RF,
+  ],
+  tabs: [
+    { id: 'operations', labelKey: p('tabs.operations') },
+    { id: 'info', labelKey: p('tabs.info'), stub: true },
+    { id: 'note', labelKey: p('tabs.note'), stub: true },
+  ],
+  lines: {
+    get: (d) => d.lines,
+    set: (d, lines) => ({ ...d, lines }),
+    key: (l) => l.key,
+    newLine: () => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null }),
+    stubLinks: [],
+    columns: [
+      {
+        id: 'product',
+        labelKey: p('lines.product'),
+        widget: 'many2one',
+        source: itemSource,
+        get: (l) => l.item,
+        // a new item: its base unit (unitId null = base unit for receipts.draft / update)
+        set: (l, v) => ({ ...l, item: (v as Option | null) ?? null, unitId: (v as Option | null)?.value === l.item?.value ? l.unitId : null }),
+        useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '',
+      },
+      { id: 'qty', labelKey: p('lines.qty'), widget: 'number', width: 120, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
+      // read only: the unit of the line (the item's base unit for a new line)
+      { id: 'unit', labelKey: p('lines.unit'), widget: 'many2one', width: 110, get: (l) => (l.unitId ? { value: l.unitId, label: '' } : null), useDisplay: (l) => useUnitCode(l.unitId) },
+    ],
+  },
+};

@@ -1,0 +1,119 @@
+{
+  "id": "I-01-vue-ensemble",
+  "source": "inventaire.md I-01 + I-01-vue-ensemble.metrics.json (Aperçu du stock, 11 cards; frame 1280 x 631 @1.5). Ours: one card per operation type the person may see (Réceptions, Transferts internes, Livraisons), not per warehouse. Left out: the search box and pager of the control panel (no search on our cards: gaps I-00), the button width (its count), the warehouse subtitle width (our default depot name).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/inventaire/apercu",
+  "masks": [
+    {
+      "x": 33,
+      "y": 148,
+      "width": 360,
+      "height": 21
+    },
+    {
+      "x": 433,
+      "y": 148,
+      "width": 360,
+      "height": 21
+    },
+    {
+      "x": 833,
+      "y": 148,
+      "width": 360,
+      "height": 21
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-opcards-content": {
+      "x": 0,
+      "y": 103,
+      "backgroundColor": "#f9fafb"
+    },
+    ".o-opcard": {
+      "x": 16,
+      "y": 116,
+      "width": 400,
+      "height": 158,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-opcard__title": {
+      "x": 33,
+      "y": 126,
+      "fontSize": 16,
+      "fontWeight": 500,
+      "lineHeight": 24,
+      "color": "#017e84"
+    },
+    ".o-opcard__sub": {
+      "x": 33,
+      "y": 148,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-opcard__btn": {
+      "x": 33,
+      "y": 185,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-opcard__link": {
+      "x": 232,
+      "y": 185,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#017e84"
+    },
+    ".o-opcard__menu": {
+      "x": 379,
+      "y": 116,
+      "width": 37,
+      "height": 39
+    },
+    ".o-opcard:nth-child(2)": {
+      "x": 432,
+      "y": 116,
+      "width": 400,
+      "height": 158
+    }
+  }
+}

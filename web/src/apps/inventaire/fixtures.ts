@@ -1,0 +1,601 @@
+// Invented Inventaire "server" for tests and Playwright (no company data): depots, a van, the scrap location and
+// one site store, items with their stock levels, receipts and delivery notes in every state, the stock ledger,
+// internal transfers and scraps. Every answer goes through the op's output schema (fixture() / the transport),
+// so it cannot drift from the contract. What it derives (levels after a post, the ledger rows) stands in for the
+// database in tests only: the screens never compute stock. Writes with a clientEventId replay as the database does
+// (0052 / 0054: same id + same content -> the first answer; same id + other content -> invalid_event).
+import {
+  deliveriesCancel,
+  deliveriesGet,
+  deliveriesList,
+  deliveriesPost,
+  itemsGet,
+  itemsList,
+  locationsList,
+  locationsSave,
+  receiptsCancel,
+  receiptsDraft,
+  receiptsGet,
+  receiptsList,
+  receiptsPost,
+  receiptsUpdate,
+  stockItems,
+  stockMoves,
+  stockOnHand,
+  stockReorder,
+  stockScrap,
+  stockTransfer,
+  suppliersList,
+  transfersList,
+  unitsList,
+  type OpInput,
+  type OpOutput,
+} from '@erp/contract';
+import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
+
+const id = (block: string, n: number) => `00000000-0000-4000-${block}-${String(n).padStart(12, '0')}`;
+export const locId = (n: number) => id('8060', n);
+export const invItemId = (n: number) => id('8061', n);
+export const invUnitId = (n: number) => id('8062', n);
+export const invReceiptId = (n: number) => id('8063', n);
+export const invDeliveryId = (n: number) => id('8064', n);
+export const moveId = (n: number) => id('8065', n);
+export const transferId = (n: number) => id('8066', n);
+export const invSupplierId = (n: number) => id('8067', n);
+export const invCustomerId = (n: number) => id('8068', n);
+
+export type Location = OpOutput<typeof locationsList>[number];
+export type Receipt = NonNullable<OpOutput<typeof receiptsGet>>;
+export type Delivery = NonNullable<OpOutput<typeof deliveriesGet>>;
+type Move = OpOutput<typeof stockMoves>['rows'][number];
+type Transfer = OpOutput<typeof transfersList>['rows'][number];
+
+export const INV_UNITS = [
+  { id: invUnitId(1), code: 'Unité', icon: null },
+  { id: invUnitId(2), code: 'm²', icon: null },
+  { id: invUnitId(3), code: 'kg', icon: null },
+];
+
+export const INV_ITEMS = [
+  { id: invItemId(1), code: 'IT-0101', name: 'Carreau 60x60 gris', unit: 1, min: 50, batches: false },
+  { id: invItemId(2), code: 'IT-0102', name: 'Ciment CPJ 45', unit: 3, min: null, batches: false },
+  { id: invItemId(3), code: 'IT-0103', name: 'Robinet mitigeur', unit: 1, min: 10, batches: false },
+  { id: invItemId(4), code: 'IT-0104', name: 'Plinthe chêne', unit: 2, min: null, batches: false },
+] as const;
+
+/** The places the demo company keeps stock (the site store is shown only when the server sends it). */
+export const INV_LOCATIONS: Location[] = [
+  { id: locId(1), kind: 'warehouse', name: 'Dépôt principal', photoPath: null, isDefault: true, active: true },
+  { id: locId(2), kind: 'warehouse', name: 'Dépôt Ain Sebaâ', photoPath: null, isDefault: false, active: true },
+  { id: locId(3), kind: 'vehicle', name: 'Camion 1', photoPath: null, isDefault: false, active: true },
+  { id: locId(4), kind: 'damaged', name: 'Rebut', photoPath: null, isDefault: false, active: true },
+  { id: locId(5), kind: 'site', name: 'Chantier Villa Anfa', photoPath: null, isDefault: false, active: true },
+];
+
+const SUPPLIERS = ['Céramique du Souss', 'Matériaux Derb Omar', 'Robinetterie Fès'];
+const CUSTOMERS = ['Promotion Al Amal', 'Riad Tamesna', 'Atelier Hay Hassani'];
+
+/** The receipts the screens open (one per state). */
+export const INV_RECEIPTS = { draft: invReceiptId(1), posted: invReceiptId(2), cancelled: invReceiptId(3), draftNoPo: invReceiptId(4) } as const;
+export const INV_DELIVERIES = { draft: invDeliveryId(1), posted: invDeliveryId(2), cancelled: invDeliveryId(3) } as const;
+
+const dec = (n: number) => n.toFixed(3);
+const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
+const fail = (status: number, code: string): Answer => ({ status, body: { code } });
+const itemOf = (itemId: string) => INV_ITEMS.find((i) => i.id === itemId);
+const unitCodeOf = (itemId: string) => INV_UNITS[(itemOf(itemId)?.unit ?? 1) - 1]!.code;
+
+type ListIn = { filters: string[]; groupBy: string | null; search: { field: string; text: string } | null; sort: { field: string; dir: 'asc' | 'desc' }; offset: number; limit: number; groupKey?: { value: string | null } | null };
+
+/**
+ * A page as the list ops answer it: filtered by `keep`, searched by `searchOf`, sorted by `sortOf`, grouped by
+ * `groupOf` (count only: these lists have no amounts), cut at offset / limit.
+ */
+function pageOf<R>(all: R[], q: ListIn, f: { keep?: (r: R, filters: string[]) => boolean; searchOf: (r: R, field: string) => string; sortOf: (r: R, field: string) => string | number; groupOf?: (r: R, by: string) => { key: string | null; label: string | null } }) {
+  let rows = all.filter((r) => (f.keep ? f.keep(r, q.filters) : true));
+  if (q.search) {
+    const t = q.search.text.toLowerCase();
+    rows = rows.filter((r) => f.searchOf(r, q.search!.field).toLowerCase().includes(t));
+  }
+  const groups: { key: string | null; label: string | null; count: number; htCentimes: null; ttcCentimes: null }[] = [];
+  if (q.groupBy && f.groupOf) {
+    for (const r of rows) {
+      const g = f.groupOf(r, q.groupBy);
+      const found = groups.find((x) => x.key === g.key);
+      if (found) found.count += 1;
+      else groups.push({ ...g, count: 1, htCentimes: null, ttcCentimes: null });
+    }
+    if (q.groupKey) rows = rows.filter((r) => f.groupOf!(r, q.groupBy!).key === q.groupKey!.value);
+  }
+  const dir = q.sort.dir === 'asc' ? 1 : -1;
+  rows = [...rows].sort((a, b) => {
+    const x = f.sortOf(a, q.sort.field);
+    const y = f.sortOf(b, q.sort.field);
+    return dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'fr'));
+  });
+  return { rows: rows.slice(q.offset, q.offset + q.limit), total: rows.length, groups, totals: null };
+}
+
+function receipt(n: number, s: { status: Receipt['status']; supplier: number | null; number?: number; date: string | null; po?: boolean; ref?: string; lines: [number, number][]; location?: number; needsCheck?: boolean }): Receipt {
+  return {
+    id: invReceiptId(n),
+    number: s.number ?? null,
+    year: s.number ? 2026 : null,
+    status: s.status,
+    receiptDate: s.date,
+    supplierId: s.supplier ? invSupplierId(s.supplier) : null,
+    supplierName: s.supplier ? SUPPLIERS[s.supplier - 1]! : null,
+    supplierRef: s.ref ?? null,
+    purchaseOrderId: s.po ? id('8030', n) : null,
+    needsCheck: s.needsCheck ?? false,
+    locationId: locId(s.location ?? 1),
+    lines: s.lines.map(([item, qty], i) => ({
+      position: i + 1,
+      itemId: invItemId(item),
+      // the line's own text (a receipt typed on a phone keeps the item's name)
+      description: INV_ITEMS[item - 1]!.name,
+      unitId: invUnitId(INV_ITEMS[item - 1]!.unit),
+      qty: dec(qty),
+      batchNumber: null,
+      expiryDate: null,
+      lineTotalCentimes: null,
+      vatCentimes: null,
+      poLineId: s.po ? id('8031', n * 100 + i + 1) : null,
+      overQtyBase: s.po ? dec(0) : null,
+      openDrafts: [],
+    })),
+  };
+}
+
+function delivery(n: number, s: { status: Delivery['status']; customer: number; number?: number; date: string; order?: boolean; lines: [number, number][]; location?: number }): Delivery {
+  return {
+    id: invDeliveryId(n),
+    number: s.number ?? null,
+    year: s.number ? 2026 : null,
+    displayNumber: s.number ? `BL-2026-${String(s.number).padStart(4, '0')}` : null,
+    status: s.status,
+    deliveryDate: s.date,
+    customerId: invCustomerId(s.customer),
+    customerName: CUSTOMERS[s.customer - 1]!,
+    salesOrderId: s.order ? id('8020', n) : null,
+    toInvoice: s.status === 'posted',
+    createdAt: `${s.date}T09:00:00Z`,
+    locationId: locId(s.location ?? 1),
+    lines: s.lines.map(([item, qty], i) => ({ position: i + 1, itemId: invItemId(item), description: INV_ITEMS[item - 1]!.name, unitId: invUnitId(INV_ITEMS[item - 1]!.unit), qty: dec(qty), salesOrderLineId: null })),
+  };
+}
+
+export function demoReceipts(): Receipt[] {
+  return [
+    receipt(1, { status: 'draft', supplier: 1, date: '2026-11-17', po: true, lines: [[1, 120], [4, 30]] }),
+    receipt(2, { status: 'posted', supplier: 2, number: 41, date: '2026-11-12', po: true, ref: 'BL-7781', lines: [[2, 500]] }),
+    receipt(3, { status: 'cancelled', supplier: 3, number: 40, date: '2026-11-10', lines: [[3, 12]] }),
+    receipt(4, { status: 'draft', supplier: null, date: '2026-11-18', lines: [[3, 6]], needsCheck: true }),
+    receipt(5, { status: 'posted', supplier: 1, number: 39, date: '2026-11-05', po: true, lines: [[1, 200]], location: 2 }),
+  ];
+}
+
+export function demoDeliveries(): Delivery[] {
+  return [
+    delivery(1, { status: 'draft', customer: 1, date: '2026-11-18', order: true, lines: [[1, 40], [3, 4]] }),
+    delivery(2, { status: 'posted', customer: 2, number: 211, date: '2026-11-14', order: true, lines: [[2, 50]] }),
+    delivery(3, { status: 'cancelled', customer: 3, number: 210, date: '2026-11-11', lines: [[4, 10]] }),
+  ];
+}
+
+/** Levels: item x location -> quantity (base unit). */
+function demoLevels(): Map<string, number> {
+  const m = new Map<string, number>();
+  const put = (item: number, loc: number, q: number) => m.set(`${invItemId(item)}|${locId(loc)}`, q);
+  put(1, 1, 320);
+  put(1, 2, 200);
+  put(2, 1, 480);
+  put(3, 1, 8);
+  put(3, 3, 2);
+  put(4, 1, 0);
+  put(1, 4, 6);
+  put(2, 5, 40);
+  return m;
+}
+
+export interface InventaireOptions {
+  /** The site store's rows are left out (a person who may not see that site: the server's row rule). */
+  hideSites?: boolean;
+  /** stock_value.view: values in stock.items; else null. */
+  valueView?: boolean;
+}
+
+export function inventaireServer(opts: InventaireOptions = {}) {
+  const locations = INV_LOCATIONS.filter((l) => !(opts.hideSites && l.kind === 'site')).map((l) => ({ ...l }));
+  const locName = (lid: string) => locations.find((l) => l.id === lid)?.name ?? '';
+  const locKind = (lid: string) => locations.find((l) => l.id === lid)?.kind ?? 'warehouse';
+  const visible = (lid: string) => locations.some((l) => l.id === lid);
+  const levels = demoLevels();
+  const receipts = new Map(demoReceipts().map((r) => [r.id, r]));
+  const deliveries = new Map(demoDeliveries().map((d) => [d.id, d]));
+  const moves: Move[] = [];
+  const transfers: Transfer[] = [];
+  const events = new Map<string, { content: string; answer: unknown }>();
+  let nextMove = 1;
+  let nextTransfer = 1;
+  let nextReceipt = 50;
+  let nextReceiptNumber = 42;
+  let nextDeliveryNumber = 212;
+  let clock = Date.UTC(2026, 10, 18, 9, 0);
+
+  const qtyAt = (item: string, loc: string) => levels.get(`${item}|${loc}`) ?? 0;
+  const add = (item: string, loc: string, q: number) => levels.set(`${item}|${loc}`, qtyAt(item, loc) + q);
+  function ledger(type: Move['type'], item: string, loc: string, qty: number, extra: Partial<Move> = {}) {
+    const it = itemOf(item)!;
+    moves.push({
+      id: moveId(nextMove++),
+      occurredAt: new Date((clock += 60_000)).toISOString(),
+      type,
+      itemId: item,
+      itemCode: it.code,
+      itemName: it.name,
+      unitCode: unitCodeOf(item),
+      locationId: loc,
+      locationName: locName(loc),
+      batchId: null,
+      batchNumber: null,
+      qtyBase: dec(qty),
+      sourceType: 'manual',
+      sourceId: null,
+      transferId: null,
+      projectId: null,
+      reversesId: null,
+      reason: null,
+      valueCentimes: null,
+      ...extra,
+    });
+  }
+  // the ledger of the posted demo documents (older first)
+  for (const r of [...receipts.values()].filter((x) => x.status === 'posted')) for (const l of r.lines) ledger('receipt', l.itemId!, r.locationId!, Number(l.qty), { sourceType: 'receipt', sourceId: r.id });
+  for (const d of [...deliveries.values()].filter((x) => x.status === 'posted')) for (const l of d.lines) ledger('delivery', l.itemId, d.locationId, -Number(l.qty), { sourceType: 'delivery_note', sourceId: d.id });
+
+  /** Replay as the database: the same id with the same content -> the first answer; other content -> invalid_event. */
+  function once(eventId: string, content: unknown, run: () => Answer): Answer {
+    const c = JSON.stringify(content);
+    const seen = events.get(eventId);
+    if (seen) return seen.content === c ? data(seen.answer) : fail(400, 'invalid_event');
+    const a = run();
+    if (a.status === 200) events.set(eventId, { content: c, answer: (a.body as { data: unknown }).data });
+    return a;
+  }
+
+  function move(item: string, from: string, to: string, qty: number, reason: string | null): Answer {
+    if (!visible(from) || !visible(to) || !itemOf(item)) return fail(404, 'not_found');
+    if (from === to) return fail(400, 'invalid_movement');
+    if (qtyAt(item, from) < qty) return fail(409, 'insufficient_stock');
+    const tid = transferId(nextTransfer++);
+    const toDamaged = locKind(to) === 'damaged';
+    add(item, from, -qty);
+    add(item, to, qty);
+    ledger(toDamaged ? 'to_damaged' : 'transfer_out', item, from, -qty, { transferId: tid, reason });
+    ledger(toDamaged ? 'to_damaged' : 'transfer_in', item, to, qty, { transferId: tid, reason });
+    const it = itemOf(item)!;
+    transfers.push({
+      id: tid,
+      occurredAt: new Date(clock).toISOString(),
+      toDamaged,
+      itemId: item,
+      itemCode: it.code,
+      itemName: it.name,
+      unitCode: unitCodeOf(item),
+      fromLocationId: from,
+      fromLocationName: locName(from),
+      toLocationId: to,
+      toLocationName: locName(to),
+      batchId: null,
+      batchNumber: null,
+      qtyBase: dec(qty),
+      reason,
+    });
+    return data({ transferId: tid });
+  }
+  // one demo internal transfer and one demo scrap
+  move(invItemId(1), locId(1), locId(3), 20, null);
+  move(invItemId(1), locId(1), locId(4), 6, 'Carreaux cassés au déchargement');
+  add(invItemId(1), locId(4), -6); // the demo level of the scrap location already counts them
+
+  const onHandRows = () =>
+    [...levels.entries()]
+      .map(([k, q]) => {
+        const [item, loc] = k.split('|') as [string, string];
+        const it = itemOf(item)!;
+        return { itemId: item, itemCode: it.code, itemName: it.name, unitCode: unitCodeOf(item), locationId: loc, locationName: locName(loc), locationKind: locKind(loc), batchId: null, batchNumber: null, expiryDate: null, qtyBase: dec(q) };
+      })
+      .filter((r) => visible(r.locationId));
+
+  const stockRow = (it: (typeof INV_ITEMS)[number]) => {
+    const all = onHandRows().filter((r) => r.itemId === it.id);
+    const qty = all.reduce((a, r) => a + Number(r.qtyBase), 0);
+    const usable = all.filter((r) => r.locationKind !== 'damaged').reduce((a, r) => a + Number(r.qtyBase), 0);
+    const value = opts.valueView ? Math.round(qty * 4500) : null;
+    return {
+      id: it.id,
+      code: it.code,
+      name: it.name,
+      photoPath: 'file:00000000-0000-4000-8000-000000000999',
+      unitId: invUnitId(it.unit),
+      unitCode: unitCodeOf(it.id),
+      active: true,
+      tracksBatches: it.batches,
+      minQtyBase: it.min === null ? null : dec(it.min),
+      qtyBase: dec(qty),
+      usableQtyBase: dec(usable),
+      belowMin: it.min !== null && usable < it.min,
+      valueCentimes: value,
+      unitCostCentimes: opts.valueView && qty > 0 ? 4500 : null,
+      salePriceCentimes: null,
+      saleVatRateBp: null,
+      invoicePolicy: 'order' as const,
+    };
+  };
+
+  const receiptRow = (r: Receipt) => {
+    const { locationId: _l, lines: _x, ...row } = r;
+    return row;
+  };
+  const deliveryRow = (d: Delivery) => {
+    const { locationId: _l, lines: _x, ...row } = d;
+    return row;
+  };
+
+  const entries: FixtureEntry[] = [
+    fixture(unitsList, INV_UNITS),
+    fixture(itemsList, () =>
+      INV_ITEMS.map((it) => ({ id: it.id, code: it.code, name: it.name, photoPath: 'file:00000000-0000-4000-8000-000000000999', baseUnitId: invUnitId(it.unit), minQtyBase: it.min === null ? null : dec(it.min), tracksBatches: it.batches, active: true, qtyBase: stockRow(it).qtyBase, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' as const })),
+    ),
+    fixture(locationsList, () => locations.map((l) => ({ ...l }))),
+    {
+      op: locationsSave,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof locationsSave>;
+        if (i.id) {
+          const l = locations.find((x) => x.id === i.id);
+          if (!l) return fail(404, 'not_found');
+          if (i.name !== undefined) l.name = i.name;
+          if (i.kind !== undefined) l.kind = i.kind;
+          if (i.active !== undefined) l.active = i.active;
+          if (i.isDefault) for (const x of locations) x.isDefault = x.id === l.id;
+          return data({ id: l.id });
+        }
+        const nl: Location = { id: locId(100 + locations.length), kind: i.kind ?? 'warehouse', name: i.name ?? '', photoPath: null, isDefault: false, active: i.active ?? true };
+        locations.push(nl);
+        return data({ id: nl.id });
+      },
+    },
+    fixture(suppliersList, (q) =>
+      pageOf(
+        SUPPLIERS.map((name, i) => ({ id: invSupplierId(i + 1), name, photoPath: 'file:00000000-0000-4000-8000-000000000999', legalName: null, ice: null, city: null, phone: null, active: true })),
+        q as ListIn,
+        { searchOf: (r) => r.name, sortOf: (r) => r.name },
+      ),
+    ),
+    // ---- reads -------------------------------------------------------------------------------------
+    fixture(stockOnHand, (q) =>
+      pageOf(onHandRows(), q as ListIn, {
+        keep: (r, f) => {
+          const kinds = f.filter((x) => x !== 'in_stock');
+          return (kinds.length === 0 || kinds.includes(r.locationKind)) && (!f.includes('in_stock') || Number(r.qtyBase) > 0);
+        },
+        searchOf: (r, field) => (field === 'location' ? r.locationName : field === 'batch' ? (r.batchNumber ?? '') : `${r.itemCode} ${r.itemName}`),
+        sortOf: (r, field) => (field === 'location' ? r.locationName : field === 'qty' ? Number(r.qtyBase) : field === 'expiry' ? (r.expiryDate ?? '') : r.itemName),
+        groupOf: (r, by) => (by === 'location' ? { key: r.locationId, label: r.locationName } : { key: r.itemId, label: r.itemName }),
+      }),
+    ),
+    fixture(stockItems, (q) =>
+      pageOf(INV_ITEMS.map(stockRow), q as ListIn, {
+        keep: (r, f) => (!f.includes('in_stock') || Number(r.qtyBase) > 0) && (!f.includes('below_min') || r.belowMin) && (!f.includes('archived') || !r.active),
+        searchOf: (r, field) => (field === 'code' ? r.code : r.name),
+        sortOf: (r, field) => (field === 'qty' ? Number(r.qtyBase) : field === 'value' ? (r.valueCentimes ?? 0) : field === 'name' ? r.name : r.code),
+        groupOf: (r) => ({ key: r.unitId, label: r.unitCode }),
+      }),
+    ),
+    fixture(itemsGet, (q) => {
+      const it = INV_ITEMS.find((x) => x.id === q.itemId);
+      if (!it) return null;
+      const mine = moves.filter((m) => m.itemId === it.id);
+      return { ...stockRow(it), movesIn: mine.filter((m) => Number(m.qtyBase) > 0).length, movesOut: mine.filter((m) => Number(m.qtyBase) < 0).length, qtySold: null };
+    }),
+    fixture(stockReorder, () =>
+      INV_ITEMS.map(stockRow)
+        .filter((r) => r.belowMin)
+        .map((r) => ({ itemId: r.id, code: r.code, name: r.name, unitCode: r.unitCode, qtyBase: r.usableQtyBase, minQtyBase: r.minQtyBase! })),
+    ),
+    fixture(stockMoves, (q) =>
+      pageOf(moves, q as ListIn, {
+        keep: (r, f) => {
+          const kinds: Record<string, string[]> = {
+            receipts: ['opening', 'receipt', 'supplier_return'],
+            deliveries: ['delivery', 'customer_return'],
+            production: ['issue_production', 'return_production', 'production_output'],
+            transfers: ['transfer_out', 'transfer_in', 'to_damaged'],
+            corrections: ['adjustment', 'revaluation', 'reversal'],
+          };
+          const groups = f.filter((x) => x in kinds);
+          const inGroup = groups.length === 0 || groups.some((g) => kinds[g]!.includes(r.type));
+          const q2 = Number(r.qtyBase);
+          return inGroup && (!f.includes('incoming') || q2 > 0) && (!f.includes('outgoing') || q2 < 0);
+        },
+        searchOf: (r, field) => (field === 'location' ? (r.locationName ?? '') : field === 'reason' ? (r.reason ?? '') : field === 'batch' ? (r.batchNumber ?? '') : `${r.itemCode} ${r.itemName}`),
+        sortOf: (r, field) => (field === 'qty' ? Number(r.qtyBase) : field === 'item' ? r.itemName : field === 'type' ? r.type : r.occurredAt),
+        groupOf: (r, by) => (by === 'location' ? { key: r.locationId, label: r.locationName } : by === 'type' ? { key: r.type, label: r.type } : { key: r.itemId, label: r.itemName }),
+      }),
+    ),
+    fixture(transfersList, (q) =>
+      pageOf(transfers.filter((t) => visible(t.fromLocationId) && visible(t.toLocationId)), q as ListIn, {
+        keep: (r, f) => (f.length === 0 ? true : (f.includes('internal') && !r.toDamaged) || (f.includes('to_damaged') && r.toDamaged)),
+        searchOf: (r, field) => (field === 'location' ? `${r.fromLocationName} ${r.toLocationName}` : `${r.itemCode} ${r.itemName}`),
+        sortOf: (r, field) => (field === 'qty' ? Number(r.qtyBase) : field === 'item' ? r.itemName : r.occurredAt),
+        groupOf: (r, by) => (by === 'from_location' ? { key: r.fromLocationId, label: r.fromLocationName } : by === 'to_location' ? { key: r.toLocationId, label: r.toLocationName } : { key: r.itemId, label: r.itemName }),
+      }),
+    ),
+    fixture(receiptsList, (q) =>
+      pageOf([...receipts.values()].map(receiptRow), q as ListIn, {
+        keep: (r, f) => {
+          const st = f.filter((x) => x !== 'needs_check');
+          return (st.length === 0 || st.includes(r.status)) && (!f.includes('needs_check') || r.needsCheck);
+        },
+        searchOf: (r, field) => (field === 'number' ? String(r.number ?? '') : field === 'reference' ? (r.supplierRef ?? '') : (r.supplierName ?? '')),
+        sortOf: (r, field) => (field === 'number' ? (r.number ?? 0) : field === 'supplier' ? (r.supplierName ?? '') : field === 'status' ? r.status : (r.receiptDate ?? '')),
+        groupOf: (r, by) => (by === 'status' ? { key: r.status, label: r.status } : { key: r.supplierId, label: r.supplierName }),
+      }),
+    ),
+    fixture(receiptsGet, (q) => structuredClone(receipts.get(q.receiptId) ?? null)),
+    fixture(deliveriesList, (q) =>
+      pageOf([...deliveries.values()].map(deliveryRow), q as ListIn, {
+        keep: (r, f) => {
+          const st = f.filter((x) => ['draft', 'posted', 'cancelled'].includes(x));
+          return (st.length === 0 || st.includes(r.status)) && (!f.includes('to_invoice') || r.toInvoice);
+        },
+        searchOf: (r, field) => (field === 'number' ? (r.displayNumber ?? '') : r.customerName),
+        sortOf: (r, field) => (field === 'number' ? (r.number ?? 0) : field === 'customer' ? r.customerName : field === 'status' ? r.status : r.deliveryDate),
+        groupOf: (r, by) => (by === 'status' ? { key: r.status, label: r.status } : { key: r.customerId, label: r.customerName }),
+      }),
+    ),
+    fixture(deliveriesGet, (q) => structuredClone(deliveries.get(q.deliveryNoteId) ?? null)),
+    // ---- writes ------------------------------------------------------------------------------------
+    {
+      op: receiptsDraft,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof receiptsDraft>;
+        // the database replays the same clientEventId: the same receipt, whatever the content
+        const seen = events.get(i.clientEventId);
+        if (seen) return data(seen.answer);
+        const r = receipt(nextReceipt++, { status: 'draft', supplier: null, date: '2026-11-18', lines: [] });
+        const sup = i.supplierId ? SUPPLIERS[[1, 2, 3].findIndex((n) => invSupplierId(n) === i.supplierId)] : undefined;
+        r.supplierId = i.supplierId ?? null;
+        r.supplierName = sup ?? null;
+        r.lines = (i.lines ?? []).map((l, k) => ({ position: k + 1, itemId: l.itemId, description: null, unitId: l.unitId ?? invUnitId(itemOf(l.itemId)?.unit ?? 1), qty: dec(l.qty), batchNumber: null, expiryDate: null, lineTotalCentimes: null, vatCentimes: null, poLineId: null, overQtyBase: null, openDrafts: [] }));
+        receipts.set(r.id, r);
+        events.set(i.clientEventId, { content: '', answer: { id: r.id } });
+        return data({ id: r.id });
+      },
+    },
+    {
+      op: receiptsUpdate,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof receiptsUpdate>;
+        return once(i.clientEventId, { k: 'update', i: { ...i, clientEventId: undefined } }, () => {
+          const r = receipts.get(i.receiptId);
+          if (!r) return fail(404, 'not_found');
+          if (r.status !== 'draft') return fail(409, 'already_decided');
+          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty) }));
+          r.needsCheck = false;
+          return data({ ok: true });
+        });
+      },
+    },
+    {
+      op: receiptsPost,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof receiptsPost>;
+        return once(i.clientEventId, { k: 'post', id: i.receiptId }, () => {
+          const r = receipts.get(i.receiptId);
+          if (!r) return fail(404, 'not_found');
+          if (r.status !== 'draft') return fail(409, 'already_decided');
+          if (r.lines.length === 0) return fail(400, 'empty_document');
+          r.status = 'posted';
+          r.number = nextReceiptNumber++;
+          r.year = 2026;
+          for (const l of r.lines) {
+            add(l.itemId!, r.locationId!, Number(l.qty));
+            ledger('receipt', l.itemId!, r.locationId!, Number(l.qty), { sourceType: 'receipt', sourceId: r.id });
+          }
+          return data({ number: r.number });
+        });
+      },
+    },
+    {
+      op: receiptsCancel,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof receiptsCancel>;
+        return once(i.clientEventId, { k: 'cancel', id: i.receiptId, reason: i.reason }, () => {
+          const r = receipts.get(i.receiptId);
+          if (!r) return fail(404, 'not_found');
+          if (r.status === 'cancelled') return fail(409, 'already_decided');
+          if (r.status === 'posted') {
+            if (r.lines.some((l) => qtyAt(l.itemId!, r.locationId!) < Number(l.qty))) return fail(409, 'insufficient_stock');
+            for (const l of r.lines) {
+              add(l.itemId!, r.locationId!, -Number(l.qty));
+              ledger('reversal', l.itemId!, r.locationId!, -Number(l.qty), { reason: i.reason });
+            }
+          }
+          r.status = 'cancelled';
+          return data({ ok: true });
+        });
+      },
+    },
+    {
+      op: deliveriesPost,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof deliveriesPost>;
+        const d = deliveries.get(i.deliveryNoteId);
+        if (!d) return fail(404, 'not_found');
+        if (d.status !== 'draft') return fail(409, 'already_decided');
+        if (d.lines.some((l) => qtyAt(l.itemId, d.locationId) < Number(l.qty))) return fail(409, 'insufficient_stock');
+        for (const l of d.lines) {
+          add(l.itemId, d.locationId, -Number(l.qty));
+          ledger('delivery', l.itemId, d.locationId, -Number(l.qty), { sourceType: 'delivery_note', sourceId: d.id });
+        }
+        d.status = 'posted';
+        d.number = nextDeliveryNumber++;
+        d.year = 2026;
+        d.displayNumber = `BL-2026-${String(d.number).padStart(4, '0')}`;
+        d.toInvoice = true;
+        return data({ number: d.number });
+      },
+    },
+    {
+      op: deliveriesCancel,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof deliveriesCancel>;
+        const d = deliveries.get(i.deliveryNoteId);
+        if (!d) return fail(404, 'not_found');
+        if (d.status === 'cancelled') return fail(409, 'already_decided');
+        if (d.status === 'posted') {
+          for (const l of d.lines) {
+            add(l.itemId, d.locationId, Number(l.qty));
+            ledger('reversal', l.itemId, d.locationId, Number(l.qty), { reason: i.reason });
+          }
+        }
+        d.status = 'cancelled';
+        d.toInvoice = false;
+        return data({ ok: true });
+      },
+    },
+    {
+      op: stockTransfer,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof stockTransfer>;
+        return once(i.clientEventId, { k: 'transfer', ...i, clientEventId: undefined }, () => move(i.itemId, i.fromLocationId, i.toLocationId, i.qtyBase, null));
+      },
+    },
+    {
+      op: stockScrap,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof stockScrap>;
+        return once(i.clientEventId, { k: 'scrap', ...i, clientEventId: undefined }, () => {
+          const damaged = locations.find((l) => l.kind === 'damaged');
+          if (!damaged) return fail(404, 'not_found');
+          return move(i.itemId, i.fromLocationId, damaged.id, i.qtyBase, i.reason);
+        });
+      },
+    },
+  ];
+  return { entries, receipts, deliveries, levels, moves, transfers, locations, qtyAt };
+}
+
+/** The entries of `mine` whose op no entry of `existing` answers (a shared fixture list keeps its own answers). */
+export function onlyMissing(mine: readonly FixtureEntry[], existing: readonly FixtureEntry[]): FixtureEntry[] {
+  const have = new Set(existing.map((e) => e.op.name));
+  return mine.filter((e) => !have.has(e.op.name));
+}
+
+/** A shared fixture list plus the Inventaire answers for the ops it does not answer yet (replica gates). */
+export function withInventaire(existing: FixtureEntry[], opts?: InventaireOptions): FixtureEntry[] {
+  return [...existing, ...onlyMissing(inventaireServer(opts).entries, existing)];
+}
