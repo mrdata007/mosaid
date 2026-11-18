@@ -34,6 +34,10 @@ interface Page {
 export function KanbanView({ action }: ViewProps) {
   const def = action.kanban;
   if (!def) return null;
+  if (def.board) {
+    const Board = def.board;
+    return <Board />;
+  }
   return <KanbanScreen def={def} />;
 }
 

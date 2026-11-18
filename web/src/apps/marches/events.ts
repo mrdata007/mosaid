@@ -1,0 +1,90 @@
+// Event ids of the Marchés creates (tenders.create; the receipt's drive_documents.create goes through the Drive
+// rule of documents/events.ts), by the rule of Comptabilité money.tsx: one clientEventId per dialog while its write
+// is pending; dropped after a success (the next write is a new event); KEPT after a failure whose outcome is unknown
+// (network, 5xx, bad answer, unknown code: the same id goes again and the server answers the first result); RENEWED
+// only after a refusal certain to have written nothing (0068 raises before its write; the event row rolls back with
+// it). invalid_event is never renewed: the same id already carries another content; the screen asks to reload.
+import { ApiFailure } from '../../api/errors';
+
+/** Refusals of the Marchés writes that wrote nothing (0068 raises before the insert). */
+export const NOTHING_WRITTEN: readonly string[] = [
+  'duplicate_document',
+  'code_taken',
+  'invalid_date',
+  'invalid_rate',
+  'invalid_amount',
+  'not_found',
+  'forbidden',
+  'invalid_input',
+  'invalid_transition',
+  'already_decided',
+];
+
+/** One word for a failure: network (or a 5xx), the cancelled PIN, forbidden (403 but the self-approval), else the code. */
+export function refusalOf(e: unknown): string {
+  if (!(e instanceof ApiFailure)) return 'other';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  if (e.code === 'pin_required') return 'pin';
+  if (e.code === 'forbidden_role') return 'forbidden_role';
+  if (e.status === 403) return 'forbidden';
+  return e.code;
+}
+
+export class TenderEvent {
+  private id: string;
+  constructor(private readonly make: () => string = () => crypto.randomUUID()) {
+    this.id = make();
+  }
+  get current(): string {
+    return this.id;
+  }
+  afterFailure(refusal: string): void {
+    if (NOTHING_WRITTEN.includes(refusal)) this.id = this.make();
+  }
+}
+
+const pending = new Map<string, TenderEvent>();
+
+/** Runs a create with the pending event of `key` (made on first use, dropped after a success). */
+export async function withTenderEvent<T>(key: string, write: (eventId: string) => Promise<T>): Promise<T> {
+  let e = pending.get(key);
+  if (!e) pending.set(key, (e = new TenderEvent()));
+  try {
+    const out = await write(e.current);
+    pending.delete(key);
+    return out;
+  } catch (err) {
+    e.afterFailure(refusalOf(err));
+    throw err;
+  }
+}
+
+/** Codes said in plain words (marches:errors.*); anything else: the generic sentence. */
+export const TENDER_CODES = [
+  'network',
+  'pin',
+  'forbidden',
+  'forbidden_role',
+  'tender_not_ready',
+  'check_required',
+  'deadline_passed',
+  'already_decided',
+  'invalid_transition',
+  'duplicate_document',
+  'code_taken',
+  'document_linked',
+  'invalid_date',
+  'invalid_rate',
+  'invalid_amount',
+  'invalid_event',
+  'no_estimate',
+  'not_found',
+  'too_large',
+  'closed_stage',
+] as const;
+export type TenderCode = (typeof TENDER_CODES)[number] | 'other';
+
+export function tenderCode(e: unknown): TenderCode {
+  const r = typeof e === 'string' ? e : refusalOf(e);
+  return (TENDER_CODES as readonly string[]).includes(r) ? (r as TenderCode) : 'other';
+}

@@ -1,0 +1,415 @@
+{
+  "app": "Marchés publics",
+  "menu": {
+    "ao-menu": "Appels d'offres",
+    "appels-offres": "Appels d'offres",
+    "avis": "Avis publiés",
+    "contrats": "Marchés",
+    "cautions": "Cautions",
+    "decomptes": "Décomptes",
+    "paiements": "Paiements",
+    "echeances": "Échéances",
+    "analyse": "Analyse",
+    "configuration": "Configuration"
+  },
+  "stage": {
+    "repere": "Repéré",
+    "etude": "Étude",
+    "preparation": "Préparation",
+    "depose": "Déposé",
+    "gagne": "Gagné",
+    "perdu": "Perdu",
+    "annule": "Annulé"
+  },
+  "nature": {
+    "travaux": "Travaux",
+    "fournitures": "Fournitures",
+    "services": "Services"
+  },
+  "procedure": {
+    "aoo": "Appel d'offres ouvert",
+    "aor": "Appel d'offres restreint",
+    "concours": "Concours",
+    "consultation": "Consultation",
+    "bon_de_commande": "Bon de commande",
+    "autre": "Autre"
+  },
+  "envelope": {
+    "administratif": "Dossier administratif",
+    "technique": "Dossier technique",
+    "additif": "Dossier additif",
+    "offre_technique": "Offre technique",
+    "offre_financiere": "Offre financière"
+  },
+  "askedFrom": {
+    "tous": "Tous les candidats",
+    "attributaire": "Attributaire seulement"
+  },
+  "paperState": {
+    "pret": "Prête",
+    "expire": "Expire avant le dépôt",
+    "manquant": "Manquante",
+    "sans_objet": "Sans objet"
+  },
+  "checkState": {
+    "none": "Pas encore demandée",
+    "waiting": "En attente du vérificateur",
+    "approved": "Approuvée",
+    "rejected": "Refusée — à refaire"
+  },
+  "guaranteeStatus": {
+    "a_constituer": "À constituer",
+    "active": "Active",
+    "a_liberer": "À libérer",
+    "mainlevee_demandee": "Mainlevée demandée",
+    "liberee": "Libérée",
+    "saisie": "Saisie"
+  },
+  "guaranteeKind": {
+    "provisoire": "Provisoire",
+    "definitive": "Définitive",
+    "retenue": "Retenue de garantie",
+    "avance": "Avance",
+    "autre": "Autre"
+  },
+  "filters": {
+    "mine": "Mes appels d'offres",
+    "dueWeek": "Date limite dans 7 jours",
+    "open": "En cours"
+  },
+  "groupBy": {
+    "stage": "Étape",
+    "nature": "Nature",
+    "buyer": "Acheteur",
+    "responsible": "Responsable"
+  },
+  "search": {
+    "reference": "Référence",
+    "object": "Objet",
+    "buyer": "Acheteur"
+  },
+  "columns": {
+    "reference": "Référence",
+    "buyer": "Acheteur",
+    "object": "Objet",
+    "deadline": "Date limite",
+    "chip": "Reste",
+    "estimate": "Estimation",
+    "bid": "Notre offre TTC",
+    "papers": "Pièces",
+    "stage": "Étape"
+  },
+  "chip": {
+    "days": "J-{{n}}",
+    "today": "Aujourd'hui",
+    "closed": "Clos"
+  },
+  "ring": {
+    "text": "{{ready}} / {{total}}",
+    "label": "Pièces prêtes : {{ready}} sur {{total}}"
+  },
+  "card": {
+    "caution": "Caution",
+    "qualification": "Qualification",
+    "deadline": "Dépôt",
+    "opening": "Ouverture",
+    "notice": "Avis officiel"
+  },
+  "board": {
+    "moveRefused": "Déplacement refusé",
+    "emptyTitle": "Aucun appel d'offres",
+    "emptyHelp": "Collez le lien d'un avis du portail marchespublics.gov.ma avec « Nouveau »."
+  },
+  "create": {
+    "title": "Nouvel appel d'offres",
+    "help": "Collez le lien de l'avis sur le portail officiel, puis tapez ce que dit l'avis. Le lien est gardé, jamais ouvert par Mosaid.",
+    "urlPlaceholder": "https://www.marchespublics.gov.ma/…",
+    "urlHint": "Seulement le portail marchespublics.gov.ma.",
+    "urlInvalid": "Ce lien n'est pas un lien du portail marchespublics.gov.ma.",
+    "submit": "Créer"
+  },
+  "fields": {
+    "reference": "Référence",
+    "buyer": "Acheteur",
+    "buyerCustomer": "Acheteur (client)",
+    "object": "Objet",
+    "nature": "Nature",
+    "procedure": "Procédure",
+    "portalUrl": "Lien de l'avis",
+    "deadline": "Date limite de dépôt",
+    "opening": "Ouverture des plis",
+    "siteVisit": "Visite des lieux",
+    "questions": "Date limite des questions",
+    "estimate": "Estimation",
+    "caution": "Caution provisoire",
+    "place": "Lieu",
+    "qualification": "Qualification et classe demandées",
+    "validity": "Validité de l'offre",
+    "responsible": "Responsable",
+    "days": "jours",
+    "dh": "DH",
+    "localPlaceholder": "jj/mm/aaaa hh:mm",
+    "localHint": "Heure de Casablanca, comme sur l'avis.",
+    "localInvalid": "Tapez la date et l'heure ainsi : 16/12/2026 10:00."
+  },
+  "tabs": {
+    "summary": "Résumé",
+    "details": "Dates et lieu",
+    "lots": "Lots",
+    "papers": "Dossier",
+    "lines": "Bordereau des prix",
+    "result": "Résultat"
+  },
+  "smart": {
+    "documents": "Documents",
+    "caution": "Caution"
+  },
+  "actions": {
+    "go": "Go",
+    "nogo": "No-go",
+    "requestCheck": "Demander la vérification",
+    "file": "Marquer déposé",
+    "won": "Gagné",
+    "lost": "Perdu",
+    "cancel": "Annuler l'appel d'offres"
+  },
+  "go": {
+    "title": "On répond à cet appel d'offres ?",
+    "body": "« Go » passe l'appel d'offres en préparation. Rien n'est envoyé à l'acheteur."
+  },
+  "nogo": {
+    "title": "On ne répond pas ?",
+    "body": "L'appel d'offres est annulé et ses cautions provisoires sont libérées.",
+    "note": "Pourquoi (facultatif)"
+  },
+  "cancel": {
+    "title": "Annuler l'appel d'offres",
+    "reason": "Raison"
+  },
+  "won": {
+    "title": "Marché gagné ?",
+    "body": "Tous les lots de notre offre passent en « gagné ». Le montant retenu est notre offre TTC."
+  },
+  "lost": {
+    "title": "Marché perdu",
+    "body": "Notez ce que dit le résultat. Les cautions provisoires passent « à libérer ».",
+    "winner": "Attributaire",
+    "amount": "Montant retenu",
+    "rank": "Notre rang",
+    "reason": "Raison",
+    "invalid": "Vérifiez le montant (en DH) et le rang (un nombre de 1 à 1000)."
+  },
+  "check": {
+    "asked": "Vérification demandée."
+  },
+  "banner": {
+    "late": "Dépôt saisi après la date limite : {{note}}",
+    "cancelled": "Annulé : {{reason}}",
+    "rejected": "Le vérificateur a refusé cette version de l'offre : corrigez puis redemandez la vérification.",
+    "filed": "Offre déposée : elle ne peut plus être modifiée."
+  },
+  "summary": {
+    "noDeadline": "Pas encore de date limite",
+    "bidTtc": "Notre offre TTC",
+    "check": "Vérification de l'offre"
+  },
+  "ready": {
+    "title": "Prêt à déposer ?",
+    "passed": "La date limite est passée. Si l'offre a été déposée à temps sur le portail, notez-le avec « Marquer déposé ».",
+    "allOk": "Tout est prêt pour marquer l'offre déposée.",
+    "go": {
+      "ok": "Décision « Go » prise",
+      "ko": "Décision « Go » pas encore prise"
+    },
+    "papers": {
+      "ok": "Toutes les pièces sont prêtes pour le jour du dépôt",
+      "ko_one": "{{count}} pièce manque ou expire avant le dépôt",
+      "ko_other": "{{count}} pièces manquent ou expirent avant le dépôt"
+    },
+    "lines": {
+      "ok": "Toutes les lignes du bordereau ont un prix",
+      "ko_one": "{{count}} ligne sans prix (ou bordereau vide)",
+      "ko_other": "{{count}} lignes sans prix"
+    },
+    "lotWithoutLine": {
+      "ok": "Chaque lot de notre offre a ses lignes",
+      "ko_one": "{{count}} lot de notre offre n'a aucune ligne",
+      "ko_other": "{{count}} lots de notre offre n'ont aucune ligne"
+    },
+    "lineWithoutLot": {
+      "ok": "Chaque ligne est rattachée à un lot",
+      "ko_one": "{{count}} ligne n'est rattachée à aucun lot",
+      "ko_other": "{{count}} lignes ne sont rattachées à aucun lot"
+    },
+    "cautionActive": {
+      "ok": "Caution provisoire active",
+      "ko_one": "{{count}} caution provisoire pas encore active",
+      "ko_other": "{{count}} cautions provisoires pas encore actives"
+    },
+    "cautionChecked": {
+      "ok": "Caution vérifiée par le vérificateur",
+      "ko_one": "{{count}} caution pas encore vérifiée (ou modifiée depuis : vérification à refaire)",
+      "ko_other": "{{count}} cautions pas encore vérifiées (ou modifiées depuis : vérification à refaire)"
+    },
+    "bidChecked": {
+      "ok": "Offre vérifiée par le vérificateur",
+      "ko": "Offre pas encore vérifiée (ou modifiée depuis : vérification à refaire)"
+    }
+  },
+  "file": {
+    "title": "Marquer l'offre déposée",
+    "lateTitle": "Dépôt déjà fait sur le portail ?",
+    "body": "L'offre a été déposée sur le portail avec le certificat de la société. Votre code PIN sera demandé.",
+    "lateBody": "La date limite ({{deadline}}) est passée. Si l'offre a été déposée à temps, notez l'heure du dépôt, la raison de cette saisie tardive et joignez le reçu du portail.",
+    "notReady": "Tant qu'une ligne est rouge, l'offre ne peut pas être marquée déposée.",
+    "at": "Heure du dépôt (facultatif)",
+    "atHint": "Vide = maintenant. Heure de Casablanca.",
+    "atLate": "Heure du dépôt sur le portail",
+    "atLateHint": "Heure de Casablanca, avant la date limite.",
+    "atRequired": "Tapez l'heure du dépôt ainsi : 16/12/2026 09:50.",
+    "note": "Note (facultatif)",
+    "noteLate": "Pourquoi le dépôt est saisi maintenant",
+    "noteCount": "{{n}} / 500 caractères (au moins 10)",
+    "noteRule": "La note doit faire de 10 à 500 caractères.",
+    "receipt": "Reçu du portail",
+    "receiptRequired": "Joignez le reçu de dépôt du portail.",
+    "noUpload": "Vous ne pouvez pas ajouter de document ici : demandez à quelqu'un qui peut déposer des documents.",
+    "pin": "Votre code PIN sera demandé.",
+    "submit": "Marquer déposé",
+    "lateSubmit": "Enregistrer le dépôt",
+    "done": "Offre marquée déposée."
+  },
+  "lots": {
+    "none": "Pas de lot : le bordereau est pour tout l'appel d'offres.",
+    "no": "N°",
+    "object": "Objet du lot",
+    "weBid": "Nous répondons",
+    "yes": "Oui",
+    "no_": "Non",
+    "add": "Ajouter un lot",
+    "edit": "Modifier le lot",
+    "invalid": "Un numéro de 1 à 999 et un objet sont demandés ; les montants en DH."
+  },
+  "papers": {
+    "count": "Pièces prêtes : {{ready}} sur {{total}}",
+    "expired_one": "{{count}} expire avant le dépôt",
+    "expired_other": "{{count}} expirent avant le dépôt",
+    "missing_one": "{{count}} manquante",
+    "missing_other": "{{count}} manquantes",
+    "none": "Aucune pièce sur la liste.",
+    "label": "Pièce",
+    "lot": "Lot",
+    "allLots": "Tous les lots",
+    "envelope": "Enveloppe",
+    "askedFrom": "Demandée à",
+    "state": "État",
+    "document": "Document",
+    "expiresOn": "(expire le {{date}})",
+    "ready": "Prête",
+    "notApplicable": "Sans objet",
+    "attach": "Joindre",
+    "change": "Changer",
+    "detach": "Retirer",
+    "attachTitle": "Joindre un document",
+    "search": "Chercher un document",
+    "noDocument": "Aucun document de ce type dans Documents.",
+    "add": "Ajouter une pièce",
+    "template": "Appliquer le modèle"
+  },
+  "lines": {
+    "htOnly": "Prix unitaires hors taxes. La TVA est calculée sur le total de chaque lot, par taux.",
+    "none": "Aucune ligne. Ajoutez-en ou collez-les depuis un tableur.",
+    "priceNo": "N° prix",
+    "designation": "Désignation",
+    "unit": "Unité",
+    "quantity": "Quantité",
+    "unitPrice": "Prix unitaire HT",
+    "totalHt": "Total HT",
+    "totalTtc": "Total TTC",
+    "vat": "TVA",
+    "vatRate": "TVA {{rate}}",
+    "cost": "Coût estimé",
+    "costTotal": "Coût estimé total",
+    "margin": "Marge {{rate}}",
+    "unpriced": "Sans prix",
+    "lot": "Lot {{no}} — {{object}}",
+    "noLot": "Sans lot",
+    "tenderTotal": "Total de l'offre",
+    "add": "Ajouter une ligne",
+    "addSection": "Ajouter une section",
+    "edit": "Modifier la ligne",
+    "editOne": "Modifier : {{name}}",
+    "deleteOne": "Supprimer : {{name}}",
+    "product": "Produit (pour l'estimation)",
+    "ownerOnly": "Réservé au patron : coûts et estimation",
+    "marginPct": "Marge (%)",
+    "fromEstimate": "Prix depuis l'estimation",
+    "invalid": "Une désignation est demandée ; la quantité, le prix et le coût doivent être des nombres."
+  },
+  "paste": {
+    "open": "Coller depuis un tableur",
+    "title": "Coller des lignes",
+    "help": "Copiez les lignes dans le tableur (N° prix, Désignation, Unité, Quantité, Prix unitaire HT, TVA %) et collez-les ici. Une ligne avec seulement une désignation devient une section. Tout est ajouté, ou rien.",
+    "area": "Lignes collées",
+    "defaultRate": "TVA des lignes sans taux",
+    "preview": "Aperçu",
+    "submit_one": "Ajouter {{count}} ligne",
+    "submit_other": "Ajouter {{count}} lignes",
+    "submitNone": "Ajouter",
+    "done": "Lignes ajoutées.",
+    "error": {
+      "designation": "Ligne {{row}} : la désignation manque.",
+      "quantity": "Ligne {{row}} : la quantité n'est pas un nombre positif.",
+      "price": "Ligne {{row}} : le prix n'est pas un montant.",
+      "rate": "Ligne {{row}} : la TVA n'est pas un taux (0 à 100).",
+      "tooMany": "Plus de 500 lignes : collez-les en plusieurs fois."
+    }
+  },
+  "result": {
+    "stage": "Étape",
+    "filedRev": "Version déposée",
+    "rev": "Version {{rev}}",
+    "late": "Saisie tardive",
+    "winner": "Attributaire",
+    "amount": "Montant retenu",
+    "rank": "Notre rang",
+    "reason": "Raison",
+    "cancelReason": "Raison de l'annulation"
+  },
+  "guarantees": {
+    "tender": "Appel d'offres",
+    "kind": "Type",
+    "bank": "Banque",
+    "reference": "Référence",
+    "amount": "Montant",
+    "status": "État"
+  },
+  "edit": "Modifier",
+  "delete": "Supprimer",
+  "deleted": "Supprimé.",
+  "done": "Fait.",
+  "errors": {
+    "network": "Pas de réponse du serveur. Vérifiez la connexion puis réessayez.",
+    "pin": "Code PIN non confirmé : rien n'a été enregistré.",
+    "forbidden": "Vous n'avez pas le droit de faire cela.",
+    "forbidden_role": "Vous n'avez pas le droit de faire cela. Celui qui a demandé une vérification ne peut pas l'approuver lui-même.",
+    "tender_not_ready": "L'offre n'est pas prête : voyez la liste « Prêt à déposer ? ».",
+    "check_not_ready": "Pour demander la vérification, il faut une date limite et un prix sur chaque ligne du bordereau.",
+    "check_required": "Il manque une vérification : celle de l'offre ou celle de la caution (voyez « Prêt à déposer ? »).",
+    "deadline_passed": "La date limite est passée : notez l'heure du dépôt (avant la date limite), une raison et le reçu du portail.",
+    "already_decided": "Cet appel d'offres a déjà été déposé ou clos : il ne peut plus être modifié.",
+    "invalid_transition": "Ce changement d'étape n'est pas possible.",
+    "closed_stage": "Déposé, Gagné et Perdu se font avec les boutons de la fiche, pas en glissant.",
+    "duplicate_document": "Cet avis est déjà suivi (même lien du portail).",
+    "code_taken": "Ce numéro est déjà pris.",
+    "document_linked": "Ce lot a des lignes, des pièces ou une caution : il ne peut pas être supprimé.",
+    "invalid_date": "Date refusée : une date limite doit être dans le futur, et l'heure du dépôt ne peut pas être après maintenant.",
+    "invalid_rate": "Ce taux de TVA n'est pas dans la liste de la société.",
+    "invalid_amount": "Montant refusé.",
+    "invalid_event": "Cette demande a peut-être déjà été enregistrée. Rechargez la page et vérifiez.",
+    "no_estimate": "Pas d'historique de coût pour ce produit.",
+    "not_found": "Introuvable (ou pas visible pour vous).",
+    "too_large": "Fichier trop gros (25 Mo au plus).",
+    "other": "Une erreur est survenue. Réessayez."
+  }
+}

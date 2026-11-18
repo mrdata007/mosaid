@@ -1,6 +1,7 @@
 // A kanban screen is data (plan W-D2): the cards of an action, drawn from the rows of its list op. The
 // search, sort and paging are the list definition's (one op, one search model for every view).
 import type { OpDef } from '@erp/contract';
+import type { ComponentType } from 'react';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
 import type { BadgeTone, ListViewDef, RowOf } from '../list/types';
@@ -34,6 +35,11 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   openPath?: (row: RowOf<T>) => string;
   /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
+  /**
+   * A screen of its own instead of the cards (W10a: the tender board by stage on the shared drag board). It draws
+   * its control panel itself (ViewControlPanel: the same search and view switcher).
+   */
+  board?: ComponentType;
 }
 
 export function defineKanban<T extends OpDef>(def: KanbanViewDef<T>): KanbanViewDef<T> {

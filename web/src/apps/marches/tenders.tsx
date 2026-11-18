@@ -1,0 +1,641 @@
+// Marchés › Appels d'offres (plan new-apps §6.6 M-MP-01 board, M-MP-02 list, M-MP-10 form, create dialog; Verdict MP1
+// web brief W10a). The board is the shared drag board of W8: a drop between Repéré / Étude / Préparation sends
+// tenders.set_stage and reads the columns again; Déposé, Gagné, Perdu are reached by their buttons, and a drop there
+// goes back with its sentence (rule 1). Cards (rule 2): buyer, object, estimate in big digits, J-n chip from the
+// server, papers ring, caution, qualification, opening, the official notice link. Hours are Casablanca wall-clock
+// text (rule 3). The form follows canManage / canSubmit (rule 6); a filed or closed tender is read-only (rule 9).
+// "Nouveau" opens the create dialog over the board or list (?new=1) with one event id per dialog (rule 10).
+import { membersPick, PortalUrl, publicBuyersList, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersMarkWon, tendersRequestCheck, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useApiClient, useOp, opKey } from '../../api/query';
+import { Money } from '../../i18n/Money';
+import { useAction } from '../../shell/ActionPage';
+import { useLabel, usePermissions } from '../../shell/context';
+import { Dialog } from '../../views/dialog/Dialog';
+import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
+import { moneyInput, parseMoney } from '../../views/form/parse';
+import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
+import { defineKanban } from '../../views/kanban/types';
+import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
+import { toListQuery } from '../../views/search/model';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { ViewControlPanel } from '../../views/ViewControlPanel';
+import { grants } from '../permissions';
+import { withTenderEvent } from './events';
+import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, type Stage, type Tender } from './logic';
+import { FileDialog, LostDialog } from './dialogs';
+import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
+import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
+
+type TenderRow = RowOf<typeof tendersList>;
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+export const BASE = '/a/marches/appels-offres';
+
+export const stageKey = (s: Stage) => mk(`stage.${s}`);
+const STAGE_TONE: Record<Stage, BadgeTone> = { repere: 'neutral', etude: 'info', preparation: 'primary', depose: 'warning', gagne: 'success', perdu: 'danger', annule: 'neutral' };
+const NATURES = ['travaux', 'fournitures', 'services'] as const;
+const PROCEDURES = ['aoo', 'aor', 'concours', 'consultation', 'bon_de_commande', 'autre'] as const;
+
+export const TENDER_SEARCH = {
+  filters: [
+    { id: 'mine', labelKey: mk('filters.mine'), group: 1 },
+    { id: 'due_week', labelKey: mk('filters.dueWeek'), group: 1 },
+    { id: 'open', labelKey: mk('filters.open'), group: 2 },
+    ...(['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule'] as const).map((s) => ({ id: s, labelKey: stageKey(s), group: 3 })),
+  ],
+  groupBys: [
+    { id: 'stage', labelKey: mk('groupBy.stage') },
+    { id: 'nature', labelKey: mk('groupBy.nature') },
+    { id: 'buyer', labelKey: mk('groupBy.buyer') },
+    { id: 'responsible', labelKey: mk('groupBy.responsible') },
+  ],
+  searchFields: [
+    { id: 'reference', labelKey: mk('search.reference') },
+    { id: 'object', labelKey: mk('search.object') },
+    { id: 'buyer', labelKey: mk('search.buyer') },
+  ],
+  defaultFilters: [],
+  maxGroupBys: 1,
+};
+
+/** M-MP-02: Référence · Acheteur · Objet · Date limite (text) · J-n · Estimation · Offre TTC · Pièces · Étape. */
+export const TENDERS_LIST = defineList({
+  op: tendersList,
+  key: 'marches.tenders',
+  rowId: (r: TenderRow) => r.id,
+  columns: [
+    { id: 'reference', labelKey: mk('columns.reference'), widget: 'text', value: (r: TenderRow) => r.reference, sort: 'reference', strong: true, width: 130 },
+    { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: TenderRow) => r.buyerName, width: 180 },
+    { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: TenderRow) => r.object, grow: true },
+    { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: TenderRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
+    { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: (r: TenderRow) => chipText(r.daysLeft, r.deadlineChip), danger: (r: TenderRow) => r.deadlineChip === 'red', width: 90 },
+    { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: TenderRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
+    { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes, width: 150, optional: 'show' },
+    { id: 'papers', labelKey: mk('columns.papers'), widget: 'text', value: (r: TenderRow) => (r.papersRing ? mt('ring.text', { ready: r.papersReady, total: r.papersTotal }) : ''), width: 80, optional: 'show' },
+    { id: 'stage', labelKey: mk('columns.stage'), widget: 'badge', value: (r: TenderRow) => r.stage, badge: (r: TenderRow) => ({ tone: STAGE_TONE[r.stage], s: 'info', labelKey: stageKey(r.stage) }), width: 120 },
+  ] as ColumnDef<TenderRow>[],
+  search: TENDER_SEARCH,
+  sortFields: ['deadline', 'created', 'estimate', 'reference'],
+  defaultSort: { field: 'deadline', dir: 'asc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  newPath: `${BASE}?new=1`,
+  createNeeds: ['tenders.manage'],
+  banner: NewTenderHost,
+});
+
+function chipText(daysLeft: number | null, chip: TenderRow['deadlineChip']): string {
+  if (chip === null) return '';
+  if (chip === 'grey') return mt('chip.closed');
+  return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { n: daysLeft ?? 0 });
+}
+
+// ---- M-MP-01 board -------------------------------------------------------------------------------------
+
+/** The tenders.list input of one column (the same key is read again after a drag). */
+export function columnInput(base: ReturnType<typeof toListQuery>, stage: Stage): OpInput<typeof tendersList> {
+  return { ...(base as OpInput<typeof tendersList>), filters: (base.filters as OpInput<typeof tendersList>['filters'] ?? []).filter((f) => f === 'mine' || f === 'due_week'), groupBy: 'stage', groupKey: { value: stage }, offset: 0, limit: 80 };
+}
+
+function TenderCard({ t }: { t: TenderRow }) {
+  const label = useLabel();
+  return (
+    <article className="o-mp-card" aria-label={t.reference}>
+      <div className="o-mp-card__top">
+        <Link className="o-mp-card__title" to={`${BASE}/${t.id}`}>
+          {t.reference}
+        </Link>
+        <DeadlineChip daysLeft={t.daysLeft} chip={t.deadlineChip} local={t.submissionDeadlineLocal} />
+      </div>
+      <span className="o-mp-card__buyer">{t.buyerName}</span>
+      <span className="o-mp-card__object">{t.object}</span>
+      {t.estimateCentimes !== null && (
+        <span className="o-mp-card__amount" title={label(mk('fields.estimate'))}>
+          <Money centimes={t.estimateCentimes} />
+        </span>
+      )}
+      <dl className="o-mp-card__facts">
+        {t.cautionCentimes !== null && (
+          <div>
+            <dt>{label(mk('card.caution'))}</dt>
+            <dd>
+              <Money centimes={t.cautionCentimes} />
+            </dd>
+          </div>
+        )}
+        {t.qualificationText && (
+          <div>
+            <dt>{label(mk('card.qualification'))}</dt>
+            <dd>{t.qualificationText}</dd>
+          </div>
+        )}
+        {t.submissionDeadlineLocal && (
+          <div>
+            <dt>{label(mk('card.deadline'))}</dt>
+            <dd dir="ltr">{localText(t.submissionDeadlineLocal)}</dd>
+          </div>
+        )}
+        {t.openingLocal && (
+          <div>
+            <dt>{label(mk('card.opening'))}</dt>
+            <dd dir="ltr">{localText(t.openingLocal)}</dd>
+          </div>
+        )}
+      </dl>
+      <div className="o-mp-card__bottom">
+        <PapersRing ready={t.papersReady} total={t.papersTotal} ring={t.papersRing} />
+        {t.portalUrl && (
+          <a className="o-mp-card__link" href={t.portalUrl} target="_blank" rel="noreferrer noopener">
+            {label(mk('card.notice'))}
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function TenderBoard() {
+  const label = useLabel();
+  const a = useAction();
+  const granted = usePermissions();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [refusal, setRefusal] = useState<unknown>(null);
+  const base = toListQuery(TENDER_SEARCH, a.state, { sortFields: TENDERS_LIST.sortFields, defaultSort: TENDERS_LIST.defaultSort, pageSize: 80 });
+  const agg = useOp(tendersAggregate, {});
+  const columns = useQueries({ queries: BOARD_STAGES.map((s) => ({ queryKey: opKey(tendersList, columnInput(base, s)), queryFn: () => client.callOp(tendersList, columnInput(base, s)) })) });
+  const canWrite = grants(granted, ['tenders.manage']);
+  const reread = async (stages: string[]) => {
+    await Promise.all(stages.map((s) => queryClient.invalidateQueries({ queryKey: opKey(tendersList, columnInput(base, s as Stage)) })));
+    await queryClient.invalidateQueries({ queryKey: [tendersAggregate.name] });
+  };
+  const move = async (m: Move): Promise<boolean> => {
+    setRefusal(null);
+    const from = m.fromColumn as Stage;
+    const to = m.toColumn as Stage;
+    if (from === to) return true; // no position on a tender: the column keeps the server's order
+    const local = dropRefusal(from, to);
+    if (local) {
+      setRefusal(local);
+      toast.warning(label(mk('board.moveRefused')));
+      return false;
+    }
+    try {
+      await client.callOp(tendersSetStage, { tenderId: m.itemId, stage: to as 'repere' | 'etude' | 'preparation' });
+      await reread([from, to]);
+      return true;
+    } catch (e) {
+      setRefusal(e);
+      toast.warning(label(mk('board.moveRefused')));
+      await reread([from, to]);
+      return false;
+    }
+  };
+  const failed = columns.find((c) => c.isError);
+  const pending = columns.some((c) => c.isPending);
+  const empty = !pending && columns.every((c) => (c.data?.rows.length ?? 0) === 0);
+  const cols: BoardColumn<TenderRow>[] = BOARD_STAGES.map((s, i) => {
+    const sum = agg.data?.byStage.find((x) => x.stage === s);
+    return {
+      id: s,
+      items: (columns[i]?.data?.rows ?? []) as TenderRow[],
+      head: (
+        <header className="o-mp-col__head" data-stage={s}>
+          <span className="o-mp-col__title">{label(stageKey(s))}</span>
+          <span className="o-mp-col__count" data-zero={(sum?.count ?? 0) === 0 || undefined}>
+            {sum?.count ?? 0}
+          </span>
+          {sum && sum.estimateCentimes > 0 && (
+            <span className="o-mp-col__sum">
+              <Money centimes={sum.estimateCentimes} />
+            </span>
+          )}
+        </header>
+      ),
+    };
+  });
+  return (
+    <>
+      <ViewControlPanel search={TENDER_SEARCH} prefsKey={TENDERS_LIST.key} showNew={canWrite} newPath={`${BASE}?new=1`} />
+      <NewTenderHost />
+      <div className="o-content o-mp-board-content">
+        {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
+        <Refusal error={refusal} />
+        {pending ? <Loading rows={4} /> : empty && !failed ? <Empty title={label(mk('board.emptyTitle'))} help={label(mk('board.emptyHelp'))} /> : null}
+        {!pending && <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TenderCard t={t} />} columnLabel={(id) => label(stageKey(id as Stage))} canDrag={canWrite} onMove={move} />}
+      </div>
+    </>
+  );
+}
+
+/** M-MP-01: the drag board instead of the generic cards (the kanban view draws `board`). */
+export const TENDERS_KANBAN = defineKanban({
+  list: TENDERS_LIST,
+  title: (r) => r.reference,
+  subtitle: (r) => r.buyerName,
+  board: TenderBoard,
+});
+
+// ---- create dialog -------------------------------------------------------------------------------------
+
+function NewTenderHost() {
+  const [params, setParams] = useSearchParams();
+  if (params.get('new') !== '1') return null;
+  const close = () => {
+    const next = new URLSearchParams(params);
+    next.delete('new');
+    setParams(next, { replace: true });
+  };
+  return <NewTenderDialog onClose={close} />;
+}
+
+type Missing = Partial<Record<'reference' | 'buyer' | 'object' | 'url' | 'deadline' | 'estimate' | 'caution', true>>;
+
+export function NewTenderDialog({ onClose }: { onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const granted = usePermissions();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [f, setF] = useState({ url: '', reference: '', buyer: '', buyerId: '', object: '', nature: 'travaux', deadline: '', estimate: '', caution: '' });
+  const [bad, setBad] = useState<Missing>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const sending = useRef(false);
+  const [eventKey] = useState(() => `tender.new:${crypto.randomUUID()}`);
+  const buyers = useOp(publicBuyersList, {}, { enabled: grants(granted, ['partners.view']) });
+  const set = (k: keyof typeof f) => (v: string) => (setF((x) => ({ ...x, [k]: v })), setBad((b) => ({ ...b, [k === 'buyerId' ? 'buyer' : k]: undefined })));
+  const create = async () => {
+    const deadline = parseLocalText(f.deadline);
+    const estimate = f.estimate.trim() ? parseMoney(f.estimate) : null;
+    const caution = f.caution.trim() ? parseMoney(f.caution) : null;
+    const b: Missing = {};
+    if (!f.reference.trim()) b.reference = true;
+    if (!f.buyer.trim()) b.buyer = true;
+    if (!f.object.trim()) b.object = true;
+    if (f.url.trim() && !PortalUrl.safeParse(f.url.trim()).success) b.url = true;
+    if (deadline === 'invalid') b.deadline = true;
+    if (f.estimate.trim() && estimate === null) b.estimate = true;
+    if (f.caution.trim() && caution === null) b.caution = true;
+    setBad(b);
+    if (Object.keys(b).length > 0 || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const content = {
+        reference: f.reference.trim(),
+        buyerName: f.buyer.trim(),
+        object: f.object.trim(),
+        nature: f.nature as (typeof NATURES)[number],
+        ...(f.buyerId ? { buyerCustomerId: f.buyerId } : {}),
+        ...(f.url.trim() ? { portalUrl: f.url.trim() } : {}),
+        ...(deadline ? { submissionDeadline: deadline } : {}),
+        ...(estimate !== null ? { estimateCentimes: estimate } : {}),
+        ...(caution !== null ? { cautionCentimes: caution } : {}),
+      };
+      const { id } = await withTenderEvent(eventKey, (clientEventId) => client.callOp(tendersCreate, { clientEventId, ...content }));
+      await queryClient.invalidateQueries();
+      onClose();
+      void navigate(`${BASE}/${id}`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+  const err = (k: keyof Missing, key = 'views:form.required') =>
+    bad[k] ? (
+      <p className="o-field__error" role="alert">
+        {label(key as never)}
+      </p>
+    ) : null;
+  return (
+    <Dialog
+      title={label(mk('create.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(mk('create.submit')), primary: true, onClick: () => void create(), disabled: busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <p className="o-mp-dialog__text o-mp-muted">{label(mk('create.help'))}</p>
+      <Row labelKey={mk('fields.portalUrl')} hint={mk('create.urlHint')}>
+        {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode="url" placeholder={label(mk('create.urlPlaceholder'))} aria-invalid={bad.url || undefined} value={f.url} onChange={(e) => set('url')(e.target.value)} />}
+      </Row>
+      {err('url', mk('create.urlInvalid'))}
+      <Row labelKey={mk('fields.reference')}>{(id) => <input id={id} className="o-field__input" aria-invalid={bad.reference || undefined} value={f.reference} onChange={(e) => set('reference')(e.target.value)} />}</Row>
+      {err('reference')}
+      {(buyers.data?.length ?? 0) > 0 && (
+        <Row labelKey={mk('fields.buyerCustomer')}>
+          {(id) => (
+            <select
+              id={id}
+              className="o-field__input"
+              value={f.buyerId}
+              onChange={(e) => {
+                const b = buyers.data?.find((x) => x.id === e.target.value);
+                setF((x) => ({ ...x, buyerId: e.target.value, buyer: b ? b.name : x.buyer }));
+              }}
+            >
+              <option value="" />
+              {buyers.data!.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Row>
+      )}
+      <Row labelKey={mk('fields.buyer')}>{(id) => <input id={id} className="o-field__input" aria-invalid={bad.buyer || undefined} value={f.buyer} onChange={(e) => set('buyer')(e.target.value)} />}</Row>
+      {err('buyer')}
+      <Row labelKey={mk('fields.object')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" aria-invalid={bad.object || undefined} value={f.object} onChange={(e) => set('object')(e.target.value)} />}</Row>
+      {err('object')}
+      <Row labelKey={mk('fields.nature')}>
+        {(id) => (
+          <select id={id} className="o-field__input" value={f.nature} onChange={(e) => set('nature')(e.target.value)}>
+            {NATURES.map((x) => (
+              <option key={x} value={x}>
+                {label(mk(`nature.${x}`))}
+              </option>
+            ))}
+          </select>
+        )}
+      </Row>
+      <Row labelKey={mk('fields.deadline')} hint={mk('fields.localHint')}>
+        {(id) => <LocalInput id={id} value={f.deadline} invalid={bad.deadline} onChange={set('deadline')} />}
+      </Row>
+      {err('deadline', mk('fields.localInvalid'))}
+      <Row labelKey={mk('fields.estimate')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" aria-invalid={bad.estimate || undefined} value={f.estimate} onChange={(e) => set('estimate')(e.target.value)} />}</Row>
+      {err('estimate', 'views:form.invalidAmount')}
+      <Row labelKey={mk('fields.caution')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" aria-invalid={bad.caution || undefined} value={f.caution} onChange={(e) => set('caution')(e.target.value)} />}</Row>
+      {err('caution', 'views:form.invalidAmount')}
+      <Refusal error={error} />
+    </Dialog>
+  );
+}
+
+// ---- M-MP-10 form --------------------------------------------------------------------------------------
+
+export interface TenderDraft {
+  reference: string;
+  buyerName: string;
+  object: string;
+  nature: string;
+  procedure: string;
+  portalUrl: string;
+  deadline: string;
+  opening: string;
+  siteVisit: string;
+  questions: string;
+  estimate: string;
+  caution: string;
+  place: string;
+  qualification: string;
+  validity: string;
+  responsible: Option | null;
+}
+
+const money = (c: number | null) => (c === null ? '' : moneyInput(c));
+
+export function tenderDraft(r: Tender | null): TenderDraft {
+  return {
+    reference: r?.reference ?? '',
+    buyerName: r?.buyerName ?? '',
+    object: r?.object ?? '',
+    nature: r?.nature ?? 'travaux',
+    procedure: r?.procedure ?? '',
+    portalUrl: r?.portalUrl ?? '',
+    deadline: localText(r?.submissionDeadlineLocal ?? null),
+    opening: localText(r?.openingLocal ?? null),
+    siteVisit: localText(r?.siteVisitLocal ?? null),
+    questions: localText(r?.questionsDeadlineLocal ?? null),
+    estimate: money(r?.estimateCentimes ?? null),
+    caution: money(r?.cautionCentimes ?? null),
+    place: r?.place ?? '',
+    qualification: r?.qualificationText ?? '',
+    validity: r?.offerValidityDays === null || r?.offerValidityDays === undefined ? '' : String(r.offerValidityDays),
+    responsible: r?.responsibleUserId ? { value: r.responsibleUserId, label: r.responsibleName ?? '' } : null,
+  };
+}
+
+const LOCAL_FIELDS = [
+  ['deadline', 'submissionDeadline'],
+  ['opening', 'openingAt'],
+  ['siteVisit', 'siteVisitAt'],
+  ['questions', 'questionsDeadline'],
+] as const;
+
+/** The fields that changed, as tenders.update takes them (a key absent = unchanged). Times stay text. */
+export function tenderFields(d: TenderDraft, r: Tender | null): Record<string, unknown> {
+  const b = tenderDraft(r);
+  const f: Record<string, unknown> = {};
+  const text = (k: keyof TenderDraft, out: string, nullable = true) => {
+    const v = String(d[k] ?? '').trim();
+    if (v !== String(b[k] ?? '').trim()) f[out] = v === '' && nullable ? null : v;
+  };
+  text('reference', 'reference', false);
+  text('buyerName', 'buyerName', false);
+  text('object', 'object', false);
+  if (d.nature !== b.nature) f.nature = d.nature;
+  if (d.procedure !== b.procedure) f.procedure = d.procedure || null;
+  text('portalUrl', 'portalUrl');
+  for (const [k, out] of LOCAL_FIELDS) if (d[k].trim() !== b[k]) f[out] = parseLocalText(d[k]);
+  if (d.estimate.trim() !== b.estimate) f.estimateCentimes = d.estimate.trim() ? parseMoney(d.estimate) : null;
+  if (d.caution.trim() !== b.caution) f.cautionCentimes = d.caution.trim() ? parseMoney(d.caution) : null;
+  text('place', 'place');
+  text('qualification', 'qualificationText');
+  if (d.validity.trim() !== b.validity) f.offerValidityDays = d.validity.trim() ? Number(d.validity) : null;
+  if ((d.responsible?.value ?? null) !== (b.responsible?.value ?? null)) f.responsibleUserId = d.responsible?.value ?? null;
+  return f;
+}
+
+const memberSource: Many2OneSource = {
+  useOptions(text) {
+    const q = useOp(membersPick, { q: text.trim() || null });
+    return { options: (q.data ?? []).map((m) => ({ value: m.userId, label: m.displayName })), loading: q.isPending };
+  },
+};
+function useNatureOptions(): Option[] {
+  const label = useLabel();
+  return NATURES.map((x) => ({ value: x, label: label(mk(`nature.${x}`)) }));
+}
+function useProcedureOptions(): Option[] {
+  const label = useLabel();
+  return PROCEDURES.map((x) => ({ value: x, label: label(mk(`procedure.${x}`)) }));
+}
+
+type TF = FieldDef<TenderDraft, Tender>;
+const char = (id: keyof TenderDraft, labelKey: string, o: Partial<TF> = {}): TF => ({ id, labelKey: mk(labelKey), widget: 'char', get: (d) => d[id], set: (d, v) => ({ ...d, [id]: String(v ?? '') }), ...o });
+const localField = (id: keyof TenderDraft, labelKey: string): TF => char(id, labelKey, { placeholderKey: mk('fields.localPlaceholder') });
+const dh = () => mt('fields.dh');
+const fa = (id: string, o: Partial<FormAction<Tender>> = {}): FormAction<Tender> => ({ id, labelKey: mk(`actions.${id}`), ...o });
+
+export function tenderActions(r: Tender | null): FormAction<Tender>[] {
+  if (!r) return [];
+  const which = tenderButtons(r);
+  const out: FormAction<Tender>[] = [];
+  if (which.includes('go')) out.push(fa('go', { primary: r.stage !== 'preparation', confirm: { titleKey: mk('go.title'), bodyKey: mk('go.body') }, run: (c, rec) => c.callOp(tendersDecideGo, { tenderId: rec.id, go: true, note: null }), reloadOnDecided: true }));
+  if (which.includes('nogo')) out.push(fa('nogo', { dialog: NoGoDialog }));
+  if (which.includes('requestCheck'))
+    out.push(
+      fa('requestCheck', {
+        run: (c, rec) => c.callOp(tendersRequestCheck, { tenderId: rec.id }),
+        doneKey: mk('check.asked'),
+        reloadOnDecided: true,
+        errorKeys: { tender_not_ready: mk('errors.check_not_ready'), deadline_passed: mk('errors.deadline_passed') },
+      }),
+    );
+  if (which.includes('file')) out.push(fa('file', { primary: true, dialog: FileDialog }));
+  if (which.includes('won')) out.push(fa('won', { primary: true, confirm: { titleKey: mk('won.title'), bodyKey: mk('won.body') }, run: (c, rec) => c.callOp(tendersMarkWon, { tenderId: rec.id, lotIds: null, winningAmountCentimes: null }), reloadOn: ['invalid_transition'] }));
+  if (which.includes('lost')) out.push(fa('lost', { dialog: LostDialog }));
+  if (which.includes('cancel')) out.push(fa('cancel', { dialog: CancelDialog }));
+  return out;
+}
+
+export function tenderSmartButtons(r: Tender): SmartButton[] {
+  return [
+    { id: 'documents', labelKey: mk('smart.documents'), count: r.documentCount, icon: 'document', ...(r.driveFolderId ? { to: `/a/documents/documents?ws=${r.driveFolderId}` } : { inert: true }) },
+    { id: 'caution', labelKey: mk('smart.caution'), count: r.guaranteeCount, icon: 'invoice', to: '/a/marches/cautions' },
+  ];
+}
+
+const locked = (r: Tender | null) => r !== null && isReadOnly(r.stage);
+
+export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
+  key: 'marches.tender.form',
+  editNeeds: ['tenders.manage'],
+  newPath: `${BASE}?new=1`,
+  useRecord(rid) {
+    const q = useOp(tendersGet, { tenderId: rid ?? NO_ID }, { enabled: rid !== null });
+    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+  },
+  recordId: (r) => r.id,
+  chatter: (r) => ({ recordType: 'tender', recordId: r.id }),
+  titleLabelKey: mk('fields.reference'),
+  titleField: char('reference', 'fields.reference', { required: true }),
+  title: (r) => r?.reference ?? null,
+  toDraft: tenderDraft,
+  validate: (d) => {
+    const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount'> = {};
+    if (!d.reference.trim()) e.reference = 'required';
+    if (!d.buyerName.trim()) e.buyerName = 'required';
+    if (!d.object.trim()) e.object = 'required';
+    for (const [k] of LOCAL_FIELDS) if (parseLocalText(d[k]) === 'invalid') e[k] = 'invalidNumber';
+    if (d.estimate.trim() && parseMoney(d.estimate) === null) e.estimate = 'invalidAmount';
+    if (d.caution.trim() && parseMoney(d.caution) === null) e.caution = 'invalidAmount';
+    if (d.validity.trim() && !/^\d{1,4}$/.test(d.validity.trim())) e.validity = 'invalidNumber';
+    if (d.portalUrl.trim() && !PortalUrl.safeParse(d.portalUrl.trim()).success) e.portalUrl = 'invalidNumber';
+    return e;
+  },
+  async save(client, d, r) {
+    if (!r) throw new Error('tenders are created by the dialog');
+    const fields = tenderFields(d, r);
+    if (Object.keys(fields).length > 0) await client.callOp(tendersUpdate, { tenderId: r.id, fields: fields as OpInput<typeof tendersUpdate>['fields'] });
+    return r.id;
+  },
+  saveErrorKeys: { invalid_date: mk('errors.invalid_date'), already_decided: mk('errors.already_decided'), duplicate_document: mk('errors.duplicate_document') },
+  canEdit: (r) => r !== null && r.canManage && !isReadOnly(r.stage),
+  status: (r) => r?.stage ?? 'repere',
+  steps: (['repere', 'etude', 'preparation', 'depose', 'gagne'] as const).map((s) => ({ id: s, labelKey: stageKey(s) })),
+  extraSteps: [
+    { id: 'perdu', labelKey: stageKey('perdu') },
+    { id: 'annule', labelKey: stageKey('annule') },
+  ],
+  banner: (r) => {
+    if (r.submittedLateEntry) return { tone: 'warning', labelKey: mk('banner.late'), text: mt('banner.late', { note: r.submittedNote ?? '' }) };
+    if (r.stage === 'annule') return { tone: 'danger', labelKey: mk('banner.cancelled'), text: mt('banner.cancelled', { reason: r.cancelReason ?? '' }) };
+    if (r.checkState === 'rejected') return { tone: 'danger', labelKey: mk('banner.rejected') };
+    if (r.stage === 'depose') return { tone: 'info', labelKey: mk('banner.filed') };
+    return null;
+  },
+  smartButtons: tenderSmartButtons,
+  actions: (r) => tenderActions(r),
+  left: [
+    char('buyerName', 'fields.buyer', { required: true, readOnly: locked }),
+    char('object', 'fields.object', { required: true, readOnly: locked, widget: 'text' }),
+    { id: 'nature', labelKey: mk('fields.nature'), widget: 'selection', useOptions: useNatureOptions, get: (d) => d.nature, set: (d, v) => ({ ...d, nature: String(v ?? 'travaux') }), readOnly: locked } satisfies TF,
+    { id: 'procedure', labelKey: mk('fields.procedure'), widget: 'selection', useOptions: useProcedureOptions, get: (d) => d.procedure, set: (d, v) => ({ ...d, procedure: String(v ?? '') }), readOnly: locked } satisfies TF,
+    char('portalUrl', 'fields.portalUrl', { readOnly: locked, placeholderKey: mk('create.urlPlaceholder') }),
+  ],
+  right: [
+    localField('deadline', 'fields.deadline'),
+    char('estimate', 'fields.estimate', { suffix: dh }),
+    char('caution', 'fields.caution', { suffix: dh }),
+    { id: 'responsible', labelKey: mk('fields.responsible'), widget: 'many2one', source: memberSource, get: (d) => d.responsible, set: (d, v) => ({ ...d, responsible: (v as Option | null) ?? null }) } satisfies TF,
+  ],
+  tabs: [
+    { id: 'resume', labelKey: mk('tabs.summary'), panel: SummaryPanel },
+    { id: 'details', labelKey: mk('tabs.details'), left: [localField('opening', 'fields.opening'), localField('siteVisit', 'fields.siteVisit'), localField('questions', 'fields.questions'), char('place', 'fields.place')], right: [char('qualification', 'fields.qualification', { widget: 'text' }), char('validity', 'fields.validity', { suffix: () => mt('fields.days') })] },
+    { id: 'lots', labelKey: mk('tabs.lots'), panel: LotsPanel },
+    { id: 'dossier', labelKey: mk('tabs.papers'), panel: PapersPanel },
+    { id: 'bordereau', labelKey: mk('tabs.lines'), panel: BordereauPanel },
+    { id: 'resultat', labelKey: mk('tabs.result'), panel: ResultPanel, when: (r) => r !== null && (r.stage === 'depose' || r.stage === 'gagne' || r.stage === 'perdu' || r.stage === 'annule') },
+  ],
+};
+
+// ---- small dialogs -------------------------------------------------------------------------------------
+
+/** No-go: the tender is cancelled and its provisoires released (tenders.decide_go go=false). */
+function NoGoDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const [note, setNote] = useState('');
+  return (
+    <Dialog
+      title={label(mk('nogo.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(mk('actions.nogo')), primary: true, onClick: () => void w.run(() => client.callOp(tendersDecideGo, { tenderId: rec.id, go: false, note: note.trim() || null }), onClose), disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <p className="o-mp-dialog__text">{label(mk('nogo.body'))}</p>
+      <Row labelKey={mk('nogo.note')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}</Row>
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}
+
+/** Annuler: a reason is required (tenders.cancel); the provisoires are released. */
+function CancelDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const [reason, setReason] = useState('');
+  const [missing, setMissing] = useState(false);
+  const submit = () => {
+    if (!reason.trim()) {
+      setMissing(true);
+      return;
+    }
+    void w.run(() => client.callOp(tendersCancel, { tenderId: rec.id, reason: reason.trim() }), onClose);
+  };
+  return (
+    <Dialog
+      title={label(mk('cancel.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(mk('actions.cancel')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <Row labelKey={mk('cancel.reason')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" maxLength={500} value={reason} onChange={(e) => (setReason(e.target.value), setMissing(false))} />}</Row>
+      {missing && (
+        <p className="o-field__error" role="alert">
+          {label('views:form.required')}
+        </p>
+      )}
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}
+

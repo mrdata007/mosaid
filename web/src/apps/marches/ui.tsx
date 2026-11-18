@@ -1,0 +1,101 @@
+// Small shared pieces of the Marchés screens: the J-n chip (number and colour from the server), the papers ring,
+// a refusal sentence, the labelled row of a dialog, the Casablanca wall-clock text field.
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { useToast } from '../../views/states/states';
+import { i18n } from '../../i18n';
+import { useLabel } from '../../shell/context';
+import type { LabelKey } from '../registry';
+import { tenderCode } from './events';
+import { chipWords, localText, type Chip as ChipTone } from './logic';
+
+export const mk = (s: string) => `marches:${s}` as LabelKey;
+export const mt = (key: string, values: Record<string, unknown> = {}) => i18n.t(key as never, { ns: 'marches', ...values }) as string;
+
+/** "J-12" in the server's colour (rule 2); "Clos" grey once passed or no longer open. Nothing without a deadline. */
+export function DeadlineChip({ daysLeft, chip, local }: { daysLeft: number | null; chip: ChipTone | null; local?: string | null }) {
+  const w = chipWords(daysLeft, chip);
+  if (!w) return null;
+  const words = w.key === 'days' ? mt('chip.days', { n: w.n }) : mt(`chip.${w.key}`);
+  return (
+    <span className="o-mp-chip" data-tone={chip ?? undefined} title={local ? localText(local) : undefined}>
+      {words}
+    </span>
+  );
+}
+
+/** The papers ring "7 / 9" in the server's colour (ring null = no paper counted). */
+export function PapersRing({ ready, total, ring }: { ready: number; total: number; ring: 'green' | 'orange' | 'red' | null }) {
+  if (ring === null) return null;
+  return (
+    <span className="o-mp-ring" data-tone={ring} role="img" aria-label={mt('ring.label', { ready, total })} title={mt('ring.label', { ready, total })}>
+      <span aria-hidden="true" dir="ltr">
+        {mt('ring.text', { ready, total })}
+      </span>
+    </span>
+  );
+}
+
+/** A refusal said in plain words (marches:errors.*). */
+export function Refusal({ error }: { error: unknown }) {
+  const label = useLabel();
+  if (error === null || error === undefined) return null;
+  return (
+    <p className="o-mp-refusal" role="alert">
+      {label(mk(`errors.${tenderCode(error)}`))}
+    </p>
+  );
+}
+
+/** One labelled row of a Marchés dialog. */
+export function Row({ labelKey, children, hint }: { labelKey: LabelKey; children: (id: string) => ReactNode; hint?: LabelKey }) {
+  const label = useLabel();
+  const id = useId();
+  return (
+    <div className="o-field">
+      <label className="o-field__label" htmlFor={id}>
+        {label(labelKey)}
+      </label>
+      <div className="o-field__value">
+        {children(id)}
+        {hint && <span className="o-mp-hint">{label(hint)}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** A Casablanca date + hour typed as text ("16/12/2026 10:00"); the value stays text (ruling 5). */
+export function LocalInput({ id, value, onChange, invalid }: { id: string; value: string; onChange: (v: string) => void; invalid?: boolean }) {
+  const label = useLabel();
+  return <input id={id} className="o-field__input" dir="ltr" inputMode="numeric" placeholder={label(mk('fields.localPlaceholder'))} aria-invalid={invalid || undefined} value={value} onChange={(e) => onChange(e.target.value)} />;
+}
+
+/** Runs one write: busy guard, the refusal kept for the dialog, everything read again after. */
+export function useWrite() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const label = useLabel();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const sending = useRef(false);
+  async function run(write: () => Promise<unknown>, onDone: () => void, doneKey = mk('done')) {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await write();
+      await queryClient.invalidateQueries();
+      toast.success(label(doneKey));
+      onDone();
+    } catch (e) {
+      setError(e);
+      await queryClient.invalidateQueries();
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  return { busy, error, run, setError };
+}
+
