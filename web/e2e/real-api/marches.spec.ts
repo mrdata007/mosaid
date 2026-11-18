@@ -1,8 +1,9 @@
 // W10a Marchés publics against the REAL API (api/src on PGlite, every migration incl. 0068 / 0100): ventes creates a
 // tender (pasted portal link), adds a lot, pastes 7 lines of 1 x 10,12 DH (the screen's foot = tender_lines.list to
 // the centime: TVA 14,17 on the lot's total, not 14,14), clears the papers, asks the check; the Checker approves it;
-// the owner says go; the caution is set up and its check approved through the API (W10b's caution form is not built
-// yet); the "prêt à déposer ?" list turns green; the owner files with the PIN and marks it won. A second tender is
+// the owner says go; W10b: the Checker approves the bid in Vérification (M-MP-12), ventes sets the caution up in its
+// form (bank, reference, date, Activer, Demander la vérification), the Checker approves it there too, and "Argent
+// bloqué en banque" on Cautions is tenders.aggregate's figure; the "prêt à déposer ?" list turns green; the owner files with the PIN and marks it won. A second tender is
 // filed and lost (its caution goes "à libérer"); a third is typed after its deadline (the harness moves the
 // deadline into the past) with time + note + receipt and is marked. Role run: ventes has no Go / Déposé and sends
 // no cost request; the Checker edits nothing.
@@ -62,6 +63,17 @@ async function approve(checker: Page, subjectId: string) {
   const c = waiting.find((w) => w.subjectId === subjectId);
   expect(c, `a waiting check for ${subjectId}`).toBeTruthy();
   await ok(op(checker, 'checks.decide', { checkId: c!.id, approve: true, note: null }));
+}
+
+/** W10b: the Checker opens the waiting check of this subject in Vérification and approves it on screen. */
+async function approveOnScreen(checker: Page, subjectId: string, heading: RegExp) {
+  const waiting = await ok(op<{ id: string; subjectId: string }[]>(checker, 'checks.waiting', {}));
+  const c = waiting.find((w) => w.subjectId === subjectId);
+  expect(c, `a waiting check for ${subjectId}`).toBeTruthy();
+  await checker.goto(`/a/verification/attente?c=${c!.id}`);
+  await expect(checker.getByRole('heading', { name: heading })).toBeVisible();
+  await checker.getByRole('button', { name: 'Approuver' }).click();
+  await expect(checker.locator('.o-verif__state')).toContainText('Approuvée');
 }
 
 /** The tender's provisoire set up (bank paper typed) and its check asked by ventes, approved by the Checker. */
@@ -164,7 +176,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await checker.goto(`/a/marches/appels-offres/${id}`);
   await expect(checker.getByRole('list', { name: 'Prêt à déposer ?' })).toBeVisible();
   for (const b of ['Demander la vérification', 'Marquer déposé', 'Go']) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
-  await approve(checker, id);
+  await approveOnScreen(checker, id, /AO E2E-1/);
 
   // 6. the owner says go
   await owner.goto(`/a/marches/appels-offres/${id}`);
@@ -175,8 +187,25 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
   await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
 
-  // 7. the caution: set up, check asked by ventes, approved by the Checker (W10b's form is not built yet)
-  await cautionReady(ventes, checker, id);
+  // 7. W10b: ventes sets the caution up in its form and asks the check; the Checker approves it in Vérification
+  const gid = (await ok(op<{ rows: { id: string; kind: string }[] }>(ventes, 'guarantees.list', { tenderId: id }))).rows.find((x) => x.kind === 'provisoire')!.id;
+  await ventes.goto(`/a/marches/cautions/${gid}`);
+  await ventes.getByLabel('Banque', { exact: true }).fill('Banque E2E');
+  await ventes.getByLabel('Référence', { exact: true }).fill('CP-E2E-UI-1');
+  const today = new Date().toISOString().slice(0, 10);
+  await ventes.getByLabel("Date d'émission").fill(`${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)}`);
+  await ventes.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await expect(ventes.getByRole('button', { name: 'Activer' })).toBeVisible();
+  await expect.poll(async () => (await ok(op<{ bank: string | null }>(ventes, 'guarantees.get', { guaranteeId: gid }))).bank).toBe('Banque E2E');
+  await ventes.getByRole('button', { name: 'Activer' }).click();
+  await ventes.getByRole('dialog', { name: 'La banque a remis la caution ?' }).getByRole('button', { name: 'Confirmer' }).click();
+  await ventes.getByRole('button', { name: 'Demander la vérification' }).click();
+  await expect(ventes.getByText('En attente du vérificateur.')).toBeVisible();
+  await approveOnScreen(checker, gid, /AO E2E-1 — Banque E2E/);
+  // "Argent bloqué en banque" = tenders.aggregate, to the centime
+  const agg = await ok(op<{ blockedCentimes: number }>(owner, 'tenders.aggregate', {}));
+  await owner.goto('/a/marches/cautions');
+  await expect.poll(async () => flat(await owner.getByTestId('blocked-amount').textContent())).toBe(flat(money(agg.blockedCentimes)));
   await owner.reload();
   await expect(owner.getByText("Tout est prêt pour marquer l'offre déposée.")).toBeVisible();
 

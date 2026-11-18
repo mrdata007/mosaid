@@ -4,7 +4,9 @@
 // filing refused) -> check asked -> approved -> go -> caution active and approved -> "prêt à déposer ?" all green ->
 // filed with the PIN; a filing typed after the deadline (time + note + receipt) is marked; a lost tender sends its
 // caution to "à libérer". Role run: ventes has no Go / Déposé and no cost column. Gate 3 baselines (our own M- ids:
-// no Odoo reference) of M-MP-01 board, M-MP-02 list, M-MP-10 form at both sizes.
+// no Odoo reference) of M-MP-01 board, M-MP-02 list, M-MP-10 form at both sizes. W10b: M-MP-40 cautions ("Argent
+// bloqué en banque" from the server, the caution set up and sent to the Checker), M-MP-03 Échéances, Pièces à
+// renouveler, M-MP-90 Configuration, with their baselines (the Checker's side is in verification.spec.ts).
 import { expect, test, type Page } from '@playwright/test';
 import { mePermissions, tendersMarkSubmitted } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
@@ -234,5 +236,65 @@ test.describe('role run', () => {
     await marches(page, { role: 'achats' });
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Marchés publics', exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('W10b cautions, Échéances, Pièces à renouveler, Configuration', () => {
+  test('M-MP-40: "Argent bloqué en banque" from the server, board, then a caution set up, activated and sent to the Checker', async ({ page }) => {
+    const mp = marchesServer();
+    const seen = await marches(page, { mp });
+    await page.goto('/a/marches/cautions');
+    const box = page.getByRole('region', { name: 'Argent bloqué en banque' });
+    const agg = (mp.entries.find((e) => e.op.name === 'tenders.aggregate')!.answer({}).body as { data: { blockedCentimes: number } }).data;
+    expect(agg.blockedCentimes).toBe(690_000);
+    await expect(box.getByTestId('blocked-amount')).toHaveText(/6\s900,00\sDH/);
+    await expect(box).toContainText('2 cautions');
+    await settle(page);
+    await expect(page).toHaveScreenshot(`mp-40-list-${size()}.png`);
+    await page.goto('/a/marches/cautions?view=kanban');
+    await expect(page.getByRole('region', { name: 'Argent bloqué en banque' })).toBeVisible();
+    await expect(page.getByText('AO 21/2026').first()).toBeVisible();
+
+    const g = mp.guarantees.find((x) => x.status === 'a_constituer')!;
+    await page.goto(`/a/marches/cautions/${g.id}`);
+    await page.getByLabel('Banque', { exact: true }).fill('Banque Démo');
+    await page.getByLabel('Référence', { exact: true }).fill('CP-2026-0077');
+    await page.getByLabel("Date d'émission").fill('15/11/2026');
+    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await expect.poll(() => ops(seen, 'guarantees.save').length).toBe(1);
+    await page.getByRole('button', { name: 'Activer' }).click();
+    await page.getByRole('dialog', { name: 'La banque a remis la caution ?' }).getByRole('button', { name: 'Confirmer' }).click();
+    await expect(page.getByText(/Caution pas encore vérifiée/)).toBeVisible();
+    await page.getByRole('button', { name: 'Demander la vérification' }).click();
+    await expect(page.getByText('En attente du vérificateur.')).toBeVisible();
+    expect(ops(seen, 'guarantees.request_check')[0]!.body).toEqual({ guaranteeId: g.id });
+    await settle(page);
+    await expect(page).toHaveScreenshot(`mp-40-form-${size()}.png`);
+  });
+
+  test('M-MP-03 Échéances: December by the server day, hours as written; Pièces à renouveler red / orange / green', async ({ page }) => {
+    const seen = await marches(page);
+    await page.goto('/a/marches/echeances?m=2026-12');
+    const day = page.getByRole('region', { name: '16/12/2026' });
+    await expect(day.getByText('Date limite de dépôt')).toBeVisible();
+    await expect(day).toContainText('10:00');
+    expect(ops(seen, 'tenders.calendar')[0]!.body).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    await settle(page);
+    await expect(page).toHaveScreenshot(`mp-03-echeances-${size()}.png`);
+    await page.goto('/a/marches/pieces');
+    await expect(page.getByRole('row').filter({ hasText: 'Attestation CNSS octobre.pdf' })).toHaveAttribute('data-tone', 'red');
+    await expect(page.getByRole('row').filter({ hasText: 'Attestation fiscale 2026.pdf' })).toHaveAttribute('data-tone', 'orange');
+    await expect(page.getByRole('row').filter({ hasText: 'Assurance chantier 2026.pdf' })).toHaveAttribute('data-tone', 'green');
+    await settle(page);
+    await expect(page).toHaveScreenshot(`mp-pieces-${size()}.png`);
+  });
+
+  test('M-MP-90 Configuration: qualifications and paper templates with "à vérifier"', async ({ page }) => {
+    await marches(page);
+    await page.goto('/a/marches/configuration');
+    await expect(page.getByText('QC-2025-1183')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Modèles de pièces' }).getByText('À vérifier').first()).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot(`mp-90-config-${size()}.png`);
   });
 });

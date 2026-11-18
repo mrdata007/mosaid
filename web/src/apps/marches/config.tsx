@@ -277,6 +277,7 @@ function Templates({ canWrite }: { canWrite: boolean }) {
               <th className="o-list__head">{label(mk('papers.label'))}</th>
               <th className="o-list__head">{label(mk('papers.askedFrom'))}</th>
               <th className="o-list__head">{label(mk('templates.docType'))}</th>
+              <th className="o-list__head">{label(mk('templates.mark'))}</th>
               {canWrite && <th className="o-list__head" aria-label={label(mk('qualifications.actions'))} />}
             </tr>
           </thead>
@@ -287,15 +288,17 @@ function Templates({ canWrite }: { canWrite: boolean }) {
                 <td className="o-list__cell">{mt(`envelope.${r.envelope}`)}</td>
                 <td className="o-list__cell">
                   {r.label}
+                  {!r.active && <span className="o-mp-muted">{mt('templates.inactive')}</span>}
+                </td>
+                <td className="o-list__cell">{mt(`askedFrom.${r.askedFrom}`)}</td>
+                <td className="o-list__cell">{r.docType ? mt(`docType.${r.docType}`, { defaultValue: r.docType }) : ''}</td>
+                <td className="o-list__cell">
                   {r.toCheck && (
                     <span className="o-mp-chip" data-tone="orange" title={mt('templates.toCheckHelp')}>
                       {mt('templates.toCheck')}
                     </span>
                   )}
-                  {!r.active && <span className="o-mp-muted">{mt('templates.inactive')}</span>}
                 </td>
-                <td className="o-list__cell">{mt(`askedFrom.${r.askedFrom}`)}</td>
-                <td className="o-list__cell">{r.docType ? mt(`docType.${r.docType}`, { defaultValue: r.docType }) : ''}</td>
                 {canWrite && (
                   <td className="o-list__cell o-mp-rowbtns">
                     <button type="button" className="o-btn o-btn--link" aria-label={mt('templates.editOne', { name: r.label })} onClick={() => setEditing(r)}>

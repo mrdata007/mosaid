@@ -212,7 +212,7 @@ function TenderBody({ tender, lines, papers, askedRev }: { tender: Tender; lines
       <Revision asked={askedRev} now={tender.bidRev} />
       <p className="o-verif__muted">{t('marches.tenderHelp')}</p>
       <div className="o-verif__tender">
-        <section className="o-verif__file" aria-label={t('marches.file')}>
+        <section className="o-verif__dossier" aria-label={t('marches.file')}>
           <Fact label={mt('fields.reference')}>{tender.reference}</Fact>
           <Fact label={mt('fields.buyer')}>{tender.buyerName}</Fact>
           <Fact label={mt('fields.object')}>{tender.object}</Fact>

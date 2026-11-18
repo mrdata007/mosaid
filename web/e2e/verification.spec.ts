@@ -1,7 +1,8 @@
 // W9 Vérification (Checker, Mosaid only: M-CH-00, no Odoo reference, gate 3 baselines only) in the built app, every
 // op answered by the invented Checker server: the tile and the systray counter, the waiting list, approve a bill
 // without a file, reject with a reason, the worker identity view (face from the file route, ID photo closed), the
-// server's self-approval refusal in French, an unknown subject type, the session history.
+// server's self-approval refusal in French, an unknown subject type, the session history. W10b (M-MP-12): the tender
+// bid (file left, lines right, server foot, no cost) approved / rejected, the caution (own request refused; the owner).
 import { expect, test, type Page } from '@playwright/test';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
@@ -35,13 +36,13 @@ const review = (id: string) => `/a/verification/attente?c=${id}`;
 test.describe('M-CH-01 À vérifier', () => {
   test('the tile opens the waiting list, oldest first; the systray counts them', async ({ page }) => {
     await open(page, '/');
-    await expect(page.getByRole('link', { name: '9 vérifications en attente' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '12 vérifications en attente' })).toBeVisible();
     await page.getByRole('link', { name: 'Vérification', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/verification\/attente$/);
     const rows = page.locator('.o-verif__list tbody tr');
-    await expect(rows).toHaveCount(9);
+    await expect(rows).toHaveCount(12);
     await expect(rows.first()).toContainText('Informations légales de la société');
-    await expect(page.getByText('9 demandes')).toBeVisible();
+    await expect(page.getByText('12 demandes')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('verification-list.png');
     await page.getByRole('combobox', { name: 'Type' }).selectOption('supplier_invoice');
@@ -125,9 +126,53 @@ test.describe('M-CH-05 unknown subject type', () => {
     await expect(page.locator('.o-verif__list tbody tr')).toHaveCount(1);
     await page.locator('.o-verif__list tbody tr').first().click();
     await expect(page.locator('.o-state__title', { hasText: 'Type non pris en charge' })).toBeVisible();
-    await expect(page.getByText(/\(tender_bid\)/)).toBeVisible();
+    await expect(page.getByText(/\(future_subject\)/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
     await settle(page);
     await expect(page).toHaveScreenshot('verification-unknown.png');
+  });
+});
+
+test.describe('M-MP-12 Marchés checks (W10b)', () => {
+  test('tender bid: the file left, the lines and the server foot right, no cost; approve', async ({ page }) => {
+    const seen = await open(page, review(CK.tender));
+    await expect(page.getByRole('heading', { name: 'AO 14/2026 — Office Démo de Formation' })).toBeVisible();
+    const bpu = page.getByRole('table', { name: 'Bordereau des prix' });
+    await expect(bpu.getByText('Prise électrique type 7')).toBeVisible();
+    await expect(bpu).toContainText(/14,17\sDH/);
+    await expect(bpu).toContainText(/85,01\sDH/);
+    await expect(page.getByText('Coût estimé')).toHaveCount(0);
+    await settle(page);
+    await expect(page).toHaveScreenshot('mp-12-tender-check.png');
+    await page.getByRole('button', { name: 'Approuver' }).click();
+    await expect(page.locator('.o-verif__state')).toContainText('Approuvée');
+    expect(decides(seen)).toEqual([{ checkId: CK.tender, approve: true, note: null }]);
+    expect(seen.some((r) => r.path === '/v1/op/tender_lines.list')).toBe(true);
+  });
+
+  test('tender bid: reject with a reason', async ({ page }) => {
+    const seen = await open(page, review(CK.tender));
+    await page.getByRole('button', { name: 'Refuser' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Refuser la vérification' });
+    await dialog.getByLabel('Motif').fill('Prix 104 absent du bordereau');
+    await dialog.getByRole('button', { name: 'Refuser' }).click();
+    await expect(page.locator('.o-verif__state')).toContainText('Refusée');
+    expect(decides(seen)).toEqual([{ checkId: CK.tender, approve: false, note: 'Prix 104 absent du bordereau' }]);
+  });
+
+  test('caution asked by me: bank, reference, amount; the server refuses my own approval; the owner may', async ({ page }) => {
+    await open(page, review(CK.guarantee));
+    await expect(page.getByRole('heading', { name: 'AO 14/2026 — Banque Démo' })).toBeVisible();
+    await expect(page.getByText('CP-2026-0042')).toBeVisible();
+    await page.getByRole('button', { name: 'Approuver' }).click();
+    await expect(page.getByRole('alert')).toContainText('Refusé par le serveur : vous avez vous-même demandé cette vérification');
+    await settle(page);
+    await expect(page).toHaveScreenshot('mp-12-caution-check.png');
+  });
+
+  test('caution, the owner: approved and flagged', async ({ page }) => {
+    await open(page, review(CK.guarantee), { isOwner: true });
+    await page.getByRole('button', { name: 'Approuver' }).click();
+    await expect(page.getByText(/Auto-approuvé : la personne qui a demandé la vérification/)).toBeVisible();
   });
 });

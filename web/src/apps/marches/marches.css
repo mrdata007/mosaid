@@ -558,8 +558,11 @@
   color: var(--o-mp-red);
 }
 
-.o-mp-event__ref {
+.o-mp-event__ref,
+.o-mp-vault a {
   font-weight: 600;
+  color: var(--o-color-link);
+  text-decoration: none;
 }
 
 .o-mp-within {
@@ -600,10 +603,6 @@
   inline-size: auto;
 }
 
-.o-mp-config .o-mp-chip {
-  margin-inline-start: 8px;
-}
-
 .o-mp-config .o-list__row[data-inactive] {
   color: var(--o-color-muted);
 }
@@ -625,6 +624,7 @@
     grid-template-columns: 48px 1fr;
   }
 
+  .o-mp-event__ref,
   .o-mp-event__buyer,
   .o-mp-event__stage {
     grid-column: 2;

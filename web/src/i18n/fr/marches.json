@@ -560,6 +560,7 @@
     "add": "Ajouter une pièce au modèle",
     "edit": "Modifier la pièce du modèle",
     "editOne": "Modifier : {{name}}",
-    "empty": "Aucune pièce dans ce modèle."
+    "empty": "Aucune pièce dans ce modèle.",
+    "mark": "Modèle"
   }
 }
