@@ -139,4 +139,21 @@ export const productsSaveSteps = defineOp({
   output: z.strictObject({ stepIds: z.array(Id) }),
 });
 
-export const CATALOG_OPS = [unitsList, unitsSave, itemsList, itemsSave, locationsList, locationsSave, productsList, productsSave, productsSaveSteps] as const;
+/**
+ * catalog.edit (0102). The product and its steps in ONE write: both saved or none (a refused step
+ * leaves no new product). product = the products.save input; steps = the products.save_steps list
+ * (a step left out is deactivated), null = steps not touched. clientEventId: the same id with the
+ * same content -> the same answer (a lost answer retried never adds a step twice; on a replay,
+ * stepIds = the product's active steps now, in order); other content -> invalid_event.
+ */
+export const productsSaveWithSteps = defineOp({
+  name: 'products.save_with_steps',
+  input: z.strictObject({
+    clientEventId: Id,
+    product: productsSave.input,
+    steps: productsSaveSteps.input.shape.steps.nullable(),
+  }),
+  output: z.strictObject({ productId: Id, stepIds: z.array(Id) }),
+});
+
+export const CATALOG_OPS = [unitsList, unitsSave, itemsList, itemsSave, locationsList, locationsSave, productsList, productsSave, productsSaveSteps, productsSaveWithSteps] as const;

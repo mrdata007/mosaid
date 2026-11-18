@@ -84,7 +84,7 @@ describe('runs: create once', () => {
 
 describe('products: product + steps in one write', () => {
   const save = (who: UserCtx, e: string, product: object, steps: object[] | null) =>
-    val<string>(who, 'SELECT app.save_product_with_steps_once($1, $2::jsonb, $3::jsonb)::text AS v', [e, JSON.stringify(product), steps === null ? null : JSON.stringify(steps)]);
+    val<string>(who, 'SELECT product_id::text AS v FROM app.save_product_with_steps_once($1, $2::jsonb, $3::jsonb)', [e, JSON.stringify(product), steps === null ? null : JSON.stringify(steps)]);
   const steps = (p: string) =>
     admin<{ name: string; position: number; active: boolean }>('SELECT name, position, active FROM product_steps WHERE product_id = $1 ORDER BY position', [p]);
 
@@ -95,6 +95,9 @@ describe('products: product + steps in one write', () => {
     const st = [{ name: 'Couper', photo_path: photo() }, { name: 'Poncer', photo_path: photo() }];
     const p = await save(o, e, body, st);
     expect(await save(o, e, body, st)).toBe(p);
+    const ids = await t.asUser(o, (q) => q<{ ids: string[] }>('SELECT step_ids::text[] AS ids FROM app.save_product_with_steps_once($1, $2::jsonb, $3::jsonb)', [e, JSON.stringify(body), JSON.stringify(st)]));
+    const real = await admin<{ id: string }>('SELECT id::text AS id FROM product_steps WHERE product_id = $1 AND active ORDER BY position', [p]);
+    expect(ids[0]!.ids).toEqual(real.map((r) => r.id));
     expect(await steps(p)).toEqual([
       { name: 'Couper', position: 1, active: true },
       { name: 'Poncer', position: 2, active: true },

@@ -23,9 +23,14 @@ export const runsOpen = defineOp({
   shop: true,
 });
 
+/**
+ * production.manage. A new open run. clientEventId (0102, send one): the same id with the same
+ * content -> the same run id (a lost answer retried never makes a second run); other content ->
+ * invalid_event. Optional only so older callers keep working (no replay protection without it).
+ */
 export const runsCreate = defineOp({
   name: 'runs.create',
-  input: z.strictObject({ productId: Id, quantity: Qty, projectId: Id.nullable().optional() }),
+  input: z.strictObject({ clientEventId: Id.optional(), productId: Id, quantity: Qty, projectId: Id.nullable().optional() }),
   output: IdAnswer,
 });
 
@@ -84,6 +89,14 @@ export const usagesToConfirm = defineOp({
       photoPath: z.string().nullable(),
       employeeId: Id,
       createdAt: Timestamp,
+      /** 0102 (SP1): what the Consommations page shows without joining other lists. */
+      runNumber: z.number().int(),
+      runYear: z.number().int(),
+      itemCode: z.string(),
+      itemName: z.string(),
+      /** The item's base unit (proposedQtyBase is in it). */
+      unitCode: z.string(),
+      locationName: z.string(),
     }),
   ),
 });

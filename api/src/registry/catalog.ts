@@ -7,6 +7,7 @@ import {
   productsList,
   productsSave,
   productsSaveSteps,
+  productsSaveWithSteps,
   unitsList,
   unitsSave,
 } from '@erp/contract';
@@ -126,5 +127,16 @@ export const CATALOG_ENTRIES = [
     params: (i) => [i.productId, JSON.stringify(i.steps.map((s) => ({ id: s.id ?? null, name: s.name, photo_path: s.photoPath })))],
     guard: { permission: 'catalog.edit' },
     map: (rows) => ({ stepIds: strArray(rows[0]?.ids) }),
+  }),
+  // 0102: product + steps in one transaction, replay-safe (steps null = not touched).
+  registerOp(productsSaveWithSteps, {
+    sql: `SELECT * FROM app.save_product_with_steps_once($1::uuid, $2::jsonb, $3::jsonb)`,
+    params: (i) => [
+      i.clientEventId,
+      jsonOf(i.product),
+      i.steps === null ? null : JSON.stringify(i.steps.map((s) => ({ id: s.id ?? null, name: s.name, photo_path: s.photoPath }))),
+    ],
+    guard: { permission: 'catalog.edit' },
+    map: (rows) => ({ productId: str(rows[0]?.product_id), stepIds: strArray(rows[0]?.step_ids) }),
   }),
 ];

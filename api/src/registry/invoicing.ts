@@ -111,20 +111,21 @@ export const INVOICING_ENTRIES = [
   }),
 
   registerOp(deliveriesCreate, {
-    sql: `SELECT app.create_delivery_note($1, $2::jsonb, $3, $4, $5)::text AS id`,
-    params: (i) => [i.customerId, JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.salesOrderId, i.projectId, i.locationId],
+    // 0102: the three delivery writes are replay-safe on clientEventId (none = the plain function).
+    sql: `SELECT app.create_delivery_note_once($1::uuid, $2, $3::jsonb, $4, $5, $6)::text AS id`,
+    params: (i) => [i.clientEventId ?? null, i.customerId, JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.salesOrderId, i.projectId, i.locationId],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
   registerOp(deliveriesPost, {
-    sql: `SELECT app.post_delivery_note($1) AS number`,
-    params: (i) => [i.deliveryNoteId],
+    sql: `SELECT app.post_delivery_note_once($1::uuid, $2) AS number`,
+    params: (i) => [i.clientEventId ?? null, i.deliveryNoteId],
     guard: { permission: 'sales.post' },
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),
   registerOp(deliveriesCancel, {
-    sql: `SELECT app.cancel_delivery_note($1, $2) AS done`,
-    params: (i) => [i.deliveryNoteId, i.reason],
+    sql: `SELECT app.cancel_delivery_note_once($1::uuid, $2, $3)::text AS done`,
+    params: (i) => [i.clientEventId ?? null, i.deliveryNoteId, i.reason],
     guard: { permission: 'sales.post' },
     map: ok,
   }),

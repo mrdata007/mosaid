@@ -8,8 +8,8 @@
 --   app.save_product_with_steps_once(event, product jsonb, steps jsonb) catalog.edit       'product_save'
 --       app.save_product then app.save_product_steps in ONE transaction (both or none; a lost
 --       answer replayed never adds a step twice). steps NULL = the steps are not touched. The
---       result stored is the product id; a replay answers it with the product's CURRENT active
---       steps in order (the API reads them).
+--       result stored is the product id; the function answers (product id, the product's active
+--       step ids now, in order), on the first call and on a replay.
 --   app.create_delivery_note_once(event, customer, lines, order, project, location) sales.manage 'delivery_create'
 --   app.post_delivery_note_once(event, note)    sales.post  'delivery_post'   replay -> the note's number
 --   app.cancel_delivery_note_once(event, note, reason) sales.post 'delivery_cancel'
@@ -65,10 +65,12 @@ CREATE FUNCTION app.create_production_run_once(p_event uuid, p_product_id uuid, 
 -- 2. Product + steps in one write
 -- ---------------------------------------------------------------------------------------------
 
-CREATE FUNCTION app.save_product_with_steps_once(p_event uuid, p_product jsonb, p_steps jsonb) RETURNS uuid
+CREATE FUNCTION app.save_product_with_steps_once(p_event uuid, p_product jsonb, p_steps jsonb)
+  RETURNS TABLE (product_id uuid, step_ids uuid[])
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  #variable_conflict use_column
   DECLARE
     v uuid;
     h text;
@@ -80,14 +82,18 @@ CREATE FUNCTION app.save_product_with_steps_once(p_event uuid, p_product jsonb, 
     END IF;
     h := md5(jsonb_build_array(p_product, coalesce(p_steps, 'null'::jsonb))::text);
     v := app._event_begin(p_event, 'product_save', h);
-    IF v IS NOT NULL THEN
-      RETURN v;
+    IF v IS NULL THEN
+      v := app.save_product(p_product);
+      IF p_steps IS NOT NULL AND jsonb_typeof(p_steps) = 'array' THEN
+        PERFORM app.save_product_steps(v, p_steps);
+      END IF;
+      PERFORM app._event_end(p_event, 'product_save', h, v);
     END IF;
-    v := app.save_product(p_product);
-    IF p_steps IS NOT NULL AND jsonb_typeof(p_steps) = 'array' THEN
-      PERFORM app.save_product_steps(v, p_steps);
-    END IF;
-    RETURN app._event_end(p_event, 'product_save', h, v);
+    -- The product's active steps now, in order (first call: the ones just saved).
+    RETURN QUERY
+      SELECT v, coalesce(array_agg(s.id ORDER BY s.position), '{}'::uuid[])
+        FROM public.product_steps s
+       WHERE s.company_id = app.current_company_id() AND s.product_id = v AND s.active;
   END
   $$;
 

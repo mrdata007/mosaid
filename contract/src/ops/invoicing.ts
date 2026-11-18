@@ -57,10 +57,18 @@ export const deliveriesGet = defineOp({
   }).nullable(),
 });
 
+/**
+ * clientEventId on the three delivery writes (0102, send one): the same id with the same content ->
+ * the first answer (the same note id / number), other content or another write -> invalid_event.
+ * Optional only so older callers keep working (no replay protection without it).
+ */
+const DeliveryEvent = Id.optional();
+
 /** sales.manage. A draft note (from an order or not); posting takes the stock out. */
 export const deliveriesCreate = defineOp({
   name: 'deliveries.create',
   input: z.strictObject({
+    clientEventId: DeliveryEvent,
     customerId: Id,
     lines: z
       .array(
@@ -84,7 +92,7 @@ export const deliveriesCreate = defineOp({
 /** sales.post, step-up. draft -> posted: numbered, stock out (insufficient_stock, over_delivered). */
 export const deliveriesPost = defineOp({
   name: 'deliveries.post',
-  input: z.strictObject({ deliveryNoteId: Id }),
+  input: z.strictObject({ clientEventId: DeliveryEvent, deliveryNoteId: Id }),
   output: z.strictObject({ number: z.number().int() }),
   stepUp: true,
 });
@@ -92,7 +100,7 @@ export const deliveriesPost = defineOp({
 /** sales.post, step-up. Cancels a note with a reason; the database decides what that undoes (an invoiced note -> document_linked). */
 export const deliveriesCancel = defineOp({
   name: 'deliveries.cancel',
-  input: z.strictObject({ deliveryNoteId: Id, reason: z.string().trim().min(1).max(300) }),
+  input: z.strictObject({ clientEventId: DeliveryEvent, deliveryNoteId: Id, reason: z.string().trim().min(1).max(300) }),
   output: Ok,
   stepUp: true,
 });
