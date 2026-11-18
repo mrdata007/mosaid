@@ -317,6 +317,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           </>
         }
       />
+      {def.banner && <def.banner />}
       <div className="o-content">{body}</div>
       {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
     </div>

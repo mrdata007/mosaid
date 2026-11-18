@@ -1,0 +1,299 @@
+{
+  "app": "Achats",
+  "draftNumber": "Demande de prix",
+  "calendarLabel": "{{supplier}} · {{number}}",
+  "menu": {
+    "commandes": "Commandes",
+    "demandes": "Demandes de prix",
+    "bons": "Bons de commande",
+    "fournisseurs": "Fournisseurs",
+    "produitsMenu": "Produits",
+    "produits": "Produits",
+    "variantes": "Variantes de produit",
+    "analyseMenu": "Analyse",
+    "analyse": "Achats",
+    "configuration": "Configuration",
+    "parametres": "Paramètres",
+    "listesPrix": "Listes de prix du fournisseur",
+    "configProduits": "Produits",
+    "attributs": "Attributs de produits",
+    "categoriesProduits": "Catégories de produits",
+    "unitesMesure": "Unités de mesure",
+    "categoriesUdm": "Catégories d'unités de mesure"
+  },
+  "status": {
+    "draft": "Demande de prix",
+    "sent": "Bon de commande",
+    "closed": "Verrouillé",
+    "cancelled": "Annulé"
+  },
+  "receiptStatus": {
+    "nothing": "Pas reçu",
+    "partial": "Partiellement reçu",
+    "full": "Entièrement reçu"
+  },
+  "billingStatus": {
+    "nothing_to_bill": "Rien à facturer",
+    "to_bill": "À facturer",
+    "fully_billed": "Entièrement facturé"
+  },
+  "filters": {
+    "mine": "Mes achats",
+    "mineOrders": "Mes commandes",
+    "draft": "Demandes de prix",
+    "sent": "Bons de commande",
+    "closed": "Verrouillé",
+    "cancelled": "Annulé",
+    "toReceive": "À recevoir",
+    "toBill": "Factures en attente"
+  },
+  "groupBy": {
+    "supplier": "Fournisseur",
+    "status": "Statut"
+  },
+  "search": {
+    "supplier": "Fournisseur",
+    "number": "Référence"
+  },
+  "columns": {
+    "number": "Référence",
+    "confirmDate": "Date de confirmation",
+    "supplier": "Fournisseur",
+    "buyer": "Acheteur",
+    "orderDate": "Échéance de commande",
+    "ht": "Hors taxes",
+    "total": "Total",
+    "receiptStatus": "Statut de la réception",
+    "status": "Statut",
+    "billingStatus": "Statut de facturation",
+    "expectedDate": "Arrivée prévue"
+  },
+  "actions": {
+    "createBills": "Créer des factures",
+    "accrual": "Écriture des charges à payer",
+    "createBillsMenu": "Créer des factures fournisseurs"
+  },
+  "measures": {
+    "ht": "Montant hors taxes",
+    "billCount": "Nombre de factures",
+    "rate": "Taux de change",
+    "vat": "Taxes",
+    "total": "Total",
+    "count": "Nombre"
+  },
+  "dimensions": {
+    "supplier": "Fournisseur",
+    "status": "Statut",
+    "month": "Date de la commande : Mois",
+    "year": "Date de la commande : Année",
+    "item": "Produit"
+  },
+  "kpis": {
+    "title": "Tableau de bord des achats",
+    "all": "Toutes les demandes de prix",
+    "mine": "Mes demandes de prix",
+    "toSend": "À envoyer",
+    "waiting": "En attente",
+    "late": "En retard",
+    "avg": "Valeur moyenne de la commande",
+    "bought7d": "Acheté ces 7 derniers jours",
+    "lead": "Délai pour les achats",
+    "sent7d": "Demandes de prix envoyées les 7 derniers jours",
+    "days": "{{n}} Jours"
+  },
+  "form": {
+    "none": "—",
+    "subtitle": {
+      "rfq": "Demande de prix",
+      "po": "Bon de commande"
+    },
+    "fields": {
+      "supplier": "Fournisseur",
+      "supplierPlaceholder": "Nom, ICE ou ville",
+      "supplierRef": "Référence fournisseur",
+      "orderDate": "Date de confirmation",
+      "expectedDate": "Arrivée prévue",
+      "deliverTo": "Livrer à",
+      "buyer": "Acheteur",
+      "origin": "Document d'origine",
+      "incoterm": "Incoterm",
+      "receiptStatus": "Statut de la réception",
+      "billingStatus": "Statut de facturation",
+      "paymentTerms": "Conditions de paiement",
+      "fiscalPosition": "Position fiscale"
+    },
+    "tabs": {
+      "lines": "Produits",
+      "other": "Autres informations"
+    },
+    "line": {
+      "product": "Produit",
+      "qty": "Quantité",
+      "received": "Reçu",
+      "billed": "Facturé",
+      "unit": "UdM",
+      "vat": "TVA",
+      "total": "Total TTC"
+    },
+    "totals": {
+      "ht": "Montant hors taxes :",
+      "vat": "TVA :",
+      "ttc": "Total :"
+    },
+    "steps": {
+      "draft": "Demande de prix",
+      "sentRfq": "Envoyé",
+      "purchase": "Bon de commande",
+      "done": "Verrouillé",
+      "cancel": "Annulé"
+    },
+    "actions": {
+      "email": "Envoyer par email",
+      "printRfq": "Imprimer des demandes de prix",
+      "confirm": "Confirmer la commande",
+      "cancel": "Annuler",
+      "emailPo": "Envoyer le bon de commande par email",
+      "createBill": "Créer une facture",
+      "lock": "Verrouiller",
+      "receive": "Recevoir les produits",
+      "gear": {
+        "print": "Imprimer",
+        "duplicate": "Dupliquer",
+        "delete": "Supprimer",
+        "share": "Partager"
+      }
+    },
+    "confirmed": "Commande confirmée",
+    "cancelled": "Commande annulée",
+    "locked": "Commande verrouillée",
+    "errors": {
+      "empty_document": "La commande n'a aucune ligne : ajoutez un produit avant de confirmer.",
+      "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
+      "notDraft": "La commande n'est plus une demande de prix : elle ne peut plus être modifiée. Rechargez la page."
+    },
+    "cancelConfirm": {
+      "title": "Annuler la commande",
+      "body": "Annuler la commande {{number}} de {{supplier}} ? Les réceptions déjà validées restent.",
+      "confirm": "Annuler la commande",
+      "back": "Retour"
+    },
+    "lockConfirm": {
+      "title": "Verrouiller la commande",
+      "body": "Plus rien ne sera attendu sur cette commande. Cela ne peut pas être défait.",
+      "confirm": "Verrouiller"
+    },
+    "smart": {
+      "receipts": "Reçu",
+      "bills": "Factures fournisseurs"
+    }
+  },
+  "receipts": {
+    "title": "Réceptions",
+    "draftNumber": "Brouillon",
+    "subtitle": "Réception",
+    "status": {
+      "draft": "Brouillon",
+      "posted": "Fait",
+      "cancelled": "Annulé"
+    },
+    "filters": {
+      "needsCheck": "À vérifier"
+    },
+    "columns": {
+      "number": "Référence",
+      "supplier": "Fournisseur",
+      "date": "Date",
+      "reference": "Référence fournisseur",
+      "status": "Statut"
+    },
+    "tabs": {
+      "lines": "Opérations"
+    },
+    "smart": {
+      "po": "Bon de commande"
+    },
+    "banner": {
+      "over": "Une quantité dépasse ce qui reste à recevoir sur la commande.",
+      "needsCheck": "Cette réception est à vérifier."
+    },
+    "actions": {
+      "post": "Valider",
+      "cancel": "Annuler"
+    },
+    "errors": {
+      "insufficient_stock": "Le stock n'a plus ces quantités : la réception ne peut pas être annulée.",
+      "document_linked": "Une facture fournisseur confirmée utilise cette réception : elle ne peut pas être annulée.",
+      "already_decided": "La réception a déjà été validée ou annulée. Rechargez la page.",
+      "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
+      "empty_document": "La réception n'a aucune ligne."
+    },
+    "receive": {
+      "title": "Recevoir les produits",
+      "intro": "Commande {{number}} · {{supplier}}. Mettez la quantité arrivée (moins que le reste = réception partielle).",
+      "item": "Produit",
+      "left": "Reste à recevoir",
+      "qty": "Quantité reçue",
+      "post": "Valider la réception",
+      "draft": "Enregistrer en brouillon",
+      "open": "Ouvrir la réception",
+      "cancel": "Fermer",
+      "invalidQty": "Une quantité n'est pas un nombre.",
+      "nothing": "Mettez au moins une quantité.",
+      "keptDraft": "La réception est gardée en brouillon : validez-la depuis son écran.",
+      "posted": "Réception validée : le stock est entré",
+      "drafted": "Réception enregistrée en brouillon",
+      "allReceived": "Tout est déjà reçu sur cette commande."
+    },
+    "cancel": {
+      "title": "Annuler la réception",
+      "bodyPosted": "Le stock entré par cette réception va ressortir.",
+      "bodyDraft": "La réception en brouillon sera annulée.",
+      "reason": "Raison",
+      "reasonRequired": "La raison est obligatoire.",
+      "confirm": "Annuler la réception",
+      "done": "Réception annulée"
+    }
+  },
+  "analyse": {
+    "title": "Analyse des achats",
+    "filters": {
+      "rfq": "Demandes de prix",
+      "orders": "Bons de commande",
+      "date": "Date de la commande"
+    },
+    "groupBy": {
+      "supplier": "Fournisseur",
+      "country": "Pays du fournisseur",
+      "buyer": "Responsable des achats",
+      "item": "Produit",
+      "category": "Catégorie de produits",
+      "status": "Statut",
+      "month": "Date de la commande"
+    },
+    "measures": {
+      "lines": "# de lignes",
+      "avgCost": "Coût moyen",
+      "daysToConfirm": "Jours pour confirmer",
+      "daysToReceive": "Jours pour recevoir",
+      "weight": "Poids brut",
+      "qtyToBill": "Qté à facturer",
+      "qtyOrdered": "Qté commandée",
+      "qtyBilled": "Qté facturée",
+      "qtyReceived": "Qté reçue",
+      "total": "Total",
+      "ht": "Total hors taxes",
+      "volume": "Volume",
+      "count": "Nombre"
+    }
+  },
+  "history": {
+    "title": "Historique des achats",
+    "empty": "Aucun achat de ce produit pour l'instant.",
+    "date": "Date",
+    "order": "Commande",
+    "supplier": "Fournisseur",
+    "qty": "Quantité",
+    "unitPrice": "Prix unitaire HT",
+    "close": "Fermer"
+  }
+}

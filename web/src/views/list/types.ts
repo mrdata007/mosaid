@@ -104,6 +104,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   rowOpens?: boolean;
   /** Odoo pads a short list with blank rows up to this many (configuration lists: 4); such a list has no empty-state box. */
   minRows?: number;
+  /**
+   * A block between the control panel and the rows, on the list and the kanban of this definition only (catalogue
+   * A-01: the purchase KPI header; never on pivot / graph / calendar / activity).
+   */
+  banner?: ComponentType;
 }
 
 /** A page cut in the web from a small whole set (ListViewDef.source 'local'). */

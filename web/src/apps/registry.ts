@@ -288,8 +288,81 @@ export const COMPTABILITE: AppDef = {
   },
 };
 
+// ---- Achats (catalogue achats.md A-00 to A-34; plan new-apps §7 W4) -------------------------------------------
+// Live: Demandes de prix / Bons de commande (purchase_orders.*, KPI header), the order form with its receipts
+// (receipts.*), Fournisseurs (the Comptabilité screens), Produits / Variantes (the Ventes screens + purchase
+// history), Analyse (purchase_orders.aggregate), Unités de mesure (units.*). Stubs of the replica build only:
+// Paramètres (no purchase setting in the database), Listes de prix du fournisseur (no supplier price list),
+// Attributs / Catégories de produits (no such table). Site requests -> PO is a later step (CW).
+const achats = (titleKey: LabelKey, views: ViewType[], refViews?: ViewType[], needs: PermissionCode[] = ['purchases.view']): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
+const PO_VIEWS: ViewType[] = ['list', 'kanban', 'pivot', 'graph', 'calendar', 'activity'];
+
+export const ACHATS: AppDef = {
+  id: 'achats',
+  nameKey: 'achats:app',
+  icon: 'purchases',
+  hue: 'violet',
+  needs: ['purchases.view'],
+  menu: [
+    {
+      id: 'commandes',
+      labelKey: 'achats:menu.commandes',
+      children: [
+        { id: 'demandes', labelKey: 'achats:menu.demandes', action: 'demandes' },
+        { id: 'bons', labelKey: 'achats:menu.bons', action: 'bons' },
+        { id: 'fournisseurs', labelKey: 'achats:menu.fournisseurs', action: 'fournisseurs' },
+      ],
+    },
+    {
+      id: 'produits-menu',
+      labelKey: 'achats:menu.produitsMenu',
+      children: [
+        { id: 'produits', labelKey: 'achats:menu.produits', action: 'produits' },
+        { id: 'variantes', labelKey: 'achats:menu.variantes', action: 'variantes' },
+      ],
+    },
+    { id: 'analyse-menu', labelKey: 'achats:menu.analyseMenu', children: [{ id: 'analyse', labelKey: 'achats:menu.analyse', action: 'analyse' }] },
+    {
+      id: 'configuration',
+      labelKey: 'achats:menu.configuration',
+      children: [
+        { id: 'parametres', labelKey: 'achats:menu.parametres', action: 'parametres', replicaOnly: true },
+        { id: 'listes-prix', labelKey: 'achats:menu.listesPrix', action: 'listes-prix', replicaOnly: true },
+        {
+          id: 'config-produits',
+          labelKey: 'achats:menu.configProduits',
+          children: [
+            { id: 'attributs', labelKey: 'achats:menu.attributs', action: 'attributs', replicaOnly: true },
+            { id: 'categories-produits', labelKey: 'achats:menu.categoriesProduits', action: 'categories-produits', replicaOnly: true },
+          ],
+        },
+        { id: 'unites-mesure', labelKey: 'achats:menu.unitesMesure', children: [{ id: 'categories-udm', labelKey: 'achats:menu.categoriesUdm', action: 'categories-udm' }] },
+      ],
+    },
+  ],
+  loadScreens: () => import('./achats/screens').then((m) => m.SCREENS),
+  actions: {
+    // A-01 / A-02: List · Kanban · Pivot · Graphique · Calendrier · Activity
+    demandes: achats('achats:menu.demandes', PO_VIEWS, PO_VIEWS),
+    bons: achats('achats:menu.bons', PO_VIEWS, PO_VIEWS),
+    // the receipts of an order (smart button "Reçu N"); no menu entry: Inventaire is a later step
+    receptions: achats('achats:receipts.title', ['list'], ['list']),
+    // A-05 = the Comptabilité Fournisseurs (kanban by default, list)
+    fournisseurs: achats('achats:menu.fournisseurs', ['kanban', 'list'], ['kanban', 'list'], ['partners.view', 'purchases.view']),
+    produits: achats('achats:menu.produits', ['kanban', 'list'], ['kanban', 'list', 'activity']),
+    variantes: achats('achats:menu.variantes', ['list', 'kanban'], ['list', 'kanban', 'activity']),
+    // A-20: Graphique (default) · Tableau croisé dynamique
+    analyse: achats('achats:analyse.title', ['graph', 'pivot'], ['graph', 'pivot']),
+    parametres: achats('achats:menu.parametres', []),
+    'listes-prix': achats('achats:menu.listesPrix', []),
+    attributs: achats('achats:menu.attributs', ['list'], ['list']),
+    'categories-produits': achats('achats:menu.categoriesProduits', ['list'], ['list']),
+    'categories-udm': achats('achats:menu.categoriesUdm', ['list'], ['list']),
+  },
+};
+
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE];
+export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE, ACHATS];
 
 /** The menu without the entries whose action is not granted; empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {

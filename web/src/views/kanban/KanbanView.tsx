@@ -178,6 +178,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
         newStub={list.createStub}
         pager={page && !query.groupBy ? <Pager page={a.state.page} pageSize={list.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} /> : null}
       />
+      {list.banner && <list.banner />}
       <div className="o-content o-kanban-content">{body}</div>
     </div>
   );

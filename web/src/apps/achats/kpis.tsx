@@ -1,0 +1,67 @@
+// A-01 KPI header (`.o_purchase_dashboard`): the purchase_orders.kpis figures, every one made in SQL (counts,
+// sums, averages, "today" in Africa/Casablanca). A tile sets the list's filter: À envoyer = drafts; En attente
+// and En retard = "À recevoir" (sent, not fully received: the list op has no waiting / late filter, gaps A-01).
+// Loading: a quiet skeleton; error: one line with Réessayer; null figures print "—", never 0.
+import { purchaseOrdersKpis } from '@erp/contract';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useOp } from '../../api/query';
+import { Money } from '../../i18n/Money';
+import { useAction } from '../../shell/ActionPage';
+import { ErrorState } from '../../views/states/states';
+
+type Counts = { toSend: number; waiting: number; late: number };
+
+export function PoKpis() {
+  const { t } = useTranslation('achats');
+  const a = useAction();
+  const q = useOp(purchaseOrdersKpis, {});
+  const pick = (filters: string[]) => a.setState({ ...a.state, filters, page: 1, view: a.state.view });
+  if (q.isError)
+    return (
+      <section className="o-po-kpis o-po-kpis--error" aria-label={t('kpis.title')}>
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      </section>
+    );
+  const d = q.data;
+  const tiles = (c: Counts | undefined, mine: boolean) =>
+    (['toSend', 'waiting', 'late'] as const).map((id) => (
+      <button
+        key={id}
+        type="button"
+        className={mine ? 'o-po-kpis__tile o-po-kpis__tile--light' : 'o-po-kpis__tile'}
+        data-kpi={`${mine ? 'mine.' : ''}${id}`}
+        onClick={() => pick([...(mine ? ['mine'] : []), id === 'toSend' ? 'draft' : 'to_receive'])}
+        aria-label={`${mine ? t('kpis.mine') : t('kpis.all')} · ${t(`kpis.${id}`)} : ${c ? c[id] : '…'}`}
+      >
+        <span className="o-po-kpis__n">{c ? c[id] : '…'}</span>
+        {!mine && <span className="o-po-kpis__cap">{t(`kpis.${id}`)}</span>}
+      </button>
+    ));
+  const stat = (id: string, value: ReactNode) => (
+    <div className="o-po-kpis__stat" data-kpi={id}>
+      <span className="o-po-kpis__label">{t(`kpis.${id}` as 'kpis.avg')}</span>
+      <span className="o-po-kpis__value">{d ? value : '…'}</span>
+    </div>
+  );
+  return (
+    <section className="o-po-kpis" aria-label={t('kpis.title')} aria-busy={q.isPending || undefined}>
+      <div className="o-po-kpis__left">
+        <div className="o-po-kpis__row">
+          <span className="o-po-kpis__rowlabel">{t('kpis.all')}</span>
+          {tiles(d, false)}
+        </div>
+        <div className="o-po-kpis__row">
+          <span className="o-po-kpis__rowlabel">{t('kpis.mine')}</span>
+          {tiles(d?.mine, true)}
+        </div>
+      </div>
+      <div className="o-po-kpis__right">
+        {stat('avg', d?.avgOrderCentimes === null || d?.avgOrderCentimes === undefined ? '—' : <Money centimes={d.avgOrderCentimes} />)}
+        {stat('bought7d', d ? <Money centimes={d.bought7dCentimes} /> : null)}
+        {stat('lead', d?.leadDays === null || d?.leadDays === undefined ? '—' : t('kpis.days', { n: String(d.leadDays).replace('.', ',') }))}
+        {stat('sent7d', d?.sent7d ?? null)}
+      </div>
+    </section>
+  );
+}

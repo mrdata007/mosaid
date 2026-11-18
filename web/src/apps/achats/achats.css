@@ -1,0 +1,146 @@
+/* Achats A-01 KPI header (achats.md A-01 ".o_purchase_dashboard"): white block, p 24px 16px, bottom border;
+   left = two rows of a label + three tiles (primary tiles 133x79, light tiles), right = 2x2 stat grid. */
+.o-po-kpis {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 24px 16px;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.o-po-kpis--error {
+  display: block;
+}
+
+.o-po-kpis__left {
+  display: grid;
+  gap: 24px;
+  inline-size: 495px;
+}
+
+.o-po-kpis__row {
+  display: grid;
+  grid-template-columns: 62px repeat(3, 1fr);
+  gap: 5px;
+  align-items: stretch;
+}
+
+.o-po-kpis__rowlabel {
+  padding-block: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.o-po-kpis__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 79px;
+  padding: 5px 10px;
+  border: var(--o-hairline) solid var(--o-color-primary);
+  border-radius: 4px;
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
+  font: inherit;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.o-po-kpis__tile:hover {
+  background: var(--o-color-primary-hover);
+}
+
+.o-po-kpis__tile--light {
+  min-block-size: 40px;
+  padding: 8px;
+  border-color: var(--o-color-page);
+  background: var(--o-color-page);
+  color: var(--o-color-text);
+}
+
+.o-po-kpis__tile--light:hover {
+  background: var(--o-color-hover);
+}
+
+.o-po-kpis__n {
+  font-size: 21px;
+  line-height: 31.5px;
+}
+
+.o-po-kpis__tile--light .o-po-kpis__n {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.o-po-kpis__cap {
+  font-size: 14px;
+}
+
+.o-po-kpis__right {
+  display: grid;
+  grid-template-columns: repeat(2, auto 1fr);
+  gap: 8px;
+  inline-size: 600px;
+}
+
+.o-po-kpis__stat {
+  display: contents;
+}
+
+.o-po-kpis__label {
+  inline-size: 136px;
+  align-self: center;
+  font-size: 14px;
+  text-align: end;
+}
+
+.o-po-kpis__value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 75px;
+  padding-block: 8px;
+  background: var(--o-color-page);
+  font-size: 14px;
+}
+
+/* "Recevoir les produits" and "Historique des achats" tables (our own screens: plain rows). */
+.o-po-receive,
+.o-po-history {
+  inline-size: 100%;
+  margin-block: 12px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.o-po-receive th,
+.o-po-history th {
+  padding: 6px 8px;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  color: var(--o-color-text-strong);
+  font-weight: 500;
+  text-align: start;
+}
+
+.o-po-receive td,
+.o-po-history td {
+  padding: 6px 8px;
+  border-block-end: var(--o-hairline) solid var(--o-color-separator);
+}
+
+.o-po-receive__num,
+.o-po-history__num {
+  text-align: end;
+}
+
+.o-po-receive .o-field__input {
+  inline-size: 110px;
+  text-align: end;
+}
+
+.o-po-history a {
+  color: var(--o-color-link);
+}
