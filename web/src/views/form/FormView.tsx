@@ -37,6 +37,16 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   return <FormScreen key={recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} />;
 }
 
+/**
+ * An empty tab opened synchronously (inside the click) for a document that arrives later. Not opened with
+ * "noopener" because that returns no handle to give it its address; the opener link is cut by hand instead.
+ */
+function openBlankTab(): Window | null {
+  const tab = window.open('', '_blank');
+  if (tab) tab.opener = null;
+  return tab;
+}
+
 /** The record does not exist (or is another company's): the way back stays. */
 function NotFound() {
   const a = useAction();
@@ -123,13 +133,27 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   }
 
   async function run(action: FormAction<unknown>) {
-    if (dirty && !(await save())) return;
+    // PDF: the tab is opened now, inside the click, before any await; popup blockers let a tab opened by a
+    // click through but eat one opened after a network wait (W10c-7). It gets its address when the server
+    // answers, and is closed again if the request fails.
+    const tab = action.pdf && rec ? openBlankTab() : null;
+    if (dirty && !(await save())) {
+      tab?.close();
+      return;
+    }
     setBusy(true);
     setFailure(null);
     try {
       if (action.pdf && rec) {
-        const answer = await request(() => session.transport.post(`/v1/documents/${action.pdf}/${def.recordId(rec)}/pdf`, {}), PdfDocumentAnswer, false);
-        window.open(`/v1/files/${answer.fileId}`, '_blank', 'noopener');
+        try {
+          const answer = await request(() => session.transport.post(`/v1/documents/${action.pdf}/${def.recordId(rec)}/pdf`, {}), PdfDocumentAnswer, false);
+          const url = `/v1/files/${answer.fileId}`;
+          if (tab) tab.location.href = url;
+          else window.open(url, '_blank', 'noopener');
+        } catch (e) {
+          tab?.close();
+          throw e;
+        }
       } else if (action.run && rec) {
         await action.run(client, rec);
         await queryClient.invalidateQueries();

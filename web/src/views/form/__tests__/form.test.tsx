@@ -289,13 +289,49 @@ describe('form: actions', () => {
     expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
-  it('Aperçu asks the server for the PDF and opens it', async () => {
-    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+  describe('Aperçu (server PDF) and popup blockers (W10c-7)', () => {
     const fileId = '00000000-0000-4000-8000-00000000f11e';
-    const { user } = renderForm(path(), [demoQuote('sent')], { [`POST /v1/documents/quote/${QUOTE.id}/pdf`]: { status: 200, body: { fileId, bytes: 1200 } } });
-    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
-    await user.click(screen.getByRole('button', { name: 'Aperçu' }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith(`/v1/files/${fileId}`, '_blank', 'noopener'));
+    const pdfRoute = (status = 200) => ({ [`POST /v1/documents/quote/${QUOTE.id}/pdf`]: status === 200 ? { status, body: { fileId, bytes: 1200 } } : { status, body: { code: 'internal' } } });
+
+    it('opens the tab inside the click, before the PDF request, then gives it the file address', async () => {
+      const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+      const pdfPost = `POST /v1/documents/quote/${QUOTE.id}/pdf`;
+      let postsWhenOpened = -1;
+      const { user, calls } = renderForm(path(), [demoQuote('sent')], pdfRoute());
+      const open = vi.spyOn(window, 'open').mockImplementation(() => {
+        postsWhenOpened = calls(pdfPost).length;
+        return tab as unknown as Window;
+      });
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledWith('', '_blank');
+      // the tab existed before the request left: nothing for a popup blocker to eat
+      expect(postsWhenOpened).toBe(0);
+      await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${fileId}`));
+      expect(calls(pdfPost)).toHaveLength(1);
+      expect(tab.opener).toBeNull();
+      expect(tab.close).not.toHaveBeenCalled();
+    });
+
+    it('the request fails: the empty tab is closed and the error shown', async () => {
+      const tab = { opener: null, location: { href: '' }, close: vi.fn() };
+      vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
+      const { user } = renderForm(path(), [demoQuote('sent')], pdfRoute(500));
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      await waitFor(() => expect(tab.close).toHaveBeenCalled());
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(tab.location.href).toBe('');
+    });
+
+    it('a blocked tab (null) still opens the file once the answer is there', async () => {
+      const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+      const { user } = renderForm(path(), [demoQuote('sent')], pdfRoute());
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+      await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+      await waitFor(() => expect(open).toHaveBeenLastCalledWith(`/v1/files/${fileId}`, '_blank', 'noopener'));
+    });
   });
 
   it('any other failure of an action is shown (not reloaded away)', async () => {
