@@ -80,6 +80,14 @@ export const AUDITED_TABLES = [
   'tender_price_lines',
   'guarantees',
   'company_qualifications',
+  // Wholesale (0088 / 0089): packagings (factor, label) and barcodes; price lists, their rules,
+  // customer prices, discount limits (money: what a line may be sold at)
+  'item_unit_conversions',
+  'item_barcodes',
+  'price_lists',
+  'price_list_rules',
+  'customer_item_prices',
+  'discount_limits',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

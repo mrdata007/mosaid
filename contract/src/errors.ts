@@ -45,12 +45,16 @@ export const DB_CODES = [
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   'delivery_required',
+  // 0089: a quote / order line under the proposed price by more than the writer's discount limit (400)
+  'discount_over_limit',
   'document_linked',
   'draft_only_role',
   'duplicate_document',
   // 0080: workers.save / workers.accept, a CIN already used by another employee of the company (409)
   'duplicate_id_number',
   'duplicate_partner',
+  // 0089: a price-list rule / customer price that already exists for the same key (409)
+  'duplicate_rule',
   // 0076: units.save, a unit code already used in the company (409)
   'duplicate_unit',
   'empty_document',

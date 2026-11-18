@@ -61,6 +61,7 @@ export const PERMISSION_CODES = [
   'vat.view',
   'users.manage',
   'chatter.post',
+  'pricelists.manage',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
