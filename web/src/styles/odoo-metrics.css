@@ -444,7 +444,7 @@
   --o-invoice-choice-label-w: 138px; /* provisional (V5, read from the JPEG): label at x 167, radios at x 305 */
   --o-invoice-choice-row-gap: 5px; /* provisional (V5, read from the JPEG): rows 26 apart */
   --o-invoice-choice-pad-top: 8px; /* provisional (V5, read from the JPEG): first row at y 267, body from 243 + 16 */
-  --o-invoice-choice-pad-bottom: 25px; /* provisional (V5, read from the JPEG): last row ends 340, footer line at 381 */
+  --o-invoice-choice-pad-bottom: 24px; /* provisional (V5, read from the JPEG): last row ends 340, footer line at 381; the box 263 high */
   --o-invoice-soon-font: 12px; /* Mosaid-only: the "Bientôt" mark of the disabled Acompte options */
 
   /* C-11 ribbon (comptabilite.md: PARTIEL green band 17.5px, EN PAIEMENT 14px) */

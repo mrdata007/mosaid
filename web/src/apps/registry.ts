@@ -183,7 +183,7 @@ export const VENTES: AppDef = {
     // V-08: the reference's view order (Activity = stub); V5 dialog on the selection and on the order form
     'a-facturer': { ...sales('ventes:menu.commandesAFacturer', ['list', 'calendar', 'graph', 'pivot', 'kanban']), refViews: ['list', 'calendar', 'graph', 'pivot', 'kanban', 'activity'] },
     // V-09: always empty (no upsell rule in the database), the reference's help box
-    'ventes-incitatives': { ...sales('ventes:menu.ventesIncitatives', ['list']), refViews: ['list'] },
+    'ventes-incitatives': { ...sales('ventes:menu.ventesIncitatives', ['list']), refViews: ['list', 'calendar', 'graph', 'pivot', 'kanban', 'activity'] },
     'livraisons-a-facturer': { ...sales('ventes:aFacturer.deliveries.title', ['list']), refViews: ['list'] },
     // V5: the invoices made from orders / delivery notes (breadcrumb of the invoice form; not in the menu)
     factures: { ...sales('ventes:factures.title', ['list']), refViews: ['list'] },

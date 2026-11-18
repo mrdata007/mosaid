@@ -6,7 +6,8 @@ import { fixture } from '../../src/api/transport';
 import { chatterServer, demoThread } from '../../src/apps/chatter-fixtures';
 import { demoFixtures } from '../../src/apps/fixtures';
 import { demoCustomers } from '../../src/apps/ventes/clients.fixtures';
-import { demoOrders, ordersServer } from '../../src/apps/ventes/commandes.fixtures';
+import { demoOrders, ordersServer, ordersState } from '../../src/apps/ventes/commandes.fixtures';
+import { invoicingServer } from '../../src/apps/ventes/factures.fixtures';
 import { aggregateFixture, calendarFixture, demoQuotes, quotesFixture } from '../../src/apps/ventes/fixtures';
 import { formServer, mockApi, signedIn, withoutItems } from '../mock-api';
 import { demoProducts, productsServer } from '../../src/apps/ventes/produits.fixtures';
@@ -17,7 +18,8 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
   await mockApi(page, {
     routes,
     ops: [
-      ...demoFixtures().filter((f) => f.op !== mePermissions),
+      // invoicing live, as the reference account (C-11 draft without the not-live notice)
+      ...demoFixtures({ invoicingLive: true }).filter((f) => f.op !== mePermissions),
       // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable;
       // company.edit: the live tick of V-20 Paramètres (the reference account is an administrator)
       fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit']),
@@ -29,7 +31,7 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       // the reference Produits kanban / list shows "1-80 / 10000+"
       ...productsServer(demoProducts(10000)).entries,
       // the reference Commandes list shows "1-80 / 610"
-      ...ordersServer(demoOrders(610)),
+      ...((orders) => [...ordersServer(undefined, orders), ...invoicingServer(orders, { live: true }).entries])(ordersState(demoOrders(610))),
       // the reference thread, plus one older invented note so the page can scroll the chatter to where the
       // reference shows it (the thread under the top bar is data, masked in gate 2)
       ...chatterServer({ items: [...demoThread(), { ...demoThread()[1]!, id: 'note-older', kind: 'note', at: '2026-11-15T10:00:00Z', cursorAt: '2026-11-15T10:00:00Z', body: 'Premier contact avec le client.' }] }).entries,

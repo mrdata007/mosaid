@@ -1,0 +1,97 @@
+{
+  "id": "R-A1-creer-facture-dialog",
+  "source": "buttons-ventes.md A1 (dialog 980 x 263 at x 150, header p 16, title 16.8 / 500 / 25.2 #111827, radio items 21 high p-left 21, footer p 15.5, Créer une facture brouillon 192 x 32 white on #714b67 r 4 14 / 500); 00-global G-13; label at x 167, radios at x 305, dialog top 185 (centred in 631) read from R-A1-creer-facture-dialog.jpg (1280 x 631). Opened from Commandes à facturer on an order to invoice, as the reference. Not compared: header height (57 read from the JPEG; ours p 16 + 25.2 + hairline) and the primary button width (text width, 193.1 vs 192).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/a-facturer/00000000-0000-4000-8000-000000003900",
+  "setup": {
+    "clicks": [
+      ".o-statusbar__buttons .o-btn--primary"
+    ]
+  },
+  "masks": [
+    {
+      "x": 0,
+      "y": 160,
+      "width": 150,
+      "height": 471
+    },
+    {
+      "x": 1130,
+      "y": 160,
+      "width": 150,
+      "height": 471
+    },
+    {
+      "x": 150,
+      "y": 448,
+      "width": 980,
+      "height": 183
+    }
+  ],
+  "chrome": [
+    ".o-dialog"
+  ],
+  "elements": {
+    ".o-dialog": {
+      "x": 150,
+      "y": 185,
+      "width": 980,
+      "height": 263,
+      "backgroundColor": "#ffffff"
+    },
+    ".o-dialog__header": {
+      "paddingBlock": 16,
+      "paddingInline": 16,
+      "borderColor": "#d8dadd"
+    },
+    ".o-dialog__title": {
+      "fontSize": 16.8,
+      "fontWeight": 500,
+      "lineHeight": 25.2,
+      "color": "#111827"
+    },
+    ".o-invoice-choice__label": {
+      "x": 167,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-invoice-choice__option:first-child": {
+      "x": 305,
+      "height": 21,
+      "paddingInline": 21,
+      "fontSize": 14,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-dialog__footer": {
+      "paddingBlock": 15.5,
+      "paddingInline": 16
+    },
+    ".o-dialog__footer .o-btn--primary": {
+      "x": 167,
+      "y": 398,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67"
+    },
+    ".o-dialog__footer .o-btn--secondary": {
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    }
+  }
+}

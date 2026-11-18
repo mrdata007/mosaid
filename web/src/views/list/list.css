@@ -687,6 +687,11 @@
   min-block-size: 100%;
 }
 
+/* nothing to select: the reference keeps the column, without the box */
+.o-list--help thead .o-check {
+  visibility: hidden;
+}
+
 .o-list-help {
   position: absolute;
   inset-inline: 0;
