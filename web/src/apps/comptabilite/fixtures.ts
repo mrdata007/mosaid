@@ -257,6 +257,14 @@ export function demoBills(): DemoBill[] {
 }
 
 const fail = (status: number, code: string): Answer => ({ status, body: { code } });
+
+/** POST /v1/files as the API answers it (contract files.ts FileUploadAnswer): the id the page made, a PDF. */
+export function fileUploadRoute(body: unknown): Answer {
+  const b = body as { query?: string; bytes?: number };
+  const q = new URLSearchParams(b.query ?? '');
+  if (q.get('kind') !== 'document' || !q.get('id')) return fail(400, 'invalid_input');
+  return { status: 200, body: { id: q.get('id'), mime: 'application/pdf', bytes: b.bytes ?? 0 } };
+}
 const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
 
 type ListQuery = { filters: string[]; search?: { field: string; text: string } | null; offset?: number; limit?: number };

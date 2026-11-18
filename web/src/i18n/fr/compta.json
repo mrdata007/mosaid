@@ -227,7 +227,108 @@
     }
   },
   "bills": {
-    "draft": "Brouillon"
+    "draft": "Brouillon",
+    "sansPiece": "Sans pièce",
+    "fileAttached": "Pièce jointe",
+    "subtitle": "Facture fournisseur",
+    "creditSubtitle": "Avoir fournisseur",
+    "createdSansPiece": "Facture enregistrée sans pièce : demandez la vérification avant de la confirmer, ou joignez la pièce.",
+    "checkRequested": "Vérification demandée.",
+    "confirmed": "Facture confirmée.",
+    "columns": {
+      "number": "Numéro",
+      "supplier": "Fournisseur",
+      "invoiceDate": "Date de facturation",
+      "dueDate": "Date d'échéance",
+      "reference": "Référence",
+      "file": "Pièce",
+      "vat": "Taxe",
+      "total": "Total",
+      "open": "Montant dû",
+      "payment": "Paiement",
+      "status": "Statut"
+    },
+    "status": {
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "confirmed": "Comptabilisé",
+      "rejected": "Refusé",
+      "cancelled": "Annulé"
+    },
+    "filters": {
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "confirmed": "Comptabilisé",
+      "rejected": "Refusé",
+      "without_file": "Sans pièce"
+    },
+    "steps": {
+      "draft": "Brouillon",
+      "confirmed": "Comptabilisé",
+      "rejected": "Refusé",
+      "cancelled": "Annulé"
+    },
+    "fields": {
+      "supplier": "Fournisseur",
+      "reference": "Référence de la facture",
+      "file": "Pièce",
+      "invoiceDate": "Date de facturation",
+      "dueDate": "Date d'échéance",
+      "total": "Total TTC (imprimé)",
+      "vat": "TVA (imprimée)",
+      "open": "Montant dû",
+      "overdue": "Retard"
+    },
+    "tabLines": "Lignes de facture",
+    "line": {
+      "description": "Libellé",
+      "qty": "Quantité",
+      "total": "Hors taxes",
+      "rate": "Taxes",
+      "vat": "TVA"
+    },
+    "totals": {
+      "vat": "TVA :",
+      "total": "Total :",
+      "paidOn": "Payé le {{date}}",
+      "due": "Montant dû :"
+    },
+    "actions": {
+      "confirm": "Confirmer",
+      "requestCheck": "Demander la vérification",
+      "attach": "Joindre la pièce",
+      "reject": "Annuler",
+      "pay": "Enregistrer un paiement",
+      "release": "Annuler le lettrage"
+    },
+    "checkRequired": {
+      "title": "Vérification nécessaire",
+      "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle qu'elle est avant qu'on la confirme."
+    },
+    "rejectConfirm": {
+      "title": "Annuler cette facture ?",
+      "body": "La facture est refusée : elle ne sera ni confirmée ni payée.",
+      "confirm": "Annuler la facture"
+    },
+    "errors": {
+      "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
+      "invalid_event": "La facture a changé : rechargez la page puis confirmez.",
+      "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer."
+    },
+    "banner": {
+      "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
+      "sansPieceDone": "Sans pièce : aucun scan joint à cette facture.",
+      "waiting": "Sans pièce · en attente du Vérificateur (demandé par {{name}}).",
+      "approved": "Sans pièce · approuvée par {{name}}.",
+      "selfApproved": "Auto-approuvé · sans pièce scannée ({{name}}).",
+      "rejected": "Sans pièce · refusée par le Vérificateur : corrigez la facture puis redemandez la vérification.",
+      "changed": "La facture a changé depuis la demande de vérification : redemandez-la.",
+      "needsCheck": "À compléter : {{reason}}"
+    },
+    "smart": {
+      "purchases": "Achats",
+      "bills": "Factures"
+    }
   },
   "money": {
     "done": "Fait.",
@@ -313,6 +414,23 @@
       "not_found": "Document introuvable.",
       "invalid_amount": "Montant refusé.",
       "other": "Refusé par le serveur. Rien n'a été enregistré."
+    }
+  },
+  "attach": {
+    "title": "Joindre la pièce",
+    "body": "Choisissez le scan ou la photo de la facture du fournisseur (PDF, JPEG, PNG ou WebP, 5 Mo au plus). Une fois jointe, la pièce ne change plus.",
+    "file": "Fichier",
+    "confirm": "Joindre",
+    "done": "Pièce jointe.",
+    "refusal": {
+      "file_in_use": "Ce fichier est déjà la pièce d'un autre document (facture, réception, paiement ou note de frais). Choisissez le bon fichier.",
+      "already_decided": "Une pièce est déjà jointe à cette facture : elle ne change plus.",
+      "invalid_file": "Ce fichier n'est pas un PDF ni une image lisible.",
+      "too_large": "Fichier trop lourd : 5 Mo au plus.",
+      "network": "Pas de réponse du serveur. Réessayez : le fichier ne sera pas enregistré deux fois.",
+      "forbidden": "Vous n'avez pas le droit de joindre une pièce.",
+      "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
+      "other": "Refusé par le serveur. Rien n'a été joint."
     }
   }
 }

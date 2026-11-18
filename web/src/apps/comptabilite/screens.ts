@@ -6,6 +6,7 @@ import { CLIENTS_KANBAN, CLIENTS_LIST } from '../ventes/clients.list';
 import { FACTURE_FORM } from '../ventes/factures.form';
 import { AVOIRS_LIST, FACTURES_LIST, PAIEMENT_FORM, PAIEMENT_FOURNISSEUR_FORM, PAIEMENTS_FOURNISSEURS_LIST, PAIEMENTS_LIST } from './clients';
 import { ComptaDashboard } from './dashboard';
+import { BILL_FORM, FACTURES_FOURNISSEURS_LIST, FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, REFUND_FORM, REMBOURSEMENTS_LIST, supplierFormDef } from './fournisseurs';
 import './money.css';
 
 export const SCREENS: AppScreens = {
@@ -15,4 +16,7 @@ export const SCREENS: AppScreens = {
   paiements: { list: PAIEMENTS_LIST, form: PAIEMENT_FORM },
   clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
   'paiements-fournisseurs': { list: PAIEMENTS_FOURNISSEURS_LIST, form: PAIEMENT_FOURNISSEUR_FORM },
+  'factures-fournisseurs': { list: FACTURES_FOURNISSEURS_LIST, form: BILL_FORM },
+  remboursements: { list: REMBOURSEMENTS_LIST, form: REFUND_FORM },
+  fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: supplierFormDef(CLIENT_FORM as never) },
 };

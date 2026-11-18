@@ -12,6 +12,8 @@ export interface Transport {
   /** Throws only when no answer came back (offline, DNS): the client turns that into `network`. */
   post(path: string, body: unknown): Promise<Answer>;
   get(path: string): Promise<Answer>;
+  /** Raw bytes (POST /v1/files: a scan / photo). Optional: a transport without it cannot attach files. */
+  upload?(path: string, file: Blob): Promise<Answer>;
 }
 
 /** API base: empty = same origin (web). VITE_API_BASE is set only for the phone build. */
@@ -46,6 +48,17 @@ export function cookieTransport(opts: { base?: string; fetch?: typeof fetch } = 
     },
     async get(path) {
       const res = await doFetch(`${base}${path}`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers });
+      return { status: res.status, body: await readBody(res) };
+    },
+    async upload(path, file) {
+      // the server reads the type from the bytes, never from this header (contract files.ts)
+      const res = await doFetch(`${base}${path}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { ...headers, 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
       return { status: res.status, body: await readBody(res) };
     },
   };
@@ -147,6 +160,9 @@ export function fixtureTransport(entries: readonly FixtureEntry[], routes: Route
     },
     async get(path) {
       return route(`GET ${path}`, undefined);
+    },
+    async upload(path, file) {
+      return route(`POST ${path.split('?')[0]}`, { query: path.split('?')[1] ?? '', bytes: file.size });
     },
   };
 }

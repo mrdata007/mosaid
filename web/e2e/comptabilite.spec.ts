@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { paymentsSetStatus } from '@erp/contract';
 import { failure } from '../src/api/transport';
-import { demoDashboard, ledgerInvoiceId, paymentId } from '../src/apps/comptabilite/fixtures';
+import { demoDashboard, FORM_BILLS, ledgerInvoiceId, paymentId } from '../src/apps/comptabilite/fixtures';
 import { mockApi, signedIn } from './mock-api';
 
 const ACCOUNTANT = ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'payments.view', 'payments.record', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'supplier_payments.view', 'supplier_payments.record', 'cash.view'];
@@ -104,5 +104,50 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await dialog.getByRole('button', { name: 'Allouer' }).click();
     await expect(page.getByRole('button', { name: 'Allouer' })).toHaveCount(0);
     await expect(page.locator('.o-lines')).toContainText('FA-2026-0005');
+  });
+});
+
+test.describe('Fournisseurs: factures sans pièce, fournisseurs (C-18, C-20, C-21)', () => {
+  test('Factures fournisseurs list with the Sans pièce pill', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/factures-fournisseurs');
+    await expect(page.getByRole('row', { name: /F-221/ }).getByText('Sans pièce')).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('factures-fournisseurs.png');
+  });
+
+  test('a bill without a file: banner, Checker request, then the file attached once', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
+    await expect(page.getByText(/Sans pièce : saisie à la main/)).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('facture-sans-piece.png');
+    await page.getByRole('button', { name: 'Demander la vérification' }).click();
+    await expect(page.getByText(/en attente du Vérificateur/)).toBeVisible();
+    await page.getByRole('button', { name: 'Joindre la pièce' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Joindre la pièce' });
+    await dialog.getByLabel('Fichier').setInputFiles({ name: 'facture.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 demo') });
+    await dialog.getByRole('button', { name: 'Joindre' }).click();
+    await expect(page.getByRole('button', { name: 'Joindre la pièce' })).toHaveCount(0);
+    const upload = seen.find((r) => r.path === '/v1/files');
+    expect(upload?.webHeader).toBe('1');
+    const attach = seen.find((r) => r.path === '/v1/op/bills.attach_file')?.body as { fileId: string };
+    expect(new URLSearchParams((upload!.body as { query: string }).query).get('id')).toBe(attach.fileId);
+  });
+
+  test("the owner's own approval is flagged on the bill", async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`);
+    await expect(page.getByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeVisible();
+  });
+
+  test('Fournisseurs kanban and a supplier form', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/fournisseurs');
+    await expect(page.getByText('Bois du Moyen Atlas')).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('fournisseurs.png');
+    await page.getByText('Bois du Moyen Atlas').click();
+    await expect(page.getByRole('link', { name: /Factures\s*2/ })).toBeVisible();
   });
 });
