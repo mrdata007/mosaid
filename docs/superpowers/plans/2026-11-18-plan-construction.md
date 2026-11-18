@@ -355,3 +355,10 @@ Secondary: https://upsilon-consulting.com/retenue-source-tva-maroc/ · https://b
 Could not be read: https://www.lebrief.ma/wp-content/uploads/2020/06/systeme-de-qualification-et-de-classification-des-entreprises-BTP.pdf (PDF text not extractable here) · https://newweb.ofppt.ma/sites/default/files/Decret_marches_publics_n_2_22_431_du_09_03_2023_Fr.pdf (not opened today)
 
 Not verified, builder must check: whether `app.confirm_expense` can take two more keys without a long restate (`0082`); whether the quote PDF and the quote totals functions assume every line has a quantity (`0083`); whether `receipts` / `confirm_supplier_invoice` accept a non-default location from the op today (`direct` mode, `0079`); whether PJ1 lands `timesheet_lines.source` as a checked text or an enum (`0086`); the kiosk screen of Présences (never opened).
+
+## Ali's decisions (2026-11-18)
+
+1. **Pilot targets three kinds of company:** construction (including aménagement / fit-out), manufacturing (workshops), and distributors / wholesalers. Construction is the tender (Marchés publics) company. Pilot gate to be updated for all three.
+2. **`0070` / `0071` contracts are public AND private from day one** (`contracts`, `client_kind`, `direction`).
+3. **Pointage = roll call by the site chief** (face + PIN on a site phone); worker kiosk later.
+4. **The site chief may add a day labourer on the spot** (face + ID photo); the office validates.
