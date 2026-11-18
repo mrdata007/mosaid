@@ -1,4 +1,4 @@
-// Pointage (0080, 0105): the contract side. 18 ops; the site phone reads and drafts sheets and lists
+// Pointage (0080, 0105): the contract side. 19 ops; the site phone reads and drafts sheets and lists
 // proposals, never signs or proposes; sign and day corrections ask for a PIN; no rate on site shapes.
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,7 +8,9 @@ import {
   DB_CODES,
   SheetView,
   workersAccept,
+  workersDeleteIdNumber,
   workersPropose,
+  workersReject,
   workersSave,
   WORKER_TRADES,
 } from '../src/index.js';
@@ -16,8 +18,8 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('pointage contract', () => {
-  it('18 ops in ALL_OPS; shop: sheet_get / sheet_save / list / my_sites / proposals; step-up: sign, day_correct', () => {
-    expect(ATTENDANCE_OPS.length).toBe(18);
+  it('19 ops in ALL_OPS; shop: sheet_get / sheet_save / list / my_sites / proposals; step-up: sign, day_correct', () => {
+    expect(ATTENDANCE_OPS.length).toBe(19);
     for (const o of ATTENDANCE_OPS) {
       expect(ALL_OPS).toContain(o);
       expect(o.name).toMatch(/^(attendance|workers)\.[a-z_]+$/);
@@ -63,6 +65,11 @@ describe('pointage contract', () => {
     for (const ok of ['BK123456', 'a12345', 'bk 123-456', 'AB.12/34']) expect(workersPropose.input.safeParse({ ...base, idNumber: ok }).success).toBe(true);
     for (const bad of ['123456', 'ABC1234', 'B', 'BK12A4', '']) expect(workersPropose.input.safeParse({ ...base, idNumber: bad }).success).toBe(false);
     expect(workersAccept.input.parse({ proposalId: ID })).toEqual({ proposalId: ID });
+    expect(workersAccept.input.safeParse({ proposalId: ID, idNumber: '123456' }).success).toBe(false);
+    expect(workersPropose.input.safeParse({ ...base, idNumber: 'A12' }).success).toBe(false);
+    expect(workersPropose.input.safeParse({ ...base, idNumber: `AB${'1'.repeat(19)}` }).success).toBe(false);
+    expect(workersReject.input.parse({ proposalId: ID, note: 'Non' })).toEqual({ proposalId: ID, note: 'Non', deleteIdNumber: false, clientEventId: null });
+    expect(workersDeleteIdNumber.shop).toBe(false);
   });
 
   it('accept: a typed CIN is checked loosely; workers.save keeps absent keys absent', () => {

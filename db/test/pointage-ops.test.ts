@@ -151,7 +151,8 @@ describe('the CIN typed on the site', () => {
     const folder = (await admin<{ f: string }>('SELECT d.folder_id::text AS f FROM worker_proposals w JOIN drive_documents d ON d.id = w.id_document_id WHERE w.id = $1', [prop]))[0]!.f;
     const level = (who: UserCtx) => val<string>(who, 'SELECT app.drive_level($1) AS v', [folder]);
     expect(await level(C.as('rh'))).not.toBe('none');
-    expect(await level(C.as('checker'))).not.toBe('none');
+    // 0101: the RH tree without a rule needs employees.edit; the Checker lost it (and so the CIN).
+    expect(await level(C.as('checker'))).toBe('none');
     expect(await level(C.as('achats'))).toBe('none');
   });
 
@@ -320,6 +321,19 @@ describe('refused worker: keep or delete the CIN (Ali 2026-11-18: the office cho
     await reject(C.as('admin'), p, false);
     await expect(later(Z.as('owner'), p)).rejects.toThrow(/not_found/);
     expect(await kept(p)).toBe(1);
+  });
+
+  it('0101 guard: an ID document linked since to a kept record stays out of the bin, keep or delete', async () => {
+    for (const del of [false, true]) {
+      const p = await propose(as(chiefA), siteA, `Lié ${del}`, del ? 'LI200300' : 'LI200301');
+      const doc = (await admin<{ d: string }>('SELECT id_document_id::text AS d FROM worker_proposals WHERE id = $1', [p]))[0]!.d;
+      await admin(`UPDATE drive_documents SET linked_type = 'payment', linked_id = gen_random_uuid() WHERE id = $1`, [doc]);
+      expect(await reject(C.as('admin'), p, del)).toBe(p);
+      expect(await status(p)).toBe('refuse');
+      expect(await trashed(p)).toBe(false);
+      expect((await admin<{ n: number }>(`SELECT count(*)::int AS n FROM drive_events WHERE document_id = $1 AND action = 'trash'`, [doc]))[0]!.n).toBe(0);
+      expect(await kept(p)).toBe(del ? 0 : 1);
+    }
   });
 
   it('accept: a typed CIN has the site shape too (QA)', async () => {
