@@ -104,8 +104,8 @@ describe('logic', () => {
     expect(targetUrl(APPS, owner, TARGETS.purchases)).toBe('/a/achats/bons?f=to_receive');
     expect(targetUrl(APPS, owner, TARGETS.check)).toBe('/a/verification/attente');
     expect(targetUrl(APPS, new Set(['sales.view']), TARGETS.check)).toBeNull();
-    // no Marchés screen in the web yet
-    expect(targetUrl(APPS, owner, TARGETS.tenders)).toBeNull();
+    expect(targetUrl(APPS, owner, TARGETS.tenders)).toBe('/a/marches/echeances');
+    expect(targetUrl(APPS, new Set(['sales.view']), TARGETS.tenders)).toBeNull();
   });
 
   it('the start page preference (browser screen setting) and the once-per-load redirect', () => {
@@ -132,14 +132,14 @@ describe('Accueil page', () => {
     expect(owed.querySelector('[data-line="late"][data-danger]')).not.toBeNull();
     expect(owed.querySelector('a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
     expect(tile('check').querySelector('.o-accueil__big')?.textContent).toBe('3');
-    // tender dates: J-n chips, the past one left out, no link (no Marchés screen yet)
+    // tender dates: J-n chips, the past one left out; opens Marchés › Échéances
     const chips = [...tile('tenders').querySelectorAll('.o-accueil__chip')].map((c) => [c.textContent, c.getAttribute('data-chip')]);
     expect(chips).toEqual([
       ["Aujourd'hui", 'red'],
       ['J-3', 'orange'],
       ['J-12', 'green'],
     ]);
-    expect(tile('tenders').querySelector('a')).toBeNull();
+    expect(tile('tenders').querySelector('a')?.getAttribute('href')).toBe('/a/marches/echeances');
     expect(tile('sites').querySelector('a')?.getAttribute('href')).toBe('/a/projet/projets?f=accepted');
     expect(tile('stock').querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/reassort');
     expect(tile('stock').textContent).toContain('articles sous le minimum');

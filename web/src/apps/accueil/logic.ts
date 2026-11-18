@@ -3,6 +3,7 @@
 // a figure not asked = no tile, never a 0), the list each tile opens, and the "page d'accueil" preference.
 import type { accountingDashboard, OpOutput, purchaseOrdersKpis, tendersList } from '@erp/contract';
 import { readPref, writePref } from '../../lib/prefs';
+import { grants } from '../permissions';
 import { findAction, grantsAction, type AppDef } from '../registry';
 
 export type Dashboard = OpOutput<typeof accountingDashboard>;
@@ -100,8 +101,8 @@ export const TARGETS: Readonly<Record<TileId, Target>> = {
   owe: { app: 'comptabilite', action: 'factures-fournisseurs', query: 'f=unpaid' },
   cash: { app: 'comptabilite', action: 'tableau-de-bord' },
   check: { app: 'verification', action: 'attente' },
-  // Marchés publics has no web screen yet: the tile is drawn without a link until it lands (gaps M-AC-00)
-  tenders: { app: 'marches', action: 'marches' },
+  // Marchés › Échéances (M-MP-03): the tenders' dates
+  tenders: { app: 'marches', action: 'echeances' },
   purchases: { app: 'achats', action: 'bons', query: 'f=to_receive' },
   stock: { app: 'inventaire', action: 'reassort' },
   sites: { app: 'projet', action: 'projets', query: 'f=accepted' },
@@ -109,7 +110,8 @@ export const TARGETS: Readonly<Record<TileId, Target>> = {
 
 export function targetUrl(apps: readonly AppDef[], granted: ReadonlySet<string>, t: Target): string | null {
   const found = findAction(apps, t.app, t.action);
-  if (!found || !grantsAction(granted, found.action)) return null;
+  // the app's own right too (e.g. Marchés needs tenders.view, its actions need nothing more)
+  if (!found || !grants(granted, found.app.needs) || !grantsAction(granted, found.action)) return null;
   return `/a/${t.app}/${t.action}${t.query ? `?${t.query}` : ''}`;
 }
 

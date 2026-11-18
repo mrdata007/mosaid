@@ -15,10 +15,9 @@ Achats en attente = `waiting + late`, both server counts, the same set as the li
 
 ## Gaps (no new server op made; nothing drawn as a stub)
 
-- **Marchés publics has no web screen yet**: the tender tile is drawn without a link (`TARGETS.tenders` points at
-  `marches/marches`; it becomes a link by itself when an app `marches` with an action `marches` lands).
-  The dates come from `tenders.list` (stages repère / étude / préparation, deadline order, 20 rows), the next
-  three still to come; `daysLeft` and the chip colour are the server's.
+- **Marchés : prochaines dates** opens Marchés › Échéances. The dates come from `tenders.list` (stages repère /
+  étude / préparation, deadline order, 20 rows), the next three still to come; `daysLeft` and the chip colour are
+  the server's.
 - **Chantiers en cours** = `projects.list` filter `accepted` (its `total`). `chantiers.list` (sites.view) has no
   "in progress" filter (only active / archived, which keeps closed jobs); the tile opens Projet › Projets
   filtered "Accepté". Every member sees it (projects.list is every member's).
