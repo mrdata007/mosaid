@@ -6,6 +6,7 @@ import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { CloseIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
+import { DateInput } from './DateInput';
 import { Many2One } from './Many2One';
 import type { FieldDef, Option } from './types';
 
@@ -83,7 +84,7 @@ function Widget<D, R>({
     case 'date': {
       const v = typeof value === 'string' ? value : '';
       if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : ''}</span>;
-      return <input {...common} className="o-field__input" type="date" value={v} onChange={(e) => onChange(e.target.value || null)} />;
+      return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} />;
     }
     case 'money': {
       if (readOnly) return typeof value === 'number' ? <Money centimes={value} /> : <span className="o-field__text" id={id} />;

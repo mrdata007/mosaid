@@ -104,6 +104,19 @@ describe('form: editing', () => {
     expect(save).toBeDisabled();
   });
 
+  it('Expiration typed as 20/12/2026 is sent to the API as ISO 2026-12-20', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    expect(exp).toHaveValue('16/12/2026');
+    await user.clear(exp);
+    await user.type(exp, '20/12/2026');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
+    expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-12-20' });
+  });
+
   it('invalid amount and empty lines are refused before sending', async () => {
     const { user, calls } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Brouillon' });

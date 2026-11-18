@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moneyInput, parseMoney, parseQty, qtyInput } from '../parse';
+import { dateText, moneyInput, parseDateText, parseMoney, parseQty, qtyInput } from '../parse';
 
 describe('parseMoney', () => {
   it.each([
@@ -36,5 +36,30 @@ describe('quantities', () => {
   it('shows the database decimal without trailing zeros', () => {
     expect(qtyInput('12.500')).toBe('12,5');
     expect(qtyInput('3.000')).toBe('3');
+  });
+});
+
+describe('dates (dd/mm/yyyy shown, ISO kept)', () => {
+  it.each([
+    ['16/12/2026', '2026-12-16'],
+    ['1/2/27', '2027-02-01'],
+    ['01.02.2027', '2027-02-01'],
+    ['1-2-2027', '2027-02-01'],
+    ['16122026', '2026-12-16'],
+    ['161226', '2026-12-16'],
+    ['29/02/2028', '2028-02-29'],
+    ['', null],
+    ['  ', null],
+  ])('%j -> %j', (text, iso) => {
+    expect(parseDateText(text)).toBe(iso);
+  });
+
+  it.each(['31/02/2026', '29/02/2027', '00/01/2026', '12/13/2026', '2026-12-16', '1612', 'demain', '16/12/1800'])('%j is invalid', (text) => {
+    expect(parseDateText(text)).toBe('invalid');
+  });
+
+  it('ISO -> dd/mm/yyyy, empty for nothing', () => {
+    expect(dateText('2026-12-16')).toBe('16/12/2026');
+    expect(dateText(null)).toBe('');
   });
 });

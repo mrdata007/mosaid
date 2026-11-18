@@ -75,7 +75,8 @@
     "record": "{{index}} / {{count}}",
     "tabs": "Onglets",
     "removeTag": "Retirer {{tag}}",
-    "addTag": "Ajouter"
+    "addTag": "Ajouter",
+    "invalidDate": "Date invalide (jj/mm/aaaa)"
   },
   "leave": {
     "title": "Modifications non enregistrées",

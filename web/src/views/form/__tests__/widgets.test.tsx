@@ -2,7 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../../../i18n';
 import type { FieldDef, FieldWidget, Option } from '../types';
 import { FieldRow } from '../widgets';
@@ -52,12 +52,66 @@ describe('widgets: edit', () => {
     expect(value()).toBe('ligne');
   });
 
-  it('date', async () => {
-    render(<Harness field={def('date')} initial={null} />);
-    const input = screen.getByLabelText('Client');
-    expect(input).toHaveAttribute('type', 'date');
-    await userEvent.type(input, '2026-12-01');
-    expect(value()).toBe('2026-12-01');
+  describe('date (own widget, W-D4b §5)', () => {
+    const langs = Object.getOwnPropertyDescriptor(Navigator.prototype, 'language');
+    beforeEach(() => {
+      // an en-US browser (month first): the field must still show and read dd/mm/yyyy
+      Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true });
+      Object.defineProperty(navigator, 'languages', { value: ['en-US'], configurable: true });
+    });
+    afterEach(() => {
+      delete (navigator as unknown as Record<string, unknown>).language;
+      delete (navigator as unknown as Record<string, unknown>).languages;
+      if (langs) Object.defineProperty(Navigator.prototype, 'language', langs);
+    });
+
+    it('is a text field (no browser date picker) showing 16/12/2026 for 2026-12-16', () => {
+      render(<Harness field={def('date')} initial="2026-12-16" />);
+      const input = screen.getByLabelText('Client');
+      expect(input).toHaveAttribute('type', 'text');
+      expect(input).toHaveValue('16/12/2026');
+    });
+
+    it('16/12/2026 typed -> ISO 2026-12-16 on blur', async () => {
+      render(<Harness field={def('date')} initial={null} />);
+      const input = screen.getByLabelText('Client');
+      await userEvent.type(input, '16/12/2026');
+      expect(value()).toBeNull(); // not before leaving the field
+      await userEvent.tab();
+      expect(value()).toBe('2026-12-16');
+      expect(input).toHaveValue('16/12/2026');
+    });
+
+    it.each([
+      ['1/2/27', '2027-02-01'],
+      ['16122026', '2026-12-16'],
+      ['161226', '2026-12-16'],
+      ['29/02/2028', '2028-02-29'],
+    ])('%s -> %s (Enter commits too)', async (typed, iso) => {
+      render(<Harness field={def('date')} initial={null} />);
+      await userEvent.type(screen.getByLabelText('Client'), `${typed}{Enter}`);
+      expect(value()).toBe(iso);
+      expect(screen.getByLabelText('Client')).toHaveValue(`${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`);
+    });
+
+    it.each(['31/02/2026', '12/31/2026', '2026-12-16', 'demain', '1/13/26'])('%s is refused: value unchanged, field says why', async (typed) => {
+      render(<Harness field={def('date')} initial="2026-12-01" />);
+      const input = screen.getByLabelText('Client');
+      await userEvent.clear(input);
+      await userEvent.type(input, typed);
+      await userEvent.tab();
+      expect(value()).toBe('2026-12-01');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+    });
+
+    it('empty is allowed where optional (value -> null)', async () => {
+      render(<Harness field={def('date')} initial="2026-12-01" />);
+      await userEvent.clear(screen.getByLabelText('Client'));
+      await userEvent.tab();
+      expect(value()).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
   });
 
   it('money (typed text, parsed on save)', async () => {

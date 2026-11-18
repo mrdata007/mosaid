@@ -35,3 +35,29 @@ export function qtyInput(decimal: string): string {
   const frac = f.replace(/0+$/, '');
   return frac ? `${i},${frac}` : (i ?? '0');
 }
+
+/** ISO "2026-12-16" -> "16/12/2026", whatever the browser or Windows locale (plan W-D4b §5). */
+export function dateText(iso: string | null): string {
+  const m = iso ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null;
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+/**
+ * What a person typed in a date field -> ISO "yyyy-mm-dd". Accepts dd/mm/yyyy, d/m/yy, d-m-yyyy, d.m.yyyy,
+ * ddmmyyyy and ddmmyy (two-digit years are 20yy). '' -> null (empty). A day that does not exist
+ * (31/02/2026) or anything else -> 'invalid'.
+ */
+export function parseDateText(text: string): string | null | 'invalid' {
+  const s = text.trim();
+  if (s === '') return null;
+  let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(s);
+  if (!m) m = /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(s);
+  if (!m) return 'invalid';
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  const y = m[3]!.length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  if (y < 1900 || y > 2999 || mo < 1 || mo > 12 || d < 1) return 'invalid';
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  if (d > last) return 'invalid';
+  return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}

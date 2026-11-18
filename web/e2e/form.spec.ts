@@ -59,3 +59,23 @@ test('baseline: quote form draft, RTL', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer');
   await expect(page).toHaveScreenshot('quote-draft-rtl.png');
 });
+
+test.describe('date field under an en-US browser (W-D4b §5)', () => {
+  test.use({ locale: 'en-US', timezoneId: 'America/New_York' });
+
+  test('shows 16/12/2026, takes 20/12/2026 typed, refuses 31/02/2026', async ({ page }) => {
+    await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Brouillon');
+    expect(await page.evaluate(() => navigator.language)).toBe('en-US');
+    const exp = page.getByRole('textbox', { name: 'Expiration' });
+    await expect(exp).toHaveAttribute('type', 'text');
+    await expect(exp).toHaveValue('16/12/2026');
+    await exp.fill('20/12/2026');
+    await exp.press('Tab');
+    await expect(exp).toHaveValue('20/12/2026');
+    await expect(page.getByRole('button', { name: 'Enregistrer manuellement' })).toBeEnabled();
+    await exp.fill('31/02/2026');
+    await exp.press('Tab');
+    await expect(exp).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert')).toContainText('Date invalide (jj/mm/aaaa)');
+  });
+});
