@@ -877,3 +877,4 @@ Two slices, same branch family, QA after each. `@dnd-kit/core` may be installed 
 - Your calls: (1) A job cannot be closed while hours wait for validation (F2) — OK? (2) Should a site chief see the task boards of other sites? Today yes (as project names already are). If no, the wall goes on tasks in `0086`. (3) The workshop chief (production role) validates hours, his own included — OK for the pilot?
 
 13. **Projets close with hours waiting (Ali, 2026-11-18): Option A — block.** "Clôturer le projet" is refused (`project_not_closable`, "Des heures attendent encore la validation.") while draft timesheet lines exist; validate or delete them first. (Built in the PJ1 fix pass, F2.)
+14. **Projets (Ali, 2026-11-18) — keep current behaviour:** (a) a timesheet line keeps the wage copied when it was written (like Odoo), not the wage at validation; (b) a site chief sees other sites' task boards; (c) the production role validates hours, its own included, for the pilot.
