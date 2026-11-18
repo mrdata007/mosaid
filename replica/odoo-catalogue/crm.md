@@ -128,3 +128,8 @@ email." (radios Enrichir les pistes sur demande seulement / Enrichir toutes les 
 crédits · Voir mes services) · Prospection de pistes "Générez de nouvelles pistes en fonction de leur pays, de leur
 secteur d'activité, de leur taille, etc." (same two links) · Visites en pistes "Convertir les visiteurs de votre site
 internet en pistes et enrichir les données sur base de leur adresse IP".
+
+## Trial run — `mosaid-test-2` (2026-11-18)
+**Not captured: the CRM app is not installed in the trial** (no CRM icon on the home grid; installing apps is
+forbidden to the agent). Pipeline, quick add, lead form, "Marquer comme perdu" + lost reasons and Gagné stay open.
+Needs CRM installed in the trial (Ali), then one more run.

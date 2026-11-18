@@ -35,3 +35,32 @@ forbidden to the agent, so first-run tours / set-up checklists, trial banners an
 field) are still to do. Needs Ali to sign in to the trial in Chrome first.
 
 2026-11-18 (second try): still signed out - `mosaid-test-2.odoo.com/odoo` redirected to `/web/login?redirect=/odoo`. Nothing captured; waits for Ali's sign-in in Chrome.
+
+## J02 / J04 in the trial — captured (2026-11-18 11:05-11:18, Odoo 20.0+e, dark mode)
+Ali signed in himself. Screens `replica/screens/journeys/J0x-T*`.
+- **J02 trial banner** (home grid, top): `.database_expiration_panel.alert.alert-warning` 850×53, centred over the grid
+  (x 207), p 16, m-bottom 16, r 6, **left border 2.67 px (4 device px)** `#5b3e20`, bg `#9f6d38`, text `#f4d7b9`
+  14/400/21 (dark theme). Text: "Votre essai gratuit expire dans **14 jours**. **Enregistrez votre abonnement** ou
+  **achetez un abonnement.**" Links 14/500 teal `#1cbcb1`.
+- *Enregistrez votre abonnement* → the banner grows to 109 high with "Code d'abonnement :" + input (184×32,
+  placeholder "Coller le code ici", bg `#fff/0.5`) + **Envoyer** (primary, r `0 6 6 0`). Nothing typed.
+- *achetez un abonnement* → leaves to `odoo.com/fr_FR/pricing-configurator` ("PLAN STANDARD": Nombre d'utilisateurs
+  standards / Légers, Service de mise en œuvre: En self-service / Avec un partenaire local, Annuel ⟷ Mensuel switch,
+  summary box with lines + Total / mois, "(*) Facturé annuellement", **Acheter maintenant**).
+  *Acheter maintenant* → `odoo.com/fr_FR/shop/address`: steps **Commande › Adresse › Paiement**, "Modifier l'adresse",
+  form pre-filled from the account, cart summary, Code de remise, Conditions de vente. **Stopped there**: no field
+  touched, payment step never reached. That page's screenshot was NOT kept (it shows Ali's own e-mail and phone).
+  Side effect: the plan sits in an odoo.com cart (cart badge 3); nothing confirmed, nothing paid.
+- **J04 first run** (no guided tour or tooltip popped up in 20.0 during this session):
+  - Comptabilité dashboard = set-up cards: KPI tiles Factures / Charges / Client / Fournisseur (234×101, r 8, p `8 16`)
+    + a dashed tile "Configurer la mise en page de vos factures" (b 2 px dashed `#6c7a89`); cards **Ventes** ("Recevez vos
+    paiements en ligne. Envoyez des factures électroniques." · Nouveau · Définir les données de la société *et* Activer la
+    facturation électronique), **Achats** ("L'intelligence artificielle scanne votre facture. Payez en toute simplicité." ·
+    Uploader · dashed **Glisser-déposer** (dashed primary border, bg `#3b3140`) *ou* Créer une facture manuellement),
+    **Banque** ("Connectez votre banque. Rapprochez les factures automatiquement." + bank logo tiles), **Déclarations
+    fiscales** (Définir les périodes, Revoir le plan comptable).
+  - Ventes › Devis, empty: KPI buttons **À confirmer** (bg `#653208`) / **À livrer** (`#2c1a4d`) / **À facturer**
+    (`#09414a`), 56 high, p `8 24`, r 6, 14/500/17.5; sample list behind a video tile + "Démarquez-vous de vos
+    concurrents avec des offres incroyables !" (h2 21/500) / "Stimulez les ventes grâce à des paiements ou des
+    signatures en ligne, à des ventes incitatives et à un excellent portail client." (16.1/400).
+  - Projet: sample-data empty state (projet.md PR-T01).

@@ -152,3 +152,44 @@ l'évolution de vos projets" · Jalons "Suivez les étapes importantes devant ê
 **Gestion du temps** — ☑ Feuilles de temps "Suivez le temps passé sur vos projets et tâches". **Analytique** —
 Évaluations des clients "Suivez la satisfaction client sur les tâches" · Plan analytique "Suivez la rentabilité de
 votre projet grâce à la comptabilité analytique. Sélectionnez le plan analytique pour les nouveaux projets :".
+
+## Trial run — `mosaid-test-2` (2026-11-18 11:12-11:16)
+
+**Odoo 20.0+e**, FR, **dark mode** (not changed): colours are the dark theme; sizes and radii hold for light.
+Screens `replica/screens/projet/PR-T*` (+ `journeys/J04-T03-projet-empty-sample.jpg`).
+ZZ-TEST data: project **ZZ-TEST Projet** (id 1), stages **ZZ À faire**, **ZZ En cours**, tasks **ZZ-TEST Tâche 1**
+(id 3, dragged to ZZ En cours) and **ZZ-TEST Tâche 2**. Nothing else touched.
+
+| ID | Screen | Status | Screen file |
+|---|---|---|---|
+| PR-T01 | Projets kanban with no project: sample cards at opacity 0.06 + "Aucun projet trouvé. Créons-en un !" / "Créez des projets pour organiser vos tâches. Définissez un flux de travail différent pour chaque projet." | documented | journeys/J04-T03 |
+| PR-T02 | **Créer un projet** dialog: Nom (big placeholder "par ex. Fête au bureau") · Client "Sélectionner qui facturer..." · Date planifiée (range, →) · E-mail du projet ? "par ex. fete-au-bureau" @ domain · **Créer un projet** · Ignorer | documented | PR-T02 |
+| PR-T03 | date range popover | documented | PR-T03 |
+| PR-T04 | new project board, no stage: stage quick-create open ("Étape..." ✓ ×) + 3 ghost cards; help "Non étape pas encore de données, créons-en !" / "En panne d'inspiration ? **Voir des exemples**" | documented | PR-T04 |
+| PR-T05..08 | **board of one project by stage**: columns, counters, progress bar, cards, drag between stages (works; counters 1 / 1 after) | documented | PR-T05, T07, T08 |
+| PR-T06 | **quick create**: Titre de la tâche ? (placeholder "par ex. Envoyer des invitations") · Assignés · **Ajouter** · Modifier · 🗑 | documented | PR-T06 |
+| PR-T09 | task state dropdown: ✓ ● En cours · ! Changements demandés (orange) · ● Approuvé (green) · ── · ⊗ Annulé (red) · ✓ Terminé (green) | documented | PR-T09 |
+| PR-T10 | **task form** (20.0 layout): statusbar top right, title, Projet / Assignés · Étiquettes / Date limite, ☆☆☆ + state pill, tabs Description · Sous-tâches, "Ajouter des détails sur cette tâche…", smart button **Documents 0** in the control panel | documented | PR-T10 |
+
+Measurements (dark theme):
+- Column `.o_kanban_group` 415 wide (p `0 16 16`); header 74 high (p `8 16`); title 16.8/500/25.2; ⚙ and + round
+  buttons; counter row: progress bar 287×13 r 4 bg `#3e3f47`, count 16.8/400 right (opacity 0.25 when 0).
+- Stage quick-create: input 231×32 r `6 0 0 6`, focus border `#398a88`; ✓ button `#30c06e`, × button `#ff5757`
+  (35×32; last one r `0 6 6 0`).
+- Task card 383×73, p 8, bg `#2c2e35`, b `#3e3f47`, r 8 (cards stacked in a column: `8 8 0 0`, m `1 0 -1`);
+  hover: border `#56575e`, ⋮ (39×40) and 👤+ appear. Title 15.4/500/23.1.
+  **Activity clock with no activity** = `i.oi.oi-lg.text-dark` in an 18×18 `btn-link`: it takes the **body text colour**
+  (`text-dark`; `#ebebeb` in dark), not a grey. Glyph 17.5 px (oi-lg). Stars 18×18 at opacity 0.25 (form: 23×23).
+- State circle `.o_status` 19×19 (14×14 in the menu), r 50 %, inset ring `rgba(255,255,255,.2) 0 0 0 1px`; colours
+  Changements demandés `#e39c50`, Approuvé `#22b053`.
+- Quick-create box 383×185, p 14, r 8, sh `0 8 16 #0000004d`; input underline `#1cbcb1`; buttons 32 high.
+- Task form: sheet r 8, p 24; title textarea 33.6/400/40.32; state button `.o_field_project_task_state_selection`
+  75×32, **r 800 (full pill)**, b `#3e3f47`. Statusbar 32 high, p 2, b `#3e3f47`, **r 8**; current step bg `#3b4c52`,
+  arrow shape (m-left −12.2), shows the time in the stage ("1min") in teal.
+- **Notebook tabs**: nav 38 high, bottom border 1 device px `#3e3f47`, p `0 24`; tab p `8 16`, 1-device-px borders;
+  active tab: text = primary (`#c175ad` in dark), side borders `#3e3f47`, bottom = sheet colour, r `6 6 0 0`, plus a
+  **3 px primary bar on top** (`::after`, `#c175ad`); inactive tab bg `#3e3f47`.
+- Date popover (PR-T03): `.o_popover` 297×303, bg `#3e3f47`, b `#56575e`, **r 12**, sh `0 8 16 #0000004d`, arrow
+  16×8; picker p 8, gap 8; header ‹ › buttons 30×32 + month "nov. 2026" 85×32 (14/500, opacity 0.75); day cells
+  **35×35**, 13/400; weekday row + ISO week column 13/700 on bg `#3e3f47`; other-month days `#b3b4b8/0.76`;
+  **today = 26×26 circle bg `#cb2f2f`, text #fff 13/700**, centred in the cell.
