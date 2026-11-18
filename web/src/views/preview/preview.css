@@ -167,6 +167,7 @@
 }
 
 .o-portal__doc {
+  overflow-x: auto;
   flex: 1 1 var(--o-portal-doc-min);
   min-inline-size: 0;
   padding: var(--o-sheet-pad);
@@ -261,4 +262,11 @@
   font-size: var(--o-total-big-font);
   font-weight: var(--o-font-weight-bold);
   color: var(--o-color-text-strong);
+}
+
+/* phone: the side card takes the whole width above the document */
+@media (width < 48em) {
+  .o-portal__side {
+    flex-basis: 100%;
+  }
 }
