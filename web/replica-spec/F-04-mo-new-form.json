@@ -1,0 +1,79 @@
+{
+  "id": "F-04-mo-new-form",
+  "source": "fabrication.md F-04 + F-04-mo-new-form.metrics.json (new MO, untouched; frame 1280 x 631 @1.5). Ours: /a/fabrication/ordres/new (Brouillon current, first chevron r 4 0 0 4; Produit with the reference's placeholder; Quantité 1). Confirmer / Imprimer les étiquettes are stubs of the replica build (a run is born open by the save: gaps F-00). Left out: the À fabriquer label and chart button (shown on the saved run only), the unsaved-mark icon x (our breadcrumb words), the Responsable avatar (stub field, no user on a run), the Ajouter une ligne link (the Composants tab shows once the run exists: material lines come from the shop floor).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/fabrication/ordres/new",
+  "masks": [],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-statusbar": {
+      "x": 16,
+      "y": 113,
+      "width": 1233,
+      "height": 32
+    },
+    ".o-statusbar__buttons .o-btn--primary": {
+      "x": 16,
+      "y": 113,
+      "width": 85,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-statusbar__step[aria-current=\"step\"]": {
+      "y": 113,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "borderWidth": 1,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-field__label": {
+      "x": 41,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-navbar": {
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    }
+  }
+}

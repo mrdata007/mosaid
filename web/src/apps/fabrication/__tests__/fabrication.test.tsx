@@ -103,7 +103,7 @@ describe('runs: pure rules', () => {
     expect(live(run('abnormal')).map((x) => x[0])).toEqual(['close', 'clearAbnormal']);
     expect(live(run('closed'))).toEqual([]);
     expect(live(run('cancelled'))).toEqual([]);
-    expect(runActions(null)).toEqual([]);
+    expect(runActions(null).filter((a) => !a.stub)).toEqual([]);
   });
 
   it('banner: an abnormal run says why; a run with something to check says so; a closed run says nothing', () => {

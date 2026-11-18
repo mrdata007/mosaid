@@ -1,0 +1,133 @@
+{
+  "id": "F-01-mo-list-all",
+  "source": "fabrication.md F-01 + F-01-mo-list-all.metrics.json (Ordres de fabrication, facet À faire removed, 7 cancelled MOs; frame 1280 x 631 @1.5). Ours: the invented runs of the Fabrication fixtures, every state (?f= : no filter). Columns ☐ 41 · ☆ 28 · Référence 114 · Lancer 88 · Produit (grow) · Activité suivante 121 · Source 118 · Statut des composants 164 · Quantité 97 · UdM 56 · Statut 72; ☆ / Activité suivante / Source / UdM are stubs (no favourite, activity, project name or unit on runs.list: gaps F-00). Lancer is 100 wide (88 in the reference: our dd/mm/yyyy did not fit and was cut), so the columns after it move 12 px. Left out: the footer total of Quantité (runs.list has no totals), the overdue red date (no planned date), the hovered first row of the reference, the pager value (data).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/fabrication/ordres?f=",
+  "masks": [
+    {
+      "x": 69,
+      "y": 143,
+      "width": 1196,
+      "height": 488
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-list thead"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 57,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-cp__start .o-btn--primary": {
+      "x": 16,
+      "y": 54,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-list thead th:first-child": {
+      "x": 0,
+      "y": 103,
+      "width": 41,
+      "height": 40,
+      "paddingBlock": 8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "borderColor": "#d8dadd"
+    },
+    ".o-list thead th[data-col=\"reference\"]": {
+      "x": 69,
+      "y": 103,
+      "width": 114,
+      "height": 40,
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "borderColor": "#d8dadd"
+    },
+    ".o-list__row": {
+      "x": 0,
+      "y": 143,
+      "height": 40,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-list__row td[data-col=\"reference\"]": {
+      "x": 69,
+      "y": 143,
+      "width": 114,
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-list__row td[data-col=\"start\"]": {
+      "x": 183,
+      "y": 143,
+      "paddingBlock": 8,
+      "paddingInline": 4.8,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21
+    },
+    ".o-list__row .o-badge[data-tone=\"danger\"]": {
+      "height": 19,
+      "paddingBlock": 3,
+      "paddingInline": 9.84,
+      "radius": 800,
+      "fontSize": 12,
+      "fontWeight": 500,
+      "lineHeight": 13.2,
+      "color": "#ffffff",
+      "backgroundColor": "#d44c59"
+    },
+    ".o-list thead .o-check": {
+      "x": 16,
+      "y": 116,
+      "width": 14,
+      "height": 14
+    }
+  }
+}

@@ -64,7 +64,7 @@ export const ORDRES_LIST = defineList({
   columns: [
     { id: 'priority', labelKey: k('columns.priority'), widget: 'star', value: () => null, width: 28, stub: true },
     { id: 'reference', labelKey: k('columns.reference'), widget: 'text', value: runRef, sort: 'number', strong: true, width: 114 },
-    { id: 'start', labelKey: k('columns.start'), widget: 'date', value: (r) => r.createdAt, sort: 'date', width: 88 },
+    { id: 'start', labelKey: k('columns.start'), widget: 'date', value: (r) => r.createdAt, sort: 'date', width: 100 },
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => r.productName, sort: 'product', grow: true },
     { id: 'activity', labelKey: k('columns.activity'), widget: 'text', value: () => null, width: 121, stub: true },
     // runs.list has the project id only (gaps F-00: + projectName)
@@ -224,7 +224,8 @@ const ra = (id: string, extra: Partial<FormAction<Run>> = {}): FormAction<Run> =
 
 /** Header buttons by state: En cours = Clôturer · Anormal / Lever l'anomalie (production.manage); Fait / Annulé = none. */
 export function runActions(r: Run | null): FormAction<Run>[] {
-  if (!r) return [];
+  // a new run: the reference's Confirmer is our save (a run is born open); both buttons drawn inert in the replica build only
+  if (!r) return [ra('confirm', { primary: true, stub: true }), ra('printLabels', { stub: true })];
   if (r.status !== 'open') return [ra('printLabels', { stub: true })];
   return [
     ra('close', { primary: true, needs: MANAGE, dialog: CloseRunDialog }),
@@ -290,7 +291,8 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
       required: true,
       get: (d, r) => (r ? qtyInput(r.quantity) : d.qty),
       set: (d, v) => ({ ...d, qty: String(v ?? '') }),
-      suffix: () => tf('runs.fields.toMake'),
+      // on the saved run only: next to the input it wraps in the narrow column
+      suffix: (_d, r) => (r ? tf('runs.fields.toMake') : null),
       readOnly: isSaved,
     } satisfies RF,
     { id: 'produced', labelKey: k('fields.produced'), widget: 'char', get: (_d, r) => (r?.outputQty ? qtyInput(r.outputQty) : null), readOnly: ro, hidden: (r) => r?.outputQty == null } satisfies RF,

@@ -66,6 +66,11 @@
   vertical-align: middle;
 }
 
+.o-fab-table a {
+  color: var(--o-color-link);
+  text-decoration: none;
+}
+
 .o-fab-table [data-num] {
   text-align: end;
 }
