@@ -170,7 +170,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
           buyerName: 'Office Démo de Formation',
           documentCount: 3,
         }),
-        tender(4, 'AO 09/2026', 'Fourniture de mobilier scolaire', 'depose', { ...deadline('2026-11-10T10:00'), nature: 'fournitures', goDecision: 'go', submittedAt: '2026-11-09T15:00:00.000Z', submittedBy: DEMO_USER_ID, submittedRev: 1, estimateCentimes: 30_000_000 }),
+        tender(4, 'AO 09/2026', 'Fourniture de mobilier scolaire', 'depose', { ...deadline('2026-11-10T10:00'), nature: 'fournitures', cautionCentimes: 600_000, goDecision: 'go', submittedAt: '2026-11-09T15:00:00.000Z', submittedBy: DEMO_USER_ID, submittedRev: 1, estimateCentimes: 30_000_000 }),
       ];
   const lots: (Lot & { tenderId: string })[] = opts.empty ? [] : [{ id: lotId(1), tenderId: tenderId(3), lotNo: 1, object: 'Lot unique — aménagement', estimateCentimes: 9_000_000, cautionCentimes: 90_000, weBid: true, result: null }];
   const reqs: Req[] = [];
@@ -216,6 +216,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
   if (!opts.empty) {
     addG(tenderId(1), null, 3_000_000, 'a_constituer');
     addG(tenderId(3), lotId(1), 90_000, 'active', { bank: 'Banque Démo', reference: 'CP-2026-0042', issuedOn: '2026-11-12' });
+    addG(tenderId(4), null, 600_000, 'active', { bank: 'Banque Démo', reference: 'CP-2026-0031', issuedOn: '2026-11-05' });
   }
 
   // ---- derived (stands in for the database) ------------------------------------------------------------
@@ -691,6 +692,12 @@ export function marchesServer(opts: MarchesOptions = {}) {
       const g = gs.find((x) => x.id === gid)!;
       g.checkRev = g.rev;
       g.checkWaiting = false;
+    },
+    /** The bank's paper came in (W10b's caution form is not built yet): the provisoire becomes active. */
+    activateCaution(gid: string) {
+      const g = gs.find((x) => x.id === gid)!;
+      Object.assign(g, { status: 'active', bank: 'Banque Démo', reference: 'CP-E2E-0001', issuedOn: nowLocal.slice(0, 10) });
+      g.rev += 1;
     },
     /** A caution edited (amount, bank, reference): a new revision, the approval no longer counts. */
     editCaution(gid: string, amountCentimes: number) {
