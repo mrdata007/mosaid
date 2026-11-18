@@ -1,6 +1,6 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import { companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, type OpOutput } from '@erp/contract';
+import { companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../api/transport';
 
 export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
@@ -31,14 +31,36 @@ export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
  * me.company and its one setter (0059 "Verrouiller les ventes confirmées"), over one in-memory company:
  * company.set_lock_confirmed_orders changes what me.company answers next.
  */
-export function companyServer(init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean } = {}): FixtureEntry[] {
-  const state = { lockConfirmedOrders: init.lockConfirmedOrders ?? false };
+export function companyServer(init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean; isOwner?: boolean } = {}): FixtureEntry[] {
+  const state = { lockConfirmedOrders: init.lockConfirmedOrders ?? false, invoicingLive: init.invoicingLive ?? false, format: '{kind_prefix}-{year}-{number:0000}' };
+  const isOwner = init.isOwner ?? true;
+  const fail = (status: number, code: string) => ({ status, body: { code } });
   return [
-    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: init.invoicingLive ?? false, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: '{kind_prefix}-{year}-{number:0000}', isOwner: true })),
+    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: state.invoicingLive, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: state.format, isOwner })),
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;
       return { ok: true as const };
     }),
+    // W3: the owner switches (0035 / A3): owner only (forbidden_role), the format locked once invoicing is live
+    {
+      op: companySetInvoicingLive,
+      answer: (raw) => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        state.invoicingLive = (raw as { on: boolean }).on;
+        return { status: 200, body: { data: { ok: true } } };
+      },
+    },
+    {
+      op: companySetInvoiceNumberFormat,
+      answer: (raw) => {
+        const format = (raw as { format: string }).format;
+        if (!isOwner) return fail(403, 'forbidden_role');
+        if (state.invoicingLive) return fail(409, 'format_locked');
+        if (!format.includes('{kind_prefix}') || !format.includes('{year}') || !/\{number(:0+)?\}/.test(format)) return fail(400, 'invalid_event');
+        state.format = format;
+        return { status: 200, body: { data: { ok: true } } };
+      },
+    },
   ];
 }
 

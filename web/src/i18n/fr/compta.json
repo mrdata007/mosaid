@@ -432,5 +432,43 @@
       "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
       "other": "Refusé par le serveur. Rien n'a été joint."
     }
+  },
+  "parametres": {
+    "sections": {
+      "fiscal": "Localisation fiscale",
+      "taxes": "Taxes",
+      "invoices": "Factures clients",
+      "vendorPayments": "Paiements fournisseurs"
+    },
+    "boxes": {
+      "localisation": "Localisation fiscale",
+      "defaultTaxes": "Taxes par défaut",
+      "rounding": "Méthode d'arrondi",
+      "cashBasis": "Comptabilité de trésorerie",
+      "invoicingLive": "Facturation en service",
+      "numberFormat": "Format du numéro de facture",
+      "postal": "Envoi postal",
+      "warnings": "Avertissements",
+      "amountInWords": "Montant total de la facture en toutes lettres",
+      "cheques": "Chèques"
+    },
+    "desc": {
+      "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. Ne se met en service que lorsque les mentions obligatoires sont vérifiées.",
+      "numberFormat": "Exemple : {kind_prefix}-{year}-{number:0000}. Ne change plus dès que la facturation est en service ou qu'une facture est numérotée."
+    },
+    "errors": {
+      "format_locked": "Le format ne change plus : la facturation est en service ou une facture est déjà numérotée.",
+      "invalid_event": "Format refusé : il faut {kind_prefix}, {year} et {number} (ou {number:0000}), sans autre accolade, 64 caractères au plus.",
+      "mentions_unverified": "La facturation ne peut pas être mise en service : une mention obligatoire de la société n'est pas encore vérifiée.",
+      "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
+      "pin_required": "Code PIN non saisi : rien n'a été changé."
+    },
+    "taxes": {
+      "name": "Nom de la taxe",
+      "rate": "Montant",
+      "active": "Active",
+      "yes": "Oui",
+      "no": "Non"
+    }
   }
 }

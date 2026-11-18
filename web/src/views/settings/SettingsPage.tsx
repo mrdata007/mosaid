@@ -5,6 +5,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { grants } from '../../apps/permissions';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -26,26 +27,39 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const toast = useToast();
   const values = def.live.useValues();
   const [draft, setDraft] = useState<Record<string, boolean>>({});
+  const [draftText, setDraftText] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const mayEdit = grants(granted, def.live.needs);
   const stubs = showStubs();
 
   // a read-only or text box shows the database to everyone who may open the page; a writable one needs live.needs
-  const shown = (b: SettingBox) => (b.readOnly || b.text ? true : b.live ? mayEdit : stubs);
+  const shown = (b: SettingBox) => (b.readOnly || b.text || b.ownerOnly ? true : b.live || b.input ? mayEdit : stubs);
+  // an owner-only box is drawn for everyone, writable for the owner only (the database checks it again)
+  const ownerLocked = (b: SettingBox) => b.ownerOnly === true && values.isOwner !== true;
   const sections = def.sections.map((s) => ({ ...s, boxes: s.boxes.filter(shown) })).filter((s) => s.boxes.length > 0);
   const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => values.data?.[k] !== v));
+  const changedText = Object.fromEntries(Object.entries(draftText).filter(([k, v]) => values.strings?.[k] !== v));
+  // a known refusal of save in a plain sentence (SettingsDef.live.errorKeys)
+  const failureText = (e: unknown): string | undefined => {
+    const key = e instanceof ApiFailure ? def.live.errorKeys?.[e.code] : undefined;
+    return key ? label(key) : undefined;
+  };
+  const discard = () => {
+    setDraft({});
+    setDraftText({});
+  };
 
   async function save() {
-    if (Object.keys(changed).length === 0) {
-      setDraft({});
+    if (Object.keys(changed).length === 0 && Object.keys(changedText).length === 0) {
+      discard();
       return;
     }
     setBusy(true);
     setFailure(null);
     try {
-      await def.live.save(client, changed);
-      setDraft({});
+      await def.live.save(client, changed, changedText);
+      discard();
       await queryClient.invalidateQueries();
       toast.success(t('form.saved'));
     } catch (e) {
@@ -66,21 +80,21 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
         </h2>
         <div className="o-settings__boxes">
           {s.boxes.map((b) => {
-            const live = b.live !== undefined || b.text !== undefined;
-            const writable = b.live !== undefined && !b.readOnly;
+            const live = b.live !== undefined || b.text !== undefined || b.input !== undefined;
+            const writable = (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b);
             const checked = b.live !== undefined ? (draft[b.live] ?? values.data?.[b.live] ?? false) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
                 <div className="o-settings__left">
-                  {b.checkbox !== false && b.text === undefined && (
+                  {b.checkbox !== false && b.text === undefined && b.input === undefined && (
                     <input
                       type="checkbox"
                       className="o-check o-settings__check"
                       id={`setting-${b.id}`}
                       checked={checked}
                       // a stub keeps its catalogued look (teal when on): inert, not greyed by "disabled"
-                      disabled={(writable && busy) || b.readOnly}
+                      disabled={(writable && busy) || b.readOnly || ownerLocked(b)}
                       aria-disabled={live ? undefined : true}
                       onChange={(e) => {
                         if (writable) setDraft({ ...draft, [b.live!]: e.target.checked });
@@ -95,7 +109,20 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   </label>
                   {b.descKey && <div className="o-settings__desc">{label(b.descKey)}</div>}
                   {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
+                  {b.input !== undefined &&
+                    (writable ? (
+                      <input
+                        className="o-field__input o-settings__input"
+                        aria-label={label(b.labelKey)}
+                        value={draftText[b.input] ?? values.strings?.[b.input] ?? ''}
+                        disabled={busy}
+                        onChange={(e) => setDraftText({ ...draftText, [b.input!]: e.target.value })}
+                      />
+                    ) : (
+                      <div className="o-settings__desc o-settings__value">{values.strings?.[b.input] ?? ''}</div>
+                    ))}
                   {b.readOnly && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
+                  {!b.readOnly && ownerLocked(b) && <div className="o-settings__desc o-settings__note">{t('settings.ownerOnly')}</div>}
                   {b.linkKey && (
                     <span className="o-settings__link" aria-disabled="true">
                       <ArrowRightIcon className="o-settings__link-icon" />
@@ -119,7 +146,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy} onClick={() => void save()}>
               {t('settings.save')}
             </button>
-            <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={() => setDraft({})}>
+            <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={discard}>
               {t('settings.discard')}
             </button>
             <Breadcrumbs crumbs={a.crumbs} />
@@ -146,7 +173,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             ))}
         </nav>
         <div className="o-settings__main">
-          {failure !== null && <ErrorState error={failure} />}
+          {failure !== null && <ErrorState error={failure} message={failureText(failure)} />}
           {body()}
         </div>
       </div>

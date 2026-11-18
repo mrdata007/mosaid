@@ -28,6 +28,13 @@ export interface SettingBox {
   readOnly?: true;
   /** A box without checkbox whose description is a live text (SettingsDef.live texts[key], e.g. the VAT rates). */
   text?: string;
+  /** A live text value the person types (SettingsDef.live strings[key], e.g. the invoice number format). */
+  input?: string;
+  /**
+   * Only the owner may change it (me.company.isOwner; the database refuses anyone else): everybody else who
+   * opens the page sees it disabled with a plain note. The op asks the PIN (step-up) when saved.
+   */
+  ownerOnly?: true;
 }
 
 export interface SettingSection {
@@ -44,7 +51,19 @@ export interface SettingsDef {
   /** The live values: read hook, writer of the changed ones, and who may change them (else the box is not drawn). */
   live: {
     needs: readonly PermissionCode[];
-    useValues: () => { data: Record<string, boolean> | undefined; texts?: Record<string, string> | undefined; isPending: boolean; error: unknown; refetch: () => void };
-    save: (client: ApiClient, changed: Record<string, boolean>) => Promise<void>;
+    useValues: () => {
+      data: Record<string, boolean> | undefined;
+      texts?: Record<string, string> | undefined;
+      /** Values of the `input` boxes. */
+      strings?: Record<string, string> | undefined;
+      /** The caller is the owner (ownerOnly boxes are writable). */
+      isOwner?: boolean;
+      isPending: boolean;
+      error: unknown;
+      refetch: () => void;
+    };
+    save: (client: ApiClient, changed: Record<string, boolean>, changedStrings: Record<string, string>) => Promise<void>;
+    /** A plain sentence for a known refusal of save (e.g. format_locked) instead of the generic error. */
+    errorKeys?: Partial<Record<string, LabelKey>>;
   };
 }

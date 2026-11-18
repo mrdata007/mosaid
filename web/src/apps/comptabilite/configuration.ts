@@ -1,0 +1,99 @@
+// Comptabilité › Configuration: Paramètres (catalogue C-60, Comptabilité block) and Taxes (C-67).
+// Live: the two OWNER switches of invoicing (0035 / A3): "Facturation en service" (company.set_invoicing_live:
+// on starts legal numbering; refused while a required mention is not verified) and the printed invoice number
+// format (company.set_invoice_number_format; locked once invoicing is live or an invoice is numbered). Both ask
+// the PIN (step-up) and only the owner may change them (me.company.isOwner; the database refuses anyone else):
+// everybody else sees them disabled with a plain note. The VAT rates are read only (vat.save_rate missing).
+// Every other box of C-60 is a stub of the replica build (no such setting in the database).
+import { companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { defineLocalList, localPage } from '../../views/list/types';
+import type { SettingsDef } from '../../views/settings/types';
+import type { LabelKey } from '../registry';
+import { PARAMETRES as VENTES_PARAMETRES, vatRatesText } from '../ventes/parametres';
+
+const s = (k: string) => `compta:parametres.${k}` as LabelKey;
+const stub = (id: string, on = false) => ({ id, labelKey: s(`boxes.${id}`), ...(on ? { on: true } : {}) });
+
+export const PARAMETRES: SettingsDef = {
+  key: 'compta.parametres',
+  sidebar: VENTES_PARAMETRES.sidebar.map((x) => ({ ...x, selected: x.id === 'comptabilite' || undefined })),
+  sections: [
+    { id: 'fiscal', labelKey: s('sections.fiscal'), boxes: [{ ...stub('localisation'), checkbox: false }] },
+    {
+      id: 'taxes',
+      labelKey: s('sections.taxes'),
+      boxes: [{ id: 'vatRates', labelKey: 'ventes:parametres.boxes.vatRates', text: 'vatRates' }, { ...stub('defaultTaxes'), checkbox: false }, { ...stub('rounding'), checkbox: false }, stub('cashBasis')],
+    },
+    {
+      id: 'invoices',
+      labelKey: s('sections.invoices'),
+      boxes: [
+        { id: 'invoicingLive', labelKey: s('boxes.invoicingLive'), descKey: s('desc.invoicingLive'), live: 'invoicingLive', ownerOnly: true },
+        { id: 'numberFormat', labelKey: s('boxes.numberFormat'), descKey: s('desc.numberFormat'), input: 'numberFormat', checkbox: false, ownerOnly: true },
+        stub('postal', true),
+        stub('warnings', true),
+        stub('amountInWords', true),
+      ],
+    },
+    { id: 'vendorPayments', labelKey: s('sections.vendorPayments'), boxes: [stub('cheques')] },
+  ],
+  live: {
+    needs: [],
+    useValues() {
+      const q = useOp(meCompany, {});
+      const rates = useOp(vatRates, {});
+      return {
+        data: q.data ? { invoicingLive: q.data.invoicingLive } : undefined,
+        strings: q.data ? { numberFormat: q.data.invoiceNumberFormat } : undefined,
+        texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
+        isOwner: q.data?.isOwner ?? false,
+        isPending: q.isPending || rates.isPending,
+        error: q.error ?? rates.error,
+        refetch: () => {
+          void q.refetch();
+          void rates.refetch();
+        },
+      };
+    },
+    // the format first: it is locked once invoicing is live
+    async save(client, changed, changedStrings) {
+      if (changedStrings.numberFormat !== undefined) await client.callOp(companySetInvoiceNumberFormat, { format: changedStrings.numberFormat.trim() });
+      if (changed.invoicingLive !== undefined) await client.callOp(companySetInvoicingLive, { on: changed.invoicingLive });
+    },
+    errorKeys: {
+      format_locked: s('errors.format_locked'),
+      invalid_event: s('errors.invalid_event'),
+      invalid_input: s('errors.invalid_event'),
+      mentions_unverified: s('errors.mentions_unverified'),
+      forbidden_role: s('errors.forbidden_role'),
+      pin_required: s('errors.pin_required'),
+    },
+  },
+};
+
+// ---- Taxes (C-67): vat.rates, read only ------------------------------------------------------------------
+
+type Rate = OpOutput<typeof vatRates>[number];
+const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
+
+export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
+  op: vatRates,
+  key: 'compta.taxes.list',
+  rowId: (r) => String(r.rateBp),
+  columns: [
+    { id: 'name', labelKey: s('taxes.name'), widget: 'text', value: (r) => r.label ?? pct(r.rateBp), sort: 'name', grow: true },
+    { id: 'rate', labelKey: s('taxes.rate'), widget: 'text', value: (r) => pct(r.rateBp), sort: 'rate', width: 120 },
+    { id: 'active', labelKey: s('taxes.active'), widget: 'text', value: (r) => i18n.t(r.active ? 'parametres.taxes.yes' : 'parametres.taxes.no', { ns: 'compta' }), width: 100 },
+  ],
+  search: { filters: [], groupBys: [], searchFields: [{ id: 'name', labelKey: s('taxes.name') }], defaultFilters: [], maxGroupBys: 0 },
+  sortFields: ['name', 'rate'],
+  defaultSort: { field: 'rate', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: true,
+  rowOpens: false,
+  page: (all, q) => localPage(all, q, { search: { name: (r) => r.label ?? pct(r.rateBp) }, sort: { name: (r) => r.label ?? pct(r.rateBp), rate: (r) => r.rateBp } }),
+});

@@ -291,7 +291,8 @@
     "search": "Rechercher...",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est ouvert.",
-    "readOnly": "Ne se change pas encore depuis cette page."
+    "readOnly": "Ne se change pas encore depuis cette page.",
+    "ownerOnly": "Seul le propriétaire peut changer ce réglage."
   },
   "preview": {
     "crumb": "Aperçu",

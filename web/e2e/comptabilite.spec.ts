@@ -151,3 +151,24 @@ test.describe('Fournisseurs: factures sans pièce, fournisseurs (C-18, C-20, C-2
     await expect(page.getByRole('link', { name: /Factures\s*2/ })).toBeVisible();
   });
 });
+
+test.describe('Configuration (C-60, C-67)', () => {
+  test('Paramètres: the owner sets the number format (PIN op); VAT rates read only', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/parametres');
+    const format = page.getByRole('textbox', { name: 'Format du numéro de facture' });
+    await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
+    await settle(page);
+    await expect(page).toHaveScreenshot('parametres.png');
+    await format.fill('{kind_prefix}/{year}/{number:00000}');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect.poll(() => seen.filter((r) => r.path === '/v1/op/company.set_invoice_number_format').length).toBe(1);
+    await expect(format).toHaveValue('{kind_prefix}/{year}/{number:00000}');
+  });
+
+  test('Taxes lists the VAT rates', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/taxes');
+    await expect(page.getByRole('row').nth(1)).toContainText('%');
+  });
+});
