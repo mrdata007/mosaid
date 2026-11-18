@@ -1,6 +1,8 @@
 // Aggregates for V3 (quote views) and V7 (Analyse). One fixed statement each: the dimension enums
 // pick a CASE branch, the sums are made here by the database, at most 2000 cells (truncated flag).
-// quotes.aggregate / orders.aggregate: $1 rows dim, $2 cols dim, $3 filters, $4 from, $5 to.
+// quotes.aggregate / orders.aggregate: $1 rows dim, $2 cols dim, $3 filters, $4 from, $5 to, $6 search
+// field, $7 search text. Filters + search: app._quote_list_match / app._order_list_match (0057), the
+// same condition as quotes.list / orders.list and quotes.calendar, so cells and totals follow the list.
 import { AGG_MAX_CELLS, ordersAggregate, quotesAggregate, quotesCalendar, quotesMarginAnalysis } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 
@@ -12,13 +14,14 @@ const aggMap = (rows: Record<string, unknown>[]) =>
     truncated: Number(col(rows, 'ncells') ?? 0) > AGG_MAX_CELLS,
     totals: col(rows, 'totals'),
   }) as never;
-const aggParams = (i: { rows: string; cols: string | null; filters: readonly string[]; dateFrom: string | null; dateTo: string | null }) => [
-  i.rows,
-  i.cols,
-  i.filters,
-  i.dateFrom,
-  i.dateTo,
-];
+const aggParams = (i: {
+  rows: string;
+  cols: string | null;
+  filters: readonly string[];
+  search: { field: string; text: string } | null;
+  dateFrom: string | null;
+  dateTo: string | null;
+}) => [i.rows, i.cols, i.filters, i.dateFrom, i.dateTo, i.search?.field ?? null, i.search?.text ?? null];
 
 export const ANALYSIS_ENTRIES = [
   registerOp(quotesAggregate, {
@@ -29,8 +32,8 @@ export const ANALYSIS_ENTRIES = [
               FROM public.quotes q
               JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
              WHERE q.company_id = app.current_company_id()
-               AND (NOT ('mine' = ANY ($3::text[])) OR q.created_by = app.current_user_id())
-               AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] THEN q.status::text = ANY ($3::text[]) ELSE q.status::text <> 'cancelled' END)
+               -- true: no status filter = every status but cancelled (0049 default of the aggregates).
+               AND app._quote_list_match(q.status::text, q.created_by, q.year, q.number, c.name, $3::text[], $6::text, $7::text, true)
                AND ($4::date IS NULL OR coalesce(q.quote_date, q.created_at::date) >= $4::date)
                AND ($5::date IS NULL OR coalesce(q.quote_date, q.created_at::date) <= $5::date)
           ),
@@ -87,8 +90,7 @@ export const ANALYSIS_ENTRIES = [
                AND l.sales_order_id IN (
                      SELECT o.id FROM public.sales_orders o
                       WHERE o.company_id = app.current_company_id()
-                        AND (NOT ('mine' = ANY ($3::text[])) OR o.created_by = app.current_user_id())
-                        AND (NOT ($3::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($3::text[]))
+                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL)
                         AND ($4::date IS NULL OR o.order_date >= $4::date)
                         AND ($5::date IS NULL OR o.order_date <= $5::date))
           ),
@@ -108,9 +110,8 @@ export const ANALYSIS_ENTRIES = [
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
               LEFT JOIN progress p ON p.sales_order_id = o.id
              WHERE o.company_id = app.current_company_id()
-               AND (NOT ('to_invoice' = ANY ($3::text[])) OR (o.status <> 'cancelled' AND coalesce(p.any_left, false)))
-               AND (NOT ('mine' = ANY ($3::text[])) OR o.created_by = app.current_user_id())
-               AND (NOT ($3::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($3::text[]))
+               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
+                                         $3::text[], $6::text, $7::text)
                AND ($4::date IS NULL OR o.order_date >= $4::date)
                AND ($5::date IS NULL OR o.order_date <= $5::date)
           ),
@@ -157,6 +158,8 @@ export const ANALYSIS_ENTRIES = [
               JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
              WHERE q.company_id = app.current_company_id()
                AND coalesce(q.quote_date, q.created_at::date) BETWEEN $1::date AND $2::date
+               -- false: every status by default, as quotes.list.
+               AND app._quote_list_match(q.status::text, q.created_by, q.year, q.number, c.name, $3::text[], $4::text, $5::text, false)
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS n,
@@ -165,7 +168,7 @@ export const ANALYSIS_ENTRIES = [
                                                     'customerName', x.customer_name, 'ttcCentimes', x.ttc_centimes) ORDER BY x.d, x.id)
                     FROM (SELECT * FROM base ORDER BY d, id LIMIT 500) x) AS list
             FROM g`,
-    params: (i) => [i.dateFrom, i.dateTo],
+    params: (i) => [i.dateFrom, i.dateTo, i.filters, i.search?.field ?? null, i.search?.text ?? null],
     guard: { permission: 'sales.view' },
     map: (rows) => ({ rows: arr(col(rows, 'list')), truncated: Number(col(rows, 'n') ?? 0) > 500 }) as never,
   }),
@@ -183,8 +186,7 @@ export const ANALYSIS_ENTRIES = [
               CROSS JOIN LATERAL app.quote_margin(q.id) m
              WHERE q.company_id = app.current_company_id()
                AND m.estimate_cost_centimes IS NOT NULL
-               AND (NOT ('mine' = ANY ($2::text[])) OR q.created_by = app.current_user_id())
-               AND (CASE WHEN $2::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] THEN q.status::text = ANY ($2::text[]) ELSE q.status::text <> 'cancelled' END)
+               AND app._quote_list_match(q.status::text, q.created_by, q.year, q.number, c.name, $2::text[], NULL, NULL, true)
                AND ($3::date IS NULL OR coalesce(q.quote_date, q.created_at::date) >= $3::date)
                AND ($4::date IS NULL OR coalesce(q.quote_date, q.created_at::date) <= $4::date)
           ),
