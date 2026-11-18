@@ -211,6 +211,31 @@ describe('office day', () => {
     const got = await data<Record<string, unknown>>('workers.identity_check', tok(C, 'checker'), { checkId: check.id });
     expect(got).toMatchObject({ employeeId: emp, status: 'waiting', asked: { idNumber: 'EE111222' } });
     expect(await call('workers.identity_check', chief(), { checkId: check.id })).toEqual(err(403, 'forbidden_role'));
+    // 0101: the Checker cannot open the RH file itself, only the photo of the waiting check.
+    const idFile = (
+      await t.asAdmin((q) =>
+        q<{ f: string }>(`SELECT v.file_id::text AS f FROM employees e JOIN drive_document_versions v ON v.document_id = e.id_document_id WHERE e.id = $1`, [emp]),
+      )
+    )[0]!.f;
+    const get = (url: string, token: string) => app.inject({ method: 'GET', url, headers: bearer(token) });
+    expect((await get(`/v1/files/${idFile}`, tok(C, 'checker'))).statusCode).toBe(404);
+    expect((await get(`/v1/files/${idFile}`, tok(C, 'finance'))).statusCode).toBe(404);
+    expect((await get(`/v1/files/${idFile}`, tok(C, 'rh'))).statusCode).toBe(200);
+    const idPhoto = await get(`/v1/check-photos/${check.id}/id`, tok(C, 'checker'));
+    expect(idPhoto.statusCode).toBe(200);
+    expect(idPhoto.rawPayload.equals(JPEG)).toBe(true);
+    expect(idPhoto.headers['cache-control']).toBe('private, no-store');
+    const facePhoto = await get(`/v1/check-photos/${check.id}/face`, tok(C, 'checker'));
+    expect(facePhoto.statusCode).toBe(200);
+    expect(facePhoto.rawPayload.equals(JPEG)).toBe(true);
+    expect((await get(`/v1/check-photos/${check.id}/id`, tok(C, 'finance'))).statusCode).toBe(403);
+    expect((await get(`/v1/check-photos/${check.id}/id`, chief())).statusCode).toBe(403);
+    expect((await get(`/v1/check-photos/${check.id}/id`, tok(Z, 'checker'))).statusCode).toBe(404);
+    expect((await get(`/v1/check-photos/${check.id}/passport`, tok(C, 'checker'))).statusCode).toBe(400);
+    expect((await get(`/v1/check-photos/${randomUUID()}/id`, tok(C, 'checker'))).statusCode).toBe(404);
+    expect(await call('checks.decide', tok(C, 'checker'), { checkId: check.id, approve: true })).toEqual(OK);
+    expect((await get(`/v1/check-photos/${check.id}/id`, tok(C, 'checker'))).statusCode).toBe(404);
+    expect((await get(`/v1/check-photos/${check.id}/face`, tok(C, 'checker'))).statusCode).toBe(404);
   });
 
   it('month: gross with wages.view only; red list; CSV; the chief gets 403', async () => {
