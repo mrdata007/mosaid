@@ -7,7 +7,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "photo-test": "tsx src/photo/run.ts",
-    "voice-kit": "tsx src/voice/run.ts"
+    "voice-kit": "tsx src/voice/run.ts",
+    "voice-pack": "tsx src/voice-pack/run.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
