@@ -1,0 +1,314 @@
+{
+  "app": "Fabrication",
+  "menu": {
+    "operations": "Opérations",
+    "ordres": "Ordres de fabrication",
+    "deconstruction": "Ordres de déconstruction",
+    "rebut": "Rebut",
+    "consommations": "Consommations à valider",
+    "atelier": "Atelier en direct",
+    "produits-menu": "Produits",
+    "produits": "Produits",
+    "variantes": "Variantes de produit",
+    "nomenclatures": "Nomenclatures",
+    "fiches": "Produits fabriqués",
+    "analyse-menu": "Analyse",
+    "analyse": "Analyse de la production",
+    "configuration-menu": "Configuration",
+    "parametres": "Paramètres"
+  },
+  "time": {
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours": "{{h}} h {{m}}"
+  },
+  "scrap": {
+    "title": "Ordres de mise au rebut"
+  },
+  "runs": {
+    "titleLabel": "Référence de l'OF",
+    "created": "Ordre de fabrication créé",
+    "toCheck": "À vérifier",
+    "abnormalFlag": "Anormal",
+    "status": {
+      "draft": "Brouillon",
+      "open": "En cours",
+      "closed": "Fait",
+      "cancelled": "Annulé"
+    },
+    "columns": {
+      "priority": " ",
+      "reference": "Référence",
+      "start": "Lancer",
+      "product": "Produit",
+      "activity": "Activité suivante",
+      "source": "Source",
+      "check": "Statut des composants",
+      "qty": "Quantité",
+      "unit": "UdM",
+      "abnormal": "Anomalie",
+      "end": "Fin",
+      "status": "Statut"
+    },
+    "filters": {
+      "todo": "À faire",
+      "abnormal": "Anormaux",
+      "needsCheck": "À vérifier",
+      "late": "Retards"
+    },
+    "groups": {
+      "availability": "Disponibilité des composants"
+    },
+    "actions": {
+      "plan": "Programmer",
+      "unreserve": "Annuler la réservation",
+      "availability": "Vérifier la disponibilité",
+      "cancel": "Annuler",
+      "close": "Clôturer",
+      "printLabels": "Imprimer les étiquettes",
+      "markAbnormal": "Marquer anormal",
+      "clearAbnormal": "Lever l'anomalie",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer",
+      "split": "Fractionner"
+    },
+    "smart": {
+      "overview": "Vue d'ensemble"
+    },
+    "fields": {
+      "product": "Produit",
+      "productPlaceholder": "Produit à construire...",
+      "qty": "Quantité",
+      "toMake": "À fabriquer",
+      "produced": "Quantité produite",
+      "bom": "Nomenclature",
+      "project": "Projet",
+      "start": "Date de début",
+      "end": "Fin",
+      "minutes": "Temps passé",
+      "labour": "Main-d'œuvre",
+      "value": "Valeur produite",
+      "responsible": "Responsable",
+      "delivery": "Date de livraison"
+    },
+    "tabs": {
+      "components": "Composants",
+      "misc": "Divers"
+    },
+    "lines": {
+      "item": "Produit",
+      "direction": "Sens",
+      "proposed": "Proposé",
+      "qty": "Consommé",
+      "unit": "UdM",
+      "status": "Statut"
+    },
+    "errors": {
+      "productGone": "Ce produit n'est plus actif : choisissez-en un autre.",
+      "projectClosed": "Ce projet est clôturé ou annulé : il ne prend plus d'ordre de fabrication.",
+      "invalidQty": "La quantité doit être plus grande que zéro."
+    },
+    "banner": {
+      "abnormal": "Ordre marqué anormal.",
+      "abnormalWhy": "Ordre marqué anormal : {{reason}}",
+      "needsCheck": "Des temps ou des consommations de cet ordre attendent une vérification avant la clôture."
+    },
+    "close": {
+      "title": "Clôturer l'ordre de fabrication",
+      "body": "La quantité produite entre en stock, au coût des matières validées et du temps passé. Les temps sont figés.",
+      "bodyNoStock": "Ce produit n'a pas d'article en stock : la clôture fige les temps, rien n'entre en stock.",
+      "qty": "Quantité produite",
+      "location": "Emplacement des produits finis",
+      "item": "Article en stock : {{item}}",
+      "qtyInvalid": "Indiquez une quantité plus grande que zéro.",
+      "confirm": "Clôturer",
+      "done": "Ordre de fabrication clôturé"
+    },
+    "abnormal": {
+      "markTitle": "Marquer l'ordre anormal",
+      "clearTitle": "Lever l'anomalie",
+      "markBody": "L'ordre reste ouvert ; il est signalé dans la liste et sur sa fiche.",
+      "clearBody": "L'ordre n'est plus signalé comme anormal.",
+      "reason": "Raison",
+      "marked": "Ordre marqué anormal",
+      "cleared": "Anomalie levée"
+    },
+    "dialog": {
+      "back": "Retour"
+    }
+  },
+  "errors": {
+    "network": "Pas de réponse du serveur. Rien n'a été perdu : réessayez.",
+    "forbidden": "Vos droits ne permettent pas cette action.",
+    "not_found": "Cet élément n'existe plus. Rechargez la page.",
+    "run_not_closable": "Impossible de clôturer : une étape est encore en cours, un temps est à vérifier, une consommation attend sa validation, ou l'ordre est déjà clôturé.",
+    "invalid_quantity": "La quantité n'est pas valable.",
+    "batch_required": "Cet article est suivi par lot : la clôture avec un lot n'est pas encore possible ici.",
+    "invalid_movement": "Le stock ne peut pas recevoir cette production à cet emplacement (pas d'entrepôt par défaut, ou valeur négative : corrigez d'abord une consommation).",
+    "project_closed": "Le projet est clôturé ou annulé.",
+    "already_decided": "Cette ligne a déjà été décidée. La liste est mise à jour.",
+    "invalid_event": "La demande n'est pas valable. Rechargez la page et vérifiez.",
+    "expired_only": "Il ne reste que des lots périmés de cet article.",
+    "insufficient_stock": "Pas assez de stock pour cette consommation.",
+    "other": "L'action n'a pas abouti. Réessayez ou rechargez la page."
+  },
+  "overview": {
+    "title": "Vue d'ensemble",
+    "noRun": "Aucun ordre de fabrication choisi.",
+    "notFound": "Cet ordre de fabrication n'existe pas.",
+    "totalMinutes": "Temps passé",
+    "steps": "Étapes",
+    "noSteps": "Ce produit n'a pas d'étape.",
+    "step": "Étape",
+    "minutes": "Temps",
+    "work": "Temps par employé",
+    "noWork": "Aucun temps enregistré pour cet ordre.",
+    "employee": "Employé",
+    "components": "Composants",
+    "noComponents": "Aucune consommation pour cet ordre.",
+    "value": "Valeur",
+    "reverse": "Annuler la consommation",
+    "reverseTitle": "Annuler une consommation validée",
+    "reverseBody": "Les quantités retournent en stock et la ligne est annulée. La raison reste dans l'historique.",
+    "reverseReason": "Raison",
+    "reverseReasonRequired": "Indiquez la raison.",
+    "reversed": "Consommation annulée : le stock est remis à jour"
+  },
+  "atelier": {
+    "empty": "Aucun ordre de fabrication en cours.",
+    "working": "En cours",
+    "idle": "En attente",
+    "nobody": "Personne",
+    "refresh": "Actualiser"
+  },
+  "usage": {
+    "direction": {
+      "used": "Consommé",
+      "returned": "Retourné"
+    },
+    "status": {
+      "proposed": "À valider",
+      "needs_check": "À vérifier",
+      "confirmed": "Validé",
+      "rejected": "Rejeté"
+    }
+  },
+  "usages": {
+    "title": "Consommations à valider",
+    "empty": "Aucune consommation à valider.",
+    "openRun": "Ouvrir l'ordre",
+    "confirm": "Valider",
+    "reject": "Rejeter",
+    "confirmTitle": "Valider la consommation",
+    "confirmBody": "{{item}} : vérifiez la quantité, puis validez. Le stock est mis à jour.",
+    "qtyIn": "Quantité ({{unit}})",
+    "qtyInvalid": "Indiquez une quantité plus grande que zéro.",
+    "confirmed": "Consommation validée : le stock est à jour",
+    "sentToCheck": "L'ordre est déjà clôturé : la ligne passe à vérifier",
+    "rejectTitle": "Rejeter la consommation",
+    "rejectBody": "Rejeter la ligne {{item}} ? Rien ne sort du stock.",
+    "rejected": "Ligne rejetée",
+    "columns": {
+      "date": "Date",
+      "run": "Ordre",
+      "item": "Composant",
+      "direction": "Sens",
+      "qty": "Quantité proposée",
+      "unit": "UdM",
+      "location": "Emplacement",
+      "employee": "Employé",
+      "source": "Origine",
+      "status": "Statut"
+    },
+    "source": {
+      "ai_photo": "Photo (lecture automatique)",
+      "tap_count": "Comptage sur le téléphone"
+    },
+    "reasons": {
+      "run_closed": "L'ordre a été clôturé avant la validation.",
+      "insufficient_stock": "Pas assez de stock à cet emplacement.",
+      "expired_only": "Il ne reste que des lots périmés.",
+      "low_confidence": "La lecture de la photo est incertaine.",
+      "unknown_item": "Article non reconnu sur la photo."
+    }
+  },
+  "products": {
+    "nameLabel": "Nom du produit",
+    "columns": {
+      "name": "Nom",
+      "steps": "Étapes",
+      "stock": "Article en stock"
+    },
+    "filters": {
+      "archived": "Archivé"
+    },
+    "smart": {
+      "open": "En cours",
+      "closed": "Terminés"
+    },
+    "actions": {
+      "addStep": "Ajouter une étape"
+    },
+    "fields": {
+      "stockItem": "Article en stock",
+      "stockItemHint": "La production d'un ordre clôturé entre en stock sur cet article.",
+      "active": "Actif"
+    },
+    "tabs": {
+      "steps": "Étapes"
+    },
+    "lines": {
+      "name": "Étape"
+    },
+    "errors": {
+      "notFound": "Ce produit ou cette étape n'existe plus. Rechargez la page.",
+      "invalid": "Une nouvelle étape a besoin d'une photo : utilisez « Ajouter une étape »."
+    },
+    "addStep": {
+      "title": "Ajouter une étape",
+      "body": "L'étape s'ajoute à la fin. Sa photo est celle que les ouvriers voient sur le téléphone de l'atelier.",
+      "picture": "Photo",
+      "confirm": "Ajouter",
+      "done": "Étape ajoutée",
+      "refusal": {
+        "name": "Indiquez le nom de l'étape.",
+        "file": "Choisissez la photo de l'étape.",
+        "invalid_file": "Ce fichier n'est pas une photo (JPEG, PNG ou WebP).",
+        "too_large": "La photo dépasse 5 Mo.",
+        "network": "Pas de réponse du serveur. Réessayez : la même photo ne sera pas envoyée deux fois.",
+        "forbidden": "Vos droits ne permettent pas de modifier ce produit.",
+        "unsupported": "L'envoi de photo n'est pas possible ici.",
+        "invalid_event": "La demande n'est pas valable. Rechargez la page et vérifiez.",
+        "not_found": "Ce produit n'existe plus. Rechargez la page.",
+        "other": "L'ajout n'a pas abouti. Réessayez."
+      }
+    }
+  },
+  "stubs": {
+    "bom": {
+      "handle": " ",
+      "product": "Produit",
+      "reference": "Référence",
+      "type": "Type de nomenclature",
+      "filters": {
+        "manufacture": "Fabrication",
+        "kit": "Kit",
+        "archived": "Archivé"
+      }
+    },
+    "unbuild": {
+      "reference": "Référence",
+      "product": "Produit",
+      "bom": "Nomenclature",
+      "run": "Ordre de fabrication",
+      "qty": "Quantité",
+      "unit": "Unité de mesure",
+      "location": "Emplacement d'origine",
+      "status": "Statut",
+      "filters": {
+        "draft": "Brouillon",
+        "done": "Fait"
+      }
+    }
+  }
+}
