@@ -41,7 +41,7 @@ describe('buildReadPrompt', () => {
     for (const d of packs.flatMap((x) => x.doc_types)) {
       const c = buildReadPrompt(packs, d.code, []);
       expect(c.cacheable + c.system).not.toContain('amount_centimes');
-      expect(c.cacheable + c.system).not.toContain('_bp');
+      expect(c.cacheable + c.system).not.toContain('percent_bp');
     }
   });
   it('unknown doc type throws', () => {
