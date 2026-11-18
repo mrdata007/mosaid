@@ -72,6 +72,10 @@ export function tenderRow(n: number, p: { reference: string; buyer: string; days
     responsibleName: null,
     portalUrl: null,
     createdAt: '2026-10-01T09:00:00.000Z',
+    // MP1b list fields (0103).
+    activityState: 'none',
+    submittedLateEntry: false,
+    siteVisitLocal: null,
   };
 }
 
