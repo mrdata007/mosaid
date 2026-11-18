@@ -7,6 +7,7 @@
 import {
   driveDocumentsAggregate,
   driveDocumentsCreate,
+  driveDocumentsDeletePermanently,
   driveDocumentsGet,
   driveDocumentsLink,
   driveDocumentsList,
@@ -53,6 +54,8 @@ export const FOLDERS = { societe: id(7001), ventes: id(7002), achats: id(7003), 
 export const TAGS = { inbox: id(7101), toValidate: id(7102), validated: id(7103), fiscal: id(7104), cnss: id(7105) } as const;
 export const CATEGORIES = { statut: id(7201), pieces: id(7202) } as const;
 export const DOCS = { attestation: id(7301), devisPdf: id(7302), contrat: id(7303), planChantier: id(7304), budget: id(7305), ancien: id(7306), note: id(7307) } as const;
+/** 0107 (opt-in, DriveOptions.withCancelled): a document of a cancelled sales order, one of an open order. */
+export const CANCELLED_DOCS = { cancelledOrder: id(7308), openOrder: id(7309) } as const;
 export const DEMO_QUOTA = 1024 ** 3;
 
 const T0 = '2026-11-10T09:00:00Z';
@@ -71,6 +74,8 @@ export interface DriveOptions {
   quotaBytes?: number;
   /** Today in Casablanca for the expiry states. */
   today?: string;
+  /** 0107: add CANCELLED_DOCS (a cancelled order's document and an open order's). */
+  withCancelled?: boolean;
 }
 
 interface StoredDoc {
@@ -142,7 +147,7 @@ function stored(did: string, folderId: string, name: string, bytes: number, o: P
   }
   const cur = versions[0]!;
   return {
-    doc: { id: did, folderId, name, currentVersion: cur.versionNo, fileId: cur.fileId, mime, bytes: cur.bytes, ownerId: DEMO_USER_ID, linkedType: null, linkedId: null, source: 'upload', docType: null, issuedOn: null, expiresOn: null, locked: false, trashedAt: null, createdAt: T0, updatedAt: cur.createdAt, tagIds: [], ...o },
+    doc: { id: did, folderId, name, currentVersion: cur.versionNo, fileId: cur.fileId, mime, bytes: cur.bytes, ownerId: DEMO_USER_ID, linkedType: null, linkedId: null, linkedRecordState: null, source: 'upload', docType: null, issuedOn: null, expiresOn: null, locked: false, trashedAt: null, createdAt: T0, updatedAt: cur.createdAt, tagIds: [], ...o },
     versions,
   };
 }
@@ -178,7 +183,17 @@ export function driveServer(opts: DriveOptions = {}) {
   // Direction: read and write for the admin role only (the ventes role sees neither the folder nor its file)
   const access = new Map<string, { roleId: string; level: 'read' | 'write' }[]>([[FOLDERS.direction, [{ roleId: ROLES.admin, level: 'write' }]]]);
   const categories = demoCategories();
-  const docs = new Map(demoDocs().map((d) => [d.doc.id, d]));
+  const docs = new Map(
+    [
+      ...demoDocs(),
+      ...(opts.withCancelled
+        ? [
+            stored(CANCELLED_DOCS.cancelledOrder, FOLDERS.ventes, 'Bon de commande annulé.pdf', 88_000, { linkedType: 'sales_order', linkedId: id(960), linkedRecordState: 'cancelled' }),
+            stored(CANCELLED_DOCS.openOrder, FOLDERS.ventes, 'Bon de commande en cours.pdf', 77_000, { linkedType: 'sales_order', linkedId: id(961), linkedRecordState: 'active' }),
+          ]
+        : []),
+    ].map((d) => [d.doc.id, d]),
+  );
   const files = new Map<string, { bytes: number; used: boolean }>();
   const events: Event[] = [];
   const usage = { bytesUsed: opts.bytesUsed ?? 120 * 1024 ** 2, quotaBytes: opts.quotaBytes ?? DEMO_QUOTA };
@@ -386,11 +401,25 @@ export function driveServer(opts: DriveOptions = {}) {
         raw,
         (s) => {
           // a document linked to a payment / posted invoice / Marchés record cannot go to the bin (0064)
-          if (s.doc.linkedType === 'payment' || s.doc.linkedType === 'invoice') return fail(409, 'document_linked');
+          if (s.doc.linkedType === 'payment' || s.doc.linkedType === 'invoice' || s.doc.linkedRecordState === 'cancelled') return fail(409, 'document_linked');
           s.doc.trashedAt = new Date(Date.UTC(2026, 10, 18, 13, 0, seq)).toISOString();
           log('trash', s.doc.id, s.doc.folderId);
         },
         { manage: true },
+      ),
+    ),
+    // 0107: only a cancelled record's document of a deletable type; the PIN is the transport's (step-up).
+    entry(driveDocumentsDeletePermanently, (raw: { id: string; confirmPermanent: boolean }) =>
+      docWrite(
+        raw,
+        (s) => {
+          if (raw.confirmPermanent !== true) return fail(400, 'invalid_input');
+          const deletable = ['sales_order', 'purchase_order', 'invoice', 'delivery_note', 'receipt', 'supplier_invoice', 'expense'];
+          if (s.doc.linkedRecordState !== 'cancelled' || !deletable.includes(s.doc.linkedType ?? '')) return fail(409, 'document_linked');
+          docs.delete(s.doc.id);
+          log('purge', s.doc.id, s.doc.folderId);
+        },
+        { manage: true, trashed: 'allow' },
       ),
     ),
     entry(driveDocumentsRestore, (raw: { id: string }) => docWrite(raw, (s) => void ((s.doc.trashedAt = null), log('restore', s.doc.id, s.doc.folderId)), { manage: true, trashed: 'only' })),

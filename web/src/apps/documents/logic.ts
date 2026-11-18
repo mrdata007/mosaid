@@ -2,13 +2,19 @@
 // parts of the screens. Nothing here decides a right: the server answers the folders and documents the person
 // may see (folder rule AND record rule) and their level; these helpers only read what it sent.
 import type { driveDocumentsGet, driveFoldersList, driveTagsList, driveUsage, OpOutput } from '@erp/contract';
-import { DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES } from '@erp/contract';
+import { DRIVE_DELETABLE_WHEN_CANCELLED, DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { LOCALE } from '../../i18n';
 
 export type Folder = OpOutput<typeof driveFoldersList>[number];
 export type TagCategory = OpOutput<typeof driveTagsList>[number];
 export type DocDetail = NonNullable<OpOutput<typeof driveDocumentsGet>>;
+
+/** 0107: the linked record is cancelled ("Annulé" badge). */
+export const isCancelledLink = (d: { linkedRecordState: string | null }): boolean => d.linkedRecordState === 'cancelled';
+/** 0107: a drive.manage holder may delete it for good (cancelled record of a deletable type); the server decides again. */
+export const canDeleteForever = (d: { linkedType: string | null; linkedRecordState: string | null }): boolean =>
+  isCancelledLink(d) && d.linkedType !== null && (DRIVE_DELETABLE_WHEN_CANCELLED as readonly string[]).includes(d.linkedType);
 export type Usage = OpOutput<typeof driveUsage>;
 
 /** The workspace panel's choice: every folder, one folder, or the bin (filter `trashed`). */

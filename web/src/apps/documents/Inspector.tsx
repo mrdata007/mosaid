@@ -4,6 +4,7 @@
 // Buttons follow canWrite / canManage from drive_documents.get and the codes; a read-only company keeps
 // download only. The file is never fetched to draw anything: Aperçu / Télécharger open the file route on click.
 import {
+  driveDocumentsDeletePermanently,
   driveDocumentsGet,
   driveDocumentsLock,
   driveDocumentsMove,
@@ -36,7 +37,7 @@ import { Loading } from '../../views/states/states';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { uploadKey, uploadThen, withEvent } from './events';
-import { canPreview, categoriesFor, driveRefusalOf, fileUrl, formatBytes, recordPath, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
+import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, fileUrl, formatBytes, recordPath, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
 import { FileIcon } from './icons';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
@@ -176,6 +177,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
   const w = useDriveWrite(onGone);
   const [name, setName] = useState(doc.name);
   const [binAsk, setBinAsk] = useState(false);
+  const [foreverAsk, setForeverAsk] = useState(false);
   const nameId = useId();
   const fileId = useId();
   const trashed = doc.trashedAt !== null;
@@ -228,6 +230,11 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
           </p>
         )}
         {trashed && <p className="o-docs__badge">{label(k('inspector.inTrash'))}</p>}
+        {isCancelledLink(doc) && (
+          <p className="o-docs__badge o-docs__badge--cancelled" data-state="cancelled">
+            {label(k('inspector.cancelled'))}
+          </p>
+        )}
         <Row labelKey={k('inspector.folder')}>
           {canWrite && targets.length > 1 ? (
             <select aria-label={label(k('inspector.folder'))} className="o-docs__select" value={doc.folderId} disabled={w.busy} onChange={(e) => void w.run(() => client.callOp(driveDocumentsMove, { id: doc.id, folderId: e.target.value }), k('moved'))}>
@@ -315,6 +322,12 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
               {label(k('actions.restore'))}
             </button>
           )}
+          {canManage && canDeleteForever(doc) && (
+            <button type="button" className="o-btn o-btn--secondary o-docs__forever-btn" disabled={w.busy} onClick={() => setForeverAsk(true)}>
+              <TrashIcon />
+              {label(k('actions.deleteForever'))}
+            </button>
+          )}
         </div>
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <Refusal refusal={w.refusal} />
@@ -328,6 +341,31 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
           <span className="o-btn o-btn--secondary">{label(k('chatter.note'))}</span>
           <span className="o-btn o-btn--secondary">{label(k('chatter.activity'))}</span>
         </div>
+      )}
+      {foreverAsk && (
+        <Dialog
+          title={label(k('forever.title'))}
+          onClose={() => setForeverAsk(false)}
+          buttons={[
+            {
+              label: label(k('forever.confirm')),
+              primary: true,
+              disabled: w.busy,
+              // fresh PIN: the client asks it on 401 pin_required and sends the same call again
+              onClick: () =>
+                void w.run(() => client.callOp(driveDocumentsDeletePermanently, { id: doc.id, confirmPermanent: true }), k('forever.done')).then((ok) => {
+                  setForeverAsk(false);
+                  if (ok) onGone();
+                }),
+            },
+            { label: label(k('forever.cancel')), onClick: () => setForeverAsk(false) },
+          ]}
+        >
+          <p className="o-dialog__text o-docs__warning" role="alert">
+            {label(k('forever.body'))}
+          </p>
+          <p className="o-dialog__text">{label(k('forever.why'))}</p>
+        </Dialog>
       )}
       {binAsk && (
         <Dialog
