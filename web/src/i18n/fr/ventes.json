@@ -643,6 +643,22 @@
     },
     "helpMark": "?"
   },
+  "creditNoteDialog": {
+    "title": "Avoir",
+    "body": "Une note de crédit brouillon reprend toutes les lignes de la facture {{number}}, datée d'aujourd'hui. Vous la confirmez ensuite.",
+    "reverse": "Extourner",
+    "reverseAndInvoice": "Extourner et créer une facture",
+    "ignore": "Ignorer",
+    "retry": "Réessayer",
+    "close": "Fermer",
+    "working": "Création en cours…",
+    "refusal": {
+      "over": "Cette facture est déjà couverte par des notes de crédit.",
+      "network": "Pas de réponse du serveur : réessayez (aucune note de crédit ne sera faite en double).",
+      "forbidden": "Vous n'avez pas le droit de créer des notes de crédit.",
+      "other": "Refusé par le serveur."
+    }
+  },
   "factures": {
     "title": "Factures clients",
     "columns": {
@@ -749,6 +765,7 @@
     },
     "back": "Retour",
     "posted": "Facture confirmée",
+    "creditPosted": "Note de crédit confirmée",
     "checkRequested": "Demande envoyée au Vérificateur",
     "notLiveBanner": "La facturation n'est pas encore active pour votre société : cette facture reste un brouillon, sans numéro.",
     "notLive": {
@@ -769,7 +786,9 @@
       "delivery_required": "Des articles de cette facture ne sont pas encore livrés.",
       "insufficient_stock": "Stock insuffisant pour cette facture.",
       "backdated": "La date de facturation est avant celle de la dernière facture confirmée.",
-      "invalid_date": "La date de facturation n'est pas valable."
+      "invalid_date": "La date de facturation n'est pas valable.",
+      "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
+      "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture."
     }
   }
 }

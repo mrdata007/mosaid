@@ -5,11 +5,13 @@
 // API client on pin_required), its two known refusals answered by their own plain-French dialogs —
 // not_live (the company has not switched invoicing on) and check_required (first invoice of a customer:
 // "Demander la vérification" = invoices.request_check) —; Aperçu = the server's PDF (draft mark, no
-// number); Annuler = invoices.cancel_draft (sales.manage, asks first). Posted: Envoyer & Imprimer,
-// Enregistrer un paiement and Avoir are stubs (no e-mail; payments are the Comptabilité step; a credit
-// note needs the invoice's line ids, which invoices.get does not give yet). Payment figures
+// number); Annuler = invoices.cancel_draft (sales.manage, asks first). Posted: Envoyer & Imprimer and
+// Enregistrer un paiement are stubs (no e-mail; payments are the Comptabilité step); Avoir (sales.manage)
+// opens the C-11 Avoir dialog: one draft credit note of the whole invoice (credit_notes.create with the
+// invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
+// credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
-import { invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, type OpOutput } from '@erp/contract';
+import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
@@ -17,6 +19,7 @@ import type { FormAction, FormDef, Option } from '../../views/form/types';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
+import { CreditNoteDialog } from './factures.avoir';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -87,6 +90,35 @@ export const postAction: FormAction<Invoice> = a('post', {
   run: (c, r) => c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null }),
 });
 
+/** One event id per credit note while the page lives (credit_notes.post replays: the same id -> nothing posted twice). */
+const creditPostEvents = new Map<string, string>();
+const creditPostEvent = (id: string) => {
+  let e = creditPostEvents.get(id);
+  if (!e) creditPostEvents.set(id, (e = crypto.randomUUID()));
+  return e;
+};
+
+/** Confirmer on a draft credit note: credit_notes.post (PIN). */
+export const creditPostAction: FormAction<Invoice> = a('post', {
+  primary: true,
+  needs: ['sales.post'],
+  doneKey: k('creditPosted'),
+  reloadOnDecided: true,
+  errorDialogs: {
+    not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
+  },
+  errorKeys: {
+    check_required: k('errors.check_required'),
+    missing_mentions: k('errors.missing_mentions'),
+    over_credit: k('errors.over_credit'),
+    invalid_date: k('errors.invalid_date'),
+  },
+  run: (c, r) => c.callOp(creditNotesPost, { clientEventId: creditPostEvent(r.id), creditNoteId: r.id }),
+});
+
+/** Avoir (posted invoice): the C-11 dialog, then one draft credit note of the whole invoice. */
+export const creditNoteAction: FormAction<Invoice> = a('creditNote', { needs: MANAGE, dialog: CreditNoteDialog });
+
 /** Annuler (draft only): invoices.cancel_draft; its quantities are to invoice again on the order. */
 export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
   needs: MANAGE,
@@ -129,7 +161,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'invoice', recordId: r.id }),
-  titleLabelKey: k('subtitle'),
+  titleLabelKey: (r) => (r?.kind === 'credit_note' ? k('creditSubtitle') : k('subtitle')),
   // a draft has no number: "Brouillon" (C-11)
   title: (r) => (r ? (r.displayNumber ?? i18n.t('factureForm.draftTitle', { ns: 'ventes' })) : null),
   toDraft,
@@ -147,8 +179,14 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   ribbon: ribbonOf,
   actions(r) {
     if (!r) return [];
+    if (r.kind === 'credit_note') {
+      // C-13: as the invoice, no Avoir
+      if (r.status === 'draft') return [creditPostAction, preview, cancelDraftAction];
+      if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview];
+      return [preview];
+    }
     if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
-    if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, a('creditNote', { stub: true })];
+    if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, creditNoteAction];
     return [preview];
   },
   gear(r) {

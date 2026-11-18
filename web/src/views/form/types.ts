@@ -212,8 +212,8 @@ export interface FormDef<R, D, L = unknown> {
   smartButtons?: (rec: R) => SmartButton[];
   /** The "Plus" dropdown after the smart buttons (catalogue V-11-plus-menu); stubs only today (replica build). */
   smartMore?: (rec: R) => SmartButton[];
-  /** Product-style sheet (catalogue V-11): a small label above the title ("Nom du produit"). */
-  titleLabelKey?: LabelKey;
+  /** A small label above the title (catalogue V-11 "Nom du produit"; C-11 / C-13 "Facture client" / "Note de crédit client" by record). */
+  titleLabelKey?: LabelKey | ((rec: R | null) => LabelKey);
   /** The favourite star before the title (no favourites in the database: stub, replica build only). */
   titleStar?: boolean;
   /** Product-style picture box at the top end: the record's photo URL, or the drawn empty box (camera +). */

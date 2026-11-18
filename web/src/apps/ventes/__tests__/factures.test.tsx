@@ -2,7 +2,7 @@
 // order), the per-order results, the dialog on an order / a selection / delivery notes, the draft invoice
 // form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
 // them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
-import { invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
+import { creditNotesCreate, invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -19,7 +19,8 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { demoOrder, demoOrderLineId, demoPolicyOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
-import { FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
+import { creditInput, creditRefusalOf } from '../factures.avoir';
+import { demoInvoice, FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../factures.logic';
 import { salesServer } from '../fixtures';
 import { ApiFailure } from '../../../api/errors';
@@ -271,6 +272,51 @@ describe('V5 screens', () => {
     expect(screen.queryByText('Montant dû :')).toBeNull();
     expect(screen.queryByText(/Payé le/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+  });
+
+  it('Avoir on a posted invoice: the dialog, Extourner -> one draft credit note of every line (line ids), Note de crédit client, Confirmer = credit_notes.post', async () => {
+    const { user, router, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { invoicing: { live: true } });
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const dlg = screen.getByRole('dialog', { name: 'Avoir' });
+    expect(dlg).toHaveTextContent('toutes les lignes de la facture FA-2026-0012');
+    // no op behind it: not drawn in the pilot build
+    expect(within(dlg).queryByRole('button', { name: 'Extourner et créer une facture' })).toBeNull();
+    await user.dblClick(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
+    const sent = calls('credit_notes.create').map((c) => c.input as { clientEventId: string });
+    expect(new Set(sent.map((c) => c.clientEventId)).size).toBe(1);
+    const inv = demoInvoice('posted', demoOrder('invoiced'));
+    expect(sent[0]).toEqual({ clientEventId: sent[0]!.clientEventId, invoiceId: FORM_INVOICES.posted, lines: inv.lines.map((l) => ({ invoiceLineId: l.lineId, qty: Number(l.qty) })), date: null });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    expect(screen.getByText('Note de crédit client')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
+    expect(calls('credit_notes.post')).toHaveLength(1);
+    expect(calls('invoices.post')).toHaveLength(0);
+  });
+
+  it('Avoir twice on the same invoice: the server refuses the second (over_credit), the dialog says so; no Avoir without sales.manage', async () => {
+    const s = servers();
+    const client = createClient(fixtureTransport(s.entries));
+    const rec = s.inv.invoices.get(FORM_INVOICES.posted)!;
+    const [e1, e2] = ids(2);
+    expect((await client.callOp(creditNotesCreate, creditInput(rec, e1!))).id).toBeDefined();
+    await expect(client.callOp(creditNotesCreate, creditInput(rec, e2!))).rejects.toMatchObject({ code: 'over_credit' });
+    expect(creditRefusalOf(new ApiFailure(400, 'over_credit'))).toBe('over');
+    expect(creditRefusalOf(new ApiFailure(0, 'network'))).toBe('network');
+
+    const over = { op: creditNotesCreate, answer: () => ({ status: 400, body: { code: 'over_credit' } }) };
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { first: [over] });
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const dlg = screen.getByRole('dialog', { name: 'Avoir' });
+    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Cette facture est déjà couverte par des notes de crédit.');
+    expect(within(dlg).queryByRole('button', { name: 'Extourner' })).toBeNull();
+    document.body.innerHTML = '';
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view', 'sales.post'] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
   });
 
   it('draft: Annuler asks, then invoices.cancel_draft; the order is to invoice again', async () => {

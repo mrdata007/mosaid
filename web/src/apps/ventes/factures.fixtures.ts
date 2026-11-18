@@ -5,10 +5,14 @@
 // invalid_event), invoices.get / list, posting with the database's refusals (not_live while the company's
 // switch is off, check_required for a customer the Checker has not approved, already_decided when not a
 // draft, delivery_required for an item line naming neither an order line nor a note when no location is
-// given: 0077 moves no stock for order lines), cancel_draft, request_check. Making or
+// given: 0077 moves no stock for order lines), cancel_draft, request_check,
+// credit_notes.create (a draft credit note of a posted invoice by its line ids, replay-safe, over_credit
+// above what the invoice still carries) and credit_notes.post (AV-… number). Making or
 // cancelling a draft moves the order's Facturé / À facturer like the database does (drafts count as
 // invoiced). Every answer is parsed by the op's output schema. Test data only: the app never sums.
 import {
+  creditNotesCreate,
+  creditNotesPost,
   deliveriesGet,
   deliveriesList,
   invoicesCancelDraft,
@@ -315,6 +319,70 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     return data({ number });
   }
 
+  /** credit note line id -> the invoice line it credits */
+  const creditOf = new Map<string, string>();
+  let creditNumber = 0;
+  /** invoice line id -> quantity on live (not cancelled) credit notes */
+  const credited = () => {
+    const m = new Map<string, number>();
+    for (const cn of invoices.values()) {
+      if (cn.kind !== 'credit_note' || cn.status === 'cancelled') continue;
+      for (const l of cn.lines) {
+        const of = creditOf.get(l.lineId);
+        if (of) m.set(of, (m.get(of) ?? 0) + Number(l.qty));
+      }
+    }
+    return m;
+  };
+
+  function createCredit(i: OpInput<typeof creditNotesCreate>): Answer {
+    const { clientEventId, ...content } = i;
+    const hash = JSON.stringify(content);
+    const seen = events.get(clientEventId);
+    if (seen) return seen.hash === hash ? data({ id: seen.id }) : fail(400, 'invalid_event');
+    const inv = invoices.get(i.invoiceId);
+    if (!inv || inv.kind !== 'invoice') return fail(404, 'not_found');
+    if (inv.status !== 'posted') return fail(409, 'invalid_transition');
+    const done = credited();
+    const lines: NewLine[] = [];
+    for (const want of i.lines) {
+      const l = inv.lines.find((x) => x.lineId === want.invoiceLineId);
+      if (!l) return fail(404, 'not_found');
+      if ((done.get(l.lineId) ?? 0) + want.qty > Number(l.qty) + 1e-9) return fail(400, 'over_credit');
+      const { lineId: _id, position: _p, ...copy } = l;
+      lines.push({ ...copy, qty: want.qty.toFixed(3), ...amounts(want.qty, l.unitPriceCentimes, l.vatRateBp), deliveryNoteLineId: null, salesOrderLineId: null });
+    }
+    const cn: DemoInvoice = { ...draftOf({ id: inv.customerId, name: inv.customerName }, inv.salesOrderId, { invoiceDate: i.date, dueDate: null }, lines), kind: 'credit_note' };
+    cn.lines.forEach((l, n) => creditOf.set(l.lineId, i.lines[n]!.invoiceLineId));
+    invoices.set(cn.id, cn);
+    events.set(clientEventId, { hash, id: cn.id });
+    return data({ id: cn.id });
+  }
+
+  function postCredit(i: OpInput<typeof creditNotesPost>): Answer {
+    const seen = events.get(i.clientEventId);
+    if (seen) return seen.hash === i.creditNoteId ? data({ id: seen.id }) : fail(400, 'invalid_event');
+    const cn = invoices.get(i.creditNoteId);
+    if (!cn || cn.kind !== 'credit_note') return fail(404, 'not_found');
+    if (cn.status !== 'draft') return fail(409, 'already_decided');
+    if (!opts.live) return fail(409, 'not_live');
+    creditNumber += 1;
+    const pay = opts.paymentsView ?? true;
+    invoices.set(cn.id, {
+      ...cn,
+      status: 'posted',
+      number: creditNumber,
+      year: 2026,
+      displayNumber: `AV-2026-${String(creditNumber).padStart(4, '0')}`,
+      invoiceDate: cn.invoiceDate ?? today,
+      openCentimes: pay ? cn.ttcCentimes : null,
+      paymentState: pay ? 'not_paid' : null,
+      creditCentimes: pay ? 0 : null,
+    });
+    events.set(i.clientEventId, { hash: i.creditNoteId, id: cn.id });
+    return data({ id: cn.id });
+  }
+
   function cancelDraft(i: OpInput<typeof invoicesCancelDraft>): Answer {
     const inv = invoices.get(i.invoiceId);
     if (!inv) return fail(404, 'not_found');
@@ -354,11 +422,15 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       let rows = [...invoices.values()].map(row);
       const status = q.filters.filter((f) => f === 'draft' || f === 'posted' || f === 'cancelled');
       if (status.length) rows = rows.filter((r) => (status as string[]).includes(r.status));
+      const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice'] : f === 'credit_notes' ? ['credit_note'] : []));
+      if (kinds.length) rows = rows.filter((r) => kinds.includes(r.kind));
       rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id.localeCompare(a.id)));
       const offset = q.offset ?? 0;
       return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };
     }),
     { op: invoicesPost, answer: (i) => post(i as OpInput<typeof invoicesPost>) },
+    { op: creditNotesCreate, answer: (i) => createCredit(i as OpInput<typeof creditNotesCreate>) },
+    { op: creditNotesPost, answer: (i) => postCredit(i as OpInput<typeof creditNotesPost>) },
     { op: invoicesCancelDraft, answer: (i) => cancelDraft(i as OpInput<typeof invoicesCancelDraft>) },
     {
       op: invoicesRequestCheck,
