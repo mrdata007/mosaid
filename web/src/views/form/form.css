@@ -247,6 +247,10 @@
   padding-block: var(--o-field-pad-block);
 }
 
+.o-field__text--link {
+  color: var(--o-color-link);
+}
+
 .o-field__hint {
   color: var(--o-color-text);
   white-space: pre-line;

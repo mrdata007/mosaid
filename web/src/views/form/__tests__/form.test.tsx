@@ -80,6 +80,18 @@ describe('form: read and states', () => {
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
   });
 
+  it('replica build: "Produits optionnels" only on a quote; a locked record shows the customer as a teal link', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      renderForm(path(), [demoQuote('cancelled')]);
+      await screen.findByText('Annulé', { selector: '.o-statusbar__step' });
+      expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Lignes de la commande', 'Autres informations']);
+      expect(screen.getByText(DEMO_CUSTOMERS[0]!.name)).toHaveClass('o-field__text--link');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('a quote that does not exist -> empty state', async () => {
     renderForm(path('00000000-0000-4000-8000-000000000999'));
     expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();

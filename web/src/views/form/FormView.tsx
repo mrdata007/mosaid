@@ -249,7 +249,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           <div className="o-notebook">
             <div className="o-notebook__tabs" role="tablist" aria-label={t('form.tabs')}>
               {def.tabs
-                .filter((x) => !x.stub || showStubs())
+                .filter((x) => (!x.stub || showStubs()) && (x.when?.(rec) ?? true))
                 .map((x) => (
                   <button
                     key={x.id}

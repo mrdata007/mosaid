@@ -44,22 +44,32 @@ Metric keys (all numbers, CSS px unless said):
 
 `<id>.gaps.md` next to a spec lists the elements drawn as `stub` (inert, shown only with `VITE_REPLICA=1`).
 
-## W10 results (2026-11-18, `npm run e2e:replica`)
+## W10b results (2026-11-18, `npm run e2e:replica`, after W-D4b)
 
-Gate 1: all 9 specs pass (V-01-devis-list, G-01-home-grid, V-00-menu-commandes, V-00-menu-configuration,
-V-01-search-dropdown, V-01-search-favoris-save, V-01-selection-bar, V-01-optional-columns, V-01-actions-menu).
-Not specced: **V-01-search-date-expanded** — the quotes op has no date filter in its enum (contract), so
-there is no date filter to expand. Each spec's `source` lists the numbers left out and why.
+Gate 1 now also compares `color` / `backgroundColor` / `borderColor` **exactly** (computed rgb vs the catalogue's
+hex); the only allowed mapping is the swap table `SWAP` in `tools/metrics.ts` (#714b67 / #52374b / #f1edf0 ->
+Mosaid Indigo tokens). Every spec has colour keys. Spec field `chrome`: selectors of the chrome regions
+(navbar, control panel, list header, menu / dialog box, statusbar); masks never hide them.
 
-Gate 2 (edges, help only; architect sets the level): G-01 85.4 %, V-00 commandes 18.3 %, V-00 configuration
-19.5 %, V-01 actions menu 16.7 %, V-01 list 11.1 %, optional columns 25.3 %, search dropdown 20.6 %,
-favoris save 23.6 %, selection bar 18.9 %. Explained by design, not by geometry (gate 1 holds):
-- **Data**: invented rows vs the company's rows (text, amounts, avatars); only V-01-devis-list masks the
-  list body, the menu screens cannot (the menus lie over the rows).
-- **Mosaid hues and layer**: dark navbar (Mosaid nav colour) vs white; status shape inside each badge;
-  our own icons (no icon of the reference is copied).
-- **Dropped / not in the database**: systray Présences, upgrade, VoIP, Studio (dropped); Vendeur column
-  and avatar, activity clocks (W12), the 32 other app tiles and the company background image on the home
-  grid (one built app today — hence G-01's 85 %).
-- **Fewer entries**: menus and the search panel list only what the database backs (e.g. 5 quote states,
-  no date filter, no "Vendeur" group).
+Gate 2 prints two numbers: **chrome** (only pixels inside the chrome regions, the number that must be <= 8 %)
+and **whole screen**. Over 8 % = every remaining difference is a line in the screen's `.gaps.md`.
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| G-01-home-grid | pass | 9.8 % | 10.3 % | (a) company background image, (d) our icons, (b) systray |
+| V-00-menu-commandes | pass | 6.3 % | 6.2 % | — |
+| V-00-menu-configuration-open | pass | 5.2 % | 5.2 % | — |
+| V-01-actions-menu-open | pass | 7.9 % | 7.8 % | — |
+| V-01-devis-list | pass | 7.4 % | 7.0 % | — |
+| V-01-optional-columns | pass | 16.9 % | 16.8 % | V-01 gaps: 17 vs 8 columns (c) |
+| V-01-search-dropdown | pass | 20.5 % | 20.3 % | V-01 gaps: panel entries (c) |
+| V-01-search-favoris-save | pass | 19.9 % | 19.8 % | V-01 gaps: reference has the date filter expanded (c) |
+| V-01-selection-bar | pass | 7.2 % | 7.1 % | — |
+| V-03-form-cancelled-state | pass | 17.6 % | 40.5 % | V-03 gaps: cancelled ORDER vs cancelled quote (smart button, Mettre en devis, pager 60 / 80, title) |
+| V-03-form-confirmed-top | pass | 12.4 % | 37.0 % | V-03 gaps: smart button, Créer une facture, bookmark, title |
+| V-03-form-devis-state | pass | 9.2 % | 22.2 % | V-03 gaps: draft number, bookmark, systray |
+| V-04-form-new-devis | pass | 9.9 % | 33.7 % | V-03 gaps: systray, bookmark, stub buttons |
+
+Before W10b (colours ignored, no chrome split): G-01 85.4 %, forms 35–50 %, menus 17–25 %.
+The QA pass (a different agent) opens every `side.png` / `overlay.png` and files each difference as a defect or
+an accepted reason (a)–(f).

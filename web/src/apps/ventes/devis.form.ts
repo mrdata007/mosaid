@@ -253,7 +253,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   ],
   tabs: [
     { id: 'lines', labelKey: 'ventes:devisForm.tabLines' },
-    { id: 'optional', labelKey: 'ventes:devisForm.tabOptional', stub: true },
+    // V-03 / V-03-cancelled: "Produits optionnels" only while it is a quote (new, Devis, Envoyé)
+    { id: 'optional', labelKey: 'ventes:devisForm.tabOptional', stub: true, when: (r) => r === null || r.status === 'draft' || r.status === 'sent' },
     { id: 'other', labelKey: 'ventes:devisForm.tabOther', stub: true },
   ],
   lines: {

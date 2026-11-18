@@ -10,7 +10,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
-import { CloseIcon, GearIcon } from '../icons';
+import { CloseIcon, CopyIcon, ExportIcon, GearIcon, PrintIcon, TrashIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery, type SearchState } from '../search/model';
@@ -130,15 +130,31 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         ))}
       {showStubs() && (
         <>
+          {/* V-01-select: icon + label buttons, icons before the first menu group (our own drawings) */}
           <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+            <PrintIcon className="o-btn__icon" />
             {t('print')}
           </button>
           <div className="o-actions-menu">
-            <Dropdown button={t('actions')} buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu">
+            <Dropdown
+              button={
+                <>
+                  <GearIcon className="o-btn__icon" />
+                  {t('actions')}
+                </>
+              }
+              buttonClassName="o-btn o-btn--secondary"
+              menuClassName="o-menu"
+            >
               {() => (
                 <>
-                  {(['export', 'duplicate', 'delete'] as const).map((k) => (
+                  {([
+                    ['export', ExportIcon],
+                    ['duplicate', CopyIcon],
+                    ['delete', TrashIcon],
+                  ] as const).map(([k, Icon]) => (
                     <button key={k} type="button" role="menuitem" aria-disabled="true" className="o-menu__item">
+                      <Icon className="o-menu__icon" />
                       {t(`actionsMenu.${k}`)}
                     </button>
                   ))}

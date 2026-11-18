@@ -216,6 +216,39 @@ export function GearIcon({ className }: P) {
   );
 }
 
+export function PrintIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M4.5 6V2.5h7V6M4.5 11.5h-2v-5h11v5h-2M4.5 9.5h7v4h-7z" />
+    </svg>
+  );
+}
+
+export function ExportIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M8 10.5V2.5M5 5.5l3-3 3 3M2.5 10v3.5h11V10" />
+    </svg>
+  );
+}
+
+export function CopyIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="5.5" y="5.5" width="8" height="8" rx="1" />
+      <path {...stroke} d="M10.5 5.5v-3h-8v8h3" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.7 9h6.6l.7-9" />
+    </svg>
+  );
+}
+
 export function ViewIcon({ view, className }: P & { view: string }) {
   switch (view) {
     case 'kanban':

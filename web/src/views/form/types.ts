@@ -98,7 +98,8 @@ export interface FormDef<R, D, L = unknown> {
   gear?: (rec: R | null) => FormAction<R>[];
   left: FieldDef<D, R>[];
   right: FieldDef<D, R>[];
-  tabs: { id: string; labelKey: LabelKey; stub?: boolean }[];
+  /** Notebook tabs; `when` = shown only for these records (e.g. Produits optionnels on quotes only). */
+  tabs: { id: string; labelKey: LabelKey; stub?: boolean; when?: (rec: R | null) => boolean }[];
   lines: LinesDef<D, L>;
   totals: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];
 }

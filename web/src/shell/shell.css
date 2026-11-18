@@ -209,6 +209,12 @@
   cursor: pointer;
 }
 
+.o-menu__icon {
+  flex: none;
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
 .o-menu__item--indent {
   padding-inline-start: var(--o-menu-item-indent);
 }

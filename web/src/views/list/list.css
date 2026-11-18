@@ -510,7 +510,12 @@
   inline-size: var(--o-check);
   block-size: var(--o-check);
   margin: 0;
-  accent-color: var(--o-color-primary);
+  accent-color: var(--o-color-action); /* checked boxes are teal in the reference (V-01-optcols) */
+}
+
+.o-list__opt-check {
+  flex: none;
+  pointer-events: none;
 }
 
 .o-list__sort {

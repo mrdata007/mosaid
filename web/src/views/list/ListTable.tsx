@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
-import { CaretDownIcon, CheckIcon, ChevronIcon, SlidersIcon } from '../icons';
+import { CaretDownIcon, ChevronIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { ColumnDef, GroupSum } from './types';
 import { Cell } from './widgets';
@@ -140,7 +140,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                         className="o-menu__item"
                         onClick={() => p.onToggleOptional(c.id)}
                       >
-                        <span className="o-search-panel__check">{p.shownOptional.has(c.id) && <CheckIcon />}</span>
+                        {/* V-01-optcols: a checkbox per column, as the reference (not a tick mark) */}
+                        <input type="checkbox" className="o-check o-list__opt-check" checked={p.shownOptional.has(c.id)} readOnly tabIndex={-1} aria-hidden="true" />
                         {label(c.labelKey)}
                       </button>
                     ))}

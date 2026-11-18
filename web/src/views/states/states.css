@@ -124,6 +124,17 @@
   background: var(--o-color-border-strong);
 }
 
+.o-btn__icon {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+/* an open menu button (Actions) shows the active teal state, as the reference */
+.o-btn--secondary[aria-expanded="true"] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+}
+
 /* a stub (aria-disabled, replica build only) is drawn exactly as the reference button; a busy button fades */
 .o-btn[aria-disabled="true"] {
   cursor: default;

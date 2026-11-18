@@ -40,7 +40,7 @@ export function FieldRow<D, R>({
         {name}
       </label>
       <div className="o-field__value">
-        <Widget def={def} id={id} name={name} value={value} readOnly={readOnly} invalid={Boolean(error)} onChange={set} />
+        <Widget def={def} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} />
         {hint && <div className="o-field__hint">{hint}</div>}
         {error && (
           <div className="o-field__error" role="alert">
@@ -58,6 +58,7 @@ function Widget<D, R>({
   name,
   value,
   readOnly,
+  locked,
   invalid,
   onChange,
 }: {
@@ -66,6 +67,8 @@ function Widget<D, R>({
   name: string;
   value: unknown;
   readOnly: boolean;
+  /** The whole record is read-only (V-03-cancelled: many2one values then read as teal links). */
+  locked: boolean;
   invalid: boolean;
   onChange: (v: unknown) => void;
 }) {
@@ -78,7 +81,12 @@ function Widget<D, R>({
   switch (def.widget) {
     case 'many2one': {
       const v = (value as Option | null) ?? null;
-      if (readOnly || !def.source) return <span className="o-field__text" id={id}>{v?.label ?? ''}</span>;
+      if (readOnly || !def.source)
+        return (
+          <span className={locked ? 'o-field__text o-field__text--link' : 'o-field__text'} id={id}>
+            {v?.label ?? ''}
+          </span>
+        );
       return <Many2One id={id} label={name} value={v} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} required={def.required} />;
     }
     case 'date': {
