@@ -7,3 +7,4 @@ services:
 volumes:
   fakebox:
     name: mosaid-localtest-fakebox
+    external: true   # created by localtest.sh

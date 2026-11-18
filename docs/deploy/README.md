@@ -113,6 +113,9 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
 - **Rôles base** : `postgres` (superuser) sert seulement à la création de la base au premier
   démarrage ; `erp_migrator` applique les migrations et fait les sauvegardes ; l'API tourne en
   `erp_api` (`SET LOCAL ROLE app_user` / `app_auth`).
+  `deploy/bootstrap.sql` donne aussi `SET ON PARAMETER "app.key_probe"` à `erp_migrator` : sans
+  cela la migration 0064 (et un `pg_restore`) échoue sans superuser (trouvé par la répétition
+  locale). Une base de dev créée avant : lancer cette ligne une fois en `postgres`.
 - **En-têtes** : mêmes valeurs que `web/vite.config.ts` `SECURITY_HEADERS` (CSP, nosniff,
   no-referrer) + HSTS. Le test `smoke.sh` compare l'en-tête réel avec `vite.config.ts`.
 - **Santé** : `api` -> `GET /healthz` (base joignable + dernière migration) ; `db` -> `pg_isready` ;

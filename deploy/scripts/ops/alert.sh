@@ -8,7 +8,9 @@ set -uo pipefail
 msg="${1:-Mosaid alert}"
 echo "ALERT: $msg" >&2
 sent=0
+channels=0
 if [[ -n "${ALERT_WEBHOOK_URL:-}" ]]; then
+  channels=1
   body="$(printf '%s' "$msg" | sed 's/\\/\\\\/g; s/"/\\"/g')"
   if curl -fsS -m 20 -H 'Content-Type: application/json' -d "{\"text\":\"$body\"}" "$ALERT_WEBHOOK_URL" >/dev/null; then
     echo "alert: webhook sent" >&2
@@ -18,7 +20,9 @@ if [[ -n "${ALERT_WEBHOOK_URL:-}" ]]; then
   fi
 fi
 if [[ -n "${ALERT_EMAIL:-}" ]]; then
+  channels=1
   echo "alert: e-mail to ALERT_EMAIL not wired yet (placeholder, no mail server chosen)" >&2
 fi
-[[ $sent -eq 1 ]] || echo "alert: no channel configured (set ALERT_WEBHOOK_URL in the env file)" >&2
+[[ $channels -eq 1 ]] || echo "alert: no channel configured (set ALERT_WEBHOOK_URL in the env file)" >&2
+[[ $sent -eq 1 ]] || echo "alert: NOT delivered; the failure is still in the journal and /backup/last-status" >&2
 exit 0

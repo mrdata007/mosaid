@@ -23,6 +23,7 @@ FAIL=0
 ok() { echo "  ok    $*"; }
 ko() { echo "  FAIL  $*"; FAIL=1; }
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+command -v cygpath >/dev/null && TMP="$(cygpath -m "$TMP")"   # Git Bash: native curl.exe needs C:/... paths
 
 echo "smoke test: app=$APP api=$API mcp=$MCP port=$PORT"
 

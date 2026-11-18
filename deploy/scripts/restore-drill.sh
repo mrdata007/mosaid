@@ -14,7 +14,7 @@
 # table == files checksum) + migrations "up to date" + API healthy as erp_api + /healthz.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"  # pwd -W: C:/... path for docker.exe under Git Bash
 export MOSAID_ENV_FILE="${MOSAID_ENV_FILE:-/etc/mosaid/mosaid.env}"
 PROJECT="${DRILL_PROJECT:-mosaid-drill}"
 if [[ "$PROJECT" == mosaid ]]; then echo "refused: the drill never runs in the live project" >&2; exit 1; fi
@@ -25,7 +25,7 @@ export AGE_IDENTITY
 
 DC=(docker compose -p "$PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$HERE/../docker-compose.prod.yml")
 if [[ -n "${MOSAID_COMPOSE_EXTRA:-}" ]]; then
-  IFS=: read -ra extra <<< "$MOSAID_COMPOSE_EXTRA"
+  IFS=, read -ra extra <<< "$MOSAID_COMPOSE_EXTRA"
   for f in "${extra[@]}"; do DC+=(-f "$f"); done
 fi
 log() { printf '%s drill: %s\n' "$(date -u +%FT%TZ)" "$*"; }

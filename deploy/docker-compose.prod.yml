@@ -92,7 +92,7 @@ services:
       # /healthz = database reachable as app_auth + last migration (api/src/server.ts).
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 15s
-      timeout: 5s
+      timeout: 10s
       retries: 5
       start_period: 30s
 
@@ -122,7 +122,8 @@ services:
       api: { condition: service_healthy }
 
   # Backup / restore tools. Never runs on its own: `deploy/mosaid.sh backup` (systemd timer, nightly)
-  # and `deploy/mosaid.sh drill`. Gets the whole env file (rclone remote settings RCLONE_CONFIG_*).
+  # and `deploy/mosaid.sh drill`. Also reads the whole env file for the rclone remote settings
+  # (RCLONE_CONFIG_*): MOSAID_ENV_FILE (mosaid.sh sets it).
   ops:
     profiles: [ops]
     image: mosaid-ops:${MOSAID_IMAGE_TAG:-local}
@@ -133,9 +134,20 @@ services:
     env_file:
       - path: ${MOSAID_ENV_FILE:-/etc/mosaid/mosaid.env}
         required: false
+    # Host name in alert messages (mosaid.sh passes the server's own).
+    hostname: ${MOSAID_HOSTNAME:-mosaid-ops}
     environment:
       DATABASE_ADMIN_URL: postgres://erp_migrator:${ERP_MIGRATOR_PASSWORD:?set ERP_MIGRATOR_PASSWORD in the env file}@db:5432/erp
       FILES_DIR: /data/files
+      FILES_MASTER_KEY: ${FILES_MASTER_KEY:?set FILES_MASTER_KEY in the env file}
+      FILES_MASTER_KEY_ID: ${FILES_MASTER_KEY_ID:-k1}
+      # Empty values make backup.sh fail loudly (and alert), never skip a step silently.
+      AGE_RECIPIENT: ${AGE_RECIPIENT:-}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      BACKUP_KEEP_LOCAL_DAYS: ${BACKUP_KEEP_LOCAL_DAYS:-7}
+      BACKUP_KEEP_REMOTE_DAYS: ${BACKUP_KEEP_REMOTE_DAYS:-30}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
       TZ: Africa/Casablanca
     volumes:
       - files:/data/files

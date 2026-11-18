@@ -12,9 +12,10 @@
 #   deploy/mosaid.sh config    print the resolved compose file (shows secrets: do not paste it anywhere)
 set -euo pipefail
 export MSYS_NO_PATHCONV=1   # Git Bash on Windows (local test): keep container paths as written
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"  # pwd -W: C:/... path for docker.exe under Git Bash
 export MOSAID_ENV_FILE="${MOSAID_ENV_FILE:-/etc/mosaid/mosaid.env}"
 PROJECT="${MOSAID_PROJECT:-mosaid}"
+export MOSAID_HOSTNAME="${MOSAID_HOSTNAME:-$(hostname)}"
 
 if [[ ! -f "$MOSAID_ENV_FILE" ]]; then
   echo "env file not found: $MOSAID_ENV_FILE (copy deploy/mosaid.env.example and fill it in)" >&2
@@ -26,9 +27,9 @@ if [[ "$(uname -s)" == Linux ]] && [[ "$(stat -c %a "$MOSAID_ENV_FILE")" != 600 
 fi
 
 COMPOSE=(docker compose -p "$PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$HERE/docker-compose.prod.yml")
-# Extra compose files (local test only: the fake backup box), colon-separated.
+# Extra compose files (local test only: the fake backup box), comma-separated.
 if [[ -n "${MOSAID_COMPOSE_EXTRA:-}" ]]; then
-  IFS=: read -ra extra <<< "$MOSAID_COMPOSE_EXTRA"
+  IFS=, read -ra extra <<< "$MOSAID_COMPOSE_EXTRA"
   for f in "${extra[@]}"; do COMPOSE+=(-f "$f"); done
 fi
 

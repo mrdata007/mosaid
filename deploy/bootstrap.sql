@@ -25,6 +25,13 @@ CREATE ROLE erp_api LOGIN NOINHERIT NOBYPASSRLS PASSWORD :'api_password';
 GRANT app_owner, app_user, app_auth TO erp_migrator WITH ADMIN OPTION;
 GRANT app_user, app_auth TO erp_api;
 
+-- 0064 creates auth.file_key_probe() with `SET app.key_probe = 'on'`. Since PostgreSQL 15 a
+-- non-superuser may attach a custom (placeholder) setting to a function only with SET privilege on
+-- it, so without this grant the migrations (and a pg_restore of a dump) fail as erp_migrator with
+-- "permission denied to set parameter". (The test harness migrates as a superuser and never sees
+-- it; found by the A11 local deploy run.) An existing cluster: run this line once as postgres.
+GRANT SET ON PARAMETER "app.key_probe" TO erp_migrator;
+
 CREATE DATABASE erp OWNER erp_migrator;
 
 -- The migrations move every table, type and function to app_owner (ALTER ... OWNER TO app_owner).

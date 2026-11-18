@@ -11,8 +11,8 @@
 #   7. remove every container and volume of the test (LOCALTEST_KEEP=1 keeps the stack)
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEPLOY="$(cd "$HERE/.." && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"  # pwd -W: C:/... path for docker.exe under Git Bash
+DEPLOY="$(cd "$HERE/.." && { pwd -W 2>/dev/null || pwd; })"  # pwd -W: C:/... path for docker.exe under Git Bash
 LT="$DEPLOY/.localtest"
 export MOSAID_PROJECT=mosaid-lt
 export MOSAID_ENV_FILE="$LT/test.env"
@@ -22,6 +22,11 @@ OPS=mosaid-ops:local
 step() { printf '\n===== %s\n' "$*"; }
 DC=(docker compose -p "$MOSAID_PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
 cleanup() {
+  local code=$?
+  if [[ $code -ne 0 ]]; then
+    step "FAILED (exit $code): last API / database log lines"
+    "${DC[@]}" logs --no-color --tail=25 api db 2>&1 | grep -v '^\s*$' || true
+  fi
   if [[ "${LOCALTEST_KEEP:-0}" != 1 ]]; then
     step "cleanup"
     "${DC[@]}" --profile ops down -v --remove-orphans >/dev/null 2>&1 || true
@@ -55,7 +60,7 @@ BACKUP_KEEP_REMOTE_DAYS=30
 ALERT_WEBHOOK_URL=
 ALERT_EMAIL=
 MCP_PUBLIC_URL=
-LOG_LEVEL=warn
+LOG_LEVEL=info
 EOF
 echo "written $MOSAID_ENV_FILE (random secrets, never printed)"
 
@@ -87,6 +92,15 @@ echo "fake box content:"
 docker run --rm -v mosaid-localtest-fakebox:/remote "$OPS" sh -c 'cd /remote && find . -type f | sort | sed "s/^/  /"'
 echo "plain text in the box? (must be empty):"
 docker run --rm -v mosaid-localtest-fakebox:/remote "$OPS" sh -c 'grep -rl "essai de restauration\|Atelier\|PGDMP" /remote || echo "  none"'
+
+step "5b. a failing backup raises the alert (no backup box set; a local webhook receiver)"
+"${DC[@]}" run --rm -T -e BACKUP_REMOTE= -e ALERT_WEBHOOK_URL=http://127.0.0.1:9999/hook ops bash -c '
+  node -e "const s=require(\"http\").createServer((q,r)=>{let b=\"\";q.on(\"data\",d=>b+=d).on(\"end\",()=>{console.log(\"  webhook received: \"+b);r.end(\"ok\");s.close()})}).listen(9999);setTimeout(()=>process.exit(1),60000)" &
+  sleep 1
+  /srv/deploy/backup.sh >/dev/null 2>&1; code=$?
+  wait
+  echo "  backup exit code: $code (expected 1)"
+  [ "$code" = 1 ]'
 
 step "6. restore drill (separate project $DRILL_PROJECT)"
 export DRILL_TOKEN DRILL_FILE_ID DRILL_FILE_SHA256
