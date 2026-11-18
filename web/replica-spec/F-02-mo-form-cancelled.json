@@ -1,0 +1,108 @@
+{
+  "id": "F-02-mo-form-cancelled",
+  "source": "fabrication.md F-02 + F-02-mo-form-cancelled.metrics.json (MO state Annulé, tab Composants; frame 1280 x 631 @1.5). Ours: the cancelled run of the Fabrication fixtures (no op cancels a run from the web; the state is shown as the server has it), steps Brouillon › En cours › Fait + Annulé, header Imprimer les étiquettes (stub, replica build), the Vue d'ensemble button in the control panel, label Référence de l'OF above the h1. Left out: the Vue d'ensemble box x / width (our smart button sits in the middle slot of our control panel), field rows (data; our right column has Date de début / Temps passé instead of the reference's planned dates), the forecast chart button (no forecast), the tabs' y (our title row), the chatter (below the frame).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/fabrication/ordres/00000000-0000-4000-8070-000000000004",
+  "masks": [
+    {
+      "x": 150,
+      "y": 250,
+      "width": 480,
+      "height": 140
+    },
+    {
+      "x": 760,
+      "y": 250,
+      "width": 480,
+      "height": 140
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-statusbar": {
+      "x": 16,
+      "y": 113,
+      "width": 1233,
+      "height": 32
+    },
+    ".o-statusbar__buttons .o-btn--secondary": {
+      "x": 16,
+      "y": 113,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed",
+      "borderColor": "#e7e9ed"
+    },
+    ".o-statusbar__step[aria-current=\"step\"]": {
+      "y": 113,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-statusbar__step:not([aria-current])": {
+      "fontSize": 14,
+      "fontWeight": 500,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "borderWidth": 1,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title-row": {
+      "x": 41
+    },
+    ".o-sheet__title": {
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "lineHeight": 40.32,
+      "color": "#111827"
+    },
+    ".o-field__label": {
+      "x": 41,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-smart": {
+      "y": 54,
+      "height": 33,
+      "fontSize": 14,
+      "color": "#374151"
+    },
+    ".o-navbar": {
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp__start .o-btn--outline": {
+      "color": "#714b67",
+      "borderColor": "#714b67"
+    }
+  }
+}
