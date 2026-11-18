@@ -54,7 +54,7 @@ const AggAnswer = z.strictObject({ cells: z.array(AggCell), truncated: z.boolean
  */
 export const quotesAggregate = defineOp({
   name: 'quotes.aggregate',
-  input: aggInput(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired']),
+  input: aggInput(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']),
   output: AggAnswer,
 });
 
@@ -95,7 +95,7 @@ export const quotesCalendar = defineOp({
  */
 export const quotesMarginAnalysis = defineOp({
   name: 'quotes.margin_analysis',
-  input: z.strictObject({ rows: AggDimension, filters: z.array(z.enum(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired'])).max(6).default([]), ...Period }),
+  input: z.strictObject({ rows: AggDimension, filters: z.array(z.enum(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'])).max(7).default([]), ...Period }),
   output: z.strictObject({
     cells: z.array(
       z.strictObject({

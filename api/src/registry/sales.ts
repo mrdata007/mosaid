@@ -10,6 +10,8 @@ import {
   invoicesRequestCheck,
   ordersList,
   quotesAccept,
+  quotesCancel,
+  quotesConfirm,
   quotesCreate,
   quotesGet,
   quotesList,
@@ -48,7 +50,7 @@ export const SALES_ENTRIES = [
               JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
              WHERE q.company_id = app.current_company_id()
                AND (NOT ('mine' = ANY ($1::text[])) OR q.created_by = app.current_user_id())
-               AND (NOT ($1::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired']) OR q.status::text = ANY ($1::text[]))
+               AND (NOT ($1::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']) OR q.status::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
                     OR ($3::text = 'number' AND q.number::text = $4::text))
@@ -146,6 +148,19 @@ export const SALES_ENTRIES = [
     params: (i) => [i.quoteId],
     guard: { permission: 'sales.manage' },
     map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
+  }),
+  // One function = one transaction: send (draft only) then accept (0049).
+  registerOp(quotesConfirm, {
+    sql: `SELECT app.confirm_quote($1)::text AS order_id`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.manage' },
+    map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
+  }),
+  registerOp(quotesCancel, {
+    sql: `SELECT app.cancel_quote($1) AS done`,
+    params: (i) => [i.quoteId],
+    guard: { permission: 'sales.manage' },
+    map: ok,
   }),
   registerOp(quotesRefuse, {
     sql: `SELECT app.refuse_quote($1) AS done`,

@@ -19,7 +19,7 @@ export const SalesLineInput = z.strictObject({
 });
 const Lines = z.array(SalesLineInput).min(1).max(200);
 
-export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired']);
+export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
 
 export const QuoteRow = z.strictObject({
   id: Id,
@@ -49,7 +49,7 @@ export const vatRates = defineOp({
  * count and HT / TTC sums from the database.
  */
 export const QuotesQuery = listQuery({
-  filters: ['mine', 'draft', 'sent', 'accepted', 'refused', 'expired'],
+  filters: ['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'],
   groupBys: ['customer', 'status'],
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
@@ -172,7 +172,23 @@ export const invoicesPost = defineOp({
   stepUp: true,
 });
 
+/**
+ * sales.manage. Confirmer: draft OR sent -> accepted + sales order in one transaction (a draft is
+ * numbered and dated today exactly as quotes.send, then accepted; a failure leaves it a draft).
+ * Errors: those of quotes.send / quotes.accept (already_decided on a decided or cancelled quote).
+ */
+export const quotesConfirm = defineOp({
+  name: 'quotes.confirm',
+  input: z.strictObject({ quoteId: Id }),
+  output: z.strictObject({ orderId: Id }),
+});
+
+/** sales.manage. Annuler: draft or sent -> cancelled (0049). Otherwise already_decided. */
+export const quotesCancel = defineOp({ name: 'quotes.cancel', input: z.strictObject({ quoteId: Id }), output: Ok });
+
 export const SALES_OPS = [
+  quotesConfirm,
+  quotesCancel,
   vatRates,
   quotesList,
   quotesGet,
