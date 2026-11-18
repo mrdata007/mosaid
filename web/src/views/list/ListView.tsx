@@ -84,7 +84,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const a = useAction();
-  const query = toListQuery(def.search, a.state, def);
+  const query = { ...toListQuery(def.search, a.state, def), ...def.useInput?.() };
   const source = def.source;
   // 'local': the op answers the whole set once (one cache entry), the page is cut here; 'none': no op at all
   const noOp = source?.kind === 'none' || source?.kind === 'empty';

@@ -70,6 +70,8 @@ export interface LinesDef<D, L> {
   stubLinks: LabelKey[];
   /** The add link's words when the lines are not products (e.g. DO-11 "Ajouter une ligne"); default "Ajouter un produit". */
   addKey?: LabelKey;
+  /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
+  lineReadOnly?: (line: L) => boolean;
 }
 
 export interface FormAction<R> {
@@ -120,7 +122,7 @@ export interface ErrorDialog<R> {
 }
 
 /** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
-export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order';
+export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq';
 
 /** One line of the previewed document, as the database gives it. */
 export interface PreviewLine {
@@ -128,8 +130,9 @@ export interface PreviewLine {
   description: string;
   /** Decimal string of the database ("2.000"). */
   qty: string;
-  unitPriceCentimes: number;
-  vatRateBp: number;
+  /** null = the database has none (an older PO line typed as printed, A3d): the cell stays empty. */
+  unitPriceCentimes: number | null;
+  vatRateBp: number | null;
   htCentimes: number;
 }
 
@@ -138,9 +141,11 @@ export interface PreviewLine {
  * figure is the record's (the database's); the official file stays the server's PDF.
  */
 export interface PreviewDef<R> {
-  pdf: 'quote' | 'order';
+  pdf: 'quote' | 'order' | 'purchase_order';
   /** The document's name: "Devis", "Bon de commande". */
   docKey: LabelKey;
+  /** The label before the partner's name (default "Client"; a purchase order: "Fournisseur"). */
+  partyKey?: LabelKey;
   /** The printed number, or null (a draft has none: it carries the draft mark instead). */
   number: (rec: R) => string | null;
   /** The server's mark on the PDF (contract DRAFT_MARK / CANCELLED_MARK), or null. */

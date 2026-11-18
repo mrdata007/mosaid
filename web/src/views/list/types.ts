@@ -102,6 +102,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   noCreate?: boolean;
   /** false: a row opens nothing (no form screen for these records yet). Default true. */
   rowOpens?: boolean;
+  /**
+   * Hook: more op input beside the ListQuery, from the page address (e.g. A3d Réceptions of one order:
+   * `?po=<id>` -> receipts.list purchaseOrderId). Called on every render of the list.
+   */
+  useInput?: () => Record<string, unknown>;
   /** Odoo pads a short list with blank rows up to this many (configuration lists: 4); such a list has no empty-state box. */
   minRows?: number;
   /**
