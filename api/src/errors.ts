@@ -27,6 +27,7 @@ const CONFLICT: readonly DbCode[] = [
   'code_taken',
   'document_linked',
   'duplicate_document',
+  'duplicate_id_number',
   'duplicate_partner',
   'duplicate_unit',
   'expired_only',
@@ -43,6 +44,7 @@ const CONFLICT: readonly DbCode[] = [
   'phone_taken',
   'project_closed',
   'project_not_closable',
+  'proposal_pending',
   'quota_exceeded',
   'reversal_not_possible',
   'role_in_use',
@@ -51,6 +53,7 @@ const CONFLICT: readonly DbCode[] = [
   'run_closed',
   'run_not_closable',
   'value_changed',
+  'worker_busy',
 ];
 
 function statusOf(code: DbCode): number {

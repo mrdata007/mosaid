@@ -33,6 +33,8 @@ export const PERMISSION_CODES = [
   'tasks.manage',
   'timesheets.log',
   'timesheets.approve',
+  'attendance.draft',
+  'attendance.approve',
   'projects.close',
   'partners.view',
   'partners.edit',

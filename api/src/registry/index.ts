@@ -5,6 +5,7 @@
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
 import { ANALYSIS_ENTRIES } from './analysis.js';
+import { ATTENDANCE_ENTRIES } from './attendance.js';
 import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
 import { CATALOG_ENTRIES } from './catalog.js';
 import { CHATTER_ENTRIES } from './chatter.js';
@@ -46,6 +47,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...DRIVE_ENTRIES,
   ...SITES_ENTRIES,
   ...PROJECTS_ENTRIES,
+  ...ATTENDANCE_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

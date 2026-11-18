@@ -24,7 +24,7 @@ import { Readable } from 'node:stream';
 import { DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES, FILE_MAX_BYTES, FileParams, FileUploadQuery } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
-import { ApiError } from '../errors.js';
+import { ApiError, mapDbError } from '../errors.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
 import { bearerToken, sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
@@ -187,9 +187,14 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     // Quota pre-check when the size is declared (Sonnet S2): no point reading 25 MB that cannot be
     // stored. register_file stays the real check (row lock).
     const declared = Number(req.headers['content-length']);
+    // 0080: a site chief stores an ID card photo with attendance.draft and no drive.view, so the usage
+    // read may answer 403: then the pre-check is skipped (the key above already said yes).
     if (Number.isFinite(declared) && declared > 0) {
-      const usage = (await runOp(exec, usageEntry!, token, {})) as { bytesUsed: number; quotaBytes: number };
-      if (usage.bytesUsed + declared > usage.quotaBytes) throw new ApiError(409, 'quota_exceeded');
+      const usage = (await runOp(exec, usageEntry!, token, {}).catch((e: unknown) => {
+        if (mapDbError(e)?.code === 'forbidden_role') return null;
+        throw e;
+      })) as { bytesUsed: number; quotaBytes: number } | null;
+      if (usage && usage.bytesUsed + declared > usage.quotaBytes) throw new ApiError(409, 'quota_exceeded');
     }
     // 2. Stream: size, type, hash and encryption in one pass.
     const sniffer = new DriveSniffer();

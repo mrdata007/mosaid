@@ -105,8 +105,11 @@ export const checksWaiting = defineOp({
   output: z.array(
     z.strictObject({
       id: Id,
-      /** 0075: 'supplier_invoice' = a vendor bill entered without a file (bills.request_check). */
-      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice']),
+      /**
+       * 0075: 'supplier_invoice' = a vendor bill entered without a file (bills.request_check).
+       * 0080: 'worker_identity' = name / CIN / CNSS of a worker against his ID photo (workers.identity_check).
+       */
+      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice', 'worker_identity']),
       subjectId: Id,
       requestedAt: Timestamp,
       /** Who asked (0075: shown so a self-approval is visible). */
@@ -164,7 +167,7 @@ export const checksGet = defineOp({
   output: z
     .strictObject({
       id: Id,
-      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice']),
+      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice', 'worker_identity']),
       subjectId: Id,
       subjectRev: z.number().int(),
       status: z.enum(['waiting', 'approved', 'rejected', 'superseded']),

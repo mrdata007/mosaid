@@ -201,11 +201,15 @@ export const MATRIX: readonly Probe[] = [
   { code: 'chatter.post', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.post_note('item', $1, 'probe', gen_random_uuid())`, [f.cat.wood]) },
   // Drive (0064)
   { code: 'drive.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.drive_usage()') },
+  // 0080: app.drive_upload_key also opens to attendance.draft (ID card photos), so the probe is a
+  // document create: drive.upload first, then an unknown folder (not_found, swallowed).
   {
     code: 'drive.upload',
     deny: 'forbidden_role',
     kind: 'call',
-    run: (q) => q(`SELECT * FROM app.drive_upload_key(gen_random_uuid(), 'k1:' || repeat('A', 80))`),
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.drive_create_document_once(gen_random_uuid(), gen_random_uuid(), 'x', gen_random_uuid(), NULL, NULL, NULL, NULL, NULL);
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
   },
   {
     code: 'drive.manage',
@@ -246,6 +250,22 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q) =>
       q(`DO $$ BEGIN PERFORM app.timesheet_validate(ARRAY[gen_random_uuid()]);
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
+  // Pointage (0080). site: every user of A is a member, so only the code decides. The approve probe
+  // passes its check, then meets an unknown sheet (not_found, swallowed).
+  {
+    code: 'attendance.draft',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q, f) => q(`SELECT app.attendance_sheet_save_once(gen_random_uuid(), $1, app.today(), NULL, NULL, '[]'::jsonb)`, [f.site]),
+  },
+  {
+    code: 'attendance.approve',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.attendance_sheet_validate(gen_random_uuid());
            EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
   },
 ];
