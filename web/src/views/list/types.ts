@@ -42,6 +42,8 @@ export interface ColumnDef<Row> {
   emphasis?: boolean;
   /** The reference's text-info decoration on this cell (e.g. totals of confirmed orders, #0180a5). */
   info?: (row: Row) => boolean;
+  /** The reference's text-danger decoration on this cell (e.g. C-10 overdue rows: number and "il y a N jours" in red). */
+  danger?: (row: Row) => boolean;
   /** Drawn to match, inert, shown only in replica builds (VITE_REPLICA=1); never fakes data. */
   stub?: boolean;
   /** Permissions the column needs (me.permissions); without them it is not drawn, not even in the optional menu. */

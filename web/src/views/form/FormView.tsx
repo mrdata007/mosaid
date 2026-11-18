@@ -345,7 +345,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
         {banner && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
-            {label(banner.labelKey)}
+            {banner.text ?? label(banner.labelKey)}
           </p>
         )}
         <div className="o-sheet">

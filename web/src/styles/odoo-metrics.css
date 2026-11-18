@@ -471,4 +471,24 @@
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
   --o-toast-w: 320px;
   --o-skeleton-h: 14px;
+
+  /* Comptabilité C-01 journal dashboard (C-01-dashboard.metrics.json): 2 columns of 608, gap 16, card p 8 16,
+     min height 224, title 16/500/24, stats column at 270 in the card, chart strip 75 bleeding to the card edges */
+  --o-jdash-pad-block: 13px;
+  --o-jdash-pad-inline: 16px;
+  --o-jdash-gap: 16px;
+  --o-jcard-pad-block: 8px;
+  --o-jcard-pad-inline: 16px;
+  --o-jcard-min-h: 224px;
+  --o-jcard-accent: 3px;
+  --o-jcard-title-font: 16px;
+  --o-jcard-title-lh: 24px;
+  --o-jcard-menu-w: 37px;
+  --o-jcard-menu-h: 39px;
+  --o-jcard-body-top: 16px;
+  --o-jcard-left-w: 253px;
+  --o-jcard-btn-gap: 5px;
+  --o-jcard-sub-h: 19px;
+  --o-jcard-chart-h: 75px;
+  --o-jcard-chart-font: 12px;
 }

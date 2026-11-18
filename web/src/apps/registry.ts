@@ -1,6 +1,7 @@
 // The apps of the home grid, their top menus and their actions (plan W6). Screens are data: an action
 // points at view definitions rendered by the generic components in views/ (W7: list).
 import type { Namespace } from '../i18n';
+import type { ComponentType } from 'react';
 import type { FormDef } from '../views/form/types';
 import type { ActivityViewDef, AggregateViewDef, CalendarViewDef } from '../views/analysis/types';
 import type { KanbanViewDef } from '../views/kanban/types';
@@ -36,6 +37,8 @@ export interface MenuNode {
 export interface ActionDef {
   titleKey: LabelKey;
   needs: PermissionCode[];
+  /** At least one of these too (e.g. the Comptabilité home: any of its sections), besides `needs`. */
+  anyOf?: PermissionCode[];
   /** Views this action offers, first = default. Empty = not built yet (empty state). */
   views: ViewType[];
   /** The reference's view buttons in its order (default: list, kanban, calendar, pivot, graph, activity). */
@@ -57,6 +60,8 @@ export interface ActionDef {
   form?: FormDef<any, any, any>;
   /** A settings page instead of views (catalogue V-20 Paramètres). */
   settings?: SettingsDef;
+  /** A screen of its own instead of views (e.g. the Comptabilité home cards, C-01). */
+  page?: ComponentType;
   /**
    * The query string the action opens with when the URL has none (e.g. "g=customer": the reference's
    * group-by facet "Client" on V-16). Applied once on entry; removing the facet afterwards keeps it removed.
@@ -66,7 +71,7 @@ export interface ActionDef {
 
 /** The heavy part of an action (its list / form definitions), per action id. */
 // oxlint-disable-next-line typescript/no-explicit-any -- each action has its own op and record types (checked where written)
-export type AppScreens = Record<string, Pick<ActionDef, 'list' | 'form' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity' | 'settings'>>;
+export type AppScreens = Record<string, Pick<ActionDef, 'list' | 'form' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity' | 'settings' | 'page'>>;
 
 export interface AppDef {
   id: string;
@@ -207,8 +212,84 @@ export const VENTES: AppDef = {
   },
 };
 
+/** The action's `needs` and, when it has one, at least one of `anyOf`. */
+export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf'>): boolean {
+  return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
+}
+
+// ---- Comptabilité (catalogue comptabilite.md C-00 … C-77; plan §7 W3) ---------------------------------------
+// Live: the home cards (accounting.dashboard), customer invoices / credit notes / payments, vendor bills /
+// refunds / supplier payments, suppliers, customers (the Ventes screens), Paramètres (owner switches) and
+// Taxes (vat.rates). Everything the database lacks (ledger, journals, reports, reconciliation, follow-ups,
+// expenses, banks) is a stub of the replica build (the "not built" page there), absent from the pilot build.
+const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] = [], refViews?: ViewType[]): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
+/** Replica-only menu entries and their "not built" actions (no data in the database; gaps C-00). */
+const COMPTA_STUBS = [
+  'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'comptes-bancaires', 'produits-fournisseurs',
+  'pieces', 'ecritures', 'transferts', 'analytiques', 'immobilisations', 'rapprocher', 'verrouillage',
+  'bilan', 'compte-resultat', 'flux-tresorerie', 'resume-general', 'rapport-taxes', 'grand-livre', 'balance-generale', 'rapport-journal',
+  'livre-tiers', 'balance-clients', 'balance-fournisseurs', 'analyse-factures', 'amortissement', 'charges-avance', 'produits-avance', 'rapports-analytiques',
+  'conditions-paiement', 'niveaux-relance', 'incoterms', 'ajouter-banque', 'modeles-reconciliation', 'synchronisation', 'plan-comptable', 'journaux',
+  'devises', 'positions-fiscales', 'groupes-journaux', 'unites-fiscales', 'fournisseurs-paiement', 'modeles-actif', 'categories-produits',
+  'modeles-distribution', 'comptes-analytiques', 'plans-analytiques',
+] as const;
+const cs = (id: (typeof COMPTA_STUBS)[number]): MenuNode => ({ id, labelKey: `compta:menu.${id}` as LabelKey, action: id, replicaOnly: true });
+const ch = (id: string, children: MenuNode[]): MenuNode => ({ id, labelKey: `compta:menu.${id}` as LabelKey, children });
+const cl = (id: string): MenuNode => ({ id, labelKey: `compta:menu.${id}` as LabelKey, action: id });
+
+export const COMPTABILITE: AppDef = {
+  id: 'comptabilite',
+  nameKey: 'compta:app',
+  icon: 'sales',
+  hue: 'teal',
+  needs: [],
+  menu: [
+    cl('tableau-de-bord'),
+    ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cs('relances'), cs('produits'), cl('clients')]),
+    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cs('notes-de-frais'), cs('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
+    ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cs('rapprocher'), cs('verrouillage')])]),
+    ch('analyse-menu', [
+      ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cs('rapport-taxes')]),
+      ch('h-audit', [cs('grand-livre'), cs('balance-generale'), cs('rapport-journal')]),
+      ch('h-partenaires', [cs('livre-tiers'), cs('balance-clients'), cs('balance-fournisseurs')]),
+      ch('h-analyse-gestion', [cs('analyse-factures'), cs('amortissement'), cs('charges-avance'), cs('produits-avance'), cs('rapports-analytiques')]),
+    ]),
+    ch('configuration-menu', [
+      cl('parametres'),
+      ch('h-facturation', [cs('conditions-paiement'), cs('niveaux-relance'), cs('incoterms')]),
+      ch('h-banques', [cs('ajouter-banque'), cs('modeles-reconciliation'), cs('synchronisation')]),
+      ch('h-comptabilite', [cs('plan-comptable'), cl('taxes'), cs('journaux'), cs('devises'), cs('positions-fiscales'), cs('groupes-journaux'), cs('unites-fiscales')]),
+      ch('h-paiements', [cs('fournisseurs-paiement')]),
+      ch('h-config-gestion', [cs('modeles-actif'), cs('categories-produits')]),
+      ch('h-analytique', [cs('modeles-distribution'), cs('comptes-analytiques'), cs('plans-analytiques')]),
+    ]),
+  ],
+  loadScreens: () => import('./comptabilite/screens').then((m) => m.SCREENS),
+  actions: {
+    ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, compta(`compta:menu.${id}` as LabelKey, [])])) as Record<string, ActionDef>),
+    // C-01: one card per section the person may see (accounting.dashboard answers null for the others)
+    'tableau-de-bord': { titleKey: 'compta:dashboard.title', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view'], views: [] },
+    // C-10 / C-13: List · Kanban · Activity in the reference (kanban / activity: not built)
+    factures: compta('compta:menu.factures', ['sales.view'], ['list'], ['list', 'kanban', 'activity']),
+    avoirs: compta('compta:menu.avoirs', ['sales.view'], ['list'], ['list', 'kanban', 'activity']),
+    // C-15 / C-24: List · Kanban · Graphique · Activity in the reference
+    paiements: compta('compta:menu.paiements', ['payments.view'], ['list'], ['list', 'kanban', 'graph', 'activity']),
+    clients: { titleKey: 'compta:menu.clients', needs: ['partners.view', 'sales.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
+    // C-20 / C-23
+    'factures-fournisseurs': compta('compta:menu.factures-fournisseurs', ['purchases.view'], ['list'], ['list', 'kanban', 'activity']),
+    remboursements: compta('compta:menu.remboursements', ['purchases.view'], ['list'], ['list', 'kanban', 'activity']),
+    'paiements-fournisseurs': compta('compta:menu.paiements-fournisseurs', ['supplier_payments.view'], ['list'], ['list', 'kanban', 'graph', 'activity']),
+    // C-18: kanban by default, list
+    fournisseurs: { titleKey: 'compta:menu.fournisseurs', needs: ['partners.view', 'purchases.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
+    // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
+    parametres: compta('compta:menu.parametres', ['sales.view']),
+    // C-67 on vat.rates (read only: vat.save_rate is missing)
+    taxes: compta('compta:menu.taxes', ['sales.view'], ['list'], ['list']),
+  },
+};
+
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [VENTES];
+export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE];
 
 /** The menu without the entries whose action is not granted; empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {
@@ -218,7 +299,7 @@ export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = f
       if (n.replicaOnly && !stubs) return [];
       if (n.action) {
         const a = app.actions[n.action];
-        return a && grants(granted, a.needs) ? [n] : [];
+        return a && grantsAction(granted, a) ? [n] : [];
       }
       const children = walk(n.children ?? []);
       // a drop entry alone never keeps a section on screen
