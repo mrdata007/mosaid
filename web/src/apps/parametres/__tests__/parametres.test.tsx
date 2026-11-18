@@ -229,7 +229,7 @@ describe('Utilisateurs', () => {
   });
 
   it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
-    const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.noPin}`, { admin: { fresh: true } });
+    const { calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.noPin}`, { admin: { fresh: true } });
     expect(await screen.findByRole('button', { name: 'Ajouter un appareil' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Réinitialiser le PIN' })).toBeNull();
     expect(calls('people.reset_pin')).toHaveLength(0);

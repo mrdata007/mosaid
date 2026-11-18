@@ -149,9 +149,11 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   const a = useAction();
   const list = def.list;
   const query = toListQuery(list.search, a.state, list);
-  const q = useOp(list.op, query as OpInput<typeof list.op>, { keepPrevious: true });
-  const page = q.data as Page | undefined;
-  const open = (rows: unknown[]) => (id: string) => a.openRecord(id, rows.map((r) => list.rowId(r as never)));
+  // a 'local' list (the op answers the whole small set, e.g. workers.list) is cut in the page, as ListView does
+  const local = list.source?.kind === 'local' ? list.source : null;
+  const q = useOp(list.op, (local ? {} : query) as OpInput<typeof list.op>, { keepPrevious: true });
+  const page = (local ? (q.data === undefined ? undefined : { ...local.page(q.data, query), groups: [] }) : q.data) as Page | undefined;
+  const open =(rows: unknown[]) => (id: string) => a.openRecord(id, rows.map((r) => list.rowId(r as never)));
 
   let body;
   if (q.isPending) body = <Loading rows={4} />;
