@@ -1,0 +1,283 @@
+// 0080 pointage through the API (plan-construction §8 API lines for pointage; the every-op x
+// every-template-role matrix, Chef de chantier included, is setup-ops):
+//   - site day: the chief uploads the ID card photo as an ENCRYPTED drive file (POST /v1/files?kind=drive,
+//     no drive.upload, Content-Length declared) -> workers.propose -> roll call -> sign with PIN
+//   - office day: list to validate -> accept the worker (CIN) -> validate -> month -> red list -> CSV
+//   - site phone (shop session, draft-only role + attendance.draft, member): sheet_get / save / list /
+//     proposals work; sign, propose, validate -> 403 from the API; upload of a drive file refused
+//   - step-up: sign and day_correct without a fresh PIN -> 401 pin_required
+//   - replays: same clientEventId + same body -> same id; other body -> invalid_event (save, sign,
+//     propose, day_correct)
+//   - row rule: the chief of B gets null / nothing / 404 on A; another company's owner nothing
+//   - wages: the chief never gets a rate, the month list has the gross only with wages.view
+//   - read-only company (trial ended): reads work, save / sign refused (account_read_only)
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Role } from '../../db/src/seed.js';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import type { DbPool } from '../src/db.js';
+import type { Session, SessionResolver } from '../src/executor.js';
+import { parseMasterKey } from '../src/files/crypto.js';
+import { buildServer } from '../src/server.js';
+import { bearer, poolFor, testConfig } from './helpers.js';
+
+let t: TestDb;
+let C: InvoicingCo;
+let Z: InvoicingCo;
+let pool: DbPool;
+let app: ReturnType<typeof buildServer>;
+let dir = '';
+let siteA = '';
+let siteB = '';
+let chiefB = '';
+let phone = '';
+let today = '';
+let ahmed = '';
+let brahim = '';
+
+const contexts = new Map<string, { s: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
+const sessions: SessionResolver = async (_c, token) => {
+  const c = contexts.get(token);
+  if (!c) return null;
+  return { ...c.s, pinVerifiedAt: c.s.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 10 * 60_000)) };
+};
+const tokFor = (c: InvoicingCo, userId: string, opts: { fresh?: boolean; shop?: boolean } = {}) => {
+  const k = `${c.co.companyId}.${userId}.${opts.fresh ?? true}.${opts.shop ?? false}`;
+  contexts.set(k, { s: { userId, companyId: c.co.companyId, deviceId: c.co.deviceId, isShop: opts.shop ?? false }, fresh: opts.fresh ?? true });
+  return k;
+};
+const tok = (c: InvoicingCo, role: Role, fresh = true) => tokFor(c, c.co.userIds[role], { fresh });
+async function call(name: string, token: string, payload: object = {}) {
+  const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+  return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string } };
+}
+async function data<T>(name: string, token: string, payload: object = {}): Promise<T> {
+  const r = await call(name, token, payload);
+  if (r.status !== 200) throw new Error(`${name} ${r.status} ${JSON.stringify(r.body)}`);
+  return r.body.data as T;
+}
+const err = (status: number, code: string) => ({ status, body: { code } });
+const OK = { status: 200, body: { data: { ok: true } } };
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('carte nationale recto')]);
+const upload = async (token: string, kind = 'drive') => {
+  const id = randomUUID();
+  const res = await app.inject({
+    method: 'POST',
+    url: `/v1/files?id=${id}&kind=${kind}`,
+    headers: { ...bearer(token), 'content-type': 'application/octet-stream', 'content-length': String(JPEG.length) },
+    payload: JPEG,
+  });
+  return { status: res.statusCode, id, body: res.json() as Record<string, unknown> };
+};
+type SheetView = {
+  sheet: { id: string; status: string; headCount: number | null } | null;
+  days: { employeeId: string | null; proposalId: string | null; state: string }[];
+  roster: Record<string, unknown>[];
+  proposals: { proposalId: string }[];
+};
+type MonthRow = { employeeId: string; fullDays: number; halfDays: number; grossCentimes: number | null; identityStatus: string };
+
+beforeAll(async () => {
+  t = await createTestDb();
+  C = await seedInvoicing(t, 'BTP Souss');
+  Z = await seedInvoicing(t, 'BTP Draa');
+  today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+  const owner = C.as('owner');
+  const one = async (sql: string, params: unknown[] = []) => (await t.asUser(owner, (q) => q<{ v: string }>(sql, params)))[0]!.v;
+  chiefB = await one(`SELECT app.create_member('Chef B', '+212600000961', $1, $2)::text AS v`, [C.co.roleIds.chef_chantier, `file:${randomUUID()}`]);
+  const phoneRole = await one(`SELECT app.create_role('Tél pointage')::text AS v`);
+  await t.asUser(owner, (q) => q(`SELECT app.set_role_permissions($1, '{attendance.draft}')`, [phoneRole]));
+  await t.asAdmin(async (q) => {
+    await q('UPDATE company_roles SET draft_only = true WHERE id = $1', [phoneRole]);
+    phone = (await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('Tél A', true) RETURNING id::text AS id`))[0]!.id;
+    await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [C.co.companyId, phone, phoneRole]);
+  });
+  ahmed = await one(`SELECT app.save_employee($1::jsonb)::text AS v`, [
+    JSON.stringify({ display_name: 'Ahmed', face_photo_path: `file:${randomUUID()}`, worker_kind: 'journalier', pay_basis: 'jour', day_rate_centimes: 15000, id_number: 'AB123456', cnss_number: '1234567' }),
+  ]);
+  brahim = await one(`SELECT app.save_employee($1::jsonb)::text AS v`, [
+    JSON.stringify({ display_name: 'Brahim', face_photo_path: `file:${randomUUID()}`, worker_kind: 'journalier', pay_basis: 'jour', day_rate_centimes: 12000 }),
+  ]);
+  dir = mkdtempSync(join(tmpdir(), 'erp-pointage-'));
+  pool = poolFor(t, 4);
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions });
+  await app.ready();
+  siteA = (await data<{ id: string }>('chantiers.create', tok(C, 'admin'), { clientEventId: randomUUID(), name: 'Villa Tiznit', lots: [] })).id;
+  siteB = (await data<{ id: string }>('chantiers.create', tok(C, 'admin'), { clientEventId: randomUUID(), name: 'Immeuble Agadir', lots: [] })).id;
+  await data('chantiers.set_members', tok(C, 'admin'), {
+    projectId: siteA,
+    members: [
+      { userId: C.co.userIds.chef_chantier, role: 'chef' },
+      { userId: phone, role: 'lecture' },
+    ],
+  });
+  await data('chantiers.set_members', tok(C, 'admin'), { projectId: siteB, members: [{ userId: chiefB, role: 'chef' }] });
+});
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+  await t.db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const chief = () => tok(C, 'chef_chantier');
+const yesterday = () => new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const shop = () => tokFor(C, phone, { shop: true });
+let proposal = '';
+let sheet = '';
+
+describe('site day', () => {
+  it('the chief stores the ID photo encrypted (no drive.upload) and proposes; replay; the shop phone cannot', async () => {
+    const up = await upload(chief());
+    expect(up.status, JSON.stringify(up.body)).toBe(200);
+    expect((await t.asAdmin((q) => q<{ enc: string; kind: string }>('SELECT enc, kind FROM files WHERE id = $1', [up.id])))[0]).toEqual({ enc: 'aesgcm-v1', kind: 'drive' });
+    const face = await upload(chief(), 'catalog');
+    expect(face.status).toBe(200);
+    const body = { clientEventId: randomUUID(), projectId: siteA, displayName: 'Youssef', trade: 'Manœuvre', facePhotoPath: `file:${face.id}`, idFileId: up.id };
+    proposal = (await data<{ id: string }>('workers.propose', chief(), body)).id;
+    expect((await data<{ id: string }>('workers.propose', chief(), body)).id).toBe(proposal);
+    expect(await call('workers.propose', chief(), { ...body, displayName: 'Autre' })).toEqual(err(400, 'invalid_event'));
+    // The chief cannot download it back.
+    expect((await app.inject({ method: 'GET', url: `/v1/files/${up.id}`, headers: bearer(chief()) })).statusCode).toBe(404);
+    expect((await upload(shop())).status).toBe(403);
+    expect(await call('workers.propose', shop(), { ...body, clientEventId: randomUUID() })).toEqual(err(403, 'forbidden_role'));
+    expect((await upload(tok(C, 'worker'))).status).toBe(403);
+  });
+
+  it('roll call by the site phone (draft), sign by the chief with a fresh PIN; replays', async () => {
+    const body = {
+      clientEventId: randomUUID(),
+      projectId: siteA,
+      workDate: today,
+      deviceAt: '2026-11-18T07:30:00+00:00',
+      days: [
+        { employeeId: ahmed, state: 'present', overtimeMinutes: 30 },
+        { employeeId: brahim, state: 'demi' },
+        { proposalId: proposal, state: 'present' },
+      ],
+    };
+    sheet = (await data<{ id: string }>('attendance.sheet_save', shop(), body)).id;
+    expect((await data<{ id: string }>('attendance.sheet_save', shop(), body)).id).toBe(sheet);
+    expect(await call('attendance.sheet_save', shop(), { ...body, days: [] })).toEqual(err(400, 'invalid_event'));
+    const v = await data<SheetView>('attendance.sheet_get', shop(), { projectId: siteA, workDate: today });
+    expect(v.sheet).toMatchObject({ id: sheet, status: 'brouillon', headCount: null });
+    expect(v.days).toHaveLength(3);
+    expect(v.proposals.map((p) => p.proposalId)).toEqual([proposal]);
+    expect(JSON.stringify(v)).not.toMatch(/AB123456|1234567|rate|gross/i);
+    expect(await call('attendance.sheet_sign', shop(), { clientEventId: randomUUID(), sheetId: sheet })).toEqual(err(403, 'forbidden_role'));
+    expect(await call('attendance.sheet_sign', tok(C, 'chef_chantier', false), { clientEventId: randomUUID(), sheetId: sheet })).toEqual(err(401, 'pin_required'));
+    const e = randomUUID();
+    expect((await data<{ id: string }>('attendance.sheet_sign', chief(), { clientEventId: e, sheetId: sheet })).id).toBe(sheet);
+    expect((await data<{ id: string }>('attendance.sheet_sign', chief(), { clientEventId: e, sheetId: sheet })).id).toBe(sheet);
+    expect(await call('attendance.sheet_validate', shop(), { sheetId: sheet })).toEqual(err(403, 'forbidden_role'));
+    expect(await call('attendance.sheet_validate', chief(), { sheetId: sheet })).toEqual(err(403, 'forbidden_role'));
+  });
+
+  it('row rule: the chief of B sees nothing of A; the other company nothing', async () => {
+    const b = tokFor(C, chiefB);
+    expect(await data('attendance.sheet_get', b, { projectId: siteA, workDate: today })).toBeNull();
+    expect(await data('attendance.list', b, {})).toEqual([]);
+    expect(await data('workers.proposals', b, {})).toEqual([]);
+    expect(await call('attendance.sheet_save', b, { clientEventId: randomUUID(), projectId: siteA, workDate: today, days: [] })).toEqual(err(404, 'not_found'));
+    expect(await data('attendance.sheet_get', tok(Z, 'owner'), { projectId: siteA, workDate: today })).toBeNull();
+    expect(await data('attendance.list', tok(Z, 'owner'), {})).toEqual([]);
+    // Two sites the same day: Ahmed is present on A.
+    expect(
+      await call('attendance.sheet_save', b, { clientEventId: randomUUID(), projectId: siteB, workDate: today, days: [{ employeeId: ahmed, state: 'demi' }] }),
+    ).toEqual(err(409, 'worker_busy'));
+  });
+});
+
+describe('office day', () => {
+  it('to validate: the sheet waits for the proposed worker; accept (CIN) -> validate', async () => {
+    const list = await data<{ id: string; status: string; pendingProposals: number }[]>('attendance.list', tok(C, 'admin'), { statuses: ['signe'] });
+    expect(list).toEqual([expect.objectContaining({ id: sheet, status: 'signe', pendingProposals: 1 })]);
+    expect(await call('attendance.sheet_validate', tok(C, 'admin'), { sheetId: sheet })).toEqual(err(409, 'proposal_pending'));
+    const props = await data<{ id: string; idDocumentId: string | null }[]>('workers.proposals', tok(C, 'admin'), { statuses: ['propose'] });
+    expect(props[0]).toMatchObject({ id: proposal });
+    expect(props[0]!.idDocumentId).not.toBeNull();
+    expect((await data<{ idDocumentId: string | null }[]>('workers.proposals', chief(), {}))[0]!.idDocumentId).toBeNull();
+    expect(await call('workers.accept', tok(C, 'admin'), { proposalId: proposal, idNumber: 'AB 123 456' })).toEqual(err(409, 'duplicate_id_number'));
+    const emp = (await data<{ id: string }>('workers.accept', tok(C, 'admin'), { proposalId: proposal, idNumber: 'EE111222', dayRateCentimes: 10000 })).id;
+    expect(await call('workers.accept', tok(C, 'admin'), { proposalId: proposal, idNumber: 'EE111223' })).toEqual(err(409, 'already_decided'));
+    expect(await call('attendance.sheet_validate', tok(C, 'admin'), { sheetId: sheet })).toEqual(OK);
+    // The Checker reads the identity check (no rate) and approves it.
+    const waiting = await data<{ id: string; subjectType: string; subjectId: string }[]>('checks.waiting', tok(C, 'checker'), {});
+    const check = waiting.find((c) => c.subjectType === 'worker_identity' && c.subjectId === emp)!;
+    const got = await data<Record<string, unknown>>('workers.identity_check', tok(C, 'checker'), { checkId: check.id });
+    expect(got).toMatchObject({ employeeId: emp, status: 'waiting', asked: { idNumber: 'EE111222' } });
+    expect(await call('workers.identity_check', chief(), { checkId: check.id })).toEqual(err(403, 'forbidden_role'));
+  });
+
+  it('month: gross with wages.view only; red list; CSV; the chief gets 403', async () => {
+    const y = Number(today.slice(0, 4));
+    const m = Number(today.slice(5, 7));
+    const rowsAdmin = await data<MonthRow[]>('attendance.month', tok(C, 'admin'), { year: y, month: m });
+    expect(rowsAdmin.find((r) => r.employeeId === ahmed)).toMatchObject({ fullDays: 1, halfDays: 0, grossCentimes: 15000 });
+    expect(rowsAdmin.find((r) => r.employeeId === brahim)).toMatchObject({ fullDays: 0, halfDays: 1, grossCentimes: 6000 });
+    expect(rowsAdmin).toHaveLength(3);
+    expect(await call('attendance.month', chief(), { year: y, month: m })).toEqual(err(403, 'forbidden_role'));
+    const red = await data<{ employeeId: string }[]>('attendance.without_cnss', tok(C, 'admin'), { year: y, month: m });
+    expect(red.map((r) => r.employeeId)).toContain(brahim);
+    expect(red.map((r) => r.employeeId)).not.toContain(ahmed);
+    const csv = await data<{ filename: string; csv: string }>('attendance.export', tok(C, 'admin'), { year: y, month: m });
+    expect(csv.filename).toBe(`pointage-${y}-${String(m).padStart(2, '0')}.csv`);
+    expect(csv.csv.split('\r\n')[0]).toMatch(/^Nom;CIN;N° CNSS/);
+    expect(csv.csv).toContain('"Ahmed";"AB123456";"1234567"');
+    // workers.list: the day rate with wages.view only.
+    const wl = await data<{ id: string; dayRateCentimes: number | null }[]>('workers.list', tok(C, 'admin'), {});
+    expect(wl.find((w) => w.id === ahmed)?.dayRateCentimes).toBe(15000);
+    const wc = await data<{ id: string; dayRateCentimes: number | null; idNumber: string | null }[]>('workers.list', tok(C, 'checker'), {});
+    expect(wc.find((w) => w.id === ahmed)).toMatchObject({ dayRateCentimes: null, idNumber: 'AB123456' });
+    expect(await call('workers.list', chief(), {})).toEqual(err(403, 'forbidden_role'));
+  });
+
+  it('correct a validated day (PIN, replay), save on a validated sheet refused', async () => {
+    const v = await data<SheetView & { days: { id: string; employeeId: string; entry: string }[] }>('attendance.sheet_get', tok(C, 'admin'), {
+      projectId: siteA,
+      workDate: today,
+    });
+    const day = v.days.find((d) => d.employeeId === ahmed && d.entry === 'roll_call')!;
+    const body = { clientEventId: randomUUID(), dayId: day.id, state: 'demi', reason: 'Parti à midi' };
+    expect(await call('attendance.day_correct', tok(C, 'admin', false), body)).toEqual(err(401, 'pin_required'));
+    const id = (await data<{ id: string }>('attendance.day_correct', tok(C, 'admin'), body)).id;
+    expect((await data<{ id: string }>('attendance.day_correct', tok(C, 'admin'), body)).id).toBe(id);
+    expect(await call('attendance.day_correct', tok(C, 'admin'), { ...body, clientEventId: randomUUID() })).toEqual(err(409, 'already_reversed'));
+    expect(await call('attendance.sheet_save', chief(), { clientEventId: randomUUID(), projectId: siteA, workDate: today, days: [] })).toEqual(
+      err(409, 'invalid_transition'),
+    );
+    const y = Number(today.slice(0, 4));
+    const m = Number(today.slice(5, 7));
+    const after = await data<MonthRow[]>('attendance.month', tok(C, 'admin'), { year: y, month: m });
+    expect(after.find((r) => r.employeeId === ahmed)).toMatchObject({ fullDays: 0, halfDays: 1, grossCentimes: 7500 });
+  });
+
+  it('workers.save: CIN / CNSS through the API; the day rate needs wages.edit (checker / chief 403)', async () => {
+    expect(await call('workers.save', tok(C, 'rh'), { id: brahim, cnssNumber: '7654321', dayRateCentimes: 12500 })).toEqual({
+      status: 200,
+      body: { data: { id: brahim } },
+    });
+    expect(await call('workers.save', tok(C, 'checker'), { id: brahim, trade: 'Maçon' })).toEqual(err(403, 'forbidden_role'));
+    expect(await call('workers.save', chief(), { id: brahim, trade: 'Maçon' })).toEqual(err(403, 'forbidden_role'));
+  });
+});
+
+describe('read-only company (trial ended)', () => {
+  it('reads work; save and sign are refused', async () => {
+    await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 5 WHERE id = $1`, [C.co.companyId]));
+    try {
+      expect((await call('attendance.sheet_get', chief(), { projectId: siteA, workDate: today })).status).toBe(200);
+      expect((await call('attendance.list', shop(), {})).status).toBe(200);
+      expect(
+        await call('attendance.sheet_save', chief(), { clientEventId: randomUUID(), projectId: siteA, workDate: yesterday(), days: [] }),
+      ).toEqual(err(403, 'account_read_only'));
+      expect(await call('attendance.sheet_sign', chief(), { clientEventId: randomUUID(), sheetId: sheet })).toEqual(err(403, 'account_read_only'));
+    } finally {
+      await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'active', trial_ends_on = NULL WHERE id = $1`, [C.co.companyId]));
+    }
+  });
+});
