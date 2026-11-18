@@ -131,7 +131,8 @@ export const SALES_ENTRIES = [
                              SELECT json_agg(json_build_object(
                                       'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
-                                      'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes)
+                                      'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
+                                      'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp, 'priceRuleId', l.price_rule_id)
                                     ORDER BY l.position)
                                FROM public.quote_lines l WHERE l.company_id = q.company_id AND l.quote_id = q.id), '[]'::json))
                     FROM public.quotes q
@@ -342,6 +343,7 @@ export const SALES_ENTRIES = [
                                       'orderLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
+                                      'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp, 'priceRuleId', l.price_rule_id,
                                       'orderedQty', l.ordered::numeric(14,3)::text, 'invoicePolicy', l.invoice_policy,
                                       'deliveredQty', l.delivered::numeric(14,3)::text,
                                       'invoicedQty', l.invoiced::numeric(14,3)::text,
