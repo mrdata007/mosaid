@@ -330,7 +330,7 @@ Slices 1–3 can start now and decide the two open technical risks (stitching, n
 **Ali's answers (2026-11-18):**
 1. Badr / Ghalia were chosen by Ali alone → **G2 with the 5 owners still runs** (on stitched clips) before outside pilots.
 2. 2 USD slice: "depends if 2 USD is enough". Answer: yes for the pick (heavy use ≈ 1.60 USD incl. French names). **Not** enough if numbers fall back to B (heavy ≈ 8 USD) → if G2 fails, the slice is reviewed with Ali before B is switched on. **Kept at 2 USD.**
-3. Spend OK (Starter 6 USD / month + ~5–6 USD once). **Ali creates the ElevenLabs account and puts the key in the server environment himself**; set a spending limit in the account.
+3. Spend OK. **Ali already has an ElevenLabs Pro plan** (2026-11-18), so no Starter plan is bought; the pack (~0.63 USD of characters) and run-time use come out of Pro's included characters. **Ali creates the ElevenLabs account and puts the key in the server environment himself**; set a spending limit in the account.
 4. Default voice: **Badr**.
 5. "We do not store any voice data" → voice questions do **not** wait for the lawyer **[Ali]**. Note kept for the lawyer brief: the audio still passes through ElevenLabs (US), which may hold it in backups up to 30 days on a non-Enterprise plan; the in-app consent screen (§10) stays.
 6. Human clips: Ali asked why. Answer given: they were the plan before ElevenLabs; the pack files are kept for ever, so a withdrawn library voice no longer threatens the pack. **Dropped for now; recorded only if G2 fails** (a human pack plugs into the same format).
