@@ -151,6 +151,7 @@
   --o-dialog-top: 28px;
   --o-dialog-w: 980px;
   --o-dialog-pad: 16px;
+  --o-dialog-footer-pad: 15.5px; /* G-13: footer p 15.5px */
   --o-dialog-title-font: 16.8px;
   --o-dialog-close: 30px;
   --o-dialog-close-pull: 8px; /* provisional (verdict F3, read from the JPEG): header line at y 142 (85 + 16 + 25.2 + 16), close x 8 px further out */
@@ -310,7 +311,7 @@
   --o-activity-label-gap: 16px; /* dialog Planifier une activité: longest label + 16 (V-03-dialog-planifier-activite.jpg: 258 -> 274, 761 -> 777) */
   --o-activity-group-gap: 32px; /* left group 167-624, right group 656-1113 */
   --o-activity-row-gap: 13px; /* provisional (verdict F3, read from the JPEG): rows 37 apart (170 / 207) with fields 24 high */
-  --o-activity-note-h: 164px; /* note area of the dialog (same image, 232-410) */
+  --o-activity-note-h: 178px; /* provisional (verdict F3, read from the JPEG): note area 232-410, its line at y 411 */
 
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
   --o-toast-w: 320px;

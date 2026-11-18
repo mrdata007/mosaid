@@ -69,6 +69,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--o-cp-gap);
-  padding: var(--o-dialog-pad);
+  padding: var(--o-dialog-footer-pad) var(--o-dialog-pad);
   border-block-start: var(--o-hairline) solid var(--o-color-border);
 }

@@ -14,7 +14,7 @@ Letters = accepted reasons of plan W-D4b §3. Live = backed by an op of `contrac
 | Dialog position | centred: (575 - 405) / 2 = 85 | centred (Dialog `centered`) | — |
 | Search (loupe) | Rechercher des messages | live: search box under the top bar, notes only (`chatter.thread` q) | — |
 | Paperclip, composer Joindre des fichiers | attachments | stub (replica build only) | W12b (needs its own security review) (c) |
-| Composer Emojis, Éditeur avancé | live | inert in the replica build | (b) |
+| Composer Emojis, Éditeur avancé | live | inert in the replica build, inside the composer box (F2) | (b) |
 | Followers count, dropdown, Ajouter des abonnés, × | live | live (`followers.list|add|remove`); pencil "Modifier abonnement" = stub | notification settings do not exist (c) |
 | Abonné(e) / Suivre, hover Désabonner | live | live (`followers.follow|unfollow`), green text #28a745, hover label | — |
 | Thread message "Devis confirmé" + tracking in one message | one message per event with a body | one line per tracked field (`chatter.thread` kind tracking), creation = "Document créé" | (a) the database records changes, not Odoo's message texts |
@@ -33,3 +33,10 @@ cataloguer to measure the thread rows, the composer box, the followers dropdown 
 
 The replica fixture adds one older invented note (15 novembre) under the reference's two messages so the page
 can scroll the chatter to where the reference shows it (y 257); the thread area is a data mask.
+
+## Gate 2 (fix pass F2 / F3, 2026-11-18)
+
+- Gate 2 V-03-form-chatter: chrome 12.5 %, whole 10.7 %. Main cause: systray, smart button Livraison, bookmark and pager 1 / 80 in the control panel (V-03-form.gaps.md lines).
+- Gate 2 V-03-chatter-note: chrome 11.4 %, whole 9.8 % (was 29.6). Main cause: the same chrome lines as V-03-form-chatter; the composer is now one box with the icon row inside (F2).
+- Gate 2 V-03-chatter-followers: chrome 14.1 %, whole 14.7 %. Main cause: chrome as V-03-form-chatter; follower rows are invented people (a); pencil stub.
+- Gate 2 V-03-dialog-planifier-activite: chrome 6.4 % (was 23.5), whole 16.5 % (was 28.0). Main cause of the rest: the page behind the backdrop (smart button, pager), Assigné à without avatar (d), selected text of the reference's focused type field (a).

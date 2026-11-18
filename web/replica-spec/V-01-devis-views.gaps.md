@@ -18,7 +18,8 @@ Letters = accepted reasons of plan W-D4b §3. Every number on these views is the
 | ← → buttons | arrow glyphs | chevrons (our icons) | (d) |
 | Notice "Pas appliqué à cette vue : Mes devis." in the toolbar | — | after the title | quotes.calendar takes no filter (c) |
 | Events | none in November on "Mes devis" | October quotes of the invented data (masked); status filters read on each row | (a) |
-| Today circle | red, read from the JPEG ("approx") | `--o-color-danger` circle 26 px | cataloguer to measure |
+| Today circle | red, read from the JPEG ("approx") | `--o-color-danger` circle 26 px, centred 12 px under the row top (F1, provisional) | cataloguer to measure |
+| Busy days | events stacked, "+n de plus" | six equal week rows; a cell shows the chips that fit, then "+n de plus" (F1) | — |
 | Day / Semaine / Année scales | Odoo time grid | own grid: quotes are dated, not timed, so a day / week is one row of cells; the year = 12 small months, four quarter calls (the op takes 92 days) | by design (no FullCalendar, W14 report) |
 | Sidebar filters panel | none on this action | none | — |
 | Week numbers, mini calendar, Afficher les week-ends | live | live | — |
@@ -52,4 +53,12 @@ Letters = accepted reasons of plan W-D4b §3. Every number on these views is the
 | Rows | records of the search with activities of anyone | the quotes carrying the person's own planned activities (`activities.mine`) | **missing API**: an op listing all planned activities of the records of a list query (c) |
 | + Planifier une activité | record picker | inert in the replica build | open (small): picker over quotes.list then the chatter dialog |
 | Column toggle (sliders) | live | inert in the replica build | open |
-| Notice under the table | — | "Vos activités planifiées sur ces enregistrements." + facets not applied | (c) as above |
+| Notice under the table | — | "Vos activités planifiées sur ces enregistrements." + facets not applied; "Plus de 80 activités …" when the op says total > 80 | (c) as above |
+| No activity | empty table (header + Planifier) | replica build: the same empty table; pilot build: the empty state (no inert header) | by design |
+
+## Gate 2 (fix pass F1, 2026-11-18)
+
+- Gate 2 V-01-devis-calendar: chrome 12.2 %, whole 7.9 % (was 27.3). Main cause: the toolbar notice "Pas appliqué à cette vue : Mes devis." (goes when op (b) is wired), chevrons (d), systray.
+- Gate 2 V-01-devis-pivot: chrome 11.0 %, whole 14.7 %. Main cause: systray, our Tout déplier icon (d), one month of invented data (a).
+- Gate 2 V-01-devis-graph: chrome 8.7 %, whole 8.7 %. Main cause: systray; bars of 5 invented customers vs 60 (masked, (a)).
+- Gate 2 V-01-devis-activity: chrome 24.7 %, whole 22.7 %. Main cause: six company activity types against the reference's nine (three belong to products we drop, (b)), so every column moves (accepted by the Fable verdict).

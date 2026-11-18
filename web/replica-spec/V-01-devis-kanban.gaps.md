@@ -10,7 +10,11 @@ Letters = accepted reasons of plan W-D4b §3.
 | Status pill corners | square-ish (JPEG) | radius 2 (read from the JPEG); the metrics file says 800 (pill) | cataloguer to re-measure; width / x not gated (our pill also holds the Mosaid shape, off) |
 | Tooltip "Kanban" under the switcher | hover tooltip (mouse on the button) | not shown (no hover in the gate) | (a) capture state |
 | Systray, Nouveau colour | as V-01 list | as V-01 list | V-01-devis-list.gaps.md |
-| Grouped kanban (Regrouper par) | not captured | one column per server group (label, count, "+" opens a new quote), cards per group with groupKey, first 80 per column | no reference yet: column width 300 is ours (`--o-kanban-col-w`) |
+| Grouped kanban (Regrouper par) | not captured | one column per server group (label, count, "+" opens a new quote), cards per group with groupKey, 80 per page; "Charger plus" loads the next 80 of that column (its own offset) | no reference yet: column width 300 is ours (`--o-kanban-col-w`) |
 | Quick create in a column | Odoo quick-create card | "+" opens the full form | `quotes.create` needs at least one line: a card with a name only cannot be a quote (c) |
 | Drag a card to another column | changes the grouped field | not built; @dnd-kit not installed | no op changes a quote's status or customer freely: status moves are send / confirm / cancel / refuse on the form (c) |
 | Column progress bar | activity states per column | thin grey stub line (replica build only) | needs `activityState` per row (c) |
+
+## Gate 2 (fix pass, 2026-11-18)
+
+- Gate 2 V-01-devis-kanban: chrome 7.5 %, whole 7.1 % (under 8 %). Main cause of the rest: systray and the activity clock stub (missing `activityState`).

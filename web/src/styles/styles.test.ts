@@ -18,6 +18,7 @@ describe('styles', () => {
       .map((l) => /^\s*(--o-[a-z0-9-]+):/.exec(l)?.[1] ?? l.trim());
     expect(provisional.sort()).toEqual(
       [
+        '--o-activity-note-h',
         '--o-activity-row-gap',
         '--o-cal-chip-gap',
         '--o-cal-chip-h',
