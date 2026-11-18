@@ -1,0 +1,365 @@
+{
+  "app": "Projet",
+  "menu": {
+    "projets": "Projets",
+    "taches-menu": "Mes tâches",
+    "mes-taches": "Mes tâches",
+    "taches": "Toutes les tâches",
+    "feuilles-menu": "Feuilles de temps",
+    "feuilles": "Toutes les feuilles de temps",
+    "a-valider": "À valider",
+    "par-employe": "Par employé",
+    "analyse-menu": "Analyse",
+    "analyse": "Analyse des tâches",
+    "configuration-menu": "Configuration",
+    "parametres": "Paramètres",
+    "config-projets": "Projets",
+    "etiquettes": "Étiquettes",
+    "types-activites": "Types d'activités",
+    "plans-activite": "Plans d'activité"
+  },
+  "status": {
+    "draft": "Brouillon",
+    "accepted": "Accepté",
+    "closed": "Clôturé",
+    "cancelled": "Annulé"
+  },
+  "health": {
+    "none": "Définir le statut",
+    "on_track": "En bonne voie",
+    "at_risk": "En danger",
+    "off_track": "En retard",
+    "on_hold": "En attente",
+    "done": "Fait"
+  },
+  "taskState": {
+    "in_progress": "En cours",
+    "changes_requested": "Changements demandés",
+    "approved": "Approuvé",
+    "done": "Terminé",
+    "cancelled": "Annulé"
+  },
+  "priority": {
+    "0": "Normale",
+    "1": "Prioritaire"
+  },
+  "lineStatus": {
+    "draft": "Brouillon",
+    "validated": "Validé"
+  },
+  "filters": {
+    "mine": "Mes projets",
+    "open": "En cours",
+    "favourites": "Mes favoris",
+    "unassigned": "Non assigné",
+    "archived": "Archivé",
+    "myTasks": "Mes tâches",
+    "high": "Prioritaires",
+    "late": "En retard",
+    "openTasks": "Tâches ouvertes",
+    "closedTasks": "Tâches clôturées",
+    "myLines": "Mes feuilles de temps",
+    "overlap": "Chevauchent des étapes"
+  },
+  "groupBy": {
+    "manager": "Chef de projet",
+    "status": "Statut",
+    "health": "Avancement",
+    "customer": "Client",
+    "tags": "Étiquettes",
+    "assignees": "Assignés",
+    "stage": "Étape",
+    "project": "Projet",
+    "state": "État",
+    "priority": "Priorité",
+    "employee": "Employé",
+    "task": "Tâche",
+    "date": "Date"
+  },
+  "search": {
+    "name": "Projet",
+    "customer": "Client",
+    "title": "Tâche",
+    "project": "Projet",
+    "employee": "Employé",
+    "note": "Description"
+  },
+  "columns": {
+    "favourite": "Favori",
+    "name": "Nom",
+    "customer": "Client",
+    "manager": "Chef de projet",
+    "allocated": "Heures allouées",
+    "spent": "Heures passées",
+    "planned": "Temps alloué",
+    "health": "Avancement",
+    "status": "Statut",
+    "title": "Titre",
+    "project": "Projet",
+    "assignees": "Assignés",
+    "deadline": "Date limite",
+    "stage": "Étape",
+    "state": "État",
+    "date": "Date",
+    "employee": "Employé",
+    "task": "Tâche",
+    "note": "Description",
+    "hours": "Heures",
+    "labour": "Coût",
+    "overlap": "Étapes",
+    "costFlag": "Coût horaire",
+    "lineStatus": "Statut",
+    "validatedHours": "Heures validées",
+    "costLabel": "Libellé",
+    "kind": "Type de coût",
+    "amount": "Montant"
+  },
+  "kanban": {
+    "tasks_one": "{{count}} tâche ouverte",
+    "tasks_other": "{{count}} tâches ouvertes"
+  },
+  "create": {
+    "title": "Créer un projet",
+    "placeholder": "par ex. Cuisine villa",
+    "submit": "Créer un projet",
+    "discard": "Ignorer"
+  },
+  "fields": {
+    "name": "Nom",
+    "taskLabel": "Nom des tâches",
+    "taskLabelPlaceholder": "Tâches",
+    "customer": "Client",
+    "tags": "Étiquettes",
+    "manager": "Chef de projet",
+    "dates": "Date planifiée",
+    "allocated": "Heures allouées",
+    "hoursPlaceholder": "h:mm",
+    "health": "Avancement",
+    "descriptionPlaceholder": "Description du projet...",
+    "title": "Titre de la tâche",
+    "titlePlaceholder": "Titre de la tâche...",
+    "project": "Projet",
+    "parent": "Tâche parente",
+    "assignees": "Assignés",
+    "state": "État",
+    "planned": "Temps alloué",
+    "spent": "Heures passées",
+    "deadline": "Date limite",
+    "priority": "Prioritaire",
+    "taskDescriptionPlaceholder": "Ajouter des détails sur cette tâche...",
+    "workDate": "Date",
+    "employee": "Employé",
+    "employeeMe": "Moi",
+    "task": "Tâche",
+    "hours": "Heures passées",
+    "note": "Description",
+    "validatedBy": "Validé par"
+  },
+  "tabs": {
+    "description": "Description",
+    "settings": "Paramètres",
+    "timesheets": "Feuilles de temps",
+    "bilan": "Bilan",
+    "journal": "Journal",
+    "subtasks": "Sous-tâches"
+  },
+  "smart": {
+    "tasks": "Tâches",
+    "quotes": "Devis",
+    "orders": "Commandes",
+    "invoices": "Factures",
+    "documents": "Documents",
+    "collaborators": "Collaborateurs"
+  },
+  "actions": {
+    "accept": "Accepter",
+    "close": "Clôturer",
+    "cancel": "Annuler le projet",
+    "reopen": "Rouvrir",
+    "shareRead": "Partager en lecture seule",
+    "shareEdit": "Partager en édition",
+    "timesheets": "Feuilles de temps",
+    "archive": "Archiver",
+    "duplicate": "Dupliquer",
+    "delete": "Supprimer",
+    "start": "Lancer",
+    "validate": "Valider",
+    "deleteLine": "Supprimer"
+  },
+  "banner": {
+    "cancelled": "Projet annulé : {{reason}}",
+    "closed": "Projet clôturé : lecture seule. Rouvrir pour le modifier."
+  },
+  "accept": {
+    "title": "Accepter le projet",
+    "body": "Le prix de vente fige le budget du projet.",
+    "price": "Prix de vente TTC",
+    "vat": "Dont TVA",
+    "invalid": "Montant invalide (la TVA ne peut pas dépasser le prix)."
+  },
+  "close": {
+    "title": "Clôturer le projet",
+    "body": "Le projet passera en lecture seule. Vous pourrez le rouvrir.",
+    "toValidate": "Voir les heures à valider"
+  },
+  "cancel": {
+    "title": "Annuler le projet",
+    "reason": "Motif"
+  },
+  "reopen": {
+    "title": "Rouvrir le projet",
+    "body": "Le projet repasse en « Accepté » et peut de nouveau être modifié."
+  },
+  "done": "Fait",
+  "errors": {
+    "network": "Pas de connexion. Réessayez : rien ne sera enregistré deux fois.",
+    "forbidden": "Votre rôle ne permet pas cette action.",
+    "project_closed": "Ce projet est clôturé ou annulé : il est en lecture seule.",
+    "project_not_closable": "Impossible de clôturer : une fabrication est encore ouverte ou des heures attendent encore la validation.",
+    "immutable_row": "Cette ligne est validée : elle ne peut plus être modifiée.",
+    "invalid_date": "La date ne peut pas être dans le futur.",
+    "invalid_quantity": "Durée invalide (entre 0:01 et 24:00).",
+    "code_taken": "Ce nom existe déjà.",
+    "not_found": "Introuvable : il a peut-être été supprimé.",
+    "invalid_event": "Déjà envoyé avec un autre contenu. Rechargez la page et vérifiez.",
+    "already_decided": "Déjà fait par quelqu'un d'autre : la page est à jour.",
+    "invalid_transition": "Ce changement n'est plus possible : la page est à jour.",
+    "other": "Une erreur est survenue. Réessayez.",
+    "future": "La date ne peut pas être dans le futur.",
+    "hours": "Tapez les heures en h:mm (par ex. 1:30), entre 0:01 et 24:00."
+  },
+  "validate": {
+    "title": "Valider les feuilles de temps",
+    "body_one": "Valider {{count}} ligne ? Une ligne validée est figée et compte dans le coût du projet.",
+    "body_other": "Valider {{count}} lignes ? Une ligne validée est figée et compte dans le coût du projet.",
+    "done_one": "{{count}} ligne validée",
+    "done_other": "{{count}} lignes validées"
+  },
+  "flags": {
+    "overlap": "Étapes le même jour",
+    "overlapLong": "Cet employé a aussi pointé des étapes ce jour-là : vérifiez qu'il n'y a pas de double compte.",
+    "noCost": "Coût horaire non renseigné",
+    "noCostLong": "Coût horaire non renseigné : cette ligne compte pour 0 dans le coût du projet."
+  },
+  "lines": {
+    "empty": "Aucune feuille de temps pour l'instant.",
+    "add": "Ajouter une ligne",
+    "logged": "Heures enregistrées",
+    "total": "Heures passées",
+    "toValidate": "Heures à valider"
+  },
+  "deleteLine": {
+    "title": "Supprimer la ligne",
+    "body": "Supprimer cette ligne en brouillon ?"
+  },
+  "bilan": {
+    "planned": "Prévu",
+    "actual": "Réel",
+    "rows": {
+      "materials": "Matières",
+      "labour": "Main d'œuvre",
+      "overhead": "Frais généraux",
+      "other": "Autres coûts",
+      "total": "Coût total"
+    },
+    "labourDetail": "Feuilles de temps validées",
+    "stepLabour": "Étapes pointées",
+    "salePrice": "Prix de vente TTC",
+    "margin": "Marge brute",
+    "budget": "Budget",
+    "notFrozen": "Pas encore figé (projet en brouillon)",
+    "otherTitle": "Autres coûts par type",
+    "noLines": "Aucun autre coût sur ce projet."
+  },
+  "kinds": {
+    "default": "Par défaut",
+    "defaultWith": "Par défaut ({{kind}})",
+    "subcontracting": "Sous-traitance",
+    "equipment": "Matériel",
+    "transport": "Transport",
+    "bank_fees": "Frais bancaires",
+    "penalties": "Pénalités",
+    "other": "Autre"
+  },
+  "sources": {
+    "supplier_invoice_line": "Facture fournisseur",
+    "expense": "Dépense"
+  },
+  "journal": {
+    "project_created": "Projet créé",
+    "project_accepted": "Projet accepté",
+    "project_closed": "Projet clôturé",
+    "note": "Note",
+    "task_created": "Tâche créée",
+    "task_done": "Tâche terminée",
+    "task_cancelled": "Tâche annulée",
+    "quote": "Devis",
+    "sales_order": "Bon de commande",
+    "delivery_posted": "Livraison validée",
+    "invoice_posted": "Facture validée",
+    "credit_note_posted": "Avoir validé",
+    "supplier_invoice": "Facture fournisseur",
+    "supplier_credit_note": "Avoir fournisseur",
+    "expense": "Dépense",
+    "run_created": "Fabrication lancée",
+    "run_closed": "Fabrication clôturée",
+    "document": "Document"
+  },
+  "board": {
+    "add": "Ajouter",
+    "gearGlyph": "⚙",
+    "plusGlyph": "+",
+    "moveRefused": "Déplacement refusé : la carte reste à sa place.",
+    "newStage": "+ Étape",
+    "noProject": "Projet introuvable.",
+    "noStage": "Aucune étape pour l'instant. Créons-en une !",
+    "quickCreate": "Créer une tâche",
+    "quickPlaceholder": "par ex. Découper les panneaux",
+    "readOnly": "Projet clôturé ou annulé : le tableau est en lecture seule.",
+    "stagePlaceholder": "Étape...",
+    "stageSettings": "Paramètres de l'étape {{stage}}",
+    "quickIn": "Créer une tâche dans {{stage}}",
+    "subtasks_one": "{{count}} sous-tâche",
+    "subtasks_other": "{{count}} sous-tâches"
+  },
+  "stage": {
+    "new": "Nouvelle étape",
+    "edit": "Modifier l'étape",
+    "name": "Nom de l'étape",
+    "folded": "Repliée dans le tableau",
+    "closed": "Étape de clôture",
+    "closedNote": "Une tâche déposée ici devient terminée, une tâche qui en sort redevient en cours. Les tâches déjà dans l'étape ne changent pas."
+  },
+  "subtasks": {
+    "empty": "Aucune sous-tâche.",
+    "title": "Nouvelle sous-tâche",
+    "add": "Ajouter une sous-tâche"
+  },
+  "analyse": {
+    "byProject": "Tâches par projet",
+    "byState": "Tâches par état",
+    "empty": "Aucune tâche pour l'instant."
+  },
+  "tags": {
+    "name": "Nom",
+    "color": "Couleur",
+    "new": "Nouvelle étiquette",
+    "edit": "Modifier l'étiquette",
+    "emptyTitle": "Aucune étiquette trouvée. Créons-en une !",
+    "emptyHelp": "Utilisez les étiquettes pour catégoriser vos tâches."
+  },
+  "colors": {
+    "0": "Sans couleur",
+    "1": "Rouge",
+    "2": "Orange",
+    "3": "Jaune",
+    "4": "Cyan",
+    "5": "Violet",
+    "6": "Amande",
+    "7": "Sarcelle",
+    "8": "Bleu",
+    "9": "Framboise",
+    "10": "Vert",
+    "11": "Mauve"
+  }
+}

@@ -1,0 +1,315 @@
+// W8 Projets: the tile and menus by right, hours h:mm, the drop placement of the shared drag board (never a
+// position), the event-id rule of the creates, the project board (columns from the server, quick create), the
+// project form by role (Bilan only with costs.view and never fetched without it, Journal only with
+// projects.manage), the Bilan = projects.sheet, close refused while hours wait (decision 13) and allowed after
+// validation, "À valider" (flags, tick several -> timesheets.validate), the task's timesheet tab (log h:mm, no
+// future day, lock on validated lines) and the journal's next page.
+import { mePermissions, projectsClose, projectsJournal, projectsSheet, tasksCreate, tasksList, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { formatMoney } from '../../../i18n/format';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { CalendarView } from '../../../views/calendar/CalendarView';
+import { FormView } from '../../../views/form/FormView';
+import { dropAfter, isNoop, withPending } from '../../../views/kanban/DragBoard';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { APPS, visibleApps, visibleMenu } from '../../registry';
+import { PROJET } from '../app';
+import { bilanRows } from '../bilan';
+import { ProjectEvent, withProjectEvent } from '../events';
+import { lineId, projId, projetsServer, ROLE_CODES, stageId, taskId, type ProjetsOptions } from '../fixtures';
+import { formatMinutes, lifecycleButtons, lineErrors, nextBefore, parseHours, toValidatePath } from '../logic';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  calendar: (p) => <CalendarView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+type Role = keyof typeof ROLE_CODES;
+
+function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; server?: ProjetsOptions } = {}) {
+  const codes = ROLE_CODES[opts.role ?? 'owner'];
+  const pj = projetsServer({ codes, ...opts.server });
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...pj.entries, ...chatterServer().entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider apps={APPS} views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, pj, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+describe('Projet app by right', () => {
+  it('every member has the tile; À valider needs timesheets.approve; stubs only in the replica build', () => {
+    expect(visibleApps([PROJET], new Set(['sales.view']))).toHaveLength(1);
+    const ventes = JSON.stringify(visibleMenu(PROJET, new Set(ROLE_CODES.ventes)));
+    for (const absent of ['"a-valider"', '"feuilles"', '"etiquettes"', '"parametres"']) expect(ventes).not.toContain(absent);
+    const owner = JSON.stringify(visibleMenu(PROJET, new Set(ROLE_CODES.owner)));
+    for (const live of ['"projets"', '"taches"', '"a-valider"', '"par-employe"', '"analyse"', '"etiquettes"']) expect(owner).toContain(live);
+    expect(owner).not.toContain('"types-activites"');
+    expect(JSON.stringify(visibleMenu(PROJET, new Set(ROLE_CODES.owner), true))).toContain('"types-activites"');
+  });
+});
+
+describe('hours, buttons, cursors (pure)', () => {
+  it('h:mm both ways; no future day; 1..1440 minutes', () => {
+    expect(formatMinutes(90)).toBe('01:30');
+    expect(formatMinutes(0)).toBe('00:00');
+    expect(formatMinutes(null)).toBe('');
+    expect(parseHours('1:30')).toBe(90);
+    expect(parseHours('3')).toBe(180);
+    expect(parseHours('')).toBeNull();
+    expect(parseHours('1:75')).toBeNaN();
+    expect(parseHours('1,5')).toBeNaN();
+    expect(lineErrors({ workDate: '2026-11-19', hours: '1:00' }, '2026-11-18')).toEqual({ workDate: 'invalidNumber' });
+    expect(lineErrors({ workDate: '2026-11-18', hours: '25:00' }, '2026-11-18')).toEqual({ hours: 'invalidNumber' });
+    expect(lineErrors({ workDate: null, hours: '' }, '2026-11-18')).toEqual({ workDate: 'required', hours: 'required' });
+    expect(lineErrors({ workDate: '2026-11-18', hours: '0:45' }, '2026-11-18')).toEqual({});
+  });
+
+  it('lifecycle buttons follow status and rights', () => {
+    expect(lifecycleButtons({ status: 'draft', canManage: true, canClose: true })).toEqual(['accept', 'cancel']);
+    expect(lifecycleButtons({ status: 'accepted', canManage: true, canClose: true })).toEqual(['close', 'cancel']);
+    expect(lifecycleButtons({ status: 'accepted', canManage: true, canClose: false })).toEqual([]);
+    expect(lifecycleButtons({ status: 'closed', canManage: true, canClose: true })).toEqual(['reopen']);
+    expect(lifecycleButtons({ status: 'cancelled', canManage: true, canClose: true })).toEqual([]);
+  });
+
+  it('journal: the next page starts before the last item; À valider link of a project', () => {
+    expect(nextBefore([])).toBeNull();
+    expect(nextBefore([{ at: 'a', itemId: '1' }, { at: 'b', itemId: '2' }])).toEqual({ at: 'b', itemId: '2' });
+    expect(toValidatePath('Cuisine villa')).toBe('/a/projet/a-valider?f=draft&q=project%3ACuisine%20villa');
+  });
+});
+
+describe('drag board placement (the server gives positions)', () => {
+  it('after which card a drop lands', () => {
+    const ids = ['a', 'b', 'c'];
+    expect(dropAfter(ids, 'x', null, true)).toBe('c');
+    expect(dropAfter(ids, 'x', 'a', false)).toBeNull();
+    expect(dropAfter(ids, 'x', 'a', true)).toBe('a');
+    expect(dropAfter(ids, 'x', 'c', false)).toBe('b');
+    expect(dropAfter(ids, 'b', 'b', true)).toBeUndefined();
+    // the dragged card is left out of its own column
+    expect(dropAfter(ids, 'a', 'b', false)).toBeNull();
+    expect(dropAfter([], 'x', null, true)).toBeNull();
+  });
+
+  it('a move to the same place is not sent; a pending move is drawn where it was dropped', () => {
+    expect(isNoop(['a', 'b'], { itemId: 'b', fromColumn: 's', toColumn: 's', afterItemId: 'a' })).toBe(true);
+    expect(isNoop(['a', 'b'], { itemId: 'b', fromColumn: 's', toColumn: 's', afterItemId: null })).toBe(false);
+    expect(isNoop(['a'], { itemId: 'a', fromColumn: 's', toColumn: 't', afterItemId: null })).toBe(false);
+    const p = { itemId: 'a', fromColumn: 's', toColumn: 't', afterItemId: 'y', item: 'a' };
+    expect(withPending('s', ['a', 'b'], (x) => x, p)).toEqual(['b']);
+    expect(withPending('t', ['x', 'y', 'z'], (x) => x, p)).toEqual(['x', 'y', 'a', 'z']);
+    expect(withPending('t', ['x'], (x) => x, null)).toEqual(['x']);
+  });
+});
+
+describe('event ids of the creates (rule of money.tsx)', () => {
+  it('kept after network / invalid_event / unknown, renewed after a refusal that wrote nothing', () => {
+    let n = 0;
+    const e = new ProjectEvent(() => `id-${++n}`);
+    for (const r of ['network', 'invalid_event', 'other', 'bad_answer']) {
+      e.afterFailure(r);
+      expect(e.current).toBe('id-1');
+    }
+    for (const r of ['project_closed', 'invalid_date', 'forbidden', 'not_found']) {
+      const before = e.current;
+      e.afterFailure(r);
+      expect(e.current).not.toBe(before);
+    }
+  });
+
+  it('withProjectEvent: same id on a retry after a network failure, a new one after a success', async () => {
+    const seen: string[] = [];
+    const run = (err?: ApiFailure) =>
+      withProjectEvent('pj-test', async (id) => {
+        seen.push(id);
+        if (err) throw err;
+        return 'ok';
+      });
+    await expect(run(new ApiFailure(0, 'network'))).rejects.toThrow();
+    await run();
+    await run();
+    expect(seen[0]).toBe(seen[1]);
+    expect(seen[2]).not.toBe(seen[1]);
+  });
+});
+
+describe('the board of one project', () => {
+  it('columns from task_stages.list, each read with its own groupKey; cards in the server order', async () => {
+    const { calls } = renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
+    const todo = await screen.findByRole('region', { name: 'À faire' });
+    await within(todo).findByRole('link', { name: 'Montage caissons' });
+    const titles = within(todo).getAllByRole('link').map((l) => l.textContent);
+    expect(titles).toEqual(['Montage caissons', 'Pose plan de travail', 'Percer les charnières']);
+    expect(within(screen.getByRole('region', { name: 'Terminé' })).getByRole('link', { name: 'Prise de mesures' })).toBeInTheDocument();
+    const keys = calls('tasks.list').map((c) => (c.input as OpInput<typeof tasksList>).groupKey?.value);
+    expect(keys).toEqual(expect.arrayContaining([stageId(1), stageId(2), stageId(3)]));
+  });
+
+  it('quick create in a column: tasks.create with that stage and an event id, the column read again', async () => {
+    const { user, calls } = renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
+    await screen.findByRole('link', { name: 'Montage caissons' });
+    await user.click(screen.getByRole('button', { name: 'Créer une tâche dans En cours' }));
+    await user.type(screen.getByPlaceholderText('par ex. Découper les panneaux'), 'Vernir les portes');
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await within(screen.getByRole('region', { name: 'En cours' })).findByRole('link', { name: 'Vernir les portes' });
+    const sent = calls(tasksCreate.name)[0]!.input as OpInput<typeof tasksCreate>;
+    expect(sent).toMatchObject({ projectId: projId(1), stageId: stageId(2), title: 'Vernir les portes' });
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('read-only for a role without tasks.manage: no quick create, no stage button', async () => {
+    renderAt(`/a/projet/taches-projet?p=${projId(1)}`, { role: 'ventes' });
+    await screen.findByRole('link', { name: 'Montage caissons' });
+    expect(screen.queryByRole('button', { name: /Créer une tâche dans/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Étape' })).toBeNull();
+  });
+
+  it('the server places a dragged card (task_stages / tasks.set_stage stand-in): positions 1..n', () => {
+    const pj = projetsServer();
+    const t3 = pj.tasks.find((t) => t.id === taskId(3))!;
+    const entry = pj.entries.find((e) => e.op.name === 'tasks.set_stage')!;
+    expect(entry.answer({ taskId: taskId(3), stageId: stageId(3), afterTaskId: null }).status).toBe(200);
+    expect(t3.state).toBe('done');
+    expect(pj.tasks.filter((t) => t.stageId === stageId(1)).map((t) => [t.title, t.position])).toEqual([
+      ['Pose plan de travail', 1],
+      ['Percer les charnières', 2],
+    ]);
+  });
+});
+
+describe('project form by role', () => {
+  it('owner: Bilan and Journal tabs; the Bilan shows projects.sheet to the centime', async () => {
+    const { user, pj } = renderAt(`/a/projet/projets/${projId(1)}`);
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await user.click(screen.getByRole('tab', { name: 'Bilan' }));
+    const sheet = pj.sheetOf(projId(1));
+    const table = await screen.findByRole('table', { name: 'Bilan' });
+    const flat = (x: string | null | undefined) => (x ?? '').replace(/\s/g, '');
+    expect(flat(within(table).getByRole('row', { name: /Coût total/ }).textContent)).toContain(flat(formatMoney(sheet.actual.totalCostCentimes)));
+    for (const r of bilanRows(sheet)) if (r.actual !== null) expect(table.textContent?.replace(/\s/g, '')).toContain(formatMoney(r.actual).replace(/\s/g, ''));
+    expect(flat(document.querySelector('[data-row="margin"]')?.textContent)).toContain(flat(formatMoney(sheet.actual.grossMarginCentimes!)));
+    expect(screen.getByRole('tab', { name: 'Journal' })).toBeInTheDocument();
+  });
+
+  it('admin: no Bilan tab and projects.sheet never called; ventes: no Journal and no journal call', async () => {
+    const admin = renderAt(`/a/projet/projets/${projId(1)}`, { role: 'admin' });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    expect(screen.queryByRole('tab', { name: 'Bilan' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Journal' })).toBeInTheDocument();
+    expect(admin.calls(projectsSheet.name)).toHaveLength(0);
+    admin.router.dispose();
+    document.body.innerHTML = '';
+    const ventes = renderAt(`/a/projet/projets/${projId(1)}`, { role: 'ventes' });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    expect(screen.queryByRole('tab', { name: 'Journal' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Bilan' })).toBeNull();
+    expect(ventes.calls(projectsJournal.name)).toHaveLength(0);
+    expect(ventes.calls(projectsSheet.name)).toHaveLength(0);
+  });
+
+  it('close refused while hours wait (decision 13): the sentence and the way to À valider; after validation it closes', async () => {
+    const { user, pj, calls } = renderAt(`/a/projet/projets/${projId(1)}`);
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await user.click(screen.getByRole('button', { name: 'Clôturer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Clôturer le projet' });
+    await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
+    expect(await within(dialog).findByText(/des heures attendent encore la validation/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Voir les heures à valider' })).toHaveAttribute('href', toValidatePath('Cuisine villa Anfa'));
+    expect(calls(projectsClose.name)).toHaveLength(1);
+    // the drafts validated (as "À valider" would), the close passes
+    const validate = pj.entries.find((e) => e.op.name === timesheetsValidate.name)!;
+    validate.answer({ lineIds: pj.lines.filter((l) => l.status === 'draft').map((l) => l.id) });
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Clôturer' }));
+    const again = await screen.findByRole('dialog', { name: 'Clôturer le projet' });
+    await user.click(within(again).getByRole('button', { name: 'Clôturer' }));
+    await waitFor(() => expect(pj.projects.find((p) => p.id === projId(1))!.status).toBe('closed'));
+  });
+
+  it('journal: a next page asks before the last item shown', async () => {
+    const { user, calls } = renderAt(`/a/projet/projets/${projId(1)}`, { first: [] });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await user.click(screen.getByRole('tab', { name: 'Journal' }));
+    const list = await screen.findByRole('list', { name: 'Journal' });
+    await within(list).findByText('Facture validée');
+    // the invoice amount is shown, an event without amount shows none
+    expect(within(list).getByText('Facture validée').closest('li')?.textContent?.replace(/\s/g, '')).toContain(formatMoney(169632).replace(/\s/g, ''));
+    const first = calls(projectsJournal.name)[0]!.input as OpInput<typeof projectsJournal>;
+    expect(first.before).toBeNull();
+  });
+});
+
+describe('timesheets', () => {
+  it('À valider: drafts only; the no-cost flag for the owner (not for admin); tick and Valider -> timesheets.validate', async () => {
+    const { user, calls } = renderAt('/a/projet/a-valider');
+    const row = await screen.findByRole('row', { name: /Hamid Tazi/ });
+    expect(within(row).getByText('Coût horaire non renseigné')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Samir Démo.*Étapes le même jour/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Relevé cuisine/ })).toBeNull();
+    await user.click(within(row).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Valider les feuilles de temps' });
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+    await waitFor(() => expect(calls(timesheetsValidate.name)).toHaveLength(1));
+    expect((calls(timesheetsValidate.name)[0]!.input as OpInput<typeof timesheetsValidate>).lineIds).toEqual([lineId(3)]);
+    await waitFor(() => expect(screen.queryByRole('row', { name: /Hamid Tazi/ })).toBeNull());
+  });
+
+  it('admin sees no cost flag (labourCentimes null)', async () => {
+    renderAt('/a/projet/a-valider', { role: 'admin' });
+    await screen.findByRole('row', { name: /Hamid Tazi/ });
+    expect(screen.queryByText('Coût horaire non renseigné')).toBeNull();
+  });
+
+  it('task tab: log 1:30 -> 90 minutes with an event id; a future day refused in the page; validated lines locked', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
+    const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today } });
+    await screen.findByRole('heading', { name: 'Découpe des panneaux' });
+    await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
+    const form = await screen.findByRole('form', { name: 'Ajouter une ligne' });
+    await user.type(within(form).getByLabelText('Heures passées'), '1:30');
+    await user.type(within(form).getByLabelText('Description'), 'Ponçage');
+    await user.click(within(form).getByRole('button', { name: 'Ajouter une ligne' }));
+    await waitFor(() => expect(calls(timesheetsLog.name).length).toBeGreaterThan(0));
+    const sent = calls(timesheetsLog.name)[0]!.input as OpInput<typeof timesheetsLog>;
+    expect(sent).toMatchObject({ taskId: taskId(2), projectId: projId(1), minutes: 90, note: 'Ponçage', workDate: today });
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    await user.type(within(form).getByLabelText('Heures passées'), '25:00');
+    await user.click(within(form).getByRole('button', { name: 'Ajouter une ligne' }));
+    expect(await within(form).findByText(/entre 0:01 et 24:00/)).toBeInTheDocument();
+    expect(calls(timesheetsLog.name)).toHaveLength(1);
+  });
+
+  it('project tab: the validated line has its lock and no delete', async () => {
+    const { user } = renderAt(`/a/projet/projets/${projId(1)}`);
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
+    const panel = await screen.findByRole('tabpanel');
+    const validated = await within(panel).findByText('Relevé cuisine');
+    const tr = validated.closest('tr')!;
+    expect(within(tr).getByRole('img', { name: 'Validé' })).toBeInTheDocument();
+    expect(within(tr).queryByRole('button')).toBeNull();
+  });
+});

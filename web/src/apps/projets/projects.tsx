@@ -1,0 +1,514 @@
+// Projets › Projets (catalogue projet.md PR-01 kanban, PR-02 list, PR-10 form, PR-11 "Créer un projet"; Verdict
+// PJ1 W8a). A card opens the project's task board (as the reference); the form has the lifecycle statusbar of our
+// database (Accepter / Clôturer / Annuler / Rouvrir, W8a rule 2: buttons follow canManage / canClose; a closed or
+// cancelled project is read-only), the smart buttons from projects.get (a null count = no button, M-PR-61) and the
+// W8b tabs: Feuilles de temps, Bilan (costs.view), Journal (projects.manage) — those two are not drawn and never
+// fetched without their code. "Nouveau" opens the PR-11 dialog over the list (?new=1).
+import { customersList, membersPick, projectsAccept, projectsCancel, projectsClose, projectsCreate, projectsGet, projectsList, projectsReopen, projectsSetHealth, projectsUpdate, projectTagsList, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useApiClient, useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { useLabel, usePermissions } from '../../shell/context';
+import { grants } from '../permissions';
+import { Dialog } from '../../views/dialog/Dialog';
+import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
+import { parseMoney } from '../../views/form/parse';
+import { defineKanban } from '../../views/kanban/types';
+import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
+import { useToast } from '../../views/states/states';
+import { BilanPanel, JournalPanel } from './bilan';
+import { withProjectEvent } from './events';
+import { boardPath, formatMinutes, HEALTH_TONE, HEALTHS, healthKey, isFrozen, lifecycleButtons, parseHours, statusKey, toValidatePath, type Health, type ProjectStatus } from './logic';
+import { ProjectLinesPanel } from './timesheets';
+import { pk, Refusal, Row } from './ui';
+
+export type Project = NonNullable<OpOutput<typeof projectsGet>>;
+type ProjectRow = RowOf<typeof projectsList>;
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+
+const STATUS_TONE = { draft: 'neutral', accepted: 'info', closed: 'success', cancelled: 'danger' } as const;
+const STATUS_SHAPE = { draft: 'draft', accepted: 'info', closed: 'ok', cancelled: 'danger' } as const;
+
+export const PROJECT_SEARCH = {
+  filters: [
+    { id: 'mine', labelKey: pk('filters.mine'), group: 1 },
+    { id: 'open', labelKey: pk('filters.open'), group: 2 },
+    { id: 'draft', labelKey: pk('status.draft'), group: 2 },
+    { id: 'accepted', labelKey: pk('status.accepted'), group: 2 },
+    { id: 'closed', labelKey: pk('status.closed'), group: 2 },
+    { id: 'cancelled', labelKey: pk('status.cancelled'), group: 2 },
+    { id: 'favourites', labelKey: pk('filters.favourites'), group: 3, stub: true as const },
+    { id: 'unassigned', labelKey: pk('filters.unassigned'), group: 3, stub: true as const },
+    { id: 'archived', labelKey: pk('filters.archived'), group: 4, stub: true as const },
+  ],
+  groupBys: [
+    { id: 'manager', labelKey: pk('groupBy.manager') },
+    { id: 'status', labelKey: pk('groupBy.status') },
+    { id: 'health', labelKey: pk('groupBy.health') },
+    { id: 'customer', labelKey: pk('groupBy.customer') },
+    { id: 'tags', labelKey: pk('groupBy.tags'), stub: true as const },
+  ],
+  searchFields: [
+    { id: 'name', labelKey: pk('search.name') },
+    { id: 'customer', labelKey: pk('search.customer') },
+  ],
+  defaultFilters: [],
+  maxGroupBys: 1,
+};
+
+/** PR-02: Nom · Client · Chef de projet · statut (dot) · Voir les tâches (stub) — plus our lifecycle status. */
+export const PROJETS_LIST = defineList({
+  op: projectsList,
+  key: 'projet.projets',
+  rowId: (r: ProjectRow) => r.id,
+  columns: [
+    { id: 'star', labelKey: pk('columns.favourite'), widget: 'star', value: () => null, width: 40, stub: true },
+    { id: 'name', labelKey: pk('columns.name'), widget: 'text', value: (r: ProjectRow) => r.name, sort: 'name', grow: true, strong: true },
+    { id: 'customer', labelKey: pk('columns.customer'), widget: 'text', value: (r: ProjectRow) => r.customerName, width: 200 },
+    { id: 'manager', labelKey: pk('columns.manager'), widget: 'avatar', value: (r: ProjectRow) => r.managerName, width: 200 },
+    { id: 'allocated', labelKey: pk('columns.allocated'), widget: 'text', value: (r: ProjectRow) => formatMinutes(r.allocatedMinutes), width: 110, optional: 'hide' },
+    { id: 'spent', labelKey: pk('columns.spent'), widget: 'text', value: (r: ProjectRow) => formatMinutes(r.spentMinutes), width: 110, optional: 'show' },
+    {
+      id: 'health',
+      labelKey: pk('columns.health'),
+      widget: 'badge',
+      value: (r: ProjectRow) => r.health,
+      badge: (r: ProjectRow) => (r.health ? { tone: HEALTH_TONE[r.health], s: 'info', labelKey: healthKey(r.health) } : null),
+      width: 130,
+    },
+    {
+      id: 'status',
+      labelKey: pk('columns.status'),
+      widget: 'badge',
+      value: (r: ProjectRow) => r.status,
+      badge: (r: ProjectRow) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: statusKey(r.status) }),
+      width: 120,
+    },
+  ] as ColumnDef<ProjectRow>[],
+  search: PROJECT_SEARCH,
+  sortFields: ['name', 'number', 'created'],
+  defaultSort: { field: 'created', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  newPath: '/a/projet/projets?new=1',
+  createNeeds: ['projects.manage'],
+  banner: NewProjectHost,
+});
+
+/** PR-01: one card per project; it opens the board of its tasks. */
+export const PROJETS_KANBAN = defineKanban({
+  list: PROJETS_LIST,
+  title: (r) => r.name,
+  subtitle: (r) => [r.customerName ?? '', i18n.t('kanban.tasks', { ns: 'projet', count: r.openTaskCount })].filter(Boolean).join(' · '),
+  badge: (r) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: statusKey(r.status) }),
+  openPath: (r) => boardPath(r.id),
+  groupLabelKey: (g, key) => (key === null ? null : g === 'status' ? statusKey(key as ProjectStatus) : g === 'health' ? healthKey(key as Health) : null),
+});
+
+// ---- PR-11 Créer un projet ---------------------------------------------------------------------------
+
+/** Mounted with the list / kanban: the dialog when the URL says ?new=1 (the "Nouveau" button). */
+function NewProjectHost() {
+  const [params, setParams] = useSearchParams();
+  if (params.get('new') !== '1') return null;
+  const close = () => {
+    const next = new URLSearchParams(params);
+    next.delete('new');
+    setParams(next, { replace: true });
+  };
+  return <NewProjectDialog onClose={close} />;
+}
+
+export function NewProjectDialog({ onClose }: { onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [customer, setCustomer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [missing, setMissing] = useState(false);
+  const sending = useRef(false);
+  // one event per dialog (money.tsx rule): kept on a network failure, renewed only after a refusal that wrote nothing
+  const [eventKey] = useState(() => `project.new:${crypto.randomUUID()}`);
+  const customers = useOp(customersList, { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
+  const create = async () => {
+    if (!name.trim()) {
+      setMissing(true);
+      return;
+    }
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const content = { name: name.trim(), customerId: customer || null };
+      const { id } = await withProjectEvent(eventKey, (clientEventId) => client.callOp(projectsCreate, { clientEventId, ...content }));
+      await queryClient.invalidateQueries();
+      onClose();
+      void navigate(boardPath(id));
+    } catch (e) {
+      setError(e);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={label(pk('create.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(pk('create.submit')), primary: true, onClick: () => void create(), disabled: busy },
+        { label: label(pk('create.discard')), onClick: onClose },
+      ]}
+    >
+      <div className="o-pj-create">
+        <Row labelKey={pk('fields.name')}>
+          {(id) => (
+            <input
+              id={id}
+              className="o-field__input o-pj-create__name"
+              value={name}
+              placeholder={label(pk('create.placeholder'))}
+              aria-invalid={missing || undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setMissing(false);
+              }}
+            />
+          )}
+        </Row>
+        <Row labelKey={pk('fields.customer')}>
+          {(id) => (
+            <select id={id} className="o-field__input" value={customer} onChange={(e) => setCustomer(e.target.value)}>
+              <option value="" />
+              {(customers.data?.rows ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Row>
+        {missing && (
+          <p className="o-field__error" role="alert">
+            {label('views:form.required')}
+          </p>
+        )}
+        <Refusal error={error} />
+      </div>
+    </Dialog>
+  );
+}
+
+// ---- PR-10 form --------------------------------------------------------------------------------------
+
+export interface ProjectDraft {
+  name: string;
+  taskLabel: string;
+  customer: Option | null;
+  manager: Option | null;
+  tags: string[];
+  allocated: string;
+  description: string;
+  health: string;
+}
+
+export function projectDraft(r: Project | null): ProjectDraft {
+  return {
+    name: r?.name ?? '',
+    taskLabel: r?.taskLabel ?? '',
+    customer: r?.customerId ? { value: r.customerId, label: r.customerName ?? '' } : null,
+    manager: r?.managerUserId ? { value: r.managerUserId, label: r.managerName ?? '' } : null,
+    tags: r?.tagIds ?? [],
+    allocated: formatMinutes(r?.allocatedMinutes ?? null),
+    description: r?.description ?? '',
+    health: r?.health ?? '',
+  };
+}
+
+/** The fields that changed, as projects.update takes them (a key absent = unchanged). */
+export function projectFields(d: ProjectDraft, r: Project | null) {
+  const base = projectDraft(r);
+  const f: Record<string, unknown> = {};
+  if (d.name.trim() !== base.name) f.name = d.name.trim();
+  if (d.taskLabel.trim() !== base.taskLabel) f.taskLabel = d.taskLabel.trim() || null;
+  if ((d.customer?.value ?? null) !== (base.customer?.value ?? null)) f.customerId = d.customer?.value ?? null;
+  if ((d.manager?.value ?? null) !== (base.manager?.value ?? null)) f.managerUserId = d.manager?.value ?? null;
+  if (JSON.stringify(d.tags) !== JSON.stringify(base.tags)) f.tagIds = d.tags;
+  if (d.allocated.trim() !== base.allocated) f.allocatedMinutes = parseHours(d.allocated);
+  if (d.description !== base.description) f.description = d.description;
+  return f;
+}
+
+export async function saveProject(client: ReturnType<typeof useApiClient>, d: ProjectDraft, r: Project | null): Promise<string> {
+  const fields = projectFields(d, r);
+  if (!r) {
+    const content = { name: d.name.trim(), ...fields };
+    delete (content as Record<string, unknown>).health;
+    const { id } = await withProjectEvent('project.form.new', (clientEventId) => client.callOp(projectsCreate, { clientEventId, ...(content as { name: string }) }));
+    if (d.health) await client.callOp(projectsSetHealth, { projectId: id, health: d.health as Health });
+    return id;
+  }
+  if (Object.keys(fields).length > 0) await client.callOp(projectsUpdate, { projectId: r.id, fields });
+  if (d.health !== (r.health ?? '')) await client.callOp(projectsSetHealth, { projectId: r.id, health: (d.health || null) as Health | null });
+  return r.id;
+}
+
+const customerSource: Many2OneSource = {
+  useOptions(text) {
+    const t = text.trim();
+    const q = useOp(customersList, { filters: ['active'], groupBy: null, search: t ? { field: 'name', text: t } : null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 8, groupKey: null });
+    return { options: (q.data?.rows ?? []).map((c) => ({ value: c.id, label: c.name })), loading: q.isPending };
+  },
+};
+const memberSource: Many2OneSource = {
+  useOptions(text) {
+    const q = useOp(membersPick, { q: text.trim() || null });
+    return { options: (q.data ?? []).map((m) => ({ value: m.userId, label: m.displayName })), loading: q.isPending };
+  },
+};
+export function useTagOptions(): Option[] {
+  const q = useOp(projectTagsList, {});
+  return (q.data ?? []).map((t) => ({ value: t.id, label: t.name }));
+}
+function useHealthOptions(): Option[] {
+  const label = useLabel();
+  return HEALTHS.map((h) => ({ value: h, label: label(healthKey(h)) }));
+}
+
+type PF = FieldDef<ProjectDraft, Project>;
+const fa = (id: string, o: Partial<FormAction<Project>> = {}): FormAction<Project> => ({ id, labelKey: pk(`actions.${id}`), ...o });
+
+/** The lifecycle buttons (W8a rule 2) and their dialogs. */
+export function projectActions(r: Project | null): FormAction<Project>[] {
+  if (!r) return [];
+  const which = lifecycleButtons(r);
+  const out: FormAction<Project>[] = [];
+  if (which.includes('accept')) out.push(fa('accept', { primary: true, dialog: AcceptDialog }));
+  if (which.includes('close')) out.push(fa('close', { primary: true, dialog: CloseDialog }));
+  if (which.includes('cancel')) out.push(fa('cancel', { dialog: CancelDialog }));
+  if (which.includes('reopen'))
+    out.push(
+      fa('reopen', {
+        confirm: { titleKey: pk('reopen.title'), bodyKey: pk('reopen.body') },
+        run: (c, rec) => c.callOp(projectsReopen, { projectId: rec.id }),
+        reloadOnDecided: true,
+      }),
+    );
+  // the reference's header buttons (no portal share in the database): replica build only
+  out.push(fa('shareRead', { stub: true }), fa('shareEdit', { stub: true }));
+  return out;
+}
+
+export function projectSmartButtons(r: Project): SmartButton[] {
+  const out: SmartButton[] = [{ id: 'tasks', labelKey: pk('smart.tasks'), count: r.taskCount, icon: 'inout', to: boardPath(r.id) }];
+  if (r.quoteCount !== null) out.push({ id: 'quotes', labelKey: pk('smart.quotes'), count: r.quoteCount, icon: 'sales', inert: true });
+  if (r.orderCount !== null) out.push({ id: 'orders', labelKey: pk('smart.orders'), count: r.orderCount, icon: 'sales', inert: true });
+  if (r.invoiceCount !== null) out.push({ id: 'invoices', labelKey: pk('smart.invoices'), count: r.invoiceCount, icon: 'invoice', inert: true });
+  out.push({ id: 'documents', labelKey: pk('smart.documents'), count: r.documentCount, icon: 'document', inert: true });
+  out.push({ id: 'collaborators', labelKey: pk('smart.collaborators'), count: null, icon: 'swap', stub: true });
+  return out;
+}
+
+const frozenOrNew = (r: Project | null) => r !== null && isFrozen(r.status);
+
+export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
+  key: 'projet.project.form',
+  editNeeds: ['projects.manage'],
+  useRecord(rid) {
+    const q = useOp(projectsGet, { projectId: rid ?? NO_ID }, { enabled: rid !== null });
+    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+  },
+  recordId: (r) => r.id,
+  chatter: (r) => ({ recordType: 'project', recordId: r.id }),
+  titleStar: true,
+  titleField: { id: 'name', labelKey: pk('fields.name'), widget: 'char', required: true, placeholderKey: pk('create.placeholder'), get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v ?? '') }) },
+  title: (r) => r?.name ?? null,
+  toDraft: projectDraft,
+  validate: (d) => {
+    const e: Record<string, 'required' | 'invalidNumber'> = {};
+    if (!d.name.trim()) e.name = 'required';
+    const m = parseHours(d.allocated);
+    if (m !== null && !Number.isInteger(m)) e.allocated = 'invalidNumber';
+    return e;
+  },
+  save: saveProject,
+  saveErrorKeys: { project_closed: pk('errors.project_closed'), invalid_event: pk('errors.invalid_event') },
+  canEdit: (r) => r === null || (r.canManage && !isFrozen(r.status)),
+  status: (r) => r?.status ?? 'draft',
+  steps: [
+    { id: 'draft', labelKey: statusKey('draft') },
+    { id: 'accepted', labelKey: statusKey('accepted') },
+    { id: 'closed', labelKey: statusKey('closed') },
+  ],
+  extraSteps: [{ id: 'cancelled', labelKey: statusKey('cancelled') }],
+  banner: (r) =>
+    r.status === 'cancelled'
+      ? { tone: 'danger', labelKey: pk('banner.cancelled'), text: i18n.t('banner.cancelled', { ns: 'projet', reason: r.cancelReason ?? '' }) }
+      : r.status === 'closed'
+        ? { tone: 'info', labelKey: pk('banner.closed') }
+        : null,
+  smartButtons: projectSmartButtons,
+  actions: (r) => projectActions(r),
+  gear: (r) => (r ? [fa('timesheets', { stub: true }), fa('archive', { stub: true }), fa('duplicate', { stub: true }), fa('delete', { stub: true })] : []),
+  left: [
+    { id: 'taskLabel', labelKey: pk('fields.taskLabel'), widget: 'char', get: (d) => d.taskLabel, set: (d, v) => ({ ...d, taskLabel: String(v ?? '') }), placeholderKey: pk('fields.taskLabelPlaceholder') } satisfies PF,
+    { id: 'customer', labelKey: pk('fields.customer'), widget: 'many2one', source: customerSource, get: (d) => d.customer, set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }), readOnly: frozenOrNew, needs: ['partners.view'] } satisfies PF,
+    { id: 'tags', labelKey: pk('fields.tags'), widget: 'tags', useOptions: useTagOptions, get: (d) => d.tags, set: (d, v) => ({ ...d, tags: v as string[] }) } satisfies PF,
+  ],
+  right: [
+    { id: 'manager', labelKey: pk('fields.manager'), widget: 'many2one', source: memberSource, get: (d) => d.manager, set: (d, v) => ({ ...d, manager: (v as Option | null) ?? null }) } satisfies PF,
+    { id: 'dates', labelKey: pk('fields.dates'), widget: 'date', get: () => null, stub: true } satisfies PF,
+    { id: 'allocated', labelKey: pk('fields.allocated'), widget: 'char', get: (d) => d.allocated, set: (d, v) => ({ ...d, allocated: String(v ?? '') }), placeholderKey: pk('fields.hoursPlaceholder') } satisfies PF,
+    { id: 'health', labelKey: pk('fields.health'), widget: 'selection', useOptions: useHealthOptions, get: (d) => d.health, set: (d, v) => ({ ...d, health: String(v ?? '') }) } satisfies PF,
+  ],
+  tabs: [
+    {
+      id: 'description',
+      labelKey: pk('tabs.description'),
+      left: [{ id: 'description', labelKey: pk('tabs.description'), widget: 'text', get: (d) => d.description, set: (d, v) => ({ ...d, description: String(v ?? '') }), placeholderKey: pk('fields.descriptionPlaceholder') } satisfies PF],
+    },
+    { id: 'parametres', labelKey: pk('tabs.settings'), stub: true },
+    { id: 'feuilles', labelKey: pk('tabs.timesheets'), panel: ProjectLinesPanel, needs: ['timesheets.log'], when: (r) => r !== null },
+    { id: 'bilan', labelKey: pk('tabs.bilan'), panel: BilanPanel, needs: ['costs.view'], when: (r) => r !== null && r.canSeeCosts },
+    { id: 'journal', labelKey: pk('tabs.journal'), panel: JournalPanel, needs: ['projects.manage'], when: (r) => r !== null },
+  ],
+};
+
+// ---- dialogs of the lifecycle ------------------------------------------------------------------------
+
+/** Runs one lifecycle write: busy guard, the refusal kept for the dialog, everything read again after. */
+function useLifecycle() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const label = useLabel();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const sending = useRef(false);
+  async function run(write: () => Promise<unknown>, onDone: () => void) {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await write();
+      await queryClient.invalidateQueries();
+      toast.success(label(pk('done')));
+      onDone();
+    } catch (e) {
+      setError(e);
+      await queryClient.invalidateQueries();
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  return { busy, error, run };
+}
+
+/** Accepter: the TTC sale price and its VAT part (typed), the budget freezes (projects.accept). */
+function AcceptDialog({ rec, onClose }: { rec: Project; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useLifecycle();
+  const [price, setPrice] = useState('');
+  const [vat, setVat] = useState('');
+  const [bad, setBad] = useState(false);
+  const submit = () => {
+    const p = parseMoney(price);
+    const v = vat.trim() ? parseMoney(vat) : 0;
+    if (p === null || v === null || v > p) {
+      setBad(true);
+      return;
+    }
+    void w.run(() => client.callOp(projectsAccept, { projectId: rec.id, salePriceCentimes: p, saleVatCentimes: v }), onClose);
+  };
+  return (
+    <Dialog
+      title={label(pk('accept.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(pk('actions.accept')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <p className="o-pj-dialog__text">{label(pk('accept.body'))}</p>
+      <Row labelKey={pk('accept.price')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={price} onChange={(e) => (setPrice(e.target.value), setBad(false))} />}</Row>
+      <Row labelKey={pk('accept.vat')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={vat} onChange={(e) => (setVat(e.target.value), setBad(false))} />}</Row>
+      {bad && (
+        <p className="o-field__error" role="alert">
+          {label(pk('accept.invalid'))}
+        </p>
+      )}
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}
+
+/** Clôturer: refused while a fabrication is open or hours wait for validation (decision 13), with the way out. */
+function CloseDialog({ rec, onClose }: { rec: Project; onClose: () => void }) {
+  const label = useLabel();
+  const granted = usePermissions();
+  const client = useApiClient();
+  const w = useLifecycle();
+  const blocked = w.error !== null && (w.error as { code?: string }).code === 'project_not_closable';
+  return (
+    <Dialog
+      title={label(pk('close.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(pk('actions.close')), primary: true, onClick: () => void w.run(() => client.callOp(projectsClose, { projectId: rec.id }), onClose), disabled: w.busy || blocked },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <p className="o-pj-dialog__text">{label(pk('close.body'))}</p>
+      <Refusal error={w.error} />
+      {blocked && grants(granted, ['timesheets.approve']) && (
+        <Link className="o-pj-link" to={toValidatePath(rec.name)} onClick={onClose}>
+          {label(pk('close.toValidate'))}
+        </Link>
+      )}
+    </Dialog>
+  );
+}
+
+/** Annuler: a reason is required (projects.cancel); a cancelled job keeps its draft hours. */
+function CancelDialog({ rec, onClose }: { rec: Project; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useLifecycle();
+  const [reason, setReason] = useState('');
+  const [missing, setMissing] = useState(false);
+  const submit = () => {
+    if (!reason.trim()) {
+      setMissing(true);
+      return;
+    }
+    void w.run(() => client.callOp(projectsCancel, { projectId: rec.id, reason: reason.trim() }), onClose);
+  };
+  return (
+    <Dialog
+      title={label(pk('cancel.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(pk('actions.cancel')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <Row labelKey={pk('cancel.reason')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" value={reason} onChange={(e) => (setReason(e.target.value), setMissing(false))} />}</Row>
+      {missing && (
+        <p className="o-field__error" role="alert">
+          {label('views:form.required')}
+        </p>
+      )}
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}
