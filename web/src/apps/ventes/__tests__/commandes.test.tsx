@@ -76,9 +76,10 @@ describe('Order form (V-03 order states)', () => {
     expect(screen.getByText('Total :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // pilot build: live buttons only (invoicing, PRO FORMA and e-mail stay stubs): Aperçu, Annuler
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu', 'Annuler']);
-    // Livré / Facturé in the line unit (line 1 sold in packs of 12: 2 base units delivered = 0,17 pack)
+    // Livré / Facturé in the line unit (line 1 sold in packs of 12: base 24 delivered = 2 packs), never the base figure
     const cells = within(rows[0]!).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells).toContain('0,17');
+    expect(cells.filter((c) => c === '2,00')).toHaveLength(2);
+    expect(cells).not.toContain('24,00');
     // Nouveau on an order starts a quote (V-03)
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
   });

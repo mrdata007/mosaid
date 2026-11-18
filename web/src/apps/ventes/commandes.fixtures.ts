@@ -119,9 +119,14 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
   const delivered = kind === 'cancelled' || fresh ? '0.000' : '2.000';
   const line = (position: number, item: (typeof DEMO_ITEMS)[number], qty: string, price: number) => {
     const ht = Math.round(Number(qty) * price);
-    const deliveredQty = position === 1 ? delivered : qty === '8.000' && kind !== 'cancelled' && !fresh ? qty : '0.000';
-    const invoicedQty = invoiced ? qty : '0.000';
-    const toInvoiceQty = invoiced || kind === 'cancelled' || fresh ? '0.000' : position === 1 ? delivered : '8.000';
+    // line-unit figures; line 1 is sold in packs of 12, so its base figures (the item's unit) are x 12
+    const deliveredLine = position === 1 ? delivered : qty === '8.000' && kind !== 'cancelled' && !fresh ? qty : '0.000';
+    const invoicedLine = invoiced ? qty : '0.000';
+    const toInvoiceLine = invoiced || kind === 'cancelled' || fresh ? '0.000' : position === 1 ? delivered : '8.000';
+    const base = (v: string) => (position === 1 ? (Number(v) * 12).toFixed(3) : v);
+    const deliveredQty = base(deliveredLine);
+    const invoicedQty = base(invoicedLine);
+    const toInvoiceQty = base(toInvoiceLine);
     return {
       position,
       itemId: item.id,
@@ -137,11 +142,10 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
       deliveredQty,
       invoicedQty,
       toInvoiceQty,
-      // Line 1 is sold in packs of 12 (the API's line-unit figures = base / 12, verdict V4 (a)); line 2 has
-      // the base unit (factor 1). The web shows the ...LineQty figures and never converts.
-      deliveredLineQty: position === 1 ? (Number(deliveredQty) / 12).toFixed(3) : deliveredQty,
-      invoicedLineQty: position === 1 ? (Number(invoicedQty) / 12).toFixed(3) : invoicedQty,
-      toInvoiceLineQty: position === 1 ? (Number(toInvoiceQty) / 12).toFixed(3) : toInvoiceQty,
+      // the API's line-unit figures (verdict V4 (a)): the web shows these and never converts
+      deliveredLineQty: deliveredLine,
+      invoicedLineQty: invoicedLine,
+      toInvoiceLineQty: toInvoiceLine,
     };
   };
   const lines = [line(1, DEMO_ITEMS[0]!, '2.000', 450000), line(2, DEMO_ITEMS[1]!, '8.000', 65000)];

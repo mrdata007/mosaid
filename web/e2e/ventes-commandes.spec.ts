@@ -1,6 +1,7 @@
-// V4a in the built app (orders.list / orders.get answered by invented fixtures): open the Commandes list,
-// filter "À facturer", open an order; the form shows the order's state and smart button.
-import { expect, test } from '@playwright/test';
+// V4a + verdict V4 Brief B in the built app (orders.* answered by invented fixtures): open the Commandes
+// list, filter "À facturer", open an order; cancel an order, close ("Clôturer") an order; the calendar keeps
+// the list's filter and search (each orders.calendar request carries them).
+import { expect, test, type Page } from '@playwright/test';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { mockApi } from './mock-api';
 
@@ -31,6 +32,74 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   // back to the filtered list
   await page.getByRole('link', { name: 'Bons de commandes' }).click();
   await expect(page.getByText(`1-${n} / ${n}`)).toBeVisible();
+});
+
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.o-state--loading')).toHaveCount(0);
+}
+
+test('cancel an order: the dialog names it and its customer; confirm -> Annulé, same BC number, no PIN', async ({ page }) => {
+  const seen = await mockApi(page);
+  await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Annuler la commande BC-2026-0087 de Atelier Atlas ?');
+  await expect(dialog).toContainText('Elle garde son numéro. Un bon de livraison en brouillon reste à annuler à la main.');
+  await expect(dialog.locator('input')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Annuler la commande' }).click();
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');
+  await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
+  expect(seen.filter((r) => r.path === '/v1/op/orders.cancel').map((r) => r.body)).toEqual([{ orderId: FORM_ORDERS.open }]);
+});
+
+test('an order with a posted delivery note: cancel answers in a plain sentence', async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Annuler la commande' }).click();
+  await expect(page.getByRole('alert')).toContainText('Un bon de livraison ou une facture existe déjà pour cette commande.');
+});
+
+test('Clôturer an order from the gear: exact dialog, Clôturer / Retour; confirm -> Clôturée', async ({ page }) => {
+  const seen = await mockApi(page);
+  await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Verrouiller' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Clôturer' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Clôturer la commande BC-2026-0087 de Atelier Atlas ?');
+  await expect(dialog).toContainText(
+    'Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon ne pourra plus être validé. Ce qui est déjà livré reste facturable. Pas de réouverture.',
+  );
+  await expect(dialog.getByRole('button', { name: 'Retour' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Clôturer' }).click();
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Clôturée');
+  expect(seen.filter((r) => r.path === '/v1/op/orders.close').map((r) => r.body)).toEqual([{ orderId: FORM_ORDERS.open }]);
+});
+
+test('Commandes calendar keeps the filter and the search: each orders.calendar request carries them', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'view switcher on the desktop frame');
+  const seen = await mockApi(page);
+  await page.goto('/a/ventes/commandes?f=to_invoice&q=customer:Zitoune');
+  await settle(page);
+  const box = page.locator('.o-searchview__box');
+  await expect(box).toContainText('À facturer');
+  await expect(box).toContainText('Zitoune');
+  await page.getByRole('button', { name: 'Calendrier', exact: true }).click();
+  await settle(page);
+  await expect(box).toContainText('À facturer');
+  await expect(box).toContainText('Zitoune');
+  await expect(page.locator('.o-not-applied[role="note"]')).toHaveCount(0);
+  const cal = () => seen.filter((r) => r.path === '/v1/op/orders.calendar');
+  await expect.poll(() => cal().length).toBeGreaterThan(0);
+  for (const r of cal()) expect(r.body).toMatchObject({ filters: ['to_invoice'], search: { field: 'customer', text: 'Zitoune' } });
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await settle(page);
+  await expect(box).toContainText('Zitoune');
 });
 
 // gate 3: our own drift (invented data)
