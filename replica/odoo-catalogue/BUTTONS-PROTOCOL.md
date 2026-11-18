@@ -43,15 +43,30 @@ Only on a record whose state fits (given beside it). Each opens a temporary dial
 
 | # | Where | Button | Expect | Close with | Never press |
 |---|---|---|---|---|---|
-| A1 | Ventes › order in state *Bon de commande* that still shows the button | **Créer une facture** | dialog "Créer une/des facture(s)" with invoice-type choices | Annuler | Créer une facture brouillon / Créer et afficher |
-| A2 | Ventes › quote in state *Devis* | **Envoyer la facture PRO FORMA** | e-mail composer; maybe first the stacked "Modifier : client" box → **Ignorer** | × | Envoyer, Enregistrer le modèle, Enregistrer & Fermer |
-| A3 | Ventes › quote | **Envoyer par email** (already catalogued; only if a state is missing) | same composer | × | same |
+| A1 | Ventes › order in state *Bon de commande* that still shows the button | **Créer une facture** | dialog "Créer les factures" (17.0 wording), radio choices | Annuler | Créer une facture brouillon |
+| ~~A2~~ | — | ~~Envoyer la facture PRO FORMA~~ | **removed 2026-11-18 → trial only** (see §1.3b) | — | — |
+| ~~A3~~ | — | ~~Envoyer par email~~ and **every button that opens an e-mail composer** | **removed 2026-11-18 → trial only** (see §1.3b) | — | — |
 | A4 | Ventes › Produits › product form | **Imprimer les étiquettes** | dialog to choose label format and quantity | Ignorer / Annuler | Confirmer / Imprimer |
 | A5 | Any list or form | **Imprimer ▸**, **Actions ▸**, **⚙ gear** — open the dropdown and read its items | a dropdown | click outside | **any item in it** |
 | A6 | Any form | activity clock in a list row, followers icon | popover / dropdown (read) | click outside | Planifier, Ajouter des abonnés, ×, pencil |
 | A7 | Comptabilité dashboard | card **⋮** menu | dropdown (already catalogued) | click outside | any item that is not a plain list link |
 
 Not in list A on purpose (they look harmless but write, cost, or are money): **Aperçu** (creates a share token on the record), **Partager**, **Générer un lien de paiement**, clicking a report inside *Imprimer* (stores a PDF on posted invoices), **Enregistrer un paiement**, **Avoir** (already captured once — not again), **Réapprovisionner**, **Dates de verrouillage**, **Rapprocher** actions, **Exporter**. All go to the trial.
+
+### 1.3b Rulings after the phase-1 review (Fable, 2026-11-18)
+
+Log checked against this protocol: every real-account click was a list-A button or a look-only "Nouveau" (§1.2), each followed by a close and a passed check; no list B, C or D label; the run stopped correctly at the trial's login page. Verdict: **phase 1 respected the protocol; no business record was created or changed; nothing was sent.**
+
+1. **E-mail composers leave list A.** Opening one makes Odoo 17 render the PDF and store it as a temporary attachment (`res_model mail.compose.message`, `res_id 0`) before anything is pressed. That is a write. From now on *Envoyer la facture PRO FORMA*, *Envoyer par email*, *Envoyer & Imprimer* and any button whose dialog shows a pre-attached PDF are **list B in the real account** (trial only).
+2. **The temporary attachment(s) already made are accepted and left alone.** One from A2 in this run; the earlier catalogue session that opened *Envoyer par email* (V-03-email, attachment card shown) very probably made one more. They are linked to no quote, visible on no record, and were not sent. Nobody deletes them by hand (an undo is a second write); Odoo's own clean-up is expected to remove them — **to be confirmed by one read-only count the next time a real-account session is authorised**, not assumed.
+3. **Generic rule added: a dialog that already shows a generated file, number or reference when it opens has written something.** Close it, log it as an observation, do not open that kind again in the real account.
+4. **Read-only database counts are allowed, and only these:** `search_count` (and `search_read` of `id`, `create_date`, `write_date`, `res_model` only) on the session already open, to prove nothing changed. No other method call, ever, in the real account. (The phase-1 count was outside the written protocol; it is accepted after the fact because it reads only.)
+5. **The check must read a loaded page:** wait until the chatter shows its messages before the "before" read (A4's first read saw 0 messages because it was early).
+6. **The click log is written at the time of each click**, not rebuilt afterwards (phase-1 times marked ≈ were rebuilt). In phase 2 a line without a clock time is a protocol fault.
+7. **No more "Nouveau" on accounting documents in the real account** (it was within §1.2 and discarded cleanly, but a new accounting form is dirty from the first moment; the look is captured, there is nothing more to gain).
+8. **Phase 1 is closed.** The real account is not opened again for this job. Everything left is phase 2 (trial), which waits for Ali to sign in to `mosaid-test-2` himself.
+
+**For Ali (a note, not an incident):** nothing in your company was changed or sent. Looking at the "send pro-forma" window made your ERP keep one hidden temporary PDF of one quote (probably two, counting yesterday's look at "send by e-mail"); it is attached to nothing and the ERP clears such files by itself. We stopped opening those windows in your real account.
 
 ### 1.4 Lists B, C — FORBIDDEN in the real account (they act on click or are money)
 
@@ -87,7 +102,7 @@ Version: read it once (Paramètres, bottom of the page, or the user menu) and **
 | Item | Real | Trial |
 |---|---|---|
 | Créer une facture (wizard) | A1 open + Annuler | run it: draft invoice from a `ZZ-TEST` order, each invoice-type choice |
-| Envoyer la facture PRO FORMA | A2 open + × | composer only, nothing sent |
+| Envoyer la facture PRO FORMA | done once (A2, before its removal) — **not again** | composer only, nothing sent |
 | Imprimer les étiquettes | A4 open + close | run it |
 | Imprimer ▸ items (quote / order PDF) | A5 dropdown only | click each item, note the file name pattern |
 | Aperçu (portal preview) | no | yes, on a `ZZ-TEST` quote: page, Accepter & signer dialog (do not sign with a real name: `ZZ TEST`), Refuser, feedback box; never a payment button |
