@@ -255,6 +255,26 @@ const pjStage = async (position: number) =>
 const pjLine = async () =>
   asOwner(`SELECT app.timesheet_log_once(gen_random_uuid(), $1, $2, NULL, '2026-03-03'::date, 30, 'probe')::text AS id`, [prod.e1, await pjProject()]);
 
+// Wholesale (0088 / 0089) fixtures: one barcode on wood, one price list (never the default), fresh lists,
+// rules and customer prices where a call archives / deletes them.
+let whCode = '';
+let whListId = '';
+const whBarcode = async () => {
+  if (!whCode) {
+    whCode = `PROBE-${uniq()}`;
+    await asOwner('SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ id: cat.wood, barcodes: [{ code: whCode }] })]);
+  }
+  return whCode;
+};
+const newPriceList = () => asOwner('SELECT app.save_price_list($1::jsonb)::text AS id', [JSON.stringify({ name: `Liste ${uniq()}` })]);
+const whList = async () => (whListId ||= await newPriceList());
+const newRule = async () =>
+  asOwner('SELECT app.save_price_list_rule($1::jsonb)::text AS id', [
+    JSON.stringify({ price_list_id: await newPriceList(), item_id: cat.wood, fixed_price_centimes: 100 }),
+  ]);
+const newCustomerPrice = async () =>
+  asOwner('SELECT app.save_customer_price($1::jsonb)::text AS id', [JSON.stringify({ customer_id: await newCustomer(), item_id: cat.wood, price_centimes: 100 })]);
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -610,6 +630,25 @@ const BODIES: Record<string, () => Promise<object>> = {
   'timesheets.update': async () => ({ lineId: await pjLine(), fields: { minutes: 50, note: 'Probe' } }),
   'timesheets.delete_draft': async () => ({ lineId: await pjLine() }),
   'timesheets.validate': async () => ({ lineIds: [await pjLine()] }),
+  // Wholesale (0088 / 0089)
+  'items.packaging': async () => ({ itemId: cat.screw }),
+  'packagings.list': async () => ({}),
+  'barcodes.list': async () => ({}),
+  'items.find_by_code': async () => ({ code: await whBarcode() }),
+  'price_lists.list': async () => ({}),
+  'price_lists.get': async () => ({ id: await whList() }),
+  'price_lists.preview': async () => ({ id: await whList() }),
+  'price_lists.save': async () => ({ name: `Liste ${uniq()}` }),
+  'price_lists.archive': async () => ({ id: await newPriceList() }),
+  'price_list_rules.save': async () => ({ priceListId: await newPriceList(), itemId: cat.wood, minQty: 1, fixedPriceCentimes: 90 }),
+  'price_list_rules.delete': async () => ({ id: await newRule() }),
+  'customer_prices.list': async () => ({ customerId: customer }),
+  'customer_prices.save': async () => ({ customerId: await newCustomer(), itemId: cat.wood, priceCentimes: 100 }),
+  'customer_prices.delete': async () => ({ id: await newCustomerPrice() }),
+  'customers.set_price_list': async () => ({ customerId: await newCustomer(), priceListId: await whList() }),
+  'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
+  'discount_limits.list': async () => ({}),
+  'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -832,6 +871,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'drive_folders.save': 'drive_folders',
     'chantiers.create': 'chantiers',
     'site_requests.draft': 'site_requests',
+    'price_lists.save': 'price_lists',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

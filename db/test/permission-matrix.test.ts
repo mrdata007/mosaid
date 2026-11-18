@@ -248,6 +248,13 @@ export const MATRIX: readonly Probe[] = [
       q(`DO $$ BEGIN PERFORM app.timesheet_validate(ARRAY[gen_random_uuid()]);
            EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
   },
+  // Wholesale G2 (0089): a new price list (the permission check comes first).
+  {
+    code: 'pricelists.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT app.save_price_list('{"name": "Probe"}'::jsonb)`),
+  },
 ];
 
 let t: TestDb;

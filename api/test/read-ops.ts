@@ -122,5 +122,16 @@ export const READ_OPS = new Set([
   'tasks.get',
   'timesheets.list',
   'timesheets.aggregate',
+  // Wholesale (0088 / 0089)
+  'items.packaging',
+  'packagings.list',
+  'barcodes.list',
+  'items.find_by_code',
+  'price_lists.list',
+  'price_lists.get',
+  'price_lists.preview',
+  'customer_prices.list',
+  'prices.for_line',
+  'discount_limits.list',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

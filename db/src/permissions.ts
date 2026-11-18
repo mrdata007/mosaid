@@ -91,6 +91,9 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'tasks.manage', requires: [], shopSafe: false },
   { code: 'timesheets.log', requires: [], shopSafe: false },
   { code: 'timesheets.approve', requires: ['timesheets.log'], shopSafe: false },
+  // Wholesale G2 (0089): write price lists, their rules, customer prices, a customer's list and the
+  // discount limits (reading them is sale_prices.view).
+  { code: 'pricelists.manage', requires: ['sale_prices.view'], shopSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -185,6 +188,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'chatter.post',
     'drive.view',
     'drive.upload',
+    // 0089: price lists, customer prices, discount limits.
+    'pricelists.manage',
   ],
   finance: [
     'cash.view',

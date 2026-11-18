@@ -60,7 +60,7 @@ async function fresh(live = true): Promise<InvoicingCo> {
 
 
 /** Codes added to the department templates after 0036 (0045 chatter, 0064 drive, 0066 projets, 0079 chantiers). */
-const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload', 'sites.view', 'sites.view_all', 'tasks.manage', 'timesheets.log', 'timesheets.approve'];
+const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload', 'sites.view', 'sites.view_all', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'pricelists.manage'];
 
 describe('templates of a company created after 0036', () => {
   let companyId: string;

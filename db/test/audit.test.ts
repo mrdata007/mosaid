@@ -68,6 +68,14 @@ export const AUDITED_TABLES = [
   // Projets (0066): tasks (chatter tracking) and timesheet lines (labour cost of a job)
   'project_tasks',
   'timesheet_lines',
+  // Wholesale (0088 / 0089): packagings (factor, label) and barcodes; price lists, their rules,
+  // customer prices, discount limits (money: what a line may be sold at)
+  'item_unit_conversions',
+  'item_barcodes',
+  'price_lists',
+  'price_list_rules',
+  'customer_item_prices',
+  'discount_limits',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
