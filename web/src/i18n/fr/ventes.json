@@ -150,6 +150,9 @@
       "markSent": "Marquer le devis comme Envoyé",
       "markRefused": "Marquer comme refusé",
       "share": "Partager"
+    },
+    "preview": {
+      "doc": "Devis"
     }
   },
   "commandes": {
@@ -259,7 +262,10 @@
     },
     "locked": "Verrouillé",
     "confirmBack": "Retour",
-    "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande."
+    "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande.",
+    "preview": {
+      "doc": "Bon de commande"
+    }
   },
   "parametres": {
     "apps": {
@@ -450,6 +456,51 @@
       "unarchive": "Désarchiver",
       "duplicate": "Dupliquer",
       "delete": "Supprimer"
+    }
+  },
+  "analyse": {
+    "title": {
+      "ventes": "Analyse des ventes",
+      "vendeurs": "Analyse des ventes par vendeurs",
+      "produits": "Analyse des produits de la vente",
+      "clients": "Analyse des ventes par clients"
+    },
+    "filters": {
+      "quotes": "Devis",
+      "orders": "Bons de commandes",
+      "date": "Date de la commande",
+      "last365": "365 derniers jours",
+      "toInvoice": "À facturer",
+      "fullyInvoiced": "Entièrement facturé"
+    },
+    "groupBy": {
+      "salesperson": "Vendeur",
+      "team": "Équipe commerciale",
+      "customer": "Client",
+      "country": "Pays du client",
+      "sector": "Secteur d'activité du client",
+      "product": "Produit",
+      "variant": "Variante de produit",
+      "category": "Catégorie de produit",
+      "status": "Statut",
+      "date": "Date de la commande"
+    },
+    "measures": {
+      "lines": "# de lignes",
+      "discount": "Montant de la remise",
+      "toInvoiceHt": "Montant hors taxes à facturer",
+      "invoicedHt": "Montant hors taxes facturé",
+      "weight": "Poids brut",
+      "qtyToInvoice": "Qté à facturer",
+      "qtyToDeliver": "Qté à livrer",
+      "qtyOrdered": "Qté commandée",
+      "qtyInvoiced": "Qté facturée",
+      "qtyDelivered": "Qté livrée",
+      "discountPct": "Remise %",
+      "total": "Total",
+      "ht": "Total hors taxes",
+      "volume": "Volume",
+      "count": "Nombre"
     }
   }
 }

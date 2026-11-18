@@ -85,7 +85,8 @@ export function ordersFixture(all = demoOrders()): FixtureEntry {
 
 export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
   return fixture(ordersAggregate, (q) => {
-    const rows = all.filter((r) => orderMatches(r, q.filters, q.search, true));
+    // the period (both ends kept) as the server's order-date condition
+    const rows = all.filter((r) => orderMatches(r, q.filters, q.search, true) && (q.dateFrom === null || r.orderDate >= q.dateFrom) && (q.dateTo === null || r.orderDate <= q.dateTo));
     const keyOf = (r: Row, dim: string) =>
       dim === 'status' ? { key: r.status, label: r.status } : dim === 'customer' ? { key: r.customerId, label: r.customerName } : dim === 'month' ? { key: r.orderDate.slice(0, 7), label: r.orderDate.slice(0, 7) } : { key: r.orderDate.slice(0, 4), label: r.orderDate.slice(0, 4) };
     const cells = new Map<string, OpOutput<typeof ordersAggregate>['cells'][number]>();
@@ -93,15 +94,20 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
       const rk = keyOf(r, q.rows);
       const ck = q.cols ? keyOf(r, q.cols) : null;
       const id = `${rk.key}|${ck?.key ?? ''}`;
-      const c = cells.get(id) ?? { rowKey: rk.key, rowLabel: rk.label, colKey: ck?.key ?? null, colLabel: ck?.label ?? null, count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0 };
+      const c = cells.get(id) ?? { rowKey: rk.key, rowLabel: rk.label, colKey: ck?.key ?? null, colLabel: ck?.label ?? null, count: 0, htCentimes: 0, vatCentimes: 0, ttcCentimes: 0, toInvoiceHtCentimes: 0 };
       c.count += 1;
       c.htCentimes += r.htCentimes;
       c.vatCentimes += r.vatCentimes;
       c.ttcCentimes += r.ttcCentimes;
+      c.toInvoiceHtCentimes = (c.toInvoiceHtCentimes ?? 0) + r.toInvoiceHtCentimes;
       cells.set(id, c);
     }
-    const sum = (f: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => rows.reduce((n, r) => n + r[f], 0);
-    return { cells: [...cells.values()], truncated: false, totals: { count: rows.length, htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes') } };
+    const sum = (f: 'htCentimes' | 'vatCentimes' | 'ttcCentimes' | 'toInvoiceHtCentimes') => rows.reduce((n, r) => n + r[f], 0);
+    return {
+      cells: [...cells.values()],
+      truncated: false,
+      totals: { count: rows.length, htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes'), toInvoiceHtCentimes: sum('toInvoiceHtCentimes') },
+    };
   });
 }
 

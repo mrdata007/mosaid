@@ -20,6 +20,7 @@ const GraphView = lazy(() => import('./views/graph/GraphView').then((m) => ({ de
 const ActivityView = lazy(() => import('./views/activity/ActivityView').then((m) => ({ default: m.ActivityView })));
 const SettingsPage = lazy(() => import('./views/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const FormView = lazy(() => import('./views/form/FormView').then((m) => ({ default: m.FormView })));
+const DocumentPreview = lazy(() => import('./views/preview/DocumentPreview').then((m) => ({ default: m.DocumentPreview })));
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -30,6 +31,7 @@ const VIEWS: ViewRenderers = {
   activity: (p) => <ActivityView {...p} />,
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
   settings: (p) => (p.action.settings ? <SettingsPage def={p.action.settings} /> : null),
+  preview: (p) => <DocumentPreview {...p} />,
 };
 
 export function App() {

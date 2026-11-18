@@ -55,9 +55,15 @@ export function SearchPanel({
           <Fragment key={g}>
             {gi > 0 && <hr className="o-search-panel__sep" />}
             {def.filters
-              .filter((f) => f.group === g)
+              .filter((f) => f.group === g && (!f.stub || showStubs()))
               .map((f) =>
-                f.options ? (
+                f.stub ? (
+                  <button key={f.id} type="button" role="menuitemcheckbox" aria-checked="false" aria-disabled="true" className="o-search-panel__item">
+                    <span className="o-search-panel__check" />
+                    {label(f.labelKey)}
+                    {f.options && <CaretDownIcon className="o-search-panel__caret" />}
+                  </button>
+                ) : f.options ? (
                   <Fragment key={f.id}>
                     <button
                       type="button"
@@ -118,7 +124,15 @@ export function SearchPanel({
         <h3 className="o-search-panel__title">
           <LayersIcon /> {t('search.groupBy')}
         </h3>
-        {def.groupBys.map((g) => (
+        {def.groupBys
+          .filter((g) => !g.stub || showStubs())
+          .map((g) =>
+            g.stub ? (
+              <button key={g.id} type="button" role="menuitemcheckbox" aria-checked="false" aria-disabled="true" className="o-search-panel__item">
+                <span className="o-search-panel__check" />
+                {label(g.labelKey)}
+              </button>
+            ) : (
           <button
             key={g.id}
             type="button"
@@ -130,7 +144,8 @@ export function SearchPanel({
             <span className="o-search-panel__check">{state.groupBy.includes(g.id) && <CheckIcon />}</span>
             {label(g.labelKey)}
           </button>
-        ))}
+            ),
+          )}
         {showStubs() && (
           <>
             <hr className="o-search-panel__sep" />

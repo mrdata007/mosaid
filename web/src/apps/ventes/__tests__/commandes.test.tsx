@@ -102,9 +102,9 @@ describe('Order form (V-03 order states)', () => {
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
-    // pilot build: the gear holds stubs only -> not drawn at all
-    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
-    void user;
+    // pilot build: the gear holds Imprimer only (the order PDF carries ANNULÉ)
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Imprimer']);
   });
 
   it('an unknown order shows the empty state with the way back', async () => {
@@ -164,14 +164,15 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Aperçu' })).not.toBeDisabled());
   });
 
-  it('Aperçu opens the tab inside the click, then the order PDF (kind order)', async () => {
+  it('Imprimer (gear) opens the tab inside the click, then the order PDF (kind order)', async () => {
     const fileId = '00000000-0000-4000-8000-00000000f12e';
     const post = `POST /v1/documents/order/${FORM_ORDERS.open}/pdf`;
     const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
     vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { routes: { [post]: { status: 200, body: { fileId, bytes: 900 } } } });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await user.click(screen.getByRole('button', { name: 'Aperçu' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Imprimer' }));
     await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${fileId}`));
     expect(calls(post)).toHaveLength(1);
   });

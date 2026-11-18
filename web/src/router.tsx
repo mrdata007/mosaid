@@ -17,6 +17,8 @@ export function appRoutes(): RouteObject[] {
         { index: true, element: <HomeGrid /> },
         { path: 'a/:app/:action', element: <ActionPage /> },
         { path: 'a/:app/:action/:recordId', element: <ActionPage /> },
+        // J12: the document as the customer would see it, inside the app only (no public link)
+        { path: 'a/:app/:action/:recordId/apercu', element: <ActionPage sub="preview" /> },
         { path: 'abonnement', element: <SubscriptionPage /> },
         { path: '*', element: <Navigate to="/" replace /> },
       ],

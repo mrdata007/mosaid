@@ -57,6 +57,11 @@ export interface ActionDef {
   form?: FormDef<any, any, any>;
   /** A settings page instead of views (catalogue V-20 Paramètres). */
   settings?: SettingsDef;
+  /**
+   * The query string the action opens with when the URL has none (e.g. "g=customer": the reference's
+   * group-by facet "Client" on V-16). Applied once on entry; removing the facet afterwards keeps it removed.
+   */
+  initialQuery?: string;
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */
@@ -116,8 +121,9 @@ export const VENTES: AppDef = {
       labelKey: 'ventes:menu.analyse',
       children: [
         { id: 'analyse-ventes', labelKey: 'ventes:menu.analyseVentes', action: 'analyse-ventes' },
-        { id: 'analyse-vendeurs', labelKey: 'ventes:menu.analyseVendeurs', action: 'analyse-vendeurs' },
-        { id: 'analyse-produits', labelKey: 'ventes:menu.analyseProduits', action: 'analyse-produits' },
+        // V-14 / V-15: no salesperson dimension, no per-line aggregate yet (V7 gaps): replica build only
+        { id: 'analyse-vendeurs', labelKey: 'ventes:menu.analyseVendeurs', action: 'analyse-vendeurs', replicaOnly: true },
+        { id: 'analyse-produits', labelKey: 'ventes:menu.analyseProduits', action: 'analyse-produits', replicaOnly: true },
         { id: 'analyse-clients', labelKey: 'ventes:menu.analyseClients', action: 'analyse-clients' },
       ],
     },
@@ -173,10 +179,11 @@ export const VENTES: AppDef = {
     // V-10: kanban by default, list (Activité = stub); V-12: list by default, kanban (one item = one variant)
     produits: { ...sales('ventes:menu.produitsList', ['kanban', 'list']), refViews: ['kanban', 'list', 'activity'] },
     variantes: { ...sales('ventes:menu.variantes', ['list', 'kanban']), refViews: ['list', 'kanban', 'activity'] },
-    'analyse-ventes': sales('ventes:menu.analyseVentes'),
-    'analyse-vendeurs': sales('ventes:menu.analyseVendeurs'),
-    'analyse-produits': sales('ventes:menu.analyseProduits'),
-    'analyse-clients': sales('ventes:menu.analyseClients'),
+    // V7 (V-13 … V-16): graph by default, pivot; V-13's list of order lines has no op yet (stub button)
+    'analyse-ventes': { ...sales('ventes:analyse.title.ventes', ['graph', 'pivot']), refViews: ['graph', 'pivot', 'list'] },
+    'analyse-vendeurs': { ...sales('ventes:analyse.title.vendeurs', ['graph', 'pivot']), refViews: ['graph', 'pivot'] },
+    'analyse-produits': { ...sales('ventes:analyse.title.produits', ['graph', 'pivot']), refViews: ['graph', 'pivot'] },
+    'analyse-clients': { ...sales('ventes:analyse.title.clients', ['graph', 'pivot']), refViews: ['graph', 'pivot'], initialQuery: 'g=customer' },
     parametres: salesConfig('ventes:menu.parametres'),
     'config-equipes': salesConfig('ventes:menu.configEquipes'),
     'modes-expedition': salesConfig('ventes:menu.modesExpedition'),

@@ -291,5 +291,48 @@
     "search": "Rechercher...",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est ouvert."
+  },
+  "preview": {
+    "crumb": "Aperçu",
+    "banner": "Voici le document tel que votre client le verra. Cet aperçu reste dans Mosaid : il n'a pas de lien public.",
+    "back": "Retour en mode édition",
+    "side": "Actions sur le document",
+    "document": "Document",
+    "accept": "Accepter et signer",
+    "refuse": "Refuser",
+    "download": "Télécharger",
+    "print": "Imprimer",
+    "contact": "Votre contact",
+    "customer": "Client",
+    "draftWord": "brouillon",
+    "vatRate": "TVA {{rate}} %",
+    "line": {
+      "description": "Description",
+      "qty": "Quantité",
+      "price": "Prix unitaire",
+      "vat": "Taxes",
+      "ht": "Montant HT"
+    }
+  },
+  "email": {
+    "title": "Mosaid",
+    "recipients": "Destinataires",
+    "followers": "Abonnés au document et",
+    "addContacts": "Ajouter des contacts à prévenir...",
+    "subject": "Sujet",
+    "subjectLine": "{{company}} {{doc}} (Réf {{number}})",
+    "subjectDraft": "{{company}} {{doc}}",
+    "hello": "Bonjour,",
+    "intro": "Votre {{docLower}} {{number}} d'un montant de {{amount}} attend votre validation.",
+    "introDraft": "Votre {{docLower}} d'un montant de {{amount}} attend votre validation.",
+    "questions": "N'hésitez pas à nous contacter si vous avez la moindre question.",
+    "pdf": "PDF",
+    "loadTemplate": "Charger le modèle",
+    "send": "Envoyer",
+    "discard": "Ignorer",
+    "saveTemplate": "Enregistrer le modèle",
+    "notSent": "Aperçu seulement : Mosaid n'envoie pas encore d'e-mail. Ouvrez le PDF ci-dessous et envoyez-le vous-même.",
+    "introOrder": "Votre commande {{number}} d'un montant de {{amount}} a été confirmée. Merci de votre confiance !",
+    "signatureSep": "--"
   }
 }

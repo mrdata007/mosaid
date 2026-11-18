@@ -24,13 +24,13 @@ import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
-import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
+import { NotApplied } from '../analysis/NotApplied';
+import { aggregateQuery } from '../analysis/query';
 import { useDimensionLabel } from '../analysis/labels';
 import type { AggregateViewDef, MeasureId } from '../analysis/types';
 import { BarChartIcon, LineChartIcon, PieChartIcon, SortAscIcon, SortDescIcon, StackIcon } from '../icons';
 import { MeasuresMenu } from '../pivot/PivotView';
 import { showStubs } from '../replica';
-import { activeFilters, searchOf } from '../search/model';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import '../pivot/pivot.css';
@@ -46,6 +46,7 @@ interface Cell {
   htCentimes: number;
   vatCentimes: number;
   ttcCentimes: number;
+  toInvoiceHtCentimes?: number;
 }
 
 /** Axis ticks as the reference: "14,00M", "500,00k", "0,00" (DH, from centimes). */
@@ -65,7 +66,10 @@ function cssVar(el: Element, name: string): string {
 
 export function GraphView({ action }: ViewProps) {
   const def = action.graph;
+  const { t } = useTranslation('shell');
   if (!def) return null;
+  // a figure no op gives yet: the pilot build says "not built" (the replica build draws the chrome, no data)
+  if (def.stub && !showStubs()) return <Empty help={t('notBuilt')} />;
   return <GraphScreen def={def} />;
 }
 
@@ -74,24 +78,23 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   const a = useAction();
   const lbl = useLabel();
   const dimLabel = useDimensionLabel(def);
-  const [mode, setMode] = useState<Mode>('bar');
+  const [mode, setMode] = useState<Mode>(def.graph?.mode ?? 'bar');
   const [stacked, setStacked] = useState(true);
-  const [order, setOrder] = useState<'asc' | 'desc' | null>(null);
+  const [order, setOrder] = useState<'asc' | 'desc' | null>(def.graph?.order ?? null);
   const [measure, setMeasure] = useState<MeasureId>(def.defaultMeasure);
   const dim = a.state.groupBy.map((g) => def.groupByDimension[g]).find((d) => d !== undefined) ?? def.defaultRows;
-  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
-  const search = searchOf(def.search, a.state);
-  const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
-  const q = useOp(def.op, { rows: dim, cols: null, filters, search, dateFrom: null, dateTo: null } as OpInput<typeof def.op>, { keepPrevious: true });
+  const { unapplied, ...input } = aggregateQuery(def, a.state);
+  const q = useOp(def.op, { rows: dim, cols: null, ...input } as OpInput<typeof def.op>, { keepPrevious: true, enabled: !def.stub });
   const answer = q.data as { cells: Cell[]; truncated: boolean } | undefined;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const measureLabel = lbl(def.measures.find((m) => m.id === measure)!.labelKey);
+  const measureLabel = lbl(def.measures.find((m) => m.id === measure)?.labelKey ?? def.measures[0]!.labelKey);
   const dimName = lbl(def.dimensions.find((d) => d.id === dim)!.labelKey);
 
   const cells = answer ? [...answer.cells] : [];
-  if (order) cells.sort((x, y) => (x[measure] - y[measure]) * (order === 'asc' ? 1 : -1));
+  const valueOf = (c: Cell) => c[measure] ?? 0;
+  if (order) cells.sort((x, y) => (valueOf(x) - valueOf(y)) * (order === 'asc' ? 1 : -1));
   const labels = cells.map((c) => dimLabel(dim, c.rowKey, c.rowLabel));
-  const values = cells.map((c) => c[measure]);
+  const values = cells.map(valueOf);
   const dataKey = JSON.stringify([labels, values, mode, stacked, measure]);
 
   useEffect(() => {
@@ -128,7 +131,9 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   }, [dataKey]);
 
   let body;
-  if (q.isPending) body = <Loading rows={4} />;
+  // stub: the chart area stays blank (no op, no number)
+  if (def.stub) body = <div className="o-graph" data-stub="true" />;
+  else if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else if (values.length === 0) body = <Empty title={t('analysis.chart.empty')} />;
   else
@@ -161,10 +166,13 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
             {toggle(mode === 'pie', t('analysis.chart.pie'), <PieChartIcon />, () => setMode('pie'))}
           </span>
           {mode !== 'pie' && <span className="o-analysis__group">{toggle(stacked, t('analysis.chart.stacked'), <StackIcon />, () => setStacked(!stacked))}</span>}
-          <span className="o-analysis__group">
-            {toggle(order === 'desc', t('analysis.chart.desc'), <SortDescIcon />, () => setOrder(order === 'desc' ? null : 'desc'))}
-            {toggle(order === 'asc', t('analysis.chart.asc'), <SortAscIcon />, () => setOrder(order === 'asc' ? null : 'asc'))}
-          </span>
+          {/* V-15: a pie has no stacked and no sort buttons */}
+          {mode !== 'pie' && (
+            <span className="o-analysis__group">
+              {toggle(order === 'desc', t('analysis.chart.desc'), <SortDescIcon />, () => setOrder(order === 'desc' ? null : 'desc'))}
+              {toggle(order === 'asc', t('analysis.chart.asc'), <SortAscIcon />, () => setOrder(order === 'asc' ? null : 'asc'))}
+            </span>
+          )}
         </div>
         <NotApplied def={def.search} ids={unapplied} />
         {answer?.truncated && <p className="o-not-applied">{t('analysis.truncated')}</p>}

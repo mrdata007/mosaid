@@ -52,6 +52,15 @@ describe('styles', () => {
         '--o-tab-fields-pad',
         '--o-smart-more-w',
         '--o-smart-menu-w',
+        // V9: the e-mail composer preview, read from V-03-dialog-envoyer-par-email.jpg (no metrics file)
+        '--o-email-label-w',
+        '--o-email-row-gap',
+        '--o-email-body-pad-inline',
+        '--o-email-par-gap',
+        '--o-email-file-w',
+        '--o-email-file-pad',
+        '--o-email-file-gap',
+        '--o-email-file-icon',
         // plan 4b Brief W: the "Verrouillé" pill (lock states never captured), V-20 values read from the JPEG,
         // the plan strip (Mosaid-only, no reference)
         '--o-lock-badge-font',

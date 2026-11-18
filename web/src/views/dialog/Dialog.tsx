@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CloseIcon } from '../icons';
+import { showStubs } from '../replica';
 import './dialog.css';
 
 export interface DialogButton {
@@ -10,6 +11,9 @@ export interface DialogButton {
   onClick: () => void;
   primary?: boolean;
   disabled?: boolean;
+  /** Drawn inert in the replica build only (e.g. the e-mail composer's Envoyer: no e-mail is ever sent). */
+  stub?: boolean;
+  icon?: ReactNode;
 }
 
 /** centered: the box sits in the middle of the frame (V-03-dialog-planifier-activite.jpg: (575 - 405) / 2 = 85). */
@@ -60,11 +64,21 @@ export function Dialog({ title, children, buttons, onClose, centered }: { title:
         </header>
         <div className="o-dialog__body">{children}</div>
         <footer className="o-dialog__footer">
-          {buttons.map((b) => (
-            <button key={b.label} type="button" className={b.primary ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'} disabled={b.disabled} onClick={b.onClick}>
-              {b.label}
-            </button>
-          ))}
+          {buttons
+            .filter((b) => !b.stub || showStubs())
+            .map((b) => (
+              <button
+                key={b.label}
+                type="button"
+                className={b.primary ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
+                disabled={b.disabled}
+                aria-disabled={b.stub || undefined}
+                onClick={b.stub ? undefined : b.onClick}
+              >
+                {b.icon}
+                {b.label}
+              </button>
+            ))}
         </footer>
       </div>
     </div>

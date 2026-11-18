@@ -192,7 +192,10 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   // (decided elsewhere meanwhile) reloads the quote and shows it as it now is (Fable task D).
   actions(r) {
     const a = (id: string, extra: Partial<FormAction<Quote>> = {}): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.actions.${id}` as FormAction<Quote>['labelKey'], ...extra });
-    const preview = a('preview', { pdf: 'quote' });
+    // V9: Aperçu = the document as the customer would see it (in the app, no public link). "Envoyer par
+    // email" stays a stub (no e-mail before Ali's OK and a mail service): in the replica build it opens the
+    // composer as a preview (its Envoyer inert); the pilot build does not draw it.
+    const preview = a('preview', { opens: 'preview' });
     const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
     const cancel = a('cancel', {
       confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
@@ -200,9 +203,9 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       needs: MANAGE,
       run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }),
     });
-    const email = (primary: boolean) => a('email', { primary, stub: true });
+    const email = (primary: boolean) => a('email', { primary, stub: true, opens: 'email' });
     const proforma = (primary: boolean) => a('proforma', { primary, stub: true });
-    if (!r) return [email(true), proforma(true), a('confirm', { stub: true }), a('preview', { stub: true })];
+    if (!r) return [a('email', { primary: true, stub: true }), proforma(true), a('confirm', { stub: true }), a('preview', { stub: true })];
     switch (r.status) {
       case 'draft':
         return [email(true), proforma(true), confirm(false), preview, cancel];
@@ -231,7 +234,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     if (!r) return [];
     const stub = (id: string): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.gear.${id}` as FormAction<Quote>['labelKey'], stub: true });
     return [
-      stub('print'),
+      // V9: Imprimer = the server's PDF (the reference's sub-menu has one report for a quote: Devis / Commande)
+      { id: 'print', labelKey: 'ventes:devisForm.gear.print', pdf: 'quote' } as FormAction<Quote>,
       stub('duplicate'),
       stub('delete'),
       ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
@@ -299,6 +303,20 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
       { id: 'ht', labelKey: 'ventes:devisForm.line.ht', widget: 'amount', width: 120, get: (l) => l.saved?.ht ?? null },
     ],
+  },
+  preview: {
+    pdf: 'quote',
+    docKey: 'ventes:devisForm.preview.doc',
+    // a draft has no number (it is numbered when sent): the server's draft mark instead, as on its PDF
+    number: (r) => (r.status === 'draft' ? null : r.displayNumber),
+    mark: (r) => (r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null),
+    customer: (r) => r.customerName,
+    dates: (r) => [
+      { labelKey: 'ventes:devisForm.quoteDate', date: r.quoteDate },
+      { labelKey: 'ventes:devisForm.validUntil', date: r.validUntil },
+    ],
+    lines: (r) => r.lines.map((l) => ({ key: String(l.position), description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    awaitsAnswer: (r) => r.status === 'sent',
   },
   totals: (r) =>
     r
