@@ -113,6 +113,8 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
 
 /** The delivery note of a demo order: one per order (its id derived from the order's), for the V5 invoicing server. */
 export const demoDeliveryId = (orderId: string) => `00000000-0000-4000-8001-${orderId.slice(-12)}`;
+/** An order line id (unique per order and position, as the database's). */
+export const demoOrderLineId = (orderId: string, position: number) => `00000000-0000-4000-8006-${orderId.slice(-10)}${String(position).padStart(2, '0')}`;
 
 /**
  * Orders the form screens open in tests: one per state (invented). `open` = nothing delivered yet
@@ -153,7 +155,7 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
       htCentimes: ht,
       vatCentimes: Math.round(ht * 0.2),
       ttcCentimes: Math.round(ht * 1.2),
-      orderLineId: uuid(3900 + position),
+      orderLineId: demoOrderLineId(FORM_ORDERS[kind], position),
       orderedQty: qty,
       // 0077: these demo figures follow delivered quantities (to invoice = delivered - invoiced)
       invoicePolicy: 'delivery' as const,
@@ -229,7 +231,10 @@ export function ordersState(initial = demoOrders()): OrdersState {
     const base = demoOrder('toInvoice');
     // list rows: lines and delivery note as the toInvoice demo, invoice state as the row says
     const invoiced = row.invoiceStatus === 'fully_invoiced';
-    const lines = base.lines.map((l) => (invoiced ? { ...l, invoicedQty: l.toInvoiceQty, invoicedLineQty: l.toInvoiceLineQty, toInvoiceQty: '0.000', toInvoiceLineQty: '0.000' } : l));
+    const lines = base.lines.map((b) => {
+      const l = { ...b, orderLineId: demoOrderLineId(row.id, b.position) };
+      return invoiced ? { ...l, invoicedQty: l.toInvoiceQty, invoicedLineQty: l.toInvoiceLineQty, toInvoiceQty: '0.000', toInvoiceLineQty: '0.000' } : l;
+    });
     return { ...base, ...row, quoteDisplayNumber: null, lines, deliveries: [{ id: demoDeliveryId(row.id), displayNumber: `BL-2026-${String(row.number).padStart(4, '0')}`, status: 'posted' }] };
   };
   const put = (o: DemoOrder) => {

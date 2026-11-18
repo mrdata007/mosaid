@@ -1,14 +1,18 @@
 // Invented invoicing "server" for tests and Playwright (V5): delivery notes of the demo orders, drafts made
-// from posted notes (invoices.create_from_deliveries, replay-safe by clientEventId as 0074: the same id and
-// the same notes -> the same draft; other notes -> invalid_event), invoices.get / list, posting with the
-// database's refusals (not_live while the company's switch is off, check_required for a customer the
-// Checker has not approved, already_decided when not a draft), cancel_draft, request_check. Making or
+// from an order's lines (invoices.create with salesOrderId, 0077: each order line up to its toInvoice
+// figure, drafts counted -> over_invoiced) or from posted notes (invoices.create_from_deliveries), both
+// replay-safe by clientEventId as 0074 (the same id and content -> the same draft; other content ->
+// invalid_event), invoices.get / list, posting with the database's refusals (not_live while the company's
+// switch is off, check_required for a customer the Checker has not approved, already_decided when not a
+// draft, delivery_required for an item line naming neither an order line nor a note when no location is
+// given: 0077 moves no stock for order lines), cancel_draft, request_check. Making or
 // cancelling a draft moves the order's Facturé / À facturer like the database does (drafts count as
 // invoiced). Every answer is parsed by the op's output schema. Test data only: the app never sums.
 import {
   deliveriesGet,
   deliveriesList,
   invoicesCancelDraft,
+  invoicesCreate,
   invoicesCreateFromDeliveries,
   invoicesGet,
   invoicesList,
@@ -36,7 +40,9 @@ export interface InvoicingOptions {
 
 const LOCATION = '00000000-0000-4000-8000-000000000071';
 const invoiceId = (n: number) => `00000000-0000-4000-8002-${String(n).padStart(12, '0')}`;
-const lineId = (deliveryId: string, position: number) => `00000000-0000-4000-8003-${deliveryId.slice(-10)}${String(position).padStart(2, '0')}`;
+const noteLineId = (deliveryId: string, position: number) => `00000000-0000-4000-8003-${deliveryId.slice(-10)}${String(position).padStart(2, '0')}`;
+/** An invoice line id (invoices.get lineId; credit_notes.create names it as invoiceLineId). */
+export const invoiceLineId = (id: string, position: number) => `00000000-0000-4000-8007-${id.slice(-10)}${String(position).padStart(2, '0')}`;
 
 /** Invoices the form screens open in tests and gates (invented): a draft and a posted one of the invoiced demo order. */
 export const FORM_INVOICES = {
@@ -73,6 +79,7 @@ export function demoInvoice(kind: keyof typeof FORM_INVOICES, order: DemoOrder, 
         ? [{ allocationId: '00000000-0000-4000-8005-000000000001', paymentId: '00000000-0000-4000-8005-000000000002', number: 4, year: 2026, method: 'transfer', status: 'cleared', paidOn: '2026-11-17', amountCentimes: 1000000, released: false }]
         : [],
     lines: order.lines.map((l) => ({
+      lineId: invoiceLineId(FORM_INVOICES[kind], l.position),
       position: l.position,
       itemId: l.itemId,
       description: l.description,
@@ -84,7 +91,7 @@ export function demoInvoice(kind: keyof typeof FORM_INVOICES, order: DemoOrder, 
       vatCentimes: l.vatCentimes,
       ttcCentimes: l.ttcCentimes,
       deliveryNoteLineId: null,
-      salesOrderLineId: lineId(order.id, l.position),
+      salesOrderLineId: l.orderLineId,
     })),
   };
 }
@@ -132,21 +139,110 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
 
   const allNotes = () => orders.all().flatMap((o) => (o.status === 'cancelled' ? [] : o.deliveries.map((n) => rowOf(o, n))));
 
-  /** The order's lines once a draft carries what was to invoice (the database counts drafts as invoiced). */
-  const invoicedOrder = (o: DemoOrder, inv: DemoInvoice): DemoOrder => ({
-    ...o,
-    invoiceStatus: 'fully_invoiced',
-    toInvoiceQty: '0.000',
-    toInvoiceHtCentimes: 0,
-    lines: o.lines.map((l) => ({
-      ...l,
-      invoicedQty: (Number(l.invoicedQty) + Number(l.toInvoiceQty)).toFixed(3),
-      invoicedLineQty: (Number(l.invoicedLineQty) + Number(l.toInvoiceLineQty)).toFixed(3),
-      toInvoiceQty: '0.000',
-      toInvoiceLineQty: '0.000',
-    })),
-    invoices: [...o.invoices, { id: inv.id, kind: 'invoice', displayNumber: inv.displayNumber, status: inv.status }],
-  });
+  /**
+   * The order once a draft carries `qtyOf(line)` (line unit) of its lines: the database counts drafts as
+   * invoiced. Base figures follow the line's base / line ratio. Test data only.
+   */
+  const invoicedOrder = (o: DemoOrder, inv: DemoInvoice, qtyOf: (l: DemoOrder['lines'][number]) => number): DemoOrder => {
+    const lines = o.lines.map((l) => {
+      const q = qtyOf(l);
+      if (q <= 0) return l;
+      const ratio = Number(l.toInvoiceLineQty) > 0 ? Number(l.toInvoiceQty) / Number(l.toInvoiceLineQty) : 1;
+      return {
+        ...l,
+        invoicedQty: (Number(l.invoicedQty) + q * ratio).toFixed(3),
+        invoicedLineQty: (Number(l.invoicedLineQty) + q).toFixed(3),
+        toInvoiceQty: Math.max(Number(l.toInvoiceQty) - q * ratio, 0).toFixed(3),
+        toInvoiceLineQty: Math.max(Number(l.toInvoiceLineQty) - q, 0).toFixed(3),
+      };
+    });
+    const left = lines.some((l) => Number(l.toInvoiceLineQty) > 0);
+    const all = lines.every((l) => Number(l.invoicedLineQty) >= Number(l.qty));
+    return {
+      ...o,
+      invoiceStatus: left ? 'to_invoice' : all ? 'fully_invoiced' : 'nothing_to_invoice',
+      toInvoiceQty: lines.reduce((n, l) => n + Number(l.toInvoiceQty), 0).toFixed(3),
+      toInvoiceHtCentimes: lines.reduce((n, l) => n + Math.round(Number(l.toInvoiceLineQty) * l.unitPriceCentimes), 0),
+      lines,
+      invoices: [...o.invoices, { id: inv.id, kind: 'invoice', displayNumber: inv.displayNumber, status: inv.status }],
+    };
+  };
+
+  const amounts = (qty: number, price: number, rate: number) => {
+    const ht = Math.round(qty * price);
+    const vat = Math.round((ht * rate) / 10000);
+    return { htCentimes: ht, vatCentimes: vat, ttcCentimes: ht + vat };
+  };
+
+  type NewLine = Omit<DemoInvoice['lines'][number], 'lineId' | 'position'>;
+
+  /** A new draft with its line ids and test totals (sum of the lines). */
+  const draftOf = (customer: { id: string; name: string }, salesOrderId: string | null, dates: { invoiceDate: string | null; dueDate: string | null }, lines: NewLine[]): DemoInvoice => {
+    const id = invoiceId(++seq);
+    const numbered = lines.map((l, n) => ({ ...l, lineId: invoiceLineId(id, n + 1), position: n + 1 }));
+    const sum = (k: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => numbered.reduce((n, l) => n + l[k], 0);
+    return {
+      id,
+      kind: 'invoice',
+      status: 'draft',
+      number: null,
+      year: null,
+      displayNumber: null,
+      invoiceDate: dates.invoiceDate,
+      dueDate: dates.dueDate,
+      customerId: customer.id,
+      customerName: customer.name,
+      salesOrderId,
+      htCentimes: sum('htCentimes'),
+      vatCentimes: sum('vatCentimes'),
+      ttcCentimes: sum('ttcCentimes'),
+      createdAt: `${today}T09:00:00Z`,
+      openCentimes: null,
+      paymentState: null,
+      overdueDays: null,
+      pricesIncludeVat: false,
+      creditCentimes: null,
+      payments: [],
+      lines: numbered,
+    };
+  };
+
+  /** invoices.create from an order (0077): lines naming its order lines, each up to its toInvoice figure (drafts counted). */
+  function create(i: OpInput<typeof invoicesCreate>): Answer {
+    const { clientEventId, ...content } = i;
+    const hash = JSON.stringify(content);
+    const seen = events.get(clientEventId);
+    if (seen) return seen.hash === hash ? data({ id: seen.id }) : fail(400, 'invalid_event');
+    const order = i.salesOrderId ? orders.orderOf(i.salesOrderId) : null;
+    if (i.salesOrderId && (!order || order.status === 'cancelled')) return fail(404, 'not_found');
+    if (order && order.customerId !== i.customerId) return fail(400, 'partner_mismatch');
+    const asked = new Map<string, number>();
+    for (const l of i.lines) {
+      if (!l.salesOrderLineId) continue;
+      if (!order?.lines.some((x) => x.orderLineId === l.salesOrderLineId)) return fail(404, 'not_found');
+      asked.set(l.salesOrderLineId, (asked.get(l.salesOrderLineId) ?? 0) + l.qty);
+    }
+    for (const [id, q] of asked) if (q > Number(order!.lines.find((x) => x.orderLineId === id)!.toInvoiceLineQty) + 1e-9) return fail(400, 'over_invoiced');
+    const lines: NewLine[] = i.lines.map((l) => ({
+      itemId: l.itemId ?? null,
+      description: l.description ?? '',
+      unitId: l.unitId ?? null,
+      qty: l.qty.toFixed(3),
+      unitPriceCentimes: l.unitPriceCentimes,
+      vatRateBp: l.vatRateBp,
+      ...amounts(l.qty, l.unitPriceCentimes, l.vatRateBp),
+      deliveryNoteLineId: null,
+      salesOrderLineId: l.salesOrderLineId ?? null,
+    }));
+    const inv = draftOf({ id: i.customerId, name: order?.customerName ?? '' }, i.salesOrderId, i, lines);
+    invoices.set(inv.id, inv);
+    events.set(clientEventId, { hash, id: inv.id });
+    if (order) {
+      before.set(inv.id, [order]);
+      orders.put(invoicedOrder(order, inv, (l) => asked.get(l.orderLineId) ?? 0));
+    }
+    return data({ id: inv.id });
+  }
 
   const syncOrders = (inv: DemoInvoice) => {
     for (const o of orders.all()) {
@@ -166,61 +262,29 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (notes.some((n) => linked.has(n.note.id))) return fail(409, 'document_linked');
     if (new Set(notes.map((n) => n.order.customerId)).size > 1) return fail(400, 'partner_mismatch');
     const ordersOf = [...new Map(notes.map((n) => [n.order.id, n.order])).values()];
-    const lines = notes.flatMap(({ order, note }) =>
-      order.lines
-        .filter((l) => l.deliveredQty !== null && Number(l.toInvoiceLineQty) > 0)
-        .map((l) => {
-          const ht = Math.round(Number(l.toInvoiceLineQty) * l.unitPriceCentimes);
-          const vat = Math.round((ht * l.vatRateBp) / 10000);
-          return {
-            position: 0,
-            itemId: l.itemId,
-            description: l.description,
-            unitId: l.unitId,
-            qty: l.toInvoiceLineQty,
-            unitPriceCentimes: l.unitPriceCentimes,
-            vatRateBp: l.vatRateBp,
-            htCentimes: ht,
-            vatCentimes: vat,
-            ttcCentimes: ht + vat,
-            deliveryNoteLineId: lineId(note.id, l.position),
-            salesOrderLineId: lineId(order.id, l.position),
-          };
-        }),
+    // the note's delivered lines, each for what is still to invoice of its order line
+    const onNote = (l: DemoOrder['lines'][number]) => l.deliveredQty !== null && Number(l.deliveredQty) > 0 && Number(l.toInvoiceLineQty) > 0;
+    const lines: NewLine[] = notes.flatMap(({ order, note }) =>
+      order.lines.filter(onNote).map((l) => ({
+        itemId: l.itemId,
+        description: l.description,
+        unitId: l.unitId,
+        qty: l.toInvoiceLineQty,
+        unitPriceCentimes: l.unitPriceCentimes,
+        vatRateBp: l.vatRateBp,
+        ...amounts(Number(l.toInvoiceLineQty), l.unitPriceCentimes, l.vatRateBp),
+        deliveryNoteLineId: noteLineId(note.id, l.position),
+        salesOrderLineId: l.orderLineId,
+      })),
     );
     if (lines.length === 0) return fail(409, 'document_linked');
-    lines.forEach((l, n) => (l.position = n + 1));
-    const sum = (k: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => lines.reduce((n, l) => n + l[k], 0);
     const first = ordersOf[0]!;
-    const inv: DemoInvoice = {
-      id: invoiceId(++seq),
-      kind: 'invoice',
-      status: 'draft',
-      number: null,
-      year: null,
-      displayNumber: null,
-      invoiceDate: i.invoiceDate,
-      dueDate: null,
-      customerId: first.customerId,
-      customerName: first.customerName,
-      salesOrderId: ordersOf.length === 1 ? first.id : null,
-      htCentimes: sum('htCentimes'),
-      vatCentimes: sum('vatCentimes'),
-      ttcCentimes: sum('ttcCentimes'),
-      createdAt: `${today}T09:00:00Z`,
-      openCentimes: null,
-      paymentState: null,
-      overdueDays: null,
-      pricesIncludeVat: false,
-      creditCentimes: null,
-      payments: [],
-      lines,
-    };
+    const inv = draftOf({ id: first.customerId, name: first.customerName }, ordersOf.length === 1 ? first.id : null, { invoiceDate: i.invoiceDate, dueDate: null }, lines);
     invoices.set(inv.id, inv);
     events.set(i.clientEventId, { hash, id: inv.id });
     for (const n of notes) linked.set(n.note.id, inv.id);
     before.set(inv.id, ordersOf);
-    for (const o of ordersOf) orders.put(invoicedOrder(orders.orderOf(o.id)!, inv));
+    for (const o of ordersOf) orders.put(invoicedOrder(orders.orderOf(o.id)!, inv, (l) => (onNote(l) ? Number(l.toInvoiceLineQty) : 0)));
     return data({ id: inv.id });
   }
 
@@ -230,6 +294,8 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (inv.status !== 'draft') return fail(409, 'already_decided');
     if (!opts.live) return fail(409, 'not_live');
     if (opts.unchecked?.includes(inv.customerId)) return fail(409, 'check_required');
+    // 0077: only a counter-sale item line (no order line, no note) ships at post and needs a location
+    if (!i.deliverLocationId && inv.lines.some((l) => l.itemId && !l.salesOrderLineId && !l.deliveryNoteLineId)) return fail(400, 'delivery_required');
     number += 1;
     const pay = opts.paymentsView ?? true;
     const done: DemoInvoice = {
@@ -278,9 +344,10 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       if (!f) return null;
       const lines = f.order.lines
         .filter((l) => l.deliveredLineQty !== null && Number(l.deliveredLineQty) > 0)
-        .map((l) => ({ position: l.position, itemId: l.itemId!, description: l.description, unitId: l.unitId!, qty: l.deliveredLineQty!, salesOrderLineId: lineId(f.order.id, l.position) }));
+        .map((l) => ({ position: l.position, itemId: l.itemId!, description: l.description, unitId: l.unitId!, qty: l.deliveredLineQty!, salesOrderLineId: l.orderLineId }));
       return { ...rowOf(f.order, f.note), locationId: LOCATION, lines };
     }),
+    { op: invoicesCreate, answer: (i) => create(i as OpInput<typeof invoicesCreate>) },
     { op: invoicesCreateFromDeliveries, answer: (i) => createFromDeliveries(i as OpInput<typeof invoicesCreateFromDeliveries>) },
     fixture(invoicesGet, (i) => invoices.get(i.invoiceId) ?? null),
     fixture(invoicesList, (q) => {
