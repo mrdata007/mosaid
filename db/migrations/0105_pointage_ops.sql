@@ -32,9 +32,18 @@
 --    The sites the caller may take attendance for: chantiers he may see (app.can_see_site: owner,
 --    sites.view_all or member) that are open (project not closed / cancelled, site not archived),
 --    by name. [{ projectId, name }].
+-- 3. Refused worker: keep or delete the site's CIN (Ali 2026-11-18: "leave them the freedom of
+--    choice, either they keep or delete it but we tell them if they choose to delete it it will be
+--    forever"). app.reject_worker_proposal_once(event, proposal, note, delete_id): the 0080
+--    refusal (unchanged; it already sends the ID card document to the bin) and, when delete_id, the
+--    CIN row HARD-deleted in the same transaction (needs employees.view + the RH rule, else
+--    forbidden_role and nothing is refused). Event NULL = no replay protection (older callers).
+--    app.delete_proposal_id_number(proposal): the same later, on a REFUSED proposal only
+--    (attendance.approve + employees.view + RH rule; never by its proposer, the owner may);
+--    no CIN left -> nothing happens (a repeat is harmless). The audit row of a delete says
+--    'CIN supprimé' and carries no number. No way back.
 -- Not here: duplicate check of a site CIN against employees at proposal time (it would tell the
--- site that a CIN exists); the CIN of a refused proposal is kept (the keeping rules of Verdict C2a
--- name the photos only: Ali's call).
+-- site that a CIN exists).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. The site's CIN
@@ -55,8 +64,8 @@ CREATE POLICY worker_proposal_ids_company ON public.worker_proposal_ids FOR ALL 
   USING (company_id = (SELECT app.current_company_id())) WITH CHECK (company_id = (SELECT app.current_company_id()));
 REVOKE ALL ON public.worker_proposal_ids FROM PUBLIC;
 
--- Never changed (a new CIN = the office's accept); a delete stays possible for a later purge.
--- Audit row with the number masked.
+-- Never changed (a new CIN = the office's accept); deleted for good by the functions of section 3.
+-- Audit row with the number masked (insert) or absent (delete: 'CIN supprimé').
 CREATE FUNCTION app.tg_worker_proposal_ids() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -70,7 +79,8 @@ CREATE FUNCTION app.tg_worker_proposal_ids() RETURNS trigger
     r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
     INSERT INTO public.audit_log (company_id, table_name, row_id, action, old_row, new_row, user_id, device_id)
     VALUES (r.company_id, TG_TABLE_NAME, r.proposal_id::text, lower(TG_OP),
-            CASE WHEN TG_OP = 'DELETE' THEN jsonb_set(to_jsonb(r), '{id_number}', '"[masqué]"') END,
+            CASE WHEN TG_OP = 'DELETE' THEN jsonb_build_object('company_id', r.company_id, 'proposal_id', r.proposal_id,
+                                                                'detail', 'CIN supprimé') END,
             CASE WHEN TG_OP = 'INSERT' THEN jsonb_set(to_jsonb(r), '{id_number}', '"[masqué]"') END,
             app.current_user_id(), app.current_device_id());
     RETURN NULL;
@@ -202,7 +212,7 @@ CREATE OR REPLACE FUNCTION app.accept_worker_proposal(p_proposal uuid, p jsonb) 
     END IF;
     PERFORM app._json_keys(p, ARRAY['display_name', 'id_number', 'cnss_number', 'trade', 'worker_kind', 'pay_basis', 'hired_on',
                                     'day_rate_centimes']);
-    v_cin := app._j_text(p, 'id_number');
+    v_cin := app._cin_ref(app._j_text(p, 'id_number'));
     IF app._id_ref(v_cin) IS NULL AND app._rh_ids_visible(w.id_document_id) THEN
       SELECT x.id_number INTO v_cin FROM public.worker_proposal_ids x WHERE x.company_id = w.company_id AND x.proposal_id = w.id;
     END IF;
@@ -370,3 +380,86 @@ CREATE FUNCTION app.attendance_my_sites() RETURNS jsonb
 ALTER FUNCTION app.attendance_my_sites() OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.attendance_my_sites() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.attendance_my_sites() TO app_user;
+
+-- ---------------------------------------------------------------------------------------------
+-- 3. Refused worker: keep or delete the site's CIN (forever)
+-- ---------------------------------------------------------------------------------------------
+
+-- Internal: the caller may delete this proposal's CIN (employees.view + the RH rule).
+CREATE FUNCTION app._require_cin_delete(w public.worker_proposals) RETURNS void
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app.require_permission('employees.view');
+    IF NOT app._rh_ids_visible(w.id_document_id) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+  END
+  $$;
+ALTER FUNCTION app._require_cin_delete(public.worker_proposals) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._require_cin_delete(public.worker_proposals) FROM PUBLIC;
+
+-- attendance.approve. The 0080 refusal + optional hard delete of the CIN. Returns the proposal id.
+CREATE FUNCTION app.reject_worker_proposal_once(p_event uuid, p_proposal uuid, p_note text, p_delete_id boolean DEFAULT false)
+  RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    h text;
+    v uuid;
+    w public.worker_proposals;
+  BEGIN
+    PERFORM app.require_permission('attendance.approve');
+    IF p_event IS NOT NULL THEN
+      h := md5(jsonb_build_array(p_proposal, p_note, coalesce(p_delete_id, false))::text);
+      v := app._event_begin(p_event, 'worker_reject', h);
+      IF v IS NOT NULL THEN
+        RETURN v;
+      END IF;
+    END IF;
+    PERFORM app.reject_worker_proposal(p_proposal, p_note);
+    IF coalesce(p_delete_id, false) THEN
+      SELECT * INTO w FROM public.worker_proposals x WHERE x.company_id = app.current_company_id() AND x.id = p_proposal;
+      PERFORM app._require_cin_delete(w);
+      DELETE FROM public.worker_proposal_ids x WHERE x.company_id = w.company_id AND x.proposal_id = w.id;
+    END IF;
+    IF p_event IS NOT NULL THEN
+      RETURN app._event_end(p_event, 'worker_reject', h, p_proposal);
+    END IF;
+    RETURN p_proposal;
+  END
+  $$;
+ALTER FUNCTION app.reject_worker_proposal_once(uuid, uuid, text, boolean) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.reject_worker_proposal_once(uuid, uuid, text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.reject_worker_proposal_once(uuid, uuid, text, boolean) TO app_user;
+
+-- attendance.approve + employees.view + the RH rule. A REFUSED proposal's CIN deleted for good
+-- (not visible -> not_found; not refused -> invalid_transition; the proposer -> forbidden_role,
+-- except the owner). No CIN left -> nothing happens.
+CREATE FUNCTION app.delete_proposal_id_number(p_proposal uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    w public.worker_proposals;
+  BEGIN
+    PERFORM app.require_permission('attendance.approve');
+    SELECT * INTO w FROM public.worker_proposals x WHERE x.company_id = app.current_company_id() AND x.id = p_proposal FOR UPDATE;
+    IF NOT FOUND OR NOT app.can_see_site(w.project_id) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF w.proposed_by = app.current_user_id() AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    PERFORM app._require_cin_delete(w);
+    IF w.status <> 'refuse' THEN
+      RAISE EXCEPTION 'invalid_transition';
+    END IF;
+    DELETE FROM public.worker_proposal_ids x WHERE x.company_id = w.company_id AND x.proposal_id = w.id;
+  END
+  $$;
+ALTER FUNCTION app.delete_proposal_id_number(uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.delete_proposal_id_number(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.delete_proposal_id_number(uuid) TO app_user;

@@ -147,6 +147,31 @@ describe('the CIN typed on the site', () => {
   });
 });
 
+describe('refused worker: keep or delete the CIN', () => {
+  const props = () => data<Prop[]>('workers.proposals', tok(C, 'admin'), {});
+  it('keep by default; delete on refusal (replay); delete later; no rights; other company', async () => {
+    const keep = (await data<{ id: string }>('workers.propose', chief(), await proposeBody('KE123456'))).id;
+    expect(await call('workers.reject', tok(C, 'admin'), { proposalId: keep, note: 'Non' })).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect((await props()).find((r) => r.id === keep)?.idNumber).toBe('KE123456');
+    const del = (await data<{ id: string }>('workers.propose', chief(), await proposeBody('DE123456'))).id;
+    const body = { proposalId: del, note: 'Non', deleteIdNumber: true, clientEventId: randomUUID() };
+    expect(await call('workers.reject', chief(), body)).toEqual(err(403, 'forbidden_role'));
+    expect((await call('workers.reject', tok(C, 'admin'), body)).status).toBe(200);
+    expect((await call('workers.reject', tok(C, 'admin'), body)).status).toBe(200);
+    expect(await call('workers.reject', tok(C, 'admin'), { ...body, deleteIdNumber: false })).toEqual(err(400, 'invalid_event'));
+    expect((await props()).find((r) => r.id === del)?.idNumber).toBeNull();
+    // Later: the kept one.
+    expect(await call('workers.delete_id_number', shop(), { proposalId: keep })).toEqual(err(403, 'forbidden_role'));
+    expect(await call('workers.delete_id_number', chief(), { proposalId: keep })).toEqual(err(403, 'forbidden_role'));
+    expect(await call('workers.delete_id_number', tok(Z, 'owner'), { proposalId: keep })).toEqual(err(404, 'not_found'));
+    expect((await call('workers.delete_id_number', tok(C, 'admin'), { proposalId: keep })).status).toBe(200);
+    expect((await props()).find((r) => r.id === keep)?.idNumber).toBeNull();
+    // Not refused yet -> 409.
+    const open = (await data<{ id: string }>('workers.propose', chief(), await proposeBody('OP123456'))).id;
+    expect(await call('workers.delete_id_number', tok(C, 'admin'), { proposalId: open })).toEqual(err(409, 'invalid_transition'));
+  });
+});
+
 describe('attendance.my_sites', () => {
   it('shop phone without sites.view: its site; chief: his; office: every open site; others nothing / 403', async () => {
     expect(await call('chantiers.list', shop(), {})).toEqual(err(403, 'forbidden_role'));

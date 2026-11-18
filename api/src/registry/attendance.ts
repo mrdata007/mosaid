@@ -20,6 +20,7 @@ import {
   attendanceSheetValidate,
   attendanceWithoutCnss,
   workersAccept,
+  workersDeleteIdNumber,
   workersIdentityCheck,
   workersList,
   workersPropose,
@@ -152,8 +153,15 @@ export const ATTENDANCE_ENTRIES = [
   }),
 
   registerOp(workersReject, {
-    sql: `SELECT app.reject_worker_proposal($1, $2)`,
-    params: (i) => [i.proposalId, i.note],
+    sql: `SELECT app.reject_worker_proposal_once($1, $2, $3, $4)`,
+    params: (i) => [i.clientEventId, i.proposalId, i.note, i.deleteIdNumber],
+    guard: { permission: 'attendance.approve' },
+    map: ok,
+  }),
+
+  registerOp(workersDeleteIdNumber, {
+    sql: `SELECT app.delete_proposal_id_number($1)`,
+    params: (i) => [i.proposalId],
     guard: { permission: 'attendance.approve' },
     map: ok,
   }),
