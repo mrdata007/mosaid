@@ -246,7 +246,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         end={
           <>
             {page && !groupBy && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
-            <ViewSwitcher views={a.action.views} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
+            <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
           </>
         }
       />

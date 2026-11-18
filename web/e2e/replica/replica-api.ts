@@ -5,6 +5,7 @@ import { mePermissions } from '@erp/contract';
 import { fixture } from '../../src/api/transport';
 import { chatterServer, demoThread } from '../../src/apps/chatter-fixtures';
 import { demoFixtures } from '../../src/apps/fixtures';
+import { demoCustomers } from '../../src/apps/ventes/clients.fixtures';
 import { demoOrders, ordersServer } from '../../src/apps/ventes/commandes.fixtures';
 import { aggregateFixture, calendarFixture, demoQuotes, quotesFixture } from '../../src/apps/ventes/fixtures';
 import { formServer, mockApi, signedIn } from '../mock-api';
@@ -20,7 +21,8 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       quotesFixture(demoQuotes(308)),
       aggregateFixture(demoQuotes(308)),
       calendarFixture(demoQuotes(308)),
-      ...formServer().entries,
+      // the reference Clients kanban shows "1-80 / 211" (224 invented customers, 13 archived)
+      ...formServer(demoCustomers(224)).entries,
       // the reference Commandes list shows "1-80 / 610"
       ...ordersServer(demoOrders(610)),
       // the reference thread, plus one older invented note so the page can scroll the chatter to where the

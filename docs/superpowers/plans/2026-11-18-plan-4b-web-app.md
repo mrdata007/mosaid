@@ -251,7 +251,7 @@ Fix list:
 | V1 | Commandes › Devis: list, search, selection, actions | S1 | e2e on seeded data: filter, group, sort, page, open a record |
 | V2 | Devis form: Devis → Devis envoyé → Bon de commande, lines, totals, tabs | S1 | e2e: create, add lines, server totals shown, send, confirm; step-up asked where the op says so |
 | V3 | Devis in kanban, calendar, pivot, graph, activity | S1 + aggregates | each view switches and keeps the search |
-| V4 | Commandes › Commandes, Clients (customer list + form), Équipes commerciales | S1 (`partners.*`); teams = stub unless the DB has them | customer checks go to the Checker as today |
+| V4 | Commandes › Commandes, Clients (customer list + form), Équipes commerciales | S1 (`partners.*`); teams = stub unless the DB has them | customer checks go to the Checker as today **[x] built 2026-11-18 (V4a Commandes list + order form, V4b Clients kanban / list / form; Équipes = stub, gaps `V-06-equipes.gaps.md`); missing ops listed in STATUS** |
 | V5 | À facturer | S2: delivery notes, invoices (`invoicing_live` lock shown) | `not_live` and `check_required` have their dialog |
 | V6 | Produits | existing `products.*`, `items.*` | prices follow permissions (no cost without `costs.view`) |
 | V7 | Analyse | aggregates | numbers equal the SQL totals in a fixture test |

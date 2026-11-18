@@ -527,3 +527,57 @@
   line-height: var(--o-smart-value-line);
   color: var(--o-color-primary);
 }
+
+/* Partner sheet (contacts.md K-10 / K-11): radio row, name input inside the h1, drawn picture box. */
+.o-sheet__picture {
+  display: grid;
+  place-items: center;
+  float: inline-end;
+  inline-size: var(--o-partner-picture);
+  block-size: var(--o-partner-picture);
+  margin-block-end: var(--o-partner-picture-gap);
+  border: var(--o-hairline) solid var(--o-color-border);
+  color: var(--o-color-placeholder-art);
+}
+
+.o-sheet__picture svg {
+  inline-size: 70%;
+  block-size: 70%;
+}
+
+.o-sheet__radio {
+  display: flex;
+  margin-block-end: var(--o-partner-radio-gap);
+  color: var(--o-color-text-strong);
+}
+
+.o-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-radio-label-gap);
+  margin-inline-end: var(--o-radio-next);
+}
+
+.o-radio input {
+  inline-size: var(--o-radio);
+  block-size: var(--o-radio);
+  margin: 0;
+  accent-color: var(--o-color-action);
+}
+
+.o-sheet__title-input {
+  inline-size: min(100%, var(--o-partner-name-w));
+  block-size: var(--o-partner-name-input-h);
+  padding: var(--o-hairline) 0;
+  border: 0;
+  border-block-end: var(--o-hairline) solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--o-font-weight);
+}
+
+.o-sheet__title-input:focus {
+  border-block-end-color: var(--o-color-action);
+  outline: none;
+}

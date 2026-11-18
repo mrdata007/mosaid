@@ -32,6 +32,8 @@ export interface ActionDef {
   needs: PermissionCode[];
   /** Views this action offers, first = default. Empty = not built yet (empty state). */
   views: ViewType[];
+  /** The reference's view buttons in its order (default: list, kanban, calendar, pivot, graph, activity). */
+  refViews?: ViewType[];
   /** The list view definition when views has 'list'. */
   // oxlint-disable-next-line typescript/no-explicit-any -- each action has its own op; the def is checked where it is written (defineList)
   list?: ListViewDef<any>;
@@ -156,7 +158,8 @@ export const VENTES: AppDef = {
     // V-05: same views as the Devis but the calendar (no orders.calendar op: gaps file)
     commandes: sales('ventes:commandes.title', ['list', 'kanban', 'pivot', 'graph', 'activity']),
     equipes: sales('ventes:menu.equipes'),
-    clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: [] },
+    // V-07: kanban by default, list
+    clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
     'a-facturer': sales('ventes:menu.commandesAFacturer'),
     'ventes-incitatives': sales('ventes:menu.ventesIncitatives'),
     produits: sales('ventes:menu.produitsList'),

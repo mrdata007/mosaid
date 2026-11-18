@@ -171,6 +171,24 @@
   --o-smart-value-line: 12px;
   --o-smart-icon: 18px; /* V-03 metrics: the text starts 37 px into the box (10 padding + icon + gap) */
   --o-smart-icon-gap: 9px;
+  /* partner sheet (contacts.md K-10 / K-11 metrics): radio row, name input in the h1, picture box 90 x 90 */
+  --o-kanban-partner-h: 96px; /* K-01 metrics: card 400 x 96 min, image block 95 x 95 flush left (m -8 8 -8 -8) */
+  --o-kanban-partner-picture: 95px;
+  --o-kanban-partner-gap: 8px;
+  --o-kanban-partner-name-pad: 8px; /* name at y 125 in a card at y 116 (1 px border) */
+  --o-kanban-partner-name-line: 23.1px; /* K-01 name 15.4 / 500 / 23.1 */
+  --o-kanban-subline-font: 13px;
+  --o-kanban-subline-line: 19.5px;
+  --o-kanban-subline-gap: 2px;
+  --o-kanban-subline-top: 3.9px; /* K-01 boxes: name 125 + 23.1, city line at 152 */
+  --o-partner-picture: 90px;
+  --o-partner-picture-gap: 5px;
+  --o-partner-name-w: 888px;
+  --o-partner-name-input-h: 43px;
+  --o-radio: 14px;
+  --o-radio-label-gap: 7px;
+  --o-radio-next: 10px;
+  --o-partner-radio-gap: 7px; /* radio row y 138 + 21, name h1 at y 166 */
   --o-statusbar-h: 32px;
   --o-statusbar-gap: 8px;
   --o-status-pad-start: 21px;

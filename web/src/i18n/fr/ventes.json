@@ -287,19 +287,12 @@
     "ice": "ICE",
     "taxId": "Identifiant fiscal (IF)",
     "paymentTerms": "Délai de paiement (jours)",
-    "active": "Actif",
     "savedToChecker": "Enregistré. Les informations légales sont envoyées au Contrôleur pour vérification.",
-    "steps": {
-      "active": "Actif",
-      "archived": "Archivé"
-    },
     "actions": {
       "archive": "Archiver",
-      "unarchive": "Désarchiver"
-    },
-    "archiveConfirm": {
-      "title": "Archiver le client",
-      "body": "Le client n'apparaîtra plus dans les listes. Continuer ?"
+      "unarchive": "Désarchiver",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer"
     }
   }
 }

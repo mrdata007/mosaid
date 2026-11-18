@@ -17,7 +17,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
-import { ChevronIcon, GearIcon, InvoiceIcon, RefreshIcon, SaveIcon, TruckIcon } from '../icons';
+import { BuildingIcon, ChevronIcon, GearIcon, InvoiceIcon, PersonIcon, RefreshIcon, SaveIcon, TruckIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
@@ -34,7 +34,7 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   const q = def.useRecord(isNew ? null : recordId);
   if (!isNew && q.isPending) return <Loading rows={6} />;
   if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
-  if (!isNew && !q.data) return <NotFound />;
+  if ((!isNew && !q.data) || (isNew && def.createStub)) return <NotFound />;
   return <FormScreen key={recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} />;
 }
 
@@ -83,7 +83,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const [failure, setFailure] = useState<unknown>(null);
   const [asking, setAsking] = useState<FormAction<unknown> | null>(null);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
-  const editable = def.canEdit(rec) && !busy;
+  const editable = def.canEdit(rec) && grants(granted, def.editNeeds ?? []) && !busy;
   const listPath = `/a/${a.app.id}/${a.actionId}`;
 
   // Leaving with unsaved changes: ask (in-app links) or let the browser ask (reload, close).
@@ -194,9 +194,17 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <ControlPanel
         start={
           <>
-            <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
-              {t('new')}
-            </Link>
+            {!def.createStub ? (
+              <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
+                {t('new')}
+              </Link>
+            ) : (
+              showStubs() && (
+                <button type="button" className="o-btn o-btn--outline" aria-disabled="true">
+                  {t('new')}
+                </button>
+              )
+            )}
             <div className="o-form-crumbs">
               {parent?.to !== undefined || !isNew ? (
                 <Link className="o-form-crumbs__parent" to={(location.state as { from?: string } | null)?.from ?? listPath}>
@@ -277,10 +285,37 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       />
       <div className="o-content">
         <div className="o-form-bg">
-        <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={(x) => (x.confirm ? setAsking(x) : void run(x))} />
+        {(steps.length > 0 || actions.length > 0) && (
+          <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={(x) => (x.confirm ? setAsking(x) : void run(x))} />
+        )}
         {failure !== null && <ErrorState error={failure} />}
         <div className="o-sheet">
-          <h1 className="o-sheet__title">{title}</h1>
+          {def.picture && (
+            <div className="o-sheet__picture" aria-hidden="true">
+              {def.picture(current) === 'company' ? <BuildingIcon /> : <PersonIcon />}
+            </div>
+          )}
+          {def.topRadio && <TopRadio def={def.topRadio} draft={current} rec={rec} editable={editable} onChange={change} />}
+          {def.titleField && editable ? (
+            <h1 className="o-sheet__title">
+              <input
+                className="o-sheet__title-input"
+                aria-label={label(def.titleField.labelKey)}
+                aria-invalid={errors[def.titleField.id] ? true : undefined}
+                aria-required={def.titleField.required || undefined}
+                placeholder={def.titleField.placeholderKey ? label(def.titleField.placeholderKey) : undefined}
+                value={String(def.titleField.get(current, rec) ?? '')}
+                onChange={(e) => change(def.titleField!.set!(current, e.target.value))}
+              />
+            </h1>
+          ) : (
+            <h1 className="o-sheet__title">{def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}</h1>
+          )}
+          {def.titleField && errors[def.titleField.id] && (
+            <div className="o-field__error" role="alert">
+              {t(`form.${errors[def.titleField.id]}` as 'form.required')}
+            </div>
+          )}
           <div className="o-sheet__groups">
             {[def.left, def.right].map((group, gi) => (
               <div key={gi} className="o-sheet__group">
@@ -381,6 +416,24 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           <p>{t('leave.body')}</p>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+/** The radio row above a partner's name (K-10 / K-11: Particulier / Société); read-only shows the chosen one. */
+function TopRadio({ def, draft, rec, editable, onChange }: { def: NonNullable<AnyForm['topRadio']>; draft: unknown; rec: unknown; editable: boolean; onChange: (d: unknown) => void }) {
+  const label = useLabel();
+  const options = def.useOptions?.() ?? [];
+  const value = def.get(draft, rec);
+  const ro = !editable || !def.set || (def.readOnly?.(rec) ?? false);
+  return (
+    <div className="o-sheet__radio" role="radiogroup" aria-label={label(def.labelKey)}>
+      {options.map((o) => (
+        <label key={o.value} className="o-radio">
+          <input type="radio" name={`top-${def.id}`} value={o.value} checked={value === o.value} disabled={ro} onChange={() => onChange(def.set!(draft, o.value))} />
+          {o.label}
+        </label>
+      ))}
     </div>
   );
 }

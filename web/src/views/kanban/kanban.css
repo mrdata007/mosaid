@@ -146,3 +146,47 @@
 .o-kanban__activity[data-state="none"] {
   color: var(--o-color-link);
 }
+
+/* Partner cards (contacts.md K-01 metrics, ventes.md V-07): picture block flush left, name, city line, clock. */
+.o-kanban__card--picture {
+  flex-direction: row;
+  min-block-size: var(--o-kanban-partner-h);
+  padding: 0;
+}
+
+.o-kanban__picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--o-kanban-partner-picture);
+  color: var(--o-color-placeholder-art);
+}
+
+.o-kanban__picture svg {
+  inline-size: 80%;
+  block-size: 80%;
+}
+
+.o-kanban__details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: var(--o-kanban-partner-name-pad) var(--o-kanban-partner-gap) var(--o-kanban-partner-gap);
+  padding-inline-start: var(--o-kanban-partner-gap);
+}
+
+.o-kanban__card--picture .o-kanban__title {
+  margin-block-start: 0;
+  padding-block-end: 0;
+  line-height: var(--o-kanban-partner-name-line);
+}
+
+.o-kanban__subline {
+  margin-block: var(--o-kanban-subline-top) var(--o-kanban-subline-gap);
+  overflow: hidden;
+  font-size: var(--o-kanban-subline-font);
+  line-height: var(--o-kanban-subline-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

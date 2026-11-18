@@ -94,10 +94,22 @@ export interface SmartButton {
 
 export interface FormDef<R, D, L = unknown> {
   key: string;
+  /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
+  createStub?: boolean;
+  /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
+  editNeeds?: readonly PermissionCode[];
   /** Where "Nouveau" leads (default: this action's new record), e.g. an order is born as a quote. */
   newPath?: string;
   /** The toast after a save (default "Enregistré"), e.g. a customer whose legal fields go to the Checker. */
   savedKey?: (draft: D, rec: R | null) => LabelKey | null;
+  /**
+   * Partner-style sheet (catalogue K-10 / K-11): a radio row above the title (e.g. Particulier / Société, its
+   * choices from useOptions), the title as an input bound to this field, and a drawn picture box at the top
+   * end (never a photo of a person: a building or a silhouette).
+   */
+  topRadio?: FieldDef<D, R>;
+  titleField?: FieldDef<D, R>;
+  picture?: (draft: D) => 'company' | 'person';
   /** Smart buttons in the control panel's middle (counts from the record). */
   smartButtons?: (rec: R) => SmartButton[];
   /** Loads the record; null = it does not exist (or is another company's). */

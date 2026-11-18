@@ -1,5 +1,7 @@
 # V-05 Commandes (list) and the order form (V-03 order states, V-05-form-order-invoiced) — gaps
 
+Gate 2 (`npm run e2e:replica`, 2026-11-18): **V-05-commandes-list chrome 8.5 % / whole 8.2 %**: systray (b), Numéro 110 vs 73 (a), no Vendeur column (c); **V-05-form-order-invoiced chrome 9.8 % / whole 22.3 %**: systray (b), bookmark (b), pager 1 / 1 vs 10 / 80, our smart-button icons (d); whole screen: address block text (a), the reference's line tooltip and drag handle / extra line columns (c), label "Date de la commande" on one line (no "?" help).
+
 Letters = accepted reasons of plan W-D4b §3.
 
 ## List (V-05-commandes-list)

@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures } from '../src/apps/fixtures';
+import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
 import { ordersServer } from '../src/apps/ventes/commandes.fixtures';
 import { aggregateFixture, calendarFixture, demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
 
@@ -16,8 +17,8 @@ export const FORM_QUOTES = {
   cancelled: '00000000-0000-4000-8000-000000000954',
 } as const;
 
-export function formServer() {
-  return salesServer([demoQuote('draft', FORM_QUOTES.draft), demoQuote('sent', FORM_QUOTES.sent), demoQuote('accepted', FORM_QUOTES.accepted), demoQuote('refused', FORM_QUOTES.refused), demoQuote('cancelled', FORM_QUOTES.cancelled)]);
+export function formServer(customers?: DemoCustomer[]) {
+  return salesServer([demoQuote('draft', FORM_QUOTES.draft), demoQuote('sent', FORM_QUOTES.sent), demoQuote('accepted', FORM_QUOTES.accepted), demoQuote('refused', FORM_QUOTES.refused), demoQuote('cancelled', FORM_QUOTES.cancelled)], customers);
 }
 
 export interface SeenRequest {

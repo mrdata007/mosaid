@@ -9,8 +9,11 @@ import { COMMANDES_ACTIVITY, COMMANDES_GRAPH, COMMANDES_PIVOT } from './commande
 import { COMMANDE_FORM } from './commandes.form';
 import { COMMANDES_KANBAN } from './commandes.kanban';
 import { COMMANDES_LIST } from './commandes.list';
+import { CLIENT_FORM } from './clients.form';
+import { CLIENTS_KANBAN, CLIENTS_LIST } from './clients.list';
 
 export const SCREENS: AppScreens = {
   devis: { list: DEVIS_LIST, form: DEVIS_FORM, kanban: DEVIS_KANBAN, calendar: DEVIS_CALENDAR, pivot: DEVIS_PIVOT, graph: DEVIS_GRAPH, activity: DEVIS_ACTIVITY },
   commandes: { list: COMMANDES_LIST, form: COMMANDE_FORM, kanban: COMMANDES_KANBAN, pivot: COMMANDES_PIVOT, graph: COMMANDES_GRAPH, activity: COMMANDES_ACTIVITY },
+  clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
 };

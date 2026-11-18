@@ -134,3 +134,14 @@ keeps the measured #017e84 for "none").
 Measured in the catalogue but **not gated** (read from the JPEGs only, noted in `odoo-metrics.css`): chatter thread
 rows, composer box, followers dropdown, activity dialog fields, calendar today circle, kanban pill corners
 (metrics file says 800, JPEG square). Cataloguer to measure.
+
+## V4 Commandes / Clients (2026-11-18, `npm run e2e:replica`: 52 tests, all pass)
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-05-commandes-list | pass | 8.5 % | 8.2 % | V-05-commandes.gaps.md: systray (b), Numéro 110 vs 73 (a) |
+| V-05-form-order-invoiced | pass | 9.8 % | 22.3 % | V-05-commandes.gaps.md: systray, bookmark (b), pager 1 / 1, own smart-button icons (d); whole: address (a), line columns / tooltip (c) |
+| V-07-clients-kanban | pass | 12.4 % | 11.2 % | V-07-clients.gaps.md: "Factures clients" facet (c: customers only), systray (b), cursor (a), own icons (d) |
+| V-06 / V-21 Équipes commerciales | stub | — | — | V-06-equipes.gaps.md: no sales team in the database (Fable data plan first) |
+
+Earlier screens unchanged (same numbers as the 0057 wiring run).
