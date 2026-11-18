@@ -1,0 +1,67 @@
+# Mosaid front door (A11). Three sites, names from the environment (deploy/docker-compose.prod.yml):
+#   APP_DOMAIN  app.mosaid.ma  the web app (static files) + /v1 and /healthz forwarded to the API,
+#                              so the browser talks to ONE origin (plan W-D3; WEB_ORIGINS = this site)
+#   API_DOMAIN  api.mosaid.ma  the API for the phone app (VITE_API_BASE of the phone build)
+#   MCP_DOMAIN  mcp.mosaid.ma  the MCP connector (plan-mcp: /mcp, /.well-known/*, /oauth/*); the
+#                              API registers these routes only when MCP_PUBLIC_URL is set (M4)
+# HTTPS is automatic: Caddy gets and renews Let's Encrypt certificates for real names (ports 80 and
+# 443 must reach it). Names ending in .localhost (local test) get certificates from Caddy's own
+# local authority instead; nothing is asked from Let's Encrypt.
+{
+	email {$ACME_EMAIL}
+	# The API's logs carry the client address from X-Forwarded-For (TRUST_PROXY=true); only Caddy
+	# can reach the API, so the header is always Caddy's.
+}
+
+# Same values as web/vite.config.ts SECURITY_HEADERS (the e2e tests run under those). Change both
+# together; deploy/scripts/smoke.sh compares the live header with vite.config.ts.
+# "?" = only when the API did not set its own (Drive files answer with a stricter sandbox CSP).
+(security_headers) {
+	header {
+		?Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+{$APP_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+
+	handle /v1/* {
+		reverse_proxy api:8080
+	}
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+	handle {
+		root * /srv/www
+		# Hashed file names: cache for a year. Everything else (index.html, deep links): ask again.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		# Deep links (/a/ventes/devis/S1) load the app; the router takes it from there.
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$API_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy api:8080
+}
+
+{$MCP_DOMAIN} {
+	import security_headers
+	@mcp path /mcp /mcp/* /.well-known/* /oauth/*
+	handle @mcp {
+		reverse_proxy api:8080
+	}
+	handle {
+		respond "not found" 404
+	}
+}

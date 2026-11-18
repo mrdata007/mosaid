@@ -1,0 +1,9 @@
+# Local test only (deploy/scripts/localtest.sh): a fake "backup box" = one named volume shared by the
+# test stack and the drill project, mounted at /remote (BACKUP_REMOTE=/remote: rclone local path).
+services:
+  ops:
+    volumes:
+      - fakebox:/remote
+volumes:
+  fakebox:
+    name: mosaid-localtest-fakebox

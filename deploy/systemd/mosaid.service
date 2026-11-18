@@ -1,0 +1,18 @@
+# Starts the Mosaid stack at boot (installed by deploy/install.sh into /etc/systemd/system/).
+[Unit]
+Description=Mosaid (Postgres, API, web + HTTPS)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh restart
+ExecStop=@MOSAID_DIR@/deploy/mosaid.sh stop
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
