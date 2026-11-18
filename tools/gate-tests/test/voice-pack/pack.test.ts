@@ -134,4 +134,17 @@ describe('elevenlabs provider', () => {
     const { createElevenLabs } = await import('../../src/voice-pack/provider.js');
     expect(() => createElevenLabs({})).toThrow(/ELEVENLABS_API_KEY/);
   });
+  it('retries a dropped connection or a 429/5xx, not a 400', async () => {
+    const { createElevenLabs } = await import('../../src/voice-pack/provider.js');
+    const answers: (Error | Response)[] = [new TypeError('terminated'), new Response('busy', { status: 503 }), new Response('ok')];
+    let n = 0;
+    const f = (async () => { const a = answers[n++]!; if (a instanceof Error) throw a; return a; }) as unknown as typeof fetch;
+    const p = createElevenLabs({ ELEVENLABS_API_KEY: 'k' }, f, 0);
+    expect(new TextDecoder().decode((await p.synthesize('x', 'badr', 'fr')).audio)).toBe('ok');
+    expect(n).toBe(3);
+    let m = 0;
+    const bad = (async () => { m++; return new Response('bad', { status: 400 }); }) as unknown as typeof fetch;
+    await expect(createElevenLabs({ ELEVENLABS_API_KEY: 'k' }, bad, 0).synthesize('x', 'badr', 'fr')).rejects.toThrow(/400/);
+    expect(m).toBe(1);
+  });
 });
