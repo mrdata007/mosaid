@@ -216,7 +216,9 @@
       "production_run": "Ordre de fabrication",
       "project": "Projet",
       "employee": "Employé",
-      "project_task": "Tâche"
+      "project_task": "Tâche",
+      "tender": "Appel d'offres",
+      "guarantee": "Caution"
     }
   },
   "kanban": {

@@ -53,6 +53,9 @@
     "invoice": "Première facture d'un client",
     "supplier_invoice": "Facture fournisseur sans pièce",
     "worker_identity": "Identité d'un ouvrier",
+    "tender_bid": "Offre d'un appel d'offres",
+    "guarantee": "Caution bancaire",
+    "company_qualification": "Certificat de qualification",
     "unknown": "Type non pris en charge"
   },
   "status": {
