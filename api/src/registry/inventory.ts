@@ -7,6 +7,7 @@
 import {
   batchesList,
   batchesSuggest,
+  itemsGet,
   productsGet,
   runsGet,
   runsList,
@@ -34,6 +35,13 @@ const listParams = (i: LQ) => [
   i.groupKey !== null, i.groupKey?.value ?? null,
 ];
 
+// Item value / unit cost for a row `i` of public.items, written the same in stock.items and items.get
+// (sql stays a literal: no template substitution in the registry).
+// value: item_costs total, stock_value.view (else null, not 0).
+// unit cost: the CMUP rounded to the centime (round() on numeric: half away from zero), null when
+// nothing is in stock. Asked for costs.view; item_costs' own policy (stock_value.view) applies too, so
+// it is null without either code. Decision V6: a unit cost without stock_value.view would give the
+// total value away (qtyBase is shown to every member), so costs.view alone is not enough.
 export const INVENTORY_ENTRIES = [
   // Every member reads levels, items, locations and batches (RLS: own company).
   registerOp(stockOnHand, {
@@ -88,7 +96,7 @@ export const INVENTORY_ENTRIES = [
 
   // belowMin = the item is in app.low_stock_items() (the database's reorder rule). The value is the
   // item_costs total: that table's policy shows it with stock_value.view only, and the CASE keeps it
-  // null (not 0) for everyone else.
+  // null (not 0) for everyone else. unitCostCentimes: see the note above INVENTORY_ENTRIES.
   registerOp(stockItems, {
     sql: `WITH low AS (SELECT s.item_id FROM app.low_stock_items() s),
           base AS (
@@ -101,7 +109,10 @@ export const INVENTORY_ENTRIES = [
                    EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id) AS below_min,
                    CASE WHEN (SELECT app.has_permission('stock_value.view'))
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
-                                        WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END AS value
+                                        WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END AS value,
+                   CASE WHEN (SELECT app.has_permission('costs.view'))
+                        THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
+                               WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END AS unit_cost
               FROM public.items i
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
              WHERE i.company_id = app.current_company_id()
@@ -134,7 +145,7 @@ export const INVENTORY_ENTRIES = [
                                                     'unitId', r.base_unit_id, 'unitCode', r.unit_code, 'active', r.active,
                                                     'tracksBatches', r.tracks_batches, 'minQtyBase', r.min_qty_base::text,
                                                     'qtyBase', r.qty::text, 'usableQtyBase', r.usable::text, 'belowMin', r.below_min,
-                                                    'valueCentimes', r.value) ORDER BY r.rn)
+                                                    'valueCentimes', r.value, 'unitCostCentimes', r.unit_cost) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)
@@ -143,6 +154,52 @@ export const INVENTORY_ENTRIES = [
     params: listParams,
     guard: 'member_no_shop',
     map: pageOf,
+  }),
+
+  // One item (product form): the stock.items row + the smart-button counts in ONE statement (set-based,
+  // no call per count). movesIn / movesOut need stock.view_movements (the table's policy too), qtySold
+  // needs sales.view (sales_order_lines' policy too): null, not 0, without the code. Unknown id and
+  // another company's id -> null (the company wall is the WHERE + RLS).
+  registerOp(itemsGet, {
+    sql: `WITH i AS MATERIALIZED (
+            SELECT i.* FROM public.items i WHERE i.company_id = app.current_company_id() AND i.id = $1
+          ),
+          mv AS MATERIALIZED (SELECT app.has_permission('stock.view_movements') AS ok),
+          sv AS MATERIALIZED (SELECT app.has_permission('sales.view') AS ok),
+          moves AS (
+            SELECT count(*) FILTER (WHERE m.qty_base > 0)::int AS n_in, count(*) FILTER (WHERE m.qty_base < 0)::int AS n_out
+              FROM public.stock_movements m JOIN i ON m.company_id = i.company_id AND m.item_id = i.id
+          ),
+          sold AS (
+            SELECT coalesce(sum(l.qty_base), 0::numeric(14,3)) AS q
+              FROM public.sales_order_lines l
+              JOIN i ON l.company_id = i.company_id AND l.item_id = i.id
+              JOIN public.sales_orders o ON o.company_id = l.company_id AND o.id = l.sales_order_id
+             WHERE o.status <> 'cancelled'
+          )
+          SELECT (SELECT json_build_object(
+                    'id', i.id, 'code', i.code, 'name', i.name, 'photoPath', i.photo_path, 'unitId', i.base_unit_id,
+                    'unitCode', u.code, 'active', i.active, 'tracksBatches', i.tracks_batches,
+                    'minQtyBase', i.min_qty_base::text,
+                    'qtyBase', coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
+                                          WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::numeric(14,3)::text,
+                    'usableQtyBase', coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
+                                                JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
+                                               WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3)::text,
+                    'belowMin', EXISTS (SELECT 1 FROM app.low_stock_items() s WHERE s.item_id = i.id),
+                    'valueCentimes', CASE WHEN (SELECT app.has_permission('stock_value.view'))
+                        THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
+                                        WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END,
+                    'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view'))
+                        THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
+                               WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END,
+                    'movesIn', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_in FROM moves) END,
+                    'movesOut', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_out FROM moves) END,
+                    'qtySold', CASE WHEN (SELECT ok FROM sv) THEN (SELECT q::text FROM sold) END)
+                    FROM i JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id) AS item`,
+    params: (i) => [i.itemId],
+    guard: 'member_no_shop',
+    map: (rows) => col(rows, 'item') as never,
   }),
 
   registerOp(stockReorder, {

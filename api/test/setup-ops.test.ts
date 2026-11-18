@@ -372,6 +372,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'runs.list': async () => ({ groupBy: 'product' }),
   'runs.get': async () => ({ runId: randomUUID() }),
   'products.get': async () => ({ productId: randomUUID() }),
+  'items.get': async () => ({ itemId: randomUUID() }),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));

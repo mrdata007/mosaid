@@ -35,6 +35,8 @@ export function demoProducts(count = 40): DemoProduct[] {
       belowMin: i % 5 === 0 && qty < 5,
       // as the API sends it to a caller with stock_value.view (CMUP total), else null
       valueCentimes: qty === 0 ? 0 : qty * (1500 + ((i * 1371) % 90000)),
+      // CMUP, as the API sends it with costs.view AND stock_value.view; null when nothing is in stock
+      unitCostCentimes: qty === 0 ? null : 1500 + ((i * 1371) % 90000),
     };
   });
 }

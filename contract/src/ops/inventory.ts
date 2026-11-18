@@ -68,6 +68,31 @@ export const stockOnHand = defineOp({
 });
 
 /**
+ * One row of stock.items / items.get. `valueCentimes` = item_costs total (stock_value.view, else null).
+ * `unitCostCentimes` = the CMUP (item_costs total / total quantity), rounded to the centime, null when
+ * nothing is in stock. Decision (V6): it needs costs.view AND stock_value.view. The database lets only
+ * stock_value.view read item_costs, and qtyBase is shown to every member, so a unit cost without
+ * stock_value.view would give the total value away (unit cost x quantity). A costs.view-only role
+ * (template finance) gets null.
+ */
+export const StockItemRow = z.strictObject({
+  id: Id,
+  code: z.string(),
+  name: z.string(),
+  photoPath: z.string(),
+  unitId: Id,
+  unitCode: z.string(),
+  active: z.boolean(),
+  tracksBatches: z.boolean(),
+  minQtyBase: Decimal.nullable(),
+  qtyBase: Decimal,
+  usableQtyBase: Decimal,
+  belowMin: z.boolean(),
+  valueCentimes: z.number().int().nullable(),
+  unitCostCentimes: z.number().int().nullable(),
+});
+
+/**
  * One row per item: quantity in every location, usable quantity (all but the damaged location),
  * the minimum, `belowMin` = listed by app.low_stock_items(), and the stock value (item_costs total,
  * stock_value.view; else null). Filters: active / archived OR-ed; AND in_stock, below_min, tracks_batches.
@@ -81,23 +106,26 @@ export const stockItems = defineOp({
     sortFields: ['code', 'name', 'qty', 'value'],
     defaultSort: { field: 'code', dir: 'asc' },
   }).extend(GroupKey),
-  output: listPage(
-    z.strictObject({
-      id: Id,
-      code: z.string(),
-      name: z.string(),
-      photoPath: z.string(),
-      unitId: Id,
-      unitCode: z.string(),
-      active: z.boolean(),
-      tracksBatches: z.boolean(),
-      minQtyBase: Decimal.nullable(),
-      qtyBase: Decimal,
-      usableQtyBase: Decimal,
-      belowMin: z.boolean(),
-      valueCentimes: z.number().int().nullable(),
-    }),
-  ),
+  output: listPage(StockItemRow),
+});
+
+/**
+ * One item (product form, V6): the stock.items row + the smart-button counts, or null for an unknown
+ * id and for another company's id (same answer). Every member but the shop phone (as stock.items).
+ *   movesIn / movesOut  stock movements of the item with qty > 0 / < 0 (revaluations have no quantity
+ *                       and are not counted); a transfer counts once on each side. stock.view_movements,
+ *                       else null.
+ *   qtySold             sum of qty_base of the item's sales order lines, orders not cancelled (open and
+ *                       closed), in the base unit. sales.view, else null.
+ */
+export const itemsGet = defineOp({
+  name: 'items.get',
+  input: z.strictObject({ itemId: Id }),
+  output: StockItemRow.extend({
+    movesIn: z.number().int().nullable(),
+    movesOut: z.number().int().nullable(),
+    qtySold: Decimal.nullable(),
+  }).nullable(),
 });
 
 /** Reorder list = app.low_stock_items(): active items with a minimum whose usable stock is below it. */
@@ -341,6 +369,7 @@ export const productsGet = defineOp({
 export const INVENTORY_OPS = [
   stockOnHand,
   stockItems,
+  itemsGet,
   stockReorder,
   stockMoves,
   transfersList,
