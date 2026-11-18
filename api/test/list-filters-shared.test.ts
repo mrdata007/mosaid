@@ -2,7 +2,8 @@
 //   (b) quotes.calendar with the same filters / search returns exactly the ids of quotes.list
 //   (c) quotes.aggregate / orders.aggregate totals (and the sum of their cells) equal the list totals
 //       for the same filters and search (quotes: with no status filter the aggregate leaves cancelled
-//       quotes out, the 0049 default, so the list rows are compared without them)
+//       quotes out, the 0049 default, and orders.aggregate cancelled orders, 0058, so the list rows are
+//       compared without them)
 //   (a) activityState on quotes.list / orders.list rows (none / planned / today / overdue), a role
 //       without sales.view refused, and ONE app.record_activity_states call per page whatever the
 //       page size (counted with pg_stat_get_xact_function_calls on the op's own registry SQL).
@@ -146,6 +147,7 @@ const quoteSearches = () => [
   { field: 'number', text: `${year}-1` },
 ];
 const STATUSES = new Set(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
+const ORDER_STATUSES = new Set(['open', 'closed', 'cancelled']);
 const sum = (rows: Row[]): Totals => ({
   count: rows.length,
   htCentimes: rows.reduce((s, r) => s + r.htCentimes, 0),
@@ -217,7 +219,7 @@ describe('(c) aggregate totals = list totals for the same filters and search', (
     }
   });
 
-  it('orders.aggregate: totals and cells = orders.list totals for every filter x search pair', async () => {
+  it('orders.aggregate: totals and cells = orders.list totals for every filter x search pair (no status filter -> cancelled left out, 0058)', async () => {
     const k = tok(L, 'ventes');
     const searches = [null, { field: 'customer', text: 'zeta' }, { field: 'number', text: '1' }, { field: 'number', text: `BC-${year}-0002` }, { field: 'customer', text: 'zz-none' }];
     let nonEmpty = 0;
@@ -227,8 +229,10 @@ describe('(c) aggregate totals = list totals for the same filters and search', (
         const list = await data<Page>('orders.list', k, { filters, search, limit: 80 });
         const agg = await data<Agg>('orders.aggregate', k, { rows: 'customer', cols: 'status', filters, search });
         expect(list.totals, label).toEqual(sum(list.rows));
-        expect({ count: agg.totals.count, htCentimes: agg.totals.htCentimes, ttcCentimes: agg.totals.ttcCentimes }, label).toEqual(list.totals);
-        expect(agg.cells.reduce((s, c) => s + c.count, 0), label).toBe(list.totals.count);
+        const statusChosen = filters.some((f) => ORDER_STATUSES.has(f));
+        const expected = statusChosen ? list.totals : sum(list.rows.filter((r) => r.status !== 'cancelled'));
+        expect({ count: agg.totals.count, htCentimes: agg.totals.htCentimes, ttcCentimes: agg.totals.ttcCentimes }, label).toEqual(expected);
+        expect(agg.cells.reduce((s, c) => s + c.count, 0), label).toBe(expected.count);
         if (list.rows.length > 0) nonEmpty++;
       }
     }
@@ -353,10 +357,11 @@ describe('search text with % and _ matches literally (list, calendar, aggregate:
     expect(agg.totals.ttcCentimes).toBe(list.totals.ttcCentimes);
   });
 
-  it('orders.aggregate takes the same literal rule (as a LIKE wildcard, "_" would match all 3 orders of L)', async () => {
+  it('orders.aggregate takes the same literal rule (as a LIKE wildcard, "_" would match all 3 orders of L; with no status filter the cancelled one is left out, 0058)', async () => {
     const k = tok(L, 'ventes');
     expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: { field: 'customer', text: '_' } })).totals.count).toBe(0);
     expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: { field: 'customer', text: '%' } })).totals.count).toBe(0);
-    expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: null })).totals.count).toBe(3);
+    expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: null })).totals.count).toBe(2);
+    expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: null, filters: ['open', 'closed', 'cancelled'] })).totals.count).toBe(3);
   });
 });

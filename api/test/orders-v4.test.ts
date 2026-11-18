@@ -2,10 +2,11 @@
 //   §3 orders.calendar: ids = orders.list ids for a filter x search matrix over the same period; 93 days
 //      refused; 501 orders -> 500 + truncated; '%' / '_' literal; forbidden without sales.view
 //   §4 orders.cancel / orders.close: open -> cancelled / closed; second call invalid_transition; a posted
-//      delivery note or a draft invoice -> document_linked; only a draft delivery note -> allowed (and
-//      what happens to that draft, pinned); other company -> not_found; sales.view only -> 403; shop
-//      phone -> 403; after cancel orders.list says nothing_to_invoice and keeps the BC number;
-//      orders.aggregate rule for cancelled orders pinned; what a CLOSED order still allows, pinned
+//      delivery note or a draft invoice -> document_linked; only draft delivery notes -> allowed and
+//      the drafts are cancelled with the order (0058); other company -> not_found; sales.view only ->
+//      403; shop phone -> 403; after cancel orders.list says nothing_to_invoice and keeps the BC number;
+//      orders.aggregate leaves cancelled orders out with no status filter (0058), orders.list /
+//      orders.calendar keep every status; what a CLOSED order still allows, pinned
 //   (a) orders.get lines: deliveredLineQty / invoicedLineQty / toInvoiceLineQty in the line unit
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
@@ -144,20 +145,39 @@ describe('§4 orders.cancel / orders.close', () => {
     expect(await status('sales_orders', o2)).toBe('open');
   });
 
-  it('cancel with only a DRAFT delivery note -> allowed; the draft stays a draft, can no longer be posted, can still be cancelled', async () => {
+  it('cancel with only DRAFT delivery notes -> allowed; the drafts are cancelled with the order (0058)', async () => {
     const k = tok(L, 'ventes');
     const o = await woodOrder(L);
     const dn = await draftDn(L, o);
+    const dn2 = await draftDn(L, o);
     expect(await call('orders.cancel', k, { orderId: o })).toEqual(OK);
-    // Today's rule (0028): the cancel does not touch the draft note.
-    expect(await status('delivery_notes', dn)).toBe('draft');
-    expect((await data<Order>('orders.get', k, { orderId: o })).deliveries).toEqual([expect.objectContaining({ id: dn, status: 'draft' })]);
-    // Posting it is refused (the order is not open): no stock leaves for a cancelled order.
-    expect(await call('deliveries.post', tok(L, 'owner'), { deliveryNoteId: dn })).toEqual(err(409, 'invalid_transition'));
-    expect(await status('delivery_notes', dn)).toBe('draft');
-    // It can be cancelled by hand.
-    expect(await call('deliveries.cancel', tok(L, 'owner'), { deliveryNoteId: dn, reason: 'commande annulée' })).toEqual(OK);
     expect(await status('delivery_notes', dn)).toBe('cancelled');
+    expect(await status('delivery_notes', dn2)).toBe('cancelled');
+    const got = (await data<Order>('orders.get', k, { orderId: o })).deliveries.map((d) => `${d.id}:${d.status}`).sort();
+    expect(got).toEqual([`${dn}:cancelled`, `${dn2}:cancelled`].sort());
+    // Nothing left to post or to cancel by hand.
+    expect(await call('deliveries.post', tok(L, 'owner'), { deliveryNoteId: dn })).toEqual(err(409, 'already_decided'));
+    expect(await call('deliveries.cancel', tok(L, 'owner'), { deliveryNoteId: dn, reason: 'x' })).toEqual(err(409, 'already_decided'));
+  });
+
+  it('close with a draft and a posted note -> the draft is cancelled, the posted note stays posted (0058)', async () => {
+    const o = await woodOrder(L, 5);
+    const posted = await draftDn(L, o, 2);
+    await data('deliveries.post', tok(L, 'owner'), { deliveryNoteId: posted });
+    const dn = await draftDn(L, o, 1);
+    expect(await call('orders.close', tok(L, 'ventes'), { orderId: o })).toEqual(OK);
+    expect(await status('delivery_notes', dn)).toBe('cancelled');
+    expect(await status('delivery_notes', posted)).toBe('posted');
+  });
+
+  it('cancel with a posted note and a draft -> document_linked; nothing changed', async () => {
+    const o = await woodOrder(L, 5);
+    const posted = await draftDn(L, o, 1);
+    await data('deliveries.post', tok(L, 'owner'), { deliveryNoteId: posted });
+    const dn = await draftDn(L, o, 1);
+    expect(await call('orders.cancel', tok(L, 'ventes'), { orderId: o })).toEqual(err(409, 'document_linked'));
+    expect(await status('sales_orders', o)).toBe('open');
+    expect(await status('delivery_notes', dn)).toBe('draft');
   });
 
   it('other company id -> not_found; sales.view only (checker, finance) -> 403; no sales role -> 403; shop phone -> 403', async () => {
@@ -173,29 +193,43 @@ describe('§4 orders.cancel / orders.close', () => {
     expect(await status('sales_orders', o)).toBe('open');
   });
 
-  it('orders.aggregate today: with no status filter a cancelled order IS in the totals (count, HT, TTC), with 0 left to invoice', async () => {
+  it('orders.aggregate (0058): no status filter -> a cancelled order is OUT of count / HT / TTC / left to invoice; filter cancelled -> only it; list and calendar keep it', async () => {
     const C = await seedInvoicing(t, 'Atelier Agg');
     await newOrder(C, SERVICE(10000));
     const cancelled = await newOrder(C, SERVICE(30000));
     await t.asUser(C.as('owner'), (q) => q('SELECT app.cancel_sales_order($1)', [cancelled]));
-    type Agg = { totals: { count: number; htCentimes: number; toInvoiceHtCentimes: number }; cells: { rowKey: string; count: number }[] };
-    const all = await data<Agg>('orders.aggregate', tok(C, 'owner'), { rows: 'status' });
+    type Agg = {
+      totals: { count: number; htCentimes: number; ttcCentimes: number; toInvoiceHtCentimes: number };
+      cells: { rowKey: string; count: number }[];
+    };
+    const agg = (payload: object) => data<Agg>('orders.aggregate', tok(C, 'owner'), { rows: 'status', ...payload });
     const rows = (await data<Page>('orders.list', tok(C, 'owner'), {})).rows;
-    const ht = (id: string) => rows.find((r) => r.id === id)!.htCentimes;
+    const row = (id: string) => rows.find((r) => r.id === id)!;
     const openId = rows.find((r) => r.id !== cancelled)!.id;
-    expect(all.totals).toMatchObject({ count: 2, htCentimes: ht(openId) + ht(cancelled), toInvoiceHtCentimes: ht(openId) });
-    expect(ht(cancelled)).toBeGreaterThan(0);
-    expect(all.cells.map((c) => [c.rowKey, c.count]).sort()).toEqual([
-      ['cancelled', 1],
-      ['open', 1],
-    ]);
-    const open = await data<Agg>('orders.aggregate', tok(C, 'owner'), { rows: 'status', filters: ['open'] });
-    expect(open.totals).toMatchObject({ count: 1, htCentimes: ht(openId) });
+    expect(row(cancelled).htCentimes).toBeGreaterThan(0);
+    const all = await agg({});
+    expect(all.totals).toMatchObject({
+      count: 1,
+      htCentimes: row(openId).htCentimes,
+      ttcCentimes: row(openId).ttcCentimes,
+      toInvoiceHtCentimes: row(openId).htCentimes,
+    });
+    expect(all.cells.map((c) => [c.rowKey, c.count])).toEqual([['open', 1]]);
+    const onlyCancelled = await agg({ filters: ['cancelled'] });
+    expect(onlyCancelled.totals).toMatchObject({ count: 1, htCentimes: row(cancelled).htCentimes, ttcCentimes: row(cancelled).ttcCentimes, toInvoiceHtCentimes: 0 });
+    expect(onlyCancelled.cells.map((c) => [c.rowKey, c.count])).toEqual([['cancelled', 1]]);
+    expect((await agg({ filters: ['open'] })).totals).toMatchObject({ count: 1, htCentimes: row(openId).htCentimes });
+    // A filter that is not a status ('mine') still leaves it out.
+    expect((await agg({ filters: ['mine'] })).totals.count).toBe(1);
+    // orders.list and orders.calendar unchanged: every status.
+    expect(rows.map((r) => r.id).sort()).toEqual([openId, cancelled].sort());
+    const cal = await data<{ rows: { id: string }[] }>('orders.calendar', tok(C, 'owner'), { dateFrom: day(-1), dateTo: day(1) });
+    expect(cal.rows.map((r) => r.id).sort()).toEqual([openId, cancelled].sort());
   });
 });
 
 describe('§4 what a CLOSED order still allows (pinned, not changed)', () => {
-  it('no new delivery note (create and post of an older draft refused); invoices: create and post still allowed', async () => {
+  it('no new delivery note (create refused; an older draft is cancelled by the close, 0058); invoices: create and post still allowed', async () => {
     const k = tok(L, 'owner');
     // An order of 5 wood: 3 delivered (posted), one draft note of 1 left, then closed.
     const o = await woodOrder(L, 5);
@@ -208,7 +242,10 @@ describe('§4 what a CLOSED order still allows (pinned, not changed)', () => {
     expect(
       await call('deliveries.create', k, { customerId: L.p.customer, salesOrderId: o, lines: [{ itemId: L.cat.wood, qty: 1, salesOrderLineId: line }], locationId: L.cat.warehouse }),
     ).toEqual(err(409, 'invalid_transition'));
-    expect(await call('deliveries.post', k, { deliveryNoteId: older })).toEqual(err(409, 'invalid_transition'));
+    // The draft made before the close was cancelled by it (0058).
+    expect(await status('delivery_notes', older)).toBe('cancelled');
+    expect(await call('deliveries.post', k, { deliveryNoteId: older })).toEqual(err(409, 'already_decided'));
+    expect(await status('delivery_notes', posted)).toBe('posted');
     // Invoices: still allowed (only a CANCELLED order refuses an invoice, 0029), from its posted notes ...
     const inv = (await data<{ id: string }>('invoices.create_from_deliveries', tok(L, 'ventes'), { deliveryNoteIds: [posted] })).id;
     await approveInvoiceText(t, L, inv);

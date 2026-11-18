@@ -19,7 +19,9 @@ quotes.calendar, (c) search on quotes.aggregate / orders.aggregate. Deferred:
 - **Web calendar test**: done — updated in the wiring task.
 - **Aggregate default kept**: with no status filter, quotes.aggregate / margin_analysis leave cancelled
   quotes out (0049); quotes.list / quotes.calendar show every status. Same function, flag
-  `p_hide_cancelled`. **orders.aggregate has no such flag**: with no status filter a cancelled order IS
-  in its count / HT / TTC (its "left to invoice" is 0), exactly as orders.list totals (pinned in api test
-  orders-v4). Leaving them out would need the flag on `app._order_list_match` (a migration) and would make
-  the aggregate differ from the list totals: owner / Fable to decide.
+  `p_hide_cancelled`. **orders.aggregate: same rule since 0058** (verdict V4 addendum A3):
+  `app._order_list_match` has `p_hide_cancelled`; with no status filter a cancelled order is out of the
+  aggregate's count / HT / TTC / left to invoice; orders.list (and its footer) and orders.calendar still show
+  every status, so with no status filter the aggregate differs from the list footer by the cancelled rows
+  (pinned in api tests orders-v4 and list-filters-shared). The web helper that sent `['open', 'closed']`
+  can go.
