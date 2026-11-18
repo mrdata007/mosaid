@@ -34,6 +34,11 @@ describe('commun pack: cheque', () => {
     for (const f of cheque()!.fields) expect(f.key).not.toMatch(/_bp|_centimes/);
   });
 
+  it('has no account-number field and no checks', () => {
+    for (const f of cheque()!.fields) expect(f.key).not.toMatch(/compte/);
+    expect(cheque()!.checks).toEqual([]);
+  });
+
   it('is version 1.1.0 and looks_like describes both banks', () => {
     expect(commun().version).toBe('1.1.0');
     const t = cheque()!.looks_like;

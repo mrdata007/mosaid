@@ -155,7 +155,7 @@ doc_types:
       (même disposition). En haut, le nom de la banque, et "Chèque série ... N° ..." avec le numéro du chèque.
       Une ligne "Payez contre ce chèque" où le montant est écrit en toutes lettres. Une case "DH" avec le montant
       en chiffres. "À l'ordre de" suivi du bénéficiaire. "Émis à" (le lieu) et "Le" (la date). Une case "Payable à"
-      avec l'agence de la banque, son adresse et son téléphone. Le numéro de compte. La mention imprimée
+      avec l'agence de la banque, son adresse et son téléphone. La mention imprimée
       "NON ENDOSSABLE (sauf au profit d'un établissement bancaire)". Une zone de signature. En bas, une ligne
       de chiffres codés (ligne de lecture machine) qui n'est pas à recopier dans les champs. Sur le talon du
       chèque (la souche) : Date, Bénéficiaire, Solde précédent, Objet, Montant du chèque, Nouveau solde.
@@ -167,13 +167,9 @@ doc_types:
       - {key: date_emission, label_fr: Date d'émission (Le), kind: date, required: false}
       - {key: banque, label_fr: Banque (nom imprimé), kind: text, required: false}
       - {key: agence, label_fr: Agence (Payable à), kind: text, required: false}
-      - {key: numero_compte, label_fr: Numéro de compte, kind: text, required: false}
       - {key: serie_numero, label_fr: Série et numéro du chèque, kind: text, required: false}
       - {key: non_endossable, label_fr: Mention "non endossable" telle qu'imprimée (vide si absente), kind: text, required: false}
-    checks:
-      - id: cheque_chiffres_lettres
-        label_fr: Le montant en chiffres dit la même somme que le montant en lettres
-        expr: montant_chiffres == montant_lettres
+    checks: []
     examples: []
 
 rules:
