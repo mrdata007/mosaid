@@ -68,13 +68,35 @@ const pay = (ev: string, amount = 60000, alloc = inv) => ({
 });
 
 describe('money writes', () => {
-  it('payments.record: allocated to the invoice; the same clientEventId again (even another amount) -> same id, one payment', async () => {
+  it('cheque (number), LCN (number + due date) and cash (register; a supplier cash payment above the balance -> insufficient_cash)', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const base = { customerId: L.p.customer, amountCentimes: 100, paidOn: today };
+    const fin = tok(L, 'finance');
+    expect(await op('payments.record', fin, { ...base, clientEventId: randomUUID(), method: 'cheque' })).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    const ch = await op('payments.record', fin, { ...base, clientEventId: randomUUID(), method: 'cheque', instrument: { instrumentNumber: 'CHQ-1', bankName: 'Banque Test' } });
+    expect(ch.status).toBe(200);
+    const got = (await op('payments.get', fin, { paymentId: ch.body.data!.id })).body.data as unknown as { instrumentNumber: string; bankName: string };
+    expect(got).toMatchObject({ instrumentNumber: 'CHQ-1', bankName: 'Banque Test' });
+    expect(await op('payments.record', fin, { ...base, clientEventId: randomUUID(), method: 'lcn', instrument: { instrumentNumber: 'LCN-1' } })).toMatchObject({ status: 400 });
+    const lcn = await op('payments.record', fin, { ...base, clientEventId: randomUUID(), method: 'lcn', instrument: { instrumentNumber: 'LCN-1', dueDate: '2099-01-31' } });
+    expect(lcn.status).toBe(200);
+    const reg = (await t.asUser(L.as('owner'), (q) => q<{ v: string }>(`SELECT app.create_cash_register('Caisse') ::text AS v`)))[0]!.v;
+    expect((await op('payments.record', fin, { ...base, clientEventId: randomUUID(), method: 'cash', amountCentimes: 5000, cashRegisterId: reg })).status).toBe(200);
+    const out = await op('supplier_payments.record', fin, {
+      clientEventId: randomUUID(), supplierId: L.p.supplier, method: 'cash', amountCentimes: 9000, paidOn: today, cashRegisterId: reg,
+    });
+    expect(out).toMatchObject({ status: 409, body: { code: 'insufficient_cash' } });
+    expect(await op('payments.record', fin, { ...base, clientEventId: randomUUID(), amountCentimes: 1_000_000_000_001, method: 'transfer' })).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+  });
+
+  it('payments.record: allocated to the invoice; identical replay -> same id; replay with other content -> invalid_event; one payment', async () => {
     const ev = randomUUID();
     const a = await op('payments.record', tok(L, 'finance'), pay(ev));
     expect(a.status).toBe(200);
-    const b = await op('payments.record', tok(L, 'finance'), pay(ev, 1000));
-    expect(b.body.data!.id).toBe(a.body.data!.id);
-    expect(await count('SELECT count(*)::int AS n FROM payments WHERE company_id = $1', [L.co.companyId])).toBe(1);
+    const same = await op('payments.record', tok(L, 'finance'), pay(ev));
+    expect(same.body.data!.id).toBe(a.body.data!.id);
+    expect(await op('payments.record', tok(L, 'finance'), pay(ev, 1000))).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    expect(await count('SELECT count(*)::int AS n FROM payments WHERE company_id = $1 AND amount_centimes = 60000', [L.co.companyId])).toBe(1);
     const p = (await op('payments.get', tok(L, 'finance'), { paymentId: a.body.data!.id })).body.data as unknown as { amountCentimes: number; allocatedCentimes: number };
     expect(p).toMatchObject({ amountCentimes: 60000, allocatedCentimes: 60000 });
     // The same event id for another kind of write -> invalid_event, nothing written.

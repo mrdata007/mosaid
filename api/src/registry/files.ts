@@ -20,7 +20,7 @@ export const filesRegister = defineOp({
 export const filesGet = defineOp({
   name: 'files.get',
   input: z.strictObject({ id: z.uuid() }),
-  output: z.strictObject({ id: z.uuid(), companyId: z.uuid(), mime: z.string(), bytes: z.number().int() }).nullable(),
+  output: z.strictObject({ id: z.uuid(), companyId: z.uuid(), kind: z.string(), mime: z.string(), bytes: z.number().int(), sha256: z.string() }).nullable(),
   shop: true,
 });
 
@@ -33,12 +33,12 @@ export const FILES_INTERNAL_ENTRIES = [
     map: (rows) => ({ id: str(rows[0]?.id), companyId: str(rows[0]?.company_id) }),
   }),
   registerOp(filesGet, {
-    sql: `SELECT f.id::text AS id, f.company_id::text AS company_id, f.mime, f.bytes FROM public.files f WHERE f.id = $1::uuid`,
+    sql: `SELECT f.id::text AS id, f.company_id::text AS company_id, f.kind, f.mime, f.bytes, f.sha256 FROM public.files f WHERE f.id = $1::uuid`,
     params: (i) => [i.id],
     guard: 'member',
     map: (rows) => {
       const r = rows[0];
-      return r ? { id: str(r.id), companyId: str(r.company_id), mime: str(r.mime), bytes: int(r.bytes) } : null;
+      return r ? { id: str(r.id), companyId: str(r.company_id), kind: str(r.kind), mime: str(r.mime), bytes: int(r.bytes), sha256: str(r.sha256) } : null;
     },
   }),
 ];

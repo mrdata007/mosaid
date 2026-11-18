@@ -3,7 +3,8 @@
 -- confirm_supplier_invoice 0030) take no client event id; these wrappers add one WITHOUT changing a
 -- rule: same permission first, then a per-(company, event) transaction lock, then "already done ->
 -- the same id" or the original function, then the event is recorded. An event id used for another
--- kind of write -> invalid_event.
+-- kind of write, or replayed with DIFFERENT content (request_hash = md5 of the arguments) ->
+-- invalid_event; identical content returns the first id.
 -- public.client_events: RLS enabled AND forced (policy for the definer owner, company term), no
 -- privilege for app_user (like the chatter tables, rls-meta OWNER_POLICY).
 
@@ -12,6 +13,7 @@ CREATE TABLE public.client_events (
   client_event_id uuid NOT NULL,
   kind            text NOT NULL CHECK (kind IN ('customer_payment', 'supplier_payment', 'credit_note', 'bill_confirm')),
   result_id       uuid NOT NULL,
+  request_hash    text NOT NULL,
   user_id         uuid NOT NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (company_id, client_event_id)
@@ -24,7 +26,7 @@ CREATE POLICY client_events_company ON public.client_events FOR ALL TO app_owner
 REVOKE ALL ON public.client_events FROM PUBLIC;
 
 -- Lock the event, then return its earlier result (same kind) or NULL.
-CREATE FUNCTION app._event_begin(p_event uuid, p_kind text) RETURNS uuid
+CREATE FUNCTION app._event_begin(p_event uuid, p_kind text, p_hash text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -43,19 +45,19 @@ CREATE FUNCTION app._event_begin(p_event uuid, p_kind text) RETURNS uuid
     IF NOT FOUND THEN
       RETURN NULL;
     END IF;
-    IF e.kind <> p_kind THEN
+    IF e.kind <> p_kind OR e.request_hash <> p_hash THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     RETURN e.result_id;
   END
   $$;
 
-CREATE FUNCTION app._event_end(p_event uuid, p_kind text, p_result uuid) RETURNS uuid
+CREATE FUNCTION app._event_end(p_event uuid, p_kind text, p_hash text, p_result uuid) RETURNS uuid
   LANGUAGE sql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
-    INSERT INTO public.client_events (company_id, client_event_id, kind, result_id, user_id)
-    VALUES (app.current_company_id(), p_event, p_kind, p_result, app.current_user_id())
+    INSERT INTO public.client_events (company_id, client_event_id, kind, result_id, request_hash, user_id)
+    VALUES (app.current_company_id(), p_event, p_kind, p_result, p_hash, app.current_user_id())
     RETURNING result_id
   $$;
 
@@ -66,15 +68,17 @@ CREATE FUNCTION app.record_customer_payment_once(p_event uuid, p_customer_id uui
   AS $$
   DECLARE
     v uuid;
+    h text;
   BEGIN
     PERFORM app.require_permission('payments.record');
-    v := app._event_begin(p_event, 'customer_payment');
+    h := md5(jsonb_build_array(p_customer_id, p_method, p_amount_centimes, p_paid_on, coalesce(p_instrument, '{}'::jsonb), p_cash_register_id, coalesce(p_allocations, '[]'::jsonb))::text);
+    v := app._event_begin(p_event, 'customer_payment', h);
     IF v IS NOT NULL THEN
       RETURN v;
     END IF;
     v := app.record_customer_payment(p_customer_id, p_method, p_amount_centimes, p_paid_on, coalesce(p_instrument, '{}'::jsonb),
                                      p_cash_register_id, coalesce(p_allocations, '[]'::jsonb));
-    RETURN app._event_end(p_event, 'customer_payment', v);
+    RETURN app._event_end(p_event, 'customer_payment', h, v);
   END
   $$;
 
@@ -85,15 +89,17 @@ CREATE FUNCTION app.record_supplier_payment_once(p_event uuid, p_supplier_id uui
   AS $$
   DECLARE
     v uuid;
+    h text;
   BEGIN
     PERFORM app.require_permission('supplier_payments.record');
-    v := app._event_begin(p_event, 'supplier_payment');
+    h := md5(jsonb_build_array(p_supplier_id, p_method, p_amount_centimes, p_paid_on, coalesce(p_instrument, '{}'::jsonb), p_cash_register_id, coalesce(p_allocations, '[]'::jsonb))::text);
+    v := app._event_begin(p_event, 'supplier_payment', h);
     IF v IS NOT NULL THEN
       RETURN v;
     END IF;
     v := app.record_supplier_payment(p_supplier_id, p_method, p_amount_centimes, p_paid_on, coalesce(p_instrument, '{}'::jsonb),
                                      p_cash_register_id, coalesce(p_allocations, '[]'::jsonb));
-    RETURN app._event_end(p_event, 'supplier_payment', v);
+    RETURN app._event_end(p_event, 'supplier_payment', h, v);
   END
   $$;
 
@@ -103,14 +109,16 @@ CREATE FUNCTION app.create_credit_note_once(p_event uuid, p_invoice_id uuid, p_l
   AS $$
   DECLARE
     v uuid;
+    h text;
   BEGIN
     PERFORM app.require_permission('sales.manage');
-    v := app._event_begin(p_event, 'credit_note');
+    h := md5(jsonb_build_array(p_invoice_id, p_lines, p_date)::text);
+    v := app._event_begin(p_event, 'credit_note', h);
     IF v IS NOT NULL THEN
       RETURN v;
     END IF;
     v := app.create_credit_note(p_invoice_id, p_lines, p_date);
-    RETURN app._event_end(p_event, 'credit_note', v);
+    RETURN app._event_end(p_event, 'credit_note', h, v);
   END
   $$;
 
@@ -121,28 +129,27 @@ CREATE FUNCTION app.confirm_supplier_invoice_once(p_event uuid, p_id uuid, p_rec
   AS $$
   DECLARE
     v uuid;
+    h text;
   BEGIN
     PERFORM app.require_permission('purchases.post');
-    v := app._event_begin(p_event, 'bill_confirm');
+    h := md5(jsonb_build_array(p_id, p_receive_location_id)::text);
+    v := app._event_begin(p_event, 'bill_confirm', h);
     IF v IS NOT NULL THEN
-      IF v <> p_id THEN
-        RAISE EXCEPTION 'invalid_event';
-      END IF;
       RETURN v;
     END IF;
     PERFORM app.confirm_supplier_invoice(p_id, p_receive_location_id);
-    RETURN app._event_end(p_event, 'bill_confirm', p_id);
+    RETURN app._event_end(p_event, 'bill_confirm', h, p_id);
   END
   $$;
 
-ALTER FUNCTION app._event_begin(uuid, text) OWNER TO app_owner;
-ALTER FUNCTION app._event_end(uuid, text, uuid) OWNER TO app_owner;
+ALTER FUNCTION app._event_begin(uuid, text, text) OWNER TO app_owner;
+ALTER FUNCTION app._event_end(uuid, text, text, uuid) OWNER TO app_owner;
 ALTER FUNCTION app.record_customer_payment_once(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) OWNER TO app_owner;
 ALTER FUNCTION app.record_supplier_payment_once(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) OWNER TO app_owner;
 ALTER FUNCTION app.create_credit_note_once(uuid, uuid, jsonb, date) OWNER TO app_owner;
 ALTER FUNCTION app.confirm_supplier_invoice_once(uuid, uuid, uuid) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app._event_begin(uuid, text) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._event_end(uuid, text, uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._event_begin(uuid, text, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app._event_end(uuid, text, text, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.record_customer_payment_once(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.record_supplier_payment_once(uuid, uuid, app.payment_method, bigint, date, jsonb, uuid, jsonb) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.create_credit_note_once(uuid, uuid, jsonb, date) FROM PUBLIC;

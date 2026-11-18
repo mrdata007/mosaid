@@ -10,6 +10,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { money, qtyFr } from '../src/pdf/render.js';
+import { postedInvoiceFileId } from '../src/pdf/routes.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -150,6 +151,38 @@ describe('PDFs', () => {
     expect(text).not.toContain('Total TTC');
     expect(text).not.toContain('Prix unitaire');
     expect(text).not.toContain('BROUILLON');
+  });
+
+  it('M1 attack: a file placed at the posted invoice PDF id (even knowing it) is never served as the PDF; another person cannot reuse a file id', async () => {
+    const ventes = tok(L, 'ventes');
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 2000)] });
+    const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
+    await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await op('invoices.post', ventes, { invoiceId: id });
+    // The id is not the old guessable sha256(invoice) one.
+    const { createHash, createHmac } = await import('node:crypto');
+    const h = createHash('sha256').update(`mosaid-pdf:invoice:${id}`).digest('hex');
+    const guessable = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    // An insider who somehow knows the server id (here: computed with the test secret) uploads first.
+    const key = createHmac('sha256', testConfig().pinPepper).update('mosaid-pdf-file-id').digest();
+    const serverId = postedInvoiceFileId(id, key);
+    expect(serverId).not.toBe(guessable);
+    const fake = Buffer.from('%PDF-1.7\n% fake invoice with other bank details\n');
+    const up = await app.inject({ method: 'POST', url: `/v1/files?id=${serverId}&kind=document`, headers: { ...bearer(tok(L, 'finance')), 'content-type': 'application/pdf' }, payload: fake });
+    expect(up.statusCode).toBe(200);
+    const r = await pdf(ventes, 'invoice', id);
+    expect(r.statusCode).toBe(409);
+    // Normal case on another invoice: made once, served to a second person, never re-registered by them.
+    const { id: id2 } = await op<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(1, 3000)] });
+    await op('invoices.post', ventes, { invoiceId: id2 });
+    const a = (await pdf(ventes, 'invoice', id2)).json() as { fileId: string };
+    const b = (await pdf(tok(L, 'owner'), 'invoice', id2)).json() as { fileId: string };
+    expect(b.fileId).toBe(a.fileId);
+    // 0048: another person uploading the same bytes at an existing id -> invalid_event.
+    const bytes = (await download(ventes, a.fileId)).rawPayload;
+    const again = await app.inject({ method: 'POST', url: `/v1/files?id=${a.fileId}&kind=document`, headers: { ...bearer(tok(L, 'owner')), 'content-type': 'application/pdf' }, payload: bytes });
+    expect(again.statusCode).toBe(400);
+    expect(again.json()).toEqual({ code: 'invalid_event' });
   });
 
   it('permissions: no session -> 401; worker -> 403 and cannot read a document file; company L on A -> 404; bad kind -> 400', async () => {

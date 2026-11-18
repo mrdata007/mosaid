@@ -1,5 +1,6 @@
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
+import { createHmac } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -137,7 +138,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // PDFs of sales documents (Plan 4b V9): POST makes the file, GET /v1/files/:id serves it.
   void app.register(async (scope) => {
-    registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax });
+    const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
+    registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
   });
 
   return app;

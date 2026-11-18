@@ -10,9 +10,9 @@ import { IsoDate } from './sales.js';
 const Payment = {
   clientEventId: Id,
   method: z.enum(['cash', 'cheque', 'transfer', 'lcn']),
-  amountCentimes: z.number().int().min(1),
+  amountCentimes: z.number().int().min(1).max(1_000_000_000_000),
   paidOn: IsoDate,
-  /** Cheque / LCN details as the database takes them (instrument_number, bank_name, drawer_name, due_date). */
+  /** Cheque / LCN details; sent to the database as its keys number, bank_name, drawer_name, due_date (0033). Cheque and LCN need a number, LCN a due date. */
   instrument: z
     .strictObject({
       instrumentNumber: z.string().trim().min(1).max(60).optional(),
@@ -22,7 +22,7 @@ const Payment = {
     })
     .default({}),
   cashRegisterId: Id.nullable().default(null),
-  allocations: z.array(z.strictObject({ documentId: Id, amountCentimes: z.number().int().min(1) })).max(100).default([]),
+  allocations: z.array(z.strictObject({ documentId: Id, amountCentimes: z.number().int().min(1).max(1_000_000_000_000) })).max(100).default([]),
 };
 
 export const paymentsRecord = defineOp({
