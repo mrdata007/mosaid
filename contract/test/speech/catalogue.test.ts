@@ -31,6 +31,32 @@ describe('phrase catalogue', () => {
     expect(() => parseCatalogue(`${HEAD}\nx.st;m;d;v;f;peut-être\n`)).toThrow(/x\.st/);
     expect(() => parseCatalogue(`${HEAD}\nx.cols;m;d;v\n`)).toThrow(/x\.cols/);
   });
+  it('review fixes: braces, header, duplicates, empty text, other digits, one error prefix', () => {
+    expect(() => parseCatalogue(`${HEAD}
+x.br;m;d {amount;v {amount;f {amount;à vérifier
+`)).toThrow(/x\.br/);
+    expect(() => parseCatalogue(`x.nohead;m;d;v;f;à vérifier
+`)).toThrow(/header/);
+    expect(() => parseCatalogue(`${HEAD}
+x.a;m;d;v;f;à vérifier
+x.a;m;d;v;f;à vérifier
+`)).toThrow(/x\.a.*duplicate/);
+    expect(() => parseCatalogue(`${HEAD}
+x.empty;m;a;;;à vérifier
+`)).toThrow(/x\.empty/);
+    expect(() => parseCatalogue(`${HEAD}
+x.fa;m;d;v ۵;f;à vérifier
+`)).toThrow(/x\.fa/);
+    expect(() => parseCatalogue(`${HEAD}
+x.fw;m;d;v;f ３;à vérifier
+`)).toThrow(/x\.fw/);
+    expect(() => parseCatalogue(`${HEAD}
+x.mis;m;d {name};v {name};f {amount};à vérifier
+`)).toThrow(/^phrases\.csv row x\.mis: slots differ/);
+    expect(parseCatalogue(`﻿${HEAD}
+x.ok;m;d;v;f;confirmé
+`)[0]!.checked).toBe(true);
+  });
   it('clip ids', () => {
     expect(phraseClipId('alert.invoice_to_check', 'ary', 0)).toBe('ary.p.alert.invoice_to_check.0');
   });
