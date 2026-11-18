@@ -12,7 +12,8 @@ import { useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { ArrowRightIcon, StubAppIcon } from '../../views/icons';
+import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../../views/icons';
+import { showStubs } from '../../views/replica';
 import { ErrorState, Loading } from '../../views/states/states';
 import '../../views/settings/settings.css';
 
@@ -125,13 +126,41 @@ function ConnectorsSection() {
 
 export function GeneralSettingsPage() {
   const { t } = useTranslation('parametres');
+  const tv = useTranslation('views').t;
+  const stubs = showStubs();
   const a = useAction();
   const granted = usePermissions();
   const manage = granted.has('users.manage');
   const companyEdit = granted.has('company.edit');
   return (
     <div className="o-settings">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <ControlPanel
+        start={
+          <>
+            {/* P-01 always shows Enregistrer / Ignorer: nothing here is saved by them (every change has its own
+                screen), so they are drawn inert in the replica build only */}
+            {stubs && (
+              <>
+                <button type="button" className="o-btn o-btn--primary o-settings__save" aria-disabled="true" data-stub>
+                  {tv('settings.save')}
+                </button>
+                <button type="button" className="o-btn o-btn--secondary o-settings__discard" aria-disabled="true" data-stub>
+                  {tv('settings.discard')}
+                </button>
+              </>
+            )}
+            <Breadcrumbs crumbs={a.crumbs} />
+          </>
+        }
+        middle={
+          stubs ? (
+            <div className="o-settings__search" aria-disabled="true">
+              <SearchIcon className="o-settings__search-icon" />
+              <span className="o-settings__search-text">{tv('settings.search')}</span>
+            </div>
+          ) : undefined
+        }
+      />
       <div className="o-settings__body">
         <nav className="o-settings__apps" aria-label={t('general.apps')}>
           <div className="o-settings__app" aria-current="page">

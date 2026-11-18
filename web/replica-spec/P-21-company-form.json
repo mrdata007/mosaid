@@ -1,0 +1,64 @@
+{
+  "id": "P-21-company-form",
+  "source": "parametres.md P-21 + P-21-company-form.metrics.json (frame 1280x631 @1.5): sheet, label above the name, name h1, picture box, tabs. Left out (gaps P-00): every legal field (no op reads company_legal_details yet: drawn empty, replica build only); our info line above the sheet (the legal fields come later) moves the sheet down, so the sheet's y is not compared; the chatter (Sociétés has none here).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/parametres/societes/00000000-0000-4000-8000-000000000001",
+  "masks": [
+    {
+      "x": 41,
+      "y": 113,
+      "width": 888,
+      "height": 120
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "width": 1233,
+      "paddingBlock": 24,
+      "radius": 4,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title-label": {
+      "x": 41,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-sheet__title": {
+      "x": 41,
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "lineHeight": 40.32,
+      "color": "#111827"
+    },
+    ".o-sheet__photo": {
+      "width": 90,
+      "height": 90
+    }
+  }
+}

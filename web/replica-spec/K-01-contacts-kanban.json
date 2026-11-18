@@ -1,0 +1,172 @@
+{
+  "id": "K-01-contacts-kanban",
+  "source": "contacts.md K-01 + K-01-contacts-kanban.metrics.json (frame 1280x631 @1.5): card, image fill-left, name, renderer; chrome as V-07 / V-01-devis-list.metrics.json. Our Contacts = customers.list (the Ventes kanban, same card as V-07). Left out: navbar brand width (other app name), pager (584 vs 211 records), counter pills and sub-line x (data), the facet-less search width. Also left out: switcher x (3 buttons: Kanban · Liste · Activité; the reference's Carte is never built).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/contacts/contacts",
+  "masks": [
+    {
+      "x": 112,
+      "y": 116,
+      "width": 300,
+      "height": 515
+    },
+    {
+      "x": 528,
+      "y": 116,
+      "width": 300,
+      "height": 515
+    },
+    {
+      "x": 944,
+      "y": 116,
+      "width": 300,
+      "height": 515
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 57,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-cp__start .o-btn--primary": {
+      "x": 16,
+      "y": 54,
+      "width": 79,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-searchview__box": {
+      "x": 434,
+      "y": 54,
+      "width": 384,
+      "height": 32,
+      "paddingBlock": 4,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-searchview__toggle": {
+      "x": 817,
+      "y": 54,
+      "width": 29,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 0,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21
+    },
+    ".o-switcher__btn[aria-pressed=\"true\"]": {
+      "y": 54,
+      "width": 35,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontWeight": 500,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-breadcrumbs [aria-current=\"page\"]": {
+      "y": 58,
+      "height": 25,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 25.2,
+      "color": "#374151"
+    },
+    ".o-kanban-content": {
+      "x": 0,
+      "y": 103,
+      "backgroundColor": "#f9fafb"
+    },
+    ".o-kanban__card:nth-child(1)": {
+      "x": 16,
+      "y": 116,
+      "width": 400,
+      "height": 96,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-kanban__card:nth-child(2)": {
+      "x": 432,
+      "y": 116,
+      "width": 400,
+      "height": 96
+    },
+    ".o-kanban__card:nth-child(3)": {
+      "x": 848,
+      "y": 116,
+      "width": 400,
+      "height": 96
+    },
+    ".o-kanban__card:nth-child(1) .o-kanban__picture": {
+      "x": 17,
+      "y": 117,
+      "width": 95,
+      "height": 94
+    },
+    ".o-kanban__card:nth-child(1) .o-kanban__title": {
+      "x": 120,
+      "y": 125,
+      "height": 23,
+      "fontSize": 15.4,
+      "fontWeight": 500,
+      "lineHeight": 23.1,
+      "color": "#111827"
+    }
+  }
+}
