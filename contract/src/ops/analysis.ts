@@ -16,12 +16,21 @@ const Period = {
   dateTo: IsoDate.nullable().default(null),
 };
 
+/**
+ * Text search of the quote / order lists, with the same meaning as their ListQuery search: customer
+ * name (contains, case-insensitive) or number (DV- / BC-2026-0211, 2026-211, 211 or 0211; 0056).
+ */
+export const ListSearch = z.strictObject({ field: z.enum(['customer', 'number']), text: z.string().trim().min(1).max(100) }).nullable().default(null);
+
+export const QUOTE_FILTERS = ['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'] as const;
+
 function aggInput<const F extends readonly [string, ...string[]]>(filters: F) {
   return z
     .strictObject({
       rows: AggDimension,
       cols: AggDimension.nullable().default(null),
       filters: z.array(z.enum(filters)).max(filters.length).default([]),
+      search: ListSearch,
       ...Period,
     })
     .refine((v) => v.cols === null || v.cols !== v.rows, { message: 'same dimension twice' });
@@ -50,27 +59,39 @@ const AggAnswer = z.strictObject({ cells: z.array(AggCell), truncated: z.boolean
 
 /**
  * sales.view. Quotes summed by one or two dimensions (date = quote date, or creation date for a
- * draft). Filters as quotes.list ('mine' AND status filters OR-ed; no status filter = every status but
- * cancelled); optional period, both ends kept.
+ * draft). Filters and search as quotes.list (one SQL condition shared by quotes.list, quotes.calendar
+ * and this op, 0057: 'mine' AND status filters OR-ed AND search), except that no status filter = every
+ * status but cancelled; optional period, both ends kept. Cells and totals both follow the search.
  */
 export const quotesAggregate = defineOp({
   name: 'quotes.aggregate',
-  input: aggInput(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']),
+  input: aggInput(QUOTE_FILTERS),
   output: AggAnswer,
 });
 
-/** sales.view. Sales orders summed by one or two dimensions (date = order date): the Analyse view. */
+/**
+ * sales.view. Sales orders summed by one or two dimensions (date = order date): the Analyse view.
+ * Filters and search as orders.list (shared SQL condition, 0057).
+ */
 export const ordersAggregate = defineOp({
   name: 'orders.aggregate',
   input: aggInput(['mine', 'open', 'closed', 'cancelled', 'to_invoice']),
   output: AggAnswer,
 });
 
-/** sales.view. Quotes of a period (at most 92 days, both ends kept) for the calendar; at most 500. */
+/**
+ * sales.view. Quotes of a period (at most 92 days, both ends kept) for the calendar; at most 500.
+ * Filters and search exactly as quotes.list (shared SQL condition, 0057; every status by default).
+ */
 export const quotesCalendar = defineOp({
   name: 'quotes.calendar',
   input: z
-    .strictObject({ dateFrom: IsoDate, dateTo: IsoDate })
+    .strictObject({
+      dateFrom: IsoDate,
+      dateTo: IsoDate,
+      filters: z.array(z.enum(QUOTE_FILTERS)).max(QUOTE_FILTERS.length).default([]),
+      search: ListSearch,
+    })
     .refine((v) => {
       const days = (Date.parse(v.dateTo) - Date.parse(v.dateFrom)) / 86_400_000;
       return days >= 0 && days <= 92;
@@ -98,7 +119,7 @@ export const quotesCalendar = defineOp({
  */
 export const quotesMarginAnalysis = defineOp({
   name: 'quotes.margin_analysis',
-  input: z.strictObject({ rows: AggDimension, filters: z.array(z.enum(['mine', 'draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled'])).max(7).default([]), ...Period }),
+  input: z.strictObject({ rows: AggDimension, filters: z.array(z.enum(QUOTE_FILTERS)).max(QUOTE_FILTERS.length).default([]), ...Period }),
   output: z.strictObject({
     cells: z.array(
       z.strictObject({

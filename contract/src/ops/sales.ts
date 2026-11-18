@@ -38,6 +38,20 @@ export const QuoteRow = z.strictObject({
   createdAt: Timestamp,
 });
 
+/**
+ * The clock of a list row (0057 app.record_activity_states): the worst planned activity of anyone on
+ * that record, today = Africa/Casablanca. overdue = due before today, today = due today, planned = later,
+ * none = no planned activity.
+ */
+export const ActivityState = z.enum(['none', 'overdue', 'today', 'planned']);
+
+/**
+ * A quotes.list row: QuoteRow plus its activity clock. The API always sends activityState (api test
+ * list-filters-shared); it is optional in the schema only until the web fixtures carry it (web wiring
+ * task, then make it required).
+ */
+export const QuoteListRow = QuoteRow.extend({ activityState: ActivityState.optional() });
+
 /** sales.view. vat_rates of the company (pick list for lines). */
 export const vatRates = defineOp({
   name: 'vat.rates',
@@ -57,7 +71,7 @@ export const QuotesQuery = listQuery({
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
 }).extend(GroupKey);
-export const quotesList = defineOp({ name: 'quotes.list', input: QuotesQuery, output: listPage(QuoteRow) });
+export const quotesList = defineOp({ name: 'quotes.list', input: QuotesQuery, output: listPage(QuoteListRow) });
 
 export const QuoteLine = z.strictObject({
   position: z.number().int(),
@@ -146,6 +160,9 @@ export const OrderRow = z.strictObject({
  * (invoiceStatus = to_invoice: the "Commandes à facturer" list). Search: customer name
  * (contains) or number (BC-2026-0211, 2026-211, 211 or 0211; 0056). Groups: per customer or status, with server sums.
  */
+/** An orders.list row: OrderRow plus its activity clock (same rule as QuoteListRow). */
+export const OrderListRow = OrderRow.extend({ activityState: ActivityState.optional() });
+
 export const OrdersQuery = listQuery({
   filters: ['mine', 'open', 'closed', 'cancelled', 'to_invoice'],
   groupBys: ['customer', 'status'],
@@ -153,7 +170,7 @@ export const OrdersQuery = listQuery({
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
 }).extend(GroupKey);
-export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, output: listPage(OrderRow) });
+export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, output: listPage(OrderListRow) });
 
 /**
  * sales.view. One sales order (the same row and invoice status rule as orders.list) with its lines and
