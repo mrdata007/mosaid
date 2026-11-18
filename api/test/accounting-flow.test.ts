@@ -1,0 +1,150 @@
+// Comptabilité reads through the API: every number equals what the database functions / tables give
+// to the same person; per-direction payment rules; another company's ids; roles without the codes.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Role } from '../../db/src/seed.js';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import type { DbPool } from '../src/db.js';
+import type { Session, SessionResolver } from '../src/executor.js';
+import { buildServer } from '../src/server.js';
+import { bearer, poolFor, testConfig } from './helpers.js';
+
+let t: TestDb;
+let L: InvoicingCo;
+let B: InvoicingCo;
+let pool: DbPool;
+let app: ReturnType<typeof buildServer>;
+let inv = '';
+let pay = '';
+let display = '';
+
+const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
+const sessions: SessionResolver = async (_c, token) => {
+  const c = contexts.get(token);
+  return c ? { ...c, pinVerifiedAt: new Date() } : null;
+};
+const tok = (c: InvoicingCo, role: Role) => {
+  const k = `${c.co.companyId}.${role}`;
+  contexts.set(k, { userId: c.co.userIds[role], companyId: c.co.companyId, deviceId: c.co.deviceId, isShop: false });
+  return k;
+};
+async function op(name: string, token: string, payload: object = {}) {
+  const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+  return { status: res.statusCode, body: res.json() as { data?: never; code?: string } };
+}
+const data = async <T = Record<string, unknown>>(name: string, token: string, payload: object = {}): Promise<T> => {
+  const r = await op(name, token, payload);
+  if (r.status !== 200) throw new Error(`${name} ${r.status} ${JSON.stringify(r.body)}`);
+  return r.body.data as T;
+};
+
+beforeAll(async () => {
+  t = await createTestDb();
+  L = await seedInvoicing(t, 'Atelier L', { live: true });
+  B = await seedInvoicing(t, 'Atelier B', { live: true });
+  await t.asUser(L.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+  pool = poolFor(t, 4);
+  app = buildServer({ db: pool, config: testConfig(), sessions });
+  await app.ready();
+  const ventes = tok(L, 'ventes');
+  inv = (await data<{ id: string }>('invoices.create', ventes, {
+    customerId: L.p.customer,
+    lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 100000, vatRateBp: 2000 }],
+  })).id;
+  const { checkId } = await data<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: inv });
+  await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+  await data('invoices.post', ventes, { invoiceId: inv });
+  display = (await data<{ displayNumber: string }>('invoices.get', ventes, { invoiceId: inv })).displayNumber;
+  pay = (
+    await t.asUser(L.as('owner'), (q) =>
+      q<{ v: string }>(`SELECT app.record_customer_payment($1, 'transfer', 50000, current_date, '{}'::jsonb, NULL, $2::jsonb)::text AS v`, [
+        L.p.customer,
+        JSON.stringify([{ document_id: inv, amount_centimes: 50000 }]),
+      ]),
+    )
+  )[0]!.v;
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.create_cash_register('Caisse atelier')`));
+});
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+  await t.db.close();
+});
+
+describe('Comptabilité reads', () => {
+  it('payments.list / payments.get: amount, allocation to the posted invoice, totals, groupKey; supplier_payments.get of it -> null', async () => {
+    const owner = tok(L, 'owner');
+    const list = await data<{ rows: { id: string; amountCentimes: number; allocatedCentimes: number }[]; totals: { count: number; ttcCentimes: number } }>(
+      'payments.list',
+      owner,
+      {},
+    );
+    expect(list.rows).toEqual([expect.objectContaining({ id: pay, amountCentimes: 50000, allocatedCentimes: 50000 })]);
+    expect(list.totals).toEqual({ count: 1, htCentimes: null, ttcCentimes: 50000 });
+    expect((await data<{ total: number }>('payments.list', owner, { groupBy: 'method', groupKey: { value: 'cash' } })).total).toBe(0);
+    expect((await data<{ total: number }>('payments.list', owner, { groupBy: 'method', groupKey: { value: 'transfer' } })).total).toBe(1);
+    const p = await data<{ direction: string; allocations: { documentId: string; displayNumber: string; amountCentimes: number }[] }>('payments.get', owner, {
+      paymentId: pay,
+    });
+    expect(p.direction).toBe('in');
+    expect(p.allocations).toEqual([{ documentId: inv, displayNumber: display, amountCentimes: 50000, released: false }]);
+    expect(await data('supplier_payments.get', owner, { paymentId: pay })).toBeNull();
+    expect((await data<{ total: number }>('supplier_payments.list', owner, {})).total).toBe(0);
+  });
+
+  it('receivables.aging = app.receivables_aging for the same person; payables.aging empty', async () => {
+    const sql = await t.asUser(L.as('finance'), (q) => q<{ customer_id: string; total_open_centimes: string }>('SELECT * FROM app.receivables_aging(app.today())'));
+    const api = await data<{ partnerId: string; partnerName: string; totalOpenCentimes: number }[]>('receivables.aging', tok(L, 'finance'), {});
+    expect(api.map((r) => [r.partnerId, r.totalOpenCentimes])).toEqual(sql.map((r) => [r.customer_id, Number(r.total_open_centimes)]));
+    expect(api.find((r) => r.partnerId === L.p.customer)).toMatchObject({ partnerName: 'Client 1', totalOpenCentimes: 120000 - 50000 });
+    expect(await data('payables.aging', tok(L, 'finance'), {})).toEqual([]);
+  });
+
+  it('vat.summary = app.vat_summary / vat_settled_summary of this month', async () => {
+    const now = new Date();
+    const y = now.getUTCFullYear();
+    const m = now.getUTCMonth() + 1;
+    const sql = await t.asUser(L.as('finance'), (q) => q<{ vat_centimes: string }>('SELECT * FROM app.vat_summary($1, $2)', [y, m]));
+    const api = await data<{ lines: { vatCentimes: number }[]; settled: unknown[] }>('vat.summary', tok(L, 'finance'), { year: y, month: m });
+    expect(api.lines.map((l) => l.vatCentimes).sort()).toEqual(sql.map((r) => Number(r.vat_centimes)).sort());
+    expect(api.lines.reduce((n, l) => n + l.vatCentimes, 0)).toBeGreaterThan(0);
+  });
+
+  it('bills.list = the supplier_invoices of the company; bills.get unknown -> null; cash.registers with balance', async () => {
+    const sql = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM supplier_invoices WHERE company_id = $1', [L.co.companyId]));
+    const bills = await data<{ total: number; totals: { count: number } }>('bills.list', tok(L, 'achats'), {});
+    expect(bills.total).toBe(sql[0]!.n);
+    expect(bills.totals.count).toBe(sql[0]!.n);
+    expect(await data('bills.get', tok(L, 'achats'), { billId: inv })).toBeNull();
+    const regs = await data<{ name: string; balanceCentimes: number }[]>('cash.registers', tok(L, 'finance'));
+    expect(regs).toEqual([expect.objectContaining({ name: 'Caisse atelier', balanceCentimes: 0 })]);
+  });
+
+  it('customer invoices list: totals and groupKey on status', async () => {
+    const r = await data<{ total: number; totals: { count: number; ttcCentimes: number } }>('invoices.list', tok(L, 'finance'), {
+      filters: ['invoices'],
+      groupBy: 'status',
+      groupKey: { value: 'posted' },
+    });
+    expect(r).toMatchObject({ total: 1, totals: { count: 1, ttcCentimes: 120000 } });
+  });
+
+  it("company B with L's ids -> null / nothing; roles without the codes -> 403", async () => {
+    const b = tok(B, 'owner');
+    expect(await data('payments.get', b, { paymentId: pay })).toBeNull();
+    expect((await data<{ rows: { id: string }[] }>('payments.list', b, {})).rows.some((r) => r.id === pay)).toBe(false);
+    expect((await data<{ partnerId: string }[]>('receivables.aging', b, {})).some((r) => r.partnerId === L.p.customer)).toBe(false);
+    for (const [name, body] of [
+      ['payments.list', {}],
+      ['payments.get', { paymentId: pay }],
+      ['bills.list', {}],
+      ['receivables.aging', {}],
+      ['vat.summary', { year: 2026, month: 1 }],
+      ['cash.registers', {}],
+    ] as const) {
+      expect(await op(name, tok(L, 'worker'), body), name).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    }
+    expect(await op('bills.list', tok(L, 'ventes'), {})).toMatchObject({ status: 403 });
+    expect(await op('vat.summary', tok(L, 'ventes'), { year: 2026, month: 1 })).toMatchObject({ status: 403 });
+  });
+});

@@ -146,6 +146,8 @@ export const INVOICING_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
                     OR ($3::text = 'number' AND (i.display_number = $4::text OR i.number::text = $4::text)))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL
+                    AND (CASE $2::text WHEN 'customer' THEN i.customer_id::text ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -168,6 +170,8 @@ export const INVOICING_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year,
                            'displayNumber', r.display_number, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
@@ -183,7 +187,7 @@ export const INVOICING_ENTRIES = [
                             FROM base b WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: listParams,
+    params: (i) => [...listParams(i), i.groupKey !== null, i.groupKey?.value ?? null],
     guard: { permission: 'sales.view' },
     map: pageOf,
   }),

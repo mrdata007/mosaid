@@ -1,6 +1,7 @@
 // @erp/contract — the shared shape of every API operation (one source of truth for api/ and app/).
 // Zod is re-exported so api/ and app/ use the very same Zod instance as the schemas here.
 import type { OpDef } from './op.js';
+import { ACCOUNTING_OPS } from './ops/accounting.js';
 import { ANALYSIS_OPS } from './ops/analysis.js';
 import { AUTH_OPS } from './ops/auth.js';
 import { CHATTER_OPS } from './ops/chatter.js';
@@ -29,6 +30,7 @@ export * from './ops/sales.js';
 export * from './ops/invoicing.js';
 export * from './ops/analysis.js';
 export * from './ops/chatter.js';
+export * from './ops/accounting.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS];
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS];

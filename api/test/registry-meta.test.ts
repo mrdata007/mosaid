@@ -51,6 +51,17 @@ const READ_OPS = new Set([
   'members.pick',
   // Plan 4b V9 (internal, PDF route)
   'documents.legal',
+  // Comptabilité reads
+  'payments.list',
+  'supplier_payments.list',
+  'payments.get',
+  'supplier_payments.get',
+  'bills.list',
+  'bills.get',
+  'receivables.aging',
+  'payables.aging',
+  'vat.summary',
+  'cash.registers',
 ]);
 const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
 

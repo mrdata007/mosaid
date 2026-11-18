@@ -3,7 +3,7 @@
 // and stock come from the database. Posting and cancelling a posted note need a fresh PIN.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
 
 // ---- delivery notes ---------------------------------------------------------------------------
@@ -126,7 +126,7 @@ export const InvoicesQuery = listQuery({
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'due', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-});
+}).extend(GroupKey);
 export const invoicesList = defineOp({ name: 'invoices.list', input: InvoicesQuery, output: listPage(InvoiceRow) });
 
 /** sales.view. One invoice with its lines; null if not found. */

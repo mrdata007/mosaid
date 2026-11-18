@@ -297,6 +297,16 @@ const BODIES: Record<string, () => Promise<object>> = {
   'followers.add': async () => ({ ...ITEM(), userId: A.userIds.owner }),
   'followers.remove': async () => ({ ...ITEM(), userId: A.userIds.owner }),
   'members.pick': async () => ({ q: null }),
+  'payments.list': async () => ({ groupBy: 'method' }),
+  'supplier_payments.list': async () => ({}),
+  'payments.get': async () => ({ paymentId: randomUUID() }),
+  'supplier_payments.get': async () => ({ paymentId: randomUUID() }),
+  'bills.list': async () => ({ filters: ['confirmed'] }),
+  'bills.get': async () => ({ billId: randomUUID() }),
+  'receivables.aging': async () => ({}),
+  'payables.aging': async () => ({ asOf: '2026-01-31' }),
+  'vat.summary': async () => ({ year: 2026, month: 1 }),
+  'cash.registers': async () => ({}),
   'usages.reverse': async () => {
     const u = await usage();
     await t.asUser(ownerCtx(), (q) => q('SELECT app.confirm_material_usage($1)', [u]));
