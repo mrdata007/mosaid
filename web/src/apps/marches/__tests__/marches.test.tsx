@@ -26,7 +26,7 @@ import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { MARCHES } from '../app';
 import { TenderEvent, withTenderEvent } from '../events';
 import { guaranteeId, lotId, marchesServer, ROLE_CODES, tenderId, type MarchesOptions, type MarchesServer } from '../fixtures';
-import { allReady, cautionsAsked, chipWords, deadlinePassed, dropRefusal, importFields, localText, noteOk, parseLocalText, parsePasted, readiness, tenderButtons } from '../logic';
+import { allReady, byDay, cautionsAsked, chipWords, deadlinePassed, dropRefusal, guaranteeButtons, guaranteeFields, importFields, localText, monthRange, noteOk, parseLocalText, parseMonth, parsePasted, parsePercentBp, parseWhole, readiness, shiftMonth, tenderButtons, vaultTone, type Guarantee } from '../logic';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -357,5 +357,163 @@ describe('board drop rules', () => {
     expect(setStage.answer({ tenderId: tenderId(4), stage: 'etude' }).status).toBe(409);
     expect(setStage.answer({ tenderId: tenderId(1), stage: 'etude' }).status).toBe(200);
     expect(mp.tenders.find((t) => t.id === tenderId(1))!.stage).toBe('etude');
+  });
+});
+
+// ---- W10b: cautions, Échéances, Pièces à renouveler, Configuration -----------------------------------------
+
+describe('W10b rules (pure)', () => {
+  it('caution buttons by status, check state and right', () => {
+    const g = (status: Guarantee['status'], checkState: Guarantee['checkState'] = 'none', canManage = true) => guaranteeButtons({ status, checkState, canManage });
+    expect(g('a_constituer')).toEqual(['activate']);
+    expect(g('active')).toEqual(['requestCheck', 'requestRelease', 'released', 'called']);
+    expect(g('active', 'waiting')).toEqual(['requestRelease', 'released', 'called']);
+    expect(g('active', 'rejected')).toContain('requestCheck');
+    expect(g('mainlevee_demandee')).toEqual(['released', 'called']);
+    expect(g('liberee')).toEqual([]);
+    expect(g('active', 'none', false)).toEqual([]);
+  });
+
+  it('typed numbers: whole numbers and percentages from their digits (no Number() on free text)', () => {
+    expect(parseWhole(' 2 ', 1, 1000)).toBe(2);
+    expect(parseWhole('2,5', 1, 1000)).toBeNull();
+    expect(parseWhole('0', 1, 1000)).toBeNull();
+    expect(parseWhole('1e3', 1, 10_000)).toBeNull();
+    expect(parsePercentBp('12,5 %')).toBe(1250);
+    expect(parsePercentBp('15')).toBe(1500);
+    expect(parsePercentBp('abc')).toBeNull();
+  });
+
+  it('month range and steps (calendar days only), events by day, paper colour from the server days', () => {
+    expect(monthRange(2026, 2)).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+    expect(monthRange(2028, 2).to).toBe('2028-02-29');
+    expect(shiftMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
+    expect(shiftMonth(2026, 1, -1)).toEqual({ year: 2025, month: 12 });
+    expect(parseMonth('2026-12')).toEqual({ year: 2026, month: 12 });
+    expect(parseMonth('2026-13')).toBeNull();
+    expect(
+      byDay([
+        { day: '2026-12-16', n: 1 },
+        { day: '2026-12-02', n: 2 },
+        { day: '2026-12-16', n: 3 },
+      ]).map((d) => [d.day, d.rows.map((r) => r.n)]),
+    ).toEqual([
+      ['2026-12-02', [2]],
+      ['2026-12-16', [1, 3]],
+    ]);
+    expect(vaultTone({ daysLeft: -3, expired: true })).toBe('red');
+    expect(vaultTone({ daysLeft: 13, expired: false })).toBe('orange');
+    expect(vaultTone({ daysLeft: 48, expired: false })).toBe('green');
+  });
+
+  it('caution fields: only what changed, empty text = null', () => {
+    const mp = marchesServer();
+    const rec = mp.entries.find((e) => e.op.name === 'guarantees.get')!.answer({ guaranteeId: mp.guarantees[0]!.id }).body as { data: Guarantee };
+    const d = { form: 'caution_bancaire', bank: ' Banque Démo ', reference: 'CP-1', amount: '30 000,00', amountReason: '', issuedOn: '2026-11-15', expectedReleaseOn: null };
+    expect(guaranteeFields(d, rec.data)).toEqual({ bank: 'Banque Démo', reference: 'CP-1', issuedOn: '2026-11-15' });
+  });
+});
+
+describe('M-MP-40 Cautions', () => {
+  it('"Argent bloqué en banque" is the server figure (tenders.aggregate), with the count and what is still to set up', async () => {
+    const { mp } = renderAt('/a/marches/cautions');
+    const agg = (mp.entries.find((e) => e.op.name === 'tenders.aggregate')!.answer({}).body as { data: { blockedCentimes: number; toSetUpCentimes: number } }).data;
+    const box = await screen.findByRole('region', { name: 'Argent bloqué en banque' });
+    expect(flat(within(box).getByTestId('blocked-amount').textContent)).toBe(flat(formatMoney(agg.blockedCentimes)));
+    expect(box).toHaveTextContent('2 cautions');
+    expect(flat(box.textContent)).toContain(flat(formatMoney(agg.toSetUpCentimes)));
+    noRawKeys();
+  });
+
+  it('the form: bank, reference, date; Activer; Demander la vérification on the active caution', async () => {
+    const mp = marchesServer();
+    const g = mp.guarantees.find((x) => x.status === 'a_constituer')!;
+    const { user, calls } = renderAt(`/a/marches/cautions/${g.id}`, { mp });
+    await user.type(await screen.findByLabelText('Banque'), 'Banque Démo');
+    await user.type(screen.getByLabelText('Référence'), 'CP-2026-0077');
+    await user.type(screen.getByLabelText("Date d'émission"), '15/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('guarantees.save')).toHaveLength(1));
+    expect(calls('guarantees.save')[0]!.input).toEqual({ guaranteeId: g.id, fields: { bank: 'Banque Démo', reference: 'CP-2026-0077', issuedOn: '2026-11-15' } });
+    await user.click(await screen.findByRole('button', { name: 'Activer' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls('guarantees.save')).toHaveLength(2));
+    expect(calls('guarantees.save')[1]!.input).toEqual({ guaranteeId: g.id, fields: { status: 'active' } });
+    expect(await screen.findByText(/Caution pas encore vérifiée/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
+    await waitFor(() => expect(calls('guarantees.request_check')).toHaveLength(1));
+    expect(await screen.findByText('En attente du vérificateur.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
+    noRawKeys();
+  });
+
+  it('the Checker reads a caution and writes nothing', async () => {
+    const mp = marchesServer({ codes: ROLE_CODES.checker });
+    renderAt(`/a/marches/cautions/${mp.guarantees[1]!.id}`, { mp, role: 'checker' });
+    expect(await screen.findByText('CP-2026-0042')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Demander la mainlevée' })).toBeNull();
+  });
+});
+
+describe('M-MP-03 Échéances and Pièces à renouveler', () => {
+  it('one month from tenders.calendar, by the server day, hours as the server wrote them', async () => {
+    const { user, calls } = renderAt('/a/marches/echeances?m=2026-12');
+    const day = await screen.findByRole('region', { name: '16/12/2026' });
+    expect(calls('tenders.calendar')[0]!.input).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    expect(day).toHaveTextContent('Date limite de dépôt');
+    expect(day).toHaveTextContent('10:00');
+    expect(day).toHaveTextContent('Ouverture des plis');
+    expect(within(day).getAllByRole('link', { name: 'AO 21/2026' })[0]).toHaveAttribute('href', `/a/marches/appels-offres/${tenderId(1)}`);
+    await user.click(screen.getByRole('button', { name: 'Mois précédent' }));
+    expect(await screen.findByRole('region', { name: '25/11/2026' })).toBeInTheDocument();
+    expect(calls('tenders.calendar').at(-1)!.input).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    noRawKeys();
+  });
+
+  it('an empty month says so', async () => {
+    renderAt('/a/marches/echeances?m=2027-06');
+    expect(await screen.findByText('Aucune échéance ce mois-ci')).toBeInTheDocument();
+  });
+
+  it('papers expired or expiring: red / orange / green, each opens Documents', async () => {
+    renderAt('/a/marches/pieces');
+    const link = await screen.findByRole('link', { name: 'Attestation CNSS octobre.pdf' });
+    expect(link.getAttribute('href')).toMatch(/^\/a\/documents\/documents\?ws=.+&doc=.+/);
+    expect(link.closest('tr')).toHaveAttribute('data-tone', 'red');
+    expect(link.closest('tr')).toHaveTextContent('Expirée depuis 8 jours');
+    expect(screen.getByRole('link', { name: 'Attestation fiscale 2026.pdf' }).closest('tr')).toHaveAttribute('data-tone', 'orange');
+    expect(screen.getByRole('link', { name: 'Assurance chantier 2026.pdf' }).closest('tr')).toHaveAttribute('data-tone', 'green');
+    noRawKeys();
+  });
+});
+
+describe('M-MP-90 Configuration', () => {
+  it('qualifications: add (dates typed as text), ask the check; templates with the "à vérifier" mark', async () => {
+    const { user, calls } = renderAt('/a/marches/configuration');
+    expect(await screen.findByText('QC-2025-1183')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter une qualification' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter une qualification' });
+    await user.type(within(dialog).getByLabelText('Code du secteur'), 'B');
+    await user.type(within(dialog).getByLabelText('Classe'), '3');
+    await user.type(within(dialog).getByLabelText("Valable jusqu'au"), '31/12/2027');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('company_qualifications.save')).toHaveLength(1));
+    expect(calls('company_qualifications.save')[0]!.input).toEqual({ fields: { sectorCode: 'B', class: '3', expiresOn: '2027-12-31' } });
+    const row = (await screen.findByText('QC-2025-1183')).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'Demander la vérification' }));
+    await waitFor(() => expect(calls('company_qualifications.request_check')).toHaveLength(1));
+    const templates = screen.getByRole('table', { name: 'Modèles de pièces' });
+    expect(within(templates).getAllByText('À vérifier').length).toBeGreaterThan(0);
+    noRawKeys();
+  });
+
+  it('a template edited: tender_templates.save', async () => {
+    const { user, calls } = renderAt('/a/marches/configuration');
+    await user.click(await screen.findByRole('button', { name: 'Modifier : Acte d’engagement' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier la pièce du modèle' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('tender_templates.save')).toHaveLength(1));
+    expect((calls('tender_templates.save')[0]!.input as { fields: { label: string } }).fields.label).toBe('Acte d’engagement');
   });
 });

@@ -10,7 +10,8 @@
     "paiements": "Paiements",
     "echeances": "Échéances",
     "analyse": "Analyse",
-    "configuration": "Configuration"
+    "configuration": "Configuration",
+    "pieces": "Pièces à renouveler"
   },
   "stage": {
     "repere": "Repéré",
@@ -382,7 +383,14 @@
     "bank": "Banque",
     "reference": "Référence",
     "amount": "Montant",
-    "status": "État"
+    "status": "État",
+    "title": "Caution",
+    "form": "Forme",
+    "lotNo": "Lot {{no}}",
+    "rule": "Montant demandé par l'avis",
+    "amountReason": "Raison d'un autre montant",
+    "issuedOn": "Date d'émission",
+    "expectedReleaseOn": "Mainlevée prévue"
   },
   "edit": "Modifier",
   "delete": "Supprimer",
@@ -410,6 +418,148 @@
     "no_estimate": "Pas d'historique de coût pour ce produit.",
     "not_found": "Introuvable (ou pas visible pour vous).",
     "too_large": "Fichier trop gros (25 Mo au plus).",
-    "other": "Une erreur est survenue. Réessayez."
+    "other": "Une erreur est survenue. Réessayez.",
+    "activate_missing": "Pour activer : la banque, la référence et la date d'émission doivent être enregistrées.",
+    "invalid_amount_caution": "Le montant n'est pas celui demandé par l'avis : écrivez la raison.",
+    "guarantee_decided": "Cette caution ne peut plus être modifiée."
+  },
+  "guaranteeForm": {
+    "caution_bancaire": "Caution bancaire",
+    "depot": "Dépôt",
+    "retenue_sur_acomptes": "Retenue sur acomptes"
+  },
+  "blocked": {
+    "title": "Argent bloqué en banque",
+    "count_one": "{{count}} caution",
+    "count_other": "{{count}} cautions",
+    "toSetUp": "Encore à constituer"
+  },
+  "gActions": {
+    "activate": "Activer",
+    "requestCheck": "Demander la vérification",
+    "requestRelease": "Demander la mainlevée",
+    "released": "Marquer libérée",
+    "called": "Saisie par l'acheteur"
+  },
+  "gActivate": {
+    "title": "La banque a remis la caution ?",
+    "body": "La caution devient active. Il faut la banque, la référence et la date d'émission (enregistrez-les d'abord)."
+  },
+  "gRelease": {
+    "title": "Demander la mainlevée ?",
+    "body": "La demande de mainlevée est notée à la date d'aujourd'hui."
+  },
+  "gReleased": {
+    "title": "Caution libérée ?",
+    "body": "La banque a libéré l'argent : la caution sort de l'argent bloqué."
+  },
+  "gCalled": {
+    "title": "Caution saisie par l'acheteur ?",
+    "body": "L'acheteur a gardé l'argent de la caution. Cela ne peut pas être annulé ici."
+  },
+  "gBanner": {
+    "approved": "Caution vérifiée par le vérificateur (cette version).",
+    "waiting": "En attente du vérificateur.",
+    "rejected": "Le vérificateur a refusé cette caution : corrigez puis redemandez la vérification.",
+    "none": "Caution pas encore vérifiée : demandez la vérification avant le dépôt."
+  },
+  "calendarKind": {
+    "submission_deadline": "Date limite de dépôt",
+    "opening": "Ouverture des plis",
+    "site_visit": "Visite des lieux",
+    "questions_deadline": "Date limite des questions",
+    "guarantee_release": "Mainlevée de caution prévue"
+  },
+  "echeances": {
+    "empty": "Aucune échéance ce mois-ci",
+    "emptyHelp": "Les dates limites, ouvertures, visites et mainlevées des appels d'offres s'affichent ici.",
+    "month": "Mois",
+    "prev": "Mois précédent",
+    "next": "Mois suivant",
+    "prevSign": "‹",
+    "nextSign": "›",
+    "monthName": "{{month}} {{year}}",
+    "months": {
+      "1": "janvier",
+      "2": "février",
+      "3": "mars",
+      "4": "avril",
+      "5": "mai",
+      "6": "juin",
+      "7": "juillet",
+      "8": "août",
+      "9": "septembre",
+      "10": "octobre",
+      "11": "novembre",
+      "12": "décembre"
+    }
+  },
+  "vault": {
+    "empty": "Aucune pièce à renouveler",
+    "emptyHelp": "Aucune pièce de la société n'expire dans les {{days}} jours.",
+    "name": "Pièce",
+    "docType": "Type",
+    "expiresOn": "Expire le",
+    "state": "État",
+    "expired_one": "Expirée depuis {{count}} jour",
+    "expired_other": "Expirée depuis {{count}} jours",
+    "today": "Expire aujourd'hui",
+    "left_one": "Encore {{count}} jour",
+    "left_other": "Encore {{count}} jours",
+    "within": "Expire dans",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours"
+  },
+  "docType": {
+    "attestation_fiscale": "Attestation fiscale",
+    "attestation_cnss": "Attestation CNSS",
+    "registre_commerce": "Registre de commerce",
+    "statuts": "Statuts",
+    "pouvoirs": "Pouvoirs",
+    "references": "Attestations de références",
+    "certificat_qualification": "Certificat de qualification",
+    "assurance": "Assurance"
+  },
+  "qualifications": {
+    "title": "Qualifications de la société",
+    "help": "Ce qu'imprime le certificat de qualification et de classification. Le vérificateur le compare au certificat.",
+    "sector": "Secteur",
+    "qualification": "Qualification",
+    "class": "Classe",
+    "certificateNo": "N° du certificat",
+    "issuedOn": "Délivré le",
+    "expiresOn": "Valable jusqu'au",
+    "expired": "Expiré",
+    "check": "Vérification",
+    "actions": "Actions",
+    "add": "Ajouter une qualification",
+    "edit": "Modifier la qualification",
+    "editOne": "Modifier : {{name}}",
+    "deleteOne": "Supprimer : {{name}}",
+    "save": "Enregistrer",
+    "sectorCode": "Code du secteur",
+    "sectorLabel": "Nom du secteur",
+    "qualificationCode": "Code de la qualification",
+    "qualificationLabel": "Nom de la qualification",
+    "invalid": "Le code du secteur est demandé ; les dates s'écrivent ainsi : 31/12/2027.",
+    "empty": "Aucune qualification",
+    "emptyHelp": "Ajoutez les lignes de votre certificat de qualification.",
+    "deleteTitle": "Supprimer cette qualification ?",
+    "deleteBody": "La qualification {{name}} sera supprimée."
+  },
+  "templates": {
+    "title": "Modèles de pièces",
+    "help": "Les pièces ajoutées à chaque nouvel appel d'offres, selon sa nature. « À vérifier » : modèle fourni par Mosaid, à comparer au règlement.",
+    "allNatures": "Toutes les natures",
+    "docType": "Type de document",
+    "noDocType": "Aucun (cochée à la main)",
+    "active": "Actif",
+    "inactive": " · inactif",
+    "toCheck": "À vérifier",
+    "toCheckHelp": "Fourni par Mosaid : à comparer au décret et au règlement de consultation.",
+    "add": "Ajouter une pièce au modèle",
+    "edit": "Modifier la pièce du modèle",
+    "editOne": "Modifier : {{name}}",
+    "empty": "Aucune pièce dans ce modèle."
   }
 }

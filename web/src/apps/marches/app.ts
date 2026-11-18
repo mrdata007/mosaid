@@ -1,7 +1,7 @@
 // Marchés publics (plan new-apps §6.6 M-MP-00; Verdict MP1 web brief W10a). The tile, its menus and actions; the
 // screens load on first use (screens.ts, one lazy chunk). Live: Appels d'offres (M-MP-01 board with drag, M-MP-02
-// list, M-MP-10 form, create dialog, M-MP-11 lost dialog), Cautions (list; form / board are W10b). Échéances and
-// Configuration are entries of the live menu whose screens come with W10b (the "not built yet" page until then).
+// list, M-MP-10 form, create dialog, M-MP-11 lost dialog), Cautions (W10b: M-MP-40 list / board / form with "Argent
+// bloqué en banque"), Échéances (M-MP-03), Pièces à renouveler (vault.expiring, drive.view), Configuration (M-MP-90).
 // Replica build only (not built): Avis publiés (W10c, after MI1), Marchés, Décomptes, Paiements, Analyse (MP3a / b,
 // MP4). No Odoo reference: our own M- ids. Every right is the server's (tenders.view / manage / submit, costs.view).
 import type { PermissionCode } from '../permissions';
@@ -25,6 +25,7 @@ export const MARCHES: AppDef = {
     leaf('decomptes', true),
     leaf('paiements', true),
     leaf('echeances'),
+    leaf('pieces'),
     leaf('analyse', true),
     leaf('configuration'),
   ],
@@ -32,8 +33,9 @@ export const MARCHES: AppDef = {
   actions: {
     // M-MP-01 board by stage (default) · M-MP-02 list
     'appels-offres': act('appels-offres', [], ['kanban', 'list'], ['kanban', 'list']),
-    cautions: act('cautions', [], ['list'], ['list']),
+    cautions: act('cautions', [], ['list', 'kanban'], ['list']),
     echeances: act('echeances', []),
+    pieces: act('pieces', ['drive.view']),
     configuration: act('configuration', ['tenders.manage']),
     avis: act('avis', []),
     contrats: act('contrats', []),

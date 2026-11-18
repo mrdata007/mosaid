@@ -31,8 +31,8 @@ export const checksGetAny = defineOp({
 export type WaitingRow = OpOutput<typeof checksWaitingAny>[number];
 export type CheckDetail = NonNullable<OpOutput<typeof checksGetAny>>;
 
-/** The subjects this screen knows how to show (contract partners.ts, 0075, 0080). */
-export const KNOWN_SUBJECTS = ['supplier_invoice', 'worker_identity', 'customer', 'supplier', 'invoice', 'company_legal'] as const;
+/** The subjects this screen knows how to show (contract partners.ts, 0075, 0080; 0068 / 0100: the three Marchés subjects). */
+export const KNOWN_SUBJECTS = ['supplier_invoice', 'worker_identity', 'customer', 'supplier', 'invoice', 'company_legal', 'tender_bid', 'guarantee', 'company_qualification'] as const;
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];
 export type Subject = KnownSubject | 'unknown';
 
@@ -44,6 +44,16 @@ export function subjectOf(type: string): Subject {
 export function decidable(type: string): boolean {
   const s = subjectOf(type);
   return s !== 'unknown' && s !== 'company_legal';
+}
+
+/**
+ * Marchés subjects (W10b): the server keeps what was asked as a snapshot it does not send; checks.get gives the
+ * revision asked (subjectRev) and tenders.get / guarantees.get the current one (bidRev / rev). A different revision =
+ * the bid or the caution changed since the request (the server supersedes the waiting check on a new revision): the
+ * Checker may not approve it. null = no revision to compare (company_qualifications.list carries none).
+ */
+export function revisionChanged(askedRev: number, currentRev: number | null | undefined): boolean {
+  return currentRev !== null && currentRev !== undefined && currentRev !== askedRev;
 }
 
 // ---- filters ----

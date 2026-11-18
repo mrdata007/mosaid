@@ -11,7 +11,7 @@
   "waiting": {
     "title": "À vérifier",
     "empty": "Rien à vérifier.",
-    "emptyHelp": "Les demandes arrivent ici : fiches clients et fournisseurs, factures sans pièce, identités des ouvriers.",
+    "emptyHelp": "Les demandes arrivent ici : fiches clients et fournisseurs, factures sans pièce, identités des ouvriers, offres et cautions des appels d'offres.",
     "noMatch": "Aucune demande ne correspond à ces filtres.",
     "count_one": "{{count}} demande",
     "count_other": "{{count}} demandes"
@@ -165,5 +165,23 @@
     "help": "Les décisions prises depuis cet onglet. L'historique complet n'est pas encore disponible.",
     "self": "Auto-approuvé",
     "empty": "Aucune décision pour l'instant."
+  },
+  "marches": {
+    "tenderHelp": "Relisez le dossier à gauche et le bordereau à droite (prix hors taxes ; TVA calculée par le serveur sur le total de chaque lot). Aucun coût n'est montré.",
+    "file": "Dossier",
+    "papers": "Pièces prêtes : {{ready}} sur {{total}}",
+    "lotNo": " · lot {{no}}",
+    "noLines": "Aucune ligne de prix.",
+    "revSame": "Version {{asked}} de la demande : c'est la version actuelle.",
+    "revChanged": "Demandé sur la version {{asked}} ; la version actuelle est la {{now}}.",
+    "changed": "Le contenu a changé depuis la demande de vérification.",
+    "guaranteeHelp": "Comparez le montant, la banque et la référence avec le papier de la banque.",
+    "tender": "Appel d'offres",
+    "ruleDiffers": "L'avis demande ",
+    "bankPaper": "Papier de la banque",
+    "certificate": "Certificat",
+    "openPaper": "Ouvrir dans Documents",
+    "noPaper": "Aucun papier joint dans Mosaid.",
+    "qualificationHelp": "Comparez cette ligne avec le certificat de qualification et de classification."
   }
 }

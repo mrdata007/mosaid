@@ -34,7 +34,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
-import { allReady, cautionsAsked, deadlinePassed, importFields, isReadOnly, localText, parsePasted, rateText, readiness, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
+import { allReady, cautionsAsked, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
@@ -195,8 +195,8 @@ function LotDialog({ rec, lot, onClose }: { rec: Tender; lot: Lot | null; onClos
   const submit = () => {
     const e = estimate.trim() ? parseMoney(estimate) : null;
     const c = caution.trim() ? parseMoney(caution) : null;
-    const n = Number(no);
-    if (!object.trim() || !Number.isInteger(n) || n < 1 || n > 999 || (estimate.trim() && e === null) || (caution.trim() && c === null)) {
+    const n = parseWhole(no, 1, 999);
+    if (!object.trim() || n === null || (estimate.trim() && e === null) || (caution.trim() && c === null)) {
       setBad(true);
       return;
     }
@@ -648,7 +648,8 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
     const qty = f.quantity.trim() ? parseQty(f.quantity) : null;
     const price = f.price.trim() ? parseMoney(f.price) : null;
     const cost = f.cost.trim() ? parseMoney(f.cost) : null;
-    if (!f.designation.trim() || (f.quantity.trim() && (qty === null || qty <= 0)) || (f.price.trim() && price === null) || (f.cost.trim() && cost === null)) {
+    const rate = parseWhole(f.rate, 0, 10_000);
+    if (!f.designation.trim() || (f.quantity.trim() && (qty === null || qty <= 0)) || (f.price.trim() && price === null) || (f.cost.trim() && cost === null) || rate === null) {
       setBad(true);
       return;
     }
@@ -663,19 +664,19 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
             unit: f.unit.trim() || null,
             quantity: qty,
             unitPriceCentimes: price,
-            vatRateBp: Number(f.rate),
+            vatRateBp: rate,
             ...(canSeeCosts ? { productId: f.product || null, estimatedCostCentimes: cost } : {}),
           };
     void w.run(() => client.callOp(tenderLinesSave, { tenderId: rec.id, ...(line ? { lineId: line.id } : {}), fields }), onClose);
   };
   // owner only (rule 5): from the cost history and a margin; never fetched, never drawn without canSeeCosts
   const estimate = () => {
-    const m = parseQty(f.margin.replace('%', ''));
-    if (!line || m === null || m < 0 || m >= 100) {
+    const m = parsePercentBp(f.margin);
+    if (!line || m === null || m >= 10_000) {
       setBad(true);
       return;
     }
-    void w.run(() => client.callOp(tenderLinesPriceFromEstimate, { lineId: line.id, marginBp: Math.round(m * 100) }), onClose);
+    void w.run(() => client.callOp(tenderLinesPriceFromEstimate, { lineId: line.id, marginBp: m }), onClose);
   };
   return (
     <Dialog

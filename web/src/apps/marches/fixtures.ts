@@ -4,11 +4,25 @@
 // (fixture() / the transport), so it cannot drift from the contract. What it derives (papers ring, totals per lot and
 // rate, the gate, J-n) stands in for the database in tests only: the screens never compute them. tenders.create
 // replays a clientEventId as 0068 does. Rights follow the caller's codes. `approveBid` / `approveCaution` play the
-// Checker (W10b's check view is not built yet). "Now" is a Casablanca wall-clock text (no time zone maths here either).
+// Checker in the Marchés specs (the Vérification spec decides through checks.decide). W10b: caution writes and
+// check requests, the calendar, qualifications, paper templates, the vault. "Now" is a Casablanca wall-clock text (no time zone maths here either).
 import {
+  companyQualificationsDelete,
+  companyQualificationsList,
+  companyQualificationsRequestCheck,
+  companyQualificationsSave,
   driveDocumentsCreate,
   guaranteesGet,
   guaranteesList,
+  guaranteesMarkCalled,
+  guaranteesMarkReleased,
+  guaranteesRequestCheck,
+  guaranteesRequestRelease,
+  guaranteesSave,
+  tendersCalendar,
+  tenderTemplatesList,
+  tenderTemplatesSave,
+  vaultExpiring,
   productsList,
   publicBuyersList,
   tenderLinesDelete,
@@ -49,6 +63,7 @@ export const lotId = (n: number) => id('8681', n);
 export const reqId = (n: number) => id('8682', n);
 export const lineIdOf = (n: number) => id('8683', n);
 export const guaranteeId = (n: number) => id('8684', n);
+export const qualificationId = (n: number) => id('868a', n);
 const buyerId = (n: number) => id('8685', n);
 const folderId = (n: number) => id('8686', n);
 const docId = (n: number) => id('8687', n);
@@ -326,6 +341,24 @@ export function marchesServer(opts: MarchesOptions = {}) {
     return { ...base, tenderReference: t?.reference ?? null, buyerName: t?.buyerName ?? null, lotNo: lot?.lotNo ?? null, ruleCentimes: lot ? lot.cautionCentimes : (t?.cautionCentimes ?? null) };
   };
 
+  type Qual = OpOutput<typeof companyQualificationsList>[number] & { rev: number; checkRev: number | null; checkWaiting: boolean };
+  const quals: Qual[] = opts.empty
+    ? []
+    : [{ id: qualificationId(1), sectorCode: 'A', sectorLabel: 'Construction', qualificationCode: 'A.4', qualificationLabel: 'Travaux de bâtiment', class: '4', certificateNo: 'QC-2025-1183', issuedOn: '2025-03-01', expiresOn: '2028-02-28', expired: false, driveDocumentId: docId(3), checkState: 'none', rev: 1, checkRev: null, checkWaiting: false }];
+  const qRow = (q: Qual): OpOutput<typeof companyQualificationsList>[number] => {
+    const { rev: _r, checkRev: _c, checkWaiting: _w, ...base } = q;
+    return { ...base, checkState: checkState(q, q.rev) };
+  };
+  const templates: OpOutput<typeof tenderTemplatesList> = TEMPLATE.map(([envelope, label, docType], i) => ({ id: id('868b', i + 1), nature: 'travaux' as const, envelope, label, askedFrom: 'tous' as const, docType, position: i + 1, toCheck: true, active: true }));
+  const vault: OpOutput<typeof vaultExpiring> = opts.empty
+    ? []
+    : [
+        { documentId: docId(11), name: 'Attestation CNSS octobre.pdf', docType: 'attestation_cnss', folderId: folderId(90), expiresOn: '2026-11-10', daysLeft: -8, expired: true },
+        { documentId: expiringDoc.id, name: expiringDoc.name, docType: 'attestation_fiscale', folderId: folderId(90), expiresOn: expiringDoc.expiresOn, daysLeft: 13, expired: false },
+        { documentId: docId(12), name: 'Assurance chantier 2026.pdf', docType: 'assurance', folderId: folderId(90), expiresOn: '2027-01-05', daysLeft: 48, expired: false },
+      ];
+  const blocked = (g: G) => g.status === 'active' || g.status === 'a_liberer' || g.status === 'mainlevee_demandee';
+
   const calls: { name: string; input: unknown }[] = [];
   const entry = <O extends Parameters<typeof fixture>[0]>(op: O, fn: (input: never) => Answer): FixtureEntry => ({
     op,
@@ -367,9 +400,9 @@ export function marchesServer(opts: MarchesOptions = {}) {
     entry(tendersAggregate, () =>
       ok({
         byStage: (['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule'] as const).map((stage) => ({ stage, count: tenders.filter((t) => t.stage === stage).length, estimateCentimes: tenders.filter((t) => t.stage === stage).reduce((s, t) => s + (t.estimateCentimes ?? 0), 0) })),
-        blockedCentimes: gs.filter((g) => ['active', 'a_liberer', 'mainlevee_demandee'].includes(g.status)).reduce((s, g) => s + g.amountCentimes, 0),
+        blockedCentimes: gs.filter(blocked).reduce((s, g) => s + g.amountCentimes, 0),
         toSetUpCentimes: gs.filter((g) => g.status === 'a_constituer').reduce((s, g) => s + g.amountCentimes, 0),
-        blockedCount: gs.filter((g) => ['active', 'a_liberer', 'mainlevee_demandee'].includes(g.status)).length,
+        blockedCount: gs.filter(blocked).length,
       }),
     ),
     entry(tendersGet, (q: { tenderId: string }) => {
@@ -650,6 +683,118 @@ export function marchesServer(opts: MarchesOptions = {}) {
       if (!g) return ok(null);
       return ok({ ...gRow(g), documentId: g.documentId, callNote: g.callNote, rev: g.rev, checkState: gCheck(g), canManage: has('tenders.manage') });
     }),
+    entry(guaranteesSave, (q: OpInput<typeof guaranteesSave>) =>
+      guard('tenders.manage', () => {
+        const g = q.guaranteeId ? gs.find((x) => x.id === q.guaranteeId) : undefined;
+        if (!g) return fail(404, 'not_found');
+        if (g.status !== 'a_constituer' && g.status !== 'active') return fail(409, 'already_decided');
+        const next = { ...g, ...q.fields };
+        const rule = gRow(g).ruleCentimes;
+        if (rule !== null && next.amountCentimes !== rule && !next.amountReason) return fail(400, 'invalid_amount');
+        if (next.status === 'active' && (!next.issuedOn || (next.form === 'caution_bancaire' && (!next.bank || !next.reference)))) return fail(400, 'invalid_event');
+        const content = ['amountCentimes', 'bank', 'reference', 'form', 'status'].some((k) => k in q.fields && (q.fields as Record<string, unknown>)[k] !== (g as Record<string, unknown>)[k]);
+        Object.assign(g, q.fields);
+        if (content) {
+          g.rev += 1;
+          g.checkWaiting = false;
+        }
+        return ok({ id: g.id });
+      }),
+    ),
+    entry(guaranteesRequestCheck, (q: { guaranteeId: string }) =>
+      guard('tenders.manage', () => {
+        const g = gs.find((x) => x.id === q.guaranteeId);
+        if (!g) return fail(404, 'not_found');
+        if (g.status === 'a_constituer') return fail(409, 'invalid_transition');
+        if (gCheck(g) === 'approved') return fail(409, 'already_decided');
+        g.checkWaiting = true;
+        return ok({ checkId: id('868c', g.rev) });
+      }),
+    ),
+    ...(
+      [
+        [guaranteesRequestRelease, ['active', 'a_liberer'], 'mainlevee_demandee'],
+        [guaranteesMarkReleased, ['active', 'a_liberer', 'mainlevee_demandee'], 'liberee'],
+        [guaranteesMarkCalled, ['active', 'a_liberer', 'mainlevee_demandee'], 'saisie'],
+      ] as const
+    ).map(([op, from, to]) =>
+      entry(op, (q: { guaranteeId: string; on: string | null }) =>
+        guard('tenders.manage', () => {
+          const g = gs.find((x) => x.id === q.guaranteeId);
+          if (!g) return fail(404, 'not_found');
+          if (!(from as readonly string[]).includes(g.status)) return fail(409, 'invalid_transition');
+          const on = q.on ?? nowLocal.slice(0, 10);
+          g.status = to;
+          if (to === 'mainlevee_demandee') g.releaseAskedOn = on;
+          if (to === 'liberee') g.releasedOn = on;
+          if (to === 'saisie') g.calledOn = on;
+          return ok({ ok: true });
+        }),
+      ),
+    ),
+    entry(tendersCalendar, (q: OpInput<typeof tendersCalendar>) => {
+      const out: OpOutput<typeof tendersCalendar> = [];
+      const push = (t: T, kind: OpOutput<typeof tendersCalendar>[number]['kind'], local: string | null, day: string | null = local?.slice(0, 10) ?? null, guaranteeId: string | null = null) => {
+        if (day && day >= q.from && day <= q.to) out.push({ kind, tenderId: t.id, guaranteeId, reference: t.reference, buyerName: t.buyerName, stage: t.stage, day, at: local ? iso(local) : null, local });
+      };
+      for (const t of tenders) {
+        push(t, 'submission_deadline', t.submissionDeadlineLocal);
+        push(t, 'opening', t.openingLocal);
+        push(t, 'site_visit', t.siteVisitLocal);
+        push(t, 'questions_deadline', t.questionsDeadlineLocal);
+        for (const g of gs.filter((x) => x.tenderId === t.id && x.expectedReleaseOn && x.status !== 'liberee')) push(t, 'guarantee_release', null, g.expectedReleaseOn, g.id);
+      }
+      return ok(out.sort((a, b) => a.day.localeCompare(b.day) || (a.local ?? '').localeCompare(b.local ?? '')));
+    }),
+    entry(companyQualificationsList, () => ok(quals.map(qRow))),
+    entry(companyQualificationsSave, (q: OpInput<typeof companyQualificationsSave>) =>
+      guard('tenders.manage', () => {
+        const row = q.qualificationId ? quals.find((x) => x.id === q.qualificationId) : undefined;
+        if (q.qualificationId && !row) return fail(404, 'not_found');
+        if (row) {
+          Object.assign(row, q.fields);
+          row.rev += 1;
+          row.checkWaiting = false;
+          return ok({ id: row.id });
+        }
+        const f = q.fields;
+        const r: Qual = { id: qualificationId(n++), sectorCode: f.sectorCode ?? '', sectorLabel: f.sectorLabel ?? null, qualificationCode: f.qualificationCode ?? null, qualificationLabel: f.qualificationLabel ?? null, class: f.class ?? null, certificateNo: f.certificateNo ?? null, issuedOn: f.issuedOn ?? null, expiresOn: f.expiresOn ?? null, expired: false, driveDocumentId: f.driveDocumentId ?? null, checkState: 'none', rev: 1, checkRev: null, checkWaiting: false };
+        quals.push(r);
+        return ok({ id: r.id });
+      }),
+    ),
+    entry(companyQualificationsDelete, (q: { qualificationId: string }) =>
+      guard('tenders.manage', () => {
+        const i = quals.findIndex((x) => x.id === q.qualificationId);
+        if (i < 0) return fail(404, 'not_found');
+        quals.splice(i, 1);
+        return ok({ ok: true });
+      }),
+    ),
+    entry(companyQualificationsRequestCheck, (q: { qualificationId: string }) =>
+      guard('tenders.manage', () => {
+        const r = quals.find((x) => x.id === q.qualificationId);
+        if (!r) return fail(404, 'not_found');
+        r.checkWaiting = true;
+        return ok({ checkId: id('868d', r.rev) });
+      }),
+    ),
+    entry(tenderTemplatesList, (q: OpInput<typeof tenderTemplatesList>) => ok(templates.filter((t) => !q.nature || t.nature === q.nature))),
+    entry(tenderTemplatesSave, (q: OpInput<typeof tenderTemplatesSave>) =>
+      guard('tenders.manage', () => {
+        const t = q.templateId ? templates.find((x) => x.id === q.templateId) : undefined;
+        const nature = q.fields.nature ?? t?.nature ?? 'travaux';
+        if (q.fields.label && templates.some((x) => x.id !== t?.id && x.nature === nature && x.label === q.fields.label)) return fail(409, 'code_taken');
+        if (t) {
+          Object.assign(t, q.fields, { toCheck: false });
+          return ok({ id: t.id });
+        }
+        const row = { id: id('868b', n++), nature, envelope: q.fields.envelope ?? 'administratif', label: q.fields.label ?? '', askedFrom: q.fields.askedFrom ?? 'tous', docType: q.fields.docType ?? null, position: templates.length + 1, toCheck: false, active: q.fields.active ?? true };
+        templates.push(row);
+        return ok({ id: row.id });
+      }),
+    ),
+    entry(vaultExpiring, (q: OpInput<typeof vaultExpiring>) => ok(has('drive.view') ? vault.filter((v) => v.daysLeft <= q.withinDays) : [])),
     entry(vatRates, () => ok([{ rateBp: 2000, label: 'TVA 20 %', active: true }, { rateBp: 1000, label: 'TVA 10 %', active: true }, { rateBp: 0, label: 'Exonéré', active: true }])),
     entry(productsList, () => ok([{ id: productId(1), name: 'Prise électrique (atelier)', photoPath: 'placeholder:web', active: true, stockItemId: null, steps: [] }])),
     // the portal receipt (F5): a Drive document in the tender's folder
@@ -670,6 +815,8 @@ export function marchesServer(opts: MarchesOptions = {}) {
     calls,
     tenders,
     guarantees: gs,
+    qualifications: quals,
+    templates,
     reqs,
     expiringDoc,
     /** Moves the Casablanca wall clock (e.g. past a deadline). */

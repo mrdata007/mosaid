@@ -252,3 +252,93 @@ export function rateText(bp: number): string {
   const n = bp / 100;
   return `${Number.isInteger(n) ? String(n) : String(n).replace('.', ',')} %`;
 }
+
+/** A whole number typed by a person ("12", " 3 ") within [min, max]; null otherwise (no Number() on free text). */
+export function parseWhole(text: string, min: number, max: number): number | null {
+  const s = text.replace(/[\s  ]/g, '');
+  if (!/^\d{1,15}$/.test(s)) return null;
+  const n = Number(s);
+  return n >= min && n <= max ? n : null;
+}
+
+/** A percentage typed by a person ("12,5", "12.5 %") -> basis points (1250) from its digits, like parseMoney; null if not one. */
+export function parsePercentBp(text: string): number | null {
+  return parseMoney(text.replace('%', ''));
+}
+
+// ---- cautions (W10b) -----------------------------------------------------------------------------------
+
+export type GuaranteeButton = 'activate' | 'requestCheck' | 'requestRelease' | 'released' | 'called';
+
+/** The caution form's buttons (server rights in canManage; the status moves of guarantees.* in the contract). */
+export function guaranteeButtons(g: Pick<Guarantee, 'status' | 'checkState' | 'canManage'>): GuaranteeButton[] {
+  if (!g.canManage) return [];
+  const out: GuaranteeButton[] = [];
+  if (g.status === 'a_constituer') out.push('activate');
+  if (g.status === 'active' && (g.checkState === 'none' || g.checkState === 'rejected')) out.push('requestCheck');
+  if (g.status === 'active' || g.status === 'a_liberer') out.push('requestRelease');
+  if (g.status === 'active' || g.status === 'a_liberer' || g.status === 'mainlevee_demandee') out.push('released', 'called');
+  return out;
+}
+
+export interface GuaranteeDraft {
+  form: string;
+  bank: string;
+  reference: string;
+  amount: string;
+  amountReason: string;
+  issuedOn: string | null;
+  expectedReleaseOn: string | null;
+}
+
+/** The fields that changed, as guarantees.save takes them (a key absent = unchanged; '' = null). */
+export function guaranteeFields(d: GuaranteeDraft, r: Guarantee): Record<string, unknown> {
+  const f: Record<string, unknown> = {};
+  if (d.form !== r.form) f.form = d.form;
+  const text = (k: 'bank' | 'reference' | 'amountReason') => {
+    const v = d[k].trim();
+    if (v !== (r[k] ?? '')) f[k] = v === '' ? null : v;
+  };
+  text('bank');
+  text('reference');
+  text('amountReason');
+  const amount = parseMoney(d.amount);
+  if (amount !== null && amount !== r.amountCentimes) f.amountCentimes = amount;
+  if (d.issuedOn !== r.issuedOn) f.issuedOn = d.issuedOn;
+  if (d.expectedReleaseOn !== r.expectedReleaseOn) f.expectedReleaseOn = d.expectedReleaseOn;
+  return f;
+}
+
+// ---- Échéances / Pièces à renouveler (W10b) -----------------------------------------------------------
+
+/** First and last day of a calendar month as ISO texts (calendar arithmetic on the month only; no time zone). */
+export function monthRange(year: number, month: number): { from: string; to: string } {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, '0');
+  return { from: `${year}-${mm}-01`, to: `${year}-${mm}-${String(last).padStart(2, '0')}` };
+}
+
+/** '2026-12' -> { year: 2026, month: 12 }; anything else -> null. */
+export function parseMonth(text: string | null): { year: number; month: number } | null {
+  const m = text ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(text) : null;
+  return m ? { year: Number(m[1]), month: Number(m[2]) } : null;
+}
+
+/** The month before / after (month 1..12). */
+export function shiftMonth(year: number, month: number, by: -1 | 1): { year: number; month: number } {
+  const m = month + by;
+  return m < 1 ? { year: year - 1, month: 12 } : m > 12 ? { year: year + 1, month: 1 } : { year, month: m };
+}
+
+/** Rows of tenders.calendar grouped by the server's Casablanca day, in day order (the server's order kept inside). */
+export function byDay<T extends { day: string }>(rows: readonly T[]): { day: string; rows: T[] }[] {
+  const m = new Map<string, T[]>();
+  for (const r of rows) m.set(r.day, [...(m.get(r.day) ?? []), r]);
+  return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([day, rs]) => ({ day, rows: rs }));
+}
+
+/** Colour of a paper in "Pièces à renouveler" from the server's daysLeft / expired: red = expired, orange = 30 days or less. */
+export function vaultTone(p: { daysLeft: number; expired: boolean }): 'red' | 'orange' | 'green' {
+  if (p.expired || p.daysLeft < 0) return 'red';
+  return p.daysLeft <= 30 ? 'orange' : 'green';
+}

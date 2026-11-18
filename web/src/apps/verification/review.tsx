@@ -3,6 +3,7 @@
 // side by side). Worker identity: workers.identity_check (asked vs now, the face; the ID photo stays closed until
 // the RH-folder fix opens it through the check, verdict C2a §8). Customer / supplier: the card as it is now
 // (customers.get / suppliers.get: no snapshot read). First invoice: invoices.get and its customer's ICE.
+// Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
 // Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
 import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { photoUrl } from '../ventes/produits.values';
+import { useMarchesSubject } from './tender';
 import { checksGetAny, decidable, decideRefusalOf, iceState, reasonError, rememberDecided, subjectOf, type CheckDetail, type DecideRefusal, type WaitingRow } from './logic';
 
 type Identity = NonNullable<OpOutput<typeof workersIdentityCheck>>;
@@ -389,6 +391,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   const q = useOp(checksGetAny, { checkId });
   const subject = q.data ? subjectOf(q.data.subjectType) : null;
   const iq = useOp(workersIdentityCheck, { checkId }, { enabled: subject === 'worker_identity' });
+  const mp = useMarchesSubject(q.data);
   const decide = useDecide(checkId);
   const [rejecting, setRejecting] = useState(false);
 
@@ -398,9 +401,9 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   const c = q.data;
   const s = subjectOf(c.subjectType);
   const waiting = c.status === 'waiting';
-  const changed = (c.bill?.contentChanged ?? false) || (s === 'worker_identity' && (iq.data?.contentChanged ?? false));
+  const changed = (c.bill?.contentChanged ?? false) || (s === 'worker_identity' && (iq.data?.contentChanged ?? false)) || mp.changed;
   // the worker's read must be there before deciding (the Checker approves what he saw)
-  const readable = decidable(c.subjectType) && (s !== 'worker_identity' || Boolean(iq.data)) && (s !== 'supplier_invoice' || c.bill !== null);
+  const readable = decidable(c.subjectType) && (s !== 'worker_identity' || Boolean(iq.data)) && (s !== 'supplier_invoice' || c.bill !== null) && (!mp.active || mp.ready);
   const canDecide = waiting && readable && decide.refusal !== 'network';
 
   let body: ReactNode;
@@ -415,6 +418,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   else if (s === 'company_legal') body = <Banner tone="warning">{t('review.notReadable')}</Banner>;
   else if (s === 'supplier_invoice') body = c.bill ? <BillBody bill={c.bill} asked={waiting ? (asked?.bill ?? null) : null} /> : <Empty title={t('review.notFound')} />;
   else if (s === 'worker_identity') body = <Loaded q={iq}>{(d) => <WorkerBody identity={d} />}</Loaded>;
+  else if (mp.active) body = mp.body;
   else if (s === 'customer') body = <CustomerBody id={c.subjectId} />;
   else if (s === 'supplier') body = <SupplierBody id={c.subjectId} />;
   else body = <InvoiceBody id={c.subjectId} />;
@@ -451,13 +455,13 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
       {decide.refusal && <Banner tone="danger">{t(`refusal.${decide.refusal}`)}</Banner>}
       {waiting && changed && (
         <Banner tone="warning">
-          {t(s === 'worker_identity' ? 'worker.changed' : 'bill.changed')} {t('review.changedApprove')}
+          {t(s === 'worker_identity' ? 'worker.changed' : mp.active ? 'marches.changed' : 'bill.changed')} {t('review.changedApprove')}
         </Banner>
       )}
       {!waiting && c.selfApproved && <Banner tone="warning">{t(s === 'supplier_invoice' && !(c.bill?.fileAttached ?? false) ? 'review.selfApprovedBill' : 'review.selfApproved', { name: c.decidedByName ?? '' })}</Banner>}
       <div className="o-sheet o-verif__sheet" data-subject={s}>
         <div className="o-sheet__title-label">{t(`subject.${s}`)}</div>
-        <h1 className="o-sheet__title">{c.bill?.supplierName ?? iq.data?.current.displayName ?? t(`subject.${s}`)}</h1>
+        <h1 className="o-sheet__title">{c.bill?.supplierName ?? iq.data?.current.displayName ?? mp.title ?? t(`subject.${s}`)}</h1>
         <p className="o-verif__meta">
           <span>{t('review.requested', { name: c.requestedByName ?? '', date: formatDateValue(c.requestedAt) })}</span>
           {c.decidedAt && <span>{t('review.decided', { name: c.decidedByName ?? '', date: formatDateValue(c.decidedAt) })}</span>}

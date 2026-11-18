@@ -1,11 +1,14 @@
 // Invented sample data for the Checker screens (no company data in git): one in-memory server for checks.waiting,
 // checks.get, checks.decide and the subject reads (workers.identity_check, customers.get, suppliers.get,
-// invoices.get). The decide answers follow the database: a check decided once -> 409 already_decided; the person
-// who asked a bill / worker check (or proposed the bill) -> 403 forbidden_role unless the owner (then flagged
-// selfApproved). Times are fixed around VERIF_NOW so the ages and baselines do not move.
-import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
+// invoices.get; W10b: the Marchés reads of the invented Marchés server, as the Checker). The decide answers follow
+// the database: a check decided once -> 409 already_decided; the person who asked a bill / worker / Marchés check
+// (or proposed the bill) -> 403 forbidden_role unless the owner (then flagged selfApproved; 0076, 0080, 0100 F3). A
+// Marchés decision is passed to the Marchés server (the bid / caution approved there too). Times are fixed around
+// VERIF_NOW so the ages and baselines do not move.
+import { checksDecide, companyQualificationsList, customersGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
+import { lotId, marchesServer, qualificationId, ROLE_CODES, tenderId, type MarchesServer } from '../marches/fixtures';
 import { checksGetAny, checksWaitingAny, type CheckDetail, type WaitingRow } from './logic';
 
 /** "Now" of every fixture and e2e clock: 18/11/2026 10:00 (Casablanca = UTC+1). */
@@ -24,6 +27,9 @@ export const CK = {
   tender: id(8),
   company: id(9),
   decided: id(10),
+  guarantee: id(11),
+  qualification: id(12),
+  unknown: id(13),
 } as const;
 
 export const PEOPLE = {
@@ -41,7 +47,7 @@ const SUBJECT = {
   customer: id(205),
   supplier: id(206),
   invoice: id(207),
-  tender: id(208),
+  tender: tenderId(3),
   company: id(209),
 } as const;
 
@@ -129,6 +135,8 @@ export interface VerificationOptions {
   isOwner?: boolean;
   /** Only these checks are waiting (default: all of them but CK.decided). */
   only?: string[];
+  /** The Marchés server the tender / caution / qualification reads come from (default: a new one, Checker rights). */
+  marches?: MarchesServer;
 }
 
 interface CheckState {
@@ -138,6 +146,8 @@ interface CheckState {
 }
 
 export function verificationServer(opts: VerificationOptions = {}) {
+  const mp = opts.marches ?? marchesServer({ codes: ROLE_CODES.checker });
+  const caution = mp.guarantees.find((g) => g.lotId === lotId(1))!;
   const base = (n: string, subjectType: string, subjectId: string, by: { id: string; name: string }, daysAgo: number, hour?: number): CheckDetail => ({
     id: n,
     subjectType,
@@ -162,8 +172,12 @@ export function verificationServer(opts: VerificationOptions = {}) {
   put(base(CK.customer, 'customer', SUBJECT.customer, PEOPLE.hassan, 8));
   put(base(CK.supplier, 'supplier', SUBJECT.supplier, PEOPLE.karim, 3));
   put(base(CK.invoice, 'invoice', SUBJECT.invoice, PEOPLE.hassan, 1, 11));
-  // MP1 (later): a subject this version does not know
+  // MP1 (W10b): the bid of AO 14/2026, its caution (asked by the signed-in person: F3), the qualification certificate
   put(base(CK.tender, 'tender_bid', SUBJECT.tender, PEOPLE.hassan, 0, 7));
+  put({ ...base(CK.guarantee, 'guarantee', caution.id, PEOPLE.me, 0, 6), subjectRev: caution.rev });
+  put(base(CK.qualification, 'company_qualification', qualificationId(1), PEOPLE.karim, 1, 8));
+  // a subject this version does not know (a later app)
+  put(base(CK.unknown, 'future_subject', id(210), PEOPLE.hassan, 0, 5));
   put(base(CK.company, 'company_legal', SUBJECT.company, PEOPLE.hassan, 10));
   put({ ...base(CK.decided, 'customer', SUBJECT.customer, PEOPLE.karim, 12), status: 'approved', decidedBy: PEOPLE.me.id, decidedByName: PEOPLE.me.name, decidedAt: at(11) });
   if (opts.only) for (const [k, c] of checks) if (c.detail.status === 'waiting' && !opts.only.includes(k)) checks.delete(k);
@@ -184,10 +198,12 @@ export function verificationServer(opts: VerificationOptions = {}) {
     if (!c) return fail(404, 'not_found');
     if (c.detail.status !== 'waiting') return fail(409, 'already_decided');
     const own = c.detail.requestedBy === caller.id || c.detail.bill?.proposedBy === caller.id;
-    const guarded = c.detail.subjectType === 'supplier_invoice' || c.detail.subjectType === 'worker_identity';
+    const guarded = ['supplier_invoice', 'worker_identity', 'tender_bid', 'guarantee', 'company_qualification'].includes(c.detail.subjectType);
     if (guarded && own && !opts.isOwner) return fail(403, 'forbidden_role');
     c.detail = { ...c.detail, status: i.approve ? 'approved' : 'rejected', decidedBy: caller.id, decidedByName: caller.name, decidedAt: VERIF_NOW, selfApproved: own };
     c.note = i.note ?? null;
+    if (c.detail.subjectType === 'tender_bid') (i.approve ? mp.approveBid : mp.rejectBid)(c.detail.subjectId);
+    if (c.detail.subjectType === 'guarantee' && i.approve) mp.approveCaution(c.detail.subjectId);
     return ok({ ok: true });
   };
 
@@ -231,7 +247,9 @@ export function verificationServer(opts: VerificationOptions = {}) {
     activityState: 'none' as const,
   };
 
+  const MARCHES_READS = [tendersGet.name, tenderLinesList.name, tenderRequirementsList.name, guaranteesGet.name, companyQualificationsList.name];
   const entries: FixtureEntry[] = [
+    ...mp.entries.filter((e) => MARCHES_READS.includes(e.op.name)),
     fixture(checksWaitingAny, () => waiting()),
     fixture(checksGetAny, (i) => checks.get(i.checkId)?.detail ?? null),
     { op: checksDecide, answer: decide },
@@ -273,5 +291,5 @@ export function verificationServer(opts: VerificationOptions = {}) {
         : null,
     ),
   ];
-  return { entries, checks, notes: (k: string) => checks.get(k)?.note ?? null };
+  return { entries, checks, marches: mp, notes: (k: string) => checks.get(k)?.note ?? null };
 }

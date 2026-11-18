@@ -171,3 +171,64 @@
 .o-verif__lines .o-list__cell {
   white-space: normal;
 }
+
+/* W10b Marchés subjects (M-MP-12): the file on the left, the price schedule on the right (stacked on a phone). */
+.o-verif__rev {
+  display: inline-flex;
+  gap: var(--o-label-gap);
+  align-items: center;
+  margin: 0 0 var(--o-verif-gap);
+}
+
+.o-verif__rev[data-changed] {
+  color: var(--o-color-danger);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-verif__tender {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) 3fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.o-verif__file,
+.o-verif__prices {
+  min-inline-size: 0;
+}
+
+.o-verif__papers,
+.o-verif__bpu {
+  inline-size: 100%;
+}
+
+.o-verif__paper {
+  display: inline-flex;
+  gap: var(--o-label-gap);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.o-verif__paper[data-state="manquant"] {
+  color: var(--o-color-danger);
+}
+
+.o-verif__lot th,
+.o-verif__section td {
+  font-weight: var(--o-font-weight-strong);
+  background: var(--o-color-hover);
+}
+
+.o-verif__foot td {
+  border-block-start: 0;
+}
+
+.o-verif__foot[data-strong] td {
+  font-weight: var(--o-font-weight-strong);
+}
+
+@media (max-width: 767px) {
+  .o-verif__tender {
+    grid-template-columns: 1fr;
+  }
+}

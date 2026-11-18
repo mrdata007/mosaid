@@ -25,7 +25,9 @@ import {
   ageDays,
   clearHistory,
   checksWaitingAny,
+  decidable,
   decideRefusalOf,
+  revisionChanged,
   filterWaiting,
   iceState,
   NO_FILTERS,
@@ -96,15 +98,26 @@ describe('logic', () => {
 
   it('an unknown subject breaks the contract read but not ours (future subject types)', () => {
     // tender_bid became a contract subject with MP1 (0100); a truly unknown type still must not break the list
-    const row = { ...rows().find((r) => r.id === CK.tender)!, subjectType: 'future_subject' };
+    const row = rows().find((r) => r.id === CK.unknown)!;
+    expect(row.subjectType).toBe('future_subject');
     expect(checksWaiting.output.safeParse([row]).success).toBe(false);
     expect(checksWaitingAny.output.safeParse([row]).success).toBe(true);
     // the known ones still parse with the contract's own schema
-    expect(checksWaiting.output.safeParse(rows().filter((r) => r.id !== CK.tender)).success).toBe(true);
-    // the screen has no review form for tender subjects yet (W10b): shown as "Type non pris en charge"
-    expect(subjectOf('tender_bid')).toBe('unknown');
+    expect(checksWaiting.output.safeParse(rows().filter((r) => r.id !== CK.unknown)).success).toBe(true);
+    // W10b: the three Marchés subjects have their review form
+    expect(subjectOf('tender_bid')).toBe('tender_bid');
+    expect(subjectOf('guarantee')).toBe('guarantee');
+    expect(subjectOf('company_qualification')).toBe('company_qualification');
+    expect(decidable('tender_bid')).toBe(true);
     expect(subjectOf('future_subject')).toBe('unknown');
     expect(subjectOf('worker_identity')).toBe('worker_identity');
+  });
+
+  it('a Marchés check changed = another revision than the one asked (none to compare: not changed)', () => {
+    expect(revisionChanged(1, 1)).toBe(false);
+    expect(revisionChanged(1, 2)).toBe(true);
+    expect(revisionChanged(1, null)).toBe(false);
+    expect(revisionChanged(1, undefined)).toBe(false);
   });
 
   it('filters: type (unknown grouped), age, requester; oldest first', () => {
@@ -112,14 +125,14 @@ describe('logic', () => {
     expect(all[0]!.id).toBe(CK.company);
     expect(all.at(-1)!.id).toBe(CK.billMine);
     expect(filterWaiting(rows(), { ...NO_FILTERS, type: 'supplier_invoice' }, NOW).map((r) => r.id)).toEqual([CK.billChanged, CK.bill, CK.billMine]);
-    expect(filterWaiting(rows(), { ...NO_FILTERS, type: 'unknown' }, NOW).map((r) => r.id)).toEqual([CK.tender]);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, type: 'unknown' }, NOW).map((r) => r.id)).toEqual([CK.unknown]);
     // 23 h ago is still today's
-    expect(filterWaiting(rows(), { ...NO_FILTERS, age: 'today' }, NOW).map((r) => r.id)).toEqual([CK.invoice, CK.tender, CK.billMine]);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, age: 'today' }, NOW).map((r) => r.id)).toEqual([CK.invoice, CK.unknown, CK.guarantee, CK.tender, CK.billMine]);
     expect(filterWaiting(rows(), { ...NO_FILTERS, age: 'over7' }, NOW).map((r) => r.id)).toEqual([CK.company, CK.customer]);
     expect(filterWaiting(rows(), { ...NO_FILTERS, age: 'over3' }, NOW).map((r) => r.id)).toEqual([CK.company, CK.customer, CK.billChanged, CK.supplier]);
-    expect(filterWaiting(rows(), { ...NO_FILTERS, requester: PEOPLE.karim.id }, NOW).map((r) => r.id)).toEqual([CK.billChanged, CK.supplier, CK.bill]);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, requester: PEOPLE.karim.id }, NOW).map((r) => r.id)).toEqual([CK.billChanged, CK.supplier, CK.bill, CK.qualification]);
     expect(requesters(rows()).map((p) => p.name)).toEqual(['Hassan Bureau', 'Karim Saisie', 'Samir Démo']);
-    expect(typesIn(rows())).toEqual(['supplier_invoice', 'worker_identity', 'customer', 'supplier', 'invoice', 'company_legal', 'unknown']);
+    expect(typesIn(rows())).toEqual(['supplier_invoice', 'worker_identity', 'customer', 'supplier', 'invoice', 'company_legal', 'tender_bid', 'guarantee', 'company_qualification', 'unknown']);
     expect(parseFilters(new URLSearchParams('type=customer&age=nope&by=x'))).toEqual({ type: 'customer', age: 'all', requester: 'x' });
   });
 
@@ -168,7 +181,7 @@ describe('À vérifier', () => {
   it('lists the waiting checks oldest first, with type, bill summary, requester, age; unknown type kept', async () => {
     renderAt('/a/verification/attente');
     const rows = await waitingRows();
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(12);
     expect(rows[0]).toHaveTextContent('Informations légales de la société');
     expect(rows[0]).toHaveTextContent('10 jours');
     const bill = rows.find((r) => r.textContent?.includes('QA-1182'))!;
@@ -177,7 +190,7 @@ describe('À vérifier', () => {
     expect(bill).toHaveTextContent('Karim Saisie');
     expect(bill).toHaveTextContent('2 jours');
     expect(rows.find((r) => r.textContent?.includes('Type non pris en charge'))).toBeTruthy();
-    expect(screen.getByText('9 demandes')).toBeInTheDocument();
+    expect(screen.getByText('12 demandes')).toBeInTheDocument();
   });
 
   it('filters by type, age and requester (kept in the URL)', async () => {
@@ -336,11 +349,75 @@ describe('review and decide', () => {
   });
 
   it('unknown subject type: said, nothing to decide', async () => {
-    renderAt(at(CK.tender));
+    renderAt(at(CK.unknown));
     expect(await screen.findByText('Type non pris en charge', { selector: '.o-state__title' })).toBeInTheDocument();
-    expect(screen.getByText(/\(tender_bid\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\(future_subject\)/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refuser' })).toBeNull();
+  });
+
+  it('tender bid (M-MP-12): the file left, the lines and the server totals right, no cost; approve -> the bid approved', async () => {
+    const { user, calls, v } = renderAt(at(CK.tender));
+    expect(await screen.findByRole('heading', { name: 'AO 14/2026 — Office Démo de Formation' })).toBeInTheDocument();
+    expect(await screen.findByText('Prise électrique type 7')).toBeInTheDocument();
+    expect(screen.getByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
+    const bpu = screen.getByRole('table', { name: 'Bordereau des prix' });
+    // the foot is the server's (TVA on the lot total: 14,17), never a sum made here
+    expect(bpu).toHaveTextContent(/14,17\sDH/);
+    expect(bpu).toHaveTextContent(/85,01\sDH/);
+    expect(screen.queryByText('Coût estimé')).toBeNull();
+    expect(screen.getByText('Déclaration sur l’honneur')).toBeInTheDocument();
+    expect(calls('tenders.get')[0]!.input).toEqual({ tenderId: v.marches.tenders[2]!.id });
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText('Approuvée')).toBeInTheDocument();
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: true, note: null });
+    expect(v.marches.entries.find((e) => e.op.name === 'tenders.get')!.answer({ tenderId: v.marches.tenders[2]!.id }).body).toMatchObject({ data: { checkState: 'approved' } });
+  });
+
+  it('tender bid changed since asked (another revision): said, Approuver disabled, Refuser possible', async () => {
+    const { v } = renderAt(at(CK.tender));
+    v.marches.tenders[2]!.bidRev = 2;
+    expect(await screen.findByText('Demandé sur la version 1 ; la version actuelle est la 2.')).toBeInTheDocument();
+    expect(screen.getByText(/Le contenu a changé depuis la demande de vérification/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
+  });
+
+  it('tender bid: reject with a reason -> the bid is rejected', async () => {
+    const { user, calls, v } = renderAt(at(CK.tender));
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    const dialog = screen.getByRole('dialog', { name: 'Refuser la vérification' });
+    await user.type(within(dialog).getByLabelText('Motif'), 'Prix 104 manquant au bordereau');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    expect(await screen.findByText('Refusée')).toBeInTheDocument();
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: false, note: 'Prix 104 manquant au bordereau' });
+    expect(v.marches.entries.find((e) => e.op.name === 'tenders.get')!.answer({ tenderId: v.marches.tenders[2]!.id }).body).toMatchObject({ data: { checkState: 'rejected' } });
+  });
+
+  it('caution asked by me (not the owner): bank, reference, amount shown; the server refuses my own approval', async () => {
+    const { user } = renderAt(at(CK.guarantee));
+    expect(await screen.findByRole('heading', { name: 'AO 14/2026 — Banque Démo' })).toBeInTheDocument();
+    expect(screen.getByText('CP-2026-0042')).toBeInTheDocument();
+    expect(screen.getByText('Aucun papier joint dans Mosaid.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText(/Refusé par le serveur : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
+    expect(screen.getByText('En attente')).toBeInTheDocument();
+  });
+
+  it('caution, the owner: approved, flagged, the caution approved at its revision', async () => {
+    const { user, v } = renderAt(at(CK.guarantee), { server: { isOwner: true } });
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText(/Auto-approuvé : la personne qui a demandé la vérification/)).toBeInTheDocument();
+    const g = v.marches.guarantees.find((x) => x.status === 'active' && x.reference === 'CP-2026-0042')!;
+    expect(v.marches.entries.find((e) => e.op.name === 'guarantees.get')!.answer({ guaranteeId: g.id }).body).toMatchObject({ data: { checkState: 'approved' } });
+  });
+
+  it('qualification certificate: the row as it is now; approve', async () => {
+    const { user, calls } = renderAt(at(CK.qualification));
+    expect(await screen.findByText('QC-2025-1183')).toBeInTheDocument();
+    expect(screen.getByText('A.4 — Travaux de bâtiment')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
   });
 
   it('company legal details: no read op yet, nothing to decide', async () => {
@@ -390,7 +467,7 @@ describe('Historique and systray', () => {
       );
     };
     const a = make(['text.check']);
-    expect(await screen.findByRole('link', { name: '9 vérifications en attente' })).toHaveAttribute('href', '/a/verification/attente');
+    expect(await screen.findByRole('link', { name: '12 vérifications en attente' })).toHaveAttribute('href', '/a/verification/attente');
     a.unmount();
     make(['sales.view']);
     await waitFor(() => expect(screen.queryByRole('link')).toBeNull());

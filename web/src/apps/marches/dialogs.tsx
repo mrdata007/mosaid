@@ -15,7 +15,7 @@ import { parseMoney } from '../../views/form/parse';
 import { Loading, ErrorState } from '../../views/states/states';
 import { uploadKey, uploadThen } from '../documents/events';
 import { grants } from '../permissions';
-import { allReady, deadlinePassed, localText, noteOk, parseLocalText, type Tender } from './logic';
+import { allReady, deadlinePassed, localText, noteOk, parseLocalText, parseWhole, type Tender } from './logic';
 import { ReadyList, useGate } from './panels';
 import { LocalInput, mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -118,8 +118,8 @@ export function LostDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
   const [bad, setBad] = useState(false);
   const submit = () => {
     const a = amount.trim() ? parseMoney(amount) : null;
-    const r = rank.trim() ? Number(rank) : null;
-    if ((amount.trim() && a === null) || (r !== null && (!Number.isInteger(r) || r < 1 || r > 1000))) {
+    const r = rank.trim() ? parseWhole(rank, 1, 1000) : null;
+    if ((amount.trim() && a === null) || (rank.trim() && r === null)) {
       setBad(true);
       return;
     }
