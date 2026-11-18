@@ -214,3 +214,55 @@ None.
 3. Customers created on the web get no picture at all for now; a company-logo upload later: agreed?
 4. Sales teams: leave out until asked for, and hide the menu in the pilot build: agreed?
 5. Customer e-mail: wanted before the "send by e-mail" work, or with it?
+
+## Addendum (after Brief A)
+
+Date: 2026-11-18, HEAD after 761ad53. Basis: `db/gaps/orders-cancel-close.md`, `db/gaps/list-activity-states.md`,
+`app.close_sales_order` (0028), `app._order_list_match` (0057). Code read only; no test re-run here.
+**None of the three points blocks Brief B. No migration inside Brief B.** One small follow-up migration
+(0058, own builder + checker) is ruled below.
+
+### A1. Closed order — ship in Brief B, under the name "Clôturer" (not "Verrouiller")
+
+- Database behaviour is **kept as is**: closed = "nothing more to deliver"; what was delivered can still be
+  invoiced. That is the useful rule (close the undelivered rest, then bill). It is not Odoo's "Verrouiller"
+  (which freezes edits and still lets goods go out), so that word must not be on the button.
+- Gear entry: **"Clôturer"**. Status badge: **"Clôturée"**. This replaces "Verrouiller" everywhere in §4, (b)
+  and Brief B. Replica build: same place in the gear menu as Odoo's "Verrouiller", our label, one line in
+  the V-05 gaps file as a wanted difference.
+- Confirm dialog: title "Clôturer la commande BC-… de {client} ?"; body "Plus aucune livraison sur cette
+  commande : pas de nouveau bon de livraison, et un bon en brouillon ne pourra plus être validé. Ce qui est
+  déjà livré reste facturable. Pas de réouverture."; buttons "Clôturer" / "Retour".
+- Rest as Brief B said: `sales.manage` only, never on a shop phone, no PIN, `invalid_transition` -> reload.
+
+### A2. Cancel with a draft delivery note — OK for Brief B; clean-up comes in 0058
+
+- Today's rule is safe (the draft can never be posted, no stock moves), only untidy. Brief B ships on it.
+  Cancel dialog gains one sentence: "Un bon de livraison en brouillon reste à annuler à la main."
+- Follow-up 0058: `app.cancel_sales_order` **and** `app.close_sales_order` cancel, in the same transaction,
+  every **draft** delivery note whose `sales_order_id` is the order (same effect and same audit line as
+  `deliveries.cancel`; posted notes untouched). Then drop the sentence above and the "brouillon" clause of A1.
+- Tests for 0058: cancel with one / two drafts -> order and drafts cancelled; close with a draft -> draft
+  cancelled, posted note untouched and still invoiceable; cancel with a posted note still `document_linked`
+  and **nothing** changed (draft beside it stays a draft); another company's draft never touched; one audit
+  line per note; a failing step rolls the whole cancel back; second call -> `invalid_transition`.
+
+### A3. orders.aggregate counts cancelled orders — change, but not in Brief B
+
+- Ruling stands: a cancelled order is not a sale, so it stays out of graph / pivot figures by default, as
+  quotes already do since 0049. `orders.list` and its footer keep showing every status (the footer sums the
+  rows on screen).
+- Brief B (no migration): when the user picked no status filter, `commandes.analysis.ts` sends
+  `filters: ['open', 'closed']` (plus the user's other filters) to `orders.aggregate`; one helper, one
+  comment, one unit test. Choosing "Annulé" by hand still shows them.
+- 0058 makes it the server default: `app._order_list_match` gets `p_hide_cancelled` exactly like the quotes
+  function; `orders.aggregate` passes true, `orders.list` / `orders.calendar` false. Then the web helper goes.
+- Tests for 0058: no status filter -> a cancelled order is out of count / HT / TTC / left-to-invoice; filter
+  `cancelled` -> only it; filter `open` unchanged; `orders.list` and `orders.calendar` ids unchanged (still
+  every status); search x filter matrix still equal between list and calendar. Update the pin in
+  `api/test/orders-v4.test.ts` and the last line of both gaps files.
+
+### Question for the owner
+
+6. "Clôturer" = no more deliveries, already-delivered goods still invoiceable: is that the meaning wanted, or
+   must a closed order also refuse new invoices (stricter rule = extra migration)?
