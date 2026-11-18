@@ -107,18 +107,24 @@ export interface ListQueryLike {
 }
 
 /** View state -> the op's ListQuery. Only enum values of this view survive. */
+/** The search sent to the op (the list's ListSearch; calendar and aggregates take the same object). */
+export function searchOf(def: SearchDef, s: SearchState): { field: string; text: string } | null {
+  const q = s.search.find((x) => def.searchFields.some((f) => f.id === x.field));
+  return q ? { field: q.field, text: q.text.slice(0, 100) } : null;
+}
+
 export function toListQuery(
   def: SearchDef,
   v: ViewState,
   o: { sortFields: readonly string[]; defaultSort: { field: string; dir: 'asc' | 'desc' }; pageSize: number },
 ): ListQueryLike {
-  const search = v.search.find((q) => def.searchFields.some((f) => f.id === q.field)) ?? null;
+  const search = searchOf(def, v);
   const sort = v.sort && o.sortFields.includes(v.sort.field) ? v.sort : o.defaultSort;
   const groupBy = v.groupBy.find((g) => def.groupBys.some((d) => d.id === g)) ?? null;
   return {
     filters: activeFilters(def, v),
     groupBy,
-    search: search ? { field: search.field, text: search.text.slice(0, 100) } : null,
+    search,
     sort,
     offset: (v.page - 1) * o.pageSize,
     limit: o.pageSize,

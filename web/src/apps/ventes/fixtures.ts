@@ -57,8 +57,17 @@ export function demoQuotes(count = 95): Row[] {
       vatCentimes: vat,
       ttcCentimes: ht + vat,
       createdAt: `2026-10-${String(day).padStart(2, '0')}T09:${String(i % 60).padStart(2, '0')}:00Z`,
+      activityState: demoActivityState(i),
     };
   });
+}
+
+/** The server's worst planned activity per row (0057); invented: most quotes have none, a few of each colour. */
+export function demoActivityState(i: number): Row['activityState'] {
+  if (i % 9 === 4) return 'overdue';
+  if (i % 17 === 2) return 'today';
+  if (i % 9 === 7) return 'planned';
+  return 'none';
 }
 
 type Query = OpInput<typeof quotesList>;
@@ -70,12 +79,20 @@ export function numberMatches(r: { number: number | null; year: number | null },
   return Number(m[2]) === r.number && (m[1] === undefined || Number(m[1]) === r.year);
 }
 
-export function answerQuotes(all: Row[], q: Partial<Query>): OpOutput<typeof quotesList> {
-  const filters = q.filters ?? [];
+/**
+ * The list's filter + search condition, written once for quotes.list, quotes.calendar and quotes.aggregate
+ * (as the database's app._quote_list_match, 0057): 'mine' keeps all (one invented user), status filters
+ * OR-ed, customer contains (case-insensitive, % and _ literal) or the number rule.
+ */
+export function quoteMatches(r: Pick<Row, 'status' | 'customerName' | 'number' | 'year'>, filters: readonly string[], search: { field: string; text: string } | null | undefined): boolean {
   const statusFilters = filters.filter((f) => f !== 'mine');
-  let rows = all.filter((r) => statusFilters.length === 0 || (statusFilters as string[]).includes(r.status));
-  const s = q.search;
-  if (s) rows = rows.filter((r) => (s.field === 'customer' ? r.customerName.toLowerCase().includes(s.text.toLowerCase()) : numberMatches(r, s.text)));
+  if (statusFilters.length > 0 && !statusFilters.includes(r.status)) return false;
+  if (!search) return true;
+  return search.field === 'customer' ? r.customerName.toLowerCase().includes(search.text.toLowerCase()) : numberMatches(r, search.text);
+}
+
+export function answerQuotes(all: Row[], q: Partial<Query>): OpOutput<typeof quotesList> {
+  let rows = all.filter((r) => quoteMatches(r, q.filters ?? [], q.search));
   const sort = q.sort ?? { field: 'date', dir: 'desc' };
   const key = (r: Row): string | number =>
     sort.field === 'number' ? (r.number ?? -1) : sort.field === 'customer' ? r.customerName : sort.field === 'total' ? r.ttcCentimes : sort.field === 'status' ? r.status : r.createdAt;
@@ -300,7 +317,8 @@ export function demoQuote(status: Quote['status'], id = uuid(950)): Quote {
 
 // ---- quote aggregates and calendar (W14), answered the way the database does it -----------------
 // Test data only: the app never sums. Same rules as api/src/registry/analysis.ts: date = quote date or
-// creation date; 'mine' keeps all (one invented user); no status filter = every status but cancelled.
+// creation date; filters + search as quotes.list (quoteMatches); no status filter = every status but
+// cancelled (aggregate only; the calendar shows every status, as the list).
 
 type AggInput = OpInput<typeof quotesAggregate>;
 
@@ -314,7 +332,7 @@ function aggKey(r: Row, dim: string): { key: string; label: string } {
 
 export function answerAggregate(all: Row[], q: Partial<AggInput>): OpOutput<typeof quotesAggregate> {
   const statuses = (q.filters ?? []).filter((f) => f !== 'mine');
-  const rows = all.filter((r) => (statuses.length ? (statuses as string[]).includes(r.status) : r.status !== 'cancelled')).filter((r) => {
+  const rows = all.filter((r) => quoteMatches(r, q.filters ?? [], q.search) && (statuses.length > 0 || r.status !== 'cancelled')).filter((r) => {
     const d = r.quoteDate ?? r.createdAt.slice(0, 10);
     return (!q.dateFrom || d >= q.dateFrom) && (!q.dateTo || d <= q.dateTo);
   });
@@ -351,7 +369,7 @@ export function calendarFixture(all = demoQuotes()): FixtureEntry {
   return fixture(quotesCalendar, (q) => ({
     rows: all
       .map((r) => ({ r, d: r.quoteDate ?? r.createdAt.slice(0, 10) }))
-      .filter(({ d }) => d >= q.dateFrom && d <= q.dateTo)
+      .filter(({ r, d }) => d >= q.dateFrom && d <= q.dateTo && quoteMatches(r, q.filters, q.search))
       .map(({ r, d }) => ({ id: r.id, date: d, number: r.number, displayNumber: r.displayNumber, status: r.status, customerName: r.customerName, ttcCentimes: r.ttcCentimes })),
     truncated: false,
   }));

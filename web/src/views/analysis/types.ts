@@ -24,7 +24,7 @@ export interface AggregateViewDef {
   search: SearchDef;
   prefsKey: string;
   op: OpDef;
-  /** Filter ids of the search that the op takes; any other active facet is shown as "not applied". */
+  /** Filter ids of the search that the op takes (the text search is always sent); any other active filter is shown as "not applied". */
   opFilters: readonly string[];
   dimensions: DimensionDef[];
   /** Search group-by id -> dimension (a group-by facet sets the rows / the x axis). */
@@ -37,21 +37,19 @@ export interface AggregateViewDef {
   valueLabelKey?: (dimension: string, key: string | null) => LabelKey | null;
 }
 
-/** Calendar: a period op (dateFrom, dateTo; at most maxDays) returning dated records. */
+/** Calendar: a period op (dateFrom, dateTo, filters, search; at most maxDays) returning dated records. */
 export interface CalendarViewDef<Row = unknown> {
   search: SearchDef;
   prefsKey: string;
   op: OpDef;
+  /** Filter ids of the search that the op takes (same meaning as the list op); the text search is always sent. */
+  opFilters: readonly string[];
   maxDays: number;
   rows: (answer: unknown) => { rows: Row[]; truncated: boolean };
   rowId: (row: Row) => string;
   date: (row: Row) => string;
   label: (row: Row) => string;
   tone: (row: Row) => BadgeTone;
-  /** Filters the op does not take but that can be read on each row (e.g. the status filters). */
-  rowFilters: Record<string, (row: Row) => boolean>;
-  /** Filters of the same group are OR-ed (as the list op). */
-  filterGroup: (id: string) => number;
 }
 
 /** Activity view: records x activity types, from the caller's own planned activities (activities.mine). */

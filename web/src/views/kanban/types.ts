@@ -15,11 +15,8 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   subtitle: (row: RowOf<T>) => string;
   /** Bottom end: the status pill. */
   badge?: (row: RowOf<T>) => { tone: BadgeTone; s: Status; labelKey: LabelKey };
-  /**
-   * The activity clock of line 2. Drawn as a stub (replica build only) while the list op gives no
-   * activity state per row.
-   */
-  activityStub?: boolean;
+  /** The activity clock of line 2: the row's activityState from the list op (none / overdue / today / planned). */
+  activity?: (row: RowOf<T>) => string;
   /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
 }

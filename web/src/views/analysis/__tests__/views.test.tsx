@@ -103,9 +103,23 @@ describe('pivot (W14)', () => {
     expect(calls('quotes.aggregate').length).toBeGreaterThan(0);
   });
 
-  it('a text search is not applied (the op has none): the view says so; errors show a retry', async () => {
+  it('the text search and the filters go to every call (0057): cells and totals follow them, no "not applied" notice', async () => {
+    const { calls } = renderView('/a/ventes/devis?view=pivot&f=mine,draft&q=customer:Atlas');
+    const table = await screen.findByRole('table');
+    const search = { field: 'customer' as const, text: 'Atlas' };
+    await waitFor(() => expect(calls('quotes.aggregate').length).toBeGreaterThan(0));
+    for (const c of calls('quotes.aggregate')) expect(c).toMatchObject({ filters: ['mine', 'draft'], search });
+    const sums = answerAggregate(QUOTES, { rows: 'month', filters: ['mine', 'draft'], search });
+    const atlasDrafts = QUOTES.filter((q) => q.status === 'draft' && q.customerName === 'Atelier Atlas');
+    expect(sums.totals.count).toBe(atlasDrafts.length);
+    expect(atlasDrafts.length).toBeGreaterThan(0);
+    expect(sums.totals.count).toBeLessThan(QUOTES.filter((q) => q.status !== 'cancelled').length);
+    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('errors show a retry with the request id', async () => {
     renderView('/a/ventes/devis?view=pivot&q=customer:Atlas', [failure(quotesAggregate, 403, 'forbidden_role', 'req-p')]);
-    expect(await screen.findByRole('note')).toHaveTextContent('Pas appliqué à cette vue : Client.');
     expect(await screen.findByText(/req-p/)).toBeInTheDocument();
   });
 });
@@ -122,6 +136,17 @@ describe('graph (W14)', () => {
     await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes).sort((a, b) => b - a)));
   });
 
+  it('a number search is sent with the filters; the bars are the server answer for it', async () => {
+    const { calls } = renderView('/a/ventes/devis?view=graph&f=&q=number:DV-2026-0101');
+    const search = { field: 'number' as const, text: 'DV-2026-0101' };
+    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+    expect(calls('quotes.aggregate').at(-1)).toMatchObject({ rows: 'customer', filters: [], search });
+    const sums = answerAggregate(QUOTES, { rows: 'customer', filters: [], search });
+    expect(sums.cells).toHaveLength(1);
+    expect(charts.at(-1)).toMatchObject({ labels: sums.cells.map((c) => c.rowLabel), values: sums.cells.map((c) => c.ttcCentimes) });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
   it('a Regrouper par Statut facet sets the x axis (status labels as on the badges)', async () => {
     renderView('/a/ventes/devis?view=graph&g=status&f=');
     await waitFor(() => expect(charts.at(-1)?.labels).toContain('Bon de commande'));
@@ -129,15 +154,15 @@ describe('graph (W14)', () => {
 });
 
 describe('calendar (W14)', () => {
-  it('month of today, Monday first, week numbers; ‹ goes to October with the quotes of the period; a status filter is read on the rows, Mes devis is said not applied', async () => {
+  it('month of today, Monday first, week numbers; ‹ goes to October with the quotes of the period; the filters go to the op (0057), no notice', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-17T10:00:00Z'));
     const { user, calls, router } = renderView('/a/ventes/devis?view=calendar&f=mine,accepted');
     expect(await screen.findByRole('heading', { name: 'novembre 2026' })).toBeInTheDocument();
     expect((await screen.findAllByRole('columnheader')).map((h) => h.textContent)).toEqual(['LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.', 'DIM.']);
     expect(screen.getByText('47')).toHaveClass('o-cal__week-no');
-    expect(calls('quotes.calendar')[0]).toEqual({ dateFrom: '2026-10-26', dateTo: '2026-12-06' });
-    expect(screen.getByRole('note')).toHaveTextContent('Mes devis');
+    expect(calls('quotes.calendar')[0]).toEqual({ dateFrom: '2026-10-26', dateTo: '2026-12-06', filters: ['mine', 'accepted'], search: null });
+    expect(screen.queryByRole('note')).toBeNull();
     await user.click(screen.getAllByRole('button', { name: 'Précédent' })[0]!);
     expect(await screen.findByRole('heading', { name: 'octobre 2026' })).toBeInTheDocument();
     const events = await screen.findAllByRole('button', { name: /\(DV-2026-/ });
@@ -147,6 +172,18 @@ describe('calendar (W14)', () => {
     for (const e of events) expect(shown.some((q) => e.textContent!.includes(q.displayNumber!))).toBe(true);
     await user.click(events[0]!);
     expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
+  });
+
+  it('a text search goes to the op: only the quotes of that customer are drawn; a group-by (not drawable) is said not applied', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-17T10:00:00Z'));
+    const { calls } = renderView('/a/ventes/devis?view=calendar&f=&q=customer:Safi&g=status');
+    expect(await screen.findByRole('heading', { name: 'octobre 2026' })).toBeInTheDocument();
+    expect(calls('quotes.calendar')[0]).toEqual({ dateFrom: '2026-09-28', dateTo: '2026-11-08', filters: [], search: { field: 'customer', text: 'Safi' } });
+    const events = await screen.findAllByRole('button', { name: /Céramique Safi/ });
+    expect(events.length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: /Atelier Atlas/ })).toHaveLength(0);
+    expect(screen.getByRole('note')).toHaveTextContent('Pas appliqué à cette vue : Statut.');
   });
 
   it('Année: four quarter calls (the op takes at most 92 days)', async () => {

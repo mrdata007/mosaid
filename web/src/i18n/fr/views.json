@@ -277,5 +277,11 @@
       "today": "Aujourd'hui",
       "planned": "Prévue"
     }
+  },
+  "activityState": {
+    "none": "Aucune activité planifiée",
+    "overdue": "Activité en retard",
+    "today": "Activité aujourd'hui",
+    "planned": "Activité planifiée"
   }
 }

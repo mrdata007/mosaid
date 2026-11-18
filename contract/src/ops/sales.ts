@@ -45,12 +45,8 @@ export const QuoteRow = z.strictObject({
  */
 export const ActivityState = z.enum(['none', 'overdue', 'today', 'planned']);
 
-/**
- * A quotes.list row: QuoteRow plus its activity clock. The API always sends activityState (api test
- * list-filters-shared); it is optional in the schema only until the web fixtures carry it (web wiring
- * task, then make it required).
- */
-export const QuoteListRow = QuoteRow.extend({ activityState: ActivityState.optional() });
+/** A quotes.list row: QuoteRow plus its activity clock (always sent; api test list-filters-shared). */
+export const QuoteListRow = QuoteRow.extend({ activityState: ActivityState });
 
 /** sales.view. vat_rates of the company (pick list for lines). */
 export const vatRates = defineOp({
@@ -161,7 +157,7 @@ export const OrderRow = z.strictObject({
  * (contains) or number (BC-2026-0211, 2026-211, 211 or 0211; 0056). Groups: per customer or status, with server sums.
  */
 /** An orders.list row: OrderRow plus its activity clock (same rule as QuoteListRow). */
-export const OrderListRow = OrderRow.extend({ activityState: ActivityState.optional() });
+export const OrderListRow = OrderRow.extend({ activityState: ActivityState });
 
 export const OrdersQuery = listQuery({
   filters: ['mine', 'open', 'closed', 'cancelled', 'to_invoice'],

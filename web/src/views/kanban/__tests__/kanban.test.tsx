@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
-import { demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
+import { answerQuotes, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -48,8 +48,10 @@ describe('kanban view (W13)', () => {
     expect(first.querySelector('.o-badge')).not.toBeNull();
     expect(screen.getByText('Mes devis')).toBeInTheDocument();
     expect(queries()[0]).toMatchObject({ filters: ['mine'], groupBy: null, offset: 0, limit: 80 });
-    // pilot build: the activity clock is a stub (no activity state per row yet)
-    expect(document.querySelector('.o-kanban__activity')).toBeNull();
+    // the activity clock of each card = the row's activityState from the server (pilot build, no stub)
+    const page = answerQuotes(demoQuotes(), { filters: ['mine'] }).rows;
+    expect(cards().map((c) => c.querySelector('.o-kanban__activity')?.getAttribute('data-state'))).toEqual(page.map((q) => q.activityState));
+    expect(first.querySelector('.o-kanban__activity')).toHaveAttribute('role', 'img');
   });
 
   it('the view switcher keeps the search: list -> kanban -> list with the same facets', async () => {

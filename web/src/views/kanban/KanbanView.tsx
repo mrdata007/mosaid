@@ -12,7 +12,7 @@ import { Money } from '../../i18n/Money';
 import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
-import { ClockIcon } from '../icons';
+import { ActivityClock } from '../list/ActivityClock';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery } from '../search/model';
@@ -64,11 +64,7 @@ function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => 
       <div className="o-kanban__line o-kanban__line--end">
         <span className="o-kanban__sub">
           <span dir="ltr">{def.subtitle(row)}</span>
-          {def.activityStub && showStubs() && (
-            <span className="o-kanban__activity" aria-hidden="true">
-              <ClockIcon />
-            </span>
-          )}
+          {def.activity && <ActivityClock state={def.activity(row)} className="o-kanban__activity" />}
         </span>
         {badge && (
           <span className="o-badge o-kanban__badge" data-tone={badge.tone} data-s={badge.s}>

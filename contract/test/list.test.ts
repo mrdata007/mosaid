@@ -42,8 +42,8 @@ describe('ListQuery (quotes.list)', () => {
     expect(ordersAggregate.input.safeParse({ rows: 'status', filters: ['to_invoice'], search: { field: 'number', text: 'BC-2026-0001' } }).success).toBe(true);
     expect(ordersAggregate.input.safeParse({ rows: 'status', search: { field: 'status', text: 'x' } }).success).toBe(false);
     const row = quotesList.output.shape.rows.element.shape;
-    expect(row.activityState.unwrap().options).toEqual(['none', 'overdue', 'today', 'planned']);
-    expect(ordersList.output.shape.rows.element.shape.activityState.unwrap().options).toEqual(['none', 'overdue', 'today', 'planned']);
+    expect(row.activityState.options).toEqual(['none', 'overdue', 'today', 'planned']);
+    expect(ordersList.output.shape.rows.element.shape.activityState.options).toEqual(['none', 'overdue', 'today', 'planned']);
   });
 
   it('only the posting ops ask for a fresh PIN', () => {

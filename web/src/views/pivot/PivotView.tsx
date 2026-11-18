@@ -15,7 +15,7 @@ import { useDimensionLabel } from '../analysis/labels';
 import { Dropdown } from '../Dropdown';
 import { CheckIcon, DownloadIcon, ExpandIcon, PlusBoxIcon, SwapIcon } from '../icons';
 import { showStubs } from '../replica';
-import { activeFilters } from '../search/model';
+import { activeFilters, searchOf } from '../search/model';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import './pivot.css';
@@ -47,8 +47,8 @@ export function formatMeasure(m: MeasureId, v: number): string {
 }
 
 /** One aggregate call; rows null = not needed (disabled). */
-function useAggregate(def: AggregateViewDef, rows: string | null, cols: string | null, filters: string[], enabled = true) {
-  return useOp(def.op, { rows: rows ?? def.defaultRows, cols, filters, dateFrom: null, dateTo: null } as OpInput<typeof def.op>, { enabled: enabled && rows !== null });
+function useAggregate(def: AggregateViewDef, rows: string | null, cols: string | null, filters: string[], search: { field: string; text: string } | null, enabled = true) {
+  return useOp(def.op, { rows: rows ?? def.defaultRows, cols, filters, search, dateFrom: null, dateTo: null } as OpInput<typeof def.op>, { enabled: enabled && rows !== null });
 }
 
 /** The dimension menu of a closed header (G-18: the Regrouper par options, then the custom group stub). */
@@ -152,16 +152,17 @@ function PivotScreen({ def }: { def: AggregateViewDef }) {
   const cur = layout.facet === facetDim ? layout : { ...layout, rows: facetDim ?? def.defaultRows, facet: facetDim };
   const set = (p: Partial<typeof layout>) => setLayout({ ...cur, ...p });
   const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
-  const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: false, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
+  const search = searchOf(def.search, a.state);
+  const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
 
   // every number from the database: rows-only sums (row totals), cols-only sums (column totals),
   // rows x cols (cross cells), and the grand total (the totals of any of them; the same query is shared)
   const rowDim = cur.rows;
   const colDim = cur.cols;
-  const byRows = useAggregate(def, rowDim, null, filters);
-  const byCols = useAggregate(def, colDim, null, filters);
-  const crossQ = useAggregate(def, rowDim, colDim, filters, rowDim !== null && colDim !== null);
-  const grandQ = useAggregate(def, rowDim ?? colDim ?? def.defaultRows, null, filters);
+  const byRows = useAggregate(def, rowDim, null, filters, search);
+  const byCols = useAggregate(def, colDim, null, filters, search);
+  const crossQ = useAggregate(def, rowDim, colDim, filters, search, rowDim !== null && colDim !== null);
+  const grandQ = useAggregate(def, rowDim ?? colDim ?? def.defaultRows, null, filters, search);
   // the calls in use (a disabled one is idle with no data and no error)
   const queries = [byRows, byCols, crossQ, grandQ].filter((q) => q.fetchStatus !== 'idle' || q.data !== undefined || q.error !== null);
 

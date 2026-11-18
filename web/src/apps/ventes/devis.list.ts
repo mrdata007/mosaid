@@ -1,5 +1,5 @@
 // Ventes › Commandes › Devis — list (catalogue V-01). Backed by quotes.list (S1). Columns the database
-// does not have (Vendeur) are left out (gap list in replica-spec later); Activités is a stub until W12.
+// does not have (Vendeur) are left out (gap list in replica-spec later); Activités = the row's activityState.
 import { quotesList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
@@ -27,7 +27,7 @@ export const DEVIS_LIST = defineList({
     { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136 },
     { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
     { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
-    { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: () => null, optional: 'show', stub: true, width: 63 },
+    { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 63 },
     { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122 },
     { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, info: (r) => r.status === 'accepted', width: 122 },

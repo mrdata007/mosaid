@@ -63,16 +63,13 @@
 }
 
 .o-kanban__activity {
-  display: inline-grid;
-  place-items: center;
   inline-size: var(--o-kanban-activity-w);
   block-size: var(--o-kanban-activity-h);
-  color: var(--o-color-link);
 }
 
-.o-kanban__activity svg {
-  inline-size: var(--o-icon-sm);
-  block-size: var(--o-icon-sm);
+/* no planned activity: the reference card's clock is teal (ventes.md V-01-kanban), not the list's grey */
+.o-kanban__activity[data-state="none"] {
+  color: var(--o-color-link);
 }
 
 .o-kanban .o-kanban__badge,

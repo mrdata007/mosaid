@@ -177,7 +177,8 @@ describe('form: editing', () => {
     await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
     expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+    // the /new heading can still be mounted for one render after the navigation: wait for a stable one
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument());
   });
 });
 
@@ -347,7 +348,7 @@ describe('form: actions', () => {
 
 describe('form: record pager and keyboard', () => {
   it('a row opened from the list has "N / M" and next goes to the next row', async () => {
-    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, orderDisplayNumber: null, cancelledAt: null, lines: [] }));
+    const seed = demoQuotes().map(({ activityState: _list, ...r }) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, orderDisplayNumber: null, cancelledAt: null, lines: [] }));
     const { user, router } = renderForm('/a/ventes/devis', seed);
     await screen.findByText('1-80 / 95');
     const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));

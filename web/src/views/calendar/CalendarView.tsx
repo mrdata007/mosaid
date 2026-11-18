@@ -10,12 +10,12 @@ import { useOp } from '../../api/query';
 import { LOCALE } from '../../i18n';
 import { useAction } from '../../shell/ActionPage';
 import type { ViewProps } from '../../shell/context';
-import { NotApplied } from '../analysis/NotApplied';
+import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
 import type { CalendarViewDef } from '../analysis/types';
 import { dayKey } from '../chatter/time';
 import { Dropdown } from '../Dropdown';
 import { CheckIcon, ChevronIcon, SidebarIcon } from '../icons';
-import { activeFilters } from '../search/model';
+import { activeFilters, searchOf } from '../search/model';
 import { ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import { addDays, chipLines, fitChips, isoWeek, monthGrid, periods, startOfMonth, startOfWeek, step, type Scale } from './dates';
@@ -49,31 +49,21 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   const [weekends, setWeekends] = useState(true);
   const [sidebar, setSidebar] = useState(true);
 
-  // the op takes a period only: the status filters are read on each row, the rest is said "not applied"
-  const active = activeFilters(def.search, a.state);
-  const rowFilters = active.filter((f) => def.rowFilters[f]);
-  const unapplied = [
-    ...active.filter((f) => !def.rowFilters[f]).map((f) => `filter:${f}`),
-    ...a.state.search.map((q) => `search:${q.field}`),
-    ...a.state.groupBy.map((g) => `groupBy:${g}`),
-  ];
-  const keep = (row: unknown) => {
-    if (rowFilters.length === 0) return true;
-    // filters of one group are OR-ed, groups are AND-ed (as the list op)
-    const groups = new Map<number, string[]>();
-    for (const f of rowFilters) groups.set(def.filterGroup(f), [...(groups.get(def.filterGroup(f)) ?? []), f]);
-    return [...groups.values()].every((fs) => fs.some((f) => def.rowFilters[f]!(row)));
-  };
+  // the op takes the list's filters and search (0057, same condition as the list); a group-by cannot be drawn
+  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
+  const search = searchOf(def.search, a.state);
+  const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: false });
+  const input = (p: { from: string; to: string }) => ({ dateFrom: p.from, dateTo: p.to, filters, search }) as OpInput<typeof def.op>;
 
   const ps = periods(scale, day);
-  const q0 = useOp(def.op, { dateFrom: ps[0]!.from, dateTo: ps[0]!.to } as OpInput<typeof def.op>, { keepPrevious: true });
-  const q1 = useOp(def.op, { dateFrom: ps[1]?.from ?? ps[0]!.from, dateTo: ps[1]?.to ?? ps[0]!.to } as OpInput<typeof def.op>, { enabled: ps.length > 1 });
-  const q2 = useOp(def.op, { dateFrom: ps[2]?.from ?? ps[0]!.from, dateTo: ps[2]?.to ?? ps[0]!.to } as OpInput<typeof def.op>, { enabled: ps.length > 2 });
-  const q3 = useOp(def.op, { dateFrom: ps[3]?.from ?? ps[0]!.from, dateTo: ps[3]?.to ?? ps[0]!.to } as OpInput<typeof def.op>, { enabled: ps.length > 3 });
+  const q0 = useOp(def.op, input(ps[0]!), { keepPrevious: true });
+  const q1 = useOp(def.op, input(ps[1] ?? ps[0]!), { enabled: ps.length > 1 });
+  const q2 = useOp(def.op, input(ps[2] ?? ps[0]!), { enabled: ps.length > 2 });
+  const q3 = useOp(def.op, input(ps[3] ?? ps[0]!), { enabled: ps.length > 3 });
   const qs = [q0, q1, q2, q3].slice(0, ps.length);
   const err = qs.find((q) => q.error)?.error;
   const answers = qs.map((q) => (q.data === undefined ? null : def.rows(q.data)));
-  const rows = answers.flatMap((x) => x?.rows ?? []).filter(keep);
+  const rows = answers.flatMap((x) => x?.rows ?? []);
   const truncated = answers.some((x) => x?.truncated);
   const byDay = new Map<string, unknown[]>();
   for (const r of rows) byDay.set(def.date(r), [...(byDay.get(def.date(r)) ?? []), r]);
