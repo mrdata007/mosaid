@@ -1,23 +1,35 @@
-// POST /v1/files?id=<uuid>&kind=<catalog|material|document>  (body = the file bytes)
+// POST /v1/files?id=<uuid>&kind=<catalog|material|document|drive>  (body = the file bytes)
 // GET  /v1/files/:id
 // Upload: per-IP limit -> session check BEFORE the body is read (401: an unknown caller never makes
-// the server read 5 MB) -> size (Fastify bodyLimit, 413) -> type from the bytes (invalid_file) ->
-// bytes written under a temporary name -> row registered AS THE CALLER (app.register_file:
-// idempotent on the id; same id with other bytes -> invalid_event; over the company's daily cap ->
-// quota_exceeded) -> renamed to
-// <company_id>/<file_id>. Any failure discards the temporary file.
-// Download: the row is read AS THE CALLER (RLS: company, and documents only with the document
-// permissions), so another company's file or a document asked by a shop phone is a plain 404.
+// the server read 5 MB) -> size (413 too_large: at once when Content-Length says too much, else as
+// soon as the bytes pass the limit) -> type from the bytes (invalid_file) -> bytes written under a
+// temporary name -> row registered AS THE CALLER (app.register_file: idempotent on the id; same id
+// with other bytes -> invalid_event; over the company's daily cap or Drive quota -> quota_exceeded)
+// -> renamed to <company_id>/<file_id>. Any failure discards the temporary file.
+// kind drive (0064, plan 2026-11-18 §3): up to 25 MB, STREAMED (never held in memory) through the
+// type check, the sha256 and AES-256-GCM (crypto.ts) to the temporary file: the plain bytes never
+// touch the disk. Before a single body byte is read, the company's key is fetched as the caller
+// (drive.upload; the call always attempts an INSERT, so a read-only company answers 403
+// account_read_only and a blocked one 403 account_blocked here).
+// Download: the row is read AS THE CALLER (RLS: company, documents only with the document
+// permissions, drive files only through a visible document version), so another company's file or
+// a document asked by a shop phone is a plain 404. A drive file is then opened by app.drive_open_file
+// (one 'download' log line; allowed when the company is read-only, refused when blocked), decrypted
+// chunk by chunk (each chunk checked before it is sent; the first one before any header), served
+// inline for images / PDF and as an attachment otherwise, never cached.
 // Raw bytes rather than multipart: no extra parser or dependency; the phone sends the file as the
 // body (the plan named @fastify/multipart — deviation reported, see the commit).
-import { createHash } from 'node:crypto';
-import { FILE_MAX_BYTES, FileParams, FileUploadQuery } from '@erp/contract';
-import type { FastifyInstance } from 'fastify';
+import { createHash, randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES, FILE_MAX_BYTES, FileParams, FileUploadQuery } from '@erp/contract';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
 import { bearerToken, sessionToken, type WebCookies } from '../http.js';
-import { INTERNAL_REGISTRY } from '../registry/index.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
+import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
+import { DriveSniffer } from './drive-sniff.js';
 import { sniffMime } from './sniff.js';
 import type { FileStore } from './store.js';
 
@@ -30,13 +42,85 @@ export interface FileDeps {
   /** Per IP and minute: uploads, and reads. */
   uploadIpMax: number;
   readIpMax: number;
+  /** Drive encryption (FILES_MASTER_KEY). null: Drive uploads and downloads answer 500 internal. */
+  masterKey: MasterKey | null;
+}
+
+const tooLarge = (): Error => Object.assign(new Error('too_large'), { statusCode: 413 });
+const isDriveUpload = (req: FastifyRequest): boolean =>
+  req.method === 'POST' && (req.query as Record<string, unknown> | undefined)?.kind === 'drive';
+
+/** Collects a body up to `max` bytes (photos, documents: 5 MB, held in memory as before). */
+async function readAll(stream: AsyncIterable<Uint8Array>, max: number): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  let n = 0;
+  // By hand (not for-await): stopping at the limit leaves the request stream alone, so the 413 answer
+  // still reaches the client.
+  const it = stream[Symbol.asyncIterator]();
+  for (;;) {
+    const next = await it.next();
+    if (next.done) return Buffer.concat(parts);
+    n += next.value.length;
+    if (n > max) throw tooLarge();
+    parts.push(Buffer.from(next.value));
+  }
+}
+
+/**
+ * The download name's extension comes from the STORED type, never from the name (verdict D1 F1): a
+ * name whose extension is not one of the type's gets the type's own added ('devis.bat' stored as
+ * text -> 'devis.bat.txt', 'x.docm' stored as docx -> 'x.docm.docx').
+ */
+const EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
+  'application/pdf': ['.pdf'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+  'text/plain': ['.txt', '.csv'],
+};
+export function safeDownloadName(name: string, mime: string): string {
+  const exts = EXTENSIONS[mime] ?? ['.bin'];
+  const base = name.replace(/[\u0000-\u001f\u007f"\\/:*?<>|]/g, '_').replace(/[. ]+$/, '').slice(0, 190) || 'document';
+  const dot = base.lastIndexOf('.');
+  const ext = dot > 0 ? base.slice(dot).toLowerCase() : '';
+  return exts.includes(ext) ? base : `${base}${exts[0]}`;
+}
+
+/** RFC 6266 / 5987: an ASCII fallback plus the UTF-8 name (already cleaned by safeDownloadName). */
+function disposition(kind: 'inline' | 'attachment', clean: string): string {
+  const ascii = clean.replace(/[^\x20-\x7e]/g, '_');
+  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }
 
 export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const registerEntry = INTERNAL_REGISTRY.get('files.register');
   const getEntry = INTERNAL_REGISTRY.get('files.get');
-  if (!registerEntry || !getEntry) throw new Error('files ops missing');
+  const driveKeyEntry = INTERNAL_REGISTRY.get('files.drive_key');
+  const registerDriveEntry = INTERNAL_REGISTRY.get('files.register_drive');
+  const openDriveEntry = INTERNAL_REGISTRY.get('files.open_drive');
+  const usageEntry = REGISTRY.get('drive.usage');
+  if (!registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !usageEntry) throw new Error('files ops missing');
   const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
+
+  const master = (req: FastifyRequest): MasterKey => {
+    if (!deps.masterKey) {
+      req.log.error('files_master_key_missing');
+      throw new ApiError(500, 'internal');
+    }
+    return deps.masterKey;
+  };
+  const dataKey = (req: FastifyRequest, companyId: string, keyId: string, wrapped: string): Buffer => {
+    try {
+      return unwrapKey(master(req), companyId, keyId, wrapped);
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      // Fails closed: another master key, a changed key row. Never the key or the error text.
+      req.log.error({ keyId }, 'file_key_unwrap_failed');
+      throw new ApiError(500, 'internal');
+    }
+  };
 
   // Every body of this scope arrives as raw bytes, whatever its Content-Type. [Docs: fastify.dev
   // Reference/ContentTypeParser "Catch-All", Fastify 5.12.8 docs/Reference/ContentTypeParser.md]
@@ -54,14 +138,89 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (!session) return reply.code(401).send({ code: 'no_session' });
     return payload;
   });
+  // One parser for both sizes: a declared Content-Length over the kind's limit is refused before any
+  // byte is read; photos / documents are collected (5 MB), a drive body is handed on as the stream.
   app.removeAllContentTypeParsers();
-  app.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: FILE_MAX_BYTES }, (_req, body, done) => done(null, body));
+  app.addContentTypeParser('*', (req, payload, done) => {
+    const drive = isDriveUpload(req);
+    const max = drive ? DRIVE_FILE_MAX_BYTES : FILE_MAX_BYTES;
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > max) {
+      done(tooLarge(), undefined);
+      return;
+    }
+    if (drive) {
+      done(null, payload);
+      return;
+    }
+    readAll(payload, max).then(
+      (b) => done(null, b),
+      (e: Error) => done(e, undefined),
+    );
+  });
 
-  app.post('/v1/files', { bodyLimit: FILE_MAX_BYTES, config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
+  async function driveUpload(req: FastifyRequest, token: string, id: string): Promise<{ id: string; mime: string; bytes: number }> {
+    const body = req.body;
+    if (!(body instanceof Readable)) throw new ApiError(400, 'invalid_file');
+    const m = master(req);
+    const session = await inTransaction(deps.pool, (conn) => deps.sessions(conn, token));
+    if (!session) throw new ApiError(401, 'no_session');
+    // 1. The company's key, before any body byte: refused without drive.upload, read-only, blocked.
+    const candidateId = randomUUID();
+    const candidate = wrapKey(m, session.companyId, candidateId, newDataKey());
+    const key = (await runOp(exec, driveKeyEntry!, token, { candidateId, candidateWrapped: candidate })) as {
+      keyId: string;
+      wrappedKey: string;
+      companyId: string;
+    };
+    if (key.companyId !== session.companyId) throw new ApiError(500, 'internal');
+    const dk = dataKey(req, key.companyId, key.keyId, key.wrappedKey);
+    // Quota pre-check when the size is declared (Sonnet S2): no point reading 25 MB that cannot be
+    // stored. register_file stays the real check (row lock).
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > 0) {
+      const usage = (await runOp(exec, usageEntry!, token, {})) as { bytesUsed: number; quotaBytes: number };
+      if (usage.bytesUsed + declared > usage.quotaBytes) throw new ApiError(409, 'quota_exceeded');
+    }
+    // 2. Stream: size, type, hash and encryption in one pass.
+    const sniffer = new DriveSniffer();
+    const hash = createHash('sha256');
+    let bytes = 0;
+    // Pulled by hand, not with for-await: stopping early (too large) must not destroy the request
+    // stream, or the socket closes before the 413 answer reaches the client.
+    const source = (body as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]();
+    async function* plain(): AsyncGenerator<Buffer> {
+      for (;;) {
+        const next = await source.next();
+        if (next.done) return;
+        const b = Buffer.from(next.value);
+        bytes += b.length;
+        if (bytes > DRIVE_FILE_MAX_BYTES) throw tooLarge();
+        hash.update(b);
+        sniffer.push(b);
+        yield b;
+      }
+    }
+    const staged = await deps.files.stageStream(encryptStream(plain(), dk, id));
+    try {
+      const mime = sniffer.finish();
+      if (bytes === 0 || !mime) throw new ApiError(400, 'invalid_file');
+      const sha256 = hash.digest('hex');
+      const row = (await runOp(exec, registerDriveEntry!, token, { id, mime, bytes, sha256, keyId: key.keyId })) as { id: string; companyId: string };
+      await staged.commit(row.companyId, row.id);
+      return { id, mime, bytes };
+    } catch (e) {
+      await staged.discard();
+      throw e;
+    }
+  }
+
+  app.post('/v1/files', { config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const q = FileUploadQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
+    if (q.data.kind === 'drive') return driveUpload(req, token, q.data.id);
     const data = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
     const mime = sniffMime(data);
@@ -82,13 +241,56 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     return { id: q.data.id, mime, bytes: data.length };
   });
 
+  async function driveDownload(req: FastifyRequest, reply: FastifyReply, token: string, row: { companyId: string; mime: string; bytes: number }, id: string) {
+    // The log line is a write: allowed for a read-only company (never when blocked: files.get already refused).
+    const opened = (await runOp(exec, openDriveEntry!, token, { id }, { allowWriteWhenReadOnly: true })) as {
+      keyId: string;
+      wrappedKey: string;
+      name: string;
+    };
+    const dk = dataKey(req, row.companyId, opened.keyId, opened.wrappedKey);
+    const raw = await deps.files.get(row.companyId, id);
+    if (!raw) return reply.code(404).send({ code: 'not_found' });
+    const it = decryptStream(raw, dk, id);
+    let first: IteratorResult<Buffer>;
+    try {
+      first = await it.next();
+    } catch {
+      raw.destroy();
+      req.log.error({ fileId: id }, 'file_decrypt_failed');
+      throw new ApiError(500, 'internal');
+    }
+    async function* rest(): AsyncGenerator<Buffer> {
+      if (!first.done) yield first.value;
+      for (;;) {
+        const n = await it.next();
+        if (n.done) return;
+        yield n.value;
+      }
+    }
+    const inline = DRIVE_INLINE_MIMES.includes(row.mime);
+    return reply
+      .header('content-type', row.mime === 'text/plain' ? 'text/plain; charset=utf-8' : row.mime)
+      .header('content-length', String(row.bytes))
+      .header('content-disposition', disposition(inline ? 'inline' : 'attachment', safeDownloadName(opened.name, row.mime)))
+      // Every opening is logged and a shared PC must not keep the plain bytes.
+      .header('cache-control', 'private, no-store')
+      .header('vary', 'Cookie')
+      .header('x-content-type-options', 'nosniff')
+      // Shown in the page or not, a Drive file never runs anything in our origin (Sonnet S1).
+      .header('content-security-policy', "sandbox; default-src 'none'")
+      .header('cross-origin-resource-policy', 'same-origin')
+      .send(Readable.from(rest()));
+  }
+
   app.get('/v1/files/:id', { config: { rateLimit: { max: deps.readIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const p = FileParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
-    const row = (await runOp(exec, getEntry, token, { id: p.data.id })) as { companyId: string; mime: string; bytes: number } | null;
+    const row = (await runOp(exec, getEntry, token, { id: p.data.id })) as { companyId: string; mime: string; bytes: number; kind: string; enc: string } | null;
     if (!row) return reply.code(404).send({ code: 'not_found' });
+    if (row.kind === 'drive' || row.enc !== 'none') return driveDownload(req, reply, token, row, p.data.id);
     const stream = await deps.files.get(row.companyId, p.data.id);
     if (!stream) return reply.code(404).send({ code: 'not_found' });
     const viaCookie = bearerToken(req.headers.authorization) === null;

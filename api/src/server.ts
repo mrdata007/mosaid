@@ -133,6 +133,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       cookies,
       uploadIpMax: config.filesIpMax,
       readIpMax: config.opIpMax,
+      masterKey: config.filesMasterKey ?? null,
     });
   });
 
