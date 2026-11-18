@@ -31,6 +31,7 @@ const READ_OPS = new Set([
   'quotes.list',
   'quotes.get',
   'orders.list',
+  'orders.get',
   // Plan 4b S2 + aggregates
   'deliveries.list',
   'deliveries.get',

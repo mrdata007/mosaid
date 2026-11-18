@@ -100,7 +100,7 @@ describe('PDFs', () => {
     // W10c: the currency label is DH, never MAD.
     expect(text).toContain('3 000,00 DH'); // HT 300000
     expect(text).toContain('3 600,00 DH'); // TTC
-    expect(text).not.toMatch(/,\d\d MAD/); // (the seller's capital text '100 000 MAD' is its own data)
+    expect(text).not.toContain('MAD');
     expect(text).toContain('Client 1 SARL');
   });
 
