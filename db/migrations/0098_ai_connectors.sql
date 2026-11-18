@@ -147,7 +147,7 @@ CREATE FUNCTION app.is_connector() RETURNS boolean
   AS $$
     SELECT EXISTS (
       SELECT 1 FROM public.enrolled_devices d
-       WHERE d.id = app.current_device_id() AND d.kind = 'connector')
+       WHERE d.id = nullif(current_setting('app.device_id', true), '')::uuid AND d.kind = 'connector')
   $$;
 
 -- 0012's body, plus: through a connector only connector-safe codes (owner included).
@@ -166,7 +166,10 @@ CREATE OR REPLACE FUNCTION app.has_permission(p_code text) RETURNS boolean
          AND (r.is_owner OR EXISTS (
                SELECT 1 FROM public.role_permissions rp
                 WHERE rp.company_id = r.company_id AND rp.role_id = r.id AND rp.permission_code = p.code))
-         AND (p.connector_safe OR NOT app.is_connector())
+         -- Inlined (not app.is_connector()): no nested definer call on the hot path; evaluated only
+         -- for a code that is not connector-safe (measured, review M1).
+         AND (p.connector_safe OR NOT EXISTS (SELECT 1 FROM public.enrolled_devices d
+                               WHERE d.id = nullif(current_setting('app.device_id', true), '')::uuid AND d.kind = 'connector'))
     )
   $$;
 
@@ -183,7 +186,9 @@ CREATE OR REPLACE FUNCTION app.is_owner() RETURNS boolean
          AND m.user_id = app.current_user_id()
          AND r.active
          AND r.is_owner
-    ) AND NOT app.is_connector()
+         AND NOT EXISTS (SELECT 1 FROM public.enrolled_devices d
+                               WHERE d.id = nullif(current_setting('app.device_id', true), '')::uuid AND d.kind = 'connector')
+    )
   $$;
 
 -- 0012's body, plus the connector filter (the tiles an assistant may talk about).
@@ -191,9 +196,13 @@ CREATE OR REPLACE FUNCTION app.my_permissions() RETURNS text[]
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+    -- The connector test once per call (a one-row CTE), not once per catalogue code.
+    WITH dev AS (
+      SELECT EXISTS (SELECT 1 FROM public.enrolled_devices d WHERE d.id = nullif(current_setting('app.device_id', true), '')::uuid AND d.kind = 'connector') AS connector
+    )
     SELECT coalesce(array_agg(p.code ORDER BY p.code COLLATE "C"), '{}')
-      FROM public.permissions p
-     WHERE (p.connector_safe OR NOT app.is_connector())
+      FROM public.permissions p, dev
+     WHERE (p.connector_safe OR NOT dev.connector)
        AND EXISTS (
        SELECT 1
          FROM public.memberships m
