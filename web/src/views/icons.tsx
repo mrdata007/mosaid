@@ -208,6 +208,25 @@ export function ClockIcon({ className }: P) {
   );
 }
 
+/** Arrow to the inline end ("→ Attributs" links of the settings page, V-20). */
+export function ArrowRightIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2.5 8h11M9.5 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+/** Padlock (the order's "Verrouillé" pill, the lock page). */
+export function LockIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="3" y="7" width="10" height="7" rx="1.2" />
+      <path {...stroke} d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
+  );
+}
+
 export function ChatIcon({ className }: P) {
   return (
     <svg {...base} className={className}>
@@ -495,6 +514,45 @@ export function BuildingIcon({ className }: P) {
     <svg {...base} className={className}>
       <path {...stroke} d="M3 14.5V2.5h7v12M10 6.5h3v8M1.5 14.5h13" />
       <path fill="currentColor" d="M5 4.5h1.2v1.2H5zM7 4.5h1.2v1.2H7zM5 7.5h1.2v1.2H5zM7 7.5h1.2v1.2H7zM5 10.5h1.2v1.2H5zM7 10.5h1.2v1.2H7z" />
+    </svg>
+  );
+}
+
+/** A picture frame (a product without a photo, catalogue V-10 / V-11 placeholder box). Our own drawing. */
+export function PictureIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.8 3h12.4v10H1.8zM1.8 11l3.6-3.6 2.8 2.8 2-2 4 4" />
+      <circle fill="currentColor" cx="10.8" cy="5.6" r="1.1" />
+    </svg>
+  );
+}
+
+/** A camera with a plus (the empty picture box of a record, catalogue V-11). Our own drawing. */
+export function CameraPlusIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.8 4.6h2.6L5.6 3h3.6l1.2 1.6h1.6v3M8 12.6H1.8v-8" />
+      <circle {...stroke} cx="7.2" cy="8.4" r="2.2" />
+      <path {...stroke} d="M12 9.4v4.4M9.8 11.6h4.4" />
+    </svg>
+  );
+}
+
+/** Two opposite arrows (smart button "Entrée / Sortie", catalogue V-11). Our own drawing. */
+export function InOutIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2 5h11M10.5 2.5L13 5l-2.5 2.5M14 11H3M5.5 8.5L3 11l2.5 2.5" />
+    </svg>
+  );
+}
+
+/** A flask (smart button "Nomenclature", catalogue V-11). Our own drawing. */
+export function FlaskIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M6 1.8h4M6.8 1.8v4.4L2.6 13.4a.8.8 0 0 0 .7 1.2h9.4a.8.8 0 0 0 .7-1.2L9.2 6.2V1.8" />
     </svg>
   );
 }

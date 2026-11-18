@@ -1,0 +1,217 @@
+# Ops the next web steps will miss — audit (Brief 3, §7 of `2026-11-18-plan-new-apps.md`)
+
+*2026-11-18, read only (dev-qa). Base: commit 7de25bd on `feature/plan-4b-web`. Nothing was run: no test, no build, no SQL. Everything below comes from reading `replica/odoo-catalogue/{ventes,comptabilite,achats,buttons-ventes,buttons-comptabilite}.md`, `contract/src/ops/*.ts`, the guards and SQL of `api/src/registry/{accounting,purchasing,analysis,documents}.ts`, `api/src/pdf/routes.ts`, `contract/src/ops/files.ts`, `db/gaps/*.md`, and the migrations `0024 … 0061` (function names, signatures, table columns). I did not read every registry statement; "covered" means the contract op exists and does what its comment says, not that I replayed it. I did not check that each contract op has a registry entry (`api/test/registry-meta.test.ts` does that).*
+
+Legend. **COVERED** = op exists. **MISSING** = web would stop. **STUB** = no data in our database or dropped by the plan: show the Odoo pixels, no op (no migration unless later promoted). Size S / M / L. **$** = touches money, **S/** = touches stock; both are review stops (A3 rule). Contract shape: `name` (permission · stepUp y/n · `_once` y/n · read/write).
+
+Order below = smallest first: **V9 → V7 → V5 → V8 → Achats → Comptabilité** (matches the web lane's W2 then W4 then W3 only for V9/V7/V5/V8; Achats is smaller than Comptabilité, so it goes before it here).
+
+---
+
+## Totals
+
+| Step | Covered | Missing (ops / contract changes) | Missing that need a migration | Stubs (no data) |
+|---|---|---|---|---|
+| V9 Aperçu / PDF / portal | 4 | 3 | 0 | 3 |
+| V7 Analyse | 3 | 4 | 0 | 2 |
+| V5 À facturer | 9 | 3 | 2 | 3 |
+| V8 Configuration | 5 | 5 | 0 | 1 group (6 screens) |
+| Achats | 6 | 8 | 0 expected (1 if a bill may be made with no file) | 2 |
+| Comptabilité | 11 | 7 | 5 (two migration pieces, below) | 6 |
+
+Money / stock writes among the missing ops (REVIEW STOP): V5 `invoices.create` replay guard; V8 `company.set_invoicing_live`, `company.set_invoice_number_format`, `company.set_prices_include_vat`; Comptabilité `payments.allocate`, `payments.release_allocation`, `payments.set_status` widened to `deposited` / `cancelled` (cancelling a cash payment posts a cash reversal). No missing op moves stock.
+
+---
+
+## V9 — Aperçu / PDF / portal (smallest)
+
+Screens: V-03, V-03-devis, V-03-email, V-03-gear, V-01-select (Imprimer), C-11 (Imprimer, Aperçu, Envoyer & Imprimer), A-01 / A-03 (Imprimer). Existing: `POST /v1/documents/:kind/:id/pdf` with kinds `quote | delivery_note | invoice | order` (`contract/src/ops/files.ts:30`, `api/src/pdf/routes.ts`). It is a route, not an op. Draft mark and number rules are already in it.
+
+| # | Screen / button | Needs | Gives it | Status | Proposed contract | Size | $ / S/ | Migration |
+|---|---|---|---|---|---|---|---|---|
+| V9-1 | V-03 Imprimer > Devis / Commande; V-01 selection Imprimer | quote PDF | route kind `quote` | COVERED | — | — | no | no |
+| V9-2 | V-03 Imprimer > Bon de commande Rapport; BC | order PDF | route kind `order` | COVERED | — | — | no | no |
+| V9-3 | C-11 Imprimer > Factures clients; BL | invoice / delivery PDF | route kinds `invoice`, `delivery_note` | COVERED | — | — | no | no |
+| V9-4 | V-01 / C-11 Imprimer many rows | batch | web calls the route once per row | COVERED | cap the selection (suggest 50) in the web; no op | S | no | no |
+| V9-5 | V-03-devis "Envoyer la facture PRO FORMA" (PDF only, no mail) | pro forma PDF of a quote or order | none | **MISSING** | route kind `proforma` added to `PDF_DOCUMENT_KINDS`; same read ops as `quote` / `order` (sales.view); title "Facture pro forma", no FA number, no number consumed, "sans valeur de facture" line; file id like `order` (hash of content). Write: creates a file, no money | S | no (but legal wording: accountant) | no |
+| V9-6 | A-01 / A-03 Imprimer > Bon de commande / Demande de prix | purchase order PDF | none | **MISSING** | route kinds `purchase_order` (status sent / closed, "Bon de commande", PO number) and `rfq` (draft, "Demande de prix", "BROUILLON — sans valeur" rule as quotes). Reads `purchase_orders.get` + supplier legal (purchases.view; the document kind's file read already allows purchases view codes). Prices shown only if the caller holds `purchase_prices.view` (purchases.view already requires it) | M | no | no |
+| V9-7 | C-11 field "Arrêter la présente facture à la somme de" | total in French words on invoice form + invoice PDF | no code found in api / web / contract / db | **MISSING** | server helper in `api/src/pdf` that spells `ttcCentimes` (no op, no DB). Read only. Ask the accountant: this is a printed legal sentence | S | reads a money figure, writes nothing | no |
+| V9-8 | V-03 / C-11 "Aperçu" (portal page, journey J12) | public customer page | no portal, no token table | STUB | web: Aperçu opens the PDF of the document in the app. A real portal = new table + public route (REVIEW STOP, own plan) | — | — | only if promoted |
+| V9-9 | V-03-email, C-11 Envoyer & Imprimer, "Envoyer par email" | mailer | none (plan: e-mail off in the pilot) | STUB | web: "Télécharger le PDF" only | — | — | no |
+| V9-10 | gear: Feuilles de temps (print), Générer un lien de paiement, Partager | — | none | STUB / drop | drop (online payment = dropped in plan) | — | — | no |
+
+Risks: V9-5 is a document that looks like an invoice. It must never carry a number or the live-invoice footer (security / legal read, not a money stop).
+
+---
+
+## V7 — Analyse
+
+Screens: V-13 (graph / pivot / list), V-14, V-15, V-16, and the pivot / graph / calendar views of V-01, V-05, V-08, plus V-06 cards. Existing: `quotes.aggregate`, `orders.aggregate` (dims `status | customer | month | year`; measures count, HT, VAT, TTC, `toInvoiceHtCentimes`), `quotes.calendar`, `orders.calendar`, `quotes.margin_analysis` (costs.view). The orders aggregate hides cancelled orders by default (`registry/analysis.ts`, 0049 / 0058) — the old doubt of the V4 verdict, A3, looks closed; not replayed.
+
+| # | Screen | Needs | Gives it | Status | Proposed contract | Size | $ / S/ | Migration |
+|---|---|---|---|---|---|---|---|---|
+| V7-1 | V-13 graph + pivot (Total HT by month / customer / status, 365 days) | sums per dimension | `orders.aggregate` (dateFrom / dateTo, search, filters) | COVERED | — | — | reads sums from DB | no |
+| V7-2 | V-01 / V-05 / V-08 pivot, graph, calendar | same on quotes / orders | `quotes.aggregate`, `orders.aggregate`, `*.calendar` | COVERED | — | — | no | no |
+| V7-3 | V-16 clients (bar, sorted) | per customer | `orders.aggregate` rows `customer` | COVERED | — | — | no | no |
+| V7-4 | V-14 "par vendeurs" | dimension salesperson | `orders` have `created_by`; no dimension | **MISSING** | split the enum: `OrderAggDimension = AggDimension + 'salesperson'` on `orders.aggregate` (sales.view · read · stepUp n). Row label = member display name (same source as `members.pick`). `quotes.*` keep `AggDimension` | S | no | no |
+| V7-5 | V-15 "produits" pie, V-13 measures Qté commandée / livrée / facturée / à facturer, HT facturé | sums per order line | `orders.get` has the per-line figures for ONE order only | **MISSING** | `orders.lines_aggregate` (sales.view · read · n). Input: `rows` enum `item | customer | salesperson | month | year | status`, `cols` same or null, `filters` + `search` + `dateFrom` / `dateTo` as `orders.aggregate`. Output: cells with `orderedQty`, `deliveredQty` (item lines), `invoicedQty`, `toInvoiceQty`, `htCentimes`, `toInvoiceHtCentimes`, `invoicedHtCentimes` + `truncated` + totals. All sums in SQL, same line-progress rule as `orders.get` | M | reads money and stock-linked quantities (no write) | none expected; if the registry rule forces a SQL function (as `0057` did for the shared filter), a small read-only function in the next free migration |
+| V7-6 | V-13 list view (Date, Commande associée, Produit, Vendeur, Total per line) | order lines across orders | none | **MISSING** | `order_lines.list` (sales.view · read · n): `listQuery` filters `mine | open | closed | cancelled | to_invoice`, search `customer | number | item`, sort `date | number | customer | total`, rows: orderId, displayNumber, orderDate, itemId, itemName, salesperson, htCentimes, vatCentimes, ttcCentimes. Keep it one statement, paged 80 | M | no | no |
+| V7-7 | V-13 group by Équipe / Pays / Secteur / Catégorie / Variante; measures Remise, Poids, Volume | data | none (no team, country, sector, category, variant, discount, weight on sales rows) | STUB | stub; V-25 / V-21 are in V8 | — | — | only if promoted |
+| V7-8 | V-06 team cards: weekly bars, "N Devis / N Commandes à facturer" | counts + week buckets | counts: `quotes.list` / `orders.list` totals; weeks: none | STUB | stub the weekly chart (verdict W12–W14: counts are official figures, server sums only) | — | — | no |
+
+Risks: `AGG_MAX_CELLS = 2000` with `item x month` can truncate on a big catalogue; the web must show `truncated`. Cost / margin must stay behind `costs.view` (nothing in this step needs it).
+
+---
+
+## V5 — À facturer
+
+Screens: V-08, V-05, V-03 buttons (Créer une facture), V-01 selection (Créer des factures), delivery notes "À facturer" (`deliveries.list` filter), C-11 draft form, invoice smart button. Existing: `orders.list` (`to_invoice`), `orders.get` (per-line to-invoice qty, invoices list), `deliveries.*`, `invoices.create`, `invoices.create_from_deliveries`, `invoices.cancel_draft`, `invoices.request_check`, `invoices.post` (stepUp), `credit_notes.create` / `.post` (stepUp, once), `checks.waiting` / `.decide`.
+
+| # | Screen / button | Needs | Gives it | Status | Proposed contract | Size | $ / S/ | Migration |
+|---|---|---|---|---|---|---|---|---|
+| V5-1 | V-08 / V-05 list "Commandes à facturer" | filtered list | `orders.list` filter `to_invoice` (+ calendar / aggregate) | COVERED | — | — | no | no |
+| V5-2 | Deliveries "À facturer" | filtered list | `deliveries.list` filter `to_invoice` | COVERED | — | — | no | no |
+| V5-3 | V-03 "Créer une facture" > Facture normale | draft invoice from an order | `invoices.create` (salesOrderId, lines with `salesOrderLineId`; sales.manage) | COVERED | — | — | draft only; no number; amounts from DB | no |
+| V5-4 | V-01 "Créer des factures" on a selection | many drafts | web loops `invoices.create` per order | COVERED | depends on V5-8 | — | as V5-3 | no |
+| V5-5 | BL "Créer une facture" | draft from posted notes | `invoices.create_from_deliveries` (sales.manage) | COVERED | — | — | as V5-3 | no |
+| V5-6 | C-11 draft: cancel | cancel a draft | `invoices.cancel_draft` | COVERED | — | — | no | no |
+| V5-7 | Checker / first invoice of a customer | request, decide | `invoices.request_check`, `checks.waiting`, `checks.decide` | COVERED | — | — | no | no |
+| V5-8 | Confirmer (post) | numbering, stock out, gates `not_live`, `check_required` | `invoices.post` (sales.post · stepUp **y** · no `_once`) | COVERED | note: `invoices.post` has no `clientEventId`; replay is stopped by the state (second call = already posted) — confirm in the review | — | **$ S/** (already reviewed with S2) | no |
+| V5-9 | C-11 "Avoir" dialog | credit note create + post | `credit_notes.create`, `credit_notes.post` (stepUp y, once y) | COVERED | — | — | $ S/ (already built) | no |
+| V5-10 | Order form lines / Livré / Facturé / smart buttons Livraison, Factures | progress | `orders.get` | COVERED | — | — | no | no |
+| V5-11 | Double click on "Créer une facture" | replay safety | `invoices.create` and `invoices.create_from_deliveries` take no `clientEventId` (contract `sales.ts:217`, `invoicing.ts:160`); the database checks quantities, I did not verify that draft quantities count as "invoiced" | **MISSING** | add `clientEventId` (Id) to both inputs; registry calls new `app.create_invoice_once(p_event, …)` and `app.create_invoice_from_delivery_notes_once(p_event, …)` (pattern of 0047 / 0052: same id + same content -> same id; other content -> `invalid_event`). Permission sales.manage · stepUp n · `_once` **y** · write | M | **$ review stop** (it is the invoicing path; replay proof test on Postgres 16) | **yes** (wrappers + event table or the 0047 table) |
+| V5-12 | C-11 draft form: edit lines, dates, due date, "Date d'échéance" | edit a draft | none; `app.update_invoice(p_invoice_id, p_header jsonb, p_lines jsonb)` exists (`0029`, `0035`) | **MISSING** | `invoices.update` (sales.manage · stepUp n · `_once` n: replaces content, so a replay is harmless · write). Input `{ invoiceId, lines (as invoices.create, with salesOrderLineId), invoiceDate, dueDate }`; output `Ok`; not a draft -> `already_decided` | M | draft only | no |
+| V5-13 | Avoir dialog "Motif affiché sur l'avoir" | free text on the credit note | `credit_notes.create` has no reason; `app.create_credit_note` takes none | **MISSING** (nice) | add optional `reason` (text 1–300) to `credit_notes.create`; needs a column + a restated function | S | $ (credit note) | **yes** — or stub the field |
+| V5-14 | V-03 "Créer une facture" > Acompte (pourcentage / montant fixe) | deposit invoice + later deduction | no concept in the database | STUB | disable the two options with the Odoo look, "Bientôt". If promoted: `invoices.create_deposit` (sales.manage · stepUp n · `_once` y) + deduction at the final invoice = migration, **REVIEW STOP money**. MP3b (décomptes) will define progress billing anyway: do not design it twice | L | $ | if promoted |
+| V5-15 | V-09 Ventes incitatives (empty state) | rule delivered > ordered, "invoiced on ordered qty" | no billing policy on lines | STUB | always-empty list with the Odoo empty state (V-09) | — | — | no |
+| V5-16 | Conditions de paiement on order / invoice | table | none (`0024` header: customers carry no payment terms) | STUB | due date is typed | — | — | no |
+
+---
+
+## V8 — Configuration (Ventes V-20 … V-29)
+
+`db/gaps/V8-ventes-configuration.md` already lists the four setters and the stubs; I checked the functions in the migrations and confirm them. The same file says `vat.save_rate` etc. "still to add" — still true (not in `contract/src/ops`).
+
+| # | Screen | Needs | Gives it | Status | Proposed contract | Size | $ / S/ | Migration |
+|---|---|---|---|---|---|---|---|---|
+| V8-1 | V-20 toggles shown (HT/TTC, lock, invoicing live) | flags | `me.company` (`invoicingLive`, `pricesIncludeVat`, `lockConfirmedOrders`) | COVERED | — | — | no | no |
+| V8-2 | V-20 "Verrouiller les ventes confirmées" | set flag | `company.set_lock_confirmed_orders` (company.edit) | COVERED | — | — | no | no |
+| V8-3 | V-28 Unités de mesure | list / save | `units.list`, `units.save` (catalog.edit) | COVERED | UdM categories = stub | — | no | no |
+| V8-4 | V-29 Plans d'activité (types only) | list / save | `activity_types.list` / `.save` | COVERED | plans = stub | — | no | no |
+| V8-5 | V-27 Modes de paiement | read-only list | enum `cash / cheque / transfer / lcn` in the contract | COVERED | web constant from the contract enum; no op | — | no | no |
+| V8-6 | V-20 invoice number format (and who is owner) | read format; show owner-only switches | `me.company` has no `invoiceNumberFormat`; I found no owner flag in `me.permissions` / `me.company` | **MISSING** | extend `me.company` output with `invoiceNumberFormat` (string) and `isOwner` (boolean). shop true as today. Read | S | no | no |
+| V8-7 | V-20 HT / TTC setting | set | `app.set_company_prices_include_vat` exists (company.edit) | **MISSING** | `company.set_prices_include_vat` (company.edit · stepUp n · `_once` n · write). Input `{ on: boolean }`; output `Ok`. Changes only documents made afterwards | S | **$-adjacent**: changes how future totals are read. Security look, not a stop | no |
+| V8-8 | V-20 invoicing live (go-live switch) | set | `app.set_invoicing_live` (owner; raises `mentions_unverified`) | **MISSING** | `company.set_invoicing_live` (owner via DB `forbidden_role` · stepUp **y** · `_once` n · write). Input `{ on }`; errors `mentions_unverified`, `forbidden_role` | S | **$ REVIEW STOP** (starts legal numbering) | no |
+| V8-9 | V-20 number format | set | `app.set_invoice_number_format` (owner; locked once invoices exist, trigger `tg_invoice_format_lock`) | **MISSING** | `company.set_invoice_number_format` (owner · stepUp **y** · `_once` n · write). Input `{ format }` (tokens `{kind_prefix}`, `{year}`, `{number:0000}`); errors `invalid_event`, locked | S | **$ REVIEW STOP** (printed numbers) | no |
+| V8-10 | V-20 TVA rates (also C-67 Taxes) | upsert rate | `vat.rates` read only; `app.set_vat_rate(rate_bp, label, active)` exists (company.edit) | **MISSING** | `vat.save_rate` (company.edit · stepUp n · `_once` n: upsert on rate · write). Input `{ rateBp 0–10000, label, active }`; output `IdAnswer`. No delete: `active=false` | S | **$-adjacent** (rates feed totals). Security look | no |
+| V8-11 | V-21 Équipes, V-22 Modes d'expédition, V-23 Étiquettes, V-24 Attributs, V-25 Catégories, V-26 Fournisseurs de paiement | tables | none | STUB (6 screens) | no op. If promoted, each is a new table + ops + migration (teams is the smallest: the V4 verdict gives the shape). V-25 is "required" on the Odoo product form: keep the field disabled on V6 | — | — | only if promoted |
+
+---
+
+## Achats (A-01 … A-34)
+
+Existing (`contract/src/ops/purchasing.ts`, all `purchases.*`): `suppliers.list`, `purchase_orders.list/get/create/update/send/cancel/close/remaining`, `receipts.list/get/draft/update/post/cancel`. Money-side: `bills.list/get` (accounting.ts), `bills.confirm`, `bills.reject` (money.ts). Chatter covers `purchase_order`, `receipt`, `supplier`, `supplier_invoice` record types (`0045`).
+Important: our database has **no link PO -> supplier bill** (no `purchase_order_id` on `supplier_invoices`); a bill line links to a **receipt line** (`supplier_invoice_lines.receipt_line_id`), so "billed" is derivable PO -> receipts -> receipt lines -> bill lines. Also `supplier_invoices.photo_path` is NOT NULL for every kind except `opening` (`0026` CHECK), so a bill cannot be made without an uploaded file.
+
+| # | Screen | Needs | Gives it | Status | Proposed contract | Size | $ / S/ | Migration |
+|---|---|---|---|---|---|---|---|---|
+| A-1 | A-01 / A-02 lists: supplier, total, date, status, search, sort | list | `purchase_orders.list` | COVERED | status map: draft = Demande de prix, sent = Bon de commande, closed = Verrouillé | — | no | no |
+| A-2 | A-01 / A-02 columns Acheteur, Statut de la réception, Statut de facturation; filters Mes achats, À recevoir, Factures en attente; Total HT | per-row fields + filters | row has `totalCentimes` / `vatCentimes` only | **MISSING** | extend `PurchaseOrderRow`: `buyerName`, `receiptStatus` (`nothing | partial | full`), `billingStatus` (`nothing_to_bill | to_bill | fully_billed`), `htCentimes`; filters add `mine`, `to_receive`, `to_bill`. Rules in registry SQL on `po_remaining` / `receipt_line_open_qty` (same style as `orders.list.invoiceStatus`). purchases.view · read | M | reads money | no |
+| A-3 | A-01 KPI header (À envoyer / En attente / En retard, mine; valeur moyenne, acheté 7 j, délai, envoyées 7 j) | 10 figures | none | **MISSING** | `purchase_orders.kpis` (purchases.view · read · n). Output `{ toSend, waiting, late, mine: {toSend, waiting, late}, avgOrderCentimes, bought7dCentimes, leadDays: number | null, sent7d }`. All sums and averages in SQL; late = expected date before today (Africa/Casablanca) and not received | M | reads money | no |
+| A-4 | A-01 pivot / graph; A-20 Analyse des achats | sums by supplier / status / month / item | none | **MISSING** | `purchase_orders.aggregate` (purchases.view · read · n): `rows`, `cols` enum `supplier | status | month | year | item`, `filters`, `search`, `dateFrom` / `dateTo` (as `orders.aggregate`); cells `count`, `htCentimes`, `vatCentimes`, `totalCentimes`, `orderedQty`, `receivedQty`; `truncated`, totals. Compare-with-previous-period = web calls it twice | M | reads money | no |
+| A-5 | A-01 calendar | POs of a period | none | **MISSING** | `purchase_orders.calendar` (purchases.view · read · n), shape of `orders.calendar` (92 days, 500 rows, `truncated`; filters + search as the list) | S | no | no |
+| A-6 | A-03 form read: header, lines, smart buttons Reçu N / Factures fournisseurs N, buyer, Statut réception / facturation | one PO in full | `purchase_orders.get` (status, dates, note, lines with ids and totals) | **MISSING** (partly) | extend `purchase_orders.get`: `createdByName`, `receiptStatus`, `billingStatus`, `receipts: [{id, displayNumber?, status}]`, `bills: [{id, status, supplierRef}]` (through receipt lines), per line `itemName`, `unitPriceCentimes`-free as today but `receivedQty`, `billedQty`. Item names today need a second call (`items.list`). "Référence fournisseur", "Conditions de paiement", incoterm, position fiscale have no column | M | no | no (supplier ref on PO = a column, stub for now) |
+| A-7 | A-03 Nouveau / edit RFQ, Confirmer la commande, Annuler | writes | `purchase_orders.create/update/send/cancel` (`_once` y) | COVERED | — | — | no stock | no |
+| A-8 | A-03 Verrouiller | close | `purchase_orders.close` | COVERED | "Déverrouiller" and "Marquer comme brouillon" do not exist (closed and cancelled are final): drop both buttons | — | no | no |
+| A-9 | A-03 Recevoir les produits; smart button Reçu | receipt from the PO | `purchase_orders.remaining` (lines left) + `receipts.draft/update/post/cancel/list/get` (`receipts.post`, `.cancel`: purchases.post · stepUp y · `_once` y) | COVERED | `receipts.list` has no filter on `purchaseOrderId`: use `purchase_orders.get.receipts` (A-6) | — | **S/** (existing, reviewed) | no |
+| A-10 | A-03 "Créer une facture"; C-20 "Créer manuellement" / "Charger" | create a vendor-bill proposal with its file, then edit it | none; `app.propose_supplier_invoice(p_client_event_id, p_photo_path, p_ai_proposal_id, p_header, p_lines, p_kind)` (purchases.draft, own `clientEventId`) and `app.update_supplier_invoice(p_id, p_header, p_lines)` exist, wrapped by no op | **MISSING** | (a) `bills.propose` (purchases.draft · stepUp n · `_once` y, the database already replays on `clientEventId` · write): `{ clientEventId, photoPath (file: id from `POST /v1/files` kind `document`), kind 'invoice' | 'credit_note', header {supplierId, supplierRef, invoiceDate, dueDate, correctsId?}, lines [{itemId, description, unitId, qty, lineTotalCentimes, vatCentimes, vatRateBp, receiptLineId?, projectId?}] }`, output `IdAnswer`. (b) `bills.update` (purchases.manage · stepUp n · `_once` n · write) for a proposed / needs_check bill. Confirm stays `bills.confirm` (stepUp y, stock in). The same two ops serve C-20, C-21, C-23 (supplier credit note = kind `credit_note`) and later the S1 inbox | L | proposal carries amounts that become a payable on confirm: **security look**; `bills.confirm` already a stop | **no** while a file is required. **yes** (relax the `photo_path` CHECK + a `source` column) only if Ali wants "create without a file" — decision to take before the web builds the button |
+| A-11 | A-05 Fournisseurs kanban / list | list | `suppliers.list` (name, photo, ice, city, phone, active) | COVERED | missing kanban counters (purchases N, bills N) = stub | — | no | no |
+| A-12 | A-05 supplier form (Ventes & Achats, Comptabilité tabs), Nouveau | get / create / update | none; `app.create_supplier(name, photo, legal)`, `app.update_supplier(id, fields)` exist | **MISSING** | mirror the customers ops (`partners.ts`): `suppliers.get` (partners.view · read), `suppliers.create` (partners.edit · n · `_once` n · write), `suppliers.update` (partners.edit · n · n · write); same legal fields and `check_required` text gate as `customers.*`. Also fixes the Comptabilité "Fournisseurs" kanban (C-18) | M | no | no |
+| A-13 | A-10 / A-11 Produits / Variantes (Peut être acheté) | catalogue | `items.list` (no flag "purchasable"), `items.get`, `products.*` | COVERED (check) | I did not find a can-be-purchased flag in `contract/src/ops/catalog.ts`; the web shows items, not variants. Confirm with the V6 web before relying on the facet | — | no | no |
+| A-14 | A-03 "Historique des achats" line icon | last prices of an item (and supplier) | none | **MISSING** (nice) | `items.purchase_history` (purchases.view · read · n): `{ itemId, supplierId? , limit ≤ 20 }` -> rows `{ date, supplierName, orderOrReceiptNumber, qty, unitPriceCentimes }` from PO lines | S | reads money | no |
+| A-15 | A-31 Listes de prix du fournisseur | price per supplier x item | no table | STUB | stub. If promoted (AI-3 of Marchés will want it): `supplier_prices` table + ops, migration | — | — | if promoted |
+| A-16 | A-30 Paramètres (approval, lock, 3-way match…), A-32 / A-33 attributs / catégories, A-34 UdM categories, "À approuver", "Livraisons à l'heure", gear (Dupliquer, Écriture des charges à payer, Partager, Envoyer le rappel) | — | none | STUB / drop | settings are static; attributs / catégories as V8-11; UdM as V8-3 | — | — | no |
+| A-17 | Chatter on PO / receipt / supplier | thread | chatter ops, record types exist | COVERED | — | — | no | no |
+| A-18 | A-01 / A-03 Imprimer | PDF | see V9-6 | (V9) | — | — | — | — |
+
+---
+
+## Comptabilité (C-01 … C-77)
+
+Fact to know first: our database has **no general ledger** (no accounts, journals, entries, reconciliation). `db/gaps/comptabilite.md` says so and is partly **stale**: it says credit notes, customer payment record and bill confirm/reject "have no op yet" — they now do (`contract/src/ops/money.ts`). It also says "no per-invoice paid amount op": still true and it is the biggest hole here.
+
+| # | Screen | Needs | Gives it | Status | Proposed contract | Size | $ / S/ | Migration |
+|---|---|---|---|---|---|---|---|---|
+| C-1 | C-10 / C-13 lists (Numéro, Client, dates, HT, Total, Statut, group, search) | list | `invoices.list` (filters status + `invoices` / `credit_notes`) | COVERED | — | — | no | no |
+| C-2 | C-10 / C-11 / C-13 **Paiement badge** (Non payées / Partiellement réglé / En paiement / Payé), **Montant dû**, "il y a N jours" overdue, filters Impayé / Payé / Retard, payment lines under the totals ("Payé le …") | per-document open amount and payments | none: `receivables.aging` is per partner; `InvoiceRow` has no paid / open field. `payment_allocations` has `invoice_id` / `supplier_invoice_id` | **MISSING** | extend `InvoiceRow` with `openCentimes`, `paymentState` (`not_paid | partial | in_payment | paid`), `overdueDays` (nullable); filters add `unpaid`, `paid`, `overdue`; `invoices.get` adds `payments: [{paymentId, displayNumber?, amountCentimes, status, paidOn, released}]`. Same for `bills.list` / `bills.get`. The figure must come from ONE database function so it can never disagree with aging: new read `app.document_open(p_kind text, p_ids uuid[])` -> `(id, open_centimes, state)` built from the credits / allocations / payment-status rules of `app._aging` (0035). sales.view / purchases.view + payments.view · read | L | **$ REVIEW STOP** (an official "who owes us" figure; test: sum of `document_open` per partner = `receivables.aging` total at the same date, and the aging suite unchanged) | **yes** (`document_open`) |
+| C-3 | C-11 form read, lines, totals | one invoice | `invoices.get` | COVERED | the "Écritures comptables" tab (debit / credit) = no ledger -> hide or stub | — | no | no |
+| C-4 | C-11 "Enregistrer un paiement" | record + allocate | `payments.record` (payments.record · stepUp y · once y; allocations inside) and `supplier_payments.record` | COVERED | — | — | **$** (built, reviewed) | no |
+| C-5 | C-11 alert "allouer les factures ouvertes", C-15 payment form allocate | allocate an existing unallocated payment to a document | none; `app.allocate_payment(p_payment_id, p_document_id, p_amount_centimes)` exists | **MISSING** | `payments.allocate` and `supplier_payments.allocate` (payments.record / supplier_payments.record · stepUp **y** · `_once` **y** · write): `{ clientEventId, paymentId, documentId, amountCentimes }`, output `IdAnswer`; errors as the database (`over_allocated`…) | M | **$ REVIEW STOP** | **yes** (`app.allocate_payment_once`; only record / status have `_once`, 0047 / 0055) |
+| C-6 | C-11 "Annuler le lettrage" (popover on a payment line) | release an allocation | none; `app.release_allocation(p_allocation_id)` exists | **MISSING** | `payments.release_allocation` (+ supplier twin) (payments.record · stepUp **y** · `_once` **y** · write): `{ clientEventId, allocationId }`, output `Ok` | S | **$ REVIEW STOP** (invoice becomes owed again) | **yes** (`app.release_allocation_once`, same migration as C-5) |
+| C-7 | C-15 / C-24 payment states Envoyé / Annulé; cheque "déposé" | transitions | `payments.set_status` / `supplier_payments.set_status` accept only `cleared | bounced`; the database also allows `deposited` and `cancelled` (cash / transfer: `cleared -> cancelled`, which posts a cash reversal) | **MISSING** | widen the enum `status` to `deposited | cleared | bounced | cancelled` on both ops (stepUp **y** · `_once` y, unchanged). Check that the 0055 wrapper passes them through | S | **$ REVIEW STOP** (cancel posts a cash reversal) | no (if the wrapper passes it through; else restate it) |
+| C-8 | C-15 / C-24 lists, form, smart buttons "1 Facture" | list, get with allocations | `payments.list/get`, `supplier_payments.list/get` | COVERED | status words map: recorded -> Brouillon-like, cleared -> Comptabilisé, cancelled -> Annulé: decide labels with the cataloguer | — | no | no |
+| C-9 | C-11 "Avoir", C-13 form | credit note | `credit_notes.create/post` | COVERED | reason text: V5-13 | — | $ S/ (built) | no |
+| C-10 | C-14 / C-22 "Montants à régler" (one row per open document: Date, Échéance, Pièce, Partenaire, Référence, Résiduel) | open documents | `receivables.aging` / `payables.aging` give per-partner buckets, not documents | **MISSING** | `receivables.open_items` (payments.view · read · n) and `payables.open_items` (supplier_payments.view): `listQuery` filters `overdue`, group `partner`, sort `due | date | open`, rows `{documentId, kind, displayNumber, partnerId, partnerName, invoiceDate, dueDate, openCentimes, reference}`, totals `openCentimes`; built on `app.document_open` | M | **$ read, same stop as C-2** | **yes** (same function as C-2) |
+| C-11 | C-49 / C-50 aged balances, C-14 aging view | buckets | `receivables.aging`, `payables.aging` | COVERED | buckets are 1–30, 31–60, 61–90, 90+; Odoo has 91–120 and 120+: show ours and note the difference | — | no | no |
+| C-12 | C-16 Rapports de relance: list, form data | who is late | `receivables.aging` (+ the open items of C-10) | COVERED (data) | levels, letters, "Relance" button, "Exclure des suivis" have no data -> stub | — | no | no |
+| C-13 | C-20 / C-21 / C-23 bills list / get, confirm / reject | read + decide | `bills.list/get`, `bills.confirm` (stepUp y, once y), `bills.reject` | COVERED | bills made by hand / uploaded: see Achats A-10 (counted there, not here) | — | $ S/ (built) | no |
+| C-14 | C-01 dashboard cards: drafts to validate, unpaid, late (counts + amounts), bills to validate, cash balance, "Écarts dans la séquence" | 8 or so figures | `cash.registers` (balance per register); `app.cash_position()` exists with no op | **MISSING** | `accounting.dashboard` (sales.view AND payments.view for the sales card, purchases.view for the bills card; sections returned only for what the caller may see · read · n): `{ sales: {draft:{count,ttc}, unpaid:{count,open}, overdue:{count,open}}, bills: {toValidate:{count,total}}, cash: {positionCentimes} }`, plus `cash.position` (cash.view · read) if the web wants it alone. Sequence gaps: stub | M | **$ read; unpaid / overdue use `document_open`** | **yes** (rides on C-2's function) |
+| C-15 | C-44 Rapport de taxes | VAT lines | `vat.summary` (vat.view; accrual + settled) | COVERED | "Écriture de clôture" = drop | — | no | no |
+| C-16 | C-51 Analyse des factures (pivot, line graph of HT by month) | sums by month / customer / status | none | **MISSING** | `invoices.aggregate` (sales.view · read · n), exactly the shape and rules of `orders.aggregate` (`rows` / `cols` enum `status | customer | month | year`, filters `mine | draft | posted | cancelled | invoices | credit_notes`, search, period; cells count, HT, VAT, TTC; credit notes negative; `truncated`; totals) | M | reads money | no |
+| C-17 | C-17 / C-18 Produits, Clients, Fournisseurs | partners and items | `customers.list/get/create/update`, `items.*`; suppliers: see Achats A-12 | COVERED (customers) | — | — | no | no |
+| C-18 | C-11 "Remettre en brouillon", C-15 "Remettre en brouillon", C-31 "Écriture d'extourne", Dupliquer / Supprimer / Transformer en facture | un-post | none | STUB / drop | a posted invoice is immutable (`invoices_immutable` trigger): the only correction is the credit note | — | — | no |
+| C-19 | C-25 Notes de frais | list, confirm, reject | none; `app.propose_expense`, `confirm_expense`, `reject_expense`, `cancel_expense` exist (`0034`, `0035`) | STUB | keep as stub (gaps file). If asked: `expenses.list/get` (expenses.view · read) and `expenses.confirm/reject/cancel` (stepUp y for confirm and cancel, `_once` y, **$ review stop**: they feed the VAT summary) | L | $ | wrappers if promoted |
+| C-20 | C-26 / C-38 Comptes bancaires, rapprochement bancaire, C-65 sync | bank lines | `bank_balance_entries` (manual balance) only | STUB | stub; manual balance entry, if wanted, is `cash.set_bank_balance` (cash.edit · stepUp y · once n · **$**) over the existing `app.set_bank_balance` | S | $ | no |
+| C-21 | C-37 Dates de verrouillage | accounting lock dates | `document_date_guards` is a per-series "last date" guard, not an accounting lock | STUB | stub; do not map the Odoo dialog onto it (different meaning). A real lock-date = its own plan | — | $ | if promoted |
+| C-22 | C-30 … C-36 Pièces / Écritures / Transferts / Analytiques / Immobilisations / Rapprocher; C-40 … C-43, C-45 … C-48, C-52 … C-55 reports; C-62 … C-77 config lists except VAT rates; C-60 Paramètres | ledger | none (no ledger) | STUB / drop | stubs with the Odoo look, empty-state text. C-67 Taxes = `vat.rates` + `vat.save_rate` (V8-10). C-60 Paramètres reuses V8-6…V8-10 | — | — | only with a ledger plan |
+
+### The one migration this step needs (proposal)
+
+One file, next free number (**`0074`** per §7; check at branch cut), REVIEW STOP money:
+1. `app.document_open(p_kind text, p_ids uuid[])` (read, STABLE, SECURITY DEFINER, pinned `search_path`, permission checked by the caller's wrapper like `_aging`) — rule copied from `_aging`, not rewritten.
+2. `app.allocate_payment_once`, `app.release_allocation_once` (0047 pattern).
+3. `app.create_invoice_once`, `app.create_invoice_from_delivery_notes_once` (V5-11).
+4. Optional: `reason` on credit notes (V5-13), skip if stubbed.
+Proof wanted by the reviewer: the existing aging suite unchanged; per-partner sum of `document_open` equals `receivables.aging.total_open` on a fixture with a credit note, a bounced cheque and a partial allocation; one Postgres 16 run from empty.
+
+---
+
+## List of ops for step A3, in build order
+
+Grouped so no two writers touch the same file at once (all inside the single API lane). Part 1 needs no migration and can go first.
+
+**Part 1 — no migration, no money write**
+1. V9: PDF kinds `proforma`, `purchase_order`, `rfq`, amount-in-words helper (route + `api/src/pdf`, not registry ops).
+2. V7: `orders.aggregate` + `salesperson`; `orders.lines_aggregate`; `order_lines.list`.
+3. V5: `invoices.update`.
+4. V8: `me.company` + `invoiceNumberFormat`, `isOwner`; `vat.save_rate`; `company.set_prices_include_vat`.
+5. Achats reads: `purchase_orders.list` extension, `purchase_orders.get` extension, `purchase_orders.kpis`, `purchase_orders.aggregate`, `purchase_orders.calendar`, `items.purchase_history` (nice).
+6. Achats / Comptabilité partners: `suppliers.get`, `suppliers.create`, `suppliers.update`.
+7. Comptabilité read: `invoices.aggregate`.
+8. Bills: `bills.propose`, `bills.update` (decision first: file required or not).
+
+**Part 2 — the migration (money, REVIEW STOP)**
+9. `0074`: `app.document_open`, the four `_once` wrappers (and optional credit-note reason).
+10. Reads on top of it: `invoices.list` / `invoices.get` / `bills.list` / `bills.get` fields and filters, `receivables.open_items`, `payables.open_items`, `accounting.dashboard` (+ `cash.position`).
+11. Money writes: `invoices.create` and `invoices.create_from_deliveries` with `clientEventId`; `payments.allocate`, `supplier_payments.allocate`, `payments.release_allocation`, `supplier_payments.release_allocation`; `payments.set_status` / `supplier_payments.set_status` widened.
+12. Owner switches (REVIEW STOP, step-up): `company.set_invoicing_live`, `company.set_invoice_number_format`.
+
+## What should be a stub, not an op
+
+Aperçu portal, e-mail sending, acompte invoices, ventes incitatives, payment terms, sales teams / shipping modes / tags / attributes / product categories / payment providers, supplier price lists, relance levels and letters, expenses (until asked), bank lines and reconciliation, accounting lock dates, every ledger screen and ledger report, "Remettre en brouillon", "Déverrouiller" and "Marquer comme brouillon" on purchases, team weekly charts, Odoo's 91–120 / 120+ aging buckets.
+
+## Top risks
+
+1. **No per-document open amount** (C-2, C-10, C-14): Comptabilité's badges, "Montant dû", overdue filter and "Montants à régler" all depend on it, and it is an official figure. Build it once in the database from the aging rule, or the screens will disagree with the aging report.
+2. **Invoice creation is not replay-safe** (V5-11): a double click or a retry on a slow network can make two drafts of the same order. Posting is protected by the state; creation is not.
+3. **Vendor bills cannot be made by hand** (A-10): the database needs an uploaded file and nothing links a PO to a bill except receipt lines. Decide before the web builds "Créer une facture" / "Créer manuellement".
+4. **Owner-only switches** (V8-8, V8-9) start legal numbering and printed numbers: step-up, owner check in the database, and the web needs an owner flag it does not have today.
+5. **Stale gaps file**: `db/gaps/comptabilite.md` still says money ops "have no op yet"; update it so the web builder is not misled.
+
+## Not checked
+
+No test, build or SQL run. I did not open the web code to see which of these ops the screens already call, did not read each registry SQL body (only guards and the aggregate, PDF and accounting files), did not read `0055` to confirm that `set_status` passes `deposited` / `cancelled` through, and did not open the Odoo screenshots (the `.jpg` files are git-ignored): the catalogue text was taken as the truth.
+
+## Ali's decision (2026-11-18)
+
+**Supplier bill without a file: allowed.** A bill may be entered by hand with no scan/photo; it is marked "sans pièce", must be confirmed by the Checker, and the scan can be attached later. (`supplier_invoices.photo_path` becomes optional on hand-made bills; the "sans pièce" flag stays visible until a file is attached.)

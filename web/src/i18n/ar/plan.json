@@ -1,0 +1,43 @@
+{
+  "trial": {
+    "days": "",
+    "oneDay": "",
+    "lastDay": "",
+    "hide": ""
+  },
+  "readOnly": {
+    "owner": "",
+    "other": ""
+  },
+  "blocked": {
+    "title": "",
+    "other": ""
+  },
+  "links": {
+    "offers": "",
+    "contact": "",
+    "logout": ""
+  },
+  "offers": {
+    "title": "",
+    "price": "",
+    "back": "",
+    "cards": {
+      "essential": {
+        "name": "",
+        "included": "",
+        "more": ""
+      },
+      "standard": {
+        "name": "",
+        "included": "",
+        "more": ""
+      },
+      "custom": {
+        "name": "",
+        "included": "",
+        "more": ""
+      }
+    }
+  }
+}

@@ -1,0 +1,93 @@
+// Ventes › Configuration › Paramètres (catalogue V-20, Ventes block, reference account: nothing toggled).
+// One live setting: "Verrouiller les ventes confirmées" (0059, company.set_lock_confirmed_orders, company.edit;
+// me.company.lockConfirmedOrders). Turning it on locks every order confirmed from then on; orders made before
+// keep their state (as Odoo). Every other box is a stub of the replica build (the database has no such
+// setting): drawn inert with its catalogued state, absent from the pilot build.
+import { companySetLockConfirmedOrders, meCompany } from '@erp/contract';
+import { useOp } from '../../api/query';
+import type { SettingsDef } from '../../views/settings/types';
+
+export const PARAMETRES: SettingsDef = {
+  key: 'ventes.parametres',
+  sidebar: [
+    { id: 'general', labelKey: 'ventes:parametres.apps.general' },
+    { id: 'crm', labelKey: 'shell:catalogueApps.crm' },
+    { id: 'ventes', labelKey: 'shell:catalogueApps.ventes', selected: true },
+    { id: 'calendrier', labelKey: 'shell:catalogueApps.calendrier' },
+    { id: 'achats', labelKey: 'shell:catalogueApps.achats' },
+    { id: 'inventaire', labelKey: 'shell:catalogueApps.inventaire' },
+    { id: 'fabrication', labelKey: 'shell:catalogueApps.fabrication' },
+    { id: 'comptabilite', labelKey: 'shell:catalogueApps.comptabilite' },
+    { id: 'projet', labelKey: 'shell:catalogueApps.projet' },
+    { id: 'signature', labelKey: 'shell:catalogueApps.signature' },
+    { id: 'planning', labelKey: 'shell:catalogueApps.planning' },
+    { id: 'feuilles', labelKey: 'shell:catalogueApps.feuillesDeTemps' },
+  ],
+  sections: [
+    {
+      id: 'catalogue',
+      labelKey: 'ventes:parametres.sections.catalogue',
+      boxes: [
+        { id: 'variants', labelKey: 'ventes:parametres.boxes.variants', descKey: 'ventes:parametres.desc.variants', on: true, help: true, linkKey: 'ventes:parametres.links.attributes' },
+        { id: 'variantGrid', labelKey: 'ventes:parametres.boxes.variantGrid', descKey: 'ventes:parametres.desc.variantGrid' },
+        { id: 'uom', labelKey: 'ventes:parametres.boxes.uom', descKey: 'ventes:parametres.desc.uom', on: true, linkKey: 'ventes:parametres.links.uom' },
+        { id: 'emailContent', labelKey: 'ventes:parametres.boxes.emailContent', descKey: 'ventes:parametres.desc.emailContent' },
+        { id: 'packaging', labelKey: 'ventes:parametres.boxes.packaging', descKey: 'ventes:parametres.desc.packaging', on: true },
+      ],
+    },
+    {
+      id: 'pricing',
+      labelKey: 'ventes:parametres.sections.pricing',
+      boxes: [
+        { id: 'discounts', labelKey: 'ventes:parametres.boxes.discounts' },
+        { id: 'loyalty', labelKey: 'ventes:parametres.boxes.loyalty' },
+        { id: 'pricelists', labelKey: 'ventes:parametres.boxes.pricelists' },
+        { id: 'customerAccount', labelKey: 'ventes:parametres.boxes.customerAccount', checkbox: false },
+        { id: 'margins', labelKey: 'ventes:parametres.boxes.margins' },
+      ],
+    },
+    {
+      id: 'orders',
+      labelKey: 'ventes:parametres.sections.orders',
+      boxes: [
+        { id: 'defaults', labelKey: 'ventes:parametres.boxes.defaults', checkbox: false },
+        { id: 'templates', labelKey: 'ventes:parametres.boxes.templates' },
+        { id: 'warnings', labelKey: 'ventes:parametres.boxes.warnings' },
+        { id: 'pdfBuilder', labelKey: 'ventes:parametres.boxes.pdfBuilder', checkbox: false },
+        { id: 'lockConfirmedOrders', labelKey: 'ventes:parametres.boxes.lockConfirmedOrders', descKey: 'ventes:parametres.desc.lockConfirmedOrders', live: 'lockConfirmedOrders' },
+        { id: 'proforma', labelKey: 'ventes:parametres.boxes.proforma', on: true },
+      ],
+    },
+    {
+      id: 'shipping',
+      labelKey: 'ventes:parametres.sections.shipping',
+      boxes: [
+        { id: 'deliveryMethods', labelKey: 'ventes:parametres.boxes.deliveryMethods', on: true },
+        ...(['ups', 'dhl', 'fedex', 'usps', 'bpost', 'easypost', 'sendcloud', 'shiprocket'] as const).map((id) => ({ id, labelKey: `ventes:parametres.boxes.${id}` as const })),
+      ],
+    },
+    {
+      id: 'invoicing',
+      labelKey: 'ventes:parametres.sections.invoicing',
+      boxes: [
+        { id: 'invoicingPolicy', labelKey: 'ventes:parametres.boxes.invoicingPolicy', checkbox: false },
+        { id: 'downPayments', labelKey: 'ventes:parametres.boxes.downPayments', checkbox: false },
+      ],
+    },
+    {
+      id: 'connectors',
+      labelKey: 'ventes:parametres.sections.connectors',
+      boxes: [{ id: 'amazon', labelKey: 'ventes:parametres.boxes.amazon' }],
+    },
+  ],
+  live: {
+    needs: ['company.edit'],
+    useValues() {
+      const q = useOp(meCompany, {});
+      return { data: q.data ? { lockConfirmedOrders: q.data.lockConfirmedOrders } : undefined, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+    },
+    async save(client, changed) {
+      if (changed.lockConfirmedOrders !== undefined) await client.callOp(companySetLockConfirmedOrders, { on: changed.lockConfirmedOrders });
+    },
+  },
+};

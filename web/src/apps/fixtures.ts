@@ -1,6 +1,6 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import { devicesList, meCompany, mePermissions } from '@erp/contract';
+import { companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../api/transport';
 
 export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
@@ -8,10 +8,45 @@ export const DEMO_USER_ID = '00000000-0000-4000-8000-000000000002';
 
 export const DEMO_PERMISSIONS = ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit'];
 
-export function demoFixtures(): FixtureEntry[] {
+export type DemoPlan = OpOutput<typeof planStatus>;
+
+/** A paying company (the default of every screen test and gate: no strip, no lock page). */
+export const PLAN_ACTIVE: DemoPlan = { state: 'active', access: 'full', daysLeft: null, trialEndsOn: null, isOwner: true };
+
+/** plan.status as the API answers it (0060); non-owners get null dates, as the server hides them. */
+export function demoPlan(p: { access?: DemoPlan['access']; state?: DemoPlan['state']; daysLeft?: number | null; isOwner?: boolean } = {}): DemoPlan {
+  const isOwner = p.isOwner ?? true;
+  const state = p.state ?? 'trial';
+  const daysLeft = state === 'trial' && isOwner ? (p.daysLeft ?? 30) : null;
+  const end = daysLeft === null ? null : new Date(Date.UTC(2026, 10, 18 + daysLeft)).toISOString().slice(0, 10);
+  return { state, access: p.access ?? 'full', daysLeft, trialEndsOn: end, isOwner };
+}
+
+/** plan.status; several plans answer in turn (the last repeats), e.g. full then read_only after a refusal. */
+export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
+  return (plans.length ? plans : [PLAN_ACTIVE]).map((p) => fixture(planStatus, p));
+}
+
+/**
+ * me.company and its one setter (0059 "Verrouiller les ventes confirmées"), over one in-memory company:
+ * company.set_lock_confirmed_orders changes what me.company answers next.
+ */
+export function companyServer(init: { lockConfirmedOrders?: boolean } = {}): FixtureEntry[] {
+  const state = { lockConfirmedOrders: init.lockConfirmedOrders ?? false };
+  return [
+    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: false, pricesIncludeVat: false, lockConfirmedOrders: state.lockConfirmedOrders })),
+    fixture(companySetLockConfirmedOrders, (i) => {
+      state.lockConfirmedOrders = i.on;
+      return { ok: true as const };
+    }),
+  ];
+}
+
+export function demoFixtures(opts: { plan?: DemoPlan[]; lockConfirmedOrders?: boolean } = {}): FixtureEntry[] {
   return [
     fixture(mePermissions, DEMO_PERMISSIONS),
-    fixture(meCompany, { id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: false, pricesIncludeVat: false }),
+    ...companyServer({ lockConfirmedOrders: opts.lockConfirmedOrders }),
+    ...planFixtures(...(opts.plan ?? [])),
     fixture(devicesList, [
       {
         id: '00000000-0000-4000-8000-000000000003',

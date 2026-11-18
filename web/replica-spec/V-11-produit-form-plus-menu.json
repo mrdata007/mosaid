@@ -1,0 +1,155 @@
+{
+  "id": "V-11-produit-form-plus-menu",
+  "source": "ventes.md V-11 (V-11-produit-form-plus-menu.jpg, 768x345 = 1280x575 at 0.6): the form with the smart buttons Plus menu open (Points qualite, Vendu: stubs). Same numbers as V-11-produit-form; menu box read off the JPEG (provisional).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/produits/00000000-0000-4000-8000-000000000700",
+  "masks": [
+    {
+      "x": 97,
+      "y": 199,
+      "width": 700,
+      "height": 56
+    },
+    {
+      "x": 200,
+      "y": 340,
+      "width": 400,
+      "height": 235
+    },
+    {
+      "x": 810,
+      "y": 340,
+      "width": 400,
+      "height": 235
+    },
+    {
+      "x": 96,
+      "y": 46,
+      "width": 230,
+      "height": 57
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-smart__menu"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-navbar__brand": {
+      "x": 47,
+      "y": 10,
+      "width": 49,
+      "height": 26,
+      "paddingInline": 0,
+      "radius": 4,
+      "fontSize": 16.8,
+      "fontWeight": 400,
+      "lineHeight": 26,
+      "color": "#374151"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 59,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-statusbar__buttons > button:first-child": {
+      "x": 16,
+      "y": 113,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title-label": {
+      "x": 41,
+      "y": 178,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-sheet__star": {
+      "x": 41
+    },
+    ".o-sheet__title": {
+      "x": 97,
+      "fontSize": 33.6,
+      "color": "#111827"
+    },
+    ".o-sheet__photo": {
+      "x": 1134,
+      "y": 178,
+      "width": 90,
+      "height": 90,
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__checks .o-check": {
+      "x": 41
+    },
+    ".o-notebook__tab[aria-selected=\"true\"]": {
+      "x": 41,
+      "y": 292,
+      "height": 38,
+      "color": "#111827"
+    },
+    ".o-smart:first-child": {
+      "height": 33,
+      "borderColor": "#d8dadd",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-pager__value": {
+      "y": 60,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-smart__menu": {
+      "backgroundColor": "#ffffff"
+    }
+  },
+  "setup": {
+    "clicks": [
+      ".o-smart--more"
+    ]
+  }
+}

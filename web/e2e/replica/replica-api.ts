@@ -8,7 +8,8 @@ import { demoFixtures } from '../../src/apps/fixtures';
 import { demoCustomers } from '../../src/apps/ventes/clients.fixtures';
 import { demoOrders, ordersServer } from '../../src/apps/ventes/commandes.fixtures';
 import { aggregateFixture, calendarFixture, demoQuotes, quotesFixture } from '../../src/apps/ventes/fixtures';
-import { formServer, mockApi, signedIn } from '../mock-api';
+import { formServer, mockApi, signedIn, withoutItems } from '../mock-api';
+import { demoProducts, productsServer } from '../../src/apps/ventes/produits.fixtures';
 
 export async function replicaApi(page: Page, extra: Record<string, unknown>) {
   const routes = { ...signedIn };
@@ -17,12 +18,16 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
     routes,
     ops: [
       ...demoFixtures().filter((f) => f.op !== mePermissions),
-      fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit']),
+      // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable;
+      // company.edit: the live tick of V-20 Paramètres (the reference account is an administrator)
+      fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit']),
       quotesFixture(demoQuotes(308)),
       aggregateFixture(demoQuotes(308)),
       calendarFixture(demoQuotes(308)),
       // the reference Clients kanban shows "1-80 / 211" (224 invented customers, 13 archived)
-      ...formServer(demoCustomers(224)).entries,
+      ...withoutItems(formServer(demoCustomers(224)).entries),
+      // the reference Produits kanban / list shows "1-80 / 10000+"
+      ...productsServer(demoProducts(10000)).entries,
       // the reference Commandes list shows "1-80 / 610"
       ...ordersServer(demoOrders(610)),
       // the reference thread, plus one older invented note so the page can scroll the chatter to where the

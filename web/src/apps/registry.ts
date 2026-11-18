@@ -5,6 +5,7 @@ import type { FormDef } from '../views/form/types';
 import type { ActivityViewDef, AggregateViewDef, CalendarViewDef } from '../views/analysis/types';
 import type { KanbanViewDef } from '../views/kanban/types';
 import type { ListViewDef } from '../views/list/types';
+import type { SettingsDef } from '../views/settings/types';
 import { grants, type PermissionCode } from './permissions';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
@@ -54,11 +55,13 @@ export interface ActionDef {
   /** The record screen (/a/:app/:action/:recordId). */
   // oxlint-disable-next-line typescript/no-explicit-any -- typed in its definition
   form?: FormDef<any, any, any>;
+  /** A settings page instead of views (catalogue V-20 Paramètres). */
+  settings?: SettingsDef;
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */
 // oxlint-disable-next-line typescript/no-explicit-any -- each action has its own op and record types (checked where written)
-export type AppScreens = Record<string, Pick<ActionDef, 'list' | 'form' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity'>>;
+export type AppScreens = Record<string, Pick<ActionDef, 'list' | 'form' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity' | 'settings'>>;
 
 export interface AppDef {
   id: string;
@@ -167,8 +170,9 @@ export const VENTES: AppDef = {
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
     'a-facturer': sales('ventes:menu.commandesAFacturer'),
     'ventes-incitatives': sales('ventes:menu.ventesIncitatives'),
-    produits: sales('ventes:menu.produitsList'),
-    variantes: sales('ventes:menu.variantes'),
+    // V-10: kanban by default, list (Activité = stub); V-12: list by default, kanban (one item = one variant)
+    produits: { ...sales('ventes:menu.produitsList', ['kanban', 'list']), refViews: ['kanban', 'list', 'activity'] },
+    variantes: { ...sales('ventes:menu.variantes', ['list', 'kanban']), refViews: ['list', 'kanban', 'activity'] },
     'analyse-ventes': sales('ventes:menu.analyseVentes'),
     'analyse-vendeurs': sales('ventes:menu.analyseVendeurs'),
     'analyse-produits': sales('ventes:menu.analyseProduits'),

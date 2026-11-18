@@ -1,0 +1,224 @@
+// Plan 4b Brief W (trial screens): the gold trial strip (owner only, N = 30 / 7 / 1 / 0, hidden for the day
+// only above 7, never a negative N), the red read-only strip per role, the lock page with sign-out, the
+// /abonnement cards (no digits, contact link only when configured) and the two account_* codes handled in
+// one place (client hook -> plan.status read again, toast with the plain sentence, never a code).
+import { mePermissions, ordersCancel, planStatus } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
+import { createQueryClient } from '../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../api/transport';
+import { companyServer, demoPlan, type DemoPlan } from '../../apps/fixtures';
+import { FORM_ORDERS, ordersServer } from '../../apps/ventes/commandes.fixtures';
+import { salesServer } from '../../apps/ventes/fixtures';
+import { chatterServer } from '../../apps/chatter-fixtures';
+import { SessionGate } from '../../auth/SessionGate';
+import '../../i18n';
+import { appRoutes } from '../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../shell/context';
+import { FormView } from '../../views/form/FormView';
+import { contactHref, CONTACT_PLACEHOLDER } from '../contact';
+import { trialKey } from '../context';
+import { todayKey } from '../PlanShell';
+
+const VIEWS: ViewRenderers = {
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+function renderAt(path: string, plans: DemoPlan[], opts: { ops?: FixtureEntry[]; permissions?: string[] } = {}) {
+  const transport = fixtureTransport(
+    [
+      fixture(mePermissions, opts.permissions ?? ['sales.view', 'sales.manage']),
+      ...plans.map((p) => fixture(planStatus, p)),
+      ...(opts.ops ?? []),
+      ...companyServer(),
+      ...ordersServer(),
+      ...salesServer().entries,
+      ...chatterServer().entries,
+    ],
+    {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+      'POST /v1/web/logout': { status: 200, body: { ok: true } },
+    },
+  );
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+const strip = () => document.querySelector('.o-plan-strip');
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllEnvs());
+
+describe('gold trial strip (owner, trial, full access)', () => {
+  it.each([
+    [30, 'Essai gratuit : il vous reste 30 jours.', true],
+    [8, 'Essai gratuit : il vous reste 8 jours.', true],
+    [7, 'Essai gratuit : il vous reste 7 jours.', false],
+    [1, 'Essai gratuit : il vous reste 1 jour.', false],
+    [0, "Votre essai gratuit se termine aujourd'hui.", false],
+  ])('N = %i: "%s"; may be hidden for the day: %s', async (n, text, hideable) => {
+    renderAt('/', [demoPlan({ daysLeft: n })]);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(strip()).toHaveAttribute('data-tone', 'trial');
+    // above the navbar, inside the frame
+    expect(strip()!.nextElementSibling).toHaveClass('o-navbar');
+    expect(within(strip() as HTMLElement).getByRole('link', { name: 'Voir les offres' })).toHaveAttribute('href', '/abonnement');
+    expect(!!within(strip() as HTMLElement).queryByRole('button', { name: "Masquer pour aujourd'hui" })).toBe(hideable);
+  });
+
+  it('hidden for the day (kept in this browser, keyed by the date); back the next day', async () => {
+    const { user } = renderAt('/', [demoPlan({ daysLeft: 20 })]);
+    await user.click(await screen.findByRole('button', { name: "Masquer pour aujourd'hui" }));
+    expect(strip()).toBeNull();
+    expect(localStorage.getItem('mosaid.v1.trialStrip.hiddenOn')).toBe(JSON.stringify(todayKey()));
+    expect(todayKey(new Date(2026, 10, 18, 23, 59))).toBe('2026-11-18');
+  });
+
+  it('a hide stored for today does not hide the strip once 7 days or less are left', async () => {
+    localStorage.setItem('mosaid.v1.trialStrip.hiddenOn', JSON.stringify(todayKey()));
+    renderAt('/', [demoPlan({ daysLeft: 5 })]);
+    expect(await screen.findByText('Essai gratuit : il vous reste 5 jours.')).toBeInTheDocument();
+  });
+
+  it('a non-owner sees no gold strip; an active company none; a negative N is never printed', async () => {
+    renderAt('/', [demoPlan({ daysLeft: 12, isOwner: false })]);
+    await screen.findByRole('link', { name: "Menu d'accueil" });
+    expect(strip()).toBeNull();
+    expect(trialKey(demoPlan({ state: 'active' }))).toBeNull();
+    expect(trialKey({ state: 'trial', access: 'full', daysLeft: -1, trialEndsOn: '2026-11-17', isOwner: true })).toBeNull();
+    expect(trialKey({ state: 'trial', access: 'full', daysLeft: null, trialEndsOn: null, isOwner: true })).toBeNull();
+  });
+});
+
+describe('red read-only strip (everyone)', () => {
+  it('owner: the owner sentence + Voir les offres; no day count', async () => {
+    renderAt('/', [demoPlan({ access: 'read_only', daysLeft: -3 })]);
+    expect(await screen.findByText('Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.')).toBeInTheDocument();
+    expect(strip()).toHaveAttribute('data-tone', 'read-only');
+    expect(within(strip() as HTMLElement).getByRole('link', { name: 'Voir les offres' })).toBeInTheDocument();
+    expect(strip()!.textContent).not.toMatch(/\d/);
+  });
+
+  it('others: "Compte en lecture seule. Parlez-en au patron." and no link', async () => {
+    renderAt('/', [demoPlan({ access: 'read_only', isOwner: false })]);
+    expect(await screen.findByText('Compte en lecture seule. Parlez-en au patron.')).toBeInTheDocument();
+    expect(within(strip() as HTMLElement).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('account_* refusals, handled in one place', () => {
+  it('client: 403 account_read_only / account_blocked -> onAccountRefused(code), the call fails once, no retry', async () => {
+    for (const code of ['account_read_only', 'account_blocked'] as const) {
+      const t = fixtureTransport([failure(ordersCancel, 403, code)]);
+      const seen: string[] = [];
+      const client = createClient(t, { onAccountRefused: (c) => seen.push(c) });
+      await expect(client.callOp(ordersCancel, { orderId: FORM_ORDERS.open })).rejects.toEqual(new ApiFailure(403, code));
+      expect(seen).toEqual([code]);
+      expect(t.calls).toHaveLength(1);
+    }
+  });
+
+  it('a refused write (read-only): toast with the plain sentence, plan.status read again, the red strip shows; never a code', async () => {
+    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, [demoPlan({ daysLeft: 20 }), demoPlan({ access: 'read_only' })], {
+      ops: [failure(ordersCancel, 403, 'account_read_only')],
+    });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    expect(calls('plan.status')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
+    const sentence = 'Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.';
+    await waitFor(() => expect(document.querySelector('.o-toast[data-tone="danger"]')).toHaveTextContent(sentence));
+    await waitFor(() => expect(calls('plan.status').length).toBe(2));
+    await waitFor(() => expect(strip()).toHaveAttribute('data-tone', 'read-only'));
+    expect(calls('orders.cancel')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('account_read_only');
+    expect(screen.getByRole('alert')).toHaveTextContent(sentence);
+  });
+
+  it('account_blocked from any call: plan.status read again, the lock page replaces the shell', async () => {
+    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, [demoPlan({ daysLeft: 20 }), demoPlan({ access: 'blocked' })], {
+      ops: [failure(ordersCancel, 403, 'account_blocked')],
+    });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeInTheDocument();
+    expect(calls('plan.status')).toHaveLength(2);
+    expect(document.querySelector('.o-navbar')).toBeNull();
+  });
+});
+
+describe('lock page (blocked)', () => {
+  it('owner: sentence, Voir les offres, Se déconnecter (contact hidden: not configured); sign-out works', async () => {
+    const { user, calls } = renderAt('/a/ventes/devis', [demoPlan({ access: 'blocked' })]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeInTheDocument();
+    expect(document.querySelector('.o-navbar')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Voir les offres' })).toHaveAttribute('href', '/abonnement');
+    expect(screen.queryByRole('link', { name: 'Nous contacter' })).toBeNull();
+    // nothing but plan.status / me.permissions-free: no app op ran
+    expect(calls('quotes.list')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    await waitFor(() => expect(calls('POST /v1/web/logout')).toHaveLength(1));
+    expect(await screen.findByLabelText(/code/i)).toBeInTheDocument();
+  });
+
+  it('others: "Voyez le patron." and Se déconnecter only', async () => {
+    renderAt('/', [demoPlan({ access: 'blocked', isOwner: false })]);
+    expect(await screen.findByText('Voyez le patron.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Voir les offres' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
+  });
+
+  it('/abonnement stays reachable when blocked (without the navbar)', async () => {
+    const { user, router } = renderAt('/', [demoPlan({ access: 'blocked' })]);
+    await user.click(await screen.findByRole('link', { name: 'Voir les offres' }));
+    expect(router.state.location.pathname).toBe('/abonnement');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nos offres' })).toBeInTheDocument();
+    expect(document.querySelector('.o-navbar')).toBeNull();
+  });
+});
+
+describe('/abonnement', () => {
+  it('three cards: name, "Prix sur demande", what is included; no digit anywhere; no button while the contact is not configured', async () => {
+    renderAt('/abonnement', [demoPlan({ daysLeft: 20 })]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nos offres' })).toBeInTheDocument();
+    const cards = document.querySelectorAll('.o-offer');
+    expect(cards).toHaveLength(3);
+    for (const c of cards) {
+      expect(within(c as HTMLElement).getByText('Prix sur demande')).toBeInTheDocument();
+      expect(c.textContent).not.toMatch(/\d/);
+      expect(within(c as HTMLElement).queryByRole('link')).toBeNull();
+    }
+    // the navbar stays for a company that is not blocked
+    expect(document.querySelector('.o-navbar')).not.toBeNull();
+  });
+
+  it('every button is "Nous contacter" once the build config gives the WhatsApp number', async () => {
+    vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
+    renderAt('/abonnement', [demoPlan({ daysLeft: 20 })]);
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const links = [...document.querySelectorAll('.o-offer a')];
+    expect(links.map((a) => a.textContent)).toEqual(['Nous contacter', 'Nous contacter', 'Nous contacter']);
+    for (const a of links) expect(a).toHaveAttribute('href', 'https://wa.me/212600000000');
+  });
+
+  it('contact link: digits only; the placeholder token or nothing = no link', () => {
+    expect(contactHref('212600000000')).toBe('https://wa.me/212600000000');
+    expect(contactHref('+212 600 000 000')).toBe('https://wa.me/212600000000');
+    expect(contactHref(CONTACT_PLACEHOLDER)).toBeNull();
+    expect(contactHref('')).toBeNull();
+    expect(contactHref(undefined)).toBeNull();
+    expect(contactHref('javascript:alert(1)')).toBeNull();
+  });
+});

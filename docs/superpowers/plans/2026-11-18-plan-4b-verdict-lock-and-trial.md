@@ -220,7 +220,7 @@ is drawn with the Mosaid layer and excluded from the replica gates.
 
 - **Now (T1):** companies are still created by us (`create-company`). The trial starts that day. Owner
   opens his one-time link, picks his PIN, lands on the home grid with the gold banner (J01-06).
-- **Next (T2, migration 0061, own brief):** owner's first-run set-up in Odoo's shape — app choice
+- **Next (T2, migration 0062, renumbered by the V6 API ruling in plan-new-apps: 0061 = item placeholder + sale price; own brief):** owner's first-run set-up in Odoo's shape — app choice
   (J01-02 / J01-03, blue box "30 jours d'essai gratuit. Aucune carte demandée.") -> company (J01-04 /
   J01-05, only fields we really have) -> building animation (J01b, slot for the spoken Darija welcome)
   -> first home (J01-06). Data: `companies.setup_done_at`, `companies.chosen_apps text[]` (tile display
@@ -260,7 +260,7 @@ Web:
 4. **Brief T (api/db):** 0060 + executor gate + `plan.status` + CLI + tests. **REVIEW STOP:** security
    read (Sonnet) + verdict before the web part.
 5. **Brief T (web):** banner, lock page, `/abonnement`, error sentences.
-6. T2 (first-run set-up, 0061) as its own brief after the owner's answers.
+6. T2 (first-run set-up, 0062) as its own brief after the owner's answers.
 
 ## Risks
 
@@ -292,3 +292,116 @@ WhatsApp verification for self sign-up.
 7. Payment provider: none now. When wanted, a separate comparison (cost, fees, Moroccan cards) comes first.
 8. How long data of a locked, never-paying company is kept before deletion (lawyer / CNDP).
 9. Public self sign-up (T3): wanted, and is paying for SMS verification acceptable?
+
+---
+
+# Verdict after build (2026-11-18)
+
+Read: `git diff b0e4d79..feature/plan-4b-lock-trial` (3d48487 = 0059, 179504c = 0060), all source and
+migration lines, the API trial tests in full, the other tests by title. **I ran no test.** The numbers
+(PGlite db 719 / api 264, Postgres 16.16 db 737 / api 269, typecheck clean) are the builder's claim in
+`STATUS.md`. The Sonnet security read asked for in "Order of work" step 4 is not evidenced anywhere.
+
+## Verdict: FIX FIRST (three small items, about an hour), then merge and start Brief W
+
+Brief L (0059) matches the plan: SHIP as built. Brief T (0060) matches the plan and the gate is sound
+(default-deny, the database refuses the write, blocked = pinned allow-list, the PDF option never opens a
+blocked account). Fixes before merge:
+
+1. **`devices.revoke` must work in read-only.** It only removes access. As built, an owner in the 30
+   read-only days cannot cut off a lost or stolen phone, which keeps reading every document. Add one
+   constant in `contract/src/ops/plan.ts`, `PLAN_READ_ONLY_WRITE_ALLOW = ['devices.revoke']`, used by
+   `applyPlanGate` (skip `SET TRANSACTION READ ONLY` for these names, never when blocked), pinned by a
+   test like `PLAN_BLOCKED_ALLOW`. Tests: revoke works in read-only and the revoked session is dead;
+   still `account_blocked` when blocked.
+2. **Time-zone test:** drop the `2026-11-18 23:30 UTC -> 2026-11-18` assertion in
+   `db/test/plan-trial.test.ts`; keep the July one. The November result depends on how recent the
+   machine's time-zone data is, so it would fail on an older Postgres for no fault of ours.
+3. **Sonnet security read of 0060 + executor gate** (the plan's review stop). Findings fixed or listed.
+
+## Rulings on the builder's six points
+
+1. **Setting without PIN: accepted.** No HT / TTC op exists to copy; the setting is reversible, moves no
+   money, and needs `company.edit`. If a PIN rule for company settings comes later it covers all of them.
+2. **Morocco UTC+0: logic OK, one test line to drop (fix 2).** The code names the zone
+   (`Africa/Casablanca`), never an offset, so it follows whatever the time-zone data says. The switch to
+   plain UTC on 2026-09-20 is on the IANA tz list as a proposed patch; I could not confirm the released
+   version myself. Worst case on a server with old data: the trial day turns one hour off around
+   midnight. Hand-over note: keep the database server's time-zone data current.
+3. **PDF writes its file in read-only: accepted.** The option sits on one server-built call (kind
+   `document`, mime PDF, bytes rendered by us), after reads that already passed the gate, and blocked
+   still refuses (tested). No client input chooses it.
+4. **Enrolment code refused in read-only: right** (it adds access; an owner who lost his phone is helped
+   by us with `reset-owner`). **Device revoke refused: wrong** (fix 1).
+5. **Read ops found by name suffix in the meta-test: acceptable.** The test is not the guard, the
+   database is: a read the pattern misses can only be refused wrongly, never let a write through.
+   Follow-up, not blocking: use the explicit read list already in `api/test/registry-meta.test.ts`
+   (export it) so there is one list. No flags on ops.
+6. **Trial dates only by column default / CLI: accepted.** One note for hosting day: the default calls
+   `app._casablanca_day`, whose EXECUTE is revoked from PUBLIC, and `app.admin_set_plan` is not a
+   definer function. Both work only if the admin login is a superuser or a member of `app_owner`. Check
+   on the chosen host before the first `create-company`.
+
+Also noted, no action: `plan.status.daysLeft` goes negative after the last day (web must not print it);
+a PIN-protected op answers `pin_required` before `account_read_only`; `me.company` (shop: true) shows
+`lockConfirmedOrders` to the shop phone, harmless.
+
+## Brief W (web, one Opus run, `web/` only)
+
+**Start after** V6 products is committed on `feature/plan-4b-web` and `feature/plan-4b-lock-trial` (with
+the fixes) is merged into it. Branch from that. Never two builders on `web/` at once.
+
+**Goal:** the order lock as Odoo, and the trial screens.
+
+Lock
+- Order form header, after Annuler, **no dialog**: open + unlocked + `me.company.lockConfirmedOrders`
+  -> "Verrouiller" (`orders.lock`). Locked -> "Déverrouiller" (`orders.unlock`) in that place and Annuler
+  absent. Both need `sales.manage`, never on a shop phone, disabled while sending,
+  `invalid_transition` -> reload without an error box.
+- Badge: grey pill "Verrouillé" + padlock, top-right of the sheet, only when `orders.get.locked`. Values
+  provisional in `odoo-metrics.css`; one line in `replica-spec/V-05-commandes.gaps.md`.
+- Remove: gear "Clôturer", `closeAction`, its dialog and texts (`ventes.json`), and `aggregateFilters`
+  (`commandes.analysis.ts`, its `sendFilters` use and its tests; 0058 hides cancelled orders on the
+  server). Keep the "Clôturée" step / badge so an old closed row still draws. Drop the cancel-dialog
+  sentence about a draft delivery note left to cancel by hand.
+- V-20, Ventes > Configuration > Paramètres: today an empty stub (`salesConfig`, `views: []` in
+  `apps/registry.ts`). Build the page from the catalogue (`ventes.md` V-20) with one live tick
+  "Verrouiller les ventes confirmées" (`company.set_lock_confirmed_orders`, shown to `company.edit`,
+  refresh `me.company` after). Other catalogued ticks: as the catalogue rule for unbuilt settings says.
+- Fixtures: the closed demo order becomes a locked one; mock API and replica API gain the three ops.
+
+Trial
+- `plan.status` read once with the session and again after any `account_*` error.
+- Strip above the navbar, full width. Gold, owner only, state trial + access full: "Essai gratuit : il
+  vous reste {N} jours." / "… 1 jour." / "Votre essai gratuit se termine aujourd'hui." + Voir les offres
+  · Nous contacter. Can be closed for the day only when N > 7 (localStorage, keyed by date).
+- Red strip, access read_only, everyone: owner "Essai terminé. Vous pouvez voir et imprimer vos
+  documents, mais plus rien ajouter." + Voir les offres; others "Compte en lecture seule. Parlez-en au
+  patron." (no links). Never print a negative `daysLeft`.
+- Lock page replaces the shell when access is blocked: "Votre essai est terminé. Vos données sont
+  gardées." + Voir les offres · Nous contacter · Se déconnecter (owner); others "voyez le patron" +
+  Se déconnecter. `/abonnement` stays reachable.
+- `/abonnement`: three cards (name, "Prix sur demande", what is included, button "Nous contacter" =
+  phone / WhatsApp link from build config; button hidden if not configured). No price digits, no
+  payment code. Mosaid layer, excluded from replica gates.
+- Errors, in one place (`src/api/query.ts` / `client.ts`): `account_read_only` -> toast with the
+  read-only sentence, never a raw code, then refresh `plan.status`; `account_blocked` -> refresh
+  `plan.status`, which shows the lock page. No retry on either.
+- Colours provisional in `odoo-metrics.css`. Text keys in `i18n/fr`; an empty Arabic slot per sentence.
+
+**Rules:** `web/` only; no new library; no change to `api/`, `db/`, `contract/`; replica gates for V-03 /
+V-05 must stay equal with the setting off; ask before any install.
+
+**Done when (paste outputs):** vitest — buttons per state (setting off / on, locked, cancelled, no
+`sales.manage`, shop), no dialog opens, badge only when locked, reload on `invalid_transition`, V-20
+tick, no "Clôturer" anywhere, strip texts for N = 30 / 7 / 1 / 0, hide only above 7, non-owner sees no
+gold strip, red strip per role, lock page + sign-out, three cards with no digits, both error codes
+handled globally. e2e — setting on, lock, badge and no Annuler, unlock, cancel; trial home with strip;
+expired -> invoice PDF opens, "Nouveau" refused with the sentence. `tsc` clean, replica gates green,
+order screenshots re-baselined. QA by a different agent (Sonnet).
+
+**Report:** Done · Tested · Failed · Left · Your call.
+
+## Open for the owner (questions 1 to 9 above still stand, plus one)
+
+10. In read-only, may the owner also remove a person (not only revoke a phone)? Built answer: no.

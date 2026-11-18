@@ -253,7 +253,7 @@ Fix list:
 | V3 | Devis in kanban, calendar, pivot, graph, activity | S1 + aggregates | each view switches and keeps the search |
 | V4 | Commandes › Commandes, Clients (customer list + form), Équipes commerciales | S1 (`partners.*`); teams = stub unless the DB has them | customer checks go to the Checker as today **[x] built 2026-11-18 (V4a Commandes list + order form, V4b Clients kanban / list / form; Équipes = stub, gaps `V-06-equipes.gaps.md`); missing ops listed in STATUS** |
 | V5 | À facturer | S2: delivery notes, invoices (`invoicing_live` lock shown) | `not_live` and `check_required` have their dialog |
-| V6 | Produits | existing `products.*`, `items.*` | prices follow permissions (no cost without `costs.view`) |
+| V6 | Produits | existing `products.*`, `items.*` | prices follow permissions (no cost without `costs.view`) **[x] built 2026-11-18 (Produits kanban / list, Variantes list, product form on `stock.items` / `items.list` / `items.save`; Coût only with `costs.view`; Nouveau = stub; gaps `V-10-produits.gaps.md`); missing ops listed in STATUS** |
 | V7 | Analyse | aggregates | numbers equal the SQL totals in a fixture test |
 | V8 | Configuration (Paramètres, Modes d'expédition, Étiquettes, Attributs, Catégories, Unités de mesure; Paiements en ligne = drop) | existing `units.*` + stubs | gaps file lists what the DB lacks |
 | V9 | Aperçu / PDF / e-mail preview / portal page (J12) | old Task 19 (PDF on the server) | draft PDF carries "BROUILLON — sans valeur" |

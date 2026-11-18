@@ -47,7 +47,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const label = useLabel();
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
-  const isNum = (c: ColumnDef<Row>) => c.widget === 'money';
+  const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
   // group rows: the label spans up to the first column that carries a server sum
   const firstSum = p.columns.findIndex((c) => c.groupSum);
   const span = firstSum < 0 ? p.columns.length + 1 : firstSum + 1;

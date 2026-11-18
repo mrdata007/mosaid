@@ -1,0 +1,107 @@
+// Ventes › Produits › Produits — kanban (default) and list (catalogue V-10), and Produits › Variantes de
+// produit (V-12, a list). Backed by stock.items (every member; ListQuery: active / archived, search name /
+// code, group by unit, sort code / name / qty / value): our products are the stock items (the database has
+// no product template / variant split, so one item = one variant; V-12 lists the same rows).
+// Prices follow permissions (plan Block 2 V6): "Coût" is drawn only with costs.view, and its value comes from
+// the item's CMUP total that the server sends only with stock_value.view (else null = empty cell). The
+// database has no sale price, product tags, forecast or favourites: those columns are stubs (replica build).
+// "Nouveau" is a stub: items.save needs a photo on create and the web has no photo upload yet (STATUS).
+import { stockItems } from '@erp/contract';
+import { i18n } from '../../i18n';
+import { defineKanban } from '../../views/kanban/types';
+import { formatQty } from '../../views/list/widgets';
+import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
+import { photoUrl } from './produits.values';
+
+export type ProductRow = RowOf<typeof stockItems>;
+
+const COST = ['costs.view'] as const;
+
+const SEARCH = {
+  // V-10 filters: Interventions · Produits / Disponible dans le PdV · Peut être vendu … are not in the database
+  // (gaps file); Archivé is (items.active). The reference hides archived records without a facet.
+  filters: [{ id: 'archived', labelKey: 'ventes:produits.filters.archived' as const, group: 1 }],
+  implicitFilters: [{ id: 'active', unless: ['archived'] }],
+  groupBys: [{ id: 'unit', labelKey: 'ventes:produits.groupBy.unit' as const }],
+  searchFields: [
+    { id: 'name', labelKey: 'ventes:produits.search.name' as const },
+    { id: 'code', labelKey: 'ventes:produits.search.code' as const },
+  ],
+  defaultFilters: [],
+  maxGroupBys: 1,
+};
+
+const star: ColumnDef<ProductRow> = { id: 'star', labelKey: 'ventes:produits.columns.star', widget: 'star', value: () => null, width: 27, stub: true };
+const salePrice: ColumnDef<ProductRow> = { id: 'salePrice', labelKey: 'ventes:produits.columns.salePrice', widget: 'money', value: () => null, width: 104, optional: 'show', stub: true };
+const cost: ColumnDef<ProductRow> = {
+  id: 'cost',
+  labelKey: 'ventes:produits.columns.cost',
+  widget: 'money',
+  value: (r) => r.unitCostCentimes,
+  width: 104,
+  optional: 'show',
+  needs: COST,
+};
+const onHand = (width: number): ColumnDef<ProductRow> => ({ id: 'onHand', labelKey: 'ventes:produits.columns.onHand', widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width, optional: 'show' });
+const forecast: ColumnDef<ProductRow> = { id: 'forecast', labelKey: 'ventes:produits.columns.forecast', widget: 'number', value: () => null, width: 80, optional: 'show', stub: true };
+const unit = (width: number): ColumnDef<ProductRow> => ({ id: 'unit', labelKey: 'ventes:produits.columns.unit', widget: 'text', value: (r) => r.unitCode, width });
+
+export const PRODUITS_LIST = defineList({
+  op: stockItems,
+  key: 'ventes.produits.list',
+  rowId: (r) => r.id,
+  columns: [
+    star,
+    { id: 'name', labelKey: 'ventes:produits.columns.name', widget: 'text', value: (r) => r.name, sort: 'name', grow: true },
+    { id: 'code', labelKey: 'ventes:produits.columns.code', widget: 'text', value: (r) => r.code, sort: 'code', width: 135 },
+    { id: 'tags', labelKey: 'ventes:produits.columns.tags', widget: 'text', value: () => null, width: 215, optional: 'show', stub: true },
+    salePrice,
+    cost,
+    onHand(102),
+    forecast,
+    unit(63),
+  ],
+  search: SEARCH,
+  sortFields: ['name', 'code', 'qty'],
+  defaultSort: { field: 'name', dir: 'asc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: true,
+});
+
+export const PRODUITS_KANBAN = defineKanban({
+  list: PRODUITS_LIST,
+  title: (r) => r.name,
+  subtitle: () => '',
+  image: (r) => photoUrl(r.photoPath),
+  // the reference's line is "Prix : 0,00 DH" (no sale price in the database): ours is the quantity in stock
+  lines: (r) => [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: formatQty(r.qtyBase), unit: r.unitCode })],
+});
+
+/** V-12: Référence interne · Nom · Valeurs de la variante · Prix de vente · Coût · En stock · Prévu · Unité. */
+export const VARIANTES_LIST = defineList({
+  op: stockItems,
+  key: 'ventes.variantes.list',
+  rowId: (r) => r.id,
+  columns: [
+    star,
+    { id: 'code', labelKey: 'ventes:produits.columns.code', widget: 'text', value: (r) => r.code, sort: 'code', width: 132 },
+    { id: 'name', labelKey: 'ventes:produits.columns.variantName', widget: 'text', value: (r) => r.name, sort: 'name', grow: true },
+    { id: 'values', labelKey: 'ventes:produits.columns.variantValues', widget: 'text', value: () => null, width: 150, optional: 'show', stub: true },
+    salePrice,
+    cost,
+    onHand(90),
+    forecast,
+    unit(50),
+  ],
+  search: SEARCH,
+  sortFields: ['code', 'name', 'qty'],
+  defaultSort: { field: 'code', dir: 'asc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: true,
+});
+
+export const VARIANTES_KANBAN = defineKanban({ ...PRODUITS_KANBAN, list: VARIANTES_LIST });

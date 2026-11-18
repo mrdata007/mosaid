@@ -1,0 +1,179 @@
+/* Settings page (catalogue V-20, V-20-parametres.metrics.json): sidebar 217 wide with 40 px app rows, section
+   bands 40 tall, boxes 472 wide in two columns, checkbox in a 37 px left pane. Sizes in odoo-metrics.css. */
+.o-settings {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.o-settings .o-cp__start .o-breadcrumbs {
+  margin-inline-start: var(--o-settings-title-gap);
+}
+
+.o-settings__search {
+  display: flex;
+  align-items: center;
+  gap: var(--o-facet-gap);
+  inline-size: var(--o-settings-search-w);
+  block-size: var(--o-btn-h);
+  padding: var(--o-search-pad-block) var(--o-search-pad-inline);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-facet-radius);
+  color: var(--o-color-placeholder);
+}
+
+.o-settings__search-icon {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+  color: var(--o-color-text);
+}
+
+.o-settings__body {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-settings__apps {
+  flex: none;
+  inline-size: var(--o-settings-sidebar-w);
+  overflow-y: scroll;
+  border-inline-end: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-page);
+}
+
+.o-settings__app {
+  display: flex;
+  align-items: center;
+  gap: var(--o-settings-tab-gap);
+  block-size: var(--o-settings-tab-h);
+  padding-inline: var(--o-settings-tab-pad-start) var(--o-settings-tab-pad-end);
+  color: var(--o-color-text);
+  font-size: var(--o-settings-tab-font);
+  line-height: var(--o-settings-tab-h);
+}
+
+.o-settings__app[aria-current='page'] {
+  background: var(--o-color-action-bg);
+  box-shadow: inset var(--o-settings-tab-bar) 0 0 var(--o-color-action);
+  color: var(--o-color-text-strong);
+}
+
+.o-settings__app-icon {
+  flex: none;
+  inline-size: var(--o-settings-tab-icon);
+  block-size: var(--o-settings-tab-icon);
+}
+
+.o-settings__main {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-y: scroll;
+  background: var(--o-color-surface);
+}
+
+.o-settings__h2 {
+  box-sizing: border-box;
+  block-size: var(--o-settings-h2-h);
+  margin: 0;
+  padding: var(--o-settings-h2-pad-block) var(--o-settings-h2-pad-end) var(--o-settings-h2-pad-block) var(--o-settings-h2-pad-start);
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-text-strong);
+  font-size: var(--o-settings-h2-font);
+  font-weight: var(--o-font-weight-strong);
+  line-height: var(--o-settings-h2-line);
+}
+
+.o-settings__boxes {
+  display: grid;
+  grid-template-columns: repeat(2, var(--o-settings-box-w));
+  row-gap: var(--o-settings-row-gap);
+  padding-block: var(--o-settings-boxes-pad-block-start) var(--o-settings-boxes-pad-block-end);
+  padding-inline-start: var(--o-settings-boxes-pad-inline-start);
+}
+
+.o-settings__box {
+  display: flex;
+  align-items: flex-start; /* the line beside the text is as tall as the text (V-20: shorter box beside a taller one) */
+  box-sizing: border-box;
+  inline-size: var(--o-settings-box-w);
+  padding-inline: var(--o-settings-box-pad-inline);
+}
+
+.o-settings__left {
+  flex: none;
+  inline-size: var(--o-settings-left-w);
+  padding-block-start: var(--o-settings-check-top);
+}
+
+.o-settings__right {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline-start: var(--o-settings-right-pad);
+  border-inline-start: var(--o-hairline) solid var(--o-color-separator);
+}
+
+.o-settings__check[aria-disabled='true'] {
+  pointer-events: none;
+}
+
+.o-settings__title {
+  display: block;
+  color: var(--o-color-text);
+  font-weight: var(--o-font-weight-strong);
+  line-height: var(--o-line-height);
+}
+
+.o-settings__help {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--o-settings-help);
+  block-size: var(--o-settings-help);
+  margin-inline-start: var(--o-settings-help-gap);
+  border-radius: 50%;
+  background: var(--o-color-link);
+  color: var(--o-color-surface);
+  font-size: var(--o-settings-help-font);
+  font-weight: var(--o-font-weight-bold);
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.o-settings__help::before {
+  content: '?';
+}
+
+.o-settings__desc {
+  color: var(--o-color-text);
+  opacity: var(--o-settings-desc-opacity);
+}
+
+.o-settings__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-settings-help-gap);
+  margin-block-start: var(--o-settings-link-gap);
+  color: var(--o-color-link);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-settings__link-icon {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+@media (width < 48em) {
+  .o-settings__apps {
+    display: none;
+  }
+
+  .o-settings__boxes {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: 0;
+  }
+
+  .o-settings__box {
+    inline-size: auto;
+  }
+}

@@ -174,7 +174,20 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     }
     const staged = await deps.files.stage(bytes);
     try {
-      const row = (await runOp(exec, ops.fileRegister, token, { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 })) as {
+      // 0060: a read-only (expired trial) company may still print: this one registration of the
+      // server-rendered PDF is let through (never when blocked: the reads above already refused).
+      // So a read-only company can still create `files` rows by re-rendering. Posted invoices and
+      // orders are deduped (file id fixed by the document + sha256: same content -> same row, see
+      // `fixed` above); quotes, delivery notes and draft invoices get a NEW row per render (random
+      // id; their PDF carries the render time), bounded only by the daily file cap (quota_exceeded).
+      // Pinned by api/test/plan-trial.test.ts.
+      const row = (await runOp(
+        exec,
+        ops.fileRegister,
+        token,
+        { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 },
+        { allowWriteWhenReadOnly: true },
+      )) as {
         companyId: string;
       };
       await staged.commit(row.companyId, fileId);

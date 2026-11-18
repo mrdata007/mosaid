@@ -95,6 +95,7 @@ function ActionBody() {
     const form = views.form;
     if (form && a.action.form) return <>{form({ app: a.app, actionId: a.actionId, action: a.action, recordId: a.recordId })}</>;
   }
+  if (!a.recordId && a.action.settings && views.settings) return <>{views.settings({ app: a.app, actionId: a.actionId, action: a.action })}</>;
   const render = a.view ? views[a.view] : undefined;
   if (!render || a.recordId) {
     return (

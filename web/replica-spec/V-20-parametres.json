@@ -1,0 +1,126 @@
+{
+  "id": "V-20-parametres",
+  "source": "ventes.md V-20 + V-20-parametres.metrics.json (frame 1280x575 @1.5): btn_save / btn_discard, sidebar, tab_selected (third row: Paramètres généraux, CRM, Ventes), section_h2, setting_box / setting_title / setting_desc / setting_link, checkbox. Left out: setting_title width (text width of 'Variantes' without the help mark), tab height of the sidebar rows other than the selected one. Live: only 'Verrouiller les ventes confirmées' (below the fold); every other box is a stub of this build.",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/parametres",
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-settings__apps",
+    ".o-settings__h2"
+  ],
+  "artMasks": [
+    {
+      "selector": ".o-settings__app-icon",
+      "inset": 0
+    }
+  ],
+  "elements": {
+    ".o-settings__save": {
+      "x": 16,
+      "y": 54,
+      "width": 90,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67"
+    },
+    ".o-settings__discard": {
+      "x": 110,
+      "y": 54,
+      "width": 68,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    },
+    ".o-settings__apps": {
+      "x": 0,
+      "y": 103,
+      "width": 217,
+      "height": 472,
+      "backgroundColor": "#f9fafb"
+    },
+    ".o-settings__app[aria-current='page']": {
+      "x": 0,
+      "y": 183,
+      "width": 201,
+      "height": 40,
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3"
+    },
+    ".o-settings__h2": {
+      "x": 217,
+      "y": 103,
+      "width": 1047,
+      "height": 40,
+      "paddingBlock": 11.2,
+      "paddingInline": 32,
+      "fontSize": 15,
+      "fontWeight": 500,
+      "lineHeight": 18,
+      "color": "#111827",
+      "backgroundColor": "#e7e9ed"
+    },
+    ".o-settings__box": {
+      "x": 249,
+      "y": 167,
+      "width": 472,
+      "height": 103,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-settings__title": {
+      "x": 302,
+      "y": 167,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-settings__desc": {
+      "x": 302,
+      "y": 189,
+      "width": 403,
+      "height": 42,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-settings__link": {
+      "x": 302,
+      "y": 248,
+      "height": 22,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#017e84"
+    },
+    ".o-settings__check": {
+      "x": 265,
+      "y": 171,
+      "width": 14,
+      "height": 14
+    }
+  }
+}

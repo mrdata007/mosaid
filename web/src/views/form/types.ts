@@ -35,6 +35,10 @@ export interface FieldDef<D, R> {
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
   useHint?: (draft: D, rec: R | null) => string | null;
+  /** Words after the value on the same line (e.g. a product's cost "par Unité", catalogue V-11). */
+  suffix?: (draft: D, rec: R | null) => string | null;
+  /** Permissions the field needs (me.permissions); without them it is not drawn (e.g. Coût without costs.view). */
+  needs?: readonly PermissionCode[];
 }
 
 export interface LineColumn<L> {
@@ -94,14 +98,31 @@ export interface Step {
 export interface SmartButton {
   id: string;
   labelKey: LabelKey;
-  count: number;
-  icon: 'truck' | 'invoice' | 'sales';
+  /** null = no count in the database (a stub draws the label alone, never an invented number). */
+  count: number | null;
+  icon: 'truck' | 'invoice' | 'sales' | 'document' | 'inout' | 'flask' | 'swap';
   /** No screen to open yet: drawn, inert. */
   inert?: boolean;
+  /** Not in the database: drawn inert in the replica build only. */
+  stub?: boolean;
+  /** A second label line instead of the count (e.g. "Entrée : / Sortie :"). */
+  label2Key?: LabelKey;
+}
+
+/**
+ * What a form's buttons may depend on besides the record: the company's flags (me.company), read only when
+ * the form asks for them (FormDef.usesCompany). null while loading or when not asked.
+ */
+export interface FormContext {
+  company: { lockConfirmedOrders: boolean } | null;
 }
 
 export interface FormDef<R, D, L = unknown> {
   key: string;
+  /** The buttons depend on me.company (e.g. "Verrouiller" only with "Verrouiller les ventes confirmées" on). */
+  usesCompany?: boolean;
+  /** A grey pill at the sheet's top end (catalogue: Odoo's "Verrouillé" badge with a padlock), or null. */
+  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon: 'lock' } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
@@ -122,6 +143,16 @@ export interface FormDef<R, D, L = unknown> {
   banner?: (rec: R) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */
   smartButtons?: (rec: R) => SmartButton[];
+  /** The "Plus" dropdown after the smart buttons (catalogue V-11-plus-menu); stubs only today (replica build). */
+  smartMore?: (rec: R) => SmartButton[];
+  /** Product-style sheet (catalogue V-11): a small label above the title ("Nom du produit"). */
+  titleLabelKey?: LabelKey;
+  /** The favourite star before the title (no favourites in the database: stub, replica build only). */
+  titleStar?: boolean;
+  /** Product-style picture box at the top end: the record's photo URL, or the drawn empty box (camera +). */
+  photo?: (rec: R | null) => string | null;
+  /** A row of checkboxes under the title (catalogue V-11: Peut être vendu …). */
+  headerChecks?: FieldDef<D, R>[];
   /** Loads the record; null = it does not exist (or is another company's). */
   useRecord: (id: string | null) => { data: R | null | undefined; isPending: boolean; error: unknown; refetch: () => void };
   recordId: (rec: R) => string;
@@ -135,7 +166,7 @@ export interface FormDef<R, D, L = unknown> {
   steps: Step[];
   /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
   extraSteps: Step[];
-  actions: (rec: R | null) => FormAction<R>[];
+  actions: (rec: R | null, ctx: FormContext) => FormAction<R>[];
   /**
    * After a 409 already_decided: what became of the record (read again from the server). Returns the
    * text to show (already translated), e.g. "already confirmed: sales order BC-2026-0087", or null.
@@ -146,7 +177,15 @@ export interface FormDef<R, D, L = unknown> {
   left: FieldDef<D, R>[];
   right: FieldDef<D, R>[];
   /** Notebook tabs; `when` = shown only for these records (e.g. Produits optionnels on quotes only). */
-  tabs: { id: string; labelKey: LabelKey; stub?: boolean; when?: (rec: R | null) => boolean }[];
+  tabs: {
+    id: string;
+    labelKey: LabelKey;
+    stub?: boolean;
+    when?: (rec: R | null) => boolean;
+    /** The tab's own two field groups (catalogue V-11 notebook); absent = the lines and totals. */
+    left?: FieldDef<D, R>[];
+    right?: FieldDef<D, R>[];
+  }[];
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;
   totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];

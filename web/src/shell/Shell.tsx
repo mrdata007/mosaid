@@ -1,16 +1,22 @@
-// The signed-in frame: navbar on top, the routed page below, toasts, and a crash guard per page.
+// The signed-in frame: the plan strip and the navbar on top, the routed page below, toasts, and a crash
+// guard per page. A blocked company (plan.status access = blocked) gets the lock page instead of the frame;
+// /abonnement stays reachable (without the navbar, whose reads the API refuses then).
 import { ALL_OPS } from '@erp/contract';
-import { Link, Outlet, useRouteError } from 'react-router';
+import { Link, Outlet, useMatch, useRouteError } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
 import { PermissionsProvider, usePermissions } from './context';
 import { Navbar } from './Navbar';
+import { usePlan } from '../plan/context';
+import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
 import './shell.css';
+import './plan.css';
 
 function Frame() {
   const granted = usePermissions();
   return (
     <div id="app" className="o-webclient" data-ops={ALL_OPS.length} data-permissions={granted.size}>
+      <PlanStrip />
       <Navbar />
       <main className="o-action-manager">
         <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
@@ -21,12 +27,23 @@ function Frame() {
   );
 }
 
+function PlanGate() {
+  const plan = usePlan();
+  const offers = useMatch('/abonnement');
+  if (plan?.access === 'blocked') return offers ? <SubscriptionPage /> : <LockPage />;
+  return (
+    <PermissionsProvider>
+      <Frame />
+    </PermissionsProvider>
+  );
+}
+
 export function Shell() {
   return (
     <ToastProvider>
-      <PermissionsProvider>
-        <Frame />
-      </PermissionsProvider>
+      <PlanProvider>
+        <PlanGate />
+      </PlanProvider>
     </ToastProvider>
   );
 }

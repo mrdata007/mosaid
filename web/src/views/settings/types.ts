@@ -1,0 +1,43 @@
+// A settings page is data too (catalogue V-20 "Paramètres"): sections of boxes in two columns, each box a
+// checkbox (or none), a title, a description and an optional "→ link". Only a box with `live` is backed by
+// an op; every other box is drawn inert in the replica build only (the database has no such setting), as
+// stubs everywhere else (plan W-D4).
+import type { ApiClient } from '../../api/client';
+import type { PermissionCode } from '../../apps/permissions';
+import type { LabelKey } from '../../apps/registry';
+
+export interface SettingBox {
+  id: string;
+  labelKey: LabelKey;
+  /** Muted line(s) under the title (only those the catalogue captured). */
+  descKey?: LabelKey;
+  /** false = a box with no checkbox (e.g. "Valeurs par défaut"). Default true. */
+  checkbox?: boolean;
+  /** The catalogued state of a stub's checkbox (reference account). */
+  on?: boolean;
+  /** The "?" help mark after the title (catalogue: Variantes). */
+  help?: boolean;
+  /** "→ Attributs": drawn inert. */
+  linkKey?: LabelKey;
+  /** The value key of SettingsDef.live this box reads and writes. */
+  live?: string;
+}
+
+export interface SettingSection {
+  id: string;
+  labelKey: LabelKey;
+  boxes: SettingBox[];
+}
+
+export interface SettingsDef {
+  key: string;
+  /** Left sidebar (one row per app); `selected` is the app of this page. Other rows: replica build only. */
+  sidebar: { id: string; labelKey: LabelKey; selected?: boolean }[];
+  sections: SettingSection[];
+  /** The live values: read hook, writer of the changed ones, and who may change them (else the box is not drawn). */
+  live: {
+    needs: readonly PermissionCode[];
+    useValues: () => { data: Record<string, boolean> | undefined; isPending: boolean; error: unknown; refetch: () => void };
+    save: (client: ApiClient, changed: Record<string, boolean>) => Promise<void>;
+  };
+}

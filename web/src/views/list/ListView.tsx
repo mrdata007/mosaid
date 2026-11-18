@@ -7,7 +7,8 @@ import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { isStringArray, readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
-import { useLabel, type ViewProps } from '../../shell/context';
+import { grants } from '../../apps/permissions';
+import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, PrintIcon, TrashIcon } from '../icons';
@@ -73,12 +74,15 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const setSelected = (ids: Set<string>) => setSelection({ key: queryKey, ids });
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const optional = def.columns.filter((c) => c.optional && (!c.stub || showStubs()));
+  const granted = usePermissions();
+  // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
+  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
+  const optional = allowed.filter((c) => c.optional);
   const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
   const columns = useMemo(
-    () => def.columns.filter((c) => (!c.stub || showStubs()) && (!c.optional || shownOptional.has(c.id))),
-    [def.columns, shownOptional],
+    () => allowed.filter((c) => !c.optional || shownOptional.has(c.id)),
+    [allowed, shownOptional],
   );
 
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });

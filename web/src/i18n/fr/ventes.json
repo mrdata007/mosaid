@@ -238,6 +238,8 @@
       "email": "Envoyer par email",
       "preview": "Aperçu",
       "cancel": "Annuler",
+      "lock": "Verrouiller",
+      "unlock": "Déverrouiller",
       "toQuote": "Mettre en devis"
     },
     "smart": {
@@ -248,21 +250,71 @@
       "print": "Imprimer",
       "duplicate": "Dupliquer",
       "delete": "Supprimer",
-      "share": "Partager",
-      "close": "Clôturer"
+      "share": "Partager"
     },
     "cancelConfirm": {
       "title": "Annuler la commande {{number}} de {{customer}} ?",
       "body": "Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.",
       "confirm": "Annuler la commande"
     },
-    "closeConfirm": {
-      "title": "Clôturer la commande {{number}} de {{customer}} ?",
-      "body": "Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon est annulé. Ce qui est déjà livré reste facturable. Pas de réouverture.",
-      "confirm": "Clôturer"
-    },
+    "locked": "Verrouillé",
     "confirmBack": "Retour",
     "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande."
+  },
+  "parametres": {
+    "apps": {
+      "general": "Paramètres généraux"
+    },
+    "sections": {
+      "catalogue": "Catalogue de produits",
+      "pricing": "Tarif",
+      "orders": "Devis & Commandes",
+      "shipping": "Expédition",
+      "invoicing": "Facturation",
+      "connectors": "Connecteurs"
+    },
+    "boxes": {
+      "variants": "Variantes",
+      "variantGrid": "Grille d'entrée des variantes",
+      "uom": "Unités de mesure",
+      "emailContent": "Envoyer le contenu par email.",
+      "packaging": "Conditionnements de produits",
+      "discounts": "Remises",
+      "loyalty": "Remises, Fidélité & Cartes-Cadeaux",
+      "pricelists": "Listes de prix",
+      "customerAccount": "Compte client",
+      "margins": "Marges",
+      "defaults": "Valeurs par défaut",
+      "templates": "Modèles de devis",
+      "warnings": "Avertissements de vente",
+      "pdfBuilder": "Constructeur de devis en PDF",
+      "lockConfirmedOrders": "Verrouiller les ventes confirmées",
+      "proforma": "Facture pro forma",
+      "deliveryMethods": "Modes de livraison",
+      "ups": "Connecteur UPS",
+      "dhl": "DHL Express",
+      "fedex": "FedEx",
+      "usps": "USPS",
+      "bpost": "Bpost",
+      "easypost": "Easypost",
+      "sendcloud": "SendCloud",
+      "shiprocket": "Shiprocket",
+      "invoicingPolicy": "Politique de facturation",
+      "downPayments": "Acomptes",
+      "amazon": "Synchronisation Amazon"
+    },
+    "desc": {
+      "variants": "Vendre les variantes d'un produit en utilisant les attributs (taille, couleur, ect.)",
+      "variantGrid": "Ajouter plusieurs variantes à une commande à partir d'une grille",
+      "uom": "Acheter et vendre des produits dans des unités de mesure différentes",
+      "emailContent": "Envoyer un email spécifique quand la facture est validée",
+      "packaging": "Vendre les produits par multiple du # d'unités par paquet",
+      "lockConfirmedOrders": "Ne plus modifier les commandes une fois confirmées"
+    },
+    "links": {
+      "attributes": "Attributs",
+      "uom": "Unités de mesure"
+    }
   },
   "clients": {
     "columns": {
@@ -321,6 +373,83 @@
     "smart": {
       "sales": "Ventes",
       "invoices": "Factures"
+    }
+  },
+  "produits": {
+    "columns": {
+      "star": "",
+      "name": "Nom du produit",
+      "code": "Référence interne",
+      "tags": "Étiquettes de modèle de produit",
+      "salePrice": "Prix de vente",
+      "cost": "Coût",
+      "onHand": "En stock",
+      "forecast": "Prévu",
+      "unit": "Unité",
+      "variantName": "Nom",
+      "variantValues": "Valeurs de la variante"
+    },
+    "filters": {
+      "archived": "Archivé"
+    },
+    "groupBy": {
+      "unit": "Unité de mesure"
+    },
+    "search": {
+      "name": "Produit",
+      "code": "Référence interne"
+    },
+    "kanbanStock": "En stock : {{qty}} {{unit}}"
+  },
+  "produitForm": {
+    "nameLabel": "Nom du produit",
+    "name": "Nom du produit",
+    "namePlaceholder": "par ex. Cheeseburger",
+    "checks": {
+      "canSell": "Peut être vendu",
+      "canBuy": "Peut être acheté",
+      "canExpense": "Peut être inséré dans une note de frais"
+    },
+    "tabs": {
+      "general": "Informations générales",
+      "variants": "Attributs & Variantes",
+      "sale": "Vente",
+      "inventory": "Inventaire",
+      "accounting": "Comptabilité"
+    },
+    "fields": {
+      "type": "Product Type",
+      "invoicePolicy": "Politique de facturation",
+      "unit": "Unité de mesure",
+      "purchaseUnit": "UdM achat",
+      "salePrice": "Prix de vente",
+      "saleTaxes": "Taxes à la vente",
+      "cost": "Coût",
+      "category": "Catégorie de produit",
+      "code": "Référence interne",
+      "barcode": "Code-barres",
+      "tags": "Étiquettes de modèle de produit",
+      "onHand": "En stock",
+      "minQty": "Stock minimum",
+      "tracksBatches": "Suivi par lots"
+    },
+    "costPer": "par {{unit}}",
+    "smart": {
+      "documents": "Documents",
+      "in": "Entrée :",
+      "out": "Sortie :",
+      "bom": "Nomenclature",
+      "putaway": "Stratégies de rangement",
+      "quality": "Points qualité",
+      "sold": "Vendu"
+    },
+    "actions": {
+      "replenish": "Réapprovisionner",
+      "printLabels": "Imprimer les étiquettes",
+      "archive": "Archiver",
+      "unarchive": "Désarchiver",
+      "duplicate": "Dupliquer",
+      "delete": "Supprimer"
     }
   }
 }

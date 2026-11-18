@@ -1,11 +1,13 @@
 // Answers /v1/* inside Playwright from the same fixtures the unit tests use (each parsed by the op's
 // output schema, so they cannot drift from the contract). No API, no database, invented data only.
 import type { Page } from '@playwright/test';
-import { fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
+import { itemsList, mePermissions } from '@erp/contract';
+import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
-import { demoFixtures } from '../src/apps/fixtures';
+import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
 import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
 import { ordersServer } from '../src/apps/ventes/commandes.fixtures';
+import { productsServer } from '../src/apps/ventes/produits.fixtures';
 import { aggregateFixture, calendarFixture, demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
 
 /** Quotes the form screens open in e2e: one per state (invented). */
@@ -16,6 +18,9 @@ export const FORM_QUOTES = {
   refused: '00000000-0000-4000-8000-000000000953',
   cancelled: '00000000-0000-4000-8000-000000000954',
 } as const;
+
+/** The products server answers items.list (its first three are the quote fixtures' items): the sales server's copy goes. */
+export const withoutItems = (entries: FixtureEntry[]) => entries.filter((e) => e.op !== itemsList);
 
 export function formServer(customers?: DemoCustomer[]) {
   return salesServer([demoQuote('draft', FORM_QUOTES.draft), demoQuote('sent', FORM_QUOTES.sent), demoQuote('accepted', FORM_QUOTES.accepted), demoQuote('refused', FORM_QUOTES.refused), demoQuote('cancelled', FORM_QUOTES.cancelled)], customers);
@@ -33,8 +38,35 @@ export const signedIn: RouteFixtures = {
   'POST /v1/web/logout': { status: 200, body: { ok: true } },
 };
 
-export async function mockApi(page: Page, opts: { routes?: RouteFixtures; ops?: FixtureEntry[] } = {}): Promise<SeenRequest[]> {
-  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture(), aggregateFixture(), calendarFixture(), ...formServer().entries, ...ordersServer(), ...chatterServer().entries], opts.routes ?? signedIn);
+export interface MockOptions {
+  routes?: RouteFixtures;
+  /** The whole op list (replaces the default one). */
+  ops?: FixtureEntry[];
+  /** Default op list with: these answers first (e.g. one refusal), plan.status answers, the lock setting, other permissions. */
+  first?: FixtureEntry[];
+  plan?: DemoPlan[];
+  lockConfirmedOrders?: boolean;
+  permissions?: string[];
+}
+
+export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
+  const demo = demoFixtures({ plan: opts.plan, lockConfirmedOrders: opts.lockConfirmedOrders }).filter((f) => !(opts.permissions && f.op === mePermissions));
+  return [
+    ...(opts.first ?? []),
+    ...(opts.permissions ? [fixture(mePermissions, opts.permissions)] : []),
+    ...demo,
+    quotesFixture(),
+    aggregateFixture(),
+    calendarFixture(),
+    ...withoutItems(formServer().entries),
+    ...productsServer().entries,
+    ...ordersServer(),
+    ...chatterServer().entries,
+  ];
+}
+
+export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenRequest[]> {
+  const transport = fixtureTransport(opts.ops ?? defaultOps(opts), opts.routes ?? signedIn);
   const seen: SeenRequest[] = [];
   await page.route('**/v1/**', async (route) => {
     const req = route.request();

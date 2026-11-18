@@ -1,0 +1,179 @@
+/* The plan strip, the lock page and the offers page (plan 4b Brief W). Mosaid-only parts: no reference was
+   measured; the strip's place follows the brief (full width above the navbar), its colours the J01-06 (gold)
+   and J01b (red) screenshots. Every value is provisional (odoo-metrics.css, brand-map.css). */
+.o-plan-strip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--o-plan-strip-gap);
+  padding: var(--o-plan-strip-pad-block) var(--o-plan-strip-pad-inline);
+  font-size: var(--o-font-size);
+  line-height: var(--o-line-height);
+}
+
+.o-plan-strip[data-tone='trial'] {
+  background: var(--o-color-plan-trial-bg);
+  color: var(--o-color-plan-trial-text);
+}
+
+.o-plan-strip[data-tone='read-only'] {
+  background: var(--o-color-plan-read-only-bg);
+  color: var(--o-color-plan-read-only-text);
+}
+
+.o-plan-strip__text {
+  min-inline-size: 0;
+}
+
+.o-plan-strip__link {
+  color: inherit;
+  font-weight: var(--o-font-weight-strong);
+  text-decoration: underline;
+}
+
+.o-plan-strip__dot::before {
+  content: '·';
+}
+
+.o-plan-strip__close {
+  display: grid;
+  place-items: center;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.o-plan-strip__close svg {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+/* lock page and offers: Mosaid layer (spacing and type tokens of the design system) */
+.o-plan-lock {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvh;
+  padding: var(--mo-s-5);
+  background: var(--o-color-home-bg);
+}
+
+.o-plan-lock__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mo-s-4);
+  max-inline-size: var(--o-plan-card-max);
+  padding: var(--mo-s-8) var(--mo-s-6);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-lg);
+  background: var(--o-color-surface);
+  text-align: center;
+}
+
+.o-plan-lock__icon {
+  inline-size: var(--o-plan-lock-icon);
+  block-size: var(--o-plan-lock-icon);
+  color: var(--o-color-plan-read-only-bg);
+}
+
+.o-plan-lock__title {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--mo-text-lg);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-plan-lock__text {
+  margin: 0;
+  color: var(--o-color-text);
+}
+
+.o-plan-lock__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mo-s-2);
+}
+
+.o-offers {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--mo-s-6) var(--mo-s-5);
+  background: var(--o-color-page);
+}
+
+.o-offers__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mo-s-4);
+  max-inline-size: var(--o-plan-offers-max);
+  margin: 0 auto var(--mo-s-6);
+}
+
+.o-offers__title {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--mo-text-2xl);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-offers__back {
+  color: var(--o-color-link);
+}
+
+.o-offers__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--o-plan-offer-min), 1fr));
+  gap: var(--mo-s-5);
+  max-inline-size: var(--o-plan-offers-max);
+  margin-inline: auto;
+}
+
+/* J01-01: a coloured band on top of each card, name, price line, what is included, one button */
+.o-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-3);
+  padding: var(--mo-s-6) var(--mo-s-5);
+  border-block-start: var(--o-plan-offer-band) solid var(--o-color-plan-offer-1);
+  background: var(--o-color-surface);
+  box-shadow: var(--o-shadow-dropdown);
+}
+
+.o-offer[data-card='standard'] {
+  border-block-start-color: var(--o-color-plan-offer-2);
+}
+
+.o-offer[data-card='custom'] {
+  border-block-start-color: var(--o-color-plan-offer-3);
+}
+
+.o-offer__name {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--mo-text-xl);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-offer__price {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--mo-text-lg);
+}
+
+.o-offer__included {
+  flex: 1;
+  margin: 0;
+  padding-inline-start: var(--mo-s-5);
+  color: var(--o-color-text);
+}
+
+.o-offer__button {
+  align-self: flex-start;
+  text-decoration: none;
+}

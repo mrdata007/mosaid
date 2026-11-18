@@ -24,6 +24,12 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   picture?: (row: RowOf<T>) => 'company' | 'person';
   /** Partner cards: small counters at the bottom start (K-01: sales, invoices); an empty list draws nothing. */
   counters?: (row: RowOf<T>) => { id: string; icon: 'sales' | 'invoice'; labelKey: LabelKey; count: number }[];
+  /**
+   * Product cards (ventes.md V-10): a 64 px image box at the start (the record's photo URL, or our drawn
+   * placeholder when null), the name, `lines` under it (muted), the favourite star at the end (stub).
+   */
+  image?: (row: RowOf<T>) => string | null;
+  lines?: (row: RowOf<T>) => string[];
   /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
 }

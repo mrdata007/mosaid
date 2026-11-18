@@ -3,7 +3,10 @@
 `orders.cancel` = `app.cancel_sales_order`, `orders.close` = `app.close_sales_order` (0028, 0029), no
 migration. Today's database rules, pinned by `api/test/orders-v4.test.ts`:
 
-- **A closed order ("Verrouiller") blocks deliveries only.** A new delivery note on it is refused
+- **0059: "Verrouiller" is now the real lock** (`orders.lock` / `orders.unlock`, `sales_orders.locked`); `orders.close`
+  ("Clôturer", no web button) is not the lock. A locked order refuses cancel / close (`invalid_transition`);
+  deliveries and invoicing go on (`api/test/order-lock.test.ts`).
+- **A closed order (Clôturée, formerly called "Verrouiller") blocks deliveries only.** A new delivery note on it is refused
   (`invalid_transition`); a draft note made before the close is cancelled by the close (0058). **Invoicing is NOT
   blocked**: `invoices.create_from_deliveries` on its posted notes, posting that invoice, and
   `invoices.create` with `salesOrderId` all still work (0029 refuses only a *cancelled* order). So

@@ -1,7 +1,8 @@
 // Ventes › Commandes › Commandes — calendar, pivot, graph and activity views ("same views as V-01",
 // catalogue V-05). Fed by orders.calendar (a period of at most 92 days, the list's filters and text search;
 // app._order_list_match, 0057), orders.aggregate (filters mine / to_invoice, the list's text search, sums by
-// the database) and the person's activities on sales orders.
+// the database; 0058: with no status picked a cancelled order is left out by the server) and the person's
+// activities on sales orders.
 import { ordersAggregate, ordersCalendar, type OpOutput } from '@erp/contract';
 import { i18n } from '../../i18n';
 import type { ActivityViewDef, AggregateViewDef, CalendarViewDef } from '../../views/analysis/types';
@@ -13,24 +14,11 @@ const statusLabel = (dim: string, key: string | null): LabelKey | null => (dim =
 /** Every filter of the list's search is one of the op's filters. */
 const OP_FILTERS = ['mine', 'to_invoice'] as const;
 
-const STATUS_FILTERS = ['open', 'closed', 'cancelled'];
-
-/**
- * The filters sent to orders.aggregate. A cancelled order is not a sale (verdict V4 addendum A3): when the
- * person picked no status filter, the graph and pivot count open and closed orders only, as quotes leave
- * cancelled ones out since 0049. A status picked by hand (e.g. "Annulé") is sent as it is. The list and the
- * calendar keep every status. Goes away when 0058 makes it the server's default (p_hide_cancelled).
- */
-export function aggregateFilters(filters: readonly string[]): string[] {
-  return filters.some((f) => STATUS_FILTERS.includes(f)) ? [...filters] : [...filters, 'open', 'closed'];
-}
-
 const aggregate = (defaultRows: string): AggregateViewDef => ({
   search: COMMANDES_LIST.search,
   prefsKey: COMMANDES_LIST.key,
   op: ordersAggregate,
   opFilters: OP_FILTERS,
-  sendFilters: aggregateFilters,
   dimensions: [
     { id: 'customer', labelKey: 'ventes:commandes.analysis.dimensions.customer' },
     { id: 'status', labelKey: 'ventes:commandes.analysis.dimensions.status' },

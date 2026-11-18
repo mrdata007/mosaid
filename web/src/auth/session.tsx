@@ -3,7 +3,8 @@
 // The PIN only ever lives in a component's state while it is typed; nothing here stores anything.
 import type { QueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createClient, type ApiClient } from '../api/client';
+import { planStatus } from '@erp/contract';
+import { createClient, type AccountCode, type ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi } from './web-api';
@@ -30,6 +31,8 @@ export interface SessionValue {
   logout(): Promise<void>;
   stepUpOpen: boolean;
   finishStepUp(ok: boolean): void;
+  /** Called on every 403 account_read_only / account_blocked (after plan.status was marked stale); returns the unsubscribe. */
+  onAccountRefused(listener: (code: AccountCode) => void): () => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -50,6 +53,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const pendingStepUp = useRef<Promise<boolean> | null>(null);
+  const accountListeners = useRef(new Set<(code: AccountCode) => void>());
   const resolveStepUp = useRef<((ok: boolean) => void) | null>(null);
 
   const auth = useMemo(() => authApi(transport), [transport]);
@@ -79,9 +83,21 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
           setView((v) => (v === 'signed_in' ? 'expired' : 'login'));
         },
         requestStepUp,
+        // the plan changed under us (trial over, account locked): read plan.status again, then tell the shell
+        onAccountRefused: (code) => {
+          void queryClient.invalidateQueries({ queryKey: [planStatus.name] });
+          for (const l of accountListeners.current) l(code);
+        },
       }),
     [transport, queryClient, requestStepUp],
   );
+
+  const onAccountRefused = useCallback((listener: (code: AccountCode) => void) => {
+    accountListeners.current.add(listener);
+    return () => {
+      accountListeners.current.delete(listener);
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -133,8 +149,9 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       logout,
       stepUpOpen,
       finishStepUp,
+      onAccountRefused,
     }),
-    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, finishStepUp],
+    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, finishStepUp, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

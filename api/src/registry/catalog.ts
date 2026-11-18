@@ -30,7 +30,14 @@ export const CATALOG_ENTRIES = [
     sql: `SELECT i.id::text AS id, i.code, i.name, i.photo_path, i.base_unit_id::text AS base_unit_id,
                  i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active,
                  coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
-                            WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::text AS qty_base
+                            WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::text AS qty_base,
+                 -- 0061: sale price in the company's current mode, sale_prices.view (never the shop account's)
+                 CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                        THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
+                                FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_price,
+                 CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                        THEN (SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
+                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_rate
             FROM public.items i
            WHERE i.company_id = app.current_company_id()
            ORDER BY i.code`,
@@ -47,6 +54,8 @@ export const CATALOG_ENTRIES = [
         tracksBatches: bool(r.tracks_batches),
         active: bool(r.active),
         qtyBase: str(r.qty_base),
+        salePriceCentimes: r.sale_price === null || r.sale_price === undefined ? null : Number(r.sale_price),
+        saleVatRateBp: r.sale_rate === null || r.sale_rate === undefined ? null : Number(r.sale_rate),
       })),
   }),
   registerOp(itemsSave, {

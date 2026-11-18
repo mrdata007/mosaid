@@ -1,6 +1,7 @@
-// V4a + verdict V4 Brief B: Ventes › Commandes › Commandes — the list (orders.list), the read-only order
-// form (orders.get) with Aperçu / Annuler / Clôturer, the calendar (orders.calendar) and the aggregate filters.
-import { mePermissions, ordersAggregate, ordersCancel, ordersClose } from '@erp/contract';
+// V4a + verdict V4 Brief B + plan 4b Brief W: Ventes › Commandes › Commandes — the list (orders.list), the
+// read-only order form (orders.get) with Aperçu / Annuler / Verrouiller / Déverrouiller, the calendar
+// (orders.calendar), the aggregate, and Configuration › Paramètres (V-20) with its one live tick.
+import { mePermissions, ordersCancel, ordersLock } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -14,8 +15,11 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { PivotView } from '../../../views/pivot/PivotView';
+import { SettingsPage } from '../../../views/settings/SettingsPage';
+import fr from '../../../i18n/fr/ventes.json';
 import { chatterServer } from '../../chatter-fixtures';
-import { aggregateFilters, COMMANDES_CALENDAR } from '../commandes.analysis';
+import { companyServer } from '../../fixtures';
+import { COMMANDES_CALENDAR } from '../commandes.analysis';
 import { demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
 import { salesServer } from '../fixtures';
 
@@ -23,10 +27,11 @@ const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
   pivot: (p) => <PivotView {...p} />,
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+  settings: (p) => (p.action.settings ? <SettingsPage def={p.action.settings} /> : null),
 };
 
-function renderAt(path: string, opts: { permissions?: string[]; routes?: RouteFixtures; ops?: FixtureEntry[] } = {}) {
-  const transport = fixtureTransport([fixture(mePermissions, opts.permissions ?? ['sales.view', 'sales.manage']), ...(opts.ops ?? []), ...ordersServer(), ...salesServer().entries, ...chatterServer().entries], {
+function renderAt(path: string, opts: { permissions?: string[]; routes?: RouteFixtures; ops?: FixtureEntry[]; lockSetting?: boolean } = {}) {
+  const transport = fixtureTransport([fixture(mePermissions, opts.permissions ?? ['sales.view', 'sales.manage']), ...(opts.ops ?? []), ...companyServer({ lockConfirmedOrders: opts.lockSetting ?? false }), ...ordersServer(), ...salesServer().entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...opts.routes,
   });
@@ -60,6 +65,8 @@ describe('Commandes list (V-05)', () => {
   });
 });
 
+const buttons = () => [...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent);
+
 describe('Order form (V-03 order states)', () => {
   it('to invoice: number title, "Bon de commande" current, Livraison 1, read-only lines with Livré / Facturé, server totals', async () => {
     renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
@@ -90,8 +97,8 @@ describe('Order form (V-03 order states)', () => {
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
   });
 
-  it('cancelled: the Annulé step is current; only Aperçu (no Annuler, no Mettre en devis, no Clôturer)', async () => {
-    const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.cancelled}`);
+  it('cancelled: the Annulé step is current; only Aperçu (no Annuler, no Mettre en devis, no lock), even with the setting on', async () => {
+    const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.cancelled}`, { lockSetting: true });
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
@@ -137,49 +144,10 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
-  it('invalid_transition (closed elsewhere meanwhile): reload and show the real state, no error box', async () => {
-    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, {
-      ops: [{ op: ordersClose, answer: () => ({ status: 409, body: { code: 'invalid_transition' } }) }],
-    });
+  it('without sales.manage: no Annuler, no Verrouiller (Aperçu stays), even with the setting on', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { permissions: ['sales.view'], lockSetting: true });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    const gets = calls('orders.get').length;
-    await user.click(screen.getByRole('button', { name: 'Actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Clôturer' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Clôturer' }));
-    await waitFor(() => expect(calls('orders.get').length).toBeGreaterThan(gets));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('gear Clôturer: exact dialog texts, buttons Clôturer / Retour; confirm closes: step "Clôturée", Annuler gone', async () => {
-    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`);
-    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    await user.click(screen.getByRole('button', { name: 'Actions' }));
-    expect(screen.queryByRole('menuitem', { name: 'Verrouiller' })).toBeNull();
-    await user.click(screen.getByRole('menuitem', { name: 'Clôturer' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Clôturer la commande BC-2026-0087 de Atelier Atlas ?')).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        'Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon est annulé. Ce qui est déjà livré reste facturable. Pas de réouverture.',
-      ),
-    ).toBeInTheDocument();
-    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(expect.arrayContaining(['Clôturer', 'Retour']));
-    await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
-    expect(await screen.findByText('Clôturée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
-    expect(calls('orders.close').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
-    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
-  });
-
-  it('without sales.manage: no Annuler, no Clôturer (Aperçu stays)', async () => {
-    const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { permissions: ['sales.view'] });
-    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
-    const gear = screen.queryByRole('button', { name: 'Actions' });
-    if (gear) {
-      await user.click(gear);
-      expect(screen.queryByRole('menuitem', { name: 'Clôturer' })).toBeNull();
-    }
+    expect(buttons()).toEqual(['Aperçu']);
   });
 
   it('buttons are disabled while the write is sending', async () => {
@@ -209,23 +177,11 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
   });
 });
 
-describe('Commandes aggregate filters (addendum A3)', () => {
-  it('no status picked: open + closed are added (cancelled orders are not sales); a status picked by hand is kept as it is', () => {
-    expect(aggregateFilters([])).toEqual(['open', 'closed']);
-    expect(aggregateFilters(['mine', 'to_invoice'])).toEqual(['mine', 'to_invoice', 'open', 'closed']);
-    expect(aggregateFilters(['cancelled'])).toEqual(['cancelled']);
-    expect(aggregateFilters(['mine', 'open'])).toEqual(['mine', 'open']);
-  });
-
-  it('the contract takes several statuses at once (orders.aggregate input)', () => {
-    const input = ordersAggregate.input.parse({ rows: 'month', cols: null, filters: aggregateFilters(['mine']), search: null, dateFrom: null, dateTo: null });
-    expect(input.filters).toEqual(['mine', 'open', 'closed']);
-  });
-
-  it('pivot sends open + closed with no status filter', async () => {
+describe('Commandes aggregate (0058: the server leaves cancelled orders out)', () => {
+  it('pivot sends the picked filters as they are: none picked = none sent (no web helper any more)', async () => {
     const { calls } = renderAt('/a/ventes/commandes?view=pivot');
     await waitFor(() => expect(calls('orders.aggregate').length).toBeGreaterThan(0));
-    for (const c of calls('orders.aggregate')) expect((c.input as { filters: string[] }).filters).toEqual(['open', 'closed']);
+    for (const c of calls('orders.aggregate')) expect((c.input as { filters: string[] }).filters).toEqual([]);
   });
 });
 
@@ -238,5 +194,143 @@ describe('Commandes calendar (orders.calendar)', () => {
     expect(COMMANDES_CALENDAR.tone(row)).toBe('neutral');
     expect(COMMANDES_CALENDAR.tone({ ...row, status: 'open' })).toBe('info');
     expect(COMMANDES_CALENDAR.label(row)).toContain('BC-2026-0001');
+  });
+});
+
+describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
+  it('setting off (default): an open order shows no Verrouiller and no badge (form = catalogued V-03)', async () => {
+    const { calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    await waitFor(() => expect(calls('me.company').length).toBeGreaterThan(0));
+    expect(buttons()).toEqual(['Aperçu', 'Annuler']);
+    expect(screen.queryByText('Verrouillé')).toBeNull();
+  });
+
+  it('setting on: Verrouiller after Annuler; one click locks, no dialog: badge, Déverrouiller, Annuler gone, still "Bon de commande"', async () => {
+    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { lockSetting: true });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    await waitFor(() => expect(buttons()).toEqual(['Aperçu', 'Annuler', 'Verrouiller']));
+    expect(screen.queryByText('Verrouillé')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Verrouiller' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(buttons()).toEqual(['Aperçu', 'Déverrouiller']));
+    expect(calls('orders.lock').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
+    expect(screen.getByText('Verrouillé').closest('.o-sheet__badge')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+    expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('locked (setting off): badge + Déverrouiller where Annuler was; one click unlocks, no dialog, Annuler is back', async () => {
+    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.locked}`);
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    expect(buttons()).toEqual(['Aperçu', 'Déverrouiller']);
+    expect(screen.getByText('Verrouillé')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Déverrouiller' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(buttons()).toEqual(['Aperçu', 'Annuler']));
+    expect(calls('orders.unlock').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.locked }]);
+    expect(screen.queryByText('Verrouillé')).toBeNull();
+  });
+
+  it('locked without sales.manage: no Déverrouiller, no Annuler; the badge stays', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.locked}`, { permissions: ['sales.view'] });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    expect(buttons()).toEqual(['Aperçu']);
+    expect(screen.getByText('Verrouillé')).toBeInTheDocument();
+  });
+
+  it('shop phone permission set (draft-only role, never sales.manage): no lock button with the setting on', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { permissions: ['sales.view', 'chatter.post'], lockSetting: true });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    expect(buttons()).toEqual(['Aperçu']);
+  });
+
+  it('invalid_transition on Verrouiller (locked elsewhere meanwhile): reload, no error box, no dialog', async () => {
+    const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, {
+      lockSetting: true,
+      ops: [{ op: ordersLock, answer: () => ({ status: 409, body: { code: 'invalid_transition' } }) }],
+    });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    await waitFor(() => expect(buttons()).toContain('Verrouiller'));
+    const gets = calls('orders.get').length;
+    await user.click(screen.getByRole('button', { name: 'Verrouiller' }));
+    await waitFor(() => expect(calls('orders.get').length).toBeGreaterThan(gets));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Verrouiller is disabled while it is sending', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, {
+      lockSetting: true,
+      ops: [{ op: ordersLock, answer: (() => held.then(() => ({ status: 200, body: { data: { ok: true } } }))) as never }],
+    });
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    await waitFor(() => expect(buttons()).toContain('Verrouiller'));
+    await user.click(screen.getByRole('button', { name: 'Verrouiller' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Verrouiller' })).toBeDisabled());
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Aperçu' })).not.toBeDisabled());
+  });
+
+  it('no "Clôturer" anywhere: not on the form, not in the French texts (the old "Clôturée" step label stays for old rows)', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { lockSetting: true });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    expect(screen.queryByText(/Clôturer/)).toBeNull();
+    expect(JSON.stringify(fr)).not.toMatch(/Clôturer/);
+    expect(fr.commandeForm.steps.closed).toBe('Clôturée');
+  });
+});
+
+describe('Ventes › Configuration › Paramètres (V-20)', () => {
+  const ADMIN = ['sales.view', 'sales.manage', 'company.edit'];
+
+  it('the tick "Verrouiller les ventes confirmées" is a draft until Enregistrer; then company.set_lock_confirmed_orders and me.company is read again', async () => {
+    const { user, calls } = renderAt('/a/ventes/parametres', { permissions: ADMIN });
+    const tick = await screen.findByRole('checkbox', { name: 'Verrouiller les ventes confirmées' });
+    expect(tick).not.toBeChecked();
+    expect(screen.getByText('Ne plus modifier les commandes une fois confirmées')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Devis & Commandes' })).toBeInTheDocument();
+    // pilot build: the stub settings are not drawn
+    expect(screen.queryByText('Variantes')).toBeNull();
+    await user.click(tick);
+    expect(tick).toBeChecked();
+    expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);
+    const reads = calls('me.company').length;
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('company.set_lock_confirmed_orders').map((c) => c.input)).toEqual([{ on: true }]));
+    await waitFor(() => expect(calls('me.company').length).toBeGreaterThan(reads));
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Verrouiller les ventes confirmées' })).toBeChecked();
+  });
+
+  it('Ignorer drops the draft; Enregistrer with nothing changed sends nothing', async () => {
+    const { user, calls } = renderAt('/a/ventes/parametres', { permissions: ADMIN, lockSetting: true });
+    const tick = await screen.findByRole('checkbox', { name: 'Verrouiller les ventes confirmées' });
+    expect(tick).toBeChecked();
+    await user.click(tick);
+    expect(tick).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Ignorer' }));
+    expect(tick).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);
+  });
+
+  it('without company.edit the tick is not drawn (a plain note instead)', async () => {
+    renderAt('/a/ventes/parametres', { permissions: ['sales.view', 'sales.manage'] });
+    expect(await screen.findByText('Aucun paramètre de cette page ne vous est ouvert.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('after Enregistrer the order form shows Verrouiller (same me.company)', async () => {
+    const { user, router } = renderAt('/a/ventes/parametres', { permissions: ADMIN });
+    await user.click(await screen.findByRole('checkbox', { name: 'Verrouiller les ventes confirmées' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await screen.findByText('Enregistré');
+    await router.navigate(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    await waitFor(() => expect(buttons()).toEqual(['Aperçu', 'Annuler', 'Verrouiller']));
   });
 });

@@ -13,7 +13,7 @@ import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { ActivityClock } from '../list/ActivityClock';
-import { BuildingIcon, InvoiceIcon, PersonIcon, SalesIcon } from '../icons';
+import { BuildingIcon, InvoiceIcon, PersonIcon, PictureIcon, SalesIcon, StarIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery } from '../search/model';
@@ -47,6 +47,27 @@ function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => 
       onOpen();
     }
   };
+  if (def.image) {
+    const src = def.image(row);
+    return (
+      <article className="o-kanban__card o-kanban__card--image" role="button" tabIndex={0} onClick={onOpen} onKeyDown={keys}>
+        <div className="o-kanban__image">{src ? <Photo src={src} alt={def.title(row)} /> : <PictureIcon className="o-kanban__image-art" />}</div>
+        <div className="o-kanban__details o-kanban__details--image">
+          <span className="o-kanban__title o-kanban__title--wrap">{def.title(row)}</span>
+          {(def.lines?.(row) ?? []).map((l, i) => (
+            <span key={i} className="o-kanban__muted">
+              {l}
+            </span>
+          ))}
+        </div>
+        {showStubs() && (
+          <span className="o-kanban__star" aria-disabled="true">
+            <StarIcon />
+          </span>
+        )}
+      </article>
+    );
+  }
   if (def.picture) {
     const sub = def.subtitle(row);
     return (
@@ -109,6 +130,13 @@ function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => 
       </div>
     </article>
   );
+}
+
+/** A record's photo; a file that cannot be read falls back to the drawn placeholder (no broken image). */
+function Photo({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <PictureIcon className="o-kanban__image-art" />;
+  return <img className="o-kanban__photo" src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
 }
 
 function KanbanScreen({ def }: { def: AnyKanban }) {

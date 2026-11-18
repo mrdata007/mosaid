@@ -23,6 +23,11 @@ export const API_ONLY_CODES = [
   // Plan 4b W4: a cookie-authenticated browser request without the X-Mosaid-Web header or from an
   // Origin not in WEB_ORIGINS (CSRF guard)
   'bad_origin',
+  // 0060 trial: the company's trial is over (read-only: a write was refused by the database's
+  // read-only transaction, SQLSTATE 25006), or the account is blocked (only plan.status /
+  // me.permissions / me.company run). Both 403.
+  'account_read_only',
+  'account_blocked',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

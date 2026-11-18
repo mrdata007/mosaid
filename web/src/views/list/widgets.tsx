@@ -1,13 +1,21 @@
-// Cell widgets of the list (plan W7): text, date, money, badge, avatar, activity, handle.
+// Cell widgets of the list (plan W7): text, date, money, number, badge, avatar, activity, handle, star.
 // Numbers and dates go through Intl (fr-MA); amounts are the database's centimes, shown as they are.
 import { Money } from '../../i18n/Money';
 import { LOCALE } from '../../i18n';
 import { Shape } from '../../mosaid/Shape';
 import { useLabel } from '../../shell/context';
+import { StarIcon } from '../icons';
 import { ActivityClock } from './ActivityClock';
 import type { ColumnDef } from './types';
 
 const TZ = 'Africa/Casablanca';
+const qtyFmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+
+/** A quantity the server sends as a decimal string ("12.500") -> "12,50" (2 to 3 decimals, as the reference's 0,00). */
+export function formatQty(v: string | number): string {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? qtyFmt.format(n) : String(v);
+}
 const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
 const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ });
 
@@ -27,6 +35,11 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
   switch (col.widget) {
     case 'money':
       return typeof v === 'number' ? <Money centimes={v} /> : null;
+    case 'number':
+      return v === null ? null : <span dir="ltr">{formatQty(v)}</span>;
+    case 'star':
+      // the reference's favourite star (no favourites in the database: drawn inert, replica build only)
+      return <StarIcon className="o-cell__star" />;
     case 'date':
       return typeof v === 'string' ? <span className="o-cell__date" dir="ltr">{formatDateValue(v)}</span> : null;
     case 'badge': {

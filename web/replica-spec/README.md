@@ -167,3 +167,39 @@ read from the JPEGs are `provisional` in `odoo-metrics.css` (styles test lists t
 Every other screen unchanged (same numbers as the V4 run). Not gated (no reference screenshot): order cancel /
 Clôturer dialogs, the Commandes calendar, the customer create form (same widgets as gated screens).
 
+
+## Plan 4b Brief W — lock as Odoo, V-20 Paramètres, trial screens (2026-11-18, `npm run e2e:replica`: 64 tests, all pass)
+
+Order form: Verrouiller / Déverrouiller in the header (no dialog), the "Verrouillé" pill (provisional, not captured),
+gear "Clôturer" gone. The gates run with the setting off (as the reference account), so the order screens do not move.
+V-20 Paramètres built from the catalogue: one live tick (Verrouiller les ventes confirmées, `company.edit`); every
+other box a stub of the replica build. Trial strip / lock page / `/abonnement`: Mosaid layer, no reference (not gated;
+the gates run with plan.status = active, so no strip).
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-20-parametres (new) | pass | 6.2 % | 3.8 % | — (V-20-parametres.gaps.md: sidebar icons (d) masked, systray (b)) |
+| V-05-commandes-list | pass | 8.5 % | 8.2 % | unchanged; systray (b), Numéro 110 vs 73 (a) |
+| V-05-form-order-invoiced | pass | 9.8 % | 22.3 % | unchanged (no lock button with the setting off); systray, bookmark (b), pager 1 / 1, own smart-button icons (d); whole: address (a), line columns / tooltip (c) |
+| V-03-form-confirmed-top | pass | 12.7 % | 36.8 % | unchanged; V-03 gaps |
+| V-03-form-cancelled-state | pass | 17.9 % | 40.1 % | unchanged; V-03 gaps |
+
+Every other screen unchanged. Not gated: the locked order (lock states never captured), the trial strip, the lock
+page, `/abonnement` (no reference: J02 not captured).
+
+## V6 Produits (2026-11-18, `npm run e2e:replica`: 62 tests, all pass)
+
+Built: Produits kanban (default) / list, Variantes de produit list / kanban (one item = one variant), product form
+(label above the name, star stub, photo box, check row stubs, five tabs: Informations générales and Inventaire live,
+the rest stubs; smart buttons + Plus menu stubs). Coût only with `costs.view`. Values read from the JPEGs are
+`provisional` in `odoo-metrics.css` (styles test lists them). Gate 1: every spec passes.
+
+| Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
+|---|---|---|---|---|
+| V-10-produits-kanban | pass | 12.4 % | 6.1 % | V-10-produits.gaps.md: "Peut être vendu" facet (c), systray (b), own view icons (d), cursor (a) |
+| V-10-produits-list | pass | 7.5 % | 7.4 % | — |
+| V-11-produit-form | pass | 9.8 % | 15.4 % | smart buttons without counts, own icons (c, d), "FR" badge, systray, bookmark (b); whole: help texts / tooltips / stub values (c) |
+| V-11-produit-form-plus-menu | pass | 12.2 % | 13.9 % | as V-11-produit-form; menu items without counts (c) |
+| V-12-variantes-list | pass | 8.3 % | 8.1 % | facet (c), systray (b), own view icons (d) |
+
+Every other screen unchanged.
