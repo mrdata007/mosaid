@@ -20,14 +20,14 @@ export const STOCK_ENTRIES = [
     map: (rows) => ({ transferId: str(rows[0]?.id) }),
   }),
   registerOp(stockScrap, {
-    sql: `SELECT app.scrap_stock_once($1, $2, $3, $4, $5::numeric)::text AS id`,
-    params: (i) => [i.clientEventId, i.itemId, i.fromLocationId, i.batchId, i.qtyBase],
+    sql: `SELECT app.scrap_stock_once($1, $2, $3, $4, $5::numeric, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.itemId, i.fromLocationId, i.batchId, i.qtyBase, i.reason],
     guard: { permission: 'stock.post' },
     map: (rows) => ({ transferId: str(rows[0]?.id) }),
   }),
   registerOp(stockRevalue, {
-    sql: `SELECT app.revalue_item_once($1, $2, $3::bigint, $4)::text AS id`,
-    params: (i) => [i.clientEventId, i.itemId, i.newTotalValueCentimes, i.reason],
+    sql: `SELECT app.revalue_item_once($1, $2, $3::bigint, $4::bigint, $5)::text AS id`,
+    params: (i) => [i.clientEventId, i.itemId, i.expectedTotalValueCentimes, i.newTotalValueCentimes, i.reason],
     guard: { permission: 'stock.correct' },
     map: idOf,
   }),

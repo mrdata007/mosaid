@@ -12,7 +12,10 @@ export const Timestamp = z.string();
 export const PhotoPath = z.string().trim().regex(/^file:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 export const Name = z.string().trim().min(1).max(120);
 /** A quantity sent by the app (the database checks the sign and rounds to 3 decimals). */
-export const Qty = z.number().finite();
+export const QTY_MAX = 99_999_999_999;
+export const Qty = z.number().finite().min(-QTY_MAX).max(QTY_MAX);
+/** A quantity that must be above zero (same bound). */
+export const PositiveQty = z.number().finite().positive().max(QTY_MAX);
 
 // ---- lists (Plan 4b W-D4: search is not free-form on the server) ---------------------------------
 // Every list op takes one ListQuery whose every value is an enum of THAT op; the API maps them inside

@@ -9,6 +9,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
+import { mapDbError } from '../src/errors.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -115,37 +116,72 @@ describe('stock.transfer / stock.scrap', () => {
     expect(code(await op('stock.transfer', who, { ...base, clientEventId: randomUUID(), itemId: L.cat.wood, batchId: late, qtyBase: 1 }))[1]).toBe('invalid_movement');
   });
 
-  it('stock.scrap: into the damaged location, typed to_damaged; replay once; shows in transfers.list to_damaged', async () => {
+  it('stock.scrap: reason required, on both rows and in transfers.list; replay once; other reason -> invalid_event; typed to_damaged', async () => {
     const who = tok(L, 'ventes'); // ventes holds stock.post
-    const body = { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, qtyBase: 1 };
+    const body = { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, qtyBase: 1, reason: 'planche fendue' };
+    const { reason: _r, ...noReason } = body;
+    expect(code(await op('stock.scrap', who, { ...noReason, clientEventId: randomUUID() }))).toEqual([400, 'invalid_input']);
+    expect(code(await op('stock.scrap', who, { ...body, clientEventId: randomUUID(), reason: '  ' }))).toEqual([400, 'invalid_input']);
     const r = await op('stock.scrap', who, body);
     expect(r.status).toBe(200);
     expect(await op('stock.scrap', who, body)).toEqual(r);
     expect(await level(L.cat.wood, L.cat.damaged)).toBe('1.000');
-    const legs = await sql<{ t: string; l: string }>('SELECT movement_type::text AS t, location_id::text AS l FROM stock_movements WHERE transfer_id = $1 ORDER BY qty_base', [
-      r.body.data!.transferId,
-    ]);
+    const legs = await sql<{ t: string; l: string; why: string }>(
+      'SELECT movement_type::text AS t, location_id::text AS l, reason AS why FROM stock_movements WHERE transfer_id = $1 ORDER BY qty_base',
+      [r.body.data!.transferId],
+    );
     expect(legs).toEqual([
-      { t: 'to_damaged', l: L.cat.warehouse },
-      { t: 'to_damaged', l: L.cat.damaged },
+      { t: 'to_damaged', l: L.cat.warehouse, why: 'planche fendue' },
+      { t: 'to_damaged', l: L.cat.damaged, why: 'planche fendue' },
     ]);
-    const list = (await op('transfers.list', who, { filters: ['to_damaged'] })).body.data as unknown as { rows: { id: string }[] };
-    expect(list.rows.map((x) => x.id)).toEqual([r.body.data!.transferId]);
+    expect(code(await op('stock.scrap', who, { ...body, reason: 'autre raison' }))).toEqual([400, 'invalid_event']);
+    const list = (await op('transfers.list', who, { filters: ['to_damaged'] })).body.data as unknown as { rows: { id: string; reason: string | null }[] };
+    expect(list.rows.map((x) => [x.id, x.reason])).toEqual([[r.body.data!.transferId, 'planche fendue']]);
+    // A mistaken scrap is undone with a plain transfer back (stock.post): no reason, allowed.
+    const back = await op('stock.transfer', who, { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.damaged, toLocationId: L.cat.warehouse, qtyBase: 1 });
+    expect(back.status).toBe(200);
+    expect(await level(L.cat.wood, L.cat.damaged)).toBe('0.000');
+    // Re-scrap so the later counts stay as they were.
+    expect((await op('stock.scrap', who, { ...body, clientEventId: randomUUID() })).status).toBe(200);
+  });
+
+  it('a quantity too big for the ledger -> 400 invalid_input (contract bound), never a 500', async () => {
+    const r = await op('stock.transfer', tok(L, 'owner'), { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, toLocationId: L.cat.vehicle, qtyBase: 1e20 });
+    expect(code(r)).toEqual([400, 'invalid_input']);
+    const p = await op('stock.post', tok(L, 'owner'), { itemId: L.cat.wood, locationId: L.cat.warehouse, type: 'adjustment', qtyBase: -1e20 });
+    expect(code(p)).toEqual([400, 'invalid_input']);
   });
 });
 
 describe('stock.revalue / stock.reverse (stock.correct)', () => {
   it('revalue: total value set once; replay; other content -> invalid_event; no change -> invalid_movement; admin (no stock.correct) -> 403', async () => {
     const who = tok(L, 'owner');
-    const body = { clientEventId: randomUUID(), itemId: L.cat.wood, newTotalValueCentimes: 50000, reason: 'inventaire' };
+    const seen = Number((await sql<{ v: string }>('SELECT total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [L.cat.wood]))[0]!.v);
+    const body = { clientEventId: randomUUID(), itemId: L.cat.wood, expectedTotalValueCentimes: seen, newTotalValueCentimes: 50000, reason: 'inventaire' };
     const r = await op('stock.revalue', who, body);
     expect(r.status).toBe(200);
     expect(await op('stock.revalue', who, body)).toEqual(r);
     expect(await sql('SELECT total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [L.cat.wood])).toEqual([{ v: '50000' }]);
     expect(code(await op('stock.revalue', who, { ...body, newTotalValueCentimes: 40000 }))).toEqual([400, 'invalid_event']);
-    expect(code(await op('stock.revalue', who, { ...body, clientEventId: randomUUID() }))[1]).toBe('invalid_movement');
+    expect(code(await op('stock.revalue', who, { ...body, clientEventId: randomUUID(), expectedTotalValueCentimes: 50000 }))[1]).toBe('invalid_movement');
     expect(code(await op('stock.revalue', tok(L, 'admin'), { ...body, clientEventId: randomUUID() }))).toEqual([403, 'forbidden_role']);
     expect(code(await op('stock.revalue', tok(L, 'owner', false), { ...body, clientEventId: randomUUID() }))).toEqual([401, 'pin_required']);
+  });
+
+  it('revalue refuses with value_changed when a receipt was posted after the user read the value; nothing written', async () => {
+    const who = tok(L, 'owner');
+    const read = async () => Number((await sql<{ v: string }>('SELECT total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [L.cat.wood]))[0]!.v);
+    const seen = await read();
+    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 2, 3000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
+    const now = await read();
+    expect(now).not.toBe(seen);
+    const n = await moves();
+    const body = { clientEventId: randomUUID(), itemId: L.cat.wood, expectedTotalValueCentimes: seen, newTotalValueCentimes: 1000, reason: 'inventaire' };
+    expect(code(await op('stock.revalue', who, body))).toEqual([409, 'value_changed']);
+    expect([await read(), await moves()]).toEqual([now, n]);
+    // Read again, ask again: done.
+    expect((await op('stock.revalue', who, { ...body, clientEventId: randomUUID(), expectedTotalValueCentimes: now })).status).toBe(200);
+    expect(await read()).toBe(1000);
   });
 
   it('reverse: a manual movement mirrored once; a transfer leg is refused; replay returns the reversal', async () => {
@@ -166,15 +202,21 @@ describe('stock.revalue / stock.reverse (stock.correct)', () => {
     const n = await moves();
     const bt = await op('stock.transfer', tok(B, 'owner'), { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, toLocationId: L.cat.vehicle, qtyBase: 1 });
     expect(bt.body.code).toBe('invalid_movement'); // L item / locations are not B's (0011)
-    expect(code(await op('stock.revalue', tok(B, 'owner'), { clientEventId: randomUUID(), itemId: L.cat.wood, newTotalValueCentimes: 1, reason: 'x' }))).toEqual([404, 'not_found']);
+    expect(code(await op('stock.revalue', tok(B, 'owner'), { clientEventId: randomUUID(), itemId: L.cat.wood, expectedTotalValueCentimes: 0, newTotalValueCentimes: 1, reason: 'x' }))).toEqual([404, 'not_found']);
     const mv = (await sql<{ id: string }>('SELECT id::text FROM stock_movements WHERE company_id = $1 LIMIT 1', [L.co.companyId]))[0]!.id;
     expect(code(await op('stock.reverse', tok(B, 'owner'), { clientEventId: randomUUID(), movementId: mv, reason: 'x' }))).toEqual([404, 'not_found']);
     expect(await moves()).toBe(n);
     for (const role of ['magasin', 'worker', 'finance'] as const) {
-      expect([role, code(await op('stock.scrap', tok(L, role), { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, qtyBase: 1 }))]).toEqual([
+      expect([role, code(await op('stock.scrap', tok(L, role), { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, qtyBase: 1, reason: 'x' }))]).toEqual([
         role,
         [403, 'forbidden_role'],
       ]);
     }
+  });
+});
+
+describe('error map', () => {
+  it('SQLSTATE 22003 (number out of range for its column) -> 400 invalid_input', () => {
+    expect(mapDbError({ code: '22003', message: 'numeric field overflow' })).toEqual({ status: 400, code: 'invalid_input' });
   });
 });

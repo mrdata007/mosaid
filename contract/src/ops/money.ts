@@ -4,7 +4,7 @@
 // supplier_payments.record, sales.manage (credit note), purchases.post (vendor bill).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer } from './common.js';
+import { Id, IdAnswer, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
 
 const Payment = {
@@ -46,7 +46,7 @@ export const creditNotesCreate = defineOp({
     clientEventId: Id,
     invoiceId: Id,
     lines: z
-      .array(z.strictObject({ invoiceLineId: Id, qty: z.number().finite().positive(), returnTo: z.enum(['stock', 'damaged']).optional() }))
+      .array(z.strictObject({ invoiceLineId: Id, qty: PositiveQty, returnTo: z.enum(['stock', 'damaged']).optional() }))
       .min(1)
       .max(200),
     date: IsoDate.nullable().default(null),

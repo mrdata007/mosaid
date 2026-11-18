@@ -13,7 +13,7 @@
 // A value the caller may not see is null, never 0.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, GroupKey, Id, listPage, listQuery, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, listPage, listQuery, PositiveQty, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
 
 const LocationKind = z.enum(['warehouse', 'vehicle', 'damaged']);
@@ -192,6 +192,8 @@ export const transfersList = defineOp({
       batchId: Id.nullable(),
       batchNumber: z.string().nullable(),
       qtyBase: Decimal,
+      /** Why (stock.scrap requires one); null for a plain transfer. */
+      reason: z.string().nullable(),
     }),
   ),
 });
@@ -229,7 +231,7 @@ export const batchesList = defineOp({
 /** FEFO suggestion = app.suggest_batches(item, location, qty): expired batches are never offered (0027); may cover less than asked. */
 export const batchesSuggest = defineOp({
   name: 'batches.suggest',
-  input: z.strictObject({ itemId: Id, locationId: Id, qtyBase: z.number().finite().positive() }),
+  input: z.strictObject({ itemId: Id, locationId: Id, qtyBase: PositiveQty }),
   output: z.array(
     z.strictObject({ batchId: Id, batchNumber: z.string(), expiryDate: IsoDate.nullable(), qtyBase: Decimal }),
   ),

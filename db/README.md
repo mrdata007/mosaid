@@ -127,7 +127,7 @@ docker stop erp-pg     # --rm removes the container
 | `0051_quote_transitions` | quote status only along draft -> sent / cancelled, sent -> accepted / refused / cancelled / expired, for every role (trigger, invalid_transition) |
 | `0052_purchase_events` | idempotent Achats writes as 0047: `create / update / send / cancel_purchase_order_once`, `update_receipt_draft_once`, `post_receipt_once`, `cancel_receipt_once` (same permission, event lock, replay = first result, other content -> invalid_event); client_events kinds extended |
 | `0053_over_receipt_note` | over-receipt allowed, never silent: `app.receipt_over_qty(line)` (purchases.view, from po_remaining); `post_receipt_once` writes one receipt note listing the excess (bill-posted receipts do not) |
-| `0054_stock_events` | idempotent Inventaire writes as 0047: `transfer_stock_once`, `scrap_stock_once` (into the damaged location), `revalue_item_once`, `reverse_stock_movement_once`; client_events kinds extended |
+| `0054_stock_events` | idempotent Inventaire writes as 0047: `transfer_stock_once`, `scrap_stock_once` (into the damaged location, required reason on both rows via internal `_transfer_stock`), `revalue_item_once` (expected value, else `value_changed`), `reverse_stock_movement_once`; client_events kinds extended |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 

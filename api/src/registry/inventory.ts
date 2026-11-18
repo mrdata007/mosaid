@@ -242,7 +242,7 @@ export const INVENTORY_ENTRIES = [
             SELECT o.transfer_id AS id, o.seq, o.occurred_at, (o.movement_type = 'to_damaged') AS to_damaged, o.item_id,
                    i.code AS item_code, i.name AS item_name, u.code AS unit_code,
                    o.location_id AS from_id, lf.name AS from_name, n.location_id AS to_id, lt.name AS to_name,
-                   o.batch_id, b.batch_number, n.qty_base
+                   o.batch_id, b.batch_number, n.qty_base, o.reason
               FROM g, public.stock_movements o
               JOIN public.stock_movements n ON n.company_id = o.company_id AND n.transfer_id = o.transfer_id AND n.qty_base > 0
               JOIN public.items i ON i.company_id = o.company_id AND i.id = o.item_id
@@ -281,7 +281,7 @@ export const INVENTORY_ENTRIES = [
                                                     'itemCode', r.item_code, 'itemName', r.item_name, 'unitCode', r.unit_code,
                                                     'fromLocationId', r.from_id, 'fromLocationName', r.from_name, 'toLocationId', r.to_id,
                                                     'toLocationName', r.to_name, 'batchId', r.batch_id, 'batchNumber', r.batch_number,
-                                                    'qtyBase', r.qty_base::text) ORDER BY r.rn)
+                                                    'qtyBase', r.qty_base::text, 'reason', r.reason) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)

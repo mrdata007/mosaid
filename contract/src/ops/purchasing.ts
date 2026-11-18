@@ -3,7 +3,7 @@
 // partners.view, so prices and suppliers are visible). Amounts are the stored line values summed.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
 
 export const suppliersList = defineOp({
@@ -126,7 +126,7 @@ export const receiptsGet = defineOp({
 // content or for another kind of write -> invalid_event. A new dialog = a new clientEventId.
 
 const Money = z.number().int().min(0).max(1_000_000_000_000);
-export const PoLine = z.strictObject({ itemId: Id, unitId: Id, qty: z.number().finite().positive(), lineTotalCentimes: Money, vatCentimes: Money });
+export const PoLine = z.strictObject({ itemId: Id, unitId: Id, qty: PositiveQty, lineTotalCentimes: Money, vatCentimes: Money });
 
 /** purchases.manage. A draft order ("Demande de prix"), no number. */
 export const purchaseOrdersCreate = defineOp({
@@ -168,7 +168,7 @@ export const purchaseOrdersRemaining = defineOp({
 export const ReceiptLineIn = z.strictObject({
   itemId: Id,
   unitId: Id.nullable().default(null),
-  qty: z.number().finite().positive(),
+  qty: PositiveQty,
   description: z.string().trim().min(1).max(200).nullable().default(null),
   batchNumber: z.string().trim().min(1).max(60).nullable().default(null),
   expiryDate: IsoDate.nullable().default(null),

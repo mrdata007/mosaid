@@ -2,10 +2,9 @@
 // movement type belongs to a document or to production and is refused by the database.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, Qty } from './common.js';
+import { Id, IdAnswer, PositiveQty, Qty } from './common.js';
 
 const Reason = z.string().trim().min(1).max(500);
-const PositiveQty = z.number().finite().positive();
 
 export const stockPost = defineOp({
   name: 'stock.post',
@@ -41,21 +40,27 @@ export const stockTransfer = defineOp({
   stepUp: true,
 });
 
-/** stock.post. Scrap: transfer into the company's damaged location ("Rebut"). No damaged location -> not_found. */
+/**
+ * stock.post. Scrap: transfer into the company's damaged location ("Rebut") with a required reason,
+ * written on both ledger rows and part of the replay content. No damaged location -> not_found.
+ * A mistaken scrap is undone with stock.transfer from the damaged location back.
+ */
 export const stockScrap = defineOp({
   name: 'stock.scrap',
-  input: z.strictObject({ clientEventId: Id, itemId: Id, fromLocationId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty }),
+  input: z.strictObject({ clientEventId: Id, itemId: Id, fromLocationId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty, reason: Reason }),
   output: z.strictObject({ transferId: Id }),
   stepUp: true,
 });
 
 /**
  * stock.correct. Set the item's total stock value (all locations) with one revaluation row
- * (app.revalue_item). Quantity 0 or no change -> invalid_movement.
+ * (app.revalue_item), only if the value is still expectedTotalValueCentimes (the one the user saw;
+ * else 409 value_changed: reload and ask again). Quantity 0 or no change -> invalid_movement.
  */
+const Centimes = z.number().int().min(0).max(1_000_000_000_000);
 export const stockRevalue = defineOp({
   name: 'stock.revalue',
-  input: z.strictObject({ clientEventId: Id, itemId: Id, newTotalValueCentimes: z.number().int().min(0).max(1_000_000_000_000), reason: Reason }),
+  input: z.strictObject({ clientEventId: Id, itemId: Id, expectedTotalValueCentimes: Centimes, newTotalValueCentimes: Centimes, reason: Reason }),
   output: IdAnswer,
   stepUp: true,
 });
