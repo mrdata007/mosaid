@@ -539,6 +539,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'site_stock.use': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, qtyBase: 1 }),
   'site_stock.count': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, countedQtyBase: 0 }),
+  // Voice (0110)
+  'voice.status': async () => ({}),
+  'company.set_voice': async () => ({ voice: 'badr' }),
+  'voice.set_language': async () => ({ language: 'ary' }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

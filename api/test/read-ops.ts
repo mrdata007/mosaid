@@ -107,5 +107,7 @@ export const READ_OPS = new Set([
   'project_lots.list',
   'site_requests.list',
   'site_requests.get',
+  // Voice (0110)
+  'voice.status',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
