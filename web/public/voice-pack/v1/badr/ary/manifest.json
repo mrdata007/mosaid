@@ -1,0 +1,1229 @@
+{
+ "version": "v1",
+ "model": "eleven_v4",
+ "voice": "badr",
+ "voiceId": "pNCAEmZFNur1TpjR9TC0",
+ "lang": "ary",
+ "clips": {
+  "ary.n.0": {
+   "text": "صفر",
+   "file": "ary.n.0.mp3",
+   "chars": 3
+  },
+  "ary.n.1": {
+   "text": "واحد",
+   "file": "ary.n.1.mp3",
+   "chars": 4
+  },
+  "ary.and.n.1": {
+   "text": "وواحد",
+   "file": "ary.and.n.1.mp3",
+   "chars": 5
+  },
+  "ary.n.2": {
+   "text": "جوج",
+   "file": "ary.n.2.mp3",
+   "chars": 3
+  },
+  "ary.and.n.2": {
+   "text": "وجوج",
+   "file": "ary.and.n.2.mp3",
+   "chars": 4
+  },
+  "ary.n.3": {
+   "text": "تلاتة",
+   "file": "ary.n.3.mp3",
+   "chars": 5
+  },
+  "ary.and.n.3": {
+   "text": "وتلاتة",
+   "file": "ary.and.n.3.mp3",
+   "chars": 6
+  },
+  "ary.n.4": {
+   "text": "ربعة",
+   "file": "ary.n.4.mp3",
+   "chars": 4
+  },
+  "ary.and.n.4": {
+   "text": "وربعة",
+   "file": "ary.and.n.4.mp3",
+   "chars": 5
+  },
+  "ary.n.5": {
+   "text": "خمسة",
+   "file": "ary.n.5.mp3",
+   "chars": 4
+  },
+  "ary.and.n.5": {
+   "text": "وخمسة",
+   "file": "ary.and.n.5.mp3",
+   "chars": 5
+  },
+  "ary.n.6": {
+   "text": "ستة",
+   "file": "ary.n.6.mp3",
+   "chars": 3
+  },
+  "ary.and.n.6": {
+   "text": "وستة",
+   "file": "ary.and.n.6.mp3",
+   "chars": 4
+  },
+  "ary.n.7": {
+   "text": "سبعة",
+   "file": "ary.n.7.mp3",
+   "chars": 4
+  },
+  "ary.and.n.7": {
+   "text": "وسبعة",
+   "file": "ary.and.n.7.mp3",
+   "chars": 5
+  },
+  "ary.n.8": {
+   "text": "تمنية",
+   "file": "ary.n.8.mp3",
+   "chars": 5
+  },
+  "ary.and.n.8": {
+   "text": "وتمنية",
+   "file": "ary.and.n.8.mp3",
+   "chars": 6
+  },
+  "ary.n.9": {
+   "text": "تسعة",
+   "file": "ary.n.9.mp3",
+   "chars": 4
+  },
+  "ary.and.n.9": {
+   "text": "وتسعة",
+   "file": "ary.and.n.9.mp3",
+   "chars": 5
+  },
+  "ary.n.10": {
+   "text": "عشرة",
+   "file": "ary.n.10.mp3",
+   "chars": 4
+  },
+  "ary.and.n.10": {
+   "text": "وعشرة",
+   "file": "ary.and.n.10.mp3",
+   "chars": 5
+  },
+  "ary.n.11": {
+   "text": "حداش",
+   "file": "ary.n.11.mp3",
+   "chars": 4
+  },
+  "ary.and.n.11": {
+   "text": "وحداش",
+   "file": "ary.and.n.11.mp3",
+   "chars": 5
+  },
+  "ary.n.12": {
+   "text": "تناش",
+   "file": "ary.n.12.mp3",
+   "chars": 4
+  },
+  "ary.and.n.12": {
+   "text": "وتناش",
+   "file": "ary.and.n.12.mp3",
+   "chars": 5
+  },
+  "ary.n.13": {
+   "text": "تلطاش",
+   "file": "ary.n.13.mp3",
+   "chars": 5
+  },
+  "ary.and.n.13": {
+   "text": "وتلطاش",
+   "file": "ary.and.n.13.mp3",
+   "chars": 6
+  },
+  "ary.n.14": {
+   "text": "ربعطاش",
+   "file": "ary.n.14.mp3",
+   "chars": 6
+  },
+  "ary.and.n.14": {
+   "text": "وربعطاش",
+   "file": "ary.and.n.14.mp3",
+   "chars": 7
+  },
+  "ary.n.15": {
+   "text": "خمسطاش",
+   "file": "ary.n.15.mp3",
+   "chars": 6
+  },
+  "ary.and.n.15": {
+   "text": "وخمسطاش",
+   "file": "ary.and.n.15.mp3",
+   "chars": 7
+  },
+  "ary.n.16": {
+   "text": "سطاش",
+   "file": "ary.n.16.mp3",
+   "chars": 4
+  },
+  "ary.and.n.16": {
+   "text": "وسطاش",
+   "file": "ary.and.n.16.mp3",
+   "chars": 5
+  },
+  "ary.n.17": {
+   "text": "سبعطاش",
+   "file": "ary.n.17.mp3",
+   "chars": 6
+  },
+  "ary.and.n.17": {
+   "text": "وسبعطاش",
+   "file": "ary.and.n.17.mp3",
+   "chars": 7
+  },
+  "ary.n.18": {
+   "text": "تمنطاش",
+   "file": "ary.n.18.mp3",
+   "chars": 6
+  },
+  "ary.and.n.18": {
+   "text": "وتمنطاش",
+   "file": "ary.and.n.18.mp3",
+   "chars": 7
+  },
+  "ary.n.19": {
+   "text": "تسعطاش",
+   "file": "ary.n.19.mp3",
+   "chars": 6
+  },
+  "ary.and.n.19": {
+   "text": "وتسعطاش",
+   "file": "ary.and.n.19.mp3",
+   "chars": 7
+  },
+  "ary.n.20": {
+   "text": "عشرين",
+   "file": "ary.n.20.mp3",
+   "chars": 5
+  },
+  "ary.and.n.20": {
+   "text": "وعشرين",
+   "file": "ary.and.n.20.mp3",
+   "chars": 6
+  },
+  "ary.n.21": {
+   "text": "واحد وعشرين",
+   "file": "ary.n.21.mp3",
+   "chars": 11
+  },
+  "ary.and.n.21": {
+   "text": "وواحد وعشرين",
+   "file": "ary.and.n.21.mp3",
+   "chars": 12
+  },
+  "ary.n.22": {
+   "text": "تنين وعشرين",
+   "file": "ary.n.22.mp3",
+   "chars": 11
+  },
+  "ary.and.n.22": {
+   "text": "وتنين وعشرين",
+   "file": "ary.and.n.22.mp3",
+   "chars": 12
+  },
+  "ary.n.23": {
+   "text": "تلاتة وعشرين",
+   "file": "ary.n.23.mp3",
+   "chars": 12
+  },
+  "ary.and.n.23": {
+   "text": "وتلاتة وعشرين",
+   "file": "ary.and.n.23.mp3",
+   "chars": 13
+  },
+  "ary.n.24": {
+   "text": "ربعة وعشرين",
+   "file": "ary.n.24.mp3",
+   "chars": 11
+  },
+  "ary.and.n.24": {
+   "text": "وربعة وعشرين",
+   "file": "ary.and.n.24.mp3",
+   "chars": 12
+  },
+  "ary.n.25": {
+   "text": "خمسة وعشرين",
+   "file": "ary.n.25.mp3",
+   "chars": 11
+  },
+  "ary.and.n.25": {
+   "text": "وخمسة وعشرين",
+   "file": "ary.and.n.25.mp3",
+   "chars": 12
+  },
+  "ary.n.26": {
+   "text": "ستة وعشرين",
+   "file": "ary.n.26.mp3",
+   "chars": 10
+  },
+  "ary.and.n.26": {
+   "text": "وستة وعشرين",
+   "file": "ary.and.n.26.mp3",
+   "chars": 11
+  },
+  "ary.n.27": {
+   "text": "سبعة وعشرين",
+   "file": "ary.n.27.mp3",
+   "chars": 11
+  },
+  "ary.and.n.27": {
+   "text": "وسبعة وعشرين",
+   "file": "ary.and.n.27.mp3",
+   "chars": 12
+  },
+  "ary.n.28": {
+   "text": "تمنية وعشرين",
+   "file": "ary.n.28.mp3",
+   "chars": 12
+  },
+  "ary.and.n.28": {
+   "text": "وتمنية وعشرين",
+   "file": "ary.and.n.28.mp3",
+   "chars": 13
+  },
+  "ary.n.29": {
+   "text": "تسعة وعشرين",
+   "file": "ary.n.29.mp3",
+   "chars": 11
+  },
+  "ary.and.n.29": {
+   "text": "وتسعة وعشرين",
+   "file": "ary.and.n.29.mp3",
+   "chars": 12
+  },
+  "ary.n.30": {
+   "text": "تلاتين",
+   "file": "ary.n.30.mp3",
+   "chars": 6
+  },
+  "ary.and.n.30": {
+   "text": "وتلاتين",
+   "file": "ary.and.n.30.mp3",
+   "chars": 7
+  },
+  "ary.n.31": {
+   "text": "واحد وتلاتين",
+   "file": "ary.n.31.mp3",
+   "chars": 12
+  },
+  "ary.and.n.31": {
+   "text": "وواحد وتلاتين",
+   "file": "ary.and.n.31.mp3",
+   "chars": 13
+  },
+  "ary.n.32": {
+   "text": "تنين وتلاتين",
+   "file": "ary.n.32.mp3",
+   "chars": 12
+  },
+  "ary.and.n.32": {
+   "text": "وتنين وتلاتين",
+   "file": "ary.and.n.32.mp3",
+   "chars": 13
+  },
+  "ary.n.33": {
+   "text": "تلاتة وتلاتين",
+   "file": "ary.n.33.mp3",
+   "chars": 13
+  },
+  "ary.and.n.33": {
+   "text": "وتلاتة وتلاتين",
+   "file": "ary.and.n.33.mp3",
+   "chars": 14
+  },
+  "ary.n.34": {
+   "text": "ربعة وتلاتين",
+   "file": "ary.n.34.mp3",
+   "chars": 12
+  },
+  "ary.and.n.34": {
+   "text": "وربعة وتلاتين",
+   "file": "ary.and.n.34.mp3",
+   "chars": 13
+  },
+  "ary.n.35": {
+   "text": "خمسة وتلاتين",
+   "file": "ary.n.35.mp3",
+   "chars": 12
+  },
+  "ary.and.n.35": {
+   "text": "وخمسة وتلاتين",
+   "file": "ary.and.n.35.mp3",
+   "chars": 13
+  },
+  "ary.n.36": {
+   "text": "ستة وتلاتين",
+   "file": "ary.n.36.mp3",
+   "chars": 11
+  },
+  "ary.and.n.36": {
+   "text": "وستة وتلاتين",
+   "file": "ary.and.n.36.mp3",
+   "chars": 12
+  },
+  "ary.n.37": {
+   "text": "سبعة وتلاتين",
+   "file": "ary.n.37.mp3",
+   "chars": 12
+  },
+  "ary.and.n.37": {
+   "text": "وسبعة وتلاتين",
+   "file": "ary.and.n.37.mp3",
+   "chars": 13
+  },
+  "ary.n.38": {
+   "text": "تمنية وتلاتين",
+   "file": "ary.n.38.mp3",
+   "chars": 13
+  },
+  "ary.and.n.38": {
+   "text": "وتمنية وتلاتين",
+   "file": "ary.and.n.38.mp3",
+   "chars": 14
+  },
+  "ary.n.39": {
+   "text": "تسعة وتلاتين",
+   "file": "ary.n.39.mp3",
+   "chars": 12
+  },
+  "ary.and.n.39": {
+   "text": "وتسعة وتلاتين",
+   "file": "ary.and.n.39.mp3",
+   "chars": 13
+  },
+  "ary.n.40": {
+   "text": "ربعين",
+   "file": "ary.n.40.mp3",
+   "chars": 5
+  },
+  "ary.and.n.40": {
+   "text": "وربعين",
+   "file": "ary.and.n.40.mp3",
+   "chars": 6
+  },
+  "ary.n.41": {
+   "text": "واحد وربعين",
+   "file": "ary.n.41.mp3",
+   "chars": 11
+  },
+  "ary.and.n.41": {
+   "text": "وواحد وربعين",
+   "file": "ary.and.n.41.mp3",
+   "chars": 12
+  },
+  "ary.n.42": {
+   "text": "تنين وربعين",
+   "file": "ary.n.42.mp3",
+   "chars": 11
+  },
+  "ary.and.n.42": {
+   "text": "وتنين وربعين",
+   "file": "ary.and.n.42.mp3",
+   "chars": 12
+  },
+  "ary.n.43": {
+   "text": "تلاتة وربعين",
+   "file": "ary.n.43.mp3",
+   "chars": 12
+  },
+  "ary.and.n.43": {
+   "text": "وتلاتة وربعين",
+   "file": "ary.and.n.43.mp3",
+   "chars": 13
+  },
+  "ary.n.44": {
+   "text": "ربعة وربعين",
+   "file": "ary.n.44.mp3",
+   "chars": 11
+  },
+  "ary.and.n.44": {
+   "text": "وربعة وربعين",
+   "file": "ary.and.n.44.mp3",
+   "chars": 12
+  },
+  "ary.n.45": {
+   "text": "خمسة وربعين",
+   "file": "ary.n.45.mp3",
+   "chars": 11
+  },
+  "ary.and.n.45": {
+   "text": "وخمسة وربعين",
+   "file": "ary.and.n.45.mp3",
+   "chars": 12
+  },
+  "ary.n.46": {
+   "text": "ستة وربعين",
+   "file": "ary.n.46.mp3",
+   "chars": 10
+  },
+  "ary.and.n.46": {
+   "text": "وستة وربعين",
+   "file": "ary.and.n.46.mp3",
+   "chars": 11
+  },
+  "ary.n.47": {
+   "text": "سبعة وربعين",
+   "file": "ary.n.47.mp3",
+   "chars": 11
+  },
+  "ary.and.n.47": {
+   "text": "وسبعة وربعين",
+   "file": "ary.and.n.47.mp3",
+   "chars": 12
+  },
+  "ary.n.48": {
+   "text": "تمنية وربعين",
+   "file": "ary.n.48.mp3",
+   "chars": 12
+  },
+  "ary.and.n.48": {
+   "text": "وتمنية وربعين",
+   "file": "ary.and.n.48.mp3",
+   "chars": 13
+  },
+  "ary.n.49": {
+   "text": "تسعة وربعين",
+   "file": "ary.n.49.mp3",
+   "chars": 11
+  },
+  "ary.and.n.49": {
+   "text": "وتسعة وربعين",
+   "file": "ary.and.n.49.mp3",
+   "chars": 12
+  },
+  "ary.n.50": {
+   "text": "خمسين",
+   "file": "ary.n.50.mp3",
+   "chars": 5
+  },
+  "ary.and.n.50": {
+   "text": "وخمسين",
+   "file": "ary.and.n.50.mp3",
+   "chars": 6
+  },
+  "ary.n.51": {
+   "text": "واحد وخمسين",
+   "file": "ary.n.51.mp3",
+   "chars": 11
+  },
+  "ary.and.n.51": {
+   "text": "وواحد وخمسين",
+   "file": "ary.and.n.51.mp3",
+   "chars": 12
+  },
+  "ary.n.52": {
+   "text": "تنين وخمسين",
+   "file": "ary.n.52.mp3",
+   "chars": 11
+  },
+  "ary.and.n.52": {
+   "text": "وتنين وخمسين",
+   "file": "ary.and.n.52.mp3",
+   "chars": 12
+  },
+  "ary.n.53": {
+   "text": "تلاتة وخمسين",
+   "file": "ary.n.53.mp3",
+   "chars": 12
+  },
+  "ary.and.n.53": {
+   "text": "وتلاتة وخمسين",
+   "file": "ary.and.n.53.mp3",
+   "chars": 13
+  },
+  "ary.n.54": {
+   "text": "ربعة وخمسين",
+   "file": "ary.n.54.mp3",
+   "chars": 11
+  },
+  "ary.and.n.54": {
+   "text": "وربعة وخمسين",
+   "file": "ary.and.n.54.mp3",
+   "chars": 12
+  },
+  "ary.n.55": {
+   "text": "خمسة وخمسين",
+   "file": "ary.n.55.mp3",
+   "chars": 11
+  },
+  "ary.and.n.55": {
+   "text": "وخمسة وخمسين",
+   "file": "ary.and.n.55.mp3",
+   "chars": 12
+  },
+  "ary.n.56": {
+   "text": "ستة وخمسين",
+   "file": "ary.n.56.mp3",
+   "chars": 10
+  },
+  "ary.and.n.56": {
+   "text": "وستة وخمسين",
+   "file": "ary.and.n.56.mp3",
+   "chars": 11
+  },
+  "ary.n.57": {
+   "text": "سبعة وخمسين",
+   "file": "ary.n.57.mp3",
+   "chars": 11
+  },
+  "ary.and.n.57": {
+   "text": "وسبعة وخمسين",
+   "file": "ary.and.n.57.mp3",
+   "chars": 12
+  },
+  "ary.n.58": {
+   "text": "تمنية وخمسين",
+   "file": "ary.n.58.mp3",
+   "chars": 12
+  },
+  "ary.and.n.58": {
+   "text": "وتمنية وخمسين",
+   "file": "ary.and.n.58.mp3",
+   "chars": 13
+  },
+  "ary.n.59": {
+   "text": "تسعة وخمسين",
+   "file": "ary.n.59.mp3",
+   "chars": 11
+  },
+  "ary.and.n.59": {
+   "text": "وتسعة وخمسين",
+   "file": "ary.and.n.59.mp3",
+   "chars": 12
+  },
+  "ary.n.60": {
+   "text": "ستين",
+   "file": "ary.n.60.mp3",
+   "chars": 4
+  },
+  "ary.and.n.60": {
+   "text": "وستين",
+   "file": "ary.and.n.60.mp3",
+   "chars": 5
+  },
+  "ary.n.61": {
+   "text": "واحد وستين",
+   "file": "ary.n.61.mp3",
+   "chars": 10
+  },
+  "ary.and.n.61": {
+   "text": "وواحد وستين",
+   "file": "ary.and.n.61.mp3",
+   "chars": 11
+  },
+  "ary.n.62": {
+   "text": "تنين وستين",
+   "file": "ary.n.62.mp3",
+   "chars": 10
+  },
+  "ary.and.n.62": {
+   "text": "وتنين وستين",
+   "file": "ary.and.n.62.mp3",
+   "chars": 11
+  },
+  "ary.n.63": {
+   "text": "تلاتة وستين",
+   "file": "ary.n.63.mp3",
+   "chars": 11
+  },
+  "ary.and.n.63": {
+   "text": "وتلاتة وستين",
+   "file": "ary.and.n.63.mp3",
+   "chars": 12
+  },
+  "ary.n.64": {
+   "text": "ربعة وستين",
+   "file": "ary.n.64.mp3",
+   "chars": 10
+  },
+  "ary.and.n.64": {
+   "text": "وربعة وستين",
+   "file": "ary.and.n.64.mp3",
+   "chars": 11
+  },
+  "ary.n.65": {
+   "text": "خمسة وستين",
+   "file": "ary.n.65.mp3",
+   "chars": 10
+  },
+  "ary.and.n.65": {
+   "text": "وخمسة وستين",
+   "file": "ary.and.n.65.mp3",
+   "chars": 11
+  },
+  "ary.n.66": {
+   "text": "ستة وستين",
+   "file": "ary.n.66.mp3",
+   "chars": 9
+  },
+  "ary.and.n.66": {
+   "text": "وستة وستين",
+   "file": "ary.and.n.66.mp3",
+   "chars": 10
+  },
+  "ary.n.67": {
+   "text": "سبعة وستين",
+   "file": "ary.n.67.mp3",
+   "chars": 10
+  },
+  "ary.and.n.67": {
+   "text": "وسبعة وستين",
+   "file": "ary.and.n.67.mp3",
+   "chars": 11
+  },
+  "ary.n.68": {
+   "text": "تمنية وستين",
+   "file": "ary.n.68.mp3",
+   "chars": 11
+  },
+  "ary.and.n.68": {
+   "text": "وتمنية وستين",
+   "file": "ary.and.n.68.mp3",
+   "chars": 12
+  },
+  "ary.n.69": {
+   "text": "تسعة وستين",
+   "file": "ary.n.69.mp3",
+   "chars": 10
+  },
+  "ary.and.n.69": {
+   "text": "وتسعة وستين",
+   "file": "ary.and.n.69.mp3",
+   "chars": 11
+  },
+  "ary.n.70": {
+   "text": "سبعين",
+   "file": "ary.n.70.mp3",
+   "chars": 5
+  },
+  "ary.and.n.70": {
+   "text": "وسبعين",
+   "file": "ary.and.n.70.mp3",
+   "chars": 6
+  },
+  "ary.n.71": {
+   "text": "واحد وسبعين",
+   "file": "ary.n.71.mp3",
+   "chars": 11
+  },
+  "ary.and.n.71": {
+   "text": "وواحد وسبعين",
+   "file": "ary.and.n.71.mp3",
+   "chars": 12
+  },
+  "ary.n.72": {
+   "text": "تنين وسبعين",
+   "file": "ary.n.72.mp3",
+   "chars": 11
+  },
+  "ary.and.n.72": {
+   "text": "وتنين وسبعين",
+   "file": "ary.and.n.72.mp3",
+   "chars": 12
+  },
+  "ary.n.73": {
+   "text": "تلاتة وسبعين",
+   "file": "ary.n.73.mp3",
+   "chars": 12
+  },
+  "ary.and.n.73": {
+   "text": "وتلاتة وسبعين",
+   "file": "ary.and.n.73.mp3",
+   "chars": 13
+  },
+  "ary.n.74": {
+   "text": "ربعة وسبعين",
+   "file": "ary.n.74.mp3",
+   "chars": 11
+  },
+  "ary.and.n.74": {
+   "text": "وربعة وسبعين",
+   "file": "ary.and.n.74.mp3",
+   "chars": 12
+  },
+  "ary.n.75": {
+   "text": "خمسة وسبعين",
+   "file": "ary.n.75.mp3",
+   "chars": 11
+  },
+  "ary.and.n.75": {
+   "text": "وخمسة وسبعين",
+   "file": "ary.and.n.75.mp3",
+   "chars": 12
+  },
+  "ary.n.76": {
+   "text": "ستة وسبعين",
+   "file": "ary.n.76.mp3",
+   "chars": 10
+  },
+  "ary.and.n.76": {
+   "text": "وستة وسبعين",
+   "file": "ary.and.n.76.mp3",
+   "chars": 11
+  },
+  "ary.n.77": {
+   "text": "سبعة وسبعين",
+   "file": "ary.n.77.mp3",
+   "chars": 11
+  },
+  "ary.and.n.77": {
+   "text": "وسبعة وسبعين",
+   "file": "ary.and.n.77.mp3",
+   "chars": 12
+  },
+  "ary.n.78": {
+   "text": "تمنية وسبعين",
+   "file": "ary.n.78.mp3",
+   "chars": 12
+  },
+  "ary.and.n.78": {
+   "text": "وتمنية وسبعين",
+   "file": "ary.and.n.78.mp3",
+   "chars": 13
+  },
+  "ary.n.79": {
+   "text": "تسعة وسبعين",
+   "file": "ary.n.79.mp3",
+   "chars": 11
+  },
+  "ary.and.n.79": {
+   "text": "وتسعة وسبعين",
+   "file": "ary.and.n.79.mp3",
+   "chars": 12
+  },
+  "ary.n.80": {
+   "text": "تمانين",
+   "file": "ary.n.80.mp3",
+   "chars": 6
+  },
+  "ary.and.n.80": {
+   "text": "وتمانين",
+   "file": "ary.and.n.80.mp3",
+   "chars": 7
+  },
+  "ary.n.81": {
+   "text": "واحد وتمانين",
+   "file": "ary.n.81.mp3",
+   "chars": 12
+  },
+  "ary.and.n.81": {
+   "text": "وواحد وتمانين",
+   "file": "ary.and.n.81.mp3",
+   "chars": 13
+  },
+  "ary.n.82": {
+   "text": "تنين وتمانين",
+   "file": "ary.n.82.mp3",
+   "chars": 12
+  },
+  "ary.and.n.82": {
+   "text": "وتنين وتمانين",
+   "file": "ary.and.n.82.mp3",
+   "chars": 13
+  },
+  "ary.n.83": {
+   "text": "تلاتة وتمانين",
+   "file": "ary.n.83.mp3",
+   "chars": 13
+  },
+  "ary.and.n.83": {
+   "text": "وتلاتة وتمانين",
+   "file": "ary.and.n.83.mp3",
+   "chars": 14
+  },
+  "ary.n.84": {
+   "text": "ربعة وتمانين",
+   "file": "ary.n.84.mp3",
+   "chars": 12
+  },
+  "ary.and.n.84": {
+   "text": "وربعة وتمانين",
+   "file": "ary.and.n.84.mp3",
+   "chars": 13
+  },
+  "ary.n.85": {
+   "text": "خمسة وتمانين",
+   "file": "ary.n.85.mp3",
+   "chars": 12
+  },
+  "ary.and.n.85": {
+   "text": "وخمسة وتمانين",
+   "file": "ary.and.n.85.mp3",
+   "chars": 13
+  },
+  "ary.n.86": {
+   "text": "ستة وتمانين",
+   "file": "ary.n.86.mp3",
+   "chars": 11
+  },
+  "ary.and.n.86": {
+   "text": "وستة وتمانين",
+   "file": "ary.and.n.86.mp3",
+   "chars": 12
+  },
+  "ary.n.87": {
+   "text": "سبعة وتمانين",
+   "file": "ary.n.87.mp3",
+   "chars": 12
+  },
+  "ary.and.n.87": {
+   "text": "وسبعة وتمانين",
+   "file": "ary.and.n.87.mp3",
+   "chars": 13
+  },
+  "ary.n.88": {
+   "text": "تمنية وتمانين",
+   "file": "ary.n.88.mp3",
+   "chars": 13
+  },
+  "ary.and.n.88": {
+   "text": "وتمنية وتمانين",
+   "file": "ary.and.n.88.mp3",
+   "chars": 14
+  },
+  "ary.n.89": {
+   "text": "تسعة وتمانين",
+   "file": "ary.n.89.mp3",
+   "chars": 12
+  },
+  "ary.and.n.89": {
+   "text": "وتسعة وتمانين",
+   "file": "ary.and.n.89.mp3",
+   "chars": 13
+  },
+  "ary.n.90": {
+   "text": "تسعين",
+   "file": "ary.n.90.mp3",
+   "chars": 5
+  },
+  "ary.and.n.90": {
+   "text": "وتسعين",
+   "file": "ary.and.n.90.mp3",
+   "chars": 6
+  },
+  "ary.n.91": {
+   "text": "واحد وتسعين",
+   "file": "ary.n.91.mp3",
+   "chars": 11
+  },
+  "ary.and.n.91": {
+   "text": "وواحد وتسعين",
+   "file": "ary.and.n.91.mp3",
+   "chars": 12
+  },
+  "ary.n.92": {
+   "text": "تنين وتسعين",
+   "file": "ary.n.92.mp3",
+   "chars": 11
+  },
+  "ary.and.n.92": {
+   "text": "وتنين وتسعين",
+   "file": "ary.and.n.92.mp3",
+   "chars": 12
+  },
+  "ary.n.93": {
+   "text": "تلاتة وتسعين",
+   "file": "ary.n.93.mp3",
+   "chars": 12
+  },
+  "ary.and.n.93": {
+   "text": "وتلاتة وتسعين",
+   "file": "ary.and.n.93.mp3",
+   "chars": 13
+  },
+  "ary.n.94": {
+   "text": "ربعة وتسعين",
+   "file": "ary.n.94.mp3",
+   "chars": 11
+  },
+  "ary.and.n.94": {
+   "text": "وربعة وتسعين",
+   "file": "ary.and.n.94.mp3",
+   "chars": 12
+  },
+  "ary.n.95": {
+   "text": "خمسة وتسعين",
+   "file": "ary.n.95.mp3",
+   "chars": 11
+  },
+  "ary.and.n.95": {
+   "text": "وخمسة وتسعين",
+   "file": "ary.and.n.95.mp3",
+   "chars": 12
+  },
+  "ary.n.96": {
+   "text": "ستة وتسعين",
+   "file": "ary.n.96.mp3",
+   "chars": 10
+  },
+  "ary.and.n.96": {
+   "text": "وستة وتسعين",
+   "file": "ary.and.n.96.mp3",
+   "chars": 11
+  },
+  "ary.n.97": {
+   "text": "سبعة وتسعين",
+   "file": "ary.n.97.mp3",
+   "chars": 11
+  },
+  "ary.and.n.97": {
+   "text": "وسبعة وتسعين",
+   "file": "ary.and.n.97.mp3",
+   "chars": 12
+  },
+  "ary.n.98": {
+   "text": "تمنية وتسعين",
+   "file": "ary.n.98.mp3",
+   "chars": 12
+  },
+  "ary.and.n.98": {
+   "text": "وتمنية وتسعين",
+   "file": "ary.and.n.98.mp3",
+   "chars": 13
+  },
+  "ary.n.99": {
+   "text": "تسعة وتسعين",
+   "file": "ary.n.99.mp3",
+   "chars": 11
+  },
+  "ary.and.n.99": {
+   "text": "وتسعة وتسعين",
+   "file": "ary.and.n.99.mp3",
+   "chars": 12
+  },
+  "ary.h.1": {
+   "text": "مية",
+   "file": "ary.h.1.mp3",
+   "chars": 3
+  },
+  "ary.and.h.1": {
+   "text": "ومية",
+   "file": "ary.and.h.1.mp3",
+   "chars": 4
+  },
+  "ary.h.2": {
+   "text": "متين",
+   "file": "ary.h.2.mp3",
+   "chars": 4
+  },
+  "ary.and.h.2": {
+   "text": "ومتين",
+   "file": "ary.and.h.2.mp3",
+   "chars": 5
+  },
+  "ary.h.3": {
+   "text": "تلتمية",
+   "file": "ary.h.3.mp3",
+   "chars": 6
+  },
+  "ary.and.h.3": {
+   "text": "وتلتمية",
+   "file": "ary.and.h.3.mp3",
+   "chars": 7
+  },
+  "ary.h.4": {
+   "text": "ربعمية",
+   "file": "ary.h.4.mp3",
+   "chars": 6
+  },
+  "ary.and.h.4": {
+   "text": "وربعمية",
+   "file": "ary.and.h.4.mp3",
+   "chars": 7
+  },
+  "ary.h.5": {
+   "text": "خمسمية",
+   "file": "ary.h.5.mp3",
+   "chars": 6
+  },
+  "ary.and.h.5": {
+   "text": "وخمسمية",
+   "file": "ary.and.h.5.mp3",
+   "chars": 7
+  },
+  "ary.h.6": {
+   "text": "ستمية",
+   "file": "ary.h.6.mp3",
+   "chars": 5
+  },
+  "ary.and.h.6": {
+   "text": "وستمية",
+   "file": "ary.and.h.6.mp3",
+   "chars": 6
+  },
+  "ary.h.7": {
+   "text": "سبعمية",
+   "file": "ary.h.7.mp3",
+   "chars": 6
+  },
+  "ary.and.h.7": {
+   "text": "وسبعمية",
+   "file": "ary.and.h.7.mp3",
+   "chars": 7
+  },
+  "ary.h.8": {
+   "text": "تمنمية",
+   "file": "ary.h.8.mp3",
+   "chars": 6
+  },
+  "ary.and.h.8": {
+   "text": "وتمنمية",
+   "file": "ary.and.h.8.mp3",
+   "chars": 7
+  },
+  "ary.h.9": {
+   "text": "تسعمية",
+   "file": "ary.h.9.mp3",
+   "chars": 6
+  },
+  "ary.and.h.9": {
+   "text": "وتسعمية",
+   "file": "ary.and.h.9.mp3",
+   "chars": 7
+  },
+  "ary.alf": {
+   "text": "ألف",
+   "file": "ary.alf.mp3",
+   "chars": 3
+  },
+  "ary.and.alf": {
+   "text": "وألف",
+   "file": "ary.and.alf.mp3",
+   "chars": 4
+  },
+  "ary.alfayn": {
+   "text": "ألفين",
+   "file": "ary.alfayn.mp3",
+   "chars": 5
+  },
+  "ary.and.alfayn": {
+   "text": "وألفين",
+   "file": "ary.and.alfayn.mp3",
+   "chars": 6
+  },
+  "ary.alaf": {
+   "text": "آلاف",
+   "file": "ary.alaf.mp3",
+   "chars": 4
+  },
+  "ary.million": {
+   "text": "مليون",
+   "file": "ary.million.mp3",
+   "chars": 5
+  },
+  "ary.dirham": {
+   "text": "درهم",
+   "file": "ary.dirham.mp3",
+   "chars": 4
+  },
+  "ary.darahim": {
+   "text": "دراهم",
+   "file": "ary.darahim.mp3",
+   "chars": 5
+  },
+  "ary.santim": {
+   "text": "سنتيم",
+   "file": "ary.santim.mp3",
+   "chars": 5
+  },
+  "ary.youm": {
+   "text": "يوم",
+   "file": "ary.youm.mp3",
+   "chars": 3
+  },
+  "ary.yamat": {
+   "text": "أيام",
+   "file": "ary.yamat.mp3",
+   "chars": 4
+  },
+  "ary.youmayn": {
+   "text": "يومين",
+   "file": "ary.youmayn.mp3",
+   "chars": 5
+  },
+  "ary.p.alert.customer_late.0": {
+   "text": "الكليان",
+   "file": "ary.p.alert.customer_late.0.mp3",
+   "chars": 7
+  },
+  "ary.p.alert.customer_late.1": {
+   "text": "تعطل فالخلاص:",
+   "file": "ary.p.alert.customer_late.1.mp3",
+   "chars": 13
+  },
+  "ary.p.alert.customer_late.2": {
+   "text": "، هادي",
+   "file": "ary.p.alert.customer_late.2.mp3",
+   "chars": 6
+  },
+  "ary.p.alert.stock_low.0": {
+   "text": "السطوك ديال",
+   "file": "ary.p.alert.stock_low.0.mp3",
+   "chars": 11
+  },
+  "ary.p.alert.stock_low.1": {
+   "text": "قرب يسالي: بقاو غير",
+   "file": "ary.p.alert.stock_low.1.mp3",
+   "chars": 19
+  },
+  "ary.p.alert.invoice_to_check.0": {
+   "text": "كاينة فاكتورة ديال",
+   "file": "ary.p.alert.invoice_to_check.0.mp3",
+   "chars": 18
+  },
+  "ary.p.alert.invoice_to_check.1": {
+   "text": "كتسناك تشوفها.",
+   "file": "ary.p.alert.invoice_to_check.1.mp3",
+   "chars": 14
+  },
+  "ary.p.alert.cheque_due_tomorrow.0": {
+   "text": "كاين شيك ديال",
+   "file": "ary.p.alert.cheque_due_tomorrow.0.mp3",
+   "chars": 13
+  },
+  "ary.p.alert.cheque_due_tomorrow.1": {
+   "text": "خاصو يتخلص غدا.",
+   "file": "ary.p.alert.cheque_due_tomorrow.1.mp3",
+   "chars": 15
+  },
+  "ary.p.alert.project_losing.0": {
+   "text": "المشروع ديال",
+   "file": "ary.p.alert.project_losing.0.mp3",
+   "chars": 12
+  },
+  "ary.p.alert.project_losing.1": {
+   "text": "راه خاسر: ناقص",
+   "file": "ary.p.alert.project_losing.1.mp3",
+   "chars": 14
+  },
+  "ary.p.voice.sample.0": {
+   "text": "أنا غادي نقرا ليك الأرقام والتنبيهات.",
+   "file": "ary.p.voice.sample.0.mp3",
+   "chars": 37
+  },
+  "ary.name.benali": {
+   "text": "بنعلي",
+   "file": "ary.name.benali.mp3",
+   "chars": 5
+  },
+  "ary.name.hetre": {
+   "text": "عود الهيتر",
+   "file": "ary.name.hetre.mp3",
+   "chars": 10
+  },
+  "ary.name.hotel_atlas": {
+   "text": "أوطيل أطلس",
+   "file": "ary.name.hotel_atlas.mp3",
+   "chars": 10
+  }
+ }
+}
