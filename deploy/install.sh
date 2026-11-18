@@ -143,13 +143,14 @@ for v in APP_DOMAIN API_DOMAIN MCP_DOMAIN; do
 done
 
 say "7. systemd units"
-for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer mosaid-alert@.service; do
+for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer \
+         mosaid-purge-drive.service mosaid-purge-drive.timer mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
 systemctl daemon-reload
-systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer >/dev/null
-systemctl start mosaid-backup.timer mosaid-backup-check.timer
+systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer >/dev/null
+systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer
 
 say "8. build + start + smoke test"
 MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" up

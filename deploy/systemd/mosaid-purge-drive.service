@@ -1,0 +1,16 @@
+# Nightly Drive purge (0101, Ali's keeping periods): bin past its period, refused workers' ID and face
+# photos, ID photos of workers who left, uploads never attached. Rows first (app.purge_drive as
+# erp_migrator), then the bytes; a file that could not be removed stays queued and the job exits 2.
+# Started by mosaid-purge-drive.timer. Dry run by hand: deploy/mosaid.sh purge-drive --dry-run
+[Unit]
+Description=Mosaid nightly Drive purge (keeping periods)
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh purge-drive
+TimeoutStartSec=1h
