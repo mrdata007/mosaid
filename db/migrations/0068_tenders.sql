@@ -52,7 +52,7 @@
 -- 8. company_qualifications (C-11): what the certificate prints (sector, qualification, class,
 --    number, dates, Drive paper). Shown beside the notice's text; never an automatic "you qualify".
 -- 9. text_checks subjects tender_bid (rev = bid_rev), guarantee, company_qualification (the CHECK list
---    itself in 0099, see section 2). "Marquer déposé" needs an APPROVED tender_bid check of the current
+--    itself in 0100, see section 2). "Marquer déposé" needs an APPROVED tender_bid check of the current
 --    bid_rev (check_required).
 -- 10. app.tender_mark_submitted refuses (tender_not_ready) unless: stage preparation, go decided,
 --    every "tous" paper of the bid lots pret or sans_objet on the submission day, every price line of
@@ -93,7 +93,7 @@ ALTER TABLE public.customers
   ADD CONSTRAINT customers_public_buyer_check CHECK (buyer_type IS NULL OR is_public_buyer);
 
 -- The text_checks subject list (tender_bid, guarantee, company_qualification) is widened in
--- 0099_tender_check_subjects: 0075 (merged, applied AFTER this file on an empty database) drops and
+-- 0100_tender_check_subjects: 0075 (merged, applied AFTER this file on an empty database) drops and
 -- re-adds that CHECK with its own list, so the widening must run after 0075.
 
 -- ---------------------------------------------------------------------------------------------
