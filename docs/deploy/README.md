@@ -120,8 +120,32 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
   no-referrer) + HSTS. Le test `smoke.sh` compare l'en-tête réel avec `vite.config.ts`.
 - **Santé** : `api` -> `GET /healthz` (base joignable + dernière migration) ; `db` -> `pg_isready` ;
   `web` -> API d'administration Caddy. `web` attend que `api` soit sain, `api` attend `migrate`.
-- Conteneurs `api` / `migrate` : système de fichiers en lecture seule, aucune capacité Linux,
-  `no-new-privileges`.
+- **Durcissement (revue sécurité A11)** : chaque service a `cap_drop: ALL` + `no-new-privileges` et
+  un système de fichiers en lecture seule (tmpfs pour `/tmp`). Postgres garde seulement les 5
+  capacités dont son démarrage a besoin (CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID). Caddy tourne
+  en uid 1000, sans aucune capacité (sysctl `ip_unprivileged_port_start=0` pour 80/443).
+  Limites mémoire / CPU / processus pour un serveur 4 vCPU / 8 Go (db 3 Go, api 1,5 Go, web et
+  migrate 512 Mo, ops 1 Go). `ops` reçoit seulement ses variables (pas tout le fichier des secrets)
+  et sort par son propre réseau `egress`, pas celui de Caddy. Le mot de passe de `pg_dump` passe par
+  `PGPASSWORD`, jamais dans l'URL. `erp_migrator` n'a plus `CREATEROLE`.
+- **SSH** : `install.sh` passe en connexion par clé seulement (mot de passe coupé, root par clé
+  seulement) **uniquement si** une clé est déjà autorisée pour l'utilisateur qui lance le script ;
+  la config est vérifiée (`sshd -t`) avant d'être appliquée.
+
+### Images de base / Base images
+
+Épinglées par version exacte **et** empreinte (digest) en haut de `deploy/docker-compose.prod.yml`
+(`x-image-postgres`, `x-image-node`, `x-image-caddy`) ; les mêmes valeurs sont les défauts des
+`FROM` de `deploy/api.Dockerfile` et `deploy/web.Dockerfile`. Pour monter de version :
+
+```bash
+docker buildx imagetools inspect postgres:16.17 --format '{{json .Manifest.Digest}}'   # idem node:24.x.y-bookworm-slim, caddy:2.x.y
+# remplacer tag + digest aux 3 endroits (compose + 2 Dockerfiles), puis:
+bash deploy/scripts/localtest.sh        # répétition complète, doit finir par LOCAL TEST PASSED
+```
+
+Postgres : rester en 16.x (même version majeure que les données ; un passage en 17 = une
+migration de données à part).
 
 Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/mosaid/mosaid.env`) :
 `up` (construit + migre + démarre), `restart`, `stop`, `ps`, `logs [service]`, `smoke`, `backup`,
@@ -150,6 +174,11 @@ Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/
    `missing > 0`, boîte injoignable, clé absente) : `ALERT_WEBHOOK_URL` (POST `{"text": ...}`),
    désactivé tant que vide. `ALERT_EMAIL` est un emplacement réservé (pas de serveur mail choisi).
    Toujours visible : `journalctl -u mosaid-backup`, et `/backup/last-status` dans le volume.
+   En plus : `OnFailure=` sur les unités systemd (toute sortie en erreur -> alerte), un contrôle
+   « homme mort » chaque matin à 08:00 (`mosaid-backup-check.timer` : alerte si la dernière bonne
+   sauvegarde a plus de `BACKUP_MAX_AGE_HOURS` = 26 h, donc aussi si la nuit n'a rien lancé), et un
+   battement de cœur optionnel `BACKUP_HEARTBEAT_URL` (service externe qui alerte quand les pings
+   s'arrêtent, même si tout le serveur est éteint).
 
 **Exercice de restauration / restore drill** (`deploy/scripts/restore-drill.sh`, exigé par le
 Verdict D1 : base + fichiers, sur une deuxième machine) :

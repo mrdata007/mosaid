@@ -6,8 +6,13 @@
 #   ops  backup / restore tools: the api code + node + pg_dump/pg_restore 16 (same major as the
 #        database) + age (dump encryption) + rclone (copy to the backup box) + curl (alert hook).
 
+# Base images: pinned (version + digest). docker-compose.prod.yml passes the same values as build
+# args (x-image-* at its top = the one place to bump; docs/deploy/README.md "Images de base").
+ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+ARG PG_IMAGE=postgres:16.16@sha256:dd2bf3ce2dc83a81674cf7f217fcfd8a5009a4b325dda5b843bfee82a06cff6f
+
 # ---- api -------------------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS api
+FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production
 WORKDIR /srv
 COPY contract/package.json contract/package-lock.json contract/
@@ -28,7 +33,7 @@ CMD ["node_modules/.bin/tsx", "src/main.ts"]
 
 # ---- ops -------------------------------------------------------------------------------------
 # Based on the same postgres:16 image as the database, so pg_dump / pg_restore match the server.
-FROM postgres:16 AS ops
+FROM ${PG_IMAGE} AS ops
 RUN apt-get update \
  && apt-get install -y --no-install-recommends age rclone curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*

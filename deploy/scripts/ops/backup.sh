@@ -9,7 +9,9 @@
 #      settings from RCLONE_CONFIG_* in the env file). No remote = failure (never silently local only).
 #   4. Retention: local dumps older than BACKUP_KEEP_LOCAL_DAYS, remote dumps older than
 #      BACKUP_KEEP_REMOTE_DAYS are removed. The Drive copy is never pruned (files never change).
-#   5. Any failure -> exit code != 0 and the alert hook (alert.sh: webhook; e-mail placeholder).
+#   5. Any failure -> exit code != 0 and the alert hook (alert.sh: webhook; e-mail placeholder);
+#      the systemd unit also alerts on any non-zero exit (OnFailure). Success -> /backup/last-ok
+#      (read by check-backup.sh, the dead-man check) + optional BACKUP_HEARTBEAT_URL ping.
 # Prints names, sizes and counts only; never a key, a password or file content.
 set -uo pipefail
 
@@ -86,4 +88,10 @@ if [[ ${#FAILED[@]} -gt 0 ]]; then
   exit 1
 fi
 printf 'ok %s\n' "$STAMP" > "$STATUS_FILE"
+# Dead-man inputs: the time of the last GOOD backup (check-backup.sh alerts when it gets old) and an
+# optional outside heartbeat (alerts by itself when pings stop, even if this server is down).
+date -u +%s > /backup/last-ok
+if [[ -n "${BACKUP_HEARTBEAT_URL:-}" ]]; then
+  if curl -fsS -m 20 -o /dev/null "$BACKUP_HEARTBEAT_URL"; then log "heartbeat sent"; else log "heartbeat ping failed (the outside check will alert)"; fi
+fi
 log "done, all steps ok"

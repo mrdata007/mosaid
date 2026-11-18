@@ -4,6 +4,7 @@ Description=Mosaid (Postgres, API, web + HTTPS)
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
+OnFailure=mosaid-alert@%n.service
 
 [Service]
 Type=oneshot

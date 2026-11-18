@@ -5,7 +5,8 @@
 -- app_owner / app_user  : the NOLOGIN roles of db/migrations/0001, and app_auth of 0038 (created
 --                         here too so the grants below work before the first migration; the
 --                         migrations then find them).
--- erp_migrator          : runs the migrations; owns the database; BYPASSRLS so data migrations see
+-- erp_migrator          : runs the migrations and the backups; owns the database; no CREATEROLE
+--                         (the roles above exist before the first migration; A11 review); BYPASSRLS so data migrations see
 --                         every row (tables are owned by app_owner with RLS enabled).
 -- erp_api               : the API's login. NOINHERIT: it holds no privilege of its own and must
 --                         SET LOCAL ROLE app_user, or app_auth (login functions only, 0038), in
@@ -19,7 +20,7 @@ SELECT 'CREATE ROLE app_user NOLOGIN NOBYPASSRLS'
 SELECT 'CREATE ROLE app_auth NOLOGIN NOBYPASSRLS'
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_auth') \gexec
 
-CREATE ROLE erp_migrator LOGIN BYPASSRLS CREATEROLE PASSWORD :'migrator_password';
+CREATE ROLE erp_migrator LOGIN BYPASSRLS PASSWORD :'migrator_password';
 CREATE ROLE erp_api LOGIN NOINHERIT NOBYPASSRLS PASSWORD :'api_password';
 
 GRANT app_owner, app_user, app_auth TO erp_migrator WITH ADMIN OPTION;

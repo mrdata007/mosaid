@@ -7,6 +7,8 @@
 #   deploy/mosaid.sh ps|logs [service]
 #   deploy/mosaid.sh smoke     check the live site from this machine (deploy/scripts/smoke.sh)
 #   deploy/mosaid.sh backup    nightly backup (database dump + Drive copy -> backup box)
+#   deploy/mosaid.sh check-backup  dead-man check: alert when the last good backup is too old
+#   deploy/mosaid.sh alert <text>  send an alert (systemd OnFailure uses it)
 #   deploy/mosaid.sh drill     restore drill into a SEPARATE project (deploy/scripts/restore-drill.sh)
 #   deploy/mosaid.sh seed-demo the invented demo company (never on a real company's database)
 #   deploy/mosaid.sh config    print the resolved compose file (shows secrets: do not paste it anywhere)
@@ -48,10 +50,12 @@ case "$cmd" in
   config) "${COMPOSE[@]}" config "$@" ;;
   smoke) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/smoke.sh" ;;
   backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
+  check-backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
+  alert) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/alert.sh "${*:-Mosaid alert}" ;;
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
   seed-demo) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
   *)
-    sed -n '2,13p' "$0"
+    sed -n '2,15p' "$0"
     [[ "$cmd" == help ]] || exit 1
     ;;
 esac

@@ -93,6 +93,14 @@ docker run --rm -v mosaid-localtest-fakebox:/remote "$OPS" sh -c 'cd /remote && 
 echo "plain text in the box? (must be empty):"
 docker run --rm -v mosaid-localtest-fakebox:/remote "$OPS" sh -c 'grep -rl "essai de restauration\|Atelier\|PGDMP" /remote || echo "  none"'
 
+step "5a. dead-man check right after a good backup"
+"$DEPLOY/mosaid.sh" check-backup
+sleep 2
+if "${DC[@]}" run --rm -T -e BACKUP_MAX_AGE_HOURS=0 ops /srv/deploy/check-backup.sh >/dev/null 2>&1; then
+  echo "  dead-man check did NOT fire on a stale backup"; exit 1
+fi
+echo "  dead-man check fires on a stale backup (limit 0 h): ok"
+
 step "5b. a failing backup raises the alert (no backup box set; a local webhook receiver)"
 "${DC[@]}" run --rm -T -e BACKUP_REMOTE= -e ALERT_WEBHOOK_URL=http://127.0.0.1:9999/hook ops bash -c '
   node -e "const s=require(\"http\").createServer((q,r)=>{let b=\"\";q.on(\"data\",d=>b+=d).on(\"end\",()=>{console.log(\"  webhook received: \"+b);r.end(\"ok\");s.close()})}).listen(9999);setTimeout(()=>process.exit(1),60000)" &

@@ -4,7 +4,8 @@
 #   sudo deploy/install.sh            (from the checked-out code, e.g. /opt/mosaid)
 # What it does:
 #   1. time zone Africa/Casablanca; security updates installed automatically (unattended-upgrades)
-#   2. firewall (ufw): only SSH, 80, 443 open; fail2ban for SSH
+#   2. firewall (ufw): only SSH, 80, 443 open; fail2ban for SSH; SSH: keys only (when a key is
+#      already authorized for the login user), root by key only, sshd config checked before reload
 #   3. swap file (SWAP_SIZE, default 2G) when the server has none
 #   4. Docker Engine + compose plugin from Docker's own apt repository
 #   5. /etc/mosaid/mosaid.env (root, chmod 600) from deploy/mosaid.env.example; database passwords
@@ -48,6 +49,40 @@ ufw allow 443/udp >/dev/null
 ufw --force enable >/dev/null
 ufw status | sed 's/^/   /'
 systemctl enable --now fail2ban >/dev/null
+
+say "2b. SSH: keys only"
+# Only when the person running this (sudo user, else root) already logs in with a key: turning
+# passwords off without one would lock everybody out. The new file is checked with `sshd -t`
+# before the reload; on any error it is removed again and the old settings stay.
+SSH_USER="${SUDO_USER:-root}"
+SSH_HOME="$(getent passwd "$SSH_USER" | cut -d: -f6)"
+SSH_DROPIN=/etc/ssh/sshd_config.d/10-mosaid-hardening.conf
+if [[ -n "$SSH_HOME" ]] && grep -qE '^(ssh-(ed25519|rsa)|ecdsa-sha2-|sk-)' "$SSH_HOME/.ssh/authorized_keys" 2>/dev/null; then
+  cat > "$SSH_DROPIN.new" <<'EOF'
+# Mosaid (deploy/install.sh): log in with an SSH key only.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+EOF
+  if ! cmp -s "$SSH_DROPIN.new" "$SSH_DROPIN" 2>/dev/null; then
+    mv "$SSH_DROPIN.new" "$SSH_DROPIN"
+    chmod 644 "$SSH_DROPIN"
+    if sshd -t; then
+      # 24.04 may start sshd per connection (ssh.socket): new logins read the file anyway.
+      systemctl try-reload-or-restart ssh.service 2>/dev/null || true
+      echo "   key-only login on (authorized key found for $SSH_USER); keep this session open and test a new login"
+    else
+      rm -f "$SSH_DROPIN"
+      echo "   WARN: sshd rejected the new settings; nothing changed"
+    fi
+  else
+    rm -f "$SSH_DROPIN.new"
+    echo "   already key-only"
+  fi
+else
+  echo "   SKIPPED: no SSH key in ~$SSH_USER/.ssh/authorized_keys. Add one (ssh-copy-id), log in with it,"
+  echo "   then run this script again: passwords are turned off only after that."
+fi
 
 say "3. swap"
 if [[ -z "$(swapon --show --noheadings)" ]]; then
@@ -108,13 +143,13 @@ for v in APP_DOMAIN API_DOMAIN MCP_DOMAIN; do
 done
 
 say "7. systemd units"
-for u in mosaid.service mosaid-backup.service mosaid-backup.timer; do
+for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
 systemctl daemon-reload
-systemctl enable mosaid.service mosaid-backup.timer >/dev/null
-systemctl start mosaid-backup.timer
+systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer >/dev/null
+systemctl start mosaid-backup.timer mosaid-backup-check.timer
 
 say "8. build + start + smoke test"
 MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" up

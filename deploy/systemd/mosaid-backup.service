@@ -4,6 +4,8 @@
 Description=Mosaid nightly backup (encrypted database dump + Drive copy -> backup box)
 Requires=docker.service
 After=docker.service mosaid.service
+# Any non-zero exit (or a crash before backup.sh could alert) -> mosaid-alert@.service.
+OnFailure=mosaid-alert@%n.service
 
 [Service]
 Type=oneshot
