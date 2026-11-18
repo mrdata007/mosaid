@@ -2,10 +2,11 @@
 // after reading its row as the caller (routes.ts). Names are uuids checked here again, so a path
 // can never leave the root.
 import { randomBytes } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 export interface StagedFile {
   /** Moves the bytes to their final name (replaces nothing: an existing file is kept). */
@@ -16,6 +17,11 @@ export interface StagedFile {
 export interface FileStore {
   /** Writes the bytes under a temporary name; commit() gives them their final name. */
   stage(data: Buffer): Promise<StagedFile>;
+  /**
+   * Same, from a stream of chunks (Drive: the encrypted upload, never held in memory). If the source
+   * throws, the temporary file is removed and the error is passed on.
+   */
+  stageStream(chunks: AsyncIterable<Uint8Array>): Promise<StagedFile>;
   put(companyId: string, fileId: string, data: Buffer): Promise<void>;
   get(companyId: string, fileId: string): Promise<Readable | null>;
   exists(companyId: string, fileId: string): Promise<boolean>;
@@ -36,6 +42,31 @@ export function diskStore(root: string): FileStore {
     } catch {
       return false;
     }
+  };
+  const staged = (tmp: string): StagedFile => ({
+    async commit(companyId, fileId) {
+      const final = pathOf(companyId, fileId);
+      if (await exists(companyId, fileId)) {
+        await rm(tmp, { force: true });
+        return;
+      }
+      await mkdir(join(base, companyId), { recursive: true });
+      await rename(tmp, final);
+    },
+    async discard() {
+      await rm(tmp, { force: true });
+    },
+  });
+  const stageStream = async (chunks: AsyncIterable<Uint8Array>): Promise<StagedFile> => {
+    await mkdir(tmpDir, { recursive: true });
+    const tmp = join(tmpDir, randomBytes(16).toString('hex'));
+    try {
+      await pipeline(Readable.from(chunks), createWriteStream(tmp, { flags: 'wx' }));
+    } catch (e) {
+      await rm(tmp, { force: true });
+      throw e;
+    }
+    return staged(tmp);
   };
   const stage = async (data: Buffer): Promise<StagedFile> => {
     await mkdir(tmpDir, { recursive: true });
@@ -58,6 +89,7 @@ export function diskStore(root: string): FileStore {
   };
   return {
     stage,
+    stageStream,
     async put(companyId, fileId, data) {
       const s = await stage(data);
       await s.commit(companyId, fileId);

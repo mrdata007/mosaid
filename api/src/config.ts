@@ -1,6 +1,7 @@
 // Server configuration, read from the environment once at start and validated.
 // An error names the variable, never its value (values may be passwords or keys).
 import { z } from '@erp/contract';
+import { parseMasterKey, type MasterKey } from './files/crypto.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -25,6 +26,13 @@ const EnvSchema = z.object({
   HEALTH_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(60),
   // Photos and documents: <FILES_DIR>/<company_id>/<file_id> (a volume in Docker, Block E).
   FILES_DIR: z.string().min(1).default('./data/files'),
+  // Drive encryption at rest (0064): the master key that wraps each company's data key. 32 random
+  // bytes, base64 (e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`).
+  // Lives only in the server environment and in the owner's two sealed copies: never in git, a log
+  // or a chat. LOST KEY = EVERY DRIVE FILE LOST. Not set: the API starts, Drive uploads / downloads
+  // answer 500 internal. FILES_MASTER_KEY_ID: its short label, stored in front of each wrapped key.
+  FILES_MASTER_KEY: z.string().optional(),
+  FILES_MASTER_KEY_ID: z.string().optional(),
   // Browser login (Plan 4b W-D3). Comma-separated origins allowed to send cookie-authenticated
   // requests (e.g. https://app.mosaid.ma). Empty = no browser may use the cookie routes.
   WEB_ORIGINS: z.string().default(''),
@@ -71,6 +79,8 @@ export interface Config {
   filesIpMax: number;
   healthIpMax: number;
   filesDir: string;
+  /** Drive master key (FILES_MASTER_KEY); null or absent = Drive off. */
+  filesMasterKey?: MasterKey | null;
   /** Exact origins allowed for cookie-authenticated (browser) requests. */
   webOrigins: readonly string[];
   /** true: __Host- cookie names + Secure. false: dev on loopback only. */
@@ -97,6 +107,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   ) {
     bad.push('COOKIE_SECURE');
   }
+  let filesMasterKey: MasterKey | null = null;
+  try {
+    filesMasterKey = parseMasterKey(e.FILES_MASTER_KEY, e.FILES_MASTER_KEY_ID);
+  } catch (err) {
+    bad.push(String((err as Error).message).replace('config_invalid: ', ''));
+  }
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -113,6 +129,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     filesIpMax: e.FILES_IP_MAX_PER_MIN,
     healthIpMax: e.HEALTH_IP_MAX_PER_MIN,
     filesDir: e.FILES_DIR,
+    filesMasterKey,
     webOrigins,
     cookieSecure,
   };

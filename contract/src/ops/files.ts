@@ -7,14 +7,24 @@
 // A photo column then holds `file:<id>`.
 import { z } from 'zod';
 
-export const FILE_KINDS = ['catalog', 'material', 'document'] as const;
+// 'drive' (0064): Drive documents, up to 25 MB, more types, encrypted at rest (ops/drive.ts).
+export const FILE_KINDS = ['catalog', 'material', 'document', 'drive'] as const;
 export const FileKind = z.enum(FILE_KINDS);
 export const FILE_MAX_BYTES = 5 * 1024 * 1024;
 
 export const FileUploadQuery = z.strictObject({ id: z.uuid(), kind: FileKind });
 export const FileUploadAnswer = z.strictObject({
   id: z.uuid(),
-  mime: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  mime: z.enum([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/pdf',
+    // kind drive only (0064)
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/plain',
+  ]),
   bytes: z.number().int(),
 });
 export const FileParams = z.strictObject({ id: z.uuid() });

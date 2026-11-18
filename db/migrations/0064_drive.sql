@@ -576,10 +576,11 @@ CREATE OR REPLACE FUNCTION app.chatter_require(p_type app.chatter_record_type, p
 -- The company's active data key. Inserts the server's candidate when the company has none (an
 -- INSERT is always attempted, so a read-only company is refused here, before any upload byte).
 CREATE FUNCTION app.drive_upload_key(p_candidate_id uuid, p_candidate_wrapped text)
-  RETURNS TABLE (key_id uuid, wrapped_key text)
+  RETURNS TABLE (key_id uuid, wrapped_key text, company_id uuid)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  #variable_conflict use_column
   DECLARE
     c uuid;
   BEGIN
@@ -591,7 +592,7 @@ CREATE FUNCTION app.drive_upload_key(p_candidate_id uuid, p_candidate_wrapped te
     END IF;
     INSERT INTO public.company_file_keys (id, company_id, wrapped_key) VALUES (p_candidate_id, c, p_candidate_wrapped)
       ON CONFLICT (company_id) WHERE retired_at IS NULL DO NOTHING;
-    RETURN QUERY SELECT k.id, k.wrapped_key FROM public.company_file_keys k WHERE k.company_id = c AND k.retired_at IS NULL;
+    RETURN QUERY SELECT k.id, k.wrapped_key, k.company_id FROM public.company_file_keys k WHERE k.company_id = c AND k.retired_at IS NULL;
   END
   $$;
 
