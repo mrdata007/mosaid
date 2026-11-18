@@ -90,6 +90,9 @@ export const StockItemRow = z.strictObject({
   belowMin: z.boolean(),
   valueCentimes: z.number().int().nullable(),
   unitCostCentimes: z.number().int().nullable(),
+  /** Sale price per base unit in the company's current mode + its VAT rate; null without sale_prices.view. */
+  salePriceCentimes: z.number().int().nullable(),
+  saleVatRateBp: z.number().int().nullable(),
 });
 
 /**

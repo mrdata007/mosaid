@@ -39,9 +39,12 @@ const listParams = (i: LQ) => [
 // (sql stays a literal: no template substitution in the registry).
 // value: item_costs total, stock_value.view (else null, not 0).
 // unit cost: the CMUP rounded to the centime (round() on numeric: half away from zero), null when
-// nothing is in stock. Asked for costs.view; item_costs' own policy (stock_value.view) applies too, so
-// it is null without either code. Decision V6: a unit cost without stock_value.view would give the
-// total value away (qtyBase is shown to every member), so costs.view alone is not enough.
+// nothing is in stock. costs.view AND stock_value.view, both written in the CASE (the item_costs policy
+// is not relied on). Decision V6: a unit cost without stock_value.view would give the total value away
+// (qtyBase is shown to every member), so costs.view alone is not enough.
+// sale price: item_sale_prices (0061) read through app.item_sale_price_now (the company's current
+// mode), sale_prices.view in the CASE (and the table's policy); null without it. The shop account can
+// never hold sale_prices.view (draft_only roles: shop-safe codes only).
 export const INVENTORY_ENTRIES = [
   // Every member reads levels, items, locations and batches (RLS: own company).
   registerOp(stockOnHand, {
@@ -110,9 +113,15 @@ export const INVENTORY_ENTRIES = [
                    CASE WHEN (SELECT app.has_permission('stock_value.view'))
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
                                         WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END AS value,
-                   CASE WHEN (SELECT app.has_permission('costs.view'))
+                   CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.has_permission('stock_value.view'))
                         THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
-                               WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END AS unit_cost
+                               WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END AS unit_cost,
+                   CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                        THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
+                                FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_price,
+                   CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                        THEN (SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
+                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_rate
               FROM public.items i
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
              WHERE i.company_id = app.current_company_id()
@@ -145,7 +154,8 @@ export const INVENTORY_ENTRIES = [
                                                     'unitId', r.base_unit_id, 'unitCode', r.unit_code, 'active', r.active,
                                                     'tracksBatches', r.tracks_batches, 'minQtyBase', r.min_qty_base::text,
                                                     'qtyBase', r.qty::text, 'usableQtyBase', r.usable::text, 'belowMin', r.below_min,
-                                                    'valueCentimes', r.value, 'unitCostCentimes', r.unit_cost) ORDER BY r.rn)
+                                                    'valueCentimes', r.value, 'unitCostCentimes', r.unit_cost,
+                                                    'salePriceCentimes', r.sale_price, 'saleVatRateBp', r.sale_rate) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)
@@ -190,9 +200,15 @@ export const INVENTORY_ENTRIES = [
                     'valueCentimes', CASE WHEN (SELECT app.has_permission('stock_value.view'))
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
                                         WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END,
-                    'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view'))
+                    'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.has_permission('stock_value.view'))
                         THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
                                WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END,
+                    'salePriceCentimes', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                        THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
+                                FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END,
+                    'saleVatRateBp', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                        THEN (SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
+                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END,
                     'movesIn', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_in FROM moves) END,
                     'movesOut', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_out FROM moves) END,
                     'qtySold', CASE WHEN (SELECT ok FROM sv) THEN (SELECT q::text FROM sold) END)

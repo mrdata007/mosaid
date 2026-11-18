@@ -373,10 +373,14 @@ describe('0039 delegated admin: privilege-escalation attempts are refused by the
 describe('0039 setup functions', () => {
   const office = () => ctx(A, 'office');
 
-  it('save_item: without photo -> invalid_event; with photo -> row (code IT-0001, name = code); unknown key -> invalid_event', async () => {
-    await expect(one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece })])).rejects.toThrow(
-      'invalid_event',
-    );
+  // 0061: a create WITHOUT the photo key stores placeholder:web (test/item-sale-price.test.ts); a sent
+  // photo that is empty or a placeholder text is still refused.
+  it('save_item: empty / placeholder photo -> invalid_event; with photo -> row (code IT-0001, name = code); unknown key -> invalid_event', async () => {
+    for (const photo_path of ['', null, 'placeholder:web', 'placeholder:odoo-import']) {
+      await expect(one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path })])).rejects.toThrow(
+        'invalid_event',
+      );
+    }
     await expect(
       one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ base_unit_id: cat.piece, photo_path: fileRef(), price: 1 })]),
     ).rejects.toThrow('invalid_event');

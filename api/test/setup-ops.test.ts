@@ -432,8 +432,8 @@ describe('Task 4 cases through the API', () => {
     });
   });
 
-  it('items.save: no photo -> 400 invalid_event; with photo -> id; worker -> 403; B office on A item -> 404', async () => {
-    expect(await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece })).toEqual({ status: 400, body: { code: 'invalid_event' } });
+  it('items.save: no photo -> placeholder (0061); with photo -> id; worker -> 403; B office on A item -> 404', async () => {
+    expect((await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece })).status).toBe(200);
     const r = await op('items.save', tok(A, 'office'), { baseUnitId: cat.piece, photoPath: fileRef() });
     expect(r.status).toBe(200);
     const id = (r.body.data as { id: string }).id;

@@ -57,6 +57,8 @@ export const AUDITED_TABLES = [
   // Plan 3 (0034)
   'expense_categories',
   'expenses',
+  // V6 (0061)
+  'item_sale_prices',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

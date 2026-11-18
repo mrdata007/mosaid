@@ -7,8 +7,13 @@
 //   counts        one statement: movements with qty > 0 / < 0 (a transfer counts on both sides, revaluations
 //                 not at all); qtySold = base quantity of sales order lines whose order is not cancelled
 //                 (open + closed), another company's orders never counted
+//   0061          items.save without a photo -> placeholder:web; a sent photo must be file:<uuid>; the item
+//                 sale price (catalog.edit + sale_prices.view, one call, null deletes, invalid_rate, company
+//                 wall, read in the company's current mode, null without sale_prices.view / on the shop
+//                 phone, audited, no direct write, refused in a read-only company)
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PHOTO_PLACEHOLDER_WEB } from '@erp/contract';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
@@ -52,6 +57,10 @@ const woodLine = (c: InvoicingCo, qty: number) => ({ item_id: c.cat.wood, qty, u
 type Item = {
   id: string;
   code: string;
+  name: string;
+  photoPath: string;
+  salePriceCentimes: number | null;
+  saleVatRateBp: number | null;
   unitCode: string;
   qtyBase: string;
   usableQtyBase: string;
@@ -177,14 +186,174 @@ describe('stock.items unitCostCentimes', () => {
   });
 });
 
-describe('items.save (unchanged here)', () => {
-  it('create without a photo is still refused by the database; a worker cannot save', async () => {
-    const r = await call('items.save', tok(L, 'owner'), { name: 'Sans photo', baseUnitId: L.cat.piece });
-    expect(r.status).toBeGreaterThanOrEqual(400);
-    expect(r.status).toBeLessThan(500);
-    expect(await call('items.save', tok(L, 'worker'), { name: 'X', baseUnitId: L.cat.piece, photoPath: `file:${randomUUID()}` })).toEqual({
+describe('0061 product without a photo', () => {
+  it('create without photoPath -> placeholder:web (PHOTO_PLACEHOLDER_WEB), readable by items.get', async () => {
+    const { id } = await data<{ id: string }>('items.save', tok(L, 'owner'), { name: 'Sans photo', baseUnitId: L.cat.piece });
+    expect(PHOTO_PLACEHOLDER_WEB).toBe('placeholder:web');
+    expect(await get(L, 'owner', id)).toMatchObject({ id, name: 'Sans photo', photoPath: PHOTO_PLACEHOLDER_WEB });
+  });
+
+  it('a photo sent must be file:<uuid>: empty / placeholder -> 400 on create and update; the photo stays', async () => {
+    const file = `file:${randomUUID()}`;
+    const { id } = await data<{ id: string }>('items.save', tok(L, 'owner'), { name: 'Avec photo', baseUnitId: L.cat.piece, photoPath: file });
+    for (const photoPath of ['', 'placeholder:web', 'placeholder:odoo-import', 'file:not-a-uuid']) {
+      expect([photoPath, (await call('items.save', tok(L, 'owner'), { id, photoPath })).status]).toEqual([photoPath, 400]);
+      expect([photoPath, (await call('items.save', tok(L, 'owner'), { name: 'X', baseUnitId: L.cat.piece, photoPath })).status]).toEqual([photoPath, 400]);
+    }
+    expect((await get(L, 'owner', id))!.photoPath).toBe(file);
+  });
+
+  it('a worker cannot save', async () => {
+    expect(await call('items.save', tok(L, 'worker'), { name: 'X', baseUnitId: L.cat.piece })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  });
+});
+
+describe('0061 item sale price', () => {
+  type Row = { price_centimes: string; vat_rate_bp: number; price_includes_vat: boolean };
+  const stored = async (itemId: string) =>
+    sql<Row>('SELECT price_centimes::text, vat_rate_bp, price_includes_vat FROM item_sale_prices WHERE item_id = $1', [itemId]);
+  const audits = async (itemId: string, action: string) =>
+    (await sql<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'item_sale_prices' AND row_id = $1 AND action = $2`, [itemId, action]))[0]!.n;
+  const setMode = (c: InvoicingCo, on: boolean) => t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat($1)', [on]));
+  type Sale = { salePriceCentimes: number | null; saleVatRateBp: number | null };
+  const listRow = async (_c: InvoicingCo, token: string, id: string) =>
+    (await data<(Sale & { id: string })[]>('items.list', token)).find((r) => r.id === id)!;
+  const stockRow = async (c: InvoicingCo, role: Role, code: string) =>
+    (await data<{ rows: Sale[] }>('stock.items', tok(c, role), { search: { field: 'code', text: code } })).rows[0]!;
+  let shopTok = '';
+
+  beforeAll(async () => {
+    await setMode(L, false);
+    // A real shop account (draft_only worker role: it can never hold sale_prices.view).
+    const u = (await sql<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop L', true) RETURNING id::text AS id`))[0]!.id;
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [L.co.companyId, u, L.co.roleIds.worker]);
+    shopTok = 'shop-account';
+    contexts.set(shopTok, { userId: u, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true });
+    // production + catalog.edit, without sale_prices.view
+    await sql(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'catalog.edit')`, [L.co.companyId, L.co.roleIds.production]);
+    await sql(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 1000, 'old', false)`, [L.co.companyId]);
+  });
+
+  it('owner writes it with the item in one call; stored per base unit with the company mode; audited; read on items.get, stock.items, items.list', async () => {
+    const { id } = await data<{ id: string }>('items.save', tok(L, 'owner'), {
+      code: 'PRIX-1', name: 'Avec prix', baseUnitId: L.cat.piece, salePriceCentimes: 12000, saleVatRateBp: 2000,
+    });
+    expect(await stored(id)).toEqual([{ price_centimes: '12000', vat_rate_bp: 2000, price_includes_vat: false }]);
+    expect(await audits(id, 'insert')).toBe(1);
+    expect(await get(L, 'owner', id)).toMatchObject({ salePriceCentimes: 12000, saleVatRateBp: 2000 });
+    expect(await stockRow(L, 'owner', 'PRIX-1')).toMatchObject({ salePriceCentimes: 12000, saleVatRateBp: 2000 });
+    expect(await listRow(L, tok(L, 'owner'), id)).toMatchObject({ salePriceCentimes: 12000, saleVatRateBp: 2000 });
+    // ventes (sale_prices.view, no catalog.edit) reads it; admin (catalog.edit + sale_prices.view) may change it
+    expect(await get(L, 'ventes', id)).toMatchObject({ salePriceCentimes: 12000 });
+    await data('items.save', tok(L, 'admin'), { id, salePriceCentimes: 13000, saleVatRateBp: 2000 });
+    expect((await stored(id))[0]!.price_centimes).toBe('13000');
+    expect(await audits(id, 'update')).toBe(1);
+  });
+
+  it('read is null (not 0) without sale_prices.view: worker, production, rh; the shop phone gets null on items.list', async () => {
+    const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
+    for (const role of ['worker', 'production', 'rh'] as const) {
+      expect([role, await get(L, role, id)]).toEqual([role, expect.objectContaining({ salePriceCentimes: null, saleVatRateBp: null })]);
+      expect([role, await stockRow(L, role, 'PRIX-1')]).toEqual([role, expect.objectContaining({ salePriceCentimes: null, saleVatRateBp: null })]);
+      expect([role, await listRow(L, tok(L, role), id)]).toEqual([role, expect.objectContaining({ salePriceCentimes: null, saleVatRateBp: null })]);
+    }
+    expect(await listRow(L, shopTok, id)).toMatchObject({ salePriceCentimes: null, saleVatRateBp: null });
+    expect((await call('items.get', shopTok, { itemId: id })).status).toBe(403);
+  });
+
+  it('catalog.edit alone -> 403 and nothing of the call saved (item fields neither)', async () => {
+    const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
+    expect(await call('items.save', tok(L, 'production'), { id, name: 'Renommé', salePriceCentimes: 1, saleVatRateBp: 2000 })).toEqual({
       status: 403,
       body: { code: 'forbidden_role' },
     });
+    expect(await call('items.save', tok(L, 'production'), { name: 'Neuf', code: 'PRIX-NEW', baseUnitId: L.cat.piece, salePriceCentimes: null })).toEqual({
+      status: 403,
+      body: { code: 'forbidden_role' },
+    });
+    expect((await sql<{ name: string }>('SELECT name FROM items WHERE id = $1', [id]))[0]!.name).toBe('Avec prix');
+    expect(await sql(`SELECT 1 FROM items WHERE company_id = $1 AND code = 'PRIX-NEW'`, [L.co.companyId])).toEqual([]);
+    expect((await stored(id))[0]!.price_centimes).toBe('13000');
+    // the same role without the price keys still saves the item (catalog.edit)
+    await data('items.save', tok(L, 'production'), { id, name: 'Avec prix' });
+  });
+
+  it('inactive or unknown rate -> invalid_rate; a price without a rate -> invalid_rate; a rate alone -> invalid_event; nothing saved', async () => {
+    const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
+    for (const [payload, code] of [
+      [{ salePriceCentimes: 500, saleVatRateBp: 1000 }, 'invalid_rate'],
+      [{ salePriceCentimes: 500, saleVatRateBp: 700 }, 'invalid_rate'],
+      [{ salePriceCentimes: 500 }, 'invalid_rate'],
+      [{ saleVatRateBp: 2000 }, 'invalid_event'],
+    ] as const) {
+      const r = await call('items.save', tok(L, 'owner'), { id, name: 'Changé', ...payload });
+      expect([payload, r.body.code]).toEqual([payload, code]);
+    }
+    expect((await call('items.save', tok(L, 'owner'), { id, salePriceCentimes: -1, saleVatRateBp: 2000 })).status).toBe(400);
+    expect((await call('items.save', tok(L, 'owner'), { id, salePriceCentimes: 1_000_000_000_001, saleVatRateBp: 2000 })).status).toBe(400);
+    expect((await sql<{ name: string }>('SELECT name FROM items WHERE id = $1', [id]))[0]!.name).toBe('Avec prix');
+    expect((await stored(id))[0]!.price_centimes).toBe('13000');
+  });
+
+  it("company wall: another company's item id -> not_found, its price untouched", async () => {
+    await data('items.save', tok(B, 'owner'), { id: B.cat.wood, salePriceCentimes: 900, saleVatRateBp: 2000 });
+    const r = await call('items.save', tok(L, 'owner'), { id: B.cat.wood, salePriceCentimes: 1, saleVatRateBp: 2000 });
+    expect(r.body.code).toBe('not_found');
+    expect((await stored(B.cat.wood))[0]!.price_centimes).toBe('900');
+    expect(await get(L, 'owner', B.cat.wood)).toBeNull();
+  });
+
+  it('flip prices_include_vat: reads answer the converted price, the stored row unchanged', async () => {
+    const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
+    const before = await stored(id); // 13000 HT at 20 %
+    await setMode(L, true);
+    expect(await get(L, 'owner', id)).toMatchObject({ salePriceCentimes: 15600, saleVatRateBp: 2000 });
+    expect(await stockRow(L, 'owner', 'PRIX-1')).toMatchObject({ salePriceCentimes: 15600 });
+    expect(await listRow(L, tok(L, 'owner'), id)).toMatchObject({ salePriceCentimes: 15600 });
+    expect(await stored(id)).toEqual(before);
+    // written now in TTC mode: stored with VAT inside; read back in HT mode as ttc - round(ttc x r / (10000 + r))
+    await data('items.save', tok(L, 'owner'), { id, salePriceCentimes: 999, saleVatRateBp: 2000 });
+    expect(await stored(id)).toEqual([{ price_centimes: '999', vat_rate_bp: 2000, price_includes_vat: true }]);
+    await setMode(L, false);
+    expect((await get(L, 'owner', id))!.salePriceCentimes).toBe(999 - Math.round((999 * 2000) / 12000));
+    expect((await get(L, 'owner', id))!.salePriceCentimes).toBe(832);
+  });
+
+  it('null deletes the row (one audit line); a second null changes nothing', async () => {
+    const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
+    await data('items.save', tok(L, 'owner'), { id, salePriceCentimes: null });
+    expect(await stored(id)).toEqual([]);
+    expect(await audits(id, 'delete')).toBe(1);
+    await data('items.save', tok(L, 'owner'), { id, salePriceCentimes: null });
+    expect(await audits(id, 'delete')).toBe(1);
+    expect(await get(L, 'owner', id)).toMatchObject({ salePriceCentimes: null, saleVatRateBp: null });
+  });
+
+  it('app_user cannot write the table directly', async () => {
+    const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
+    await expect(
+      t.asUser(L.as('owner'), (q) =>
+        q(`INSERT INTO item_sale_prices (company_id, item_id, price_centimes, vat_rate_bp, price_includes_vat, updated_by) VALUES ($1, $2, 1, 2000, false, $3)`, [
+          L.co.companyId,
+          id,
+          L.co.userIds.owner,
+        ]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(t.asUser(L.as('owner'), (q) => q('SELECT app.set_item_sale_price($1, 1, 2000)', [id]))).rejects.toThrow(/permission denied/);
+  });
+
+  it('a read-only company (trial ended) cannot write it', async () => {
+    const id = (await sql<{ id: string }>(`SELECT id::text FROM items WHERE company_id = $1 AND code = 'PRIX-1'`, [L.co.companyId]))[0]!.id;
+    await sql(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 1 WHERE id = $1`, [L.co.companyId]);
+    try {
+      expect(await call('items.save', tok(L, 'owner'), { id, salePriceCentimes: 4000, saleVatRateBp: 2000 })).toEqual({
+        status: 403,
+        body: { code: 'account_read_only' },
+      });
+      expect(await stored(id)).toEqual([]);
+    } finally {
+      await sql(`UPDATE companies SET plan_state = 'active' WHERE id = $1`, [L.co.companyId]);
+    }
   });
 });
