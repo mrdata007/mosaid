@@ -42,11 +42,11 @@ describe('template roles from template_role_permissions (0019)', () => {
   // partners.edit on office and admin; 0025: purchases.draft on office, the four purchases codes
   // on admin; 0028: the three sales codes on office and admin). 0036: admin = every catalogue code;
   // office is legacy (kept by companies from before 0036, frozen at 23 codes).
-  it('a seeded company: 13 roles; office = TEMPLATE_ROLES.office (13 + 10), admin = every code but the 5 cost codes (0037), owner 0 rows', async () => {
+  it('a seeded company: 14 roles (0079 chef_chantier); office = TEMPLATE_ROLES.office (13 + 10), admin = every code but the 5 cost codes (0037), owner 0 rows', async () => {
     const roles = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [A.companyId]),
     );
-    expect(roles[0]!.n).toBe(13);
+    expect(roles[0]!.n).toBe(14);
     const codes = async (role: Role): Promise<string[]> =>
       (
         await t.asAdmin((q) =>
@@ -62,9 +62,10 @@ describe('template roles from template_role_permissions (0019)', () => {
     const costCodes = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
     expect(sorted(await codes('admin'))).toEqual(sorted(PERMISSION_CODES.filter((c) => !costCodes.includes(c))));
     // 45 from 0039 (users.manage, in the admin template); 44 from 0041 (devices.manage removed);
-    // 45 from 0045 (chatter.post); 48 from 0064 (drive.view, drive.upload, drive.manage).
-    expect(PERMISSION_CODES.length).toBe(48);
-    expect((await codes('admin')).length).toBe(48 - 5);
+    // 45 from 0045 (chatter.post); 48 from 0064 (drive.view, drive.upload, drive.manage); 52 from 0079
+    // (sites.view, sites.view_all, sites.manage, site_requests.draft).
+    expect(PERMISSION_CODES.length).toBe(52);
+    expect((await codes('admin')).length).toBe(52 - 5);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);

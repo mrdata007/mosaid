@@ -217,6 +217,23 @@ const driveDoc = async () =>
   ]);
 const driveTagCategory = async () => (driveCategoryId ||= await asOwner(`SELECT app.drive_save_tag_category(NULL, $1, NULL, 0)::text AS id`, [`Cat ${uniq()}`]));
 
+// Chantiers (0079): one owner site; the chef template user is a 'lecture' member (he sees it, may draft
+// a request on it, may not type a lot's progress), so every guard shows through the row rule.
+let siteId = '';
+const newSite = () =>
+  asOwner(`SELECT app.create_chantier_once(gen_random_uuid(), NULL, $1, NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS id`, [`Chantier ${uniq()}`]);
+const site = async () => {
+  if (!siteId) {
+    siteId = await newSite();
+    await t.asUser(ownerCtx(), (q) =>
+      q('SELECT app.set_chantier_members($1, $2::jsonb)', [siteId, JSON.stringify([{ user_id: A.userIds.chef_chantier, role: 'lecture' }])]),
+    );
+  }
+  return siteId;
+};
+const siteRequest = async () =>
+  asOwner(`SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, '', '[{"text": "Ciment", "qty": 1}]'::jsonb)::text AS id`, [await site()]);
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -488,6 +505,40 @@ const BODIES: Record<string, () => Promise<object>> = {
   'drive_events.list': async () => ({ limit: 5 }),
   'drive.usage': async () => ({}),
   'drive.record_documents': async () => ITEM(),
+  // Chantiers (0079)
+  'chantiers.list': async () => ({ groupBy: 'city', filters: ['active'], search: { field: 'name', text: 'chantier' } }),
+  'chantiers.aggregate': async () => ({ rows: 'status', filters: ['mine'] }),
+  'chantiers.get': async () => ({ projectId: await site() }),
+  'chantiers.create': async () => ({ clientEventId: randomUUID(), name: `Chantier ${uniq()}`, lots: ['GO'] }),
+  'chantiers.update': async () => ({ projectId: await site(), fields: { city: 'Fès' } }),
+  'chantiers.set_members': async () => ({ projectId: await newSite(), members: [] }),
+  'chantiers.progress': async () => ({ projectId: await site() }),
+  'chantiers.assign_lot': async () => ({ projectId: await site(), source: 'stock_movement', sourceId: randomUUID(), lotId: null }),
+  'project_lots.list': async () => ({ projectId: await site() }),
+  'project_lots.save': async () => ({ projectId: await site(), name: `Lot ${uniq()}` }),
+  'project_lots.set_progress': async () => {
+    await site();
+    const lot = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM project_lots WHERE project_id = $1 AND no = 1', [siteId])))[0]!.id;
+    return { lotId: lot, progressBp: 5000 };
+  },
+  'site_requests.list': async () => ({ groupBy: 'status', filters: ['demande'], search: { field: 'text', text: 'ciment' } }),
+  'site_requests.get': async () => ({ requestId: await siteRequest() }),
+  'site_requests.draft': async () => ({ clientEventId: randomUUID(), projectId: await site(), lines: [{ text: 'Ciment', qty: 1 }] }),
+  'site_requests.decide': async () => ({ requestId: await siteRequest(), decision: 'refuse', note: 'probe' }),
+  'site_requests.to_purchase_order': async () => ({
+    clientEventId: randomUUID(),
+    requestId: await siteRequest(),
+    supplierId: supplier,
+    lines: [{ itemId: cat.wood, unitId: cat.piece, qty: 1, lineTotalCentimes: 1000, vatCentimes: 0 }],
+  }),
+  'site_requests.to_transfer': async () => ({
+    clientEventId: randomUUID(),
+    requestId: await siteRequest(),
+    fromLocationId: cat.warehouse,
+    lines: [{ itemId: cat.wood, qtyBase: 1 }],
+  }),
+  'site_stock.use': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, qtyBase: 1 }),
+  'site_stock.count': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, countedQtyBase: 0 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -706,6 +757,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'customers.create': 'customers',
     'drive_documents.create': 'drive_documents',
     'drive_folders.save': 'drive_folders',
+    'chantiers.create': 'chantiers',
+    'site_requests.draft': 'site_requests',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

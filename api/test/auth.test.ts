@@ -414,11 +414,11 @@ describe('logs', () => {
 });
 
 describe('create-company and reset-owner (server commands)', () => {
-  it('create-company -> owner phone -> PIN -> login -> all 48 codes (0045: chatter.post; 0064: drive.*); locked owner -> reset-owner -> new phone works', async () => {
+  it('create-company -> owner phone -> PIN -> login -> all 52 codes (0045: chatter.post; 0064: drive.*; 0079: sites.*, site_requests.draft); locked owner -> reset-owner -> new phone works', async () => {
     const c = await createCompany(t.db, { name: 'Atelier C', ownerName: 'Patron C', ownerPhone: '+212698765432' });
     keep(c.code);
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
-    expect(roles[0]!.n).toBe(12);
+    expect(roles[0]!.n).toBe(13); // 0079: + chef_chantier
     // The last 6 digits of his phone are refused as a PIN.
     const secret = keep(newSecret());
     expect((await post(h.app, '/v1/auth/enrol', { code: c.code, deviceSecret: secret })).status).toBe(200);
@@ -426,7 +426,7 @@ describe('create-company and reset-owner (server commands)', () => {
     expect((await post(h.app, '/v1/auth/pin', { deviceSecret: secret, pin: keep('274910') })).status).toBe(200);
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274910' });
     const token = keep(String(l.body.token));
-    expect(((await permissions(token)).body.data as string[]).length).toBe(48);
+    expect(((await permissions(token)).body.data as string[]).length).toBe(52);
 
     for (let i = 0; i < 5; i++) await post(h.app, '/v1/auth/login', { deviceSecret: secret, pin: '274911' });
     expect((await permissions(token)).status).toBe(401);
@@ -439,7 +439,7 @@ describe('create-company and reset-owner (server commands)', () => {
     const fresh = await enrolAndLogin(h.app, code, keep('630418'));
     keep(fresh.secret);
     keep(fresh.token!);
-    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(48);
+    expect(((await permissions(fresh.token!)).body.data as string[]).length).toBe(52);
   });
 
   it('adminEnrolment refuses a user outside the company', async () => {

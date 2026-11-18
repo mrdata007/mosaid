@@ -22,6 +22,7 @@ export const ROLES = [
   'rep',
   'driver',
   'office',
+  'chef_chantier',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -71,13 +72,15 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
     // On a schema before 0036 (tests that migrate part-way) magasin is still called warehouse and
     // the department roles do not exist: they get no role and no user.
     const preDepartments = roles.some((r) => r.template_key === 'warehouse');
+    // Before 0079 (tests that migrate part-way) there is no chef_chantier template: no role, no user.
+    const preChantiers = !roles.some((r) => r.template_key === 'chef_chantier');
     const present: Role[] = [];
     const roleIds = {} as Record<Role, string>;
     for (const role of ROLES) {
       const key = preDepartments && role === 'magasin' ? 'warehouse' : role;
       const id = roles.find((r) => r.template_key === key)?.id;
       if (!id) {
-        if (preDepartments) continue;
+        if (preDepartments || (preChantiers && role === 'chef_chantier')) continue;
         throw new Error(`seed_role_missing:${role}`);
       }
       roleIds[role] = id;

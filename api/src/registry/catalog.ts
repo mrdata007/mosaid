@@ -75,7 +75,7 @@ export const CATALOG_ENTRIES = [
     map: (rows) =>
       rows.map((r) => ({
         id: str(r.id),
-        kind: str(r.kind) as 'warehouse' | 'vehicle' | 'damaged',
+        kind: str(r.kind) as 'warehouse' | 'vehicle' | 'damaged' | 'site',
         name: str(r.name),
         photoPath: strOrNull(r.photo_path),
         isDefault: bool(r.is_default),

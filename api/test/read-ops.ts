@@ -99,5 +99,13 @@ export const READ_OPS = new Set([
   'purchase_orders.aggregate',
   'purchase_orders.calendar',
   'items.purchase_history',
+  // Chantiers (0079)
+  'chantiers.list',
+  'chantiers.aggregate',
+  'chantiers.get',
+  'chantiers.progress',
+  'project_lots.list',
+  'site_requests.list',
+  'site_requests.get',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

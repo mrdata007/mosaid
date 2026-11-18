@@ -73,7 +73,9 @@ export const itemsSave = defineOp({
   output: IdAnswer,
 });
 
-export const LocationKind = z.enum(['warehouse', 'vehicle', 'damaged']);
+/** 'site' (0079): the store of one chantier, made only by chantiers.create (never by locations.save). */
+export const LocationKind = z.enum(['warehouse', 'vehicle', 'damaged', 'site']);
+export const LocationSaveKind = z.enum(['warehouse', 'vehicle', 'damaged']);
 
 export const locationsList = defineOp({
   name: 'locations.list',
@@ -88,7 +90,7 @@ export const locationsSave = defineOp({
   name: 'locations.save',
   input: z.strictObject({
     id: Id.optional(),
-    kind: LocationKind.optional(),
+    kind: LocationSaveKind.optional(),
     name: z.string().trim().min(1).max(80).optional(),
     photoPath: z.string().max(300).nullable().optional(),
     isDefault: z.boolean().optional(),
