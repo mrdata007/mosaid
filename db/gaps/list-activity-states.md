@@ -14,8 +14,7 @@ quotes.calendar, (c) search on quotes.aggregate / orders.aggregate. Deferred:
 - **(d) `quotes.activities`** (everyone's planned activities of a list's records): later, before the Block 2
   review stop (verdict §5 (d)).
 - **Contract**: done — `activityState` is now required in `QuoteListRow` / `OrderListRow` (web wiring, 2026-11-18).
-- **Web test to update in the wiring task**: `web/src/views/analysis/__tests__/views.test.tsx` expects the
-  calendar input `{ dateFrom, dateTo }` exactly; the parsed input now also has `filters: []`, `search: null`.
+- **Web calendar test**: done — updated in the wiring task.
 - **Aggregate default kept**: with no status filter, quotes.aggregate / margin_analysis leave cancelled
   quotes out (0049); quotes.list / quotes.calendar show every status. Same function, flag
   `p_hide_cancelled`.
