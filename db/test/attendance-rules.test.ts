@@ -264,6 +264,19 @@ describe('sheets: roll call, sign, validate', () => {
     expect(v.days).toHaveLength(3);
   });
 
+  it('roster for the site (no employees.view): day labourers and workers already on the site only; the office sees all', async () => {
+    const atelier = await saveEmployee(C.as('owner'), { display_name: 'Permanent atelier', face_photo_path: `file:${uuid()}` });
+    const ids = async (who: UserCtx) =>
+      (await val<{ roster: { employeeId: string }[] }>(who, 'SELECT app.attendance_sheet_get($1, $2::date) AS v', [siteA, today])).roster.map((r) => r.employeeId);
+    for (const who of [as(chiefA), as(phone)]) {
+      const r = await ids(who);
+      expect(r).toEqual(expect.arrayContaining([ahmed, brahim, driss])); // journaliers + Driss (on site A today)
+      expect(r).not.toContain(atelier);
+    }
+    expect(await ids(C.as('admin'))).toContain(atelier);
+    await saveEmployee(C.as('owner'), { id: atelier, active: false });
+  });
+
   it('the site phone drafts but never signs, never validates; app_user writes nothing directly', async () => {
     const d = await save(as(phone), siteA, daysAgo(2), [{ employee_id: driss, state: 'present' }]);
     await expect(sign(as(phone), d)).rejects.toThrow(/forbidden_role/);
@@ -335,6 +348,12 @@ describe('proposals: a new day labourer from the site', () => {
 
   it('chief stores an encrypted drive file without drive.upload; shop account and worker cannot', async () => {
     expect(await driveFile(as(chiefA))).toBeTruthy();
+    expect(await driveFile(as(chiefA), 'image/png')).toBeTruthy();
+    expect(await driveFile(as(chiefA), 'image/webp')).toBeTruthy();
+    // Verdict C2a (Sonnet): the attendance path stores ID photos only; a drive.upload holder keeps every type.
+    await expect(driveFile(as(chiefA), 'application/pdf')).rejects.toThrow(/forbidden_role/);
+    await expect(driveFile(as(chiefA), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')).rejects.toThrow(/forbidden_role/);
+    expect(await driveFile(C.as('rh'), 'application/pdf')).toBeTruthy();
     await expect(driveFile(as(phone))).rejects.toThrow(/forbidden_role/);
     await expect(driveFile(C.as('worker'))).rejects.toThrow(/forbidden_role/);
     // The chief still has no Drive app: no document can be created by him through drive ops.
@@ -362,7 +381,6 @@ describe('proposals: a new day labourer from the site', () => {
     expect(await canRead(C.as('owner'))).toBe(true);
     // A file already used, a pdf, or someone else's file -> invalid_event.
     await expect(propose(as(chiefA), siteA, 'Y2', uuid(), file)).rejects.toThrow(/invalid_event/);
-    await expect(propose(as(chiefA), siteA, 'Y3', uuid(), await driveFile(as(chiefA), 'application/pdf'))).rejects.toThrow(/invalid_event/);
     await expect(propose(as(chiefB), siteB, 'Y4', uuid(), await driveFile(as(chiefA)))).rejects.toThrow(/invalid_event/);
     // Shop account -> forbidden_role; another site's chief -> not_found.
     await expect(propose(as(phone), siteA, 'Y5', uuid(), await driveFile(as(chiefA)))).rejects.toThrow(/forbidden_role/);
@@ -420,6 +438,56 @@ describe('proposals: a new day labourer from the site', () => {
     await sign(as(chiefA), s);
     await validate(C.as('admin'), s);
     expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM attendance_days WHERE proposal_id = $1 AND employee_id IS NOT NULL', [p2]))[0]!.n).toBe(0);
+  });
+});
+
+describe('self-approval guard (Verdict C2a fix 1)', () => {
+  let both = '';
+  beforeAll(async () => {
+    // One person who can propose, accept and tick identities: the brake must still hold.
+    const r = await val<string>(C.as('owner'), 'SELECT app.create_role($1)::text AS v', ['Bureau chantier']);
+    await t.asUser(C.as('owner'), (q) =>
+      q(`SELECT app.set_role_permissions($1, '{attendance.draft,attendance.approve,employees.view,employees.edit,sites.view,sites.view_all,text.check,partners.view}')`, [r]),
+    );
+    both = await val<string>(C.as('owner'), `SELECT app.create_member('Bureau chantier', '+212600000955', $1, $2)::text AS v`, [r, `file:${uuid()}`]);
+  });
+  const accept = (who: UserCtx, prop: string, cin: string) =>
+    val<string>(who, 'SELECT app.accept_worker_proposal($1, $2::jsonb)::text AS v', [prop, JSON.stringify({ id_number: cin })]);
+  const checkOf = async (emp: string) =>
+    (await admin<{ id: string }>(`SELECT id::text FROM text_checks WHERE subject_type = 'worker_identity' AND subject_id = $1 AND status = 'waiting'`, [emp]))[0]!.id;
+  const decide = (who: UserCtx, check: string) => t.asUser(who, (q) => q('SELECT app.decide_text_check($1, true, NULL)', [check]));
+
+  it('the proposer cannot accept or refuse his own proposal; another approver can', async () => {
+    const p = await propose(as(both), siteA, 'Hassan');
+    await expect(accept(as(both), p, 'HH100200')).rejects.toThrow(/forbidden_role/);
+    await expect(t.asUser(as(both), (q) => q('SELECT app.reject_worker_proposal($1, $2)', [p, 'non']))).rejects.toThrow(/forbidden_role/);
+    const emp = await accept(C.as('admin'), p, 'HH100200');
+    const list = await val<{ id: string; selfDecided: boolean }[]>(C.as('admin'), 'SELECT app.worker_proposals_list(NULL, NULL) AS v');
+    expect(list.find((x) => x.id === p)?.selfDecided).toBe(false);
+    // The identity check: the asker (admin) and the proposer (both) are refused; the Checker passes.
+    const check = await checkOf(emp);
+    await expect(decide(C.as('admin'), check)).rejects.toThrow(/forbidden_role/);
+    await expect(decide(as(both), check)).rejects.toThrow(/forbidden_role/);
+    await decide(C.as('checker'), check);
+    const got = await val<{ status: string; selfApproved: boolean }>(C.as('checker'), 'SELECT app.worker_identity_check_get($1) AS v', [check]);
+    expect(got).toMatchObject({ status: 'approved', selfApproved: false });
+  });
+
+  it('a second text.check holder decides a check he neither asked nor proposed', async () => {
+    const p = await propose(as(chiefA), siteA, 'Karim');
+    const emp = await accept(as(both), p, 'KK300400');
+    await decide(C.as('admin'), await checkOf(emp));
+    expect((await admin<{ s: string }>(`SELECT status::text AS s FROM text_checks WHERE subject_type = 'worker_identity' AND subject_id = $1`, [emp]))[0]!.s).toBe('approved');
+  });
+
+  it('the owner passes (switch on) and is flagged selfDecided / selfApproved', async () => {
+    const p = await propose(C.as('owner'), siteA, 'Omar');
+    const emp = await accept(C.as('owner'), p, 'OO500600');
+    const list = await val<{ id: string; selfDecided: boolean }[]>(C.as('owner'), 'SELECT app.worker_proposals_list(NULL, NULL) AS v');
+    expect(list.find((x) => x.id === p)?.selfDecided).toBe(true);
+    const check = await checkOf(emp);
+    await decide(C.as('owner'), check);
+    expect(await val<{ selfApproved: boolean }>(C.as('owner'), 'SELECT app.worker_identity_check_get($1) AS v', [check])).toMatchObject({ selfApproved: true });
   });
 });
 

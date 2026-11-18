@@ -86,6 +86,12 @@
 --    worker_propose, attendance_day_correct.
 -- 7. Chatter for 'attendance_sheet' (0078) is NOT wired here: app.chatter_require is restated by
 --    PJ1 (0066); wiring it from the 0064 body would drop PJ1's version (verdict C1, ruling 5).
+-- 8. Fix pass (Verdict C2a): app.decide_text_check restated from the 0076 body with a guard on
+--    'worker_identity' (the asker or the proposer of the worker -> forbidden_role; owner passes
+--    under app._owner_may_self_approve(), flagged selfApproved); accept / reject of a proposal by
+--    its proposer -> forbidden_role (owner passes, flagged selfDecided); the roster of
+--    attendance_sheet_get without employees.view = journalier / tacheron + workers already on the
+--    site; on the attendance upload path (no drive.upload) only jpeg / png / webp are stored.
 -- New error codes: worker_busy, proposal_pending, duplicate_id_number.
 
 -- ---------------------------------------------------------------------------------------------
@@ -323,24 +329,29 @@ CREATE OR REPLACE FUNCTION app.save_employee(p jsonb) RETURNS uuid
 -- ---------------------------------------------------------------------------------------------
 
 -- drive.upload, or attendance.draft on a personal login (never a shop account; the file stays
--- unreadable until a version points to it).
-CREATE FUNCTION app._require_drive_file_upload() RETURNS void
+-- unreadable until a version points to it). On the attendance path only images pass (jpeg / png /
+-- webp: an ID card photo); p_mime NULL = the key fetch before the bytes are read (no type yet).
+-- A holder of drive.upload keeps every Drive type.
+CREATE FUNCTION app._require_drive_file_upload(p_mime text) RETURNS void
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
   AS $$
   BEGIN
-    IF app.current_company_id() IS NOT NULL AND app.has_permission('attendance.draft')
+    IF app.current_company_id() IS NOT NULL AND NOT app.has_permission('drive.upload') AND app.has_permission('attendance.draft')
        AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = app.current_user_id() AND u.is_shop_account) THEN
+      IF p_mime IS NOT NULL AND p_mime NOT IN ('image/jpeg', 'image/png', 'image/webp') THEN
+        RAISE EXCEPTION 'forbidden_role';
+      END IF;
       RETURN;
     END IF;
     PERFORM app.require_permission('drive.upload');
   END
   $$;
-ALTER FUNCTION app._require_drive_file_upload() OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app._require_drive_file_upload() FROM PUBLIC;
+ALTER FUNCTION app._require_drive_file_upload(text) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._require_drive_file_upload(text) FROM PUBLIC;
 
 -- Rewrite in place (rule of 0013's guard rewrite): the function's own current body, exactly one
--- call replaced; CREATE OR REPLACE keeps owner and grants.
+-- call replaced; CREATE OR REPLACE keeps owner and grants. register_file passes its p_mime.
 DO $$
 DECLARE
   f record;
@@ -350,9 +361,9 @@ DECLARE
 BEGIN
   FOR f IN
     SELECT * FROM (VALUES
-      ('app.drive_upload_key(uuid,text)'),
-      ('app.register_file(uuid,text,text,integer,text,text,uuid)')
-    ) AS v (sig)
+      ('app.drive_upload_key(uuid,text)', 'app._require_drive_file_upload(NULL)'),
+      ('app.register_file(uuid,text,text,integer,text,text,uuid)', 'app._require_drive_file_upload(p_mime)')
+    ) AS v (sig, repl)
   LOOP
     fn := to_regprocedure(f.sig);
     IF fn IS NULL THEN
@@ -363,7 +374,7 @@ BEGIN
     IF n <> 1 THEN
       RAISE EXCEPTION '0080: % has % drive.upload checks, expected exactly 1', f.sig, n;
     END IF;
-    EXECUTE regexp_replace(def, 'app\.require_permission\(''drive\.upload''\)', 'app._require_drive_file_upload()');
+    EXECUTE regexp_replace(def, 'app\.require_permission\(''drive\.upload''\)', f.repl);
   END LOOP;
 END
 $$;
@@ -740,6 +751,10 @@ CREATE FUNCTION app.accept_worker_proposal(p_proposal uuid, p jsonb) RETURNS uui
     PERFORM app.require_permission('attendance.approve');
     PERFORM app.require_permission('employees.edit');
     w := app._open_worker_proposal(p_proposal);
+    -- Verdict C2a: the proposer never decides his own proposal (the owner may, flagged selfDecided).
+    IF w.proposed_by = app.current_user_id() AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
     PERFORM app._json_keys(p, ARRAY['display_name', 'id_number', 'cnss_number', 'trade', 'worker_kind', 'pay_basis', 'hired_on',
                                     'day_rate_centimes']);
     IF app._id_ref(app._j_text(p, 'id_number')) IS NULL THEN
@@ -780,6 +795,10 @@ CREATE FUNCTION app.reject_worker_proposal(p_proposal uuid, p_note text) RETURNS
   BEGIN
     PERFORM app.require_permission('attendance.approve');
     w := app._open_worker_proposal(p_proposal);
+    -- Verdict C2a: the proposer never decides his own proposal (the owner may, flagged selfDecided).
+    IF w.proposed_by = app.current_user_id() AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
     IF p_note IS NULL OR btrim(p_note) = '' OR length(btrim(p_note)) > 1000 THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
@@ -1134,7 +1153,14 @@ CREATE FUNCTION app.attendance_sheet_get(p_project uuid, p_work_date date) RETUR
         SELECT jsonb_agg(jsonb_build_object('employeeId', e.id, 'displayName', e.display_name, 'facePhotoPath', e.face_photo_path,
                                             'trade', e.trade, 'workerKind', e.worker_kind, 'noCnss', e.cnss_number IS NULL)
                          ORDER BY lower(e.display_name), e.id)
-          FROM public.employees e WHERE e.company_id = c AND e.active), '[]'::jsonb),
+          FROM public.employees e
+         WHERE e.company_id = c AND e.active
+           -- Verdict C2a (Sonnet): without employees.view (the site chief, the site phone) only the
+           -- day labourers / tâcherons and the workers already counted on this site; the office
+           -- (employees.view) sees every active employee.
+           AND (app.has_permission('employees.view') OR e.worker_kind IN ('journalier', 'tacheron')
+                OR EXISTS (SELECT 1 FROM public.attendance_days d
+                            WHERE d.company_id = c AND d.project_id = p_project AND d.employee_id = e.id))), '[]'::jsonb),
       'proposals', coalesce((
         SELECT jsonb_agg(jsonb_build_object('proposalId', w.id, 'displayName', w.display_name, 'facePhotoPath', w.face_photo_path,
                                             'trade', w.trade) ORDER BY w.proposed_at, w.id)
@@ -1196,7 +1222,8 @@ CREATE FUNCTION app.worker_proposals_list(p_project uuid, p_statuses text[]) RET
                'facePhotoPath', w.face_photo_path, 'idDocumentId', CASE WHEN v_ids THEN w.id_document_id END, 'note', w.note,
                'status', w.status, 'proposedBy', w.proposed_by,
                'proposedByName', (SELECT u.display_name FROM public.users u WHERE u.id = w.proposed_by),
-               'proposedAt', w.proposed_at, 'decidedAt', w.decided_at, 'decisionNote', w.decision_note, 'employeeId', w.employee_id)
+               'proposedAt', w.proposed_at, 'decidedAt', w.decided_at, 'decisionNote', w.decision_note, 'employeeId', w.employee_id,
+               'selfDecided', w.decided_by IS NOT NULL AND w.decided_by = w.proposed_by)
                ORDER BY w.proposed_at DESC, w.id)
         FROM public.worker_proposals w
         JOIN public.projects p ON p.company_id = w.company_id AND p.id = w.project_id
@@ -1371,7 +1398,65 @@ CREATE FUNCTION app.worker_identity_check_get(p_check uuid) RETURNS jsonb
       'requestedBy', t.requested_by, 'requestedByName', (SELECT u.display_name FROM public.users u WHERE u.id = t.requested_by),
       'requestedAt', t.requested_at, 'decidedBy', t.decided_by,
       'decidedByName', (SELECT u.display_name FROM public.users u WHERE u.id = t.decided_by), 'decidedAt', t.decided_at,
-      'selfApproved', t.decided_by IS NOT NULL AND t.decided_by = t.requested_by);
+      'selfApproved', t.decided_by IS NOT NULL
+                      AND (t.decided_by = t.requested_by
+                           OR EXISTS (SELECT 1 FROM public.worker_proposals w
+                                       WHERE w.company_id = t.company_id AND w.employee_id = t.subject_id AND w.proposed_by = t.decided_by)));
+  END
+  $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 8b. Self-approval guard on worker_identity (Verdict C2a, fix 1)
+-- ---------------------------------------------------------------------------------------------
+
+-- text.check. 0076's body plus one branch: on a 'worker_identity' check, a caller who asked the
+-- check or proposed the worker (worker_proposals.proposed_by for that employee) -> forbidden_role,
+-- except the owner under app._owner_may_self_approve() (then flagged selfApproved by
+-- app.worker_identity_check_get). The 'supplier_invoice' branch and the other subjects unchanged.
+CREATE OR REPLACE FUNCTION app.decide_text_check(p_check_id uuid, p_approve boolean, p_note text DEFAULT NULL) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_status app.check_status;
+    v_type text;
+    v_subject uuid;
+    v_requested_by uuid;
+    v_me uuid;
+  BEGIN
+    PERFORM app.require_permission('text.check');
+    SELECT c.status, c.subject_type, c.subject_id, c.requested_by INTO v_status, v_type, v_subject, v_requested_by
+      FROM public.text_checks c
+     WHERE c.company_id = app.current_company_id() AND c.id = p_check_id
+       FOR UPDATE;
+    IF v_status IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF v_status <> 'waiting' THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF p_approve IS NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_me := app.current_user_id();
+    IF v_type = 'supplier_invoice'
+       AND (v_requested_by = v_me
+            OR EXISTS (SELECT 1 FROM public.supplier_invoices s
+                        WHERE s.company_id = app.current_company_id() AND s.id = v_subject AND s.proposed_by = v_me))
+       AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    IF v_type = 'worker_identity'
+       AND (v_requested_by = v_me
+            OR EXISTS (SELECT 1 FROM public.worker_proposals w
+                        WHERE w.company_id = app.current_company_id() AND w.employee_id = v_subject AND w.proposed_by = v_me))
+       AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    UPDATE public.text_checks
+       SET status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END::app.check_status,
+           decided_by = v_me, decided_at = now(), note = nullif(btrim(p_note), '')
+     WHERE id = p_check_id;
   END
   $$;
 

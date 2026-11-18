@@ -113,7 +113,10 @@ export const SheetView = z.strictObject({
     })
     .nullable(),
   days: z.array(AttendanceDayRow),
-  /** Faces to tap: the company's active employees. noCnss = shown in red (no number is ever sent). */
+  /**
+   * Faces to tap: active employees (without employees.view, i.e. the site: only journalier / tacheron
+   * and workers already counted on this site). noCnss = shown in red (no number is ever sent).
+   */
   roster: z.array(
     z.strictObject({
       employeeId: Id,
@@ -331,6 +334,8 @@ export const ProposalRow = z.strictObject({
   decidedAt: z.string().nullable(),
   decisionNote: z.string().nullable(),
   employeeId: Id.nullable(),
+  /** Decided by the person who proposed it (only the owner can; shown as a flag). */
+  selfDecided: z.boolean(),
 });
 
 /** attendance.draft (the site phone too): proposals of the visible sites, newest first. */
@@ -342,7 +347,8 @@ export const workersProposals = defineOp({
 });
 
 /**
- * attendance.approve + employees.edit. Makes the employee from what the ID card says (CIN required),
+ * attendance.approve + employees.edit, never by the proposer (owner: flagged selfDecided). Makes the
+ * employee from what the ID card says (CIN required),
  * opens the Checker's identity check, counts the worker's rows on sheets. dayRateCentimes needs
  * wages.edit (else 403, nothing saved). Returns the employee id.
  */
@@ -362,7 +368,7 @@ export const workersAccept = defineOp({
   output: IdAnswer,
 });
 
-/** attendance.approve. Refused with a reason; the ID photo goes to the Drive bin at once. */
+/** attendance.approve. Refused with a reason; the ID photo goes to the Drive bin at once. Never by its proposer (owner: flagged). */
 export const workersReject = defineOp({
   name: 'workers.reject',
   input: z.strictObject({ proposalId: Id, note: z.string().trim().min(1).max(1000) }),
