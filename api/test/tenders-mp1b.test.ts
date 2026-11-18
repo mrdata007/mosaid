@@ -307,3 +307,26 @@ describe('list rows, get, guarantees.get, Drive links', () => {
     expect(await op('drive_documents.link', tok(B, 'owner'), { id: bDoc, recordType: 'tender', recordId: T })).toEqual({ status: 404, body: { code: 'not_found' } });
   });
 });
+
+describe('checks.decide expectedRev (stale)', () => {
+  it('stale -> 409 and the check still waits; matching -> approved; absent -> as before; qualifications carry rev', async () => {
+    const v = tok(A, 'ventes');
+    const T4 = (
+      await data<{ id: string }>('tenders.create', v, { clientEventId: randomUUID(), reference: 'AO STALE', buyerName: 'B', object: 'O', nature: 'travaux', submissionDeadline: '2030-06-01T10:00' })
+    ).id;
+    await data('tender_lines.save', v, { tenderId: T4, fields: { designation: 'F', quantity: 1, unitPriceCentimes: 100, vatRateBp: 2000 } });
+    const { checkId } = await data<{ checkId: string }>('tenders.request_check', v, { tenderId: T4 });
+    const seen = (await data<Row>('checks.get', tok(A, 'checker'), { checkId })).subjectRev as number;
+    expect(await op('checks.decide', tok(A, 'checker'), { checkId, approve: true, note: null, expectedRev: seen + 1 })).toEqual({ status: 409, body: { code: 'stale' } });
+    expect((await data<Row>('checks.get', tok(A, 'checker'), { checkId })).status).toBe('waiting');
+    await data('checks.decide', tok(A, 'checker'), { checkId, approve: true, note: null, expectedRev: seen });
+    expect((await data<Row>('tenders.get', v, { tenderId: T4 })).checkState).toBe('approved');
+    const q = (await data<{ id: string }>('company_qualifications.save', v, { fields: { sectorCode: 'Q', class: '3' } })).id;
+    const row = (await data<Row[]>('company_qualifications.list', tok(A, 'checker'))).find((x) => x.id === q)!;
+    expect(row.rev).toEqual(expect.any(Number));
+    const qc = (await data<{ checkId: string }>('company_qualifications.request_check', v, { qualificationId: q })).checkId;
+    // Absent expectedRev: the old call shape still decides.
+    await data('checks.decide', tok(A, 'checker'), { checkId: qc, approve: true, note: null });
+    expect((await data<Row[]>('company_qualifications.list', v)).find((x) => x.id === q)).toMatchObject({ checkState: 'approved' });
+  });
+});

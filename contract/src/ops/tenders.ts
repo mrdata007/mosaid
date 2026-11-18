@@ -759,6 +759,8 @@ export const CompanyQualificationRow = z.strictObject({
   /** Casablanca today past expiresOn. */
   expired: z.boolean(),
   driveDocumentId: Id.nullable(),
+  /** The row's revision (0103): checks.decide expectedRev compares against it. */
+  rev: z.number().int(),
   checkState: CheckState,
 });
 

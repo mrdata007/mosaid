@@ -259,3 +259,56 @@ describe('tender list clock, "vérification à refaire", Drive links', () => {
     ]);
   });
 });
+
+describe('decide_text_check_at: the revision the Checker saw (stale)', () => {
+  const decide = (c: UserCtx, check: string, approve: boolean, rev: number | null) =>
+    call(c, 'SELECT app.decide_text_check_at($1, $2, $3, $4)', [check, approve, approve ? null : 'Non', rev]);
+  const status = async (check: string) => (await admin<{ s: string }>('SELECT status::text AS s FROM text_checks WHERE id = $1', [check]))[0]!.s;
+
+  it('tender bid: an expectedRev that is not the current revision -> stale, nothing written; the current one approves', async () => {
+    const T = await create(as(A, 'ventes'), { reference: 'STALE-1', buyer_name: 'B', object: 'O', nature: 'travaux', submission_deadline: '2030-01-01T10:00' });
+    const L = await line(as(A, 'ventes'), T, { designation: 'F', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+    const c = await val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T]);
+    const rev = (await admin<{ r: number }>('SELECT bid_rev AS r FROM tenders WHERE id = $1', [T]))[0]!.r;
+    await expect(decide(as(A, 'checker'), c, true, rev + 1)).rejects.toThrow('stale');
+    await expect(decide(as(A, 'checker'), c, true, rev - 1)).rejects.toThrow('stale');
+    expect(await status(c)).toBe('waiting');
+    await decide(as(A, 'checker'), c, true, rev);
+    expect(await status(c)).toBe('approved');
+    // A page left open on the next check: the bid edited after it was asked -> stale.
+    await line(as(A, 'ventes'), T, { unit_price_centimes: 130 }, L);
+    const c2 = await val<string>(as(A, 'ventes'), 'SELECT app.tender_request_check($1)::text AS v', [T]);
+    const seen = (await admin<{ r: number }>('SELECT subject_rev AS r FROM text_checks WHERE id = $1', [c2]))[0]!.r;
+    await admin(`UPDATE tenders SET bid_rev = bid_rev + 1 WHERE id = $1`, [T]); // an edit that did not supersede the check
+    await expect(decide(as(A, 'checker'), c2, true, seen)).rejects.toThrow('stale');
+    expect(await status(c2)).toBe('waiting');
+  });
+
+  it('guarantee and qualification: compared to their live rev; absent expectedRev = the old behaviour; self-approval still refused', async () => {
+    const T = await create(as(A, 'ventes'), { reference: 'STALE-2', buyer_name: 'B', object: 'O', nature: 'travaux', caution_centimes: 30000 });
+    const G = (await admin<{ id: string }>('SELECT id::text FROM guarantees WHERE tender_id = $1', [T]))[0]!.id;
+    await call(as(A, 'ventes'), 'SELECT app.guarantee_save($1, $2::jsonb)', [G, JSON.stringify({ status: 'active', bank: 'BT', reference: 'R9', issued_on: '2026-11-02' })]);
+    const gc = await val<string>(as(A, 'ventes'), 'SELECT app.guarantee_request_check($1)::text AS v', [G]);
+    const grev = (await admin<{ r: number }>('SELECT rev AS r FROM guarantees WHERE id = $1', [G]))[0]!.r;
+    await expect(decide(as(A, 'checker'), gc, true, grev + 1)).rejects.toThrow('stale');
+    await decide(as(A, 'checker'), gc, true, grev);
+    expect(await status(gc)).toBe('approved');
+    const q = await val<string>(as(A, 'ventes'), 'SELECT app.company_qualification_save(NULL, $1::jsonb)::text AS v', [JSON.stringify({ sector_code: 'S', class: '2' })]);
+    const qc = await val<string>(as(A, 'ventes'), 'SELECT app.company_qualification_request_check($1)::text AS v', [q]);
+    const qrev = (await admin<{ r: number }>('SELECT rev AS r FROM company_qualifications WHERE id = $1', [q]))[0]!.r;
+    await expect(decide(as(A, 'checker'), qc, false, qrev + 5)).rejects.toThrow('stale');
+    // Absent: as before (here a rejection with its note).
+    await decide(as(A, 'checker'), qc, false, null);
+    expect(await status(qc)).toBe('rejected');
+    // F3 still holds: the requester (admin) cannot approve his own check even with the right revision.
+    const T3 = await create(as(A, 'admin'), { reference: 'STALE-3', buyer_name: 'B', object: 'O', nature: 'travaux', submission_deadline: '2030-01-01T10:00' });
+    await line(as(A, 'admin'), T3, { designation: 'F', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 });
+    const c3 = await val<string>(as(A, 'admin'), 'SELECT app.tender_request_check($1)::text AS v', [T3]);
+    const r3 = (await admin<{ r: number }>('SELECT bid_rev AS r FROM tenders WHERE id = $1', [T3]))[0]!.r;
+    await expect(decide(as(A, 'admin'), c3, true, r3)).rejects.toThrow('forbidden_role');
+    // No text.check -> forbidden_role; another company's check -> not_found.
+    await expect(decide(as(A, 'ventes'), c3, true, r3)).rejects.toThrow('forbidden_role');
+    await expect(decide(as(B, 'owner'), c3, true, r3)).rejects.toThrow('not_found');
+    expect(await status(c3)).toBe('waiting');
+  });
+});

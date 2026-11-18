@@ -29,6 +29,12 @@
 --    the record in the caller's company, and a document linked to a tender is visible only to
 --    tenders.view holders (app.drive_doc_visible -> app._chatter_visible, untouched). drive_level
 --    (RH root, marches root) is not restated here. The other types without a table stay refused.
+-- 5. app.decide_text_check_at(check, approve, note, expected_rev) (QA of the Checker screens): the
+--    Checker's page sends the revision it shows; when given and the subject's CURRENT revision differs
+--    (tender_bid: tenders.bid_rev, guarantee / company_qualification: rev, locked FOR SHARE so no edit
+--    slips in between; any other subject: the check's own subject_rev) -> 'stale', nothing written.
+--    Then app.decide_text_check (0100 body, NOT restated: self-approval and every other rule kept).
+--    NULL expected_rev = app.decide_text_check exactly as before.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Amounts in words
@@ -308,7 +314,46 @@ CREATE OR REPLACE FUNCTION app._drive_check_link(p_type app.chatter_record_type,
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 5. Ownership and EXECUTE grants (record_activity_states and _drive_check_link keep theirs: CREATE
+-- 5. A decision against the revision the Checker saw
+-- ---------------------------------------------------------------------------------------------
+
+CREATE FUNCTION app.decide_text_check_at(p_check_id uuid, p_approve boolean, p_note text, p_expected_rev integer) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+    v_type text;
+    v_subject uuid;
+    v_asked integer;
+    v_rev integer;
+  BEGIN
+    PERFORM app.require_permission('text.check');
+    IF p_expected_rev IS NOT NULL THEN
+      SELECT k.subject_type, k.subject_id, k.subject_rev INTO v_type, v_subject, v_asked
+        FROM public.text_checks k WHERE k.company_id = c AND k.id = p_check_id;
+      IF FOUND THEN
+        IF v_type = 'tender_bid' THEN
+          SELECT x.bid_rev INTO v_rev FROM public.tenders x WHERE x.company_id = c AND x.id = v_subject FOR SHARE;
+        ELSIF v_type = 'guarantee' THEN
+          SELECT x.rev INTO v_rev FROM public.guarantees x WHERE x.company_id = c AND x.id = v_subject FOR SHARE;
+        ELSIF v_type = 'company_qualification' THEN
+          SELECT x.rev INTO v_rev FROM public.company_qualifications x WHERE x.company_id = c AND x.id = v_subject FOR SHARE;
+        ELSE
+          v_rev := v_asked;
+        END IF;
+        IF v_rev IS DISTINCT FROM p_expected_rev THEN
+          RAISE EXCEPTION 'stale';
+        END IF;
+      END IF;
+      -- Unknown / another company's check: app.decide_text_check answers not_found as before.
+    END IF;
+    PERFORM app.decide_text_check(p_check_id, p_approve, p_note);
+  END
+  $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 6. Ownership and EXECUTE grants (record_activity_states and _drive_check_link keep theirs: CREATE
 --    OR REPLACE does not change them)
 -- ---------------------------------------------------------------------------------------------
 
@@ -317,7 +362,8 @@ DECLARE
   f text;
 BEGIN
   -- The two word helpers are pure (no table) and run as the caller of number_in_words: granted too.
-  FOREACH f IN ARRAY ARRAY['app._fr_words_99(integer, boolean)', 'app._fr_words_999(integer, boolean)', 'app.number_in_words(bigint)', 'app.amount_in_words(bigint)', 'app.marches_check_redo(text, uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['app._fr_words_99(integer, boolean)', 'app._fr_words_999(integer, boolean)', 'app.number_in_words(bigint)', 'app.amount_in_words(bigint)', 'app.marches_check_redo(text, uuid)',
+                           'app.decide_text_check_at(uuid, boolean, text, integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);

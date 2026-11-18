@@ -593,7 +593,8 @@ export const TENDERS_ENTRIES = [
                            'qualificationLabel', q.qualification_label, 'class', q.class, 'certificateNo', q.certificate_no,
                            'issuedOn', q.issued_on, 'expiresOn', q.expires_on,
                            'expired', coalesce(q.expires_on < (now() AT TIME ZONE 'Africa/Casablanca')::date, false),
-                           'driveDocumentId', q.drive_document_id, 'checkState', app.marches_check_state('company_qualification', q.id))
+                           'driveDocumentId', q.drive_document_id, 'rev', q.rev,
+                           'checkState', app.marches_check_state('company_qualification', q.id))
                            ORDER BY q.sector_code, q.qualification_code NULLS FIRST, q.id)
                     FROM public.company_qualifications q WHERE q.company_id = app.current_company_id()) AS list`,
     params: () => [],
