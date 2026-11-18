@@ -121,7 +121,7 @@ export const PURCHASING_ENTRIES = [
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
            bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
-           bool_or(received > billed) AS any_bill, bool_and(billed >= ordered) AS all_bill
+           bool_or(received > billed) AS any_bill
       FROM pol GROUP BY po_id
   ),
   pos AS (
@@ -129,7 +129,7 @@ export const PURCHASING_ENTRIES = [
            o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.all_bill, false) THEN 'fully_billed'
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -140,7 +140,7 @@ export const PURCHASING_ENTRIES = [
           base AS (
             SELECT b.* FROM pos b
              WHERE (NOT ('mine' = ANY ($1::text[])) OR b.created_by = app.current_user_id())
-  AND (NOT ($1::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled']) OR b.status = ANY ($1::text[]))
+  AND (CASE WHEN $1::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($1::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
   AND (NOT ('to_receive' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
   AND (NOT ('to_bill' = ANY ($1::text[])) OR b.billing_status = 'to_bill')
   AND ($3::text IS NULL
@@ -224,7 +224,7 @@ export const PURCHASING_ENTRIES = [
           agg AS (
             SELECT coalesce(sum(line_total_centimes), 0)::bigint AS total, coalesce(sum(vat_centimes), 0)::bigint AS vat,
                    bool_or(received > 0) AS any_rcv, bool_and(received >= qty_base) AS all_rcv,
-                   bool_or(received > billed) AS any_bill, bool_and(billed >= qty_base) AS all_bill
+                   bool_or(received > billed) AS any_bill
               FROM pol
           )
           SELECT g.ok IS NULL AS checked,
@@ -234,7 +234,7 @@ export const PURCHASING_ENTRIES = [
                            'totalCentimes', a.total, 'vatCentimes', a.vat, 'htCentimes', a.total - a.vat,
                            'buyerName', u.display_name, 'createdByName', u.display_name,
                            'receiptStatus', CASE WHEN NOT coalesce(a.any_rcv, false) THEN 'nothing' WHEN a.all_rcv THEN 'full' ELSE 'partial' END,
-                           'billingStatus', CASE WHEN coalesce(a.any_bill, false) THEN 'to_bill' WHEN coalesce(a.all_bill, false) THEN 'fully_billed'
+                           'billingStatus', CASE WHEN coalesce(a.any_bill, false) THEN 'to_bill' WHEN coalesce(a.any_rcv, false) THEN 'fully_billed'
                                                  ELSE 'nothing_to_bill' END,
                            'receipts', coalesce((SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status,
                                                                                    'receiptDate', r.receipt_date) ORDER BY r.drafted_at, r.id)
@@ -419,7 +419,7 @@ export const PURCHASING_ENTRIES = [
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
            bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
-           bool_or(received > billed) AS any_bill, bool_and(billed >= ordered) AS all_bill
+           bool_or(received > billed) AS any_bill
       FROM pol GROUP BY po_id
   ),
   pos AS (
@@ -427,7 +427,7 @@ export const PURCHASING_ENTRIES = [
            o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.all_bill, false) THEN 'fully_billed'
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -462,7 +462,8 @@ export const PURCHASING_ENTRIES = [
   }),
 
   // A-4: $1 rows, $2 cols, $3 filters, $4 from, $5 to, $6 / $7 search. base = the list's rows for the
-  // same filters (the list condition); cells sum the lines of those orders, so per order they equal its totals.
+  // same filters (the list condition, except: no status filter = cancelled hidden, the "true::boolean"
+  // of the status line, as orders.aggregate; list / calendar have false there); cells sum the lines of those orders, so per order they equal its totals.
   registerOp(purchaseOrdersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
   rcv AS (
@@ -491,7 +492,7 @@ export const PURCHASING_ENTRIES = [
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
            bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
-           bool_or(received > billed) AS any_bill, bool_and(billed >= ordered) AS all_bill
+           bool_or(received > billed) AS any_bill
       FROM pol GROUP BY po_id
   ),
   pos AS (
@@ -499,7 +500,7 @@ export const PURCHASING_ENTRIES = [
            o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.all_bill, false) THEN 'fully_billed'
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -510,7 +511,7 @@ export const PURCHASING_ENTRIES = [
           base AS (
             SELECT b.* FROM pos b
              WHERE (NOT ('mine' = ANY ($3::text[])) OR b.created_by = app.current_user_id())
-  AND (NOT ($3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled']) OR b.status = ANY ($3::text[]))
+  AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND true::boolean) END)
   AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
   AND ($6::text IS NULL
@@ -597,7 +598,7 @@ export const PURCHASING_ENTRIES = [
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
            bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
-           bool_or(received > billed) AS any_bill, bool_and(billed >= ordered) AS all_bill
+           bool_or(received > billed) AS any_bill
       FROM pol GROUP BY po_id
   ),
   pos AS (
@@ -605,7 +606,7 @@ export const PURCHASING_ENTRIES = [
            o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.all_bill, false) THEN 'fully_billed'
+           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -616,7 +617,7 @@ export const PURCHASING_ENTRIES = [
           base AS (
             SELECT b.* FROM pos b
              WHERE b.d BETWEEN $1::date AND $2::date AND (NOT ('mine' = ANY ($3::text[])) OR b.created_by = app.current_user_id())
-  AND (NOT ($3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled']) OR b.status = ANY ($3::text[]))
+  AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
   AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
   AND ($4::text IS NULL

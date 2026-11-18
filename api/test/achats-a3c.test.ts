@@ -139,7 +139,7 @@ afterAll(async () => {
   await t.db.close();
 });
 
-type Row = { id: string; receiptStatus: string; billingStatus: string; buyerName: string | null; htCentimes: number; totalCentimes: number; vatCentimes: number };
+type Row = { id: string; status: string; receiptStatus: string; billingStatus: string; buyerName: string | null; htCentimes: number; totalCentimes: number; vatCentimes: number };
 type Page = { rows: Row[]; total: number; totals: { count: number; htCentimes: number; ttcCentimes: number } };
 type Measures = { count: number; htCentimes: number; vatCentimes: number; ttcCentimes: number; orderedQty: string; receivedQty: string };
 type Agg = { cells: (Measures & { rowKey: string | null; rowLabel: string | null; colKey: string | null })[]; truncated: boolean; totals: Measures };
@@ -155,7 +155,7 @@ describe('purchase_orders.list: new fields, statuses and filters', () => {
       B: ['partial', 'to_bill'],
       C: ['full', 'fully_billed'],
       D: ['full', 'to_bill'],
-      E: ['partial', 'nothing_to_bill'],
+      E: ['partial', 'fully_billed'], // Odoo: all that was received is billed
       F: ['nothing', 'nothing_to_bill'],
     });
     const b = p.rows.find((r) => r.id === po.B)!;
@@ -187,19 +187,22 @@ describe('purchase_orders.aggregate: the list totals', () => {
     { filters: ['mine', 'sent'] },
     { filters: ['to_receive'], search: { field: 'supplier', text: 'fourn' } },
   ];
-  it('for every filter set and dimension: totals = list totals; cells sum to the totals', async () => {
+  it('for every filter set and dimension: totals = list totals (minus cancelled rows when no status filter); cells sum to the totals', async () => {
     const k = tok(L, 'achats');
+    const STATUSES = ['draft', 'sent', 'closed', 'cancelled'];
     for (const c of cases) {
       const list = await data<Page>('purchase_orders.list', k, { filters: c.filters, search: c.search ?? null });
+      // As orders.aggregate: no status filter = every status but cancelled; the list keeps them.
+      const hide = !c.filters.some((f) => STATUSES.includes(f));
+      const gone = list.rows.filter((r) => hide && r.status === 'cancelled');
+      const want = [
+        list.totals.count - gone.length,
+        list.totals.htCentimes - gone.reduce((s, r) => s + r.htCentimes, 0),
+        list.totals.ttcCentimes - gone.reduce((s, r) => s + r.totalCentimes, 0),
+      ];
       for (const rows of ['supplier', 'status', 'month', 'year', 'item'] as const) {
         const a = await data<Agg>('purchase_orders.aggregate', k, { rows, filters: c.filters, search: c.search ?? null });
-        expect([c, rows, a.totals.count, a.totals.htCentimes, a.totals.ttcCentimes]).toEqual([
-          c,
-          rows,
-          list.totals.count,
-          list.totals.htCentimes,
-          list.totals.ttcCentimes,
-        ]);
+        expect([c, rows, a.totals.count, a.totals.htCentimes, a.totals.ttcCentimes]).toEqual([c, rows, ...want]);
         expect(a.truncated).toBe(false);
         expect(a.cells.reduce((s, x) => s + x.htCentimes, 0)).toBe(a.totals.htCentimes);
         expect(a.cells.reduce((s, x) => s + x.ttcCentimes, 0)).toBe(a.totals.ttcCentimes);
@@ -211,14 +214,16 @@ describe('purchase_orders.aggregate: the list totals', () => {
   it('measures: quantities, the item dimension, two dimensions, the period', async () => {
     const k = tok(L, 'achats');
     const all = await data<Agg>('purchase_orders.aggregate', k, { rows: 'item' });
-    // ordered: wood 1 + 10 + 2 + 3 + 5, screw 5 + 1; received: wood 4 + 2 + 3 + 2.
-    expect(all.totals).toEqual({ count: 6, htCentimes: 1000 + 10500 + 2000 + 3000 + 5000 + 100, vatCentimes: 200 + 2100 + 400 + 0 + 1000 + 20, ttcCentimes: 1200 + 12600 + 2400 + 3000 + 6000 + 120, orderedQty: '27.000', receivedQty: '11.000' });
+    // Cancelled F hidden by default. ordered: wood 1 + 10 + 2 + 3 + 5, screw 5; received: wood 4 + 2 + 3 + 2.
+    expect(all.totals).toEqual({ count: 5, htCentimes: 1000 + 10500 + 2000 + 3000 + 5000, vatCentimes: 200 + 2100 + 400 + 0 + 1000, ttcCentimes: 1200 + 12600 + 2400 + 3000 + 6000, orderedQty: '26.000', receivedQty: '11.000' });
     const wood = all.cells.find((x) => x.rowKey === L.cat.wood)!;
     expect([wood.count, wood.orderedQty, wood.receivedQty, wood.rowLabel]).toEqual([5, '21.000', '11.000', expect.any(String)]);
     const screw = all.cells.find((x) => x.rowKey === L.cat.screw)!;
-    expect([screw.count, screw.orderedQty, screw.ttcCentimes]).toEqual([2, '6.000', 720]);
+    expect([screw.count, screw.orderedQty, screw.ttcCentimes]).toEqual([1, '5.000', 600]);
     const two = await data<Agg>('purchase_orders.aggregate', k, { rows: 'supplier', cols: 'status' });
-    expect(two.cells.map((x) => [x.colKey, x.count]).sort()).toEqual([['cancelled', 1], ['draft', 1], ['sent', 4]]);
+    expect(two.cells.map((x) => [x.colKey, x.count]).sort()).toEqual([['draft', 1], ['sent', 4]]);
+    const asked = await data<Agg>('purchase_orders.aggregate', k, { rows: 'status', filters: ['cancelled'] });
+    expect(asked.totals).toMatchObject({ count: 1, ttcCentimes: 120 });
     const old = await data<Agg>('purchase_orders.aggregate', k, { rows: 'year', dateTo: '2020-12-31' });
     expect(old.totals.count).toBe(0);
     expect((await op('purchase_orders.aggregate', k, { rows: 'item', cols: 'item' })).status).toBe(400);
@@ -302,8 +307,12 @@ describe('one rule in four statements', () => {
     const ctes = (s: string) => s.slice(s.indexOf(' rcv AS ('), s.indexOf("WHERE o.company_id = app.current_company_id() )") + 48);
     const cond = (s: string) => {
       const a = s.indexOf("(NOT ('mine' = ANY (");
-      return s.slice(a, s.indexOf('::text))', a) + 8).replace(/\$\d+/g, '$');
+      // The hide-cancelled switch (aggregate true, list / calendar false) is the one allowed difference.
+      return s.slice(a, s.indexOf('::text))', a) + 8).replace(/\$\d+/g, '$').replace(/(true|false)::boolean/g, '?');
     };
+    expect(sql('purchase_orders.aggregate')).toContain("b.status = 'cancelled' AND true::boolean");
+    expect(sql('purchase_orders.list')).toContain("b.status = 'cancelled' AND false::boolean");
+    expect(sql('purchase_orders.calendar')).toContain("b.status = 'cancelled' AND false::boolean");
     const list = sql('purchase_orders.list');
     expect(ctes(list)).toContain('pos AS (');
     for (const n of ['purchase_orders.aggregate', 'purchase_orders.calendar', 'purchase_orders.kpis']) expect([n, ctes(sql(n))]).toEqual([n, ctes(list)]);

@@ -39,9 +39,10 @@ export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_r
 export const PoReceiptStatus = z.enum(['nothing', 'partial', 'full']);
 /**
  * Billed = base quantity matched on CONFIRMED supplier bills through the receipt lines of the order
- * (app._receipt_line_invoiced_qty's rule, 0030). to_bill = some line has received > billed;
- * fully_billed = nothing to bill and every line billed >= ordered; else nothing_to_bill (the shape of
- * orders.list invoiceStatus). Cancelled orders follow the same rule (goods received stay owed).
+ * (app._receipt_line_invoiced_qty's rule, 0030). As Odoo (bills on received quantities): to_bill =
+ * some line has received > billed; fully_billed = nothing left to bill and something was received
+ * (a closed, partly received order is fully_billed once what came is billed); else nothing_to_bill.
+ * Cancelled orders follow the same rule (goods received stay owed).
  */
 export const PoBillingStatus = z.enum(['nothing_to_bill', 'to_bill', 'fully_billed']);
 
@@ -166,8 +167,9 @@ const PoAggMeasures = {
 };
 /**
  * purchases.view. Orders summed by one or two dimensions (date = order date, or the creation day of a
- * draft). Filters and search EXACTLY as purchase_orders.list (same SQL condition, every status by
- * default): totals equal the list's totals for the same filters. With 'item', a cell sums the order
+ * draft). Filters and search as purchase_orders.list (same SQL condition), except that no status filter
+ * = every status but cancelled (as orders.aggregate): totals equal the list's totals for the same
+ * filters, minus cancelled orders when no status is chosen. With 'item', a cell sums the order
  * LINES of that item and count = orders holding it; totals stay per order. At most 2000 cells + truncated.
  */
 export const purchaseOrdersAggregate = defineOp({
