@@ -25,7 +25,7 @@
 --                    left out are removed. Same code twice in the list -> invalid_event.
 -- 4. app.find_item_by_code(code) -> (item_id, unit_id, factor_to_base): the unit is the item's base unit
 --    (factor 1) for a code without a unit. SECURITY INVOKER: RLS keeps it inside the company; an unknown
---    code (or another company's) -> not_found.
+--    code, another company's, or the code of an archived item (active = false) -> not_found.
 -- 5. app._item_unit_in_use(item, unit): the in-use rule of point 3, one place (0089 adds price rules).
 
 -- ---------------------------------------------------------------------------------------------
@@ -242,7 +242,7 @@ CREATE FUNCTION app.find_item_by_code(p_code text)
         FROM public.item_barcodes b
         JOIN public.items i ON i.company_id = b.company_id AND i.id = b.item_id
         LEFT JOIN public.item_unit_conversions c ON c.item_id = b.item_id AND c.unit_id = b.unit_id
-       WHERE b.company_id = app.current_company_id() AND b.code = btrim(p_code);
+       WHERE b.company_id = app.current_company_id() AND b.code = btrim(p_code) AND i.active;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;

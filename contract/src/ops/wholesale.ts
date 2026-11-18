@@ -179,7 +179,7 @@ export const priceListsPreview = defineOp({
 export const PRICE_MAX_CENTIMES = 1_000_000_000_000;
 
 /**
- * pricelists.manage. A rule: exactly one of fixedPriceCentimes / discountBp (else invalid_event). On a
+ * pricelists.manage. A rule: exactly one of fixedPriceCentimes / discountBp (else invalid_event); a fixed price needs itemId (invalid_event). On a
  * change, a key left out is unchanged; sending either price key replaces both. unitId needs itemId and
  * must be the base unit or one of the item's packagings (no_conversion). Same list + item + unit +
  * minQty + period as a live rule -> 409 duplicate_rule.
@@ -280,6 +280,8 @@ export const pricesForLine = defineOp({
         priceRuleId: Id.nullable(),
         priceListId: Id.nullable(),
         vatRateBp: z.number().int().nullable(),
+        /** A customer price or fixed rule matched but is stored in the other VAT mode and the item has no sale VAT rate: it was skipped (never converted with a guessed rate). Show a warning. */
+        vatModeSkipped: z.boolean(),
       }),
     ),
   }),

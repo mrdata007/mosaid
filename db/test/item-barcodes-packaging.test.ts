@@ -126,8 +126,12 @@ describe('barcodes', () => {
     expect(await barcodes(again)).toEqual([{ code: 'BASE-1', unit_id: null }]);
   });
 
-  it('unknown code and another company code -> not_found', async () => {
+  it('unknown code, another company code, an archived item -> not_found', async () => {
     await expect(find('NOPE')).rejects.toThrow('not_found');
+    const gone = await saveItem({ name: 'Ancien', base_unit_id: c.cat.piece, barcodes: [{ code: 'OLD-1' }] });
+    expect(await find('OLD-1')).toHaveLength(1);
+    await saveItem({ id: gone, active: false });
+    await expect(find('OLD-1')).rejects.toThrow('not_found');
     await expect(find('ZZTEST0012', other.as('owner'))).rejects.toThrow('not_found');
   });
 

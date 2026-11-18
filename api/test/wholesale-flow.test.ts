@@ -124,9 +124,9 @@ describe('G2 price lists and the price of a line', () => {
   let customer = '';
 
   it('a list, two box rules, the customer on it; prices.for_line answers several lines in one call', async () => {
-    ({ id: list } = await data<{ id: string }>('price_lists.save', tok(L, 'ventes'), { name: 'Gros' }));
-    await data('price_list_rules.save', tok(L, 'ventes'), { priceListId: list, itemId: item, unitId: L.cat.box, fixedPriceCentimes: 11000 });
-    ({ id: r2 } = await data<{ id: string }>('price_list_rules.save', tok(L, 'ventes'), {
+    ({ id: list } = await data<{ id: string }>('price_lists.save', tok(L, 'admin'), { name: 'Gros' }));
+    await data('price_list_rules.save', tok(L, 'admin'), { priceListId: list, itemId: item, unitId: L.cat.box, fixedPriceCentimes: 11000 });
+    ({ id: r2 } = await data<{ id: string }>('price_list_rules.save', tok(L, 'admin'), {
       priceListId: list,
       itemId: item,
       unitId: L.cat.box,
@@ -134,7 +134,7 @@ describe('G2 price lists and the price of a line', () => {
       discountBp: 1500,
     }));
     customer = L.p.customer;
-    await data('customers.set_price_list', tok(L, 'ventes'), { customerId: customer, priceListId: list });
+    await data('customers.set_price_list', tok(L, 'admin'), { customerId: customer, priceListId: list });
     const p = await data<{ maxDiscountBp: number; lines: object[] }>('prices.for_line', tok(L, 'ventes'), {
       customerId: customer,
       lines: [
@@ -145,9 +145,9 @@ describe('G2 price lists and the price of a line', () => {
     });
     expect(p.maxDiscountBp).toBe(0);
     expect(p.lines).toEqual([
-      { itemId: item, unitId: L.cat.piece, qty: '1.000', priceCentimes: 1000, listPriceCentimes: 1000, discountBp: null, source: 'item', priceRuleId: null, priceListId: list, vatRateBp: 2000 },
+      { itemId: item, unitId: L.cat.piece, qty: '1.000', priceCentimes: 1000, listPriceCentimes: 1000, discountBp: null, source: 'item', priceRuleId: null, priceListId: list, vatRateBp: 2000, vatModeSkipped: false },
       expect.objectContaining({ unitId: L.cat.box, priceCentimes: 11000, listPriceCentimes: 11000, discountBp: null, source: 'rule' }),
-      { itemId: item, unitId: L.cat.box, qty: '10.000', priceCentimes: 10200, listPriceCentimes: 12000, discountBp: 1500, source: 'rule', priceRuleId: r2, priceListId: list, vatRateBp: 2000 },
+      { itemId: item, unitId: L.cat.box, qty: '10.000', priceCentimes: 10200, listPriceCentimes: 12000, discountBp: 1500, source: 'rule', priceRuleId: r2, priceListId: list, vatRateBp: 2000, vatModeSkipped: false },
     ]);
     expect((await data<{ maxDiscountBp: number }>('prices.for_line', tok(L, 'owner'), { customerId: null, lines: [{ itemId: item, qty: 1 }] })).maxDiscountBp).toBe(10000);
     // no sale_prices.view -> 403; other company's item -> 404
@@ -182,7 +182,7 @@ describe('G2 price lists and the price of a line', () => {
   });
 
   it('customer prices: save, list (with the customer list), beats the list, delete', async () => {
-    const { id } = await data<{ id: string }>('customer_prices.save', tok(L, 'ventes'), { customerId: customer, itemId: item, unitId: L.cat.box, priceCentimes: 9000 });
+    const { id } = await data<{ id: string }>('customer_prices.save', tok(L, 'admin'), { customerId: customer, itemId: item, unitId: L.cat.box, priceCentimes: 9000 });
     const cp = await data<{ priceListId: string; priceListName: string; prices: object[] }>('customer_prices.list', tok(L, 'checker'), { customerId: customer });
     expect(cp).toMatchObject({ priceListId: list, priceListName: 'Gros', prices: [{ id, itemId: item, unitId: L.cat.box, unitCode: 'box', priceCentimes: 9000, validTo: null }] });
     const p = await data<{ lines: { priceCentimes: number; source: string }[] }>('prices.for_line', tok(L, 'ventes'), {
@@ -190,11 +190,11 @@ describe('G2 price lists and the price of a line', () => {
       lines: [{ itemId: item, unitId: L.cat.box, qty: 10 }],
     });
     expect(p.lines[0]).toMatchObject({ priceCentimes: 9000, source: 'customer' });
-    await data('customer_prices.delete', tok(L, 'ventes'), { id });
+    await data('customer_prices.delete', tok(L, 'admin'), { id });
     expect(await call('customer_prices.list', tok(B, 'owner'), { customerId: customer })).toEqual({ status: 200, body: { data: null } });
   });
 
-  it('quotes.create keeps listPrice / discount / rule; quotes.get and orders.get give them back; net off by one -> 400', async () => {
+  it('quotes.create: the server fills listPrice / discount / rule; quotes.get and orders.get give them back; a typed price shows none', async () => {
     const line = { itemId: item, unitId: L.cat.box, qty: 10, unitPriceCentimes: 10200, vatRateBp: 2000, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2 };
     const { id } = await data<{ id: string }>('quotes.create', tok(L, 'ventes'), { customerId: customer, lines: [line] });
     const q = await data<{ htCentimes: number; lines: object[] }>('quotes.get', tok(L, 'ventes'), { quoteId: id });
@@ -203,10 +203,15 @@ describe('G2 price lists and the price of a line', () => {
     const { orderId } = await data<{ orderId: string }>('quotes.confirm', tok(L, 'ventes'), { quoteId: id });
     const o = await data<{ lines: object[] }>('orders.get', tok(L, 'ventes'), { orderId });
     expect(o.lines[0]).toMatchObject({ unitPriceCentimes: 10200, listPriceCentimes: 12000, discountBp: 1500, priceRuleId: r2 });
-    expect(await call('quotes.create', tok(L, 'ventes'), { customerId: customer, lines: [{ ...line, unitPriceCentimes: 10201 }] })).toEqual({
-      status: 400,
-      body: { code: 'invalid_event' },
+    const { id: typed } = await data<{ id: string }>('quotes.create', tok(L, 'owner'), { customerId: customer, lines: [{ ...line, unitPriceCentimes: 10201 }] });
+    expect((await data<{ lines: object[] }>('quotes.get', tok(L, 'owner'), { quoteId: typed })).lines[0]).toMatchObject({
+      unitPriceCentimes: 10201,
+      listPriceCentimes: null,
+      discountBp: null,
+      priceRuleId: null,
     });
+    // ventes (not a price-list editor, Verdict F2) is refused the write ops
+    expect((await call('price_lists.save', tok(L, 'ventes'), { name: 'Non' })).status).toBe(403);
     // a line without the keys answers nulls
     const { id: plain } = await data<{ id: string }>('quotes.create', tok(L, 'owner'), {
       customerId: customer,
@@ -247,6 +252,34 @@ describe('G2 price lists and the price of a line', () => {
     });
     expect((await call('discount_limits.set', tok(L, 'owner'), { roleId: L.co.roleIds.rep, userId: L.co.userIds.rep, maxDiscountBp: 1 })).status).toBe(400);
     expect((await data<{ maxDiscountBp: number }>('prices.for_line', tok(L, 'ventes'), { customerId: null, lines: [{ itemId: item, qty: 1 }] })).maxDiscountBp).toBe(500);
+  });
+
+  it('plan gate: read-only company reads prices but every wholesale write is refused; blocked refuses all', async () => {
+    const setEnd = (days: number) =>
+      t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) + $2::int WHERE id = $1`, [L.co.companyId, days]));
+    const writes: [string, object][] = [
+      ['price_lists.save', { name: 'RO' }],
+      ['price_list_rules.save', { priceListId: list, itemId: item, minQty: 77, fixedPriceCentimes: 1 }],
+      ['customer_prices.save', { customerId: customer, itemId: L.cat.wood, priceCentimes: 1 }],
+      ['customers.set_price_list', { customerId: customer, priceListId: null }],
+      ['discount_limits.set', { roleId: L.co.roleIds.rep, maxDiscountBp: 1 }],
+      ['items.save', { id: item, barcodes: [] }],
+    ];
+    try {
+      await setEnd(-5);
+      expect((await call('prices.for_line', tok(L, 'owner'), { customerId: customer, lines: [{ itemId: item, qty: 1 }] })).status).toBe(200);
+      expect((await call('items.find_by_code', tok(L, 'owner'), { code: 'ZZTEST0012' })).status).toBe(200);
+      for (const [name, body] of writes) {
+        expect([name, await call(name, tok(L, 'owner'), body)]).toEqual([name, { status: 403, body: { code: 'account_read_only' } }]);
+      }
+      await setEnd(-31);
+      for (const [name, body] of [...writes, ['price_lists.list', {}] as [string, object]]) {
+        expect([name, await call(name, tok(L, 'owner'), body)]).toEqual([name, { status: 403, body: { code: 'account_blocked' } }]);
+      }
+    } finally {
+      await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'active' WHERE id = $1`, [L.co.companyId]));
+    }
+    expect((await data<{ barcodes: unknown[] }>('items.packaging', tok(L, 'owner'), { itemId: item })).barcodes).toHaveLength(2);
   });
 
   it('unknown ids in writes -> 404', async () => {

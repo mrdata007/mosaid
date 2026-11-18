@@ -14,6 +14,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { seedEstimateFixture } from './fixtures/estimate.js';
+import { seedChair, seedCompany, seedPartners, type Role } from '../src/seed.js';
 
 let t: TestDb;
 let c: InvoicingCo;
@@ -164,6 +166,25 @@ describe('the proposed price, hand-checked (HT company, then TTC)', () => {
     expect(await ask()).toBe('777');
   });
 
+  it('a rule / customer price in the other VAT mode for an item without a sale rate: skipped and flagged, never converted', async () => {
+    const bare = await val<string>(owner(), 'SELECT app.save_item($1::jsonb)::text AS v', [json({ name: 'Sans taux', base_unit_id: piece() })]);
+    const K = await newCustomer('Client K');
+    await saveCustomerPrice({ customer_id: K, item_id: bare, price_centimes: 300 }); // typed HT
+    const ask = async () =>
+      (
+        await t.asUser(owner(), (q) =>
+          q<{ p: string | null; f: boolean }>('SELECT (a).price_centimes::text AS p, (a).vat_mode_skipped AS f FROM (SELECT app.price_for($1, $2, NULL, 1) AS a) x', [K, bare]),
+        )
+      )[0]!;
+    expect(await ask()).toEqual({ p: '300', f: false });
+    await setMode(true);
+    try {
+      expect(await ask()).toEqual({ p: null, f: true });
+    } finally {
+      await setMode(false);
+    }
+  });
+
   it('an archived or out-of-date customer list falls back to the default list', async () => {
     const old = await saveList({ name: 'Ancienne', valid_to: '2020-01-01' });
     const G = await newCustomer('Client G');
@@ -195,9 +216,9 @@ describe('the proposed price, hand-checked (HT company, then TTC)', () => {
 });
 
 describe('writes and their checks', () => {
-  it('pricelists.manage: ventes and admin may, checker / finance may not', async () => {
-    await saveList({ name: 'Ventes' }, c.as('ventes'));
+  it('pricelists.manage: admin (and the owner) may; ventes (Verdict F2), checker, finance may not', async () => {
     await saveList({ name: 'Admin' }, c.as('admin'));
+    await expect(saveList({ name: 'Non' }, c.as('ventes'))).rejects.toThrow('forbidden_role');
     await expect(saveList({ name: 'Non' }, c.as('checker'))).rejects.toThrow('forbidden_role');
     await expect(saveList({ name: 'Non' }, c.as('finance'))).rejects.toThrow('forbidden_role');
     await expect(saveRule({ price_list_id: gros, item_id: item, fixed_price_centimes: 1 }, c.as('checker'))).rejects.toThrow('forbidden_role');
@@ -223,6 +244,18 @@ describe('writes and their checks', () => {
     await expect(saveRule({ price_list_id: L, item_id: item })).rejects.toThrow('invalid_event');
     await expect(saveRule({ price_list_id: L, item_id: item, fixed_price_centimes: 1, discount_bp: 1 })).rejects.toThrow('invalid_event');
     await expect(saveRule({ price_list_id: L, unit_id: box(), fixed_price_centimes: 1 })).rejects.toThrow('invalid_event');
+    // F3: a fixed price on every item is refused (function and table); a discount on every item is fine
+    await expect(saveRule({ price_list_id: L, fixed_price_centimes: 500 })).rejects.toThrow('invalid_event');
+    await expect(
+      t.asAdmin((q) =>
+        q(`INSERT INTO price_list_rules (company_id, price_list_id, fixed_price_centimes, created_by) VALUES ($1, $2, 500, $3)`, [
+          c.co.companyId,
+          L,
+          c.co.userIds.owner,
+        ]),
+      ),
+    ).rejects.toThrow();
+    await saveRule({ price_list_id: L, discount_bp: 100 });
     await expect(saveRule({ price_list_id: L, item_id: c.cat.wood, unit_id: box(), fixed_price_centimes: 1 })).rejects.toThrow('no_conversion');
     await expect(saveRule({ price_list_id: L, item_id: item, discount_bp: 10001 })).rejects.toThrow('invalid_amount');
     await expect(saveRule({ price_list_id: L, item_id: item, fixed_price_centimes: -1 })).rejects.toThrow('invalid_amount');
@@ -287,41 +320,110 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
   const quote = (lines: object[], who: UserCtx = owner(), customer = A) =>
     val<string>(who, 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [customer, json(lines)]);
 
-  it('the net must equal round(list x (10000 - discount) / 10000); totals use the net only', async () => {
-    const q = await quote([line(10200, { list_price_centimes: 12000, discount_bp: 1500, price_rule_id: rules.R2 })]);
-    const rows = await t.asAdmin((x) =>
-      x<{ l: string; d: number; r: string; ht: string }>(
-        'SELECT list_price_centimes::text AS l, discount_bp AS d, price_rule_id::text AS r, ht_centimes::text AS ht FROM quote_lines WHERE quote_id = $1',
-        [q],
+  const fields = (table: 'quote_lines' | 'sales_order_lines', col: 'quote_id' | 'sales_order_id', id: string) =>
+    t.asAdmin((x) =>
+      x<{ l: string | null; d: number | null; r: string | null }>(
+        `SELECT list_price_centimes::text AS l, discount_bp AS d, price_rule_id::text AS r FROM ${table} WHERE ${col} = $1 ORDER BY position`,
+        [id],
       ),
     );
-    expect(rows).toEqual([{ l: '12000', d: 1500, r: rules.R2, ht: '102000' }]);
-    await expect(quote([line(10201, { list_price_centimes: 12000, discount_bp: 1500 })])).rejects.toThrow('invalid_event');
-    await expect(quote([line(10200, { discount_bp: 1500 })])).rejects.toThrow('invalid_event');
-    await expect(quote([line(10200, { list_price_centimes: 12000 })])).rejects.toThrow('invalid_event');
-    await expect(quote([line(10200, { list_price_centimes: 12000, discount_bp: 10001 })])).rejects.toThrow('invalid_event');
-    await expect(quote([line(10200, { list_price_centimes: 12000, discount_bp: 1500, price_rule_id: randomUUID() })])).rejects.toThrow('not_found');
-    await expect(quote([line(10200, { list_price_centimes: 12000, discount_bp: '15' })])).rejects.toThrow('invalid_event');
-    // a line without the keys works as before
-    await quote([line(10200)]);
+
+  it('the server fills list price / discount / rule from its own proposal; client list price and rule id are ignored', async () => {
+    const q1 = await quote([line(10200, { list_price_centimes: 12000, discount_bp: 1500, price_rule_id: rules.R2 })]);
+    expect(await fields('quote_lines', 'quote_id', q1)).toEqual([{ l: '12000', d: 1500, r: rules.R2 }]);
+    const ht = await t.asAdmin((x) => x<{ ht: string }>('SELECT ht_centimes::text AS ht FROM quotes WHERE id = $1', [q1]));
+    expect(ht[0]!.ht).toBe('102000');
+    // no keys at all: same fields (net = the proposal)
+    expect(await fields('quote_lines', 'quote_id', await quote([line(10200)]))).toEqual([{ l: '12000', d: 1500, r: rules.R2 }]);
+    // a lying list price and an unknown rule id are ignored
+    expect(await fields('quote_lines', 'quote_id', await quote([line(10200, { list_price_centimes: 99, price_rule_id: randomUUID() })]))).toEqual([
+      { l: '12000', d: 1500, r: rules.R2 },
+    ]);
+    // a Rem.% typed by the person: 12 000 - 20 % = 9 600
+    expect(await fields('quote_lines', 'quote_id', await quote([line(9600, { discount_bp: 2000 })]))).toEqual([{ l: '12000', d: 2000, r: rules.R2 }]);
+    // a typed price that is neither: nothing shown
+    expect(await fields('quote_lines', 'quote_id', await quote([line(10201, { list_price_centimes: 12000, discount_bp: 1500 })]))).toEqual([
+      { l: null, d: null, r: null },
+    ]);
+    // a free-text line: nothing
+    expect(
+      await fields('quote_lines', 'quote_id', await quote([{ description: 'Pose', qty: 1, unit_price_centimes: 5, vat_rate_bp: 2000, discount_bp: 100 }])),
+    ).toEqual([{ l: null, d: null, r: null }]);
+    await expect(quote([line(10200, { discount_bp: 10001 })])).rejects.toThrow('invalid_event');
+    await expect(quote([line(10200, { discount_bp: '15' })])).rejects.toThrow('invalid_event');
+    // the net rule also holds on UPDATE (no writer updates; a direct change is refused)
+    await expect(t.asAdmin((x) => x('UPDATE quote_lines SET discount_bp = 1 WHERE quote_id = $1', [q1]))).rejects.toThrow('invalid_event');
   });
 
-  it('the order made from the quote copies the three; a direct order takes them too', async () => {
-    const q = await quote([line(10200, { list_price_centimes: 12000, discount_bp: 1500, price_rule_id: rules.R2 })]);
+  it('the order made from the quote copies the three; a direct order gets them from the server too', async () => {
+    const q = await quote([line(9600, { discount_bp: 2000 })]);
     const order = await val<string>(owner(), 'SELECT app.confirm_quote($1)::text AS v', [q]);
-    const o = await t.asAdmin((x) =>
-      x<{ l: string; d: number; r: string }>('SELECT list_price_centimes::text AS l, discount_bp AS d, price_rule_id::text AS r FROM sales_order_lines WHERE sales_order_id = $1', [order]),
-    );
-    expect(o).toEqual([{ l: '12000', d: 1500, r: rules.R2 }]);
+    expect(await fields('sales_order_lines', 'sales_order_id', order)).toEqual([{ l: '12000', d: 2000, r: rules.R2 }]);
     const direct = await val<string>(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
       A,
-      json([line(9000, { list_price_centimes: 10000, discount_bp: 1000 })]),
+      json([line(10200, { list_price_centimes: 1 }), line(9000)]),
     ]);
-    const d = await t.asAdmin((x) => x<{ l: string; d: number }>('SELECT list_price_centimes::text AS l, discount_bp AS d FROM sales_order_lines WHERE sales_order_id = $1', [direct]));
-    expect(d).toEqual([{ l: '10000', d: 1000 }]);
+    expect(await fields('sales_order_lines', 'sales_order_id', direct)).toEqual([
+      { l: '12000', d: 1500, r: rules.R2 },
+      { l: null, d: null, r: null },
+    ]);
+  });
+
+  it('F4: a quote edit does not judge again a line nobody touched; a touched line is judged', async () => {
+    const ventes = c.as('ventes');
+    // the owner grants 50 % on one line
+    const q = await quote([line(6000), { item_id: c.cat.wood, qty: 1, unit_price_centimes: 100, vat_rate_bp: 2000 }]);
+    // ventes changes the other line only: the 50 % line passes untouched
+    await t.asUser(ventes, (x) =>
+      x('SELECT app.update_quote($1, $2::jsonb, NULL)', [q, json([line(6000), { item_id: c.cat.wood, qty: 2, unit_price_centimes: 100, vat_rate_bp: 2000 }])]),
+    );
+    // ventes changes the quantity of the 50 % line: judged, refused
     await expect(
-      val(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [A, json([line(9001, { list_price_centimes: 10000, discount_bp: 1000 })])]),
-    ).rejects.toThrow('invalid_event');
+      t.asUser(ventes, (x) => x('SELECT app.update_quote($1, $2::jsonb, NULL)', [q, json([{ ...line(6000), qty: 11 }])])),
+    ).rejects.toThrow('discount_over_limit');
+  });
+
+  it('F1: invoices are limited too (direct, update, order-tied); credit notes and invoices from delivery notes are not re-judged', async () => {
+    const ventes = c.as('ventes');
+    const inv = (who: UserCtx, lines: object[], order: string | null = null) =>
+      val<string>(who, 'SELECT app.create_invoice($1, $2::jsonb, NULL, NULL, $3)::text AS v', [A, json(lines), order]);
+    // direct invoice: one centime under the proposal -> refused for ventes, fine for the owner
+    await expect(inv(ventes, [line(10199)])).rejects.toThrow('discount_over_limit');
+    await inv(owner(), [line(10199)]);
+    const draft = await inv(ventes, [line(10200)]);
+    // update_invoice_draft: same check
+    await expect(t.asUser(ventes, (x) => x('SELECT app.update_invoice_draft($1, NULL, $2::jsonb)', [draft, json([line(100)])]))).rejects.toThrow(
+      'discount_over_limit',
+    );
+    // an order the owner sold at 9 000 a box: ventes invoices it at the order's net (under today's proposal)
+    const order = await val<string>(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [A, json([line(9000)])]);
+    const ol = (await t.asAdmin((x) => x<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1', [order])))[0]!.id;
+    await inv(ventes, [{ ...line(9000), qty: 2, sales_order_line_id: ol }], order);
+    // under the order's net -> judged against the proposal -> refused
+    await expect(inv(ventes, [{ ...line(8999), qty: 2, sales_order_line_id: ol }], order)).rejects.toThrow('discount_over_limit');
+    // the list price rises after the order: invoicing at the order's price still passes
+    const order2 = await val<string>(ventes, 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [A, json([line(10200)])]);
+    const ol2 = (await t.asAdmin((x) => x<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1', [order2])))[0]!.id;
+    await val(owner(), 'SELECT app.save_item($1::jsonb)::text AS v', [json({ id: item, sale_price_centimes: 2000, sale_vat_rate_bp: 2000 })]);
+    try {
+      await inv(ventes, [{ ...line(10200), qty: 1, sales_order_line_id: ol2 }], order2);
+      // invoice from a delivery note of the 9 000 order (price copied from the order line)
+      await t.asUser(owner(), (x) => x(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 120, 120000, 'test', NULL)`, [item, c.cat.warehouse]));
+      const dn = await val<string>(ventes, 'SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS v', [
+        A,
+        json([{ item_id: item, unit_id: box(), qty: 3, sales_order_line_id: ol }]),
+        order,
+        c.cat.warehouse,
+      ]);
+      await t.asUser(ventes, (x) => x('SELECT app.post_delivery_note($1)', [dn]));
+      const fromNotes = await val<string>(ventes, 'SELECT app.create_invoice_from_delivery_notes($1::uuid[])::text AS v', [[dn]]);
+      const p = await t.asAdmin((x) => x<{ p: string }>('SELECT unit_price_centimes::text AS p FROM invoice_lines WHERE invoice_id = $1', [fromNotes]));
+      expect(p).toEqual([{ p: '9000' }]);
+    } finally {
+      await val(owner(), 'SELECT app.save_item($1::jsonb)::text AS v', [json({ id: item, sale_price_centimes: 1000, sale_vat_rate_bp: 2000 })]);
+    }
+    // a free-text invoice line is never limited
+    await inv(ventes, [{ description: 'Transport', qty: 1, unit_price_centimes: 1, vat_rate_bp: 2000 }]);
   });
 
   it('limit 0 by default for every role but the owner: at the proposal ok, one centime under -> discount_over_limit (nothing written)', async () => {
@@ -348,8 +450,10 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     const set = (role: string | null, user: string | null, bp: number | null, who: UserCtx = owner()) =>
       t.asUser(who, (x) => x('SELECT app.set_discount_limit($1, $2, $3)', [role, user, bp]));
     await set(c.co.roleIds.ventes, null, 500);
-    // 10 200 x 0.95 = 9 690
+    // 10 200 x 0.95 = 9 690 (quote and invoice alike)
     await quote([line(9690)], ventes);
+    await val(ventes, 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [A, json([line(9690)])]);
+    await expect(val(ventes, 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [A, json([line(9689)])])).rejects.toThrow('discount_over_limit');
     await expect(quote([line(9689)], ventes)).rejects.toThrow('discount_over_limit');
     const mine = async (who: UserCtx) => val<number>(who, 'SELECT app.my_max_discount_bp() AS v');
     expect(await mine(ventes)).toBe(500);
@@ -369,10 +473,31 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     await expect(set(c.co.roleIds.rep, c.co.userIds.rep, 100)).rejects.toThrow('invalid_event');
     await expect(set(c.co.roleIds.rep, null, 10001)).rejects.toThrow('invalid_amount');
     await expect(set(other.co.roleIds.rep, null, 100)).rejects.toThrow('not_found');
-    await set(c.co.roleIds.rep, null, 300, ventes); // ventes may set another role
+    await set(c.co.roleIds.rep, null, 300, c.as('admin')); // admin may set another role
     await set(c.co.roleIds.ventes, null, 700, c.as('admin')); // admin sets ventes
     expect(await mine(ventes)).toBe(700);
     const audit = await t.asAdmin((x) => x<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'discount_limits'`));
     expect(audit[0]!.n).toBeGreaterThan(0);
+  });
+});
+
+describe('a quote from the estimate is limited like any quote line (security review)', () => {
+  it('ventes holding costs.view under the item sale price -> discount_over_limit; the owner passes', async () => {
+    const co = await seedCompany(t, 'Atelier Estimation');
+    const fx = await seedEstimateFixture(t, co.companyId);
+    const chair = await seedChair(t, co.companyId, fx.catalog, fx.product);
+    const p = await seedPartners(t, co);
+    const as = (role: Role): UserCtx => ({ userId: co.userIds[role], companyId: co.companyId });
+    await t.asAdmin((q) =>
+      q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'costs.view'), ($1, $2, 'wages.view'), ($1, $2, 'purchase_prices.view')`, [
+        co.companyId,
+        co.roleIds.ventes,
+      ]),
+    );
+    await val(as('owner'), 'SELECT app.save_item($1::jsonb)::text AS v', [json({ id: chair, sale_price_centimes: 100000, sale_vat_rate_bp: 2000 })]);
+    const est = (who: UserCtx) => val<string>(who, 'SELECT app.create_quote_from_estimate($1, $2, 10, 2000, 2000)::text AS v', [p.customer, fx.product]);
+    // estimate price 57 000 a unit, under the 100 000 sale price
+    await expect(est(as('ventes'))).rejects.toThrow('discount_over_limit');
+    await est(as('owner'));
   });
 });

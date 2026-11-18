@@ -18,12 +18,12 @@ export const SalesLineInput = z.strictObject({
   vatRateBp: z.number().int().min(0).max(10000),
 });
 /**
- * A quote line (0089, wholesale G2): what the person accepted from prices.for_line, kept for display and
- * history. listPriceCentimes = the price before the discount (Odoo "Prix unitaire"), discountBp = Rem.%
- * (1000 = 10 %), priceRuleId = the price-list rule used. unitPriceCentimes stays the net (the only number
- * the totals use) and must equal round(listPrice x (10000 - discount) / 10000) when listPriceCentimes is
- * sent (else invalid_event); discountBp needs listPriceCentimes. A net under the proposed price by more
- * than the writer's discount limit -> discount_over_limit (nothing saved).
+ * A quote line (0089, wholesale G2). unitPriceCentimes is the net (the only number the totals use). The
+ * SERVER fills the display fields from its own proposal: listPriceCentimes and priceRuleId sent here are
+ * accepted and ignored; discountBp (Rem.%, 1000 = 10 %) is kept when round(list x (10000 - d) / 10000)
+ * gives the net sent, else the proposal's when the net is the proposed price, else all three are null.
+ * A net under the proposed price by more than the writer's discount limit -> discount_over_limit
+ * (nothing saved; lines unchanged on a quote edit are not judged again). Free-text lines are never limited.
  */
 export const QuoteLineInput = SalesLineInput.extend({
   listPriceCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable().optional(),

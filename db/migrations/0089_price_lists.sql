@@ -6,7 +6,7 @@
 -- 1. Permission pricelists.manage (requires sale_prices.view; not shop-safe): write price lists, their
 --    rules, customer prices, a customer's list, the discount limits. Templates admin + ventes. Existing
 --    companies: owners only until the CEO ticks it (rule of 0012). Reads need sale_prices.view (never
---    the shop phone).
+--    the shop phone). Template: admin only (Verdict G1/G2 F2), not ventes.
 -- 2. Tables (company wall by composite foreign keys, RLS read = own company + sale_prices.view, no
 --    direct write, audited):
 --      price_lists           name, active, is_default (one per company, active), prices_include_vat
@@ -43,16 +43,29 @@
 --    multiply, round to the centime, then convert.
 -- 4. Lines: quote_lines and sales_order_lines gain list_price_centimes, discount_bp (0..10000),
 --    price_rule_id (display and history; unit_price_centimes stays the ONLY number the money functions
---    read, G-2). BEFORE INSERT trigger: discount without a list price -> invalid_event; with a list price
---    the net must be round(list x (10000 - coalesce(discount, 0)) / 10000) else invalid_event; an order
---    line made from a quote line copies the three from it. app._write_quote_lines,
---    app._insert_sales_order and app.create_sales_order are restated to take the three keys
---    (list_price_centimes, discount_bp, price_rule_id). No invoice function is restated.
--- 5. Discount limit (Ali 2026-11-18 decision 5: per role, per person, default 0 % until set): every quote
---    / order line with an item whose net is under the proposed price (3) by more than the writer's
---    limit -> discount_over_limit, nothing written. No proposal (no sale price, no rule) = no check.
---    The owner has no limit. Set with app.set_discount_limit (pricelists.manage; never the owner role or
---    an owner, never your own role or yourself unless you are the owner).
+--    read, G-2). BEFORE INSERT OR UPDATE trigger: discount without a list price -> invalid_event; with a
+--    list price the net must be round(list x (10000 - coalesce(discount, 0)) / 10000) else invalid_event;
+--    an order line made from a quote line copies the three from it. app._write_quote_lines,
+--    app._insert_sales_order and app.create_sales_order are restated. The SERVER fills the three
+--    (security review): list price and rule = the proposal's; discount = the client's discount_bp when
+--    round(list x (10000 - d) / 10000) gives the net sent, else the proposal's when the net is the
+--    proposed price, else the three stay null (a typed price). A client list price or rule id is
+--    accepted and ignored. No invoice function is restated.
+-- 5. Discount limit (Ali 2026-11-18 decision 5: per role, per person, default 0 % until set). A line with
+--    an item whose net is under the proposed price (3) by more than the writer's limit ->
+--    discount_over_limit, nothing written. Checked on EVERY sales line writer (security review, Verdict
+--    G1/G2 F1 / F4):
+--      quote lines   in app._write_quote_lines (create / update / from an estimate), a line identical to
+--                    a stored line of the same quote (item, unit, qty, net) is not judged again;
+--      order lines   BEFORE INSERT trigger (direct orders; a line from a quote line was judged on it);
+--      invoice lines BEFORE INSERT / UPDATE trigger, kind 'invoice' only (never a credit note); a line
+--                    at or above the net of the order line it names (directly or through its delivery
+--                    note line) in the same unit was judged on the order and is not re-judged (invoices
+--                    from delivery notes copy that price).
+--    No proposal (no sale price, no rule) = no check. A free-text line (no item) is never checked: there
+--    is no proposal to compare with (intended). No signed-in member (admin login, migrations, imports) =
+--    no check. The owner has no limit. Set with app.set_discount_limit (pricelists.manage; never the
+--    owner role or an owner, never your own role or yourself unless you are the owner).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Permission
@@ -60,9 +73,9 @@
 
 INSERT INTO public.permissions (code, requires, shop_safe) VALUES ('pricelists.manage', '{sale_prices.view}', false);
 
+-- Verdict G1/G2 F2: admin template only (who writes prices also writes the proposal the limit uses).
 INSERT INTO public.template_role_permissions (template_key, permission_code) VALUES
-  ('admin', 'pricelists.manage'),
-  ('ventes', 'pricelists.manage');
+  ('admin', 'pricelists.manage');
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. Tables
@@ -105,6 +118,8 @@ CREATE TABLE public.price_list_rules (
   UNIQUE (company_id, id),
   CHECK ((fixed_price_centimes IS NULL) <> (discount_bp IS NULL)),
   CHECK (unit_id IS NULL OR item_id IS NOT NULL),
+  -- Verdict F3: "every item = 5 DH" is never a rule (a discount on every item is)
+  CHECK (fixed_price_centimes IS NULL OR item_id IS NOT NULL),
   CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to),
   CHECK ((deleted_at IS NULL) = (deleted_by IS NULL)),
   FOREIGN KEY (company_id, price_list_id) REFERENCES public.price_lists (company_id, id),
@@ -260,9 +275,9 @@ REVOKE EXECUTE ON FUNCTION app.tg_order_line_from_quote() FROM PUBLIC;
 
 CREATE TRIGGER line_copy_quote BEFORE INSERT ON public.sales_order_lines
   FOR EACH ROW EXECUTE FUNCTION app.tg_order_line_from_quote();
-CREATE TRIGGER line_discount BEFORE INSERT ON public.quote_lines
+CREATE TRIGGER line_discount BEFORE INSERT OR UPDATE OF unit_price_centimes, list_price_centimes, discount_bp ON public.quote_lines
   FOR EACH ROW EXECUTE FUNCTION app.tg_line_discount();
-CREATE TRIGGER line_discount BEFORE INSERT ON public.sales_order_lines
+CREATE TRIGGER line_discount BEFORE INSERT OR UPDATE OF unit_price_centimes, list_price_centimes, discount_bp ON public.sales_order_lines
   FOR EACH ROW EXECUTE FUNCTION app.tg_line_discount();
 
 -- ---------------------------------------------------------------------------------------------
@@ -294,7 +309,9 @@ CREATE TYPE app.price_answer AS (
   rule_id             uuid,     -- the price_list_rules row used
   price_list_id       uuid,     -- the list that was looked at (customer's or default), else null
   customer_price_id   uuid,     -- the customer_item_prices row used
-  vat_rate_bp         integer   -- the item's sale VAT rate (0061), else null
+  vat_rate_bp         integer,  -- the item's sale VAT rate (0061), else null
+  vat_mode_skipped    boolean   -- a customer price or fixed rule matched but was stored in the other VAT
+                                -- mode and the item has no sale VAT rate to convert it: skipped, flagged
 );
 ALTER TYPE app.price_answer OWNER TO app_owner;
 
@@ -340,8 +357,16 @@ CREATE FUNCTION app._price_resolve(p_customer uuid, p_list uuid, p_item uuid, p_
 
     SELECT * INTO sp FROM public.item_sale_prices s WHERE s.company_id = v_company AND s.item_id = p_item;
     a.vat_rate_bp := sp.vat_rate_bp;
+    a.vat_mode_skipped := false;
 
     -- a. The customer's own price.
+    IF p_customer IS NOT NULL AND sp.vat_rate_bp IS NULL THEN
+      a.vat_mode_skipped := EXISTS (
+        SELECT 1 FROM public.customer_item_prices x
+         WHERE x.company_id = v_company AND x.customer_id = p_customer AND x.item_id = p_item
+           AND (x.unit_id = v_unit OR x.unit_id IS NULL) AND (x.valid_to IS NULL OR x.valid_to >= p_on)
+           AND x.price_includes_vat <> p_incl);
+    END IF;
     IF p_customer IS NOT NULL THEN
       SELECT x.* INTO c FROM public.customer_item_prices x
        WHERE x.company_id = v_company AND x.customer_id = p_customer AND x.item_id = p_item
@@ -384,6 +409,15 @@ CREATE FUNCTION app._price_resolve(p_customer uuid, p_list uuid, p_item uuid, p_
     END IF;
     a.price_list_id := v_list;
 
+    IF v_list IS NOT NULL AND sp.vat_rate_bp IS NULL AND v_list_incl <> p_incl THEN
+      a.vat_mode_skipped := a.vat_mode_skipped OR EXISTS (
+        SELECT 1 FROM public.price_list_rules x
+         WHERE x.company_id = v_company AND x.price_list_id = v_list AND x.deleted_at IS NULL
+           AND x.fixed_price_centimes IS NOT NULL
+           AND (x.item_id = p_item OR x.item_id IS NULL) AND (x.unit_id = v_unit OR x.unit_id IS NULL)
+           AND (x.valid_from IS NULL OR x.valid_from <= p_on) AND (x.valid_to IS NULL OR x.valid_to >= p_on)
+           AND x.min_qty <= CASE WHEN x.unit_id IS NULL THEN v_qty_base ELSE p_qty END);
+    END IF;
     IF v_list IS NOT NULL THEN
       SELECT x.* INTO r FROM public.price_list_rules x
        WHERE x.company_id = v_company AND x.price_list_id = v_list AND x.deleted_at IS NULL
@@ -572,32 +606,130 @@ ALTER FUNCTION app.set_discount_limit(uuid, uuid, integer) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.set_discount_limit(uuid, uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.set_discount_limit(uuid, uuid, integer) TO app_user;
 
--- Internal: refuse a line with an item whose net is under the proposed price by more than the
--- writer's limit (discount_over_limit). p_incl = the document's mode.
-CREATE FUNCTION app._check_discount_limit(p_customer uuid, p_incl boolean, p_lines app.sales_line[]) RETURNS void
+-- Internal: refuse one line with an item whose net is under the proposed price by more than the
+-- writer's limit (discount_over_limit). p_incl = the document's mode. No member signed in = no check.
+CREATE FUNCTION app._check_line_limit(p_customer uuid, p_incl boolean, p_item uuid, p_unit uuid, p_qty numeric, p_net bigint)
+  RETURNS void
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
     v_limit integer;
-    u app.sales_line;
     v_price bigint;
   BEGIN
+    IF p_item IS NULL OR app.current_user_id() IS NULL THEN
+      RETURN;
+    END IF;
     v_limit := app.my_max_discount_bp();
     IF v_limit >= 10000 THEN
       RETURN;
     END IF;
-    FOREACH u IN ARRAY coalesce(p_lines, '{}') LOOP
-      CONTINUE WHEN u.item_id IS NULL;
-      v_price := (app._price_resolve(p_customer, NULL, u.item_id, u.unit_id, u.qty, app.today(), p_incl)).price_centimes;
-      IF v_price IS NOT NULL AND u.unit_price_centimes::numeric * 10000 < v_price::numeric * (10000 - v_limit) THEN
-        RAISE EXCEPTION 'discount_over_limit';
-      END IF;
-    END LOOP;
+    v_price := (app._price_resolve(p_customer, NULL, p_item, p_unit, p_qty, app.today(), p_incl)).price_centimes;
+    IF v_price IS NOT NULL AND p_net::numeric * 10000 < v_price::numeric * (10000 - v_limit) THEN
+      RAISE EXCEPTION 'discount_over_limit';
+    END IF;
   END
   $$;
-ALTER FUNCTION app._check_discount_limit(uuid, boolean, app.sales_line[]) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app._check_discount_limit(uuid, boolean, app.sales_line[]) FROM PUBLIC;
+ALTER FUNCTION app._check_line_limit(uuid, boolean, uuid, uuid, numeric, bigint) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._check_line_limit(uuid, boolean, uuid, uuid, numeric, bigint) FROM PUBLIC;
+
+-- Internal: the three display fields of a quote / order line, from the price function (see 4 above).
+-- p_discount = the client's discount_bp (a hint only; outside 0..10000 -> invalid_event).
+CREATE FUNCTION app._line_price_fields(p_customer uuid, p_incl boolean, p_item uuid, p_unit uuid, p_qty numeric, p_net bigint,
+                                       p_discount integer,
+                                       OUT list_price_centimes bigint, OUT discount_bp integer, OUT price_rule_id uuid)
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    a app.price_answer;
+  BEGIN
+    IF p_discount IS NOT NULL AND (p_discount < 0 OR p_discount > 10000) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF p_item IS NULL THEN
+      RETURN;
+    END IF;
+    a := app._price_resolve(p_customer, NULL, p_item, p_unit, p_qty, app.today(), p_incl);
+    IF a.list_price_centimes IS NULL THEN
+      RETURN;
+    END IF;
+    IF p_discount IS NOT NULL AND app._discounted(a.list_price_centimes, p_discount) = p_net THEN
+      list_price_centimes := a.list_price_centimes;
+      discount_bp := p_discount;
+      price_rule_id := a.rule_id;
+    ELSIF p_net = a.price_centimes THEN
+      list_price_centimes := a.list_price_centimes;
+      discount_bp := a.discount_bp;
+      price_rule_id := a.rule_id;
+    END IF;
+  END
+  $$;
+ALTER FUNCTION app._line_price_fields(uuid, boolean, uuid, uuid, numeric, bigint, integer) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._line_price_fields(uuid, boolean, uuid, uuid, numeric, bigint, integer) FROM PUBLIC;
+
+-- The limit on order and invoice lines (triggers run inside the writer's own transaction). Quote lines:
+-- app._write_quote_lines, their only writer, checks them (it must skip unchanged lines, Verdict F4).
+CREATE FUNCTION app.tg_order_line_limit() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_customer uuid;
+    v_incl boolean;
+  BEGIN
+    -- a line made from a quote line was checked on the quote
+    IF NEW.item_id IS NULL OR NEW.quote_line_id IS NOT NULL THEN
+      RETURN NEW;
+    END IF;
+    SELECT o.customer_id, o.prices_include_vat INTO v_customer, v_incl
+      FROM public.sales_orders o WHERE o.company_id = NEW.company_id AND o.id = NEW.sales_order_id;
+    PERFORM app._check_line_limit(v_customer, v_incl, NEW.item_id, NEW.unit_id, NEW.qty, NEW.unit_price_centimes);
+    RETURN NEW;
+  END
+  $$;
+CREATE FUNCTION app.tg_invoice_line_limit() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_kind app.receivable_kind;
+    v_customer uuid;
+    v_incl boolean;
+    v_order_price bigint;
+  BEGIN
+    IF NEW.item_id IS NULL THEN
+      RETURN NEW;
+    END IF;
+    SELECT i.kind, i.customer_id, i.prices_include_vat INTO v_kind, v_customer, v_incl
+      FROM public.invoices i WHERE i.company_id = NEW.company_id AND i.id = NEW.invoice_id;
+    IF v_kind IS DISTINCT FROM 'invoice' THEN
+      RETURN NEW;
+    END IF;
+    -- At or above the net of the order line it names (directly or through its delivery note line), in the
+    -- same unit: that price was checked on the order (a later price rise must not block invoicing it).
+    SELECT ol.unit_price_centimes INTO v_order_price
+      FROM public.sales_order_lines ol
+     WHERE ol.company_id = NEW.company_id AND ol.unit_id IS NOT DISTINCT FROM NEW.unit_id
+       AND ol.id = coalesce(NEW.sales_order_line_id,
+                            (SELECT dl.sales_order_line_id FROM public.delivery_note_lines dl
+                              WHERE dl.company_id = NEW.company_id AND dl.id = NEW.delivery_note_line_id));
+    IF v_order_price IS NOT NULL AND NEW.unit_price_centimes >= v_order_price THEN
+      RETURN NEW;
+    END IF;
+    PERFORM app._check_line_limit(v_customer, v_incl, NEW.item_id, NEW.unit_id, NEW.qty, NEW.unit_price_centimes);
+    RETURN NEW;
+  END
+  $$;
+ALTER FUNCTION app.tg_order_line_limit() OWNER TO app_owner;
+ALTER FUNCTION app.tg_invoice_line_limit() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.tg_order_line_limit() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION app.tg_invoice_line_limit() FROM PUBLIC;
+
+CREATE TRIGGER line_limit BEFORE INSERT ON public.sales_order_lines
+  FOR EACH ROW EXECUTE FUNCTION app.tg_order_line_limit();
+CREATE TRIGGER line_limit BEFORE INSERT OR UPDATE OF item_id, unit_id, qty, unit_price_centimes ON public.invoice_lines
+  FOR EACH ROW EXECUTE FUNCTION app.tg_invoice_line_limit();
 
 -- ---------------------------------------------------------------------------------------------
 -- 6. The line writers (0028 bodies + the three keys + the limit)
@@ -611,19 +743,33 @@ CREATE OR REPLACE FUNCTION app._write_quote_lines(p_quote_id uuid, p_include_vat
     v_company uuid := app.current_company_id();
     v_lines app.sales_line[];
     v_customer uuid;
+    ln app.sales_line;
   BEGIN
+    -- list_price_centimes / price_rule_id are accepted and ignored (the server recomputes them);
+    -- discount_bp is a hint (header 4).
     v_lines := ARRAY(SELECT x FROM app._sales_lines(p_lines, p_include_vat,
                                                     ARRAY['list_price_centimes', 'discount_bp', 'price_rule_id']) x);
     SELECT q.customer_id INTO v_customer FROM public.quotes q WHERE q.company_id = v_company AND q.id = p_quote_id;
-    PERFORM app._check_discount_limit(v_customer, p_include_vat, v_lines);
+    -- The limit (header 5): a line identical to a stored line of this quote (item, unit, qty, net) is not
+    -- judged again (Verdict F4).
+    FOREACH ln IN ARRAY v_lines LOOP
+      CONTINUE WHEN ln.item_id IS NULL;
+      CONTINUE WHEN EXISTS (SELECT 1 FROM public.quote_lines l
+                             WHERE l.company_id = v_company AND l.quote_id = p_quote_id AND l.item_id = ln.item_id
+                               AND l.unit_id IS NOT DISTINCT FROM ln.unit_id AND l.qty = ln.qty
+                               AND l.unit_price_centimes = ln.unit_price_centimes);
+      PERFORM app._check_line_limit(v_customer, p_include_vat, ln.item_id, ln.unit_id, ln.qty, ln.unit_price_centimes);
+    END LOOP;
     DELETE FROM public.quote_lines WHERE company_id = v_company AND quote_id = p_quote_id;
     INSERT INTO public.quote_lines (company_id, quote_id, position, item_id, description, unit_id, qty, qty_base,
                                     unit_price_centimes, vat_rate_bp, ht_centimes, vat_centimes, ttc_centimes,
                                     list_price_centimes, discount_bp, price_rule_id)
     SELECT v_company, p_quote_id, u.position, u.item_id, u.description, u.unit_id, u.qty, u.qty_base,
            u.unit_price_centimes, u.vat_rate_bp, u.ht_centimes, u.vat_centimes, u.ttc_centimes,
-           app._j_bigint(u.extra, 'list_price_centimes'), app._j_int(u.extra, 'discount_bp'), app._j_uuid(u.extra, 'price_rule_id')
-      FROM unnest(v_lines) u;
+           f.list_price_centimes, f.discount_bp, f.price_rule_id
+      FROM unnest(v_lines) u
+      CROSS JOIN LATERAL app._line_price_fields(v_customer, p_include_vat, u.item_id, u.unit_id, u.qty, u.unit_price_centimes,
+                                                app._j_int(u.extra, 'discount_bp')) f;
     UPDATE public.quotes q
        SET ht_centimes = s.ht, vat_centimes = s.vat, ttc_centimes = s.ttc
       FROM (SELECT coalesce(sum(u.ht_centimes), 0)::bigint AS ht, coalesce(sum(u.vat_centimes), 0)::bigint AS vat,
@@ -669,8 +815,12 @@ CREATE OR REPLACE FUNCTION app._insert_sales_order(
                                           list_price_centimes, discount_bp, price_rule_id)
     SELECT v_company, v_id, u.position, u.item_id, u.description, u.unit_id, u.qty, u.qty_base,
            u.unit_price_centimes, u.vat_rate_bp, u.ht_centimes, u.vat_centimes, u.ttc_centimes, p_quote_line_ids[u.position],
-           app._j_bigint(u.extra, 'list_price_centimes'), app._j_int(u.extra, 'discount_bp'), app._j_uuid(u.extra, 'price_rule_id')
-      FROM unnest(p_lines) u;
+           -- a line from a quote line gets the quote line's three (trigger line_copy_quote)
+           f.list_price_centimes, f.discount_bp, f.price_rule_id
+      FROM unnest(p_lines) u
+      CROSS JOIN LATERAL app._line_price_fields(p_customer_id, p_include_vat,
+                                                CASE WHEN p_quote_line_ids[u.position] IS NULL THEN u.item_id END,
+                                                u.unit_id, u.qty, u.unit_price_centimes, app._j_int(u.extra, 'discount_bp')) f;
     RETURN v_id;
   END
   $$;
@@ -687,7 +837,6 @@ CREATE OR REPLACE FUNCTION app.create_sales_order(p_customer_id uuid, p_lines js
     PERFORM app._check_customer_project(p_customer_id, p_project_id);
     SELECT c.prices_include_vat INTO v_incl FROM public.companies c WHERE c.id = app.current_company_id();
     v_lines := ARRAY(SELECT x FROM app._sales_lines(p_lines, v_incl, ARRAY['list_price_centimes', 'discount_bp', 'price_rule_id']) x);
-    PERFORM app._check_discount_limit(p_customer_id, v_incl, v_lines);
     RETURN app._insert_sales_order(p_customer_id, NULL, p_project_id, v_incl, v_lines, '{}');
   END
   $$;
@@ -848,7 +997,7 @@ CREATE FUNCTION app.save_price_list_rule(p jsonb) RETURNS uuid
     IF v_from IS NOT NULL AND v_to IS NOT NULL AND v_from > v_to THEN
       RAISE EXCEPTION 'invalid_date';
     END IF;
-    IF v_unit IS NOT NULL AND v_item IS NULL THEN
+    IF (v_unit IS NOT NULL OR v_fixed IS NOT NULL) AND v_item IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     IF v_item IS NOT NULL THEN

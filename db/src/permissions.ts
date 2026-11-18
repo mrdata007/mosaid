@@ -92,7 +92,7 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'timesheets.log', requires: [], shopSafe: false },
   { code: 'timesheets.approve', requires: ['timesheets.log'], shopSafe: false },
   // Wholesale G2 (0089): write price lists, their rules, customer prices, a customer's list and the
-  // discount limits (reading them is sale_prices.view).
+  // discount limits (reading them is sale_prices.view). Template admin only (Verdict G1/G2 F2: who writes prices also writes the proposal).
   { code: 'pricelists.manage', requires: ['sale_prices.view'], shopSafe: false },
 ];
 
@@ -188,8 +188,6 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'chatter.post',
     'drive.view',
     'drive.upload',
-    // 0089: price lists, customer prices, discount limits.
-    'pricelists.manage',
   ],
   finance: [
     'cash.view',

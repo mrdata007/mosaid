@@ -228,7 +228,8 @@ export const WHOLESALE_ENTRIES = [
                            'itemId', a.item_id, 'unitId', a.unit_id, 'qty', round(a.qty, 3)::numeric(14,3)::text,
                            'priceCentimes', (a.p).price_centimes, 'listPriceCentimes', (a.p).list_price_centimes,
                            'discountBp', (a.p).discount_bp, 'source', (a.p).source, 'priceRuleId', (a.p).rule_id,
-                           'priceListId', (a.p).price_list_id, 'vatRateBp', (a.p).vat_rate_bp)
+                           'priceListId', (a.p).price_list_id, 'vatRateBp', (a.p).vat_rate_bp,
+                           'vatModeSkipped', coalesce((a.p).vat_mode_skipped, false))
                          ORDER BY a.ord)
                     FROM a) AS lines
             FROM g`,
