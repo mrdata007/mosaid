@@ -209,9 +209,13 @@ export function ChatIcon({ className }: P) {
 
 export function GearIcon({ className }: P) {
   return (
+    // solid cog with a round hole, as the reference's glyph (V-03 / V-04 control panel); our own drawing
     <svg {...base} className={className}>
-      <circle {...stroke} cx="8" cy="8" r="2.2" />
-      <path {...stroke} d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" />
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M12.99 5.95L15.06 6.57L15.06 9.43L12.99 10.05L12.98 10.08L14.00 11.98L11.98 14.00L10.08 12.98L10.05 12.99L9.43 15.06L6.57 15.06L5.95 12.99L5.92 12.98L4.02 14.00L2.00 11.98L3.02 10.08L3.01 10.05L0.94 9.43L0.94 6.57L3.01 5.95L3.02 5.92L2.00 4.02L4.02 2.00L5.92 3.02L5.95 3.01L6.57 0.94L9.43 0.94L10.05 3.01L10.08 3.02L11.98 2.00L14.00 4.02L12.98 5.92ZM8 5.6A2.4 2.4 0 1 0 8 10.4A2.4 2.4 0 1 0 8 5.6Z"
+      />
     </svg>
   );
 }
@@ -276,9 +280,13 @@ export function MenuIcon({ className }: P) {
 
 export function SaveIcon({ className }: P) {
   return (
+    // solid cloud with the upward arrow cut out, as the reference's save glyph (V-04); our own drawing
     <svg {...base} className={className}>
-      <path {...stroke} d="M4.5 12.5h7a3 3 0 0 0 .4-6A4 4 0 0 0 4.2 5.8 3.4 3.4 0 0 0 4.5 12.5z" />
-      <path {...stroke} d="M8 7v4M6.4 9.4L8 11l1.6-1.6" />
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M4.5 13h7a3.3 3.3 0 0 0 .5-6.6A4.3 4.3 0 0 0 3.8 5.6 3.7 3.7 0 0 0 4.5 13zM8 6.2L5.4 8.9h1.8V11.6h1.6V8.9h1.8z"
+      />
     </svg>
   );
 }

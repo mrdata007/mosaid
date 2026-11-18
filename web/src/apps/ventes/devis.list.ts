@@ -23,7 +23,7 @@ export const DEVIS_LIST = defineList({
   key: 'ventes.devis.list',
   rowId: (r) => r.id,
   columns: [
-    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, width: 73 },
+    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)
     { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136 },
     { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
     { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },

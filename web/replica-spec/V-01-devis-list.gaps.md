@@ -4,6 +4,7 @@
 |---|---|---|---|
 | Numéro of a draft quote | a number from creation (S00965 on "Devis" rows) | "Brouillon" | the database numbers a quote when it is sent (no backdating, gap-free); lead decision 2026-11-18 |
 | Numéro of a numbered quote | S00974 | DV-2026-0974 (server displayNumber; search also takes 2026-974, 974, 0974) | (a) Mosaid numbering, W10c ruling |
+| Numéro column width | 73 px (fits S00974) | 110 px, so DV-2026-0211 is not cut; every column after it starts 37 px further right (gate 1 spec updated) | (a) longer number format, W10c ruling |
 | Currency | DH | DH (W10c; MAD only in exports and code) | — |
 | Refusé badge | not in the reference's data | grey pill like Annulé | W10c ruling |
 | Vendeur column + avatar | salesperson with letter avatar | not drawn | no salesperson on quotes in the database |

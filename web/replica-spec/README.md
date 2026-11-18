@@ -83,15 +83,15 @@ ignored even inside chrome, its outline still compared (G-01 tile icons, reason 
 | Screen | Gate 1 | Gate 2 chrome | Gate 2 whole | Over 8 % explained by |
 |---|---|---|---|---|
 | G-01-home-grid | pass | 10.4 % | 11.2 % | G-01 gaps: company background image (a), systray (b)/(c), captions on the image; icon interiors masked (d) |
-| V-00-menu-commandes | pass | 6.3 % | 6.2 % | — |
-| V-00-menu-configuration-open | pass | 4.9 % | 4.8 % | — (Paiements en ligne drawn inert: 5.2 -> 4.9) |
-| V-01-actions-menu-open | pass | 7.8 % | 7.8 % | — |
-| V-01-devis-list | pass | 7.4 % | 7.0 % | — |
-| V-01-optional-columns | pass | 16.9 % | 16.8 % | V-01 gaps: 17 vs 8 columns (c) |
-| V-01-search-dropdown | pass | 20.5 % | 20.3 % | V-01 gaps: panel entries (c) |
-| V-01-search-favoris-save | pass | 19.9 % | 19.7 % | V-01 gaps: reference has the date filter expanded (c) |
-| V-01-selection-bar | pass | 7.0 % | 6.9 % | — |
-| V-03-form-cancelled-state | pass | 17.8 % | 40.4 % | V-03 gaps: cancelled ORDER vs cancelled quote |
-| V-03-form-confirmed-top | pass | 12.6 % | 37.1 % | V-03 gaps: smart button, Créer une facture, bookmark, number DV- vs S0 |
+| V-00-menu-commandes | pass | 6.8 % | 6.7 % | — |
+| V-00-menu-configuration-open | pass | 5.8 % | 5.8 % | — |
+| V-01-actions-menu-open | pass | 9.0 % | 9.0 % | Numéro column 110 wide (DV- number, (a)): every list column after it moves 37 px |
+| V-01-devis-list | pass | 9.6 % | 8.9 % | Numéro column 110 wide (DV- number, (a)): every list column after it moves 37 px |
+| V-01-optional-columns | pass | 18.4 % | 18.3 % | V-01 gaps: 17 vs 8 columns (c); Numéro column 110 wide (DV- number, (a)): every list column after it moves 37 px |
+| V-01-search-dropdown | pass | 21.0 % | 20.9 % | V-01 gaps: panel entries (c) |
+| V-01-search-favoris-save | pass | 20.3 % | 20.2 % | V-01 gaps: reference has the date filter expanded (c) |
+| V-01-selection-bar | pass | 9.0 % | 8.9 % | Numéro column 110 wide (DV- number, (a)): every list column after it moves 37 px |
+| V-03-form-cancelled-state | pass | 17.9 % | 40.4 % | V-03 gaps: cancelled ORDER vs cancelled quote |
+| V-03-form-confirmed-top | pass | 12.7 % | 37.1 % | V-03 gaps: smart button, Créer une facture, bookmark, number DV- vs S0 |
 | V-03-form-devis-state | pass | 9.2 % | 22.3 % | V-03 gaps: draft title Nouveau, bookmark, systray |
-| V-04-form-new-devis | pass | 9.9 % | 32.7 % | V-03 gaps: systray, bookmark, stub buttons |
+| V-04-form-new-devis | pass | 9.9 % | 32.7 % | V-03 gaps: systray, bookmark, stub buttons, no gear on an unsaved quote |

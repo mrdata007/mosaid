@@ -36,3 +36,6 @@
 | 409 already_decided on Confirmer | — | the quote is reloaded in its "Bon de commande" state and a line names the order (quotes.get orderDisplayNumber) | the order screen (orders.get) comes with the Commandes list; until then the quote's order state is the order view |
 | Client many2one (V-04) | focused on arrival, teal underline, triangle caret | same (W10c-7: first field of a new record focused; list opens on click / typing; caret 8.4 x 4.2 as the reference's 0.3em triangle) | — |
 | Aperçu (PDF) | opens the report | a tab opened inside the click, its address set when the server answers (popup blockers), closed if the request fails | — |
+| Gear glyph next to the title (form) and on Actions (list) | solid cog | our own solid cog in the same box (W10c QA: was a sun-like outline, redrawn) | (d) own icon drawing |
+| Save glyph (dirty indicator) | solid cloud with an up arrow | our own solid cloud, arrow cut out (W10c QA: was outlined, redrawn) | (d) own icon drawing |
+| Gear after the title on a new quote (V-04) | shown | not drawn | (c) an unsaved quote has no gear entry backed by an op (Imprimer, Dupliquer, Supprimer, Partager need a saved record); the reference's entries for a new record are not catalogued |
