@@ -46,7 +46,7 @@ test('cancel an order: the dialog names it and its customer; confirm -> Annulé,
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Annuler la commande BC-2026-0087 de Atelier Atlas ?');
-  await expect(dialog).toContainText('Elle garde son numéro. Un bon de livraison en brouillon reste à annuler à la main.');
+  await expect(dialog).toContainText('Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.');
   await expect(dialog.locator('input')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler la commande' }).click();
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Annulé');
@@ -73,7 +73,7 @@ test('Clôturer an order from the gear: exact dialog, Clôturer / Retour; confir
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Clôturer la commande BC-2026-0087 de Atelier Atlas ?');
   await expect(dialog).toContainText(
-    'Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon ne pourra plus être validé. Ce qui est déjà livré reste facturable. Pas de réouverture.',
+    'Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon est annulé. Ce qui est déjà livré reste facturable. Pas de réouverture.',
   );
   await expect(dialog.getByRole('button', { name: 'Retour' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Clôturer' }).click();

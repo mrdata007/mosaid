@@ -253,12 +253,12 @@
     },
     "cancelConfirm": {
       "title": "Annuler la commande {{number}} de {{customer}} ?",
-      "body": "Elle garde son numéro. Un bon de livraison en brouillon reste à annuler à la main.",
+      "body": "Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.",
       "confirm": "Annuler la commande"
     },
     "closeConfirm": {
       "title": "Clôturer la commande {{number}} de {{customer}} ?",
-      "body": "Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon ne pourra plus être validé. Ce qui est déjà livré reste facturable. Pas de réouverture.",
+      "body": "Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon est annulé. Ce qui est déjà livré reste facturable. Pas de réouverture.",
       "confirm": "Clôturer"
     },
     "confirmBack": "Retour",

@@ -115,7 +115,7 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Annuler la commande BC-2026-0087 de Atelier Atlas ?')).toBeInTheDocument();
-    expect(within(dialog).getByText('Elle garde son numéro. Un bon de livraison en brouillon reste à annuler à la main.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.')).toBeInTheDocument();
     // no PIN box
     expect(within(dialog).queryByLabelText(/PIN|code/i)).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Retour' }));
@@ -161,7 +161,7 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     expect(within(dialog).getByText('Clôturer la commande BC-2026-0087 de Atelier Atlas ?')).toBeInTheDocument();
     expect(
       within(dialog).getByText(
-        'Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon ne pourra plus être validé. Ce qui est déjà livré reste facturable. Pas de réouverture.',
+        'Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon est annulé. Ce qui est déjà livré reste facturable. Pas de réouverture.',
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(expect.arrayContaining(['Clôturer', 'Retour']));
