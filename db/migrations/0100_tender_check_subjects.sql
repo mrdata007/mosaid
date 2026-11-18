@@ -30,9 +30,8 @@ ALTER TABLE public.text_checks ADD CONSTRAINT text_checks_subject_type_check
 -- Verdict MP1 F3: app.decide_text_check restated from the 0080 body (C2a, which restated 0076) + one
 -- branch: on a 'tender_bid' / 'guarantee' / 'company_qualification' check, the caller who asked it ->
 -- forbidden_role, except the owner under app._owner_may_self_approve() (then shown as selfApproved by
--- checks.get, as for bills). The worker_identity test is nested (IF type THEN IF ...) so the
--- worker_proposals query is planned only for that subject; same behaviour as 0080. The
--- 'supplier_invoice' and 'worker_identity' branches and the other subjects unchanged.
+-- checks.get, as for bills). The 'supplier_invoice' and 'worker_identity' branches are the 0080
+-- text, unchanged; the other subjects unchanged.
 CREATE OR REPLACE FUNCTION app.decide_text_check(p_check_id uuid, p_approve boolean, p_note text DEFAULT NULL) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -66,13 +65,12 @@ CREATE OR REPLACE FUNCTION app.decide_text_check(p_check_id uuid, p_approve bool
        AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
       RAISE EXCEPTION 'forbidden_role';
     END IF;
-    IF v_type = 'worker_identity' THEN
-      IF (v_requested_by = v_me
-          OR EXISTS (SELECT 1 FROM public.worker_proposals w
-                      WHERE w.company_id = app.current_company_id() AND w.employee_id = v_subject AND w.proposed_by = v_me))
-         AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
-        RAISE EXCEPTION 'forbidden_role';
-      END IF;
+    IF v_type = 'worker_identity'
+       AND (v_requested_by = v_me
+            OR EXISTS (SELECT 1 FROM public.worker_proposals w
+                        WHERE w.company_id = app.current_company_id() AND w.employee_id = v_subject AND w.proposed_by = v_me))
+       AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
     END IF;
     IF v_type IN ('tender_bid', 'guarantee', 'company_qualification') AND v_requested_by = v_me
        AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
