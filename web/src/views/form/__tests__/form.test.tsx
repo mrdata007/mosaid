@@ -47,7 +47,7 @@ beforeEach(() => vi.restoreAllMocks());
 describe('form: read and states', () => {
   it('draft quote: title, statusbar on Devis, customer read-only once saved, lines and server totals', async () => {
     renderForm(path());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
     expect(screen.getByText('Devis', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     // read-only: the customer of a saved quote is not an input
     expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull();
@@ -101,7 +101,7 @@ describe('form: read and states', () => {
 describe('form: editing', () => {
   it('editing a line shows the dirty indicator; amounts of edited lines wait for the server; save sends quotes.update', async () => {
     const { user, calls } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     const save = screen.getByRole('button', { name: 'Enregistrer manuellement' });
     expect(save).toBeDisabled();
     const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
@@ -120,7 +120,7 @@ describe('form: editing', () => {
 
   it('Expiration typed as 20/12/2026 is sent to the API as ISO 2026-12-20', async () => {
     const { user, calls } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     const exp = screen.getByRole('textbox', { name: 'Expiration' });
     expect(exp).toHaveValue('16/12/2026');
     await user.clear(exp);
@@ -133,7 +133,7 @@ describe('form: editing', () => {
 
   it('invalid amount and empty lines are refused before sending', async () => {
     const { user, calls } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     const price = within(lineRows()[1]!).getByRole('textbox', { name: 'Prix unitaire 2' });
     await user.clear(price);
     await user.type(price, '12,345');
@@ -149,7 +149,7 @@ describe('form: editing', () => {
 
   it('discard (↺) puts the saved values back', async () => {
     const { user } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, '7');
@@ -176,14 +176,14 @@ describe('form: editing', () => {
     await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
     expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
   });
 });
 
 describe('form: leaving with unsaved changes', () => {
   it('asks; "Rester" keeps the page and the change; "Ignorer" leaves', async () => {
     const { user, router } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, '5');
@@ -199,7 +199,7 @@ describe('form: leaving with unsaved changes', () => {
 
   it('"Enregistrer" saves then leaves', async () => {
     const { user, router, calls } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, '4');
@@ -211,7 +211,7 @@ describe('form: leaving with unsaved changes', () => {
 
   it('no question when nothing changed', async () => {
     const { user, router } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     await user.click(screen.getByRole('link', { name: 'Devis' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -221,13 +221,13 @@ describe('form: leaving with unsaved changes', () => {
 describe('form: actions', () => {
   it('draft -> gear "Marquer le devis comme Envoyé" (quotes.send): numbered by the server, step moves', async () => {
     const { user, calls } = renderForm(path());
-    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
     // not in the button row any more (V-03-devis), in the gear menu (V-03-gear)
     expect(screen.queryByRole('button', { name: /Marquer/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Marquer le devis comme Envoyé' }));
     await waitFor(() => expect(calls('quotes.send')).toHaveLength(1));
-    expect(await screen.findByRole('heading', { level: 1, name: '1001' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'DV-2026-1001' })).toBeInTheDocument();
     expect(screen.getByText('Envoyé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
@@ -235,7 +235,7 @@ describe('form: actions', () => {
     vi.stubEnv('VITE_REPLICA', '1');
     try {
       const { user, calls } = renderForm(path());
-      await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+      await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
       expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par email', 'Envoyer la facture PRO FORMA', 'Confirmer', 'Aperçu', 'Annuler']);
       await user.click(within(bar).getByRole('button', { name: 'Envoyer par email' }));
@@ -249,19 +249,19 @@ describe('form: actions', () => {
   describe('Confirmer (quotes.confirm) and Annuler (quotes.cancel)', () => {
     it('draft -> Confirmer: one quotes.confirm call (no send + accept), numbered, Bon de commande', async () => {
       const { user, calls } = renderForm(path());
-      await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+      await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
       expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Confirmer', 'Aperçu', 'Annuler']);
       await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
       await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
       expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
-      expect(await screen.findByRole('heading', { level: 1, name: '1001' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'DV-2026-1001' })).toBeInTheDocument();
       expect([...calls('quotes.send'), ...calls('quotes.accept')]).toHaveLength(0);
     });
 
     it('Confirmer answered 409 already_decided: the quote is reloaded and shown as it now is, no error', async () => {
       const { user, server } = renderForm(path());
-      await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+      await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
       await user.click(screen.getByRole('button', { name: 'Confirmer' }));
       expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
@@ -270,7 +270,7 @@ describe('form: actions', () => {
 
     it('sent -> Annuler asks in a dialog, then quotes.cancel', async () => {
       const { user, calls, server } = renderForm(path(), [demoQuote('sent')]);
-      await screen.findByRole('heading', { level: 1, name: '1042' });
+      await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
       await user.click(screen.getByRole('button', { name: 'Annuler' }));
       const dialog = await screen.findByRole('dialog', { name: 'Annuler le devis' });
       expect(calls('quotes.cancel')).toHaveLength(0);
@@ -284,7 +284,7 @@ describe('form: actions', () => {
 
   it('sent -> Confirmer (quotes.confirm) -> Bon de commande', async () => {
     const { user } = renderForm(path(), [demoQuote('sent')]);
-    await screen.findByRole('heading', { level: 1, name: '1042' });
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
@@ -293,14 +293,14 @@ describe('form: actions', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     const fileId = '00000000-0000-4000-8000-00000000f11e';
     const { user } = renderForm(path(), [demoQuote('sent')], { [`POST /v1/documents/quote/${QUOTE.id}/pdf`]: { status: 200, body: { fileId, bytes: 1200 } } });
-    await screen.findByRole('heading', { level: 1, name: '1042' });
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     await user.click(screen.getByRole('button', { name: 'Aperçu' }));
     await waitFor(() => expect(open).toHaveBeenCalledWith(`/v1/files/${fileId}`, '_blank', 'noopener'));
   });
 
   it('any other failure of an action is shown (not reloaded away)', async () => {
     const { user, server, calls } = renderForm(path(), [demoQuote('sent')]);
-    await screen.findByRole('heading', { level: 1, name: '1042' });
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     server.quotes.delete(QUOTE.id); // gone meanwhile: quotes.confirm answers 404
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));

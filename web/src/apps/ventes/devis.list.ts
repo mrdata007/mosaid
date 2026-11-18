@@ -3,7 +3,7 @@
 import { quotesList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
-import { i18n } from '../../i18n';
+import { listNumber } from './display-number';
 import { defineList, type BadgeTone } from '../../views/list/types';
 
 // tone = the reference pill (ventes.md V-01: Devis info, Bon de commande success, Annulé neutral; Devis envoyé
@@ -23,7 +23,7 @@ export const DEVIS_LIST = defineList({
   key: 'ventes.devis.list',
   rowId: (r) => r.id,
   columns: [
-    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: (r) => (r.number === null ? i18n.t('devis.draftNumber', { ns: 'ventes' }) : String(r.number)), sort: 'number', strong: true, width: 73 },
+    { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, width: 73 },
     { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136 },
     { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
     { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },

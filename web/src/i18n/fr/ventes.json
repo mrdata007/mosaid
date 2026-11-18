@@ -76,6 +76,7 @@
     "draftNumber": "Brouillon"
   },
   "devisForm": {
+    "draftTitle": "Nouveau",
     "customer": "Client",
     "customerPlaceholder": "Tapez pour trouver un client...",
     "validUntil": "Expiration",

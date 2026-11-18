@@ -54,12 +54,19 @@ export function demoQuotes(count = 95): Row[] {
 
 type Query = OpInput<typeof quotesList>;
 
+/** Number search as ruled in W10c (the server does the same): DV-2026-0211, 2026-211, 211 and 0211 all find quote 211 of 2026. */
+export function numberMatches(r: { number: number | null; year: number | null }, text: string): boolean {
+  const m = /^(?:DV-)?(?:(\d{4})-)?0*(\d+)$/i.exec(text.trim());
+  if (!m || r.number === null) return false;
+  return Number(m[2]) === r.number && (m[1] === undefined || Number(m[1]) === r.year);
+}
+
 export function answerQuotes(all: Row[], q: Partial<Query>): OpOutput<typeof quotesList> {
   const filters = q.filters ?? [];
   const statusFilters = filters.filter((f) => f !== 'mine');
   let rows = all.filter((r) => statusFilters.length === 0 || (statusFilters as string[]).includes(r.status));
   const s = q.search;
-  if (s) rows = rows.filter((r) => (s.field === 'customer' ? r.customerName.toLowerCase().includes(s.text.toLowerCase()) : String(r.number) === s.text));
+  if (s) rows = rows.filter((r) => (s.field === 'customer' ? r.customerName.toLowerCase().includes(s.text.toLowerCase()) : numberMatches(r, s.text)));
   const sort = q.sort ?? { field: 'date', dir: 'desc' };
   const key = (r: Row): string | number =>
     sort.field === 'number' ? (r.number ?? -1) : sort.field === 'customer' ? r.customerName : sort.field === 'total' ? r.ttcCentimes : sort.field === 'status' ? r.status : r.createdAt;

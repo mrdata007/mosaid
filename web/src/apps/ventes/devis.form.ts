@@ -17,6 +17,7 @@ import {
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import { titleNumber } from './display-number';
 import type { FormAction, FormDef, Many2OneSource, Option } from '../../views/form/types';
 
 export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
@@ -150,7 +151,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
-  title: (r) => (r ? (r.number === null ? i18n.t('devis.draftNumber', { ns: 'ventes' }) : String(r.number)) : null),
+  title: (r) => (r ? titleNumber(r) : null),
   toDraft,
   validate(d) {
     const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
