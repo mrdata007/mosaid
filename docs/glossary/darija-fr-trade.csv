@@ -1,0 +1,306 @@
+﻿id,famille,francais,darija_arabe,darija_latin,note,statut
+1,Gros œuvre,ciment,السيمة,siman,,à vérifier
+2,Gros œuvre,sac de ciment,شكارة د السيمة,chkara d siman,,à vérifier
+3,Gros œuvre,sable,الرملة,rmla,,à vérifier
+4,Gros œuvre,gravier / gravette,الگرافيط,gravit,,à vérifier
+5,Gros œuvre,béton,البيطون,biton,,à vérifier
+6,Gros œuvre,brique,الياجور,yajour,,à vérifier
+7,Gros œuvre,parpaing / agglo,البريك,brik,mot selon région,à vérifier
+8,Gros œuvre,hourdis,الهوردي,hourdi,,à vérifier
+9,Gros œuvre,fer à béton,الحديد د البني,hdid d lbni,,à vérifier
+10,Gros œuvre,rond à béton (barre),السلك / الفير,ssilk / fer,,à vérifier
+11,Gros œuvre,treillis soudé,التريي,treyi,orthographe incertaine,à vérifier
+12,Gros œuvre,chaux,الجير,jir,,à vérifier
+13,Gros œuvre,plâtre,الجبس,jbs,,à vérifier
+14,Gros œuvre,mortier,الملاط,mlat,,à vérifier
+15,Gros œuvre,dalle,الدالة,dalla,,à vérifier
+16,Gros œuvre,poteau,الركيزة / البوطو,rkiza / poto,,à vérifier
+17,Gros œuvre,poutre,البوطر,poutre,,à vérifier
+18,Gros œuvre,coffrage,الكوفراج,kofraj,,à vérifier
+19,Gros œuvre,fondation,الساس,sas,,à vérifier
+20,Gros œuvre,mur,الحيط,hit,,à vérifier
+21,Gros œuvre,isolation,العزل,l3azl,,à vérifier
+22,Gros œuvre,étanchéité,التيطانشيتي,etanchéité,souvent dit en français,à vérifier
+23,Gros œuvre,goudron / bitume,الزفت,zeft,,à vérifier
+24,Gros œuvre,pierre,الحجر,hjer,,à vérifier
+25,Gros œuvre,marbre,الرخام,rkham,,à vérifier
+26,Gros œuvre,granit,الگرانيت,granit,,à vérifier
+27,Gros œuvre,camion de sable,كاميو د الرملة,kamyo d rmla,,à vérifier
+28,Gros œuvre,bétonnière,البيطونيار,bitonyer,,à vérifier
+29,Gros œuvre,brouette,البرويطة,brwita,,à vérifier
+30,Gros œuvre,échafaudage,الشافوداج / السقالة,chafodaj / sqala,,à vérifier
+31,Bois & menuiserie,bois,العود,l3oud,,à vérifier
+32,Bois & menuiserie,hêtre,عود الهيتر,3oud lhitr,confirmé par Ali 2026-11-17,confirmé
+33,Bois & menuiserie,pin,عود الصنوبر / الساپان,3oud snober / sapin,,à vérifier
+34,Bois & menuiserie,chêne,عود البلوط,3oud lballout,,à vérifier
+35,Bois & menuiserie,contreplaqué,الكونطرپلاكي,kontreplaki,,à vérifier
+36,Bois & menuiserie,MDF,الميديإيف,MDF,dit en français,à vérifier
+37,Bois & menuiserie,mélaminé,الميلامين,melamine,,à vérifier
+38,Bois & menuiserie,aggloméré,الأگلو,aglo,,à vérifier
+39,Bois & menuiserie,planche,اللوحة,louha,,à vérifier
+40,Bois & menuiserie,madrier,المادريي,madriyé,,à vérifier
+41,Bois & menuiserie,tasseau / liteau,الطاسو,taso,,à vérifier
+42,Bois & menuiserie,porte,الباب,lbab,,à vérifier
+43,Bois & menuiserie,fenêtre,الشرجم,cherjem,,à vérifier
+44,Bois & menuiserie,placard,الپلاكار,plakar,,à vérifier
+45,Bois & menuiserie,cuisine équipée,الكوزينة,kouzina,,à vérifier
+46,Bois & menuiserie,tiroir,الجرار,jrar,,à vérifier
+47,Bois & menuiserie,charnière,الشارنيير,charnyer,,à vérifier
+48,Bois & menuiserie,poignée,اليد / المقبض,lyed / lmeqbed,,à vérifier
+49,Bois & menuiserie,serrure,الساروت / الكالون,sarout / kalon,,à vérifier
+50,Bois & menuiserie,clé,الساروت,sarout,,à vérifier
+51,Bois & menuiserie,colle à bois,الكولة,kolla,,à vérifier
+52,Bois & menuiserie,vernis,الڤيرني,verni,,à vérifier
+53,Bois & menuiserie,menuisier,النجار,nnejjar,,à vérifier
+54,Bois & menuiserie,aluminium,الألومينيوم,aluminyom,,à vérifier
+55,Bois & menuiserie,verre,الزاج,zaj,,à vérifier
+56,Bois & menuiserie,vitre,الجاجة / الزاج,jaja / zaj,,à vérifier
+57,Métal & quincaillerie,fer,الحديد,lhdid,,à vérifier
+58,Métal & quincaillerie,acier,الأسيي,asyé,,à vérifier
+59,Métal & quincaillerie,inox,الإينوكس,inox,,à vérifier
+60,Métal & quincaillerie,tôle,الطولة,tola,,à vérifier
+61,Métal & quincaillerie,tube / tuyau métal,التيب / الجعبة,tib / ja3ba,,à vérifier
+62,Métal & quincaillerie,cornière,الكورنيير,kornyer,,à vérifier
+63,Métal & quincaillerie,profilé,الپروفيلي,profilé,,à vérifier
+64,Métal & quincaillerie,vis,البرغي / الفيس,lbourghi / fis,,à vérifier
+65,Métal & quincaillerie,boulon,البولون,boulon,,à vérifier
+66,Métal & quincaillerie,écrou,الصامولة,samoula,,à vérifier
+67,Métal & quincaillerie,rondelle,الروندال,rondal,,à vérifier
+68,Métal & quincaillerie,rondelle Grower,روندال گروير,rondal grower,,à vérifier
+69,Métal & quincaillerie,clou,المسمار,lmesmar,,à vérifier
+70,Métal & quincaillerie,cheville,الشوفي,chevi,,à vérifier
+71,Métal & quincaillerie,tige filetée,التيج فيلتي,tij filté,,à vérifier
+72,Métal & quincaillerie,rivet,الريفي,rivé,,à vérifier
+73,Métal & quincaillerie,chaîne,السنسلة,snsla,,à vérifier
+74,Métal & quincaillerie,câble acier,الكابل,kabl,,à vérifier
+75,Métal & quincaillerie,cadenas,القفل,lqfel,,à vérifier
+76,Métal & quincaillerie,soudure,الصودور / التلحيم,soudour / tal7im,,à vérifier
+77,Métal & quincaillerie,soudeur,الصودور / اللحام,soudour / l7am,,à vérifier
+78,Métal & quincaillerie,baguette de soudure,البگيط د الصودور,bagit d soudour,,à vérifier
+79,Métal & quincaillerie,ferronnier,الفيرونيي,ferronyé,,à vérifier
+80,Métal & quincaillerie,boîte de vis,بواطة د البراغي,bwata d lbraghi,,à vérifier
+81,Outils,outil,الآلة / لوتي,lala / louti,,à vérifier
+82,Outils,marteau,المطرقة,lmtarqa,,à vérifier
+83,Outils,tournevis,التورنوفيس,tournevis,,à vérifier
+84,Outils,clé (outil),الكلي,klé,,à vérifier
+85,Outils,pince,الكلاب,lklab,,à vérifier
+86,Outils,scie,المنشار,lmenchar,,à vérifier
+87,Outils,perceuse,الماشينة د الثقب / الپيرسوز,perceuse,,à vérifier
+88,Outils,visseuse,الڤيسوز,visseuse,,à vérifier
+89,Outils,meuleuse,الميلوز / الديسك,meulouz / disk,,à vérifier
+90,Outils,disque à couper,الديسك,disk,,à vérifier
+91,Outils,foret / mèche,الميش,mich,,à vérifier
+92,Outils,niveau,النيڤو,nivo,,à vérifier
+93,Outils,mètre ruban,الميترو,mitro,,à vérifier
+94,Outils,équerre,الإيكير,ekir,,à vérifier
+95,Outils,truelle,المالج,lmalej,,à vérifier
+96,Outils,pelle,الپالة,pala,,à vérifier
+97,Outils,pioche,الفاس,lfas,,à vérifier
+98,Outils,marteau piqueur,الكومپريسور / مارطو پيكور,marto pikor,,à vérifier
+99,Outils,compresseur,الكومپريسور,kompressor,,à vérifier
+100,Outils,poste à souder,الپوست د الصودور,post d soudour,,à vérifier
+101,Outils,groupe électrogène,الموطور د الضو,motor d dou,,à vérifier
+102,Outils,ponceuse,الپونسوز,ponsouz,,à vérifier
+103,Outils,papier de verre,الپاپي د الزاج,papi d zaj,,à vérifier
+104,Outils,cutter,الكيتر,kiter,,à vérifier
+105,Outils,échelle,السلوم,sellom,,à vérifier
+106,Outils,batterie (outil),الباطري,batri,,à vérifier
+107,Outils,chargeur,الشارجور,charjour,,à vérifier
+108,Électricité,électricité,الضو / الكهرباء,dou / kahraba,,à vérifier
+109,Électricité,électricien,الضواوي / الإليكتريسيان,dwawi / electricien,,à vérifier
+110,Électricité,câble électrique,الخيط / الكابل,lkhit / kabl,,à vérifier
+111,Électricité,fil électrique,الخيط د الضو,lkhit d dou,,à vérifier
+112,Électricité,gaine,الگين,gin,,à vérifier
+113,Électricité,prise,البريز,briz,,à vérifier
+114,Électricité,interrupteur,البوطون / الكونطاكت,boton / kontakt,,à vérifier
+115,Électricité,disjoncteur,الديجونكتور,disjonktor,,à vérifier
+116,Électricité,tableau électrique,التابلو,tablo,,à vérifier
+117,Électricité,ampoule,البولة / الضوية,bola / dwiya,,à vérifier
+118,Électricité,lampe LED,الليد,LED,,à vérifier
+119,Électricité,spot,السپوط,spot,,à vérifier
+120,Électricité,rallonge,الرالونج,ralonj,,à vérifier
+121,Électricité,compteur,الكونطور,kontor,,à vérifier
+122,Électricité,panneau solaire,الپانو سولير,pano solaire,,à vérifier
+123,Électricité,climatiseur,الكليماتيزور,klimatizor,,à vérifier
+124,Électricité,ventilateur,الصندالة / الڤانتيلاتور,sandala / ventilator,,à vérifier
+125,Électricité,caméra de surveillance,الكاميرا,kamira,,à vérifier
+126,Plomberie,plombier,الپلومبي,plombi,,à vérifier
+127,Plomberie,tuyau,الجعبة / التيو,ja3ba / tiyo,,à vérifier
+128,Plomberie,tuyau PVC,تيو د البلاستيك,tiyo d plastik,,à vérifier
+129,Plomberie,tuyau PPR,الپي پي إير,PPR,,à vérifier
+130,Plomberie,raccord,الراكور,rakor,,à vérifier
+131,Plomberie,coude,الكود,kod,,à vérifier
+132,Plomberie,vanne,الروبيني / الڤان,robini / van,,à vérifier
+133,Plomberie,robinet,الروبيني,robini,,à vérifier
+134,Plomberie,mitigeur,الميتيجور,mitijor,,à vérifier
+135,Plomberie,lavabo,اللاڤابو,lavabo,,à vérifier
+136,Plomberie,évier,الإيڤيي,évié,,à vérifier
+137,Plomberie,WC / toilette,الطواليت / بيت الما,twalit / bit lma,,à vérifier
+138,Plomberie,douche,الدوش,douch,,à vérifier
+139,Plomberie,chauffe-eau,الشوفو,chofo,,à vérifier
+140,Plomberie,pompe,الپومپة,pompa,,à vérifier
+141,Plomberie,citerne / réservoir,الصهريج / الريزيرڤوار,sahrij / rizirvoir,,à vérifier
+142,Plomberie,eau,الما,lma,,à vérifier
+143,Plomberie,fuite,التسريب / كيقطر,tasrib / kayqtar,,à vérifier
+144,Plomberie,joint,الجوان,jwan,,à vérifier
+145,Plomberie,silicone,السيليكون,silikon,,à vérifier
+146,Plomberie,gaz,البوطا / الغاز,bota / gaz,,à vérifier
+147,Peinture,peinture,الصباغة,sbagha,,à vérifier
+148,Peinture,peintre,الصباغ,sebbagh,,à vérifier
+149,Peinture,pot de peinture,الپوط د الصباغة / البيدو,pot d sbagha / bido,,à vérifier
+150,Peinture,rouleau,الرولو,rolo,,à vérifier
+151,Peinture,pinceau,الشيتة,chita,,à vérifier
+152,Peinture,enduit,اللونديي,londui,,à vérifier
+153,Peinture,diluant,الديليون / الدوليون,dilyon,,à vérifier
+154,Peinture,teinte / couleur,اللون / الطانت,lloun / tant,,à vérifier
+155,Peinture,blanc,بيض,byed,,à vérifier
+156,Peinture,colle,الكولة,kolla,,à vérifier
+157,Revêtements,carrelage,الزليج / الكارو,zellij / karo,zellige = traditionnel,à vérifier
+158,Revêtements,carreau,الكارو,karo,,à vérifier
+159,Revêtements,zellige,الزليج,zellij,,à vérifier
+160,Revêtements,faïence,الفايونس,fayons,,à vérifier
+161,Revêtements,parquet,الپاركي,parki,,à vérifier
+162,Revêtements,plinthe,الپلانت,plint,,à vérifier
+163,Revêtements,faux plafond,السقف / الپلافون,ssqef / plafon,,à vérifier
+164,Revêtements,plâtre décoratif (gebs),الجبس البلدي,jbs beldi,,à vérifier
+165,Revêtements,tadelakt,التادلاكت,tadelakt,,à vérifier
+166,Revêtements,joint de carrelage,الجوان د الكارو,jwan d karo,,à vérifier
+167,Revêtements,carreleur,الزلايجي / الكاريلور,zlayji / karlor,,à vérifier
+168,Unités,pièce,الحبة / الطرف,lhebba / tarf,,à vérifier
+169,Unités,unité,الوحدة,lwahda,,à vérifier
+170,Unités,boîte,البواطة,bwata,,à vérifier
+171,Unités,carton,الكارطونة,kartona,,à vérifier
+172,Unités,paquet,الپاكية,pakiya,,à vérifier
+173,Unités,sac,الشكارة,chkara,,à vérifier
+174,Unités,rouleau (unité),الرولو,rolo,,à vérifier
+175,Unités,palette,الپاليط,palit,,à vérifier
+176,Unités,mètre,الميترو,mitro,,à vérifier
+177,Unités,mètre carré,الميترو كاري,mitro kari,,à vérifier
+178,Unités,mètre cube,الميترو كيب,mitro kib,,à vérifier
+179,Unités,kilo,الكيلو,kilo,,à vérifier
+180,Unités,tonne,الطونة,tona,,à vérifier
+181,Unités,litre,اللتر,litra,,à vérifier
+182,Unités,barre,الباغة / البارة,bara,,à vérifier
+183,Unités,feuille / plaque,الپلاكة,plaka,,à vérifier
+184,Unités,camion (chargement),الكاميو,kamyo,,à vérifier
+185,Unités,lot,اللو,lo,,à vérifier
+186,Unités,douzaine,الدوزان,douzan,,à vérifier
+187,Unités,moitié,النص,nnos,,à vérifier
+188,Unités,quart,الربع,rrbe3,,à vérifier
+189,Unités,millimètre,الميلي,mili,,à vérifier
+190,Unités,centimètre,الصونتي,sonti,,à vérifier
+191,Nombres & quantités,un,واحد,wahed,les nombres restent en chiffres à l'écran (Ali 2026-11-17),à vérifier
+192,Nombres & quantités,deux,جوج,jouj,,à vérifier
+193,Nombres & quantités,trois,تلاتة,tlata,,à vérifier
+194,Nombres & quantités,dix,عشرة,3achra,,à vérifier
+195,Nombres & quantités,cent,مية,mya,,à vérifier
+196,Nombres & quantités,mille,ألف,alf,,à vérifier
+197,Nombres & quantités,million,مليون,melyoun,confirmé par Ali 2026-11-17 (les patrons disent مليون),confirmé
+198,Nombres & quantités,combien,شحال,chhal,,à vérifier
+199,Nombres & quantités,beaucoup,بزاف,bzaf,,à vérifier
+200,Nombres & quantités,peu,شوية,chwiya,,à vérifier
+201,Nombres & quantités,tout,كولشي,koulchi,,à vérifier
+202,Nombres & quantités,reste,الباقي,lbaqi,,à vérifier
+203,Nombres & quantités,il manque,ناقص,naqes,,à vérifier
+204,Nombres & quantités,en trop,زايد,zayed,,à vérifier
+205,Stock,stock,السطوك,stok,,à vérifier
+206,Stock,dépôt / magasin,المگازة / الدپو,magaza / dipo,,à vérifier
+207,Stock,entrée de marchandise,الدخول د السلعة,dkhoul d sel3a,,à vérifier
+208,Stock,sortie de marchandise,الخروج د السلعة,khrouj d sel3a,,à vérifier
+209,Stock,marchandise,السلعة,sel3a,,à vérifier
+210,Stock,inventaire,الإنڤونطير / الجرد,inventair / jjard,,à vérifier
+211,Stock,rupture de stock,تسالا / ما بقاش,tsala / ma bqach,,à vérifier
+212,Stock,cassé / abîmé,مهرس / خاسر,mherres / khaser,,à vérifier
+213,Stock,rebut,الرّيبو / الخسارة,rebut / lkhasara,,à vérifier
+214,Stock,transfert,النقل / الترونسفير,nnaql / transfer,,à vérifier
+215,Stock,chute (bout restant),البقية / القطعة,lbqiya / lqet3a,,à vérifier
+216,Stock,livraison,الليڤريزون / التوصيل,livrizon / ttawsil,,à vérifier
+217,Stock,réception,الريسيپسيون / التسلّم,risipsion,,à vérifier
+218,Stock,camion,الكاميو,kamyo,,à vérifier
+219,Stock,chauffeur,الشيفور,chifor,,à vérifier
+220,Documents,devis,الدوڤي,devi,,à vérifier
+221,Documents,bon de commande,البون د الكوموند,bon d komond,,à vérifier
+222,Documents,bon de livraison,البون د الليڤريزون / البيئيل,bon d livrizon / BL,,à vérifier
+223,Documents,facture,الفاكتورة,faktora,,à vérifier
+224,Documents,avoir,الأڤوار,avwar,,à vérifier
+225,Documents,reçu,الوصل / الريسو,lwasl / riçu,,à vérifier
+226,Documents,commande,الكوموند / الطلبية,komond / talabiya,,à vérifier
+227,Documents,fiche technique,الفيش تيكنيك,fich teknik,,à vérifier
+228,Documents,contrat,العقد / الكونطرا,l3aqd / kontra,,à vérifier
+229,Documents,cachet,الطابع / الكاشي,tabe3 / kachi,,à vérifier
+230,Documents,signature,السينيا / التوقيع,sinya / tawqi3,,à vérifier
+231,Documents,ICE,الإيسي,ICE,identifiant commun de l'entreprise,à vérifier
+232,Documents,appel d'offres,الصفقة / الأپيل دوفر,safqa / appel d'offre,,à vérifier
+233,Argent,argent,الفلوس,flous,,à vérifier
+234,Argent,dirham,الدرهم,derham,,à vérifier
+235,Argent,rial (5 centimes),ريال,ryal,on compte souvent en rials,à vérifier
+236,Argent,prix,الثمن,ttaman,,à vérifier
+237,Argent,cher,غالي,ghali,,à vérifier
+238,Argent,pas cher,رخيص,rkhis,,à vérifier
+239,Argent,remise,التخفيض / الريميز,ttakhfid / remise,,à vérifier
+240,Argent,payer,خلّص,khelles,,à vérifier
+241,Argent,paiement,الخلاص,lkhlas,,à vérifier
+242,Argent,avance / acompte,التسبيق,ttesbiq,,à vérifier
+243,Argent,crédit (vendre à crédit),الكريدي,kridi,,à vérifier
+244,Argent,dette,الدين,ddin,,à vérifier
+245,Argent,reste à payer,الباقي ما تخلصش,lbaqi ma tkhlesch,,à vérifier
+246,Argent,espèces / cash,الكاش,kach,,à vérifier
+247,Argent,chèque,الشيك,chik,,à vérifier
+248,Argent,traite / LCN,الكومبيالة / الطريطة,kombyala / traita,,à vérifier
+249,Argent,virement,الڤيرمون,virmon,,à vérifier
+250,Argent,banque,البنكة,lbanka,,à vérifier
+251,Argent,TVA,الطيڤيا,TVA,,à vérifier
+252,Argent,HT / TTC,بلا طيڤيا / بالطيڤيا,bla TVA / b TVA,,à vérifier
+253,Argent,bénéfice,الربح,rrbe7,,à vérifier
+254,Argent,perte,الخسارة,lkhasara,,à vérifier
+255,Argent,caisse,الصندوق / الكيس,sandouq / kès,,à vérifier
+256,Argent,salaire,الخلصة,lkhelsa,,à vérifier
+257,Argent,journée (paie à la journée),النهار / الجورني,nhar / journée,,à vérifier
+258,Personnes,client,الكليان,klian,,à vérifier
+259,Personnes,fournisseur,المورد / الفورنيسور,lmuwarrid / fournisseur,,à vérifier
+260,Personnes,patron,المعلم / الباطرون,lm3allem / batron,,à vérifier
+261,Personnes,ouvrier,الخدام,lkhddam,,à vérifier
+262,Personnes,maâlem (chef d'équipe artisan),المعلم,lm3allem,,à vérifier
+263,Personnes,apprenti,المتعلم,lmt3allem,,à vérifier
+264,Personnes,chef de chantier,الشاف د الشانطي,chef d chantier,,à vérifier
+265,Personnes,journalier,الموقف,lmouqef,ouvrier pris à la journée (au « mouqef »),à vérifier
+266,Personnes,sous-traitant,السوطريطون,soutraitan,,à vérifier
+267,Personnes,comptable,الكونطابل,kontabl,,à vérifier
+268,Personnes,représentant / commercial,الكوميرسيال,komersyal,,à vérifier
+269,Lieux,atelier,الورشة / لاطولي,lwarcha / latoli,,à vérifier
+270,Lieux,chantier,الشانطي,chantier,,à vérifier
+271,Lieux,usine,المعمل,lme3mel,,à vérifier
+272,Lieux,bureau,البيرو,biro,,à vérifier
+273,Lieux,quincaillerie (boutique),الدروگري / القانكايري,droguerie,,à vérifier
+274,Actions,acheter,شرى,chra,,à vérifier
+275,Actions,vendre,باع,ba3,,à vérifier
+276,Actions,commander,طلب / كوموندا,tleb / komonda,,à vérifier
+277,Actions,livrer,وصّل / ليڤرا,wassel / livra,,à vérifier
+278,Actions,recevoir,توصل / تسلّم,twassel / tsellem,,à vérifier
+279,Actions,compter,حسب,hseb,,à vérifier
+280,Actions,couper,قطع,qta3,,à vérifier
+281,Actions,percer,ثقب,tqeb,,à vérifier
+282,Actions,souder,صودا / لحم,souda / l7em,,à vérifier
+283,Actions,peindre,صبغ,sbegh,,à vérifier
+284,Actions,poser / installer,ركّب,rekkeb,,à vérifier
+285,Actions,réparer,صلّح,sella7,,à vérifier
+286,Actions,mesurer,قيّس,qeyyes,,à vérifier
+287,Actions,charger,عمّر / شارجا,3ammer / charja,,à vérifier
+288,Actions,décharger,خوى / ديشارجا,khwa / décharja,,à vérifier
+289,Actions,confirmer,أكّد / كونفيرما,akked / konfirma,,à vérifier
+290,Actions,annuler,لغى / أنيلا,lgha / annula,,à vérifier
+291,Actions,envoyer,صيفط,sifet,,à vérifier
+292,Actions,prendre une photo,صوّر / شد تصويرة,sawwer / ched tswira,,à vérifier
+293,Actions,c'est fini,سالينا / تقاضى,salina / tqada,,à vérifier
+294,Temps,aujourd'hui,اليوم,lyoum,,à vérifier
+295,Temps,demain,غدا,ghedda,,à vérifier
+296,Temps,hier,البارح,lbare7,,à vérifier
+297,Temps,cette semaine,هاد السيمانة,had simana,,à vérifier
+298,Temps,ce mois,هاد الشهر,had chher,,à vérifier
+299,Temps,en retard,معطّل / فالروطار,m3attel / f retard,,à vérifier
+300,Temps,urgent,مزروب / عاجل,mezroub / 3ajel,,à vérifier
+301,Questions,où est ... ?,فين ... ؟,fin ...?,,à vérifier
+302,Questions,il reste combien de ... ?,شحال بقا من ... ؟,chhal bqa men ...?,,à vérifier
+303,Questions,qui doit de l'argent ?,شكون اللي كيتسال الفلوس ؟,chkoun lli kaytsal lflous?,,à vérifier
+304,Questions,c'est livré ?,واش توصل ؟,wach twassel?,,à vérifier
+305,Questions,c'est payé ?,واش تخلص ؟,wach tkhelles?,,à vérifier
