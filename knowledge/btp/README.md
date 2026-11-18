@@ -21,7 +21,7 @@ Les chiffres du CCAG-T sont des **valeurs par défaut**. Si le CPS d'un marché 
 3. Quand une règle « à vérifier » est confirmée, remplacer `source: à vérifier` par la vraie source (exemple : `source: décret 2-22-431 art. 24`).
 4. Augmenter la version en haut du fichier (exemple : 1.1.0 → 1.1.1) et demander à Claude de lancer `npm --prefix knowledge run check-packs`. Il doit répondre `OK btp v…`.
 
-Versions actuelles : `commun` 1.2.0, `btp` 1.1.0. Une lecture utilise les deux packs ensemble ; sa version s'écrit `commun@1.2.0+btp@1.1.0` (c'est ce que le rapport sector-test affiche, et ce qu'on donne à `set-ai-switch --pack-version`).
+Versions actuelles : `commun` 1.2.1, `btp` 1.1.0. Une lecture utilise les deux packs ensemble ; sa version s'écrit `commun@1.2.1+btp@1.1.0` (c'est ce que le rapport sector-test affiche, et ce qu'on donne à `set-ai-switch --pack-version`).
 
 Pour un mot darija faux ou manquant : le dire à Claude, il l'ajoute dans `also`.
 

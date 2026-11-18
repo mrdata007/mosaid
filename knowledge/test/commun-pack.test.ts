@@ -39,8 +39,8 @@ describe('commun pack: cheque', () => {
     expect(cheque()!.checks).toEqual([]);
   });
 
-  it('is version 1.2.0 and looks_like describes both banks', () => {
-    expect(commun().version).toBe('1.2.0');
+  it('is version 1.2.1 and looks_like describes both banks', () => {
+    expect(commun().version).toBe('1.2.1');
     const t = cheque()!.looks_like;
     expect(t).toMatch(/Société Générale/);
     expect(t).toMatch(/Banque Populaire/);

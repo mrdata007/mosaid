@@ -3,7 +3,7 @@
 # Une règle = une entrée. Chaque règle a une source.
 # source "à vérifier" = pas encore confirmé dans le texte officiel : voir knowledge/btp/README.md (liste, partie « Pack commun »).
 sector: commun
-version: "1.2.0"
+version: "1.2.1"
 
 glossary:
   # --- Papiers et numéros de l'entreprise ---
@@ -166,7 +166,7 @@ doc_types:
       - {key: lieu_emission, label_fr: Lieu d'émission (Émis à), kind: text, required: false}
       - {key: date_emission, label_fr: Date d'émission (Le), kind: date, required: false}
       - {key: banque, label_fr: Banque (nom imprimé), kind: text, required: false}
-      - {key: agence, label_fr: Agence (Payable à), kind: text, required: false}
+      - {key: agence, label_fr: "Agence : première ligne de la case Payable à (nom de l'agence seulement, sans adresse ni téléphone)", kind: text, required: false}
       - {key: serie_numero, label_fr: Série et numéro du chèque, kind: text, required: false}
       - {key: non_endossable, label_fr: Mention "non endossable" telle qu'imprimée (vide si absente), kind: text, required: false}
     checks: []
