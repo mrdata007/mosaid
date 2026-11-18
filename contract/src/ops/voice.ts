@@ -8,7 +8,7 @@ import { Ok } from './common.js';
 /** The voice share of a company's AI cap: 2 USD a month (Casablanca calendar month), in millionths of a USD. */
 export const VOICE_MONTHLY_CAP_MICRO_USD = 2_000_000;
 /** The pre-made clip pack the app plays (`/voice-pack/<version>/<voice>/…`). */
-export const VOICE_PACK_VERSION = 'v1';
+export const VOICE_PACK_VERSION = 'v1' as const;
 
 export const Voice = z.enum(['badr', 'ghalia']);
 export const VoiceLanguage = z.enum(['ary', 'fr']);
