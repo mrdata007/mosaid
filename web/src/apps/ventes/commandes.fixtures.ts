@@ -195,6 +195,43 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
   };
 }
 
+/**
+ * Invoice policies (0077) on the `open` demo order (nothing delivered, nothing invoiced), one line per
+ * kind given, as the server would send them: 'order' = an item of 8 invoiced on the ordered quantity
+ * (to invoice 8); 'delivery' = the same item on delivered quantities, not delivered (to invoice 0);
+ * 'half' = 'delivery' with 4 of 8 delivered (to invoice 4); 'service' = a service line of 1 (no item).
+ */
+export function demoPolicyOrder(kinds: readonly ('order' | 'delivery' | 'half' | 'service')[]): DemoOrder {
+  const base = demoOrder('open');
+  type Line = DemoOrder['lines'][number];
+  const lines = kinds.map((kind, n): Line => {
+    const position = n + 1;
+    const l: Line = { ...base.lines[1]!, position, orderLineId: demoOrderLineId(base.id, position) };
+    if (kind === 'order') return { ...l, invoicePolicy: 'order', toInvoiceQty: '8.000', toInvoiceLineQty: '8.000' };
+    if (kind === 'half') return { ...l, deliveredQty: '4.000', deliveredLineQty: '4.000', toInvoiceQty: '4.000', toInvoiceLineQty: '4.000' };
+    if (kind === 'delivery') return l;
+    return {
+      ...l,
+      itemId: null,
+      unitId: null,
+      description: 'Pose sur chantier',
+      qty: '1.000',
+      orderedQty: '1.000',
+      unitPriceCentimes: 150000,
+      htCentimes: 150000,
+      vatCentimes: 30000,
+      ttcCentimes: 180000,
+      invoicePolicy: null,
+      deliveredQty: null,
+      deliveredLineQty: null,
+      toInvoiceQty: '1.000',
+      toInvoiceLineQty: '1.000',
+    };
+  });
+  const left = lines.some((l) => Number(l.toInvoiceLineQty) > 0);
+  return { ...base, invoiceStatus: left ? 'to_invoice' : 'nothing_to_invoice', lines };
+}
+
 type CalRow = OpOutput<typeof ordersCalendar>['rows'][number];
 
 /** orders.calendar: the list's rows of the period (order date), same filter + search condition. */

@@ -4,7 +4,8 @@
 // sees no payment figure; Commandes à facturer / Bons de livraison à facturer / Ventes incitatives.
 import { expect, test, type Page } from '@playwright/test';
 import { DEMO_CUSTOMERS } from '../src/apps/ventes/fixtures';
-import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
+import { demoPolicyOrder, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
+import { invoicesCreate } from '@erp/contract';
 import { FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { mockApi } from './mock-api';
@@ -28,7 +29,7 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   await dialog.getByRole('button', { name: 'Créer une facture brouillon' }).dblclick();
   await expect(page).toHaveURL(/\/a\/ventes\/factures\/0{8}-0000-4000-8002-0{11}1$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
-  const creates = seen.filter((r) => r.path === '/v1/op/invoices.create_from_deliveries').map((r) => r.body as { clientEventId: string });
+  const creates = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => r.body as { clientEventId: string });
   expect(creates.length).toBeGreaterThanOrEqual(1);
   expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
   // Confirmer: numbered, Comptabilisé, Montant dû from the server
@@ -43,6 +44,33 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   // line 1: Quantité 2,00 · Livré 2,00 · Facturé 2,00 (was 0,00 before the draft)
   await expect(page.locator('.o-lines__row').first().locator('td', { hasText: /^2,00$/ })).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Créer une facture', exact: true })).toHaveCount(0);
+});
+
+test("mixed order (service + 'order' item + 'delivery' item not delivered): one draft of two lines, posts without a location", async ({ page }) => {
+  const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS, orders: [demoPolicyOrder(['service', 'order', 'delivery'])] });
+  await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+  await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Créer les factures' }).getByRole('button', { name: 'Créer une facture brouillon' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
+  await expect(page.locator('.o-lines__row')).toHaveCount(2);
+  const creates = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => r.body as { lines: { qty: number }[] });
+  expect(creates.map((c) => c.lines.map((l) => l.qty))).toEqual([[1, 8]]);
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeVisible();
+  expect(seen.filter((r) => r.path === '/v1/op/invoices.post').map((r) => (r.body as { deliverLocationId: unknown }).deliverLocationId)).toEqual([null]);
+});
+
+test('already invoiced or a draft exists (over_invoiced): plain reason and Voir les factures, no draft', async ({ page }) => {
+  const over = { op: invoicesCreate, answer: () => ({ status: 400, body: { code: 'over_invoiced' } }) };
+  await mockApi(page, { first: [over] });
+  await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+  await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: 'Créer les factures' });
+  await dlg.getByRole('button', { name: 'Créer une facture brouillon' }).click();
+  await expect(dlg.getByRole('alert')).toHaveText('Déjà facturé ou brouillon existant.');
+  await dlg.getByRole('button', { name: 'Voir les factures' }).click();
+  await expect(page).toHaveURL(new RegExp(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}$`));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Confirmer while invoicing is not live: banner on the draft, then the not_live dialog in plain French', async ({ page }) => {
@@ -97,7 +125,7 @@ test('Commandes à facturer: from the menu, no facet, no Nouveau; Créer des fac
   const dlg = page.getByRole('dialog', { name: 'Créer les factures' });
   await dlg.getByRole('button', { name: 'Créer une facture brouillon' }).click();
   await expect(dlg.getByRole('listitem')).toHaveCount(2);
-  const events = seen.filter((r) => r.path === '/v1/op/invoices.create_from_deliveries').map((r) => (r.body as { clientEventId: string }).clientEventId);
+  const events = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => (r.body as { clientEventId: string }).clientEventId);
   expect(new Set(events).size).toBe(2);
 });
 

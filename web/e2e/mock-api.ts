@@ -6,7 +6,7 @@ import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
 import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
-import { ordersServer, ordersState } from '../src/apps/ventes/commandes.fixtures';
+import { ordersServer, ordersState, type DemoOrder } from '../src/apps/ventes/commandes.fixtures';
 import { invoicingServer, type InvoicingOptions } from '../src/apps/ventes/factures.fixtures';
 import { productsServer } from '../src/apps/ventes/produits.fixtures';
 import { aggregateFixture, calendarFixture, demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
@@ -52,12 +52,15 @@ export interface MockOptions {
   invoicingLive?: boolean;
   /** V5 invoicing server options (customers not checked, payments.view). */
   invoicing?: Omit<InvoicingOptions, 'live'>;
+  /** Orders that replace the demo order of the same id (e.g. demoPolicyOrder). */
+  orders?: DemoOrder[];
 }
 
 export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
   const demo = demoFixtures({ plan: opts.plan, lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }).filter((f) => !(opts.permissions && f.op === mePermissions));
   // one in-memory set of orders for the orders and the invoicing servers (a draft moves the order's Facturé)
   const orders = ordersState();
+  for (const o of opts.orders ?? []) orders.put(o);
   return [
     ...(opts.first ?? []),
     ...(opts.permissions ? [fixture(mePermissions, opts.permissions)] : []),

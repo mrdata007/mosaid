@@ -18,7 +18,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
-import { demoOrder, demoOrderLineId, FORM_ORDERS, ordersServer, ordersState, type DemoOrder } from '../commandes.fixtures';
+import { demoOrder, demoOrderLineId, demoPolicyOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
 import { FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../factures.logic';
 import { salesServer } from '../fixtures';
@@ -120,26 +120,18 @@ describe('V5 logic: event ids and results', () => {
   });
 
   describe('by order lines (Verdict 0077, like Odoo)', () => {
-    type Line = DemoOrder['lines'][number];
-    const base = demoOrder('open');
-    const id = base.id;
-    // an item line of 8 (line unit = base unit), nothing delivered or invoiced, 'delivery' policy
-    const ln = (position: number, over: Partial<Line>): Line => ({ ...base.lines[1]!, position, orderLineId: demoOrderLineId(id, position), ...over });
-    const orderItem = (position: number) => ln(position, { invoicePolicy: 'order', toInvoiceQty: '8.000', toInvoiceLineQty: '8.000' });
-    const deliveryItem = (position: number, delivered = '0.000') => ln(position, { deliveredQty: delivered, deliveredLineQty: delivered, toInvoiceQty: delivered, toInvoiceLineQty: delivered });
-    const service = (position: number) =>
-      ln(position, { itemId: null, unitId: null, description: 'Pose sur chantier', qty: '1.000', orderedQty: '1.000', unitPriceCentimes: 150000, invoicePolicy: null, deliveredQty: null, deliveredLineQty: null, toInvoiceQty: '1.000', toInvoiceLineQty: '1.000' });
+    const id = FORM_ORDERS.open;
+    type Kind = Parameters<typeof demoPolicyOrder>[0][number];
 
-    function withOrder(lines: Line[], invoicing: InvoicingOptions = {}) {
+    function withOrder(kinds: Kind[], invoicing: InvoicingOptions = {}) {
       const s = servers({ invoicing });
-      const left = lines.some((l) => Number(l.toInvoiceLineQty) > 0);
-      s.orders.put({ ...base, invoiceStatus: left ? 'to_invoice' : 'nothing_to_invoice', lines });
+      s.orders.put(demoPolicyOrder(kinds));
       const t = fixtureTransport(s.entries);
       return { s, t, client: createClient(t), sent: () => t.calls.filter((c) => c.name === 'invoices.create').map((c) => c.input as { lines: { qty: number; salesOrderLineId: string }[] }) };
     }
 
     it("an 'order' item not delivered -> one draft with the ordered quantity, which posts without a location", async () => {
-      const { client, s, sent } = withOrder([orderItem(1)], { live: true });
+      const { client, s, sent } = withOrder(['order'], { live: true });
       const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
       expect(out[0]!.invoiceId).toBeDefined();
       expect(sent()[0]!.lines).toEqual([expect.objectContaining({ qty: 8, salesOrderLineId: demoOrderLineId(id, 1) })]);
@@ -150,7 +142,7 @@ describe('V5 logic: event ids and results', () => {
     });
 
     it("a 'delivery' item not delivered -> nothing, no request", async () => {
-      const { client, sent } = withOrder([deliveryItem(1)]);
+      const { client, sent } = withOrder(['delivery']);
       const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
       expect(out[0]).toMatchObject({ refusal: 'nothing', retry: false });
       expect(out[0]!.link).toBeUndefined();
@@ -158,14 +150,14 @@ describe('V5 logic: event ids and results', () => {
     });
 
     it("a 'delivery' item half delivered -> a draft for the delivered half", async () => {
-      const { client, sent } = withOrder([deliveryItem(1, '4.000')]);
+      const { client, sent } = withOrder(['half']);
       const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
       expect(out[0]!.invoiceId).toBeDefined();
       expect(sent()[0]!.lines.map((l) => l.qty)).toEqual([4]);
     });
 
     it('a second click on a fully drafted order -> over with a link to its draft, no second draft', async () => {
-      const { client, s, sent } = withOrder([orderItem(1)]);
+      const { client, s, sent } = withOrder(['order']);
       const made = (await invoiceOrders(client, new InvoiceRun([id]), [id]))[0]!.invoiceId!;
       const again = await invoiceOrders(client, new InvoiceRun([id]), [id]);
       expect(again[0]).toEqual({ key: id, label: 'BC-2026-0087', refusal: 'over', retry: false, link: `/a/ventes/factures/${made}` });
@@ -174,7 +166,7 @@ describe('V5 logic: event ids and results', () => {
     });
 
     it('the server ceiling (a draft made meanwhile elsewhere) -> over, nothing made', async () => {
-      const { client, s, t } = withOrder([orderItem(1)]);
+      const { client, s, t } = withOrder(['order']);
       const run = new InvoiceRun([id]);
       // this dialog read the order before another one made its draft
       const stale = s.orders.orderOf(id)!;
@@ -187,7 +179,7 @@ describe('V5 logic: event ids and results', () => {
     });
 
     it("a mixed order (service + 'order' item + 'delivery' item not delivered) -> one draft with the service and the 'order' line", async () => {
-      const { client, s, sent } = withOrder([service(1), orderItem(2), deliveryItem(3)]);
+      const { client, s, sent } = withOrder(['service', 'order', 'delivery']);
       const out = await invoiceOrders(client, new InvoiceRun([id]), [id]);
       expect(out[0]!.invoiceId).toBeDefined();
       expect(s.inv.created()).toBe(1);
