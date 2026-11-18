@@ -1,18 +1,29 @@
 // Editable lines inside the sheet (catalogue V-03 §5): one row per line, cells edited in place, a trash
 // per row, "Ajouter un produit" under the rows. Line amounts are the server's (shown once saved).
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
-import { CloseIcon } from '../icons';
+import { Dropdown } from '../Dropdown';
+import { CloseIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Many2One } from './Many2One';
-import type { LinesDef, Option } from './types';
+import type { LineColumn, LinesDef, Option } from './types';
+
+const noOptions = (): Option[] => [];
+const noLineOptions = (): Option[] | undefined => undefined;
+const noEnter = () => undefined;
+const noMark = () => null;
 
 function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string }) {
   const { t } = useTranslation('views');
   const label = useLabel();
-  const options = col.useOptions?.() ?? [];
+  const shared = (col.useOptions ?? noOptions)();
+  const own = (col.useLineOptions ?? noLineOptions)(line);
+  const options = own ?? shared;
   const display = col.useDisplay?.(line);
+  const enterText = (col.useEnterText ?? noEnter)();
+  const [said, setSaid] = useState<string | null>(null);
   const v = col.get(line);
   const name = `${label(col.labelKey)} ${rowLabel}`;
   const set = (x: unknown) => col.set && onChange(col.set(line, x));
@@ -25,7 +36,26 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
       const raw = (v as Option | null) ?? null;
       const opt = raw ? { value: raw.value, label: display || raw.label } : null;
       if (ro || !col.source) return <span>{opt?.label ?? ''}</span>;
-      return <Many2One id={`${col.id}-${rowLabel}`} label={name} value={opt} onChange={set} source={col.source} />;
+      const onEnterText = enterText
+        ? (text: string) => {
+            setSaid(null);
+            void enterText(line, text).then((r) => (typeof r === 'string' ? setSaid(r) : onChange(r)));
+          }
+        : undefined;
+      const pick = (x: Option | null) => {
+        setSaid(null);
+        set(x);
+      };
+      return (
+        <>
+          <Many2One id={`${col.id}-${rowLabel}`} label={name} value={opt} onChange={pick} source={col.source} {...(onEnterText ? { onEnterText } : {})} />
+          {said && (
+            <span className="o-lines__said" role="alert">
+              {said}
+            </span>
+          )}
+        </>
+      );
     }
     case 'selection': {
       const s = typeof v === 'string' ? v : '';
@@ -44,7 +74,7 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
     }
     default: {
       const s = typeof v === 'string' ? v : '';
-      if (ro) return <span>{s}</span>;
+      if (ro) return <span>{display ?? s}</span>;
       return (
         <input
           className="o-field__input"
@@ -58,18 +88,34 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
   }
 }
 
+/** A cell's td; its warning (LineColumn.useMark) is an orange mark with the sentence as the cell's title. */
+function Td<L>({ col, line, children }: { col: LineColumn<L>; line: L; children: ReactNode }) {
+  const mark = (col.useMark ?? noMark)(line);
+  return (
+    <td data-col={col.id} data-num={col.widget === 'amount' || col.widget === 'money' || col.widget === 'number' || undefined} data-mark={mark ? 'warning' : undefined} title={mark ?? undefined}>
+      {children}
+    </td>
+  );
+}
+
 export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { def: LinesDef<D, L>; draft: D; editable: boolean; onChange: (d: D) => void; error?: string | undefined }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const lines = def.get(draft);
   const replace = (i: number, l: L) => onChange(def.set(draft, lines.map((x, j) => (j === i ? l : x))));
+  // optional columns (V-48 / I-103): chosen per visit in the menu at the header's end, as the reference's one2many
+  const optional = def.columns.filter((c) => c.optional);
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(optional.filter((c) => c.optional === 'show').map((c) => c.id)));
+  const columns = def.columns.filter((c) => !c.optional || shown.has(c.id));
+  const toggle = (id: string) => setShown((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
+  const Extra = def.extra;
 
   return (
     <div className="o-lines">
       <table className="o-list o-lines__table">
         <colgroup>
           <col className="o-lines__col-handle" />
-          {def.columns.map((c) => (
+          {columns.map((c) => (
             <col key={c.id} style={c.width ? { width: `${c.width}px` } : undefined} />
           ))}
           <col className="o-lines__col-trash" />
@@ -77,22 +123,37 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
         <thead>
           <tr>
             <th />
-            {def.columns.map((c) => (
+            {columns.map((c) => (
               <th key={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
                 {label(c.labelKey)}
               </th>
             ))}
-            <th />
+            <th className={optional.length > 0 ? 'o-list__opt' : undefined}>
+              {optional.length > 0 && (
+                <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
+                  {() => (
+                    <>
+                      {optional.map((c) => (
+                        <button key={c.id} type="button" role="menuitemcheckbox" aria-checked={shown.has(c.id)} className="o-menu__item" onClick={() => toggle(c.id)}>
+                          <input type="checkbox" className="o-check o-list__opt-check" checked={shown.has(c.id)} readOnly tabIndex={-1} aria-hidden="true" />
+                          {label(c.labelKey)}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </Dropdown>
+              )}
+            </th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l, i) => (
             <tr key={def.key(l)} className="o-lines__row">
               <td className="o-lines__handle" />
-              {def.columns.map((c) => (
-                <td key={c.id} data-col={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
+              {columns.map((c) => (
+                <Td key={c.id} col={c} line={l}>
                   <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} />
-                </td>
+                </Td>
               ))}
               <td className="o-lines__trash">
                 {editable && (
@@ -118,6 +179,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
             ))}
         </div>
       )}
+      {Extra && <Extra draft={draft} editable={editable} onChange={onChange} />}
       {error && (
         <div className="o-field__error" role="alert">
           {t(`form.${error}` as 'form.noLines')}

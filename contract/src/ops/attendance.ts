@@ -62,6 +62,13 @@ const Trade = z.string().trim().max(60);
 const Minutes = z.number().int().min(0).max(1440);
 /** CIN / CNSS number: letters and digits (spaces, dashes, dots and slashes are dropped by the server). */
 const IdRef = z.string().trim().min(4).max(30);
+/**
+ * The CIN typed on the site (0105): loosely a Moroccan CIN, 1 or 2 letters then digits ('BK123456',
+ * 'a 12345'); spaces, dashes, dots and slashes are dropped, letters upper-cased by the server.
+ */
+export const CinRef = IdRef.refine((v) => /^[A-Z]{1,2}[0-9]{2,18}$/.test(v.toUpperCase().replace(/[\s\-./]/g, '')), {
+  message: 'CIN: 1 or 2 letters then digits',
+});
 const Year = z.number().int().min(2000).max(2100);
 const Month = z.number().int().min(1).max(12);
 
@@ -103,6 +110,8 @@ export const SheetView = z.strictObject({
       signedBy: Id.nullable(),
       signedByName: z.string().nullable(),
       signedAt: z.string().nullable(),
+      /** Casablanca wall-clock text 'YYYY-MM-DDTHH:MM' (0105): print it as is. */
+      signedAtLocal: z.string().nullable(),
       validatedBy: Id.nullable(),
       validatedByName: z.string().nullable(),
       validatedAt: z.string().nullable(),
@@ -224,9 +233,22 @@ export const SheetRow = z.strictObject({
   pendingProposals: z.number().int(),
   signedByName: z.string().nullable(),
   signedAt: z.string().nullable(),
+  /** Casablanca wall-clock text 'YYYY-MM-DDTHH:MM' (0105): print it as is. */
+  signedAtLocal: z.string().nullable(),
   validatedAt: z.string().nullable(),
   rejectNote: z.string().nullable(),
   updatedAt: z.string(),
+});
+
+/**
+ * attendance.draft (the site phone too; no sites.view needed): the sites the caller may take the roll
+ * call for: visible (owner, sites.view_all or member) and open (not closed / cancelled / archived), by name.
+ */
+export const attendanceMySites = defineOp({
+  name: 'attendance.my_sites',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ projectId: Id, name: z.string() })),
+  shop: true,
 });
 
 /** attendance.draft (the site phone too): sheets of the visible sites, newest day first. */
@@ -301,7 +323,8 @@ export const attendanceExport = defineOp({
  * shared shop session cannot store the encrypted ID photo, so an ID card is always taken by a named
  * person). A new worker seen on the site: name (typed or spoken), trade, face photo (POST /v1/files,
  * a photo) and ID card photo (POST /v1/files?kind=drive, jpeg / png / webp, by the same person).
- * Returns the proposal id.
+ * idNumber (0105): the CIN typed on the site, stored apart from the note (never put it in the note);
+ * read back only by whoever may see the RH folder (ProposalRow.idNumber). Returns the proposal id.
  */
 export const workersPropose = defineOp({
   name: 'workers.propose',
@@ -313,6 +336,7 @@ export const workersPropose = defineOp({
     facePhotoPath: PhotoPath,
     idFileId: Id,
     note: z.string().trim().max(500).default(''),
+    idNumber: CinRef.nullable().default(null),
   }),
   output: IdAnswer,
 });
@@ -326,11 +350,16 @@ export const ProposalRow = z.strictObject({
   facePhotoPath: z.string(),
   /** employees.view only (the ID card photo in the Drive); null for the site. */
   idDocumentId: Id.nullable(),
+  /** The CIN typed on the site (0105): employees.view AND the worker's RH folder readable; else null (never the site). */
+  idNumber: z.string().nullable(),
+  /** employees.view only (the office); '' for the site (older builds wrote the CIN in it). */
   note: z.string(),
   status: ProposalStatus,
   proposedBy: Id,
   proposedByName: z.string().nullable(),
   proposedAt: z.string(),
+  /** Casablanca wall-clock text 'YYYY-MM-DDTHH:MM' (0105): print it as is. */
+  proposedAtLocal: z.string(),
   decidedAt: z.string().nullable(),
   decisionNote: z.string().nullable(),
   employeeId: Id.nullable(),
@@ -348,7 +377,8 @@ export const workersProposals = defineOp({
 
 /**
  * attendance.approve + employees.edit, never by the proposer (owner: flagged selfDecided). Makes the
- * employee from what the ID card says (CIN required),
+ * employee from what the ID card says (CIN required; omitted = the CIN typed on the site, when the
+ * caller may see it, else 400 invalid_event),
  * opens the Checker's identity check, counts the worker's rows on sheets. dayRateCentimes needs
  * wages.edit (else 403, nothing saved). Returns the employee id.
  */
@@ -357,7 +387,7 @@ export const workersAccept = defineOp({
   input: z.strictObject({
     proposalId: Id,
     displayName: z.string().trim().min(1).max(80).optional(),
-    idNumber: IdRef,
+    idNumber: IdRef.optional(),
     cnssNumber: IdRef.nullable().optional(),
     trade: Trade.optional(),
     workerKind: WorkerKind.optional(),
@@ -465,6 +495,7 @@ export const ATTENDANCE_OPS = [
   attendanceSheetReject,
   attendanceDayCorrect,
   attendanceList,
+  attendanceMySites,
   attendanceMonth,
   attendanceWithoutCnss,
   attendanceExport,

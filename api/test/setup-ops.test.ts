@@ -581,6 +581,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'drive_events.list': async () => ({ limit: 5 }),
   'drive.usage': async () => ({}),
   'drive.record_documents': async () => ITEM(),
+  'drive.retention': async () => ({}),
+  'drive.set_retention': async () => ({ binDays: 30 }),
   // Chantiers (0079)
   'chantiers.list': async () => ({ groupBy: 'city', filters: ['active'], search: { field: 'name', text: 'chantier' } }),
   'chantiers.aggregate': async () => ({ rows: 'status', filters: ['mine'] }),
@@ -673,6 +675,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'attendance.sheet_reject': async () => ({ sheetId: randomUUID(), note: 'probe' }),
   'attendance.day_correct': async () => ({ clientEventId: randomUUID(), dayId: randomUUID(), state: null, reason: 'probe' }),
   'attendance.list': async () => ({ statuses: ['brouillon'] }),
+  'attendance.my_sites': async () => ({}),
   'attendance.month': async () => ({ year: 2026, month: 3 }),
   'attendance.without_cnss': async () => ({ year: 2026, month: 3 }),
   'attendance.export': async () => ({ year: 2026, month: 3 }),

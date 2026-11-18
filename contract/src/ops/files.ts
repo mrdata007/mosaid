@@ -29,6 +29,12 @@ export const FileUploadAnswer = z.strictObject({
 });
 export const FileParams = z.strictObject({ id: z.uuid() });
 
+// 0101: the Checker's one photo. GET /v1/check-photos/:checkId/:which (which = id | face): the ID
+// card photo or the face of the worker of a 'worker_identity' check, only with text.check and only
+// while that check waits (else 404). Never cached; the ID photo opening writes one Drive log line.
+export const CHECK_PHOTO_WHICH = ['id', 'face'] as const;
+export const CheckPhotoParams = z.strictObject({ checkId: z.uuid(), which: z.enum(CHECK_PHOTO_WHICH) });
+
 // ---- PDFs of sales documents (Plan 4b V9, server half) ----------------------------------------
 //   POST /v1/documents/:kind/:id/pdf  -> { fileId, bytes }; then GET /v1/files/:fileId serves it
 //   (document kind: purchases / sales / expenses view codes). A GET never makes a file.

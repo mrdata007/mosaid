@@ -1,0 +1,137 @@
+// Wholesale GW2: how a quote line takes the server's price proposal (prices.for_line, one call for the
+// changed lines) and gives back what quotes.create / update take. The proposal is the database's (one
+// function); the web never invents a price. The only figure made here is the net of a list price and a
+// Rem.% the person typed, with the database's own rounding (0089 app._net_of: round(list x (10000 - d) /
+// 10000), half away from zero, in whole centimes), so the line sends what the server will re-check; the
+// server judges the net against its own proposal and the person's limit (discount_over_limit).
+import type { OpOutput, pricesForLine } from '@erp/contract';
+import { moneyInput, parseMoney, parseQty } from '../../../views/form/parse';
+
+export type Proposal = OpOutput<typeof pricesForLine>['lines'][number];
+
+/** What a line remembers of the last proposal it was given (for the orange mark and the over-limit text). */
+export interface LineProposal {
+  /** The proposed net (null = no proposal: the person types the price). */
+  netCentimes: number | null;
+  vatModeSkipped: boolean;
+}
+
+/** The pricing part of a quote line draft (devis.form LineDraft carries these). */
+export interface PricedLine {
+  item: { value: string } | null;
+  qty: string;
+  unitId: string | null;
+  /** Prix unitaire as typed: the list price when the line has a Rem.%, else the net. */
+  price: string;
+  /** Rem.% as typed ("10" or "12,5"); '' = none. */
+  discount: string;
+  priceRuleId: string | null;
+  /** The (customer, item, unit, quantity) the line was last priced for; null = never. */
+  pricedKey: string | null;
+  /** The person typed the price or the Rem.% since the last proposal: a customer change keeps it. */
+  typed: boolean;
+  proposal: LineProposal | null;
+}
+
+/** round(list x (10000 - bp) / 10000), half away from zero, exact (BigInt: list x 10000 passes 2^53). */
+export function netOf(listCentimes: number, discountBp: number | null): number {
+  if (!discountBp) return listCentimes;
+  const n = BigInt(listCentimes) * BigInt(10000 - discountBp);
+  const q = n / 10000n;
+  const r = n % 10000n;
+  return Number(r * 2n >= 10000n ? q + 1n : q);
+}
+
+/** "10" / "12,5" / "12.25" -> basis points (1000 = 10 %); '' -> null; anything else (or > 100 %) -> 'invalid'. */
+export function parsePercentBp(text: string): number | null | 'invalid' {
+  const s = text.replace(/[\s  %]/g, '').replace(',', '.');
+  if (s === '') return null;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return 'invalid';
+  const [i, f = ''] = s.split('.');
+  const bp = Number(i) * 100 + Number(f.padEnd(2, '0'));
+  return bp > 10000 ? 'invalid' : bp;
+}
+
+/** 1000 -> "10", 1250 -> "12,5", null / 0 -> ''. */
+export function percentInput(bp: number | null | undefined): string {
+  if (!bp) return '';
+  const i = Math.floor(bp / 100);
+  const f = String(bp % 100).padStart(2, '0').replace(/0+$/, '');
+  return f ? `${i},${f}` : String(i);
+}
+
+/** "10,00" as the reference prints Rem.% (V-47), for read-only cells and texts. */
+export function percentText(bp: number | null | undefined): string {
+  if (bp === null || bp === undefined) return '';
+  const i = Math.floor(bp / 100);
+  return `${i},${String(bp % 100).padStart(2, '0')}`;
+}
+
+/** The key a proposal is valid for: a change of any part asks the server again. null = not priceable yet. */
+export function pricingKey(customerId: string | null, l: Pick<PricedLine, 'item' | 'unitId' | 'qty'>): string | null {
+  const qty = parseQty(l.qty);
+  if (!l.item || qty === null || qty <= 0) return null;
+  return `${customerId ?? '-'}|${l.item.value}|${l.unitId ?? '-'}|${qty}`;
+}
+
+const sameLine = (a: string | null, b: string) => a !== null && a.slice(a.indexOf('|')) === b.slice(b.indexOf('|'));
+
+/** The lines the server must price (their index), for this customer. */
+export function linesToPrice(customerId: string | null, lines: readonly PricedLine[]): number[] {
+  const out: number[] = [];
+  lines.forEach((l, i) => {
+    const key = pricingKey(customerId, l);
+    if (key !== null && key !== l.pricedKey) out.push(i);
+  });
+  return out;
+}
+
+/**
+ * The line after a proposal for `key` arrived. Item / unit / quantity changed (or never priced): the
+ * proposal fills Prix unitaire (the list price), Rem.% and the rule. Only the customer changed and the
+ * person typed the price: his price stays; the proposal is kept for the orange mark only. The unit the
+ * server priced in (the base unit when the line had none) becomes the line's.
+ */
+export function applyProposal<L extends PricedLine>(line: L, key: string, p: Proposal): L {
+  const proposal: LineProposal = { netCentimes: p.priceCentimes, vatModeSkipped: p.vatModeSkipped };
+  const keepTyped = line.typed && sameLine(line.pricedKey, key);
+  const unitId = line.unitId ?? p.unitId;
+  // the key is re-made with the unit the server answered, so filling the base unit does not ask again
+  const pricedKey = line.unitId ? key : key.replace(/\|-\|/, `|${p.unitId}|`);
+  if (keepTyped || p.priceCentimes === null) return { ...line, unitId, pricedKey, proposal };
+  const list = p.listPriceCentimes ?? p.priceCentimes;
+  return {
+    ...line,
+    unitId,
+    pricedKey,
+    proposal,
+    typed: false,
+    price: moneyInput(list),
+    discount: percentInput(p.discountBp),
+    priceRuleId: p.priceRuleId,
+  };
+}
+
+/** The net the line sends (unitPriceCentimes) and its display fields; null when the price is not readable. */
+export function lineMoney(l: Pick<PricedLine, 'price' | 'discount' | 'priceRuleId'>): { net: number; listPriceCentimes: number | null; discountBp: number | null; priceRuleId: string | null } | null {
+  const price = parseMoney(l.price);
+  const bp = parsePercentBp(l.discount);
+  if (price === null || bp === 'invalid') return null;
+  return { net: netOf(price, bp), listPriceCentimes: bp === null ? null : price, discountBp: bp, priceRuleId: l.priceRuleId };
+}
+
+/** Orange mark (M-): the line's net is under the server's proposal, or the list price was skipped (VAT mode). */
+export function underProposal(l: PricedLine): 'under' | 'vatSkipped' | null {
+  if (l.proposal?.vatModeSkipped) return 'vatSkipped';
+  const m = lineMoney(l);
+  if (!m || l.proposal?.netCentimes === null || l.proposal?.netCentimes === undefined) return null;
+  return m.net < l.proposal.netCentimes ? 'under' : null;
+}
+
+/** The Remise button (V-49, "Sur toutes les lignes de commande" only): the % goes on every priced line. */
+export function discountAllLines<L extends PricedLine>(lines: readonly L[], bp: number): L[] {
+  return lines.map((l) => (parseMoney(l.price) === null ? l : { ...l, discount: percentInput(bp), typed: true }));
+}
+
+/** prices.for_line's limit: 10000 = no limit (the owner). */
+export const NO_LIMIT_BP = 10000;

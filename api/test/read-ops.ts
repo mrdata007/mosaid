@@ -92,6 +92,7 @@ export const READ_OPS = new Set([
   'drive_events.list',
   'drive.usage',
   'drive.record_documents',
+  'drive.retention',
   // A3b (0076)
   'invoices.aggregate',
   'checks.get',
@@ -128,6 +129,7 @@ export const READ_OPS = new Set([
   // Pointage (0080)
   'attendance.sheet_get',
   'attendance.list',
+  'attendance.my_sites',
   'attendance.month',
   'attendance.without_cnss',
   'attendance.export',

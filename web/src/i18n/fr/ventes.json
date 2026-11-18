@@ -31,7 +31,11 @@
     "paiementsEnLigne": "Paiements en ligne",
     "fournisseursPaiement": "Fournisseurs de paiement",
     "modesPaiement": "Modes de paiement",
-    "livraisonsAFacturer": "Bons de livraison à facturer"
+    "livraisonsAFacturer": "Bons de livraison à facturer",
+    "listesPrix": "Listes de prix",
+    "limitesRemise": "Limites de remise",
+    "conditionnements": "Conditionnements",
+    "codesBarres": "Codes-barres d'emballage"
   },
   "devis": {
     "columns": {
@@ -792,5 +796,215 @@
       "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez."
     }
+  },
+  "wholesale": {
+    "line": {
+      "packagingQty": "Qté de conditionnements",
+      "packaging": "Conditionnement",
+      "discount": "Rem.%"
+    },
+    "scan": {
+      "notFound": "Code « {{code}} » introuvable",
+      "failed": "Le code n’a pas pu être cherché. Réessayez."
+    },
+    "mark": {
+      "under": "Sous le prix proposé ({{price}})",
+      "vatSkipped": "Prix de la liste ignoré : TVA de vente manquante sur ce produit"
+    },
+    "overLimit": {
+      "plain": "Remise refusée : une ligne est sous le prix proposé de plus que votre limite. Demandez au propriétaire.",
+      "withMax": "Remise refusée : une ligne est sous le prix proposé de plus de {{max}} %, votre limite. Demandez au propriétaire."
+    },
+    "pricing": {
+      "loading": "Calcul du prix…",
+      "limit": "Votre remise maximale sous le prix proposé : {{max}} %",
+      "failed": "Le prix proposé n’a pas pu être lu.",
+      "retry": "Réessayer"
+    },
+    "remise": {
+      "button": "Remise",
+      "title": "Remise",
+      "percent": "Remise",
+      "allLines": "Sur toutes les lignes de commande",
+      "apply": "Appliquer",
+      "ignore": "Ignorer",
+      "invalid": "Tapez un pourcentage entre 0 et 100."
+    },
+    "validity": {
+      "between": "du {{from}} au {{to}}",
+      "from": "à partir du {{from}}",
+      "to": "jusqu’au {{to}}"
+    },
+    "errors": {
+      "document_linked": "Refusé : un document utilise déjà cette unité (on ne peut ni la retirer ni changer son contenu).",
+      "code_taken": "Ce code-barres est déjà utilisé par un autre produit.",
+      "no_conversion": "Cette unité n’est pas une unité de ce produit.",
+      "invalid_event": "Refusé : vérifiez les champs (un prix fixe doit nommer un produit).",
+      "invalid_date": "La date de début est après la date de fin.",
+      "invalid_amount": "Montant ou pourcentage invalide.",
+      "duplicate_rule": "Une règle identique existe déjà (même produit, unité, quantité et période).",
+      "owner_role_locked": "Le propriétaire n’a pas de limite : elle ne se change pas.",
+      "discount_over_limit": "Remise au-delà de votre limite.",
+      "not_found": "Introuvable : il a peut-être été supprimé. Rechargez la page.",
+      "network": "Pas de connexion. Réessayez.",
+      "forbidden": "Vous n’avez pas le droit de faire ce changement (votre propre limite ou votre rôle se changent par quelqu’un d’autre).",
+      "generic": "Le changement n’a pas pu être enregistré. Réessayez.",
+      "archivedDefault": "Une liste archivée ne peut pas être la liste par défaut."
+    },
+    "product": {
+      "section": "Ventes",
+      "packagings": "Conditionnements",
+      "noPackaging": "Aucun conditionnement",
+      "addPackaging": "Ajouter un conditionnement",
+      "editPackaging": "Modifier le conditionnement",
+      "remove": "Retirer",
+      "barcodesLink": "→ Codes-barres",
+      "barcodes": "Codes-barres",
+      "barcode": "Code-barres",
+      "noBarcode": "Aucun code-barres",
+      "newBarcode": "Nouveau code-barres",
+      "addBarcode": "Ajouter",
+      "unit": "Unité",
+      "factor": "Contient",
+      "label": "Libellé",
+      "labelPlaceholder": "par ex. Carton de 12",
+      "forSale": "Ventes",
+      "forPurchase": "Achats",
+      "weight": "Poids",
+      "saveWeight": "Enregistrer",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "ratio": "{{factor}} {{unit}}"
+    },
+    "pricelists": {
+      "columns": {
+        "name": "Nom de la liste de prix",
+        "default": "Par défaut",
+        "mode": "Prix",
+        "validity": "Validité",
+        "rules": "Règles"
+      },
+      "filters": {
+        "archived": "Archivé"
+      },
+      "default": "Par défaut",
+      "mode": {
+        "ht": "Hors taxes",
+        "ttc": "TTC"
+      },
+      "fields": {
+        "name": "Nom de la liste de prix",
+        "namePlaceholder": "par ex. Revendeurs",
+        "isDefault": "Liste par défaut",
+        "mode": "Prix saisis",
+        "validFrom": "Valable du",
+        "validTo": "Valable jusqu’au"
+      },
+      "tabs": {
+        "rules": "Règles"
+      },
+      "archive": "Archiver",
+      "unarchive": "Désarchiver",
+      "archivedBanner": "Cette liste est archivée : elle ne s’applique plus."
+    },
+    "rules": {
+      "columns": {
+        "item": "Appliquer sur",
+        "unit": "Unité",
+        "minQty": "Quantité min.",
+        "validity": "Validité",
+        "price": "Prix",
+        "preview": "Prix aujourd’hui"
+      },
+      "everyItem": "Tous les produits",
+      "empty": "Aucune règle : les prix de vente des produits s’appliquent.",
+      "add": "Ajouter une ligne",
+      "delete": "Supprimer la règle",
+      "discountText": "{{pct}} % de remise sur prix de vente",
+      "otherMode": "Cette liste a été saisie dans l’autre mode de prix (HT / TTC) : une règle sur un produit sans TVA de vente est ignorée.",
+      "preview": {
+        "everyItem": "Selon le produit",
+        "vatMissing": "TVA de vente manquante",
+        "noSalePrice": "Pas de prix de vente"
+      },
+      "dialog": {
+        "title": "Créer Règles de liste de prix",
+        "editTitle": "Modifier la règle",
+        "apply": "Appliquer",
+        "discount": "Remise",
+        "fixed": "Prix fixe",
+        "per": "par {{unit}}",
+        "onSalePrice": "% sur prix de vente",
+        "item": "Produit",
+        "unit": "Unité",
+        "minQty": "Quantité minimum",
+        "validFrom": "Valable du",
+        "validTo": "Valable jusqu’au",
+        "saveClose": "Enregistrer & Fermer",
+        "saveNew": "Enregistrer & Créer",
+        "ignore": "Ignorer"
+      },
+      "problems": {
+        "price": "Tapez le prix fixe.",
+        "discount": "Tapez une remise entre 0 et 100 %.",
+        "item": "Un prix fixe doit nommer un produit.",
+        "minQty": "Tapez une quantité minimum (0 ou plus).",
+        "dates": "La date de début est après la date de fin."
+      }
+    },
+    "customer": {
+      "tab": "Ventes & Achats",
+      "section": "Ventes",
+      "priceList": "Liste de prix",
+      "companyDefault": "Liste par défaut de la société",
+      "prices": "Prix du client",
+      "columns": {
+        "item": "Produit",
+        "unit": "Unité",
+        "price": "Prix",
+        "validTo": "Valable jusqu’au"
+      },
+      "empty": "Aucun prix propre à ce client.",
+      "vatMissing": "TVA de vente manquante",
+      "delete": "Supprimer le prix",
+      "add": "Ajouter un prix"
+    },
+    "limits": {
+      "title": "Limites de remise",
+      "help": "Combien chacun peut descendre sous le prix proposé. Un rôle sans valeur = 0 %. Une personne sans valeur suit son rôle. Le propriétaire n’a pas de limite.",
+      "roles": "Rôles",
+      "people": "Personnes",
+      "columns": {
+        "role": "Rôle",
+        "max": "Remise max.",
+        "person": "Personne",
+        "own": "Limite propre",
+        "effective": "Limite appliquée"
+      },
+      "save": "Enregistrer",
+      "you": "vous",
+      "emptyRoles": "Aucun rôle.",
+      "emptyPeople": "Personne.",
+      "youSuffix": " (vous)"
+    },
+    "lists": {
+      "columns": {
+        "item": "Produit",
+        "packaging": "Conditionnement",
+        "factor": "Contient",
+        "unit": "Unité",
+        "forSale": "Ventes",
+        "forPurchase": "Achats",
+        "barcodes": "Codes-barres",
+        "code": "Code-barres"
+      },
+      "yes": "Oui",
+      "packagingsTitle": "Conditionnements",
+      "barcodesTitle": "Codes-barres d'emballage"
+    },
+    "pct": "{{pct}} %",
+    "percentSign": "%",
+    "grams": "g",
+    "gramsValue": "{{g}} g"
   }
 }

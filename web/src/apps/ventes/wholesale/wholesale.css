@@ -1,0 +1,157 @@
+/* Wholesale screens (GW1 / GW2): the orange mark of a line under its proposal, the pricing row under the
+   lines, the Remise dialog, the rules / customer prices / discount limits tables and the packaging tags. */
+
+/* M-: a line under the server's proposal (or its list price skipped): orange underline + text */
+.o-lines td[data-mark='warning'] {
+  box-shadow: inset 0 -2px 0 var(--o-warning, #e99d00);
+}
+
+.o-lines td[data-mark='warning'] .o-field__input,
+.o-lines td[data-mark='warning'] > span {
+  color: #a66a00;
+}
+
+.o-lines__said {
+  display: block;
+  color: #d23f3a;
+  font-size: 12px;
+}
+
+.o-wholesale-pricing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  min-height: 32px;
+}
+
+.o-wholesale-pricing__state {
+  color: #495057;
+  font-size: 13px;
+}
+
+.o-wholesale-pricing__error {
+  color: #d23f3a;
+  font-size: 13px;
+}
+
+.o-wholesale-remise {
+  display: grid;
+  gap: 12px;
+}
+
+.o-wholesale-remise__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-wholesale-remise__input {
+  width: 80px;
+}
+
+.o-wholesale-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.o-wholesale-table th {
+  color: #495057;
+  font-weight: 400;
+  text-align: start;
+  padding: 8px 4.8px;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.o-wholesale-table td {
+  padding: 8px 4.8px;
+  border-bottom: 1px solid #dee2e6;
+  vertical-align: middle;
+}
+
+.o-wholesale-table td[data-num],
+.o-wholesale-table th[data-num] {
+  text-align: end;
+}
+
+.o-wholesale-table tr[data-clickable] {
+  cursor: pointer;
+}
+
+.o-wholesale-table tr[data-clickable]:hover {
+  background: rgb(0 0 0 / 4%);
+}
+
+.o-wholesale-muted {
+  color: rgb(73 80 87 / 76%);
+}
+
+.o-wholesale-warning {
+  color: #a66a00;
+}
+
+.o-wholesale-section {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #495057;
+  text-transform: uppercase;
+}
+
+.o-wholesale-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.o-wholesale-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+/* I-96: tag "Carton de 10 x" */
+.o-wholesale-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9.8px;
+  border: 1px solid #8f8f8f;
+  border-radius: 800px;
+  background: #d7d7d7;
+  color: #3d3d3d;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.o-wholesale-tag button {
+  display: inline-flex;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+}
+
+.o-wholesale-form {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+.o-wholesale-form .o-field__input {
+  max-width: 320px;
+}
+
+.o-wholesale-limit-input {
+  width: 80px;
+}
+
+.o-wholesale-page {
+  padding: 16px 24px;
+}

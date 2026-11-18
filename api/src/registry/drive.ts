@@ -32,6 +32,8 @@ import {
   driveFoldersSetAccess,
   DriveMime,
   driveRecordDocuments,
+  driveRetention,
+  driveSetRetention,
   driveTagsList,
   driveTagsSave,
   driveTagsSaveCategory,
@@ -446,6 +448,29 @@ export const DRIVE_ENTRIES = [
     params: (i) => [i.recordType, i.recordId],
     guard: { permission: 'drive.view' },
     map: (rows) => ({ count: int(rows[0]?.total), rows: arr(rows, 'list') }),
+  }),  // 0101 keeping periods: read by Drive users; changed by the owner only (the database says
+  // forbidden_role to anyone else), fresh PIN (contract stepUp).
+  registerOp(driveRetention, {
+    sql: `SELECT app.drive_retention() AS v`,
+    params: () => [],
+    guard: { permission: 'drive.view' },
+    map: (rows) => {
+      const v = (rows[0]?.v ?? {}) as Record<string, unknown>;
+      return { binDays: int(v.binDays), refusedPhotoDays: int(v.refusedPhotoDays), leftWorkerMonths: int(v.leftWorkerMonths), unattachedHours: int(v.unattachedHours) };
+    },
+  }),
+  registerOp(driveSetRetention, {
+    sql: `SELECT app.set_drive_retention($1::jsonb) AS done`,
+    params: (i) => [
+      JSON.stringify({
+        ...(i.binDays === undefined ? {} : { bin_days: i.binDays }),
+        ...(i.refusedPhotoDays === undefined ? {} : { refused_photo_days: i.refusedPhotoDays }),
+        ...(i.leftWorkerMonths === undefined ? {} : { left_worker_months: i.leftWorkerMonths }),
+        ...(i.unattachedHours === undefined ? {} : { unattached_hours: i.unattachedHours }),
+      }),
+    ],
+    guard: 'owner',
+    map: ok,
   }),
 ];
 
@@ -462,6 +487,24 @@ export const filesRegisterDrive = defineOp({
   name: 'files.register_drive',
   input: z.strictObject({ id: z.uuid(), mime: DriveMime, bytes: z.number().int(), sha256: z.string().regex(/^[0-9a-f]{64}$/), keyId: z.uuid() }),
   output: z.strictObject({ id: z.uuid(), companyId: z.uuid() }),
+});
+/**
+ * 0101: the Checker's photo of a waiting worker_identity check ('id' = the ID card, a Drive file:
+ * wrapped key + one log line; 'face' = the plain face photo). text.check; else not_found.
+ */
+export const filesOpenCheckPhoto = defineOp({
+  name: 'files.open_check_photo',
+  input: z.strictObject({ checkId: z.uuid(), which: z.enum(['id', 'face']) }),
+  output: z.strictObject({
+    fileId: z.uuid(),
+    companyId: z.uuid(),
+    mime: z.string(),
+    bytes: z.number().int(),
+    enc: z.string(),
+    keyId: z.uuid().nullable(),
+    wrappedKey: z.string().nullable(),
+    name: z.string(),
+  }).nullable(),
 });
 /** One download: the visible version's document, its log line, the wrapped key. */
 export const filesOpenDrive = defineOp({
@@ -483,6 +526,25 @@ export const DRIVE_INTERNAL_ENTRIES = [
     params: (i) => [i.id, i.mime, i.bytes, i.sha256, i.keyId],
     guard: { permission: 'drive.upload' },
     map: (rows) => ({ id: str(rows[0]?.id), companyId: str(rows[0]?.company_id) }),
+  }),
+  registerOp(filesOpenCheckPhoto, {
+    sql: `SELECT * FROM app.worker_check_photo($1, $2)`,
+    params: (i) => [i.checkId, i.which],
+    guard: { permission: 'text.check' },
+    map: (rows) => {
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        fileId: str(r.file_id),
+        companyId: str(r.company_id),
+        mime: str(r.mime),
+        bytes: int(r.bytes),
+        enc: str(r.enc),
+        keyId: r.key_id == null ? null : str(r.key_id),
+        wrappedKey: r.wrapped_key == null ? null : str(r.wrapped_key),
+        name: str(r.name),
+      };
+    },
   }),
   registerOp(filesOpenDrive, {
     sql: `SELECT * FROM app.drive_open_file($1)`,

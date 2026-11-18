@@ -1,4 +1,4 @@
-// Pointage (0080): the contract side. 17 ops; the site phone reads and drafts sheets and lists
+// Pointage (0080, 0105): the contract side. 18 ops; the site phone reads and drafts sheets and lists
 // proposals, never signs or proposes; sign and day corrections ask for a PIN; no rate on site shapes.
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,6 +8,7 @@ import {
   DB_CODES,
   SheetView,
   workersAccept,
+  workersPropose,
   workersSave,
   WORKER_TRADES,
 } from '../src/index.js';
@@ -15,14 +16,15 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('pointage contract', () => {
-  it('17 ops in ALL_OPS; shop: sheet_get / sheet_save / list / proposals; step-up: sign, day_correct', () => {
-    expect(ATTENDANCE_OPS.length).toBe(17);
+  it('18 ops in ALL_OPS; shop: sheet_get / sheet_save / list / my_sites / proposals; step-up: sign, day_correct', () => {
+    expect(ATTENDANCE_OPS.length).toBe(18);
     for (const o of ATTENDANCE_OPS) {
       expect(ALL_OPS).toContain(o);
       expect(o.name).toMatch(/^(attendance|workers)\.[a-z_]+$/);
     }
     expect(ATTENDANCE_OPS.filter((o) => o.shop).map((o) => o.name).sort()).toEqual([
       'attendance.list',
+      'attendance.my_sites',
       'attendance.sheet_get',
       'attendance.sheet_save',
       'workers.proposals',
@@ -55,8 +57,16 @@ describe('pointage contract', () => {
     expect(keys).not.toMatch(/idNumber|cnssNumber|rate|gross/i);
   });
 
-  it('accept needs a CIN; workers.save keeps absent keys absent', () => {
-    expect(workersAccept.input.safeParse({ proposalId: ID }).success).toBe(false);
+  it('propose: idNumber optional, 1-2 letters + digits (spaces / dashes dropped); accept may omit it (the site CIN)', () => {
+    const base = { clientEventId: ID, projectId: ID, displayName: 'Y', facePhotoPath: `file:${ID}`, idFileId: ID };
+    expect(workersPropose.input.parse(base).idNumber).toBeNull();
+    for (const ok of ['BK123456', 'a12345', 'bk 123-456', 'AB.12/34']) expect(workersPropose.input.safeParse({ ...base, idNumber: ok }).success).toBe(true);
+    for (const bad of ['123456', 'ABC1234', 'B', 'BK12A4', '']) expect(workersPropose.input.safeParse({ ...base, idNumber: bad }).success).toBe(false);
+    expect(workersAccept.input.parse({ proposalId: ID })).toEqual({ proposalId: ID });
+  });
+
+  it('accept: a typed CIN is checked loosely; workers.save keeps absent keys absent', () => {
+    expect(workersAccept.input.safeParse({ proposalId: ID, idNumber: 'AB' }).success).toBe(false);
     expect(workersAccept.input.parse({ proposalId: ID, idNumber: 'AB123456' })).toEqual({ proposalId: ID, idNumber: 'AB123456' });
     expect(workersSave.input.parse({ id: ID, trade: 'Maçon' })).toEqual({ id: ID, trade: 'Maçon' });
   });

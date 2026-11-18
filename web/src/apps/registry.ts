@@ -133,6 +133,8 @@ export const VENTES: AppDef = {
       children: [
         { id: 'produits-list', labelKey: 'ventes:menu.produitsList', action: 'produits' },
         { id: 'variantes', labelKey: 'ventes:menu.variantes', action: 'variantes' },
+        // GW2 (V-41): Produits › Listes de prix
+        { id: 'listes-prix', labelKey: 'ventes:menu.listesPrix', action: 'listes-prix' },
       ],
     },
     {
@@ -152,6 +154,8 @@ export const VENTES: AppDef = {
       children: [
         { id: 'parametres', labelKey: 'ventes:menu.parametres', action: 'parametres' },
         { id: 'config-equipes', labelKey: 'ventes:menu.configEquipes', action: 'config-equipes', replicaOnly: true },
+        // GW2 (M-): the discount limits per role / person
+        { id: 'limites-remise', labelKey: 'ventes:menu.limitesRemise', action: 'limites-remise' },
         {
           id: 'bons-de-commandes',
           labelKey: 'ventes:menu.bonsDeCommandes',
@@ -182,7 +186,12 @@ export const VENTES: AppDef = {
         {
           id: 'unites-mesure',
           labelKey: 'ventes:menu.unitesMesure',
-          children: [{ id: 'categories-udm', labelKey: 'ventes:menu.categoriesUdm', action: 'categories-udm' }],
+          children: [
+            { id: 'categories-udm', labelKey: 'ventes:menu.categoriesUdm', action: 'categories-udm' },
+            // GW1 (I-88 / I-90): the items' packagings and their barcodes
+            { id: 'conditionnements', labelKey: 'ventes:menu.conditionnements', action: 'conditionnements' },
+            { id: 'codes-barres', labelKey: 'ventes:menu.codesBarres', action: 'codes-barres' },
+          ],
         },
       ],
     },
@@ -219,6 +228,11 @@ export const VENTES: AppDef = {
     'categories-produits': configList('ventes:menu.categoriesProduits'),
     // V-28 on units.list / units.save: one row per unit (no unit categories in the database)
     'categories-udm': configList('ventes:configuration.units.title'),
+    // wholesale GW1 / GW2: nothing of the prices without sale_prices.view; limits need pricelists.manage
+    'listes-prix': { titleKey: 'ventes:menu.listesPrix', needs: ['sales.view', 'sale_prices.view'], views: ['list'], refViews: ['list', 'kanban'] },
+    'limites-remise': { titleKey: 'ventes:wholesale.limits.title', needs: ['pricelists.manage'], views: [] },
+    conditionnements: configList('ventes:wholesale.lists.packagingsTitle'),
+    'codes-barres': configList('ventes:wholesale.lists.barcodesTitle'),
   },
 };
 

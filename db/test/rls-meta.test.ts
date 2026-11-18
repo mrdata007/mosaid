@@ -109,7 +109,8 @@ describe('RLS meta', () => {
   // 0045 chatter tables: RLS FORCED, app_user has no privilege, the policy is for the owner (the
   // definer functions); web-login / chatter tests probe that app_user cannot touch them.
   // company_file_keys (0064): the wrapped Drive keys, same rule (definer functions only).
-  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys']);
+  // worker_proposal_ids (0105): the CIN typed on the site, same rule.
+  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids']);
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);
