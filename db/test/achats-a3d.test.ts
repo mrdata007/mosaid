@@ -1,0 +1,464 @@
+// 0099 Achats A3d: order lines priced by app._line_amounts (unit price + rate, the order's
+// prices_include_vat), the typed-total path kept with its flag, the back-fill of existing lines,
+// BCF / BRF printed numbers, the supplier reference, a bill made from an order (received - billed).
+// Test values only.
+import { randomUUID } from 'node:crypto';
+import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openPglite, type Db } from '../src/db.js';
+import { migrate } from '../src/migrate.js';
+import { seedCatalog, seedCompany, seedPartners, type Role } from '../src/seed.js';
+import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
+import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+
+let t: TestDb;
+let L: InvoicingCo; // prices WITHOUT VAT (HT)
+let T: InvoicingCo; // prices WITH VAT (TTC)
+let B: InvoicingCo; // another company
+
+beforeAll(async () => {
+  t = await createTestDb();
+  L = await seedInvoicing(t, 'Achats HT');
+  T = await seedInvoicing(t, 'Achats TTC');
+  B = await seedInvoicing(t, 'Autre');
+  await t.asAdmin(async (q) => {
+    await q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [L.co.companyId]);
+    await q('UPDATE companies SET prices_include_vat = true WHERE id = $1', [T.co.companyId]);
+    for (const c of [L, T, B]) {
+      await q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, 'dix') ON CONFLICT DO NOTHING`, [c.co.companyId]);
+      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 700, 'sept', false) ON CONFLICT DO NOTHING`, [c.co.companyId]);
+    }
+  });
+});
+afterAll(async () => {
+  await t.db.close();
+});
+
+async function v<T>(c: UserCtx, sql: string, params: unknown[] = []): Promise<T> {
+  const rows = await t.asUser(c, (q) => q<{ v: T }>(sql, params));
+  return rows[0]!.v;
+}
+const priced = (c: InvoicingCo, item: 'wood' | 'screw', unit: 'piece' | 'box', qty: number, price: number, rate = 2000) => ({
+  item_id: c.cat[item],
+  unit_id: c.cat[unit],
+  qty,
+  unit_price_centimes: price,
+  vat_rate_bp: rate,
+});
+const typed = (c: InvoicingCo, qty: number, total: number, vat: number) => ({
+  item_id: c.cat.wood,
+  unit_id: c.cat.piece,
+  qty,
+  line_total_centimes: total,
+  vat_centimes: vat,
+});
+async function createPo(c: InvoicingCo, lines: object[], ref: string | null = null, role: Role = 'achats', event = randomUUID()): Promise<string> {
+  return v<string>(c.as(role), 'SELECT app.create_purchase_order_once($1, $2, $3::jsonb, NULL, $4)::text AS v', [
+    event,
+    c.p.supplier,
+    JSON.stringify(lines),
+    ref,
+  ]);
+}
+const send = (c: InvoicingCo, po: string) => v<number>(c.as('achats'), 'SELECT app.send_purchase_order($1) AS v', [po]);
+type L = { t: string; v: string; p: string | null; r: number | null; s: string };
+const lines = async (po: string) =>
+  t.asAdmin((q) =>
+    q<L>(
+      `SELECT line_total_centimes::text AS t, vat_centimes::text AS v, unit_price_centimes::text AS p, vat_rate_bp AS r, price_source AS s
+         FROM purchase_order_lines WHERE purchase_order_id = $1 ORDER BY position`,
+      [po],
+    ),
+  );
+
+/** Posts a receipt of `qtyBase` (pieces) on the order line `poLine`. Returns the receipt line id. */
+async function receive(c: InvoicingCo, po: string, poLine: string, item: string, qtyBase: number): Promise<string> {
+  const row = { item_id: item, unit_id: c.cat.piece, qty: qtyBase, po_line_id: poLine };
+  const r = await v<string>(c.as('magasin'), 'SELECT app.draft_receipt($1, $2, $3, NULL, $4::jsonb, $5)::text AS v', [
+    randomUUID(),
+    c.p.supplier,
+    `test/bl-${randomUUID()}.jpg`,
+    JSON.stringify([row]),
+    po,
+  ]);
+  await t.asUser(c.as('admin'), (q) => q('SELECT app.post_receipt($1)', [r]));
+  return (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipt_lines WHERE receipt_id = $1', [r])))[0]!.id;
+}
+const poLineIds = async (po: string) =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM purchase_order_lines WHERE purchase_order_id = $1 ORDER BY position', [po]))).map(
+    (r) => r.id,
+  );
+/** A 'document' file of the company (a scanned bill), so a confirmation needs no Checker. */
+async function docFile(c: InvoicingCo): Promise<string> {
+  const id = randomUUID();
+  await t.asAdmin((q) =>
+    q(`INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by) VALUES ($1, $2, 'document', 'application/pdf', 1, $3, $4)`, [
+      id,
+      c.co.companyId,
+      randomUUID().replace(/-/g, '').padEnd(64, '0'),
+      c.co.userIds.achats,
+    ]),
+  );
+  return id;
+}
+async function billFromPo(
+  c: InvoicingCo,
+  po: string,
+  header: object = {},
+  opts: { event?: string; role?: Role; lines?: object[]; kind?: string; file?: string } = {},
+) {
+  return v<string>(
+    c.as(opts.role ?? 'achats'),
+    `SELECT app.propose_supplier_bill_once($1, $6, $2::app.payable_kind, $3::jsonb, $4::jsonb, $5)::text AS v`,
+    [
+      opts.event ?? randomUUID(),
+      opts.kind ?? 'invoice',
+      JSON.stringify({ supplier_id: c.p.supplier, ...header }),
+      JSON.stringify(opts.lines ?? []),
+      po,
+      opts.file ?? null,
+    ],
+  );
+}
+type BL = { qty: string; t: string; v: string; r: number | null; rl: string; unit: string };
+const billLines = (bill: string) =>
+  t.asAdmin((q) =>
+    q<BL>(
+      `SELECT qty::text AS qty, line_total_centimes::text AS t, vat_centimes::text AS v, vat_rate_bp AS r, receipt_line_id::text AS rl, unit_id::text AS unit
+         FROM supplier_invoice_lines WHERE supplier_invoice_id = $1 ORDER BY position`,
+      [bill],
+    ),
+  );
+const billHead = async (bill: string) =>
+  (
+    await t.asAdmin((q) =>
+      q<{ t: string | null; v: string | null; s: string; reason: string | null; ev: string }>(
+        'SELECT total_centimes::text AS t, vat_centimes::text AS v, status::text AS s, check_reason AS reason, client_event_id::text AS ev FROM supplier_invoices WHERE id = $1',
+        [bill],
+      ),
+    )
+  )[0]!;
+
+describe('order lines priced as Odoo (app._line_amounts)', () => {
+  it('prices without VAT: HT = qty x price, VAT on HT, line by line; a box line in its own unit; to the centime', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 3, 1250), priced(L, 'screw', 'box', 2, 333, 1000), priced(L, 'wood', 'piece', 2.5, 333)]);
+    expect(await lines(po)).toEqual([
+      { t: '4500', v: '750', p: '1250', r: 2000, s: 'unit_price' }, // HT 3750
+      { t: '733', v: '67', p: '333', r: 1000, s: 'unit_price' }, // HT 666, VAT 66.6 -> 67
+      { t: '1000', v: '167', p: '333', r: 2000, s: 'unit_price' }, // HT 832.5 -> 833, VAT 166.6 -> 167
+    ]);
+    const h = await t.asAdmin((q) => q<{ i: boolean }>('SELECT prices_include_vat AS i FROM purchase_orders WHERE id = $1', [po]));
+    expect(h[0]!.i).toBe(false);
+  });
+
+  it('prices with VAT: TTC = qty x price, VAT inside; the order keeps the setting it was made with', async () => {
+    const po = await createPo(T, [priced(T, 'wood', 'piece', 3, 1199)]);
+    // TTC 3597; VAT round(3597 x 2000 / 12000) = round(599.5) = 600; HT 2997.
+    expect(await lines(po)).toEqual([{ t: '3597', v: '600', p: '1199', r: 2000, s: 'unit_price' }]);
+    await t.asAdmin((q) => q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [T.co.companyId]));
+    try {
+      await t.asUser(T.as('achats'), (q) =>
+        q('SELECT app.update_purchase_order_once($1, $2, $3::jsonb, NULL, NULL)', [randomUUID(), po, JSON.stringify([priced(T, 'wood', 'piece', 2, 1199)])]),
+      );
+      // Still TTC (copied at creation): 2398, VAT round(399.67) = 400.
+      expect(await lines(po)).toEqual([{ t: '2398', v: '400', p: '1199', r: 2000, s: 'unit_price' }]);
+    } finally {
+      await t.asAdmin((q) => q('UPDATE companies SET prices_include_vat = true WHERE id = $1', [T.co.companyId]));
+    }
+  });
+
+  it('a stored priced line can only hold the computed amounts (the trigger recomputes them on any write)', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 2, 1000)]);
+    await t.asAdmin((q) => q('UPDATE purchase_order_lines SET line_total_centimes = 1, vat_centimes = 0 WHERE purchase_order_id = $1', [po]));
+    expect((await lines(po))[0]).toMatchObject({ t: '2400', v: '400' });
+    await t.asAdmin((q) => q('UPDATE purchase_order_lines SET unit_price_centimes = 500 WHERE purchase_order_id = $1', [po]));
+    expect((await lines(po))[0]).toMatchObject({ t: '1200', v: '200', p: '500' });
+  });
+
+  it('typed totals still accepted (flag typed_total, no price, no rate); mixes and bad values refused', async () => {
+    const po = await createPo(L, [typed(L, 3, 1000, 167)]);
+    expect(await lines(po)).toEqual([{ t: '1000', v: '167', p: null, r: null, s: 'typed_total' }]);
+    const bad = async (line: object) => createPo(L, [line]);
+    await expect(bad({ ...priced(L, 'wood', 'piece', 1, 100), line_total_centimes: 120 })).rejects.toThrow('invalid_event');
+    await expect(bad({ item_id: L.cat.wood, unit_id: L.cat.piece, qty: 1 })).rejects.toThrow('invalid_event');
+    await expect(bad({ ...priced(L, 'wood', 'piece', 1, 100), vat_rate_bp: null })).rejects.toThrow('invalid_event');
+    await expect(bad(priced(L, 'wood', 'piece', 1, -1))).rejects.toThrow('invalid_amount');
+    await expect(bad(priced(L, 'wood', 'piece', 1, 100, 700))).rejects.toThrow('invalid_rate'); // inactive
+    await expect(bad(priced(L, 'wood', 'piece', 1, 100, 1900))).rejects.toThrow('invalid_rate'); // not listed
+    await expect(bad(priced(L, 'wood', 'piece', 0, 100))).rejects.toThrow('invalid_quantity');
+    await expect(bad({ ...priced(L, 'wood', 'piece', 1, 100), item_id: B.cat.wood })).rejects.toThrow('not_found');
+  });
+
+  it('the site request path (0079, typed lines through app.create_purchase_order) is unchanged', async () => {
+    const id = await v<string>(L.as('achats'), 'SELECT app.create_purchase_order($1, $2::jsonb, NULL)::text AS v', [
+      L.p.supplier,
+      JSON.stringify([typed(L, 1, 500, 0)]),
+    ]);
+    expect(await lines(id)).toEqual([{ t: '500', v: '0', p: null, r: null, s: 'typed_total' }]);
+  });
+});
+
+describe('printed numbers BCF / BRF', () => {
+  const disp = (kind: string, y: number | null, n: number | null) => v<string | null>(L.as('ventes'), 'SELECT app._doc_display_number($1, $2, $3) AS v', [kind, y, n]);
+  const m = (kind: string, y: number, n: number, s: string) => v<boolean>(L.as('ventes'), 'SELECT app._doc_number_matches($1, $2, $3, $4) AS v', [kind, y, n, s]);
+  it('BCF-YYYY-NNNN for orders, BRF-YYYY-NNNN for receipts, drafts null; the others unchanged', async () => {
+    expect(await disp('purchase_order', 2026, 41)).toBe('BCF-2026-0041');
+    expect(await disp('receipt', 2026, 12345)).toBe('BRF-2026-12345');
+    expect(await disp('purchase_order', null, null)).toBeNull();
+    expect(await disp('quote', 2026, 1)).toBe('DV-2026-0001');
+    expect(await disp('sales_order', 2026, 1)).toBe('BC-2026-0001');
+  });
+  it('number search: the prefix of the kind only', async () => {
+    for (const s of ['BCF-2026-0041', 'bcf-2026-41', '2026-41', '41']) expect([s, await m('purchase_order', 2026, 41, s)]).toEqual([s, true]);
+    for (const s of ['BC-2026-0041', 'BRF-2026-0041', 'BCFX-2026-0041']) expect([s, await m('purchase_order', 2026, 41, s)]).toEqual([s, false]);
+    expect(await m('receipt', 2026, 41, 'BRF-2026-0041')).toBe(true);
+    expect(await m('sales_order', 2026, 41, 'BCF-2026-0041')).toBe(false);
+    expect(await m('quote', 2026, 41, 'DV-2026-0041')).toBe(true);
+  });
+  it('a confirmed order prints BCF-<year>-0001 (its own series, not the sales orders one)', async () => {
+    const po = await createPo(B, [priced(B, 'wood', 'piece', 1, 100)]);
+    const n = await send(B, po);
+    const r = await t.asAdmin((q) => q<{ d: string; y: number }>(`SELECT app._doc_display_number('purchase_order', year, number) AS d, year AS y FROM purchase_orders WHERE id = $1`, [po]));
+    expect(n).toBe(1);
+    expect(r[0]!.d).toBe(`BCF-${r[0]!.y}-0001`);
+  });
+});
+
+describe('supplier reference', () => {
+  it('trimmed at creation; set on a sent order; refused on a closed one, empty, too long; replay keeps it in the hash', async () => {
+    const ev = randomUUID();
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 1, 100)], '  CF-77 ', 'achats', ev);
+    const ref = async () => (await t.asAdmin((q) => q<{ r: string | null }>('SELECT supplier_ref AS r FROM purchase_orders WHERE id = $1', [po])))[0]!.r;
+    expect(await ref()).toBe('CF-77');
+    expect(await createPo(L, [priced(L, 'wood', 'piece', 1, 100)], '  CF-77 ', 'achats', ev)).toBe(po);
+    await expect(createPo(L, [priced(L, 'wood', 'piece', 1, 100)], 'CF-78', 'achats', ev)).rejects.toThrow('invalid_event');
+    await send(L, po);
+    const set = (r: string | null, role: Role = 'achats', id = po) =>
+      t.asUser(L.as(role), (q) => q('SELECT app.set_purchase_order_supplier_ref($1, $2)', [id, r]));
+    await set('CF-78');
+    expect(await ref()).toBe('CF-78');
+    await expect(set('   ')).rejects.toThrow('invalid_event');
+    await expect(set('x'.repeat(101))).rejects.toThrow('invalid_event');
+    await expect(set('X', 'magasin')).rejects.toThrow('forbidden_role');
+    await expect(t.asUser(B.as('achats'), (q) => q('SELECT app.set_purchase_order_supplier_ref($1, $2)', [po, 'X']))).rejects.toThrow('not_found');
+    await set(null);
+    expect(await ref()).toBeNull();
+    await t.asUser(L.as('achats'), (q) => q('SELECT app.close_purchase_order($1)', [po]));
+    await expect(set('CF-79')).rejects.toThrow('invalid_transition');
+    // A sent order's other columns are still frozen.
+    await expect(t.asAdmin((q) => q('UPDATE purchase_orders SET note = $2 WHERE id = $1', [po, 'x']))).rejects.toThrow('immutable_row');
+  });
+  it('update replaces it (null clears); not a draft -> invalid_transition', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 1, 100)], 'A');
+    const upd = (r: string | null) =>
+      t.asUser(L.as('achats'), (q) =>
+        q('SELECT app.update_purchase_order_once($1, $2, $3::jsonb, NULL, $4)', [randomUUID(), po, JSON.stringify([priced(L, 'wood', 'piece', 1, 100)]), r]),
+      );
+    await upd(null);
+    expect((await t.asAdmin((q) => q<{ r: string | null }>('SELECT supplier_ref AS r FROM purchase_orders WHERE id = $1', [po])))[0]!.r).toBeNull();
+    await send(L, po);
+    await expect(upd('B')).rejects.toThrow('invalid_transition');
+  });
+});
+
+describe('bill from an order (received, not billed)', () => {
+  it('two receipts of one priced line: one bill line each, shares adding up to the order line to the centime; header = the sums', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 10, 1250), priced(L, 'screw', 'piece', 7, 333)]);
+    await send(L, po);
+    const [w, s] = await poLineIds(po);
+    const r1 = await receive(L, po, w!, L.cat.wood, 4);
+    const r2 = await receive(L, po, w!, L.cat.wood, 6);
+    const r3 = await receive(L, po, s!, L.cat.screw, 7);
+    const bill = await billFromPo(L, po, { supplier_ref: 'FA-1', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    // wood: HT 12500, VAT 2500, TTC 15000 shared 4/10 -> 6000 / 1000, the rest 9000 / 1500.
+    // screw: HT 2331, VAT 466.2 -> 466, TTC 2797.
+    expect(await billLines(bill)).toEqual([
+      { qty: '4.000', t: '6000', v: '1000', r: 2000, rl: r1, unit: L.cat.piece },
+      { qty: '6.000', t: '9000', v: '1500', r: 2000, rl: r2, unit: L.cat.piece },
+      { qty: '7.000', t: '2797', v: '466', r: 2000, rl: r3, unit: L.cat.piece },
+    ]);
+    expect(await billHead(bill)).toMatchObject({ t: '17797', v: '2966', s: 'proposed', reason: null });
+    const po_total = await t.asAdmin((q) => q<{ t: string }>('SELECT sum(line_total_centimes)::text AS t FROM purchase_order_lines WHERE purchase_order_id = $1', [po]));
+    expect(po_total[0]!.t).toBe('17797');
+    // A second click: the proposed bill already holds everything -> nothing to bill.
+    await expect(billFromPo(L, po)).rejects.toThrow('empty_document');
+    // Confirmed, it still counts; the order's lines are fully billed.
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [bill]));
+    await expect(billFromPo(L, po)).rejects.toThrow('empty_document');
+  });
+
+  it('partial receipt of a box line: price x the received qty in the line unit (Odoo), confirmed; the rest billed later', async () => {
+    const po = await createPo(L, [priced(L, 'screw', 'box', 3, 333, 1000)]);
+    await send(L, po);
+    const [s] = await poLineIds(po);
+    await receive(L, po, s!, L.cat.screw, 150); // 1.5 box
+    const b1 = await billFromPo(L, po, { supplier_ref: 'FA-2', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    // 1.5 x 333 = 499.5 -> 500 HT, VAT 50, TTC 550 (the order line: HT 999, VAT 100, TTC 1099).
+    expect((await billLines(b1)).map((l) => [l.qty, l.t, l.v])).toEqual([['150.000', '550', '50']]);
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [b1]));
+    await receive(L, po, s!, L.cat.screw, 150);
+    const b2 = await billFromPo(L, po);
+    expect((await billLines(b2)).map((l) => [l.qty, l.t, l.v])).toEqual([['150.000', '550', '50']]);
+    expect(await billHead(b2)).toMatchObject({ t: '550', v: '50', s: 'needs_check' }); // no reference / date yet
+  });
+
+  it('a typed line: pro rata of its TTC and VAT (0025 receipt rule); a rejected bill frees its quantity', async () => {
+    const po = await createPo(L, [typed(L, 3, 1000, 167)]);
+    await send(L, po);
+    const [w] = await poLineIds(po);
+    await receive(L, po, w!, L.cat.wood, 1);
+    const b = await billFromPo(L, po, { total_centimes: 333 });
+    expect((await billLines(b)).map((l) => [l.qty, l.t, l.v, l.r])).toEqual([['1.000', '333', '56', null]]);
+    // Only one header amount given: kept as typed (the person checks it), no fill.
+    expect(await billHead(b)).toMatchObject({ t: '333', v: null, s: 'needs_check' });
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.reject_supplier_invoice($1)', [b]));
+    const again = await billFromPo(L, po);
+    expect((await billLines(again)).map((l) => [l.qty, l.t])).toEqual([['1.000', '333']]);
+  });
+
+  it('replay: the same event -> the same bill (even with nothing left); other content -> invalid_event', async () => {
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 2, 1000)]);
+    await send(L, po);
+    const [w] = await poLineIds(po);
+    await receive(L, po, w!, L.cat.wood, 2);
+    const ev = randomUUID();
+    const b = await billFromPo(L, po, {}, { event: ev });
+    expect(await billFromPo(L, po, {}, { event: ev })).toBe(b);
+    expect((await billHead(b)).ev).toBe(ev);
+    await expect(billFromPo(L, po, { supplier_ref: 'X' }, { event: ev })).rejects.toThrow('invalid_event');
+    // The same event through the plain 0075 path (no order) is another content.
+    await expect(
+      v(L.as('achats'), `SELECT app.propose_supplier_bill_once($1, NULL, 'invoice', $2::jsonb, '[]'::jsonb)::text AS v`, [ev, JSON.stringify({ supplier_id: L.p.supplier })]),
+    ).rejects.toThrow('invalid_event');
+  });
+
+  it('refusals: draft order, other supplier, lines given, credit note, corrects_id, other company, roles', async () => {
+    const draft = await createPo(L, [priced(L, 'wood', 'piece', 1, 100)]);
+    await expect(billFromPo(L, draft)).rejects.toThrow('invalid_transition');
+    const po = await createPo(L, [priced(L, 'wood', 'piece', 1, 100)]);
+    await send(L, po);
+    await expect(billFromPo(L, po)).rejects.toThrow('empty_document'); // nothing received
+    const [w] = await poLineIds(po);
+    await receive(L, po, w!, L.cat.wood, 1);
+    await expect(billFromPo(L, po, { supplier_id: randomUUID() })).rejects.toThrow('invalid_event');
+    await expect(billFromPo(L, po, {}, { lines: [{ description: 'x' }] })).rejects.toThrow('invalid_event');
+    await expect(billFromPo(L, po, {}, { kind: 'credit_note' })).rejects.toThrow('invalid_event');
+    await expect(billFromPo(L, po, { corrects_id: randomUUID() })).rejects.toThrow('invalid_event');
+    await expect(billFromPo(L, po, { bogus: 1 })).rejects.toThrow('invalid_event');
+    await expect(
+      v(B.as('achats'), `SELECT app.propose_supplier_bill_once($1, NULL, 'invoice', $2::jsonb, '[]'::jsonb, $3)::text AS v`, [
+        randomUUID(),
+        JSON.stringify({ supplier_id: B.p.supplier }),
+        po,
+      ]),
+    ).rejects.toThrow('not_found');
+    // magasin drafts bills but does not see purchases (prices of the order).
+    await expect(billFromPo(L, po, {}, { role: 'magasin' })).rejects.toThrow('forbidden_role');
+    await expect(billFromPo(L, po, {}, { role: 'ventes' })).rejects.toThrow('forbidden_role');
+    // Still billable after all those refusals.
+    expect(await billFromPo(L, po)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('po_id null = exactly the 0075 path', async () => {
+    const b = await v<string>(L.as('magasin'), `SELECT app.propose_supplier_bill_once($1, NULL, 'invoice', $2::jsonb, '[]'::jsonb, NULL)::text AS v`, [
+      randomUUID(),
+      JSON.stringify({ supplier_id: L.p.supplier }),
+    ]);
+    expect(await billHead(b)).toMatchObject({ s: 'needs_check' });
+  });
+});
+
+// ---- back-fill of lines made before 0099 (PGlite, part-way migration) ---------------------------
+
+async function inTx<T>(db: Db, setup: [string, unknown[]][], fn: (q: Db['query']) => Promise<T>): Promise<T> {
+  await db.exec('BEGIN');
+  try {
+    for (const [s, p] of setup) await db.query(s, p);
+    const r = await fn(db.query.bind(db));
+    await db.exec('COMMIT');
+    return r;
+  } catch (e) {
+    await db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+describe('0099 back-fill', () => {
+  it('existing lines: exactly one rate gives the stored amounts back -> unit_price; else typed_total, amounts untouched; sent orders too', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'db-0099-'));
+    for (const f of readdirSync(MIGRATIONS_DIR)) if (/^\d{4}_.*\.sql$/.test(f) && f < '0099') copyFileSync(join(MIGRATIONS_DIR, f), join(dir, f));
+    const db = await openPglite();
+    try {
+      await migrate(db, dir);
+      const tt: TestDb = {
+        db,
+        asAdmin: (fn) => inTx(db, [], fn),
+        asUser: (c, fn) =>
+          inTx(
+            db,
+            [
+              ['SET LOCAL ROLE app_user', []],
+              [`SELECT set_config('app.user_id', $1, true)`, [c.userId]],
+              [`SELECT set_config('app.company_id', $1, true)`, [c.companyId]],
+              [`SELECT set_config('app.device_id', $1, true)`, [c.deviceId ?? '']],
+            ],
+            fn,
+          ),
+      };
+      const mk = async (name: string, incl: boolean) => {
+        const co = await seedCompany(tt, name);
+        const cat = await seedCatalog(tt, co.companyId);
+        const p = await seedPartners(tt, co);
+        await tt.asAdmin(async (q) => {
+          await q('UPDATE companies SET prices_include_vat = $2 WHERE id = $1', [co.companyId, incl]);
+          await q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, 'dix') ON CONFLICT DO NOTHING`, [co.companyId]);
+        });
+        const as = { userId: co.userIds.admin, companyId: co.companyId };
+        const po = async (ls: [number, number, number][], sent: boolean) => {
+          const id = (
+            await tt.asUser(as, (q) =>
+              q<{ v: string }>('SELECT app.create_purchase_order($1, $2::jsonb, NULL)::text AS v', [
+                p.supplier,
+                JSON.stringify(ls.map(([qty, tot, vat]) => ({ item_id: cat.wood, unit_id: cat.piece, qty, line_total_centimes: tot, vat_centimes: vat }))),
+              ]),
+            )
+          )[0]!.v;
+          if (sent) await tt.asUser(as, (q) => q('SELECT app.send_purchase_order($1)', [id]));
+          return id;
+        };
+        return { co, po };
+      };
+      const ttc = await mk('Avant TTC', true);
+      const ht = await mk('Avant HT', false);
+      // TTC company: 3 x 1200 incl. 20 % (600) -> fits; 1000 / 167 over 3 -> 333 x 3 = 999, no fit; 1200 / 100 -> no rate.
+      const a = await ttc.po([[3, 3600, 600], [3, 1000, 167], [1, 1200, 100]], true);
+      // HT company: 2 x 500 HT + 10 % -> 1100 / 100 fits (rate 1000); 0 / 0 fits every rate (two) -> typed.
+      const b = await ht.po([[2, 1100, 100], [1, 0, 0]], false);
+      copyFileSync(join(MIGRATIONS_DIR, '0099_achats_a3d.sql'), join(dir, '0099_achats_a3d.sql'));
+      expect(await migrate(db, dir)).toEqual(['0099']);
+      const read = (id: string) =>
+        db.query<{ t: string; v: string; p: string | null; r: number | null; s: string; i: boolean }>(
+          `SELECT l.line_total_centimes::text AS t, l.vat_centimes::text AS v, l.unit_price_centimes::text AS p, l.vat_rate_bp AS r,
+                  l.price_source AS s, o.prices_include_vat AS i
+             FROM purchase_order_lines l JOIN purchase_orders o ON o.id = l.purchase_order_id
+            WHERE l.purchase_order_id = $1 ORDER BY l.position`,
+          [id],
+        );
+      expect(await read(a)).toEqual([
+        { t: '3600', v: '600', p: '1200', r: 2000, s: 'unit_price', i: true },
+        { t: '1000', v: '167', p: null, r: null, s: 'typed_total', i: true },
+        { t: '1200', v: '100', p: null, r: null, s: 'typed_total', i: true },
+      ]);
+      expect(await read(b)).toEqual([
+        { t: '1100', v: '100', p: '500', r: 1000, s: 'unit_price', i: false },
+        { t: '0', v: '0', p: null, r: null, s: 'typed_total', i: false },
+      ]);
+      // The sent order's lines stay frozen after the back-fill.
+      await expect(db.query('UPDATE purchase_order_lines SET qty = 4 WHERE purchase_order_id = $1', [a])).rejects.toThrow('immutable_row');
+    } finally {
+      await db.close();
+    }
+  });
+});
