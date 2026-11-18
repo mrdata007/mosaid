@@ -38,13 +38,14 @@ export function errorKey(e: unknown): ErrorKey {
   return 'errors.generic';
 }
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+/** `message` = a plain sentence the screen already has for this refusal (else the code's generic text). */
+export function ErrorState({ error, onRetry, message }: { error: unknown; onRetry?: () => void; message?: string }) {
   const { t } = useTranslation();
   const requestId = error instanceof ApiFailure ? error.requestId : undefined;
   return (
     <div className="o-state o-state--error" role="alert">
       <Shape s="danger" className="o-state__shape" />
-      <p className="o-state__title">{t(errorKey(error))}</p>
+      <p className="o-state__title">{message ?? t(errorKey(error))}</p>
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
       {onRetry && (
         <button type="button" className="o-btn o-btn--secondary" onClick={onRetry}>

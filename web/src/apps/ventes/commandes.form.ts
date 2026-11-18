@@ -1,9 +1,13 @@
 // Ventes › Commandes › Commandes — record (catalogue V-03 "Bon de commande", V-03-invoiced, V-03-cancelled).
 // Backed by orders.get: the order, its lines with ordered / delivered / invoiced quantities, its delivery
 // notes and invoices (smart buttons). An order's lines are written once by the database (no update), so
-// the form is read-only. No order op writes yet: invoicing from an order is V5 (À facturer, not_live /
-// check_required dialogs), cancelling / locking an order and its PDF have no op (gaps file V-05).
-import { ordersGet, type OpOutput } from '@erp/contract';
+// the form is read-only. Live buttons (verdict V4 Brief B + addendum): Aperçu (PDF kind order), Annuler
+// (orders.cancel) and the gear's "Clôturer" (orders.close: no more deliveries, what was delivered stays
+// invoiceable; never "Verrouiller"). Both writes need sales.manage, ask first naming the order and the
+// customer, take no PIN (they move no money or stock, the database refuses a cancel once goods left or an
+// invoice exists), and a refusal because the order already moved (invalid_transition) reloads it.
+// Invoicing from an order is V5; e-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
+import { ordersCancel, ordersClose, ordersGet, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import type { FormAction, FormDef, Option } from '../../views/form/types';
@@ -39,9 +43,10 @@ function toDraft(rec: Order | null): OrderDraft {
       description: l.description,
       // read-only: shown as the reference prints them (1,00 · 308 333,33), never parsed back
       qty: formatNumber2(Number(l.qty)),
-      // a service line has no delivered quantity (null): the cell stays empty
-      delivered: l.deliveredQty === null ? '' : formatNumber2(Number(l.deliveredQty)),
-      invoiced: formatNumber2(Number(l.invoicedQty)),
+      // Livré / Facturé in the line's unit, as the server gives them (…LineQty); the web never converts.
+      // A service line has no delivered quantity (null): the cell stays empty.
+      delivered: l.deliveredLineQty === null ? '' : formatNumber2(Number(l.deliveredLineQty)),
+      invoiced: formatNumber2(Number(l.invoicedLineQty)),
       unitId: l.unitId,
       price: formatNumber2(l.unitPriceCentimes / 100),
       vatRateBp: String(l.vatRateBp),
@@ -50,10 +55,44 @@ function toDraft(rec: Order | null): OrderDraft {
   };
 }
 
-/** Odoo's sale order states as the statusbar shows them; open and closed (locked) orders are both "Bon de commande". */
-const stepOf = (r: Order | null): string => (r?.status === 'cancelled' ? 'cancelled' : 'sale');
+/** The statusbar step: open = "Bon de commande"; closed = our "Clôturée" step after it; cancelled = "Annulé". */
+const stepOf = (r: Order | null): string => (r?.status === 'cancelled' ? 'cancelled' : r?.status === 'closed' ? 'closed' : 'sale');
 
 const a = (id: string, extra: Partial<FormAction<Order>> = {}): FormAction<Order> => ({ id, labelKey: `ventes:commandeForm.actions.${id}` as FormAction<Order>['labelKey'], ...extra });
+
+const MANAGE = ['sales.manage'] as const;
+const named = (r: Order) => ({ number: r.displayNumber, customer: r.customerName });
+
+/** Annuler (open orders only): orders.cancel; the order keeps its BC number. */
+export const cancelAction: FormAction<Order> = a('cancel', {
+  needs: MANAGE,
+  confirm: {
+    titleKey: 'ventes:commandeForm.cancelConfirm.title',
+    bodyKey: 'ventes:commandeForm.cancelConfirm.body',
+    confirmKey: 'ventes:commandeForm.cancelConfirm.confirm',
+    backKey: 'ventes:commandeForm.confirmBack',
+    values: named,
+  },
+  reloadOn: ['invalid_transition'],
+  errorKeys: { document_linked: 'ventes:commandeForm.documentLinked' },
+  run: (c, r) => c.callOp(ordersCancel, { orderId: r.id }),
+});
+
+/** Gear "Clôturer" (open orders only): orders.close, one way. */
+export const closeAction: FormAction<Order> = {
+  id: 'close',
+  labelKey: 'ventes:commandeForm.gear.close',
+  needs: MANAGE,
+  confirm: {
+    titleKey: 'ventes:commandeForm.closeConfirm.title',
+    bodyKey: 'ventes:commandeForm.closeConfirm.body',
+    confirmKey: 'ventes:commandeForm.closeConfirm.confirm',
+    backKey: 'ventes:commandeForm.confirmBack',
+    values: named,
+  },
+  reloadOn: ['invalid_transition'],
+  run: (c, r) => c.callOp(ordersClose, { orderId: r.id }),
+};
 
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
@@ -77,25 +116,31 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     { id: 'sent', labelKey: 'ventes:commandeForm.steps.sent' },
     { id: 'sale', labelKey: 'ventes:commandeForm.steps.sale' },
   ],
-  extraSteps: [{ id: 'cancelled', labelKey: 'ventes:commandeForm.steps.cancelled' }],
+  extraSteps: [
+    { id: 'closed', labelKey: 'ventes:commandeForm.steps.closed' },
+    { id: 'cancelled', labelKey: 'ventes:commandeForm.steps.cancelled' },
+  ],
   // Buttons per state as catalogued: to invoice (V-03) = Créer une facture primary; nothing / fully invoiced
-  // (V-03-invoiced) = all grey; cancelled (V-03-cancelled) = PRO FORMA, Aperçu. Every one is a stub today:
-  // invoicing from an order is V5, e-mail needs Ali's OK, and the order has no PDF / cancel op (gaps).
+  // (V-03-invoiced) = all grey; cancelled (V-03-cancelled) = PRO FORMA, Aperçu, Mettre en devis. Live:
+  // Aperçu (every state) and Annuler (open only). Stubs: invoicing (V5), e-mail (Ali's OK), PRO FORMA
+  // (later); "Mettre en devis" never becomes live (a cancelled order keeps its number; a new deal = a new quote).
   actions(r) {
     if (!r) return [];
-    if (r.status === 'cancelled') return [a('proforma', { stub: true }), a('preview', { stub: true })];
+    const preview = a('preview', { pdf: 'order' });
+    if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview, a('toQuote', { stub: true })];
     const toInvoice = r.invoiceStatus === 'to_invoice';
     return [
       ...(toInvoice ? [a('invoice', { primary: true, stub: true }), a('proforma', { stub: true })] : []),
       a('email', { stub: true }),
-      a('preview', { stub: true }),
-      a('cancel', { stub: true }),
+      preview,
+      ...(r.status === 'open' ? [cancelAction] : []),
     ];
   },
+  // Gear: "Clôturer" sits where the reference has "Verrouiller" (wanted difference, gaps V-05).
   gear(r) {
     if (!r) return [];
     const stub = (id: string): FormAction<Order> => ({ id, labelKey: `ventes:commandeForm.gear.${id}` as FormAction<Order>['labelKey'], stub: true });
-    return [stub('print'), stub('duplicate'), stub('delete'), stub('share')];
+    return [stub('print'), stub('duplicate'), stub('delete'), ...(r.status === 'open' ? [closeAction] : []), stub('share')];
   },
   // V-03 / V-03-invoiced: "Livraison N" and "Factures N", shown once there is one. No screen to open yet
   // (delivery notes: Inventaire; invoices: V5), so they are drawn without a target.

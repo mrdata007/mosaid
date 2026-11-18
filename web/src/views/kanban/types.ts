@@ -22,6 +22,8 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
    * silhouette, never a photo), the subtitle as a 13 px line under the name (city), clock bottom end.
    */
   picture?: (row: RowOf<T>) => 'company' | 'person';
+  /** Partner cards: small counters at the bottom start (K-01: sales, invoices); an empty list draws nothing. */
+  counters?: (row: RowOf<T>) => { id: string; icon: 'sales' | 'invoice'; labelKey: LabelKey; count: number }[];
   /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
 }

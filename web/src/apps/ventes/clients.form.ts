@@ -1,16 +1,16 @@
 // Ventes › Clients — record (contacts.md K-10 company / K-11 person form, the partner form the Ventes
-// catalogue points to). Backed by customers.list (no customers.get op yet: the record is found by paging
-// the list, at most SCAN_PAGES pages; missing op in the V4 report) and customers.update (partners.edit).
-// Legal fields (raison sociale, ICE, IF, adresse, ville, société / particulier) go to the Checker: the
-// database opens a check on every change of them, exactly as from the phones; the toast says so.
-// Creating is a stub: customers.create needs a photo path and the web has no picture field yet.
-import { customersList, customersUpdate, type OpOutput } from '@erp/contract';
-import { useQuery } from '@tanstack/react-query';
-import { useApiClient } from '../../api/query';
+// catalogue points to). Backed by customers.get (the row + counters + the latest Checker status),
+// customers.update (partners.edit, only the changed keys) and customers.create (no picture: the API stores
+// a placeholder; no photos of people by construction, verdict V4 §6). Legal fields (raison sociale, ICE, IF,
+// adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
+// every change of them, exactly as from the phones; the toast says so.
+import { customersCreate, customersGet, customersUpdate, type OpOutput } from '@erp/contract';
+import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
+import type { LabelKey } from '../registry';
+import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 
-export type Customer = OpOutput<typeof customersList>['rows'][number];
+export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
 export interface CustomerDraft {
   kind: 'company' | 'individual';
@@ -24,25 +24,7 @@ export interface CustomerDraft {
   paymentTermsDays: string;
 }
 
-/** 25 pages of 80 = 2 000 customers (the pilot company has under 200). Replaced by customers.get when it exists. */
-export const SCAN_PAGES = 25;
-
-function useCustomer(id: string | null) {
-  const client = useApiClient();
-  return useQuery({
-    queryKey: ['customers.list', 'byId', id],
-    enabled: id !== null,
-    queryFn: async (): Promise<Customer | null> => {
-      for (let page = 0; page < SCAN_PAGES; page++) {
-        const answer = await client.callOp(customersList, { filters: [], groupBy: null, search: null, sort: { field: 'created', dir: 'asc' }, offset: page * 80, limit: 80, groupKey: null });
-        const hit = answer.rows.find((r) => r.id === id);
-        if (hit) return hit;
-        if ((page + 1) * 80 >= answer.total) return null;
-      }
-      return null;
-    },
-  });
-}
+const NO_ID = '00000000-0000-4000-8000-000000000000';
 
 function toDraft(rec: Customer | null): CustomerDraft {
   return {
@@ -59,6 +41,32 @@ function toDraft(rec: Customer | null): CustomerDraft {
 }
 
 const LEGAL = ['legalName', 'ice', 'taxId', 'address', 'city'] as const;
+
+/** customers.create input from a new draft: the name, and only the legal / contact keys that were filled. */
+export function createInput(d: CustomerDraft) {
+  const legal: Record<string, string | number | boolean | null> = { isCompany: d.kind === 'company' };
+  for (const k of [...LEGAL, 'phone'] as const) {
+    const v = d[k].trim();
+    if (v !== '') legal[k] = v;
+  }
+  if (d.paymentTermsDays.trim() !== '') legal.paymentTermsDays = Number(d.paymentTermsDays.trim());
+  return { name: d.name.trim(), legal };
+}
+
+/** The Checker line above the sheet: waiting / rejected say so; approved and "never checked" say nothing. */
+export function checkBanner(r: Customer): { tone: 'warning' | 'danger'; labelKey: LabelKey } | null {
+  if (r.checkStatus === 'waiting') return { tone: 'warning', labelKey: 'ventes:clientForm.check.waiting' };
+  if (r.checkStatus === 'rejected') return { tone: 'danger', labelKey: 'ventes:clientForm.check.rejected' };
+  return null;
+}
+
+/** "Ventes N" / "Factures N" (K-10), from the server's counts; null (no sales.view) = not drawn. Inert until their screens exist. */
+export function customerSmartButtons(r: Customer): SmartButton[] {
+  return [
+    ...(r.salesCount !== null ? [{ id: 'sales', labelKey: 'ventes:clientForm.smart.sales' as const, count: r.salesCount, icon: 'sales' as const, inert: true }] : []),
+    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, inert: true }] : []),
+  ];
+}
 const text = (s: string): string | null => (s.trim() === '' ? null : s.trim());
 const days = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim()));
 
@@ -93,12 +101,13 @@ const EDIT = ['partners.edit'] as const;
 
 export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   key: 'ventes.clients.form',
-  createStub: true,
   editNeeds: EDIT,
   useRecord(id) {
-    const q = useCustomer(id);
+    const q = useOp(customersGet, { customerId: id ?? NO_ID }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
+  banner: checkBanner,
+  smartButtons: customerSmartButtons,
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'customer', recordId: r.id }),
   title: (r) => r?.name ?? null,
@@ -111,13 +120,14 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     return e;
   },
   async save(client, d, rec) {
-    if (!rec) throw new Error('customers are created from the phones until the web has a picture field');
+    if (!rec) return (await client.callOp(customersCreate, createInput(d))).id;
     const fields = changedFields(d, rec);
     if (Object.keys(fields).length > 0) await client.callOp(customersUpdate, { customerId: rec.id, fields });
     return rec.id;
   },
-  savedKey: (d, rec) => (rec && touchesLegal(changedFields(d, rec)) ? 'ventes:clientForm.savedToChecker' : null),
-  canEdit: (r) => r !== null && r.active,
+  // a new customer always opens a Checker check (the database's rule for a create)
+  savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec)) ? 'ventes:clientForm.savedToChecker' : null),
+  canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],
   extraSteps: [],

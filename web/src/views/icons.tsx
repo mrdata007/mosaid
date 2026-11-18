@@ -461,6 +461,16 @@ export function InvoiceIcon({ className }: P) {
   );
 }
 
+/** A price tag (smart button / card counter "Ventes", contacts.md K-10); our own drawing. */
+export function SalesIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M8.6 1.8h5.6v5.6L7.6 14 2 8.4z" />
+      <circle fill="currentColor" cx="11.4" cy="4.6" r="1.1" />
+    </svg>
+  );
+}
+
 /** A building (a company's card placeholder, catalogue V-07; never a photo). Our own drawing. */
 export function BuildingIcon({ className }: P) {
   return (

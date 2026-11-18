@@ -13,7 +13,7 @@ import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { ActivityClock } from '../list/ActivityClock';
-import { BuildingIcon, PersonIcon } from '../icons';
+import { BuildingIcon, InvoiceIcon, PersonIcon, SalesIcon } from '../icons';
 import { Pager } from '../Pager';
 import { showStubs } from '../replica';
 import { toListQuery } from '../search/model';
@@ -57,10 +57,17 @@ function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => 
         <div className="o-kanban__details">
           <span className="o-kanban__title">{def.title(row)}</span>
           {sub && <span className="o-kanban__subline">{sub}</span>}
-          {def.activity && (
+          {(def.activity || def.counters) && (
             <div className="o-kanban__line o-kanban__line--end">
-              <span />
-              <ActivityClock state={def.activity(row)} className="o-kanban__activity" />
+              <span className="o-kanban__counters">
+                {(def.counters?.(row) ?? []).map((c) => (
+                  <span key={c.id} className="o-kanban__counter" title={label(c.labelKey)} aria-label={`${label(c.labelKey)} ${c.count}`}>
+                    {c.icon === 'sales' ? <SalesIcon className="o-kanban__counter-icon" /> : <InvoiceIcon className="o-kanban__counter-icon" />}
+                    {c.count}
+                  </span>
+                ))}
+              </span>
+              {def.activity && <ActivityClock state={def.activity(row)} className="o-kanban__activity" />}
             </div>
           )}
         </div>

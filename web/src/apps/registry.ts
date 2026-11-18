@@ -25,6 +25,11 @@ export interface MenuNode {
    * drawn inert in the replica build so the menu box matches the reference, never in the pilot build.
    */
   drop?: true;
+  /**
+   * Entry kept as a stub in the replica build only (it opens the "not built" page there) and absent from the
+   * pilot build, e.g. Équipes commerciales (no sales team in the database; verdict V4 §7).
+   */
+  replicaOnly?: true;
 }
 
 export interface ActionDef {
@@ -83,7 +88,7 @@ export const VENTES: AppDef = {
       children: [
         { id: 'devis', labelKey: 'ventes:menu.devis', action: 'devis' },
         { id: 'commandes-list', labelKey: 'ventes:menu.commandesList', action: 'commandes' },
-        { id: 'equipes', labelKey: 'ventes:menu.equipes', action: 'equipes' },
+        { id: 'equipes', labelKey: 'ventes:menu.equipes', action: 'equipes', replicaOnly: true },
         { id: 'clients', labelKey: 'ventes:menu.clients', action: 'clients' },
       ],
     },
@@ -118,7 +123,7 @@ export const VENTES: AppDef = {
       labelKey: 'ventes:menu.configuration',
       children: [
         { id: 'parametres', labelKey: 'ventes:menu.parametres', action: 'parametres' },
-        { id: 'config-equipes', labelKey: 'ventes:menu.configEquipes', action: 'config-equipes' },
+        { id: 'config-equipes', labelKey: 'ventes:menu.configEquipes', action: 'config-equipes', replicaOnly: true },
         {
           id: 'bons-de-commandes',
           labelKey: 'ventes:menu.bonsDeCommandes',
@@ -155,8 +160,8 @@ export const VENTES: AppDef = {
   loadScreens: () => import('./ventes/screens').then((m) => m.SCREENS),
   actions: {
     devis: sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
-    // V-05: same views as the Devis but the calendar (no orders.calendar op: gaps file)
-    commandes: sales('ventes:commandes.title', ['list', 'kanban', 'pivot', 'graph', 'activity']),
+    // V-05: same views as the Devis (calendar on orders.calendar since verdict V4 Brief B)
+    commandes: sales('ventes:commandes.title', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
     equipes: sales('ventes:menu.equipes'),
     // V-07: kanban by default, list
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
@@ -186,6 +191,7 @@ export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = f
   const walk = (nodes: MenuNode[]): MenuNode[] =>
     nodes.flatMap((n) => {
       if (n.drop) return stubs ? [n] : [];
+      if (n.replicaOnly && !stubs) return [];
       if (n.action) {
         const a = app.actions[n.action];
         return a && grants(granted, a.needs) ? [n] : [];

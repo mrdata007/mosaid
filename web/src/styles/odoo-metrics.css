@@ -181,6 +181,8 @@
   --o-kanban-subline-line: 19.5px;
   --o-kanban-subline-gap: 2px;
   --o-kanban-subline-top: 3.9px; /* K-01 boxes: name 125 + 23.1, city line at 152 */
+  --o-kanban-counter-icon: 13px; /* own drawing beside the count (d) */
+  --o-kanban-counter-gap: 3px;
   --o-partner-picture: 90px;
   --o-partner-picture-gap: 5px;
   --o-partner-name-w: 888px;
@@ -224,6 +226,9 @@
   --o-totals-w: 300px;
   --o-total-big-font: 19px;
   --o-sheet-max: 1233px;
+  --o-form-banner-pad: 8px 16px; /* Mosaid line (Checker status), not in the reference */
+  --o-form-banner-gap: 8px;
+  --o-form-banner-edge: 3px;
   --o-chatter-w: 400px;
 
   /* kanban (G-16, V-01-devis-kanban.metrics.json: area, card, title, amount, badge, activity) */

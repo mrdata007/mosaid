@@ -5,7 +5,7 @@ import { DEVIS_ACTIVITY, DEVIS_CALENDAR, DEVIS_GRAPH, DEVIS_PIVOT } from './devi
 import { DEVIS_FORM } from './devis.form';
 import { DEVIS_KANBAN } from './devis.kanban';
 import { DEVIS_LIST } from './devis.list';
-import { COMMANDES_ACTIVITY, COMMANDES_GRAPH, COMMANDES_PIVOT } from './commandes.analysis';
+import { COMMANDES_ACTIVITY, COMMANDES_CALENDAR, COMMANDES_GRAPH, COMMANDES_PIVOT } from './commandes.analysis';
 import { COMMANDE_FORM } from './commandes.form';
 import { COMMANDES_KANBAN } from './commandes.kanban';
 import { COMMANDES_LIST } from './commandes.list';
@@ -14,6 +14,6 @@ import { CLIENTS_KANBAN, CLIENTS_LIST } from './clients.list';
 
 export const SCREENS: AppScreens = {
   devis: { list: DEVIS_LIST, form: DEVIS_FORM, kanban: DEVIS_KANBAN, calendar: DEVIS_CALENDAR, pivot: DEVIS_PIVOT, graph: DEVIS_GRAPH, activity: DEVIS_ACTIVITY },
-  commandes: { list: COMMANDES_LIST, form: COMMANDE_FORM, kanban: COMMANDES_KANBAN, pivot: COMMANDES_PIVOT, graph: COMMANDES_GRAPH, activity: COMMANDES_ACTIVITY },
+  commandes: { list: COMMANDES_LIST, form: COMMANDE_FORM, kanban: COMMANDES_KANBAN, calendar: COMMANDES_CALENDAR, pivot: COMMANDES_PIVOT, graph: COMMANDES_GRAPH, activity: COMMANDES_ACTIVITY },
   clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
 };

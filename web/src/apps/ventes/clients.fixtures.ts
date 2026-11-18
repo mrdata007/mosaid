@@ -1,8 +1,10 @@
 // Invented customers for tests and Playwright (no company data). customers.list is answered the way the API
 // does it (active / archived and companies / individuals pairs, search name / city / ICE, sort, page, groups
-// per city) and customers.update changes the row in memory. The first five are the quote fixtures' customers
-// (same ids and names; the first one has an address and an ICE, catalogue V-03).
-import { customersList, customersUpdate, type OpInput, type OpOutput } from '@erp/contract';
+// per city); customers.get gives the row + its Checker status; customers.update / customers.create change
+// the list in memory (a create or a legal change puts the check back to "waiting", as the database). The
+// first five are the quote fixtures' customers (same ids and names; the first one has an address and an
+// ICE, catalogue V-03).
+import { customersCreate, customersGet, customersUpdate, customersList, PHOTO_PLACEHOLDER_WEB, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 
 export type DemoCustomer = OpOutput<typeof customersList>['rows'][number];
@@ -31,10 +33,10 @@ export function demoCustomers(count = 40): DemoCustomer[] {
       isCompany: !person,
       paymentTermsDays: 30,
       active: first || i % 17 !== 9,
-      // Required since verdict V4 Brief A (values to be wired in Brief B).
-      activityState: 'none',
-      salesCount: null,
-      invoiceCount: null,
+      activityState: i % 9 === 4 ? 'overdue' : i % 17 === 2 ? 'today' : i % 9 === 7 ? 'planned' : 'none',
+      // counts as the API gives them to a caller with sales.view (orders not cancelled, posted invoices)
+      salesCount: i % 4 === 0 ? 1 + (i % 7) : 0,
+      invoiceCount: i % 4 === 0 ? i % 3 : 0,
     };
   });
 }
@@ -67,12 +69,26 @@ export function answerCustomers(all: DemoCustomer[], q: Partial<Query>): OpOutpu
   return { rows: rows.slice(offset, offset + limit), total: rows.length, groups, totals: { count: rows.length, htCentimes: null, ttcCentimes: null } };
 }
 
-/** customers.list + customers.update over one in-memory list; `updates` records what the web sent. */
-export function customersServer(all = demoCustomers()): { entries: FixtureEntry[]; customers: DemoCustomer[]; updates: unknown[] } {
+type CheckState = NonNullable<OpOutput<typeof customersGet>>['checkStatus'];
+
+const LEGAL_KEYS = ['legalName', 'ice', 'taxId', 'address', 'city', 'isCompany'];
+
+/**
+ * customers.list / get / update / create over one in-memory list; `updates` and `creates` record what the
+ * web sent. Checker status: the first customer approved, every 6th waiting, the rest never checked.
+ */
+export function customersServer(all = demoCustomers()): { entries: FixtureEntry[]; customers: DemoCustomer[]; updates: unknown[]; creates: unknown[] } {
   const customers = all.map((c) => ({ ...c }));
+  const checks = new Map<string, CheckState>(customers.map((c, i) => [c.id, i === 0 ? 'approved' : i % 6 === 5 ? 'waiting' : 'none']));
   const updates: unknown[] = [];
+  const creates: unknown[] = [];
+  let next = 0;
   const entries: FixtureEntry[] = [
     fixture(customersList, (q) => answerCustomers(customers, q)),
+    fixture(customersGet, (i) => {
+      const c = customers.find((x) => x.id === i.customerId);
+      return c ? { ...c, checkStatus: checks.get(c.id) ?? 'none' } : null;
+    }),
     {
       op: customersUpdate,
       answer: (input) => {
@@ -81,9 +97,38 @@ export function customersServer(all = demoCustomers()): { entries: FixtureEntry[
         if (!c) return { status: 404, body: { code: 'not_found' } };
         updates.push(i);
         Object.assign(c, i.fields);
+        if (Object.keys(i.fields).some((k) => LEGAL_KEYS.includes(k))) checks.set(c.id, 'waiting');
         return { status: 200, body: { data: { ok: true } } };
       },
     },
+    {
+      op: customersCreate,
+      answer: (input) => {
+        const i = input as OpInput<typeof customersCreate>;
+        creates.push(i);
+        const id = uuid(900 + next++);
+        const legal = i.legal ?? {};
+        customers.push({
+          id,
+          name: i.name,
+          photoPath: i.photoPath ?? PHOTO_PLACEHOLDER_WEB,
+          legalName: legal.legalName ?? null,
+          ice: legal.ice ?? null,
+          taxId: legal.taxId ?? null,
+          address: legal.address ?? null,
+          city: legal.city ?? null,
+          phone: legal.phone ?? null,
+          isCompany: legal.isCompany ?? true,
+          paymentTermsDays: legal.paymentTermsDays ?? null,
+          active: true,
+          activityState: 'none',
+          salesCount: 0,
+          invoiceCount: 0,
+        });
+        checks.set(id, 'waiting');
+        return { status: 200, body: { data: { id } } };
+      },
+    },
   ];
-  return { entries, customers, updates };
+  return { entries, customers, updates, creates };
 }

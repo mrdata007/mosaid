@@ -184,7 +184,7 @@
     },
     "status": {
       "open": "Bon de commande",
-      "closed": "Verrouillé",
+      "closed": "Clôturée",
       "cancelled": "Annulé"
     },
     "actions": {
@@ -229,14 +229,16 @@
       "draft": "Devis",
       "sent": "Envoyé",
       "sale": "Bon de commande",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "closed": "Clôturée"
     },
     "actions": {
       "invoice": "Créer une facture",
       "proforma": "Envoyer la facture PRO FORMA",
       "email": "Envoyer par email",
       "preview": "Aperçu",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "toQuote": "Mettre en devis"
     },
     "smart": {
       "deliveries": "Livraison",
@@ -246,8 +248,21 @@
       "print": "Imprimer",
       "duplicate": "Dupliquer",
       "delete": "Supprimer",
-      "share": "Partager"
-    }
+      "share": "Partager",
+      "close": "Clôturer"
+    },
+    "cancelConfirm": {
+      "title": "Annuler la commande {{number}} de {{customer}} ?",
+      "body": "Elle garde son numéro. Un bon de livraison en brouillon reste à annuler à la main.",
+      "confirm": "Annuler la commande"
+    },
+    "closeConfirm": {
+      "title": "Clôturer la commande {{number}} de {{customer}} ?",
+      "body": "Plus aucune livraison sur cette commande : pas de nouveau bon de livraison, et un bon en brouillon ne pourra plus être validé. Ce qui est déjà livré reste facturable. Pas de réouverture.",
+      "confirm": "Clôturer"
+    },
+    "confirmBack": "Retour",
+    "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande."
   },
   "clients": {
     "columns": {
@@ -272,7 +287,11 @@
       "city": "Ville",
       "ice": "ICE"
     },
-    "kanbanSub": "{{city}}"
+    "kanbanSub": "{{city}}",
+    "counters": {
+      "sales": "Ventes",
+      "invoices": "Factures"
+    }
   },
   "clientForm": {
     "kind": "Type",
@@ -293,6 +312,15 @@
       "unarchive": "Désarchiver",
       "duplicate": "Dupliquer",
       "delete": "Supprimer"
+    },
+    "createdToChecker": "Client créé. Ses informations sont envoyées au Contrôleur pour vérification.",
+    "check": {
+      "waiting": "En attente du Contrôleur : les informations légales sont en cours de vérification.",
+      "rejected": "Refusé par le Contrôleur : corrigez les informations légales."
+    },
+    "smart": {
+      "sales": "Ventes",
+      "invoices": "Factures"
     }
   }
 }

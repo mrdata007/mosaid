@@ -581,3 +581,27 @@
   border-block-end-color: var(--o-color-action);
   outline: none;
 }
+
+/* ---------- state line above the sheet (Mosaid: a customer's Checker status; not in the reference) ---------- */
+.o-form-banner {
+  max-inline-size: var(--o-sheet-max);
+  margin: 0 auto var(--o-form-banner-gap);
+  padding: var(--o-form-banner-pad);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-inline-start: var(--o-form-banner-edge) solid var(--o-color-badge-info);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.o-form-banner[data-tone="success"] {
+  border-inline-start-color: var(--o-color-badge-success);
+}
+
+.o-form-banner[data-tone="warning"] {
+  border-inline-start-color: var(--o-color-badge-warning);
+}
+
+.o-form-banner[data-tone="danger"] {
+  border-inline-start-color: var(--o-color-badge-danger);
+}

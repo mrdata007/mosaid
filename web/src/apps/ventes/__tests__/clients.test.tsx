@@ -1,5 +1,6 @@
-// V4b: Ventes › Commandes › Clients — kanban / list (customers.list) and the customer form (customers.update;
-// legal changes go to the Checker, opened by the database).
+// V4b + verdict V4 Brief B: Ventes › Commandes › Clients — kanban / list (customers.list: clock, counters)
+// and the customer form (customers.get, customers.update, customers.create without a picture; legal changes
+// and creates go to the Checker, opened by the database).
 import { mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,7 +16,7 @@ import { FormView } from '../../../views/form/FormView';
 import { KanbanView } from '../../../views/kanban/KanbanView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
-import { changedFields, touchesLegal } from '../clients.form';
+import { changedFields, checkBanner, createInput, customerSmartButtons, touchesLegal, type Customer } from '../clients.form';
 import { demoCustomers } from '../clients.fixtures';
 import { salesServer } from '../fixtures';
 
@@ -45,6 +46,7 @@ function renderAt(path: string, permissions = ALL) {
 
 const active = demoCustomers().filter((c) => c.active);
 const FIRST = demoCustomers()[0]!;
+const FIRST_REC: Customer = { ...FIRST, checkStatus: 'approved' };
 const PERSON = demoCustomers().find((c) => !c.isCompany && c.active)!;
 
 describe('Clients kanban / list (V-07)', () => {
@@ -57,8 +59,11 @@ describe('Clients kanban / list (V-07)', () => {
     expect(within(card).getByText('Marrakech')).toBeInTheDocument();
     expect(card.querySelector('.o-kanban__picture svg')).not.toBeNull();
     expect(document.querySelector('.o-kanban img')).toBeNull();
-    // pilot build: no Nouveau (customers.create needs a picture field the web does not have yet)
-    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    // clock from activityState, counters from salesCount / invoiceCount (verdict V4 Brief B)
+    expect(card.querySelector('.o-kanban__activity')).not.toBeNull();
+    expect(within(card).getByLabelText(`Ventes ${FIRST.salesCount}`)).toBeInTheDocument();
+    // Nouveau is live: customers.create without a picture
+    expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/clients/new');
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archivé' }));
     const archived = demoCustomers().length - active.length;
@@ -73,6 +78,9 @@ describe('Clients kanban / list (V-07)', () => {
     expect(screen.getByRole('columnheader', { name: /Ville/ })).toBeInTheDocument();
     // not in the database: drawn only in the replica build
     expect(screen.queryByRole('columnheader', { name: 'Vendeur' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Email' })).toBeNull();
+    // Activités is live (activityState)
+    expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Sociétés' }));
     await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ filters: ['companies', 'active'] }));
@@ -80,10 +88,16 @@ describe('Clients kanban / list (V-07)', () => {
 });
 
 describe('Customer form (contacts.md K-10 / K-11)', () => {
-  it('company: Société checked, building picture, name in the title input; an ICE change goes to the Checker', async () => {
-    const { user, server } = renderAt(`/a/ventes/clients/${FIRST.id}`);
+  it('company: opened with customers.get (no list paging); Société checked, building picture, smart buttons; an ICE change goes to the Checker and shows "waiting"', async () => {
+    const { user, server, calls } = renderAt(`/a/ventes/clients/${FIRST.id}`);
     const name = await screen.findByRole('textbox', { name: 'Nom' });
     expect(name).toHaveValue(FIRST.name);
+    expect(calls('customers.get')[0]!.input).toEqual({ customerId: FIRST.id });
+    expect(calls('customers.list')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: new RegExp(`Ventes\\s*${FIRST.salesCount}`) })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: new RegExp(`Factures\\s*${FIRST.invoiceCount}`) })).toBeInTheDocument();
+    // approved: no Checker line
+    expect(document.querySelector('.o-form-banner')).toBeNull();
     expect(screen.getByRole('radio', { name: 'Société' })).toBeChecked();
     expect(document.querySelector('.o-sheet__picture svg')).not.toBeNull();
     expect(document.querySelector('.o-statusbar')).toBeNull();
@@ -94,6 +108,8 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(await screen.findByText(/envoyées au Contrôleur/)).toBeInTheDocument();
     // only the changed key is sent (an absent key = unchanged)
     expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { ice: '009988776000011' } }]);
+    // read again: the check is waiting
+    expect(await screen.findByText(/En attente du Contrôleur/)).toBeInTheDocument();
   });
 
   it('a phone change is saved without a check; an empty name is refused before any call', async () => {
@@ -118,19 +134,61 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('/new shows nothing to fill (no create without a picture field)', async () => {
-    renderAt('/a/ventes/clients/new');
-    expect(await screen.findByRole('link', { name: 'Clients' })).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Nom' })).toBeNull();
+  it('/new: no picture field (drawn building / silhouette only); create sends name + filled legal keys, no photoPath; toast names the Checker', async () => {
+    const { user, server, router } = renderAt('/a/ventes/clients/new');
+    const name = await screen.findByRole('textbox', { name: 'Nom' });
+    expect(document.querySelector('.o-sheet input[type="file"]')).toBeNull();
+    expect(document.querySelector('.o-sheet img')).toBeNull();
+    expect(document.querySelector('.o-sheet__picture svg')).not.toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Particulier' }));
+    await user.type(name, 'Hassan K.');
+    await user.type(screen.getByRole('textbox', { name: 'Ville' }), 'Fès');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByText(/Client créé/)).toBeInTheDocument();
+    expect(server.customers.creates).toEqual([{ name: 'Hassan K.', legal: { isCompany: false, city: 'Fès' } }]);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/clients\/0{8}-/));
+    expect(await screen.findByText(/En attente du Contrôleur/)).toBeInTheDocument();
+  });
+
+  it('an archived customer opens read-only with "Désarchiver" in the gear', async () => {
+    const archived = demoCustomers().find((c) => !c.active)!;
+    const { user, server } = renderAt(`/a/ventes/clients/${archived.id}`);
+    expect(await screen.findByRole('heading', { level: 1, name: archived.name })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Désarchiver' }));
+    await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: archived.id, fields: { active: true } }]));
+    expect(await screen.findByRole('textbox', { name: 'Nom' })).toBeInTheDocument();
+  });
+});
+
+describe('customer helpers', () => {
+  it('createInput: isCompany always, other keys only when filled, terms as a number', () => {
+    const d = { kind: 'company' as const, name: ' Atlas ', legalName: '', ice: ' 001122334000055 ', taxId: '', address: '', city: '', phone: '', paymentTermsDays: '45' };
+    expect(createInput(d)).toEqual({ name: 'Atlas', legal: { isCompany: true, ice: '001122334000055', paymentTermsDays: 45 } });
+  });
+
+  it('checkBanner: waiting / rejected say so, approved / none say nothing', () => {
+    expect(checkBanner({ ...FIRST_REC, checkStatus: 'waiting' })?.tone).toBe('warning');
+    expect(checkBanner({ ...FIRST_REC, checkStatus: 'rejected' })?.tone).toBe('danger');
+    expect(checkBanner({ ...FIRST_REC, checkStatus: 'approved' })).toBeNull();
+    expect(checkBanner({ ...FIRST_REC, checkStatus: 'none' })).toBeNull();
+  });
+
+  it('smart buttons: hidden on null counts (no sales.view), shown with 0', () => {
+    expect(customerSmartButtons({ ...FIRST_REC, salesCount: null, invoiceCount: null })).toEqual([]);
+    expect(customerSmartButtons({ ...FIRST_REC, salesCount: 0, invoiceCount: 2 }).map((b) => [b.id, b.count])).toEqual([
+      ['sales', 0],
+      ['invoices', 2],
+    ]);
   });
 });
 
 describe('changedFields', () => {
   it('sends only changed keys, blanks as null; legal keys are the database list', () => {
     const base = { kind: 'company' as const, name: FIRST.name, legalName: 'Atelier Atlas SARL', ice: '001122334000055', taxId: '', address: FIRST.address!, city: 'Marrakech', phone: FIRST.phone ?? '', paymentTermsDays: '30' };
-    expect(changedFields(base, FIRST)).toEqual({});
-    expect(changedFields({ ...base, legalName: '  ' }, FIRST)).toEqual({ legalName: null });
-    expect(changedFields({ ...base, kind: 'individual', paymentTermsDays: '60' }, FIRST)).toEqual({ isCompany: false, paymentTermsDays: 60 });
+    expect(changedFields(base, FIRST_REC)).toEqual({});
+    expect(changedFields({ ...base, legalName: '  ' }, FIRST_REC)).toEqual({ legalName: null });
+    expect(changedFields({ ...base, kind: 'individual', paymentTermsDays: '60' }, FIRST_REC)).toEqual({ isCompany: false, paymentTermsDays: 60 });
     expect(touchesLegal({ phone: '1' })).toBe(false);
     expect(touchesLegal({ isCompany: false })).toBe(true);
     expect(touchesLegal({ city: 'Fès' })).toBe(true);

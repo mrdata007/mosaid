@@ -1,8 +1,10 @@
 // Invented sales orders for tests and Playwright (no company data). orders.list / orders.aggregate are
 // answered the way the API does it (filters mine / status / to_invoice, search, sort, page, groups with
-// sums); orders.get gives one order per state. Every answer is still parsed by the op's output schema.
-// Test data only: the app never sums.
-import { ordersAggregate, ordersGet, ordersList, type OpInput, type OpOutput } from '@erp/contract';
+// sums); orders.get gives one order per state; orders.calendar as the list over a period; orders.cancel /
+// orders.close change the order in memory with the database's refusals (invalid_transition when not open,
+// document_linked when a posted delivery note or an invoice exists). Every answer is still parsed by the
+// op's output schema. Test data only: the app never sums.
+import { ordersAggregate, ordersCalendar, ordersCancel, ordersClose, ordersGet, ordersList, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { demoActivityState, demoOrderNumber, DEMO_CUSTOMERS, DEMO_ITEMS, DEMO_UNITS } from './fixtures';
 
@@ -101,23 +103,25 @@ export function ordersAggregateFixture(all = demoOrders()): FixtureEntry {
   });
 }
 
-/** Orders the form screens open in tests: one per state (invented). */
+/** Orders the form screens open in tests: one per state (invented). `open` = nothing delivered yet (cancellable). */
 export const FORM_ORDERS = {
   toInvoice: uuid(3900),
   invoiced: uuid(3901),
   cancelled: uuid(3902),
+  open: uuid(3903),
 } as const;
 
 /** One order in the given state: two lines, a delivery note, and an invoice once invoiced. */
 export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(1)[0]!): DemoOrder {
   const { activityState: _list, ...base } = row;
   const invoiced = kind === 'invoiced';
-  const delivered = kind === 'cancelled' ? '0.000' : '2.000';
+  const fresh = kind === 'open';
+  const delivered = kind === 'cancelled' || fresh ? '0.000' : '2.000';
   const line = (position: number, item: (typeof DEMO_ITEMS)[number], qty: string, price: number) => {
     const ht = Math.round(Number(qty) * price);
-    const deliveredQty = position === 1 ? delivered : qty === '8.000' && kind !== 'cancelled' ? qty : '0.000';
+    const deliveredQty = position === 1 ? delivered : qty === '8.000' && kind !== 'cancelled' && !fresh ? qty : '0.000';
     const invoicedQty = invoiced ? qty : '0.000';
-    const toInvoiceQty = invoiced || kind === 'cancelled' ? '0.000' : position === 1 ? delivered : '8.000';
+    const toInvoiceQty = invoiced || kind === 'cancelled' || fresh ? '0.000' : position === 1 ? delivered : '8.000';
     return {
       position,
       itemId: item.id,
@@ -133,10 +137,11 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
       deliveredQty,
       invoicedQty,
       toInvoiceQty,
-      // Line unit = base unit in these fixtures (factor 1): the API's line-unit figures equal the base ones.
-      deliveredLineQty: deliveredQty,
-      invoicedLineQty: invoicedQty,
-      toInvoiceLineQty: toInvoiceQty,
+      // Line 1 is sold in packs of 12 (the API's line-unit figures = base / 12, verdict V4 (a)); line 2 has
+      // the base unit (factor 1). The web shows the ...LineQty figures and never converts.
+      deliveredLineQty: position === 1 ? (Number(deliveredQty) / 12).toFixed(3) : deliveredQty,
+      invoicedLineQty: position === 1 ? (Number(invoicedQty) / 12).toFixed(3) : invoicedQty,
+      toInvoiceLineQty: position === 1 ? (Number(toInvoiceQty) / 12).toFixed(3) : toInvoiceQty,
     };
   };
   const lines = [line(1, DEMO_ITEMS[0]!, '2.000', 450000), line(2, DEMO_ITEMS[1]!, '8.000', 65000)];
@@ -153,31 +158,77 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
     htCentimes: 1420000,
     vatCentimes: 284000,
     ttcCentimes: 1704000,
-    invoiceStatus: invoiced ? 'fully_invoiced' : kind === 'cancelled' ? 'nothing_to_invoice' : 'to_invoice',
-    toInvoiceQty: invoiced || kind === 'cancelled' ? '0.000' : '10.000',
-    toInvoiceHtCentimes: invoiced || kind === 'cancelled' ? 0 : 1420000,
+    invoiceStatus: invoiced ? 'fully_invoiced' : kind === 'cancelled' || fresh ? 'nothing_to_invoice' : 'to_invoice',
+    toInvoiceQty: invoiced || kind === 'cancelled' || fresh ? '0.000' : '10.000',
+    toInvoiceHtCentimes: invoiced || kind === 'cancelled' || fresh ? 0 : 1420000,
     quoteDisplayNumber: 'DV-2026-1042',
     projectId: null,
     createdAt: '2026-11-16T10:31:00Z',
     lines,
-    deliveries: [{ id: uuid(3950), displayNumber: kind === 'cancelled' ? null : 'BL-2026-0031', status: kind === 'cancelled' ? 'cancelled' : 'posted' }],
+    deliveries: fresh ? [] : [{ id: uuid(3950), displayNumber: kind === 'cancelled' ? null : 'BL-2026-0031', status: kind === 'cancelled' ? 'cancelled' : 'posted' }],
     invoices: invoiced ? [{ id: uuid(3960), kind: 'invoice', displayNumber: 'FA-2026-0012', status: 'posted' }] : [],
   };
 }
 
-/** orders.get over the three form orders plus every list row (a list row opens as an order with no lines). */
-export function ordersGetFixture(all = demoOrders()): FixtureEntry {
+type CalRow = OpOutput<typeof ordersCalendar>['rows'][number];
+
+/** orders.calendar: the list's rows of the period (order date), same filter + search condition. */
+export function answerOrdersCalendar(all: Row[], q: OpInput<typeof ordersCalendar>): OpOutput<typeof ordersCalendar> {
+  const rows: CalRow[] = all
+    .filter((r) => r.orderDate >= q.dateFrom && r.orderDate <= q.dateTo && orderMatches(r, q.filters ?? [], q.search))
+    .map((r) => ({ id: r.id, date: r.orderDate, number: r.number, displayNumber: r.displayNumber, status: r.status, customerName: r.customerName, ttcCentimes: r.ttcCentimes, invoiceStatus: r.invoiceStatus }));
+  return { rows: rows.slice(0, 500), truncated: rows.length > 500 };
+}
+
+/**
+ * The orders "server" of tests and Playwright: list, aggregate, calendar, get, cancel and close over one
+ * in-memory set (the form orders plus every list row; a list row opens as an order with the demo lines).
+ */
+export function ordersServer(all = demoOrders()): FixtureEntry[] {
+  const rows = all.map((r) => ({ ...r }));
   const forms = new Map((Object.keys(FORM_ORDERS) as (keyof typeof FORM_ORDERS)[]).map((k) => [FORM_ORDERS[k], demoOrder(k)]));
-  return fixture(ordersGet, (i) => {
-    const f = forms.get(i.orderId);
+  const orderOf = (id: string): DemoOrder | null => {
+    const f = forms.get(id);
     if (f) return f;
-    const r = all.find((x) => x.id === i.orderId);
+    const r = rows.find((x) => x.id === id);
     if (!r) return null;
     const { activityState: _a, ...row } = r;
     return { ...demoOrder('toInvoice'), ...row, quoteDisplayNumber: null };
-  });
-}
-
-export function ordersServer(all = demoOrders()): FixtureEntry[] {
-  return [ordersFixture(all), ordersAggregateFixture(all), ordersGetFixture(all)];
+  };
+  const setStatus = (id: string, status: 'closed' | 'cancelled') => {
+    const nothing = status === 'cancelled' ? { invoiceStatus: 'nothing_to_invoice' as const, toInvoiceQty: '0.000', toInvoiceHtCentimes: 0 } : {};
+    forms.set(id, { ...orderOf(id)!, status, ...nothing });
+    const r = rows.find((x) => x.id === id);
+    if (r) Object.assign(r, { status, ...nothing });
+  };
+  const notFound = { status: 404, body: { code: 'not_found' } };
+  const moved = { status: 409, body: { code: 'invalid_transition' } };
+  const ok = { status: 200, body: { data: { ok: true } } };
+  return [
+    fixture(ordersList, (q) => answerOrders(rows, q)),
+    ordersAggregateFixture(rows),
+    fixture(ordersCalendar, (q) => answerOrdersCalendar(rows, q)),
+    fixture(ordersGet, (i) => orderOf(i.orderId)),
+    {
+      op: ordersCancel,
+      answer: (input) => {
+        const o = orderOf((input as { orderId: string }).orderId);
+        if (!o) return notFound;
+        if (o.status !== 'open') return moved;
+        if (o.deliveries.some((d) => d.status === 'posted') || o.invoices.some((x) => x.status !== 'cancelled')) return { status: 409, body: { code: 'document_linked' } };
+        setStatus(o.id, 'cancelled');
+        return ok;
+      },
+    },
+    {
+      op: ordersClose,
+      answer: (input) => {
+        const o = orderOf((input as { orderId: string }).orderId);
+        if (!o) return notFound;
+        if (o.status !== 'open') return moved;
+        setStatus(o.id, 'closed');
+        return ok;
+      },
+    },
+  ];
 }

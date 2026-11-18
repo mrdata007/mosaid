@@ -190,3 +190,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Partner card counters (K-01: sales, invoices), bottom start; the subline's size, muted. */
+.o-kanban__counters {
+  display: flex;
+  gap: var(--o-kanban-partner-gap);
+  color: var(--o-color-muted);
+  font-size: var(--o-kanban-subline-font);
+  line-height: var(--o-kanban-subline-line);
+}
+
+.o-kanban__counter {
+  display: inline-flex;
+  gap: var(--o-kanban-counter-gap);
+  align-items: center;
+}
+
+.o-kanban__counter-icon {
+  inline-size: var(--o-kanban-counter-icon);
+  block-size: var(--o-kanban-counter-icon);
+}

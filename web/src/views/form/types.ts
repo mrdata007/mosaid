@@ -1,6 +1,7 @@
 // A form screen is data too (plan W11): a FormDef says which fields, lines, buttons, steps and totals a
 // record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
 import type { ApiClient } from '../../api/client';
+import type { FailureCode } from '../../api/errors';
 import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
@@ -66,13 +67,20 @@ export interface FormAction<R> {
   primary?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
   stub?: boolean;
-  /** Asks first (a dialog), then runs. */
-  confirm?: { titleKey: LabelKey; bodyKey: LabelKey };
+  /**
+   * Asks first (a dialog), then runs. `values` fills the texts' placeholders from the record (e.g. the
+   * order number and the customer); `confirmKey` / `backKey` replace the buttons' default words.
+   */
+  confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey };
   run?: (client: ApiClient, rec: R) => Promise<unknown>;
   /** Opens a server-made PDF of the record. */
-  pdf?: 'quote' | 'delivery_note' | 'invoice';
+  pdf?: 'quote' | 'delivery_note' | 'invoice' | 'order';
   /** On 409 already_decided (someone decided it first): reload the record and show it, no error. */
   reloadOnDecided?: boolean;
+  /** Other codes meaning "the record changed meanwhile" (e.g. invalid_transition): reload and show it, no error box. */
+  reloadOn?: readonly FailureCode[];
+  /** A plain sentence for a known refusal (e.g. document_linked) instead of the generic error. */
+  errorKeys?: Partial<Record<FailureCode, LabelKey>>;
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
   needs?: readonly PermissionCode[];
 }
@@ -87,7 +95,7 @@ export interface SmartButton {
   id: string;
   labelKey: LabelKey;
   count: number;
-  icon: 'truck' | 'invoice';
+  icon: 'truck' | 'invoice' | 'sales';
   /** No screen to open yet: drawn, inert. */
   inert?: boolean;
 }
@@ -110,6 +118,8 @@ export interface FormDef<R, D, L = unknown> {
   topRadio?: FieldDef<D, R>;
   titleField?: FieldDef<D, R>;
   picture?: (draft: D) => 'company' | 'person';
+  /** A line above the sheet about the record's state (e.g. a customer's Checker status), or null. */
+  banner?: (rec: R) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */
   smartButtons?: (rec: R) => SmartButton[];
   /** Loads the record; null = it does not exist (or is another company's). */
