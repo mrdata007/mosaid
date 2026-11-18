@@ -470,10 +470,10 @@ describe('verdict D1 fixes', () => {
     expect(await level(as('ventes'), await systemFolder('ventes'))).toBe('write');
   });
 
-  it('F2: the Checker sees RH only if its role holds employees.view (template: it does)', async () => {
+  it('F2 + 0101: RH without a rule needs employees.edit: the Checker and finance (employees.view only) do not see it', async () => {
     const sub = await newFolder(`Checker RH ${randomUUID().slice(0, 6)}`, await systemFolder('rh'));
-    const hasEmp = await one<boolean>(as('checker'), `SELECT app.has_permission('employees.view') AS v`);
-    expect(await level(as('checker'), sub)).toBe(hasEmp ? 'read' : 'none');
+    expect(await one<boolean>(as('checker'), `SELECT app.has_permission('employees.view') AS v`)).toBe(true);
+    expect([await level(as('checker'), sub), await level(as('finance'), sub), await level(as('admin'), sub)]).toEqual(['none', 'none', 'write']);
   });
 
   it('F4: Drive counted apart: 300 Drive files a day per person, 1 000 per company; photos keep their own window', async () => {

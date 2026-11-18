@@ -360,7 +360,7 @@ describe('proposals: a new day labourer from the site', () => {
     await expect(val(as(chiefA), `SELECT app.drive_usage() AS v`)).rejects.toThrow(/forbidden_role/);
   });
 
-  it('propose: a locked "cin" document in RH / Pièces d\'identité; the proposer cannot read it; rh / checker can, achats cannot', async () => {
+  it('propose: a locked "cin" document in RH / Pièces d\'identité; the proposer cannot read it; rh can; the checker cannot browse RH (0101), achats cannot', async () => {
     const ev = uuid();
     const file = await driveFile(as(chiefA));
     prop = await propose(as(chiefA), siteA, 'Youssef', ev, file);
@@ -376,7 +376,10 @@ describe('proposals: a new day labourer from the site', () => {
     const canRead = (who: UserCtx) => val<boolean>(who, 'SELECT app.drive_can_read($1) AS v', [doc]);
     expect(await canRead(as(chiefA))).toBe(false);
     expect(await canRead(C.as('rh'))).toBe(true);
-    expect(await canRead(C.as('checker'))).toBe(true);
+    // 0101 (Ali decision 16): the Checker and finance no longer browse RH; the Checker opens the
+    // photo of a waiting identity check only (below, after accept).
+    expect(await canRead(C.as('checker'))).toBe(false);
+    expect(await canRead(C.as('finance'))).toBe(false);
     expect(await canRead(C.as('achats'))).toBe(false);
     expect(await canRead(C.as('owner'))).toBe(true);
     // A file already used, a pdf, or someone else's file -> invalid_event.
@@ -419,7 +422,11 @@ describe('proposals: a new day labourer from the site', () => {
     expect(got).toMatchObject({ employeeId: emp, status: 'waiting', contentChanged: false, asked: { idNumber: 'EE111222', displayName: 'Youssef' } });
     expect(JSON.stringify(got)).not.toMatch(/rate|gross/i);
     await expect(val(as(chiefA), 'SELECT app.worker_identity_check_get($1) AS v', [check])).rejects.toThrow(/forbidden_role/);
+    // 0101: the Checker opens the ID photo of this waiting check (and only while it waits).
+    const photo = () => rows<{ document: string }>(C.as('checker'), `SELECT name AS document FROM app.worker_check_photo($1, 'id')`, [check]);
+    expect((await photo()).length).toBe(1);
     await t.asUser(C.as('checker'), (q) => q('SELECT app.decide_text_check($1, true, NULL)', [check]));
+    await expect(photo()).rejects.toThrow(/not_found/);
     const s = (await admin<{ id: string }>('SELECT id::text FROM attendance_sheets WHERE project_id = $1 AND work_date = $2::date', [siteA, daysAgo(1)]))[0]!.id;
     await validate(C.as('admin'), s);
   });
