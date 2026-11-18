@@ -1,26 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { displayNumber, listNumber, titleNumber } from './display-number';
+import { listNumber, titleNumber } from './display-number';
 
-describe('display numbers (W10c-4)', () => {
-  it('prints the server string when the record has one', () => {
-    expect(displayNumber({ number: 211, year: 2026, displayNumber: 'DV-2026-0211' })).toBe('DV-2026-0211');
-    // the server's string wins even if the fallback would build something else
-    expect(displayNumber({ number: 1, year: 2025, displayNumber: 'DV-2026-0211' })).toBe('DV-2026-0211');
-    expect(displayNumber({ number: null, year: null, displayNumber: null })).toBeNull();
-  });
-
-  it('fallback (until the API field lands) has the same fixed format', () => {
-    expect(displayNumber({ number: 211, year: 2026 })).toBe('DV-2026-0211');
-    expect(displayNumber({ number: 1, year: 2027 })).toBe('DV-2027-0001');
-    expect(displayNumber({ number: 10000, year: 2026 })).toBe('DV-2026-10000');
-    expect(displayNumber({ number: 7, year: 2026 }, 'BC')).toBe('BC-2026-0007');
-    expect(displayNumber({ number: null, year: null })).toBeNull();
+describe('display numbers (W10c-4): the server string, never built here', () => {
+  it('prints displayNumber as given', () => {
+    expect(listNumber({ displayNumber: 'DV-2026-0211' })).toBe('DV-2026-0211');
+    expect(titleNumber({ displayNumber: 'DV-2026-10000' })).toBe('DV-2026-10000');
   });
 
   it('drafts: "Brouillon" in the list, "Nouveau" as the title', () => {
-    expect(listNumber({ number: null, year: null })).toBe('Brouillon');
-    expect(titleNumber({ number: null, year: null })).toBe('Nouveau');
-    expect(listNumber({ number: 5, year: 2026 })).toBe('DV-2026-0005');
+    expect(listNumber({ displayNumber: null })).toBe('Brouillon');
+    expect(titleNumber({ displayNumber: null })).toBe('Nouveau');
+  });
+
+  it('no web code builds a DV- number (only the fixtures, which stand in for the server)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    for (const f of ['display-number.ts', 'devis.list.ts', 'devis.form.ts']) {
+      expect(readFileSync(join(process.cwd(), 'src/apps/ventes', f), 'utf8')).not.toMatch(/padStart|DV-${/);
+    }
   });
 });
 
