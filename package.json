@@ -6,7 +6,8 @@
     "test:db": "npm --prefix db test",
     "test:contract": "npm --prefix contract test",
     "test:api": "npm --prefix api test",
-    "typecheck": "npm --prefix db run typecheck && npm --prefix contract run typecheck && npm --prefix api run typecheck && npm --prefix web run typecheck",
-    "test:web": "npm --prefix web test"
+    "typecheck": "npm --prefix db run typecheck && npm --prefix contract run typecheck && npm --prefix api run typecheck && npm --prefix web run typecheck && npm --prefix knowledge run typecheck",
+    "test:web": "npm --prefix web test",
+    "test:knowledge": "npm --prefix knowledge test"
   }
 }
