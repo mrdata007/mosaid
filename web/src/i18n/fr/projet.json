@@ -122,7 +122,13 @@
     "title": "Créer un projet",
     "placeholder": "par ex. Cuisine villa",
     "submit": "Créer un projet",
-    "discard": "Ignorer"
+    "discard": "Ignorer",
+    "timesheets": "Feuilles de temps",
+    "timesheetsHelp": "Encodez des feuilles de temps sur les tâches",
+    "billable": "Facturable",
+    "billableHelp": "Facturez votre temps et matériel à vos clients",
+    "alias": "Créez des tâches en envoyant un email à",
+    "aliasPlaceholder": "par ex. cuisine-villa @ par ex. domain.com"
   },
   "fields": {
     "name": "Nom",

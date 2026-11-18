@@ -1,0 +1,59 @@
+{
+  "id": "PR-01-projets-kanban",
+  "source": "projet.md PR-01 + PR-01-projets-kanban.metrics.json (Projets kanban, 3 cards per row; frame 1280 x 631 @1.5); chrome as G-02. Card colour / text from the metrics; card box, star, title size, tasks link and status dot are not matched (generic kanban card: gaps PR-00).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/projet/projets",
+  "masks": [
+    {
+      "x": 0,
+      "y": 104,
+      "width": 1280,
+      "height": 527
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-cp__start .o-btn--primary": {
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67"
+    },
+    ".o-kanban__card": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "PR-11-new-projet-dialog",
+  "source": "projet.md PR-11 + PR-11-new-projet-dialog.metrics.json (Créer un projet, untouched). Modal / header / title / footer buttons; the 33.6 px name input and the Timesheets / Billable boxes are not ours (gaps PR-00).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/projet/projets?new=1",
+  "masks": [
+    {
+      "x": 151,
+      "y": 147,
+      "width": 979,
+      "height": 331
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-dialog"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-dialog": {
+      "x": 150,
+      "width": 980,
+      "backgroundColor": "#ffffff"
+    },
+    ".o-dialog__header": {
+      "paddingBlock": 16,
+      "paddingInline": 16,
+      "borderColor": "#d8dadd"
+    },
+    ".o-dialog__title": {
+      "fontSize": 16.8,
+      "fontWeight": 500,
+      "lineHeight": 25.2,
+      "color": "#111827"
+    },
+    ".o-dialog__footer .o-btn--secondary": {
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    }
+  }
+}

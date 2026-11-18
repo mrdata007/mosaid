@@ -15,6 +15,7 @@ import { aggregateFixture, calendarFixture, demoQuotes, quotesFixture } from '..
 import { formServer, mockApi, signedIn, withoutItems } from '../mock-api';
 import { demoProducts, productsServer } from '../../src/apps/ventes/produits.fixtures';
 import { withInventaire } from '../../src/apps/inventaire/fixtures';
+import { withProjets } from '../../src/apps/projets/fixtures';
 
 export async function replicaApi(page: Page, extra: Record<string, unknown>) {
   const routes = { ...signedIn };
@@ -22,7 +23,8 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
   await mockApi(page, {
     routes,
     // W7a: the Inventaire fixtures answer only the ops no server below answers
-    ops: withInventaire([
+    // W8: the Projets fixtures, same rule (only the ops nobody above answers)
+    ops: withProjets(withInventaire([
       // invoicing live, as the reference account (C-11 draft without the not-live notice)
       ...demoFixtures({ invoicingLive: true }).filter((f) => f.op !== mePermissions),
       // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable;
@@ -35,6 +37,8 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
         'drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view',
         // W7a: the Inventaire tile needs stock.view_movements
         'stock.view_movements', 'stock.post',
+        // W8: the reference account manages projects and tasks
+        'projects.manage', 'projects.close', 'projects.assign_run', 'tasks.manage', 'timesheets.log', 'timesheets.approve',
       ]),
       // W5 Documents: the invented Drive (folders, papers, tags, quota)
       ...driveServer().entries,
@@ -55,6 +59,6 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       // the reference thread, plus one older invented note so the page can scroll the chatter to where the
       // reference shows it (the thread under the top bar is data, masked in gate 2)
       ...chatterServer({ items: [...demoThread(), { ...demoThread()[1]!, id: 'note-older', kind: 'note', at: '2026-11-15T10:00:00Z', cursorAt: '2026-11-15T10:00:00Z', body: 'Premier contact avec le client.' }] }).entries,
-    ]),
+    ])),
   });
 }

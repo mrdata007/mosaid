@@ -6,7 +6,7 @@
 // fetched without their code. "Nouveau" opens the PR-11 dialog over the list (?new=1).
 import { customersList, membersPick, projectsAccept, projectsCancel, projectsClose, projectsCreate, projectsGet, projectsList, projectsReopen, projectsSetHealth, projectsUpdate, projectTagsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -17,6 +17,7 @@ import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton
 import { parseMoney } from '../../views/form/parse';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
+import { showStubs } from '../../views/replica';
 import { useToast } from '../../views/states/states';
 import { BilanPanel, JournalPanel } from './bilan';
 import { withProjectEvent } from './events';
@@ -136,6 +137,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const sending = useRef(false);
   // one event per dialog (money.tsx rule): kept on a network failure, renewed only after a refusal that wrote nothing
   const [eventKey] = useState(() => `project.new:${crypto.randomUUID()}`);
+  const nameId = useId();
   const customers = useOp(customersList, { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
   const create = async () => {
     if (!name.trim()) {
@@ -162,6 +164,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title={label(pk('create.title'))}
+      centered
       onClose={onClose}
       buttons={[
         { label: label(pk('create.submit')), primary: true, onClick: () => void create(), disabled: busy },
@@ -169,21 +172,43 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
       ]}
     >
       <div className="o-pj-create">
-        <Row labelKey={pk('fields.name')}>
-          {(id) => (
-            <input
-              id={id}
-              className="o-field__input o-pj-create__name"
-              value={name}
-              placeholder={label(pk('create.placeholder'))}
-              aria-invalid={missing || undefined}
-              onChange={(e) => {
-                setName(e.target.value);
-                setMissing(false);
-              }}
-            />
-          )}
-        </Row>
+        <label className="o-pj-create__label" htmlFor={nameId}>
+          {label(pk('fields.name'))}
+        </label>
+        <input
+          id={nameId}
+          className="o-field__input o-pj-create__name"
+          value={name}
+          placeholder={label(pk('create.placeholder'))}
+          aria-invalid={missing || undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            setMissing(false);
+          }}
+        />
+        {showStubs() && (
+          // PR-11: the reference's Feuilles de temps / Facturable boxes and the e-mail alias (no such setting here)
+          <div className="o-pj-create__stubs" aria-disabled="true">
+            <label className="o-pj-create__check">
+              <input type="checkbox" className="o-check" checked disabled readOnly />
+              <span>
+                <strong>{label(pk('create.timesheets'))}</strong>
+                <span className="o-pj-muted">{label(pk('create.timesheetsHelp'))}</span>
+              </span>
+            </label>
+            <label className="o-pj-create__check">
+              <input type="checkbox" className="o-check" disabled />
+              <span>
+                <strong>{label(pk('create.billable'))}</strong>
+                <span className="o-pj-muted">{label(pk('create.billableHelp'))}</span>
+              </span>
+            </label>
+            <p className="o-pj-create__alias">
+              <strong>{label(pk('create.alias'))}</strong>
+              <span className="o-pj-muted">{label(pk('create.aliasPlaceholder'))}</span>
+            </p>
+          </div>
+        )}
         <Row labelKey={pk('fields.customer')}>
           {(id) => (
             <select id={id} className="o-field__input" value={customer} onChange={(e) => setCustomer(e.target.value)}>

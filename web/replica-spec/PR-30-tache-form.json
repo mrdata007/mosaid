@@ -1,0 +1,63 @@
+{
+  "id": "PR-30-tache-form",
+  "source": "projet.md PR-30 + PR-31-new-tache-form.metrics.json (existing task form). Lancer (replica stub, primary) at 16,113; title; stat button. The state pill is our selection field (gaps PR-00).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/projet/taches/00000000-0000-4000-8072-000000000002",
+  "masks": [
+    {
+      "x": 0,
+      "y": 420,
+      "width": 1280,
+      "height": 211
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-statusbar__buttons .o-btn--primary": {
+      "x": 16,
+      "y": 113,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67"
+    },
+    ".o-sheet__title": {
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "lineHeight": 40.32,
+      "color": "#111827"
+    },
+    ".o-smart": {
+      "height": 33,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "color": "#374151",
+      "borderColor": "#d8dadd"
+    }
+  }
+}

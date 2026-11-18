@@ -1,0 +1,81 @@
+{
+  "id": "PR-10-projet-form",
+  "source": "projet.md PR-10 + PR-10-projet-form.metrics.json (project form, Description tab); sheet / title / label as V-03. Share buttons are replica stubs in our statusbar row; our lifecycle statusbar replaces Odoo's (gaps PR-00).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/projet/projets/00000000-0000-4000-8070-000000000001",
+  "masks": [
+    {
+      "x": 0,
+      "y": 420,
+      "width": 1280,
+      "height": 211
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title": {
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "lineHeight": 40.32,
+      "color": "#111827"
+    },
+    ".o-field__label": {
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-smart": {
+      "height": 33,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "color": "#374151",
+      "borderColor": "#d8dadd"
+    },
+    ".o-statusbar__buttons .o-btn--primary": {
+      "x": 16,
+      "y": 113,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67"
+    }
+  }
+}

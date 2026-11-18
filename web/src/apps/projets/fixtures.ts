@@ -919,3 +919,9 @@ export function projetsServer(opts: ProjetsOptions = {}) {
 
   return { entries, projects, tasks, lines, stages, journal, costLines, calls, sheetOf, labour };
 }
+
+/** The Projets ops added to a fixture set, only those it does not answer yet (replica gates, e2e mixes). */
+export function withProjets(existing: FixtureEntry[], opts?: ProjetsOptions): FixtureEntry[] {
+  const have = new Set(existing.map((e) => e.op.name));
+  return [...existing, ...projetsServer(opts).entries.filter((e) => !have.has(e.op.name))];
+}

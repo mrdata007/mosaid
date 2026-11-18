@@ -102,5 +102,23 @@ const driveCodes = {
   checker: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.checker, isShop: false, label: 'e2e drive checker' }),
 };
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes }));
+// W8 Projets: the owner's own employee (hourly cost 60 DH: timesheets.log with no employee = mine) and one with no
+// hourly cost (his lines are worth 0: the orange flag); links for the owner, admin, production and ventes roles
+await t.asAdmin(async (q) => {
+  await q(
+    `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, user_id)
+     SELECT $1, 'Patron E2E', 'placeholder:web', 6000, $2 WHERE NOT EXISTS (SELECT 1 FROM employees WHERE company_id = $1 AND user_id = $2)`,
+    [company.companyId, owner],
+  );
+  await q('UPDATE employees SET hourly_cost_centimes = 6000 WHERE company_id = $1 AND user_id = $2', [company.companyId, owner]);
+  await q(`INSERT INTO employees (company_id, display_name, face_photo_path) VALUES ($1, 'Ouvrier sans coût', 'placeholder:web')`, [company.companyId]);
+});
+const projetCodes = {
+  owner: await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e projets owner' }),
+  admin: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.admin, isShop: false, label: 'e2e projets admin' }),
+  production: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.production, isShop: false, label: 'e2e projets production' }),
+  ventes: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.ventes, isShop: false, label: 'e2e projets ventes' }),
+};
+
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes }));
 console.log(`real API ready on ${PORT}`);
