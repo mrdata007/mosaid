@@ -91,7 +91,16 @@ export function CheckIcon({ className }: P) {
   );
 }
 
-export function SlidersIcon({ className }: P) {
+/** `filled`: two bars with solid knobs (the activity view's column toggle, V-01-devis-activity polish). */
+export function SlidersIcon({ className, filled }: P & { filled?: boolean }) {
+  if (filled)
+    return (
+      <svg {...base} className={className}>
+        <path {...stroke} strokeWidth={2} d="M2 5h12M2 11h12" />
+        <rect x="8.5" y="2.2" width="3.4" height="5.6" rx="0.9" fill="currentColor" />
+        <rect x="4" y="8.2" width="3.4" height="5.6" rx="0.9" fill="currentColor" />
+      </svg>
+    );
   return (
     <svg {...base} className={className}>
       <path {...stroke} d="M2 4h12M2 8h12M2 12h12" />
@@ -457,6 +466,15 @@ export function InvoiceIcon({ className }: P) {
     <svg {...base} className={className}>
       <path {...stroke} d="M3 1.8h6.5L12 4.3V9M3 1.8v12.4h5" />
       <path fill="currentColor" d="M13.2 9.3l1.5 1.5-4 4H9.2v-1.5z" />
+    </svg>
+  );
+}
+
+/** A bold plus ("+ Planifier une activité", V-01-devis-activity); our own drawing. */
+export function PlusIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} strokeWidth={3} strokeLinecap="butt" d="M8 2v12M2 8h12" />
     </svg>
   );
 }

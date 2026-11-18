@@ -297,9 +297,23 @@
 }
 
 .o-cal__mini-day[data-today] {
+  position: relative;
   border-color: var(--o-color-action);
   background: var(--o-color-action-bg);
   color: var(--o-color-text-strong);
+}
+
+/* the reference's red mark under today's circle (as the big grid's red today) */
+.o-cal__mini-day[data-today]::after {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--o-cal-mini-dot-gap));
+  inset-inline-start: 50%;
+  inline-size: var(--o-cal-mini-dot-w);
+  block-size: var(--o-cal-mini-dot-h);
+  border-radius: var(--o-cal-mini-dot-h);
+  background: var(--o-color-danger);
+  content: "";
+  transform: translateX(-50%);
 }
 
 .o-cal__year {
