@@ -96,7 +96,7 @@ export const INVENTORY_ENTRIES = [
                                  count(*)::int AS n
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM lf`,
-    params: (i) => [...listParams(i), i.locationId],
+    params: (i) => [...listParams(i), i.locationId ?? null],
     guard: 'member_no_shop',
     map: pageOf,
   }),
@@ -311,7 +311,7 @@ export const INVENTORY_ENTRIES = [
                                  count(*)::int AS n
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g, lf`,
-    params: (i) => [...listParams(i), i.locationId],
+    params: (i) => [...listParams(i), i.locationId ?? null],
     guard: { permission: 'stock.view_movements' },
     map: pageOf,
   }),

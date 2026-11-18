@@ -52,7 +52,7 @@ export const stockOnHand = defineOp({
     defaultSort: { field: 'item', dir: 'asc' },
   })
     .extend(GroupKey)
-    .extend({ locationId: Id.nullable().default(null) }),
+    .extend({ locationId: Id.nullable().optional() }),
   output: listPage(
     z.strictObject({
       itemId: Id,
@@ -177,7 +177,7 @@ export const stockMoves = defineOp({
     defaultSort: { field: 'date', dir: 'desc' },
   })
     .extend(GroupKey)
-    .extend({ locationId: Id.nullable().default(null) }),
+    .extend({ locationId: Id.nullable().optional() }),
   output: listPage(
     z.strictObject({
       id: Id,
