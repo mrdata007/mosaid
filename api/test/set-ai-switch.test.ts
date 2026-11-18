@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
-import { parseSetAiSwitchArgs, setAiSwitch } from '../src/cli/set-ai-switch.js';
+import { parseSetAiSwitchArgs, SET_AI_SWITCH_USAGE, setAiSwitch } from '../src/cli/set-ai-switch.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -75,5 +75,17 @@ describe('set-ai-switch', () => {
       sector: null,
       docSwitch: { docType: 'cheque', enabled: false, model: null, packVersion: null, docSector: null },
     });
+  });
+});
+
+describe('set-ai-switch --pack-version', () => {
+  it('help says: the pack version string as printed by the sector-test report', () => {
+    expect(SET_AI_SWITCH_USAGE).toMatch(/--pack-version/);
+    expect(SET_AI_SWITCH_USAGE).toMatch(/sector-test report/);
+    expect(SET_AI_SWITCH_USAGE).toContain('commun@1.2.0+btp@1.1.0');
+  });
+  it('accepts the pack version string', () => {
+    const a = parseSetAiSwitchArgs(['--company', randomUUID(), '--doc-type', 'cps', '--on', '--model', 'm', '--pack-version', 'commun@1.2.0+btp@1.1.0']);
+    expect(a.docSwitch?.packVersion).toBe('commun@1.2.0+btp@1.1.0');
   });
 });

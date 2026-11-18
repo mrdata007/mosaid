@@ -6,6 +6,8 @@
 //   --doc-type turns the AI reading of that document type on or off (app.set_ai_doc_switch). On
 //   needs a model and a pack version (given now or kept from before); off keeps the last ones.
 //   --doc-sector = the pack the doc type comes from ('commun' allowed), kept when not given.
+//   --pack-version = the pack version string exactly as printed by the sector-test report ("Packs:" line,
+//   e.g. commun@1.2.0+btp@1.1.0): every pack a reading uses, in load order. Not a single pack's version.
 // No app role can do this (Ali flips switches, not the company). Nothing is paid or sent.
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
@@ -21,6 +23,12 @@ export interface SetAiSwitchArgs {
   sector: string | null;
   docSwitch: { docType: string; enabled: boolean; model: string | null; packVersion: string | null; docSector: string | null } | null;
 }
+
+export const SET_AI_SWITCH_USAGE =
+  'usage: set-ai-switch --company <uuid> [--sector btp|amenagement|negoce|fabrication] ' +
+  '[--doc-type <code> --on|--off [--model M] [--pack-version V] [--doc-sector commun|btp|amenagement|negoce|fabrication]]\n' +
+  '  --pack-version V: the pack version string exactly as the sector-test report prints it ("Packs:" line),\n' +
+  '  e.g. commun@1.2.0+btp@1.1.0 (every pack the reading uses, in load order; at most 32 characters).';
 
 /** Parses the command line; throws 'invalid_input' on anything wrong. */
 export function parseSetAiSwitchArgs(argv: readonly string[]): SetAiSwitchArgs {
@@ -100,10 +108,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     args = parseSetAiSwitchArgs(process.argv.slice(2));
   } catch {
-    console.error(
-      'usage: set-ai-switch --company <uuid> [--sector btp|amenagement|negoce|fabrication] ' +
-        '[--doc-type <code> --on|--off [--model M] [--pack-version V] [--doc-sector commun|btp|amenagement|negoce|fabrication]]',
-    );
+    console.error(SET_AI_SWITCH_USAGE);
     process.exit(1);
   }
   const db = await openAdminDb(requireEnv('DATABASE_ADMIN_URL'));
