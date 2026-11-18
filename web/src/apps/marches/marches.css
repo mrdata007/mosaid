@@ -1,5 +1,21 @@
 /* Marchés publics (W10a): board cards, J-n chip, papers ring, "prêt à déposer ?", bordereau tables. Our own screens
-   (no Odoo reference): Mosaid tokens, logical properties only. */
+   (no Odoo reference): the status colours are the copied pill colours (brand-map), lightened / darkened here for
+   text and backgrounds (the Mosaid-only status pairs stay off, styles test); logical properties only. */
+:root {
+  --o-mp-green-line: var(--o-color-badge-success);
+  --o-mp-green: color-mix(in srgb, var(--o-color-badge-success) 60%, black);
+  --o-mp-green-bg: color-mix(in srgb, var(--o-color-badge-success) 14%, white);
+  --o-mp-orange-line: var(--o-color-badge-warning);
+  --o-mp-orange: color-mix(in srgb, var(--o-color-badge-warning) 55%, black);
+  --o-mp-orange-bg: color-mix(in srgb, var(--o-color-badge-warning) 16%, white);
+  --o-mp-red-line: var(--o-color-badge-danger);
+  --o-mp-red: color-mix(in srgb, var(--o-color-badge-danger) 75%, black);
+  --o-mp-red-bg: color-mix(in srgb, var(--o-color-badge-danger) 12%, white);
+  --o-mp-grey-line: var(--o-color-muted);
+  --o-mp-grey: var(--o-color-text);
+  --o-mp-grey-bg: var(--o-color-hover);
+}
+
 .o-mp-board-content {
   background: var(--o-color-page);
 }
@@ -127,30 +143,30 @@
   flex: none;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--mo-neutral-bg);
+  background: var(--o-mp-grey-bg);
   font-size: 12px;
   font-weight: 600;
-  color: var(--mo-neutral-ink);
+  color: var(--o-mp-grey);
   white-space: nowrap;
 }
 
 .o-mp-chip[data-tone="green"] {
-  background: var(--mo-ok-bg);
-  color: var(--mo-ok-ink);
+  background: var(--o-mp-green-bg);
+  color: var(--o-mp-green);
 }
 
 .o-mp-chip[data-tone="orange"] {
-  background: var(--mo-warn-bg);
-  color: var(--mo-warn-ink);
+  background: var(--o-mp-orange-bg);
+  color: var(--o-mp-orange);
 }
 
 .o-mp-chip[data-tone="red"] {
-  background: var(--mo-danger-bg);
-  color: var(--mo-danger-ink);
+  background: var(--o-mp-red-bg);
+  color: var(--o-mp-red);
 }
 
 .o-mp-chip[data-tone="grey"] {
-  background: var(--mo-neutral-bg);
+  background: var(--o-mp-grey-bg);
   color: var(--mo-muted);
 }
 
@@ -160,49 +176,49 @@
   justify-content: center;
   min-inline-size: 44px;
   padding: 1px 6px;
-  border: 2px solid var(--mo-neutral);
+  border: 2px solid var(--o-mp-grey-line);
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
 }
 
 .o-mp-ring[data-tone="green"] {
-  border-color: var(--mo-ok);
-  color: var(--mo-ok-ink);
+  border-color: var(--o-mp-green-line);
+  color: var(--o-mp-green);
 }
 
 .o-mp-ring[data-tone="orange"] {
-  border-color: var(--mo-warn);
-  color: var(--mo-warn-ink);
+  border-color: var(--o-mp-orange-line);
+  color: var(--o-mp-orange);
 }
 
 .o-mp-ring[data-tone="red"] {
-  border-color: var(--mo-danger);
-  color: var(--mo-danger-ink);
+  border-color: var(--o-mp-red-line);
+  color: var(--o-mp-red);
 }
 
 .o-mp-pill {
   display: inline-block;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--mo-neutral-bg);
+  background: var(--o-mp-grey-bg);
   font-size: 12px;
-  color: var(--mo-neutral-ink);
+  color: var(--o-mp-grey);
 }
 
 .o-mp-pill[data-tone="green"] {
-  background: var(--mo-ok-bg);
-  color: var(--mo-ok-ink);
+  background: var(--o-mp-green-bg);
+  color: var(--o-mp-green);
 }
 
 .o-mp-pill[data-tone="orange"] {
-  background: var(--mo-warn-bg);
-  color: var(--mo-warn-ink);
+  background: var(--o-mp-orange-bg);
+  color: var(--o-mp-orange);
 }
 
 .o-mp-pill[data-tone="red"] {
-  background: var(--mo-danger-bg);
-  color: var(--mo-danger-ink);
+  background: var(--o-mp-red-bg);
+  color: var(--o-mp-red);
 }
 
 .o-mp-tab {
@@ -233,11 +249,11 @@
 }
 
 .o-mp-summary__check[data-state="approved"] strong {
-  color: var(--mo-ok-ink);
+  color: var(--o-mp-green);
 }
 
 .o-mp-summary__check[data-state="rejected"] strong {
-  color: var(--mo-danger-ink);
+  color: var(--o-mp-red);
 }
 
 .o-mp-h3 {
@@ -259,15 +275,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--mo-danger-ink);
+  color: var(--o-mp-red);
 }
 
 .o-mp-ready__item[data-tone="orange"] {
-  color: var(--mo-warn-ink);
+  color: var(--o-mp-orange);
 }
 
 .o-mp-ready__item[data-ok] {
-  color: var(--mo-ok-ink);
+  color: var(--o-mp-green);
 }
 
 .o-mp-ready__mark {
@@ -280,13 +296,13 @@
 
 .o-mp-warn {
   margin: 0;
-  color: var(--mo-warn-ink);
+  color: var(--o-mp-orange);
 }
 
 .o-mp-ok {
   margin: 0;
   font-weight: 600;
-  color: var(--mo-ok-ink);
+  color: var(--o-mp-green);
 }
 
 .o-mp-muted {
@@ -354,11 +370,11 @@
 }
 
 .o-mp-table tr[data-unpriced] td {
-  background: var(--mo-warn-bg);
+  background: var(--o-mp-orange-bg);
 }
 
 .o-mp-flag {
-  color: var(--mo-warn-ink);
+  color: var(--o-mp-orange);
 }
 
 .o-mp-foot td {
