@@ -223,7 +223,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const more = rec && def.smartMore ? def.smartMore(rec).filter(seen) : [];
   // a field the person may not see (e.g. Coût without costs.view) is not drawn; stubs only in the replica build
   const shownField = (f: FieldDef<unknown, unknown>) => seen(f) && grants(granted, f.needs ?? []) && !(f.hidden?.(rec) ?? false);
-  const tabs = def.tabs.filter((x) => seen(x) && (x.when?.(rec) ?? true));
+  const tabs = def.tabs.filter((x) => seen(x) && grants(granted, x.needs ?? []) && (x.when?.(rec) ?? true));
   const openTab = tabs.find((x) => x.id === tab && !x.stub);
   const fieldGroups = (groups: FieldDef<unknown, unknown>[][], first: boolean) => (
     <div className="o-sheet__groups">
@@ -439,7 +439,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 ))}
             </div>
             <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="o-notebook__panel">
-              {openTab && (openTab.left || openTab.right) ? (
+              {openTab?.panel && rec !== null ? (
+                <openTab.panel rec={rec} />
+              ) : openTab && (openTab.left || openTab.right) ? (
                 fieldGroups([openTab.left ?? [], openTab.right ?? []], def.left.length === 0 && def.right.length === 0)
               ) : (
                 <>

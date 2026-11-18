@@ -30,6 +30,8 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
    */
   image?: (row: RowOf<T>) => string | null;
   lines?: (row: RowOf<T>) => string[];
+  /** A card opens this path instead of the record's form (e.g. W8: a project card opens its task board). */
+  openPath?: (row: RowOf<T>) => string;
   /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
 }

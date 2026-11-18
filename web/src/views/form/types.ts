@@ -256,6 +256,10 @@ export interface FormDef<R, D, L = unknown> {
     /** The tab's own two field groups (catalogue V-11 notebook); absent = the lines and totals. */
     left?: FieldDef<D, R>[];
     right?: FieldDef<D, R>[];
+    /** A screen of its own in the tab (e.g. W8 Bilan / Journal): rendered, and so fetched, only while the tab is open. */
+    panel?: ComponentType<{ rec: R }>;
+    /** Permissions the tab needs (me.permissions); without them the tab is not drawn and its panel never mounts. */
+    needs?: readonly PermissionCode[];
   }[];
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;

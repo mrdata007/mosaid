@@ -1,0 +1,51 @@
+/* The drag board (W8a; PR-T05 … PR-T08, Odoo 20 trial: columns side by side, cards stacked). Tokens only. */
+.o-dragboard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--o-kanban-card-gap-inline);
+  padding: var(--o-kanban-pad-block) var(--o-kanban-pad-inline);
+  overflow-x: auto;
+  color: var(--o-color-text);
+}
+
+.o-dragboard__column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--o-kanban-card-gap-block);
+  inline-size: var(--o-kanban-col-w);
+  min-block-size: var(--o-kanban-card-h);
+  border-radius: var(--o-btn-radius);
+}
+
+.o-dragboard__column[data-over] {
+  background: var(--o-color-hover);
+}
+
+.o-dragboard__column[data-folded] {
+  inline-size: auto;
+}
+
+.o-dragboard__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-kanban-card-gap-block);
+  min-block-size: var(--o-kanban-card-h);
+}
+
+.o-dragboard__item {
+  touch-action: none;
+  cursor: grab;
+}
+
+.o-dragboard__item[data-dragging] {
+  opacity: 0.4;
+}
+
+.o-dragboard__item:focus-visible {
+  box-shadow: var(--o-focus);
+}
+
+.o-dragboard__overlay {
+  cursor: grabbing;
+}

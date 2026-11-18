@@ -57,6 +57,8 @@ export interface CalendarViewDef<Row = unknown> {
   search: SearchDef;
   prefsKey: string;
   op: OpDef;
+  /** The op's input for one period when it is not { dateFrom, dateTo, filters, search } (e.g. tasks.calendar { from, to }). */
+  input?: (period: { from: string; to: string }) => unknown;
   /** Filter ids of the search that the op takes (same meaning as the list op); the text search is always sent. */
   opFilters: readonly string[];
   maxDays: number;

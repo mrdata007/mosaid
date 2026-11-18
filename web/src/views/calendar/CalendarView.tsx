@@ -53,7 +53,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   const filters = filtersInForce(def.search, a.state).filter((f) => def.opFilters.includes(f));
   const search = searchOf(def.search, a.state);
   const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: false });
-  const input = (p: { from: string; to: string }) => ({ dateFrom: p.from, dateTo: p.to, filters, search }) as OpInput<typeof def.op>;
+  const input = (p: { from: string; to: string }) => (def.input ? def.input(p) : { dateFrom: p.from, dateTo: p.to, filters, search }) as OpInput<typeof def.op>;
 
   const ps = periods(scale, day);
   const q0 = useOp(def.op, input(ps[0]!), { keepPrevious: true });

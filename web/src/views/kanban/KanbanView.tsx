@@ -6,7 +6,7 @@
 import type { OpInput } from '@erp/contract';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape } from '../../mosaid/Shape';
@@ -37,8 +37,10 @@ export function KanbanView({ action }: ViewProps) {
   return <KanbanScreen def={def} />;
 }
 
-function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => void }) {
+function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; onOpen: () => void }) {
   const label = useLabel();
+  const navigate = useNavigate();
+  const onOpen = def.openPath ? () => void navigate(def.openPath!(row)) : openRecord;
   const amount = def.amount?.(row) ?? null;
   const badge = def.badge?.(row);
   const keys = (e: KeyboardEvent) => {
