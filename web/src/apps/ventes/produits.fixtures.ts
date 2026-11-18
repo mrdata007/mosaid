@@ -35,6 +35,11 @@ export function demoProducts(count = 40): DemoProduct[] {
       belowMin: i % 5 === 0 && qty < 5,
       // as the API sends it to a caller with stock_value.view (CMUP total), else null
       valueCentimes: qty === 0 ? 0 : qty * (1500 + ((i * 1371) % 90000)),
+      // CMUP, as the API sends it with costs.view AND stock_value.view; null when nothing is in stock
+      unitCostCentimes: qty === 0 ? null : 1500 + ((i * 1371) % 90000),
+      // as the API sends it with sale_prices.view (company's current mode); every 3rd product has none
+      salePriceCentimes: i % 3 === 2 ? null : 2500 + ((i * 2113) % 150000),
+      saleVatRateBp: i % 3 === 2 ? null : 2000,
     };
   });
 }
@@ -76,7 +81,7 @@ export function productsServer(all = demoProducts()): { entries: FixtureEntry[];
   const entries: FixtureEntry[] = [
     fixture(stockItems, (q) => answerProducts(products, q)),
     fixture(itemsList, () =>
-      products.map((p) => ({ id: p.id, code: p.code, name: p.name, photoPath: p.photoPath, baseUnitId: p.unitId, minQtyBase: p.minQtyBase, tracksBatches: p.tracksBatches, active: p.active, qtyBase: p.qtyBase })),
+      products.map((p) => ({ id: p.id, code: p.code, name: p.name, photoPath: p.photoPath, baseUnitId: p.unitId, minQtyBase: p.minQtyBase, tracksBatches: p.tracksBatches, active: p.active, qtyBase: p.qtyBase, salePriceCentimes: p.salePriceCentimes, saleVatRateBp: p.saleVatRateBp })),
     ),
     {
       op: itemsSave,

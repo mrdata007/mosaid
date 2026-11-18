@@ -218,7 +218,7 @@ describe('sensitive columns', () => {
     // (0028), invoices, invoice_lines (0029) — SELECT policy sales.view. cash_movements,
     // bank_balance_entries (0032) — SELECT policy cash.view. payments, payment_allocations (0033) —
     // payments.view ('in' rows) / supplier_payments.view ('out' rows). expenses (0034) —
-    // expenses.view.
+    // expenses.view. item_sale_prices (0061) — sale_prices.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'cash_movements',
@@ -226,6 +226,7 @@ describe('sensitive columns', () => {
       'invoice_lines',
       'invoices',
       'item_costs',
+      'item_sale_prices',
       'payment_allocations',
       'payments',
       'project_budget_lines',

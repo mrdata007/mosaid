@@ -33,12 +33,24 @@ export const itemsList = defineOp({
       active: z.boolean(),
       /** Quantity in stock, all locations, in the base unit. */
       qtyBase: Decimal,
+      /** Sale price per base unit in the company's current mode (with / without VAT); null without sale_prices.view (the shop phone never holds it). */
+      salePriceCentimes: z.number().int().nullable(),
+      saleVatRateBp: z.number().int().nullable(),
     }),
   ),
   shop: true,
 });
 
-/** No code -> the next IT-nnnn; no name -> the code. A photo is required. */
+/** Amount cap of a sale price (same as the money ops). */
+export const SALE_PRICE_MAX_CENTIMES = 1_000_000_000_000;
+
+/**
+ * No code -> the next IT-nnnn; no name -> the code. No photo on create -> the server stores
+ * PHOTO_PLACEHOLDER_WEB; a photo sent must be file:<uuid> (never a placeholder, never empty).
+ * Sale price (0061): salePriceCentimes + saleVatRateBp (per base unit, typed in the company's current
+ * mode); null deletes it. These keys need sale_prices.view on top of catalog.edit, else 403 and nothing
+ * of the call is saved. Inactive rate -> invalid_rate. The server never fills a document's price from it.
+ */
 export const itemsSave = defineOp({
   name: 'items.save',
   input: z.strictObject({
@@ -50,6 +62,8 @@ export const itemsSave = defineOp({
     minQtyBase: Qty.nullable().optional(),
     tracksBatches: z.boolean().optional(),
     active: z.boolean().optional(),
+    salePriceCentimes: z.number().int().min(0).max(SALE_PRICE_MAX_CENTIMES).nullable().optional(),
+    saleVatRateBp: z.number().int().min(0).max(10000).optional(),
   }),
   output: IdAnswer,
 });
