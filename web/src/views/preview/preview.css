@@ -7,6 +7,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--o-email-row-gap);
+  padding-block-start: var(--o-email-pad-top);
   color: var(--o-color-text-strong);
 }
 
@@ -26,13 +27,24 @@
 }
 
 .o-email__add {
+  position: relative;
   min-block-size: var(--o-line-height);
   color: var(--o-color-placeholder);
   border-block-end: var(--o-hairline) solid transparent;
 }
 
+.o-email__caret {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 0;
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+  color: var(--o-color-action);
+}
+
 .o-email__body {
-  padding-inline: var(--o-email-body-pad-inline);
+  min-block-size: var(--o-email-body-min);
+  padding: var(--o-email-body-pad-top) var(--o-email-body-pad-inline) 0;
   color: var(--o-color-text);
 }
 
@@ -47,6 +59,9 @@
 }
 
 .o-email__file {
+  /* the card sits closer under the line than the rows are apart, and starts with the body text */
+  margin-block-start: calc(var(--o-email-file-top) - var(--o-email-row-gap));
+  margin-inline-start: var(--o-email-body-pad-inline);
   display: flex;
   align-items: center;
   gap: var(--o-email-file-gap);

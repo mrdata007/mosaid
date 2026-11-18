@@ -61,6 +61,10 @@ describe('styles', () => {
         '--o-email-file-pad',
         '--o-email-file-gap',
         '--o-email-file-icon',
+        '--o-email-pad-top',
+        '--o-email-body-pad-top',
+        '--o-email-body-min',
+        '--o-email-file-top',
         // plan 4b Brief W: the "Verrouillé" pill (lock states never captured), V-20 values read from the JPEG,
         // the plan strip (Mosaid-only, no reference)
         '--o-lock-badge-font',

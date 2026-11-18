@@ -113,7 +113,7 @@ const dateOnly = analyseSearch(today, { orders: false });
 export const ANALYSE_VENTES_GRAPH = analyseView({ key: 'ventes.analyse.ventes', search: withOrders, rows: 'month', graph: { mode: 'line' } });
 export const ANALYSE_VENTES_PIVOT = analyseView({ key: 'ventes.analyse.ventes', search: withOrders, rows: 'month' });
 // V-14: bars per salesperson — no salesperson dimension on orders.aggregate yet: stub
-export const ANALYSE_VENDEURS_GRAPH = analyseView({ key: 'ventes.analyse.vendeurs', search: dateOnly, rows: 'customer', stub: true });
+export const ANALYSE_VENDEURS_GRAPH = analyseView({ key: 'ventes.analyse.vendeurs', search: dateOnly, rows: 'customer', graph: { order: 'desc' }, stub: true });
 export const ANALYSE_VENDEURS_PIVOT = analyseView({ key: 'ventes.analyse.vendeurs', search: dateOnly, rows: 'customer', stub: true });
 // V-15: pie per product — no per-line aggregate yet: stub
 export const ANALYSE_PRODUITS_GRAPH = analyseView({ key: 'ventes.analyse.produits', search: withOrders, rows: 'customer', graph: { mode: 'pie' }, stub: true });

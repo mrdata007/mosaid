@@ -4,14 +4,14 @@
 // replica build only; the pilot build says it plainly and keeps the PDF one click away.
 import { meCompany } from '@erp/contract';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { formatMoney } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../dialog/Dialog';
 import type { FormDef, PreviewDef } from '../form/types';
-import { CheckIcon, CloudUpIcon, PdfFileIcon } from '../icons';
+import { CaretDownIcon, CheckIcon, CloudUpIcon, PdfFileIcon } from '../icons';
 import { showStubs } from '../replica';
 import { ErrorState } from '../states/states';
 import { openPdf, pdfFileName } from './pdf';
@@ -33,7 +33,7 @@ export function EmailPreview({ def, form, rec, onClose }: { def: AnyPreview; for
   const ttc = (form.totals?.(rec) ?? []).find((x) => x.big)?.centimes ?? null;
   const fileName = pdfFileName(doc, number, t('preview.draftWord'));
   const vars = { doc, docLower: doc.toLowerCase(), number: number ?? '', company: company.data?.name ?? '', amount: ttc === null ? '' : formatMoney(ttc), name: session.displayName ?? '' };
-  const intro = t(def.pdf === 'order' ? 'email.introOrder' : number ? 'email.intro' : 'email.introDraft', vars);
+  const introKey = def.pdf === 'order' ? 'email.introOrder' : number ? 'email.intro' : 'email.introDraft';
 
   return (
     <Dialog
@@ -57,6 +57,7 @@ export function EmailPreview({ def, form, rec, onClose }: { def: AnyPreview; for
             <span>{t('email.followers')}</span>
             <span className="o-email__add" aria-disabled="true">
               {t('email.addContacts')}
+              <CaretDownIcon className="o-email__caret" />
             </span>
           </div>
         </div>
@@ -68,7 +69,10 @@ export function EmailPreview({ def, form, rec, onClose }: { def: AnyPreview; for
         </div>
         <div className="o-email__body" data-testid="email-body">
           <p>{t('email.hello')}</p>
-          <p>{intro}</p>
+          <p>
+            {/* the number and the amount in bold, as the reference's template */}
+            <Trans t={t} i18nKey={introKey} values={vars} components={{ b: <strong /> }} />
+          </p>
           <p>{t('email.questions')}</p>
           <p>
             {t('email.signatureSep')}

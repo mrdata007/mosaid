@@ -10,7 +10,7 @@ import { makePinHasher } from '../../../api/src/auth/pin.js';
 import { adminEnrolment } from '../../../api/src/cli/create-company.js';
 import { singleConnectionPool } from '../../../api/src/db.js';
 import { buildServer } from '../../../api/src/server.js';
-import { seedCompany } from '../../../db/src/seed.js';
+import { seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
 const PORT = 8080;
@@ -20,6 +20,8 @@ const STATE_FILE = join(tmpdir(), 'mosaid-real-api-e2e.json');
 const t = await createTestDb();
 const company = await seedCompany(t, 'Atelier Démo E2E');
 const owner = company.userIds.owner;
+// V7 / V9: one customer (legal details approved by the checker) for the quotes the browser makes
+const partners = await seedPartners(t, company);
 const pepper = randomBytes(32).toString('hex');
 
 // Test clock: the harness (not the API) moves the API clock forward so the step-up window expires.
@@ -30,6 +32,24 @@ createServer((req, res) => {
   const m = /^\/advance\?ms=(\d+)$/.exec(req.url ?? '');
   if (req.method === 'POST' && m) shiftMs += Number(m[1]);
   if (req.method === 'POST' && req.url === '/reset') shiftMs = 0;
+  // V7 check: the company's order totals straight from SQL (not through any op), for the pivot to equal
+  const sums = /^\/sql\/orders\?from=(\d{4}-\d{2}-\d{2})&to=(\d{4}-\d{2}-\d{2})$/.exec(req.url ?? '');
+  if (req.method === 'GET' && sums) {
+    t.asAdmin((q) =>
+      q<{ n: number; ht: string; ttc: string }>(
+        `SELECT count(*)::int AS n, coalesce(sum(ht_centimes), 0)::text AS ht, coalesce(sum(ttc_centimes), 0)::text AS ttc
+           FROM sales_orders WHERE company_id = $1 AND status <> 'cancelled' AND order_date BETWEEN $2::date AND $3::date`,
+        [company.companyId, sums[1], sums[2]],
+      ),
+    ).then(
+      (rows) => res.end(JSON.stringify(rows[0])),
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   res.end(String(shiftMs));
 }).listen(8081, '127.0.0.1');
 
@@ -70,5 +90,5 @@ const phoneDeviceId = String((enrolled.json() as { deviceId: string }).deviceId)
 // The link the admin would send for this computer.
 const webCode = await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e browser' });
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId }));
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer }));
 console.log(`real API ready on ${PORT}`);

@@ -422,6 +422,10 @@
   --o-email-file-pad: 6px 8px; /* provisional (V9, read from the JPEG) */
   --o-email-file-gap: 8px; /* provisional (V9, read from the JPEG): icon 32 at x 179, name at x 218 */
   --o-email-file-icon: 32px; /* provisional (V9, read from the JPEG) */
+  --o-email-pad-top: 7px; /* provisional (V9, read from the JPEG): Destinataires at y 121, header line at 86 */
+  --o-email-body-pad-top: 2px; /* provisional (V9, read from the JPEG): Bonjour at y 219, Sujet at 180 */
+  --o-email-body-min: 208px; /* provisional (V9, read from the JPEG): the editor ends with the line at y 430 */
+  --o-email-file-top: 11px; /* provisional (V9, read from the JPEG): card at y 441 */
 
   /* V9 document preview page (Aperçu): Mosaid-only, J12 never captured */
   --o-portal-gap: 24px;

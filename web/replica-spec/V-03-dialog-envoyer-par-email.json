@@ -1,0 +1,79 @@
+{
+  "id": "V-03-dialog-envoyer-par-email",
+  "source": "ventes.md V-03-email + V-03-dialog-envoyer-par-email.jpg (read from the JPEG, frame 1280x575) + 00-global.md G-13 dialog. Preview only: Envoyer and Enregistrer le modèle are stubs (no e-mail is ever sent).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 575
+  },
+  "dpr": 1.5,
+  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000950",
+  "setup": {
+    "clock": "2026-11-17T16:00:00Z",
+    "clicks": [
+      ".o-statusbar__buttons > button:first-child"
+    ]
+  },
+  "masks": [
+    {
+      "x": 160,
+      "y": 170,
+      "width": 700,
+      "height": 200
+    },
+    {
+      "x": 210,
+      "y": 445,
+      "width": 300,
+      "height": 36
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-dialog"
+  ],
+  "elements": {
+    ".o-dialog": {
+      "x": 150,
+      "y": 28,
+      "width": 980,
+      "backgroundColor": "#ffffff"
+    },
+    ".o-dialog__header": {
+      "paddingBlock": 16,
+      "paddingInline": 16,
+      "borderColor": "#d8dadd"
+    },
+    ".o-dialog__title": {
+      "fontSize": 16.8,
+      "fontWeight": 500,
+      "color": "#111827"
+    },
+    ".o-email__label": {
+      "x": 167,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-email__file": {
+      "x": 172,
+      "width": 566
+    },
+    ".o-dialog__footer .o-btn--primary": {
+      "x": 167,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67"
+    },
+    ".o-dialog__footer .o-btn--secondary": {
+      "x": 243,
+      "height": 32,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    }
+  }
+}

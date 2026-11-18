@@ -323,8 +323,8 @@
     "subjectLine": "{{company}} {{doc}} (Réf {{number}})",
     "subjectDraft": "{{company}} {{doc}}",
     "hello": "Bonjour,",
-    "intro": "Votre {{docLower}} {{number}} d'un montant de {{amount}} attend votre validation.",
-    "introDraft": "Votre {{docLower}} d'un montant de {{amount}} attend votre validation.",
+    "intro": "Votre {{docLower}} <b>{{number}}</b> d'un montant de <b>{{amount}}</b> attend votre validation.",
+    "introDraft": "Votre {{docLower}} d'un montant de <b>{{amount}}</b> attend votre validation.",
     "questions": "N'hésitez pas à nous contacter si vous avez la moindre question.",
     "pdf": "PDF",
     "loadTemplate": "Charger le modèle",
@@ -332,7 +332,7 @@
     "discard": "Ignorer",
     "saveTemplate": "Enregistrer le modèle",
     "notSent": "Aperçu seulement : Mosaid n'envoie pas encore d'e-mail. Ouvrez le PDF ci-dessous et envoyez-le vous-même.",
-    "introOrder": "Votre commande {{number}} d'un montant de {{amount}} a été confirmée. Merci de votre confiance !",
+    "introOrder": "Votre commande <b>{{number}}</b> d'un montant de <b>{{amount}}</b> a été confirmée. Merci de votre confiance !",
     "signatureSep": "--"
   }
 }
