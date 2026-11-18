@@ -54,12 +54,16 @@ const isDriveUpload = (req: FastifyRequest): boolean =>
 async function readAll(stream: AsyncIterable<Uint8Array>, max: number): Promise<Buffer> {
   const parts: Buffer[] = [];
   let n = 0;
-  for await (const p of stream) {
-    n += p.length;
+  // By hand (not for-await): stopping at the limit leaves the request stream alone, so the 413 answer
+  // still reaches the client.
+  const it = stream[Symbol.asyncIterator]();
+  for (;;) {
+    const next = await it.next();
+    if (next.done) return Buffer.concat(parts);
+    n += next.value.length;
     if (n > max) throw tooLarge();
-    parts.push(Buffer.from(p));
+    parts.push(Buffer.from(next.value));
   }
-  return Buffer.concat(parts);
 }
 
 /** RFC 6266 / 5987: an ASCII fallback plus the UTF-8 name. */
@@ -153,9 +157,14 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     const sniffer = new DriveSniffer();
     const hash = createHash('sha256');
     let bytes = 0;
+    // Pulled by hand, not with for-await: stopping early (too large) must not destroy the request
+    // stream, or the socket closes before the 413 answer reaches the client.
+    const source = (body as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]();
     async function* plain(): AsyncGenerator<Buffer> {
-      for await (const chunk of body as AsyncIterable<Uint8Array>) {
-        const b = Buffer.from(chunk);
+      for (;;) {
+        const next = await source.next();
+        if (next.done) return;
+        const b = Buffer.from(next.value);
         bytes += b.length;
         if (bytes > DRIVE_FILE_MAX_BYTES) throw tooLarge();
         hash.update(b);
