@@ -7,6 +7,9 @@
  * The set comes from --set, else env MOSAID_SECTOR_SET, else C:\dev\erp-data\a-deposer\sector-<sector>.
  * Layout: <set>/<document files> and <set>/truth.csv with columns file,doc_type,group,field_key,value
  * (one row per field; group = printed | handwritten; values written as printed on the document).
+ * TRUTH RULE: list every field that is printed on the document, one row each. A field with NO row means "not on the
+ * document": if the model answers it, that counts as an invented value and the group fails. So a field that is on the
+ * document but missing from truth.csv makes a correct reading look wrong. Absent from the document = no row.
  * Files are only read in place, pages are shrunk in memory; nothing is copied into the repo.
  *
  * Without --confirm-spend: validates truth.csv, prints the estimate and exits 0. No API client is created.
@@ -21,18 +24,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
-import {
-  callCostUSD,
-  estimateDoc,
-  estimateModel,
-  EST_OUTPUT_TOKENS_PER_DOC,
-  EST_PROMPT_TOKENS_PER_DOC,
-  formatUSD,
-  LADDER,
-  PRICES,
-  targetSize,
-  worstCaseCallUSD,
-} from '../doc/cost.js';
+import { EST_OUTPUT_TOKENS_PER_DOC, formatUSD, LADDER, PRICES, targetSize } from '../doc/cost.js';
+import { estimateCallUSD, estimateUnit, promptTokens, usageCostUSD, worstCaseUSD } from './cost.js';
 import { DEFAULT_PYTHON } from '../doc/reader.js';
 import { pythonPdfTool, type PageSize, type PdfTool } from '../tender/pdf.js';
 import { loadPacksFor } from '../../../../knowledge/src/load.js';
@@ -125,7 +118,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   const truthPath = join(setDir, 'truth.csv');
   if (!existsSync(truthPath)) {
     if (confirm) throw new Error(`No truth.csv in ${setDir}. Nothing was sent.`);
-    deps.log(`No files yet: ${truthPath} does not exist. Put the documents and a truth.csv (columns file,doc_type,group,field_key,value) in ${setDir} (or set MOSAID_SECTOR_SET), then run again.`);
+    deps.log(`No files yet: ${truthPath} does not exist. Put the documents and a truth.csv (columns file,doc_type,group,field_key,value; list EVERY field printed on each document, one row each; a field not on the document gets NO row, otherwise a correct empty answer is not penalised but an answer for it counts as invented) in ${setDir} (or set MOSAID_SECTOR_SET), then run again.`);
     return 0;
   }
   // Validates every row before any client exists.
@@ -137,8 +130,8 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   }
 
   const globalWhy: string[] = [];
-  const noTruth = docTypes.filter((d) => !allTruth.some((t) => t.docType === d.code)).map((d) => d.code);
-  if (noTruth.length > 0) globalWhy.push(`no truth rows for doc type(s): ${noTruth.join(', ')}`);
+  // A doc type with no truth rows is not tested: listed as "non testé", it does not make a group INCOMPLETE.
+  const untested = docTypes.filter((d) => !allTruth.some((t) => t.docType === d.code)).map((d) => d.code);
   const chosen = limit === undefined ? allTruth : allTruth.slice(0, limit);
   if (limit !== undefined) globalWhy.push(`--limit ${limit}: only the first ${chosen.length} documents`);
 
@@ -167,6 +160,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   deps.log(`Sector: ${sector} (packs: ${packs.map((p) => p.sector).join(', ')}). Documents in truth.csv: ${allTruth.length}, to read: ${units.length}, pages: ${n0(units.reduce((s, u) => s + u.total, 0))}`);
   deps.log(`Printed: ${units.filter((u) => u.doc.group === 'printed').length}, handwritten: ${units.filter((u) => u.doc.group === 'handwritten').length}`);
   if (capped.length > 0) deps.log(`Pages per call capped at ${maxPages} (only the first ${maxPages} pages are sent): ${capped.join(', ')}`);
+  if (untested.length > 0) deps.log(`Non testé (no truth rows): ${untested.join(', ')}`);
   for (const w of globalWhy) deps.log(`Note (result will be INCOMPLETE): ${w}`);
   if (problems.length > 0) {
     deps.log(`Data problems: ${problems.length}`);
@@ -175,18 +169,34 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
 
   deps.log('');
   deps.log('Estimate per model (all documents, one call each; the ladder stops per doc type at the first model that passes):');
+  // Prompt size per doc type from the real prompt (chars / 3, rounded up), not a flat guess.
+  const promptTok = new Map<string, number>();
+  for (const code of new Set(chosen.map((d) => d.docType))) {
+    const pr = buildReadPrompt(packs, code, []);
+    promptTok.set(code, promptTokens((pr.system + pr.cacheable + pr.perCall).length));
+  }
+  const estOf = (u: Unit) => estimateUnit(u.sent, promptTok.get(u.doc.docType)!);
   let ladderTotal = 0;
-  const docsForEstimate = units.map((u) => ({ pages: u.sent }));
   for (const m of models) {
-    const e = estimateModel(m, docsForEstimate);
-    ladderTotal += e.usd;
+    let inTok = 0;
+    let outTok = 0;
+    let usd = 0;
+    let pagesSent = 0;
+    for (const u of units) {
+      const e = estOf(u);
+      inTok += e.inputTokens;
+      outTok += e.outputTokens;
+      usd += estimateCallUSD(m, e);
+      pagesSent += u.sent.length;
+    }
+    ladderTotal += usd;
     deps.log(
-      `  ${m}: ${e.pages} pages sent, ~${n0(e.inputTokens)} input + ~${n0(e.outputTokens)} output tokens, about ${formatUSD(e.usd)}` +
-        ` (${formatUSD(units.length === 0 ? 0 : e.usd / units.length)} per document)`,
+      `  ${m}: ${pagesSent} pages sent, ~${n0(inTok)} input + ~${n0(outTok)} output tokens, about ${formatUSD(usd)}` +
+        ` (${formatUSD(units.length === 0 ? 0 : usd / units.length)} per document)`,
     );
   }
   deps.log(`  Worst case, every model run on everything: about ${formatUSD(ladderTotal)}. Budget cap --max-usd: ${formatUSD(maxUsd)}.`);
-  deps.log(`  Image tokens are exact for the size sent (long edge <= 2576 px, <= 4784 tokens per page); text assumed ~${n0(EST_PROMPT_TOKENS_PER_DOC)} in + ~${n0(EST_OUTPUT_TOKENS_PER_DOC)} out per document.`);
+  deps.log(`  Image tokens are exact for the size sent (long edge <= 2576 px, <= 4784 tokens per page); the prompt is measured from the real pack text (characters / 3), priced as a cache write; ~${n0(EST_OUTPUT_TOKENS_PER_DOC)} output tokens per document assumed.`);
 
   if (!confirm) {
     deps.log('');
@@ -216,7 +226,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
       let calledInfra = false;
       let cut = false;
       for (const u of mine) {
-        const worst = worstCaseCallUSD(model, estimateDoc(u.sent));
+        const worst = worstCaseUSD(model, estOf(u));
         if (spentBound + worst > maxUsd) {
           globalWhy.push(`budget: next call could pass --max-usd ${formatUSD(maxUsd)} (spent up to ${formatUSD(spentBound)})`);
           cut = true;
@@ -226,7 +236,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
         const loads = u.sent.map((s, idx) => () => pdf.render(path, idx, s.width, s.height));
         const r = await readDoc(client, model, dt, prompt, loads);
         const billed = r.inputTokens + r.outputTokens > 0;
-        const c = callCostUSD(model, r.inputTokens, r.outputTokens);
+        const c = usageCostUSD(model, r.usage);
         spentBound += billed || r.ok ? c : r.reason === 'image_error' ? 0 : worst;
         const error = r.ok ? null : r.reason;
         if (!r.ok && isInfra(error)) {
@@ -260,7 +270,7 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
 
   const expected = { printed: chosen.filter((d) => d.group === 'printed').length, handwritten: chosen.filter((d) => d.group === 'handwritten').length };
   const groups = groupResults(types, globalWhy, expected);
-  const input = { sector, types, groups, globalWhy, maxPages };
+  const input = { sector, types, groups, globalWhy, untested, maxPages };
   const stamp = (deps.now ?? (() => new Date()))().toISOString().replace(/[:.]/g, '-');
   mkdirSync(deps.outDir, { recursive: true });
   const mdPath = join(deps.outDir, `sector-test-${sector}-${stamp}.md`);

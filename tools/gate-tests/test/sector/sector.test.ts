@@ -7,6 +7,7 @@ import { loadPacksFor } from '../../../../knowledge/src/load.js';
 import { buildReadPrompt } from '../../../../knowledge/src/prompt.js';
 import type { PdfTool } from '../../src/tender/pdf.js';
 import { buildSchema, readDoc } from '../../src/sector/reader.js';
+import { estimateUnit, usageCostUSD, worstCaseUSD } from '../../src/sector/cost.js';
 import { main, type RunDeps } from '../../src/sector/run.js';
 import { parseTruth } from '../../src/sector/truth.js';
 
@@ -95,6 +96,7 @@ function deps(over: Partial<RunDeps> = {}, unreadable: string[] = []): RunDeps &
   } as RunDeps & { lines: string[]; outDir: string };
 }
 
+const inputTokensOf = (t: string): number => Number(/claude-haiku-5-5: \d+ pages sent, ~([\d,]+) input/.exec(t)![1]!.replace(/,/g, ''));
 const text = (d: { lines: string[] }): string => d.lines.join('\n');
 const report = (outDir: string, ext: 'md' | 'json'): string => readFileSync(join(outDir, readdirSync(outDir).find((f) => f.endsWith(ext))!), 'utf8');
 
@@ -129,8 +131,10 @@ describe('reader', () => {
     const req = parse.mock.calls[0]![0] as unknown as Req & { tools?: unknown };
     expect(req.tools).toBeUndefined();
     expect(req.system).toBe(prompt.system);
-    expect(req.messages[0]!.content.map((c) => c.type)).toEqual(['image', 'image', 'text']);
-    expect(req.messages[0]!.content[2]).toMatchObject({ text: prompt.cacheable, cache_control: { type: 'ephemeral' } });
+    // pack text first (cached prefix), pages after it: pages never sit inside the cached prefix
+    expect(req.messages[0]!.content.map((c) => c.type)).toEqual(['text', 'image', 'image']);
+    expect(req.messages[0]!.content[0]).toMatchObject({ text: prompt.cacheable, cache_control: { type: 'ephemeral' } });
+    expect(req.messages[0]!.content.slice(1).some((c) => c.cache_control !== undefined)).toBe(false);
   });
   it('never throws: refusal, API error and image error become failures', async () => {
     const prompt = buildReadPrompt(loadPacksFor(knowledgeRoot(), ['btp']), 'avis_ao', []);
@@ -159,7 +163,9 @@ describe('sector-test run', () => {
     expect(await main(['--sector', 'btp', '--set', fixtureSet()], d)).toBe(0);
     expect(text(d)).toMatch(/to read: 3, pages: 3/);
     expect(text(d)).toMatch(/Printed: 2, handwritten: 1/);
-    expect(text(d)).toMatch(/claude-haiku-5-5: 3 pages sent, ~6,888 input \+ ~4,500 output tokens/);
+    // 3 pages x 1,296 image tokens + 3 x the real prompt (chars / 3)
+    expect(text(d)).toMatch(/claude-haiku-5-5: 3 pages sent, ~[\d,]+ input \+ ~4,500 output tokens/);
+    expect(inputTokensOf(text(d))).toBeGreaterThan(3 * 1296);
     expect(text(d)).toMatch(/No API call made/);
     expect(readdirSync(d.outDir)).toEqual([]);
   });
@@ -230,13 +236,52 @@ describe('sector-test run', () => {
     expect(report(d.outDir, 'md')).toMatch(/- printed: INCOMPLETE.*--limit 2/);
   });
 
-  it('INCOMPLETE when a doc type has no truth rows', async () => {
+  it('a doc type with no truth rows is listed as "non testé" and does not make a group INCOMPLETE', async () => {
     const root = knowledgeRoot();
     writeFileSync(join(root, 'btp', 'pack.yaml'), PACK + PACK.split('doc_types:\n')[1]!.replace(/avis_ao/, 'cps'));
     const { client } = fakeClient(() => true);
     const d = deps({ createClient: () => client, knowledgeRoot: root });
-    expect(await main(['--sector', 'btp', '--set', fixtureSet(), '--confirm-spend'], d)).toBe(1);
-    expect(report(d.outDir, 'md')).toMatch(/no truth rows for doc type\(s\): cps/);
+    expect(await main(['--sector', 'btp', '--set', fixtureSet(), '--confirm-spend'], d)).toBe(0);
+    const md = report(d.outDir, 'md');
+    expect(md).toMatch(/- printed: PASS/);
+    expect(md).toMatch(/Non testé \(no truth rows\): cps/);
+  });
+
+  it('a group planned but never tested (budget cut) is INCOMPLETE, not NONE', async () => {
+    const { client } = fakeClient(() => true);
+    const d = deps({ createClient: () => client });
+    expect(await main(['--sector', 'btp', '--set', fixtureSet(), '--confirm-spend', '--max-usd', '0.0001'], d)).toBe(1);
+    expect(report(d.outDir, 'md')).toMatch(/- handwritten: INCOMPLETE/);
+  });
+
+  it('counts cache writes and reads in cost: spend, per-document cost and totals', async () => {
+    const { client, parse } = fakeClient(() => true);
+    parse.mockImplementation(async (req: Req) => {
+      const file = Buffer.from(req.messages[0]!.content.find((c) => c.type === 'image')!.source!.data, 'base64').toString();
+      return {
+        stop_reason: 'end_turn',
+        parsed_output: { reference: TRUTH_REF[file]!, deadline_date: '12/03/2026', caution_provisoire: '12 000,00' },
+        usage: { input_tokens: 100, cache_creation_input_tokens: 50_000, cache_read_input_tokens: 0, output_tokens: 1_000 },
+        content: [],
+      };
+    });
+    const d = deps({ createClient: () => client });
+    expect(await main(['--sector', 'btp', '--set', fixtureSet(), '--confirm-spend', '--models', 'claude-haiku-5-5'], d)).toBe(0);
+    // per call: (100 x 0.1 + 50,000 x 0.1 x 1.25 + 1,000 x 0.5) / 1e6 = $0.00676, three calls = $0.020
+    expect(text(d)).toMatch(/Total cost: \$0\.020/);
+    expect(report(d.outDir, 'md')).toMatch(/\| #1 \| printed \| 50100 \| 1000 \| \$0\.007 \|/);
+  });
+
+  it('a bigger pack raises the estimate (prompt measured from the real text)', async () => {
+    const big = knowledgeRoot();
+    const glossary = Array.from({ length: 200 }, (_, i) => `  - { term: terme${i}, meaning: "une définition assez longue pour compter dans le prompt numéro ${i}" }`).join('\n');
+    writeFileSync(join(big, 'btp', 'pack.yaml'), PACK.replace('doc_types:', `glossary:\n${glossary}\ndoc_types:`));
+    const small = deps({ env: {} });
+    const large = deps({ env: {}, knowledgeRoot: big });
+    const set = fixtureSet();
+    await main(['--sector', 'btp', '--set', set], small);
+    await main(['--sector', 'btp', '--set', set], large);
+    expect(inputTokensOf(text(large))).toBeGreaterThan(inputTokensOf(text(small)) + 3 * 1000);
   });
 
   it('printed and handwritten get separate verdicts; exit code follows printed only', async () => {
@@ -259,5 +304,22 @@ describe('sector-test run', () => {
       const body = report(d.outDir, ext);
       for (const secret of ['p1.pdf', 'h1.pdf', 'AO 01/2026', 'AO 99/2099', '12 000,00', '12/03/2026']) expect(body).not.toContain(secret);
     }
+  });
+});
+
+describe('sector cost', () => {
+  it('prices cache writes at 1.25x and reads at 0.1x input', () => {
+    // 50,000 tokens stays under Haiku's 100k long-prompt tier: $0.1 per million
+    expect(usageCostUSD('claude-haiku-5-5', { input: 0, cacheWrite: 50_000, cacheRead: 0, output: 0 })).toBeCloseTo(0.00625, 8);
+    expect(usageCostUSD('claude-haiku-5-5', { input: 0, cacheWrite: 0, cacheRead: 50_000, output: 0 })).toBeCloseTo(0.0005, 8);
+    expect(usageCostUSD('claude-haiku-5-5', { input: 50_000, cacheWrite: 0, cacheRead: 0, output: 50_000 })).toBeCloseTo(0.03, 8);
+    // total input over 100k switches the whole call to the long tier
+    expect(usageCostUSD('claude-haiku-5-5', { input: 0, cacheWrite: 1_000_000, cacheRead: 0, output: 0 })).toBeCloseTo(0.625, 6);
+  });
+  it('worst case assumes the whole prompt is a cache write plus the full output cap', () => {
+    const e = estimateUnit([{ width: 1000, height: 1000 }], 3000);
+    const plain = usageCostUSD('claude-sonnet-5-5', { input: e.inputTokens, cacheWrite: 0, cacheRead: 0, output: 8000 });
+    expect(worstCaseUSD('claude-sonnet-5-5', e)).toBeGreaterThan(plain);
+    expect(worstCaseUSD('claude-sonnet-5-5', e)).toBeCloseTo((e.inputTokens * 2 * 1.25 + 8000 * 10) / 1e6, 8);
   });
 });

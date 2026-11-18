@@ -73,6 +73,8 @@ export interface ReportInput {
   types: TypeResult[];
   groups: GroupResult[];
   globalWhy: string[];
+  /** Doc types of the loaded packs that have no truth rows. */
+  untested: string[];
   maxPages: number;
 }
 
@@ -81,6 +83,7 @@ export function renderReport(r: ReportInput): string {
   out.push('Verdict per group (the exit code follows the printed group only):', '');
   for (const g of r.groups) out.push(`- ${g.group}: ${g.verdict}${g.why.length > 0 ? ` (${g.why.join('; ')})` : ''}`);
   if (r.globalWhy.length > 0) out.push('', `Incomplete because: ${r.globalWhy.join('; ')}`);
+  if (r.untested.length > 0) out.push('', `Non testé (no truth rows): ${r.untested.join(', ')}`);
   out.push('', 'Marks: dates and amounts >= 95%, other fields >= 90%, no invented field.');
   for (const g of r.groups) {
     if (g.types.length === 0) continue;
@@ -107,5 +110,5 @@ export function renderReport(r: ReportInput): string {
 }
 
 export function reportJson(r: ReportInput): unknown {
-  return { sector: r.sector, maxPages: r.maxPages, groups: r.groups, globalWhy: r.globalWhy, types: r.types };
+  return { sector: r.sector, maxPages: r.maxPages, groups: r.groups, globalWhy: r.globalWhy, untested: r.untested, types: r.types };
 }
