@@ -206,7 +206,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   const agg = await ok(op<{ blockedCentimes: number }>(owner, 'tenders.aggregate', {}));
   await owner.goto('/a/marches/cautions');
   await expect.poll(async () => flat(await owner.getByTestId('blocked-amount').textContent())).toBe(flat(money(agg.blockedCentimes)));
-  await owner.reload();
+  await owner.goto(`/a/marches/appels-offres/${id}`);
   await expect(owner.getByText("Tout est prêt pour marquer l'offre déposée.")).toBeVisible();
 
   // 8. filed with the PIN, then won
