@@ -106,13 +106,13 @@ export interface ListQueryLike {
   limit: number;
 }
 
-/** View state -> the op's ListQuery. Only enum values of this view survive. */
 /** The search sent to the op (the list's ListSearch; calendar and aggregates take the same object). */
 export function searchOf(def: SearchDef, s: SearchState): { field: string; text: string } | null {
   const q = s.search.find((x) => def.searchFields.some((f) => f.id === x.field));
   return q ? { field: q.field, text: q.text.slice(0, 100) } : null;
 }
 
+/** View state -> the op's ListQuery. Only enum values of this view survive. */
 export function toListQuery(
   def: SearchDef,
   v: ViewState,
