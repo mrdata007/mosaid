@@ -78,6 +78,11 @@ const figures = async (line: string, who: UserCtx = c.as('ventes')): Promise<Fig
 
 const chair = (line: string, qty: number) => ({ item_id: c.chair, qty, unit_price_centimes: 40000, vat_rate_bp: 2000, sales_order_line_id: line });
 
+const stockOf = async (item: string) =>
+  (await t.asAdmin((q) => q<{ v: string }>('SELECT coalesce(sum(qty_base), 0)::numeric(14,3)::text AS v FROM stock_levels WHERE item_id = $1', [item])))[0]!.v;
+const notesToInvoice = async (ids: string[]) =>
+  (await t.asUser(c.as('ventes'), (q) => q<{ v: string }>('SELECT v::text FROM app.delivery_notes_to_invoice($1::uuid[]) v', [ids]))).map((r) => r.v);
+
 let firstPosted = false;
 async function approveOnce(inv: string): Promise<void> {
   if (firstPosted) return;
@@ -141,10 +146,27 @@ describe("policy 'order': up to the ordered quantity, delivered or not", () => {
     expect(await invoiceCount(o)).toBe(1);
     await expect(update(a, [chair(o.lines[0]!, 5)])).rejects.toThrow('over_invoiced');
     await update(a, [chair(o.lines[0]!, 3)]);
-    // posting delivers the goods with the invoice (0029) and passes the ceiling
+    // Verdict 0077: posting a line that names an order line moves no stock (no location needed).
     await approveOnce(a);
-    await post(a);
-    expect(await figures(o.lines[0]!)).toMatchObject({ delivered: '3.000', invoiced: '3.000', to_invoice: '1.000' });
+    const before = await stockOf(c.chair);
+    await post(a, null);
+    expect(await stockOf(c.chair)).toEqual(before);
+    expect(await figures(o.lines[0]!)).toMatchObject({ delivered: '0.000', invoiced: '3.000', to_invoice: '1.000' });
+    // the goods leave by a delivery note, all 4 of them
+    await deliver(o, [{ item_id: c.chair, qty: 4, sales_order_line_id: o.lines[0] }]);
+    expect(await figures(o.lines[0]!)).toMatchObject({ delivered: '4.000', invoiced: '3.000', to_invoice: '1.000' });
+  });
+
+  it('a counter sale (item line, no order line) still needs a location and ships at post', async () => {
+    const inv = await val<string>(c.as('ventes'), 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [
+      c.p.customer,
+      JSON.stringify([{ item_id: c.chair, qty: 1, unit_price_centimes: 40000, vat_rate_bp: 2000 }]),
+    ]);
+    await approveOnce(inv);
+    await expect(post(inv, null)).rejects.toThrow('delivery_required');
+    const before = await stockOf(c.chair);
+    await post(inv);
+    expect(Number(await stockOf(c.chair))).toBe(Number(before) - 1);
   });
 
   it('a CLOSED order (undelivered rest closed): item lines up to the delivered quantity whatever the policy', async () => {
@@ -209,6 +231,55 @@ describe("policy 'delivery': up to the delivered quantity", () => {
     await update(a, [chair(o.lines[0]!, 2)]);
     expect(await figures(o.lines[0]!)).toMatchObject({ delivered: '2.000', invoiced: '2.000' });
     await cancelDraft(a);
+  });
+
+  it('ordered 10, delivered 4, invoiced 4 by the order line: post moves no stock, delivered stays 4', async () => {
+    const o = await order([{ item_id: c.chair, qty: 10, unit_price_centimes: 40000, vat_rate_bp: 2000 }]);
+    await deliver(o, [{ item_id: c.chair, qty: 4, sales_order_line_id: o.lines[0] }]);
+    const inv = await draft(o, [chair(o.lines[0]!, 4)]);
+    await approveOnce(inv);
+    const before = await stockOf(c.chair);
+    const moves = async () =>
+      (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM stock_movements WHERE item_id = $1', [c.chair])))[0]!.n;
+    const m0 = await moves();
+    await post(inv);
+    expect(await moves()).toBe(m0);
+    expect(await stockOf(c.chair)).toEqual(before);
+    expect(await figures(o.lines[0]!)).toMatchObject({ delivered: '4.000', invoiced: '4.000', to_invoice: '0.000' });
+  });
+
+  it('cancelling a posted note is refused when posted invoices would stay above delivered; allowed when they would not', async () => {
+    const o = await order([{ item_id: c.chair, qty: 4, unit_price_centimes: 40000, vat_rate_bp: 2000 }]);
+    const dn1 = await deliver(o, [{ item_id: c.chair, qty: 2, sales_order_line_id: o.lines[0] }]);
+    const dn2 = await deliver(o, [{ item_id: c.chair, qty: 1, sales_order_line_id: o.lines[0] }]);
+    const inv = await draft(o, [chair(o.lines[0]!, 2)]);
+    await approveOnce(inv);
+    await post(inv);
+    const cancel = (dn: string) => t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dn, 'erreur']));
+    await expect(cancel(dn1)).rejects.toThrow('document_linked'); // 2 invoiced > 3 - 2
+    await cancel(dn2); // 2 invoiced <= 3 - 1
+    await expect(cancel(dn1)).rejects.toThrow('document_linked');
+    const st = await t.asAdmin((q) => q<{ s: string }>('SELECT status::text AS s FROM delivery_notes WHERE id = $1', [dn1]));
+    expect(st).toEqual([{ s: 'posted' }]);
+  });
+
+  it('notes "à facturer": not once their order line is invoiced by hand; a note line without order line counts', async () => {
+    const o = await order([{ item_id: c.chair, qty: 4, unit_price_centimes: 40000, vat_rate_bp: 2000 }]);
+    const dn = await deliver(o, [{ item_id: c.chair, qty: 2, sales_order_line_id: o.lines[0] }]);
+    expect(await notesToInvoice([dn])).toEqual([dn]);
+    const hand = await draft(o, [chair(o.lines[0]!, 2)]);
+    expect(await notesToInvoice([dn])).toEqual([]);
+    await cancelDraft(hand);
+    expect(await notesToInvoice([dn])).toEqual([dn]);
+    const free = await val<string>(c.as('ventes'), 'SELECT app.create_delivery_note($1, $2::jsonb, NULL, NULL, $3)::text AS v', [
+      c.p.customer,
+      JSON.stringify([{ item_id: c.chair, qty: 1 }]),
+      c.cat.warehouse,
+    ]);
+    expect(await notesToInvoice([free])).toEqual([]); // a draft
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.post_delivery_note($1)', [free]));
+    expect(await notesToInvoice([free])).toEqual([free]);
+    expect(await t.asUser(other.as('owner'), (q) => q('SELECT v FROM app.delivery_notes_to_invoice($1::uuid[]) v', [[dn]]))).toEqual([]);
   });
 
   it('from delivery notes: the same ceiling (a draft by hand already took the delivered quantity)', async () => {

@@ -19,7 +19,7 @@ export const DeliveryRow = z.strictObject({
   customerId: Id,
   customerName: z.string(),
   salesOrderId: Id.nullable(),
-  /** Posted and no line on a live (not cancelled) invoice yet. */
+  /** Posted, no line on a live (not cancelled) invoice yet, and (0077) at least one line without an order line or whose order line still has something to invoice by its item invoicePolicy (orders.get toInvoiceQty > 0). */
   toInvoice: z.boolean(),
   createdAt: Timestamp,
 });

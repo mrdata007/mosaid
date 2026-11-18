@@ -31,6 +31,12 @@
 -- 4. app.save_item: key invoice_policy ('order' | 'delivery'; anything else, null included ->
 --    invalid_event); a new item without it -> 'order'.
 -- 5. REVOKE app.update_invoice (no ceiling) from app_user: no op calls it since 0076.
+-- 6. (Verdict 0077) app.post_invoice never moves stock for a line that names an order line: only a
+--    counter-sale item line (no delivery note line, no order line) is delivered with the invoice.
+--    "Invoice before delivery" (policy 'order') bills without touching stock; goods leave by a note.
+-- 7. (Verdict 0077) app._delivery_note_linked: cancelling a posted note is also refused when a
+--    'delivery' order line would keep posted invoices (minus posted credit notes) above delivered.
+-- 8. (Verdict 0077) app.delivery_notes_to_invoice(ids): the "à facturer" rule of deliveries.list/get.
 --
 -- Error codes: over_invoiced, invalid_event, and those of the functions called.
 
@@ -115,10 +121,13 @@ CREATE FUNCTION app._invoice_over_order(p_invoice_id uuid) RETURNS void
     IF cardinality(v_lines) = 0 THEN
       RETURN;
     END IF;
-    -- Lock first, sum after (a new statement, so a new snapshot under READ COMMITTED).
+    -- Lock first, sum after (a new statement, so a new snapshot under READ COMMITTED). FOR NO KEY
+    -- UPDATE: two callers still wait for each other, but the KEY SHARE that every invoice_lines /
+    -- delivery_note_lines insert takes on its order line (foreign key) does not wait on it, so two
+    -- drafts that inserted their lines first cannot deadlock here (FOR UPDATE would: 40P01).
     PERFORM 1 FROM public.sales_order_lines ol
      WHERE ol.company_id = v_company AND ol.id = ANY (v_lines)
-     ORDER BY ol.id FOR UPDATE;
+     ORDER BY ol.id FOR NO KEY UPDATE;
     IF EXISTS (SELECT 1 FROM app.order_line_invoicing(v_lines) f WHERE f.invoiced > f.basis) THEN
       RAISE EXCEPTION 'over_invoiced';
     END IF;
@@ -410,7 +419,9 @@ CREATE OR REPLACE FUNCTION app.post_invoice(p_invoice_id uuid, p_deliver_locatio
     PERFORM app._invoice_over_order(i.id);
 
     -- Stock: lines already delivered must still be on posted notes and on no other live invoice;
-    -- item lines not delivered yet need a location.
+    -- item lines not delivered yet need a location. 0077 (Verdict 0077, FIX FIRST 1): only a counter
+    -- sale line (item, no delivery note line AND no order line) is delivered with the invoice; a line
+    -- that names an order line never moves stock here (order goods leave by a delivery note only).
     IF EXISTS (
          SELECT 1 FROM public.invoice_lines x
            JOIN public.delivery_note_lines dl ON dl.id = x.delivery_note_line_id
@@ -421,6 +432,7 @@ CREATE OR REPLACE FUNCTION app.post_invoice(p_invoice_id uuid, p_deliver_locatio
     END IF;
     FOR l IN SELECT * FROM public.invoice_lines x
               WHERE x.company_id = v_company AND x.invoice_id = i.id AND x.item_id IS NOT NULL AND x.delivery_note_line_id IS NULL
+                AND x.sales_order_line_id IS NULL
               ORDER BY x.position LOOP
       v_spot := v_spot || jsonb_build_array(jsonb_build_object(
         'item_id', l.item_id, 'description', l.description, 'unit_id', l.unit_id, 'qty', l.qty,
@@ -576,6 +588,75 @@ CREATE OR REPLACE FUNCTION app.save_item(p jsonb) RETURNS uuid
   $$;
 
 -- ---------------------------------------------------------------------------------------------
+-- 9. Cancelling a posted delivery note (Verdict 0077, point 2): app._delivery_note_linked (0029
+--    body: a line on a live invoice) OR the cancel would leave an order line of a 'delivery' item
+--    with POSTED invoices minus POSTED credit notes above what stays delivered -> document_linked
+--    (app.cancel_delivery_note, 0028). Drafts are caught at post (app._invoice_over_order).
+-- ---------------------------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION app._delivery_note_linked(p_delivery_note_id uuid) RETURNS boolean
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT EXISTS (SELECT 1 FROM public.delivery_note_lines dl
+                    WHERE dl.company_id = app.current_company_id() AND dl.delivery_note_id = p_delivery_note_id
+                      AND app._dn_line_invoiced(dl.id))
+        OR EXISTS (
+             SELECT 1
+               FROM (SELECT dl.sales_order_line_id AS ol, sum(dl.qty_base) AS q
+                       FROM public.delivery_note_lines dl
+                       JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
+                      WHERE dl.company_id = app.current_company_id() AND dl.delivery_note_id = p_delivery_note_id
+                        AND d.status = 'posted' AND dl.sales_order_line_id IS NOT NULL
+                      GROUP BY dl.sales_order_line_id) n
+               JOIN app.order_line_invoicing(ARRAY(SELECT x.sales_order_line_id FROM public.delivery_note_lines x
+                                                    WHERE x.company_id = app.current_company_id()
+                                                      AND x.delivery_note_id = p_delivery_note_id
+                                                      AND x.sales_order_line_id IS NOT NULL)) f ON f.order_line_id = n.ol
+              WHERE f.invoice_policy = 'delivery'
+                AND (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
+                       FROM public.invoice_lines il
+                       JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
+                      WHERE il.company_id = app.current_company_id() AND il.sales_order_line_id = n.ol
+                        AND i.status = 'posted' AND i.kind IN ('invoice', 'credit_note'))
+                    > f.delivered - n.q)
+  $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 10. Delivery notes "à facturer" (Verdict 0077, point 3), for deliveries.list / deliveries.get:
+--     of the ids given, the notes that are posted, have no line on a live invoice, and have at
+--     least one line without an order line or whose order line still has to_invoice > 0
+--     (app.order_line_invoicing). Invoker, own company only.
+-- ---------------------------------------------------------------------------------------------
+
+CREATE FUNCTION app.delivery_notes_to_invoice(p_ids uuid[]) RETURNS SETOF uuid
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    WITH co AS (SELECT app.current_company_id() AS id),
+    n AS MATERIALIZED (
+      SELECT d.id FROM public.delivery_notes d JOIN co ON d.company_id = co.id
+       WHERE d.id = ANY (p_ids) AND d.status = 'posted'
+         AND NOT EXISTS (
+               SELECT 1 FROM public.delivery_note_lines dl
+                 JOIN public.invoice_lines il ON il.company_id = dl.company_id AND il.delivery_note_line_id = dl.id
+                 JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
+                WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id AND i.status <> 'cancelled')
+    ),
+    nl AS MATERIALIZED (
+      SELECT dl.delivery_note_id, dl.sales_order_line_id
+        FROM public.delivery_note_lines dl JOIN co ON dl.company_id = co.id
+       WHERE dl.delivery_note_id IN (SELECT n.id FROM n)
+    ),
+    f AS (
+      SELECT * FROM app.order_line_invoicing(ARRAY(SELECT DISTINCT nl.sales_order_line_id FROM nl WHERE nl.sales_order_line_id IS NOT NULL))
+    )
+    SELECT DISTINCT nl.delivery_note_id
+      FROM nl LEFT JOIN f ON f.order_line_id = nl.sales_order_line_id
+     WHERE nl.sales_order_line_id IS NULL OR f.to_invoice > 0
+  $$;
+
+-- ---------------------------------------------------------------------------------------------
 -- Grants
 -- ---------------------------------------------------------------------------------------------
 
@@ -587,7 +668,7 @@ BEGIN
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
-  FOREACH f IN ARRAY ARRAY['app.order_line_invoicing(uuid[])'] LOOP
+  FOREACH f IN ARRAY ARRAY['app.order_line_invoicing(uuid[])', 'app.delivery_notes_to_invoice(uuid[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);

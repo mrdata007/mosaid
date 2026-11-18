@@ -201,6 +201,25 @@ describe('orders follow the policy; the ceiling on create / update / post', () =
   });
 });
 
+describe('deliveries toInvoice follows the policy (Verdict 0077 point 3)', () => {
+  it('a posted note of an order line already drafted in full by the order is not "à facturer" (get and list filter)', async () => {
+    await setPolicy(L, L.chair, 'order');
+    const o = await newOrder(4);
+    const dn = await deliver(o.id, o.line, 2);
+    const flag = async () => (await data<{ toInvoice: boolean }>('deliveries.get', tok(L, 'ventes'), { deliveryNoteId: dn })).toInvoice;
+    const listed = async () =>
+      (await data<{ rows: { id: string; toInvoice: boolean }[] }>('deliveries.list', tok(L, 'ventes'), { filters: ['to_invoice'] })).rows.some((r) => r.id === dn);
+    expect(await flag()).toBe(true);
+    expect(await listed()).toBe(true);
+    const r = await create(o.id, [chairLine(o.line, 4)]);
+    expect(r.status).toBe(200);
+    expect(await flag()).toBe(false);
+    expect(await listed()).toBe(false);
+    await data('invoices.cancel_draft', tok(L, 'ventes'), { invoiceId: (r.body.data as { id: string }).id });
+    expect(await flag()).toBe(true);
+  });
+});
+
 describe('line ids for the V5 screens: orders.get orderLineId, invoices.get lineId', () => {
   it('orders.get gives each line its id; invoices.create links a SERVICE line with it; invoices.get lineId feeds credit_notes.create', async () => {
     const o = await newOrder(1, [{ description: 'Pose', qty: 2, unit_price_centimes: 10000, vat_rate_bp: 2000 }]);

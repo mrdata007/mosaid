@@ -68,4 +68,67 @@ describe.skipIf(!url)('two concurrent drafts on one order line (real Postgres)',
     );
     expect(n[0]!.n).toBe(1);
   });
+
+  // Verdict 0077 (Sonnet): FOR UPDATE on the order lines waited on the KEY SHARE every invoice /
+  // delivery line insert takes on its order line (foreign key) -> two drafts deadlocked (40P01).
+  // FOR NO KEY UPDATE does not wait on it.
+  it('an open transaction holding the FK key-share of an order line does not block a draft (lock_timeout 2 s)', async () => {
+    const [a, b] = conns as [Db, Db];
+    for (const x of [a, b]) {
+      await x.exec('BEGIN');
+      await x.exec('SET LOCAL ROLE app_user');
+      await x.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [c.co.userIds.ventes, c.co.companyId]);
+    }
+    await a.exec(`SET LOCAL lock_timeout = '2s'`);
+    // b: a draft delivery note line on the order line (KEY SHARE on it), transaction left open.
+    await b.query('SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)', [
+      c.p.customer,
+      JSON.stringify([{ item_id: c.chair, qty: 1, sales_order_line_id: line }]),
+      order,
+      c.cat.warehouse,
+    ]);
+    const lines = JSON.stringify([{ item_id: c.chair, qty: 1, unit_price_centimes: 40000, vat_rate_bp: 2000, sales_order_line_id: line }]);
+    const r = await a.query<{ v: string }>('SELECT app.create_invoice($1, $2::jsonb, NULL, NULL, $3)::text AS v', [c.p.customer, lines, order]);
+    expect(r[0]!.v).toMatch(/^[0-9a-f-]{36}$/);
+    await a.exec('ROLLBACK');
+    await b.exec('ROLLBACK');
+  });
+
+  it('two drafts naming two order lines in opposite orders, at once: both pass, no deadlock (x10)', async () => {
+    const o2 = (
+      await t.asUser(c.as('ventes'), (q) =>
+        q<{ v: string }>('SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
+          c.p.customer,
+          JSON.stringify([
+            { item_id: c.chair, qty: 100, unit_price_centimes: 40000, vat_rate_bp: 2000 },
+            { description: 'Pose', qty: 100, unit_price_centimes: 10000, vat_rate_bp: 2000 },
+          ]),
+        ]),
+      )
+    )[0]!.v;
+    const [l1, l2] = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM sales_order_lines WHERE sales_order_id = $1 ORDER BY position', [o2]))).map(
+      (r) => r.id,
+    ) as [string, string];
+    const chairL = { item_id: c.chair, qty: 1, unit_price_centimes: 40000, vat_rate_bp: 2000, sales_order_line_id: l1 };
+    const poseL = { description: 'Pose', qty: 1, unit_price_centimes: 10000, vat_rate_bp: 2000, sales_order_line_id: l2 };
+    const [a, b] = conns as [Db, Db];
+    for (let round = 0; round < 10; round++) {
+      const run = async (x: Db, body: object[]) => {
+        await x.exec('BEGIN');
+        await x.exec('SET LOCAL ROLE app_user');
+        await x.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [c.co.userIds.ventes, c.co.companyId]);
+        try {
+          await x.query('SELECT app.create_invoice($1, $2::jsonb, NULL, NULL, $3)', [c.p.customer, JSON.stringify(body), o2]);
+          await x.exec('COMMIT');
+          return 'ok';
+        } catch (e) {
+          await x.exec('ROLLBACK');
+          return (e as Error).message;
+        }
+      };
+      expect(await Promise.all([run(a, [chairL, poseL]), run(b, [poseL, chairL])])).toEqual(['ok', 'ok']);
+    }
+    const n = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM invoices WHERE sales_order_id = $1`, [o2]));
+    expect(n[0]!.n).toBe(20);
+  });
 });
