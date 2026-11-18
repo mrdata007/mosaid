@@ -9,7 +9,7 @@
 // SET LOCAL and set_config(..., true) end with the transaction, so nothing reaches the next request
 // on the same connection. No SQL text, table or column name ever comes from the client.
 import type { DbConn, DbPool } from './db.js';
-import { PLAN_BLOCKED_ALLOW } from '@erp/contract';
+import { PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed } from '@erp/contract';
 import { ApiError } from './errors.js';
 import type { RegistryEntry } from './op-registry.js';
 
@@ -88,12 +88,15 @@ export interface RunOpOptions {
  * The plan gate, inside the request's transaction, after setUserContext. Returns the access it
  * applied. Exported for the tests.
  */
-export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOptions = {}): Promise<PlanAccess> {
+export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOptions = {}, input: unknown = undefined): Promise<PlanAccess> {
   const r = await conn.query<{ access: string }>('SELECT access FROM app.plan_status()');
   const access = r[0]?.access;
   if (access === 'full') return 'full';
   if (access === 'read_only') {
-    if (!opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
+    // Writes stay possible only for PLAN_READ_ONLY_WRITE_ALLOW (devices.revoke; people.set_active
+    // with active = false, checked on the validated input) and the PDF route's own file
+    // registration; everything else runs in a READ ONLY transaction.
+    if (!opts.allowWriteWhenReadOnly && !planReadOnlyWriteAllowed(opName, input)) await conn.query('SET TRANSACTION READ ONLY');
     return 'read_only';
   }
   // 'blocked', or anything unexpected: deny.
@@ -113,7 +116,7 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
     if (session.isShop && !entry.op.shop) throw new ApiError(403, 'forbidden_role');
     if (entry.op.stepUp && !stepUpFresh(session, deps.now())) throw new ApiError(401, 'pin_required');
     await setUserContext(conn, session);
-    await applyPlanGate(conn, entry.op.name, opts);
+    await applyPlanGate(conn, entry.op.name, opts, input);
     return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
   });
   const mapped = entry.map ? entry.map(rows) : rows;

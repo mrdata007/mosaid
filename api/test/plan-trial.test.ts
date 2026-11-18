@@ -7,6 +7,8 @@
 //     plan.status still answer; a real login (enrol + PIN + login) still works, then only the
 //     allow-list runs
 //   - company wall: R expired, B untouched
+//   - read-only: owner may deactivate a person (not re-activate) and revoke a phone; blocked: neither
+//   - read-only PDF rows: an order PDF twice -> one row; a quote PDF -> one row per render (pinned)
 //   - runOp's gate unit: the allow-list option never opens a blocked account
 //   - CLI: create-company prints the trial's last day; set-plan trial -> active -> locked -> trial
 //     with --trial-days, one event each; bad arguments refused
@@ -121,6 +123,77 @@ describe('read-only (trial ended yesterday)', () => {
       // Company wall: B writes as usual.
       expect((await call('company.set_lock_confirmed_orders', tok(B, 'owner'), { on: false })).status).toBe(200);
       expect((await upload(tok(B, 'owner'), randomUUID())).statusCode).toBe(200);
+    } finally {
+      await setEnd(R, 30);
+    }
+  });
+});
+
+describe('read-only writes still allowed (PLAN_READ_ONLY_WRITE_ALLOW)', () => {
+  const active = async (userId: string) =>
+    (await t.asAdmin((q) => q<{ a: boolean }>('SELECT active AS a FROM memberships WHERE company_id = $1 AND user_id = $2', [R.co.companyId, userId])))[0]!.a;
+  const revoked = async (id: string) => (await t.asAdmin((q) => q<{ r: boolean }>('SELECT revoked_at IS NOT NULL AS r FROM enrolled_devices WHERE id = $1', [id])))[0]!.r;
+  const device = async () =>
+    (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by) VALUES ($1, 'p', $2, $2) RETURNING id::text AS id`, [
+          R.co.companyId,
+          R.co.userIds.owner,
+        ]),
+      )
+    )[0]!.id;
+  it('read-only: owner deactivates a person, cannot re-activate; worker still forbidden; devices.revoke works; blocked: none of them', async () => {
+    const k = tok(R, 'owner');
+    const person = R.co.userIds.achats;
+    await setEnd(R, -2);
+    try {
+      expect(await call('people.set_active', tok(R, 'worker'), { userId: person, active: false })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+      expect(await active(person)).toBe(true);
+      expect((await call('people.set_active', k, { userId: person, active: false })).status).toBe(200);
+      expect(await active(person)).toBe(false);
+      expect(await call('people.set_active', k, { userId: person, active: true })).toEqual({ status: 403, body: { code: 'account_read_only' } });
+      expect(await active(person)).toBe(false);
+      const d = await device();
+      expect((await call('devices.revoke', k, { deviceId: d })).status).toBe(200);
+      expect(await revoked(d)).toBe(true);
+      await setEnd(R, -31);
+      for (const on of [false, true]) {
+        expect(await call('people.set_active', k, { userId: R.co.userIds.finance, active: on })).toEqual({ status: 403, body: { code: 'account_blocked' } });
+      }
+      expect(await active(R.co.userIds.finance)).toBe(true);
+      const d2 = await device();
+      expect(await call('devices.revoke', k, { deviceId: d2 })).toEqual({ status: 403, body: { code: 'account_blocked' } });
+      expect(await revoked(d2)).toBe(false);
+    } finally {
+      await setEnd(R, 30);
+    }
+    expect((await call('people.set_active', k, { userId: person, active: true })).status).toBe(200);
+  });
+});
+
+describe('read-only PDF rows (pdf/routes.ts comment)', () => {
+  const docRows = async () => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM files WHERE company_id = $1 AND kind = 'document'`, [R.co.companyId])))[0]!.n;
+  it('an order PDF rendered twice with the same content -> one file row (deduped by order + sha256); a quote PDF -> a new row per render (pinned)', async () => {
+    const order = (
+      await t.asUser(R.as('owner'), (q) =>
+        q<{ v: string }>('SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
+          R.p.customer,
+          JSON.stringify([{ description: 'Pose', qty: 1, unit_price_centimes: 10000, vat_rate_bp: 2000 }]),
+        ]),
+      )
+    )[0]!.v;
+    await setEnd(R, -3);
+    try {
+      const k = tok(R, 'owner');
+      const n0 = await docRows();
+      const a = await pdf(k, 'order', order);
+      const b = await pdf(k, 'order', order);
+      expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+      expect((a.json() as { fileId: string }).fileId).toBe((b.json() as { fileId: string }).fileId);
+      expect(await docRows()).toBe(n0 + 1);
+      expect((await pdf(k, 'quote', quote)).statusCode).toBe(200);
+      expect((await pdf(k, 'quote', quote)).statusCode).toBe(200);
+      expect(await docRows()).toBe(n0 + 3);
     } finally {
       await setEnd(R, 30);
     }

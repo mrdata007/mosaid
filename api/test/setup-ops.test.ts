@@ -4,14 +4,16 @@
 //     rest get 403 forbidden_role from the API itself (0041), before any step-up check
 //   - matrix: EVERY registry op for EVERY template role -> allowed / denied exactly as the entry's
 //     declared guard says (the answer comes from the database; the API only adds the shop rule)
-//   - plan gate (0060) over the whole registry: read-only -> no read op (list / get / aggregate /
-//     calendar / ...) answers account_read_only (catches a "read" that writes), one write op per
-//     module answers it and changes no row; blocked -> every op but PLAN_BLOCKED_ALLOW answers
-//     account_blocked
+//   - plan gate (0060) over the whole registry: read-only -> every read op (the explicit list of
+//     read-ops.ts, or a read-sounding name) runs without account_read_only (catches a "read" that
+//     writes); devices.revoke and people.set_active with active=false (PLAN_READ_ONLY_WRITE_ALLOW)
+//     work, re-activating is refused; every other write is refused, and
+//     one write per module changes no row; blocked -> every op but PLAN_BLOCKED_ALLOW answers
+//     account_blocked (devices.revoke included)
 //   - round trip with real logins: an admin (users.manage) adds a person, enrols her phone, resets
 //     her PIN, and is refused when touching the owner
 import { randomUUID } from 'node:crypto';
-import { PLAN_BLOCKED_ALLOW } from '@erp/contract';
+import { PLAN_BLOCKED_ALLOW, PLAN_READ_ONLY_WRITE_ALLOW } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
 import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../../db/src/seed.js';
@@ -23,6 +25,7 @@ import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { authApp, codeFor, enrolAndLogin, newSecret, ownerPhone, post, type AuthApp } from './auth-helpers.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { isRead } from './read-ops.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -593,29 +596,46 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 
-  it('read-only (trial ended 5 days ago): no read op answers account_read_only; one write per module does and changes no row; plan.status says read_only', async () => {
+  it('read-only (trial ended 5 days ago): every read op runs; devices.revoke works; every other write is refused (one per module changes no row)', async () => {
+    expect([...PLAN_READ_ONLY_WRITE_ALLOW]).toEqual(['devices.revoke', 'people.set_active']);
     await setEnd(-5);
     try {
       const k = tok(A, 'owner');
-      const readOnlyRefused: string[] = [];
+      const readRefused: string[] = [];
+      const writesPassed: string[] = [];
       const errors: string[] = [];
+      let reads = 0;
       for (const e of REGISTRY.values()) {
         const name = e.op.name;
         const table = WRITES[name];
         const before = table ? await count(table) : 0;
-        const res = await op(name, k, await BODIES[name]!());
+        const body = await BODIES[name]!();
+        const res = await op(name, k, body);
         if (res.status === 500 || res.body.code === 'invalid_input') errors.push(`${name}:${res.status}:${res.body.code}`);
-        if (res.body.code === 'account_read_only') readOnlyRefused.push(name);
+        if (isRead(name) || READ.test(name)) {
+          reads++;
+          if (res.body.code === 'account_read_only') readRefused.push(name);
+        } else if (name === 'people.set_active') {
+          // Its sample body deactivates (active: false): allowed; re-activating is refused.
+          expect([name, (body as { active: boolean }).active, res.status]).toEqual([name, false, 200]);
+          const again = await op(name, k, { ...body, active: true });
+          expect([name, again]).toEqual([name, { status: 403, body: { code: 'account_read_only' } }]);
+        } else if (PLAN_READ_ONLY_WRITE_ALLOW.includes(name)) {
+          expect([name, res.status]).toEqual([name, 200]);
+          const d = await t.asAdmin((q) => q<{ r: boolean }>('SELECT revoked_at IS NOT NULL AS r FROM enrolled_devices WHERE id = $1', [(body as { deviceId: string }).deviceId]));
+          expect(d[0]!.r).toBe(true);
+        } else if (res.status === 200) {
+          writesPassed.push(name);
+        }
         if (table) {
           expect([name, res.status, res.body.code]).toEqual([name, 403, 'account_read_only']);
           expect([name, await count(table)]).toEqual([name, before]);
         }
       }
       expect(errors).toEqual([]);
-      expect(readOnlyRefused.filter((n) => READ.test(n))).toEqual([]);
-      // Sanity: the read pattern matches a good part of the registry, and writes were refused.
-      expect([...REGISTRY.keys()].filter((n) => READ.test(n)).length).toBeGreaterThan(40);
-      expect(readOnlyRefused.length).toBeGreaterThan(40);
+      expect(readRefused).toEqual([]);
+      expect(writesPassed).toEqual([]);
+      expect(reads).toBeGreaterThan(60);
       expect((await op('plan.status', k)).body.data).toMatchObject({ state: 'trial', access: 'read_only', daysLeft: -5, isOwner: true });
     } finally {
       await setEnd(30);
@@ -634,6 +654,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
         want[e.op.name] = PLAN_BLOCKED_ALLOW.includes(e.op.name) ? 'ok' : '403:account_blocked';
       }
       expect(got).toEqual(want);
+      expect(got['devices.revoke']).toBe('403:account_blocked');
+      expect(got['people.set_active']).toBe('403:account_blocked');
       expect((await op('plan.status', tok(A, 'worker'))).body.data).toEqual({ state: 'trial', access: 'blocked', daysLeft: null, trialEndsOn: null, isOwner: false });
     } finally {
       await setEnd(30);
