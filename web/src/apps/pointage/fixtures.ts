@@ -442,7 +442,8 @@ export function pointageServer(opts: PointageOptions = {}) {
       op: attendanceSheetSave,
       answer: (raw) => {
         const i = raw as OpInput<typeof attendanceSheetSave>;
-        const { clientEventId, deviceAt: _d, ...content } = i;
+        // deviceAt is part of the content, as in the database (0080 sheet_save hash)
+        const { clientEventId, ...content } = i;
         return once(clientEventId, content, () => {
           if (!site(i.projectId)) return fail(404, 'not_found');
           if (!inWindow(i.workDate)) return fail(400, 'invalid_date');

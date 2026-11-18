@@ -404,7 +404,7 @@ function AcceptDialog({ p, onClose }: { p: ProposalRow; onClose: () => void }) {
     );
   };
   const err = (k: typeof error) =>
-    error === k ? (
+    k && error === k ? (
       <span className="o-pt-field-error" role="alert">
         {t(`office.acceptErrors.${k as 'name'}`)}
       </span>

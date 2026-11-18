@@ -15,20 +15,30 @@ import type { Transport } from '../../api/transport';
 import { NOTHING_WRITTEN, refusalOf } from './logic';
 
 const pending = new Map<string, string>();
+const stamps = new Map<string, string>();
 const files = new Map<string, string>();
 
 const newId = () => crypto.randomUUID();
 
-/** Runs one write with the event id of its key (made on first use). */
-export async function withEvent<T>(key: string, write: (eventId: string) => Promise<T>, selfMeans = false): Promise<T> {
+/**
+ * Runs one write with the event id of its key (made on first use). `stamp` = the phone's clock of the first
+ * attempt (sheet_save's deviceAt is part of the content the server compares: a retry sends the same one).
+ */
+export async function withEvent<T>(key: string, write: (eventId: string, stamp: string) => Promise<T>, selfMeans = false): Promise<T> {
   let id = pending.get(key);
   if (!id) pending.set(key, (id = newId()));
-  try {
-    const out = await write(id);
+  let stamp = stamps.get(key);
+  if (!stamp) stamps.set(key, (stamp = new Date().toISOString()));
+  const drop = () => {
     pending.delete(key);
+    stamps.delete(key);
+  };
+  try {
+    const out = await write(id, stamp);
+    drop();
     return out;
   } catch (err) {
-    if (NOTHING_WRITTEN.includes(refusalOf(err, selfMeans))) pending.delete(key);
+    if (NOTHING_WRITTEN.includes(refusalOf(err, selfMeans))) drop();
     throw err;
   }
 }
@@ -51,6 +61,7 @@ export function forgetFile(key: string): void {
 /** For tests: forget every pending id. */
 export function resetPending(): void {
   pending.clear();
+  stamps.clear();
   files.clear();
 }
 

@@ -72,6 +72,7 @@
     "save": "Enregistrer",
     "sign": "Signer",
     "signing": "Signature…",
+    "signForbidden": "Signer demande le chef connecté avec son visage et son code.",
     "saved": "Appel enregistré",
     "signed": "Feuille signée : le bureau va la valider",
     "signedNote": "Signée par {{name}} à {{time}}. Le bureau va la valider.",

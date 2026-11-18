@@ -106,7 +106,7 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
   };
 
   const fieldError = (k: FieldError) =>
-    error === k ? (
+    k && error === k ? (
       <span className="o-pt-field-error" role="alert">
         {t(`add.required.${k as 'name'}`)}
       </span>

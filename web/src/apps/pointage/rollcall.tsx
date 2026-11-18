@@ -139,7 +139,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   const [showOthers, setShowOthers] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<'save' | 'sign' | null>(null);
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [refusal, setRefusal] = useState<{ r: Refusal; what: 'save' | 'sign' } | null>(null);
   const sending = useRef(false);
   const viewKey = `${siteId}|${day}`;
 
@@ -166,8 +166,8 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   /** attendance.sheet_save with the event id of this content; answers the sheet id. */
   const save = async (): Promise<string> => {
     const days = daysInput(marks);
-    const out = await withEvent(`save|${viewKey}|${JSON.stringify(days)}`, (clientEventId) =>
-      client.callOp(attendanceSheetSave, { clientEventId, projectId: siteId, workDate: day, deviceAt: new Date().toISOString(), proofPhotoPath: null, days }),
+    const out = await withEvent(`save|${viewKey}|${JSON.stringify(days)}`, (clientEventId, deviceAt) =>
+      client.callOp(attendanceSheetSave, { clientEventId, projectId: siteId, workDate: day, deviceAt, proofPhotoPath: null, days }),
     );
     return out.id;
   };
@@ -186,7 +186,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
       toast.success(t(what === 'sign' ? 'roll.signed' : 'roll.saved'));
     } catch (e) {
       const r = refusalOf(e);
-      setRefusal(r);
+      setRefusal({ r, what });
       if (r === 'invalid_transition' || r === 'invalid_event' || r === 'other') await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
@@ -235,7 +235,13 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
           {t('roll.counts', { present: c.present, demi: c.demi, absent: c.absent })}
           {c.unmarked > 0 && <span className="o-pt-bar__left">{t('roll.unmarked', { count: c.unmarked })}</span>}
         </p>
-        <RefusalLine refusal={refusal} />
+        {refusal?.what === 'sign' && refusal.r === 'forbidden' ? (
+          <p className="o-pt-refusal" role="alert">
+            {t('roll.signForbidden')}
+          </p>
+        ) : (
+          <RefusalLine refusal={refusal?.r ?? null} />
+        )}
         {editable && (
           <div className="o-pt-bar__buttons">
             <button type="button" className="o-btn o-btn--secondary o-pt-big" disabled={busy !== null || (!dirty && sheet?.status !== 'rejete')} onClick={() => void run('save')}>
