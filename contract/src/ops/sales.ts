@@ -4,7 +4,7 @@
 // check_required, pin_required); the rest of invoicing (lists, delivery notes) is S2.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
 
 export const IsoDate = z.iso.date();
 
@@ -54,7 +54,7 @@ export const QuotesQuery = listQuery({
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-});
+}).extend(GroupKey);
 export const quotesList = defineOp({ name: 'quotes.list', input: QuotesQuery, output: listPage(QuoteRow) });
 
 export const QuoteLine = z.strictObject({
@@ -139,7 +139,7 @@ export const OrdersQuery = listQuery({
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-});
+}).extend(GroupKey);
 export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, output: listPage(OrderRow) });
 
 /** sales.manage. A draft invoice typed by hand or from an order (no number until posted). */

@@ -4,7 +4,7 @@ import { ALL_OPS, QuotesQuery, quotesAggregate, quotesCalendar } from '../src/in
 
 describe('ListQuery (quotes.list)', () => {
   it('defaults fill in', () => {
-    expect(QuotesQuery.parse({})).toEqual({ filters: [], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80 });
+    expect(QuotesQuery.parse({})).toEqual({ filters: [], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
   });
 
   it('anything outside the enums, an empty search, limit > 80 or an extra key is refused', () => {

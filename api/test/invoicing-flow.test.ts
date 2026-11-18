@@ -117,6 +117,9 @@ describe('À facturer: order -> delivery note -> invoice', () => {
 
     const { id: inv } = await data<{ id: string }>('invoices.create_from_deliveries', ventes, { deliveryNoteIds: [dn] });
     expect(await toInvoice()).not.toContain(dn);
+    // A draft invoice already counts (Fable, W12a review): the order is no longer "à facturer".
+    expect(await orderRow()).toMatchObject({ invoiceStatus: 'fully_invoiced', toInvoiceHtCentimes: 0 });
+    expect(await ordersToInvoice()).not.toContain(orderId);
     expect(await data('invoices.get', ventes, { invoiceId: inv })).toMatchObject({
       status: 'draft',
       displayNumber: null,

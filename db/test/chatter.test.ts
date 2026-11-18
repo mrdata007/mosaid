@@ -39,7 +39,7 @@ const note = (c: UserCtx, type: string, id: string, body: string, ev = randomUUI
   one<string>(c, 'SELECT app.post_note($1, $2, $3, $4)::text AS v', [type, id, body, ev]);
 const todo = async (c: SeededCompany) => (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM activity_types WHERE company_id = $1 AND key = 'todo'`, [c.companyId])))[0]!.id;
 const thread = (c: UserCtx, type: string, id: string, limit = 50, before: [string, string] | null = null, q: string | null = null) =>
-  as<{ item_id: string; kind: string; at: string; body: string | null; label_key: string | null; old_value: string | null; new_value: string | null }>(
+  as<{ item_id: string; kind: string; at: string; at_text: string; body: string | null; label_key: string | null; old_value: string | null; new_value: string | null }>(
     c,
     'SELECT * FROM app.record_thread($1, $2, $3, $4, $5, $6)',
     [type, id, before?.[0] ?? null, before?.[1] ?? null, limit, q],
@@ -61,7 +61,14 @@ const CALLS: Record<string, (type: string, id: string) => [string, unknown[]]> =
   record_thread: (ty, id) => ['SELECT * FROM app.record_thread($1, $2, NULL, NULL, 10, NULL)', [ty, id]],
 };
 // record_activity_state returns no content (design §5): it only filters on the caller's company.
-const NO_WALL = new Set(['record_activity_state', '_chatter_table']);
+// _chatter_visible is the wall itself (chatter_require in an exception block, 0046).
+const NO_WALL = new Set(['record_activity_state', '_chatter_table', '_chatter_visible']);
+/** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
+const actState = (c: UserCtx, id = quote) =>
+  t.asAdmin(async (q) => {
+    await q(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [c.userId, c.companyId]);
+    return (await q<{ v: string }>('SELECT app.record_activity_state($1, $2) AS v', ['quote', id]))[0]!.v;
+  });
 const READS = new Set(['chatter_require', 'record_activities', 'record_followers', 'chatter_summary', 'record_thread']);
 
 describe('0045 the wall', () => {
@@ -171,8 +178,8 @@ describe('0045 activities', () => {
       'quote', quote, ty, 'autre', '', A.userIds.ventes, ev,
     ]);
     expect(again).toBe(id);
-    expect(await one<string>(ctx(A, 'ventes'), 'SELECT app.record_activity_state($1, $2) AS v', ['quote', quote])).toBe('overdue');
-    expect(await one<string>(ctx(B, 'owner'), 'SELECT app.record_activity_state($1, $2) AS v', ['quote', quote])).toBe('none');
+    expect(await actState(ctx(A, 'ventes'))).toBe('overdue');
+    expect(await actState(ctx(B, 'owner'))).toBe('none');
     const mine = await as<{ id: string; record_label: string | null; summary: string }>(ctx(A, 'ventes'), 'SELECT * FROM app.my_activities()');
     expect(mine.find((m) => m.id === id)?.summary).toBe('Relancer');
     expect(await as(ctx(A, 'finance'), 'SELECT * FROM app.my_activities()')).toEqual([]);
@@ -191,9 +198,9 @@ describe('0045 activities', () => {
 
     const b = await plan('2030-01-01');
     await as(ctx(A, 'ventes'), 'SELECT app.reschedule_activity($1, current_date, NULL, NULL)', [b]);
-    expect(await one<string>(ctx(A, 'ventes'), 'SELECT app.record_activity_state($1, $2) AS v', ['quote', quote])).toBe('today');
+    expect(await actState(ctx(A, 'ventes'))).toBe('today');
     await as(ctx(A, 'ventes'), 'SELECT app.cancel_activity($1)', [b]);
-    expect(await one<string>(ctx(A, 'ventes'), 'SELECT app.record_activity_state($1, $2) AS v', ['quote', quote])).toBe('none');
+    expect(await actState(ctx(A, 'ventes'))).toBe('none');
     // B cannot complete A's activity.
     const c = await plan('2030-01-02');
     await expect(as(ctx(B, 'owner'), 'SELECT app.complete_activity($1, NULL)', [c])).rejects.toThrow('not_found');
@@ -276,7 +283,7 @@ describe('0045 paging and templates', () => {
       seen.push(...page.map((p) => p.item_id));
       if (page.length < 50) break;
       const last = page[page.length - 1]!;
-      before = [new Date(last.at).toISOString(), last.item_id];
+      before = [last.at_text, last.item_id];
     }
     expect(new Set(seen).size).toBe(seen.length);
     expect(seen.sort()).toEqual([...made].sort());
@@ -288,5 +295,60 @@ describe('0045 paging and templates', () => {
                          WHERE r.company_id = $1 AND p.permission_code = 'chatter.post' ORDER BY 1`, [A.companyId]),
     );
     expect(holders.map((h) => h.k)).toEqual(['achats', 'admin', 'checker', 'finance', 'production', 'rep', 'rh', 'ventes']);
+  });
+});
+
+describe('0046 review fixes', () => {
+  it('F1: keyset with the exact at_text: a page boundary inside one multi-field change loses nothing', async () => {
+    const q = await one<string>(owner(), `SELECT app.create_quote($1, $2::jsonb)::text AS v`, [
+      customer,
+      JSON.stringify([{ description: 'Pose', qty: 1, unit_price_centimes: 1000, vat_rate_bp: 2000 }]),
+    ]);
+    await as(owner(), 'SELECT app.send_quote($1)', [q]);
+    const all = await thread(owner(), 'quote', q, 50);
+    // send_quote changes several tracked fields in one audit row: several lines at one instant.
+    const byAt = new Map<string, number>();
+    for (const i of all) byAt.set(i.at_text, (byAt.get(i.at_text) ?? 0) + 1);
+    expect(Math.max(...byAt.values())).toBeGreaterThanOrEqual(2);
+    const seen: string[] = [];
+    let before: [string, string] | null = null;
+    for (;;) {
+      const page = await thread(owner(), 'quote', q, 1, before);
+      if (page.length === 0) break;
+      seen.push(page[0]!.item_id);
+      before = [page[0]!.at_text, page[0]!.item_id];
+    }
+    expect(seen).toEqual(all.map((i) => i.item_id));
+  });
+
+  it('F2: project chatter needs projects.manage (worker, ventes refused; owner ok)', async () => {
+    const project = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM projects WHERE company_id = $1 LIMIT 1', [A.companyId])))[0]?.id
+      ?? (await one<string>(owner(), `SELECT app.create_project($1, $2)::text AS v`, ['Chantier', `file:${randomUUID()}`]));
+    if (!project) throw new Error('no project fixture');
+    for (const r of ['worker', 'ventes'] as const) {
+      await expect(as(ctx(A, r), 'SELECT * FROM app.chatter_summary($1, $2)', ['project', project]), r).rejects.toThrow('forbidden_role');
+    }
+    await as(owner(), 'SELECT * FROM app.chatter_summary($1, $2)', ['project', project]);
+  });
+
+  it('S1: my_activities hides the record label from an assignee without the See code', async () => {
+    const ty = await todo(A);
+    // A customer's label is its name; rh has no partners.view, ventes has.
+    await as(owner(), `SELECT app.plan_activity('customer', $1, $2, 'Voir', '', current_date, $3, gen_random_uuid())`, [customer, ty, A.userIds.rh]);
+    const rh = await as<{ record_id: string; record_label: string | null; summary: string }>(ctx(A, 'rh'), 'SELECT * FROM app.my_activities()');
+    expect(rh.find((m) => m.record_id === customer)).toMatchObject({ record_label: null, summary: 'Voir' });
+    await as(owner(), `SELECT app.plan_activity('customer', $1, $2, 'Voir', '', current_date, $3, gen_random_uuid())`, [customer, ty, A.userIds.ventes]);
+    const ventes = await as<{ record_id: string; record_label: string | null }>(ctx(A, 'ventes'), 'SELECT * FROM app.my_activities()');
+    expect(ventes.find((m) => m.record_id === customer)?.record_label).toBe('Client 1');
+  });
+
+  it('S2: app_user cannot call record_activity_state; S3: a bad icon -> invalid_event and the CHECK refuses it', async () => {
+    await expect(as(ctx(A, 'ventes'), 'SELECT app.record_activity_state($1, $2)', ['quote', quote])).rejects.toThrow(/permission denied/);
+    await expect(as(owner(), `SELECT app.save_activity_type(NULL, 'visit2', 'Visite', '<svg onload=x>', 0, 0, true)`)).rejects.toThrow('invalid_event');
+    await expect(
+      t.asAdmin((q) => q(`UPDATE activity_types SET icon = 'Bad Icon!' WHERE company_id = $1 AND key = 'todo'`, [A.companyId])),
+    ).rejects.toThrow(/activity_types_icon_format/);
+    await as(owner(), `SELECT app.save_activity_type(NULL, 'visite_b', 'Visite', 'map-pin', 0, 0, true)`);
+    await expect(as(owner(), `SELECT app.save_activity_type(NULL, 'visite_b', 'Visite', NULL, 0, 0, true)`)).rejects.toThrow('code_taken');
   });
 });

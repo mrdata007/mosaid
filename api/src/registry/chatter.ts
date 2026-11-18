@@ -60,6 +60,7 @@ export const CHATTER_ENTRIES = [
       return {
         items: rows.slice(0, req).map((r) => ({
           id: str(r.item_id),
+          cursorAt: str(r.at_text),
           kind: str(r.kind) as 'note',
           at: iso(r.at),
           authorId: strOrNull(r.author_id),

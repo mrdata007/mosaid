@@ -51,7 +51,24 @@ export const ListGroup = z.strictObject({
   ttcCentimes: z.number().int().nullable(),
 });
 
-/** A page of rows, the total matching the filters, and the groups when groupBy is set (else []). */
+/** Sums over the whole filtered set (all pages): same measures as the groups; null when the op has none. */
+export const ListTotals = z.strictObject({
+  count: z.number().int(),
+  htCentimes: z.number().int().nullable(),
+  ttcCentimes: z.number().int().nullable(),
+});
+
+/**
+ * A page of rows, the total matching the filters, the groups when groupBy is set (else []), and the
+ * totals of the whole filtered set (null for lists that do not give them yet).
+ */
 export function listPage<R extends z.ZodType>(row: R) {
-  return z.strictObject({ rows: z.array(row), total: z.number().int(), groups: z.array(ListGroup) });
+  return z.strictObject({ rows: z.array(row), total: z.number().int(), groups: z.array(ListGroup), totals: ListTotals.nullable() });
 }
+
+/**
+ * Open one group of a grouped list: only the rows whose key for the chosen groupBy equals `value`
+ * (null = the "none" group). The value is a bound parameter compared with the key of that enum
+ * dimension, never SQL. Requires groupBy.
+ */
+export const GroupKey = { groupKey: z.strictObject({ value: z.string().max(200).nullable() }).nullable().default(null) };

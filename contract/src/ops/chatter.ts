@@ -29,6 +29,8 @@ export const chatterSummary = defineOp({
 
 export const ThreadItem = z.strictObject({
   id: z.string(),
+  /** Exact instant as the database prints it: hand it back unchanged in `before.at` (0046). */
+  cursorAt: z.string(),
   kind: z.enum(['note', 'activity_done', 'tracking', 'created']),
   at: Timestamp,
   authorId: Id.nullable(),

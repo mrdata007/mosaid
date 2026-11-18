@@ -73,13 +73,13 @@ describe('chatter through the API', () => {
     for (;;) {
       const r = await op('chatter.thread', ventes, { ...ref(), limit: 50, before });
       expect(r.status).toBe(200);
-      const d = r.body.data as unknown as { items: { id: string; kind: string; at: string }[]; hasMore: boolean };
+      const d = r.body.data as unknown as { items: { id: string; kind: string; at: string; cursorAt: string }[]; hasMore: boolean };
       pages++;
       seen.push(...d.items.map((i) => i.id));
       d.items.forEach((i) => kinds.add(i.kind));
       if (!d.hasMore) break;
       const last = d.items[d.items.length - 1]!;
-      before = { at: last.at, id: last.id };
+      before = { at: last.cursorAt, id: last.id };
     }
     // 118 notes + the creation line + the fields send_quote changed (status, date, ...).
     expect(pages).toBe(3);
@@ -87,6 +87,31 @@ describe('chatter through the API', () => {
     expect(new Set(seen).size).toBe(seen.length);
     expect(posted.every((id) => seen.includes(id))).toBe(true);
     expect([...kinds].sort()).toEqual(['created', 'note', 'tracking']);
+  });
+
+  it('F1: pages of 1 with cursorAt walk through lines written in the same instant, same order as one page', async () => {
+    const owner = tok(A, 'owner');
+    const customer = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM customers WHERE company_id = $1 LIMIT 1', [A.companyId])))[0]!.id;
+    const q = ((await op('quotes.create', owner, { customerId: customer, lines: [{ description: 'Pose', qty: 2, unitPriceCentimes: 1000, vatRateBp: 2000 }] })).body
+      .data as unknown as { id: string }).id;
+    await op('quotes.send', owner, { quoteId: q });
+    const r = { recordType: 'quote', recordId: q };
+    const all = ((await op('chatter.thread', owner, { ...r, limit: 50 })).body.data as unknown as { items: { id: string; at: string }[] }).items;
+    const ms = new Map<string, number>();
+    for (const i of all) ms.set(i.at, (ms.get(i.at) ?? 0) + 1);
+    expect(Math.max(...ms.values())).toBeGreaterThanOrEqual(2); // several lines share one instant
+    const seen: string[] = [];
+    let before: { at: string; id: string } | null = null;
+    for (let n = 0; n < 50; n++) {
+      const d = (await op('chatter.thread', owner, { ...r, limit: 1, before })).body.data as unknown as {
+        items: { id: string; cursorAt: string }[];
+        hasMore: boolean;
+      };
+      seen.push(...d.items.map((i) => i.id));
+      if (!d.hasMore) break;
+      before = { at: d.items[0]!.cursorAt, id: d.items[0]!.id };
+    }
+    expect(seen).toEqual(all.map((i) => i.id));
   });
 
   it('a note with HTML comes back as the same text; another company -> 404; worker -> 403; shop session -> 403 on every chatter op', async () => {

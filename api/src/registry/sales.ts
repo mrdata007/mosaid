@@ -52,6 +52,9 @@ export const SALES_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
                     OR ($3::text = 'number' AND q.number::text = $4::text))
+               -- $9 / $10: open one group (the key of the chosen groupBy, a bound value).
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL
+                    AND (CASE $2::text WHEN 'customer' THEN q.customer_id::text ELSE q.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -72,6 +75,8 @@ export const SALES_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'quoteDate', r.quote_date,
                            'validUntil', r.valid_until, 'customerId', r.customer_id, 'customerName', r.customer_name,
@@ -86,13 +91,12 @@ export const SALES_ENTRIES = [
                             FROM base b WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: (i) => [i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit],
+    params: (i) => [
+      i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
+      i.groupKey !== null, i.groupKey?.value ?? null,
+    ],
     guard: { permission: 'sales.view' },
-    map: (rows) => ({
-      rows: listOf(rows) as never,
-      total: int(col(rows, 'total') ?? 0),
-      groups: (Array.isArray(col(rows, 'groups')) ? col(rows, 'groups') : []) as never,
-    }),
+    map: pageOf,
   }),
 
   registerOp(quotesGet, {
@@ -152,11 +156,14 @@ export const SALES_ENTRIES = [
 
   // Invoice status of an order (V-08 "Commandes à facturer"), from existing data only, the same
   // quantities as app.order_progress / app._order_line_delivered / app._order_line_invoiced (0028,
-  // 0029): per line, invoiced = posted invoices minus posted credit notes (base unit for items);
+  // 0029, quantities only): per line, invoiced = invoices minus credit notes that are not cancelled,
+  // drafts included (Fable, W12a review: a draft already made from the order is not "to invoice"
+  // again; app.order_progress in the database stays posted-only) (base unit for items);
   // basis = delivered on posted notes for an item line, the ordered quantity for a service line;
   // left = max(basis - invoiced, 0). Order: cancelled -> nothing_to_invoice; some line left > 0 ->
   // to_invoice; every line invoiced >= ordered -> fully_invoiced; else nothing_to_invoice (goods not
-  // delivered yet). HT left = line HT x left / ordered, rounded, summed. Draft invoices do not count.
+  // delivered yet). HT left = line HT x left / ordered, rounded, summed. Only the lines of the orders
+  // the status / 'mine' filters keep are read.
   // Same parameters as quotes.list.
   registerOp(ordersList, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
@@ -171,9 +178,14 @@ export const SALES_ENTRIES = [
                       FROM public.invoice_lines il
                       JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
                      WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status = 'posted' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
               FROM public.sales_order_lines l
              WHERE l.company_id = app.current_company_id()
+               AND l.sales_order_id IN (
+                     SELECT o.id FROM public.sales_orders o
+                      WHERE o.company_id = app.current_company_id()
+                        AND (NOT ('mine' = ANY ($1::text[])) OR o.created_by = app.current_user_id())
+                        AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[])))
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -201,6 +213,8 @@ export const SALES_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
                     OR ($3::text = 'number' AND o.number::text = $4::text))
+               AND (NOT $9::boolean OR ($2::text IS NOT NULL
+                    AND (CASE $2::text WHEN 'customer' THEN o.customer_id::text ELSE o.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -221,6 +235,8 @@ export const SALES_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'orderDate', r.order_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'quoteId', r.quote_id,
@@ -236,7 +252,10 @@ export const SALES_ENTRIES = [
                             FROM base b WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: (i) => [i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit],
+    params: (i) => [
+      i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
+      i.groupKey !== null, i.groupKey?.value ?? null,
+    ],
     guard: { permission: 'sales.view' },
     map: pageOf,
   }),

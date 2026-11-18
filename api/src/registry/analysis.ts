@@ -81,9 +81,16 @@ export const ANALYSIS_ENTRIES = [
                       FROM public.invoice_lines il
                       JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
                      WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status = 'posted' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
               FROM public.sales_order_lines l
              WHERE l.company_id = app.current_company_id()
+               AND l.sales_order_id IN (
+                     SELECT o.id FROM public.sales_orders o
+                      WHERE o.company_id = app.current_company_id()
+                        AND (NOT ('mine' = ANY ($3::text[])) OR o.created_by = app.current_user_id())
+                        AND (NOT ($3::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($3::text[]))
+                        AND ($4::date IS NULL OR o.order_date >= $4::date)
+                        AND ($5::date IS NULL OR o.order_date <= $5::date))
           ),
           progress AS (
             SELECT x.sales_order_id,
