@@ -9,7 +9,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
-import { money } from '../src/pdf/render.js';
+import { money, qtyFr } from '../src/pdf/render.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -78,6 +78,7 @@ describe('PDFs', () => {
   it('money() formats centimes the French way', () => {
     expect(money(9072000)).toBe('90 720,00');
     expect(money(5)).toBe('0,05');
+    expect([qtyFr('2.000'), qtyFr('2.500'), qtyFr('0.125'), qtyFr('10.000'), qtyFr('7')]).toEqual(['2', '2,5', '0,125', '10', '7']);
   });
 
   it('draft quote: BROUILLON — sans valeur, no number, lines and totals from the database; served by GET /v1/files', async () => {
@@ -144,7 +145,8 @@ describe('PDFs', () => {
     const r = await pdf(owner, 'delivery_note', id);
     const text = pdfText((await download(owner, (r.json() as { fileId: string }).fileId)).rawPayload);
     expect(text).toContain('Bon de livraison n°');
-    expect(text).toContain('3.000');
+    expect(text.split('\n')).toContain('3');
+    expect(text).not.toContain('3.000');
     expect(text).not.toContain('Total TTC');
     expect(text).not.toContain('Prix unitaire');
     expect(text).not.toContain('BROUILLON');
