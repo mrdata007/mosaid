@@ -105,7 +105,8 @@ export const checksWaiting = defineOp({
   output: z.array(
     z.strictObject({
       id: Id,
-      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice']),
+      /** 0075: 'supplier_invoice' = a vendor bill entered without a file (bills.request_check). */
+      subjectType: z.enum(['company_legal', 'customer', 'supplier', 'invoice', 'supplier_invoice']),
       subjectId: Id,
       requestedAt: Timestamp,
     }),

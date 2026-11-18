@@ -99,6 +99,24 @@ export const deliveriesCancel = defineOp({
 
 // ---- invoices ---------------------------------------------------------------------------------
 
+/** 0074 app.document_open state of one invoice / bill (the same rule as receivables / payables aging). */
+export const PaymentState = z.enum(['not_paid', 'partial', 'in_payment', 'paid']);
+
+/** One payment allocation on an invoice / bill (visible with payments.view / supplier_payments.view). */
+export const DocumentPayment = z.strictObject({
+  /** Give it to payments.release_allocation ("Annuler le lettrage"). */
+  allocationId: Id,
+  paymentId: Id,
+  number: z.number().int().nullable(),
+  year: z.number().int().nullable(),
+  method: z.enum(['cash', 'cheque', 'transfer', 'lcn']),
+  status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']),
+  paidOn: IsoDate,
+  amountCentimes: z.number().int(),
+  /** Released (by hand, or by a bounce / cancel): it no longer pays the document. */
+  released: z.boolean(),
+});
+
 export const InvoiceRow = z.strictObject({
   id: Id,
   kind: z.enum(['invoice', 'credit_note', 'opening']),
@@ -116,14 +134,25 @@ export const InvoiceRow = z.strictObject({
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
   createdAt: Timestamp,
+  /**
+   * 0074 app.document_open, today (Casablanca): what is still owed ("Montant dû", never negative).
+   * Null for a draft, a cancelled invoice, a credit note, or a caller without payments.view.
+   */
+  openCentimes: z.number().int().nullable(),
+  /** Paiement badge: Non payée / Partiellement réglée / En paiement (covered by a cheque or LCN not cleared yet) / Payée. Null as openCentimes. */
+  paymentState: PaymentState.nullable(),
+  /** Days past the due date (the invoice date when none) while something is owed; null otherwise. */
+  overdueDays: z.number().int().nullable(),
 });
 
 /**
- * sales.view. Filters: 'mine' AND (status filters OR-ed) AND (kind filters OR-ed). Search: customer
- * (contains) or number (the printed number, exact). Groups: customer / status with server sums.
+ * sales.view. Filters: 'mine' AND (status filters OR-ed) AND (kind filters OR-ed) AND (payment
+ * filters OR-ed: 'unpaid' = something owed, 'paid' = paid or in payment, 'overdue' = owed and past
+ * due; they match nothing for a caller without payments.view). Search: customer (contains) or number
+ * (the printed number, exact). Groups: customer / status with server sums.
  */
 export const InvoicesQuery = listQuery({
-  filters: ['mine', 'draft', 'posted', 'cancelled', 'invoices', 'credit_notes'],
+  filters: ['mine', 'draft', 'posted', 'cancelled', 'invoices', 'credit_notes', 'unpaid', 'paid', 'overdue'],
   groupBys: ['customer', 'status'],
   searchFields: ['customer', 'number'],
   sortFields: ['date', 'due', 'number', 'customer', 'total', 'status'],
@@ -137,6 +166,10 @@ export const invoicesGet = defineOp({
   input: z.strictObject({ invoiceId: Id }),
   output: InvoiceRow.extend({
     pricesIncludeVat: z.boolean(),
+    /** 0074: what we owe the customer when credit notes exceed what was left (null as openCentimes). */
+    creditCentimes: z.number().int().nullable(),
+    /** Allocations on this invoice, released ones included (empty without payments.view). */
+    payments: z.array(DocumentPayment),
     lines: z.array(
       z.strictObject({
         position: z.number().int(),
@@ -156,10 +189,15 @@ export const invoicesGet = defineOp({
   }).nullable(),
 });
 
-/** sales.manage. One draft invoice from posted delivery notes of one customer (prices from the order). */
+/**
+ * sales.manage. One draft invoice from posted delivery notes of one customer (prices from the order).
+ * 0074: replay-safe. The same clientEventId with the same notes (any order) and date -> the same
+ * draft; with other content -> invalid_event. A new event on notes already on a live invoice ->
+ * document_linked.
+ */
 export const invoicesCreateFromDeliveries = defineOp({
   name: 'invoices.create_from_deliveries',
-  input: z.strictObject({ deliveryNoteIds: z.array(Id).min(1).max(50), invoiceDate: IsoDate.nullable().default(null) }),
+  input: z.strictObject({ clientEventId: Id, deliveryNoteIds: z.array(Id).min(1).max(50), invoiceDate: IsoDate.nullable().default(null) }),
   output: IdAnswer,
 });
 

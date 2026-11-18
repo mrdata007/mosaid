@@ -5,6 +5,7 @@
 //   orders.cancel / orders.close -> invalid_transition (draft note stays), after unlock cancel works;
 //   orders.list / orders.calendar / orders.aggregate ids and totals unchanged by a lock;
 //   me.company.lockConfirmedOrders and company.set_lock_confirmed_orders (company.edit, born locked).
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -132,7 +133,7 @@ describe('a locked order', () => {
     const dn = await draftDn(L, o, 2);
     expect((await call('deliveries.post', tok(L, 'owner'), { deliveryNoteId: dn })).status).toBe(200);
     expect(await status('delivery_notes', dn)).toBe('posted');
-    const inv = (await data<{ id: string }>('invoices.create_from_deliveries', k, { deliveryNoteIds: [dn] })).id;
+    const inv = (await data<{ id: string }>('invoices.create_from_deliveries', k, { clientEventId: randomUUID(), deliveryNoteIds: [dn] })).id;
     await approveInvoiceText(t, L, inv);
     expect((await call('invoices.post', k, { invoiceId: inv })).status).toBe(200);
     expect(await status('invoices', inv)).toBe('posted');

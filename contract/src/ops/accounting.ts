@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, listPage, listQuery, Timestamp } from './common.js';
+import { DocumentPayment, PaymentState } from './invoicing.js';
 import { IsoDate } from './sales.js';
 
 export const PaymentRow = z.strictObject({
@@ -77,17 +78,28 @@ export const BillRow = z.strictObject({
   supplierRef: z.string().nullable(),
   invoiceDate: IsoDate.nullable(),
   dueDate: IsoDate.nullable(),
-  totalCentimes: z.number().int(),
-  vatCentimes: z.number().int(),
+  /** As printed; null on a proposal whose figure is still missing (needs_check; never null once confirmed). */
+  totalCentimes: z.number().int().nullable(),
+  vatCentimes: z.number().int().nullable(),
+  /**
+   * 0075 "sans pièce": an invoice / credit note entered by hand with no scan or photo. Shown until a
+   * file is attached (bills.attach_file); confirming it needs the Checker (bills.request_check).
+   */
+  withoutFile: z.boolean(),
+  /** 0074 app.document_open, today: what we still owe. Null unless confirmed invoice / opening and the caller holds supplier_payments.view. */
+  openCentimes: z.number().int().nullable(),
+  paymentState: PaymentState.nullable(),
+  overdueDays: z.number().int().nullable(),
 });
 
 /**
  * purchases.view. Vendor bills (Fournisseurs › Factures, C-20). Filters: status values OR-ed, AND
- * 'invoices' / 'credit_notes' OR-ed. Search: supplier (contains) or the supplier's reference (exact).
- * Totals: HT (total - VAT) and TTC (total).
+ * 'invoices' / 'credit_notes' OR-ed, AND payment filters OR-ed ('unpaid', 'paid', 'overdue': as
+ * invoices.list, nothing without supplier_payments.view), AND 'without_file' (sans pièce). Search:
+ * supplier (contains) or the supplier's reference (exact). Totals: HT (total - VAT) and TTC (total).
  */
 export const BillsQuery = listQuery({
-  filters: ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled', 'invoices', 'credit_notes'],
+  filters: ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled', 'invoices', 'credit_notes', 'unpaid', 'paid', 'overdue', 'without_file'],
   groupBys: ['supplier', 'status'],
   searchFields: ['supplier', 'reference'],
   sortFields: ['date', 'due', 'total', 'supplier', 'status'],
@@ -102,15 +114,20 @@ export const billsGet = defineOp({
   output: BillRow.extend({
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
+    /** 0074: what the supplier owes us when credit notes exceed what was left (null as openCentimes). */
+    creditCentimes: z.number().int().nullable(),
+    /** Allocations on this bill, released ones included (empty without supplier_payments.view). */
+    payments: z.array(DocumentPayment),
     lines: z.array(
       z.strictObject({
         position: z.number().int(),
         itemId: Id.nullable(),
-        description: z.string(),
-        qty: z.string(),
-        lineTotalCentimes: z.number().int(),
-        vatCentimes: z.number().int(),
-        vatRateBp: z.number().int(),
+        /** A proposal may still miss any of these (needs_check). */
+        description: z.string().nullable(),
+        qty: z.string().nullable(),
+        lineTotalCentimes: z.number().int().nullable(),
+        vatCentimes: z.number().int().nullable(),
+        vatRateBp: z.number().int().nullable(),
       }),
     ),
   }).nullable(),

@@ -20,6 +20,10 @@ export const meCompany = defineOp({
     pricesIncludeVat: z.boolean(),
     /** 0059: "Verrouiller les ventes confirmées" (orders are born locked; the Verrouiller button shows). */
     lockConfirmedOrders: z.boolean(),
+    /** The printed invoice number pattern (tokens {kind_prefix}, {year}, {number:0000}; 0035 / 0036). */
+    invoiceNumberFormat: z.string(),
+    /** The caller holds the owner role: only then show the owner switches (invoicing live, number format). */
+    isOwner: z.boolean(),
   }),
   shop: true,
 });
@@ -35,4 +39,28 @@ export const companySetLockConfirmedOrders = defineOp({
   output: Ok,
 });
 
-export const CORE_OPS = [mePermissions, meCompany, companySetLockConfirmedOrders] as const;
+/**
+ * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN. The go-live switch
+ * (0035): on starts legal invoice numbering; refused while a required invoice mention is not verified
+ * (mentions_unverified). Off is always allowed. Same value again -> ok.
+ */
+export const companySetInvoicingLive = defineOp({
+  name: 'company.set_invoicing_live',
+  input: z.strictObject({ on: z.boolean() }),
+  output: Ok,
+  stepUp: true,
+});
+
+/**
+ * OWNER ONLY, fresh PIN. The printed invoice number pattern (0035 / 0036): must hold {kind_prefix},
+ * {year} and {number} or {number:0…0}, no other braces, at most 64 characters (invalid_event).
+ * Locked once invoicing is live or an invoice is numbered (format_locked).
+ */
+export const companySetInvoiceNumberFormat = defineOp({
+  name: 'company.set_invoice_number_format',
+  input: z.strictObject({ format: z.string().min(1).max(64) }),
+  output: Ok,
+  stepUp: true,
+});
+
+export const CORE_OPS = [mePermissions, meCompany, companySetLockConfirmedOrders, companySetInvoicingLive, companySetInvoiceNumberFormat] as const;

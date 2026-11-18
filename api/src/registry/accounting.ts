@@ -217,10 +217,18 @@ export const ACCOUNTING_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
           base AS (
             SELECT b.id, b.kind::text AS kind, b.status::text AS status, b.number, b.year, b.supplier_id, s.name AS supplier_name,
-                   b.supplier_ref, b.invoice_date, b.due_date, b.total_centimes, b.vat_centimes, b.proposed_at
+                   b.supplier_ref, b.invoice_date, b.due_date, b.total_centimes, b.vat_centimes, b.proposed_at,
+                   (b.kind <> 'opening' AND b.photo_path IS NULL) AS without_file,
+                   o.open_centimes, o.state AS payment_state, o.overdue_days
               FROM public.supplier_invoices b
               LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
+              LEFT JOIN app.document_open('out', NULL, app.today()) o ON o.document_id = b.id
              WHERE b.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
+                    OR ('unpaid' = ANY ($1::text[]) AND o.open_centimes > 0)
+                    OR ('paid' = ANY ($1::text[]) AND o.state IN ('paid', 'in_payment'))
+                    OR ('overdue' = ANY ($1::text[]) AND o.overdue_days > 0))
+               AND (NOT ('without_file' = ANY ($1::text[])) OR (b.kind <> 'opening' AND b.photo_path IS NULL))
                AND (NOT ($1::text[] && ARRAY['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']) OR b.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
                     OR ('invoices' = ANY ($1::text[]) AND b.kind = 'invoice') OR ('credit_notes' = ANY ($1::text[]) AND b.kind = 'credit_note'))
@@ -252,7 +260,8 @@ export const ACCOUNTING_ENTRIES = [
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year, 'supplierId', r.supplier_id,
                            'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
-                           'totalCentimes', r.total_centimes, 'vatCentimes', r.vat_centimes) ORDER BY r.rn)
+                           'totalCentimes', r.total_centimes, 'vatCentimes', r.vat_centimes, 'withoutFile', r.without_file,
+                           'openCentimes', r.open_centimes, 'paymentState', r.payment_state, 'overdueDays', r.overdue_days) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
                                   ORDER BY x.label, x.key)
@@ -273,7 +282,17 @@ export const ACCOUNTING_ENTRIES = [
                            'id', b.id, 'kind', b.kind, 'status', b.status, 'number', b.number, 'year', b.year, 'supplierId', b.supplier_id,
                            'supplierName', s.name, 'supplierRef', b.supplier_ref, 'invoiceDate', b.invoice_date, 'dueDate', b.due_date,
                            'totalCentimes', b.total_centimes, 'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
-                           'photoPath', b.photo_path,
+                           'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
+                           'openCentimes', o.open_centimes, 'paymentState', o.state, 'overdueDays', o.overdue_days,
+                           'creditCentimes', o.credit_centimes,
+                           'payments', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,
+                                      'status', p.status, 'paidOn', p.paid_on, 'amountCentimes', a.amount_centimes,
+                                      'released', a.released_at IS NOT NULL) ORDER BY p.paid_on, a.created_at, a.id)
+                               FROM public.payment_allocations a
+                               JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
+                              WHERE a.company_id = b.company_id AND a.supplier_invoice_id = b.id), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'position', l.position, 'itemId', l.item_id, 'description', l.description, 'qty', l.qty::text,
@@ -282,6 +301,7 @@ export const ACCOUNTING_ENTRIES = [
                                FROM public.supplier_invoice_lines l WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))
                     FROM public.supplier_invoices b
                     LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
+                    LEFT JOIN app.document_open('out', ARRAY[$1::uuid], app.today()) o ON o.document_id = b.id
                    WHERE b.company_id = app.current_company_id() AND b.id = $1) AS bill
             FROM g`,
     params: (i) => [i.billId],

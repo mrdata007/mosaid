@@ -136,10 +136,16 @@ export const INVOICING_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
           base AS (
             SELECT i.id, i.kind, i.status, i.number, i.year, i.display_number, i.invoice_date, i.due_date, i.customer_id,
-                   c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at
+                   c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at,
+                   o.open_centimes, o.state AS payment_state, o.overdue_days
               FROM public.invoices i
               JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
+              LEFT JOIN app.document_open('in', NULL, app.today()) o ON o.document_id = i.id
              WHERE i.company_id = app.current_company_id()
+               AND (NOT ($1::text[] && ARRAY['unpaid', 'paid', 'overdue'])
+                    OR ('unpaid' = ANY ($1::text[]) AND o.open_centimes > 0)
+                    OR ('paid' = ANY ($1::text[]) AND o.state IN ('paid', 'in_payment'))
+                    OR ('overdue' = ANY ($1::text[]) AND o.overdue_days > 0))
                AND (NOT ('mine' = ANY ($1::text[])) OR i.created_by = app.current_user_id())
                AND (NOT ($1::text[] && ARRAY['draft', 'posted', 'cancelled']) OR i.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
@@ -179,7 +185,8 @@ export const INVOICING_ENTRIES = [
                            'displayNumber', r.display_number, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
-                           'createdAt', r.created_at) ORDER BY r.rn)
+                           'createdAt', r.created_at, 'openCentimes', r.open_centimes, 'paymentState', r.payment_state,
+                           'overdueDays', r.overdue_days) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
                                   ORDER BY x.label, x.key)
@@ -203,6 +210,16 @@ export const INVOICING_ENTRIES = [
                            'customerId', i.customer_id, 'customerName', c.name, 'salesOrderId', i.sales_order_id,
                            'htCentimes', i.ht_centimes, 'vatCentimes', i.vat_centimes, 'ttcCentimes', i.ttc_centimes,
                            'createdAt', i.created_at, 'pricesIncludeVat', i.prices_include_vat,
+                           'openCentimes', o.open_centimes, 'paymentState', o.state, 'overdueDays', o.overdue_days,
+                           'creditCentimes', o.credit_centimes,
+                           'payments', coalesce((
+                             SELECT json_agg(json_build_object(
+                                      'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,
+                                      'status', p.status, 'paidOn', p.paid_on, 'amountCentimes', a.amount_centimes,
+                                      'released', a.released_at IS NOT NULL) ORDER BY p.paid_on, a.created_at, a.id)
+                               FROM public.payment_allocations a
+                               JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
+                              WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
@@ -213,6 +230,7 @@ export const INVOICING_ENTRIES = [
                                FROM public.invoice_lines l WHERE l.company_id = i.company_id AND l.invoice_id = i.id), '[]'::json))
                     FROM public.invoices i
                     JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
+                    LEFT JOIN app.document_open('in', ARRAY[$1::uuid], app.today()) o ON o.document_id = i.id
                    WHERE i.company_id = app.current_company_id() AND i.id = $1) AS invoice
             FROM g`,
     params: (i) => [i.invoiceId],
@@ -221,8 +239,9 @@ export const INVOICING_ENTRIES = [
   }),
 
   registerOp(invoicesCreateFromDeliveries, {
-    sql: `SELECT app.create_invoice_from_delivery_notes($1::uuid[], $2::date)::text AS id`,
-    params: (i) => [i.deliveryNoteIds, i.invoiceDate],
+    // 0074: replay-safe (the same note set in any order + same date -> the same draft).
+    sql: `SELECT app.create_invoice_from_delivery_notes_once($1, $2::uuid[], $3::date)::text AS id`,
+    params: (i) => [i.clientEventId, i.deliveryNoteIds, i.invoiceDate],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
