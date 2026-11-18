@@ -511,7 +511,7 @@
   },
   "configuration": {
     "columns": {
-      "handle": "Séquence"
+      "handle": ""
     },
     "filters": {
       "archived": "Archivé"

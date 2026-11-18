@@ -101,6 +101,9 @@ describe('Unités de mesure (V-28 on units.list)', () => {
     // pilot build: no stub "Catégorie" column, no view switcher
     expect(screen.queryByRole('columnheader', { name: 'Catégorie' })).toBeNull();
     expect(document.querySelector('.o-switcher')).toBeNull();
+    // the flexible column (Catégorie) is a hidden stub: the last shown column takes the rest, no fixed width
+    const cols = [...document.querySelectorAll('.o-list colgroup col')] as HTMLElement[];
+    expect(cols.map((c) => c.style.width)).toEqual(['', '', '']);
     expect(calls('units.list').map((c) => c.input)).toEqual([{}]);
     await user.click(screen.getByRole('button', { name: 'Unité de mesure' }));
     await waitFor(() => expect(cells()).toEqual(['Unité', 'm²', 'kg']));
@@ -201,6 +204,9 @@ describe('stub lists V-21 … V-25 (no table in the database)', () => {
       renderAt('/a/ventes/categories-udm');
       expect(await screen.findByRole('columnheader', { name: 'Catégorie' })).toBeInTheDocument();
       expect(cells()).toEqual(['kg', 'm²', 'Unité']);
+      // measured width on the reference, Catégorie takes the rest
+      const cols = [...document.querySelectorAll('.o-list colgroup col')] as HTMLElement[];
+      expect(cols.map((c) => c.style.width)).toEqual(['', '441px', '', '']);
     } finally {
       vi.unstubAllEnvs();
     }

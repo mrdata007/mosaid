@@ -18,3 +18,16 @@ as every other screen): drawn inert with the catalogued state in the replica bui
 | Search box "Rechercher..." | searches the settings | inert drawing, replica build only | (c) |
 | Row gap 16, section end 49, "?" mark size, sidebar icon 20 / gap 12, line beside the text | — | read from the JPEG | `provisional` in `odoo-metrics.css`; cataloguer to measure |
 | No company.edit (pilot) | — | a plain note "Aucun paramètre de cette page ne vous est ouvert." | the page needs `sales.manage`, the tick `company.edit` |
+
+## V8 additions (2026-11-18): Facturation, Mosaid's own boxes (below the reference's fold, gate 2 unchanged: 6.2 % / 3.8 %)
+
+| Box | Ours | Missing op (exact contract, audit V8-6 … V8-10) |
+|---|---|---|
+| Prix TTC | read-only, `me.company.pricesIncludeVat`, disabled tick + "Ne se change pas encore depuis cette page." | `company.set_prices_include_vat` (company.edit · stepUp n · `_once` n · write). Input `{ on: boolean }`; output `Ok`. Calls `app.set_company_prices_include_vat`; changes only documents made afterwards |
+| Facturation en service | read-only, `me.company.invoicingLive`, same note | `company.set_invoicing_live` (owner, checked in the DB: `forbidden_role` · stepUp **y** · `_once` n · write). Input `{ on: boolean }`; output `Ok`; errors `mentions_unverified`, `forbidden_role`. **$ REVIEW STOP** (starts legal numbering) |
+| Taux de TVA | text from `vat.rates` (active rates, highest first, label with its rate) | `vat.save_rate` (company.edit · stepUp n · `_once` n: upsert on rate · write). Input `{ rateBp: int 0–10000, label: string \| null, active: boolean }`; output `IdAnswer`. No delete (`active = false`) |
+| Format des numéros de facture | not drawn | read: `me.company` output + `invoiceNumberFormat: string` and `isOwner: boolean` (shop true as today). Write: `company.set_invoice_number_format` (owner · stepUp **y** · `_once` n · write). Input `{ format }` (tokens `{kind_prefix}`, `{year}`, `{number:0000}`); errors `invalid_event`, locked once invoices exist (`tg_invoice_format_lock`). **$ REVIEW STOP** |
+
+Who sees them: every person who can open the page (sales.manage); the lock tick still needs company.edit. Without
+company.edit the page now shows Facturation (read-only) instead of the note "Aucun paramètre de cette page ne vous
+est ouvert.".
