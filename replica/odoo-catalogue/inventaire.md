@@ -434,3 +434,48 @@ Not done / skipped:
   already in the catalogue as I-55.)
 - Emplacements de stockage / multi-entrepôts: not needed, not ticked. Générer / Importer des lots dialogs: not opened.
 - Trial browser tab froze several times (renderer timeouts ~30–45 s) after clicks; each recovered after waiting.
+
+## Units of measure & packaging pass (TRIAL `mosaid-test-2`, Odoo **20.0+e**, 2026-11-18)
+
+Ali's OK of 2026-11-18. Setting ticked: Inventaire › Paramètres › Produits › **Unités de mesure et conditionnement**
+(`sell_purchase_uom`; nothing else changed). Viewport 1280×575 (info bar). Screens in `replica/screens/inventaire/`.
+
+**Key 20.0 model change**: there is **no separate "Conditionnement" (product.packaging) model and no UoM categories**.
+A packaging *is* a unit of measure ("Pack de 6" = 6 × Unité(s)); the product lists which of those units it may be sold
+in (field **Conditionnements**, `uom_ids`), and packaging barcodes live in a small list model "Codes-barres
+d'emballage" (Produit · Code-barres · Unité). The 17.0 list I-55 (Conditionnements de produits) has no 20.0 equivalent.
+
+ZZ-TEST records added (on top of the lots-pass table above):
+
+| Type | Name | id |
+|---|---|---|
+| uom.uom | ZZ-TEST Carton de 10 (10 × Unité(s)) | 31 |
+| product.template | ZZ-TEST Carreau 60x60: Conditionnements = ZZ-TEST Carton de 10 | 1 |
+| Codes-barres d'emballage | ZZ-TEST Carreau 60x60 · ZZTEST0010 · ZZ-TEST Carton de 10 | — |
+| sale.order | S00002 draft quote, ZZ-TEST Client Grossiste, 3 × ZZ-TEST Carton de 10 | 2 |
+| purchase.order | P00001 confirmed, vendor = ZZ-TEST Client Grossiste (reused), 2 × ZZ-TEST Carton de 10, price 0 | 1 |
+| stock.picking | WH/IN/00004 receipt from P00001, 20 Unité(s), **Prêt — left open, not validated** | 5 |
+
+| ID | Screen / state | Status | Screens |
+|---|---|---|---|
+| I-86 | Setting box **off**: section band "Produits" (218,263 1030×40, 15/500/18 #000, bg #e7ebed, p 11.2px 16px 11.2px 32px). Box 472×79 p 0 16px; checkbox 14×14 b #adb5bd r 3.5px bg #fff; right pane p-left 12px b L#dee2e6; label 14/500 #212529 + teal "?" (doc link); help 14/400 #495057/0.76: "Vendre et acheter des produits dans différentes unités de mesure ou conditionnements" | documented | I-86-parametre-unites-conditionnement-off |
+| I-87 | Setting **on** (after Enregistrer, page reloads): checkbox bg+border #017e84; new link button "→ Unités et conditionnements" (195×22, 14/500 #017e84, oi arrow icon 14px, r 6px) under the help | documented | I-87-parametre-unites-conditionnement-on-lien |
+| I-88 | **Unités et conditionnements** list (`uom.uom`, action 224; also reachable from Achats): columns ☐ 40 · ⠿ 29 · Nom de l'unité 487 · Contient 102 (right-aligned, 3 decimals "6,000") · Unité de référence 574 · ⚙ 32. Base units have empty Contient/Référence. Default rows: Minutes 0,017 Heures · Unité(s) · Heures · mm · m² · ml · g · KWH · Pack de 6 6,000 Unité(s) · Jours 8,000 Heures · m 100,000 cm · L 1 000,000 ml · kg 1 000,000 g · t 1 000,000 kg. Row 39 high b B#dee2e6; th 14/400 #495057 p 8px 4.8px. **No category column / no categories menu** | documented | I-88-unites-conditionnements-list |
+| I-89 | Unit form (Pack de 6): one card (16,108 1248×123, bg #fff b #dee2e6 r 8px p 24px), two rows only: **Nom de l'unité** (label 14/500) · input 473 wide; **Quantité ?** · number "6,00000" (80 wide) + Unité de référence many2one (150). Control panel centre: smart button **Codes-barres des emballages** (barcode icon, 203×33, 14/500, bg #fff b #ced4da r 6px). No chatter | documented | I-89-unite-form-pack-de-6 |
+| I-90 | "Codes-barres d'emballage" list from that button: Produit 403 · Code-barres 403 · Unité 403 (inline editable, empty) | documented | I-90-codes-barres-emballage-list-vide |
+| I-91 / I-92 | New unit form: name input focused (teal underline), Quantité 1,00000, placeholder "Unité de référence"; reference dropdown offers Unité(s) · Créer "…" · Créer et modifier… · Recherche avancée…. Saved as **ZZ-TEST Carton de 10 = 10,00000 Unité(s)** | documented | I-91-unite-form-nouveau, I-92-unite-form-zz-test-carton-de-10 |
+| I-93 | Product form, Informations générales: unit now shown after prices: "Prix de vente 100,00 DH **par Unité(s)**", "Coût 0,00 DH par Unité(s)" (uom many2one 207×24 at x 1017); "Quantité disponible 35,00 Unité(s)" | documented | I-93-produit-general-prix-par-unite |
+| I-94 | Product › tab **Ventes** › `VENTES INCITATIVES & CROISÉES` (separator 13/700 #495057): **Conditionnements ?** (many2many tags, `uom_ids`, 419×24 at 197,359) + link "→ Codes-barres" (14/500 #017e84) under it · Produits optionnels ?; right `BRÈVE DESCRIPTION`. (Inventaire tab has no packaging field.) | documented | I-94-produit-ventes-conditionnements-vide |
+| I-95 | Conditionnements dropdown: every unit, each with its ratio in grey on the right ("ZZ-TEST Carton de 10   10 Unité(s)", "Pack de 6 6 Unité(s)", "Minutes 0.02 Unité(s)", "L 1000 Unité(s)"… — ratios shown against the product unit even across kinds); menu bg #f8f9fa b #dee2e6 r 12px p 4px, item p 3px 20px r 8px, hover bg #000/0.08 | documented | I-95-produit-conditionnements-dropdown |
+| I-96 | Tag "ZZ-TEST Carton de 10 ×" (154×23, 12/500 #3d3d3d, bg #d7d7d7, b #8f8f8f, r 800px, p 3px 9.8px) | documented | I-96-produit-conditionnements-tag-carton |
+| I-97 / I-98 | "→ Codes-barres" opens Codes-barres d'emballage filtered on the product; Nouveau adds an inline row (Produit pre-filled, Code-barres text, Unité many2one listing only matching units with ratio). Saved row: ZZ-TEST Carreau 60x60 · ZZTEST0010 · **ZZ-TEST Carton de 10** (unit is a teal link #017e84) | documented | I-97-codes-barres-emballage-ligne-edition, I-98-codes-barres-emballage-ligne-enregistree |
+| I-99 | **Quote line unit** (Ventes, S00002): column **Unité** between Quantité and Prix unitaire (td 69 wide → value truncated "ZZ-TEST C"); forecast icon after Quantité. With the product set, the unit dropdown lists **only the product's units**: "ZZ-TEST Carton de 10  10 Unité(s)" (grey ratio #495057/0.76) · "Unité(s)" · Recherche avancée… (menu 332×90). Caution: once, before the line had settled, the dropdown listed all units | documented | I-99-devis-ligne-unite-dropdown-conditionnements |
+| I-100 | **Conversion on the quote**: unit Carton de 10, Quantité 3,00 → **Prix unitaire 1 000,00** (= 10 × 100) and the price-list rule "≥10 units → 10 %" applied (Rem.% 10,00, Montant 2 700,00 DH; totals 2 700 HT / 540 TVA / 3 240 TTC; "Avantage total 360,00 DH"). Qty stays in cartons on the quote; price is converted per carton | documented | I-100-devis-ligne-3-cartons-prix-converti |
+| I-101 | Purchase RFQ line (Achats): columns Produit · Quantité · Unité · Prix unitaire · Taxes · Montant; unit dropdown again limited to the product's units; line "2,00 · ZZ-TEST Carton de 10". After confirm (P00001): columns Quantité · Reçu · Facturé · Unité | documented | I-101-achat-ligne-2-cartons |
+| I-102 | **Receipt WH/IN/00004 (Prêt)**: by default the line is in the **product unit**: Demande 20,00 · Quantité 20,00 · Unité(s) (2 cartons × 10). Smart buttons Mouvements · Code-barres | documented | I-102-reception-pret-demande-en-unites |
+| I-103 | Line optional columns now: Description ☑ · **Qté de conditionnements** · **Conditionnement** · Date planifiée · Date limite · Transféré · Numéros de série | documented | I-103-reception-colonnes-optionnelles-conditionnement |
+| I-104 | With both ticked: ⠿ 29 · Produit 291 · **Qté de condi…** 103 (`packaging_uom_qty`, "2,00", right-aligned) · **Conditionnement** 278 (`packaging_uom_id`, "ZZ-TEST Carton de 10") · Demande 103 · Quantité 103 · Unité 138 · Détails 147 · 🗑 40; row 40 high b B#dee2e6 | documented | I-104-reception-qte-conditionnements-colonnes |
+
+Not done: receipt not validated (left Prêt); delivery from S00002 not made (quote left draft); Achats › Configuration
+menu not opened; no pallet unit created (one carton unit was enough to show the flow). Trial tab froze ~30 s after
+saving settings and after saving the quote; recovered after waiting.
