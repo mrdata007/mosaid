@@ -1,5 +1,6 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
 import type { OpDef, OpOutput, z } from '@erp/contract';
+import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
 import type { SearchDef } from '../search/model';
@@ -7,7 +8,8 @@ import type { SearchDef } from '../search/model';
 /** Fill of the reference's status pill (W-D4b: solid, measured colours in brand-map.css). */
 export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 'neutral';
 
-export type Widget = 'text' | 'date' | 'money' | 'badge' | 'avatar' | 'activity' | 'handle';
+/** number = a quantity (decimal string from the server), right-aligned, 2 decimals as the reference. */
+export type Widget = 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
 
 /** The rows of a ListPage answer. */
 export type RowOf<T extends OpDef> = OpOutput<T> extends { rows: (infer R)[] } ? R : never;
@@ -41,6 +43,8 @@ export interface ColumnDef<Row> {
   info?: (row: Row) => boolean;
   /** Drawn to match, inert, shown only in replica builds (VITE_REPLICA=1); never fakes data. */
   stub?: boolean;
+  /** Permissions the column needs (me.permissions); without them it is not drawn, not even in the optional menu. */
+  needs?: readonly PermissionCode[];
 }
 
 export interface SelectionAction {

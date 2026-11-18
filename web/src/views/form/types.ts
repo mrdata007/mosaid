@@ -35,6 +35,10 @@ export interface FieldDef<D, R> {
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
   useHint?: (draft: D, rec: R | null) => string | null;
+  /** Words after the value on the same line (e.g. a product's cost "par Unité", catalogue V-11). */
+  suffix?: (draft: D, rec: R | null) => string | null;
+  /** Permissions the field needs (me.permissions); without them it is not drawn (e.g. Coût without costs.view). */
+  needs?: readonly PermissionCode[];
 }
 
 export interface LineColumn<L> {
@@ -94,10 +98,15 @@ export interface Step {
 export interface SmartButton {
   id: string;
   labelKey: LabelKey;
-  count: number;
-  icon: 'truck' | 'invoice' | 'sales';
+  /** null = no count in the database (a stub draws the label alone, never an invented number). */
+  count: number | null;
+  icon: 'truck' | 'invoice' | 'sales' | 'document' | 'inout' | 'flask' | 'swap';
   /** No screen to open yet: drawn, inert. */
   inert?: boolean;
+  /** Not in the database: drawn inert in the replica build only. */
+  stub?: boolean;
+  /** A second label line instead of the count (e.g. "Entrée : / Sortie :"). */
+  label2Key?: LabelKey;
 }
 
 export interface FormDef<R, D, L = unknown> {
@@ -122,6 +131,16 @@ export interface FormDef<R, D, L = unknown> {
   banner?: (rec: R) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */
   smartButtons?: (rec: R) => SmartButton[];
+  /** The "Plus" dropdown after the smart buttons (catalogue V-11-plus-menu); stubs only today (replica build). */
+  smartMore?: (rec: R) => SmartButton[];
+  /** Product-style sheet (catalogue V-11): a small label above the title ("Nom du produit"). */
+  titleLabelKey?: LabelKey;
+  /** The favourite star before the title (no favourites in the database: stub, replica build only). */
+  titleStar?: boolean;
+  /** Product-style picture box at the top end: the record's photo URL, or the drawn empty box (camera +). */
+  photo?: (rec: R | null) => string | null;
+  /** A row of checkboxes under the title (catalogue V-11: Peut être vendu …). */
+  headerChecks?: FieldDef<D, R>[];
   /** Loads the record; null = it does not exist (or is another company's). */
   useRecord: (id: string | null) => { data: R | null | undefined; isPending: boolean; error: unknown; refetch: () => void };
   recordId: (rec: R) => string;
@@ -146,7 +165,15 @@ export interface FormDef<R, D, L = unknown> {
   left: FieldDef<D, R>[];
   right: FieldDef<D, R>[];
   /** Notebook tabs; `when` = shown only for these records (e.g. Produits optionnels on quotes only). */
-  tabs: { id: string; labelKey: LabelKey; stub?: boolean; when?: (rec: R | null) => boolean }[];
+  tabs: {
+    id: string;
+    labelKey: LabelKey;
+    stub?: boolean;
+    when?: (rec: R | null) => boolean;
+    /** The tab's own two field groups (catalogue V-11 notebook); absent = the lines and totals. */
+    left?: FieldDef<D, R>[];
+    right?: FieldDef<D, R>[];
+  }[];
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;
   totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];

@@ -35,6 +35,7 @@ export function FieldRow<D, R>({
   const readOnly = !editable || !def.set || (def.readOnly?.(rec) ?? false) || def.stub === true;
   const set = (v: unknown) => def.set && onChange(def.set(draft, v));
   const hint = def.useHint?.(draft, rec);
+  const suffix = def.suffix?.(draft, rec) ?? null;
   const name = label(def.labelKey);
 
   return (
@@ -44,6 +45,7 @@ export function FieldRow<D, R>({
       </label>
       <div className="o-field__value">
         <Widget def={def} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
+        {suffix && <span className="o-field__suffix">{suffix}</span>}
         {hint && <div className="o-field__hint">{hint}</div>}
         {error && (
           <div className="o-field__error" role="alert">

@@ -37,6 +37,21 @@ describe('styles', () => {
         '--o-chatter-follower-pad-block',
         '--o-dialog-close-icon',
         '--o-dialog-close-stroke',
+        // V6 Produits: product card and sheet, read from V-10-produits-kanban.jpg / V-11-produit-form.jpg
+        '--o-kanban-product-h',
+        '--o-kanban-product-image',
+        '--o-kanban-product-gap',
+        '--o-kanban-star-w',
+        '--o-kanban-star-h',
+        '--o-product-star-w',
+        '--o-product-star-gap',
+        '--o-product-star-icon',
+        '--o-product-checks-gap',
+        '--o-product-check-next',
+        '--o-product-check-label-gap',
+        '--o-tab-fields-pad',
+        '--o-smart-more-w',
+        '--o-smart-menu-w',
       ].sort(),
     );
     const values = css.split('\n').filter((l) => /^\s*--o-[a-z0-9-]+:/.test(l));

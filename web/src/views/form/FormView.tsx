@@ -3,7 +3,7 @@
 // notebook with the editable lines and the server's totals. Leaving with unsaved changes asks first.
 import { useQueryClient } from '@tanstack/react-query';
 import { PdfDocumentAnswer } from '@erp/contract';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { request } from '../../api/client';
@@ -18,13 +18,13 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
-import { BuildingIcon, ChevronIcon, GearIcon, InvoiceIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, TruckIcon } from '../icons';
+import { BuildingIcon, CameraPlusIcon, CaretDownIcon, ChevronIcon, FlaskIcon, GearIcon, InOutIcon, InvoiceIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, StarIcon, SwapIcon, TruckIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
-import type { FormAction, FormDef } from './types';
+import type { FieldDef, FormAction, FormDef, SmartButton } from './types';
 import { FieldRow } from './widgets';
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
@@ -202,6 +202,25 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const index = rec && pagerIds ? pagerIds.indexOf(def.recordId(rec)) : -1;
   const go = (i: number) => pagerIds && a.openRecordFrom(pagerIds[(i + pagerIds.length) % pagerIds.length]!, pagerIds);
   const parent = a.crumbs[0];
+  const seen = (x: { stub?: boolean | undefined }) => !x.stub || showStubs();
+  const smart = rec && def.smartButtons ? def.smartButtons(rec).filter(seen) : [];
+  const more = rec && def.smartMore ? def.smartMore(rec).filter(seen) : [];
+  // a field the person may not see (e.g. Coût without costs.view) is not drawn; stubs only in the replica build
+  const shownField = (f: FieldDef<unknown, unknown>) => seen(f) && grants(granted, f.needs ?? []);
+  const tabs = def.tabs.filter((x) => seen(x) && (x.when?.(rec) ?? true));
+  const openTab = tabs.find((x) => x.id === tab && !x.stub);
+  const fieldGroups = (groups: FieldDef<unknown, unknown>[][], first: boolean) => (
+    <div className="o-sheet__groups">
+      {groups.map((group, gi) => (
+        <div key={gi} className="o-sheet__group">
+          {group.filter(shownField).map((f, fi) => (
+            // a new record opens with its first field focused, as the reference (V-04: Client, teal underline)
+            <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} onChange={change} focusOnArrival={first && isNew && gi === 0 && fi === 0} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div className="o-form-view">
@@ -266,17 +285,26 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           </>
         }
         middle={
-          rec && def.smartButtons ? (
+          rec && (smart.length > 0 || more.length > 0) ? (
             <div className="o-smart-buttons">
-              {def.smartButtons(rec).map((b) => (
-                <button key={b.id} type="button" className="o-smart" aria-disabled={b.inert || undefined}>
-                  {b.icon === 'truck' ? <TruckIcon className="o-smart__icon" /> : b.icon === 'sales' ? <SalesIcon className="o-smart__icon" /> : <InvoiceIcon className="o-smart__icon" />}
-                  <span className="o-smart__text">
-                    <span className="o-smart__label">{label(b.labelKey)}</span>
-                    <span className="o-smart__value">{b.count}</span>
-                  </span>
-                </button>
+              {smart.map((b) => (
+                <SmartButtonView key={b.id} b={b} />
               ))}
+              {more.length > 0 && (
+                <Dropdown
+                  label={t('form.more')}
+                  button={
+                    <>
+                      {t('form.more')}
+                      <CaretDownIcon className="o-smart__caret" />
+                    </>
+                  }
+                  buttonClassName="o-smart o-smart--more"
+                  menuClassName="o-menu o-smart__menu"
+                >
+                  {() => more.map((b) => <SmartButtonView key={b.id} b={b} menu />)}
+                </Dropdown>
+              )}
             </div>
           ) : undefined
         }
@@ -315,44 +343,59 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               {def.picture(current) === 'company' ? <BuildingIcon /> : <PersonIcon />}
             </div>
           )}
+          {def.photo && <SheetPhoto src={def.photo(rec)} alt={title} />}
+          {def.titleLabelKey && <div className="o-sheet__title-label">{label(def.titleLabelKey)}</div>}
           {def.topRadio && <TopRadio def={def.topRadio} draft={current} rec={rec} editable={editable} onChange={change} />}
-          {def.titleField && editable ? (
-            <h1 className="o-sheet__title">
-              <input
-                className="o-sheet__title-input"
-                aria-label={label(def.titleField.labelKey)}
-                aria-invalid={errors[def.titleField.id] ? true : undefined}
-                aria-required={def.titleField.required || undefined}
-                placeholder={def.titleField.placeholderKey ? label(def.titleField.placeholderKey) : undefined}
-                value={String(def.titleField.get(current, rec) ?? '')}
-                onChange={(e) => change(def.titleField!.set!(current, e.target.value))}
-              />
-            </h1>
-          ) : (
-            <h1 className="o-sheet__title">{def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}</h1>
-          )}
+          {(() => {
+            const titleNode = (
+              <>
+                {def.titleField && editable ? (
+                  <h1 className="o-sheet__title">
+                    <input
+                      className="o-sheet__title-input"
+                      aria-label={label(def.titleField.labelKey)}
+                      aria-invalid={errors[def.titleField.id] ? true : undefined}
+                      aria-required={def.titleField.required || undefined}
+                      placeholder={def.titleField.placeholderKey ? label(def.titleField.placeholderKey) : undefined}
+                      value={String(def.titleField.get(current, rec) ?? '')}
+                      onChange={(e) => change(def.titleField!.set!(current, e.target.value))}
+                    />
+                  </h1>
+                ) : (
+                  <h1 className="o-sheet__title">{def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}</h1>
+                )}
+              </>
+            );
+            return def.titleStar ? (
+              <div className="o-sheet__title-row">
+                {showStubs() && (
+                  <span className="o-sheet__star" aria-disabled="true">
+                    <StarIcon />
+                  </span>
+                )}
+                {titleNode}
+              </div>
+            ) : (
+              titleNode
+            );
+          })()}
           {def.titleField && errors[def.titleField.id] && (
             <div className="o-field__error" role="alert">
               {t(`form.${errors[def.titleField.id]}` as 'form.required')}
             </div>
           )}
-          <div className="o-sheet__groups">
-            {[def.left, def.right].map((group, gi) => (
-              <div key={gi} className="o-sheet__group">
-                {group
-                  .filter((f) => !f.stub || showStubs())
-                  .map((f, fi) => (
-                    // a new record opens with its first field focused, as the reference (V-04: Client, teal underline)
-                    <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} onChange={change} focusOnArrival={isNew && gi === 0 && fi === 0} />
-                  ))}
-              </div>
-            ))}
-          </div>
-          {def.tabs.length > 0 && (
+          {def.headerChecks && (
+            <div className="o-sheet__checks">
+              {def.headerChecks.filter(shownField).map((f) => (
+                <HeaderCheck key={f.id} def={f} draft={current} rec={rec} editable={editable} onChange={change} />
+              ))}
+            </div>
+          )}
+          {(def.left.length > 0 || def.right.length > 0) && fieldGroups([def.left, def.right], true)}
+          {tabs.length > 0 && (
           <div className="o-notebook">
             <div className="o-notebook__tabs" role="tablist" aria-label={t('form.tabs')}>
-              {def.tabs
-                .filter((x) => (!x.stub || showStubs()) && (x.when?.(rec) ?? true))
+              {tabs
                 .map((x) => (
                   <button
                     key={x.id}
@@ -370,17 +413,23 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 ))}
             </div>
             <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="o-notebook__panel">
-              {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />}
-              <dl className="o-totals">
-                {(def.totals?.(rec) ?? []).map((x) => (
-                  <div key={x.labelKey} className="o-totals__row" data-big={x.big || undefined}>
-                    <dt>{label(x.labelKey)}</dt>
-                    <dd>
-                      <Money centimes={x.centimes} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              {openTab && (openTab.left || openTab.right) ? (
+                fieldGroups([openTab.left ?? [], openTab.right ?? []], def.left.length === 0 && def.right.length === 0)
+              ) : (
+                <>
+                  {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} />}
+                  <dl className="o-totals">
+                    {(def.totals?.(rec) ?? []).map((x) => (
+                      <div key={x.labelKey} className="o-totals__row" data-big={x.big || undefined}>
+                        <dt>{label(x.labelKey)}</dt>
+                        <dd>
+                          <Money centimes={x.centimes} />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              )}
             </div>
           </div>
           )}
@@ -455,5 +504,52 @@ function TopRadio({ def, draft, rec, editable, onChange }: { def: NonNullable<An
         </label>
       ))}
     </div>
+  );
+}
+
+const SMART_ICONS: Record<SmartButton['icon'], (p: { className?: string }) => ReactElement> = {
+  truck: TruckIcon,
+  sales: SalesIcon,
+  invoice: InvoiceIcon,
+  document: InvoiceIcon,
+  inout: InOutIcon,
+  flask: FlaskIcon,
+  swap: SwapIcon,
+};
+
+/** A smart button (catalogue V-03 / V-11): icon, label, then the count or a second label; stubs and inert ones do nothing. */
+function SmartButtonView({ b, menu = false }: { b: SmartButton; menu?: boolean }) {
+  const label = useLabel();
+  const Icon = SMART_ICONS[b.icon];
+  return (
+    <button type="button" className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} aria-disabled={b.inert || b.stub || undefined}>
+      <Icon className="o-smart__icon" />
+      <span className="o-smart__text">
+        <span className="o-smart__label">{label(b.labelKey)}</span>
+        {b.label2Key ? <span className="o-smart__label">{label(b.label2Key)}</span> : b.count !== null && <span className="o-smart__value">{b.count}</span>}
+      </span>
+    </button>
+  );
+}
+
+/** The record's photo box at the top end (catalogue V-11); a file that cannot be read shows the empty box. */
+function SheetPhoto({ src, alt }: { src: string | null; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="o-sheet__photo">
+      {src && !failed ? <img className="o-sheet__photo-img" src={src} alt={alt} onError={() => setFailed(true)} /> : <CameraPlusIcon className="o-sheet__photo-art" />}
+    </div>
+  );
+}
+
+/** One checkbox of the row under the title (catalogue V-11: "Peut être vendu" ...); label after the box. */
+function HeaderCheck({ def, draft, rec, editable, onChange }: { def: FieldDef<unknown, unknown>; draft: unknown; rec: unknown; editable: boolean; onChange: (d: unknown) => void }) {
+  const label = useLabel();
+  const ro = !editable || !def.set || def.stub === true || (def.readOnly?.(rec) ?? false);
+  return (
+    <label className="o-sheet__check" data-stub={def.stub || undefined}>
+      <input type="checkbox" className="o-check" checked={def.get(draft, rec) === true} disabled={ro} aria-disabled={def.stub || undefined} onChange={(e) => def.set && onChange(def.set(draft, e.target.checked))} />
+      {label(def.labelKey)}
+    </label>
   );
 }

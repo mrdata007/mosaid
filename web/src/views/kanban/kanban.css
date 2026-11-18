@@ -210,3 +210,62 @@
   inline-size: var(--o-kanban-counter-icon);
   block-size: var(--o-kanban-counter-icon);
 }
+
+/* Product cards (ventes.md V-10): 64 px image box, name (wraps), muted lines, favourite star at the end (stub). */
+.o-kanban__card--image {
+  flex-direction: row;
+  gap: var(--o-kanban-product-gap);
+  min-block-size: var(--o-kanban-product-h);
+  padding-block-end: var(--o-kanban-card-pad); /* 1 + 8 + 64 + 8 = 81 */
+}
+
+.o-kanban__image {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--o-kanban-product-image);
+  block-size: var(--o-kanban-product-image);
+  overflow: hidden;
+  background: var(--o-color-page);
+  color: var(--o-color-placeholder-art);
+}
+
+.o-kanban__image-art {
+  inline-size: 60%;
+  block-size: 60%;
+}
+
+.o-kanban__photo {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.o-kanban__details--image {
+  padding: 0;
+}
+
+.o-kanban__title--wrap {
+  margin-block-start: 0;
+  padding-block-end: 0;
+  line-height: var(--o-kanban-product-name-line);
+  white-space: normal;
+}
+
+.o-kanban__muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-kanban__star {
+  flex: none;
+  inline-size: var(--o-kanban-star-w);
+  block-size: var(--o-kanban-star-h);
+  color: var(--o-color-text);
+}
+
+.o-kanban__star svg {
+  inline-size: 100%;
+  block-size: 100%;
+}

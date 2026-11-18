@@ -185,6 +185,24 @@
   --o-kanban-subline-top: 3.9px; /* K-01 boxes: name 125 + 23.1, city line at 152 */
   --o-kanban-counter-icon: 13px; /* own drawing beside the count (d) */
   --o-kanban-counter-gap: 3px;
+  /* product cards (ventes.md V-10; numbers read off V-10-produits-kanban.jpg at 1280 CSS, the cataloguer measures later) */
+  --o-kanban-product-h: 81px; /* provisional (V-1x JPEG): card 400 x 81 */
+  --o-kanban-product-image: 64px; /* provisional (V-1x JPEG): image 64 x 64 at card + 1 border + 8 padding */
+  --o-kanban-product-gap: 8px; /* provisional (V-1x JPEG): name at x 97 = image end 89 + 8 */
+  --o-kanban-product-name-line: 23.1px;
+  --o-kanban-star-w: 18px; /* provisional (V-1x JPEG): star 18 x 21, top end of the card */
+  --o-kanban-star-h: 21px; /* provisional (V-1x JPEG) */
+  /* product sheet (ventes.md V-11; numbers read off V-11-produit-form.jpg at 1280 CSS, the cataloguer measures later) */
+  --o-product-star-w: 40px; /* provisional (V-1x JPEG): star 30 wide at x 41, name at x 97 */
+  --o-product-star-gap: 16px; /* provisional (V-1x JPEG) */
+  --o-product-star-icon: 30px; /* provisional (V-1x JPEG) */
+  --o-product-checks-gap: 16px; /* provisional (V-1x JPEG): check row ends 276, tabs at 292 */
+  --o-product-check-next: 12px; /* provisional (V-1x JPEG) */
+  --o-product-check-label-gap: 8px; /* provisional (V-1x JPEG) */
+  --o-tab-fields-pad: 16px; /* provisional (V-1x JPEG): first field row 16 px under the tab strip */
+  --o-field-suffix-gap: 16px;
+  --o-smart-more-w: 56px; /* provisional (V-1x JPEG) */
+  --o-smart-menu-w: 160px; /* provisional (V-1x JPEG) */
   --o-partner-picture: 90px;
   --o-partner-picture-gap: 5px;
   --o-partner-name-w: 888px;

@@ -132,7 +132,8 @@ describe('selection', () => {
       if (!(box as HTMLInputElement).checked) await user.click(box);
     }
     expect(head).toBeChecked();
-  });
+    // 80 clicks, each re-rendering the page: over the 20 s default under a full parallel run (timed out at b6c3c9d too)
+  }, 60_000);
 });
 
 describe('search', () => {

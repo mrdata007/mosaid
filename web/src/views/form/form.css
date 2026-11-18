@@ -605,3 +605,118 @@
 .o-form-banner[data-tone="danger"] {
   border-inline-start-color: var(--o-color-badge-danger);
 }
+
+/* ---------- product sheet (ventes.md V-11): label above the name, star, photo box, check row, tab fields ---------- */
+.o-sheet__title-label {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-sheet__title-row {
+  display: flex;
+  align-items: center;
+}
+
+.o-sheet__title-row .o-sheet__title {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.o-sheet__star {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  inline-size: var(--o-product-star-w);
+  margin-inline-end: var(--o-product-star-gap);
+  color: var(--o-color-muted);
+}
+
+.o-sheet__star svg {
+  inline-size: var(--o-product-star-icon);
+  block-size: var(--o-product-star-icon);
+}
+
+.o-sheet__photo {
+  display: grid;
+  place-items: center;
+  float: inline-end;
+  inline-size: var(--o-partner-picture);
+  block-size: var(--o-partner-picture);
+  border: var(--o-hairline) solid var(--o-color-border);
+  color: var(--o-color-placeholder-art);
+}
+
+.o-sheet__photo-art {
+  inline-size: 70%;
+  block-size: 70%;
+}
+
+.o-sheet__photo-img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.o-sheet__checks {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block-end: var(--o-product-checks-gap);
+}
+
+.o-sheet__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-product-check-label-gap);
+  margin-inline-end: var(--o-product-check-next);
+  color: var(--o-color-text-strong);
+}
+
+.o-sheet__check[data-stub] {
+  cursor: default;
+}
+
+.o-sheet__checks + .o-notebook {
+  margin-block-start: 0;
+}
+
+.o-notebook__panel > .o-sheet__groups {
+  margin-block-start: calc(var(--o-tab-fields-pad) - var(--o-sheet-pad));
+}
+
+.o-field__suffix {
+  margin-inline-start: var(--o-field-suffix-gap);
+}
+
+.o-field[data-field] .o-field__value:has(.o-field__suffix) {
+  display: flex;
+  align-items: baseline;
+}
+
+/* "Plus" of the smart buttons (V-11-plus-menu): label + caret; its menu lists the other buttons. */
+.o-smart--more {
+  justify-content: center;
+  inline-size: var(--o-smart-more-w);
+  gap: 0;
+}
+
+.o-smart__caret {
+  inline-size: var(--o-search-toggle-icon);
+  block-size: var(--o-search-toggle-icon);
+}
+
+.o-smart__menu {
+  min-inline-size: var(--o-smart-menu-w);
+}
+
+.o-smart--menu {
+  inline-size: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+/* a smart button without a count (V-11 stubs: "Stratégies de rangement", "Entrée : / Sortie :"): as wide as its words */
+.o-smart--fit {
+  inline-size: auto;
+  min-inline-size: var(--o-smart-w);
+  white-space: nowrap;
+}

@@ -75,6 +75,7 @@
     "actionDone": "C'est fait",
     "record": "{{index}} / {{count}}",
     "tabs": "Onglets",
+    "more": "Plus",
     "removeTag": "Retirer {{tag}}",
     "addTag": "Ajouter",
     "invalidDate": "Date invalide (jj/mm/aaaa)"

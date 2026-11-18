@@ -498,3 +498,42 @@ export function BuildingIcon({ className }: P) {
     </svg>
   );
 }
+
+/** A picture frame (a product without a photo, catalogue V-10 / V-11 placeholder box). Our own drawing. */
+export function PictureIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.8 3h12.4v10H1.8zM1.8 11l3.6-3.6 2.8 2.8 2-2 4 4" />
+      <circle fill="currentColor" cx="10.8" cy="5.6" r="1.1" />
+    </svg>
+  );
+}
+
+/** A camera with a plus (the empty picture box of a record, catalogue V-11). Our own drawing. */
+export function CameraPlusIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.8 4.6h2.6L5.6 3h3.6l1.2 1.6h1.6v3M8 12.6H1.8v-8" />
+      <circle {...stroke} cx="7.2" cy="8.4" r="2.2" />
+      <path {...stroke} d="M12 9.4v4.4M9.8 11.6h4.4" />
+    </svg>
+  );
+}
+
+/** Two opposite arrows (smart button "Entrée / Sortie", catalogue V-11). Our own drawing. */
+export function InOutIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2 5h11M10.5 2.5L13 5l-2.5 2.5M14 11H3M5.5 8.5L3 11l2.5 2.5" />
+    </svg>
+  );
+}
+
+/** A flask (smart button "Nomenclature", catalogue V-11). Our own drawing. */
+export function FlaskIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M6 1.8h4M6.8 1.8v4.4L2.6 13.4a.8.8 0 0 0 .7 1.2h9.4a.8.8 0 0 0 .7-1.2L9.2 6.2V1.8" />
+    </svg>
+  );
+}
