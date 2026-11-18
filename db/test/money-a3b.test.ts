@@ -171,6 +171,8 @@ describe('app.update_invoice_draft: the order is the ceiling', () => {
 
   beforeAll(async () => {
     await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
+    // 0077: invoice on delivered quantities for this block (the default is 'order').
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: c.chair, invoice_policy: 'delivery' })]));
     order = await val<string>(c.as('ventes'), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
       c.p.customer,
       JSON.stringify([
@@ -210,14 +212,16 @@ describe('app.update_invoice_draft: the order is the ceiling', () => {
     await update(inv, null, [svc(1)]);
   });
 
+  // 0077: the chair is set to policy 'delivery' in beforeAll (the 0076 rule); since 0077 the create
+  // itself is checked too, so the second draft is refused at create, not only at update.
   it('item line: up to the delivered 3 (not the ordered 4); another live draft counts', async () => {
     const a = await draft([chair(1)]);
     await update(a, null, [chair(3)]);
     await expect(update(a, null, [chair(4)])).rejects.toThrow('over_invoiced');
-    const b = await draft([chair(1)]);
-    await expect(update(b, null, [chair(1)])).rejects.toThrow('over_invoiced');
+    await expect(draft([chair(1)])).rejects.toThrow('over_invoiced');
     await update(a, null, [chair(2)]);
-    await update(b, null, [chair(1)]);
+    const b = await draft([chair(1)]);
+    await expect(update(b, null, [chair(2)])).rejects.toThrow('over_invoiced');
     // A cancelled draft no longer counts.
     await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_draft_invoice($1)', [a]));
     await update(b, null, [chair(3)]);
