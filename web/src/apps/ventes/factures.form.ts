@@ -86,6 +86,7 @@ export const postAction: FormAction<Invoice> = a('post', {
     insufficient_stock: k('errors.insufficient_stock'),
     backdated: k('errors.backdated'),
     invalid_date: k('errors.invalid_date'),
+    over_invoiced: k('errors.over_invoiced'),
   },
   run: (c, r) => c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null }),
 });

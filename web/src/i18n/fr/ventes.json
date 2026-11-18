@@ -788,7 +788,8 @@
       "backdated": "La date de facturation est avant celle de la dernière facture confirmée.",
       "invalid_date": "La date de facturation n'est pas valable.",
       "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
-      "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture."
+      "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture.",
+      "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez."
     }
   }
 }
