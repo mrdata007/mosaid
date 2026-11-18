@@ -1,0 +1,14 @@
+**/node_modules
+**/.env
+**/.env.*
+.git
+.claude
+data
+web
+docs
+replica
+preview
+design
+brand
+tools
+deploy/.localtest

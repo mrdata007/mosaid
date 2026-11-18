@@ -1,0 +1,10 @@
+# Every morning at 08:00 server time (after the 02:30 backup).
+[Unit]
+Description=Mosaid backup dead-man check
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

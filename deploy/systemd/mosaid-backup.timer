@@ -1,0 +1,11 @@
+# Every night at 02:30 server time (the server clock is set to Africa/Casablanca by install.sh).
+[Unit]
+Description=Mosaid nightly backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

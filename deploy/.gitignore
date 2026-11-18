@@ -1,0 +1,3 @@
+# Local test files (generated env, test keys, fake backup box). Never commit.
+.localtest/
+*.env

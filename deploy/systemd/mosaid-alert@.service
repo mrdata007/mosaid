@@ -1,0 +1,9 @@
+# Sends an alert when another Mosaid unit fails (OnFailure=mosaid-alert@%n.service). %i = that unit.
+[Unit]
+Description=Mosaid alert: %i failed
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh alert "Mosaid: systemd unit %i FAILED on %H (journalctl -u %i)"
