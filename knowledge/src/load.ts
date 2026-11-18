@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { parseExpr } from './expr.js';
 import { packSchema, type Pack, type SectorCode } from './schema.js';
 
 export interface PackErrorInfo {
@@ -86,6 +87,11 @@ export function loadPack(dir: string): Pack {
       }
       for (const id of c.expr.match(/[a-z_][a-z0-9_]*/g) ?? []) {
         if (!keys.has(id)) throw new PackError(file, entry, `expr names unknown field ${id}`);
+      }
+      try {
+        parseExpr(c.expr);
+      } catch (e) {
+        throw new PackError(file, entry, `expr does not parse: ${(e as Error).message} ("${c.expr}")`);
       }
     }
   }

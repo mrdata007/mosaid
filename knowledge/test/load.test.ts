@@ -53,3 +53,11 @@ describe('loadPacksFor', () => {
     expect(packs.map((p) => p.sector)).toEqual(['commun', 'btp']);
   });
 });
+
+describe("loadPack expr syntax", () => {
+  it("refuses an expr that does not parse, naming the check", () => {
+    const e = catchErr("badsyntax");
+    expect(e.entry).toBe("doc_types.decompte.checks.cumul");
+    expect(e.problem).toContain("expr");
+  });
+});

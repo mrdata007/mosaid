@@ -1,0 +1,21 @@
+sector: btp
+version: "0.1.0"
+glossary:
+  - term: Décompte
+    meaning: Situation de travaux a payer
+    also: [situation]
+doc_types:
+  - code: decompte
+    label_fr: Décompte provisoire
+    looks_like: Tableau avec cumul precedent, periode et cumul total
+    fields:
+      - { key: previous_total, label_fr: Cumul precedent, kind: amount_centimes, required: true }
+      - { key: period_total, label_fr: Période, kind: amount_centimes, required: true }
+      - { key: cumulative_total, label_fr: Cumul total, kind: amount_centimes, required: true }
+    checks:
+      - { id: cumul, label_fr: Le cumul est juste, expr: "previous_total ++ ( == )" }
+    examples: []
+rules:
+  - { id: r1, text_fr: Retenue de garantie 10 pour cent, source: CCAG-T, reads: [decompte] }
+owner_questions:
+  - { id: q1, text_fr: Quel chantier coute le plus ?, query: null }
