@@ -1,0 +1,398 @@
+// W9 Vérification (Checker): the tile by right, the waiting list (oldest first, filters type / age / requester,
+// unknown subject types kept), the review of each subject (bill without a file asked vs now, worker identity,
+// customer / supplier ICE, first invoice, company legal, unknown type), Approuver / Refuser with a reason, the
+// server's self-approval refusal said in French, the owner's own approval flagged, network retry = same decision,
+// already_decided, the session history and the systray counter.
+import { checksDecide, checksGet, checksWaiting, mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createClient } from '../../../api/client';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { PermissionsProvider, ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { companyServer } from '../../fixtures';
+import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
+import { VERIFICATION } from '../app';
+import { CheckerBadge } from '../CheckerBadge';
+import { CK, FACE_FILE, PEOPLE, VERIF_NOW, verificationServer, type VerificationOptions } from '../fixtures';
+import {
+  ageDays,
+  clearHistory,
+  checksGetAny,
+  checksWaitingAny,
+  decideRefusalOf,
+  filterWaiting,
+  iceState,
+  NO_FILTERS,
+  parseFilters,
+  readHistory,
+  reasonError,
+  rememberDecided,
+  requesters,
+  subjectOf,
+  typesIn,
+  type WaitingRow,
+} from '../logic';
+
+const CHECKER = ['text.check', 'partners.view', 'sales.view', 'employees.view'];
+const apps = [...APPS.filter((a) => a.id !== VERIFICATION.id), VERIFICATION];
+const VIEWS: ViewRenderers = {};
+const NOW = new Date(VERIF_NOW);
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: VerificationOptions; extra?: React.ReactNode } = {}) {
+  const v = verificationServer(opts.server);
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? CHECKER), ...companyServer({ isOwner: opts.server?.isOwner ?? false }), ...v.entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider apps={apps} views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, v, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+async function waitingRows(): Promise<HTMLElement[]> {
+  const table = await screen.findByRole('table');
+  return within(table).getAllByRole('row').slice(1);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  clearHistory();
+});
+afterEach(() => vi.useRealTimers());
+
+describe('Vérification app by right', () => {
+  it('the tile needs text.check; À vérifier first, Historique next', () => {
+    expect(visibleApps([VERIFICATION], new Set(['sales.view', 'partners.view', 'purchases.view']))).toEqual([]);
+    expect(visibleApps([VERIFICATION], new Set(['text.check']))).toHaveLength(1);
+    expect(firstAction(VERIFICATION, new Set(['text.check']))).toBe('attente');
+    expect(visibleMenu(VERIFICATION, new Set(['text.check'])).map((n) => n.id)).toEqual(['attente', 'historique']);
+    // the Checker never needs purchases.view to read a bill (verdict A3b)
+    expect(JSON.stringify(VERIFICATION)).not.toContain('purchases.view');
+  });
+
+  it('is in the built apps', () => {
+    expect(APPS.map((a) => a.id)).toContain('verification');
+  });
+});
+
+describe('logic', () => {
+  const v = verificationServer();
+  const rows = (): WaitingRow[] =>
+    [...v.checks.values()]
+      .filter((c) => c.detail.status === 'waiting')
+      .map(({ detail: d, asked }) => ({ id: d.id, subjectType: d.subjectType, subjectId: d.subjectId, requestedAt: d.requestedAt, requestedBy: d.requestedBy, requestedByName: d.requestedByName, bill: asked }));
+
+  it('an unknown subject breaks the contract read but not ours (MP1 subjects later)', () => {
+    const row = rows().find((r) => r.id === CK.tender)!;
+    expect(checksWaiting.output.safeParse([row]).success).toBe(false);
+    expect(checksWaitingAny.output.safeParse([row]).success).toBe(true);
+    expect(checksGet.output.safeParse(v.checks.get(CK.tender)!.detail).success).toBe(false);
+    expect(checksGetAny.output.safeParse(v.checks.get(CK.tender)!.detail).success).toBe(true);
+    // the known ones still parse with the contract's own schema
+    expect(checksWaiting.output.safeParse(rows().filter((r) => r.id !== CK.tender)).success).toBe(true);
+    expect(subjectOf('tender_bid')).toBe('unknown');
+    expect(subjectOf('worker_identity')).toBe('worker_identity');
+  });
+
+  it('filters: type (unknown grouped), age, requester; oldest first', () => {
+    const all = filterWaiting(rows(), NO_FILTERS, NOW);
+    expect(all[0]!.id).toBe(CK.company);
+    expect(all.at(-1)!.id).toBe(CK.billMine);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, type: 'supplier_invoice' }, NOW).map((r) => r.id)).toEqual([CK.billChanged, CK.bill, CK.billMine]);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, type: 'unknown' }, NOW).map((r) => r.id)).toEqual([CK.tender]);
+    // 23 h ago is still today's
+    expect(filterWaiting(rows(), { ...NO_FILTERS, age: 'today' }, NOW).map((r) => r.id)).toEqual([CK.invoice, CK.tender, CK.billMine]);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, age: 'over7' }, NOW).map((r) => r.id)).toEqual([CK.company, CK.customer]);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, age: 'over3' }, NOW).map((r) => r.id)).toEqual([CK.company, CK.customer, CK.billChanged, CK.supplier]);
+    expect(filterWaiting(rows(), { ...NO_FILTERS, requester: PEOPLE.karim.id }, NOW).map((r) => r.id)).toEqual([CK.billChanged, CK.supplier, CK.bill]);
+    expect(requesters(rows()).map((p) => p.name)).toEqual(['Hassan Bureau', 'Karim Saisie', 'Samir Démo']);
+    expect(typesIn(rows())).toEqual(['supplier_invoice', 'worker_identity', 'customer', 'supplier', 'invoice', 'company_legal', 'unknown']);
+    expect(parseFilters(new URLSearchParams('type=customer&age=nope&by=x'))).toEqual({ type: 'customer', age: 'all', requester: 'x' });
+  });
+
+  it('age in whole days; ICE = 15 digits; the reason is required, 500 at most', () => {
+    expect(ageDays('2026-11-18T08:00:00Z', NOW)).toBe(0);
+    expect(ageDays('2026-11-16T08:59:00Z', NOW)).toBe(2);
+    expect(ageDays('bad', NOW)).toBe(0);
+    expect(iceState('001234567000089')).toBe('ok');
+    expect(iceState('001 234 567 000 089')).toBe('ok');
+    expect(iceState('00987654300001')).toBe('bad');
+    expect(iceState(null)).toBe('missing');
+    expect(reasonError('  ')).toBe('required');
+    expect(reasonError('x'.repeat(501))).toBe('tooLong');
+    expect(reasonError('Montant faux')).toBeNull();
+  });
+
+  it('decide refusals in one word', () => {
+    expect(decideRefusalOf(new ApiFailure(403, 'forbidden_role'))).toBe('self');
+    expect(decideRefusalOf(new ApiFailure(403, 'unknown_code'))).toBe('forbidden');
+    expect(decideRefusalOf(new ApiFailure(409, 'already_decided'))).toBe('already_decided');
+    expect(decideRefusalOf(new ApiFailure(404, 'not_found'))).toBe('not_found');
+    expect(decideRefusalOf(new ApiFailure(0, 'network'))).toBe('network');
+    expect(decideRefusalOf(new ApiFailure(502, 'unknown_code'))).toBe('network');
+    expect(decideRefusalOf(new Error('x'))).toBe('other');
+  });
+
+  it('session history: newest first, no duplicates, 50 at most, in memory only', () => {
+    rememberDecided('a');
+    rememberDecided('b');
+    rememberDecided('a');
+    expect(readHistory()).toEqual(['a', 'b']);
+    for (let i = 0; i < 60; i++) rememberDecided(`x${i}`);
+    expect(readHistory()).toHaveLength(50);
+    clearHistory();
+    expect(readHistory()).toEqual([]);
+  });
+
+  it('the decide op is the contract one: checkId, approve, note (no event id: one check, one decision)', async () => {
+    const t = fixtureTransport(verificationServer().entries);
+    await createClient(t).callOp(checksDecide, { checkId: CK.bill, approve: true, note: null });
+    expect(t.calls).toEqual([{ name: 'checks.decide', input: { checkId: CK.bill, approve: true, note: null } }]);
+  });
+});
+
+describe('À vérifier', () => {
+  it('lists the waiting checks oldest first, with type, bill summary, requester, age; unknown type kept', async () => {
+    renderAt('/a/verification/attente');
+    const rows = await waitingRows();
+    expect(rows).toHaveLength(9);
+    expect(rows[0]).toHaveTextContent('Informations légales de la société');
+    expect(rows[0]).toHaveTextContent('10 jours');
+    const bill = rows.find((r) => r.textContent?.includes('QA-1182'))!;
+    expect(bill).toHaveTextContent('Facture fournisseur sans pièce');
+    expect(bill).toHaveTextContent('Quincaillerie Atlas · QA-1182');
+    expect(bill).toHaveTextContent('Karim Saisie');
+    expect(bill).toHaveTextContent('2 jours');
+    expect(rows.find((r) => r.textContent?.includes('Type non pris en charge'))).toBeTruthy();
+    expect(screen.getByText('9 demandes')).toBeInTheDocument();
+  });
+
+  it('filters by type, age and requester (kept in the URL)', async () => {
+    const { user, router } = renderAt('/a/verification/attente');
+    await waitingRows();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'worker_identity');
+    expect(await waitingRows()).toHaveLength(1);
+    expect(router.state.location.search).toBe('?type=worker_identity');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'all');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Âge' }), 'over7');
+    expect(await waitingRows()).toHaveLength(2);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Demandé par' }), PEOPLE.karim.id);
+    expect(await screen.findByText('Aucune demande ne correspond à ces filtres.')).toBeInTheDocument();
+  });
+
+  it('empty and error states', async () => {
+    renderAt('/a/verification/attente', { first: [fixture(checksWaitingAny, [])] });
+    expect(await screen.findByText('Rien à vérifier.')).toBeInTheDocument();
+  });
+
+  it('a failed list says so with a retry', async () => {
+    renderAt('/a/verification/attente', { first: [failure(checksWaitingAny, 403, 'forbidden')] });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
+  });
+
+  it('a row opens the review (?c=), the crumb goes back with the filters', async () => {
+    const { user, router } = renderAt('/a/verification/attente?type=supplier_invoice');
+    const rows = await waitingRows();
+    await user.click(rows.find((r) => r.textContent?.includes('QA-1182'))!);
+    expect(router.state.location.search).toBe(`?type=supplier_invoice&c=${CK.bill}`);
+    expect(await screen.findByRole('heading', { name: 'Quincaillerie Atlas' })).toBeInTheDocument();
+    await user.click(within(document.querySelector<HTMLElement>('.o-breadcrumbs')!).getByRole('link', { name: 'À vérifier' }));
+    expect(router.state.location.search).toBe('?type=supplier_invoice');
+  });
+});
+
+describe('review and decide', () => {
+  const at = (id: string) => `/a/verification/attente?c=${id}`;
+
+  it('bill without a file: lines, "Sans pièce", approve -> checks.decide, Approuvée, in the history', async () => {
+    const { user, calls } = renderAt(at(CK.bill));
+    expect(await screen.findByRole('heading', { name: 'Quincaillerie Atlas' })).toBeInTheDocument();
+    expect(screen.getByText('Sans pièce : aucun scan joint, saisie à la main.')).toBeInTheDocument();
+    expect(screen.getByText('Vis inox 6 x 40 (boîte de 200)')).toBeInTheDocument();
+    expect(screen.getByText('Karim Saisie')).toBeInTheDocument();
+    expect(screen.queryByText('Lignes au moment de la demande')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.bill, approve: true, note: null });
+    expect(await screen.findByText('Approuvée')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+    expect(readHistory()).toEqual([CK.bill]);
+  });
+
+  it('bill changed since asked: warning, asked figures and lines shown, Approuver disabled, Refuser possible', async () => {
+    renderAt(at(CK.billChanged));
+    expect(await screen.findByText(/La facture a changé depuis la demande de vérification\./)).toBeInTheDocument();
+    expect(screen.getByText('Lignes au moment de la demande')).toBeInTheDocument();
+    // what was asked under the new total (6 x 320 + 20 % = 2 304,00 DH)
+    const total = screen.getByText('Total TTC').closest('.o-field')!;
+    expect(total).toHaveAttribute('data-changed');
+    expect(total).toHaveTextContent('Demandé :');
+    expect(total.textContent?.replace(/\s/g, '')).toContain('2304,00DH');
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
+  });
+
+  it('reject: the reason is required, then sent as the note', async () => {
+    const { user, calls } = renderAt(at(CK.bill));
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    const dialog = screen.getByRole('dialog', { name: 'Refuser la vérification' });
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Le motif est obligatoire.');
+    expect(calls('checks.decide')).toHaveLength(0);
+    await user.type(within(dialog).getByLabelText('Motif'), '  La référence ne correspond pas au bon de livraison ');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.bill, approve: false, note: 'La référence ne correspond pas au bon de livraison' });
+    expect(await screen.findByText('Refusée')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('own bill, not the owner: the server refuses, said in plain French; still waiting', async () => {
+    const { user } = renderAt(at(CK.billMine));
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText(/Refusé par le serveur : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
+    expect(screen.getByText('En attente')).toBeInTheDocument();
+    expect(readHistory()).toEqual([]);
+  });
+
+  it('own bill, the owner: allowed and flagged "Auto-approuvé · sans pièce scannée"', async () => {
+    const { user } = renderAt(at(CK.billMine), { server: { isOwner: true } });
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeInTheDocument();
+    expect(screen.getByText('Approuvée')).toBeInTheDocument();
+  });
+
+  it('network failure: Réessayer sends the SAME decision; no other choice meanwhile', async () => {
+    const { user, calls } = renderAt(at(CK.bill), { first: [failure(checksDecide, 503, 'unavailable')] });
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    await user.type(screen.getByLabelText('Motif'), 'Montant faux');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Refuser' }));
+    expect(await screen.findByText(/Pas de réponse du serveur/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(2));
+    expect(calls('checks.decide')[1]!.input).toEqual(calls('checks.decide')[0]!.input);
+    expect(await screen.findByText('Refusée')).toBeInTheDocument();
+  });
+
+  it('already decided by someone else: said, state read again, kept in the history', async () => {
+    const { user, calls } = renderAt(at(CK.bill), { first: [failure(checksDecide, 409, 'already_decided')] });
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText('Cette demande a déjà été décidée. Voici son état actuel.')).toBeInTheDocument();
+    await waitFor(() => expect(calls('checks.get').length).toBeGreaterThan(1));
+    expect(readHistory()).toEqual([CK.bill]);
+  });
+
+  it('worker identity: name, CIN, CNSS asked vs now, the face; the ID photo stays closed', async () => {
+    renderAt(at(CK.worker));
+    expect(await screen.findByRole('heading', { name: 'Youssef Amrani' })).toBeInTheDocument();
+    expect(screen.getAllByText('BK482913')).toHaveLength(2);
+    const cnss = screen.getByRole('rowheader', { name: 'N° CNSS' }).closest('tr')!;
+    expect(cnss).toHaveAttribute('data-changed');
+    expect(cnss).toHaveTextContent('118374620');
+    expect(cnss).toHaveTextContent('118374629');
+    expect(screen.getByRole('img', { name: 'Photo du visage' })).toHaveAttribute('src', `/v1/files/${FACE_FILE}`);
+    expect(screen.getByTestId('id-photo')).toHaveTextContent("La photo de la pièce d'identité n'est pas encore ouverte au Vérificateur.");
+    expect(screen.getByText("L'identité a changé depuis la demande de vérification.", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+  });
+
+  it('customer: legal fields now, ICE 15 digits, RC not in Mosaid; approve', async () => {
+    const { user, calls } = renderAt(at(CK.customer));
+    expect(await screen.findByText('Riad Essaouira SARL')).toBeInTheDocument();
+    expect(screen.getByText('001234567000089')).toBeInTheDocument();
+    expect(screen.getByText('15 chiffres')).toBeInTheDocument();
+    expect(screen.getByText('Pas encore enregistré dans Mosaid')).toBeInTheDocument();
+    expect(screen.getByText('40211876')).toBeInTheDocument();
+    expect(screen.getByText('12 rue du Port')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+  });
+
+  it('supplier with a 14-digit ICE: the warning', async () => {
+    renderAt(at(CK.supplier));
+    expect(await screen.findByText("L'ICE doit avoir 15 chiffres.")).toBeInTheDocument();
+  });
+
+  it('first invoice of a customer: the invoice and its customer card', async () => {
+    renderAt(at(CK.invoice));
+    expect(await screen.findByText('Table basse en cèdre')).toBeInTheDocument();
+    expect(await screen.findByText('Riad Essaouira SARL')).toBeInTheDocument();
+    expect(screen.getByText('Brouillon')).toBeInTheDocument();
+  });
+
+  it('unknown subject type: said, nothing to decide', async () => {
+    renderAt(at(CK.tender));
+    expect(await screen.findByText('Type non pris en charge', { selector: '.o-state__title' })).toBeInTheDocument();
+    expect(screen.getByText(/\(tender_bid\)/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refuser' })).toBeNull();
+  });
+
+  it('company legal details: no read op yet, nothing to decide', async () => {
+    renderAt(at(CK.company));
+    expect(await screen.findByText(/pas encore lisibles dans cet écran/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+  });
+
+  it('an unknown id: not found', async () => {
+    renderAt(at('00000000-0000-4000-8000-00000000cfff'));
+    expect(await screen.findByText("Cette demande n'existe pas ou n'est plus visible.")).toBeInTheDocument();
+  });
+});
+
+describe('Historique and systray', () => {
+  it('lists the checks decided from this tab, read again, read only', async () => {
+    rememberDecided(CK.decided);
+    const { user, router } = renderAt('/a/verification/historique');
+    const rows = await waitingRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Fiche client');
+    expect(rows[0]).toHaveTextContent('Approuvée');
+    expect(rows[0]).toHaveTextContent('Samir Démo');
+    await user.click(rows[0]!);
+    expect(router.state.location.search).toBe(`?c=${CK.decided}`);
+    expect(await screen.findByText(/Décidé par Samir Démo/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+  });
+
+  it('empty history', async () => {
+    renderAt('/a/verification/historique');
+    expect(await screen.findByText('Aucune décision pour l’instant.'.replace('’', "'"))).toBeInTheDocument();
+  });
+
+  it('the systray counter: the waiting count for text.check, nothing without it', async () => {
+    const make = (perms: string[]) => {
+      const transport = fixtureTransport([fixture(mePermissions, perms), ...companyServer(), ...verificationServer().entries], {
+        'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+      });
+      const router = createMemoryRouter([{ path: '/', element: <CheckerBadge /> }]);
+      return render(
+        <SessionGate transport={transport} queryClient={createQueryClient()}>
+          <PermissionsProvider>
+            <RouterProvider router={router} />
+          </PermissionsProvider>
+        </SessionGate>,
+      );
+    };
+    const a = make(['text.check']);
+    expect(await screen.findByRole('link', { name: '9 vérifications en attente' })).toHaveAttribute('href', '/a/verification/attente');
+    a.unmount();
+    make(['sales.view']);
+    await waitFor(() => expect(screen.queryByRole('link')).toBeNull());
+  });
+});

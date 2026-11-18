@@ -1,0 +1,480 @@
+// One check, read and decided (M-CH-02 … M-CH-06). checks.get gives the state, who asked / decided and, for a bill
+// without a file, the bill AS IT IS NOW with contentChanged (the waiting row keeps what was asked: both are shown
+// side by side). Worker identity: workers.identity_check (asked vs now, the face; the ID photo stays closed until
+// the RH-folder fix opens it through the check, verdict C2a §8). Customer / supplier: the card as it is now
+// (customers.get / suppliers.get: no snapshot read). First invoice: invoices.get and its customer's ICE.
+// Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
+import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useApiClient, useOp } from '../../api/query';
+import { Money } from '../../i18n/Money';
+import { Shape, type Status } from '../../mosaid/Shape';
+import { Dialog } from '../../views/dialog/Dialog';
+import { formatDateValue, formatQty } from '../../views/list/widgets';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { photoUrl } from '../ventes/produits.values';
+import { checksGetAny, decidable, decideRefusalOf, iceState, reasonError, rememberDecided, subjectOf, type CheckDetail, type DecideRefusal, type WaitingRow } from './logic';
+
+type Identity = NonNullable<OpOutput<typeof workersIdentityCheck>>;
+type Partner = NonNullable<OpOutput<typeof customersGet>> | NonNullable<OpOutput<typeof suppliersGet>>;
+type Bill = NonNullable<CheckDetail['bill']>;
+type AskedBill = NonNullable<WaitingRow['bill']>;
+
+export const STATUS_SHAPE: Record<string, Status> = { waiting: 'info', approved: 'ok', rejected: 'danger', superseded: 'draft' };
+
+export function StatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation('verification');
+  const tone = status === 'approved' ? 'success' : status === 'rejected' ? 'danger' : status === 'waiting' ? 'info' : 'primary';
+  const known = ['waiting', 'approved', 'rejected', 'superseded'].includes(status);
+  return (
+    <span className="o-badge" data-tone={tone} data-s={STATUS_SHAPE[status] ?? 'draft'}>
+      <Shape s={STATUS_SHAPE[status] ?? 'draft'} />
+      {known ? t(`status.${status as 'waiting'}`) : status}
+    </span>
+  );
+}
+
+/** The decision write: one check, one decision (see logic.ts for the event rule). */
+function useDecide(checkId: string) {
+  const { t } = useTranslation('verification');
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const sending = useRef(false);
+  const last = useRef<{ approve: boolean; note: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<DecideRefusal | null>(null);
+
+  async function run(approve: boolean, note: string | null): Promise<boolean> {
+    if (sending.current) return false;
+    sending.current = true;
+    last.current = { approve, note };
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await client.callOp(checksDecide, { checkId, approve, note });
+      rememberDecided(checkId);
+      toast.success(t(approve ? 'review.approved' : 'review.rejected'));
+      await queryClient.invalidateQueries();
+      return true;
+    } catch (e) {
+      const r = decideRefusalOf(e);
+      setRefusal(r);
+      if (r === 'already_decided') rememberDecided(checkId);
+      if (r === 'already_decided' || r === 'not_found' || r === 'other') await queryClient.invalidateQueries();
+      return false;
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  // network: the SAME decision goes again (its outcome is unknown); never another choice
+  const retry = () => last.current && void run(last.current.approve, last.current.note);
+  return { busy, refusal, run, retry };
+}
+
+function RejectDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: (note: string) => void; onClose: () => void }) {
+  const { t } = useTranslation('verification');
+  const id = useId();
+  const [note, setNote] = useState('');
+  const [touched, setTouched] = useState(false);
+  const err = reasonError(note);
+  return (
+    <Dialog
+      title={t('rejectDialog.title')}
+      onClose={onClose}
+      buttons={[
+        {
+          label: t('rejectDialog.confirm'),
+          primary: true,
+          disabled: busy,
+          onClick: () => {
+            setTouched(true);
+            if (!err) onConfirm(note.trim());
+          },
+        },
+        { label: t('rejectDialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <div className="o-verif-dialog">
+        <p className="o-dialog__text">{t('rejectDialog.body')}</p>
+        <div className="o-field">
+          <label className="o-field__label" htmlFor={id}>
+            {t('rejectDialog.reason')}
+          </label>
+          <div className="o-field__value">
+            <textarea id={id} className="o-field__input o-verif-dialog__reason" rows={3} value={note} aria-invalid={(touched && err !== null) || undefined} onChange={(e) => setNote(e.target.value)} />
+            {touched && err && (
+              <div className="o-field__error" role="alert">
+                {t(`rejectDialog.${err}`)}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function Field({ label, children, changed }: { label: string; children: ReactNode; changed?: boolean }) {
+  return (
+    <div className="o-field" data-readonly="" data-changed={changed || undefined}>
+      <span className="o-field__label">{label}</span>
+      <div className="o-field__value">{children}</div>
+    </div>
+  );
+}
+
+/** A value now, with what was asked under it when it differs. */
+function Compared({ label, now, asked, render }: { label: string; now: string | number | null; asked?: string | number | null; render?: (v: string | number) => ReactNode }) {
+  const { t } = useTranslation('verification');
+  const show = (v: string | number | null) => (v === null || v === '' ? t('partner.empty') : render ? render(v) : v);
+  const changed = asked !== undefined && asked !== now;
+  return (
+    <Field label={label} changed={changed}>
+      <span>{show(now)}</span>
+      {changed && (
+        <div className="o-field__hint o-verif__asked">
+          <Shape s="warn" />
+          {t('review.askedLabel')}
+          {show(asked)}
+        </div>
+      )}
+    </Field>
+  );
+}
+
+const money = (v: string | number) => <Money centimes={Number(v)} />;
+const date = (v: string | number) => <span dir="ltr">{formatDateValue(String(v))}</span>;
+
+function BillLines({ lines, caption }: { lines: AskedBill['lines'] | Bill['lines']; caption: string }) {
+  const { t } = useTranslation('verification');
+  return (
+    <table className="o-list o-verif__lines">
+      <caption className="o-verif__caption">{caption}</caption>
+      <thead>
+        <tr>
+          <th className="o-list__head">{t('bill.description')}</th>
+          <th className="o-list__head" data-num="">
+            {t('bill.qty')}
+          </th>
+          <th className="o-list__head" data-num="">
+            {t('bill.unitPrice')}
+          </th>
+          <th className="o-list__head" data-num="">
+            {t('bill.vatRate')}
+          </th>
+          <th className="o-list__head" data-num="">
+            {t('bill.lineTotal')}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((l, i) => (
+          <tr key={i} className="o-list__row">
+            <td className="o-list__cell">{l.description ?? t('partner.empty')}</td>
+            <td className="o-list__cell" data-num="">
+              {l.qty === null ? '' : formatQty(l.qty)}
+            </td>
+            <td className="o-list__cell" data-num="">
+              {l.unitPriceCentimes === null ? '' : <Money centimes={l.unitPriceCentimes} />}
+            </td>
+            <td className="o-list__cell" data-num="">
+              {l.vatRateBp === null ? '' : `${formatQty(l.vatRateBp / 100).replace(/,00$/, '')} %`}
+            </td>
+            <td className="o-list__cell" data-num="">
+              {l.lineTotalCentimes === null ? '' : <Money centimes={l.lineTotalCentimes} />}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const lineKey = (l: AskedBill['lines'][number]) => [l.description, l.qty, l.unitPriceCentimes, l.vatCentimes, l.vatRateBp, l.lineTotalCentimes].join('|');
+/** The lines asked are the lines now (same order, same figures). */
+export const sameLines = (asked: AskedBill['lines'], now: Bill['lines']) => asked.length === now.length && asked.every((l, i) => lineKey(l) === lineKey(now[i]!));
+
+function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
+  const { t } = useTranslation('verification');
+  const a = asked ?? undefined;
+  return (
+    <>
+      <div className="o-sheet__groups">
+        <div className="o-sheet__group">
+          <Compared label={t('bill.supplier')} now={bill.supplierName} asked={a?.supplierName} />
+          <Compared label={t('bill.ref')} now={bill.supplierRef} asked={a?.supplierRef} />
+          <Compared label={t('bill.invoiceDate')} now={bill.invoiceDate} asked={a?.invoiceDate} render={date} />
+          <Compared label={t('bill.dueDate')} now={bill.dueDate} render={date} />
+        </div>
+        <div className="o-sheet__group">
+          <Compared label={t('bill.total')} now={bill.totalCentimes} asked={a?.totalCentimes} render={money} />
+          <Compared label={t('bill.vat')} now={bill.vatCentimes} asked={a?.vatCentimes} render={money} />
+          <Field label={t('bill.proposedBy')}>{bill.proposedByName ?? t('partner.empty')}</Field>
+          <Field label={t('bill.file')}>
+            <span className="o-verif__file" data-file={bill.fileAttached || undefined}>
+              <Shape s={bill.fileAttached ? 'info' : 'warn'} />
+              {t(bill.fileAttached ? 'bill.fileSince' : 'bill.sansPiece')}
+            </span>
+          </Field>
+        </div>
+      </div>
+      <BillLines lines={bill.lines} caption={t('bill.lines')} />
+      {asked && !sameLines(asked.lines, bill.lines) && <BillLines lines={asked.lines} caption={t('bill.askedLines')} />}
+    </>
+  );
+}
+
+function WorkerBody({ identity }: { identity: Identity }) {
+  const { t } = useTranslation('verification');
+  const [broken, setBroken] = useState(false);
+  const face = photoUrl(identity.current.facePhotoPath);
+  const rows: { key: 'name' | 'cin' | 'cnss'; asked: string | null; now: string | null }[] = [
+    { key: 'name', asked: identity.asked.displayName, now: identity.current.displayName },
+    { key: 'cin', asked: identity.asked.idNumber, now: identity.current.idNumber },
+    { key: 'cnss', asked: identity.asked.cnssNumber, now: identity.current.cnssNumber },
+  ];
+  return (
+    <>
+      <p className="o-verif__privacy">{t('worker.privacy')}</p>
+      <div className="o-verif__worker">
+        <table className="o-list o-verif__identity">
+          <thead>
+            <tr>
+              <th className="o-list__head" aria-hidden="true" />
+              <th className="o-list__head">{t('review.asked')}</th>
+              <th className="o-list__head">{t('review.current')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="o-list__row" data-changed={r.asked !== r.now || undefined}>
+                <th className="o-list__cell" scope="row">
+                  {t(`worker.${r.key}`)}
+                </th>
+                <td className="o-list__cell" dir="auto">
+                  {r.asked ?? t('partner.empty')}
+                </td>
+                <td className="o-list__cell" dir="auto">
+                  {r.now ?? t('partner.empty')}
+                  {r.asked !== r.now && (
+                    <span className="o-verif__differs">
+                      <Shape s="warn" />
+                      {t('review.differs')}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <figure className="o-verif__photo">
+          {face && !broken ? <img src={face} alt={t('worker.face')} className="o-verif__img" onError={() => setBroken(true)} /> : <div className="o-verif__noimg">{t('worker.faceMissing')}</div>}
+          <figcaption>{t('worker.face')}</figcaption>
+        </figure>
+        <figure className="o-verif__photo">
+          <div className="o-verif__noimg" data-testid="id-photo">
+            {t(identity.current.idDocumentId ? 'worker.idPhotoClosed' : 'worker.idPhotoNone')}
+          </div>
+          <figcaption>{t('worker.idPhoto')}</figcaption>
+        </figure>
+      </div>
+    </>
+  );
+}
+
+function PartnerFields({ p }: { p: Partner }) {
+  const { t } = useTranslation('verification');
+  const ice = iceState(p.ice);
+  return (
+    <div className="o-sheet__groups">
+      <div className="o-sheet__group">
+        <Compared label={t('partner.name')} now={p.name} />
+        <Compared label={t('partner.legalName')} now={p.legalName} />
+        <Field label={t('partner.ice')}>
+          <span dir="ltr">{p.ice ?? t('partner.empty')}</span>
+          <div className="o-field__hint o-verif__ice" data-state={ice} role={ice === 'ok' ? undefined : 'alert'}>
+            <Shape s={ice === 'ok' ? 'ok' : 'warn'} />
+            {t(ice === 'ok' ? 'partner.iceOk' : ice === 'bad' ? 'partner.iceBad' : 'partner.iceMissing')}
+          </div>
+        </Field>
+        <Field label={t('partner.rc')}>
+          <span className="o-verif__muted">{t('partner.rcMissing')}</span>
+        </Field>
+        <Compared label={t('partner.taxId')} now={p.taxId} />
+      </div>
+      <div className="o-sheet__group">
+        <Compared label={t('partner.address')} now={p.address} />
+        <Compared label={t('partner.city')} now={p.city} />
+        <Compared label={t('partner.phone')} now={p.phone} />
+      </div>
+    </div>
+  );
+}
+
+function Loaded<T>({ q, children }: { q: { isPending: boolean; isError: boolean; error: unknown; data: T | undefined; refetch: () => unknown }; children: (d: NonNullable<T>) => ReactNode }) {
+  const { t } = useTranslation('verification');
+  if (q.isPending) return <Loading rows={4} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.data === null || q.data === undefined) return <Empty title={t('review.notFound')} />;
+  return <>{children(q.data as NonNullable<T>)}</>;
+}
+
+function CustomerBody({ id }: { id: string }) {
+  const { t } = useTranslation('verification');
+  const q = useOp(customersGet, { customerId: id });
+  return (
+    <>
+      <p className="o-verif__muted">{t('review.currentOnly')}</p>
+      <Loaded q={q}>{(p) => <PartnerFields p={p} />}</Loaded>
+    </>
+  );
+}
+
+function SupplierBody({ id }: { id: string }) {
+  const { t } = useTranslation('verification');
+  const q = useOp(suppliersGet, { supplierId: id });
+  return (
+    <>
+      <p className="o-verif__muted">{t('review.currentOnly')}</p>
+      <Loaded q={q}>{(p) => <PartnerFields p={p} />}</Loaded>
+    </>
+  );
+}
+
+function InvoiceBody({ id }: { id: string }) {
+  const { t } = useTranslation('verification');
+  const q = useOp(invoicesGet, { invoiceId: id });
+  return (
+    <Loaded q={q}>
+      {(inv) => (
+        <>
+          <p className="o-verif__muted">{t('invoice.body')}</p>
+          <div className="o-sheet__groups">
+            <div className="o-sheet__group">
+              <Compared label={t('invoice.customer')} now={inv.customerName} />
+              <Compared label={t('invoice.number')} now={inv.displayNumber ?? t('invoice.draft')} />
+            </div>
+            <div className="o-sheet__group">
+              <Compared label={t('invoice.date')} now={inv.invoiceDate} render={date} />
+              <Compared label={t('invoice.total')} now={inv.ttcCentimes} render={money} />
+            </div>
+          </div>
+          <BillLines
+            caption={t('bill.lines')}
+            lines={inv.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatCentimes: l.vatCentimes, vatRateBp: l.vatRateBp, lineTotalCentimes: l.ttcCentimes }))}
+          />
+          <CustomerBody id={inv.customerId} />
+        </>
+      )}
+    </Loaded>
+  );
+}
+
+function Banner({ tone, children }: { tone: 'warning' | 'danger' | 'success'; children: ReactNode }) {
+  return (
+    <p className="o-form-banner o-verif__banner" role={tone === 'danger' ? 'alert' : 'status'} data-tone={tone}>
+      <Shape s={tone === 'success' ? 'ok' : tone === 'warning' ? 'warn' : 'danger'} />
+      {children}
+    </p>
+  );
+}
+
+/** The review sheet of one check; `asked` = its waiting row (what was asked, for a bill) when still waiting. */
+export function CheckReview({ checkId, asked }: { checkId: string; asked: WaitingRow | undefined }) {
+  const { t } = useTranslation('verification');
+  const q = useOp(checksGetAny, { checkId });
+  const subject = q.data ? subjectOf(q.data.subjectType) : null;
+  const iq = useOp(workersIdentityCheck, { checkId }, { enabled: subject === 'worker_identity' });
+  const decide = useDecide(checkId);
+  const [rejecting, setRejecting] = useState(false);
+
+  if (q.isPending) return <Loading rows={6} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (!q.data) return <Empty title={t('review.notFound')} />;
+  const c = q.data;
+  const s = subjectOf(c.subjectType);
+  const waiting = c.status === 'waiting';
+  const changed = (c.bill?.contentChanged ?? false) || (s === 'worker_identity' && (iq.data?.contentChanged ?? false));
+  // the worker's read must be there before deciding (the Checker approves what he saw)
+  const readable = decidable(c.subjectType) && (s !== 'worker_identity' || Boolean(iq.data)) && (s !== 'supplier_invoice' || c.bill !== null);
+  const canDecide = waiting && readable && decide.refusal !== 'network';
+
+  let body: ReactNode;
+  if (s === 'unknown')
+    body = (
+      <div className="o-verif__unknown" role="status">
+        <Shape s="warn" />
+        <p className="o-state__title">{t('review.unknownTitle')}</p>
+        <p className="o-state__help">{t('review.unknownBody', { type: c.subjectType })}</p>
+      </div>
+    );
+  else if (s === 'company_legal') body = <Banner tone="warning">{t('review.notReadable')}</Banner>;
+  else if (s === 'supplier_invoice') body = c.bill ? <BillBody bill={c.bill} asked={waiting ? (asked?.bill ?? null) : null} /> : <Empty title={t('review.notFound')} />;
+  else if (s === 'worker_identity') body = <Loaded q={iq}>{(d) => <WorkerBody identity={d} />}</Loaded>;
+  else if (s === 'customer') body = <CustomerBody id={c.subjectId} />;
+  else if (s === 'supplier') body = <SupplierBody id={c.subjectId} />;
+  else body = <InvoiceBody id={c.subjectId} />;
+
+  return (
+    <div className="o-form-bg">
+      <div className="o-statusbar">
+        <div className="o-statusbar__buttons">
+          {canDecide && (
+            <>
+              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed} onClick={() => void decide.run(true, null)}>
+                {t('review.approve')}
+              </button>
+              <button type="button" className="o-btn o-btn--secondary" disabled={decide.busy} onClick={() => setRejecting(true)}>
+                {t('review.reject')}
+              </button>
+            </>
+          )}
+          {decide.refusal === 'network' && (
+            <button type="button" className="o-btn o-btn--primary" disabled={decide.busy} onClick={decide.retry}>
+              {t('review.retry')}
+            </button>
+          )}
+        </div>
+        <div className="o-verif__state">
+          <StatusBadge status={c.status} />
+        </div>
+      </div>
+      {decide.busy && (
+        <p className="o-verif__muted" role="status">
+          {t('review.working')}
+        </p>
+      )}
+      {decide.refusal && <Banner tone="danger">{t(`refusal.${decide.refusal}`)}</Banner>}
+      {waiting && changed && (
+        <Banner tone="warning">
+          {t(s === 'worker_identity' ? 'worker.changed' : 'bill.changed')} {t('review.changedApprove')}
+        </Banner>
+      )}
+      {!waiting && c.selfApproved && <Banner tone="warning">{t(s === 'supplier_invoice' && !(c.bill?.fileAttached ?? false) ? 'review.selfApprovedBill' : 'review.selfApproved', { name: c.decidedByName ?? '' })}</Banner>}
+      <div className="o-sheet o-verif__sheet" data-subject={s}>
+        <div className="o-sheet__title-label">{t(`subject.${s}`)}</div>
+        <h1 className="o-sheet__title">{c.bill?.supplierName ?? iq.data?.current.displayName ?? t(`subject.${s}`)}</h1>
+        <p className="o-verif__meta">
+          <span>{t('review.requested', { name: c.requestedByName ?? '', date: formatDateValue(c.requestedAt) })}</span>
+          {c.decidedAt && <span>{t('review.decided', { name: c.decidedByName ?? '', date: formatDateValue(c.decidedAt) })}</span>}
+        </p>
+        {body}
+      </div>
+      {rejecting && (
+        <RejectDialog
+          busy={decide.busy}
+          onClose={() => setRejecting(false)}
+          onConfirm={(note) =>
+            void decide.run(false, note).then(() => {
+              setRejecting(false);
+            })
+          }
+        />
+      )}
+    </div>
+  );
+}
