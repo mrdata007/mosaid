@@ -35,6 +35,11 @@ describe('loadPack', () => {
     const e = catchErr('unknownexpr');
     expect(e.problem).toContain('ghost_field');
   });
+  it('refuses an unknown key (comma-split YAML flow map)', () => {
+    const e = catchErr('straykey');
+    expect(e.entry).toBe('doc_types.0.fields.0');
+    expect(e.problem).toContain('unknown key "et formule)"');
+  });
   it('refuses expr with other characters', () => {
     expect(catchErr('badchars').problem).toContain('characters');
     // dots and brackets pass the character filter but 'process' is not a field key

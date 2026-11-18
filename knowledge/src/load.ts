@@ -44,7 +44,9 @@ export function loadPack(dir: string): Pack {
     const path = issue.path.join('.') || '(root)';
     const last = String(issue.path[issue.path.length - 1] ?? '');
     const problem =
-      issue.code === 'invalid_type' && issue.message.toLowerCase().includes('undefined')
+      issue.code === 'unrecognized_keys'
+        ? `unknown key ${issue.keys.map((k) => `"${k}"`).join(', ')} (a comma or colon in unquoted text? put the text in quotes)`
+        : issue.code === 'invalid_type' && issue.message.toLowerCase().includes('undefined')
         ? `missing field ${last}`
         : `${issue.message} (${last})`;
     throw new PackError(file, path, problem);

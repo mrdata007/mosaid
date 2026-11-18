@@ -8,14 +8,14 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 
 const nonEmpty = z.string().min(1);
 
-export const glossaryTermSchema = z.object({
+export const glossaryTermSchema = z.strictObject({
   term: nonEmpty,
   meaning: nonEmpty,
   also: z.array(z.string()).default([]),
 });
 export type GlossaryTerm = z.infer<typeof glossaryTermSchema>;
 
-export const docFieldSchema = z.object({
+export const docFieldSchema = z.strictObject({
   key: nonEmpty,
   label_fr: nonEmpty,
   kind: z.enum(FIELD_KINDS),
@@ -23,14 +23,14 @@ export const docFieldSchema = z.object({
 });
 export type DocField = z.infer<typeof docFieldSchema>;
 
-export const docCheckSchema = z.object({
+export const docCheckSchema = z.strictObject({
   id: nonEmpty,
   label_fr: nonEmpty,
   expr: nonEmpty,
 });
 export type DocCheck = z.infer<typeof docCheckSchema>;
 
-export const docTypeSchema = z.object({
+export const docTypeSchema = z.strictObject({
   code: nonEmpty,
   label_fr: nonEmpty,
   looks_like: nonEmpty,
@@ -40,7 +40,7 @@ export const docTypeSchema = z.object({
 });
 export type DocType = z.infer<typeof docTypeSchema>;
 
-export const tradeRuleSchema = z.object({
+export const tradeRuleSchema = z.strictObject({
   id: nonEmpty,
   text_fr: nonEmpty,
   source: nonEmpty,
@@ -48,13 +48,13 @@ export const tradeRuleSchema = z.object({
 });
 export type TradeRule = z.infer<typeof tradeRuleSchema>;
 
-export const ownerQuestionSchema = z.object({
+export const ownerQuestionSchema = z.strictObject({
   id: nonEmpty,
   text_fr: nonEmpty,
   query: z.string().nullable(),
 });
 
-export const packSchema = z.object({
+export const packSchema = z.strictObject({
   sector: z.enum(SECTOR_CODES),
   version: nonEmpty,
   glossary: z.array(glossaryTermSchema).default([]),
