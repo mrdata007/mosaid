@@ -1,0 +1,437 @@
+// W12 Paramètres (J06 users / access rights; never an e-mail invitation): the permission catalogue equals the
+// database's, ticks pull in what they require and a shop phone role takes the shop-safe codes only; people (role,
+// archive, reset PIN / unlock on one of the person's phones, a new device by link + QR, the PIN asked again),
+// roles (owner-only editing; the others read what they may give), devices (kind incl. connector, revoke with the
+// PIN), the company and the general page; a new person (phone, face, role) and the shop phone account.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import { i18n } from '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { companyServer } from '../../fixtures';
+import { APPS, visibleApps, visibleMenu } from '../../registry';
+import { PARAMETRES } from '../app';
+import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, tickable, toggleCode, withRequired } from '../catalogue';
+import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, uid, type AdminOptions } from '../fixtures';
+import { deviceKind, enrolLink, filterDevices, filterPeople, maskedPhone, normalizePhone, personState, pinDevicesOf, roleChoices, type Device } from '../logic';
+import { chooseVersion, dataCodewords, qrMatrix } from '../qr';
+import { demoDevices, demoPeople, demoRoles } from '../fixtures';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+const OWNER_CODES = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage'];
+
+function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOptions; first?: FixtureEntry[] } = {}) {
+  const admin = adminServer(opts.admin);
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? OWNER_CODES), ...companyServer({ isOwner: opts.admin?.owner ?? true }), ...admin.entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+    'POST /v1/files': (b) => ({ status: 200, body: { id: new URLSearchParams((b as { query: string }).query).get('id'), mime: 'image/png', bytes: 10 } }),
+    ...admin.routes,
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, admin, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+/** The client's step-up dialog: type the PIN and confirm. */
+async function typePin(user: ReturnType<typeof userEvent.setup>) {
+  const dialog = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+  await user.type(within(dialog).getByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
+  await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+}
+
+describe('permission catalogue', () => {
+  it('holds every code of the database with the same requires and shop rule; only connectors.link is extra', () => {
+    const src = readFileSync(join(process.cwd(), '../db/src/permissions.ts'), 'utf8');
+    const db = [...src.matchAll(/\{ code: '([a-z_]+\.[a-z_]+)', requires: \[([^\]]*)\], shopSafe: (true|false)/g)].map((m) => ({
+      code: m[1]!,
+      requires: [...m[2]!.matchAll(/'([a-z_.]+)'/g)].map((x) => x[1]!),
+      shopSafe: m[3] === 'true',
+    }));
+    expect(db.length).toBeGreaterThan(50);
+    const mine = new Map(ALL_CODES.map((x) => [x.code, x]));
+    for (const d of db) expect(mine.get(d.code), d.code).toEqual({ code: d.code, requires: d.requires, shopSafe: d.shopSafe });
+    const extra = ALL_CODES.map((x) => x.code).filter((c) => !db.some((d) => d.code === c));
+    expect(extra).toEqual([...LATER_CODES]);
+    // each code once, each with a French label and its group's label
+    expect(new Set(ALL_CODES.map((x) => x.code)).size).toBe(ALL_CODES.length);
+    for (const x of ALL_CODES) expect(i18n.exists(`parametres:codes.${x.code.replace('.', '_')}`), x.code).toBe(true);
+    for (const g of CODE_GROUPS) expect(i18n.exists(`parametres:groups.${g.id}`), g.id).toBe(true);
+  });
+
+  it('a tick pulls in what it requires; untick removes what needs it', () => {
+    expect(withRequired('vat.view').sort()).toEqual(['expenses.view', 'partners.view', 'purchase_prices.view', 'purchases.view', 'sale_prices.view', 'sales.view', 'vat.view'].sort());
+    expect([...toggleCode(new Set(), 'wages.edit', true)].sort()).toEqual(['employees.view', 'wages.edit', 'wages.view']);
+    expect(dependents('employees.view')).toEqual(expect.arrayContaining(['employees.edit', 'wages.view', 'wages.edit', 'attendance.approve', 'costs.view', 'audit.view']));
+    expect([...toggleCode(new Set(['employees.view', 'employees.edit', 'wages.view', 'sales.view']), 'employees.view', false)]).toEqual(['sales.view']);
+  });
+
+  it('a shop phone role (draft only) takes the shop-safe codes only', () => {
+    expect(tickable('production.draft', true)).toBe(true);
+    expect(tickable('stock.post', true)).toBe(false);
+    expect(tickable('stock.post', false)).toBe(true);
+    expect(shopViolations(['production.draft', 'sales.view'], true)).toEqual(['sales.view']);
+    expect(shopViolations(['sales.view'], false)).toEqual([]);
+  });
+});
+
+describe('admin rules', () => {
+  it('phone numbers: Moroccan habits to E.164, anything else refused', () => {
+    expect(normalizePhone('06 12 34 56 78')).toBe('+212612345678');
+    expect(normalizePhone('0712345678')).toBe('+212712345678');
+    expect(normalizePhone('00212 6 12 34 56 78')).toBe('+212612345678');
+    expect(normalizePhone('+33 6 12 34 56 78')).toBe('+33612345678');
+    expect(normalizePhone('612')).toBeNull();
+    expect(normalizePhone('abc')).toBeNull();
+    expect(maskedPhone('78')).toBe('•• •• •• 78');
+    expect(maskedPhone(null)).toBe('');
+  });
+
+  it('person state and the list filters', () => {
+    const people = demoPeople();
+    expect(personState({ active: true, locked: true, hasPin: true, isShopAccount: false })).toBe('locked');
+    expect(personState({ active: false, locked: false, hasPin: true, isShopAccount: false })).toBe('archived');
+    expect(personState({ active: true, locked: false, hasPin: false, isShopAccount: false })).toBe('no_pin');
+    expect(personState({ active: true, locked: false, hasPin: false, isShopAccount: true })).toBe('active');
+    expect(filterPeople(people, [])).toHaveLength(7);
+    expect(filterPeople(people, ['shop']).map((p) => p.userId)).toEqual([PERSON.shop]);
+    expect(filterPeople(people, ['locked']).map((p) => p.userId)).toEqual([PERSON.locked]);
+    expect(filterPeople(people, ['archived']).map((p) => p.userId)).toEqual([PERSON.archived]);
+  });
+
+  it('device kinds (connector from 0098, the old rows by isShop), the phones that may choose a new PIN', () => {
+    const base = demoDevices()[0]!;
+    expect(deviceKind({ ...base, kind: 'connector' } as Device & { kind: string })).toBe('connector');
+    expect(deviceKind({ ...base, kind: 'web' } as Device & { kind: string })).toBe('web');
+    expect(deviceKind({ ...base, isShop: true })).toBe('shop');
+    expect(deviceKind(base)).toBe('phone');
+    expect(pinDevicesOf(demoDevices(), PERSON.karim).map((d) => d.id)).toEqual([DEVICE.karimPhone]);
+    expect(pinDevicesOf(demoDevices(), PERSON.shop)).toEqual([]);
+    expect(filterDevices(demoDevices(), ['revoked']).map((d) => d.id)).toEqual([DEVICE.oldPhone]);
+    expect(filterDevices(demoDevices(), ['shop']).map((d) => d.id)).toEqual([DEVICE.shopPhone]);
+  });
+
+  it('the enrolment link carries the code in the fragment only; roles a person may take', () => {
+    expect(enrolLink('abc', 'https://app.mosaid.ma/')).toBe('https://app.mosaid.ma/enrol#c=abc');
+    const assignable = demoRoles().map(({ active: _a, members: _m, ...r }) => r);
+    expect(roleChoices(assignable, true).map((r) => r.id)).toEqual([ROLE.atelier]);
+    expect(roleChoices(assignable, false).map((r) => r.id)).not.toContain(ROLE.atelier);
+  });
+});
+
+describe('QR code', () => {
+  it('"hello" at level M is the matrix OpenCV decoded (checked once by hand, kept as the reference)', () => {
+    const rows = qrMatrix('hello', 'M').map((r) => r.map((b) => (b ? '#' : '.')).join(''));
+    expect(rows).toEqual([
+      '#######..##...#######',
+      '#.....#..##...#.....#',
+      '#.###.#..#..#.#.###.#',
+      '#.###.#...##..#.###.#',
+      '#.###.#..##.#.#.###.#',
+      '#.....#.#..##.#.....#',
+      '#######.#.#.#.#######',
+      '...........##........',
+      '#..#.##.##...#.#.....',
+      '..#.##....#...#....##',
+      '...##.####..##...##.#',
+      '###.##..#..#.....#.##',
+      '.##.#.##..#.#.#.#....',
+      '........##.#...##.#.#',
+      '#######...#..#.#.###.',
+      '#.....#.#.####.##....',
+      '#.###.#....#..###...#',
+      '#.###.#.##.#...#.####',
+      '#.###.#..##.#...#.#.#',
+      '#.....#..##..##......',
+      '#######.#####..#.#.#.',
+    ]);
+  });
+
+  it('an enrolment link fits version 5 at M; capacities as the standard; too long is refused', () => {
+    const link = enrolLink('A'.repeat(43), 'https://app.mosaid.ma');
+    expect(chooseVersion(new TextEncoder().encode(link).length, 'M')).toBe(5);
+    expect(qrMatrix(link, 'M')).toHaveLength(37);
+    expect(dataCodewords(1, 'L')).toBe(19);
+    expect(dataCodewords(1, 'M')).toBe(16);
+    expect(dataCodewords(10, 'M')).toBe(216);
+    expect(() => qrMatrix('x'.repeat(400), 'M')).toThrow('qr_too_long');
+  });
+});
+
+describe('tile and menus', () => {
+  it('the owner sees Paramètres with every entry; users.manage without company.edit has no Sociétés', () => {
+    const owner = new Set(OWNER_CODES);
+    expect(visibleApps(APPS, owner).map((a) => a.id)).toContain('parametres');
+    const ids = (g: Set<string>) => visibleMenu(PARAMETRES, g).flatMap((n) => [n.id, ...(n.children ?? []).map((c) => c.id)]);
+    expect(ids(owner)).toEqual(['general', 'utilisateurs-societes', 'utilisateurs', 'roles', 'appareils', 'societes']);
+    expect(ids(new Set(['users.manage']))).not.toContain('societes');
+    expect(visibleApps(APPS, new Set(['sales.view'])).map((a) => a.id)).not.toContain('parametres');
+  });
+});
+
+describe('Utilisateurs', () => {
+  it('list: active people with role and state; the shop filter', async () => {
+    renderAt('/a/parametres/utilisateurs');
+    const row = (await screen.findByText('Youssef Bloqué')).closest('tr')!;
+    expect(within(row).getByText('Bloqué')).toBeInTheDocument();
+    expect(within(row).getByText('Chef de chantier')).toBeInTheDocument();
+    expect(screen.queryByText('Omar Parti')).toBeNull();
+    expect(within(screen.getByText('Hind Nouvelle').closest('tr')!).getByText('PIN à choisir')).toBeInTheDocument();
+  });
+
+  it('change the role: the PIN is asked again, then people.set_role', async () => {
+    const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
+    const role = await screen.findByRole('combobox', { name: 'Rôle' });
+    await user.selectOptions(role, ROLE.magasin);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await typePin(user);
+    await waitFor(() => expect(calls('people.set_role')).toHaveLength(2));
+    expect(calls('people.set_role')[1]!.input).toEqual({ userId: PERSON.karim, roleId: ROLE.magasin });
+  });
+
+  it('an owner (not manageable): role read only, no button, a plain note', async () => {
+    renderAt(`/a/parametres/utilisateurs/${PERSON.otherOwner}`);
+    expect(await screen.findByText('Propriétaire du compte : personne d\'autre ne le modifie.')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Rôle' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ajouter un appareil' })).toBeNull();
+  });
+
+  it('a locked person: Débloquer on his one active phone (the revoked one is not offered)', async () => {
+    const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.locked}`, { admin: { fresh: true } });
+    await user.click(await screen.findByRole('button', { name: 'Débloquer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Débloquer Youssef Bloqué' });
+    expect(within(dialog).getByRole('radio', { name: /Téléphone de Youssef/ })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Débloquer' }));
+    await waitFor(() => expect(calls('people.unlock')).toHaveLength(1));
+    expect(calls('people.unlock')[0]!.input).toEqual({ userId: PERSON.locked, deviceId: DEVICE.lockedPhone });
+    await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
+  });
+
+  it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
+    const { calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.noPin}`, { admin: { fresh: true } });
+    expect(await screen.findByRole('button', { name: 'Ajouter un appareil' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réinitialiser le PIN' })).toBeNull();
+    expect(calls('people.reset_pin')).toHaveLength(0);
+  });
+
+  it('Ajouter un appareil: the PIN asked in the dialog, then a one-time link and its QR; nothing is sent by e-mail', async () => {
+    const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un appareil' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter un appareil' });
+    expect(within(dialog).getByLabelText("Nom de l'appareil")).toHaveValue('Téléphone de Karim Exemple');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le lien' }));
+    await user.type(await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));
+    const done = await screen.findByRole('dialog', { name: 'Lien pour Karim Exemple' });
+    const link = within(done).getByLabelText("Lien d'inscription") as HTMLInputElement;
+    expect(link.value).toMatch(/\/enrol#c=Enrol\d{6}x+$/);
+    expect(within(done).getByRole('img', { name: "QR du lien d'inscription" })).toBeInTheDocument();
+    expect(within(done).getByText(/n'envoie ce lien à personne/)).toBeInTheDocument();
+    const posts = calls('POST /v1/auth/enrolments');
+    expect(posts).toHaveLength(2);
+    expect(posts[1]!.input).toEqual({ forUserId: PERSON.karim, isShop: false, label: 'Téléphone de Karim Exemple' });
+    expect(calls('POST /v1/auth/step-up')).toHaveLength(1);
+    // the code is in the page only: never in storage
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Enrol');
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('Enrol');
+  });
+
+  it('tab Appareils: revoke one device (the PIN again on the server)', async () => {
+    const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true } });
+    await user.click(await screen.findByRole('tab', { name: 'Appareils' }));
+    const row = (await screen.findByText('Téléphone de Karim')).closest('tr')!;
+    expect(within(screen.getByText('Ancien téléphone').closest('tr')!).queryByRole('button', { name: 'Révoquer' })).toBeNull();
+    await user.click(within(row).getByRole('button', { name: 'Révoquer' }));
+    await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: 'Révoquer' }));
+    await waitFor(() => expect(calls('devices.revoke')).toHaveLength(1));
+    expect(calls('devices.revoke')[0]!.input).toEqual({ deviceId: DEVICE.karimPhone });
+  });
+
+  it('tab Droits d\'accès: the role\'s ticks, read only', async () => {
+    const { user } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    const tick = await screen.findByRole('checkbox', { name: /Faire l'appel \(brouillon\)/ });
+    expect(tick).toBeChecked();
+    expect(tick).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Enregistrer les droits' })).toBeNull();
+  });
+});
+
+describe('Nouvelle personne', () => {
+  it('checks the phone, the role and the face; then the face upload and people.create', async () => {
+    const { user, calls, router } = renderAt('/a/parametres/nouvel-utilisateur', { admin: { fresh: true } });
+    await user.type(await screen.findByLabelText('Nom'), 'Rachid Nouveau');
+    await user.type(screen.getByLabelText('Téléphone'), '06 12');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByText('Numéro de mobile non reconnu (ex. 06 12 34 56 78).')).toBeInTheDocument();
+    expect(screen.getByText('Choisissez la photo du visage.')).toBeInTheDocument();
+    expect(calls('people.create')).toHaveLength(0);
+    await user.clear(screen.getByLabelText('Téléphone'));
+    await user.type(screen.getByLabelText('Téléphone'), '06 12 34 56 78');
+    // the shop phone role is not offered to a person
+    const role = screen.getByRole('combobox', { name: 'Rôle' });
+    expect(within(role).queryByRole('option', { name: "Téléphone d'atelier" })).toBeNull();
+    await user.selectOptions(role, ROLE.chef);
+    await user.upload(screen.getByLabelText('Photo du visage'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('people.create')).toHaveLength(1));
+    const upload = calls('POST /v1/files')[0]!.input as { query: string };
+    const fileId = new URLSearchParams(upload.query).get('id');
+    expect(new URLSearchParams(upload.query).get('kind')).toBe('catalog');
+    expect(calls('people.create')[0]!.input).toEqual({ displayName: 'Rachid Nouveau', phone: '+212612345678', roleId: ROLE.chef, facePhotoPath: `file:${fileId}` });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/parametres/utilisateurs/${uid(101)}`));
+  });
+
+  it('the shop phone account: a label and a draft-only role, no phone, no face', async () => {
+    const { user, calls } = renderAt('/a/parametres/nouvel-utilisateur', { admin: { fresh: true } });
+    await user.click(await screen.findByRole('radio', { name: "Téléphone d'atelier" }));
+    expect(screen.queryByLabelText('Téléphone')).toBeNull();
+    await user.type(screen.getByLabelText('Nom du téléphone'), 'Atelier 2');
+    const role = screen.getByRole('combobox', { name: 'Rôle' });
+    expect(within(role).getAllByRole('option').map((o) => o.textContent)).toEqual(['', "Téléphone d'atelier"]);
+    await user.selectOptions(role, ROLE.atelier);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('people.create_shop')).toHaveLength(1));
+    expect(calls('people.create_shop')[0]!.input).toEqual({ label: 'Atelier 2', roleId: ROLE.atelier });
+    expect(calls('POST /v1/files')).toHaveLength(0);
+  });
+
+  it('phone_taken is said plainly', async () => {
+    const { user } = renderAt('/a/parametres/nouvel-utilisateur', { admin: { fresh: true } });
+    await user.type(await screen.findByLabelText('Nom'), 'Double');
+    await user.type(screen.getByLabelText('Téléphone'), '0612345699');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Rôle' }), ROLE.chef);
+    await user.upload(screen.getByLabelText('Photo du visage'), new File([new Uint8Array([1])], 'v.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText("Ce numéro est déjà celui d'une autre personne.")).toBeInTheDocument();
+  });
+});
+
+describe('Rôles', () => {
+  it('the owner: every role with members; the archived one behind its filter', async () => {
+    renderAt('/a/parametres/roles');
+    const row = (await screen.findByText('Chef de chantier')).closest('tr')!;
+    expect(within(row).getByText('2')).toBeInTheDocument();
+    expect(screen.queryByText('Ancien rôle')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Nouveau' })).toBeInTheDocument();
+  });
+
+  it('a users.manage holder (not owner): the roles he may give, read only, and why', async () => {
+    const { calls } = renderAt('/a/parametres/roles', { admin: { owner: false } });
+    expect(await screen.findByText('Seul le propriétaire modifie les rôles. Vous voyez ceux que vous pouvez donner.')).toBeInTheDocument();
+    expect(await screen.findByText('Chef de chantier')).toBeInTheDocument();
+    expect(screen.queryByText('Propriétaire')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    expect(calls('roles.list')).toHaveLength(0);
+  });
+
+  it('ticks: a code brings what it requires; save sends the set (PIN again) and shows the server\'s answer', async () => {
+    const { user, calls } = renderAt(`/a/parametres/roles/${ROLE.magasin}`);
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    await user.click(await screen.findByRole('checkbox', { name: /Modifier les salaires/ }));
+    expect(screen.getByRole('checkbox', { name: /Voir les salaires/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^Voir les employés/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les droits' }));
+    await typePin(user);
+    await waitFor(() => expect(calls('roles.set_permissions')).toHaveLength(2));
+    expect(calls('roles.set_permissions')[1]!.input).toEqual({ roleId: ROLE.magasin, codes: ['employees.view', 'stock.post', 'stock.view_movements', 'wages.edit', 'wages.view'] });
+    expect(await screen.findByText('Droits enregistrés')).toBeInTheDocument();
+  });
+
+  it('a shop phone role: only the shop-safe codes can be ticked', async () => {
+    const { user } = renderAt(`/a/parametres/roles/${ROLE.atelier}`);
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    expect(await screen.findByRole('checkbox', { name: /Préparer une fabrication \(brouillon\)/ })).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: /Voir les ventes/ })).toBeDisabled();
+    expect(screen.getAllByText(/brouillons seulement/i).length).toBeGreaterThan(0);
+  });
+
+  it('connectors.link is a tickable code; a server that lacks it says so in French', async () => {
+    const { user } = renderAt(`/a/parametres/roles/${ROLE.magasin}`, { admin: { fresh: true } });
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    const link = await screen.findByRole('checkbox', { name: /Relier un assistant IA/ });
+    expect(screen.getByText('connectors.link')).toBeInTheDocument();
+    await user.click(link);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les droits' }));
+    expect(await screen.findByText("Un de ces droits n'existe pas encore sur ce serveur.")).toBeInTheDocument();
+  });
+
+  it('the owner role is never edited', async () => {
+    renderAt(`/a/parametres/roles/${ROLE.owner}`);
+    expect(await screen.findByText('Le rôle Propriétaire a tous les droits ; il ne se modifie pas.')).toBeInTheDocument();
+  });
+
+  it('a new role copied from another (roles.create, PIN again)', async () => {
+    const { user, calls } = renderAt('/a/parametres/roles/new', { admin: { fresh: true } });
+    await user.type(await screen.findByRole('textbox', { name: 'Nom du rôle' }), 'Chef adjoint');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Copier les droits de' }), ROLE.chef);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('roles.create')).toHaveLength(1));
+    expect(calls('roles.create')[0]!.input).toEqual({ name: 'Chef adjoint', copyFrom: ROLE.chef, draftOnly: false });
+  });
+});
+
+describe('Appareils', () => {
+  it('list: active devices with their kind; revoke from the device (PIN asked)', async () => {
+    const { user, calls } = renderAt('/a/parametres/appareils');
+    expect(await screen.findByText('PC bureau')).toBeInTheDocument();
+    expect(within(screen.getByText('Téléphone de Karim').closest('tr')!).getByText('Téléphone')).toBeInTheDocument();
+    expect(screen.queryByText('Ancien téléphone')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    await user.click(screen.getByText('Téléphone de Nadia'));
+    await user.click(await screen.findByRole('button', { name: 'Révoquer' }));
+    await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: 'Révoquer' }));
+    await typePin(user);
+    await waitFor(() => expect(calls('devices.revoke')).toHaveLength(2));
+    expect(calls('devices.revoke')[1]!.input).toEqual({ deviceId: DEVICE.nadiaPhone });
+  });
+});
+
+describe('Paramètres généraux and Sociétés', () => {
+  it('the general page: people and devices counts, links, no e-mail invitation, the AI switches disabled', async () => {
+    renderAt('/a/parametres/general');
+    expect(await screen.findByText('6 utilisateurs actifs')).toBeInTheDocument();
+    expect(screen.getByText('5 appareils actifs')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Gérer les utilisateurs' })).toHaveAttribute('href', '/a/parametres/utilisateurs');
+    expect(screen.getByRole('link', { name: 'Ventes' })).toHaveAttribute('href', '/a/ventes/parametres');
+    expect(screen.getByRole('link', { name: 'Comptabilité' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+    expect(screen.queryByRole('button', { name: 'Inviter' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /mail/i })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
+    expect(await screen.findByText('Atelier Démo')).toBeInTheDocument();
+  });
+
+  it('company.edit only (no users.manage): the company box, no people section', async () => {
+    const { calls } = renderAt('/a/parametres/general', { permissions: ['company.edit'] });
+    expect(await screen.findByText('Atelier Démo')).toBeInTheDocument();
+    expect(screen.queryByText('Utilisateurs')).toBeNull();
+    expect(calls('people.list')).toHaveLength(0);
+  });
+
+  it('Sociétés: the one company; its form says the legal fields come later', async () => {
+    const { user } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByText('Atelier Démo'));
+    expect(await screen.findByText(/Les informations légales \(ICE à 15 chiffres/)).toBeInTheDocument();
+  });
+});

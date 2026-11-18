@@ -16,9 +16,12 @@ import shell from './fr/shell.json';
 import views from './fr/views.json';
 import ventes from './fr/ventes.json';
 import verification from './fr/verification.json';
+import contacts from './fr/contacts.json';
+import employes from './fr/employes.json';
+import parametres from './fr/parametres.json';
 
 export const defaultNS = 'common';
-export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification, chantiers } } as const;
+export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification, chantiers, contacts, employes, parametres } } as const;
 export const LOCALE = 'fr-MA';
 export type Namespace = keyof (typeof resources)['fr'];
 

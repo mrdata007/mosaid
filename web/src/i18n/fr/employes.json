@@ -1,0 +1,126 @@
+{
+  "app": "Employés",
+  "menu": {
+    "employes-menu": "Employés",
+    "employes": "Employés",
+    "organigramme": "Organigramme",
+    "contrats": "Tous les contrats",
+    "departements": "Départements",
+    "configuration": "Configuration",
+    "h-employe": "Employé",
+    "config-departements": "Départements",
+    "lieux": "Lieux de travail",
+    "raisons-depart": "Raisons du départ",
+    "h-recrutement": "Recrutement",
+    "postes": "Postes de travail",
+    "types-emploi": "Types d'emploi",
+    "h-contrats": "Contrats",
+    "horaires": "Horaires de travail",
+    "h-planning": "Planning d'activités",
+    "plans": "Plans d'intégration/de gestion des départs",
+    "h-defis": "Défis",
+    "badges": "Badges"
+  },
+  "kind": {
+    "permanent": "Permanent",
+    "journalier": "Journalier",
+    "tacheron": "Tâcheron"
+  },
+  "payBasis": {
+    "mois": "Au mois",
+    "jour": "À la journée",
+    "heure": "À l'heure",
+    "tache": "À la tâche"
+  },
+  "cnss": {
+    "a_immatriculer": "À immatriculer",
+    "immatricule": "Immatriculé"
+  },
+  "identityStatus": {
+    "none": "Jamais vérifiée",
+    "waiting": "En attente du Vérificateur",
+    "approved": "Vérifiée",
+    "rejected": "Refusée par le Vérificateur",
+    "superseded": "Remplacée"
+  },
+  "identity": {
+    "waiting": "Identité (CIN / CNSS) en attente du Vérificateur.",
+    "rejected": "Le Vérificateur a refusé l'identité (CIN / CNSS) : corrigez-la."
+  },
+  "columns": {
+    "name": "Nom de l'employé",
+    "trade": "Métier",
+    "kind": "Type",
+    "site": "Chantier",
+    "hiredOn": "Date d'embauche",
+    "cnss": "CNSS"
+  },
+  "filters": {
+    "noCnss": "Sans n° CNSS",
+    "archived": "Archivé"
+  },
+  "search": {
+    "name": "Employé",
+    "trade": "Métier"
+  },
+  "fields": {
+    "displayName": "Nom de l'employé",
+    "displayNamePlaceholder": "Nom de l'employé",
+    "trade": "Métier",
+    "workerKind": "Type d'employé",
+    "site": "Chantier",
+    "hiredOn": "Date d'embauche",
+    "leftOn": "Date de départ",
+    "cnssState": "CNSS",
+    "idNumber": "N° de CIN",
+    "cnssNumber": "N° CNSS",
+    "identityStatus": "Vérification de l'identité",
+    "payBasis": "Base de paie",
+    "dayRate": "Taux",
+    "dayRateSuffix": "DH",
+    "face": "Photo du visage"
+  },
+  "tabs": {
+    "prive": "Informations privées",
+    "salaire": "Salaire"
+  },
+  "form": {
+    "savedToChecker": "Enregistré. Le CIN / CNSS part au Vérificateur."
+  },
+  "actions": {
+    "print": "Imprimer",
+    "archive": "Archiver",
+    "archiveTitle": "Archiver l'employé",
+    "archiveBody": "{{name}} n'apparaîtra plus sur les feuilles de présence. Vous pourrez le réactiver.",
+    "unarchive": "Réactiver",
+    "duplicate": "Dupliquer"
+  },
+  "new": {
+    "title": "Nouvel employé",
+    "help": "Le nom et la photo du visage sont obligatoires : c'est le visage que l'équipe touche sur le téléphone du chantier. Le CIN, la CNSS et le taux s'ajoutent ensuite sur la fiche.",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "required": "Obligatoire.",
+    "faceRequired": "Choisissez la photo du visage.",
+    "too_large": "La photo dépasse 5 Mo.",
+    "unsupported": "Ce navigateur ne peut pas envoyer de photo."
+  },
+  "stubs": {
+    "archived": "Archivé",
+    "columns": {
+      "department": "Département",
+      "manager": "Manager",
+      "company": "Société",
+      "workLocation": "Lieu de travail",
+      "address": "Adresse professionnelle",
+      "reason": "Raison",
+      "job": "Poste",
+      "employmentType": "Type d'emploi",
+      "schedule": "Horaire de travail",
+      "hoursPerWeek": "Heures de travail moyennes",
+      "plan": "Plan",
+      "badge": "Badge",
+      "description": "Description"
+    }
+  }
+}

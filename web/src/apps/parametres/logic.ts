@@ -1,0 +1,163 @@
+// Paramètres › Utilisateurs & Sociétés: the pure rules of the screens (no React). Who may act on whom is the
+// database's (people.list says it per row: manageable; roles.list answers the owner only); the web only hides
+// what the person cannot do and says why. Every change to people, roles and devices asks for the PIN again
+// (the ops are stepUp: the client opens the PIN dialog on pin_required and retries once).
+import { Phone, type devicesList, type OpOutput, type peopleList, type rolesAssignable, type rolesList } from '@erp/contract';
+import type { ListQueryLike } from '../../views/search/model';
+import { localPage, type LocalPage } from '../../views/list/types';
+
+export type Person = OpOutput<typeof peopleList>[number];
+export type Device = OpOutput<typeof devicesList>[number];
+export type RoleRow = OpOutput<typeof rolesList>[number];
+export type AssignableRole = OpOutput<typeof rolesAssignable>[number];
+
+// ---- people -------------------------------------------------------------------------------------------
+
+/** The Utilisateurs list's filters: kind (OR), state (OR), the two groups AND-ed; archived only with "Archivés". */
+export function filterPeople(all: readonly Person[], filters: readonly string[]): Person[] {
+  const kinds = filters.filter((f) => f === 'internal' || f === 'shop');
+  const locked = filters.includes('locked');
+  const noPin = filters.includes('no_pin');
+  const archived = filters.includes('archived');
+  return all.filter(
+    (p) =>
+      (archived ? !p.active : p.active) &&
+      (kinds.length === 0 || kinds.includes(p.isShopAccount ? 'shop' : 'internal')) &&
+      (!locked || p.locked) &&
+      (!noPin || (!p.hasPin && !p.isShopAccount)),
+  );
+}
+
+export function peoplePage(all: readonly Person[], query: ListQueryLike): LocalPage<Person> {
+  return localPage(filterPeople(all, query.filters), query, {
+    search: { name: (p) => p.displayName, role: (p) => p.roleName },
+    sort: { name: (p) => p.displayName, role: (p) => p.roleName },
+  });
+}
+
+/** The state pill of a person: Bloqué (too many wrong PINs) > Archivé > PIN à choisir > Actif. */
+export function personState(p: Pick<Person, 'active' | 'locked' | 'hasPin' | 'isShopAccount'>): 'locked' | 'archived' | 'no_pin' | 'active' {
+  if (p.locked) return 'locked';
+  if (!p.active) return 'archived';
+  if (!p.hasPin && !p.isShopAccount) return 'no_pin';
+  return 'active';
+}
+
+/** "•• •• •• 78" from the last digits the server lets us see (never the whole number). */
+export function maskedPhone(tail: string | null): string {
+  return tail ? `•• •• •• ${tail}` : '';
+}
+
+/**
+ * What a person types for a phone -> E.164 for people.create, or null when it is not a phone number.
+ * Moroccan habits: "06 12 34 56 78" / "0612345678" -> +212612345678, "00212…" -> "+212…", "+212 6…" kept.
+ */
+export function normalizePhone(text: string): string | null {
+  let s = text.replace(/[\s.()-]/g, '');
+  if (s.startsWith('00')) s = `+${s.slice(2)}`;
+  else if (/^0[5-7]\d{8}$/.test(s)) s = `+212${s.slice(1)}`;
+  return Phone.safeParse(s).success ? s : null;
+}
+
+// ---- devices ------------------------------------------------------------------------------------------
+
+export const DEVICE_KINDS = ['phone', 'web', 'shop', 'connector'] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
+
+/**
+ * A device's kind. devices.list carries `kind` from 0098 on (phone | web | shop | connector, the AI assistant's
+ * connection); before that only isShop is there (browsers enrolled before 0098 show as phones, as the server does).
+ */
+export function deviceKind(d: Pick<Device, 'isShop'> & { kind?: string }): DeviceKind {
+  if (d.kind && (DEVICE_KINDS as readonly string[]).includes(d.kind)) return d.kind as DeviceKind;
+  return d.isShop ? 'shop' : 'phone';
+}
+
+/** Devices filters: kind (OR); "Révoqués" shows the revoked ones, else the active ones. */
+export function filterDevices(all: readonly Device[], filters: readonly string[]): Device[] {
+  const kinds = filters.filter((f) => (DEVICE_KINDS as readonly string[]).includes(f));
+  const revoked = filters.includes('revoked');
+  return all.filter((d) => (revoked ? d.revokedAt !== null : d.revokedAt === null) && (kinds.length === 0 || kinds.includes(deviceKind(d))));
+}
+
+export function devicesPage(all: readonly Device[], query: ListQueryLike): LocalPage<Device> {
+  return localPage(filterDevices(all, query.filters), query, {
+    search: { label: (d) => d.label, person: (d) => d.displayName ?? '' },
+    sort: { label: (d) => d.label, person: (d) => d.displayName ?? '', enrolledAt: (d) => d.enrolledAt, lastSessionAt: (d) => d.lastSessionAt ?? '' },
+  });
+}
+
+/**
+ * The phones / browsers of this person that may choose a new PIN after a reset or an unlock (people.reset_pin /
+ * people.unlock take one: "an active phone of that person", 0041). Never a shop phone, never an AI connector.
+ */
+export function pinDevicesOf(devices: readonly Device[], userId: string): Device[] {
+  return devices.filter((d) => d.userId === userId && d.revokedAt === null && (deviceKind(d) === 'phone' || deviceKind(d) === 'web'));
+}
+
+// ---- enrolment links ----------------------------------------------------------------------------------
+
+/** Minutes an enrolment code lives (the server's ENROL_SECONDS = 10 min, single use). */
+export const ENROL_MINUTES = 10;
+
+/**
+ * The link a new device opens (same address as the CLI's enrolLink): the code rides in the #fragment, so it
+ * never reaches a server log or a Referer. Shown and turned into a QR in the page only: Mosaid never sends it.
+ */
+export function enrolLink(code: string, origin: string): string {
+  return `${origin.replace(/\/+$/, '')}/enrol#c=${code}`;
+}
+
+/** The default name of the new device in the list ("Téléphone de Samir", "Téléphone d'atelier"). */
+export function defaultDeviceLabel(p: Pick<Person, 'displayName' | 'isShopAccount'>, words: { phoneOf: (name: string) => string; shop: string }): string {
+  return (p.isShopAccount ? words.shop : words.phoneOf(p.displayName)).slice(0, 60);
+}
+
+// ---- roles --------------------------------------------------------------------------------------------
+
+/** One record type for the role screens: roles.list rows (owner) or roles.assignable rows (others, read only). */
+export interface RoleRec {
+  id: string;
+  name: string;
+  templateKey: string | null;
+  isOwner: boolean;
+  draftOnly: boolean;
+  permissions: string[];
+  active: boolean;
+  /** null when the caller is not the owner (roles.assignable has no counts). */
+  members: number | null;
+  /** The caller may change this role: the owner, on any role but the owner role itself. */
+  editable: boolean;
+}
+
+export function roleRecs(owner: boolean, rows: readonly (RoleRow | AssignableRole)[]): RoleRec[] {
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    templateKey: r.templateKey,
+    isOwner: r.isOwner,
+    draftOnly: r.draftOnly,
+    permissions: [...r.permissions],
+    active: 'active' in r ? r.active : true,
+    members: 'members' in r ? r.members : null,
+    editable: owner && !r.isOwner,
+  }));
+}
+
+export function rolesPage(all: readonly RoleRec[], query: ListQueryLike): LocalPage<RoleRec> {
+  const archived = query.filters.includes('archived');
+  const shop = query.filters.includes('shop');
+  return localPage(
+    all.filter((r) => (archived ? !r.active : r.active) && (!shop || r.draftOnly)),
+    query,
+    { search: { name: (r) => r.name }, sort: { name: (r) => r.name, members: (r) => r.members ?? 0 } },
+  );
+}
+
+/**
+ * Roles a person may be given: the assignable ones (the server's list for the caller); a shop phone account takes
+ * the draft-only roles, a person the others (the database's shop-phone guard, 0016).
+ */
+export function roleChoices(roles: readonly AssignableRole[], shopAccount: boolean): AssignableRole[] {
+  return roles.filter((r) => r.draftOnly === shopAccount);
+}

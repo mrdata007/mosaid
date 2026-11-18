@@ -17,6 +17,9 @@ import { demoProducts, productsServer } from '../../src/apps/ventes/produits.fix
 import { withInventaire } from '../../src/apps/inventaire/fixtures';
 import { withProjets } from '../../src/apps/projets/fixtures';
 import { withFabrication } from '../../src/apps/fabrication/fixtures';
+import { workersServer } from '../../src/apps/employes/fixtures';
+import { adminServer } from '../../src/apps/parametres/fixtures';
+import { devicesList } from '@erp/contract';
 
 export async function replicaApi(page: Page, extra: Record<string, unknown>) {
   const routes = { ...signedIn };
@@ -26,7 +29,8 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
     // W7a / W7b / W8: Inventaire, Fabrication and Projets fixtures answer only the ops nobody above answers
     ops: withProjets(withFabrication(withInventaire([
       // invoicing live, as the reference account (C-11 draft without the not-live notice)
-      ...demoFixtures({ invoicingLive: true }).filter((f) => f.op !== mePermissions),
+      // W12: devices.list comes from the invented admin server (Paramètres › Appareils)
+      ...demoFixtures({ invoicingLive: true }).filter((f) => f.op !== mePermissions && f.op !== devicesList),
       // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable;
       // company.edit: the live tick of V-20 Paramètres (the reference account is an administrator)
       // W3: the accountant's codes (the reference account is an administrator: every Comptabilité menu)
@@ -41,7 +45,12 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
         'projects.manage', 'projects.close', 'projects.assign_run', 'tasks.manage', 'timesheets.log', 'timesheets.approve',
         // W7b: the Fabrication tile needs production.manage or production.confirm
         'production.manage', 'production.confirm',
+        // W12: the reference account manages employees (wages too) and users
+        'employees.edit', 'wages.view', 'wages.edit', 'users.manage',
       ]),
+      // W12 Employés (invented workers, drawn faces) and Paramètres (people, roles, devices)
+      ...workersServer().entries,
+      ...adminServer({ fresh: true }).entries,
       // W5 Documents: the invented Drive (folders, papers, tags, quota)
       ...driveServer().entries,
       // W4: the reference RFQ list shows "1-80 / N" pages; 80 invented orders + the seven of the form states

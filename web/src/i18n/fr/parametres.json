@@ -1,0 +1,398 @@
+{
+  "app": "Paramètres",
+  "menu": {
+    "general": "Paramètres généraux",
+    "utilisateurs-societes": "Utilisateurs & Sociétés",
+    "utilisateurs": "Utilisateurs",
+    "roles": "Rôles",
+    "appareils": "Appareils",
+    "societes": "Sociétés"
+  },
+  "general": {
+    "title": "Paramètres",
+    "apps": "Applications",
+    "app": {
+      "ventes": "Ventes",
+      "comptabilite": "Comptabilité"
+    },
+    "users": "Utilisateurs",
+    "addPerson": "Ajouter une personne",
+    "addPersonHelp": "Pas d'invitation par e-mail : vous créez la personne, puis vous lui montrez un QR ou lui donnez un lien pour son téléphone.",
+    "addPersonLink": "Nouvelle personne",
+    "activeUsers_one": "{{count}} utilisateur actif",
+    "activeUsers_other": "{{count}} utilisateurs actifs",
+    "manageUsers": "Gérer les utilisateurs",
+    "devices": "Appareils et rôles",
+    "activeDevices_one": "{{count}} appareil actif",
+    "activeDevices_other": "{{count}} appareils actifs",
+    "devicesHelp": "Téléphones, navigateurs, téléphone d'atelier et assistants IA reliés au compte.",
+    "manageDevices": "Gérer les appareils",
+    "roles": "Rôles",
+    "rolesHelp": "Ce que chaque rôle peut voir et faire. Seul le propriétaire les modifie.",
+    "manageRoles": "Gérer les rôles",
+    "companies": "Sociétés",
+    "companyHelp": "Les informations légales (ICE, IF, RC…) figurent sur les factures.",
+    "updateInfo": "Mise à jour de l'information",
+    "oneCompany": "1 Société",
+    "manageCompanies": "Gérer des sociétés",
+    "connectors": "Assistants IA",
+    "connector": {
+      "claude": "Claude",
+      "chatgpt": "ChatGPT"
+    },
+    "connectorHelp": "Relier un assistant IA au compte (lecture et brouillons seulement, avec votre accord).",
+    "connectorLater": "Bientôt disponible."
+  },
+  "users": {
+    "columns": {
+      "name": "Nom",
+      "role": "Rôle",
+      "kind": "Type",
+      "phone": "Téléphone",
+      "state": "Statut"
+    },
+    "filters": {
+      "internal": "Personnes",
+      "shop": "Téléphones d'atelier",
+      "locked": "Bloqués",
+      "noPin": "PIN à choisir",
+      "archived": "Utilisateurs inactifs"
+    },
+    "search": {
+      "name": "Nom",
+      "role": "Rôle"
+    },
+    "kind": {
+      "person": "Personne",
+      "shop": "Téléphone d'atelier"
+    },
+    "state": {
+      "active": "Actif",
+      "no_pin": "PIN à choisir",
+      "locked": "Bloqué",
+      "archived": "Archivé"
+    },
+    "pin": {
+      "set": "Choisi",
+      "unset": "Pas encore choisi"
+    },
+    "shopRole": "{{name}} (téléphone d'atelier)",
+    "fields": {
+      "name": "Nom",
+      "role": "Rôle",
+      "roleName": "Rôle",
+      "kind": "Type",
+      "phone": "Téléphone",
+      "state": "Statut",
+      "pin": "Code PIN"
+    },
+    "tabs": {
+      "appareils": "Appareils",
+      "droits": "Droits d'accès"
+    },
+    "banner": {
+      "locked": "Bloqué après trop de codes PIN faux. Débloquez-le : il choisira un nouveau code sur un de ses téléphones.",
+      "owner": "Propriétaire du compte : personne d'autre ne le modifie.",
+      "notManageable": "Vous ne pouvez pas modifier cette personne : elle a des droits que vous n'avez pas.",
+      "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
+    },
+    "actions": {
+      "enrol": "Ajouter un appareil",
+      "reset": "Réinitialiser le PIN",
+      "unlock": "Débloquer",
+      "archive": "Archiver",
+      "archiveTitle": "Archiver la personne",
+      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se ferment. Vous pourrez le réactiver.",
+      "unarchive": "Réactiver"
+    },
+    "errors": {
+      "forbidden": "Vous ne pouvez pas donner ce rôle.",
+      "draftOnly": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "lastOwner": "Il faut toujours au moins un propriétaire actif.",
+      "roleInactive": "Ce rôle est archivé."
+    },
+    "rightsOf": "Droits du rôle « {{role}} » (ils se modifient sur le rôle).",
+    "rightsHidden": "Vous ne voyez pas les droits du rôle « {{role}} »."
+  },
+  "newPerson": {
+    "title": "Nouvelle personne",
+    "kind": "Type",
+    "help": "Le nom, le numéro de mobile, le rôle et la photo du visage sont obligatoires. Ensuite, ajoutez son téléphone depuis sa fiche : un QR ou un lien, jamais un e-mail.",
+    "helpShop": "Le téléphone partagé de l'atelier : il ne prépare que des brouillons et n'a pas de code PIN.",
+    "label": "Nom du téléphone",
+    "face": "Photo du visage",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "required": "Obligatoire.",
+    "badPhone": "Numéro de mobile non reconnu (ex. 06 12 34 56 78).",
+    "phonePlaceholder": "06 12 34 56 78",
+    "faceRequired": "Choisissez la photo du visage.",
+    "too_large": "La photo dépasse 5 Mo.",
+    "unsupported": "Ce navigateur ne peut pas envoyer de photo.",
+    "refused": {
+      "phone_taken": "Ce numéro est déjà celui d'une autre personne.",
+      "forbidden_role": "Vous ne pouvez pas donner ce rôle.",
+      "draft_only_role": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "role_inactive": "Ce rôle est archivé."
+    }
+  },
+  "enrol": {
+    "title": "Ajouter un appareil",
+    "help": "Un lien à usage unique pour le téléphone ou le navigateur de {{name}}. Il choisira son code PIN à la première ouverture.",
+    "helpShop": "Un lien à usage unique pour le téléphone partagé de l'atelier « {{name}} ».",
+    "label": "Nom de l'appareil",
+    "phoneOf": "Téléphone de {{name}}",
+    "shopPhone": "Téléphone d'atelier",
+    "create": "Créer le lien",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "pinHelp": "Pour créer ce lien, tapez votre code PIN.",
+    "confirmPin": "Valider",
+    "doneTitle": "Lien pour {{name}}",
+    "scan": "Faites scanner ce QR avec l'appareil, ou ouvrez le lien sur l'appareil.",
+    "qrLabel": "QR du lien d'inscription",
+    "link": "Lien d'inscription",
+    "once": "Valable {{minutes}} minutes, une seule fois.",
+    "neverSent": "Mosaid n'envoie ce lien à personne (ni e-mail, ni SMS) : vous le montrez ou le donnez vous-même.",
+    "copy": "Copier le lien",
+    "copied": "Lien copié",
+    "copyByHand": "Sélectionnez le lien pour le copier",
+    "close": "Fermer",
+    "forbidden": "Vous ne pouvez pas ajouter d'appareil pour cette personne."
+  },
+  "pinDialog": {
+    "which": "Sur quel appareil choisira-t-il le nouveau code ?",
+    "noDevice": "Aucun téléphone actif pour cette personne : ajoutez d'abord un appareil.",
+    "cancel": "Annuler",
+    "reset": {
+      "title": "Réinitialiser le PIN de {{name}}",
+      "help": "Ses sessions se ferment. Il choisira un nouveau code sur l'appareil choisi, dans les 24 heures.",
+      "confirm": "Réinitialiser",
+      "done": "PIN réinitialisé pour {{name}}"
+    },
+    "unlock": {
+      "title": "Débloquer {{name}}",
+      "help": "L'ancien code est oublié. Il choisira un nouveau code sur l'appareil choisi, dans les 24 heures.",
+      "confirm": "Débloquer",
+      "done": "{{name}} est débloqué"
+    }
+  },
+  "deviceKind": {
+    "phone": "Téléphone",
+    "web": "Navigateur",
+    "shop": "Téléphone d'atelier",
+    "connector": "Assistant IA (connecteur)"
+  },
+  "devices": {
+    "columns": {
+      "label": "Appareil",
+      "person": "Personne",
+      "kind": "Type",
+      "enrolledAt": "Ajouté le",
+      "lastSessionAt": "Dernière connexion",
+      "state": "Statut"
+    },
+    "fields": {
+      "person": "Personne",
+      "kind": "Type",
+      "enrolledAt": "Ajouté le",
+      "lastSessionAt": "Dernière connexion",
+      "revokedAt": "Révoqué le"
+    },
+    "filters": {
+      "revoked": "Révoqués"
+    },
+    "search": {
+      "label": "Appareil",
+      "person": "Personne"
+    },
+    "state": {
+      "active": "Actif",
+      "revoked": "Révoqué"
+    },
+    "banner": {
+      "revoked": "Appareil révoqué : il ne peut plus se connecter.",
+      "connector": "Un assistant IA relié au compte : il lit et prépare des brouillons avec les droits de sa personne."
+    },
+    "noneForPerson": "Aucun appareil pour cette personne.",
+    "revoke": "Révoquer",
+    "revokeTitle": "Révoquer l'appareil",
+    "revokeBody": "« {{label}} » ne pourra plus se connecter. Pour le réutiliser, il faudra un nouveau lien.",
+    "revoked": "Appareil révoqué"
+  },
+  "roles": {
+    "columns": {
+      "name": "Rôle",
+      "kind": "Type",
+      "codes": "Droits",
+      "members": "Membres",
+      "state": "Statut"
+    },
+    "filters": {
+      "shop": "Téléphone d'atelier",
+      "archived": "Archivés"
+    },
+    "search": {
+      "name": "Rôle"
+    },
+    "kind": {
+      "owner": "Propriétaire",
+      "shop": "Téléphone d'atelier (brouillons)",
+      "office": "Personne"
+    },
+    "state": {
+      "active": "Actif",
+      "archived": "Archivé"
+    },
+    "codeCount_one": "{{count}} droit",
+    "codeCount_other": "{{count}} droits",
+    "template": "Modèle : {{key}}",
+    "ownerOnly": "Seul le propriétaire modifie les rôles. Vous voyez ceux que vous pouvez donner.",
+    "fields": {
+      "name": "Nom du rôle",
+      "namePlaceholder": "par ex. Chef de chantier",
+      "draftOnly": "Téléphone d'atelier (brouillons seulement)",
+      "copyFrom": "Copier les droits de",
+      "template": "Modèle",
+      "members": "Membres"
+    },
+    "tabs": {
+      "droits": "Droits d'accès"
+    },
+    "banner": {
+      "owner": "Le rôle Propriétaire a tous les droits ; il ne se modifie pas.",
+      "shop": "Téléphone d'atelier : brouillons seulement. Seuls les droits de brouillon se cochent."
+    },
+    "actions": {
+      "archive": "Archiver",
+      "archiveTitle": "Archiver le rôle",
+      "archiveBody": "Le rôle « {{name}} » ne pourra plus être donné.",
+      "unarchive": "Réactiver"
+    },
+    "errors": {
+      "ownerOnly": "Seul le propriétaire modifie les rôles.",
+      "nameTaken": "Un autre rôle porte déjà ce nom.",
+      "ownerRole": "Le rôle Propriétaire ne se modifie pas.",
+      "inUse": "Ce rôle est encore donné à quelqu'un : changez d'abord son rôle."
+    },
+    "grid": {
+      "save": "Enregistrer les droits",
+      "discard": "Annuler les changements",
+      "saved": "Droits enregistrés",
+      "shopHint": "Brouillons seulement : les autres droits sont grisés.",
+      "shopBad": "Un téléphone d'atelier ne peut pas avoir : {{codes}}.",
+      "later": "arrive avec les assistants IA",
+      "refused": {
+        "forbidden_role": "Seul le propriétaire modifie les rôles.",
+        "owner_role_locked": "Le rôle Propriétaire ne se modifie pas.",
+        "draft_only_role": "Un téléphone d'atelier ne prend que des droits de brouillon.",
+        "unknown_permission": "Un de ces droits n'existe pas encore sur ce serveur."
+      }
+    }
+  },
+  "company": {
+    "columns": {
+      "handle": "Séquence",
+      "name": "Nom de la société",
+      "partner": "Partenaire",
+      "branches": "Branches"
+    },
+    "fields": {
+      "name": "Nom de la société",
+      "address": "Adresse",
+      "ice": "ICE",
+      "taxId": "IF (identifiant fiscal)",
+      "tradeRegister": "RC",
+      "professionalTax": "Patente",
+      "cnss": "N° CNSS",
+      "phone": "Téléphone",
+      "email": "Email",
+      "bank": "Banque",
+      "rib": "RIB"
+    },
+    "tabs": {
+      "general": "Informations générales",
+      "branches": "Branches"
+    },
+    "banner": {
+      "legalLater": "Les informations légales (ICE à 15 chiffres, IF, RC, patente, CNSS, RIB) se liront et se modifieront ici bientôt ; le Vérificateur les contrôle avant les factures."
+    }
+  },
+  "groups": {
+    "ventes": "Ventes",
+    "achats": "Achats",
+    "comptabilite": "Comptabilité",
+    "contacts": "Contacts",
+    "inventaire": "Inventaire",
+    "fabrication": "Fabrication et coûts",
+    "projets": "Projets et chantiers",
+    "employes": "Employés et présences",
+    "marches": "Marchés publics",
+    "documents": "Documents",
+    "administration": "Administration"
+  },
+  "codes": {
+    "sales_view": "Voir les ventes",
+    "sales_manage": "Faire devis et commandes",
+    "sales_post": "Valider livraisons et factures",
+    "sale_prices_view": "Voir les prix de vente",
+    "pricelists_manage": "Gérer les listes de prix",
+    "purchases_draft": "Proposer un achat (brouillon)",
+    "purchases_view": "Voir les achats",
+    "purchases_manage": "Faire les commandes d'achat",
+    "purchases_post": "Valider les réceptions",
+    "purchase_prices_view": "Voir les prix d'achat",
+    "payments_view": "Voir les paiements clients",
+    "payments_record": "Enregistrer un paiement client",
+    "supplier_payments_view": "Voir les paiements fournisseurs",
+    "supplier_payments_record": "Enregistrer un paiement fournisseur",
+    "cash_view": "Voir les caisses",
+    "cash_manage": "Gérer les caisses",
+    "expenses_draft": "Photographier une dépense (brouillon)",
+    "expenses_view": "Voir les dépenses",
+    "expenses_confirm": "Valider les dépenses",
+    "vat_view": "Voir la TVA du mois",
+    "numbering_view": "Voir la numérotation",
+    "partners_view": "Voir clients et fournisseurs",
+    "partners_edit": "Modifier clients et fournisseurs",
+    "text_check": "Vérifier (Vérificateur)",
+    "stock_view_movements": "Voir le stock et ses mouvements",
+    "stock_post": "Passer des mouvements de stock",
+    "stock_correct": "Corriger le stock",
+    "stock_value_view": "Voir la valeur du stock",
+    "production_draft": "Préparer une fabrication (brouillon)",
+    "production_manage": "Gérer les fabrications",
+    "production_confirm": "Valider les consommations",
+    "catalog_edit": "Modifier le catalogue",
+    "costs_view": "Voir les coûts",
+    "costs_edit": "Modifier les coûts",
+    "projects_manage": "Gérer les projets",
+    "projects_close": "Clôturer les projets",
+    "projects_assign_run": "Rattacher une fabrication à un projet",
+    "tasks_manage": "Gérer les tâches",
+    "timesheets_log": "Saisir des heures",
+    "timesheets_approve": "Valider les heures",
+    "sites_view": "Voir ses chantiers",
+    "sites_view_all": "Voir tous les chantiers",
+    "sites_manage": "Gérer les chantiers",
+    "site_requests_draft": "Demander du matériel (brouillon)",
+    "employees_view": "Voir les employés",
+    "employees_edit": "Modifier les employés",
+    "wages_view": "Voir les salaires",
+    "wages_edit": "Modifier les salaires",
+    "attendance_draft": "Faire l'appel (brouillon)",
+    "attendance_approve": "Valider les présences",
+    "tenders_view": "Voir les marchés",
+    "tenders_manage": "Préparer les marchés",
+    "tenders_submit": "Déposer une offre",
+    "drive_view": "Ouvrir les documents",
+    "drive_upload": "Ajouter des documents",
+    "drive_manage": "Gérer dossiers et droits",
+    "company_edit": "Modifier les réglages de la société",
+    "users_manage": "Gérer les personnes et appareils",
+    "audit_view": "Voir le journal d'audit",
+    "ai_log_view": "Voir le journal de l'IA",
+    "chatter_post": "Écrire des notes et activités",
+    "connectors_link": "Relier un assistant IA"
+  }
+}

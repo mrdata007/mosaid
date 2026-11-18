@@ -1,0 +1,170 @@
+// Paramètres › Utilisateurs & Sociétés › Utilisateurs (catalogue P-11 list / kanban, P-12 form) on people.list
+// (owner or users.manage: the whole small set, cut in the page). Per row the server says whether the caller may act
+// on that person (manageable: never on an owner, never on someone holding a code the caller lacks). The form changes
+// the role (people.set_role, roles from roles.assignable), archives / reactivates (people.set_active), adds a device
+// (enrolment link + QR, never sent by us), resets a forgotten PIN and unlocks (people.reset_pin / people.unlock, on
+// one of the person's phones). Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
+import { peopleList, peopleSetActive, peopleSetRole, rolesAssignable } from '@erp/contract';
+import { useMemo } from 'react';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
+import { defineKanban } from '../../views/kanban/types';
+import { defineLocalList, type BadgeTone } from '../../views/list/types';
+import type { Status } from '../../mosaid/Shape';
+import type { LabelKey } from '../registry';
+import { photoUrl } from '../ventes/produits.values';
+import { maskedPhone, peoplePage, personState, type Person } from './logic';
+import { EnrolDialog, PersonDevices, ResetPinDialog, UnlockDialog } from './people-dialogs';
+import { PersonRights } from './rights';
+
+const k = (s: string) => `parametres:users.${s}` as LabelKey;
+const MANAGE = ['users.manage'] as const;
+
+export const PERSON_STATE: Record<ReturnType<typeof personState>, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
+  active: { tone: 'success', s: 'ok', labelKey: k('state.active') },
+  no_pin: { tone: 'info', s: 'info', labelKey: k('state.no_pin') },
+  locked: { tone: 'danger', s: 'danger', labelKey: k('state.locked') },
+  archived: { tone: 'neutral', s: 'danger', labelKey: k('state.archived') },
+};
+
+const kindText = (p: Person) => i18n.t(p.isShopAccount ? 'users.kind.shop' : 'users.kind.person', { ns: 'parametres' });
+
+export const USERS_LIST = defineLocalList({
+  op: peopleList,
+  key: 'parametres.users.list',
+  rowId: (p: Person) => p.userId,
+  // P-11: Nom · Se connecter · Langue · Dernière authentification · Statut -> Mosaid: name, role, kind, phone, state
+  columns: [
+    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (p: Person) => p.displayName, sort: 'name', width: 260 },
+    { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => p.roleName, sort: 'role', grow: true },
+    { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: 180 },
+    { id: 'phone', labelKey: k('columns.phone'), widget: 'text', value: (p: Person) => maskedPhone(p.phoneTail), optional: 'show', width: 150 },
+    { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (p: Person) => personState(p), badge: (p: Person) => PERSON_STATE[personState(p)], width: 130 },
+  ],
+  page: (all, query) => peoplePage(all, query),
+  search: {
+    // P-11: Utilisateurs internes · Utilisateurs du portail | Utilisateurs inactifs -> Mosaid's kinds and states
+    filters: [
+      { id: 'internal', labelKey: k('filters.internal'), group: 1 },
+      { id: 'shop', labelKey: k('filters.shop'), group: 1 },
+      { id: 'locked', labelKey: k('filters.locked'), group: 2 },
+      { id: 'no_pin', labelKey: k('filters.noPin'), group: 2 },
+      { id: 'archived', labelKey: k('filters.archived'), group: 3 },
+    ],
+    groupBys: [],
+    searchFields: [
+      { id: 'name', labelKey: k('search.name') },
+      { id: 'role', labelKey: k('search.role') },
+    ],
+    defaultFilters: [],
+    maxGroupBys: 1,
+  },
+  sortFields: ['name', 'role'],
+  defaultSort: { field: 'name', dir: 'asc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  createNeeds: MANAGE,
+  newPath: '/a/parametres/nouvel-utilisateur',
+});
+
+export const USERS_KANBAN = defineKanban({
+  list: USERS_LIST,
+  title: (p: Person) => p.displayName,
+  subtitle: (p: Person) => p.roleName,
+  picture: () => 'person',
+});
+
+// ---- the form -------------------------------------------------------------------------------------------
+
+export interface PersonDraft {
+  roleId: string;
+}
+
+function usePerson(id: string | null) {
+  const q = useOp(peopleList, {}, { enabled: id !== null });
+  const data = id === null || q.data === undefined ? undefined : (q.data.find((p) => p.userId === id) ?? null);
+  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+}
+
+/**
+ * The roles the caller may give (roles.assignable). A shop phone role is marked: the database gives it to shop
+ * phone accounts only (draft_only_role), and a shop account takes no other role.
+ */
+function useRoleOptions(): Option[] {
+  const q = useOp(rolesAssignable, {});
+  return useMemo(
+    () => (q.data ?? []).map((r) => ({ value: r.id, label: r.draftOnly ? i18n.t('users.shopRole', { ns: 'parametres', name: r.name }) : r.name })),
+    [q.data],
+  );
+}
+
+/** The role is changed only on a person the caller may manage (never an owner, never archived). */
+const roleLocked = (p: Person | null) => p !== null && (!p.manageable || p.isOwner || !p.active);
+
+type F = FieldDef<PersonDraft, Person>;
+const readOnly = (id: string, get: (p: Person) => string | null): F => ({ id, labelKey: k(`fields.${id}`), widget: 'char', get: (_d, p) => (p ? get(p) : null), readOnly: () => true });
+
+/** The header buttons of a person, by what the caller may do and the person's state. */
+export function personActions(p: Person | null): FormAction<Person>[] {
+  if (!p || !p.manageable || !p.active) return [];
+  const out: FormAction<Person>[] = [{ id: 'enrol', labelKey: k('actions.enrol'), needs: MANAGE, dialog: EnrolDialog, primary: !p.isShopAccount && !p.hasPin }];
+  if (!p.isShopAccount) {
+    if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
+    else if (p.hasPin) out.push({ id: 'reset', labelKey: k('actions.reset'), needs: MANAGE, dialog: ResetPinDialog });
+  }
+  return out;
+}
+
+export const USER_FORM: FormDef<Person, PersonDraft> = {
+  key: 'parametres.users.form',
+  editNeeds: MANAGE,
+  newPath: '/a/parametres/nouvel-utilisateur',
+  useRecord: usePerson,
+  recordId: (p) => p.userId,
+  title: (p) => p?.displayName ?? null,
+  toDraft: (p) => ({ roleId: p?.roleId ?? '' }),
+  validate: (d): Record<string, 'required'> => (d.roleId ? {} : { role: 'required' }),
+  async save(client, d, rec) {
+    if (!rec) throw new Error('a new person is made on its own page');
+    if (d.roleId !== rec.roleId) await client.callOp(peopleSetRole, { userId: rec.userId, roleId: d.roleId });
+    return rec.userId;
+  },
+  saveErrorKeys: { forbidden_role: k('errors.forbidden'), draft_only_role: k('errors.draftOnly'), last_owner: k('errors.lastOwner'), role_inactive: k('errors.roleInactive') },
+  canEdit: (p) => p === null || (p.manageable && p.active && !p.isOwner),
+  status: () => '',
+  steps: [],
+  extraSteps: [],
+  actions: (p) => personActions(p),
+  banner(p) {
+    if (p.locked) return { tone: 'danger', labelKey: k('banner.locked') };
+    if (!p.manageable) return { tone: 'info', labelKey: k(p.isOwner ? 'banner.owner' : 'banner.notManageable') };
+    if (!p.isShopAccount && !p.hasPin && p.active) return { tone: 'info', labelKey: k('banner.noPin') };
+    return null;
+  },
+  // the face the person logs in with (the file route's rules); a shop phone has none
+  photo: (p) => (p && !p.isShopAccount ? photoUrl(p.facePhotoPath) : null),
+  gear(p) {
+    if (!p || !p.manageable) return [];
+    return [
+      p.active
+        ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner') } }
+        : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: MANAGE, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: true }) },
+    ];
+  },
+  titleField: { id: 'displayName', labelKey: k('fields.name'), widget: 'char', get: (_d, p) => p?.displayName ?? '', readOnly: () => true },
+  left: [
+    { id: 'role', labelKey: k('fields.role'), widget: 'selection', required: true, useOptions: useRoleOptions, get: (d) => d.roleId, set: (d, v) => ({ ...d, roleId: typeof v === 'string' ? v : '' }), hidden: roleLocked },
+    // the role as the server names it, when the caller may not change it (it may be a role he cannot give)
+    { ...readOnly('roleName', (p) => p.roleName), labelKey: k('fields.role'), hidden: (p) => !roleLocked(p) },
+    readOnly('kind', kindText),
+    readOnly('phone', (p) => maskedPhone(p.phoneTail) || null),
+  ],
+  right: [readOnly('state', (p) => i18n.t(`users.state.${personState(p)}`, { ns: 'parametres' })), readOnly('pin', (p) => (p.isShopAccount ? null : i18n.t(p.hasPin ? 'users.pin.set' : 'users.pin.unset', { ns: 'parametres' })))],
+  tabs: [
+    { id: 'appareils', labelKey: k('tabs.appareils'), panel: PersonDevices, left: [], right: [] },
+    { id: 'droits', labelKey: k('tabs.droits'), panel: PersonRights, left: [], right: [] },
+  ],
+};

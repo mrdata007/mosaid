@@ -1,0 +1,136 @@
+// The permission ticks of the role editor (Paramètres › Rôles): every code of the database catalogue
+// (db/src/permissions.ts; a test keeps code, requires and shopSafe equal), grouped by app with a French label.
+// A tick pulls in the codes it requires (the database adds them too: roles.set_permissions answers the final
+// set); untick removes the codes that need it. A shop phone role (draft_only) may hold the shop-safe codes only.
+// connectors.link (0098, the AI connector consent: owner-only by default) is listed as a tickable code; the AI
+// connector switches themselves come with the MCP web step.
+
+export interface CodeInfo {
+  code: string;
+  /** Codes added with this one (db requires). */
+  requires: readonly string[];
+  /** May sit on a draft-only (shop phone) role. */
+  shopSafe: boolean;
+}
+
+export interface CodeGroup {
+  id: string;
+  codes: readonly CodeInfo[];
+}
+
+const c = (code: string, requires: readonly string[] = [], shopSafe = false): CodeInfo => ({ code, requires, shopSafe });
+
+export const CODE_GROUPS: readonly CodeGroup[] = [
+  { id: 'ventes', codes: [c('sales.view', ['sale_prices.view', 'partners.view']), c('sales.manage', ['sales.view']), c('sales.post', ['sales.manage', 'stock.post']), c('sale_prices.view'), c('pricelists.manage', ['sale_prices.view'])] },
+  {
+    id: 'achats',
+    codes: [c('purchases.draft', [], true), c('purchases.view', ['purchase_prices.view', 'partners.view']), c('purchases.manage', ['purchases.view']), c('purchases.post', ['purchases.manage', 'stock.post']), c('purchase_prices.view')],
+  },
+  {
+    id: 'comptabilite',
+    codes: [
+      c('payments.view', ['sales.view']),
+      c('payments.record', ['payments.view']),
+      c('supplier_payments.view', ['purchases.view']),
+      c('supplier_payments.record', ['supplier_payments.view']),
+      c('cash.view'),
+      c('cash.manage', ['cash.view']),
+      c('expenses.draft', [], true),
+      c('expenses.view'),
+      c('expenses.confirm', ['expenses.view']),
+      c('vat.view', ['sales.view', 'purchases.view', 'expenses.view']),
+      c('numbering.view'),
+    ],
+  },
+  { id: 'contacts', codes: [c('partners.view'), c('partners.edit', ['partners.view']), c('text.check', ['partners.view'])] },
+  { id: 'inventaire', codes: [c('stock.view_movements', [], true), c('stock.post', ['stock.view_movements']), c('stock.correct', ['stock.post', 'stock_value.view']), c('stock_value.view', ['purchase_prices.view'])] },
+  {
+    id: 'fabrication',
+    codes: [
+      c('production.draft', [], true),
+      c('production.manage', ['stock.post']),
+      c('production.confirm', ['stock.post']),
+      c('catalog.edit'),
+      c('costs.view', ['wages.view', 'purchase_prices.view', 'sale_prices.view']),
+      c('costs.edit', ['costs.view']),
+    ],
+  },
+  {
+    id: 'projets',
+    codes: [
+      c('projects.manage', ['sale_prices.view']),
+      c('projects.close', ['projects.manage']),
+      c('projects.assign_run'),
+      c('tasks.manage'),
+      c('timesheets.log'),
+      c('timesheets.approve', ['timesheets.log']),
+      c('sites.view'),
+      c('sites.view_all', ['sites.view']),
+      c('sites.manage', ['sites.view_all']),
+      c('site_requests.draft', [], true),
+    ],
+  },
+  {
+    id: 'employes',
+    codes: [
+      c('employees.view'),
+      c('employees.edit', ['employees.view']),
+      c('wages.view', ['employees.view']),
+      c('wages.edit', ['wages.view']),
+      c('attendance.draft', [], true),
+      c('attendance.approve', ['employees.view', 'sites.view_all']),
+    ],
+  },
+  { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage'])] },
+  { id: 'documents', codes: [c('drive.view'), c('drive.upload', ['drive.view']), c('drive.manage', ['drive.view'])] },
+  {
+    id: 'administration',
+    codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link')],
+  },
+];
+
+export const ALL_CODES: readonly CodeInfo[] = CODE_GROUPS.flatMap((g) => g.codes);
+const BY_CODE = new Map(ALL_CODES.map((x) => [x.code, x]));
+
+/** Codes listed here that the database of this branch may not know yet (0098 lands with the MCP step). */
+export const LATER_CODES: ReadonlySet<string> = new Set(['connectors.link']);
+
+export function codeInfo(code: string): CodeInfo | undefined {
+  return BY_CODE.get(code);
+}
+
+/** The code and everything it requires, transitively. */
+export function withRequired(code: string): string[] {
+  const out = new Set<string>();
+  const walk = (x: string) => {
+    if (out.has(x)) return;
+    out.add(x);
+    for (const r of BY_CODE.get(x)?.requires ?? []) walk(r);
+  };
+  walk(code);
+  return [...out];
+}
+
+/** Every code that needs `code` (directly or not): unticking it unticks them too. */
+export function dependents(code: string): string[] {
+  return ALL_CODES.filter((x) => x.code !== code && withRequired(x.code).includes(code)).map((x) => x.code);
+}
+
+/** The set after ticking (with what it requires) or unticking (with what needs it). */
+export function toggleCode(set: ReadonlySet<string>, code: string, on: boolean): Set<string> {
+  const next = new Set(set);
+  if (on) for (const x of withRequired(code)) next.add(x);
+  else for (const x of [code, ...dependents(code)]) next.delete(x);
+  return next;
+}
+
+/** May this code be ticked on this role? A shop phone role (draft only) takes the shop-safe codes only. */
+export function tickable(code: string, draftOnly: boolean): boolean {
+  if (!draftOnly) return true;
+  return withRequired(code).every((x) => BY_CODE.get(x)?.shopSafe === true);
+}
+
+/** Codes of a draft-only role that break the shop rule (the database refuses them). */
+export function shopViolations(codes: Iterable<string>, draftOnly: boolean): string[] {
+  return draftOnly ? [...codes].filter((x) => BY_CODE.get(x)?.shopSafe !== true) : [];
+}
