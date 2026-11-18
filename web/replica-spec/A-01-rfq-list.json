@@ -1,0 +1,28 @@
+{
+  "id": "A-01-rfq-list",
+  "source": "achats.md A-01 + A-01-rfq-list.metrics.json (Demandes de prix, default, KPI header). Left out: the priority star column (no favourite in the database: Référence starts at x 41, not 68), Document d'origine (no such column), the remaining-days widget on Échéance de commande (we show the order date), the light tile width (131 vs our 133: equal grid tracks), the value-cell width (109 vs our 128: the grid shares the half evenly), the dashboard width (1265 = the reference's page scrollbar).",
+  "viewport_css": { "width": 1280, "height": 631 },
+  "dpr": 1.5,
+  "route": "/a/achats/demandes",
+  "masks": [
+    { "x": 0, "y": 351, "width": 1280, "height": 280 },
+    { "x": 100, "y": 127, "width": 420, "height": 158 },
+    { "x": 800, "y": 127, "width": 465, "height": 160 }
+  ],
+  "chrome": [".o-navbar", ".o-cp", ".o-list thead"],
+  "elements": {
+    ".o-po-kpis": { "x": 0, "y": 103, "height": 207, "paddingBlock": 24, "paddingInline": 16, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "borderWidth": 1, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd" },
+    ".o-po-kpis__rowlabel": { "x": 16, "y": 127, "width": 62, "height": 79, "paddingBlock": 8, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151" },
+    ".o-po-kpis__tile:not(.o-po-kpis__tile--light)": { "x": 102, "y": 127, "width": 133, "height": 79, "paddingBlock": 5, "paddingInline": 10, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#ffffff", "backgroundColor": "#714b67" },
+    ".o-po-kpis__n": { "fontSize": 21, "fontWeight": 400, "lineHeight": 31.5, "color": "#ffffff" },
+    ".o-po-kpis__tile--light": { "x": 102, "y": 206, "height": 79, "radius": 4, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#f9fafb" },
+    ".o-po-kpis__label": { "x": 648, "y": 127, "width": 136, "height": 75, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151" },
+    ".o-po-kpis__value": { "x": 808, "y": 127, "height": 75, "paddingBlock": 8, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#f9fafb" },
+    ".o-list thead th:nth-child(2)": { "y": 310, "height": 40, "paddingBlock": 8, "paddingInline": 4.8, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#111827", "borderColor": "#d8dadd" },
+    ".o-list__row": { "x": 0, "y": 350, "height": 41 },
+    ".o-list__row .o-badge[data-tone=\"success\"]": { "height": 19, "paddingBlock": 3, "paddingInline": 9.84, "radius": 800, "fontSize": 12, "fontWeight": 500, "lineHeight": 13.2, "color": "#ffffff", "backgroundColor": "#28a745" },
+    ".o-list__row .o-badge[data-tone=\"info\"]": { "color": "#ffffff", "backgroundColor": "#17a2b8" },
+    ".o-list__row td[data-info]": { "color": "#0180a5" },
+    ".o-switcher__btn[aria-pressed=\"true\"]": { "x": 1048, "y": 54, "width": 35, "height": 32, "fontWeight": 500, "color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84" }
+  }
+}

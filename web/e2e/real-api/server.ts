@@ -10,7 +10,7 @@ import { makePinHasher } from '../../../api/src/auth/pin.js';
 import { adminEnrolment } from '../../../api/src/cli/create-company.js';
 import { singleConnectionPool } from '../../../api/src/db.js';
 import { buildServer } from '../../../api/src/server.js';
-import { seedCompany, seedPartners } from '../../../db/src/seed.js';
+import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
 const PORT = 8080;
@@ -22,6 +22,8 @@ const company = await seedCompany(t, 'Atelier Démo E2E');
 const owner = company.userIds.owner;
 // V7 / V9: one customer (legal details approved by the checker) for the quotes the browser makes
 const partners = await seedPartners(t, company);
+// W4 Achats: two stock items (Planche bois, Vis; base unit piece) for the purchase order the browser makes
+await seedCatalog(t, company.companyId);
 const pepper = randomBytes(32).toString('hex');
 
 // Test clock: the harness (not the API) moves the API clock forward so the step-up window expires.

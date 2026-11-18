@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import { itemsList, mePermissions } from '@erp/contract';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
+import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
 import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
@@ -81,6 +82,8 @@ export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
     ...chatterServer().entries,
     // W3 Comptabilité: the ledger invoices join the invoicing server's, allocations move their open amounts
     ...comptaServer({ ...opts.compta, invoices: inv.invoices, paymentsView: opts.invoicing?.paymentsView, supplierPaymentsView: opts.permissions ? opts.permissions.includes('supplier_payments.view') : true }).entries,
+    // W4 Achats: purchase orders in every state, their receipts, KPIs, aggregate, calendar, purchase history
+    ...achatsServer().entries,
   ];
 }
 

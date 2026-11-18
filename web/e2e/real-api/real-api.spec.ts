@@ -151,4 +151,30 @@ test('real API: enrol, PIN, op, step-up, logout, replace prompt, login', async (
   await page.goto('/a/ventes/analyse-ventes?view=pivot');
   const total = page.locator('.o-pivot tbody tr').first().locator('td');
   await expect.poll(async () => ((await total.textContent()) ?? '').replace(/\s/g, ' ')).toBe(fr(Number(sqlTotals.ht)));
+
+  // 9. W4 Achats on the real API: a request made, confirmed on its screen, received in full with the PIN
+  //    (receipts.post is a step-up op); the order then reads "Entièrement reçu" from purchase_orders.get
+  const rows = <T,>(r: { body: unknown }) => (r.body as { data: T }).data;
+  const supplier = rows<{ rows: { id: string }[] }>(await op(page, 'suppliers.list', { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 5, groupKey: null })).rows[0]!;
+  const item = rows<{ id: string; baseUnitId: string; active: boolean }[]>(await op(page, 'items.list', {})).find((i) => i.active)!;
+  const po = await op(page, 'purchase_orders.create', { clientEventId: crypto.randomUUID(), supplierId: supplier.id, expectedDate: null, lines: [{ itemId: item.id, unitId: item.baseUnitId, qty: 3, lineTotalCentimes: 36000, vatCentimes: 6000 }] });
+  expect(po.status).toBe(200);
+  const poId = rows<{ id: string }>(po).id;
+  await page.goto('/a/achats/demandes');
+  await expect(page.getByRole('region', { name: 'Tableau de bord des achats' }).locator('[data-kpi="toSend"]')).toContainText('1');
+  await page.goto(`/a/achats/demandes/${poId}`);
+  await page.getByRole('button', { name: 'Confirmer la commande' }).click();
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+  await page.getByRole('button', { name: 'Recevoir les produits' }).click();
+  const receive = page.getByRole('dialog', { name: 'Recevoir les produits' });
+  await expect(receive.getByRole('textbox', { name: /Quantité reçue/ })).toHaveValue('3');
+  await receive.getByRole('button', { name: 'Valider la réception' }).click();
+  const pinBox = page.getByLabel(/^Code PIN/);
+  if (await pinBox.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await pinBox.fill(PIN);
+    await page.getByRole('button', { name: 'Valider', exact: true }).click();
+  }
+  await expect(receive).toHaveCount(0);
+  await expect.poll(async () => rows<{ receiptStatus: string; receipts: { status: string }[] }>(await op(page, 'purchase_orders.get', { purchaseOrderId: poId })).receiptStatus).toBe('full');
+  await expect(page.locator('.o-smart', { hasText: 'Reçu' })).toContainText('1');
 });

@@ -1,6 +1,6 @@
 {
   "app": "Achats",
-  "draftNumber": "Demande de prix",
+  "draftNumber": "Brouillon",
   "calendarLabel": "{{supplier}} · {{number}}",
   "menu": {
     "commandes": "Commandes",

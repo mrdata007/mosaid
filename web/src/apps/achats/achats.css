@@ -3,7 +3,7 @@
 .o-po-kpis {
   display: flex;
   gap: 16px;
-  justify-content: space-between;
+  flex-wrap: wrap;
   padding: 24px 16px;
   border-block-end: var(--o-hairline) solid var(--o-color-border);
   background: var(--o-color-surface);
@@ -16,18 +16,19 @@
 
 .o-po-kpis__left {
   display: grid;
-  gap: 24px;
-  inline-size: 495px;
+  inline-size: min(495px, 100%);
 }
 
+/* A-01 metrics: label 62 wide at x 16, first tile at x 102 (24 after the label), tiles 133 x 79, rows touching */
 .o-po-kpis__row {
   display: grid;
-  grid-template-columns: 62px repeat(3, 1fr);
-  gap: 5px;
+  grid-template-columns: 81px repeat(3, minmax(0, 133px));
+  column-gap: 5px;
   align-items: stretch;
 }
 
 .o-po-kpis__rowlabel {
+  inline-size: 62px;
   padding-block: 8px;
   font-size: 14px;
   line-height: 1.5;
@@ -37,7 +38,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   min-block-size: 79px;
   padding: 5px 10px;
   border: var(--o-hairline) solid var(--o-color-primary);
@@ -54,6 +55,7 @@
 }
 
 .o-po-kpis__tile--light {
+  justify-content: center;
   min-block-size: 40px;
   padding: 8px;
   border-color: var(--o-color-page);
@@ -81,9 +83,19 @@
 
 .o-po-kpis__right {
   display: grid;
-  grid-template-columns: repeat(2, auto 1fr);
-  gap: 8px;
-  inline-size: 600px;
+  grid-template-columns: 136px minmax(0, 1fr) 136px minmax(0, 1fr);
+  grid-auto-rows: 75px;
+  column-gap: 24px;
+  row-gap: 8px;
+  align-content: start;
+  inline-size: min(600px, 100%);
+}
+
+/* A-01: the stat grid starts at x 648 (the reference's block is 1265 wide beside the page scrollbar) */
+@media (min-width: 1100px) {
+  .o-po-kpis__right {
+    margin-inline-start: 121px;
+  }
 }
 
 .o-po-kpis__stat {
@@ -91,8 +103,9 @@
 }
 
 .o-po-kpis__label {
-  inline-size: 136px;
-  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   font-size: 14px;
   text-align: end;
 }
@@ -101,7 +114,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 75px;
   padding-block: 8px;
   background: var(--o-color-page);
   font-size: 14px;
@@ -131,8 +143,8 @@
   border-block-end: var(--o-hairline) solid var(--o-color-separator);
 }
 
-.o-po-receive__num,
-.o-po-history__num {
+.o-po-receive .o-po-receive__num,
+.o-po-history .o-po-history__num {
   text-align: end;
 }
 
@@ -143,4 +155,17 @@
 
 .o-po-history a {
   color: var(--o-color-link);
+}
+
+/* Phone width: one label and its value per row (our own layout; the reference was measured at 1280). */
+@media (max-width: 1099px) {
+  .o-po-kpis__right {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-rows: auto;
+    column-gap: 12px;
+  }
+
+  .o-po-kpis__value {
+    min-block-size: 48px;
+  }
 }

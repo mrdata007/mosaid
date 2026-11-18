@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../../src/api/transport';
+import { achatsServer } from '../../src/apps/achats/fixtures';
 import { chatterServer, demoThread } from '../../src/apps/chatter-fixtures';
 import { comptaServer } from '../../src/apps/comptabilite/fixtures';
 import { demoFixtures } from '../../src/apps/fixtures';
@@ -26,8 +27,10 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       // W3: the accountant's codes (the reference account is an administrator: every Comptabilité menu)
       fixture(mePermissions, [
         'sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit',
-        'payments.view', 'payments.record', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'supplier_payments.view', 'supplier_payments.record', 'cash.view',
+        'payments.view', 'payments.record', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'supplier_payments.view', 'supplier_payments.record', 'cash.view', 'purchase_prices.view',
       ]),
+      // W4: the reference RFQ list shows "1-80 / N" pages; 80 invented orders + the seven of the form states
+      ...achatsServer({ extra: 90 }).entries,
       quotesFixture(demoQuotes(308)),
       aggregateFixture(demoQuotes(308)),
       calendarFixture(demoQuotes(308)),
