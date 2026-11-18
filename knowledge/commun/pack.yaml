@@ -53,13 +53,13 @@ glossary:
     also: [BL]
 
   - term: Chèque
-    meaning: Papier par lequel le client demande à sa banque de payer une somme à quelqu'un. Payable à vue. Le papier montre le montant en chiffres et en lettres, le bénéficiaire, le lieu, la date et la signature.
+    meaning: Papier par lequel le client demande à sa banque de payer une somme à quelqu'un. Le papier montre le montant en chiffres et en lettres, le bénéficiaire, le lieu, la date et la signature. Règles légales, voir règle cheque_payable_a_vue (à vérifier).
     also: [chèque bancaire, شيك]
   - term: Non endossable
-    meaning: Mention imprimée sur le chèque ; le chèque ne peut pas être passé à une autre personne, sauf à une banque pour l'encaisser.
+    meaning: Mention imprimée sur le chèque, "non endossable (sauf au profit d'un établissement bancaire)". Effet légal, voir règle cheque_barre_non_endossable (à vérifier).
     also: [non endossable sauf au profit d'un établissement bancaire, غير قابل للتظهير]
   - term: Chèque barré
-    meaning: Chèque avec deux traits en travers ; il ne peut être payé qu'à une banque ou à un client de la banque qui paie.
+    meaning: Chèque avec deux traits en travers. Effet légal, voir règle cheque_barre_non_endossable (à vérifier).
     also: [barré, barrement, شيك مسطر]
 
   # --- Nombres en darija (oral) ---
@@ -203,9 +203,10 @@ rules:
     text_fr: La ligne de chiffres codés en bas du chèque et le texte imprimé de la banque ne sont pas des montants. Le montant est celui de la case "DH" et de la ligne "Payez contre ce chèque". La souche (talon) peut avoir un autre montant écrit à la main ; si les deux sont lus, signaler un écart.
     source: règle de lecture Mosaid
     reads: []
+
   # --- Valeurs légales pas encore confirmées dans le texte officiel ---
   - id: cheque_lettres_priment
-    text_fr: "Si le montant en lettres et le montant en chiffres sont différents, la somme en lettres fait foi (loi 15-95, Code de commerce, partie chèque). L'IA lit les deux et signale l'écart ; elle ne choisit pas."
+    text_fr: "Sur un chèque, si la somme en lettres et la somme en chiffres sont différentes, la somme en lettres fait foi (loi 15-95, Code de commerce, partie chèque ; article à confirmer). Pour l'IA, la règle de lecture lecture_montant_en_lettres s'applique : elle signale l'écart, elle ne choisit pas."
     source: à vérifier
     reads: []
   - id: cheque_payable_a_vue
