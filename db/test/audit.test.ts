@@ -69,6 +69,8 @@ export const AUDITED_TABLES = [
   'company_sectors',
   'ai_doc_switches',
   'ai_corrections',
+  // 0110: voice consents (legal evidence: every agree / withdraw)
+  'voice_consents',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
