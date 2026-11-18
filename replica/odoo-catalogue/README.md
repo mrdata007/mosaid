@@ -88,3 +88,4 @@ Found during the catalogue runs (2026-11-18). Opening these makes Odoo write on 
 - **Any map view (Contacts › Carte, and any other "Carte" view)**: geocodes addresses and stores latitude/longitude on the contacts shown (16 real contacts touched once).
 - **E-mail / PRO FORMA composers**: store a temporary PDF attachment.
 Treat any view that geocodes, recomputes or "prepares" data the same way: trial only.
+- **Screens with the rich-text editor, opened for the first time** (seen around Connaissances / Rendez-vous): Odoo may store new asset files (`ir.attachment` on `ir.ui.view`). Not business data; observed once (2 files).
