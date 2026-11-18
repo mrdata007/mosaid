@@ -171,6 +171,8 @@ describe('app.update_invoice_draft: the order is the ceiling', () => {
 
   beforeAll(async () => {
     await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
+    // 0077: invoice on delivered quantities for this block (the default is 'order').
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: c.chair, invoice_policy: 'delivery' })]));
     order = await val<string>(c.as('ventes'), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
       c.p.customer,
       JSON.stringify([
@@ -210,14 +212,16 @@ describe('app.update_invoice_draft: the order is the ceiling', () => {
     await update(inv, null, [svc(1)]);
   });
 
+  // 0077: the chair is set to policy 'delivery' in beforeAll (the 0076 rule); since 0077 the create
+  // itself is checked too, so the second draft is refused at create, not only at update.
   it('item line: up to the delivered 3 (not the ordered 4); another live draft counts', async () => {
     const a = await draft([chair(1)]);
     await update(a, null, [chair(3)]);
     await expect(update(a, null, [chair(4)])).rejects.toThrow('over_invoiced');
-    const b = await draft([chair(1)]);
-    await expect(update(b, null, [chair(1)])).rejects.toThrow('over_invoiced');
+    await expect(draft([chair(1)])).rejects.toThrow('over_invoiced');
     await update(a, null, [chair(2)]);
-    await update(b, null, [chair(1)]);
+    const b = await draft([chair(1)]);
+    await expect(update(b, null, [chair(2)])).rejects.toThrow('over_invoiced');
     // A cancelled draft no longer counts.
     await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_draft_invoice($1)', [a]));
     await update(b, null, [chair(3)]);
@@ -252,6 +256,12 @@ describe('app.save_unit', () => {
     expect(u).not.toBe(v);
   });
 });
+
+// The 300 ms bound is the real-server one and is kept on Postgres 16 (TEST_DATABASE_URL). PGlite is
+// single-threaded WASM sharing the CPU with every other test file of a full run (seen 303-349 ms
+// under load, ~70 ms alone): 600 ms there. Both still fail on a return to one sub-select per
+// document (app._aging's shape takes minutes at this size).
+const limitMs = (): number => (t.url ? 300 : 600);
 
 describe('app.document_open at 10 000 documents (one pass)', () => {
   const N = 10_000;
@@ -320,7 +330,7 @@ describe('app.document_open at 10 000 documents (one pass)', () => {
     const sorted = [...times.slice(1)].sort((a, b) => a - b);
     const median = sorted[1]!;
     console.log(`document_open 10k docs / 10k allocations (${t.url ? 'PG16' : 'PGlite'}): ${times.map((x) => x.toFixed(0)).join(' / ')} ms`);
-    expect(median).toBeLessThan(300);
+    expect(median).toBeLessThan(limitMs());
   }, 120_000);
 
   it('a page of 80 ids answers the same figures as the whole-company call for those ids', async () => {
@@ -351,6 +361,6 @@ describe('app.document_open at 10 000 documents (one pass)', () => {
       expect(r[0]!.n).toBe(N);
     }
     console.log(`document_open with 10k ids (${t.url ? 'PG16' : 'PGlite'}): ${times.map((x) => x.toFixed(0)).join(' / ')} ms`);
-    expect([...times.slice(1)].sort((a, b) => a - b)[1]!).toBeLessThan(300);
+    expect([...times.slice(1)].sort((a, b) => a - b)[1]!).toBeLessThan(limitMs());
   }, 120_000);
 });

@@ -75,18 +75,10 @@ export const ANALYSIS_ENTRIES = [
   // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts).
   registerOp(ordersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          lines AS (
-            SELECT l.sales_order_id, l.ht_centimes, coalesce(l.qty_base, l.qty) AS ordered,
-                   CASE WHEN l.item_id IS NOT NULL THEN
-                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
-                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
-                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
-                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
-                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
-                      FROM public.invoice_lines il
-                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+          -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
+          -- posted credit notes only), the same as the ceiling on invoices.create / update / post.
+          picked AS (
+            SELECT l.id, l.ht_centimes
               FROM public.sales_order_lines l
              WHERE l.company_id = app.current_company_id()
                AND l.sales_order_id IN (
@@ -95,6 +87,11 @@ export const ANALYSIS_ENTRIES = [
                         AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, true)
                         AND ($4::date IS NULL OR o.order_date >= $4::date)
                         AND ($5::date IS NULL OR o.order_date <= $5::date))
+          ),
+          lines AS (
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+              FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
+              JOIN picked p ON p.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -236,18 +233,10 @@ export const ANALYSIS_ENTRIES = [
   // progress as in registry/sales.ts and orders.aggregate above). At most 500 rows + truncated.
   registerOp(ordersCalendar, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          lines AS (
-            SELECT l.sales_order_id, coalesce(l.qty_base, l.qty) AS ordered,
-                   CASE WHEN l.item_id IS NOT NULL THEN
-                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
-                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
-                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
-                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
-                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
-                      FROM public.invoice_lines il
-                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+          -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
+          -- posted credit notes only), the same as the ceiling on invoices.create / update / post.
+          picked AS (
+            SELECT l.id, l.ht_centimes
               FROM public.sales_order_lines l
              WHERE l.company_id = app.current_company_id()
                AND l.sales_order_id IN (
@@ -255,6 +244,11 @@ export const ANALYSIS_ENTRIES = [
                       WHERE o.company_id = app.current_company_id()
                         AND o.order_date BETWEEN $1::date AND $2::date
                         AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, false))
+          ),
+          lines AS (
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+              FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
+              JOIN picked p ON p.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,

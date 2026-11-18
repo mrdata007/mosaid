@@ -189,10 +189,11 @@ export const SALES_ENTRIES = [
 
   // Invoice status of an order (V-08 "Commandes à facturer"), from existing data only, the same
   // quantities as app.order_progress / app._order_line_delivered / app._order_line_invoiced (0028,
-  // 0029, quantities only): per line, invoiced = invoices minus credit notes that are not cancelled,
-  // drafts included (Fable, W12a review: a draft already made from the order is not "to invoice"
-  // again; app.order_progress in the database stays posted-only) (base unit for items);
-  // basis = delivered on posted notes for an item line, the ordered quantity for a service line;
+  // 0029, quantities only): per line (app.order_line_invoicing, 0077), invoiced = invoices that are
+  // not cancelled, drafts included (Fable, W12a review: a draft already made from the order is not
+  // "to invoice" again; app.order_progress in the database stays posted-only), minus POSTED credit
+  // notes (base unit for items); basis by the item's invoice policy: delivered on posted notes for
+  // 'delivery', the ordered quantity for 'order' and for a service line;
   // left = max(basis - invoiced, 0). Order: cancelled -> nothing_to_invoice; some line left > 0 ->
   // to_invoice; every line invoiced >= ordered -> fully_invoiced; else nothing_to_invoice (goods not
   // delivered yet). HT left = line HT x left / ordered, rounded, summed. Only the lines of the orders
@@ -200,18 +201,10 @@ export const SALES_ENTRIES = [
   // Same parameters as quotes.list.
   registerOp(ordersList, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          lines AS (
-            SELECT l.sales_order_id, l.ht_centimes, coalesce(l.qty_base, l.qty) AS ordered,
-                   CASE WHEN l.item_id IS NOT NULL THEN
-                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
-                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
-                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted')
-                   ELSE coalesce(l.qty_base, l.qty) END AS basis,
-                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
-                      FROM public.invoice_lines il
-                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+          -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
+          -- posted credit notes only), the same as the ceiling on invoices.create / update / post.
+          picked AS (
+            SELECT l.id, l.ht_centimes
               FROM public.sales_order_lines l
              WHERE l.company_id = app.current_company_id()
                AND l.sales_order_id IN (
@@ -219,6 +212,11 @@ export const SALES_ENTRIES = [
                       WHERE o.company_id = app.current_company_id()
                         -- pre-filter (superset): to_invoice and search are applied in base.
                         AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL, false))
+          ),
+          lines AS (
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+              FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
+              JOIN picked p ON p.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -296,9 +294,10 @@ export const SALES_ENTRIES = [
     map: pageOf,
   }),
 
-  // One order: the same per-line rule as orders.list (basis = delivered on posted notes for an item
-  // line, ordered for a service line; invoiced = live invoices minus live credit notes; left =
-  // max(basis - invoiced, 0)) and the same invoice status. Its delivery notes / invoices: linked by
+  // One order: the same per-line rule as orders.list (app.order_line_invoicing, 0077: basis =
+  // delivered on posted notes for an item with policy 'delivery', ordered for 'order' and for a
+  // service line; invoiced = live invoices minus POSTED credit notes; left = max(basis - invoiced, 0))
+  // and the same invoice status. Its delivery notes / invoices: linked by
   // the header or by a line.
   registerOp(ordersGet, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
@@ -307,26 +306,20 @@ export const SALES_ENTRIES = [
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
              WHERE o.company_id = app.current_company_id() AND o.id = $1
           ),
+          -- 0077: app.order_line_invoicing (basis by the item invoice policy, posted credit notes only).
           lines AS (
-            SELECT l.*, coalesce(l.qty_base, l.qty) AS ordered,
-                   CASE WHEN l.qty_base IS NULL OR l.qty_base = 0 THEN 1::numeric ELSE l.qty / l.qty_base END AS to_line,
-                   CASE WHEN l.item_id IS NOT NULL THEN
-                     (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
-                        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
-                       WHERE dl.company_id = l.company_id AND dl.sales_order_line_id = l.id AND d.status = 'posted') END AS delivered,
-                   (SELECT coalesce(sum(CASE WHEN i.kind = 'invoice' THEN 1 ELSE -1 END * coalesce(il.qty_base, il.qty)), 0)
-                      FROM public.invoice_lines il
-                      JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                     WHERE il.company_id = l.company_id AND il.sales_order_line_id = l.id
-                       AND i.status <> 'cancelled' AND i.kind IN ('invoice', 'credit_note')) AS invoiced
+            SELECT l.*, f.ordered, f.invoice_policy, f.delivered, f.invoiced, f.basis,
+                   CASE WHEN l.qty_base IS NULL OR l.qty_base = 0 THEN 1::numeric ELSE l.qty / l.qty_base END AS to_line
               FROM public.sales_order_lines l JOIN o ON o.id = l.sales_order_id
+              JOIN app.order_line_invoicing(ARRAY(SELECT x.id FROM public.sales_order_lines x JOIN o ON o.id = x.sales_order_id
+                                                   WHERE x.company_id = app.current_company_id())) f ON f.order_line_id = l.id
              WHERE l.company_id = app.current_company_id()
           ),
           p AS (
-            SELECT bool_or(greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0) > 0) AS any_left,
+            SELECT bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
                    bool_and(x.invoiced >= x.ordered) AS all_done,
-                   coalesce(sum(greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0)), 0) AS qty_left,
-                   coalesce(sum(round(x.ht_centimes * greatest(coalesce(x.delivered, x.ordered) - x.invoiced, 0) / x.ordered)), 0)::bigint AS ht_left
+                   coalesce(sum(greatest(x.basis - x.invoiced, 0)), 0) AS qty_left,
+                   coalesce(sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered)), 0)::bigint AS ht_left
               FROM lines x
           )
           SELECT g.ok IS NULL AS checked,
@@ -346,19 +339,19 @@ export const SALES_ENTRIES = [
                            'toInvoiceQty', p.qty_left::numeric(14,3)::text, 'toInvoiceHtCentimes', p.ht_left,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
-                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'orderLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
-                                      'orderedQty', l.ordered::numeric(14,3)::text,
+                                      'orderedQty', l.ordered::numeric(14,3)::text, 'invoicePolicy', l.invoice_policy,
                                       'deliveredQty', l.delivered::numeric(14,3)::text,
                                       'invoicedQty', l.invoiced::numeric(14,3)::text,
-                                      'toInvoiceQty', greatest(coalesce(l.delivered, l.ordered) - l.invoiced, 0)::numeric(14,3)::text,
+                                      'toInvoiceQty', greatest(l.basis - l.invoiced, 0)::numeric(14,3)::text,
                                       -- Line unit (verdict V4 doubt a): base figure x qty / qty_base, 3 decimals,
                                       -- the base figure itself when the line has no base quantity.
                                       'deliveredLineQty', round(l.delivered * l.to_line, 3)::numeric(14,3)::text,
                                       'invoicedLineQty', round(l.invoiced * l.to_line, 3)::numeric(14,3)::text,
                                       'toInvoiceLineQty',
-                                        round(greatest(coalesce(l.delivered, l.ordered) - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text)
+                                        round(greatest(l.basis - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text)
                                     ORDER BY l.position)
                                FROM lines l), '[]'::json),
                            'deliveries', coalesce((

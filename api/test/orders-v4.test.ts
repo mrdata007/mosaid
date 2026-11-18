@@ -271,6 +271,8 @@ describe('(a) orders.get line-unit quantities', () => {
       return u;
     });
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+    // 0077: these figures are written for "invoice what is delivered" (the default is now 'order').
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: C.cat.wood, invoice_policy: 'delivery' })]));
   });
 
   it('10 packs of 12 ordered, 6 packs delivered and invoiced: line figures 6 / 6 / 0, base figures 72 / 72 / 0; line x 12 = base', async () => {

@@ -28,7 +28,7 @@ export const CATALOG_ENTRIES = [
   }),
   registerOp(itemsList, {
     sql: `SELECT i.id::text AS id, i.code, i.name, i.photo_path, i.base_unit_id::text AS base_unit_id,
-                 i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active,
+                 i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active, i.invoice_policy,
                  coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
                             WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::text AS qty_base,
                  -- 0061: sale price in the company's current mode, sale_prices.view (never the shop account's)
@@ -56,6 +56,7 @@ export const CATALOG_ENTRIES = [
         qtyBase: str(r.qty_base),
         salePriceCentimes: r.sale_price === null || r.sale_price === undefined ? null : Number(r.sale_price),
         saleVatRateBp: r.sale_rate === null || r.sale_rate === undefined ? null : Number(r.sale_rate),
+        invoicePolicy: str(r.invoice_policy) as 'order' | 'delivery',
       })),
   }),
   registerOp(itemsSave, {

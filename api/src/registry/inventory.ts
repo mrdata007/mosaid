@@ -103,7 +103,7 @@ export const INVENTORY_ENTRIES = [
   registerOp(stockItems, {
     sql: `WITH low AS (SELECT s.item_id FROM app.low_stock_items() s),
           base AS (
-            SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base,
+            SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base, i.invoice_policy,
                    coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
                               WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::numeric(14,3) AS qty,
                    coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
@@ -155,7 +155,8 @@ export const INVENTORY_ENTRIES = [
                                                     'tracksBatches', r.tracks_batches, 'minQtyBase', r.min_qty_base::text,
                                                     'qtyBase', r.qty::text, 'usableQtyBase', r.usable::text, 'belowMin', r.below_min,
                                                     'valueCentimes', r.value, 'unitCostCentimes', r.unit_cost,
-                                                    'salePriceCentimes', r.sale_price, 'saleVatRateBp', r.sale_rate) ORDER BY r.rn)
+                                                    'salePriceCentimes', r.sale_price, 'saleVatRateBp', r.sale_rate,
+                                                    'invoicePolicy', r.invoice_policy) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)
@@ -209,6 +210,7 @@ export const INVENTORY_ENTRIES = [
                     'saleVatRateBp', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
                         THEN (SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
                                WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END,
+                    'invoicePolicy', i.invoice_policy,
                     'movesIn', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_in FROM moves) END,
                     'movesOut', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_out FROM moves) END,
                     'qtySold', CASE WHEN (SELECT ok FROM sv) THEN (SELECT q::text FROM sold) END)

@@ -29,14 +29,15 @@ const listParams = (i: {
 export const INVOICING_ENTRIES = [
   registerOp(deliveriesList, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          -- 0077: posted, no line on a live invoice, and something left to invoice by the policy.
+          ti AS MATERIALIZED (
+            SELECT v FROM app.delivery_notes_to_invoice(ARRAY(SELECT x.id FROM public.delivery_notes x
+                                                            WHERE x.company_id = app.current_company_id() AND x.status = 'posted')) v
+          ),
           notes AS (
             SELECT d.id, d.number, d.year, d.status, d.delivery_date, d.customer_id, c.name AS customer_name, d.sales_order_id,
                    d.created_at, d.created_by,
-                   (d.status = 'posted' AND NOT EXISTS (
-                      SELECT 1 FROM public.delivery_note_lines dl
-                        JOIN public.invoice_lines il ON il.company_id = dl.company_id AND il.delivery_note_line_id = dl.id
-                        JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                       WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id AND i.status <> 'cancelled')) AS to_invoice
+                   EXISTS (SELECT 1 FROM ti WHERE ti.v = d.id) AS to_invoice
               FROM public.delivery_notes d
               JOIN public.customers c ON c.company_id = d.company_id AND c.id = d.customer_id
              WHERE d.company_id = app.current_company_id()
@@ -93,11 +94,7 @@ export const INVOICING_ENTRIES = [
                            'id', d.id, 'number', d.number, 'year', d.year, 'displayNumber', app._doc_display_number('delivery_note', d.year, d.number),
                            'status', d.status, 'deliveryDate', d.delivery_date,
                            'customerId', d.customer_id, 'customerName', c.name, 'salesOrderId', d.sales_order_id,
-                           'toInvoice', (d.status = 'posted' AND NOT EXISTS (
-                              SELECT 1 FROM public.delivery_note_lines dl
-                                JOIN public.invoice_lines il ON il.company_id = dl.company_id AND il.delivery_note_line_id = dl.id
-                                JOIN public.invoices i ON i.company_id = il.company_id AND i.id = il.invoice_id
-                               WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id AND i.status <> 'cancelled')),
+                           'toInvoice', EXISTS (SELECT 1 FROM app.delivery_notes_to_invoice(ARRAY[d.id]) v),
                            'createdAt', d.created_at, 'locationId', d.location_id,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
@@ -237,7 +234,7 @@ export const INVOICING_ENTRIES = [
                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
-                                      'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
+                                      'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id)
