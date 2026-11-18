@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
-import { AppGlyph, ChatIcon, ClockIcon, MenuIcon, MosaidMark } from '../views/icons';
+import { ChatIcon, ClockIcon, MenuIcon, MosaidMark } from '../views/icons';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
+import { AppIcon } from './HomeGrid';
 
 function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number }) {
   const label = useLabel();
@@ -127,7 +128,7 @@ export function Navbar() {
       <nav className="o-navbar__nav" aria-label={t('apps')}>
         {/* G-02: the open app's icon (ours, 26 x 26, in its hue); on the home grid the Mosaid mark */}
         <Link className="o-navbar__item o-navbar__home" to="/" aria-label={t('home')} data-hue={app?.hue}>
-          {app ? <AppGlyph icon={app.icon} className="o-navbar__app-icon" /> : <MosaidMark className="o-navbar__mark" />}
+          {app ? <AppIcon app={app} className="o-navbar__app-icon" /> : <MosaidMark className="o-navbar__mark" />}
         </Link>
         {app && first && (
           <Link className="o-navbar__item o-navbar__brand" to={`/a/${app.id}/${first}`}>

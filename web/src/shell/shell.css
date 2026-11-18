@@ -291,7 +291,9 @@
 .o-app[data-hue="pink"] .o-app__icon { color: var(--mo-app-pink); }
 .o-app[data-hue="slate"] .o-app__icon { color: var(--mo-app-slate); }
 
-.o-app__icon svg {
+.o-app__icon svg,
+.o-app__img {
+  display: block;
   inline-size: 100%;
   block-size: 100%;
 }

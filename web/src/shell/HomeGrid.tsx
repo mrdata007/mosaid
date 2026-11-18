@@ -7,7 +7,14 @@ import { firstAction, visibleApps, type AppDef } from '../apps/registry';
 import { AppGlyph, StubAppIcon } from '../views/icons';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
+import { appIconUrl } from './app-icons';
 import { useLabel, usePermissions, useShellConfig } from './context';
+
+/** Our drawn icon of the app (W10c-5), else the generic glyph. Decorative: the caption names the app. */
+export function AppIcon({ app, className }: { app: AppDef; className?: string }) {
+  const url = appIconUrl(app.id);
+  return url ? <img className={className ? `o-app__img ${className}` : 'o-app__img'} src={url} alt={''} draggable={false} /> : <AppGlyph icon={app.icon} className={className} />;
+}
 
 export function HomeGrid() {
   const { t } = useTranslation('shell');
@@ -21,7 +28,7 @@ export function HomeGrid() {
     <li key={a.id}>
       <Link className="o-app" data-hue={a.hue} to={`/a/${a.id}/${firstAction(a, granted) ?? ''}`}>
         <span className="o-app__icon">
-          <AppGlyph icon={a.icon} />
+          <AppIcon app={a} />
         </span>
         <span className="o-app__caption">{label(a.nameKey)}</span>
       </Link>

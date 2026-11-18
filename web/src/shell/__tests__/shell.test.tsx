@@ -85,6 +85,9 @@ describe('home grid and menus', () => {
       expect(within(tiles[7] as HTMLElement).getByRole('link', { name: 'Ventes' })).toBeInTheDocument();
       expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(32);
       expect(grid.querySelectorAll('a.o-app')).toHaveLength(1);
+      // W10c-5: the live Ventes tile shows our drawn icon; stub tiles keep the one neutral placeholder
+      expect(tiles[7]!.querySelector('img.o-app__img')).not.toBeNull();
+      expect(grid.querySelectorAll('img.o-app__img')).toHaveLength(1);
     } finally {
       vi.unstubAllEnvs();
     }
