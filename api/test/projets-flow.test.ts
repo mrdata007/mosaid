@@ -270,6 +270,29 @@ describe('timesheets and the sheet', () => {
     expect(await op('projects.journal', tok(B, 'owner'), { projectId: PRJ })).toEqual({ status: 404, body: { code: 'not_found' } });
   });
 
+  it('F1: five tasks made in ONE transaction; journal pages of 2 through the API (ms dates) return each item once', async () => {
+    const owner = tok(A, 'owner');
+    const p = (await data<{ id: string }>('projects.create', owner, { clientEventId: randomUUID(), name: 'Lot' })).id;
+    const ids = await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, async (q) => {
+      const out: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        out.push((await q<{ v: string }>(`SELECT app.task_create_once(gen_random_uuid(), $1, $2, NULL, '{}'::jsonb)::text AS v`, [p, `T${i}`]))[0]!.v);
+      }
+      return out;
+    });
+    const seen: { itemId: string; recordId: string; kind: string }[] = [];
+    let before: { at: string; itemId: string } | null = null;
+    for (let page = 0; page < 10; page++) {
+      const rows: { itemId: string; at: string; recordId: string; kind: string }[] = await data('projects.journal', owner, { projectId: p, limit: 2, before });
+      if (rows.length === 0) break;
+      seen.push(...rows);
+      before = { at: rows[rows.length - 1]!.at, itemId: rows[rows.length - 1]!.itemId };
+    }
+    expect(new Set(seen.map((r) => r.itemId)).size).toBe(seen.length);
+    expect(seen.length).toBe(6);
+    expect(seen.filter((r) => r.kind === 'task_created').map((r) => r.recordId).sort()).toEqual([...ids].sort());
+  });
+
   it('company wall: B lists none of A, cannot log on A, cannot validate A', async () => {
     const bo = tok(B, 'owner');
     expect((await data<Page<unknown>>('projects.list', bo, {})).rows).toEqual([]);

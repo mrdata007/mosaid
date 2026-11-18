@@ -369,8 +369,9 @@ CREATE FUNCTION app.project_spent_minutes(p_project_ids uuid[]) RETURNS TABLE (p
      GROUP BY l.project_id
   $$;
 
--- costs.view: the line's cost round(minutes x copied hourly cost / 60); NULL without costs.view or
--- for a line the caller cannot see.
+-- The line's cost round(minutes x copied hourly cost / 60) when the caller holds costs.view, else
+-- NULL (also NULL for an id not of the company). It checks costs.view only, not the line's own
+-- visibility rule: costs.view requires wages.view, and only timesheets.list calls it.
 CREATE FUNCTION app.timesheet_line_cost(p_line_id uuid) RETURNS bigint
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -1438,7 +1439,10 @@ CREATE FUNCTION app.project_sheet(p_project_id uuid) RETURNS jsonb
 -- ---------------------------------------------------------------------------------------------
 
 -- projects.manage. Dated events of the project and of its linked records, newest first, keyset
--- paged on (at, item_id). Each linked kind is shown only to who may see it (header 9).
+-- paged on (at, item_id). Each linked kind is shown only to who may see it (header 9). `at` is cut to
+-- the millisecond (date_trunc) for the value returned, the order and the cursor comparison: the API
+-- carries timestamps as JS dates (milliseconds), and rows written in one transaction share now(), so
+-- a microsecond cursor would skip the rest of a same-millisecond batch (Verdict PJ1 F1).
 CREATE FUNCTION app.project_journal(p_project_id uuid, p_before_at timestamptz, p_before_id text, p_limit integer)
   RETURNS TABLE (item_id text, at timestamptz, kind text, record_type text, record_id uuid, label text,
                  amount_centimes bigint, author_name text, body text)
@@ -1541,11 +1545,51 @@ CREATE FUNCTION app.project_journal(p_project_id uuid, p_before_at timestamptz, 
                     AND EXISTS (SELECT 1 FROM public.project_tasks t WHERE t.company_id = c AND t.id = d.linked_id AND t.project_id = p_project_id)))
            AND app.drive_doc_visible(d.folder_id, d.linked_type, d.linked_id)
       )
-      SELECT ev.item_id, ev.at, ev.kind, ev.record_type, ev.record_id, ev.label, ev.amount, u.display_name, ev.body
-        FROM ev LEFT JOIN public.users u ON u.id = ev.author
-       WHERE ev.at IS NOT NULL AND (p_before_at IS NULL OR (ev.at, ev.item_id) < (p_before_at, p_before_id))
-       ORDER BY ev.at DESC, ev.item_id DESC
+      SELECT ev.item_id, ev.at_ms, ev.kind, ev.record_type, ev.record_id, ev.label, ev.amount, u.display_name, ev.body
+        FROM (SELECT e.*, date_trunc('milliseconds', e.at) AS at_ms FROM ev e WHERE e.at IS NOT NULL) ev
+        LEFT JOIN public.users u ON u.id = ev.author
+       WHERE p_before_at IS NULL OR (ev.at_ms, ev.item_id) < (date_trunc('milliseconds', p_before_at), p_before_id)
+       ORDER BY ev.at_ms DESC, ev.item_id DESC
        LIMIT p_limit;
+  END
+  $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 12b. Close: refused while draft timesheet lines wait (Verdict PJ1 F2)
+-- ---------------------------------------------------------------------------------------------
+
+-- projects.close. Same as 0023, plus: a draft timesheet line on the project -> project_not_closable
+-- (its labour could no longer be validated). cancel_project is unchanged (a cancelled job keeps its
+-- drafts; they stay deletable). timesheet_log_once takes the project's share lock before writing, so
+-- a new line and a close cannot cross.
+CREATE OR REPLACE FUNCTION app.close_project(p_project_id uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+    v_status app.project_status;
+  BEGIN
+    PERFORM app.require_permission('projects.close');
+    v_company := app.current_company_id();
+    SELECT p.status INTO v_status FROM public.projects p
+     WHERE p.company_id = v_company AND p.id = p_project_id FOR UPDATE;
+    IF v_status IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF v_status IN ('closed', 'cancelled') THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF v_status <> 'accepted'
+       OR EXISTS (SELECT 1 FROM public.production_runs r
+                   WHERE r.company_id = v_company AND r.project_id = p_project_id AND r.status = 'open')
+       OR EXISTS (SELECT 1 FROM public.timesheet_lines l
+                   WHERE l.company_id = v_company AND l.project_id = p_project_id AND l.status = 'draft') THEN
+      RAISE EXCEPTION 'project_not_closable';
+    END IF;
+    UPDATE public.projects
+       SET status = 'closed', closed_at = now()
+     WHERE company_id = v_company AND id = p_project_id;
   END
   $$;
 

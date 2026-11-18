@@ -305,4 +305,33 @@ describe('task chatter and the project journal', () => {
     await expect(j(owner, null, 0)).rejects.toThrow('invalid_event');
     await expect(j(as(B, 'owner'))).rejects.toThrow('not_found');
   });
+
+  it('F1: five tasks created in ONE transaction (same now()), pages of 2 sent back at millisecond precision: every item once', async () => {
+    const owner = as(A, 'owner');
+    const p = await val<string>(owner, `SELECT app.create_project('Lot', 'test/p.jpg')::text AS v`);
+    const ids = await t.asUser(owner, async (q) => {
+      const out: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        out.push((await q<{ v: string }>(`SELECT app.task_create_once(gen_random_uuid(), $1, $2, NULL, '{}'::jsonb)::text AS v`, [p, `T${i}`]))[0]!.v);
+      }
+      return out;
+    });
+    const seen: string[] = [];
+    let before: [string, string] | null = null;
+    for (let page = 0; page < 10; page++) {
+      const rows: { item_id: string; at: string }[] = await t.asUser(owner, (q) =>
+        q<{ item_id: string; at: string }>(
+          `SELECT item_id, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at
+             FROM app.project_journal($1, $2::timestamptz, $3, 2)`,
+          [p, before?.[0] ?? null, before?.[1] ?? null],
+        ),
+      );
+      if (rows.length === 0) break;
+      seen.push(...rows.map((r) => r.item_id));
+      before = [rows[rows.length - 1]!.at, rows[rows.length - 1]!.item_id];
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen.length).toBe(6); // project_created + five task_created
+    expect(seen.filter((x) => x.startsWith('task:')).map((x) => x.slice(5, 41)).sort()).toEqual([...ids].sort());
+  });
 });

@@ -321,22 +321,34 @@ describe('who logs, sees, edits and validates', () => {
 });
 
 describe('closed / cancelled project and the company wall', () => {
-  it('closed project: no new line, no validation of a draft, no new task; reopened: allowed again', async () => {
+  it('close with a draft line -> project_not_closable (F2); validated or deleted -> close passes; closed: no new line or task; reopened: allowed again', async () => {
     const owner = as(C, 'owner');
     const p = await val<string>(owner, `SELECT app.create_project('Fermé', 'test/p.jpg')::text AS v`);
     await t.asUser(owner, (q) => q('SELECT app.accept_project($1, 1000)', [p]));
     const draft = await log(owner, prod.e1, p, 30);
-    await t.asUser(owner, (q) => q('SELECT app.close_project($1)', [p]));
+    const draft2 = await log(owner, prod.e2, p, 15);
+    const close = () => t.asUser(owner, (q) => q('SELECT app.close_project($1)', [p]));
+    await expect(close()).rejects.toThrow('project_not_closable');
+    expect(await val<number>(owner, 'SELECT app.timesheet_validate(ARRAY[$1::uuid]) AS v', [draft])).toBe(1);
+    await expect(close()).rejects.toThrow('project_not_closable');
+    await t.asUser(owner, (q) => q('SELECT app.timesheet_delete_draft($1)', [draft2]));
+    await close();
     await expect(log(owner, prod.e1, p, 30)).rejects.toThrow('project_closed');
-    await expect(t.asUser(owner, (q) => q('SELECT app.timesheet_validate(ARRAY[$1::uuid])', [draft]))).rejects.toThrow('project_closed');
     await expect(t.asUser(owner, (q) => q(`SELECT app.task_create_once(gen_random_uuid(), $1, 'X', NULL, '{}'::jsonb)`, [p]))).rejects.toThrow(
       'project_closed',
     );
     await t.asUser(owner, (q) => q('SELECT app.reopen_project($1)', [p]));
-    expect(await val<number>(owner, 'SELECT app.timesheet_validate(ARRAY[$1::uuid]) AS v', [draft])).toBe(1);
+    expect(await log(owner, prod.e1, p, 30)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('cancelled project (cancel unchanged: drafts allowed at cancel): no new line, no validation of a draft; the draft stays deletable', async () => {
+    const owner = as(C, 'owner');
     const c = await val<string>(owner, `SELECT app.create_project('Annulé', 'test/p.jpg')::text AS v`);
+    const draft = await log(owner, prod.e1, c, 30);
     await t.asUser(owner, (q) => q(`SELECT app.cancel_project($1, 'client parti')`, [c]));
     await expect(log(owner, prod.e1, c, 30)).rejects.toThrow('project_closed');
+    await expect(t.asUser(owner, (q) => q('SELECT app.timesheet_validate(ARRAY[$1::uuid])', [draft]))).rejects.toThrow('project_closed');
+    await t.asUser(owner, (q) => q('SELECT app.timesheet_delete_draft($1)', [draft]));
   });
 
   it("B's owner: A's project / line / employee -> not_found; B sees none of C's lines", async () => {
