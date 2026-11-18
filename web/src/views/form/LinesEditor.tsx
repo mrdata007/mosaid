@@ -108,7 +108,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
       {editable && (
         <div className="o-lines__add">
           <button type="button" className="o-link" onClick={() => onChange(def.set(draft, [...lines, def.newLine()]))}>
-            {t('form.addLine')}
+            {def.addKey ? label(def.addKey) : t('form.addLine')}
           </button>
           {showStubs() &&
             def.stubLinks.map((k) => (

@@ -10,6 +10,7 @@ import { makePinHasher } from '../../../api/src/auth/pin.js';
 import { adminEnrolment } from '../../../api/src/cli/create-company.js';
 import { singleConnectionPool } from '../../../api/src/db.js';
 import { buildServer } from '../../../api/src/server.js';
+import { parseMasterKey } from '../../../api/src/files/crypto.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
@@ -75,6 +76,8 @@ const app = buildServer({
     filesDir: mkdtempSync(join(tmpdir(), 'mosaid-e2e-files-')),
     webOrigins: [ORIGIN],
     cookieSecure: false, // dev mode on loopback only (plain cookie names, still httpOnly + SameSite=Strict)
+    // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
+    filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 'e2e'),
   },
   pins: makePinHasher(pepper, { cost: 1024 }),
 });
@@ -92,5 +95,12 @@ const phoneDeviceId = String((enrolled.json() as { deviceId: string }).deviceId)
 // The link the admin would send for this computer.
 const webCode = await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e browser' });
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer }));
+// W5 Drive: links for the owner (a second browser), the ventes role and the Checker (RH folder rule, decision 10)
+const driveCodes = {
+  owner: await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e drive owner' }),
+  ventes: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.ventes, isShop: false, label: 'e2e drive ventes' }),
+  checker: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.checker, isShop: false, label: 'e2e drive checker' }),
+};
+
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes }));
 console.log(`real API ready on ${PORT}`);

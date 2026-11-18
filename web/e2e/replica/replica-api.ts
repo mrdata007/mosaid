@@ -7,6 +7,7 @@ import { achatsServer } from '../../src/apps/achats/fixtures';
 import { chatterServer, demoThread } from '../../src/apps/chatter-fixtures';
 import { comptaServer } from '../../src/apps/comptabilite/fixtures';
 import { demoFixtures } from '../../src/apps/fixtures';
+import { driveServer } from '../../src/apps/documents/fixtures';
 import { demoCustomers } from '../../src/apps/ventes/clients.fixtures';
 import { demoOrders, ordersServer, ordersState } from '../../src/apps/ventes/commandes.fixtures';
 import { invoicingServer } from '../../src/apps/ventes/factures.fixtures';
@@ -28,7 +29,11 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       fixture(mePermissions, [
         'sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit',
         'payments.view', 'payments.record', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'supplier_payments.view', 'supplier_payments.record', 'cash.view', 'purchase_prices.view',
+        // W5: the reference account manages Documents (every Configuration entry)
+        'drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view',
       ]),
+      // W5 Documents: the invented Drive (folders, papers, tags, quota)
+      ...driveServer().entries,
       // W4: the reference RFQ list shows "1-80 / N" pages; 80 invented orders + the seven of the form states
       ...achatsServer({ extra: 90 }).entries,
       quotesFixture(demoQuotes(308)),

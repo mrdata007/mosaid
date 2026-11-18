@@ -6,7 +6,7 @@
 //
 // An upload also keeps its FILE id with the event: POST /v1/files?id=<same id> with the same bytes is the same
 // file, so "Réessayer" never stores the bytes twice nor counts them twice against the quota. Nothing of the
-// file's content is kept here (only ids, in memory; never in localStorage).
+// file's content is kept here (only ids, in memory, never in the browser's storage).
 import { FileUploadAnswer } from '@erp/contract';
 import { request } from '../../api/client';
 import type { Transport } from '../../api/transport';

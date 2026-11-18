@@ -267,7 +267,8 @@
     },
     "lines": {
       "category": "Catégorie",
-      "tags": "Étiquettes"
+      "tags": "Étiquettes",
+      "add": "Ajouter une ligne"
     }
   },
   "etiquettes": {

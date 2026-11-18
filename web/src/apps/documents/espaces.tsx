@@ -64,7 +64,7 @@ export function EspacesPage() {
   const page = rows.slice((a.state.page - 1) * PAGE, a.state.page * PAGE);
   const columns = (
     [
-      { id: 'handle', labelKey: k('espaces.columns.handle'), widget: 'handle', value: () => null, stub: true, width: 30 },
+      { id: 'handle', labelKey: k('espaces.columns.handle'), widget: 'handle', value: () => null, stub: true, width: 34 },
       { id: 'name', labelKey: k('espaces.columns.name'), widget: 'text', value: (r: EspaceRow) => r.path, width: 330 },
       { id: 'active', labelKey: k('espaces.columns.active'), widget: 'text', value: () => null, stub: true, width: 72 },
       { id: 'categories', labelKey: k('espaces.columns.categories'), widget: 'text', value: (r: EspaceRow) => r.categories || null, width: 281 },
@@ -280,5 +280,6 @@ export const ESPACE_FORM: FormDef<Espace, EspaceDraft, CatLine> = {
       { id: 'tags', labelKey: k('espaces.lines.tags'), widget: 'char', get: (l) => l.tags },
     ],
     stubLinks: [],
+    addKey: k('espaces.lines.add'),
   },
 };

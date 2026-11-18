@@ -68,6 +68,8 @@ export interface LinesDef<D, L> {
   columns: LineColumn<L>[];
   /** Section / note lines: the database has none yet (stubs). */
   stubLinks: LabelKey[];
+  /** The add link's words when the lines are not products (e.g. DO-11 "Ajouter une ligne"); default "Ajouter un produit". */
+  addKey?: LabelKey;
 }
 
 export interface FormAction<R> {

@@ -66,8 +66,13 @@
   list-style: none;
 }
 
+/* DO-01 metrics: the active row at y 160, 4 px under the header */
+.o-docs__tree {
+  padding-block-start: 4px;
+}
+
 .o-docs__tree li {
-  margin-block-end: 4px;
+  margin-block-end: 8px;
 }
 
 .o-docs__ws-line {
@@ -235,6 +240,8 @@
   block-size: 270px;
   padding: 0 0 8px;
   border: 1px solid var(--o-color-border);
+  /* DO-01 metrics: the thumbnail covers the top edge (image at y 120 like the card, title at 268) */
+  border-block-start: 0;
   border-radius: 0;
   background: var(--o-color-surface);
   color: var(--o-color-text-strong);
@@ -290,7 +297,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 16px 8px 0;
+  /* DO-01 metrics: first tag at y 307 (title 268 + 23.1 + 15) */
+  margin: 15px 8px 0;
   overflow: hidden;
   max-block-size: 44px;
 }
@@ -663,7 +671,13 @@
 @media (width < 48em) {
   .o-docs__body {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
     overflow: auto;
+  }
+
+  .o-docs__panel,
+  .o-docs__inspector {
+    overflow: visible;
   }
 
   .o-docs__panel {

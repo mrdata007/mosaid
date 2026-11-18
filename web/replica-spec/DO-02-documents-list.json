@@ -1,0 +1,153 @@
+{
+  "id": "DO-02-documents-list",
+  "source": "documents.md DO-02 (DO-02-documents-list.jpg). No metrics file: the panel and the inspector as DO-01 (same frame), the list chrome as V-28; column x read off the JPEG (header text x - 4.8 px), provisional. Contact = stub column (no partner on a document).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/documents/documents?view=list",
+  "masks": [
+    {
+      "x": 220,
+      "y": 143,
+      "width": 740,
+      "height": 488
+    },
+    {
+      "x": 16,
+      "y": 183,
+      "width": 200,
+      "height": 448
+    },
+    {
+      "x": 960,
+      "y": 203,
+      "width": 320,
+      "height": 120
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-list thead"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 57,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-searchview__box": {
+      "x": 434,
+      "y": 54,
+      "width": 384,
+      "height": 32,
+      "paddingBlock": 4,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-docs__panel": {
+      "x": 0,
+      "y": 103,
+      "width": 220,
+      "height": 528,
+      "paddingBlock": 0,
+      "paddingInline": 16,
+      "borderWidth": 1,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-docs__inspector": {
+      "x": 960,
+      "y": 103,
+      "width": 320,
+      "height": 528,
+      "backgroundColor": "#3f3f3f",
+      "color": "#f2f2f2"
+    },
+    ".o-list thead .o-check": {
+      "x": 236,
+      "y": 116,
+      "width": 14,
+      "height": 14
+    },
+    ".o-list thead th[data-col=\"name\"]": {
+      "y": 103,
+      "height": 40,
+      "paddingBlock": 8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "x": 261
+    },
+    ".o-list thead th[data-col=\"tags\"]": {
+      "y": 103,
+      "height": 40,
+      "paddingBlock": 8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "x": 411,
+      "width": 150
+    },
+    ".o-list thead th[data-col=\"owner\"]": {
+      "y": 103,
+      "height": 40,
+      "paddingBlock": 8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "x": 633,
+      "width": 94
+    },
+    ".o-list thead th[data-col=\"created\"]": {
+      "y": 103,
+      "height": 40,
+      "paddingBlock": 8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "x": 779,
+      "width": 150
+    },
+    ".o-list__row": {
+      "x": 220,
+      "y": 143
+    }
+  }
+}

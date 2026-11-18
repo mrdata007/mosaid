@@ -1,0 +1,90 @@
+{
+  "id": "DO-11-espace-form",
+  "source": "documents.md DO-11 (DO-11-espace-form.jpg). No metrics file: chrome as V-11 (control panel, smart buttons, sheet, tabs); sheet / label / tab / lines placed by reading the JPEG, provisional. Opened on Société (ours) in the place of Interne. No FR language button (one language), no bookmark (favourites: none); Actions N = stub (DO-21). Left out: the sheet width (the reference's content area carries its own scrollbar arrows at x 1255) and the tab row's y (the reference wraps the label 'Espace de travail parent ?' on two lines, 13 px taller; ours fits one line).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/documents/espaces/00000000-0000-4000-8000-000000007001",
+  "masks": [
+    {
+      "x": 41,
+      "y": 160,
+      "width": 600,
+      "height": 45
+    },
+    {
+      "x": 41,
+      "y": 356,
+      "width": 1200,
+      "height": 80
+    },
+    {
+      "x": 96,
+      "y": 56,
+      "width": 230,
+      "height": 40
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-notebook__tabs"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 112,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title-label": {
+      "x": 41,
+      "y": 139,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-sheet__title": {
+      "x": 41,
+      "fontSize": 33.6,
+      "color": "#111827"
+    },
+    ".o-notebook__tab[aria-selected=\"true\"]": {
+      "x": 41,
+      "height": 38,
+      "color": "#111827"
+    },
+    ".o-smart:last-child": {
+      "height": 33,
+      "borderColor": "#d8dadd",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-pager__value": {
+      "y": 60,
+      "height": 21,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    }
+  }
+}

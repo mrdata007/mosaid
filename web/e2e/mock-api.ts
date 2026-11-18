@@ -7,6 +7,7 @@ import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
 import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
+import { driveServer, type DriveOptions } from '../src/apps/documents/fixtures';
 import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
 import { ordersServer, ordersState, type DemoOrder } from '../src/apps/ventes/commandes.fixtures';
 import { invoicingServer, type InvoicingOptions } from '../src/apps/ventes/factures.fixtures';
@@ -60,9 +61,11 @@ export interface MockOptions {
   compta?: Omit<ComptaOptions, 'invoices'>;
   /** Orders that replace the demo order of the same id (e.g. demoPolicyOrder). */
   orders?: DemoOrder[];
+  /** W5 Drive server options (the caller's codes and role for the folder rules, quota). */
+  drive?: DriveOptions;
 }
 
-export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
+export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.drive)): FixtureEntry[] {
   const demo = demoFixtures({ plan: opts.plan, lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }).filter((f) => !(opts.permissions && f.op === mePermissions));
   // one in-memory set of orders for the orders and the invoicing servers (a draft moves the order's Facturé)
   const orders = ordersState();
@@ -84,11 +87,18 @@ export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
     ...comptaServer({ ...opts.compta, invoices: inv.invoices, paymentsView: opts.invoicing?.paymentsView, supplierPaymentsView: opts.permissions ? opts.permissions.includes('supplier_payments.view') : true }).entries,
     // W4 Achats: purchase orders in every state, their receipts, KPIs, aggregate, calendar, purchase history
     ...achatsServer().entries,
+    // W5 Documents: folders, documents, versions, tags, log, quota (one in-memory Drive, its upload route in mockApi)
+    ...drive.entries,
   ];
 }
 
 export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenRequest[]> {
-  const transport = fixtureTransport(opts.ops ?? defaultOps(opts), opts.routes ?? signedIn);
+  const drive = driveServer(opts.drive);
+  const routes = opts.routes ?? signedIn;
+  const files = routes['POST /v1/files'];
+  // W5: kind=drive uploads go to the Drive server; every other kind keeps its route
+  const withDrive = typeof files === 'function' ? { ...routes, 'POST /v1/files': drive.uploadRoute(files) } : routes;
+  const transport = fixtureTransport(opts.ops ?? defaultOps(opts, drive), withDrive);
   const seen: SeenRequest[] = [];
   await page.route('**/v1/**', async (route) => {
     const req = route.request();

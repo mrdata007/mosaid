@@ -1,0 +1,116 @@
+{
+  "id": "DO-10-espaces-list",
+  "source": "documents.md DO-10 (DO-10-espaces-list.jpg). No metrics file: list chrome as V-28; column x read off the JPEG (header text x - 4.8 px), provisional. Actif, Groupes en écriture / de lecture and the handle are stubs (archive is a form action; drive_folders.list has no rules: gap DO-10 in DO-00-documents.gaps.md). Rows are 39.6 apart in the reference, 41 in ours (the generic list row): not compared.",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/documents/espaces",
+  "masks": [
+    {
+      "x": 41,
+      "y": 143,
+      "width": 1224,
+      "height": 488
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-list thead"
+  ],
+  "elements": {
+    ".o-navbar": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 46,
+      "paddingBlock": 10,
+      "paddingInline": 0,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff"
+    },
+    ".o-cp": {
+      "x": 0,
+      "y": 46,
+      "width": 1280,
+      "height": 57,
+      "paddingBlock": 8,
+      "paddingInline": 16,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "borderWidth": 1,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-searchview__box": {
+      "x": 434,
+      "y": 54,
+      "width": 384,
+      "height": 32,
+      "paddingBlock": 4,
+      "paddingInline": 10,
+      "radius": 4,
+      "borderWidth": 1,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-cp__start .o-btn--primary": {
+      "x": 16,
+      "y": 54,
+      "width": 79,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-list thead .o-check": {
+      "x": 16,
+      "y": 116,
+      "width": 14,
+      "height": 14
+    },
+    ".o-list thead th[data-col=\"name\"]": {
+      "y": 103,
+      "height": 40,
+      "paddingBlock": 8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "x": 75,
+      "width": 330
+    },
+    ".o-list thead th[data-col=\"categories\"]": {
+      "y": 103,
+      "height": 40,
+      "paddingBlock": 8,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "x": 477,
+      "width": 281
+    },
+    ".o-list__row": {
+      "x": 0,
+      "y": 143
+    }
+  }
+}

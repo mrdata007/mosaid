@@ -1,0 +1,143 @@
+// W5 Documents in the built app (every op answered by the invented Drive server): the tile and the Drive screen
+// (panel, cards, meter = drive.usage), the W5 flow upload -> tag -> move -> new version -> restore version ->
+// bin -> restore, the download link (asked on click only, never to draw a card), the ventes role without RH and
+// without a folder whose rule leaves it out, Pièces de la société, Espaces de travail list and form.
+import { expect, test, type Page } from '@playwright/test';
+import { DOCS, FOLDERS, ROLES, TAGS } from '../src/apps/documents/fixtures';
+import { mockApi } from './mock-api';
+
+const OWNER = ['drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view', 'sales.view'];
+const VENTES = ['sales.view', 'partners.view', 'drive.view', 'drive.upload'];
+
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.o-state--loading')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const pdf = (name: string, size = 1500) => ({ name, mimeType: 'application/pdf', buffer: Buffer.alloc(size, 37) });
+const inspector = (page: Page) => page.getByRole('complementary', { name: 'Info & étiquettes' });
+const panel = (page: Page) => page.getByRole('navigation', { name: 'Espace de travail' });
+
+test.describe('DO-01 / DO-02 Documents', () => {
+  test('the tile opens the kanban: folders, cards with the type icon, the meter from drive.usage; no file fetched', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: OWNER });
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Documents' }).click();
+    await expect(page).toHaveURL(/\/a\/documents\/documents$/);
+    await expect(panel(page).getByRole('button', { name: /^RH/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
+    await expect(page.getByTestId('drive-usage')).toHaveText('120 Mo sur 1 Go');
+    await settle(page);
+    await expect(page).toHaveScreenshot('documents-kanban.png');
+    expect(seen.filter((r) => r.method === 'GET' && r.path.startsWith('/v1/files'))).toHaveLength(0);
+    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await expect(page.getByRole('row', { name: /Budget 2027\.xlsx/ })).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('documents-list.png');
+  });
+
+  test('the W5 flow: upload -> tag -> move -> new version -> restore version -> bin -> restore', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: OWNER });
+    await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
+    await page.getByLabel('Charger', { exact: true }).setInputFiles(pdf('Registre de commerce.pdf'));
+    await expect(inspector(page).getByLabel('Nom du document')).toHaveValue('Registre de commerce.pdf');
+    const upload = seen.find((r) => r.method === 'POST' && r.path === '/v1/files')!;
+    const q = new URLSearchParams((upload.body as { query: string }).query);
+    expect(q.get('kind')).toBe('drive');
+    const create = seen.filter((r) => r.path === '/v1/op/drive_documents.create').map((r) => r.body as { clientEventId: string; fileId: string });
+    expect(create).toHaveLength(1);
+    expect(create[0]!.fileId).toBe(q.get('id'));
+    expect(create[0]!.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+
+    // tag
+    await inspector(page).getByRole('combobox', { name: 'Ajouter des étiquettes…' }).selectOption(TAGS.validated);
+    await expect(inspector(page).getByText('Statut > Validé')).toBeVisible();
+    // move to Achats: the card leaves Société
+    await inspector(page).getByRole('combobox', { name: 'Espace de travail' }).selectOption(FOLDERS.achats);
+    await expect(page.getByRole('button', { name: /Registre de commerce/ })).toHaveCount(0);
+    // new version
+    await inspector(page).getByLabel('Nouvelle version').setInputFiles(pdf('Registre v2.pdf', 3000));
+    await expect(inspector(page).getByRole('button', { name: 'Restaurer la v1' })).toBeVisible();
+    // restore version 1 = version 3 (a new version)
+    await inspector(page).getByRole('button', { name: 'Restaurer la v1' }).click();
+    await expect(inspector(page).getByText('(copie de la v1)')).toBeVisible();
+    expect(seen.filter((r) => r.path === '/v1/op/drive_versions.restore').map((r) => r.body)).toEqual([expect.objectContaining({ versionNo: 1, clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) })]);
+    await expect(inspector(page).getByRole('region', { name: 'Journal' })).toContainText('Version restaurée');
+    // download: the file route of the current version, asked on the click only (the save itself is the browser's)
+    await page.evaluate(() => {
+      const w = window as unknown as { clicked: string[] };
+      w.clicked = [];
+      HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+        w.clicked.push(`${new URL(this.href).pathname} ${this.download}`);
+      };
+    });
+    await inspector(page).getByRole('button', { name: 'Télécharger', exact: true }).click();
+    expect(await page.evaluate(() => (window as unknown as { clicked: string[] }).clicked)).toEqual([expect.stringMatching(/^\/v1\/files\/[0-9a-f-]{36} Registre de commerce\.pdf$/)]);
+    // bin, asked first
+    await inspector(page).getByRole('button', { name: 'Corbeille' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Déplacer vers la corbeille' });
+    await expect(dialog).toContainText('ne libère pas');
+    await dialog.getByRole('button', { name: 'Déplacer vers la corbeille' }).click();
+    await expect(dialog).toHaveCount(0);
+    // Corbeille: the document is there; Restaurer brings it back
+    await panel(page).getByRole('button', { name: /^Corbeille/ }).click();
+    await page.getByRole('button', { name: /Registre de commerce/ }).click();
+    await inspector(page).getByRole('button', { name: 'Restaurer', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Registre de commerce/ })).toHaveCount(0);
+    await panel(page).getByRole('button', { name: /^Achats/ }).click();
+    await expect(page.getByRole('button', { name: /Registre de commerce/ })).toBeVisible();
+    const ops = seen.filter((r) => r.path.startsWith('/v1/op/drive_documents.')).map((r) => r.path.replace('/v1/op/drive_documents.', ''));
+    for (const op of ['create', 'set_tags', 'move', 'new_version', 'trash', 'restore']) expect(ops).toContain(op);
+  });
+
+  test('over 25 MB: refused in the page, nothing sent', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: OWNER });
+    await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
+    await page.getByLabel('Charger', { exact: true }).setInputFiles(pdf('Plans scannés.pdf', 25 * 1024 * 1024 + 1));
+    await expect(page.getByText(/dépasse 25 Mo/)).toBeVisible();
+    expect(seen.filter((r) => r.path === '/v1/files')).toHaveLength(0);
+  });
+
+  test('the ventes role: no RH, no Direction (its rule leaves ventes out); a deep link to an RH paper shows nothing', async ({ page }) => {
+    await mockApi(page, { permissions: VENTES, drive: { permissions: VENTES, isOwner: false, roleId: ROLES.ventes } });
+    await page.goto('/a/documents/documents');
+    await expect(page.getByRole('button', { name: /Devis signé client Démo/ })).toBeVisible();
+    await expect(panel(page).getByRole('button', { name: /^RH/ })).toHaveCount(0);
+    await expect(panel(page).getByRole('button', { name: /^Direction/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Contrat employé Démo/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Budget 2027/ })).toHaveCount(0);
+    await page.goto(`/a/documents/documents?doc=${DOCS.contrat}`);
+    await expect(page).not.toHaveURL(/doc=/);
+    await expect(inspector(page)).toContainText('Aucun document sélectionné');
+    await expect(page.locator('.o-navbar').getByText('Configuration')).toHaveCount(0);
+  });
+});
+
+test.describe('M-DO-31, DO-10 / DO-11', () => {
+  test('Pièces de la société: red / orange from the server', async ({ page }) => {
+    await mockApi(page, { permissions: OWNER });
+    await page.goto('/a/documents/pieces');
+    await expect(page.getByRole('row', { name: /Attestation CNSS 2025.*Expiré/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Attestation fiscale 2026.*Expire bientôt/ })).toBeVisible();
+  });
+
+  test('Espaces de travail: full paths; the form with Étiquettes, Droits d\'accès, Description', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: OWNER });
+    await page.goto('/a/documents/espaces');
+    await expect(page.getByRole('row', { name: /Projets \/ Chantier Démo/ })).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('espaces-list.png');
+    await page.getByRole('row', { name: /Société/ }).click();
+    await expect(page.getByRole('tab', { name: 'Étiquettes' })).toBeVisible();
+    await expect(page.getByText('Attestation fiscale, CNSS')).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('espace-form.png');
+    await page.getByRole('tab', { name: "Droits d'accès" }).click();
+    await page.getByRole('combobox', { name: 'Ajouter' }).nth(1).selectOption(ROLES.rh);
+    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await expect.poll(() => seen.filter((r) => r.path === '/v1/op/drive_folders.set_access').map((r) => r.body)).toEqual([{ folderId: FOLDERS.societe, rules: [{ roleId: ROLES.rh, level: 'read' }] }]);
+  });
+});
