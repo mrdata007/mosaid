@@ -38,5 +38,5 @@ can scroll the chatter to where the reference shows it (y 257); the thread area 
 
 - Gate 2 V-03-form-chatter: chrome 12.5 %, whole 10.7 %. Main cause: systray, smart button Livraison, bookmark and pager 1 / 80 in the control panel (V-03-form.gaps.md lines).
 - Gate 2 V-03-chatter-note: chrome 11.4 %, whole 9.8 % (was 29.6). Main cause: the same chrome lines as V-03-form-chatter; the composer is now one box with the icon row inside (F2).
-- Gate 2 V-03-chatter-followers: chrome 14.1 %, whole 14.7 %. Main cause: chrome as V-03-form-chatter; follower rows are invented people (a); pencil stub.
-- Gate 2 V-03-dialog-planifier-activite: chrome 6.4 % (was 23.5), whole 16.5 % (was 28.0). Main cause of the rest: the page behind the backdrop (smart button, pager), Assigné à without avatar (d), selected text of the reference's focused type field (a).
+- Gate 2 V-03-chatter-followers: chrome 12.1 % (was 14.1), whole 13.0 % (was 14.7) after the V4 polish (rows 48 apart = 29 in the side image, was 34; count raised 3 px; both provisional). Main cause: chrome as V-03-form-chatter; follower rows are invented people (a); pencil stub.
+- Gate 2 V-03-dialog-planifier-activite: chrome 6.4 % (was 23.5), whole 16.4 % (was 28.0; close X 30 px box with a thin cross, about 17 px, provisional). Main cause of the rest: the page behind the backdrop (smart button, pager), Assigné à without avatar (d), selected text of the reference's focused type field (a).

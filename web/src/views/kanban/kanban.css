@@ -191,11 +191,11 @@
   white-space: nowrap;
 }
 
-/* Partner card counters (K-01: sales, invoices), bottom start; the subline's size, muted. */
+/* Partner card counters (K-01: sales, invoices), bottom start; the subline's size, in the link colour as the reference's. */
 .o-kanban__counters {
   display: flex;
   gap: var(--o-kanban-partner-gap);
-  color: var(--o-color-muted);
+  color: var(--o-color-link);
   font-size: var(--o-kanban-subline-font);
   line-height: var(--o-kanban-subline-line);
 }
