@@ -31,6 +31,10 @@ export function demoCustomers(count = 40): DemoCustomer[] {
       isCompany: !person,
       paymentTermsDays: 30,
       active: first || i % 17 !== 9,
+      // Required since verdict V4 Brief A (values to be wired in Brief B).
+      activityState: 'none',
+      salesCount: null,
+      invoiceCount: null,
     };
   });
 }

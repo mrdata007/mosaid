@@ -115,6 +115,9 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
   const delivered = kind === 'cancelled' ? '0.000' : '2.000';
   const line = (position: number, item: (typeof DEMO_ITEMS)[number], qty: string, price: number) => {
     const ht = Math.round(Number(qty) * price);
+    const deliveredQty = position === 1 ? delivered : qty === '8.000' && kind !== 'cancelled' ? qty : '0.000';
+    const invoicedQty = invoiced ? qty : '0.000';
+    const toInvoiceQty = invoiced || kind === 'cancelled' ? '0.000' : position === 1 ? delivered : '8.000';
     return {
       position,
       itemId: item.id,
@@ -127,9 +130,13 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
       vatCentimes: Math.round(ht * 0.2),
       ttcCentimes: Math.round(ht * 1.2),
       orderedQty: qty,
-      deliveredQty: position === 1 ? delivered : qty === '8.000' && kind !== 'cancelled' ? qty : '0.000',
-      invoicedQty: invoiced ? qty : '0.000',
-      toInvoiceQty: invoiced || kind === 'cancelled' ? '0.000' : position === 1 ? delivered : '8.000',
+      deliveredQty,
+      invoicedQty,
+      toInvoiceQty,
+      // Line unit = base unit in these fixtures (factor 1): the API's line-unit figures equal the base ones.
+      deliveredLineQty: deliveredQty,
+      invoicedLineQty: invoicedQty,
+      toInvoiceLineQty: toInvoiceQty,
     };
   };
   const lines = [line(1, DEMO_ITEMS[0]!, '2.000', 450000), line(2, DEMO_ITEMS[1]!, '8.000', 65000)];
