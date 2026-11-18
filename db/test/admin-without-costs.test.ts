@@ -32,7 +32,7 @@ function reaching(roots: readonly string[]): string[] {
 
 const REMOVED = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view'];
 // Codes added by migrations after 0037: absent from a database migrated only up to 0037.
-const ADDED_AFTER_0037 = ['users.manage', 'chatter.post', 'drive.view', 'drive.upload', 'drive.manage', 'sites.view', 'sites.view_all', 'sites.manage', 'site_requests.draft'];
+const ADDED_AFTER_0037 = ['users.manage', 'chatter.post', 'drive.view', 'drive.upload', 'drive.manage', 'sites.view', 'sites.view_all', 'sites.manage', 'site_requests.draft', 'tasks.manage', 'timesheets.log', 'timesheets.approve'];
 // Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
 // Only used with the full catalogue and the admin template, which both held them.
 const REMOVED_AFTER_0037 = ['devices.manage'];

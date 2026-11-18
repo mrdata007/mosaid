@@ -17,14 +17,15 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
+import { ProjectStatus } from './sites.js';
 
-export const ProjectStatus = z.enum(['draft', 'accepted', 'closed', 'cancelled']);
 /** The reference's coloured dot (En bonne voie · En danger · En retard · En attente · Fait); null = not set. */
 export const ProjectHealth = z.enum(['on_track', 'at_risk', 'off_track', 'on_hold', 'done']);
 export const TaskState = z.enum(['in_progress', 'changes_requested', 'approved', 'done', 'cancelled']);
 /** Kinds of the "other" cost of a job (sous-traitance, matériel, transport, frais bancaires, pénalités, autre). */
 export const CostKind = z.enum(['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other']);
-export const CostSource = z.enum(['supplier_invoice_line', 'expense']);
+/** Sources of the "other" cost (sites.ts CostSource also lists stock movements and timesheet lines, for lots). */
+export const ProjectCostSource = z.enum(['supplier_invoice_line', 'expense']);
 export const TimesheetStatus = z.enum(['draft', 'validated']);
 /** manual = typed in the office; shop = the shop-floor tap (L4, later); attendance comes with 0086. */
 export const TimesheetSource = z.enum(['manual', 'shop']);
@@ -228,7 +229,7 @@ export const projectsCostLines = defineOp({
   input: z.strictObject({ projectId: Id }),
   output: z.array(
     z.strictObject({
-      source: CostSource,
+      source: ProjectCostSource,
       id: Id,
       docId: Id,
       docDate: IsoDate.nullable(),
@@ -243,7 +244,7 @@ export const projectsCostLines = defineOp({
 /** projects.assign_run. Kind of one cost line (null = back to the default). Closed project -> 409 project_closed. */
 export const projectsSetCostKind = defineOp({
   name: 'projects.set_cost_kind',
-  input: z.strictObject({ source: CostSource, id: Id, kind: CostKind.nullable() }),
+  input: z.strictObject({ source: ProjectCostSource, id: Id, kind: CostKind.nullable() }),
   output: Ok,
 });
 

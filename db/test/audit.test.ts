@@ -65,6 +65,9 @@ export const AUDITED_TABLES = [
   'chantiers',
   'project_lots',
   'chantier_members',
+  // Projets (0066): tasks (chatter tracking) and timesheet lines (labour cost of a job)
+  'project_tasks',
+  'timesheet_lines',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

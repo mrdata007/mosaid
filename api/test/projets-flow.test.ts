@@ -169,10 +169,8 @@ describe('tasks', () => {
     const late = await data<Page<Task>>('tasks.list', pr, { projectId: PRJ, filters: ['late'] });
     expect(late.rows.map((r) => r.title).sort()).toEqual(['Coulage', 'Ferraillage']);
     const byStage = await data<Page<Task>>('tasks.list', pr, { projectId: PRJ, groupBy: 'stage' });
-    expect(byStage.groups.map((g) => [g.label, g.count])).toEqual([
-      ['Terminé', 1],
-      ['À faire', 3],
-    ]);
+    // Group order follows the server collation (PGlite C vs Postgres 16 en_US): compared as a set.
+    expect(Object.fromEntries(byStage.groups.map((g) => [g.label, g.count]))).toEqual({ Terminé: 1, 'À faire': 3 });
     const unassigned = await data<Page<Task>>('tasks.list', pr, { projectId: PRJ, filters: ['unassigned'] });
     expect(unassigned.rows.map((r) => r.id)).toEqual([sub]);
     const agg = await data<{ byStage: { stageId: string; count: number }[]; byState: { state: string; count: number }[] }>('tasks.aggregate', pr, { projectId: PRJ });
@@ -210,7 +208,8 @@ describe('timesheets and the sheet', () => {
   });
 
   it('À valider (draft) for the approver, grouped by employee with minutes; costs only for costs.view', async () => {
-    const todo = await data<Page<{ id: string; labourCentimes: number | null }> & { groups: { label: string; minutes: number }[] }>('timesheets.list', tok(A, 'production'), {
+    type TsPage = { rows: { id: string; labourCentimes: number | null }[]; total: number; groups: { label: string; minutes: number }[] };
+    const todo = await data<TsPage>('timesheets.list', tok(A, 'production'), {
       filters: ['draft'],
       groupBy: 'employee',
     });

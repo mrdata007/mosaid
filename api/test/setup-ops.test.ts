@@ -233,6 +233,27 @@ const site = async () => {
 };
 const siteRequest = async () =>
   asOwner(`SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, '', '[{"text": "Ciment", "qty": 1}]'::jsonb)::text AS id`, [await site()]);
+// Projets (0066) fixtures: one open project for reads and task / line writes; fresh projects, tasks and
+// draft lines where a call changes their state (accept, close, cancel, reopen, drag, validate, delete).
+let pjProjectId = '';
+let pjTagId = '';
+const newProject = () => asOwner(`SELECT app.create_project($1, 'test/p.jpg')::text AS id`, [`Projet ${uniq()}`]);
+const pjProject = async () => (pjProjectId ||= await newProject());
+const pjTag = async () => (pjTagId ||= await asOwner(`SELECT app.project_tag_save(NULL, $1, 1)::text AS id`, [`Tag ${uniq()}`]));
+const acceptedProject = async () => {
+  const p = await newProject();
+  await asOwner(`SELECT app.accept_project($1, 1000)::text AS id`, [p]);
+  return p;
+};
+const pjTask = async () => asOwner(`SELECT app.task_create_once(gen_random_uuid(), $1, 'Probe', NULL, '{}'::jsonb)::text AS id`, [await pjProject()]);
+const pjStage = async (position: number) =>
+  (
+    await t.asAdmin((q) =>
+      q<{ id: string }>('SELECT id::text AS id FROM project_task_stages WHERE project_id = $1 AND position = $2', [pjProjectId, position]),
+    )
+  )[0]!.id;
+const pjLine = async () =>
+  asOwner(`SELECT app.timesheet_log_once(gen_random_uuid(), $1, $2, NULL, '2026-03-03'::date, 30, 'probe')::text AS id`, [prod.e1, await pjProject()]);
 
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
@@ -539,6 +560,56 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'site_stock.use': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, qtyBase: 1 }),
   'site_stock.count': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, countedQtyBase: 0 }),
+  // Projets (0066)
+  'projects.list': async () => ({ filters: ['open', 'mine'], groupBy: 'status', search: { field: 'name', text: 'projet' }, tagId: await pjTag() }),
+  'projects.aggregate': async () => ({}),
+  'projects.get': async () => ({ projectId: await pjProject() }),
+  'projects.create': async () => ({ clientEventId: randomUUID(), name: `Projet ${uniq()}`, customerId: customer, tagIds: [await pjTag()] }),
+  'projects.update': async () => ({ projectId: await pjProject(), fields: { description: 'Probe', allocatedMinutes: 60 } }),
+  'projects.set_health': async () => ({ projectId: await pjProject(), health: 'on_track' }),
+  'projects.accept': async () => ({ projectId: await newProject(), salePriceCentimes: 120000, saleVatCentimes: 20000 }),
+  'projects.close': async () => ({ projectId: await acceptedProject() }),
+  'projects.cancel': async () => ({ projectId: await newProject(), reason: 'Probe' }),
+  'projects.reopen': async () => {
+    const p = await acceptedProject();
+    await asOwner(`SELECT app.close_project($1)::text AS id`, [p]);
+    return { projectId: p };
+  },
+  'projects.sheet': async () => ({ projectId: await pjProject() }),
+  'projects.cost_lines': async () => ({ projectId: await pjProject() }),
+  'projects.set_cost_kind': async () => ({ source: 'expense', id: randomUUID(), kind: 'transport' }),
+  'projects.journal': async () => ({ projectId: await pjProject(), limit: 5 }),
+  'project_tags.list': async () => ({}),
+  'project_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 2 }),
+  'task_stages.list': async () => ({ projectId: await pjProject() }),
+  'task_stages.save': async () => ({ projectId: await pjProject(), id: await pjStage(2), name: 'En cours' }),
+  // The current order reversed: every call really moves the stages.
+  'task_stages.reorder': async () => {
+    const p = await pjProject();
+    const ids = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM project_task_stages WHERE project_id = $1 ORDER BY position DESC', [p]))).map(
+      (r) => r.id,
+    );
+    return { projectId: p, stageIds: ids };
+  },
+  'tasks.list': async () => ({ filters: ['open', 'late'], groupBy: 'stage', search: { field: 'title', text: 'probe' }, projectId: await pjProject() }),
+  'tasks.aggregate': async () => ({ projectId: await pjProject() }),
+  'tasks.calendar': async () => ({ from: '2026-01-01', to: '2026-03-31' }),
+  'tasks.get': async () => ({ taskId: await pjTask() }),
+  'tasks.create': async () => ({ clientEventId: randomUUID(), projectId: await pjProject(), title: 'Probe', deadline: '2026-12-01', assigneeIds: [prod.e1] }),
+  'tasks.update': async () => ({ taskId: await pjTask(), fields: { priority: 1, plannedMinutes: 90 } }),
+  'tasks.set_stage': async () => {
+    const task = await pjTask();
+    return { taskId: task, stageId: await pjStage(2) };
+  },
+  'tasks.set_state': async () => ({ taskId: await pjTask(), state: 'approved' }),
+  'tasks.assign': async () => ({ taskId: await pjTask(), employeeIds: [prod.e1, prod.e2] }),
+  'tasks.archive': async () => ({ taskId: await pjTask(), archived: true }),
+  'timesheets.list': async () => ({ filters: ['draft', 'overlap'], groupBy: 'employee', search: { field: 'employee', text: 'e' } }),
+  'timesheets.aggregate': async () => ({ from: '2026-01-01', to: '2026-12-31' }),
+  'timesheets.log': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, projectId: await pjProject(), workDate: '2026-03-03', minutes: 45 }),
+  'timesheets.update': async () => ({ lineId: await pjLine(), fields: { minutes: 50, note: 'Probe' } }),
+  'timesheets.delete_draft': async () => ({ lineId: await pjLine() }),
+  'timesheets.validate': async () => ({ lineIds: [await pjLine()] }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -676,7 +747,8 @@ describe('matrix through the API: every op x every template role = its declared 
         want[e.op.name] = allowedFor(r, e.guard) ? 'allow' : 'deny';
       }
       expect(got).toEqual(want);
-    });
+      // ~270 ops per role since 0066: over the 30 s default on a loaded machine (as db permission-matrix).
+    }, 120_000);
   }
 });
 
@@ -744,7 +816,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
   const setEnd = (offsetDays: number) =>
     t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) + $2::int WHERE id = $1`, [A.companyId, offsetDays]));
   // A name that says "read": it must never need a write.
-  const READ = /\.(list|get|aggregate|calendar|summary|thread|waiting|rates|faces|assignable|mine|on_hand|items|reorder|moves|suggest|remaining|margin_analysis|status|permissions|company)$/;
+  // No "reorder": stock.reorder is a read listed in read-ops.ts; task_stages.reorder (0066) is a write.
+  const READ = /\.(list|get|aggregate|calendar|summary|thread|waiting|rates|faces|assignable|mine|on_hand|items|moves|suggest|remaining|margin_analysis|status|permissions|company)$/;
   // One write per module -> the table whose row count must not move.
   const WRITES: Record<string, string> = {
     'quotes.create': 'quotes',
