@@ -27,7 +27,7 @@ import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
 import { bearerToken, sessionToken, type WebCookies } from '../http.js';
-import { INTERNAL_REGISTRY } from '../registry/index.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
 import { DriveSniffer } from './drive-sniff.js';
 import { sniffMime } from './sniff.js';
@@ -66,9 +66,30 @@ async function readAll(stream: AsyncIterable<Uint8Array>, max: number): Promise<
   }
 }
 
-/** RFC 6266 / 5987: an ASCII fallback plus the UTF-8 name. */
-function disposition(kind: 'inline' | 'attachment', name: string): string {
-  const clean = name.replace(/[\u0000-\u001f\u007f"\\/]/g, '_').slice(0, 200) || 'document';
+/**
+ * The download name's extension comes from the STORED type, never from the name (verdict D1 F1): a
+ * name whose extension is not one of the type's gets the type's own added ('devis.bat' stored as
+ * text -> 'devis.bat.txt', 'x.docm' stored as docx -> 'x.docm.docx').
+ */
+const EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
+  'application/pdf': ['.pdf'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+  'text/plain': ['.txt', '.csv'],
+};
+export function safeDownloadName(name: string, mime: string): string {
+  const exts = EXTENSIONS[mime] ?? ['.bin'];
+  const base = name.replace(/[\u0000-\u001f\u007f"\\/:*?<>|]/g, '_').replace(/[. ]+$/, '').slice(0, 190) || 'document';
+  const dot = base.lastIndexOf('.');
+  const ext = dot > 0 ? base.slice(dot).toLowerCase() : '';
+  return exts.includes(ext) ? base : `${base}${exts[0]}`;
+}
+
+/** RFC 6266 / 5987: an ASCII fallback plus the UTF-8 name (already cleaned by safeDownloadName). */
+function disposition(kind: 'inline' | 'attachment', clean: string): string {
   const ascii = clean.replace(/[^\x20-\x7e]/g, '_');
   return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }
@@ -79,7 +100,8 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const driveKeyEntry = INTERNAL_REGISTRY.get('files.drive_key');
   const registerDriveEntry = INTERNAL_REGISTRY.get('files.register_drive');
   const openDriveEntry = INTERNAL_REGISTRY.get('files.open_drive');
-  if (!registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry) throw new Error('files ops missing');
+  const usageEntry = REGISTRY.get('drive.usage');
+  if (!registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !usageEntry) throw new Error('files ops missing');
   const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
 
   const master = (req: FastifyRequest): MasterKey => {
@@ -153,6 +175,13 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     };
     if (key.companyId !== session.companyId) throw new ApiError(500, 'internal');
     const dk = dataKey(req, key.companyId, key.keyId, key.wrappedKey);
+    // Quota pre-check when the size is declared (Sonnet S2): no point reading 25 MB that cannot be
+    // stored. register_file stays the real check (row lock).
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > 0) {
+      const usage = (await runOp(exec, usageEntry!, token, {})) as { bytesUsed: number; quotaBytes: number };
+      if (usage.bytesUsed + declared > usage.quotaBytes) throw new ApiError(409, 'quota_exceeded');
+    }
     // 2. Stream: size, type, hash and encryption in one pass.
     const sniffer = new DriveSniffer();
     const hash = createHash('sha256');
@@ -243,11 +272,13 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     return reply
       .header('content-type', row.mime === 'text/plain' ? 'text/plain; charset=utf-8' : row.mime)
       .header('content-length', String(row.bytes))
-      .header('content-disposition', disposition(inline ? 'inline' : 'attachment', opened.name))
+      .header('content-disposition', disposition(inline ? 'inline' : 'attachment', safeDownloadName(opened.name, row.mime)))
       // Every opening is logged and a shared PC must not keep the plain bytes.
       .header('cache-control', 'private, no-store')
       .header('vary', 'Cookie')
       .header('x-content-type-options', 'nosniff')
+      // Shown in the page or not, a Drive file never runs anything in our origin (Sonnet S1).
+      .header('content-security-policy', "sandbox; default-src 'none'")
       .header('cross-origin-resource-policy', 'same-origin')
       .send(Readable.from(rest()));
   }

@@ -17,6 +17,8 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { exportBackup, restoreFile } from '../src/files/backup.js';
 import { parseMasterKey, type MasterKey } from '../src/files/crypto.js';
+import { loadConfig } from '../src/config.js';
+import { checkMasterKey } from '../src/files/keycheck.js';
 import { buildServer } from '../src/server.js';
 import { DOCX_PARTS, XLSX_PARTS, zip } from './drive-fixtures.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
@@ -377,8 +379,76 @@ describe('ops flow', () => {
     expect(asRh.data.find((f) => f.id === rhFolder)?.level).toBe('write');
     const got = await op<{ access: { roleId: string; level: string }[]; rulesFromFolderId: string | null }>('drive_folders.get', tok('owner'), { id: rhFolder });
     expect(got.data).toMatchObject({ access: [{ roleId: A.roleIds.rh, level: 'write' }], rulesFromFolderId: rhFolder });
-    // System folders are listed for everyone with drive.view.
-    expect(folders.data.filter((f) => f.level !== 'none').length).toBeGreaterThanOrEqual(7);
+    // System folders: listed for everyone with drive.view, except RH without employees.view (F2).
+    const systems = folders.data.filter((f) => (f as { systemKey?: string | null }).systemKey);
+    expect(systems.map((f) => (f as { systemKey?: string }).systemKey).sort()).toEqual(['achats', 'inbox_classes', 'marches', 'projets', 'societe', 'ventes']);
+    expect(asRh.data.some((f) => (f as { systemKey?: string | null }).systemKey === 'rh')).toBe(true);
+  });
+});
+
+describe('verdict D1 / Sonnet fixes', () => {
+  it('F1: the download name takes the stored type extension (.bat, .ps1, .hta, .html as text -> .txt; .docm as docx -> .docx)', async () => {
+    const name = async (body: Buffer, docName: string) => {
+      const { file } = await createDoc(tok('ventes'), body, docName);
+      const res = await download(tok('ventes'), file);
+      expect(res.statusCode).toBe(200);
+      return /filename\*=UTF-8''(.*)$/.exec(String(res.headers['content-disposition']))![1]!;
+    };
+    expect(await name(CSV, 'devis.bat')).toBe('devis.bat.txt');
+    expect(await name(CSV, 'run.ps1')).toBe('run.ps1.txt');
+    expect(await name(CSV, 'app.hta')).toBe('app.hta.txt');
+    expect(await name(CSV, 'page.html')).toBe('page.html.txt');
+    expect(await name(CSV, 'sans extension')).toBe('sans%20extension.txt');
+    expect(await name(CSV, 'export.CSV')).toBe('export.CSV');
+    expect(await name(zip(DOCX_PARTS), 'lettre.docm')).toBe('lettre.docm.docx');
+    expect(await name(PDF, 'plan.pdf')).toBe('plan.pdf');
+    expect(await name(JPEG, 'photo.jpeg')).toBe('photo.jpeg');
+    expect(await name(JPEG, 'photo.svg')).toBe('photo.svg.jpg');
+  });
+
+  it('S1: every Drive answer carries a sandbox CSP (inline image and PDF too) and nosniff', async () => {
+    for (const body of [PDF, PNG, CSV]) {
+      const { file } = await createDoc(tok('ventes'), body, 'csp');
+      const res = await download(tok('ventes'), file);
+      expect([res.headers['content-security-policy'], res.headers['x-content-type-options']]).toEqual(["sandbox; default-src 'none'", 'nosniff']);
+    }
+  });
+
+  it('S2: a declared size over the quota -> 409 quota_exceeded before the body is read', async () => {
+    const used = Number((await t.asAdmin((q) => q<{ u: string }>('SELECT bytes_used::text AS u FROM company_storage WHERE company_id = $1', [A.companyId])))[0]!.u);
+    await t.asAdmin((q) => q('SELECT app.admin_set_storage_quota($1, $2)', [A.companyId, used + 10]));
+    try {
+      let pulled = 0;
+      const body = new Readable({
+        read() {
+          pulled++;
+          this.push(pulled === 1 ? PDF : null);
+        },
+      });
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/files?id=${randomUUID()}&kind=drive`,
+        headers: { ...bearer(tok('ventes')), 'content-type': 'application/octet-stream', 'content-length': String(PDF.length) },
+        payload: body,
+      });
+      expect([res.statusCode, res.json()]).toEqual([409, { code: 'quota_exceeded' }]);
+      expect(pulled).toBe(0);
+    } finally {
+      await t.asAdmin((q) => q('SELECT app.admin_set_storage_quota($1, 1073741824)', [A.companyId]));
+    }
+  });
+
+  it('F3: production config without FILES_MASTER_KEY refuses; the start check opens the stored key or refuses', async () => {
+    const env = { DATABASE_URL: 'postgres://x/y', PIN_PEPPER: 'p'.repeat(40) };
+    expect(() => loadConfig(env)).toThrow('config_invalid: FILES_MASTER_KEY');
+    expect(() => loadConfig({ ...env, NODE_ENV: 'production', COOKIE_SECURE: 'false', HOST: '127.0.0.1' })).toThrow(/FILES_MASTER_KEY/);
+    expect(() => loadConfig({ ...env, COOKIE_SECURE: 'false', HOST: '127.0.0.1' })).not.toThrow();
+    expect(loadConfig({ ...env, FILES_MASTER_KEY: master.key.toString('base64'), FILES_MASTER_KEY_ID: 't1' }).filesMasterKey?.id).toBe('t1');
+    // Company A has a key by now (uploads above): the right master opens it, another one is refused.
+    expect(await checkMasterKey(pool, master)).toBe('ok');
+    await expect(checkMasterKey(pool, parseMasterKey(randomBytes(32).toString('base64'), 't1'))).rejects.toThrow('config_invalid: FILES_MASTER_KEY');
+    await expect(checkMasterKey(pool, parseMasterKey(master.key.toString('base64'), 't2'))).rejects.toThrow('config_invalid: FILES_MASTER_KEY');
+    expect(await checkMasterKey(pool, null)).toBe('no_key');
   });
 });
 

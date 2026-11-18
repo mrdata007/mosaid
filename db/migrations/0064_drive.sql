@@ -65,8 +65,12 @@ CREATE UNIQUE INDEX company_file_keys_active_uq ON public.company_file_keys (com
 ALTER TABLE public.company_file_keys OWNER TO app_owner;
 ALTER TABLE public.company_file_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.company_file_keys FORCE ROW LEVEL SECURITY;
+-- Reads: the caller's company, or the start-up probe (auth.file_key_probe sets app.key_probe for its
+-- own call only; it returns one wrapped key so the server can prove its master key opens it).
+-- app_user has no privilege on the table; every other definer function filters the company itself.
 CREATE POLICY company_file_keys_company ON public.company_file_keys FOR ALL TO app_owner
-  USING (company_id = (SELECT app.current_company_id())) WITH CHECK (company_id = (SELECT app.current_company_id()));
+  USING (company_id = (SELECT app.current_company_id()) OR current_setting('app.key_probe', true) = 'on')
+  WITH CHECK (company_id = (SELECT app.current_company_id()));
 REVOKE ALL ON public.company_file_keys FROM PUBLIC;
 
 -- A key is never changed or deleted (files depend on it); retiring it once is the only update.
@@ -397,6 +401,19 @@ CREATE FUNCTION app.drive_level(p_folder uuid) RETURNS text
      LIMIT 1;
     IF v_rule_folder IS NULL THEN
       v_level := 'write';
+      -- Verdict D1 F2: the RH system root without any rule is closed to whoever lacks employees.view.
+      IF EXISTS (
+        WITH RECURSIVE up2 (id, parent_id, system_key, depth) AS (
+          SELECT f.id, f.parent_id, f.system_key, 0 FROM public.drive_folders f WHERE f.company_id = c AND f.id = p_folder
+          UNION ALL
+          SELECT f.id, f.parent_id, f.system_key, u.depth + 1
+            FROM public.drive_folders f JOIN up2 u ON f.company_id = c AND f.id = u.parent_id
+           WHERE u.depth < 64
+        )
+        SELECT 1 FROM up2 WHERE up2.parent_id IS NULL AND up2.system_key = 'rh'
+      ) AND NOT app.has_permission('employees.view') THEN
+        RETURN 'none';
+      END IF;
     ELSE
       SELECT a.level INTO v_level FROM public.drive_folder_access a
        WHERE a.company_id = c AND a.folder_id = v_rule_folder AND a.role_id = v_role;
@@ -641,19 +658,23 @@ CREATE FUNCTION app.register_file(p_id uuid, p_kind text, p_mime text, p_bytes i
     IF NOT FOUND THEN
       -- A new file: within the company's cap over the last 24 hours (serialised per company, so
       -- parallel uploads cannot all pass the same count). Drive bytes are bounded by the quota below.
+      -- Counted apart (verdict D1 F4): photos / documents 500 a day per company, 100 per person, plus
+      -- their byte caps; Drive 1 000 per company, 300 per person, no daily byte cap (the quota is its limit).
       PERFORM pg_advisory_xact_lock(hashtext('files_quota'), hashtext(v_company::text));
-      SELECT count(*)::integer, coalesce(sum(x.bytes) FILTER (WHERE x.kind <> 'drive'), 0)::bigint INTO v_n, v_total
+      SELECT count(*)::integer, coalesce(sum(x.bytes), 0)::bigint INTO v_n, v_total
         FROM public.files x
-       WHERE x.company_id = v_company AND x.created_at > now() - interval '24 hours';
-      IF v_n >= 500 OR (NOT v_drive AND v_total + p_bytes > 1073741824) THEN
+       WHERE x.company_id = v_company AND x.created_at > now() - interval '24 hours'
+         AND (x.kind = 'drive') = v_drive;
+      IF v_n >= (CASE WHEN v_drive THEN 1000 ELSE 500 END) OR (NOT v_drive AND v_total + p_bytes > 1073741824) THEN
         RAISE EXCEPTION 'quota_exceeded';
       END IF;
       -- And per person (one member or a stolen shop phone cannot use up the company's window).
-      SELECT count(*)::integer, coalesce(sum(x.bytes) FILTER (WHERE x.kind <> 'drive'), 0)::bigint INTO v_un, v_utotal
+      SELECT count(*)::integer, coalesce(sum(x.bytes), 0)::bigint INTO v_un, v_utotal
         FROM public.files x
        WHERE x.company_id = v_company AND x.created_by = app.current_user_id()
-         AND x.created_at > now() - interval '24 hours';
-      IF v_un >= 100 OR (NOT v_drive AND v_utotal + p_bytes > 209715200) THEN
+         AND x.created_at > now() - interval '24 hours'
+         AND (x.kind = 'drive') = v_drive;
+      IF v_un >= (CASE WHEN v_drive THEN 300 ELSE 100 END) OR (NOT v_drive AND v_utotal + p_bytes > 209715200) THEN
         RAISE EXCEPTION 'quota_exceeded';
       END IF;
       IF v_drive THEN
@@ -744,6 +765,20 @@ REVOKE EXECUTE ON FUNCTION app.drive_open_file(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.drive_upload_key(uuid, text) TO app_user;
 GRANT EXECUTE ON FUNCTION app.register_file(uuid, text, text, integer, text, text, uuid) TO app_user;
 GRANT EXECUTE ON FUNCTION app.drive_open_file(uuid) TO app_user;
+
+-- Start-up check (verdict D1 F3): the oldest wrapped key, for the API (role app_auth, no user) to
+-- prove its master key opens it before it serves anything. A wrapped key is useless without the
+-- master key, which never enters the database.
+CREATE FUNCTION auth.file_key_probe() RETURNS TABLE (company_id uuid, key_id uuid, wrapped_key text)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  SET app.key_probe = 'on'
+  AS $$
+    SELECT k.company_id, k.id, k.wrapped_key FROM public.company_file_keys k ORDER BY k.created_at, k.id LIMIT 1
+  $$;
+ALTER FUNCTION auth.file_key_probe() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION auth.file_key_probe() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION auth.file_key_probe() TO app_auth;
 
 -- ---------------------------------------------------------------------------------------------
 -- 10. Internal helpers of the write functions

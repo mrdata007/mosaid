@@ -444,3 +444,71 @@ describe('0064 quota and bin', () => {
     expect(await t.asUser(as('ventes'), (q) => q<{ tag_id: string }>('SELECT tag_id::text FROM drive_document_tags WHERE document_id = $1', [d]))).toEqual([{ tag_id: tag }]);
   });
 });
+
+describe('verdict D1 fixes', () => {
+  it('F2: the RH system folder without a rule needs employees.view; an explicit rule still wins', async () => {
+    const rhRoot = await systemFolder('rh');
+    const sub = await newFolder(`Contrats ${randomUUID().slice(0, 6)}`, rhRoot);
+    const d = await newDoc(as('rh'), sub, 'Contrat de travail');
+    const got: Record<string, [string, boolean]> = {};
+    for (const r of ['owner', 'rh', 'ventes', 'achats', 'production', 'checker'] as const) got[r] = [await level(as(r), sub), await sees(as(r), d)];
+    expect(got).toMatchObject({
+      owner: ['write', true],
+      rh: ['write', true],
+      ventes: ['none', false],
+      achats: ['none', false],
+      production: ['none', false],
+    });
+    // An explicit rule on the RH root decides instead (here: ventes may read, nobody else but rh).
+    await setAccess(rhRoot, [
+      { role: 'rh', level: 'write' },
+      { role: 'ventes', level: 'read' },
+    ]);
+    expect([await level(as('ventes'), sub), await level(as('achats'), sub), await level(as('rh'), sub)]).toEqual(['read', 'none', 'write']);
+    await setAccess(rhRoot, []);
+    // Other system folders stay open.
+    expect(await level(as('ventes'), await systemFolder('ventes'))).toBe('write');
+  });
+
+  it('F2: the Checker sees RH only if its role holds employees.view (template: it does)', async () => {
+    const sub = await newFolder(`Checker RH ${randomUUID().slice(0, 6)}`, await systemFolder('rh'));
+    const hasEmp = await one<boolean>(as('checker'), `SELECT app.has_permission('employees.view') AS v`);
+    expect(await level(as('checker'), sub)).toBe(hasEmp ? 'read' : 'none');
+  });
+
+  it('F4: Drive counted apart: 300 Drive files a day per person, 1 000 per company; photos keep their own window', async () => {
+    const co = await seedCompany(t, `Caps ${randomUUID().slice(0, 6)}`);
+    const owner = as('owner', co);
+    const key = await keyOf(owner);
+    const bulk = (user: string, n: number) =>
+      t.asAdmin((q) =>
+        q(
+          `INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by, enc, key_id)
+           SELECT gen_random_uuid(), $1, 'drive', 'application/pdf', 10, repeat('0', 64), $2, 'aesgcm-v1', $3 FROM generate_series(1, $4::int)`,
+          [co.companyId, user, key, n],
+        ),
+      );
+    const drive = (ctx: UserCtx) =>
+      t.asUser(ctx, (q) => q(`SELECT app.register_file(gen_random_uuid(), 'drive', 'application/pdf', 10, $1, 'aesgcm-v1', $2)`, [sha(randomUUID()), key]));
+    const photo = (ctx: UserCtx) => t.asUser(ctx, (q) => q(`SELECT app.register_file(gen_random_uuid(), 'catalog', 'image/png', 10, $1)`, [sha(randomUUID())]));
+    await bulk(co.userIds.owner, 299);
+    await drive(owner);
+    await expect(drive(owner)).rejects.toThrow('quota_exceeded');
+    await photo(owner);
+    await bulk(co.userIds.achats, 700);
+    await expect(drive(as('ventes', co))).rejects.toThrow('quota_exceeded');
+    await photo(as('ventes', co));
+  });
+
+  it('F3: auth.file_key_probe gives app_auth one wrapped key; app_user can call neither it nor read the table', async () => {
+    await keyOf(as('owner'));
+    const rows = await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      return q<{ wrapped_key: string }>('SELECT wrapped_key FROM auth.file_key_probe()');
+    });
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.wrapped_key).toMatch(/^k1:/);
+    await expect(t.asUser(as('owner'), (q) => q('SELECT * FROM auth.file_key_probe()'))).rejects.toThrow(/permission denied/);
+    await expect(t.asUser(as('owner'), (q) => q('SELECT * FROM company_file_keys'))).rejects.toThrow(/permission denied/);
+  });
+});

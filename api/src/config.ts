@@ -29,8 +29,9 @@ const EnvSchema = z.object({
   // Drive encryption at rest (0064): the master key that wraps each company's data key. 32 random
   // bytes, base64 (e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`).
   // Lives only in the server environment and in the owner's two sealed copies: never in git, a log
-  // or a chat. LOST KEY = EVERY DRIVE FILE LOST. Not set: the API starts, Drive uploads / downloads
-  // answer 500 internal. FILES_MASTER_KEY_ID: its short label, stored in front of each wrapped key.
+  // or a chat. LOST KEY = EVERY DRIVE FILE LOST. Required when NODE_ENV=production or COOKIE_SECURE
+  // is true (the default); a local dev setup without it starts and Drive answers 500 internal. At
+  // start the key must open the oldest stored company key (api/src/files/keycheck.ts). FILES_MASTER_KEY_ID: its short label, stored in front of each wrapped key.
   FILES_MASTER_KEY: z.string().optional(),
   FILES_MASTER_KEY_ID: z.string().optional(),
   // Browser login (Plan 4b W-D3). Comma-separated origins allowed to send cookie-authenticated
@@ -113,6 +114,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   } catch (err) {
     bad.push(String((err as Error).message).replace('config_invalid: ', ''));
   }
+  // Verdict D1 F3a: a production server (NODE_ENV=production or Secure cookies) never runs without
+  // the Drive key; dev / tests on loopback keep "starts, Drive answers 500".
+  if (!filesMasterKey && !bad.includes('FILES_MASTER_KEY') && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('FILES_MASTER_KEY');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,

@@ -79,6 +79,9 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     `SELECT id::text AS id, company_id::text AS company_id, kind, mime, bytes, sha256, enc, key_id::text AS key_id
        FROM public.files ORDER BY created_at, id`,
   );
+  // Owner-only folder (Sonnet S2; no effect on Windows, where the folder's ACL applies).
+  await mkdir(out, { recursive: true, mode: 0o700 });
+  await mkdir(join(out, 'files'), { recursive: true, mode: 0o700 });
   const manifest: Manifest = {
     version: 1,
     createdAt: new Date().toISOString(),
@@ -97,7 +100,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
       manifest.missing.push(r.id);
       continue;
     }
-    await mkdir(join(out, 'files', r.company_id), { recursive: true });
+    await mkdir(join(out, 'files', r.company_id), { recursive: true, mode: 0o700 });
     const dest = join(out, 'files', r.company_id, r.id);
     const format = r.enc === 'aesgcm-v1' ? 'aesgcm-v1' : 'backup-v1';
     const have = await sizeOf(dest);
@@ -125,8 +128,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
       keyId: r.key_id,
     });
   }
-  await mkdir(out, { recursive: true });
-  await writeFile(join(out, 'manifest.json.partial'), JSON.stringify(manifest, null, 1));
+  await writeFile(join(out, 'manifest.json.partial'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
   await rename(join(out, 'manifest.json.partial'), join(out, 'manifest.json'));
   return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length };
 }
