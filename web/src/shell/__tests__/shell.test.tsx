@@ -121,6 +121,41 @@ describe('home grid and menus', () => {
     expect(within(menu).getByRole('menuitem', { name: "Modes d'expédition" })).toHaveClass('o-menu__item--indent');
   });
 
+  it('"Paiements en ligne" (drop, W10c-7): not in the pilot build; inert in the replica build', async () => {
+    const { user } = renderShell('/a/ventes/devis', ['sales.view', 'sales.manage']);
+    await user.click(await screen.findByRole('button', { name: 'Configuration' }));
+    expect(within(screen.getByRole('menu')).queryByRole('group', { name: 'Paiements en ligne' })).toBeNull();
+  });
+
+  it('replica build: "Paiements en ligne" between Produits and Unités de mesure, items inert; never alone', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      const { user, router } = renderShell('/a/ventes/devis', ['sales.view', 'sales.manage']);
+      await user.click(await screen.findByRole('button', { name: 'Configuration' }));
+      const menu = screen.getByRole('menu');
+      expect(within(menu).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Bons de commandes', 'Produits', 'Paiements en ligne', 'Unités de mesure']);
+      const item = within(menu).getByRole('menuitem', { name: 'Fournisseurs de paiement' });
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(item.tagName).toBe('SPAN');
+      const before = router.state.location.pathname;
+      await user.click(item);
+      expect(router.state.location.pathname).toBe(before);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('replica build without sales.manage: a drop entry does not bring the Configuration menu back', async () => {
+    vi.stubEnv('VITE_REPLICA', '1');
+    try {
+      renderShell('/a/ventes/devis', ['sales.view']);
+      await screen.findByRole('button', { name: 'Commandes' });
+      expect(screen.queryByRole('button', { name: 'Configuration' })).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('keyboard: ArrowDown opens and focuses the first item, arrows move, Esc closes back on the button', async () => {
     const { user } = renderShell('/a/ventes/devis', ['sales.view', 'partners.view']);
     const button = await screen.findByRole('button', { name: 'Commandes' });

@@ -27,7 +27,10 @@
     "attributs": "Attributs",
     "categoriesProduits": "Catégories de produits",
     "unitesMesure": "Unités de mesure",
-    "categoriesUdm": "Catégories d'unités de mesure"
+    "categoriesUdm": "Catégories d'unités de mesure",
+    "paiementsEnLigne": "Paiements en ligne",
+    "fournisseursPaiement": "Fournisseurs de paiement",
+    "modesPaiement": "Modes de paiement"
   },
   "devis": {
     "columns": {

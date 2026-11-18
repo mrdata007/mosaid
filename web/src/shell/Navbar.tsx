@@ -13,7 +13,12 @@ function MenuItems({ app, nodes, close, depth }: { app: AppDef; nodes: MenuNode[
   return (
     <>
       {nodes.map((n) =>
-        n.action ? (
+        n.drop && !n.children ? (
+          // replica build only (visibleMenu): an Odoo-only entry, drawn inert
+          <span key={n.id} role="menuitem" aria-disabled="true" className={depth > 0 ? 'o-menu__item o-menu__item--indent' : 'o-menu__item'}>
+            {label(n.labelKey)}
+          </span>
+        ) : n.action ? (
           <Link
             key={n.id}
             role="menuitem"
@@ -41,7 +46,7 @@ function AppSections({ app }: { app: AppDef }) {
   const label = useLabel();
   return (
     <ul className="o-navbar__sections">
-      {visibleMenu(app, granted).map((section) => (
+      {visibleMenu(app, granted, showStubs()).map((section) => (
         <li key={section.id}>
           {section.action ? (
             <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`}>

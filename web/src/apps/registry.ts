@@ -18,6 +18,11 @@ export interface MenuNode {
   action?: string;
   /** Section header in a dropdown (not clickable) with its indented items. */
   children?: MenuNode[];
+  /**
+   * Odoo-only entry classed `drop` (W-D4; e.g. "Paiements en ligne": online payment providers, W10c-7):
+   * drawn inert in the replica build so the menu box matches the reference, never in the pilot build.
+   */
+  drop?: true;
 }
 
 export interface ActionDef {
@@ -118,6 +123,15 @@ export const VENTES: AppDef = {
           ],
         },
         {
+          id: 'paiements-en-ligne',
+          labelKey: 'ventes:menu.paiementsEnLigne',
+          drop: true,
+          children: [
+            { id: 'fournisseurs-paiement', labelKey: 'ventes:menu.fournisseursPaiement', drop: true },
+            { id: 'modes-paiement', labelKey: 'ventes:menu.modesPaiement', drop: true },
+          ],
+        },
+        {
           id: 'unites-mesure',
           labelKey: 'ventes:menu.unitesMesure',
           children: [{ id: 'categories-udm', labelKey: 'ventes:menu.categoriesUdm', action: 'categories-udm' }],
@@ -153,15 +167,17 @@ export const VENTES: AppDef = {
 export const APPS: readonly AppDef[] = [VENTES];
 
 /** The menu without the entries whose action is not granted; empty sections dropped. */
-export function visibleMenu(app: AppDef, granted: ReadonlySet<string>): MenuNode[] {
+export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {
   const walk = (nodes: MenuNode[]): MenuNode[] =>
     nodes.flatMap((n) => {
+      if (n.drop) return stubs ? [n] : [];
       if (n.action) {
         const a = app.actions[n.action];
         return a && grants(granted, a.needs) ? [n] : [];
       }
       const children = walk(n.children ?? []);
-      return children.length ? [{ ...n, children }] : [];
+      // a drop entry alone never keeps a section on screen
+      return children.some((c) => !c.drop) ? [{ ...n, children }] : [];
     });
   return walk(app.menu);
 }
