@@ -13,6 +13,7 @@
     "seed-demo": "tsx src/cli/seed-demo.ts",
     "purge-events": "tsx src/cli/purge-events.ts",
     "set-plan": "tsx src/cli/set-plan.ts",
+    "set-ai-switch": "tsx src/cli/set-ai-switch.ts",
     "drive-backup": "tsx src/cli/drive-backup.ts"
   },
   "dependencies": {

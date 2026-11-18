@@ -65,6 +65,10 @@ export const AUDITED_TABLES = [
   'chantiers',
   'project_lots',
   'chantier_members',
+  // 0097: sectors and AI switches (every change), AI corrections (deletes only)
+  'company_sectors',
+  'ai_doc_switches',
+  'ai_corrections',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
