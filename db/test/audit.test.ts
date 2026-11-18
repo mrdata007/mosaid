@@ -61,6 +61,10 @@ export const AUDITED_TABLES = [
   'item_sale_prices',
   // 0077: items, on a change of invoice_policy only (no insert, no other item edit is logged)
   'items',
+  // 0097: sectors and AI switches (every change), AI corrections (deletes only)
+  'company_sectors',
+  'ai_doc_switches',
+  'ai_corrections',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
