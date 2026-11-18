@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -79,6 +79,53 @@ describe('voice-pack run', () => {
     const html = readFileSync(join(out, 'v1', 'review.html'), 'utf8');
     expect(html).toContain('ary.n.50');
     expect(html).toContain('L05');
+  });
+});
+
+describe('review fixes: never pay twice', () => {
+  const base = ['--voices', 'badr', '--langs', 'fr', '--include-unchecked'];
+  const n = () => packItems('fr', { includeUnchecked: true }).length;
+  it('duplicate voices or languages are planned once', async () => {
+    const { p, calls } = fakeProvider(); const out = tmp();
+    await main(['--voices', 'badr,badr', '--langs', 'fr,fr', '--include-unchecked', '--confirm-spend'], deps(out, p));
+    expect(calls.length).toBe(n());
+  });
+  it('a failing post-process still records the paid clip; a re-run pays nothing', async () => {
+    const { p, calls } = fakeProvider(); const out = tmp(); const logs: string[] = [];
+    const d = { ...deps(out, p, logs), postProcess: () => { throw new Error('ffmpeg broke'); } };
+    expect(await main([...base, '--confirm-spend'], d)).toBe(0);
+    expect(existsSync(join(out, 'v1', 'badr', 'fr', 'fr.n.50.mp3'))).toBe(true);
+    expect(await main([...base, '--confirm-spend'], deps(out, p))).toBe(0);
+    expect(calls.length).toBe(n());
+  });
+  it('a deleted final file is rebuilt from raw without paying', async () => {
+    const { p, calls } = fakeProvider(); const out = tmp();
+    await main([...base, '--confirm-spend'], deps(out, p));
+    rmSync(join(out, 'v1', 'badr', 'fr', 'fr.n.50.mp3'));
+    expect(await main([...base, '--confirm-spend'], deps(out, p))).toBe(0);
+    expect(calls.length).toBe(n());
+    expect(existsSync(join(out, 'v1', 'badr', 'fr', 'fr.n.50.mp3'))).toBe(true);
+  });
+  it('a different model in the manifest remakes everything', async () => {
+    const { p, calls } = fakeProvider(); const out = tmp();
+    await main([...base, '--confirm-spend'], deps(out, p));
+    const m = join(out, 'v1', 'badr', 'fr', 'manifest.json');
+    writeFileSync(m, JSON.stringify({ ...JSON.parse(readFileSync(m, 'utf8')), model: 'eleven_v3' }));
+    await main([...base, '--confirm-spend'], deps(out, p));
+    expect(calls.length).toBe(2 * n());
+  });
+  it('a broken manifest stops the run, names the file, pays nothing', async () => {
+    const { p, calls } = fakeProvider(); const out = tmp(); const logs: string[] = [];
+    mkdirSync(join(out, 'v1', 'badr', 'fr'), { recursive: true });
+    writeFileSync(join(out, 'v1', 'badr', 'fr', 'manifest.json'), '{"clips":');
+    expect(await main([...base, '--confirm-spend'], deps(out, p, logs))).toBe(1);
+    expect(logs.join('\n')).toMatch(/manifest\.json/);
+    expect(calls.length).toBe(0);
+  });
+  it('--max-usd must be a finite number', async () => {
+    const { p, calls } = fakeProvider();
+    for (const v of ['Infinity', 'abc', '-1']) expect(await main([...base, '--confirm-spend', '--max-usd', v], deps(tmp(), p))).toBe(1);
+    expect(calls.length).toBe(0);
   });
 });
 

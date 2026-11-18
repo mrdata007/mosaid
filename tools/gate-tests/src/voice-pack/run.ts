@@ -6,7 +6,7 @@
  * A clip already made with the same text is never paid for again. Key: env ELEVENLABS_API_KEY only.
  */
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -31,14 +31,31 @@ interface Manifest {
   version: string;
   model: string;
   voice: string;
+  voiceId: string;
   lang: string;
   clips: Record<string, { text: string; file: string; chars: number }>;
+}
+
+function readManifest(path: string): Manifest | null {
+  if (!existsSync(path)) return null;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Manifest;
+  } catch (e) {
+    throw new Error(`${path} is damaged (${e instanceof Error ? e.message : e}); fix or move it before running again`);
+  }
+}
+
+/** Write to a temp file then rename, so a stop never leaves half a manifest. */
+function writeManifest(path: string, m: Manifest): void {
+  writeFileSync(`${path}.tmp`, JSON.stringify(m, null, 1));
+  renameSync(`${path}.tmp`, path);
 }
 
 function ffmpegPost(raw: string, final: string): void {
   const trim = 'silenceremove=start_periods=1:start_threshold=-50dB';
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw,
-    '-af', `${trim},areverse,${trim},areverse,loudnorm=I=-18:TP=-2`, '-ar', '44100', '-b:a', '64k', final]);
+    '-af', `${trim},areverse,${trim},areverse,loudnorm=I=-18:TP=-2`, '-ar', '44100', '-b:a', '64k', final],
+  { timeout: 30_000, stdio: ['ignore', 'ignore', 'pipe'] });
 }
 function hasFfmpeg(): boolean {
   try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; }
@@ -72,8 +89,10 @@ async function run(argv: string[], deps: PackDeps): Promise<number> {
       'confirm-spend': { type: 'boolean', default: false },
     },
   });
-  const voices = values.voices.split(',') as VoiceKey[];
-  const langs = values.langs.split(',') as SpeechLang[];
+  const voices = [...new Set(values.voices.split(','))] as VoiceKey[];
+  const langs = [...new Set(values.langs.split(','))] as SpeechLang[];
+  const maxUsd = Number(values['max-usd']);
+  if (!Number.isFinite(maxUsd) || maxUsd < 0) throw new Error(`--max-usd must be a number of dollars, got "${values['max-usd']}"`);
   for (const v of voices) if (!(v in VOICES)) throw new Error(`unknown voice ${v} (badr, ghalia)`);
   for (const l of langs) if (l !== 'ary' && l !== 'fr') throw new Error(`unknown language ${l} (ary, fr)`);
   const opts = { includeUnchecked: values['include-unchecked'] };
@@ -81,21 +100,25 @@ async function run(argv: string[], deps: PackDeps): Promise<number> {
   const root = join(deps.outDir, PACK_VERSION);
   const plan = voices.flatMap((voice) => langs.map((lang) => {
     const dir = join(root, voice, lang);
-    const mPath = join(dir, 'manifest.json');
-    const manifest: Manifest = existsSync(mPath)
-      ? JSON.parse(readFileSync(mPath, 'utf8'))
-      : { version: PACK_VERSION, model: MODEL, voice, lang, clips: {} };
+    const fresh: Manifest = { version: PACK_VERSION, model: MODEL, voice, voiceId: VOICES[voice], lang, clips: {} };
+    const old = readManifest(join(dir, 'manifest.json'));
+    // clips made with another model or voice id are not reused
+    const manifest = old && old.model === MODEL && old.voiceId === VOICES[voice] ? old : fresh;
     const all: PackItem[] = packItems(lang, opts);
-    const todo = all.filter((i) => manifest.clips[i.id]?.text !== i.text || !existsSync(join(dir, `${i.id}.mp3`)));
-    return { voice, lang, dir, manifest, all, todo };
+    const paid = (i: PackItem) => manifest.clips[i.id]?.text === i.text && existsSync(join(dir, 'raw', `${i.id}.mp3`));
+    const todo = all.filter((i) => !paid(i));
+    const finishOnly = all.filter((i) => paid(i) && !existsSync(join(dir, `${i.id}.mp3`)));
+    return { voice, lang, dir, manifest, all, todo, finishOnly };
   }));
 
   const chars = plan.reduce((n, p) => n + p.todo.reduce((m, i) => m + i.text.length, 0), 0);
   const clips = plan.reduce((n, p) => n + p.todo.length, 0);
   const usd = (chars / 1000) * USD_PER_1000_CHARS;
-  for (const p of plan) deps.log(`${p.voice}/${p.lang}: ${p.todo.length} of ${p.all.length} clips to make`);
+  for (const p of plan) {
+    deps.log(`${p.voice}/${p.lang}: ${p.todo.length} of ${p.all.length} clips to make` +
+      (p.finishOnly.length ? `, ${p.finishOnly.length} to rebuild from raw (free)` : ''));
+  }
   deps.log(`Total: ${clips} clips, ${chars} characters, about ${usd.toFixed(2)} USD on ${MODEL}`);
-  const maxUsd = Number(values['max-usd']);
   if (!(usd <= maxUsd)) {
     deps.error(`Refused: ${usd.toFixed(2)} USD is above --max-usd ${maxUsd}`);
     return 1;
@@ -107,21 +130,30 @@ async function run(argv: string[], deps: PackDeps): Promise<number> {
 
   const provider = clips > 0 ? deps.createProvider() : null;
   let spent = 0;
+  const finish = (dir: string, id: string) => {
+    const raw = join(dir, 'raw', `${id}.mp3`);
+    const final = join(dir, `${id}.mp3`);
+    try {
+      if (deps.postProcess) deps.postProcess(raw, final);
+      else copyFileSync(raw, final);
+    } catch (e) {
+      copyFileSync(raw, final);
+      deps.log(`${id}: trimming failed (${e instanceof Error ? e.message : e}); kept the untrimmed clip`);
+    }
+  };
   for (const p of plan) {
     mkdirSync(join(p.dir, 'raw'), { recursive: true });
     for (const item of p.todo) {
       const { audio, characters } = await provider!.synthesize(item.text, p.voice, p.lang);
-      const raw = join(p.dir, 'raw', `${item.id}.mp3`);
-      const final = join(p.dir, `${item.id}.mp3`);
-      writeFileSync(raw, audio);
-      if (deps.postProcess) deps.postProcess(raw, final);
-      else copyFileSync(raw, final);
+      writeFileSync(join(p.dir, 'raw', `${item.id}.mp3`), audio);
       p.manifest.clips[item.id] = { text: item.text, file: `${item.id}.mp3`, chars: characters };
       spent += characters;
-      // saved after every clip: a stopped run never pays again for what it already made
-      writeFileSync(join(p.dir, 'manifest.json'), JSON.stringify(p.manifest, null, 1));
+      // recorded as soon as it is paid for: a stop or a trimming error never pays again
+      writeManifest(join(p.dir, 'manifest.json'), p.manifest);
+      finish(p.dir, item.id);
     }
-    writeFileSync(join(p.dir, 'manifest.json'), JSON.stringify(p.manifest, null, 1));
+    for (const item of p.finishOnly) finish(p.dir, item.id);
+    writeManifest(join(p.dir, 'manifest.json'), p.manifest);
   }
   const packs: ReviewPack[] = plan.map((p) => ({
     voice: p.voice,
