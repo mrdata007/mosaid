@@ -24,6 +24,10 @@ describe('phrase catalogue', () => {
     expect(splitTemplate('a {amount} b')).toEqual([
       { kind: 'text', text: 'a' }, { kind: 'slot', slot: 'amount' }, { kind: 'text', text: 'b' }]);
     expect(splitTemplate('{name}')).toEqual([{ kind: 'slot', slot: 'name' }]);
+    // punctuation alone is not a clip (it came back from the engine as empty audio)
+    expect(splitTemplate('هادي {days}.')).toEqual([{ kind: 'text', text: 'هادي' }, { kind: 'slot', slot: 'days' }]);
+    expect(splitTemplate('{name} : {amount}, b')).toEqual([
+      { kind: 'slot', slot: 'name' }, { kind: 'slot', slot: 'amount' }, { kind: 'text', text: ', b' }]);
   });
   it('bad rows are refused with the key named', () => {
     expect(() => parseCatalogue(`${HEAD}\nx.bad;m;d {price};v {price};f {price};à vérifier\n`)).toThrow(/x\.bad/);
@@ -53,8 +57,8 @@ x.fw;m;d;v;f ３;à vérifier
     expect(() => parseCatalogue(`${HEAD}
 x.mis;m;d {name};v {name};f {amount};à vérifier
 `)).toThrow(/^phrases\.csv row x\.mis: slots differ/);
-    expect(parseCatalogue(`﻿${HEAD}
-x.ok;m;d;v;f;confirmé
+    expect(parseCatalogue(`﻿${HEAD}
+x.ok;m;d;v;f;confirmé
 `)[0]!.checked).toBe(true);
   });
   it('clip ids', () => {

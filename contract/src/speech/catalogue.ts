@@ -17,7 +17,10 @@ export function splitTemplate(t: string): TemplatePart[] {
     if (i % 2 === 1) {
       if (!isSlot(piece)) throw new Error(`unknown slot {${piece}}`);
       parts.push({ kind: 'slot', slot: piece });
-    } else if (piece.trim()) parts.push({ kind: 'text', text: piece.trim() });
+    } else if (/[\p{L}\p{N}{}]/u.test(piece)) {
+      // a piece with no letter (".", " : ") is a pause, not a clip; braces are kept so a broken slot is still caught
+      parts.push({ kind: 'text', text: piece.trim() });
+    }
   }
   return parts;
 }
