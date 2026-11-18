@@ -3,9 +3,13 @@
   background: var(--o-color-page);
 }
 
+.o-jdash-view .o-cp__start {
+  min-block-size: var(--o-jdash-cp-row);
+}
+
 .o-jdash {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, var(--o-jcard-w)));
   gap: var(--o-jdash-gap);
   padding: var(--o-jdash-pad-block) var(--o-jdash-pad-inline);
 }
@@ -37,7 +41,7 @@
 }
 
 .o-jcard__title {
-  color: var(--o-color-text-strong);
+  color: var(--o-color-link);
   font-size: var(--o-jcard-title-font);
   font-weight: var(--o-font-weight-strong);
   line-height: var(--o-jcard-title-lh);
@@ -45,13 +49,14 @@
 }
 
 .o-jcard__menu {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   inline-size: var(--o-jcard-menu-w);
   block-size: var(--o-jcard-menu-h);
-  margin-block-start: calc(-1 * var(--o-jcard-pad-block));
-  margin-inline-end: calc(-1 * var(--o-jcard-pad-inline));
 }
 
 .o-jcard__sub {
@@ -115,7 +120,10 @@
 
 .o-jcard__bucket {
   flex: 1;
+  overflow: hidden;
   text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* phones: one column of cards, the stats under the buttons */

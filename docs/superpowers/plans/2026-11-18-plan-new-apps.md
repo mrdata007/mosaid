@@ -578,7 +578,7 @@ Order inside track S is construction, wholesale, construction, wholesale on purp
 | # | Step | Needs from the API lane | Review | Gate it serves |
 |---|---|---|---|---|
 | W1, W2 | Lock + trial · Ventes V5–V9 | done | Block 2 sign-off still to do (Ali's OK for `main`) | all |
-| W3 | **Comptabilité** (in flight) | A3 | QA; money screens = security check | all |
+| W3 | **Comptabilité** (built 2026-11-18, QA next) | A3 | QA; money screens = security check | all |
 | W4 | **Achats** | A3c | QA | all |
 | W5 | **Drive** D2 + W12b "Documents N" on every form | A2 | QA; gates 1-3 | all |
 | W7a | **Inventaire** (depots, transfers, stock by place) | ops exist | QA | all |
@@ -600,6 +600,8 @@ Order inside track S is construction, wholesale, construction, wholesale on purp
 | CW-C6 | Private contract extras (advance, réserves) | A18 | QA; money screen | construction, if a private contract runs |
 | W14 | GW6 Tournées + driver phone; GW7 lots, commissions; CW4–CW6; CRM; set-up screens; WhatsApp senders | A27, A28, A29, A19–A21, A12, A13 | QA | after the starts |
 | W15 | Phones P1 / P2 (outbox); remaining catalogue apps | — | as Plan 4b | after |
+
+- [x] **W3 built 2026-11-18** on `feature/plan-4b-web` (web/ only, 4 commits f8b5d54 … 9256a83 + gates commit; not merged): Tableau de bord (accounting.dashboard, null section = no card), Factures clients / Notes de crédit / Paiements (Enregistrer un paiement, Allouer, Annuler le lettrage, statuts déposé / encaissé / rejeté / annulé, PIN, one event id per dialog), Factures fournisseurs sans pièce (Checker, auto-approuvé flag, pièce jointe une fois, file_in_use), paiements fournisseurs, Fournisseurs (suppliers.*), Paramètres (owner switches, PIN) + Taxes. Missing fields / ops: `web/replica-spec/C-00-comptabilite.gaps.md`. Not in W3: aging / VAT / invoice-analysis screens (data exists), Checker list (W9).
 
 If the web lane is waiting for an API step, it takes the next step that is not blocked rather than standing still. The table is in the order that lets the gates close **workshop, then wholesale, then construction** (construction has the longest API chain). The total work is the same in any order.
 

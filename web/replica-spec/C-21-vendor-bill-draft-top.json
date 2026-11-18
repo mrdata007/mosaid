@@ -1,0 +1,87 @@
+{
+  "id": "C-21-vendor-bill-draft-top",
+  "source": "comptabilite.md C-21 + C-21-vendor-bill-draft.metrics.json (state Brouillon, a bill WITH its file: no Sans pièce banner, so the sheet starts at y 153 as the reference). Left out: smart button Achats 1 (no PO link on bills.get), Saisie automatique / Date comptable / Journal / Compte bancaire (no such data: gaps C-21), the field labels' text widths.",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/comptabilite/factures-fournisseurs/00000000-0000-4000-8010-000000000002",
+  "masks": [
+    {
+      "x": 200,
+      "y": 255,
+      "width": 430,
+      "height": 100
+    },
+    {
+      "x": 810,
+      "y": 255,
+      "width": 200,
+      "height": 140
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-statusbar__buttons .o-btn--primary": {
+      "x": 16,
+      "y": 113,
+      "width": 85,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#ffffff",
+      "backgroundColor": "#714b67",
+      "borderColor": "#714b67"
+    },
+    ".o-statusbar__buttons .o-btn--secondary": {
+      "x": 105,
+      "y": 113,
+      "width": 72,
+      "height": 32,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed"
+    },
+    ".o-statusbar__step[aria-current=\"step\"]": {
+      "x": 1042,
+      "y": 113,
+      "width": 85,
+      "height": 32,
+      "fontWeight": 500,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title-label": {
+      "x": 41,
+      "y": 179,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "color": "#111827"
+    },
+    ".o-sheet__title": {
+      "x": 41,
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "color": "#111827"
+    }
+  }
+}

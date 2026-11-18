@@ -474,6 +474,8 @@
 
   /* Comptabilité C-01 journal dashboard (C-01-dashboard.metrics.json): 2 columns of 608, gap 16, card p 8 16,
      min height 224, title 16/500/24, stats column at 270 in the card, chart strip 75 bleeding to the card edges */
+  --o-jdash-cp-row: 32px; /* the reference's control panel row holds a search box (content starts at y 103) */
+  --o-jcard-w: 608px;
   --o-jdash-pad-block: 13px;
   --o-jdash-pad-inline: 16px;
   --o-jdash-gap: 16px;

@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../../src/api/transport';
 import { chatterServer, demoThread } from '../../src/apps/chatter-fixtures';
+import { comptaServer } from '../../src/apps/comptabilite/fixtures';
 import { demoFixtures } from '../../src/apps/fixtures';
 import { demoCustomers } from '../../src/apps/ventes/clients.fixtures';
 import { demoOrders, ordersServer, ordersState } from '../../src/apps/ventes/commandes.fixtures';
@@ -22,7 +23,11 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       ...demoFixtures({ invoicingLive: true }).filter((f) => f.op !== mePermissions),
       // costs.view + stock_value.view: the reference's Produits list shows Coût; catalog.edit: the product form is editable;
       // company.edit: the live tick of V-20 Paramètres (the reference account is an administrator)
-      fixture(mePermissions, ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit']),
+      // W3: the accountant's codes (the reference account is an administrator: every Comptabilité menu)
+      fixture(mePermissions, [
+        'sales.view', 'sales.manage', 'sales.post', 'partners.view', 'partners.edit', 'catalog.edit', 'costs.view', 'stock_value.view', 'company.edit',
+        'payments.view', 'payments.record', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'supplier_payments.view', 'supplier_payments.record', 'cash.view',
+      ]),
       quotesFixture(demoQuotes(308)),
       aggregateFixture(demoQuotes(308)),
       calendarFixture(demoQuotes(308)),
@@ -31,7 +36,10 @@ export async function replicaApi(page: Page, extra: Record<string, unknown>) {
       // the reference Produits kanban / list shows "1-80 / 10000+"
       ...productsServer(demoProducts(10000)).entries,
       // the reference Commandes list shows "1-80 / 610"
-      ...((orders) => [...ordersServer(undefined, orders), ...invoicingServer(orders, { live: true }).entries])(ordersState(demoOrders(610))),
+      ...((orders) => {
+        const inv = invoicingServer(orders, { live: true });
+        return [...ordersServer(undefined, orders), ...inv.entries, ...comptaServer({ invoices: inv.invoices }).entries];
+      })(ordersState(demoOrders(610))),
       // the reference thread, plus one older invented note so the page can scroll the chatter to where the
       // reference shows it (the thread under the top bar is data, masked in gate 2)
       ...chatterServer({ items: [...demoThread(), { ...demoThread()[1]!, id: 'note-older', kind: 'note', at: '2026-11-15T10:00:00Z', cursorAt: '2026-11-15T10:00:00Z', body: 'Premier contact avec le client.' }] }).entries,
