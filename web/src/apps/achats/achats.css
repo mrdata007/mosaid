@@ -169,3 +169,11 @@
     min-block-size: 48px;
   }
 }
+
+/* A3d: the receipts of one order (Reçu N with several receipts): the order and the way back to every receipt */
+.o-po-receipts-of {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+}

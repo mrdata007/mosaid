@@ -1,7 +1,7 @@
 // A-01 KPI header (`.o_purchase_dashboard`): the purchase_orders.kpis figures, every one made in SQL (counts,
 // sums, averages, "today" in Africa/Casablanca). A tile sets the list's filter: À envoyer = drafts; En attente
-// and En retard = "À recevoir" (sent, not fully received: the list op has no waiting / late filter, gaps A-01).
-// Loading: a quiet skeleton; error: one line with Réessayer; null figures print "—", never 0.
+// = `waiting`, En retard = `late` (A3d: the list op's filters are the KPI counts' SQL, so the list shows exactly
+// the tile's count). Loading: a quiet skeleton; error: one line with Réessayer; null figures print "—", never 0.
 import { purchaseOrdersKpis } from '@erp/contract';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,8 @@ import { useAction } from '../../shell/ActionPage';
 import { ErrorState } from '../../views/states/states';
 
 type Counts = { toSend: number; waiting: number; late: number };
+/** The list filter of each tile (purchase_orders.list filters). */
+export const TILE_FILTER = { toSend: 'draft', waiting: 'waiting', late: 'late' } as const;
 
 export function PoKpis() {
   const { t } = useTranslation('achats');
@@ -31,7 +33,7 @@ export function PoKpis() {
         type="button"
         className={mine ? 'o-po-kpis__tile o-po-kpis__tile--light' : 'o-po-kpis__tile'}
         data-kpi={`${mine ? 'mine.' : ''}${id}`}
-        onClick={() => pick([...(mine ? ['mine'] : []), id === 'toSend' ? 'draft' : 'to_receive'])}
+        onClick={() => pick([...(mine ? ['mine'] : []), TILE_FILTER[id]])}
         aria-label={`${mine ? t('kpis.mine') : t('kpis.all')} · ${t(`kpis.${id}`)} : ${c ? c[id] : '…'}`}
       >
         <span className="o-po-kpis__n">{c ? c[id] : '…'}</span>

@@ -1,8 +1,10 @@
 // Invented Achats "server" for tests and Playwright (no company data): purchase orders in every state, their
 // receipts (draft / post / cancel, partial), the KPI figures, the aggregate, the calendar and the purchase
-// history. Every answer goes through the op's output schema (fixture() / the transport), so it cannot drift
-// from the contract. The figures it derives (received, statuses, sums) stand in for the database in tests
-// only: the app never sums. Writes replay on clientEventId as the database does (0052).
+// history; A3d: priced lines (one older typed line kept), printed numbers, supplier references, activity
+// clocks, the waiting / late filters and receipts per order. Every answer goes through the op's output schema
+// (fixture() / the transport), so it cannot drift from the contract. The figures it derives (received, statuses,
+// sums) stand in for the database in tests only: the app never sums. Writes replay on clientEventId as the
+// database does (0052).
 import {
   itemsPurchaseHistory,
   purchaseOrdersAggregate,
@@ -15,6 +17,7 @@ import {
   purchaseOrdersList,
   purchaseOrdersRemaining,
   purchaseOrdersSend,
+  purchaseOrdersSetSupplierRef,
   purchaseOrdersUpdate,
   receiptsCancel,
   receiptsDraft,
@@ -46,28 +49,47 @@ const printed = (prefix: 'BCF' | 'BRF', year: number | null, n: number | null) =
 const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
 const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 
+type ActivityState = OpOutput<typeof purchaseOrdersList>['rows'][number]['activityState'];
+/** The activity clock of each order (list rows only; the database reads the planned activities). */
+const activity = new Map<string, ActivityState>();
+
 /** The orders the screens open (one per state). */
 export const FORM_POS = { draft: poId(1), late: poId(2), partial: poId(3), toBill: poId(4), billed: poId(5), closed: poId(6), cancelled: poId(7) } as const;
 
-type LineSeed = { item: number; qty: number; total: number; vat: number; billed?: number };
-function po(n: number, s: { status: DemoPo['status']; supplier: number; number?: number; orderDate?: string | null; expectedDate?: string | null; buyer?: string; lines: LineSeed[]; bills?: DemoPo['bills'] }): DemoPo {
-  const lines = s.lines.map((l, i) => ({
-    poLineId: poLineId(n, i + 1),
-    position: i + 1,
-    itemId: DEMO_ITEMS[l.item]!.id,
-    itemName: DEMO_ITEMS[l.item]!.name,
+/**
+ * A line as the database keeps it (0099): priced (unit price HT x qty and a VAT rate; the amounts made here
+ * stand in for app._line_amounts in tests only) or an older typed one (TTC and VAT as printed, `typed: true`).
+ */
+type LineSeed = { item: number; qty: number; billed?: number } & ({ price: number; rate?: number } | { typed: true; total: number; vat: number });
+type DemoLine = DemoPo['lines'][number];
+function amounts(qty: number, price: number, rate: number) {
+  const ht = Math.round(qty * price);
+  const vat = Math.round((ht * rate) / 10000);
+  return { htCentimes: ht, lineTotalCentimes: ht + vat, vatCentimes: vat };
+}
+function demoLine(poLine: string, position: number, l: LineSeed): DemoLine {
+  const item = DEMO_ITEMS[l.item]!;
+  return {
+    poLineId: poLine,
+    position,
+    itemId: item.id,
+    itemName: item.name,
     unitId: DEMO_UNITS[0]!.id,
     qty: dec(l.qty),
-    priceSource: 'typed_total' as const,
-    unitPriceCentimes: null,
-    vatRateBp: null,
-    htCentimes: l.total - l.vat,
-    lineTotalCentimes: l.total,
-    vatCentimes: l.vat,
+    ...('price' in l
+      ? { priceSource: 'unit_price' as const, unitPriceCentimes: l.price, vatRateBp: l.rate ?? 2000, ...amounts(l.qty, l.price, l.rate ?? 2000) }
+      : { priceSource: 'typed_total' as const, unitPriceCentimes: null, vatRateBp: null, htCentimes: l.total - l.vat, lineTotalCentimes: l.total, vatCentimes: l.vat }),
     orderedQtyBase: dec(l.qty),
     receivedQty: dec(0),
     billedQty: dec(l.billed ?? 0),
-  }));
+  };
+}
+function po(
+  n: number,
+  s: { status: DemoPo['status']; supplier: number; number?: number; orderDate?: string | null; expectedDate?: string | null; buyer?: string; supplierRef?: string | null; activity?: ActivityState; lines: LineSeed[]; bills?: DemoPo['bills'] },
+): DemoPo {
+  activity.set(poId(n), s.activity ?? 'none');
+  const lines = s.lines.map((l, i) => demoLine(poLineId(n, i + 1), i + 1, l));
   const total = lines.reduce((a, l) => a + l.lineTotalCentimes, 0);
   const vat = lines.reduce((a, l) => a + l.vatCentimes, 0);
   return {
@@ -80,7 +102,7 @@ function po(n: number, s: { status: DemoPo['status']; supplier: number; number?:
     expectedDate: s.expectedDate ?? null,
     supplierId: supplierId(s.supplier),
     supplierName: SUPPLIER_NAMES[s.supplier - 1]!,
-    supplierRef: null,
+    supplierRef: s.supplierRef ?? null,
     totalCentimes: total,
     vatCentimes: vat,
     htCentimes: total - vat,
@@ -131,19 +153,20 @@ function receipt(n: number, p: DemoPo, status: DemoReceipt['status'], number: nu
 /** Seven orders, one per state the screens show, plus `extra` invented ones (pager width of the replica gates). */
 export function demoPurchaseOrders(extra = 0): { pos: DemoPo[]; receipts: DemoReceipt[] } {
   const pos = [
-    po(1, { status: 'draft', supplier: 1, expectedDate: '2026-11-25', lines: [{ item: 0, qty: 4, total: 960_000, vat: 160_000 }, { item: 1, qty: 12, total: 288_000, vat: 48_000 }] }),
-    po(2, { status: 'sent', supplier: 2, number: 41, orderDate: '2026-11-03', expectedDate: '2026-11-10', lines: [{ item: 2, qty: 6, total: 432_000, vat: 72_000 }] }),
-    po(3, { status: 'sent', supplier: 3, number: 42, orderDate: '2026-11-12', expectedDate: '2026-11-28', buyer: OTHER, lines: [{ item: 0, qty: 10, total: 2_400_000, vat: 400_000 }, { item: 2, qty: 5, total: 360_000, vat: 60_000 }] }),
-    po(4, { status: 'sent', supplier: 1, number: 43, orderDate: '2026-11-14', expectedDate: '2026-11-20', lines: [{ item: 1, qty: 20, total: 480_000, vat: 80_000 }] }),
-    po(5, { status: 'sent', supplier: 4, number: 44, orderDate: '2026-11-15', lines: [{ item: 1, qty: 8, total: 192_000, vat: 32_000, billed: 8 }], bills: [{ id: billId(6), number: 12, year: 2026, kind: 'invoice', status: 'confirmed', supplierRef: 'FAC-7781', invoiceDate: '2026-11-16', totalCentimes: 192_000 }] }),
-    po(6, { status: 'closed', supplier: 5, number: 39, orderDate: '2026-10-20', lines: [{ item: 0, qty: 2, total: 480_000, vat: 80_000, billed: 2 }] }),
-    po(7, { status: 'cancelled', supplier: 2, number: 40, orderDate: '2026-10-28', buyer: OTHER, lines: [{ item: 2, qty: 3, total: 216_000, vat: 36_000 }] }),
+    // the request keeps one older typed line (TTC / VAT as printed): the form shows it read only
+    po(1, { status: 'draft', supplier: 1, expectedDate: '2026-11-25', lines: [{ item: 0, qty: 4, price: 200_000 }, { item: 1, qty: 12, typed: true, total: 288_000, vat: 48_000 }] }),
+    po(2, { status: 'sent', supplier: 2, number: 41, orderDate: '2026-11-03', expectedDate: '2026-11-10', activity: 'overdue', lines: [{ item: 2, qty: 6, price: 60_000 }] }),
+    po(3, { status: 'sent', supplier: 3, number: 42, orderDate: '2026-11-12', expectedDate: '2026-11-28', buyer: OTHER, supplierRef: 'DEV-5521', activity: 'today', lines: [{ item: 0, qty: 10, price: 200_000 }, { item: 2, qty: 5, price: 60_000 }] }),
+    po(4, { status: 'sent', supplier: 1, number: 43, orderDate: '2026-11-14', expectedDate: '2026-11-20', activity: 'planned', lines: [{ item: 1, qty: 20, price: 20_000 }] }),
+    po(5, { status: 'sent', supplier: 4, number: 44, orderDate: '2026-11-15', lines: [{ item: 1, qty: 8, price: 20_000, billed: 8 }], bills: [{ id: billId(6), number: 12, year: 2026, kind: 'invoice', status: 'confirmed', supplierRef: 'FAC-7781', invoiceDate: '2026-11-16', totalCentimes: 192_000 }] }),
+    po(6, { status: 'closed', supplier: 5, number: 39, orderDate: '2026-10-20', lines: [{ item: 0, qty: 2, typed: true, total: 480_000, vat: 80_000, billed: 2 }] }),
+    po(7, { status: 'cancelled', supplier: 2, number: 40, orderDate: '2026-10-28', buyer: OTHER, lines: [{ item: 2, qty: 3, price: 60_000 }] }),
   ];
   for (let i = 0; i < extra; i++) {
     const n = 100 + i;
     const sent = i % 4 !== 0;
     const day = String(1 + (i % 28)).padStart(2, '0');
-    pos.push(po(n, { status: sent ? 'sent' : 'draft', supplier: 1 + (i % 5), number: sent ? 100 + i : undefined, orderDate: sent ? `2026-10-${day}` : null, buyer: i % 3 ? ME : OTHER, lines: [{ item: i % 3, qty: 1 + (i % 7), total: 120_000 * (1 + (i % 7)), vat: 20_000 * (1 + (i % 7)) }] }));
+    pos.push(po(n, { status: sent ? 'sent' : 'draft', supplier: 1 + (i % 5), number: sent ? 100 + i : undefined, orderDate: sent ? `2026-10-${day}` : null, buyer: i % 3 ? ME : OTHER, activity: (['none', 'planned', 'none', 'overdue', 'none', 'today'] as const)[i % 6], lines: [{ item: i % 3, qty: 1 + (i % 7), price: 100_000 }] }));
   }
   const p = (n: number) => pos.find((x) => x.id === poId(n))!;
   const receipts = [receipt(1, p(3), 'posted', 18, [4, 0]), receipt(2, p(4), 'posted', 19, [20]), receipt(3, p(5), 'posted', 20, [8]), receipt(4, p(6), 'posted', 15, [2]), receipt(5, p(3), 'draft', null, [2, 1])];
@@ -151,6 +174,15 @@ export function demoPurchaseOrders(extra = 0): { pos: DemoPo[]; receipts: DemoRe
 }
 
 type ListQuery = OpInput<typeof purchaseOrdersList>;
+
+/** Number search as app._doc_number_matches: the printed form ('BCF-2026-0041'), '2026-41' or '41'. */
+function numberMatches(r: { number: number | null; year: number | null; displayNumber: string | null }, text: string): boolean {
+  const t = text.trim().toUpperCase();
+  if (r.number === null) return false;
+  if (r.displayNumber !== null && r.displayNumber.toUpperCase() === t) return true;
+  const m = /^(?:(\d{4})-)?0*(\d+)$/.exec(t);
+  return m !== null && Number(m[2]) === r.number && (m[1] === undefined || Number(m[1]) === r.year);
+}
 
 export interface AchatsOptions {
   extra?: number;
@@ -197,7 +229,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
 
   const row = (p: DemoPo): OpOutput<typeof purchaseOrdersList>['rows'][number] => {
     const { note: _n, createdByName: _c, createdAt: _t, pricesIncludeVat: _v, receipts: _r, bills: _b, lines: _l, ...r } = p;
-    return { ...r, activityState: 'none' };
+    return { ...r, activityState: activity.get(p.id) ?? 'none' };
   };
   const dateOf = (p: DemoPo) => p.orderDate ?? '2026-11-18';
 
@@ -210,7 +242,10 @@ export function achatsServer(opts: AchatsOptions = {}) {
     if (filters.includes('to_receive')) rows = rows.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full');
     if (filters.includes('to_bill')) rows = rows.filter((p) => p.billingStatus === 'to_bill');
     if (search?.field === 'supplier') rows = rows.filter((p) => p.supplierName.toLowerCase().includes(search.text.toLowerCase()));
-    if (search?.field === 'number') rows = rows.filter((p) => String(p.number) === search.text.trim());
+    // waiting / late = the KPI rules word for word (sent, not fully received, expected today or later or none / before today)
+    if (filters.includes('waiting')) rows = rows.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full' && (p.expectedDate === null || p.expectedDate >= today));
+    if (filters.includes('late')) rows = rows.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full' && p.expectedDate !== null && p.expectedDate < today);
+    if (search?.field === 'number') rows = rows.filter((p) => numberMatches(p, search.text));
     return rows;
   }
 
@@ -347,7 +382,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
         return once(i.clientEventId, i, () => {
           const n = 900 + ++seq;
           const supplier = Number(i.supplierId.slice(-12));
-          const p = po(n, { status: 'draft', supplier: supplier >= 1 && supplier <= 5 ? supplier : 1, expectedDate: i.expectedDate, lines: [] });
+          const p = po(n, { status: 'draft', supplier: supplier >= 1 && supplier <= 5 ? supplier : 1, expectedDate: i.expectedDate, supplierRef: i.supplierRef ?? null, lines: [] });
           setLines(p, i.lines);
           pos.set(p.id, p);
           refresh();
@@ -365,6 +400,8 @@ export function achatsServer(opts: AchatsOptions = {}) {
           if (p.status !== 'draft') return fail(409, 'invalid_transition');
           setLines(p, i.lines);
           p.expectedDate = i.expectedDate;
+          // absent or null clears it, as expectedDate
+          p.supplierRef = i.supplierRef ?? null;
           refresh();
           return data({ ok: true });
         });
@@ -412,8 +449,22 @@ export function achatsServer(opts: AchatsOptions = {}) {
         return data({ ok: true });
       },
     },
+    {
+      op: purchaseOrdersSetSupplierRef,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof purchaseOrdersSetSupplierRef>;
+        const p = pos.get(i.purchaseOrderId);
+        if (!p) return fail(404, 'not_found');
+        if (p.status !== 'draft' && p.status !== 'sent') return fail(409, 'invalid_transition');
+        p.supplierRef = i.supplierRef;
+        return data({ ok: true });
+      },
+    },
     fixture(receiptsList, (q) => {
       let rows = [...receipts.values()];
+      // A3d: only the receipts of that order
+      if (q.purchaseOrderId) rows = rows.filter((r) => r.purchaseOrderId === q.purchaseOrderId);
+      if (q.search?.field === 'number') rows = rows.filter((r) => numberMatches(r, q.search!.text));
       const st = q.filters.filter((f) => ['draft', 'posted', 'cancelled'].includes(f));
       if (st.length) rows = rows.filter((r) => st.includes(r.status));
       if (q.search?.field === 'supplier') rows = rows.filter((r) => (r.supplierName ?? '').toLowerCase().includes(q.search!.text.toLowerCase()));

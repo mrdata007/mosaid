@@ -91,7 +91,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
               <td className="o-lines__handle" />
               {def.columns.map((c) => (
                 <td key={c.id} data-col={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
-                  <Cell col={c as never} line={l} editable={editable} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} />
+                  <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} />
                 </td>
               ))}
               <td className="o-lines__trash">

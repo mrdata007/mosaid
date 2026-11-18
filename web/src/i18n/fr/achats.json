@@ -45,7 +45,9 @@
     "closed": "Verrouillé",
     "cancelled": "Annulé",
     "toReceive": "À recevoir",
-    "toBill": "Factures en attente"
+    "toBill": "Factures en attente",
+    "waiting": "En attente",
+    "late": "En retard"
   },
   "groupBy": {
     "supplier": "Fournisseur",
@@ -66,7 +68,8 @@
     "receiptStatus": "Statut de la réception",
     "status": "Statut",
     "billingStatus": "Statut de facturation",
-    "expectedDate": "Arrivée prévue"
+    "expectedDate": "Arrivée prévue",
+    "activity": "Activités"
   },
   "actions": {
     "createBills": "Créer des factures",
@@ -120,7 +123,8 @@
       "receiptStatus": "Statut de la réception",
       "billingStatus": "Statut de facturation",
       "paymentTerms": "Conditions de paiement",
-      "fiscalPosition": "Position fiscale"
+      "fiscalPosition": "Position fiscale",
+      "pricesIncludeVat": "Prix unitaires"
     },
     "tabs": {
       "lines": "Produits",
@@ -128,12 +132,15 @@
     },
     "line": {
       "product": "Produit",
+      "description": "Description",
       "qty": "Quantité",
       "received": "Reçu",
       "billed": "Facturé",
       "unit": "UdM",
-      "vat": "TVA",
-      "total": "Total TTC"
+      "price": "Prix unitaire",
+      "taxes": "Taxes",
+      "subtotal": "Sous-total",
+      "typedNote": "ancienne ligne, montant saisi tel qu'imprimé (non modifiable)"
     },
     "totals": {
       "ht": "Montant hors taxes :",
@@ -157,11 +164,14 @@
       "lock": "Verrouiller",
       "receive": "Recevoir les produits",
       "gear": {
-        "print": "Imprimer",
+        "print": "Imprimer : Bon de commande",
         "duplicate": "Dupliquer",
         "delete": "Supprimer",
-        "share": "Partager"
-      }
+        "share": "Partager",
+        "printRfq": "Imprimer : Demande de prix",
+        "supplierRef": "Référence fournisseur"
+      },
+      "preview": "Aperçu"
     },
     "confirmed": "Commande confirmée",
     "cancelled": "Commande annulée",
@@ -169,7 +179,9 @@
     "errors": {
       "empty_document": "La commande n'a aucune ligne : ajoutez un produit avant de confirmer.",
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
-      "notDraft": "La commande n'est plus une demande de prix : elle ne peut plus être modifiée. Rechargez la page."
+      "notDraft": "La commande n'est plus une demande de prix : elle ne peut plus être modifiée. Rechargez la page.",
+      "invalid_rate": "Ce taux de TVA n'est pas actif dans la liste de la société : choisissez-en un autre.",
+      "invalid_amount": "Un montant est trop grand (prix unitaire × quantité)."
     },
     "cancelConfirm": {
       "title": "Annuler la commande",
@@ -185,6 +197,36 @@
     "smart": {
       "receipts": "Reçu",
       "bills": "Factures fournisseurs"
+    },
+    "pricesTtc": "TTC (taxes comprises)",
+    "pricesHt": "Hors taxes",
+    "preview": {
+      "doc": "Bon de commande"
+    },
+    "bill": {
+      "title": "Créer une facture",
+      "body": "Créer la facture fournisseur de la commande {{number}} ({{supplier}}) pour ce qui est reçu et pas encore facturé ? Les lignes et les montants viennent de la commande.",
+      "noFile": "La facture est créée sans pièce : joignez la facture du fournisseur dans Comptabilité avant de la confirmer.",
+      "confirm": "Créer la facture",
+      "done": "Facture fournisseur créée"
+    },
+    "billErrors": {
+      "empty_document": "Rien à facturer : tout ce qui est reçu est déjà sur une facture.",
+      "invalid_transition": "La commande n'est pas confirmée : elle ne peut pas encore être facturée. Rechargez la page.",
+      "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
+      "not_found": "Commande introuvable. Rechargez la page."
+    },
+    "ref": {
+      "title": "Référence fournisseur",
+      "save": "Enregistrer",
+      "done": "Référence fournisseur enregistrée"
+    },
+    "refErrors": {
+      "tooLong": "100 caractères au plus.",
+      "empty_document": "Rien à enregistrer.",
+      "invalid_transition": "La commande est verrouillée ou annulée : sa référence ne change plus. Rechargez la page.",
+      "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
+      "not_found": "Commande introuvable. Rechargez la page."
     }
   },
   "receipts": {
@@ -252,7 +294,10 @@
       "reasonRequired": "La raison est obligatoire.",
       "confirm": "Annuler la réception",
       "done": "Réception annulée"
-    }
+    },
+    "ofOrder": "Réceptions de la commande {{number}}.",
+    "openOrder": "Ouvrir la commande",
+    "allReceipts": "Toutes les réceptions"
   },
   "analyse": {
     "title": "Analyse des achats",

@@ -1,15 +1,31 @@
 // W4 Achats: the app tile and menus by right, the RFQ list with its KPI header, the order form by state
 // (Confirmer la commande / Annuler / Verrouiller, one event id per write by the money rule), "Recevoir les
 // produits" (partial receipt: draft + post), the receipt form, the purchase history, and the aggregate's
-// totals equal to the list's for the same filters.
-import { purchaseOrdersAggregate, purchaseOrdersList, purchaseOrdersSend, receiptsDraft, receiptsPost, mePermissions, type OpInput } from '@erp/contract';
+// totals equal to the list's for the same filters. A3d: priced lines (unit price x qty, an older typed line read
+// only), printed numbers, the activity clock, the waiting / late tiles, Créer une facture (bills.propose with the
+// order), Référence fournisseur, the PDFs (purchase_order / rfq) and the receipts of one order.
+import {
+  billsPropose,
+  mePermissions,
+  purchaseOrdersAggregate,
+  purchaseOrdersCreate,
+  purchaseOrdersKpis,
+  purchaseOrdersList,
+  purchaseOrdersSend,
+  purchaseOrdersSetSupplierRef,
+  purchaseOrdersUpdate,
+  receiptsDraft,
+  receiptsList,
+  receiptsPost,
+  type OpInput,
+} from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
-import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -23,9 +39,11 @@ import { companyServer } from '../../fixtures';
 import { ACHATS, firstAction, visibleApps, visibleMenu } from '../../registry';
 import { salesServer } from '../../ventes/fixtures';
 import { productsServer } from '../../ventes/produits.fixtures';
-import { poActions, poDraft, poLinesInput, poSmartButtons, poStep, validatePo, type PurchaseOrder } from '../commandes.form';
+import { lineDescription, PO_FORM, poActions, poDraft, poLinesInput, poSmartButtons, poStep, validatePo, type PoLineDraft, type PurchaseOrder } from '../commandes.form';
 import { withEvent } from '../events';
+import { billFromOrderInput } from '../facture';
 import { achatsServer, FORM_POS } from '../fixtures';
+import { TILE_FILTER } from '../kpis';
 import { receiveInput } from '../receptions';
 
 const VIEWS: ViewRenderers = {
@@ -36,12 +54,12 @@ const VIEWS: ViewRenderers = {
 
 const BUYER = ['partners.view', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; routes?: RouteFixtures } = {}) {
   const achats = achatsServer();
   const sales = salesServer();
   const transport = fixtureTransport(
     [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...achats.entries, ...comptaServer().entries, ...sales.entries.filter((e) => e.op.name !== 'stock.items'), ...productsServer().entries.filter((e) => e.op.name !== 'items.list'), ...chatterServer().entries],
-    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } }, ...opts.routes },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
@@ -78,31 +96,78 @@ describe('order rules', () => {
     expect(poStep(po('closed'))).toBe('done');
     expect(poStep(po('cancelled'))).toBe('cancel');
     const live = (r: PurchaseOrder | null) => poActions(r).filter((a) => !a.stub).map((a) => a.id);
-    expect(live(po('draft'))).toEqual(['confirm', 'cancel']);
-    expect(live(po('late'))).toEqual(['receive', 'cancel', 'lock']);
-    expect(live(po('toBill'))).toEqual(['cancel', 'lock']);
-    expect(live(po('closed'))).toEqual([]);
-    expect(live(po('cancelled'))).toEqual([]);
+    expect(live(po('draft'))).toEqual(['printRfq', 'confirm', 'preview', 'cancel']);
+    expect(live(po('late'))).toEqual(['receive', 'preview', 'cancel', 'lock']);
+    // fully received, nothing billed: "Créer une facture" is the main button
+    expect(live(po('toBill'))).toEqual(['createBill', 'preview', 'cancel', 'lock']);
+    expect(poActions(po('toBill')).find((a) => a.id === 'createBill')!.primary).toBe(true);
+    // partly received and partly billable: Recevoir stays the main button
+    expect(live(po('partial'))).toEqual(['receive', 'createBill', 'preview', 'cancel', 'lock']);
+    expect(poActions(po('partial')).find((a) => a.id === 'createBill')!.primary).toBe(false);
+    expect(live(po('closed'))).toEqual(['preview']);
+    expect(live(po('cancelled'))).toEqual(['preview']);
     expect(poActions(po('late')).find((a) => a.id === 'receive')!.primary).toBe(true);
+    expect(poActions(po('draft')).find((a) => a.id === 'printRfq')!.pdf).toBe('rfq');
   });
 
-  it('smart buttons: Reçu N (draft receipt first), Factures fournisseurs N; none on a request without receipts', () => {
+  it('smart buttons: Reçu N opens the one receipt, or the receipts list of the order; Factures fournisseurs N', () => {
     expect(poSmartButtons(po('draft'))).toEqual([]);
     const partial = poSmartButtons(po('partial'));
     expect(partial.map((b) => [b.id, b.count])).toEqual([['receipts', 2]]);
-    expect(partial[0]!.to).toMatch(/\/a\/achats\/receptions\/.*000000000005$/);
-    expect(poSmartButtons(po('billed')).map((b) => b.id)).toEqual(['receipts', 'bills']);
+    expect(partial[0]!.to).toBe(`/a/achats/receptions?po=${FORM_POS.partial}`);
+    const billed = poSmartButtons(po('billed'));
+    expect(billed.map((b) => b.id)).toEqual(['receipts', 'bills']);
+    expect(billed[0]!.to).toMatch(/\/a\/achats\/receptions\/.*000000000003$/);
     expect(poSmartButtons(po('late'))[0]).toMatchObject({ count: 0, inert: true });
   });
 
-  it('lines: typed total and VAT, never computed; validation', () => {
+  it('lines: unit price and VAT rate sent, never an amount; validation', () => {
     const d = poDraft(null, () => 'seed');
     expect(validatePo(d)).toEqual({ supplier: 'required', lines: 'noLines' });
-    const line = { key: 'a', item: { value: 'i', label: 'Table' }, qty: '2,5', unitId: 'u', total: '1 200,00', vat: '200', received: null, billed: null };
-    expect(validatePo({ ...d, supplier: { value: 's', label: 'S' }, lines: [line] })).toEqual({});
-    expect(poLinesInput([line])).toEqual([{ itemId: 'i', unitId: 'u', qty: 2.5, lineTotalCentimes: 120_000, vatCentimes: 20_000 }]);
-    expect(validatePo({ ...d, supplier: { value: 's', label: 'S' }, lines: [{ ...line, vat: '2 000' }] })).toEqual({ lines: 'invalidAmount' });
-    expect(validatePo({ ...d, supplier: { value: 's', label: 'S' }, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
+    const line: PoLineDraft = { key: 'a', item: { value: 'i', label: 'Table' }, qty: '2,5', unitId: 'u', price: '1 200,00', vatRateBp: '2000', typed: null, savedHt: null, received: null, billed: null };
+    const ok = { ...d, supplier: { value: 's', label: 'S' } };
+    expect(validatePo({ ...ok, lines: [line] })).toEqual({});
+    expect(poLinesInput([line])).toEqual([{ itemId: 'i', unitId: 'u', qty: 2.5, unitPriceCentimes: 120_000, vatRateBp: 2000 }]);
+    expect(validatePo({ ...ok, lines: [{ ...line, price: 'cent' }] })).toEqual({ lines: 'invalidAmount' });
+    expect(validatePo({ ...ok, lines: [{ ...line, price: '' }] })).toEqual({ lines: 'required' });
+    expect(validatePo({ ...ok, lines: [{ ...line, vatRateBp: null }] })).toEqual({ lines: 'required' });
+    expect(validatePo({ ...ok, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
+  });
+
+  it('an older typed line: read only, a note, sent back as stored (TTC / VAT), its HT shown from the server', () => {
+    const d = poDraft(po('draft'));
+    const [priced, typed] = d.lines;
+    expect(priced).toMatchObject({ price: '2000,00', vatRateBp: '2000', typed: null, savedHt: 800_000 });
+    expect(typed).toMatchObject({ price: '', vatRateBp: null, typed: { lineTotalCentimes: 288_000, vatCentimes: 48_000 }, savedHt: 240_000 });
+    expect(PO_FORM.lines!.lineReadOnly!(typed!)).toBe(true);
+    expect(PO_FORM.lines!.lineReadOnly!(priced!)).toBe(false);
+    expect(lineDescription(typed!)).toMatch(/ancienne ligne/);
+    expect(validatePo(d)).toEqual({});
+    expect(poLinesInput(d.lines)[1]).toEqual({ itemId: typed!.item!.value, unitId: typed!.unitId, qty: 12, lineTotalCentimes: 288_000, vatCentimes: 48_000 });
+  });
+
+  it('Créer une facture input: the order and its supplier, no line and no amount (the database makes them)', () => {
+    const r = po('toBill');
+    expect(billFromOrderInput(r, 'e1')).toEqual({
+      clientEventId: 'e1',
+      purchaseOrderId: r.id,
+      fileId: null,
+      kind: 'invoice',
+      header: { supplierId: r.supplierId, supplierRef: null, invoiceDate: null, dueDate: null, totalCentimes: null, vatCentimes: null, correctsId: null },
+      lines: [],
+    });
+    expect(billsPropose.input.safeParse(billFromOrderInput(r, '00000000-0000-4000-8000-0000000000e1')).success).toBe(true);
+  });
+
+  it('the KPI tiles filter with the KPI rules (waiting / late), the list op agrees with the counts', () => {
+    expect(TILE_FILTER).toEqual({ toSend: 'draft', waiting: 'waiting', late: 'late' });
+    const s = achatsServer();
+    const call = <T,>(name: string, input: unknown) => (s.entries.find((e) => e.op.name === name)!.answer(input).body as { data: T }).data;
+    const kpis = call<{ toSend: number; waiting: number; late: number }>(purchaseOrdersKpis.name, {});
+    const count = (f: string) => call<{ total: number }>(purchaseOrdersList.name, { filters: [f], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }).total;
+    expect(count('draft')).toBe(kpis.toSend);
+    expect(count('waiting')).toBe(kpis.waiting);
+    expect(count('late')).toBe(kpis.late);
   });
 
   it('event ids: kept after a network failure or invalid_event, renewed after a refusal that wrote nothing, dropped after success', async () => {
@@ -153,15 +218,27 @@ describe('screens', () => {
     await waitFor(() => expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · À envoyer : 1/ })).toBeInTheDocument());
     expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · En retard : 1/ })).toBeInTheDocument();
     expect(kpis.querySelector('[data-kpi="lead"]')!.textContent).toContain('1,5 Jours');
-    expect(await screen.findByRole('row', { name: /2026\/0041/ })).toBeInTheDocument();
+    const late = await screen.findByRole('row', { name: /BCF-2026-0041/ });
+    // the activity clock of the row (activityState)
+    expect(late.querySelector('.o-activity-clock')).toHaveAttribute('data-state', 'overdue');
     await user.click(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · À envoyer/ }));
     await waitFor(() => expect(router.state.location.search).toBe('?f=draft'));
-    await waitFor(() => expect(screen.queryByRole('row', { name: /2026\/0041/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('row', { name: /BCF-2026-0041/ })).toBeNull());
+  });
+
+  it('En retard: the late filter, exactly the late orders (as the count)', async () => {
+    const { user, router, calls } = renderAt('/a/achats/demandes');
+    const kpis = await screen.findByRole('region', { name: 'Tableau de bord des achats' });
+    await user.click(await within(kpis).findByRole('button', { name: /Toutes les demandes de prix · En retard : 1/ }));
+    await waitFor(() => expect(router.state.location.search).toBe('?f=late'));
+    await waitFor(() => expect(calls(purchaseOrdersList.name).some((c) => JSON.stringify((c.input as { filters: string[] }).filters) === '["late"]')).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('row', { name: /BCF-2026-0042/ })).toBeNull());
+    expect(screen.getByRole('row', { name: /BCF-2026-0041/ })).toBeInTheDocument();
   });
 
   it('Bons de commande: confirmed orders only, no KPI header', async () => {
     renderAt('/a/achats/bons');
-    expect(await screen.findByRole('row', { name: /2026\/0039/ })).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /BCF-2026-0039/ })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /Bois du Moyen Atlas.*Demande de prix/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Tableau de bord des achats' })).toBeNull();
   });
@@ -217,6 +294,127 @@ describe('screens', () => {
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
     expect(screen.getByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', `/a/achats/bons/${FORM_POS.partial}`);
+  });
+
+  it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
+    renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
+    await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
+    for (const h of ['Produit', 'Description', 'Quantité', 'UdM', 'Prix unitaire', 'Taxes', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
+    expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
+    expect(screen.getByText(/ancienne ligne, montant saisi/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Référence fournisseur' })).toHaveValue('');
+  });
+
+  it('saving a request sends unit price + rate for priced lines, the typed line as stored, and the supplier reference', async () => {
+    const { user, calls } = renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
+    const price = await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
+    await user.clear(price);
+    await user.type(price, '1 900,50');
+    await user.type(screen.getByRole('textbox', { name: 'Référence fournisseur' }), 'DEV-77');
+    await user.click(screen.getAllByRole('button', { name: /^Enregistrer/ })[0]!);
+    await waitFor(() => expect(calls(purchaseOrdersUpdate.name)).toHaveLength(1));
+    const sent = calls(purchaseOrdersUpdate.name)[0]!.input as OpInput<typeof purchaseOrdersUpdate>;
+    expect(sent.supplierRef).toBe('DEV-77');
+    expect(sent.lines).toEqual([
+      expect.objectContaining({ qty: 4, unitPriceCentimes: 190_050, vatRateBp: 2000 }),
+      expect.objectContaining({ qty: 12, lineTotalCentimes: 288_000, vatCentimes: 48_000 }),
+    ]);
+    expect(sent.lines[0]).not.toHaveProperty('lineTotalCentimes');
+  });
+
+  it('a new request: a priced line (no amount sent)', async () => {
+    const { user, calls } = renderAt('/a/achats/demandes/new');
+    await user.type(await screen.findByRole('combobox', { name: 'Fournisseur' }), 'Cuivre');
+    await user.click(await screen.findByRole('option', { name: 'Cuivrerie Fès' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), 'Lampe');
+    await user.click(await screen.findByRole('option', { name: /Lampe/ }));
+    await user.clear(screen.getByRole('textbox', { name: 'Quantité 1' }));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '3');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'UdM 1' }), screen.getAllByRole('option', { name: 'Unité' })[0]!);
+    await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '600');
+    await user.click(screen.getAllByRole('button', { name: /^Enregistrer/ })[0]!);
+    await waitFor(() => expect(calls(purchaseOrdersCreate.name)).toHaveLength(1));
+    const sent = calls(purchaseOrdersCreate.name)[0]!.input as OpInput<typeof purchaseOrdersCreate>;
+    expect(sent.lines).toEqual([expect.objectContaining({ qty: 3, unitPriceCentimes: 60_000, vatRateBp: 2000 })]);
+  });
+
+  it('Créer une facture: bills.propose with the order, then the bill opens in Comptabilité', async () => {
+    const { user, calls, router } = renderAt(`/a/achats/bons/${FORM_POS.toBill}`);
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une facture' });
+    expect(dialog).toHaveTextContent('BCF-2026-0043');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture' }));
+    await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
+    const sent = calls(billsPropose.name)[0]!.input as OpInput<typeof billsPropose>;
+    expect(sent).toMatchObject({ purchaseOrderId: FORM_POS.toBill, kind: 'invoice', lines: [], header: { totalCentimes: null, vatCentimes: null } });
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/factures-fournisseurs\/[0-9a-f-]{36}$/));
+  });
+
+  it('Créer une facture refused as empty_document: plain words, the same event id on a second try', async () => {
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.toBill}`, { first: [failure(billsPropose, 503, 'internal'), failure(billsPropose, 409, 'empty_document')] });
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une facture' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture' }));
+    await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture' }));
+    expect(await within(dialog).findByText(/Rien à facturer/)).toBeInTheDocument();
+    const ids = calls(billsPropose.name).map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('Créer une facture refused as invalid_event: reload-and-check text, the button locked (no retry)', async () => {
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.toBill}`, { first: [failure(billsPropose, 400, 'invalid_event')] });
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une facture' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/rechargez la page et vérifiez/);
+    expect(within(dialog).getByRole('button', { name: 'Créer la facture' })).toBeDisabled();
+    expect(calls(billsPropose.name)).toHaveLength(1);
+  });
+
+  it('Référence fournisseur on a sent order (gear): purchase_orders.set_supplier_ref', async () => {
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`);
+    await screen.findByRole('button', { name: 'Recevoir les produits' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Référence fournisseur' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Référence fournisseur' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Référence fournisseur' }), 'CF-9910');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(purchaseOrdersSetSupplierRef.name)).toHaveLength(1));
+    expect(calls(purchaseOrdersSetSupplierRef.name)[0]!.input).toEqual({ purchaseOrderId: FORM_POS.late, supplierRef: 'CF-9910' });
+  });
+
+  it('Imprimer › Demande de prix (gear) opens the rfq PDF; Bon de commande the purchase_order one', async () => {
+    const fileId = '00000000-0000-4000-8000-00000000f13e';
+    const rfq = `POST /v1/documents/rfq/${FORM_POS.late}/pdf`;
+    const order = `POST /v1/documents/purchase_order/${FORM_POS.late}/pdf`;
+    const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+    vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
+    const ok = { status: 200, body: { fileId, bytes: 900 } };
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { routes: { [rfq]: ok, [order]: ok } });
+    await screen.findByRole('button', { name: 'Recevoir les produits' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Imprimer : Demande de prix' }));
+    await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${fileId}`));
+    expect(calls(rfq)).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Imprimer : Bon de commande' }));
+    await waitFor(() => expect(calls(order)).toHaveLength(1));
+    vi.restoreAllMocks();
+  });
+
+  it('Reçu 2 opens the receipts of that order only (receipts.list purchaseOrderId), with the way back to all', async () => {
+    const { user, calls } = renderAt(`/a/achats/receptions?po=${FORM_POS.partial}`);
+    expect(await screen.findByText(/Réceptions de la commande BCF-2026-0042/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('row').filter((r) => r.closest('tbody'))).toHaveLength(2));
+    expect(calls(receiptsList.name).every((c) => (c.input as { purchaseOrderId?: string }).purchaseOrderId === FORM_POS.partial)).toBe(true);
+    expect(screen.getByRole('row', { name: /BRF-2026-0018/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Toutes les réceptions' }));
+    await waitFor(() => expect(screen.getByRole('row', { name: /BRF-2026-0019/ })).toBeInTheDocument());
   });
 
   it('a role without purchases.view (Ventes) never opens Achats', async () => {

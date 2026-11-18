@@ -1,11 +1,15 @@
 // Achats › Demande de prix / Bon de commande — record (catalogue A-03, A-04) on purchase_orders.get (A3c: buyer,
 // receipt / billing status, receipts, bills, per line item name and received / billed base quantities).
 // Writes: purchase_orders.create / update (purchases.manage), .send = "Confirmer la commande" (draft -> sent,
-// numbered; no e-mail), .cancel, .close = "Verrouiller" (no unlock: closed and cancelled are final, audit A-8).
-// Each write carries a clientEventId by the money rule (money.tsx): made once, kept after a failure whose
-// outcome is unknown, renewed only after a refusal certain to have written nothing; invalid_event is never
-// renewed (reload and check). Amounts are typed as the supplier's quote prints them (line total TTC and its
-// VAT, as bills): the web never multiplies or sums; totals are the database's.
+// numbered; no e-mail), .cancel, .close = "Verrouiller" (no unlock: closed and cancelled are final, audit A-8),
+// .set_supplier_ref (a sent order's Référence fournisseur), bills.propose with purchaseOrderId ("Créer une
+// facture", facture.tsx). Each write carries a clientEventId by the money rule (money.tsx): made once, kept after
+// a failure whose outcome is unknown, renewed only after a refusal certain to have written nothing; invalid_event
+// is never renewed (reload and check).
+// Lines as Odoo (A3d, 0099): unit price x quantity, unit, VAT rate. The web sends the price and the rate only:
+// HT / VAT / TTC per line and the totals are the database's (app._line_amounts), shown once saved — never
+// multiplied or summed here. An older line typed as printed (priceSource 'typed_total': its TTC / VAT, no unit
+// price) is shown read only with a note and sent back as it is.
 import {
   itemsList,
   purchaseOrdersCancel,
@@ -24,24 +28,35 @@ import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton
 import { MoneyEvent, refusalOf } from '../comptabilite/money';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
-import { useUnitOptions } from '../ventes/devis.form';
+import { useUnitOptions, useVatOptions } from '../ventes/devis.form';
 import type { LabelKey } from '../registry';
 import { BILLING_STATUS, poNumber, RECEIPT_STATUS } from './commandes.list';
+import { CreateBillDialog, SupplierRefDialog } from './facture';
 import { ReceiveDialog } from './receptions';
 
 export type PurchaseOrder = NonNullable<OpOutput<typeof purchaseOrdersGet>>;
 const k = (s: string) => `achats:form.${s}` as LabelKey;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 const MANAGE = ['purchases.manage'] as const;
+/** The default rate of a new line (the company list's standard rate; the person picks another in Taxes). */
+const DEFAULT_RATE = '2000';
 
 export interface PoLineDraft {
   key: string;
   item: Option | null;
   qty: string;
   unitId: string | null;
-  /** Line total TTC and its VAT, typed as printed (bills rule). */
-  total: string;
-  vat: string;
+  /** Unit price as typed (HT, or TTC when the order's prices include VAT). */
+  price: string;
+  /** VAT rate in basis points, as the Taxes choice holds it ('2000' = 20 %). */
+  vatRateBp: string | null;
+  /**
+   * An older line typed as printed (priceSource 'typed_total'): its stored TTC / VAT, sent back unchanged.
+   * null = a priced line.
+   */
+  typed: { lineTotalCentimes: number; vatCentimes: number } | null;
+  /** The database's HT of the saved line ("Sous-total"); dropped as soon as the line is edited. */
+  savedHt: number | null;
   /** The database's base quantities of a saved line (read only). */
   received: string | null;
   billed: string | null;
@@ -51,6 +66,7 @@ export interface PoDraft {
   /** Made when a new order opens: keys its purchase_orders.create event id (one order per new form). */
   seed: string;
   supplier: Option | null;
+  supplierRef: string;
   expectedDate: string | null;
   lines: PoLineDraft[];
 }
@@ -59,36 +75,46 @@ let seq = 0;
 const newKey = () => `po-new-${++seq}`;
 
 export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => crypto.randomUUID()): PoDraft {
-  if (!rec) return { seed: seed(), supplier: null, expectedDate: null, lines: [] };
+  if (!rec) return { seed: seed(), supplier: null, supplierRef: '', expectedDate: null, lines: [] };
   return {
     seed: rec.id,
     supplier: { value: rec.supplierId, label: rec.supplierName },
+    supplierRef: rec.supplierRef ?? '',
     expectedDate: rec.expectedDate,
     lines: rec.lines.map((l) => ({
       key: l.poLineId,
       item: { value: l.itemId, label: l.itemName },
       qty: qtyInput(l.qty),
       unitId: l.unitId,
-      total: moneyInput(l.lineTotalCentimes),
-      vat: moneyInput(l.vatCentimes),
+      price: l.unitPriceCentimes === null ? '' : moneyInput(l.unitPriceCentimes),
+      vatRateBp: l.vatRateBp === null ? null : String(l.vatRateBp),
+      typed: l.priceSource === 'typed_total' ? { lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes } : null,
+      savedHt: l.htCentimes,
       received: l.receivedQty,
       billed: l.billedQty,
     })),
   };
 }
 
-/** The lines as purchase_orders.create / update take them (validated first: every figure parses). */
+/**
+ * The lines as purchase_orders.create / update take them (validated first: every figure parses). A priced line
+ * = unit price + rate (PoLinePriced); an older typed line goes back as stored (PoLineTyped, deprecated).
+ */
 export function poLinesInput(lines: PoLineDraft[]) {
-  return lines.map((l) => ({ itemId: l.item!.value, unitId: l.unitId!, qty: parseQty(l.qty)!, lineTotalCentimes: parseMoney(l.total)!, vatCentimes: parseMoney(l.vat)! }));
+  return lines.map((l) => {
+    const base = { itemId: l.item!.value, unitId: l.unitId!, qty: parseQty(l.qty)! };
+    return l.typed ? { ...base, ...l.typed } : { ...base, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
+  });
 }
 
 export function validatePo(d: PoDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> {
   const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
   if (!d.supplier) e.supplier = 'required';
+  const priced = d.lines.filter((l) => !l.typed);
   if (d.lines.length === 0) e.lines = 'noLines';
-  else if (d.lines.some((l) => !l.item || !l.unitId)) e.lines = 'required';
+  else if (d.lines.some((l) => !l.item || !l.unitId) || priced.some((l) => l.vatRateBp === null || l.price.trim() === '')) e.lines = 'required';
   else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
-  else if (d.lines.some((l) => { const t = parseMoney(l.total); const v = parseMoney(l.vat); return t === null || v === null || t < 0 || v < 0 || v > t; })) e.lines = 'invalidAmount';
+  else if (priced.some((l) => { const p = parseMoney(l.price); return p === null || p < 0; })) e.lines = 'invalidAmount';
   return e;
 }
 
@@ -104,17 +130,18 @@ export function createEvent(seed: string): MoneyEvent {
 
 export async function savePo(client: ApiClient, d: PoDraft, rec: PurchaseOrder | null): Promise<string> {
   const lines = poLinesInput(d.lines);
+  const supplierRef = d.supplierRef.trim() || null;
   if (!rec) {
     const event = createEvent(d.seed);
     try {
-      return (await client.callOp(purchaseOrdersCreate, { clientEventId: event.current, supplierId: d.supplier!.value, lines, expectedDate: d.expectedDate })).id;
+      return (await client.callOp(purchaseOrdersCreate, { clientEventId: event.current, supplierId: d.supplier!.value, lines, expectedDate: d.expectedDate, supplierRef })).id;
     } catch (e) {
       event.afterFailure(refusalOf(e));
       throw e;
     }
   }
-  const content = JSON.stringify({ lines, expectedDate: d.expectedDate });
-  await withEvent(`update:${rec.id}:${content}`, (clientEventId) => client.callOp(purchaseOrdersUpdate, { clientEventId, purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate }));
+  const content = JSON.stringify({ lines, expectedDate: d.expectedDate, supplierRef });
+  await withEvent(`update:${rec.id}:${content}`, (clientEventId) => client.callOp(purchaseOrdersUpdate, { clientEventId, purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate, supplierRef }));
   return rec.id;
 }
 
@@ -169,6 +196,12 @@ export const closeAction = act('lock', {
 });
 
 export const receiveAction = (primary: boolean) => act('receive', { primary, needs: ['purchases.draft'], dialog: ReceiveDialog });
+/** "Créer une facture" (A3d): bills.propose on the order's received, not yet billed quantities. */
+export const createBillAction = (primary: boolean) => act('createBill', { primary, needs: ['purchases.draft'], dialog: CreateBillDialog });
+/** "Imprimer des demandes de prix" = the server's rfq PDF (quantities and dates, no prices). */
+const printRfqAction = (primary: boolean) => act('printRfq', { primary, pdf: 'rfq' });
+/** Aperçu: the order as the supplier would read it (in the app only), the server's purchase_order PDF from there. */
+const previewAction = act('preview', { opens: 'preview' });
 
 /** Buttons per state as catalogued (A-03), with what our database has. */
 export function poActions(r: PurchaseOrder | null): FormAction<PurchaseOrder>[] {
@@ -176,33 +209,37 @@ export function poActions(r: PurchaseOrder | null): FormAction<PurchaseOrder>[] 
   if (!r) return [stub('email', true), stub('printRfq', true), stub('confirm'), stub('cancel')];
   switch (r.status) {
     case 'draft':
-      return [stub('email', true), stub('printRfq', true), sendAction(false), cancelAction];
+      return [stub('email', true), printRfqAction(true), sendAction(false), previewAction, cancelAction];
     case 'sent': {
       const toReceive = r.receiptStatus !== 'full';
       const toBill = r.billingStatus === 'to_bill';
       return [
         ...(toReceive ? [receiveAction(true)] : []),
         stub('emailPo'),
-        // "Créer une facture": the bill is made in Comptabilité (no PO -> bill link on bills.propose, gaps A-03)
-        stub('createBill', toBill),
+        // as Odoo: offered while something received is not billed yet
+        ...(toBill ? [createBillAction(!toReceive)] : []),
+        previewAction,
         cancelAction,
         closeAction,
       ];
     }
     case 'closed':
-      return [stub('createBill', r.billingStatus === 'to_bill')];
+      return [...(r.billingStatus === 'to_bill' ? [createBillAction(true)] : []), previewAction];
     default:
-      return [];
+      return [previewAction];
   }
 }
 
-/** Reçu N (receipts of the order) and Factures fournisseurs N (bills through its receipt lines). */
+/**
+ * Reçu N (receipts of the order, not cancelled) and Factures fournisseurs N (bills through its receipt lines).
+ * One receipt opens it; several open the receipts list filtered on the order (receipts.list purchaseOrderId).
+ */
 export function poSmartButtons(r: PurchaseOrder): SmartButton[] {
   const live = r.receipts.filter((x) => x.status !== 'cancelled');
-  const firstReceipt = live.find((x) => x.status === 'draft') ?? live[0] ?? r.receipts[0];
+  const only = live.length === 1 ? live[0]! : live.length === 0 && r.receipts.length === 1 ? r.receipts[0]! : null;
+  const target = only ? `/a/achats/receptions/${only.id}` : r.receipts.length > 1 ? `/a/achats/receptions?po=${encodeURIComponent(r.id)}` : null;
   const out: SmartButton[] = [];
-  if (r.status !== 'draft' || r.receipts.length > 0)
-    out.push({ id: 'receipts', labelKey: k('smart.receipts'), count: live.length, icon: 'truck', ...(firstReceipt ? { to: `/a/achats/receptions/${firstReceipt.id}` } : { inert: true }) });
+  if (r.status !== 'draft' || r.receipts.length > 0) out.push({ id: 'receipts', labelKey: k('smart.receipts'), count: live.length, icon: 'truck', ...(target ? { to: target } : { inert: true }) });
   if (r.bills.length > 0) out.push({ id: 'bills', labelKey: k('smart.bills'), count: r.bills.length, icon: 'invoice', fit: true, to: `/a/comptabilite/factures-fournisseurs/${r.bills[0]!.id}` });
   return out;
 }
@@ -210,6 +247,14 @@ export function poSmartButtons(r: PurchaseOrder): SmartButton[] {
 const statusText = (map: Record<string, { labelKey: LabelKey }>, v: string) => i18n.t((map[v]?.labelKey ?? k('none')) as 'achats:form.none');
 
 const stubField = (id: string): FieldDef<PoDraft, PurchaseOrder> => ({ id, labelKey: k(`fields.${id}`), widget: 'char', get: () => null, stub: true });
+
+/** Description of a line: the item's name; an older typed line says it is kept as printed (read only). */
+export function lineDescription(l: PoLineDraft): string {
+  const name = l.item?.label ?? '';
+  return l.typed ? `${name} — ${i18n.t('form.line.typedNote', { ns: 'achats' })}` : name;
+}
+
+const edited = (l: PoLineDraft, patch: Partial<PoLineDraft>): PoLineDraft => ({ ...l, ...patch, savedHt: null });
 
 export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   key: 'achats.po.form',
@@ -226,7 +271,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   toDraft: (r) => poDraft(r),
   validate: (d) => validatePo(d),
   save: savePo,
-  saveErrorKeys: { invalid_transition: k('errors.notDraft'), invalid_event: k('errors.invalid_event') },
+  saveErrorKeys: { invalid_transition: k('errors.notDraft'), invalid_event: k('errors.invalid_event'), invalid_rate: k('errors.invalid_rate'), invalid_amount: k('errors.invalid_amount') },
   canEdit: (r) => r === null || r.status === 'draft',
   status: poStep,
   steps: [
@@ -243,8 +288,14 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   smartButtons: poSmartButtons,
   gear(r) {
     if (!r) return [];
-    // Imprimer: no purchase_order / rfq PDF kind on the server yet (audit V9-6)
-    return ['print', 'duplicate', 'delete', 'share'].map((id) => act(`gear.${id}`, { stub: true }));
+    return [
+      // Imprimer › Bon de commande / Demande de prix: the server's PDFs (A3d kinds purchase_order / rfq)
+      act('gear.print', { pdf: 'purchase_order' }),
+      act('gear.printRfq', { pdf: 'rfq' }),
+      // a sent order's reference often comes with the supplier's confirmation (a draft takes it in the field)
+      ...(r.status === 'sent' ? [act('gear.supplierRef', { needs: MANAGE, dialog: SupplierRefDialog })] : []),
+      ...['duplicate', 'delete', 'share'].map((id) => act(`gear.${id}`, { stub: true })),
+    ];
   },
   left: [
     {
@@ -259,7 +310,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       readOnly: (r) => r !== null,
       source: suppliers,
     },
-    stubField('supplierRef'),
+    { id: 'supplierRef', labelKey: k('fields.supplierRef'), widget: 'char', get: (d) => d.supplierRef, set: (d, v) => ({ ...d, supplierRef: String(v ?? '') }) },
   ],
   right: [
     { id: 'orderDate', labelKey: k('fields.orderDate'), widget: 'date', get: (_d, r) => r?.orderDate ?? null, hidden: (r) => r === null || r.status === 'draft' },
@@ -273,6 +324,8 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       labelKey: k('tabs.other'),
       left: [
         { id: 'buyer', labelKey: k('fields.buyer'), widget: 'char', get: (_d, r) => r?.createdByName ?? r?.buyerName ?? null, readOnly: () => true },
+        // HT or TTC unit prices: copied from the company when the order was made (0099)
+        { id: 'pricesIncludeVat', labelKey: k('fields.pricesIncludeVat'), widget: 'char', get: (_d, r) => (r ? i18n.t(r.pricesIncludeVat ? 'form.pricesTtc' : 'form.pricesHt', { ns: 'achats' }) : null), readOnly: () => true, hidden: (r) => r === null },
         stubField('origin'),
         stubField('incoterm'),
       ],
@@ -288,17 +341,36 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, qty: '1', unitId: null, total: '', vat: '', received: null, billed: null }),
+    newLine: () => ({ key: newKey(), item: null, qty: '1', unitId: null, price: '', vatRateBp: DEFAULT_RATE, typed: null, savedHt: null, received: null, billed: null }),
     stubLinks: ['views:form.addSection', 'views:form.addNote', 'views:form.catalog'],
+    // an older line typed as printed has no unit price to edit: shown as stored (it can be removed)
+    lineReadOnly: (l) => l.typed !== null,
     columns: [
-      { id: 'product', labelKey: k('line.product'), widget: 'many2one', width: 220, get: (l) => l.item, set: (l, v) => ({ ...l, item: (v as Option | null) ?? null }), source: items, useDisplay: (l) => l.item?.label ?? '' },
-      { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 94, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
-      { id: 'received', labelKey: k('line.received'), widget: 'number', width: 80, get: (l) => (l.received === null ? '' : qtyInput(l.received)) },
-      { id: 'billed', labelKey: k('line.billed'), widget: 'number', width: 80, get: (l) => (l.billed === null ? '' : qtyInput(l.billed)) },
-      { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => ({ ...l, unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
-      { id: 'vat', labelKey: k('line.vat'), widget: 'money', width: 110, get: (l) => l.vat, set: (l, v) => ({ ...l, vat: String(v) }) },
-      { id: 'total', labelKey: k('line.total'), widget: 'money', width: 120, get: (l) => l.total, set: (l, v) => ({ ...l, total: String(v) }) },
+      { id: 'product', labelKey: k('line.product'), widget: 'many2one', width: 180, get: (l) => l.item, set: (l, v) => edited(l, { item: (v as Option | null) ?? null }), source: items, useDisplay: (l) => l.item?.label ?? '' },
+      { id: 'description', labelKey: k('line.description'), widget: 'char', get: lineDescription },
+      { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 90, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
+      { id: 'received', labelKey: k('line.received'), widget: 'number', width: 70, get: (l) => (l.received === null ? '' : qtyInput(l.received)) },
+      { id: 'billed', labelKey: k('line.billed'), widget: 'number', width: 70, get: (l) => (l.billed === null ? '' : qtyInput(l.billed)) },
+      { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
+      { id: 'vat', labelKey: k('line.taxes'), widget: 'selection', width: 110, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useVatOptions },
+      { id: 'ht', labelKey: k('line.subtotal'), widget: 'amount', width: 120, get: (l) => l.savedHt },
     ],
+  },
+  preview: {
+    pdf: 'purchase_order',
+    docKey: k('preview.doc'),
+    partyKey: k('fields.supplier'),
+    // a request has no number yet: the server's draft mark instead, as on its PDF
+    number: (r) => r.displayNumber,
+    mark: (r) => (r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null),
+    customer: (r) => r.supplierName,
+    dates: (r) => [
+      { labelKey: k('fields.orderDate'), date: r.orderDate },
+      { labelKey: k('fields.expectedDate'), date: r.expectedDate },
+    ],
+    lines: (r) => r.lines.map((l) => ({ key: l.poLineId, description: l.itemName, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+    awaitsAnswer: () => false,
   },
   totals: (r) =>
     r

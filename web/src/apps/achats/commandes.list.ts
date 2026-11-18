@@ -3,7 +3,8 @@
 // search (purchase_orders.aggregate / .calendar; the aggregate leaves cancelled orders out when no status is
 // chosen). The KPI header (purchase_orders.kpis) sits on the RFQ list and kanban only, as the reference.
 // Our database has one order step: draft = "Demande de prix", sent = "Bon de commande" (numbered when
-// confirmed), closed = "Verrouillé", cancelled = "Annulé". No printed number on orders yet (gaps A-00).
+// confirmed), closed = "Verrouillé", cancelled = "Annulé". A3d (0099): the printed number (BCF-YYYY-NNNN) is the
+// database's displayNumber, the activity clock its activityState, the KPI tiles its waiting / late filters.
 import { purchaseOrdersAggregate, purchaseOrdersCalendar, purchaseOrdersList, type OpOutput } from '@erp/contract';
 import { i18n } from '../../i18n';
 import type { Status } from '../../mosaid/Shape';
@@ -39,9 +40,9 @@ export const BILLING_STATUS: Record<string, Badge> = {
   fully_billed: { tone: 'success', s: 'ok', labelKey: k('billingStatus.fully_billed') },
 };
 
-/** The order's number as people read it: "2026/0012"; a draft has none ("Demande de prix"). */
-export function poNumber(r: { number: number | null; year: number | null }): string {
-  return r.number === null ? i18n.t('draftNumber', { ns: 'achats' }) : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
+/** The order's printed number as the database builds it ("BCF-2026-0012"); a draft has none ("Brouillon"). */
+export function poNumber(r: { displayNumber: string | null }): string {
+  return r.displayNumber ?? i18n.t('draftNumber', { ns: 'achats' });
 }
 
 const draftRow = (r: PoRow) => r.status === 'draft';
@@ -54,13 +55,16 @@ const filters = {
   cancelled: { id: 'cancelled', labelKey: k('filters.cancelled'), group: 2 },
   toReceive: { id: 'to_receive', labelKey: k('filters.toReceive'), group: 3 },
   toBill: { id: 'to_bill', labelKey: k('filters.toBill'), group: 3 },
+  // the KPI tiles' filters (A3d: the SQL of purchase_orders.kpis, word for word)
+  waiting: { id: 'waiting', labelKey: k('filters.waiting'), group: 4 },
+  late: { id: 'late', labelKey: k('filters.late'), group: 4 },
 };
 
 function search(kind: 'rfq' | 'po'): SearchDef {
   return {
     filters:
       kind === 'rfq'
-        ? [filters.mine, filters.draft, filters.sent, filters.closed, filters.cancelled, filters.toReceive, filters.toBill]
+        ? [filters.mine, filters.draft, filters.sent, filters.closed, filters.cancelled, filters.toReceive, filters.toBill, filters.waiting, filters.late]
         : [{ ...filters.mine, labelKey: k('filters.mineOrders') }, filters.toReceive, filters.toBill],
     groupBys: [
       { id: 'supplier', labelKey: k('groupBy.supplier') },
@@ -97,6 +101,9 @@ const billingCol = (optional: 'show' | 'hide'): ColumnDef<PoRow> => ({
   width: 152,
 });
 
+/** Activités: the clock of the worst planned activity (A3d activityState). */
+const activityCol: ColumnDef<PoRow> = { id: 'activity', labelKey: k('columns.activity'), widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 63 };
+
 function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
   const rfq = kind === 'rfq';
   const columns: ColumnDef<PoRow>[] = [
@@ -105,6 +112,7 @@ function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
     { id: 'supplier', labelKey: k('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, info: draftRow },
     { id: 'buyer', labelKey: k('columns.buyer'), widget: 'avatar', value: (r) => r.buyerName, optional: 'show', width: 120 },
     ...(rfq ? [{ id: 'orderDate', labelKey: k('columns.orderDate'), widget: 'date', value: (r: PoRow) => r.orderDate, sort: 'date', optional: 'show', width: 175, info: draftRow } satisfies ColumnDef<PoRow>] : []),
+    activityCol,
     { id: 'ht', labelKey: k('columns.ht'), widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122, info: draftRow },
     { id: 'total', labelKey: k('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 122, info: draftRow },
     { id: 'receiptStatus', labelKey: k('columns.receiptStatus'), widget: 'badge', value: (r) => r.receiptStatus, badge: (r) => (r.status === 'draft' ? null : (RECEIPT_STATUS[r.receiptStatus] ?? null)), optional: 'hide', width: 152 },
@@ -141,6 +149,7 @@ function poKanban(list: ListViewDef<typeof purchaseOrdersList>) {
     title: (r) => r.supplierName,
     amount: (r) => r.totalCentimes,
     subtitle: (r) => [poNumber(r), r.orderDate ? formatDateValue(r.orderDate) : ''].filter(Boolean).join(' '),
+    activity: (r) => r.activityState,
     badge: (r) => PO_STATUS[r.status] ?? PO_STATUS.draft!,
     groupLabelKey: (g, key) => (g === 'status' && key !== null && key in PO_STATUS ? PO_STATUS[key]!.labelKey : null),
   });
@@ -148,7 +157,7 @@ function poKanban(list: ListViewDef<typeof purchaseOrdersList>) {
 export const DEMANDES_KANBAN = poKanban(DEMANDES_LIST);
 export const BONS_KANBAN = poKanban(BONS_LIST);
 
-const OP_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill'] as const;
+const OP_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'waiting', 'late'] as const;
 const statusLabel = (dim: string, key: string | null): LabelKey | null => (dim === 'status' && key !== null && key in PO_STATUS ? PO_STATUS[key]!.labelKey : null);
 
 /** A-01 Mesures (Montant hors taxes · Taxes · Total · Nombre); quantities and bill counts are not money measures here. */

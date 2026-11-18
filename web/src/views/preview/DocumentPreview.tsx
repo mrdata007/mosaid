@@ -139,7 +139,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
           <h1 className="o-portal__title">{number ? `${doc} ${number}` : doc}</h1>
           <dl className="o-portal__info">
             <div>
-              <dt>{t('preview.customer')}</dt>
+              <dt>{def.partyKey ? label(def.partyKey) : t('preview.customer')}</dt>
               <dd>{def.customer(rec)}</dd>
             </div>
             {def.dates(rec).map((d) => (
@@ -172,10 +172,8 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
                 <tr key={l.key}>
                   <td>{l.description}</td>
                   <td className="o-portal__num">{qtyInput(l.qty)}</td>
-                  <td className="o-portal__num">
-                    <Money centimes={l.unitPriceCentimes} />
-                  </td>
-                  <td className="o-portal__num">{t('preview.vatRate', { rate: qtyInput(String(l.vatRateBp / 100)) })}</td>
+                  <td className="o-portal__num">{l.unitPriceCentimes === null ? null : <Money centimes={l.unitPriceCentimes} />}</td>
+                  <td className="o-portal__num">{l.vatRateBp === null ? null : t('preview.vatRate', { rate: qtyInput(String(l.vatRateBp / 100)) })}</td>
                   <td className="o-portal__num">
                     <Money centimes={l.htCentimes} />
                   </td>
