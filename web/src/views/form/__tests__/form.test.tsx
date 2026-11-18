@@ -19,9 +19,9 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 
-function renderForm(path: string, seed = [demoQuote('draft')], routes = {}) {
+function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage']) {
   const server = salesServer(seed);
-  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), quotesFixture(), ...server.entries], {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...routes,
   });
@@ -330,5 +330,52 @@ describe('form: record pager and keyboard', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(client).toHaveValue('');
+  });
+});
+
+describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
+  const gearItems = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    return screen.getAllByRole('menuitem').map((m) => m.textContent);
+  };
+
+  it('sent quote: gear "Marquer comme refusé" -> quotes.refuse, step Refusé, no Confirmer, no order', async () => {
+    const { user, calls, server } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    expect(await gearItems(user)).toContain('Marquer comme refusé');
+    await user.click(screen.getByRole('menuitem', { name: 'Marquer comme refusé' }));
+    await waitFor(() => expect(calls('quotes.refuse')).toHaveLength(1));
+    expect(await screen.findByText('Refusé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+    expect([...calls('quotes.confirm'), ...calls('quotes.accept'), ...calls('quotes.cancel')]).toHaveLength(0);
+    expect(server.quotes.get(QUOTE.id)?.orderId).toBeNull();
+  });
+
+  it('draft quote: no "Marquer comme refusé" (sent quotes only)', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    const items = await gearItems(user);
+    expect(items).toContain('Marquer le devis comme Envoyé');
+    expect(items).not.toContain('Marquer comme refusé');
+  });
+
+  it('without sales.manage: no Confirmer, no Annuler, no refuse or send in the gear', async () => {
+    renderForm(path(), [demoQuote('sent')], {}, ['sales.view']);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Aperçu']);
+    // the gear has no live entry left in the pilot build, so it is not drawn
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
+  });
+
+  it('409 already_decided on a quote that became an order: reloaded in its Bon de commande state, with a line saying so', async () => {
+    const { user, server, calls } = renderForm(path(), [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Ce devis a déjà été confirmé : voici son bon de commande.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(calls('quotes.get').length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -1,6 +1,7 @@
 // A form screen is data too (plan W11): a FormDef says which fields, lines, buttons, steps and totals a
 // record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
 import type { ApiClient } from '../../api/client';
+import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 
 export type FieldWidget = 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags';
@@ -71,6 +72,8 @@ export interface FormAction<R> {
   pdf?: 'quote' | 'delivery_note' | 'invoice';
   /** On 409 already_decided (someone decided it first): reload the record and show it, no error. */
   reloadOnDecided?: boolean;
+  /** Permissions the action needs (me.permissions); without them the action is not drawn. */
+  needs?: readonly PermissionCode[];
 }
 
 export interface Step {
@@ -94,6 +97,11 @@ export interface FormDef<R, D, L = unknown> {
   /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
   extraSteps: Step[];
   actions: (rec: R | null) => FormAction<R>[];
+  /**
+   * After a 409 already_decided: what became of the record (read again from the server). Returns the
+   * message to show, e.g. "already confirmed: this is its sales order", or null to just show it.
+   */
+  onDecided?: (client: ApiClient, rec: R) => Promise<LabelKey | null>;
   /** Entries of the record's gear menu (catalogue V-03-gear); stubs shown in replica builds only. */
   gear?: (rec: R | null) => FormAction<R>[];
   left: FieldDef<D, R>[];

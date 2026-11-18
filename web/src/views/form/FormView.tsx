@@ -12,7 +12,8 @@ import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
-import { useLabel } from '../../shell/context';
+import { grants } from '../../apps/permissions';
+import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
@@ -52,6 +53,7 @@ function NotFound() {
 function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: boolean }) {
   const { t } = useTranslation('views');
   const label = useLabel();
+  const granted = usePermissions();
   const a = useAction();
   const client = useApiClient();
   const session = useSession();
@@ -138,6 +140,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       // (an accepted quote is shown in its "Bon de commande" state, i.e. its order), no error
       if (action.reloadOnDecided && e instanceof ApiFailure && e.code === 'already_decided') {
         await queryClient.invalidateQueries();
+        const note = rec && def.onDecided ? await def.onDecided(client, rec).catch(() => null) : null;
+        if (note) toast.success(label(note));
         return;
       }
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
@@ -148,8 +152,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
 
   const status = def.status(rec);
   const steps = [...def.steps, ...def.extraSteps.filter((s) => s.id === status)];
-  const actions = def.actions(rec).filter((x) => !x.stub || showStubs());
-  const gear = (def.gear?.(rec) ?? []).filter((x) => !x.stub || showStubs());
+  const allowed = (x: FormAction<unknown>) => (!x.stub || showStubs()) && grants(granted, x.needs ?? []);
+  const actions = def.actions(rec).filter(allowed);
+  const gear = (def.gear?.(rec) ?? []).filter(allowed);
   const title = def.title(rec) ?? t('form.newTitle');
   const ids = (location.state as { ids?: unknown } | null)?.ids;
   // the list the person came from; opened by URL = "1 / 1" (catalogue V-03-devis); a new record has no pager

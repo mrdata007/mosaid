@@ -218,6 +218,7 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
     { op: quotesRefuse, answer: (input) => {
       const q = quotes.get((input as { quoteId: string }).quoteId);
       if (!q) return notFound;
+      if (q.status === 'accepted' || q.status === 'refused' || q.status === 'cancelled') return decided;
       if (q.status !== 'sent') return conflict;
       quotes.set(q.id, { ...q, status: 'refused' });
       return { status: 200, body: { data: { ok: true } } };

@@ -8,6 +8,7 @@ import {
   quotesConfirm,
   quotesCreate,
   quotesGet,
+  quotesRefuse,
   quotesSend,
   quotesUpdate,
   unitsList,
@@ -39,6 +40,9 @@ export interface QuoteDraft {
   validUntil: string | null;
   lines: LineDraft[];
 }
+
+/** Writes on a quote need sales.manage; without it the buttons are not drawn. */
+const MANAGE = ['sales.manage'] as const;
 
 let seq = 0;
 const newKey = () => `new-${++seq}`;
@@ -188,10 +192,11 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   actions(r) {
     const a = (id: string, extra: Partial<FormAction<Quote>> = {}): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.actions.${id}` as FormAction<Quote>['labelKey'], ...extra });
     const preview = a('preview', { pdf: 'quote' });
-    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
+    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
     const cancel = a('cancel', {
       confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
       reloadOnDecided: true,
+      needs: MANAGE,
       run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }),
     });
     const email = (primary: boolean) => a('email', { primary, stub: true });
@@ -212,7 +217,14 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         return [preview];
     }
   },
-  // Gear menu (ventes.md V-03-gear): only "Marquer le devis comme Envoyé" is live (quotes.send, drafts).
+  // 409 already_decided: quotes.get says whether the quote became an order meanwhile (orderId). The order is
+  // shown as the quote's "Bon de commande" state (no separate order screen yet), with a line saying so.
+  async onDecided(c, q) {
+    const now = await c.callOp(quotesGet, { quoteId: q.id });
+    return now?.orderId ? 'ventes:devisForm.decidedToOrder' : null;
+  },
+  // Gear menu (ventes.md V-03-gear): live entries are "Marquer le devis comme Envoyé" (quotes.send, drafts) and
+  // "Marquer comme refusé" (quotes.refuse, sent quotes; W10c ruling: a lost quote is not a cancelled one).
   gear(r) {
     if (!r) return [];
     const stub = (id: string): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.gear.${id}` as FormAction<Quote>['labelKey'], stub: true });
@@ -220,7 +232,10 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       stub('print'),
       stub('duplicate'),
       stub('delete'),
-      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      ...(r.status === 'sent'
+        ? [{ id: 'markRefused', labelKey: 'ventes:devisForm.gear.markRefused', needs: MANAGE, reloadOnDecided: true, run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }) } as FormAction<Quote>]
+        : []),
       stub('share'),
     ];
   },

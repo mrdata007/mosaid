@@ -81,3 +81,18 @@ test.describe('date field under an en-US browser (W-D4b §5)', () => {
     await expect(page.getByRole('alert')).toContainText('Date invalide (jj/mm/aaaa)');
   });
 });
+
+test('send -> "Marquer comme refusé": Refusé, no Confirmer, no order made (W10c-6)', async ({ page }) => {
+  const seen = await mockApi(page);
+  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau');
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Marquer le devis comme Envoyé' }).click();
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Envoyé');
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Marquer comme refusé' }).click();
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Refusé');
+  await expect(page.getByRole('button', { name: 'Confirmer' })).toHaveCount(0);
+  const ops = seen.filter((r) => r.path.startsWith('/v1/op/')).map((r) => decodeURIComponent(r.path.slice('/v1/op/'.length)));
+  expect(ops).toContain('quotes.refuse');
+  expect(ops.filter((o) => o === 'quotes.confirm' || o === 'quotes.accept')).toEqual([]);
+});

@@ -7,13 +7,13 @@ import { listNumber } from './display-number';
 import { defineList, type BadgeTone } from '../../views/list/types';
 
 // tone = the reference pill (ventes.md V-01: Devis info, Bon de commande success, Annulé neutral; Devis envoyé
-// = the reference's primary decoration, not yet seen by the cataloguer); our extra states Refusé / Expiré use
-// the measured danger / warning fills (W-D4b §1).
+// = the reference's primary decoration, not yet seen by the cataloguer); Refusé is grey like Annulé (W10c
+// ruling); Expiré uses the measured warning fill (W-D4b §1).
 const STATUS: Record<string, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
   draft: { tone: 'info', s: 'draft', labelKey: 'ventes:devis.status.draft' },
   sent: { tone: 'primary', s: 'info', labelKey: 'ventes:devis.status.sent' },
   accepted: { tone: 'success', s: 'ok', labelKey: 'ventes:devis.status.accepted' },
-  refused: { tone: 'danger', s: 'danger', labelKey: 'ventes:devis.status.refused' },
+  refused: { tone: 'neutral', s: 'danger', labelKey: 'ventes:devis.status.refused' },
   expired: { tone: 'warning', s: 'warn', labelKey: 'ventes:devis.status.expired' },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: 'ventes:devis.status.cancelled' },
 };

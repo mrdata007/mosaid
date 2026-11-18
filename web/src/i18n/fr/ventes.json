@@ -77,6 +77,7 @@
   },
   "devisForm": {
     "draftTitle": "Nouveau",
+    "decidedToOrder": "Ce devis a déjà été confirmé : voici son bon de commande.",
     "customer": "Client",
     "customerPlaceholder": "Tapez pour trouver un client...",
     "validUntil": "Expiration",
@@ -128,6 +129,7 @@
       "duplicate": "Dupliquer",
       "delete": "Supprimer",
       "markSent": "Marquer le devis comme Envoyé",
+      "markRefused": "Marquer comme refusé",
       "share": "Partager"
     }
   }

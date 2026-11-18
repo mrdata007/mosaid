@@ -53,6 +53,8 @@ describe('list view: loading, rows, pager', () => {
     expect(tones.get('Devis')).toBe('info');
     expect(tones.get('Devis envoyé')).toBe('primary');
     expect(tones.get('Bon de commande')).toBe('success');
+    // W10c ruling: Refusé is grey like Annulé (a lost quote, not an error)
+    expect(tones.get('Refusé')).toBe('neutral');
     for (const r of dataRows()) {
       const accepted = r.querySelector('.o-badge')?.getAttribute('data-tone') === 'success';
       expect(r.querySelector('td[data-col="total"]')!.hasAttribute('data-info')).toBe(accepted);
