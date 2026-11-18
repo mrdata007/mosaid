@@ -81,3 +81,10 @@ window.__dd=()=>[...document.querySelectorAll('.dropdown-menu, .o-dropdown--menu
 Tool tips: the JS tool truncates output at ~1 000 characters — ask for 6–8 selectors per call. Dropdowns
 render after a short delay: start the call with `await new Promise(r=>setTimeout(r,500));`. A second click
 on an open navbar menu closes it; Escape does not always.
+
+## Views that write by themselves (never open in the real account)
+Found during the catalogue runs (2026-11-18). Opening these makes Odoo write on its own:
+- **Inventaire › Opérations › Réassort**: saves a "manual" replenishment suggestion (no order, no stock change).
+- **Any map view (Contacts › Carte, and any other "Carte" view)**: geocodes addresses and stores latitude/longitude on the contacts shown (16 real contacts touched once).
+- **E-mail / PRO FORMA composers**: store a temporary PDF attachment.
+Treat any view that geocodes, recomputes or "prepares" data the same way: trial only.
