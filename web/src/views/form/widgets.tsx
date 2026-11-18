@@ -46,7 +46,7 @@ export function FieldRow<D, R>({
       <div className="o-field__value">
         <Widget def={def} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
         {suffix && <span className="o-field__suffix">{suffix}</span>}
-        {hint && <div className="o-field__hint">{hint}</div>}
+        {hint && <div className={def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'}>{hint}</div>}
         {error && (
           <div className="o-field__error" role="alert">
             {t(`form.${error}` as 'form.required')}

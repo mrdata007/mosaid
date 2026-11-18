@@ -202,6 +202,7 @@
   --o-product-check-label-gap: 8px; /* provisional (V-1x JPEG) */
   --o-tab-fields-pad: 16px; /* provisional (V-1x JPEG): first field row 16 px under the tab strip */
   --o-field-suffix-gap: 16px;
+  --o-field-note-gap: 8px; /* provisional (V-11 JPEG): Odoo's italic help is its own group row under the policy */
   --o-smart-more-w: 56px; /* provisional (V-1x JPEG) */
   --o-smart-menu-w: 160px; /* provisional (V-1x JPEG) */
   --o-partner-picture: 90px;

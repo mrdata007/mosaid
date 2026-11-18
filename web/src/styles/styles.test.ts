@@ -51,6 +51,8 @@ describe('styles', () => {
         '--o-product-check-next',
         '--o-product-check-label-gap',
         '--o-tab-fields-pad',
+        // V5-fix: the italic help under Politique de facturation, read from V-11-produit-form.jpg
+        '--o-field-note-gap',
         '--o-smart-more-w',
         '--o-smart-menu-w',
         // V9: the e-mail composer preview, read from V-03-dialog-envoyer-par-email.jpg (no metrics file)

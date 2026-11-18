@@ -4,10 +4,11 @@
 // Read: items.list (the item's own fields) + stock.items searched by its code (unit, quantity, stock value);
 // there is no items.get yet (STATUS: missing op), so the whole item list is read once and cached.
 // Write: items.save (catalog.edit), only the changed keys: name, internal reference (code), unit, minimum,
-// batch tracking; Archiver / Désarchiver in the gear. "Nouveau" is a stub: items.save needs a photo on create
+// batch tracking, invoice policy (0077, "Politique de facturation": Quantités commandées / livrées, where
+// V-11 draws it, with Odoo's italic help under it); Archiver / Désarchiver in the gear. "Nouveau" is a stub: items.save needs a photo on create
 // and the web has no upload yet.
 // Prices follow permissions: "Coût" only with costs.view (and a value only with stock_value.view, the
-// server's rule). Everything Odoo shows that the database lacks (type, invoicing policy, purchase unit, sale
+// server's rule). Everything Odoo shows that the database lacks (type, purchase unit, sale
 // price, taxes, category, barcode, tags, the Attributs / Vente / Comptabilité tabs, the smart buttons) is a
 // stub: drawn inert in the replica build, absent in the pilot build (gaps file V-10-produits.gaps.md).
 import { itemsList, itemsSave, stockItems, type OpOutput } from '@erp/contract';
@@ -34,6 +35,7 @@ export interface ProductDraft {
   unit: Option | null;
   minQty: string;
   tracksBatches: boolean;
+  invoicePolicy: 'order' | 'delivery';
 }
 
 function toDraft(rec: Product | null): ProductDraft {
@@ -43,6 +45,8 @@ function toDraft(rec: Product | null): ProductDraft {
     unit: rec ? { value: rec.baseUnitId, label: rec.unitCode } : null,
     minQty: rec?.minQtyBase === null || rec?.minQtyBase === undefined ? '' : String(Number(rec.minQtyBase)),
     tracksBatches: rec?.tracksBatches ?? false,
+    // a new item starts on "Quantités commandées" (the database's default, as Odoo)
+    invoicePolicy: rec?.invoicePolicy ?? 'order',
   };
 }
 
@@ -52,12 +56,13 @@ const qtyOf = (s: string): number | null => (s.trim() === '' ? null : Number(s.t
 /** items.save input: the id and only the keys that changed (an absent key = unchanged). */
 export function changedFields(d: ProductDraft, rec: Product) {
   const before = toDraft(rec);
-  const out: { id: string; name?: string; code?: string; baseUnitId?: string; minQtyBase?: number | null; tracksBatches?: boolean } = { id: rec.id };
+  const out: { id: string; name?: string; code?: string; baseUnitId?: string; minQtyBase?: number | null; tracksBatches?: boolean; invoicePolicy?: 'order' | 'delivery' } = { id: rec.id };
   if (d.name.trim() !== before.name) out.name = d.name.trim();
   if (d.code.trim() !== before.code) out.code = d.code.trim();
   if (d.unit && d.unit.value !== rec.baseUnitId) out.baseUnitId = d.unit.value;
   if (qtyOf(d.minQty) !== qtyOf(before.minQty)) out.minQtyBase = qtyOf(d.minQty);
   if (d.tracksBatches !== before.tracksBatches) out.tracksBatches = d.tracksBatches;
+  if (d.invoicePolicy !== before.invoicePolicy) out.invoicePolicy = d.invoicePolicy;
   return out;
 }
 
@@ -101,7 +106,24 @@ const stub = (id: string, widget: F['widget'] = 'char'): F => ({ id, labelKey: f
 
 const EDIT = ['catalog.edit'] as const;
 
+const policyOptions = (): Option[] => [
+  { value: 'order', label: i18n.t('produitForm.policy.order', { ns: 'ventes' }) },
+  { value: 'delivery', label: i18n.t('produitForm.policy.delivery', { ns: 'ventes' }) },
+];
+
 const fields = {
+  invoicePolicy: {
+    id: 'invoicePolicy',
+    labelKey: f('invoicePolicy'),
+    widget: 'selection',
+    required: true,
+    useOptions: policyOptions,
+    get: (d) => d.invoicePolicy,
+    set: (d, v) => ({ ...d, invoicePolicy: v === 'delivery' ? 'delivery' : 'order' }),
+    // V-11: "Vous pouvez les facturer avant qu'ils ne soient livrés." under the field, italic grey
+    useHint: (d) => i18n.t(`produitForm.policyHelp.${d.invoicePolicy}`, { ns: 'ventes' }),
+    hintStyle: 'note',
+  } satisfies F,
   unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
   // read-only: the server's unit cost (CMUP), only with costs.view AND stock_value.view
   cost: {
@@ -178,7 +200,7 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     {
       id: 'general',
       labelKey: 'ventes:produitForm.tabs.general',
-      left: [stub('type', 'selection'), stub('invoicePolicy', 'selection'), fields.unit, stub('purchaseUnit')],
+      left: [stub('type', 'selection'), fields.invoicePolicy, fields.unit, stub('purchaseUnit')],
       right: [stub('salePrice', 'money'), stub('saleTaxes', 'tags'), fields.cost, stub('category'), fields.code, stub('barcode'), stub('tags', 'tags')],
     },
     { id: 'variants', labelKey: 'ventes:produitForm.tabs.variants', stub: true },

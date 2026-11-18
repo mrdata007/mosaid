@@ -60,10 +60,11 @@ describe('values', () => {
 
   it('changedFields: only the keys that changed, the id always', () => {
     const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null, invoicePolicy: 'order' };
-    const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false };
+    const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false, invoicePolicy: 'order' as const };
     expect(changedFields(same, rec)).toEqual({ id: FIRST.id });
     expect(changedFields({ ...same, name: ' Table basse ', minQty: '', tracksBatches: true }, rec)).toEqual({ id: FIRST.id, name: 'Table basse', minQtyBase: null, tracksBatches: true });
     expect(changedFields({ ...same, minQty: '5,5', unit: { value: 'u2', label: 'm²' } }, rec)).toEqual({ id: FIRST.id, minQtyBase: 5.5, baseUnitId: 'u2' });
+    expect(changedFields({ ...same, invoicePolicy: 'delivery' }, rec)).toEqual({ id: FIRST.id, invoicePolicy: 'delivery' });
   });
 
   it('fixture answer follows stock.items: archived OR active, search code, sort qty', () => {
@@ -158,11 +159,25 @@ describe('Product form (V-11)', () => {
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, name: 'Table basse', minQtyBase: 3 }]));
   });
 
-  it('without costs.view: no Coût field; without catalog.edit: read-only', async () => {
+  it('Politique de facturation (0077): the item policy with its help; changing it sends only invoicePolicy', async () => {
+    const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`);
+    const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
+    expect(policy).toHaveValue(FIRST.invoicePolicy);
+    expect(within(policy).getAllByRole('option').map((o) => o.textContent).filter(Boolean)).toEqual(['Quantités commandées', 'Quantités livrées']);
+    expect(screen.getByText("Vous pouvez les facturer avant qu'ils ne soient livrés.")).toHaveClass('o-field__hint--note');
+    await user.selectOptions(policy, 'delivery');
+    expect(screen.getByText('Facturez après la livraison, sur la base des quantités livrées et non commandées.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, invoicePolicy: 'delivery' }]));
+  });
+
+  it('without costs.view: no Coût field; without catalog.edit: read-only (the policy shown as text)', async () => {
     renderAt(`/a/ventes/produits/${FIRST.id}`, SALES);
     expect(await screen.findByRole('heading', { level: 1, name: FIRST.name })).toBeInTheDocument();
     expect(screen.queryByText('Coût')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Nom du produit' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Politique de facturation' })).toBeNull();
+    expect(screen.getByText('Quantités commandées')).toBeInTheDocument();
   });
 
   it('unknown id = the empty page with the way back', async () => {

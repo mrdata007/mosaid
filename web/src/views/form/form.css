@@ -257,6 +257,13 @@
   white-space: pre-line;
 }
 
+/* Odoo's "fst-italic text-muted" help under a field (V-11 Politique de facturation) */
+.o-field__hint--note {
+  margin-top: var(--o-field-note-gap);
+  color: var(--o-color-muted);
+  font-style: italic;
+}
+
 .o-field__error {
   color: var(--o-color-danger);
 }

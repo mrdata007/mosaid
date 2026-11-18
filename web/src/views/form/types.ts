@@ -36,6 +36,8 @@ export interface FieldDef<D, R> {
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
   useHint?: (draft: D, rec: R | null) => string | null;
+  /** 'note': the hint as Odoo's italic grey help text under a field (e.g. V-11 invoice policy). */
+  hintStyle?: 'note';
   /** Words after the value on the same line (e.g. a product's cost "par Unité", catalogue V-11). */
   suffix?: (draft: D, rec: R | null) => string | null;
   /** Permissions the field needs (me.permissions); without them it is not drawn (e.g. Coût without costs.view). */

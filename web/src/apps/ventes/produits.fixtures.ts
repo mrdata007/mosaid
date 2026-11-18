@@ -96,6 +96,7 @@ export function productsServer(all = demoProducts()): { entries: FixtureEntry[];
         if (i.code !== undefined) p.code = i.code;
         if (i.active !== undefined) p.active = i.active;
         if (i.tracksBatches !== undefined) p.tracksBatches = i.tracksBatches;
+        if (i.invoicePolicy !== undefined) p.invoicePolicy = i.invoicePolicy;
         if (i.minQtyBase !== undefined) p.minQtyBase = i.minQtyBase === null ? null : i.minQtyBase.toFixed(3);
         if (i.baseUnitId !== undefined) {
           const u = DEMO_UNITS.find((x) => x.id === i.baseUnitId);

@@ -447,6 +447,14 @@
       "tracksBatches": "Suivi par lots"
     },
     "costPer": "par {{unit}}",
+    "policy": {
+      "order": "Quantités commandées",
+      "delivery": "Quantités livrées"
+    },
+    "policyHelp": {
+      "order": "Vous pouvez les facturer avant qu'ils ne soient livrés.",
+      "delivery": "Facturez après la livraison, sur la base des quantités livrées et non commandées."
+    },
     "smart": {
       "documents": "Documents",
       "in": "Entrée :",
