@@ -1,0 +1,106 @@
+import { formatUSD } from './cost.js';
+import { FIELD_NAMES, FIELDS, PASS_MARKS, passes, type DocScore, type Summary } from './score.js';
+
+/** One document in the report: label row number only, never names, numbers or page content. */
+export interface DocRow {
+  row: number;
+  pagesSent: number;
+  pagesTotal: number;
+  checked: boolean;
+  score: DocScore;
+  inputTokens: number;
+  outputTokens: number;
+  costUSD: number;
+  /** Failure code only (refusal, parse_failed, api_error, image_error); no API text. */
+  error?: string;
+}
+
+export type Verdict = 'PASS' | 'FAIL' | 'INCOMPLETE';
+
+export interface ModelResult {
+  model: string;
+  verdict: Verdict;
+  /** Why INCOMPLETE (budget stop, API errors, --limit). */
+  incompleteWhy: string[];
+  all: Summary;
+  checked: Summary;
+  docs: DocRow[];
+  inputTokens: number;
+  outputTokens: number;
+  costUSD: number;
+  pagesSent: number;
+}
+
+/**
+ * PASS / FAIL only when every document got a real answer from the model and the run was not cut.
+ * The decision uses all rows; checked rows are shown next to it.
+ */
+export function verdictOf(all: Summary, docs: DocRow[], cutShort: string[]): { verdict: Verdict; why: string[] } {
+  const why = [...cutShort];
+  const infra = docs.filter((d) => d.error === 'api_error' || d.error === 'image_error').length;
+  if (infra > 0) why.push(`${infra} document(s) not read (API or image error)`);
+  if (docs.length === 0) why.push('no document read');
+  if (why.length > 0) return { verdict: 'INCOMPLETE', why };
+  return { verdict: passes(all) ? 'PASS' : 'FAIL', why };
+}
+
+const pct = (r: number | null): string => (r === null ? 'n/a' : `${(r * 100).toFixed(1)}%`);
+
+function scoreTable(s: Summary): string[] {
+  const lines = ['| Field | Pass mark | Correct | Rate | Meets mark |', '|---|---|---|---|---|'];
+  for (const f of FIELDS) {
+    const r = s[f];
+    const meets = r.rate === null ? 'n/a' : r.rate >= PASS_MARKS[f] ? 'yes' : 'NO';
+    lines.push(`| ${FIELD_NAMES[f]} | ${pct(PASS_MARKS[f])} | ${r.correct}/${r.n} | ${pct(r.rate)} | ${meets} |`);
+  }
+  return lines;
+}
+
+const mark = (v: boolean | null): string => (v === null ? '-' : v ? 'ok' : 'X');
+
+export function renderModel(m: ModelResult): string {
+  const nChecked = m.docs.filter((d) => d.checked).length;
+  const perPage = m.pagesSent === 0 ? 0 : m.costUSD / m.pagesSent;
+  const perDoc = m.docs.length === 0 ? 0 : m.costUSD / m.docs.length;
+  const out = [
+    `## ${m.model}: ${m.verdict}`,
+    ...(m.incompleteWhy.length > 0 ? ['', `Incomplete: ${m.incompleteWhy.join('; ')}`] : []),
+    '',
+    `Documents read: ${m.docs.length}, pages sent: ${m.pagesSent}`,
+    `Tokens: ${m.inputTokens.toLocaleString('en-US')} in + ${m.outputTokens.toLocaleString('en-US')} out`,
+    `Cost: ${formatUSD(m.costUSD)} total, ${formatUSD(perDoc)} per document, ${formatUSD(perPage)} per page`,
+    '',
+    '### Scores, all rows (decides PASS / FAIL)',
+    '',
+    ...scoreTable(m.all),
+    '',
+    `### Scores, rows checked by Ali only (${nChecked} rows)`,
+    '',
+    ...(nChecked === 0 ? ['No row is marked in checked_by_ali yet.'] : scoreTable(m.checked)),
+    '',
+    '### Per document (label row number; ok / X / - = not labelled)',
+    '',
+    '| Row | Pages sent | Checked | Type | TTC | ICE | Date | Number | Tokens in | Tokens out | Cost | Error |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...m.docs.map(
+      (d) =>
+        `| ${d.row} | ${d.pagesSent}${d.pagesSent < d.pagesTotal ? ` of ${d.pagesTotal}` : ''} | ${d.checked ? 'yes' : ''} | ${mark(d.score.type)} | ${mark(d.score.ttc)} | ${mark(d.score.ice)} | ${mark(d.score.date)} | ${mark(d.score.number)} | ${d.inputTokens} | ${d.outputTokens} | ${formatUSD(d.costUSD)} | ${d.error ?? ''} |`,
+    ),
+  ];
+  return out.join('\n');
+}
+
+export function renderReport(results: ModelResult[], winner: string | null, stopReason: string): string {
+  const total = results.reduce((s, r) => s + r.costUSD, 0);
+  return [
+    '# G-doc: document reading gate test',
+    '',
+    `Result: ${winner === null ? `no model passed (${stopReason})` : `${winner} is the cheapest model that passes`}`,
+    `Total spent: ${formatUSD(total)}`,
+    '',
+    'This report holds scores, tokens and cost only: no page content, names or numbers from the documents.',
+    '',
+    ...results.map(renderModel),
+    '',
+  ].join('\n');
+}
