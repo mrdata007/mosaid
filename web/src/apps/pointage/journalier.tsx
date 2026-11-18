@@ -26,7 +26,7 @@ function PhotoButton({ id, label, taken, problem, capture, onPick, preview }: { 
         {label}
       </label>
       <input id={id} className="o-pt-shot__input" type="file" accept={PHOTO_TYPES.join(',')} capture={capture} onChange={(e: ChangeEvent<HTMLInputElement>) => onPick(e.target.files?.[0] ?? null)} />
-      {preview && <img className="o-pt-shot__preview" src={preview} alt="" />}
+      {preview && <img className="o-pt-shot__preview" src={preview} alt={''} />}
       {taken && <span className="o-pt-shot__taken">{taken}</span>}
       {problem && (
         <span className="o-pt-shot__problem" role="alert">

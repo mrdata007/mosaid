@@ -11,7 +11,7 @@ export function FacePhoto({ path, name, size = 'md' }: { path: string | null; na
   const src = photoUrl(path);
   return (
     <span className="o-pt-photo" data-size={size} aria-hidden="true">
-      {src && !broken ? <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} /> : <span className="o-pt-photo__initial">{name.trim().charAt(0).toUpperCase()}</span>}
+      {src && !broken ? <img src={src} alt={''} loading="lazy" onError={() => setBroken(true)} /> : <span className="o-pt-photo__initial">{name.trim().charAt(0).toUpperCase()}</span>}
     </span>
   );
 }

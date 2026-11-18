@@ -128,9 +128,9 @@
   background: var(--o-color-surface);
 }
 
-.o-pt-face[data-state="present"] { border-inline-start-color: var(--mo-ok); }
-.o-pt-face[data-state="demi"] { border-inline-start-color: var(--mo-warn); }
-.o-pt-face[data-state="absent"] { border-inline-start-color: var(--mo-danger); }
+.o-pt-face[data-state="present"] { border-inline-start-color: var(--o-color-badge-success); }
+.o-pt-face[data-state="demi"] { border-inline-start-color: var(--o-color-badge-warning); }
+.o-pt-face[data-state="absent"] { border-inline-start-color: var(--o-color-badge-danger); }
 
 .o-pt-face__who {
   display: flex;
@@ -222,17 +222,17 @@
 }
 
 .o-pt-state[data-s="present"] .o-pt-state__dot,
-.o-pt-daystate[data-s="present"] .o-pt-state__dot { background: var(--mo-ok); }
+.o-pt-daystate[data-s="present"] .o-pt-state__dot { background: var(--o-color-badge-success); }
 
 .o-pt-state[data-s="demi"] .o-pt-state__dot,
-.o-pt-daystate[data-s="demi"] .o-pt-state__dot { background: var(--mo-warn); }
+.o-pt-daystate[data-s="demi"] .o-pt-state__dot { background: var(--o-color-badge-warning); }
 
 .o-pt-state[data-s="absent"] .o-pt-state__dot,
-.o-pt-daystate[data-s="absent"] .o-pt-state__dot { background: var(--mo-danger); }
+.o-pt-daystate[data-s="absent"] .o-pt-state__dot { background: var(--o-color-badge-danger); }
 
-.o-pt-state[aria-pressed="true"][data-s="present"] { border-color: var(--mo-ok); background: var(--mo-ok); color: var(--o-color-on-primary); }
-.o-pt-state[aria-pressed="true"][data-s="demi"] { border-color: var(--mo-warn); background: var(--mo-warn); color: var(--o-color-text-strong); }
-.o-pt-state[aria-pressed="true"][data-s="absent"] { border-color: var(--mo-danger); background: var(--mo-danger); color: var(--o-color-on-primary); }
+.o-pt-state[aria-pressed="true"][data-s="present"] { border-color: var(--o-color-badge-success); background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-pt-state[aria-pressed="true"][data-s="demi"] { border-color: var(--o-color-badge-warning); background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
+.o-pt-state[aria-pressed="true"][data-s="absent"] { border-color: var(--o-color-badge-danger); background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
 .o-pt-state[aria-pressed="true"] .o-pt-state__dot { background: currentcolor; }
 
 .o-pt-daystate {
