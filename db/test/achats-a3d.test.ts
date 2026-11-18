@@ -191,6 +191,39 @@ describe('order lines priced as Odoo (app._line_amounts)', () => {
     await expect(bad({ ...priced(L, 'wood', 'piece', 1, 100), item_id: B.cat.wood })).rejects.toThrow('not_found');
   });
 
+  it('huge price x qty -> invalid_amount (never a numeric overflow), at insert and on a direct update', async () => {
+    const bad = async (line: object) => createPo(L, [line]);
+    await expect(bad(priced(L, 'wood', 'piece', 99999999999, 1000000000000))).rejects.toThrow('invalid_amount');
+    await expect(bad(priced(L, 'wood', 'piece', 2000000, 1000000))).rejects.toThrow('invalid_amount'); // 2 x 10^12
+    await expect(bad(priced(L, 'wood', 'piece', 1, 1000000000001))).rejects.toThrow('invalid_amount');
+    // At the bound exactly: accepted (10^12 HT; + 20 % fits a bigint).
+    const ok = await bad(priced(L, 'wood', 'piece', 1000, 1000000000));
+    expect((await lines(ok))[0]).toMatchObject({ t: '1200000000000', v: '200000000000' });
+    await expect(
+      t.asAdmin((q) => q('UPDATE purchase_order_lines SET qty = 99999999999 WHERE purchase_order_id = $1', [ok])),
+    ).rejects.toThrow('invalid_amount');
+  });
+
+  it('typed-line switch: off -> create / update wrappers refuse typed lines; priced ones and app.create_purchase_order (site requests) still pass', async () => {
+    const setSwitch = (on: boolean) =>
+      t.asAdmin((q) => q(`CREATE OR REPLACE FUNCTION app._po_typed_lines_allowed() RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT ${on} $$`));
+    await setSwitch(false);
+    try {
+      await expect(createPo(L, [typed(L, 1, 100, 0)])).rejects.toThrow('invalid_event');
+      const po = await createPo(L, [priced(L, 'wood', 'piece', 1, 100)]);
+      await expect(
+        t.asUser(L.as('achats'), (q) =>
+          q('SELECT app.update_purchase_order_once($1, $2, $3::jsonb, NULL, NULL)', [randomUUID(), po, JSON.stringify([typed(L, 1, 100, 0)])]),
+        ),
+      ).rejects.toThrow('invalid_event');
+      const site = await v<string>(L.as('achats'), 'SELECT app.create_purchase_order($1, $2::jsonb, NULL)::text AS v', [L.p.supplier, JSON.stringify([typed(L, 1, 500, 0)])]);
+      expect(await lines(site)).toEqual([{ t: '500', v: '0', p: null, r: null, s: 'typed_total' }]);
+    } finally {
+      await setSwitch(true);
+    }
+    expect(await createPo(L, [typed(L, 1, 100, 0)])).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it('the site request path (0079, typed lines through app.create_purchase_order) is unchanged', async () => {
     const id = await v<string>(L.as('achats'), 'SELECT app.create_purchase_order($1, $2::jsonb, NULL)::text AS v', [
       L.p.supplier,

@@ -40,7 +40,7 @@ export const FileParams = z.strictObject({ id: z.uuid() });
 // supplier on the right. purchase_order = "Bon de commande", BCF number, unit price / VAT / HT per line and
 // the server totals in DH, a draft carries the draft mark; rfq = "Demande de prix", quantities and the
 // expected date only (no prices, as Odoo's request for quotation), never the draft mark (a request is a
-// draft by nature), its BCF number once confirmed. Both: ANNULÉ when cancelled; the same content asked
+// draft by nature), its BCF number once confirmed; printed in every state, as Odoo (review A3d: kept). Both: ANNULÉ when cancelled; the same content asked
 // again gives the same file id.
 export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
