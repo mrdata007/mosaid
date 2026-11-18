@@ -63,7 +63,8 @@ export const TENDERS_ENTRIES = [
           base AS (
             SELECT t.id, t.reference, t.object, t.buyer_name, t.buyer_customer_id, t.nature, t.procedure, t.stage, t.estimate_centimes,
                    t.caution_centimes, t.submission_deadline, t.opening_at, t.place, t.qualification_text, t.go_decision,
-                   t.responsible_user_id, u.display_name AS responsible_name, t.portal_url, t.created_at, ch.days_left, ch.chip
+                   t.responsible_user_id, u.display_name AS responsible_name, t.portal_url, t.created_at, ch.days_left, ch.chip,
+                   t.submitted_late_entry, t.site_visit_at
               FROM public.tenders t
               LEFT JOIN public.users u ON u.id = t.responsible_user_id
               CROSS JOIN LATERAL app.deadline_chip(t.submission_deadline, t.stage IN ('repere', 'etude', 'preparation')) ch
@@ -102,7 +103,9 @@ export const TENDERS_ENTRIES = [
           ),
           page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
           papers AS MATERIALIZED (SELECT * FROM app.tender_papers(ARRAY(SELECT page.id FROM page))),
-          bid AS MATERIALIZED (SELECT * FROM app.tender_bid_amounts(ARRAY(SELECT page.id FROM page)))
+          bid AS MATERIALIZED (SELECT * FROM app.tender_bid_amounts(ARRAY(SELECT page.id FROM page))),
+          -- MP1b: the clock of the page, ONE call for all its ids (0103: tender added to 0057's function).
+          st AS MATERIALIZED (SELECT s.record_id, s.activity_state FROM app.record_activity_states('tender', ARRAY(SELECT page.id FROM page)) s)
           SELECT (SELECT count(*)::int FROM filtered) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM filtered) AS totals,
                  (SELECT json_agg(json_build_object(
@@ -115,9 +118,11 @@ export const TENDERS_ENTRIES = [
                            'papersReady', coalesce(p.ready, 0), 'papersTotal', coalesce(p.total, 0), 'papersRing', p.ring,
                            'bidTtcCentimes', coalesce((SELECT b.ttc_centimes FROM bid b WHERE b.tender_id = r.id), 0),
                            'goDecision', r.go_decision, 'responsibleUserId', r.responsible_user_id, 'responsibleName', r.responsible_name,
-                           'portalUrl', r.portal_url, 'createdAt', r.created_at)
+                           'portalUrl', r.portal_url, 'createdAt', r.created_at,
+                           'activityState', coalesce(st.activity_state, 'none'), 'submittedLateEntry', r.submitted_late_entry,
+                           'siteVisitLocal', app.casablanca_local(r.site_visit_at))
                            ORDER BY r.rn)
-                    FROM page r LEFT JOIN papers p ON p.tender_id = r.id) AS list,
+                    FROM page r LEFT JOIN papers p ON p.tender_id = r.id LEFT JOIN st ON st.record_id = r.id) AS list,
                  (SELECT json_agg(json_build_object('key', x.gkey, 'label', x.glabel, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.glabel NULLS LAST, x.gkey)
                     FROM (SELECT k.gkey, min(k.glabel) AS glabel, count(*)::int AS n FROM keyed k WHERE $2::text IS NOT NULL GROUP BY k.gkey) x) AS groups`,
@@ -215,8 +220,9 @@ export const TENDERS_ENTRIES = [
                     'siteVisitLocal', app.casablanca_local(t.site_visit_at), 'questionsDeadline', t.questions_deadline,
                     'questionsDeadlineLocal', app.casablanca_local(t.questions_deadline), 'offerValidityDays', t.offer_validity_days,
                     'projectId', t.project_id, 'pricesIncludeVat', t.prices_include_vat, 'bidRev', t.bid_rev,
-                    'checkState', app.tender_check_state(t.id), 'goDecidedBy', t.go_decided_by, 'goDecidedAt', t.go_decided_at,
-                    'goNote', t.go_note, 'submittedAt', t.submitted_at, 'submittedBy', t.submitted_by, 'submittedRev', t.submitted_rev,
+                    'checkState', app.tender_check_state(t.id), 'checkRedo', app.marches_check_redo('tender_bid', t.id), 'goDecidedBy', t.go_decided_by, 'goDecidedAt', t.go_decided_at,
+                    'goNote', t.go_note, 'submittedAt', t.submitted_at,
+                    'submittedAtLocal', app.casablanca_local(t.submitted_at), 'submittedBy', t.submitted_by, 'submittedRev', t.submitted_rev,
                     'submittedLateEntry', t.submitted_late_entry, 'submittedNote', t.submitted_note,
                     'portalReceiptDocumentId', t.portal_receipt_document_id, 'winnerName', t.winner_name,
                     'winningAmountCentimes', t.winning_amount_centimes, 'ourRank', t.our_rank, 'lostReason', t.lost_reason,
@@ -537,7 +543,8 @@ export const TENDERS_ENTRIES = [
                            'amountReason', x.amount_reason, 'issuedOn', x.issued_on, 'expectedReleaseOn', x.expected_release_on,
                            'releaseAskedOn', x.release_asked_on, 'releasedOn', x.released_on, 'calledOn', x.called_on, 'status', x.status,
                            'createdAt', x.created_at, 'documentId', x.document_id, 'callNote', x.call_note, 'rev', x.rev,
-                           'checkState', app.marches_check_state('guarantee', x.id), 'canManage', app.has_permission('tenders.manage'))
+                           'checkState', app.marches_check_state('guarantee', x.id), 'checkRedo', app.marches_check_redo('guarantee', x.id),
+                           'canManage', app.has_permission('tenders.manage'))
                     FROM public.guarantees x
                     LEFT JOIN public.tenders t ON t.company_id = x.company_id AND t.id = x.tender_id
                     LEFT JOIN public.tender_lots l ON l.company_id = x.company_id AND l.id = x.lot_id

@@ -1,6 +1,7 @@
 // Internal op for the PDF route (Plan 4b V9): the seller's and the buyer's legal details as the
 // caller may read them (sales.view first; the company's own legal row; the customer under RLS),
-// plus the snapshots a posted invoice froze at posting (0029); documents.legal_purchase for purchase orders (A3d).
+// plus the snapshots a posted invoice froze at posting (0029); documents.legal_purchase for purchase orders (A3d);
+// documents.tender_bordereau for the bordereau des prix of a tender (MP1b).
 // Never reachable through /v1/op.
 import { defineOp, z } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
@@ -21,6 +22,57 @@ export const documentsLegalPurchase = defineOp({
   name: 'documents.legal_purchase',
   input: z.strictObject({ supplierId: z.uuid() }),
   output: z.strictObject({ companyName: z.string(), company: Legal, supplier: Legal }),
+});
+
+/**
+ * MP1b: everything the bordereau des prix PDF prints (tenders.view first; null for an unknown id or
+ * another company's): our company's legal row, the tender header, one group per bid lot holding lines
+ * (and the lines without a lot first), each with its lines (HT only; never the cost column), its
+ * figures from app.tender_totals (VAT per lot and rate, Verdict MP1 F1) and its TTC in words
+ * (app.amount_in_words, 0103); the tender figure = the groups added (= tenders.get bid*Centimes).
+ */
+const Money = z.number().int();
+const VatByRate = z.array(z.strictObject({ rateBp: z.number().int(), htCentimes: Money, vatCentimes: Money }));
+const Figures = { htCentimes: Money, vatCentimes: Money, ttcCentimes: Money, vatByRate: VatByRate, ttcWords: z.string() };
+export const documentsTenderBordereau = defineOp({
+  name: 'documents.tender_bordereau',
+  input: z.strictObject({ tenderId: z.uuid() }),
+  output: z
+    .strictObject({
+      companyName: z.string(),
+      company: Legal,
+      tender: z.strictObject({
+        reference: z.string(),
+        object: z.string(),
+        buyerName: z.string(),
+        stage: z.string(),
+        submissionDeadlineLocal: z.string().nullable(),
+        submittedAtLocal: z.string().nullable(),
+        offerValidityDays: z.number().int().nullable(),
+        createdAt: z.string(),
+      }),
+      groups: z.array(
+        z.strictObject({
+          lotId: z.uuid().nullable(),
+          lotNo: z.number().int().nullable(),
+          object: z.string().nullable(),
+          lines: z.array(
+            z.strictObject({
+              kind: z.enum(['section', 'prix']),
+              priceNo: z.string().nullable(),
+              designation: z.string(),
+              unit: z.string().nullable(),
+              quantity: z.string().nullable(),
+              unitPriceCentimes: Money.nullable(),
+              htCentimes: Money.nullable(),
+            }),
+          ),
+          ...Figures,
+        }),
+      ),
+      total: z.strictObject(Figures),
+    })
+    .nullable(),
 });
 
 export const DOCUMENTS_INTERNAL_ENTRIES = [
@@ -68,6 +120,73 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
     map: (rows) => {
       const r = rows[0] ?? {};
       return { companyName: String(r.company_name ?? ''), company: (r.company ?? null) as never, supplier: (r.supplier ?? null) as never };
+    },
+  }),
+  // $1 tender. grp = the printed groups (no-lot lines, then each bid lot that has lines, by lot no.).
+  registerOp(documentsTenderBordereau, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok),
+          t AS MATERIALIZED (
+            SELECT t.id, t.reference, t.object, t.buyer_name, t.stage, t.submission_deadline, t.submitted_at, t.offer_validity_days, t.created_at
+              FROM public.tenders t WHERE t.company_id = app.current_company_id() AND t.id = $1::uuid AND EXISTS (SELECT 1 FROM g)
+          ),
+          tot AS MATERIALIZED (SELECT x.* FROM app.tender_totals($1::uuid) x WHERE NOT x.is_total AND EXISTS (SELECT 1 FROM t)),
+          grp AS MATERIALIZED (
+            SELECT NULL::uuid AS lot_id, NULL::integer AS lot_no, NULL::text AS object FROM t
+             WHERE EXISTS (SELECT 1 FROM public.tender_price_lines x WHERE x.tender_id = t.id AND x.lot_id IS NULL)
+            UNION ALL
+            SELECT l.id, l.lot_no, l.object FROM public.tender_lots l JOIN t ON l.tender_id = t.id
+             WHERE l.we_bid AND EXISTS (SELECT 1 FROM public.tender_price_lines x WHERE x.tender_id = t.id AND x.lot_id = l.id)
+          ),
+          fig AS MATERIALIZED (
+            SELECT grp.lot_id, grp.lot_no, grp.object, coalesce(tot.ht_centimes, 0)::bigint AS ht, coalesce(tot.vat_centimes, 0)::bigint AS vat,
+                   coalesce(tot.ttc_centimes, 0)::bigint AS ttc, coalesce(tot.vat_by_rate, '[]'::jsonb) AS by_rate
+              FROM grp LEFT JOIN tot ON tot.lot_id IS NOT DISTINCT FROM grp.lot_id
+          )
+          SELECT (SELECT g.ok FROM g) IS NULL AS checked,
+                 (SELECT c.name FROM public.companies c WHERE c.id = app.current_company_id()) AS company_name,
+                 (SELECT jsonb_build_object('legal_name', d.legal_name, 'legal_form', d.legal_form, 'capital', d.capital_text, 'ice', d.ice,
+                                            'if', d.tax_id, 'rc', d.trade_register, 'patente', d.professional_tax, 'cnss', d.cnss_number,
+                                            'address', d.address, 'city', d.city, 'phone', d.phone, 'email', d.email)
+                    FROM public.company_legal_details d WHERE d.company_id = app.current_company_id()) AS company,
+                 (SELECT jsonb_build_object('reference', t.reference, 'object', t.object, 'buyerName', t.buyer_name, 'stage', t.stage,
+                                            'submissionDeadlineLocal', app.casablanca_local(t.submission_deadline),
+                                            'submittedAtLocal', app.casablanca_local(t.submitted_at),
+                                            'offerValidityDays', t.offer_validity_days, 'createdAt', t.created_at)
+                    FROM t) AS tender,
+                 coalesce((SELECT jsonb_agg(jsonb_build_object(
+                             'lotId', f.lot_id, 'lotNo', f.lot_no, 'object', f.object,
+                             'lines', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                  'kind', x.kind, 'priceNo', x.price_no, 'designation', x.designation, 'unit', x.unit,
+                                                  'quantity', x.quantity::text, 'unitPriceCentimes', x.unit_price_centimes, 'htCentimes', x.ht_centimes)
+                                                  ORDER BY x.position, x.id)
+                                                 FROM public.tender_price_lines x
+                                                WHERE x.company_id = app.current_company_id() AND x.tender_id = $1::uuid
+                                                  AND x.lot_id IS NOT DISTINCT FROM f.lot_id), '[]'::jsonb),
+                             'htCentimes', f.ht, 'vatCentimes', f.vat, 'ttcCentimes', f.ttc, 'vatByRate', f.by_rate,
+                             'ttcWords', app.amount_in_words(f.ttc))
+                             ORDER BY f.lot_no NULLS FIRST)
+                             FROM fig f), '[]'::jsonb) AS groups,
+                 (SELECT jsonb_build_object(
+                           'htCentimes', coalesce(sum(f.ht), 0)::bigint, 'vatCentimes', coalesce(sum(f.vat), 0)::bigint,
+                           'ttcCentimes', coalesce(sum(f.ttc), 0)::bigint,
+                           'vatByRate', coalesce((SELECT jsonb_agg(jsonb_build_object('rateBp', r.rate, 'htCentimes', r.ht, 'vatCentimes', r.vat) ORDER BY r.rate)
+                                                    FROM (SELECT (e->>'rateBp')::integer AS rate, sum((e->>'htCentimes')::bigint)::bigint AS ht,
+                                                                 sum((e->>'vatCentimes')::bigint)::bigint AS vat
+                                                            FROM fig f2 CROSS JOIN LATERAL jsonb_array_elements(f2.by_rate) e GROUP BY 1) r), '[]'::jsonb),
+                           'ttcWords', app.amount_in_words(coalesce(sum(f.ttc), 0)::bigint))
+                    FROM fig f) AS total`,
+    params: (i) => [i.tenderId],
+    guard: { permission: 'tenders.view' },
+    map: (rows) => {
+      const r = rows[0] ?? {};
+      if (!r.tender) return null;
+      return {
+        companyName: String(r.company_name ?? ''),
+        company: (r.company ?? null) as never,
+        tender: r.tender as never,
+        groups: r.groups as never,
+        total: r.total as never,
+      };
     },
   }),
 ];
