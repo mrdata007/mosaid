@@ -3,7 +3,7 @@
 // Save ops: id absent = create; a key absent = unchanged; nothing else is computed here.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Id, IdAnswer, Name, PhotoPath, Qty } from './common.js';
+import { Decimal, Id, IdAnswer, InvoicePolicy, Name, PhotoPath, Qty } from './common.js';
 
 export const unitsList = defineOp({
   name: 'units.list',
@@ -36,6 +36,8 @@ export const itemsList = defineOp({
       /** Sale price per base unit in the company's current mode (with / without VAT); null without sale_prices.view (the shop phone never holds it). */
       salePriceCentimes: z.number().int().nullable(),
       saleVatRateBp: z.number().int().nullable(),
+      /** 0077: order | delivery (see InvoicePolicy). */
+      invoicePolicy: InvoicePolicy,
     }),
   ),
   shop: true,
@@ -50,6 +52,8 @@ export const SALE_PRICE_MAX_CENTIMES = 1_000_000_000_000;
  * Sale price (0061): salePriceCentimes + saleVatRateBp (per base unit, typed in the company's current
  * mode); null deletes it. These keys need sale_prices.view on top of catalog.edit, else 403 and nothing
  * of the call is saved. Inactive rate -> invalid_rate. The server never fills a document's price from it.
+ * invoicePolicy (0077): order | delivery; left out = unchanged (a new item gets order). Each change is
+ * audited. It sets the invoicing ceiling of this item's order lines (invoices.create / update / post).
  */
 export const itemsSave = defineOp({
   name: 'items.save',
@@ -64,6 +68,7 @@ export const itemsSave = defineOp({
     active: z.boolean().optional(),
     salePriceCentimes: z.number().int().min(0).max(SALE_PRICE_MAX_CENTIMES).nullable().optional(),
     saleVatRateBp: z.number().int().min(0).max(10000).optional(),
+    invoicePolicy: InvoicePolicy.optional(),
   }),
   output: IdAnswer,
 });

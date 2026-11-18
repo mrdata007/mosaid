@@ -11,6 +11,13 @@ export const Timestamp = z.string();
 /** A photo reference: `file:<id>` from POST /v1/files, nothing else (0041). */
 export const PhotoPath = z.string().trim().regex(/^file:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 export const Name = z.string().trim().min(1).max(120);
+/**
+ * 0077, invoice policy of an item (like Odoo, per product): order = "Quantités commandées" (an order
+ * line may be invoiced up to the ordered quantity, delivered or not; the default for a new item),
+ * delivery = "Quantités livrées" (up to the quantity on posted delivery notes). A service line
+ * (no item) always follows the ordered quantity.
+ */
+export const InvoicePolicy = z.enum(['order', 'delivery']);
 /** A quantity sent by the app (the database checks the sign and rounds to 3 decimals). */
 export const QTY_MAX = 99_999_999_999;
 export const Qty = z.number().finite().min(-QTY_MAX).max(QTY_MAX);

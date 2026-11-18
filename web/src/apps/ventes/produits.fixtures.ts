@@ -40,6 +40,8 @@ export function demoProducts(count = 40): DemoProduct[] {
       // as the API sends it with sale_prices.view (company's current mode); every 3rd product has none
       salePriceCentimes: i % 3 === 2 ? null : 2500 + ((i * 2113) % 150000),
       saleVatRateBp: i % 3 === 2 ? null : 2000,
+      // 0077: the default policy; every 7th product invoiced on delivered quantities
+      invoicePolicy: i % 7 === 5 ? ('delivery' as const) : ('order' as const),
     };
   });
 }
@@ -81,7 +83,7 @@ export function productsServer(all = demoProducts()): { entries: FixtureEntry[];
   const entries: FixtureEntry[] = [
     fixture(stockItems, (q) => answerProducts(products, q)),
     fixture(itemsList, () =>
-      products.map((p) => ({ id: p.id, code: p.code, name: p.name, photoPath: p.photoPath, baseUnitId: p.unitId, minQtyBase: p.minQtyBase, tracksBatches: p.tracksBatches, active: p.active, qtyBase: p.qtyBase, salePriceCentimes: p.salePriceCentimes, saleVatRateBp: p.saleVatRateBp })),
+      products.map((p) => ({ id: p.id, code: p.code, name: p.name, photoPath: p.photoPath, baseUnitId: p.unitId, minQtyBase: p.minQtyBase, tracksBatches: p.tracksBatches, active: p.active, qtyBase: p.qtyBase, salePriceCentimes: p.salePriceCentimes, saleVatRateBp: p.saleVatRateBp, invoicePolicy: p.invoicePolicy })),
     ),
     {
       op: itemsSave,

@@ -151,6 +151,8 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
       vatCentimes: Math.round(ht * 0.2),
       ttcCentimes: Math.round(ht * 1.2),
       orderedQty: qty,
+      // 0077: these demo figures follow delivered quantities (to invoice = delivered - invoiced)
+      invoicePolicy: 'delivery' as const,
       deliveredQty,
       invoicedQty,
       toInvoiceQty,
