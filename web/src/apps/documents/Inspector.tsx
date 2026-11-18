@@ -1,0 +1,469 @@
+// The dark inspector on the right of DO-01 / DO-02 (catalogue DO-01: 320 wide, bg #3f3f3f; Odoo 20 trial DO-T04:
+// with a selection = name + size, folder, owner, tags, linked record, then the chatter). Ours adds the versions
+// (download, restore = a new version), the paper's type and dates (M-DO-31) and the log (owner / audit.view).
+// Buttons follow canWrite / canManage from drive_documents.get and the codes; a read-only company keeps
+// download only. The file is never fetched to draw anything: Aperçu / Télécharger open the file route on click.
+import {
+  driveDocumentsGet,
+  driveDocumentsLock,
+  driveDocumentsMove,
+  driveDocumentsNewVersion,
+  driveDocumentsRename,
+  driveDocumentsRestore,
+  driveDocumentsSetDetails,
+  driveDocumentsSetTags,
+  driveDocumentsTrash,
+  driveDocumentsUnlink,
+  driveEventsList,
+  driveVersionsList,
+  driveVersionsRestore,
+} from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { useApiClient, useOp } from '../../api/query';
+import { apiBase } from '../../api/transport';
+import { useSession } from '../../auth/session';
+import { i18n } from '../../i18n';
+import { usePlan } from '../../plan/context';
+import { useLabel, usePermissions } from '../../shell/context';
+import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
+import { CloseIcon, DownloadIcon, LockIcon, TrashIcon } from '../../views/icons';
+import { formatDateValue } from '../../views/list/widgets';
+import { showStubs } from '../../views/replica';
+import { Loading } from '../../views/states/states';
+import { useToast } from '../../views/states/states';
+import type { LabelKey } from '../registry';
+import { uploadKey, uploadThen, withEvent } from './events';
+import { canPreview, categoriesFor, driveRefusalOf, fileUrl, formatBytes, recordPath, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
+import { FileIcon } from './icons';
+
+const k = (s: string) => `documents:${s}` as LabelKey;
+const SEP = ' · ';
+export const refusalKey = (r: DriveRefusal) => k(`refusal.${r}`);
+
+/** Busy flag, refusal and the one-request guard of the inspector's writes. */
+export function useDriveWrite(onGone?: () => void) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const label = useLabel();
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<DriveRefusal | null>(null);
+  async function run(write: () => Promise<unknown>, doneKey: LabelKey = k('done')): Promise<boolean> {
+    if (sending.current) return false;
+    sending.current = true;
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await write();
+      await queryClient.invalidateQueries();
+      toast.success(label(doneKey));
+      return true;
+    } catch (e) {
+      const r = driveRefusalOf(e);
+      setRefusal(r);
+      // gone from view (moved by someone, rights changed): say it and drop the selection
+      if (r === 'not_found') {
+        toast.warning(label(refusalKey('not_found')));
+        onGone?.();
+      }
+      if (r !== 'network') await queryClient.invalidateQueries();
+      return false;
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  return { busy, refusal, run, clear: () => setRefusal(null) };
+}
+
+export function Refusal({ refusal }: { refusal: DriveRefusal | null }) {
+  const label = useLabel();
+  return refusal ? (
+    <p className="o-docs__refusal" role="alert">
+      {label(refusalKey(refusal))}
+    </p>
+  ) : null;
+}
+
+/** Opens an image / PDF in a new tab (the server sends it inline inside a CSP sandbox), on the click only. */
+export function openFile(fileId: string): void {
+  window.open(fileUrl(apiBase(), fileId), '_blank', 'noopener');
+}
+
+/** Saves a file under its name (the server sets the type's extension and Content-Disposition). */
+export function downloadFile(fileId: string, name: string): void {
+  const a = document.createElement('a');
+  a.href = fileUrl(apiBase(), fileId);
+  a.download = name;
+  a.rel = 'noopener';
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+/** No selection (catalogue DO-01): "Documents N / Taille X" of the documents on screen. */
+export function InspectorSummary({ total, bytes }: { total: number; bytes: number }) {
+  const label = useLabel();
+  return (
+    <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))}>
+      <div className="o-docs__preview-zone" />
+      <table className="o-docs__info">
+        <tbody>
+          <tr>
+            <th scope="row">{label(k('inspector.documents'))}</th>
+            <td>{total}</td>
+          </tr>
+          <tr>
+            <th scope="row">{label(k('inspector.size'))}</th>
+            <td>{formatBytes(bytes)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="o-docs__muted">{label(k('inspector.none'))}</p>
+    </aside>
+  );
+}
+
+function Row({ labelKey, children }: { labelKey: LabelKey; children: ReactNode }) {
+  const label = useLabel();
+  return (
+    <div className="o-docs__row">
+      <span className="o-docs__row-label">{label(labelKey)}</span>
+      <span className="o-docs__row-value">{children}</span>
+    </div>
+  );
+}
+
+export function Inspector({ docId, folders, categories, onGone }: { docId: string; folders: readonly Folder[]; categories: readonly TagCategory[]; onGone: () => void }) {
+  const label = useLabel();
+  const granted = usePermissions();
+  const plan = usePlan();
+  const q = useOp(driveDocumentsGet, { id: docId });
+  // the server answers null: not visible (another company, no right, purged): the selection goes
+  useEffect(() => {
+    if (q.data === null) onGone();
+  }, [q.data, onGone]);
+  if (q.isPending) {
+    return (
+      <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))} aria-busy="true">
+        <Loading rows={3} />
+      </aside>
+    );
+  }
+  if (q.error || !q.data) {
+    return (
+      <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))}>
+        <p className="o-docs__refusal" role="alert">
+          {label(q.error ? refusalKey(driveRefusalOf(q.error)) : refusalKey('not_found'))}
+        </p>
+      </aside>
+    );
+  }
+  const readOnlyCompany = plan?.access === 'read_only';
+  const canLog = granted.has('audit.view') || plan?.isOwner === true;
+  return <InspectorBody key={docId} doc={q.data} folders={folders} categories={categories} readOnlyCompany={readOnlyCompany} canLog={canLog} onGone={onGone} />;
+}
+
+type Doc = DocDetail;
+
+function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGone }: { doc: Doc; folders: readonly Folder[]; categories: readonly TagCategory[]; readOnlyCompany: boolean; canLog: boolean; onGone: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const session = useSession();
+  const w = useDriveWrite(onGone);
+  const [name, setName] = useState(doc.name);
+  const [binAsk, setBinAsk] = useState(false);
+  const nameId = useId();
+  const fileId = useId();
+  const trashed = doc.trashedAt !== null;
+  // the server's canWrite (drive.upload, folder write, not in the bin, not locked); a read-only company writes nothing
+  const canWrite = doc.canWrite && !readOnlyCompany;
+  const canManage = doc.canManage && !readOnlyCompany;
+  const tags = tagLabels(categories, doc.tagIds);
+  const offered = categoriesFor(categories, doc.folderId).flatMap((c) => c.tags.filter((t) => !doc.tagIds.includes(t.id)).map((t) => ({ id: t.id, text: `${c.name} > ${t.name}` })));
+  const targets = writableFolders(folders);
+  const path = doc.linkedType && doc.linkedId ? recordPath(doc.linkedType, doc.linkedId) : null;
+
+  const rename = () => {
+    const n = name.trim();
+    if (!canWrite || n === '' || n === doc.name) return setName(doc.name);
+    void w.run(() => client.callOp(driveDocumentsRename, { id: doc.id, name: n }));
+  };
+
+  function newVersion(file: File | undefined) {
+    if (!file) return;
+    void w.run(
+      () => uploadThen(session.transport, uploadKey(`v:${doc.id}`, file), file, (fid, eventId) => client.callOp(driveDocumentsNewVersion, { clientEventId: eventId, documentId: doc.id, fileId: fid, note: '' })),
+      k('versions.added'),
+    );
+  }
+
+  return (
+    <aside className="o-docs__inspector o-docs__inspector--doc" aria-label={label(k('inspector.title'))} data-doc={doc.id}>
+      <div className="o-docs__details">
+        <div className="o-docs__name">
+          <FileIcon mime={doc.mime} className="o-docs__name-icon" />
+          <label className="o-docs__sr" htmlFor={nameId}>
+            {label(k('inspector.name'))}
+          </label>
+          <input
+            id={nameId}
+            className="o-docs__name-input"
+            value={name}
+            readOnly={!canWrite}
+            maxLength={200}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={rename}
+            onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+          />
+          <span className="o-docs__size">{i18n.t('inspector.sizeParen', { ns: 'documents', size: formatBytes(doc.bytes) })}</span>
+        </div>
+        {doc.locked && (
+          <p className="o-docs__badge">
+            <LockIcon />
+            {label(k('inspector.locked'))}
+          </p>
+        )}
+        {trashed && <p className="o-docs__badge">{label(k('inspector.inTrash'))}</p>}
+        <Row labelKey={k('inspector.folder')}>
+          {canWrite && targets.length > 1 ? (
+            <select aria-label={label(k('inspector.folder'))} className="o-docs__select" value={doc.folderId} disabled={w.busy} onChange={(e) => void w.run(() => client.callOp(driveDocumentsMove, { id: doc.id, folderId: e.target.value }), k('moved'))}>
+              {!targets.some((f) => f.id === doc.folderId) && <option value={doc.folderId}>{doc.folderName ?? ''}</option>}
+              {targets.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            (doc.folderName ?? '')
+          )}
+        </Row>
+        <Row labelKey={k('inspector.owner')}>{doc.ownerName ?? ''}</Row>
+        <Row labelKey={k('inspector.tags')}>
+          <span className="o-docs__tags">
+            {tags.map((t) => (
+              <span key={t.id} className="o-docs__tag">
+                {t.text}
+                {canWrite && (
+                  <button type="button" className="o-docs__tag-x" aria-label={i18n.t('inspector.removeTag', { ns: 'documents', tag: t.text })} disabled={w.busy} onClick={() => void w.run(() => client.callOp(driveDocumentsSetTags, { id: doc.id, tagIds: doc.tagIds.filter((x) => x !== t.id) }))}>
+                    <CloseIcon />
+                  </button>
+                )}
+              </span>
+            ))}
+            {canWrite && offered.length > 0 && (
+              <select aria-label={label(k('inspector.addTags'))} className="o-docs__select" value="" disabled={w.busy} onChange={(e) => e.target.value && void w.run(() => client.callOp(driveDocumentsSetTags, { id: doc.id, tagIds: [...doc.tagIds, e.target.value] }))}>
+                <option value="">{label(k('inspector.addTags'))}</option>
+                {offered.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.text}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!canWrite && tags.length === 0 && <span className="o-docs__muted">{label(k('inspector.noTags'))}</span>}
+          </span>
+        </Row>
+        <Row labelKey={k('inspector.linked')}>
+          {doc.linkedType ? (
+            <>
+              {path ? <Link to={path}>{label(k(`recordType.${doc.linkedType}`))}</Link> : label(k(`recordType.${doc.linkedType}`))}
+              {canWrite && (
+                <button type="button" className="o-btn o-btn--link o-docs__inline-btn" disabled={w.busy} onClick={() => void w.run(() => client.callOp(driveDocumentsUnlink, { id: doc.id }))}>
+                  {label(k('inspector.unlink'))}
+                </button>
+              )}
+            </>
+          ) : (
+            <span className="o-docs__muted">{label(k('inspector.notLinked'))}</span>
+          )}
+        </Row>
+        <div className="o-docs__actions">
+          {canPreview(doc.mime) ? (
+            <button type="button" className="o-btn o-btn--secondary" onClick={() => openFile(doc.fileId)}>
+              {label(k('actions.preview'))}
+            </button>
+          ) : null}
+          <button type="button" className="o-btn o-btn--secondary" onClick={() => downloadFile(doc.fileId, doc.name)}>
+            <DownloadIcon />
+            {label(k('actions.download'))}
+          </button>
+          {canWrite && (
+            <label className="o-btn o-btn--secondary o-docs__file-btn" htmlFor={fileId}>
+              {label(k('actions.newVersion'))}
+              <input id={fileId} type="file" className="o-docs__sr" disabled={w.busy} onChange={(e) => (newVersion(e.target.files?.[0]), (e.target.value = ''))} />
+            </label>
+          )}
+          {canManage && !trashed && (
+            <button type="button" className="o-btn o-btn--secondary" disabled={w.busy} onClick={() => void w.run(() => client.callOp(driveDocumentsLock, { id: doc.id, locked: !doc.locked }))}>
+              <LockIcon />
+              {label(k(doc.locked ? 'actions.unlock' : 'actions.lock'))}
+            </button>
+          )}
+          {canManage && !trashed && (
+            <button type="button" className="o-btn o-btn--secondary" disabled={w.busy} onClick={() => setBinAsk(true)}>
+              <TrashIcon />
+              {label(k('actions.trash'))}
+            </button>
+          )}
+          {canManage && trashed && (
+            <button type="button" className="o-btn o-btn--primary" disabled={w.busy} onClick={() => void w.run(() => client.callOp(driveDocumentsRestore, { id: doc.id }), k('restored'))}>
+              {label(k('actions.restore'))}
+            </button>
+          )}
+        </div>
+        {w.busy && <p role="status">{label(k('working'))}</p>}
+        <Refusal refusal={w.refusal} />
+      </div>
+      <PaperDetails doc={doc} canWrite={canWrite} />
+      <Versions doc={doc} canWrite={canWrite} />
+      {canLog && <Log documentId={doc.id} />}
+      {showStubs() && (
+        <div className="o-docs__chatter-stub" aria-hidden="true">
+          <span className="o-btn o-btn--primary">{label(k('chatter.send'))}</span>
+          <span className="o-btn o-btn--secondary">{label(k('chatter.note'))}</span>
+          <span className="o-btn o-btn--secondary">{label(k('chatter.activity'))}</span>
+        </div>
+      )}
+      {binAsk && (
+        <Dialog
+          title={label(k('bin.title'))}
+          onClose={() => setBinAsk(false)}
+          buttons={[
+            {
+              label: label(k('bin.confirm')),
+              primary: true,
+              disabled: w.busy,
+              onClick: () =>
+                void w.run(() => client.callOp(driveDocumentsTrash, { id: doc.id }), k('bin.done')).then((ok) => {
+                  setBinAsk(false);
+                  if (ok) onGone();
+                }),
+            },
+            { label: label(k('bin.cancel')), onClick: () => setBinAsk(false) },
+          ]}
+        >
+          <p className="o-dialog__text">{label(k('bin.body'))}</p>
+          <p className="o-dialog__text">{label(k('bin.noSpace'))}</p>
+        </Dialog>
+      )}
+    </aside>
+  );
+}
+
+/** Type and dates of a paper (M-DO-31 "Pièces de la société": the expiry colours come from the server). */
+function PaperDetails({ doc, canWrite }: { doc: Doc; canWrite: boolean }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useDriveWrite();
+  const [type, setType] = useState(doc.docType ?? '');
+  const [issued, setIssued] = useState(doc.issuedOn);
+  const [expires, setExpires] = useState(doc.expiresOn);
+  const typeId = useId();
+  const issuedId = useId();
+  const expiresId = useId();
+  const typeOk = type === '' || /^[a-z][a-z0-9_]{0,39}$/.test(type);
+  const changed = type !== (doc.docType ?? '') || issued !== doc.issuedOn || expires !== doc.expiresOn;
+  if (!canWrite && !doc.docType && !doc.issuedOn && !doc.expiresOn) return null;
+  return (
+    <section className="o-docs__section" aria-label={label(k('paper.title'))}>
+      <h3 className="o-docs__section-title">{label(k('paper.title'))}</h3>
+      {doc.expiryState && (
+        <p className="o-docs__expiry" data-state={doc.expiryState}>
+          {label(k(`expiry.${doc.expiryState}`))}
+        </p>
+      )}
+      <div className="o-docs__row">
+        <label className="o-docs__row-label" htmlFor={typeId}>
+          {label(k('paper.type'))}
+        </label>
+        <input id={typeId} className="o-docs__input" value={type} readOnly={!canWrite} maxLength={40} aria-invalid={!typeOk || undefined} onChange={(e) => setType(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))} />
+      </div>
+      <div className="o-docs__row">
+        <label className="o-docs__row-label" htmlFor={issuedId}>
+          {label(k('paper.issued'))}
+        </label>
+        {canWrite ? <DateInput id={issuedId} value={issued} onChange={setIssued} invalid={false} /> : <span id={issuedId}>{issued ? formatDateValue(issued) : ''}</span>}
+      </div>
+      <div className="o-docs__row">
+        <label className="o-docs__row-label" htmlFor={expiresId}>
+          {label(k('paper.expires'))}
+        </label>
+        {canWrite ? <DateInput id={expiresId} value={expires} onChange={setExpires} invalid={false} /> : <span id={expiresId}>{expires ? formatDateValue(expires) : ''}</span>}
+      </div>
+      {canWrite && changed && (
+        <button type="button" className="o-btn o-btn--primary" disabled={w.busy || !typeOk} onClick={() => void w.run(() => client.callOp(driveDocumentsSetDetails, { id: doc.id, docType: type || null, issuedOn: issued, expiresOn: expires }))}>
+          {label(k('paper.save'))}
+        </button>
+      )}
+      <Refusal refusal={w.refusal} />
+    </section>
+  );
+}
+
+function Versions({ doc, canWrite }: { doc: Doc; canWrite: boolean }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const q = useOp(driveVersionsList, { documentId: doc.id });
+  const w = useDriveWrite();
+  return (
+    <section className="o-docs__section" aria-label={label(k('versions.title'))}>
+      <h3 className="o-docs__section-title">{label(k('versions.title'))}</h3>
+      {q.isPending && <Loading rows={2} />}
+      {q.error && <Refusal refusal={driveRefusalOf(q.error)} />}
+      <ol className="o-docs__versions">
+        {(q.data ?? []).map((v) => (
+          <li key={v.versionNo} className="o-docs__version" data-current={v.versionNo === doc.currentVersion || undefined}>
+            <span className="o-docs__version-no">{i18n.t('versions.no', { ns: 'documents', n: v.versionNo })}</span>
+            <span className="o-docs__version-meta">
+              {[formatDateValue(v.createdAt), v.createdByName ?? '', formatBytes(v.bytes)].filter(Boolean).join(SEP)}
+              {v.restoredFrom !== null && <span className="o-docs__muted o-docs__after">{i18n.t('versions.restoredFrom', { ns: 'documents', n: v.restoredFrom })}</span>}
+              {v.note && <span className="o-docs__muted o-docs__after">{v.note}</span>}
+            </span>
+            <span className="o-docs__version-btns">
+              <button type="button" className="o-btn o-btn--link" aria-label={i18n.t('versions.download', { ns: 'documents', n: v.versionNo })} onClick={() => downloadFile(v.fileId, doc.name)}>
+                <DownloadIcon />
+              </button>
+              {canWrite && v.versionNo !== doc.currentVersion && (
+                <button
+                  type="button"
+                  className="o-btn o-btn--link"
+                  disabled={w.busy}
+                  onClick={() => void w.run(() => withEvent(`restore:${doc.id}:${v.versionNo}`, (eventId) => client.callOp(driveVersionsRestore, { clientEventId: eventId, documentId: doc.id, versionNo: v.versionNo })), k('versions.restored'))}
+                >
+                  {i18n.t('versions.restore', { ns: 'documents', n: v.versionNo })}
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <Refusal refusal={w.refusal} />
+    </section>
+  );
+}
+
+function Log({ documentId }: { documentId: string }) {
+  const label = useLabel();
+  const q = useOp(driveEventsList, { documentId, folderId: null, beforeSeq: null, limit: 20 });
+  return (
+    <section className="o-docs__section" aria-label={label(k('log.title'))}>
+      <h3 className="o-docs__section-title">{label(k('log.title'))}</h3>
+      {q.isPending && <Loading rows={2} />}
+      {q.error && <Refusal refusal={driveRefusalOf(q.error)} />}
+      {q.data && q.data.rows.length === 0 && <p className="o-docs__muted">{label(k('log.empty'))}</p>}
+      <ul className="o-docs__log">
+        {(q.data?.rows ?? []).map((e) => (
+          <li key={e.seq}>
+            <span className="o-docs__muted">{formatDateValue(e.at)}</span>
+            <span className="o-docs__after">{[e.userName ?? '', label(k(`log.action.${e.action}`)) + (e.versionNo ? ` ${i18n.t('versions.no', { ns: 'documents', n: e.versionNo })}` : '')].filter(Boolean).join(SEP)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

@@ -1,0 +1,332 @@
+// W5 Documents (Drive): the app and its menus by right; the pure helpers (tree, paths, upload block, rules,
+// refusals, the list input); the Drive screen against the invented server: folders the server hides stay hidden
+// (RH for the ventes role, a folder with a rule), cards never fetch a file, upload -> tag -> move -> new version ->
+// restore a version -> bin -> restore, the 25 MB refusal before any byte, the same ids on "Réessayer", a
+// read-only company keeps download only, the meter equals drive.usage; Pièces de la société; the workspace form.
+import { driveDocumentsCreate, driveDocumentsGet, driveDocumentsLock, mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { ListView } from '../../../views/list/ListView';
+import { SettingsPage } from '../../../views/settings/SettingsPage';
+import { fileUploadRoute } from '../../comptabilite/fixtures';
+import { companyServer, demoPlan, planFixtures } from '../../fixtures';
+import { DOCUMENTS, firstAction, visibleApps, visibleMenu } from '../../registry';
+import { listInput } from '../DrivePage';
+import { espaceDraft, espaceWrites, type Espace } from '../espaces';
+import { resetPending } from '../events';
+import { driveServer, DOCS, FOLDERS, ROLES, TAGS, type DriveOptions } from '../fixtures';
+import { accessRules, canPreview, descendants, driveRefusalOf, folderPath, folderTree, formatBytes, parseWorkspace, recordPath, tooLarge, uploadBlock, usagePercent, type Folder } from '../logic';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+  settings: (p) => (p.action.settings ? <SettingsPage def={p.action.settings} /> : null),
+};
+
+const OWNER = ['drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view'];
+const VENTES = ['sales.view', 'partners.view', 'drive.view', 'drive.upload'];
+
+function renderAt(path: string, opts: { permissions?: string[]; drive?: DriveOptions; first?: FixtureEntry[]; plan?: Parameters<typeof planFixtures> } = {}) {
+  const drive = driveServer(opts.drive ?? (opts.permissions ? { permissions: opts.permissions, isOwner: false, roleId: ROLES.ventes } : {}));
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? OWNER), ...companyServer(), ...planFixtures(...(opts.plan ?? [])), ...drive.entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    'POST /v1/files': drive.uploadRoute(fileUploadRoute),
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, drive, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name), all: transport.calls };
+}
+
+const panel = () => screen.getByRole('navigation', { name: 'Espace de travail' });
+const inspector = () => screen.getByRole('complementary', { name: 'Info & étiquettes' });
+const pdf = (name: string, size = 1200) => new File([new Uint8Array(size)], name, { type: 'application/pdf', lastModified: 1_700_000_000_000 });
+
+beforeEach(() => resetPending());
+
+describe('Documents app by right', () => {
+  it('the tile needs drive.view; Documents is the first screen; configuration needs drive.manage; stubs replica only', () => {
+    expect(visibleApps([DOCUMENTS], new Set(['sales.view']))).toEqual([]);
+    expect(visibleApps([DOCUMENTS], new Set(['drive.view']))).toHaveLength(1);
+    expect(firstAction(DOCUMENTS, new Set(['drive.view']))).toBe('documents');
+    const viewer = JSON.stringify(visibleMenu(DOCUMENTS, new Set(['drive.view'])));
+    expect(viewer).toContain('pieces');
+    expect(viewer).not.toContain('espaces');
+    const manager = JSON.stringify(visibleMenu(DOCUMENTS, new Set(OWNER)));
+    expect(manager).toContain('espaces');
+    expect(manager).toContain('etiquettes');
+    expect(manager).not.toContain('partages');
+    expect(JSON.stringify(visibleMenu(DOCUMENTS, new Set(OWNER), true))).toContain('partages');
+  });
+});
+
+describe('pure helpers', () => {
+  const f = (id: string, parentId: string | null, name: string, o: Partial<Folder> = {}): Folder => ({ id, parentId, name, position: 0, systemKey: null, description: '', archived: false, level: 'write', documentCount: 0, ...o });
+  const tree = [f('a', null, 'Projets'), f('b', 'a', 'Chantier'), f('c', 'b', 'Plans'), f('d', null, 'RH', { systemKey: 'rh', level: 'read' }), f('e', 'hidden', 'Orphelin')];
+
+  it('tree: depth-first, closed parents hide children, a hidden parent puts the child at the top', () => {
+    expect(folderTree(tree).map((r) => `${r.folder.name}:${r.depth}`)).toEqual(['Projets:0', 'Chantier:1', 'Plans:2', 'RH:0', 'Orphelin:0']);
+    expect(folderTree(tree, new Set()).map((r) => r.folder.name)).toEqual(['Projets', 'RH', 'Orphelin']);
+    expect(folderPath(tree, 'c')).toBe('Projets / Chantier / Plans');
+    expect([...descendants(tree, 'a')].sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('Charger: hidden without drive.upload or in a read-only company; disabled on Tous, the bin and a read folder', () => {
+    const up = new Set(['drive.view', 'drive.upload']);
+    expect(uploadBlock({ kind: 'folder', id: 'a' }, tree, new Set(['drive.view']), false)).toBe('no_right');
+    expect(uploadBlock({ kind: 'folder', id: 'a' }, tree, up, true)).toBe('read_only');
+    expect(uploadBlock({ kind: 'all' }, tree, up, false)).toBe('not_here');
+    expect(uploadBlock({ kind: 'trash' }, tree, up, false)).toBe('not_here');
+    expect(uploadBlock({ kind: 'folder', id: 'd' }, tree, up, false)).toBe('folder_read');
+    expect(uploadBlock({ kind: 'folder', id: 'a' }, tree, up, false)).toBe('none');
+  });
+
+  it('rules: write wins over read, no duplicates; refusals in plain words; 25 MB', () => {
+    expect(accessRules(['x', 'y', 'x'], ['y', 'z'])).toEqual([
+      { roleId: 'x', level: 'write' },
+      { roleId: 'y', level: 'write' },
+      { roleId: 'z', level: 'read' },
+    ]);
+    expect(driveRefusalOf(new ApiFailure(409, 'quota_exceeded'))).toBe('quota_exceeded');
+    expect(driveRefusalOf(new ApiFailure(413, 'too_large'))).toBe('too_large');
+    expect(driveRefusalOf(new ApiFailure(404, 'not_found'))).toBe('not_found');
+    expect(driveRefusalOf(new ApiFailure(403, 'forbidden_role'))).toBe('forbidden');
+    expect(driveRefusalOf(new ApiFailure(403, 'account_read_only'))).toBe('read_only');
+    expect(driveRefusalOf(new ApiFailure(0, 'network'))).toBe('network');
+    expect(driveRefusalOf(new ApiFailure(409, 'document_linked'))).toBe('document_linked');
+    expect(tooLarge(25 * 1024 * 1024)).toBe(false);
+    expect(tooLarge(25 * 1024 * 1024 + 1)).toBe(true);
+    expect(formatBytes(53)).toBe('53 o');
+    expect(formatBytes(1024 ** 3)).toBe('1 Go');
+    expect(usagePercent({ bytesUsed: 256 * 1024 ** 2, quotaBytes: 1024 ** 3 })).toBe(25);
+    expect(canPreview('application/pdf')).toBe(true);
+    expect(canPreview('text/plain')).toBe(false);
+    expect(canPreview('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')).toBe(false);
+    expect(recordPath('quote', 'q1')).toBe('/a/ventes/devis/q1');
+    expect(recordPath('employee', 'e1')).toBeNull();
+    expect(parseWorkspace('trash')).toEqual({ kind: 'trash' });
+    expect(parseWorkspace('nope')).toEqual({ kind: 'all' });
+  });
+
+  it('list input: only the op enum values; the bin = filter trashed; one folder, not its children', () => {
+    const state = { view: null, filters: ['mine', 'favorites', 'locked'], groupBy: [], search: [{ field: 'name', text: 'devis' }], sort: null, page: 2 };
+    const i = listInput(state, { kind: 'folder', id: FOLDERS.societe }, ['unlinked']);
+    expect(i.filters).toEqual(['mine', 'locked', 'unlinked']);
+    expect(i.folderId).toBe(FOLDERS.societe);
+    expect(i.search).toEqual({ field: 'name', text: 'devis' });
+    expect(i.offset).toBe(80);
+    expect(listInput(state, { kind: 'trash' }, []).filters).toContain('trashed');
+    expect(listInput(state, { kind: 'trash' }, []).folderId).toBeNull();
+  });
+});
+
+describe('DO-01 Documents by right', () => {
+  it('the owner sees every folder with counters, RH included; cards draw the type icon, no file is fetched', async () => {
+    const { all } = renderAt('/a/documents/documents');
+    await waitFor(() => expect(within(panel()).getByRole('button', { name: /^RH/ })).toBeInTheDocument());
+    expect(within(panel()).getByRole('button', { name: /^Direction/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Contrat employé Démo/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Attestation fiscale 2026/ })).toHaveTextContent('Pièces > Attestation fiscale');
+    // never a GET of a file to draw a card (each one decrypts and writes a download line)
+    expect(all.some((c) => c.name.startsWith('GET /v1/files'))).toBe(false);
+    // the meter equals drive.usage (120 Mo of 1 Go)
+    expect(screen.getByTestId('drive-usage')).toHaveTextContent('120 Mo sur 1 Go');
+  });
+
+  it('the ventes role: RH and Direction are not drawn and their files are not listed (the server hides them)', async () => {
+    renderAt('/a/documents/documents', { permissions: VENTES, plan: [demoPlan({ state: 'active', isOwner: false })] });
+    expect(await screen.findByRole('button', { name: /Devis signé client Démo/ })).toBeInTheDocument();
+    expect(within(panel()).queryByRole('button', { name: /^RH/ })).toBeNull();
+    expect(within(panel()).queryByRole('button', { name: /^Direction/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Contrat employé Démo/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Budget 2027/ })).toBeNull();
+    // no drive.manage: no bin / lock buttons on a document
+    await userEvent.setup().click(screen.getByRole('button', { name: /Devis signé client Démo/ }));
+    expect(await screen.findByRole('button', { name: 'Télécharger' })).toBeInTheDocument();
+    expect(within(inspector()).queryByRole('button', { name: /Corbeille/ })).toBeNull();
+    expect(within(inspector()).queryByRole('button', { name: /Verrouiller/ })).toBeNull();
+    // no audit.view, not the owner: no log
+    expect(within(inspector()).queryByRole('region', { name: 'Journal' })).toBeNull();
+  });
+
+  it('Charger: disabled on Tous with the reference tooltip; enabled in a folder the person may write in', async () => {
+    const { user } = renderAt('/a/documents/documents');
+    const charger = await screen.findByRole('button', { name: 'Charger' });
+    expect(charger).toHaveAttribute('aria-disabled', 'true');
+    expect(charger).toHaveAttribute('title', 'Vous ne pouvez pas charger de contenu dans cet espace de travail');
+    await user.click(await within(panel()).findByRole('button', { name: /^Société/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Charger' })).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('a read-only company: Charger hidden, the inspector keeps download only', async () => {
+    const { user } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`, { plan: [demoPlan({ access: 'read_only', state: 'locked' })] });
+    const card = await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
+    expect(screen.queryByRole('button', { name: 'Charger' })).toBeNull();
+    await user.click(card);
+    expect(await screen.findByRole('button', { name: 'Télécharger' })).toBeInTheDocument();
+    expect(within(inspector()).queryByRole('button', { name: /Nouvelle version|Corbeille|Verrouiller/ })).toBeNull();
+    expect(within(inspector()).getByLabelText('Nom du document')).toHaveAttribute('readonly');
+  });
+});
+
+describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore version -> bin -> restore', () => {
+  it('runs end to end against the invented server, with an event id on each write that needs one', async () => {
+    const { user, calls, drive } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
+    // upload: raw bytes with kind=drive, then create with a client event id; the new card is selected
+    await user.upload(screen.getByLabelText('Charger'), pdf('Registre de commerce.pdf'));
+    await waitFor(() => expect(calls('drive_documents.create')).toHaveLength(1));
+    const q = new URLSearchParams((calls('POST /v1/files')[0]!.input as { query: string }).query);
+    expect(q.get('kind')).toBe('drive');
+    const create = calls('drive_documents.create')[0]!.input as { clientEventId: string; fileId: string; folderId: string; name: string };
+    expect(create).toMatchObject({ fileId: q.get('id'), folderId: FOLDERS.societe, name: 'Registre de commerce.pdf' });
+    expect(create.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    const name = await screen.findByLabelText('Nom du document');
+    expect(name).toHaveValue('Registre de commerce.pdf');
+    await waitFor(() => expect(screen.getByTestId('drive-usage')).toHaveTextContent(`${formatBytes(drive.usage.bytesUsed)} sur 1 Go`));
+
+    // tag
+    await user.selectOptions(within(inspector()).getByRole('combobox', { name: 'Ajouter des étiquettes…' }), TAGS.validated);
+    await waitFor(() => expect(within(inspector()).getByText('Statut > Validé')).toBeInTheDocument());
+    // move (to Achats): the card leaves Société, the inspector says Achats
+    await user.selectOptions(within(inspector()).getByRole('combobox', { name: 'Espace de travail' }), FOLDERS.achats);
+    await waitFor(() => expect(calls('drive_documents.move')).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Registre de commerce/ })).toBeNull());
+    // new version
+    await user.upload(within(inspector()).getByLabelText('Nouvelle version'), pdf('Registre de commerce v2.pdf', 2400));
+    await waitFor(() => expect(calls('drive_documents.new_version')).toHaveLength(1));
+    expect((calls('drive_documents.new_version')[0]!.input as { clientEventId: string }).clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    await waitFor(() => expect(within(inspector()).getByRole('button', { name: 'Restaurer la v1' })).toBeInTheDocument());
+    // restore version 1 = version 3
+    await user.click(within(inspector()).getByRole('button', { name: 'Restaurer la v1' }));
+    await waitFor(() => expect(calls('drive_versions.restore')).toHaveLength(1));
+    expect(calls('drive_versions.restore')[0]!.input).toMatchObject({ versionNo: 1 });
+    await waitFor(() => expect(within(inspector()).getByText('v3')).toBeInTheDocument());
+    expect(within(inspector()).getByText('(copie de la v1)')).toBeInTheDocument();
+    // the owner sees the log
+    expect(within(inspector()).getByRole('region', { name: 'Journal' })).toHaveTextContent('Version restaurée');
+    // bin, asked first
+    await user.click(within(inspector()).getByRole('button', { name: 'Corbeille' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Déplacer vers la corbeille' });
+    expect(dialog).toHaveTextContent('ne libère pas d');
+    await user.click(within(dialog).getByRole('button', { name: 'Déplacer vers la corbeille' }));
+    await waitFor(() => expect(calls('drive_documents.trash')).toHaveLength(1));
+    // Corbeille lists it; Restaurer brings it back
+    await user.click(within(panel()).getByRole('button', { name: /^Corbeille/ }));
+    await user.click(await screen.findByRole('button', { name: /Registre de commerce/ }));
+    await user.click(await screen.findByRole('button', { name: 'Restaurer' }));
+    await waitFor(() => expect(calls('drive_documents.restore')).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Registre de commerce/ })).toBeNull());
+    expect([...drive.docs.values()].find((d) => d.doc.name === 'Registre de commerce.pdf')?.doc.trashedAt).toBeNull();
+  });
+
+  it('over 25 MB: said in plain words, nothing is sent', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
+    const big = pdf('Plans.pdf', 10);
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 });
+    await user.upload(screen.getByLabelText('Charger'), big);
+    expect(await screen.findByText(/dépasse 25 Mo/)).toBeInTheDocument();
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    expect(calls('drive_documents.create')).toHaveLength(0);
+  });
+
+  it('a network failure keeps the file id and the event id: "Réessayer" sends the same ones', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`, { first: [{ op: driveDocumentsCreate, answer: () => ({ status: 503, body: { code: 'internal' } }) }] });
+    await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
+    await user.upload(screen.getByLabelText('Charger'), pdf('Statuts.pdf'));
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(calls('drive_documents.create')).toHaveLength(2));
+    const [a, b] = calls('drive_documents.create').map((c) => c.input as { clientEventId: string; fileId: string });
+    expect(b!.clientEventId).toBe(a!.clientEventId);
+    expect(b!.fileId).toBe(a!.fileId);
+    const ids = calls('POST /v1/files').map((c) => new URLSearchParams((c.input as { query: string }).query).get('id'));
+    expect(new Set(ids).size).toBe(1);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull());
+  });
+
+  it('quota full: its own sentence, no document made', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`, { drive: { bytesUsed: 1024 ** 3 } });
+    await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
+    await user.upload(screen.getByLabelText('Charger'), pdf('Statuts.pdf'));
+    expect(await screen.findByText(/stockage de la société est plein/)).toBeInTheDocument();
+    expect(calls('drive_documents.create')).toHaveLength(0);
+  });
+
+  it('a document linked to an invoice cannot go to the bin: its own sentence', async () => {
+    const { user, drive } = renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}`);
+    Object.assign(drive.docs.get(DOCS.devisPdf)!.doc, { linkedType: 'invoice' });
+    await user.click(await screen.findByRole('button', { name: /Devis signé client Démo/ }));
+    await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Corbeille' })));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Déplacer vers la corbeille' }));
+    expect(await within(inspector()).findByText(/ne peut pas aller à la corbeille/)).toBeInTheDocument();
+  });
+
+  it('a document the server no longer shows (null) drops the selection', async () => {
+    const { router } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}&doc=${DOCS.attestation}`, { first: [fixture(driveDocumentsGet, null)] });
+    await waitFor(() => expect(router.state.location.search).not.toContain('doc='));
+    expect(await screen.findByText('Aucun document sélectionné')).toBeInTheDocument();
+  });
+
+  it('a write refused with 404 (moved away meanwhile) says so and drops the selection', async () => {
+    const { user, router } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}&doc=${DOCS.attestation}`, { first: [failure(driveDocumentsLock, 404, 'not_found')] });
+    await user.click(await screen.findByRole('button', { name: 'Verrouiller' }));
+    await waitFor(() => expect(router.state.location.search).not.toContain('doc='));
+    expect(await screen.findByText(/plus visible pour vous/)).toBeInTheDocument();
+  });
+});
+
+describe('M-DO-31 Pièces de la société', () => {
+  it('lists the papers with their validity colour from the server', async () => {
+    renderAt('/a/documents/pieces');
+    const expired = await screen.findByRole('row', { name: /Attestation CNSS 2025/ });
+    expect(within(expired).getByText('Expiré').closest('.o-badge')).toHaveAttribute('data-tone', 'danger');
+    const soon = screen.getByRole('row', { name: /Attestation fiscale 2026/ });
+    expect(within(soon).getByText('Expire bientôt').closest('.o-badge')).toHaveAttribute('data-tone', 'warning');
+  });
+});
+
+describe('DO-10 / DO-11 Espaces de travail', () => {
+  const rec = (o: Partial<Espace> = {}): Espace => ({ id: FOLDERS.direction, parentId: null, name: 'Direction', position: 60, systemKey: null, description: '', archived: false, level: 'write', documentCount: 1, access: [{ roleId: ROLES.admin, level: 'write', roleName: 'Administrateur' }], rulesFromFolderId: FOLDERS.direction, categories: [{ id: 'c1', name: 'Statut', folderId: FOLDERS.direction, position: 1, tags: [] }], ...o });
+
+  it('writes of one save: rules only when changed, a moved system folder never, a removed category refused', () => {
+    const d = espaceDraft(rec());
+    expect(espaceWrites(d, rec())).toEqual({ removed: false, save: false, move: false, rules: null, cats: [] });
+    expect(espaceWrites({ ...d, read: [ROLES.ventes] }, rec()).rules).toEqual([
+      { roleId: ROLES.admin, level: 'write' },
+      { roleId: ROLES.ventes, level: 'read' },
+    ]);
+    expect(espaceWrites({ ...d, parentId: FOLDERS.projets }, rec({ systemKey: 'rh' })).move).toBe(false);
+    expect(espaceWrites({ ...d, parentId: FOLDERS.projets }, rec()).move).toBe(true);
+    expect(espaceWrites({ ...d, cats: [] }, rec()).removed).toBe(true);
+    expect(espaceWrites({ ...d, cats: [...d.cats, { key: 'n', id: null, name: 'Archives', tags: '' }] }, rec()).cats).toEqual([{ id: null, name: 'Archives' }]);
+  });
+
+  it('the list shows full paths; the form shows the rules and saves new ones with set_access', async () => {
+    const { user, calls } = renderAt('/a/documents/espaces');
+    expect(await screen.findByRole('row', { name: /Projets \/ Chantier Démo/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('row', { name: /Direction/ }));
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    expect(await screen.findByRole('button', { name: `Retirer ${ROLES.admin}` })).toBeInTheDocument();
+    // the second "Ajouter" box is Groupes de lecture (right column)
+    await user.selectOptions(screen.getAllByRole('combobox', { name: 'Ajouter' })[1]!, ROLES.ventes);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls('drive_folders.set_access')).toHaveLength(1));
+    expect(calls('drive_folders.set_access')[0]!.input).toEqual({ folderId: FOLDERS.direction, rules: [{ roleId: ROLES.admin, level: 'write' }, { roleId: ROLES.ventes, level: 'read' }] });
+  });
+});

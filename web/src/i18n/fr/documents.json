@@ -1,0 +1,319 @@
+{
+  "app": "Documents",
+  "title": "Documents",
+  "menu": {
+    "documents": "Documents",
+    "pieces": "Pièces de la société",
+    "configuration": "Configuration",
+    "parametres": "Paramètres",
+    "espaces": "Espaces de travail",
+    "etiquettes": "Étiquettes",
+    "actions": "Actions",
+    "partages": "Partages & Emails",
+    "typesActivites": "Types d'activités",
+    "plansActivite": "Plans d'activité",
+    "modeles": "Modèles de feuille de calcul"
+  },
+  "pieces": {
+    "title": "Pièces de la société",
+    "columns": {
+      "name": "Document",
+      "docType": "Type de pièce",
+      "folder": "Espace de travail",
+      "issuedOn": "Émise le",
+      "expiresOn": "Expire le",
+      "expiry": "Validité"
+    },
+    "groupBy": {
+      "expiry": "Validité",
+      "docType": "Type de pièce",
+      "folder": "Espace de travail"
+    }
+  },
+  "filters": {
+    "mine": "Mes documents",
+    "favorites": "Mes favoris",
+    "myActivities": "Mes activités",
+    "pdf": "PDF/Document",
+    "sheet": "Feuille de calcul",
+    "image": "Image/Vidéo",
+    "url": "URL",
+    "locked": "Bloqué",
+    "requested": "Demandé",
+    "expiring": "Expire bientôt",
+    "expired": "Expiré",
+    "lateActivities": "Activités en retard",
+    "todayActivities": "Activités du jour",
+    "futureActivities": "Activités futures"
+  },
+  "search": {
+    "name": "Document"
+  },
+  "expiry": {
+    "expired": "Expiré",
+    "soon": "Expire bientôt",
+    "valid": "Valide"
+  },
+  "done": "Fait",
+  "moved": "Document déplacé",
+  "restored": "Document restauré",
+  "working": "En cours…",
+  "uploaded": "Document chargé",
+  "refusal": {
+    "too_large": "Ce fichier dépasse 25 Mo : il n'a pas été envoyé. Réduisez-le ou coupez-le en plusieurs fichiers.",
+    "invalid_file": "Ce type de fichier n'est pas accepté. Fichiers acceptés : PDF, images (JPEG, PNG, WebP), Word (.docx), Excel (.xlsx), texte et CSV.",
+    "quota_exceeded": "L'espace de stockage de la société est plein : rien n'a été enregistré.",
+    "document_linked": "Ce document est lié à une pièce comptable ou à un marché : il ne peut pas aller à la corbeille.",
+    "invalid_transition": "Ce document est verrouillé ou dans la corbeille, ou il a changé entre-temps : rechargez la page.",
+    "code_taken": "Ce nom est déjà pris à cet endroit.",
+    "not_found": "Ce document n'est plus visible pour vous (déplacé, supprimé ou droits changés).",
+    "forbidden": "Vous pouvez lire ici, mais pas modifier.",
+    "read_only": "Le compte de la société est en lecture seule : vous pouvez consulter et télécharger, pas modifier.",
+    "network": "Pas de réponse du serveur. Rien n'est perdu : réessayez.",
+    "invalid_event": "Cette action a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
+    "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
+    "other": "L'action n'a pas abouti. Rechargez la page et vérifiez."
+  },
+  "inspector": {
+    "title": "Info & étiquettes",
+    "documents": "Documents",
+    "size": "Taille",
+    "none": "Aucun document sélectionné",
+    "name": "Nom du document",
+    "locked": "Verrouillé",
+    "inTrash": "Dans la corbeille",
+    "folder": "Espace de travail",
+    "owner": "Détenteur",
+    "tags": "Étiquettes",
+    "removeTag": "Retirer l'étiquette {{tag}}",
+    "addTags": "Ajouter des étiquettes…",
+    "noTags": "Aucune étiquette",
+    "linked": "Lié à",
+    "unlink": "Délier",
+    "notLinked": "Aucun modèle lié",
+    "sizeParen": "({{size}})"
+  },
+  "recordType": {
+    "quote": "Devis",
+    "sales_order": "Bon de commande client",
+    "delivery_note": "Bon de livraison",
+    "invoice": "Facture client",
+    "customer": "Client",
+    "supplier": "Fournisseur",
+    "purchase_order": "Bon de commande fournisseur",
+    "receipt": "Réception",
+    "supplier_invoice": "Facture fournisseur",
+    "payment": "Paiement",
+    "expense": "Dépense",
+    "product": "Produit",
+    "item": "Article",
+    "production_run": "Ordre de fabrication",
+    "project": "Projet",
+    "employee": "Employé"
+  },
+  "actions": {
+    "preview": "Aperçu",
+    "download": "Télécharger",
+    "newVersion": "Nouvelle version",
+    "lock": "Verrouiller",
+    "unlock": "Déverrouiller",
+    "trash": "Corbeille",
+    "restore": "Restaurer"
+  },
+  "chatter": {
+    "send": "Envoyer message",
+    "note": "Note",
+    "activity": "Activité"
+  },
+  "bin": {
+    "title": "Déplacer vers la corbeille",
+    "confirm": "Déplacer vers la corbeille",
+    "cancel": "Ignorer",
+    "body": "Le document quitte son espace de travail. Il reste dans la Corbeille, d'où il peut être restauré.",
+    "noSpace": "Pour l'instant la corbeille ne libère pas d'espace de stockage.",
+    "done": "Document mis à la corbeille"
+  },
+  "paper": {
+    "title": "Pièce",
+    "type": "Type de pièce",
+    "issued": "Émise le",
+    "expires": "Expire le",
+    "save": "Enregistrer"
+  },
+  "versions": {
+    "title": "Versions",
+    "added": "Nouvelle version enregistrée",
+    "restoredFrom": "(copie de la v{{n}})",
+    "download": "Télécharger la version {{n}}",
+    "restore": "Restaurer la v{{n}}",
+    "restored": "Version restaurée (nouvelle version)",
+    "no": "v{{n}}"
+  },
+  "log": {
+    "title": "Journal",
+    "empty": "Rien d'enregistré.",
+    "action": {
+      "view": "Consulté",
+      "download": "Téléchargé",
+      "upload": "Chargé",
+      "new_version": "Nouvelle version",
+      "version_restore": "Version restaurée",
+      "rename": "Renommé",
+      "details": "Détails modifiés",
+      "move": "Déplacé",
+      "tag": "Étiquettes modifiées",
+      "link": "Lié",
+      "unlink": "Délié",
+      "lock": "Verrouillé",
+      "unlock": "Déverrouillé",
+      "trash": "Mis à la corbeille",
+      "restore": "Restauré",
+      "purge": "Supprimé définitivement",
+      "folder_create": "Espace créé",
+      "folder_update": "Espace modifié",
+      "folder_move": "Espace déplacé",
+      "folder_archive": "Espace archivé",
+      "folder_unarchive": "Espace désarchivé",
+      "rights": "Droits modifiés"
+    }
+  },
+  "upload": {
+    "button": "Charger",
+    "folderRead": "Vous pouvez lire cet espace de travail, mais pas y charger de contenu",
+    "notHere": "Vous ne pouvez pas charger de contenu dans cet espace de travail",
+    "list": "Fichiers envoyés",
+    "sending": "Envoi…",
+    "retry": "Réessayer",
+    "dismiss": "Ignorer"
+  },
+  "empty": {
+    "title": "Aucun document ici",
+    "help": "Cliquez sur Charger pour ajouter un fichier (25 Mo au plus).",
+    "helpPick": "Choisissez un espace de travail à gauche pour y charger des fichiers.",
+    "trashTitle": "La corbeille est vide",
+    "trashHelp": "Les documents mis à la corbeille apparaissent ici et peuvent être restaurés."
+  },
+  "panel": {
+    "title": "Espace de travail",
+    "all": "Tous",
+    "toggle": "Afficher ou cacher les espaces sous {{name}}",
+    "trash": "Corbeille",
+    "attached": "Attaché à",
+    "linked": "Attaché",
+    "unlinked": "Pas attaché"
+  },
+  "meter": {
+    "title": "Stockage",
+    "value": "{{used}} sur {{quota}}"
+  },
+  "kind": {
+    "pdf": "PDF",
+    "image": "Image",
+    "word": "Word",
+    "excel": "Excel",
+    "text": "Texte"
+  },
+  "columns": {
+    "document": "Document",
+    "tags": "Étiquettes",
+    "contact": "Contact",
+    "owner": "Détenteur",
+    "type": "Type",
+    "created": "Créé le"
+  },
+  "espaces": {
+    "filters": {
+      "archived": "Archivés"
+    },
+    "columns": {
+      "handle": "Ordre",
+      "name": "Espace de travail",
+      "active": "Actif",
+      "categories": "Catégories d'étiquette",
+      "write": "Groupes en écriture",
+      "read": "Groupes de lecture"
+    },
+    "empty": "Aucun espace de travail",
+    "fields": {
+      "name": "Nom",
+      "namePlaceholder": "par ex. Finance",
+      "parent": "Espace de travail parent",
+      "write": "Groupes en écriture",
+      "read": "Groupes de lecture",
+      "description": "Description"
+    },
+    "access": {
+      "inherit": "Aucune règle ici : les droits de l'espace parent s'appliquent.",
+      "rh": "Aucune règle : seuls le propriétaire et les personnes avec le droit RH voient cet espace.",
+      "open": "Aucune règle : toute personne qui ouvre Documents lit cet espace ; celles qui peuvent charger y écrivent."
+    },
+    "errors": {
+      "transition": "Impossible : un espace système ne se déplace pas, un espace ne va pas sous lui-même, et une catégorie d'étiquettes ne se supprime pas ici.",
+      "codeTaken": "Un espace ou une catégorie porte déjà ce nom à cet endroit.",
+      "invalidEvent": "Cet enregistrement a peut-être déjà eu lieu : rechargez la page et vérifiez."
+    },
+    "smart": {
+      "actions": "Actions",
+      "documents": "Documents"
+    },
+    "archive": "Archiver",
+    "unarchive": "Désarchiver",
+    "archiveTitle": "Archiver cet espace de travail ?",
+    "archiveBody": "Il disparaît du panneau de gauche. Ses documents restent enregistrés ; il peut être désarchivé.",
+    "tabs": {
+      "tags": "Étiquettes",
+      "access": "Droits d'accès",
+      "description": "Description"
+    },
+    "lines": {
+      "category": "Catégorie",
+      "tags": "Étiquettes"
+    }
+  },
+  "etiquettes": {
+    "columns": {
+      "workspace": "Espace de travail",
+      "category": "Catégorie",
+      "tags": "Étiquettes"
+    },
+    "everywhere": "Tous les espaces",
+    "empty": "Aucune catégorie d'étiquettes",
+    "editTitle": "Catégorie d'étiquettes",
+    "newTitle": "Nouvelle catégorie d'étiquettes",
+    "save": "Enregistrer",
+    "tagName": "Nom de l'étiquette",
+    "addTag": "Nouvelle étiquette…"
+  },
+  "stubs": {
+    "columns": {
+      "handle": "Ordre",
+      "workspace": "Espace de travail associé",
+      "button": "Nom du bouton d'action",
+      "created": "Créé le",
+      "name": "Nom",
+      "shareType": "Type de partage",
+      "allows": "Autorise à",
+      "createdBy": "Créé par",
+      "status": "Statut",
+      "file": "Fichier de feuille de calcul"
+    }
+  },
+  "parametres": {
+    "section": "Centralisation des fichiers",
+    "retention": "Délai de suppression (jours)",
+    "retentionDesc": "Le délai des documents dans la corbeille. Pour l'instant la corbeille garde tout : rien n'est supprimé automatiquement.",
+    "sheets": "Feuilles de calcul",
+    "sheetsDesc": "Centralisez vos feuilles de calcul",
+    "sign": "Signer",
+    "signDesc": "Chaque modèle de document peut être configuré pour centraliser des documents signés dans un espace de travail spécifique.",
+    "signLink": "Aller aux Modèles de documents à signer",
+    "hr": "Ressources humaines",
+    "hrDesc": "Centraliser les documents de vos employés (contrats, fiches de paie, etc.)",
+    "product": "Produit",
+    "productDesc": "Centraliser les fichiers joints aux produits",
+    "accounting": "Comptabilité",
+    "accountingDesc": "Centraliser les fichiers et documents comptables",
+    "recruitment": "Recrutement",
+    "recruitmentDesc": "Centraliser les fichiers joints aux candidatures et aux postes"
+  }
+}

@@ -151,6 +151,12 @@ export function AppGlyph({ icon, className }: P & { icon: AppIcon }) {
           <path {...stroke} d="M2 5l6-3 6 3v6.5l-6 3-6-3zM2 5l6 3 6-3M8 8v6.5" />
         </svg>
       );
+    case 'documents':
+      return (
+        <svg {...base} className={className}>
+          <path {...stroke} d="M1.8 4h4.4l1.5 1.6h6.5v8H1.8zM1.8 4V2.6h4" />
+        </svg>
+      );
     case 'settings':
       return (
         <svg {...base} className={className}>

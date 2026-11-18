@@ -11,7 +11,7 @@ import { grants, type PermissionCode } from './permissions';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
 export type LabelKey = `${Namespace}:${string}`;
-export type AppIcon = 'sales' | 'purchases' | 'stock' | 'settings';
+export type AppIcon = 'sales' | 'purchases' | 'stock' | 'settings' | 'documents';
 export type AppHue = 'indigo' | 'violet' | 'blue' | 'teal' | 'pink' | 'slate';
 export type ViewType = 'list' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity';
 
@@ -361,8 +361,54 @@ export const ACHATS: AppDef = {
   },
 };
 
+// ---- Documents (Drive; catalogue documents.md DO-00 to DO-90; plan new-apps §3, Verdict D1 web brief W5) ------------
+// Live: Documents (DO-01 kanban / DO-02 list with the workspace panel, the inspector, versions, bin, log, the
+// storage meter M-DO-30), Pièces de la société (M-DO-31), Espaces de travail (DO-10 / DO-11 / DO-12), Étiquettes
+// (DO-20), Paramètres (DO-90: Délai de suppression read only). Stubs of the replica build only: Actions (DO-21),
+// Partages & Emails (DO-22), Modèles de feuille de calcul (DO-23); Types / Plans d'activité drawn inert.
+const docs = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] = [], refViews?: ViewType[]): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
+
+export const DOCUMENTS: AppDef = {
+  id: 'documents',
+  nameKey: 'documents:app',
+  icon: 'documents',
+  hue: 'blue',
+  needs: ['drive.view'],
+  menu: [
+    { id: 'documents', labelKey: 'documents:menu.documents', action: 'documents' },
+    // Mosaid (M-DO-31): the company's papers with their expiry (used by Marchés)
+    { id: 'pieces', labelKey: 'documents:menu.pieces', action: 'pieces' },
+    {
+      id: 'configuration',
+      labelKey: 'documents:menu.configuration',
+      children: [
+        { id: 'parametres', labelKey: 'documents:menu.parametres', action: 'parametres' },
+        { id: 'espaces', labelKey: 'documents:menu.espaces', action: 'espaces' },
+        { id: 'etiquettes', labelKey: 'documents:menu.etiquettes', action: 'etiquettes' },
+        { id: 'actions', labelKey: 'documents:menu.actions', action: 'actions', replicaOnly: true },
+        { id: 'partages', labelKey: 'documents:menu.partages', action: 'partages', replicaOnly: true },
+        { id: 'types-activites', labelKey: 'documents:menu.typesActivites', drop: true },
+        { id: 'plans-activite', labelKey: 'documents:menu.plansActivite', drop: true },
+        { id: 'modeles', labelKey: 'documents:menu.modeles', action: 'modeles', replicaOnly: true },
+      ],
+    },
+  ],
+  loadScreens: () => import('./documents/screens').then((m) => m.SCREENS),
+  actions: {
+    // DO-01 / DO-02: Kanban (default) · Liste · Activité (stub)
+    documents: docs('documents:title', ['drive.view'], ['kanban', 'list'], ['kanban', 'list', 'activity']),
+    pieces: docs('documents:pieces.title', ['drive.view'], ['list'], ['list']),
+    espaces: docs('documents:menu.espaces', ['drive.manage'], ['list'], ['list']),
+    etiquettes: docs('documents:menu.etiquettes', ['drive.manage'], ['list'], ['list']),
+    parametres: docs('documents:menu.parametres', ['drive.manage']),
+    actions: docs('documents:menu.actions', ['drive.manage'], ['list'], ['list']),
+    partages: docs('documents:menu.partages', ['drive.manage'], ['list'], ['list']),
+    modeles: docs('documents:menu.modeles', ['drive.manage'], ['list'], ['list']),
+  },
+};
+
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE, ACHATS];
+export const APPS: readonly AppDef[] = [VENTES, COMPTABILITE, ACHATS, DOCUMENTS];
 
 /** The menu without the entries whose action is not granted; empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {

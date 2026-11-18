@@ -1,0 +1,687 @@
+/* Documents (catalogue documents.md DO-01 + DO-01-documents-kanban.metrics.json; Odoo 20 trial for the inspector
+   with a selection). Search panel 220 wide (p 0 4 48 16, border-end), cards 220 x 270 (m 8, thumbnail 140), dark
+   inspector 320 wide (bg #3f3f3f, text #f2f2f2, info block border-top #4c4c4c). The inspector's dark colours are
+   the reference's own and exist nowhere else in the app, so they live here as local properties. */
+.o-docs {
+  --o-docs-ink: #3f3f3f;
+  --o-docs-ink-text: #f2f2f2;
+  --o-docs-ink-line: #4c4c4c;
+  --o-docs-ink-muted: #b3b4b8;
+  --o-docs-ink-field: #2c2e35;
+
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-docs__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.o-docs__body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 320px;
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* ---------- workspace panel (DO-01 searchpanel) ---------- */
+.o-docs__panel {
+  overflow: auto;
+  padding: 0 4px 48px 16px;
+  border-inline-end: 1px solid var(--o-color-border);
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  font-size: 14px;
+}
+
+.o-docs__panel-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 24px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 21px;
+  text-transform: uppercase;
+}
+
+.o-docs__panel-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--o-color-primary);
+}
+
+.o-docs__tree,
+.o-docs__checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-docs__tree li {
+  margin-block-end: 4px;
+}
+
+.o-docs__ws-line {
+  display: flex;
+  align-items: center;
+}
+
+.o-docs__ws {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  inline-size: 189px;
+  max-inline-size: 100%;
+  min-block-size: 22px;
+  padding: 0 4px 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--o-color-text-strong);
+  font: inherit;
+  line-height: 21px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-docs__ws-line .o-docs__caret + .o-docs__ws {
+  padding-inline-start: 0;
+}
+
+.o-docs__ws:hover {
+  background: var(--o-color-hover, var(--o-color-action-bg));
+}
+
+.o-docs__ws[aria-current] {
+  background: var(--o-color-action-bg);
+  font-weight: 500;
+}
+
+.o-docs__ws[data-level='none'] {
+  color: var(--o-color-muted);
+}
+
+.o-docs__ws--trash {
+  padding-inline-start: 2px;
+}
+
+.o-docs__ws-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-docs__ws-icon,
+.o-docs__ws-ro {
+  inline-size: 12px;
+  block-size: 12px;
+  flex: none;
+}
+
+.o-docs__caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 21px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-text);
+  cursor: pointer;
+}
+
+.o-docs__caret svg {
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+.o-docs__caret-open {
+  transform: rotate(90deg);
+}
+
+.o-docs__count {
+  color: var(--o-color-muted);
+  font-size: 13px;
+}
+
+.o-docs__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  line-height: 21px;
+}
+
+/* M-DO-30: the storage meter at the panel's foot */
+.o-docs__meter {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 24px;
+  padding-inline-end: 12px;
+  font-size: 13px;
+}
+
+.o-docs__meter-label {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.o-docs__meter-bar {
+  display: block;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--o-color-border);
+  overflow: hidden;
+}
+
+.o-docs__meter-fill {
+  display: block;
+  block-size: 100%;
+  background: var(--o-color-action);
+}
+
+.o-docs__meter[data-tone='warning'] .o-docs__meter-fill {
+  background: var(--o-color-badge-warning);
+}
+
+.o-docs__meter[data-tone='danger'] .o-docs__meter-fill {
+  background: var(--o-color-danger);
+}
+
+.o-docs__meter-value {
+  color: var(--o-color-muted);
+}
+
+/* ---------- documents ---------- */
+.o-docs__main {
+  overflow: auto;
+  min-inline-size: 0;
+  padding: 9px 8px 8px;
+  background: var(--o-color-surface);
+}
+
+.o-docs[data-view='list'] .o-docs__main {
+  padding: 0;
+}
+
+.o-docs__cards {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-docs__card-cell {
+  margin: 8px;
+}
+
+.o-docs__card {
+  display: flex;
+  flex-direction: column;
+  inline-size: 220px;
+  block-size: 270px;
+  padding: 0 0 8px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 0;
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-docs__card[aria-pressed='true'] {
+  outline: 2px solid var(--o-color-action);
+  outline-offset: -2px;
+}
+
+.o-docs__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 100%;
+  block-size: 140px;
+  background: var(--o-color-page);
+  color: var(--o-color-muted);
+}
+
+.o-docs__thumb-icon {
+  inline-size: 56px;
+  block-size: 56px;
+}
+
+.o-docs__thumb[data-kind='pdf'] {
+  color: var(--o-color-text-danger);
+}
+
+.o-docs__thumb[data-kind='excel'] {
+  color: var(--o-color-badge-success);
+}
+
+.o-docs__thumb[data-kind='word'] {
+  color: var(--o-color-link);
+}
+
+.o-docs__card-name {
+  margin: 8px 8px 0;
+  overflow: hidden;
+  font-size: 15.4px;
+  font-weight: 500;
+  line-height: 23.1px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-docs__card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 16px 8px 0;
+  overflow: hidden;
+  max-block-size: 44px;
+}
+
+.o-docs__card-tag,
+.o-docs__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3.25px 10.66px;
+  border-radius: 800px;
+  background: var(--o-color-tag-bg);
+  color: var(--o-color-tag-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+.o-docs__card-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: auto 8px 0;
+}
+
+.o-docs__card-lock {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.o-docs__card-avatar {
+  margin-inline-start: auto;
+}
+
+.o-docs__expiry-dot,
+.o-docs__expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.o-docs__expiry-dot::before,
+.o-docs__expiry::before {
+  content: '';
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--o-color-badge-success);
+}
+
+.o-docs__expiry-dot[data-state='soon']::before,
+.o-docs__expiry[data-state='soon']::before {
+  background: var(--o-color-badge-warning);
+}
+
+.o-docs__expiry-dot[data-state='expired']::before,
+.o-docs__expiry[data-state='expired']::before {
+  background: var(--o-color-badge-danger);
+}
+
+/* the failed / sending uploads above the documents */
+.o-docs__uploads {
+  margin: 0 8px 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.o-docs__upload-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 4px;
+  margin-block-end: 4px;
+}
+
+.o-docs__upload-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.o-docs__upload-name {
+  font-weight: 500;
+}
+
+.o-docs__upload {
+  display: inline-flex;
+}
+
+.o-docs__upload-btn[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.o-docs__upload-caret {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 1px;
+  padding-inline: 6px;
+}
+
+.o-docs__refusal {
+  margin: 4px 0;
+  color: var(--o-color-danger);
+}
+
+.o-docs__muted {
+  color: var(--o-color-muted);
+}
+
+/* ---------- dark inspector (DO-01 inspector) ---------- */
+.o-docs__inspector {
+  overflow: auto;
+  background: var(--o-docs-ink);
+  color: var(--o-docs-ink-text);
+  font-size: 14px;
+}
+
+.o-docs__inspector .o-docs__muted {
+  color: var(--o-docs-ink-muted);
+}
+
+.o-docs__inspector .o-docs__refusal {
+  padding-inline: 16px;
+  color: #ffb3ba;
+}
+
+.o-docs__preview-zone {
+  block-size: 100px;
+}
+
+.o-docs__info {
+  inline-size: 100%;
+  padding: 8px 16px 16px;
+  border-block-start: 1px solid var(--o-docs-ink-line);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.o-docs__info th {
+  inline-size: 79px;
+  padding: 0;
+  font-weight: 400;
+  text-align: start;
+  line-height: 23px;
+}
+
+.o-docs__info td {
+  padding: 0;
+}
+
+.o-docs__inspector > .o-docs__muted {
+  padding-inline: 16px;
+}
+
+.o-docs__details {
+  padding: 16px;
+  border-block-end: 1px solid var(--o-docs-ink-line);
+}
+
+.o-docs__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-end: 12px;
+}
+
+.o-docs__name-icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.o-docs__name-input {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 2px 0;
+  border: 0;
+  border-block-end: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 18.2px;
+  line-height: 27.3px;
+}
+
+.o-docs__name-input:not([readonly]):hover,
+.o-docs__name-input:focus {
+  border-block-end-color: var(--o-docs-ink-muted);
+  outline: none;
+}
+
+.o-docs__size {
+  flex: none;
+  color: var(--o-docs-ink-muted);
+}
+
+.o-docs__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 8px 8px 0;
+  padding: 2px 8px;
+  border-radius: 800px;
+  background: var(--o-docs-ink-field);
+  font-size: 12px;
+}
+
+.o-docs__badge svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.o-docs__row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-block-size: 30px;
+}
+
+.o-docs__row-label {
+  color: var(--o-docs-ink-muted);
+}
+
+.o-docs__row-value a,
+.o-docs__inspector .o-btn--link {
+  color: #1cbcb1;
+}
+
+.o-docs__select,
+.o-docs__input,
+.o-docs__inspector .o-field__input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--o-docs-ink-line);
+  border-radius: 4px;
+  background: var(--o-docs-ink-field);
+  color: inherit;
+  font: inherit;
+}
+
+.o-docs__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.o-docs__inspector .o-docs__tag {
+  padding: 3px 9.8px;
+  background: #38305c;
+  color: #d6d1fe;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.o-docs__tag-x {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1cbcb1;
+  cursor: pointer;
+}
+
+.o-docs__tag-x svg {
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+.o-docs__inline-btn {
+  margin-inline-start: 8px;
+}
+
+.o-docs__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 12px;
+}
+
+.o-docs__actions .o-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.o-docs__actions svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.o-docs__file-btn {
+  cursor: pointer;
+}
+
+.o-docs__section {
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--o-docs-ink-line);
+}
+
+.o-docs__section-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.o-docs__versions,
+.o-docs__log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-docs__version {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding-block: 4px;
+  font-size: 13px;
+}
+
+.o-docs__version[data-current] .o-docs__version-no {
+  font-weight: 700;
+}
+
+.o-docs__version-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.o-docs__version-btns svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.o-docs__log li {
+  padding-block: 2px;
+  font-size: 13px;
+}
+
+.o-docs__chatter-stub {
+  display: flex;
+  gap: 6px;
+  padding: 16px;
+}
+
+/* dialogs (Étiquettes) */
+.o-docs__dialog {
+  display: grid;
+  gap: 8px;
+}
+
+.o-docs__fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* phone: panel on top, inspector under the documents */
+@media (width < 48em) {
+  .o-docs__body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+
+  .o-docs__panel {
+    padding-block-end: 16px;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--o-color-border);
+  }
+
+  .o-docs__main {
+    overflow: visible;
+  }
+
+  .o-docs__card-cell,
+  .o-docs__card {
+    inline-size: calc(100vw - 32px);
+  }
+}
+
+.o-docs__after {
+  margin-inline-start: 4px;
+}

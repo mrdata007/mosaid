@@ -1,0 +1,224 @@
+// Documents (Drive, catalogue documents.md DO-00 … DO-90; plan new-apps §3, Verdict D1 web brief W5): the pure
+// parts of the screens. Nothing here decides a right: the server answers the folders and documents the person
+// may see (folder rule AND record rule) and their level; these helpers only read what it sent.
+import type { driveDocumentsGet, driveFoldersList, driveTagsList, driveUsage, OpOutput } from '@erp/contract';
+import { DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES } from '@erp/contract';
+import { ApiFailure } from '../../api/errors';
+import { LOCALE } from '../../i18n';
+
+export type Folder = OpOutput<typeof driveFoldersList>[number];
+export type TagCategory = OpOutput<typeof driveTagsList>[number];
+export type DocDetail = NonNullable<OpOutput<typeof driveDocumentsGet>>;
+export type Usage = OpOutput<typeof driveUsage>;
+
+/** The workspace panel's choice: every folder, one folder, or the bin (filter `trashed`). */
+export type Workspace = { kind: 'all' } | { kind: 'folder'; id: string } | { kind: 'trash' };
+
+export function parseWorkspace(v: string | null): Workspace {
+  if (v === 'trash') return { kind: 'trash' };
+  if (v && /^[0-9a-f-]{36}$/i.test(v)) return { kind: 'folder', id: v.toLowerCase() };
+  return { kind: 'all' };
+}
+
+export function workspaceParam(w: Workspace): string | null {
+  return w.kind === 'all' ? null : w.kind === 'trash' ? 'trash' : w.id;
+}
+
+export interface TreeRow {
+  folder: Folder;
+  depth: number;
+  hasChildren: boolean;
+}
+
+/**
+ * The folders as the panel draws them: depth-first under each parent, in the server's order (parent, position,
+ * name). A folder whose parent the person cannot see is drawn at the top level (the server hid the parent).
+ * `open`: ids whose children are shown; null = all open.
+ */
+export function folderTree(folders: readonly Folder[], open: ReadonlySet<string> | null = null): TreeRow[] {
+  const ids = new Set(folders.map((f) => f.id));
+  const children = new Map<string | null, Folder[]>();
+  for (const f of folders) {
+    const parent = f.parentId && ids.has(f.parentId) ? f.parentId : null;
+    children.set(parent, [...(children.get(parent) ?? []), f]);
+  }
+  const out: TreeRow[] = [];
+  const walk = (parent: string | null, depth: number) => {
+    for (const f of children.get(parent) ?? []) {
+      const kids = children.get(f.id) ?? [];
+      out.push({ folder: f, depth, hasChildren: kids.length > 0 });
+      if (kids.length && (open === null || open.has(f.id))) walk(f.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
+/** "Projets / Chantier A" (catalogue DO-10: the full path in the Espace de travail column). */
+export function folderPath(folders: readonly Folder[], id: string): string {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const names: string[] = [];
+  const seen = new Set<string>();
+  let cur = byId.get(id);
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    names.unshift(cur.name);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+  }
+  return names.join(' / ');
+}
+
+/** Ids of a folder and everything under it (a folder cannot move under itself). */
+export function descendants(folders: readonly Folder[], id: string): Set<string> {
+  const out = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const f of folders) if (f.parentId && out.has(f.parentId) && !out.has(f.id)) {
+      out.add(f.id);
+      grew = true;
+    }
+  }
+  return out;
+}
+
+export type UploadBlock = 'none' | 'no_right' | 'read_only' | 'not_here' | 'folder_read';
+
+/**
+ * Whether "Charger" works here, and why not. hidden ('no_right', 'read_only') = the button is not drawn; the
+ * others draw it disabled with the reference's tooltip ("Vous ne pouvez pas charger … dans cet espace").
+ */
+export function uploadBlock(w: Workspace, folders: readonly Folder[], granted: ReadonlySet<string>, readOnlyCompany: boolean): UploadBlock {
+  if (!granted.has('drive.upload')) return 'no_right';
+  if (readOnlyCompany) return 'read_only';
+  if (w.kind !== 'folder') return 'not_here';
+  const f = folders.find((x) => x.id === w.id);
+  if (!f || f.archived) return 'not_here';
+  return f.level === 'write' ? 'none' : 'folder_read';
+}
+
+/** Folders a document may move to: the ones the person may write in (the server checks again). */
+export function writableFolders(folders: readonly Folder[]): Folder[] {
+  return folders.filter((f) => f.level === 'write' && !f.archived);
+}
+
+export type FileKind = 'pdf' | 'image' | 'word' | 'excel' | 'text';
+
+export function fileKind(mime: string): FileKind {
+  if (mime === 'application/pdf') return 'pdf';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.includes('wordprocessingml')) return 'word';
+  if (mime.includes('spreadsheetml')) return 'excel';
+  return 'text';
+}
+
+/** Images and PDFs may open in a tab (the server sends them inline, sandboxed); every other type downloads only. */
+export function canPreview(mime: string): boolean {
+  return DRIVE_INLINE_MIMES.includes(mime) && mime !== 'text/plain';
+}
+
+const num1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+const num2 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+
+/** 53 o · 12,4 Ko · 3,2 Mo · 1 Go (1024 steps, French units). */
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} o`;
+  if (n < 1024 ** 2) return `${num1.format(n / 1024)} Ko`;
+  if (n < 1024 ** 3) return `${num1.format(n / 1024 ** 2)} Mo`;
+  return `${num2.format(n / 1024 ** 3)} Go`;
+}
+
+/** Share of the quota used, 0-100 (the bar of M-DO-30); the figures are the server's (drive.usage). */
+export function usagePercent(u: Usage): number {
+  if (u.quotaBytes <= 0) return 100;
+  return Math.min(100, Math.round((u.bytesUsed / u.quotaBytes) * 1000) / 10);
+}
+
+export function usageTone(u: Usage): 'ok' | 'warning' | 'danger' {
+  const p = usagePercent(u);
+  return p >= 95 ? 'danger' : p >= 80 ? 'warning' : 'ok';
+}
+
+/** "Catégorie > Étiquette" pills (catalogue DO-01 card tags), in the categories' order. */
+export function tagLabels(categories: readonly TagCategory[], tagIds: readonly string[]): { id: string; text: string }[] {
+  const out: { id: string; text: string }[] = [];
+  for (const c of categories) for (const t of c.tags) if (tagIds.includes(t.id)) out.push({ id: t.id, text: `${c.name} > ${t.name}` });
+  return out;
+}
+
+/** Categories offered in a folder: the ones of every folder (folderId null) and the folder's own. */
+export function categoriesFor(categories: readonly TagCategory[], folderId: string | null): TagCategory[] {
+  return categories.filter((c) => c.folderId === null || c.folderId === folderId);
+}
+
+/** The Droits d'accès tab: write roles and read roles -> the rules set_access takes (write wins over read). */
+export function accessRules(write: readonly string[], read: readonly string[]): { roleId: string; level: 'read' | 'write' }[] {
+  const w = [...new Set(write)];
+  return [...w.map((roleId) => ({ roleId, level: 'write' as const })), ...[...new Set(read)].filter((r) => !w.includes(r)).map((roleId) => ({ roleId, level: 'read' as const }))];
+}
+
+/** The refusals a Drive screen says in plain words; anything else is "other". */
+export const DRIVE_REFUSALS = [
+  'too_large',
+  'invalid_file',
+  'quota_exceeded',
+  'document_linked',
+  'invalid_transition',
+  'code_taken',
+  'not_found',
+  'forbidden',
+  'read_only',
+  'network',
+  'invalid_event',
+  'unsupported',
+  'other',
+] as const;
+export type DriveRefusal = (typeof DRIVE_REFUSALS)[number];
+
+/** Thrown when the transport cannot send raw bytes (no byte left the page). */
+export const UNSUPPORTED = 'drive_upload_unsupported';
+
+export function driveRefusalOf(e: unknown): DriveRefusal {
+  if (!(e instanceof ApiFailure)) return e instanceof Error && e.message === UNSUPPORTED ? 'unsupported' : 'other';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  if (e.code === 'account_read_only' || e.code === 'account_blocked') return 'read_only';
+  if (e.status === 413) return 'too_large';
+  if (e.status === 404) return 'not_found';
+  if (e.status === 403) return 'forbidden';
+  return (DRIVE_REFUSALS as readonly string[]).includes(e.code) ? (e.code as DriveRefusal) : 'other';
+}
+
+/** Checked in the page before a byte is sent (the server checks again: 413 too_large). */
+export function tooLarge(size: number): boolean {
+  return size > DRIVE_FILE_MAX_BYTES;
+}
+
+/** A document name the server accepts (1-200 characters after trimming). */
+export function docName(fileName: string): string {
+  const t = fileName.trim();
+  return (t === '' ? 'document' : t).slice(0, 200);
+}
+
+/** Where a linked record opens in the web (null: no screen for that type yet). */
+export function recordPath(type: string, id: string): string | null {
+  const paths: Record<string, string> = {
+    quote: '/a/ventes/devis',
+    sales_order: '/a/ventes/commandes',
+    invoice: '/a/comptabilite/factures',
+    customer: '/a/ventes/clients',
+    supplier: '/a/comptabilite/fournisseurs',
+    purchase_order: '/a/achats/bons',
+    receipt: '/a/achats/receptions',
+    supplier_invoice: '/a/comptabilite/factures-fournisseurs',
+    payment: '/a/comptabilite/paiements',
+    product: '/a/ventes/produits',
+    item: '/a/ventes/produits',
+  };
+  const base = paths[type];
+  return base ? `${base}/${encodeURIComponent(id)}` : null;
+}
+
+/** The file route: images and PDFs open in a tab (sandboxed by the server), the rest is saved. */
+export function fileUrl(base: string, fileId: string): string {
+  return `${base}/v1/files/${encodeURIComponent(fileId)}`;
+}

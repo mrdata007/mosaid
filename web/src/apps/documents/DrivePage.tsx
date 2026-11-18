@@ -1,0 +1,429 @@
+// Documents › Documents (catalogue DO-01 kanban / DO-02 list; Odoo 20 trial DO-T01…T12 for the behaviour):
+// control panel (Charger, title, search, pager, Kanban | Liste), the workspace panel on the left (folders the
+// server lets this person see, counters from drive_documents.aggregate, Corbeille = filter `trashed`, ATTACHÉ À,
+// the storage meter M-DO-30 from drive.usage), the documents in the middle, the dark inspector on the right.
+// Charger opens the system's file picker (no upload dialog in the reference); each file is sent as raw bytes
+// (POST /v1/files?id=<uuid>&kind=drive, 25 MB) then drive_documents.create with an event id; a failed file keeps
+// both ids and is offered again with "Réessayer". Cards never fetch a file (type icon only, gap V-DO-1).
+import { driveDocumentsAggregate, driveDocumentsCreate, driveDocumentsList, driveFoldersList, driveTagsList, driveUsage, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
+import { i18n } from '../../i18n';
+import { usePlan } from '../../plan/context';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useLabel, usePermissions } from '../../shell/context';
+import { ControlPanel } from '../../views/ControlPanel';
+import { CaretDownIcon, ChevronIcon, GearIcon, LockIcon, TrashIcon } from '../../views/icons';
+import { ListTable } from '../../views/list/ListTable';
+import type { ColumnDef } from '../../views/list/types';
+import { Pager } from '../../views/Pager';
+import { showStubs } from '../../views/replica';
+import { activeFilters, type SearchDef } from '../../views/search/model';
+import { SearchBar } from '../../views/search/SearchBar';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { serializeViewState, type ViewState } from '../../views/url-state';
+import { ViewSwitcher } from '../../views/ViewSwitcher';
+import type { LabelKey, ViewType } from '../registry';
+import { uploadKey, uploadThen } from './events';
+import { FileIcon, FolderIcon } from './icons';
+import { InspectorSummary, Inspector, refusalKey, openFile } from './Inspector';
+import { canPreview, docName, driveRefusalOf, fileKind, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
+
+const k = (s: string) => `documents:${s}` as LabelKey;
+export const PAGE_SIZE = 80;
+const OP_FILTERS = ['mine', 'locked', 'expiring', 'expired'] as const;
+
+/** Catalogue DO-01 Filtres: Mes documents · Mes favoris · Mes activités | types | Bloqué · Demandé | activities. */
+export const DOCS_SEARCH: SearchDef = {
+  filters: [
+    { id: 'mine', labelKey: k('filters.mine'), group: 1 },
+    { id: 'favorites', labelKey: k('filters.favorites'), group: 1, stub: true },
+    { id: 'my_activities', labelKey: k('filters.myActivities'), group: 1, stub: true },
+    { id: 'type_pdf', labelKey: k('filters.pdf'), group: 2, stub: true },
+    { id: 'type_sheet', labelKey: k('filters.sheet'), group: 2, stub: true },
+    { id: 'type_image', labelKey: k('filters.image'), group: 2, stub: true },
+    { id: 'type_url', labelKey: k('filters.url'), group: 2, stub: true },
+    { id: 'locked', labelKey: k('filters.locked'), group: 3 },
+    { id: 'requested', labelKey: k('filters.requested'), group: 3, stub: true },
+    // Mosaid (M-DO-31): papers whose date runs out
+    { id: 'expiring', labelKey: k('filters.expiring'), group: 4 },
+    { id: 'expired', labelKey: k('filters.expired'), group: 4 },
+    { id: 'late_activities', labelKey: k('filters.lateActivities'), group: 5, stub: true },
+    { id: 'today_activities', labelKey: k('filters.todayActivities'), group: 5, stub: true },
+    { id: 'future_activities', labelKey: k('filters.futureActivities'), group: 5, stub: true },
+  ],
+  groupBys: [],
+  searchFields: [{ id: 'name', labelKey: k('search.name') }],
+  defaultFilters: [],
+  maxGroupBys: 1,
+};
+
+type Attached = 'linked' | 'unlinked';
+const parseAttached = (v: string | null): Attached[] => (v ? v.split(',').filter((x): x is Attached => x === 'linked' || x === 'unlinked') : []);
+
+/** The list input of the screen's state (only the op's enum values leave the page). */
+export function listInput(state: ViewState, ws: Workspace, attached: Attached[]) {
+  const chosen = activeFilters(DOCS_SEARCH, state).filter((f): f is (typeof OP_FILTERS)[number] => (OP_FILTERS as readonly string[]).includes(f));
+  const search = state.search.find((s) => s.field === 'name');
+  const sort = state.sort && ['name', 'created', 'updated', 'expires'].includes(state.sort.field) ? (state.sort as { field: 'name' | 'created' | 'updated' | 'expires'; dir: 'asc' | 'desc' }) : { field: 'updated' as const, dir: 'desc' as const };
+  return {
+    filters: [...chosen, ...attached, ...(ws.kind === 'trash' ? (['trashed'] as const) : [])],
+    groupBy: null,
+    search: search ? { field: 'name' as const, text: search.text.slice(0, 100) } : null,
+    sort,
+    offset: (state.page - 1) * PAGE_SIZE,
+    limit: PAGE_SIZE,
+    folderId: ws.kind === 'folder' ? ws.id : null,
+    tagIds: [],
+    linked: null,
+    groupKey: null,
+  };
+}
+
+type Row = OpOutput<typeof driveDocumentsList>['rows'][number];
+
+interface UploadLine {
+  key: string;
+  file: File;
+  folderId: string;
+  state: 'sending' | 'failed';
+  refusal: DriveRefusal | null;
+}
+
+export function DrivePage() {
+  const a = useAction();
+  const label = useLabel();
+  const granted = usePermissions();
+  const plan = usePlan();
+  const client = useApiClient();
+  const session = useSession();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const ws = parseWorkspace(params.get('ws'));
+  const attached = parseAttached(params.get('att'));
+  const selected = params.get('doc');
+  const view: 'kanban' | 'list' = a.state.view === 'list' ? 'list' : 'kanban';
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [uploads, setUploads] = useState<UploadLine[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+
+  /** One URL for the whole screen: the view state (search, page, view) + workspace, ATTACHÉ À, selection. */
+  function go(patch: { state?: ViewState; ws?: Workspace; att?: Attached[]; doc?: string | null }, replace = false) {
+    const next = new URLSearchParams(serializeViewState(patch.state ?? a.state));
+    const w = workspaceParam(patch.ws ?? ws);
+    if (w) next.set('ws', w);
+    const att = patch.att ?? attached;
+    if (att.length) next.set('att', att.join(','));
+    const doc = patch.doc === undefined ? selected : patch.doc;
+    if (doc) next.set('doc', doc);
+    setParams(next, { replace });
+  }
+
+  const folders = useOp(driveFoldersList, { includeArchived: false });
+  const categories = useOp(driveTagsList, {});
+  const counts = useOp(driveDocumentsAggregate, { trashed: false });
+  const binCounts = useOp(driveDocumentsAggregate, { trashed: true });
+  const usage = useOp(driveUsage, {});
+  const input = listInput(a.state, ws, attached);
+  const docs = useOp(driveDocumentsList, input, { keepPrevious: true });
+
+  const folderList = folders.data ?? [];
+  const cats = categories.data ?? [];
+  const readOnlyCompany = plan?.access === 'read_only';
+  const block = uploadBlock(ws, folderList, granted, readOnlyCompany);
+  const rows = docs.data?.rows ?? [];
+  const total = docs.data?.total ?? 0;
+
+  async function sendOne(line: UploadLine): Promise<string | null> {
+    setUploads((u) => u.map((x) => (x.key === line.key ? { ...x, state: 'sending', refusal: null } : x)));
+    try {
+      const out = await uploadThen(session.transport, line.key, line.file, (fileId, eventId) =>
+        client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId: line.folderId, name: docName(line.file.name), fileId, linked: null, docType: null, issuedOn: null, expiresOn: null }),
+      );
+      setUploads((u) => u.filter((x) => x.key !== line.key));
+      return out.id;
+    } catch (e) {
+      const r = driveRefusalOf(e);
+      setUploads((u) => u.map((x) => (x.key === line.key ? { ...x, state: 'failed', refusal: r } : x)));
+      return null;
+    }
+  }
+
+  async function sendAll(lines: UploadLine[]) {
+    let last: string | null = null;
+    for (const line of lines) last = (await sendOne(line)) ?? last;
+    await queryClient.invalidateQueries();
+    if (last) {
+      toast.success(label(k('uploaded')));
+      // the reference selects what was just sent and shows it in the inspector
+      go({ doc: last }, true);
+    }
+  }
+
+  function pick(files: FileList | null) {
+    if (!files?.length || ws.kind !== 'folder') return;
+    const lines = [...files].map((file) => ({ key: uploadKey(`f:${ws.id}`, file), file, folderId: ws.id, state: 'sending' as const, refusal: null }));
+    setUploads((u) => [...u.filter((x) => !lines.some((l) => l.key === x.key)), ...lines]);
+    void sendAll(lines);
+  }
+
+  const chooseWorkspace = (w: Workspace) => go({ ws: w, doc: null, state: { ...a.state, page: 1 } });
+  const toggleAttached = (v: Attached) => go({ att: attached.includes(v) ? attached.filter((x) => x !== v) : [...attached, v], doc: null, state: { ...a.state, page: 1 } });
+
+  const uploadButton =
+    block === 'no_right' || block === 'read_only' ? null : (
+      <span className="o-docs__upload">
+        <button
+          type="button"
+          className="o-btn o-btn--primary o-docs__upload-btn"
+          aria-disabled={block !== 'none' || undefined}
+          title={block === 'none' ? undefined : label(k(block === 'folder_read' ? 'upload.folderRead' : 'upload.notHere'))}
+          onClick={() => block === 'none' && fileInput.current?.click()}
+        >
+          {label(k('upload.button'))}
+        </button>
+        {showStubs() && (
+          <span className="o-btn o-btn--primary o-docs__upload-caret" aria-hidden="true">
+            <CaretDownIcon />
+          </span>
+        )}
+        <input ref={fileInput} id={inputId} type="file" multiple className="o-docs__sr" tabIndex={-1} aria-label={label(k('upload.button'))} onChange={(e) => (pick(e.target.files), (e.target.value = ''))} />
+      </span>
+    );
+
+  return (
+    <div className="o-docs" data-view={view}>
+      <ControlPanel
+        start={
+          <>
+            {uploadButton}
+            <Breadcrumbs crumbs={a.crumbs} />
+            {showStubs() && (
+              <span className="o-cp__gear" aria-hidden="true">
+                <GearIcon />
+              </span>
+            )}
+          </>
+        }
+        middle={<SearchBar def={DOCS_SEARCH} prefsKey="documents.drive" state={a.state} onChange={(s) => go({ state: { ...a.state, ...s, page: 1 }, doc: null })} title={label(a.action.titleKey)} />}
+        end={
+          <>
+            <Pager page={a.state.page} pageSize={PAGE_SIZE} total={total} onPage={(p) => go({ state: { ...a.state, page: p }, doc: null })} />
+            <ViewSwitcher views={['kanban', 'list']} active={view as ViewType} order={['kanban', 'list', 'activity']} onChange={(v) => go({ state: { ...a.state, view: v } })} />
+          </>
+        }
+      />
+      <div className="o-docs__body">
+        <WorkspacePanel folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} counts={counts.data ?? []} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
+        <main className="o-docs__main" aria-label={label(k('title'))}>
+          {uploads.length > 0 && (
+            <ul className="o-docs__uploads" aria-label={label(k('upload.list'))}>
+              {uploads.map((u) => (
+                <li key={u.key} className="o-docs__upload-line" data-state={u.state}>
+                  <FileIcon mime={u.file.type || 'application/pdf'} className="o-docs__upload-icon" />
+                  <span className="o-docs__upload-name">{u.file.name}</span>
+                  {u.state === 'sending' ? (
+                    <span role="status">{label(k('upload.sending'))}</span>
+                  ) : (
+                    <>
+                      <span className="o-docs__refusal" role="alert">
+                        {label(refusalKey(u.refusal ?? 'other'))}
+                      </span>
+                      {u.refusal !== 'too_large' && u.refusal !== 'invalid_file' && (
+                        <button type="button" className="o-btn o-btn--secondary" onClick={() => void sendAll([u])}>
+                          {label(k('upload.retry'))}
+                        </button>
+                      )}
+                      <button type="button" className="o-btn o-btn--link" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
+                        {label(k('upload.dismiss'))}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {docs.isPending ? (
+            <Loading rows={6} />
+          ) : docs.error ? (
+            <ErrorState error={docs.error} onRetry={() => void docs.refetch()} />
+          ) : rows.length === 0 ? (
+            <Empty title={label(k(ws.kind === 'trash' ? 'empty.trashTitle' : 'empty.title'))} help={label(k(ws.kind === 'trash' ? 'empty.trashHelp' : block === 'none' ? 'empty.help' : 'empty.helpPick'))} />
+          ) : view === 'kanban' ? (
+            <Cards rows={rows} categories={cats} selected={selected} onSelect={(id) => go({ doc: id === selected ? null : id }, true)} />
+          ) : (
+            <DocsTable rows={rows} categories={cats} selected={selected} state={a.state} onSort={(field) => go({ state: { ...a.state, sort: { field, dir: a.state.sort?.field === field && a.state.sort.dir === 'asc' ? 'desc' : 'asc' } } })} onSelect={(id) => go({ doc: id === selected ? null : id }, true)} />
+          )}
+        </main>
+        {selected ? <Inspector docId={selected} folders={folderList} categories={cats} onGone={() => go({ doc: null }, true)} /> : <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
+      </div>
+    </div>
+  );
+}
+
+function WorkspacePanel(p: {
+  folders: readonly Folder[];
+  loading: boolean;
+  error: unknown;
+  retry: () => void;
+  ws: Workspace;
+  onChoose: (w: Workspace) => void;
+  open: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  counts: readonly { folderId: string; count: number }[];
+  binCount: number;
+  attached: Attached[];
+  onAttached: (v: Attached) => void;
+  usage: { bytesUsed: number; quotaBytes: number } | null;
+}) {
+  const label = useLabel();
+  const count = (id: string) => p.counts.find((c) => c.folderId === id)?.count ?? 0;
+  const tree = folderTree(p.folders, p.open);
+  const active = (w: Workspace) => (w.kind === 'folder' ? p.ws.kind === 'folder' && p.ws.id === w.id : p.ws.kind === w.kind);
+  return (
+    <nav className="o-docs__panel" aria-label={label(k('panel.title'))}>
+      <h2 className="o-docs__panel-header">
+        <FolderIcon className="o-docs__panel-icon" />
+        {label(k('panel.title'))}
+      </h2>
+      {p.loading && <Loading rows={4} />}
+      {p.error ? <ErrorState error={p.error} onRetry={p.retry} /> : null}
+      <ul className="o-docs__tree">
+        <li>
+          <button type="button" className="o-docs__ws" aria-current={active({ kind: 'all' }) || undefined} onClick={() => p.onChoose({ kind: 'all' })}>
+            <span className="o-docs__ws-name">{label(k('panel.all'))}</span>
+          </button>
+        </li>
+        {tree.map(({ folder: f, depth, hasChildren }) => (
+          <li key={f.id} style={{ paddingInlineStart: `${depth * 16}px` }} data-depth={depth}>
+            <span className="o-docs__ws-line">
+              {hasChildren && (
+                <button type="button" className="o-docs__caret" aria-expanded={p.open.has(f.id)} aria-label={i18n.t('panel.toggle', { ns: 'documents', name: f.name })} onClick={() => p.onToggle(f.id)}>
+                  <ChevronIcon className={p.open.has(f.id) ? 'o-docs__caret-open' : undefined} />
+                </button>
+              )}
+              <button type="button" className="o-docs__ws" data-level={f.level} aria-current={active({ kind: 'folder', id: f.id }) || undefined} onClick={() => p.onChoose({ kind: 'folder', id: f.id })}>
+                <span className="o-docs__ws-name">{f.name}</span>
+                {f.level === 'read' && <LockIcon className="o-docs__ws-ro" />}
+                {count(f.id) > 0 && <span className="o-docs__count">{count(f.id)}</span>}
+              </button>
+            </span>
+          </li>
+        ))}
+        <li>
+          <button type="button" className="o-docs__ws o-docs__ws--trash" aria-current={active({ kind: 'trash' }) || undefined} onClick={() => p.onChoose({ kind: 'trash' })}>
+            <TrashIcon className="o-docs__ws-icon" />
+            <span className="o-docs__ws-name">{label(k('panel.trash'))}</span>
+            {p.binCount > 0 && <span className="o-docs__count">{p.binCount}</span>}
+          </button>
+        </li>
+      </ul>
+      <h2 className="o-docs__panel-header">{label(k('panel.attached'))}</h2>
+      <ul className="o-docs__checks">
+        {(['unlinked', 'linked'] as const).map((v) => (
+          <li key={v}>
+            <label className="o-docs__check">
+              <input type="checkbox" className="o-check" checked={p.attached.includes(v)} onChange={() => p.onAttached(v)} />
+              {label(k(`panel.${v}`))}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {p.usage && <StorageMeter usage={p.usage} />}
+    </nav>
+  );
+}
+
+/** M-DO-30: used / quota from drive.usage (the server's figures). */
+export function StorageMeter({ usage }: { usage: { bytesUsed: number; quotaBytes: number } }) {
+  const label = useLabel();
+  const pct = usagePercent(usage);
+  return (
+    <div className="o-docs__meter" data-tone={usageTone(usage)}>
+      <span className="o-docs__meter-label">{label(k('meter.title'))}</span>
+      <span className="o-docs__meter-bar" role="meter" aria-label={label(k('meter.title'))} aria-valuemin={0} aria-valuemax={usage.quotaBytes} aria-valuenow={usage.bytesUsed} aria-valuetext={i18n.t('meter.value', { ns: 'documents', used: formatBytes(usage.bytesUsed), quota: formatBytes(usage.quotaBytes) })}>
+        <span className="o-docs__meter-fill" style={{ inlineSize: `${pct}%` }} />
+      </span>
+      <span className="o-docs__meter-value" data-testid="drive-usage">
+        {i18n.t('meter.value', { ns: 'documents', used: formatBytes(usage.bytesUsed), quota: formatBytes(usage.quotaBytes) })}
+      </span>
+    </div>
+  );
+}
+
+function Cards({ rows, categories, selected, onSelect }: { rows: Row[]; categories: readonly TagCategory[]; selected: string | null; onSelect: (id: string) => void }) {
+  const label = useLabel();
+  return (
+    <ul className="o-docs__cards">
+      {rows.map((r) => (
+        <li key={r.id} className="o-docs__card-cell">
+          <button type="button" className="o-docs__card" aria-pressed={r.id === selected} data-doc={r.id} onClick={() => onSelect(r.id)} onDoubleClick={() => canPreview(r.mime) && openFile(r.fileId)}>
+            <span className="o-docs__thumb" data-kind={fileKind(r.mime)}>
+              <FileIcon mime={r.mime} className="o-docs__thumb-icon" />
+            </span>
+            <span className="o-docs__card-name">{r.name}</span>
+            <span className="o-docs__card-tags">
+              {tagLabels(categories, r.tagIds).map((t) => (
+                <span key={t.id} className="o-docs__card-tag">
+                  {t.text}
+                </span>
+              ))}
+            </span>
+            <span className="o-docs__card-foot">
+              {r.locked && <LockIcon className="o-docs__card-lock" />}
+              {r.expiryState && (
+                <span className="o-docs__expiry-dot" data-state={r.expiryState} title={label(k(`expiry.${r.expiryState}`))}>
+                  {label(k(`expiry.${r.expiryState}`))}
+                </span>
+              )}
+              <span className="o-avatar o-docs__card-avatar" title={r.ownerName ?? undefined} aria-hidden="true">
+                {(r.ownerName ?? '?').trim().charAt(0).toUpperCase()}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const KIND_KEYS = { pdf: k('kind.pdf'), image: k('kind.image'), word: k('kind.word'), excel: k('kind.excel'), text: k('kind.text') };
+
+function DocsTable({ rows, categories, selected, state, onSort, onSelect }: { rows: Row[]; categories: readonly TagCategory[]; selected: string | null; state: ViewState; onSort: (f: string) => void; onSelect: (id: string) => void }) {
+  const label = useLabel();
+  const all: ColumnDef<Row>[] = [
+    { id: 'name', labelKey: k('columns.document'), widget: 'text', value: (r) => r.name, sort: 'name', grow: true },
+    { id: 'tags', labelKey: k('columns.tags'), widget: 'text', value: (r) => tagLabels(categories, r.tagIds).map((t) => t.text).join(', ') || null, width: 150 },
+    { id: 'contact', labelKey: k('columns.contact'), widget: 'text', value: () => null, stub: true, width: 72 },
+    { id: 'owner', labelKey: k('columns.owner'), widget: 'avatar', value: (r) => r.ownerName, width: 94 },
+    { id: 'type', labelKey: k('columns.type'), widget: 'text', value: (r) => label(KIND_KEYS[fileKind(r.mime)]), width: 52 },
+    { id: 'created', labelKey: k('columns.created'), widget: 'date', value: (r) => r.createdAt, sort: 'created', width: 150 },
+  ];
+  const columns = all.filter((c) => !c.stub || showStubs());
+  return (
+    <ListTable
+      columns={columns}
+      optional={[]}
+      shownOptional={new Set()}
+      onToggleOptional={() => undefined}
+      rows={rows}
+      rowId={(r) => r.id}
+      groups={null}
+      GroupRows={null}
+      totals={null}
+      expanded={new Set()}
+      onToggleGroup={() => undefined}
+      sort={state.sort ?? { field: 'updated', dir: 'desc' }}
+      onSort={onSort}
+      selected={new Set(selected ? [selected] : [])}
+      onSelect={onSelect}
+      onSelectPage={() => undefined}
+      onOpen={onSelect}
+    />
+  );
+}
