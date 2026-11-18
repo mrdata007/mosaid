@@ -234,6 +234,104 @@ describe('the CIN typed on the site', () => {
   });
 });
 
+describe('refused worker: keep or delete the CIN (Ali 2026-11-18: the office chooses; a delete is forever)', () => {
+  const reject = (who: UserCtx, prop: string, del: boolean, event: string | null = uuid(), note = 'Pas de pièce valable') =>
+    val<string>(who, 'SELECT app.reject_worker_proposal_once($1, $2, $3, $4)::text AS v', [event, prop, note, del]);
+  const later = (who: UserCtx, prop: string) => t.asUser(who, (q) => q('SELECT app.delete_proposal_id_number($1)', [prop]));
+  const kept = async (prop: string) => (await admin<{ n: number }>('SELECT count(*)::int AS n FROM worker_proposal_ids WHERE proposal_id = $1', [prop]))[0]!.n;
+  const status = async (prop: string) => (await admin<{ s: string }>('SELECT status AS s FROM worker_proposals WHERE id = $1', [prop]))[0]!.s;
+  const trashed = async (prop: string) =>
+    (await admin<{ t: boolean }>('SELECT d.trashed_at IS NOT NULL AS t FROM worker_proposals w JOIN drive_documents d ON d.id = w.id_document_id WHERE w.id = $1', [prop]))[0]!.t;
+
+  it('keep (default): refused, ID card in the bin, the CIN stays (office still reads it)', async () => {
+    const p = await propose(as(chiefA), siteA, 'Garde', 'GA100200');
+    expect(await reject(C.as('admin'), p, false)).toBe(p);
+    expect(await status(p)).toBe('refuse');
+    expect(await trashed(p)).toBe(true);
+    expect(await kept(p)).toBe(1);
+    expect(await cinSeenBy(C.as('admin'), p)).toBe('GA100200');
+    // The 0080 refusal without an event still works.
+    const p2 = await propose(as(chiefA), siteA, 'Garde2', 'GA100201');
+    expect(await reject(C.as('admin'), p2, false, null)).toBe(p2);
+    expect(await kept(p2)).toBe(1);
+  });
+
+  it('delete on refusal: the row is gone in the same step; audit says "CIN supprimé" with no number; replay', async () => {
+    const p = await propose(as(chiefA), siteA, 'Efface', 'EF300400');
+    const ev = uuid();
+    expect(await reject(C.as('admin'), p, true, ev)).toBe(p);
+    expect(await kept(p)).toBe(0);
+    expect(await trashed(p)).toBe(true);
+    expect(await cinSeenBy(C.as('admin'), p)).toBeNull();
+    const audit = await admin<{ action: string; old_row: Record<string, unknown> | null }>(
+      `SELECT action, old_row FROM audit_log WHERE table_name = 'worker_proposal_ids' AND row_id = $1 ORDER BY id`,
+      [p],
+    );
+    expect(audit.map((a) => a.action)).toEqual(['insert', 'delete']);
+    expect(audit[1]!.old_row).toEqual({ company_id: C.co.companyId, proposal_id: p, detail: 'CIN supprimé' });
+    const leak = await admin<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE (coalesce(old_row::text, '') || coalesce(new_row::text, '')) LIKE '%EF300400%'`);
+    expect(leak[0]!.n).toBe(0);
+    // Replay: same event + same body -> the same answer; other body -> invalid_event.
+    expect(await reject(C.as('admin'), p, true, ev)).toBe(p);
+    await expect(reject(C.as('admin'), p, false, ev)).rejects.toThrow(/invalid_event/);
+    await expect(reject(C.as('admin'), p, true, uuid())).rejects.toThrow(/already_decided/);
+  });
+
+  it('delete later: refused + kept -> gone for good; a repeat does nothing; not refused -> invalid_transition', async () => {
+    const p = await propose(as(chiefA), siteA, 'Plus tard', 'PT500600');
+    await expect(later(C.as('admin'), p)).rejects.toThrow(/invalid_transition/);
+    await reject(C.as('admin'), p, false);
+    expect(await kept(p)).toBe(1);
+    await later(C.as('admin'), p);
+    expect(await kept(p)).toBe(0);
+    await later(C.as('admin'), p);
+    const audit = await admin<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'worker_proposal_ids' AND row_id = $1 AND action = 'delete'`, [p]);
+    expect(audit[0]!.n).toBe(1);
+  });
+
+  it('no rights: chief / phone / no-Drive office / proposer refused, nothing changed', async () => {
+    const p = await propose(as(chiefA), siteA, 'Droits', 'DR700800');
+    await expect(reject(as(noDrive), p, true)).rejects.toThrow(/forbidden_role/);
+    expect(await status(p)).toBe('propose');
+    expect(await kept(p)).toBe(1);
+    await expect(reject(as(chiefA), p, true)).rejects.toThrow(/forbidden_role/);
+    await expect(reject(as(phone), p, true)).rejects.toThrow(/forbidden_role/);
+    await reject(as(noDrive), p, false);
+    await expect(later(as(noDrive), p)).rejects.toThrow(/forbidden_role/);
+    await expect(later(as(chiefA), p)).rejects.toThrow(/forbidden_role/);
+    await expect(later(C.as('rh'), p)).rejects.toThrow(/forbidden_role/);
+    expect(await kept(p)).toBe(1);
+    // The proposer (an office member who proposed) cannot delete his own proposal's CIN.
+    const r = await val<string>(C.as('owner'), 'SELECT app.create_role($1)::text AS v', ['Bureau proposeur']);
+    await t.asUser(C.as('owner'), (q) =>
+      q(`SELECT app.set_role_permissions($1, '{attendance.draft,attendance.approve,employees.view,employees.edit,sites.view,sites.view_all,drive.view}')`, [r]),
+    );
+    const both = await val<string>(C.as('owner'), `SELECT app.create_member('Bureau P2', '+212600000973', $1, $2)::text AS v`, [r, `file:${uuid()}`]);
+    const own = await propose(as(both), siteA, 'Le sien', 'LS100100');
+    await reject(C.as('admin'), own, false);
+    await expect(later(as(both), own)).rejects.toThrow(/forbidden_role/);
+    await later(C.as('owner'), own);
+    expect(await kept(own)).toBe(0);
+  });
+
+  it('company wall: the other company cannot refuse or delete ours', async () => {
+    const p = await propose(as(chiefA), siteA, 'Mur', 'MU900100');
+    await expect(reject(Z.as('owner'), p, true)).rejects.toThrow(/not_found/);
+    await reject(C.as('admin'), p, false);
+    await expect(later(Z.as('owner'), p)).rejects.toThrow(/not_found/);
+    expect(await kept(p)).toBe(1);
+  });
+
+  it('accept: a typed CIN has the site shape too (QA)', async () => {
+    const p = await propose(as(chiefA), siteA, 'Forme', null);
+    for (const bad of ['123456', 'ABC1234', 'A1']) {
+      await expect(val(C.as('admin'), 'SELECT app.accept_worker_proposal($1, $2::jsonb)::text AS v', [p, JSON.stringify({ id_number: bad })])).rejects.toThrow(
+        /invalid_event/,
+      );
+    }
+  });
+});
+
 describe('attendance_my_sites', () => {
   it('chief / phone: their sites only; owner / admin: every open site; no sites.view needed', async () => {
     expect((await mySites(as(chiefA))).map((s) => s.projectId)).toEqual([siteA]);
