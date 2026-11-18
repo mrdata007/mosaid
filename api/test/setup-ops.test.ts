@@ -673,6 +673,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'attendance.sheet_reject': async () => ({ sheetId: randomUUID(), note: 'probe' }),
   'attendance.day_correct': async () => ({ clientEventId: randomUUID(), dayId: randomUUID(), state: null, reason: 'probe' }),
   'attendance.list': async () => ({ statuses: ['brouillon'] }),
+  'attendance.my_sites': async () => ({}),
   'attendance.month': async () => ({ year: 2026, month: 3 }),
   'attendance.without_cnss': async () => ({ year: 2026, month: 3 }),
   'attendance.export': async () => ({ year: 2026, month: 3 }),
