@@ -215,3 +215,57 @@ No test, build or SQL run. I did not open the web code to see which of these ops
 ## Ali's decision (2026-11-18)
 
 **Supplier bill without a file: allowed.** A bill may be entered by hand with no scan/photo; it is marked "sans pièce", must be confirmed by the Checker, and the scan can be attached later. (`supplier_invoices.photo_path` becomes optional on hand-made bills; the "sans pièce" flag stays visible until a file is attached.)
+
+---
+
+## Verdict A3 (Fable, 2026-11-18)
+
+Read: `git diff 0f242ca..feature/money-a3` (9fd55c2, 39c0e1d, d04c351): `0074`, `0075`, the registry and contract diffs, the titles of the three new test files, `db/gaps/comptabilite.md`; against `app._aging` (0035), the event helpers (0047), the text checks (0024), `tg_posted_immutable` (0025), `confirm_supplier_invoice` (0030), the payment row policies (0033), the file routes, and Drive's `0064` on `feature/drive-api` (b72b9d8). **I ran nothing** (the worktree has no `node_modules`). The builder reports Postgres 16.16 db 765/765, api 303/303, typecheck clean: taken as a claim, to be re-run after the fix below.
+
+**Verdict: FIX FIRST (one line), then SHIP** once the Sonnet security read has no high finding.
+
+### Does it match the audit: yes, for the money part
+- `document_open`: the four CTEs are the text of `_aging` (compared side by side, plus the `p_ids` filter); `_aging` untouched; the per-partner equality test exists at five dates. Signature `(direction, ids, as_of)` instead of `(kind, ids)` and "no rows" instead of an error without the view codes: accepted, both better than the proposal.
+- The four `_once` wrappers follow 0047 (permission, then event, then the original function). Allocate / release check the direction before acting. `set_status`: contract only, the 0055 wrapper already passed every status.
+- Bill without a file = Ali's decision as written: flag derived (not stored), file set once, Checker approval tied to a hash of the exact content, backstop trigger on every confirm path. Confirm's own UPDATE touches only status / number / decided_*, so the hash at confirm is the stored content. Attaching a file gives no new read right (files are read through their own row policy).
+- Owner switches: PIN in the contract, owner check in the database. Trial: writes refused by the read-only transaction (default deny), test present.
+- Not built from the audit list (none blocks this merge): `invoices.update`, `invoices.aggregate`, `receivables/payables.open_items`, `accounting.dashboard`, `cash.position`, `suppliers.get/create/update`, `vat.save_rate`, `company.set_prices_include_vat`, credit-note reason, **and Part 1 items 2 and 5** (`orders.lines_aggregate`, `order_lines.list`, the `purchase_orders.*` reads, `items.purchase_history`): none of them is in the contract on this branch. Part 1 item 1 (PDF kinds) is a route, not checked here.
+
+### FIX FIRST (before merge)
+1. **`0074` must not rewrite the list of allowed `client_events` kinds.** Drive's `0064` rewrites the same list with its four kinds and without A3's five. From an empty database `0064` runs before `0074`, so `0074` as written removes Drive's kinds: every Drive write would fail the day Drive merges. In the other order (a database that already has `0074`) Drive's file removes A3's kinds. Fix: replace the two statements in `0074` by `ALTER TABLE public.client_events DROP CONSTRAINT IF EXISTS client_events_kind_check;` and add no list back. The table has no `app_user` right and is written only by `_event_end` from owner functions with a literal kind, and `_event_begin` already refuses a kind mismatch: the CHECK protects nothing. No test names the constraint (grep on `db/test`, `api/test`). Then one Postgres 16 run from empty (db + api).
+2. Sonnet security read done, no high finding (the REVIEW STOP asks for both).
+
+### Rulings on the builder's six points
+1. **Checker cannot open the bill: do NOT give the Checker `purchases.view`.** It requires `purchase_prices.view`, and the plan's rule is "the Checker sees sale prices, not costs". Instead one narrow read, `checks.get { checkId }` (`text.check`): for a `supplier_invoice` check it returns the bill as it is now (supplier name, reference, dates, totals, lines), who asked, and `contentChanged` (current hash differs from the one asked). Nothing else of purchasing opens. Migration `0076`, step A3b.
+2. **Self-approval: allowed for the owner, blocked for everybody else.** In `decide_text_check`, for subject `supplier_invoice` only: the caller is not the owner AND (asked the check OR proposed the bill) -> `forbidden_role`. The owner may approve his own bill (it is his money, and in many pilot companies he is the only one who reads); the two names stay in the row, and `bills.get` / `checks.get` answer `selfApproved` so the screen and the owner home can show it. With the template roles only the admin holds both rights today; the guard matters for custom roles and non-owner admins. Not a merge blocker (no screen calls it yet); must be in before the Comptabilité / Achats web steps. Ali may tighten it (question below).
+3. **Merge rule for event kinds:** nobody lists kinds any more. `0074` drops the CHECK (fix 1); Drive's `0064` replaces its two statements by the same single `DROP CONSTRAINT IF EXISTS` line; no later migration, whatever its number, adds a list back. Kind names stay unique by convention: one line per kind in `db/README.md`.
+4. **Open amounts on every list call: fine for the pilot, with one known limit.** The function reads all posted documents and all payments of the company each time, and the per-document sums scan the allocation set once per document (cost grows with documents x allocations; same shape as `_aging`). Not measured. I expect no problem up to a few thousand posted documents (an estimate, not a test); the Odoo history import can pass that on day one. Order of work: (a) A3b restates `_document_open_rows` with grouped joins (one pass; the same equality test proves it) and adds a timing test at 10 000 documents / 10 000 allocations, target under 300 ms; (b) only if that fails at 50 000: a stored open amount per document kept by the allocation / status triggers, its own REVIEW STOP. No index work before (a).
+5. **What is needed when:**
+   - Before **V5 À facturer** web: nothing more for lists, create, post, credit note. `invoices.update` is needed only for editing a draft's lines / dates: A3b part 1, may land while V5 is being built (the draft form ships read-only plus "Annuler" until then).
+   - Before **Comptabilité** (W3): `checks.get`, the self-approval guard, the linear `document_open`, `accounting.dashboard` (with the cash position inside; no separate `cash.position`), `invoices.aggregate`. **`receivables.open_items` / `payables.open_items` are dropped:** `invoices.list` / `bills.list` with `unpaid` / `overdue` already give the rows; add `openCentimes` to their totals and group sums instead of two new ops.
+   - Before **Achats** (W4): `suppliers.get / create / update` and the `purchase_orders.*` reads of Part 1 item 5.
+   - Can wait: credit-note reason (stub), `vat.save_rate` and `company.set_prices_include_vat` (V8), expenses, bank, ledger screens.
+6. **Migration numbers:** `0074` and `0075` taken. **Next free: `0076`** (A3b). Reserved list `0062`-`0073` unchanged. The lead updates the "Next free migration" line in `STATUS.md` and in §7 of the plan (not touched here).
+
+### Smaller notes (no action before merge)
+- A bill with any file needs no Checker: a clerk with `purchases.manage` can attach an unrelated photo to skip the check. Same trust as every bill with a file today; confirm still needs `purchases.post` + PIN. Accepted; the Checker list / owner home should show the file next to the bill.
+- `release_allocation` answers an id where the audit said `Ok`; `DocumentPayment` carries number / year, not a display number. Accepted.
+- Missing test to add in A3b: two parallel `invoices.create` with the same event on Postgres 16 (the advisory lock is there; no test in the new files exercises it in parallel, by their titles).
+
+### Brief A3b (API lane, branch from `feature/plan-4b-web` after A3 merges; migration `0076`; REVIEW STOP money)
+- Goal: close what Comptabilité and V5 still miss.
+- Part 1, no migration: `invoices.update` (sales.manage, no PIN, draft only else `already_decided`, wraps `app.update_invoice`; test that it cannot invoice more than the order's to-invoice quantity); `suppliers.get / create / update`; `invoices.aggregate` (shape of `orders.aggregate`, credit notes negative).
+- Part 2, `0076`: `checks.get`; the self-approval guard + `selfApproved`; `_document_open_rows` with grouped joins + timing test; `openCentimes` in the totals and group sums of `invoices.list` / `bills.list`; `accounting.dashboard` (sections only for what the caller may see; unpaid / overdue from `document_open`).
+- Done when: aging suite unchanged; equality test `document_open` = aging still green; non-owner self-approval -> 403, owner -> ok and flagged; Checker opens the bill through `checks.get` and no purchasing list; Postgres 16 from empty, db + api, output shown; gaps file updated.
+- Rules: no kind list on `client_events`; no change to `_aging`; one writer on `db/migrations`.
+
+### Web brief V5 À facturer (web lane, after A3 is merged)
+- Screens: V-08 / V-05 "Commandes à facturer" (`orders.list` filter `to_invoice`), deliveries "À facturer", V-03 "Créer une facture" (Facture normale only; the two Acompte options disabled, "Bientôt"), V-01 "Créer des factures" on a selection, the draft invoice form C-11 (read, Confirmer, Annuler, Avoir), the order's Livré / Facturé columns and smart buttons.
+- Ops: `invoices.create` and `invoices.create_from_deliveries` now need `clientEventId`: **one id per click, made when the dialog opens, reused on retry**; for a selection, one id per order kept for the whole loop, and a per-order result list (made / refused with the reason). `invoices.post` (PIN) with its `not_live` and `check_required` answers shown as plain messages; `invoices.request_check`; `invoices.cancel_draft`; `credit_notes.create / post`.
+- Show `paymentState`, `openCentimes`, `overdueDays` on the invoice row and form; they are null without `payments.view`: draw nothing, never 0.
+- Draft lines are read-only until `invoices.update` exists (A3b part 1); V-09 Ventes incitatives = empty state; payment terms = typed due date; credit-note reason field stubbed.
+- Done when: gates 1-3 on the copied screens; e2e: order -> invoice draft -> double click makes one draft -> post -> order shows Facturé; a role without `payments.view` sees no payment figures; QA by a different agent (money screen = security check).
+
+### For Ali
+- Self-approval: the owner may approve his own bill without a file (flagged on screen); nobody else may approve a bill they entered. Say so if you want the owner blocked too (then a company where the owner is the only reader cannot enter a bill without a scan).
+- No new cost, no new service, no install.
