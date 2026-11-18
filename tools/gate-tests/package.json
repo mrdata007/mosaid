@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "photo-test": "tsx src/photo/run.ts",
     "voice-kit": "tsx src/voice/run.ts",
-    "g-doc": "tsx src/doc/run.ts"
+    "g-doc": "tsx src/doc/run.ts",
+    "g-tender": "tsx src/tender/run.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
