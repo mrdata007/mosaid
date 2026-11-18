@@ -95,15 +95,16 @@ describe('logic', () => {
       .filter((c) => c.detail.status === 'waiting')
       .map(({ detail: d, asked }) => ({ id: d.id, subjectType: d.subjectType, subjectId: d.subjectId, requestedAt: d.requestedAt, requestedBy: d.requestedBy, requestedByName: d.requestedByName, bill: asked }));
 
-  it('an unknown subject breaks the contract read but not ours (MP1 subjects later)', () => {
-    const row = rows().find((r) => r.id === CK.tender)!;
+  it('an unknown subject breaks the contract read but not ours (future subject types)', () => {
+    // tender_bid became a contract subject with MP1 (0100); a truly unknown type still must not break the list
+    const row = { ...rows().find((r) => r.id === CK.tender)!, subjectType: 'future_subject' };
     expect(checksWaiting.output.safeParse([row]).success).toBe(false);
     expect(checksWaitingAny.output.safeParse([row]).success).toBe(true);
-    expect(checksGet.output.safeParse(v.checks.get(CK.tender)!.detail).success).toBe(false);
-    expect(checksGetAny.output.safeParse(v.checks.get(CK.tender)!.detail).success).toBe(true);
     // the known ones still parse with the contract's own schema
     expect(checksWaiting.output.safeParse(rows().filter((r) => r.id !== CK.tender)).success).toBe(true);
+    // the screen has no review form for tender subjects yet (W10b): shown as "Type non pris en charge"
     expect(subjectOf('tender_bid')).toBe('unknown');
+    expect(subjectOf('future_subject')).toBe('unknown');
     expect(subjectOf('worker_identity')).toBe('worker_identity');
   });
 
