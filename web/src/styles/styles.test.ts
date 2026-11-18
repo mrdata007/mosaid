@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -25,10 +25,63 @@ describe('styles', () => {
     expect(font.toLowerCase()).not.toContain('unicode support');
   });
 
-  it('brand map holds no colour of its own: every role points to a Mosaid token', () => {
+  it('brand map = the measured colours with one swap: only the indigo family and the focus ring come from Mosaid', () => {
     const css = read('src/styles/brand-map.css').toString('utf8');
-    const values = css.split('\n').filter((l) => /^\s*--o-/.test(l));
-    expect(values.length).toBeGreaterThan(10);
-    for (const line of values) expect(line).toMatch(/:\s*var\(--mo-[a-z0-9-]+\);/);
+    const roles = Object.fromEntries(
+      css
+        .split(/\r?\n/)
+        .map((l) => /^\s*(--o-[a-z0-9-]+):\s*([^;]+);/.exec(l))
+        .filter((m): m is RegExpExecArray => m !== null)
+        .map((m) => [m[1], m[2]!.trim()]),
+    );
+    const mosaid = [...css.matchAll(/var\((--mo-[a-z0-9-]+)\)/g)].map((m) => m[1]);
+    expect(new Set(mosaid)).toEqual(new Set(['--mo-indigo', '--mo-indigo-hover', '--mo-indigo-100', '--mo-focus']));
+    // W-D4b §1 "stays as measured"
+    expect(roles['--o-color-navbar-bg']).toBe('#ffffff');
+    expect(roles['--o-color-page']).toBe('#f9fafb');
+    expect(roles['--o-color-border']).toBe('#d8dadd');
+    expect(roles['--o-color-secondary-bg']).toBe('#e7e9ed');
+    expect(roles['--o-color-text']).toBe('#374151');
+    expect(roles['--o-color-text-strong']).toBe('#111827');
+    expect(roles['--o-color-muted']).toBe('#5f636f');
+    expect(roles['--o-color-link']).toBe('#017e84');
+    expect(roles['--o-color-action-bg']).toBe('#e6f2f3');
+    expect(roles['--o-color-row-selected-bg']).toBe('#d1ecf1');
+    expect(roles['--o-color-badge-text']).toBe('#ffffff');
+    expect(roles['--o-color-badge-success']).toBe('#28a745');
+    expect(roles['--o-color-badge-info']).toBe('#17a2b8');
+    expect(roles['--o-color-badge-neutral']).toBe('#d8dadd');
+    expect(roles['--o-color-home-bg']).toBe('#e7e9ed');
+    expect(roles['--o-color-home-tile']).toBe('#ffffff');
+    // the one swap
+    expect(roles['--o-color-primary']).toBe('var(--mo-indigo)');
+    expect(roles['--o-color-primary-hover']).toBe('var(--mo-indigo-hover)');
+    expect(roles['--o-color-primary-light']).toBe('var(--mo-indigo-100)');
+  });
+
+  it('copied screens never read a Mosaid-only colour (--mo-nav-*, the --mo-*-bg status pairs, the draft pill)', () => {
+    // read = var(--mo-...) in CSS or a TSX style; comments may name them
+    const forbidden = /var\(\s*--mo-(nav-|(ok|warn|danger|info|draft|neutral)(-[a-z]+)?\)|e-[0-9]|focus-on-dark)/;
+    const roots = ['src/views', 'src/shell', 'src/apps'];
+    const files = [
+      'src/styles/brand-map.css',
+      'src/styles/base.css',
+      ...roots.flatMap((r) => (readdirSync(join(web, r), { recursive: true }) as string[]).map((f) => join(r, f))),
+    ].filter((f) => /\.(css|tsx?)$/.test(f) && !/__tests__/.test(f));
+    expect(files.length).toBeGreaterThan(20);
+    const hits = files.flatMap((f) =>
+      read(f)
+        .toString('utf8')
+        .split(/\r?\n/)
+        .map((line, i) => (forbidden.test(line) ? `${f}:${i + 1}: ${line.trim()}` : null))
+        .filter((x): x is string => x !== null),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it('the Mosaid layer is one switch, off unless VITE_MO_LAYER=1, and badges hide the shape without it', () => {
+    const list = read('src/views/list/list.css').toString('utf8');
+    expect(list).toMatch(/\.o-badge \.mo-shape \{[^}]*display: none;/);
+    expect(list).toMatch(/\[data-mo-layer\] \.o-badge \.mo-shape \{[^}]*display: inline;/);
   });
 });

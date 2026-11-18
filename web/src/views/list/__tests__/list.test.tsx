@@ -48,6 +48,15 @@ describe('list view: loading, rows, pager', () => {
     const first = dataRows()[0]!;
     expect(first.querySelector('.mo-money')).toHaveAttribute('dir', 'ltr');
     expect(first.querySelector('.o-badge svg.mo-shape')).not.toBeNull();
+    // reference pill tones (W-D4b): Devis info, Devis envoyé primary, Bon de commande success; confirmed totals text-info
+    const tones = new Map(dataRows().map((r) => [r.querySelector('.o-badge')?.textContent, r.querySelector('.o-badge')?.getAttribute('data-tone')]));
+    expect(tones.get('Devis')).toBe('info');
+    expect(tones.get('Devis envoyé')).toBe('primary');
+    expect(tones.get('Bon de commande')).toBe('success');
+    for (const r of dataRows()) {
+      const accepted = r.querySelector('.o-badge')?.getAttribute('data-tone') === 'success';
+      expect(r.querySelector('td[data-col="total"]')!.hasAttribute('data-info')).toBe(accepted);
+    }
   });
 
   it('next page -> offset 80, "81-95 / 95"; next again wraps to page 1', async () => {

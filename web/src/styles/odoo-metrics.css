@@ -18,6 +18,7 @@
   --o-navbar-pad-inline: 0px;
   --o-navbar-home-start: 16px;
   --o-navbar-home-w: 31px;
+  --o-navbar-app-icon: 26px; /* G-02: home toggle = the open app's icon, 26 x 26 */
   --o-navbar-item-h: 26px;
   --o-navbar-item-pad-inline: 10.74px; /* menu_btn measured 99 wide for "Commandes" (the notes say 8.82: the measured box decides) */
   --o-navbar-item-radius: 4px;

@@ -4,6 +4,9 @@ import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
 import type { SearchDef } from '../search/model';
 
+/** Fill of the reference's status pill (W-D4b: solid, measured colours in brand-map.css). */
+export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 'neutral';
+
 export type Widget = 'text' | 'date' | 'money' | 'badge' | 'avatar' | 'activity' | 'handle';
 
 /** The rows of a ListPage answer. */
@@ -18,8 +21,8 @@ export interface ColumnDef<Row> {
   widget: Widget;
   /** The value shown (text / date ISO string / centimes / avatar name). */
   value: (row: Row) => string | number | null;
-  /** Badge: status shape + label. */
-  badge?: (row: Row) => { s: Status; labelKey: LabelKey };
+  /** Badge: the reference pill's fill (tone) + label; s = the Mosaid status shape (layer off until Block 4). */
+  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey };
   /** Sort field of the op when the header is clicked. */
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */
@@ -34,6 +37,8 @@ export interface ColumnDef<Row> {
   strong?: boolean;
   /** Only the value in the strong weight (e.g. totals), the cell keeps the normal weight. */
   emphasis?: boolean;
+  /** The reference's text-info decoration on this cell (e.g. totals of confirmed orders, #0180a5). */
+  info?: (row: Row) => boolean;
   /** Drawn to match, inert, shown only in replica builds (VITE_REPLICA=1); never fakes data. */
   stub?: boolean;
 }

@@ -31,7 +31,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
     case 'badge': {
       const b = col.badge?.(row);
       return b ? (
-        <span className="o-badge" data-s={b.s}>
+        <span className="o-badge" data-tone={b.tone} data-s={b.s}>
           <Shape s={b.s} />
           {label(b.labelKey)}
         </span>

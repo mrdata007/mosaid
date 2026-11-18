@@ -6,6 +6,18 @@ type P = { className?: string };
 const base = { viewBox: '0 0 16 16', 'aria-hidden': true, focusable: false } as const;
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
+/** The Mosaid mark (the "m" with its speech-bubble tail, brand/logo), drawn in currentColor. */
+export function MosaidMark({ className }: P) {
+  return (
+    <svg viewBox="0 0 100 72" aria-hidden="true" focusable="false" className={className}>
+      <path
+        fill="currentColor"
+        d="M0 52V30a30 30 0 0 1 50-22.36A30 30 0 0 1 100 30v1c0 34-8 38.4-31 40 9-7.6 11-12 11-21V30a10 10 0 0 0-20 0v22a10 10 0 0 1-20 0V30a10 10 0 0 0-20 0v22a10 10 0 0 1-20 0z"
+      />
+    </svg>
+  );
+}
+
 export function GridIcon({ className }: P) {
   return (
     <svg {...base} className={className}>

@@ -12,8 +12,10 @@ import { App } from './App';
 import { SessionGate } from './auth/SessionGate';
 import { applyDirection } from './i18n/direction';
 import { i18n } from './i18n';
+import { applyMoLayer } from './mosaid/layer';
 
 applyDirection(document, window.location.search);
+applyMoLayer(document);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');

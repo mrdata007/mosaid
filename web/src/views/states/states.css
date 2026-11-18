@@ -62,7 +62,7 @@
   background: var(--o-color-surface);
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-dropdown-radius);
-  box-shadow: var(--mo-e-2);
+  box-shadow: var(--o-shadow-dropdown);
   color: var(--o-color-text);
 }
 
@@ -120,7 +120,11 @@
   border-color: var(--o-color-border-strong);
 }
 
-.o-btn[aria-disabled="true"],
+/* a stub (aria-disabled, replica build only) is drawn exactly as the reference button; a busy button fades */
+.o-btn[aria-disabled="true"] {
+  cursor: default;
+}
+
 .o-btn:disabled {
   opacity: 0.5;
   cursor: default;

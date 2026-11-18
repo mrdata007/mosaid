@@ -4,14 +4,17 @@ import { quotesList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
 import { i18n } from '../../i18n';
-import { defineList } from '../../views/list/types';
+import { defineList, type BadgeTone } from '../../views/list/types';
 
-const STATUS: Record<string, { s: Status; labelKey: LabelKey }> = {
-  draft: { s: 'draft', labelKey: 'ventes:devis.status.draft' },
-  sent: { s: 'info', labelKey: 'ventes:devis.status.sent' },
-  accepted: { s: 'ok', labelKey: 'ventes:devis.status.accepted' },
-  refused: { s: 'danger', labelKey: 'ventes:devis.status.refused' },
-  expired: { s: 'warn', labelKey: 'ventes:devis.status.expired' },
+// tone = the reference pill (ventes.md V-01: Devis info, Bon de commande success, Annulé neutral; Devis envoyé
+// = the reference's primary decoration, not yet seen by the cataloguer); our extra states Refusé / Expiré use
+// the measured danger / warning fills (W-D4b §1).
+const STATUS: Record<string, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
+  draft: { tone: 'info', s: 'draft', labelKey: 'ventes:devis.status.draft' },
+  sent: { tone: 'primary', s: 'info', labelKey: 'ventes:devis.status.sent' },
+  accepted: { tone: 'success', s: 'ok', labelKey: 'ventes:devis.status.accepted' },
+  refused: { tone: 'danger', s: 'danger', labelKey: 'ventes:devis.status.refused' },
+  expired: { tone: 'warning', s: 'warn', labelKey: 'ventes:devis.status.expired' },
 };
 
 export const DEVIS_LIST = defineList({
@@ -26,13 +29,13 @@ export const DEVIS_LIST = defineList({
     { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: () => null, optional: 'show', stub: true, width: 63 },
     { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122 },
-    { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, width: 122 },
+    { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, info: (r) => r.status === 'accepted', width: 122 },
     {
       id: 'status',
       labelKey: 'ventes:devis.columns.status',
       widget: 'badge',
       value: (r) => r.status,
-      badge: (r) => STATUS[r.status] ?? { s: 'draft', labelKey: 'ventes:devis.status.draft' },
+      badge: (r) => STATUS[r.status] ?? { tone: 'neutral', s: 'draft', labelKey: 'ventes:devis.status.draft' },
       sort: 'status',
       optional: 'show',
       width: 131,

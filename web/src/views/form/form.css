@@ -226,7 +226,7 @@
 }
 
 .o-field__input[aria-invalid="true"] {
-  border-block-end-color: var(--mo-danger);
+  border-block-end-color: var(--o-color-danger);
 }
 
 .o-field__textarea {
@@ -244,11 +244,7 @@
 }
 
 .o-field__error {
-  color: var(--mo-danger-ink);
-}
-
-.o-field[data-stub] {
-  opacity: 0.6;
+  color: var(--o-color-danger);
 }
 
 /* many2one */
@@ -280,7 +276,7 @@
   background: var(--o-color-surface);
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-dropdown-radius);
-  box-shadow: var(--mo-e-2);
+  box-shadow: var(--o-shadow-dropdown);
 }
 
 .o-m2o__option,
@@ -317,8 +313,8 @@
   border-radius: var(--o-badge-radius);
   font-size: var(--o-tag-font);
   line-height: var(--o-tag-line);
-  background: var(--o-color-secondary-bg);
-  color: var(--o-color-text);
+  background: var(--o-color-tag-bg);
+  color: var(--o-color-tag-text);
 }
 
 .o-tag__remove {

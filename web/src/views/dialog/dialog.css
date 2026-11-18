@@ -18,7 +18,7 @@
   background: var(--o-color-surface);
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-dropdown-radius);
-  box-shadow: var(--mo-e-3);
+  box-shadow: var(--o-shadow-dialog);
 }
 
 .o-dialog__header {

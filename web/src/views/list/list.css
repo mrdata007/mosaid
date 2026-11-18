@@ -32,7 +32,7 @@
 
 .o-searchview__box:focus-within,
 .o-searchview__box:focus-within + .o-dropdown .o-searchview__toggle {
-  border-color: var(--o-color-action);
+  border-color: var(--o-color-action-focus);
 }
 
 .o-searchview__icon {
@@ -104,7 +104,7 @@
   background: var(--o-color-surface);
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-dropdown-radius);
-  box-shadow: var(--mo-e-2);
+  box-shadow: var(--o-shadow-dropdown);
 }
 
 .o-searchview__suggestion {
@@ -124,8 +124,8 @@
   flex: none;
   block-size: var(--o-facet-h);
   border-radius: var(--o-facet-radius);
-  background: var(--o-color-secondary-bg);
-  color: var(--o-color-text);
+  background: var(--o-color-facet-bg);
+  color: var(--o-color-facet-text);
   overflow: hidden;
 }
 
@@ -467,11 +467,19 @@
   background: var(--o-color-row-selected-bg);
 }
 
+.o-list__row[aria-selected="true"] > td {
+  border-block-end-color: var(--o-color-row-selected-border);
+}
+
 .o-list [data-num] {
   text-align: end;
 }
 
 .o-list [data-strong],
+.o-list [data-info] {
+  color: var(--o-color-info-amount);
+}
+
 .o-list [data-emphasis] > * {
   font-weight: var(--o-font-weight-strong);
 }
@@ -589,7 +597,7 @@
   border-block-end: 0;
 }
 
-/* ---------- badges ---------- */
+/* ---------- badges: solid pill, white text, measured fills (W-D4b) ---------- */
 .o-badge {
   display: inline-flex;
   align-items: center;
@@ -599,25 +607,30 @@
   font-size: var(--o-badge-font);
   font-weight: var(--o-font-weight-strong);
   line-height: var(--o-badge-line);
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   vertical-align: middle;
-  background: var(--o-color-badge-neutral-bg);
+  background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
 }
 
-.o-badge[data-s="ok"] { background: var(--o-color-badge-ok-bg); color: var(--o-color-badge-ok-text); }
-.o-badge[data-s="warn"] { background: var(--o-color-badge-warn-bg); color: var(--o-color-badge-warn-text); }
-.o-badge[data-s="danger"] { background: var(--o-color-badge-danger-bg); color: var(--o-color-badge-danger-text); }
-.o-badge[data-s="info"] { background: var(--o-color-badge-info-bg); color: var(--o-color-badge-info-text); }
+.o-badge[data-tone="success"] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-badge[data-tone="info"] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-badge[data-tone="primary"] { background: var(--o-color-badge-primary); color: var(--o-color-badge-text); }
+.o-badge[data-tone="danger"] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
+.o-badge[data-tone="warning"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 
-.o-badge[data-s="draft"] {
-  background: var(--o-color-badge-draft-bg);
-  color: var(--o-color-badge-draft-text);
-  border: var(--o-color-badge-draft-border);
-}
-
+/* Mosaid layer (status shape inside the reference pill): off on copied screens until Block 4 */
 .o-badge .mo-shape {
+  display: none;
   inline-size: 1em;
   block-size: 1em;
+}
+
+[data-mo-layer] .o-badge .mo-shape {
+  display: inline;
 }
 
 .o-cell__avatar {
