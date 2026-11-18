@@ -82,6 +82,8 @@ export interface AppDef {
 
 const sales = (titleKey: LabelKey, views: ViewType[] = []): ActionDef => ({ titleKey, needs: ['sales.view'], views });
 const salesConfig = (titleKey: LabelKey): ActionDef => ({ titleKey, needs: ['sales.manage'], views: [] });
+/** V8 configuration lists: one list view, no switcher (V-21 … V-28). */
+const configList = (titleKey: LabelKey): ActionDef => ({ titleKey, needs: ['sales.manage'], views: ['list'], refViews: ['list'] });
 
 export const VENTES: AppDef = {
   id: 'ventes',
@@ -137,16 +139,18 @@ export const VENTES: AppDef = {
           id: 'bons-de-commandes',
           labelKey: 'ventes:menu.bonsDeCommandes',
           children: [
-            { id: 'modes-expedition', labelKey: 'ventes:menu.modesExpedition', action: 'modes-expedition' },
-            { id: 'etiquettes', labelKey: 'ventes:menu.etiquettes', action: 'etiquettes' },
+            // V8: no shipping-method / sales-tag table in the database (gaps): replica build only
+            { id: 'modes-expedition', labelKey: 'ventes:menu.modesExpedition', action: 'modes-expedition', replicaOnly: true },
+            { id: 'etiquettes', labelKey: 'ventes:menu.etiquettes', action: 'etiquettes', replicaOnly: true },
           ],
         },
         {
           id: 'config-produits',
           labelKey: 'ventes:menu.configProduits',
           children: [
-            { id: 'attributs', labelKey: 'ventes:menu.attributs', action: 'attributs' },
-            { id: 'categories-produits', labelKey: 'ventes:menu.categoriesProduits', action: 'categories-produits' },
+            // V8: no product attribute / category table (gaps): replica build only
+            { id: 'attributs', labelKey: 'ventes:menu.attributs', action: 'attributs', replicaOnly: true },
+            { id: 'categories-produits', labelKey: 'ventes:menu.categoriesProduits', action: 'categories-produits', replicaOnly: true },
           ],
         },
         {
@@ -185,12 +189,14 @@ export const VENTES: AppDef = {
     'analyse-produits': { ...sales('ventes:analyse.title.produits', ['graph', 'pivot']), refViews: ['graph', 'pivot'] },
     'analyse-clients': { ...sales('ventes:analyse.title.clients', ['graph', 'pivot']), refViews: ['graph', 'pivot'], initialQuery: 'g=customer' },
     parametres: salesConfig('ventes:menu.parametres'),
-    'config-equipes': salesConfig('ventes:menu.configEquipes'),
-    'modes-expedition': salesConfig('ventes:menu.modesExpedition'),
-    etiquettes: salesConfig('ventes:menu.etiquettes'),
-    attributs: salesConfig('ventes:menu.attributs'),
-    'categories-produits': salesConfig('ventes:menu.categoriesProduits'),
-    'categories-udm': salesConfig('ventes:menu.categoriesUdm'),
+    // V8 (V-21 … V-25): stub lists, replica build only (the pilot build shows "not built" on a direct link)
+    'config-equipes': configList('ventes:menu.configEquipes'),
+    'modes-expedition': configList('ventes:menu.modesExpedition'),
+    etiquettes: configList('ventes:menu.etiquettes'),
+    attributs: configList('ventes:menu.attributs'),
+    'categories-produits': configList('ventes:menu.categoriesProduits'),
+    // V-28 on units.list / units.save: one row per unit (no unit categories in the database)
+    'categories-udm': configList('ventes:configuration.units.title'),
   },
 };
 

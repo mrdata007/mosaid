@@ -38,6 +38,8 @@ export interface ListTableProps<Row> {
   onSelect: (id: string) => void;
   onSelectPage: () => void;
   onOpen: (id: string) => void;
+  /** Blank rows after the rows up to this many (Odoo pads its short configuration lists to 4). */
+  minRows?: number | undefined;
 }
 
 const groupId = (key: string | null) => key ?? '\u0000none';
@@ -178,6 +180,12 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               return [head, open ? <GroupRows key={`r-${groupId(g.key)}`} groupKey={g.key} render={(rows) => rows.map(renderRow)} /> : null];
             })
           : p.rows.map(renderRow)}
+        {!p.groups &&
+          Array.from({ length: Math.max(0, (p.minRows ?? 0) - p.rows.length) }, (_, i) => (
+            <tr key={`blank-${i}`} className="o-list__blank" aria-hidden="true">
+              <td colSpan={p.columns.length + 2} />
+            </tr>
+          ))}
       </tbody>
       {p.totals && firstSum >= 0 && (
         <tfoot>

@@ -14,7 +14,6 @@ import {
   quotesRefuse,
   quotesSend,
   quotesUpdate,
-  unitsList,
   vatRates,
   type OpInput,
   type OpOutput,
@@ -22,6 +21,7 @@ import {
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { customersServer, demoCustomers } from './clients.fixtures';
+import { unitsServer } from './configuration.fixtures';
 
 type Row = OpOutput<typeof quotesList>['rows'][number];
 // (the form part below uses its own Quote / Line types)
@@ -258,7 +258,7 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
       itemsList,
       DEMO_ITEMS.map((x) => ({ ...x, photoPath: `file:${uuid(601)}`, baseUnitId: DEMO_UNITS[0]!.id, minQtyBase: null, tracksBatches: false, active: true, qtyBase: '10.000', salePriceCentimes: null, saleVatRateBp: null })),
     ),
-    fixture(unitsList, DEMO_UNITS),
+    ...unitsServer(DEMO_UNITS).entries,
     fixture(vatRates, [
       { rateBp: 2000, label: null, active: true },
       { rateBp: 1400, label: null, active: true },

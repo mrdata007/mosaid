@@ -21,6 +21,13 @@ export interface SettingBox {
   linkKey?: LabelKey;
   /** The value key of SettingsDef.live this box reads and writes. */
   live?: string;
+  /**
+   * A live value the web may read but not change yet (no op: e.g. Prix TTC, company.set_prices_include_vat is
+   * missing): drawn disabled with the database's state, for everyone who opens the page, with a plain note.
+   */
+  readOnly?: true;
+  /** A box without checkbox whose description is a live text (SettingsDef.live texts[key], e.g. the VAT rates). */
+  text?: string;
 }
 
 export interface SettingSection {
@@ -37,7 +44,7 @@ export interface SettingsDef {
   /** The live values: read hook, writer of the changed ones, and who may change them (else the box is not drawn). */
   live: {
     needs: readonly PermissionCode[];
-    useValues: () => { data: Record<string, boolean> | undefined; isPending: boolean; error: unknown; refetch: () => void };
+    useValues: () => { data: Record<string, boolean> | undefined; texts?: Record<string, string> | undefined; isPending: boolean; error: unknown; refetch: () => void };
     save: (client: ApiClient, changed: Record<string, boolean>) => Promise<void>;
   };
 }

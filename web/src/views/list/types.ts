@@ -1,9 +1,9 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
-import type { OpDef, OpOutput, z } from '@erp/contract';
+import { defineOp, listPage, z, type OpDef, type OpOutput } from '@erp/contract';
 import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
-import type { SearchDef } from '../search/model';
+import type { ListQueryLike, SearchDef } from '../search/model';
 
 /** Fill of the reference's status pill (W-D4b: solid, measured colours in brand-map.css). */
 export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 'neutral';
@@ -71,6 +71,66 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   createStub: boolean;
   /** Where "Nouveau" leads when it is not this action's new record (e.g. an order starts as a quote). */
   newPath?: string;
+  /** Permissions "Nouveau" needs (me.permissions); without them it is not drawn (e.g. units.save: catalog.edit). */
+  createNeeds?: readonly PermissionCode[];
+  /**
+   * Where the rows come from when the op does not take the ListQuery (default: the server cuts the page).
+   * 'local': the op answers the whole small set as an array (e.g. units.list); search, sort and paging are
+   * done in the page by `page` (see localPage). 'none': a stub of a table the database lacks (replica build
+   * only; the pilot build shows "not built"): no op is called, the header and blank rows are drawn.
+   */
+  source?: { kind: 'local'; page: (all: unknown, query: ListQueryLike) => LocalPage<unknown> } | { kind: 'none' };
+  /** Odoo pads a short list with blank rows up to this many (configuration lists: 4); such a list has no empty-state box. */
+  minRows?: number;
+}
+
+/** A page cut in the web from a small whole set (ListViewDef.source 'local'). */
+export interface LocalPage<Row> {
+  rows: Row[];
+  total: number;
+}
+
+/** The op of a 'none' source: never called (the list is a stub); it only types the definition. */
+export const NO_DATA = defineOp({ name: 'web.no_data', input: z.strictObject({}), output: listPage(z.never()) });
+
+/**
+ * Cuts a page from a small whole set: contains-search (case-insensitive) on the chosen field, sort, offset /
+ * limit. Nothing is summed; the total is the number of matching rows.
+ */
+export function localPage<Row>(
+  all: readonly Row[],
+  query: ListQueryLike,
+  fields: { search: Record<string, (r: Row) => string>; sort: Record<string, (r: Row) => string | number> },
+): LocalPage<Row> {
+  const text = query.search?.text.trim().toLocaleLowerCase('fr') ?? '';
+  const searchOf = query.search ? fields.search[query.search.field] : undefined;
+  const found = text && searchOf ? all.filter((r) => searchOf(r).toLocaleLowerCase('fr').includes(text)) : [...all];
+  const key = fields.sort[query.sort.field];
+  if (key) {
+    const dir = query.sort.dir === 'asc' ? 1 : -1;
+    found.sort((a, b) => {
+      const x = key(a);
+      const y = key(b);
+      return dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'fr', { sensitivity: 'base' }));
+    });
+  }
+  return { rows: found.slice(query.offset, query.offset + query.limit), total: found.length };
+}
+
+/**
+ * A list over an op that answers a plain array (source 'local'): rows are the array's items; `page` cuts them.
+ * Stored as ListViewDef<any> like every other definition (the registry does not know row types).
+ */
+export function defineLocalList<T extends OpDef, Row = OpOutput<T> extends readonly (infer R)[] ? R : never>(
+  def: Omit<ListViewDef<T>, 'columns' | 'rowId' | 'source'> & { columns: ColumnDef<Row>[]; rowId: (row: Row) => string; page: (all: OpOutput<T>, query: ListQueryLike) => LocalPage<Row> },
+): ListViewDef<T> {
+  const { page, ...rest } = def;
+  return { ...rest, source: { kind: 'local', page: page as (all: unknown, q: ListQueryLike) => LocalPage<unknown> } } as unknown as ListViewDef<T>;
+}
+
+/** A stub list of a table the database lacks (source 'none'): its columns and search only, never rows. */
+export function defineStubList(def: Omit<ListViewDef<typeof NO_DATA>, 'op' | 'rowId' | 'source' | 'createStub' | 'selectionActions' | 'actionMenu' | 'pageSize'>): ListViewDef<typeof NO_DATA> {
+  return { ...def, op: NO_DATA, rowId: () => '', source: { kind: 'none' }, createStub: true, selectionActions: [], actionMenu: [], pageSize: 80 };
 }
 
 /** Helper so a definition is checked against its op's row type. */

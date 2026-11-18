@@ -319,10 +319,11 @@ describe('Ventes › Configuration › Paramètres (V-20)', () => {
     expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);
   });
 
-  it('without company.edit the tick is not drawn (a plain note instead)', async () => {
+  it('without company.edit the lock tick is not drawn; the read-only Facturation boxes are (V8)', async () => {
     renderAt('/a/ventes/parametres', { permissions: ['sales.view', 'sales.manage'] });
-    expect(await screen.findByText('Aucun paramètre de cette page ne vous est ouvert.')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(await screen.findByRole('checkbox', { name: 'Prix TTC' })).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: 'Verrouiller les ventes confirmées' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Devis & Commandes' })).toBeNull();
   });
 
   it('after Enregistrer the order form shows Verrouiller (same me.company)', async () => {

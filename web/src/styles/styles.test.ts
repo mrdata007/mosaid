@@ -10,7 +10,7 @@ describe('styles', () => {
     expect(read('src/styles/tokens.css').equals(read('../design/tokens.css'))).toBe(true);
   });
 
-  it('metrics are measured: provisional only on the verdict F1-F3, V4 polish, V6 and plan 4b values (read from JPEGs or not captured, cataloguer to measure); every variable has a value', () => {
+  it('metrics are measured: provisional only on the verdict F1-F3, V4 polish, V6, V8 and plan 4b values (read from JPEGs or not captured, cataloguer to measure); every variable has a value', () => {
     const css = read('src/styles/odoo-metrics.css').toString('utf8');
     const provisional = css
       .split(/\r?\n/)
@@ -42,6 +42,7 @@ describe('styles', () => {
         '--o-kanban-product-image',
         '--o-kanban-product-gap',
         '--o-kanban-star-w',
+        '--o-list-blank-row-h',
         '--o-kanban-star-h',
         '--o-product-star-w',
         '--o-product-star-gap',

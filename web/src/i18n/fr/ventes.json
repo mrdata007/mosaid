@@ -307,7 +307,10 @@
       "shiprocket": "Shiprocket",
       "invoicingPolicy": "Politique de facturation",
       "downPayments": "Acomptes",
-      "amazon": "Synchronisation Amazon"
+      "amazon": "Synchronisation Amazon",
+      "pricesIncludeVat": "Prix TTC",
+      "invoicingLive": "Facturation en service",
+      "vatRates": "Taux de TVA"
     },
     "desc": {
       "variants": "Vendre les variantes d'un produit en utilisant les attributs (taille, couleur, ect.)",
@@ -315,12 +318,15 @@
       "uom": "Acheter et vendre des produits dans des unités de mesure différentes",
       "emailContent": "Envoyer un email spécifique quand la facture est validée",
       "packaging": "Vendre les produits par multiple du # d'unités par paquet",
-      "lockConfirmedOrders": "Ne plus modifier les commandes une fois confirmées"
+      "lockConfirmedOrders": "Ne plus modifier les commandes une fois confirmées",
+      "pricesIncludeVat": "Les prix des devis, des commandes et des factures sont saisis TVA comprise.",
+      "invoicingLive": "Les factures reçoivent leur numéro légal. Le propriétaire la met en service après la vérification des mentions légales."
     },
     "links": {
       "attributes": "Attributs",
       "uom": "Unités de mesure"
-    }
+    },
+    "noVatRate": "Aucun taux actif"
   },
   "clients": {
     "columns": {
@@ -501,6 +507,63 @@
       "ht": "Total hors taxes",
       "volume": "Volume",
       "count": "Nombre"
+    }
+  },
+  "configuration": {
+    "columns": {
+      "handle": "Séquence"
+    },
+    "filters": {
+      "archived": "Archivé"
+    },
+    "groupBy": {
+      "leader": "Chef d'équipe",
+      "provider": "Fournisseur"
+    },
+    "equipes": {
+      "columns": {
+        "name": "Équipe commerciale",
+        "alias": "Alias",
+        "leader": "Chef d'équipe"
+      }
+    },
+    "modesExpedition": {
+      "columns": {
+        "name": "Mode de livraison",
+        "provider": "Fournisseur"
+      }
+    },
+    "etiquettes": {
+      "columns": {
+        "name": "Nom de l'étiquette",
+        "color": "Couleur"
+      }
+    },
+    "attributs": {
+      "columns": {
+        "name": "Attribut",
+        "display": "Type d'affichage",
+        "variants": "Mode de création des variantes"
+      }
+    },
+    "categoriesProduits": {
+      "columns": {
+        "name": "Catégorie de produit"
+      }
+    },
+    "units": {
+      "title": "Unités de mesure",
+      "columns": {
+        "code": "Unité de mesure",
+        "category": "Catégorie"
+      },
+      "search": {
+        "code": "Unité de mesure"
+      },
+      "fields": {
+        "code": "Unité de mesure",
+        "codePlaceholder": "par ex. Unité, m², kg"
+      }
     }
   }
 }

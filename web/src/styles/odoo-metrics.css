@@ -124,6 +124,7 @@
   --o-list-font: 14px;
   --o-list-head-h: 40px;
   --o-list-row-h: 41px;
+  --o-list-blank-row-h: 38px; /* provisional (V-22 / V-24 JPEG): the padding rows of a short configuration list, 4 rows from y 143 to 296 */
   --o-list-cell-pad-block: 8px;
   --o-list-cell-pad-inline: 4.8px;
   --o-list-check-col: 41px;

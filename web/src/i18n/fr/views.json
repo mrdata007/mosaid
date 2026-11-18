@@ -290,7 +290,8 @@
     "discard": "Ignorer",
     "search": "Rechercher...",
     "apps": "Applications",
-    "nothing": "Aucun paramètre de cette page ne vous est ouvert."
+    "nothing": "Aucun paramètre de cette page ne vous est ouvert.",
+    "readOnly": "Ne se change pas encore depuis cette page."
   },
   "preview": {
     "crumb": "Aperçu",

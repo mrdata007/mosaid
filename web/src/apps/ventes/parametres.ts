@@ -3,8 +3,13 @@
 // me.company.lockConfirmedOrders). Turning it on locks every order confirmed from then on; orders made before
 // keep their state (as Odoo). Every other box is a stub of the replica build (the database has no such
 // setting): drawn inert with its catalogued state, absent from the pilot build.
-import { companySetLockConfirmedOrders, meCompany } from '@erp/contract';
+// V8 (Facturation, below the reference's fold, Mosaid's own): Prix TTC and Facturation en service are read from
+// me.company and drawn read-only (their setters company.set_prices_include_vat / company.set_invoicing_live are
+// missing ops, gaps V-20); Taux de TVA lists vat.rates (vat.save_rate is missing). The invoice number format is
+// not drawn: me.company does not send it.
+import { companySetLockConfirmedOrders, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
 import type { SettingsDef } from '../../views/settings/types';
 
 export const PARAMETRES: SettingsDef = {
@@ -72,6 +77,9 @@ export const PARAMETRES: SettingsDef = {
       boxes: [
         { id: 'invoicingPolicy', labelKey: 'ventes:parametres.boxes.invoicingPolicy', checkbox: false },
         { id: 'downPayments', labelKey: 'ventes:parametres.boxes.downPayments', checkbox: false },
+        { id: 'pricesIncludeVat', labelKey: 'ventes:parametres.boxes.pricesIncludeVat', descKey: 'ventes:parametres.desc.pricesIncludeVat', live: 'pricesIncludeVat', readOnly: true },
+        { id: 'invoicingLive', labelKey: 'ventes:parametres.boxes.invoicingLive', descKey: 'ventes:parametres.desc.invoicingLive', live: 'invoicingLive', readOnly: true },
+        { id: 'vatRates', labelKey: 'ventes:parametres.boxes.vatRates', text: 'vatRates' },
       ],
     },
     {
@@ -84,10 +92,28 @@ export const PARAMETRES: SettingsDef = {
     needs: ['company.edit'],
     useValues() {
       const q = useOp(meCompany, {});
-      return { data: q.data ? { lockConfirmedOrders: q.data.lockConfirmedOrders } : undefined, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+      const rates = useOp(vatRates, {});
+      return {
+        data: q.data ? { lockConfirmedOrders: q.data.lockConfirmedOrders, pricesIncludeVat: q.data.pricesIncludeVat, invoicingLive: q.data.invoicingLive } : undefined,
+        texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
+        isPending: q.isPending || rates.isPending,
+        error: q.error ?? rates.error,
+        refetch: () => {
+          void q.refetch();
+          void rates.refetch();
+        },
+      };
     },
     async save(client, changed) {
       if (changed.lockConfirmedOrders !== undefined) await client.callOp(companySetLockConfirmedOrders, { on: changed.lockConfirmedOrders });
     },
   },
 };
+
+/** "20 %, 14 %, Exonéré (0 %)": the active rates of vat.rates, highest first, as the database gives them. */
+export function vatRatesText(rates: OpOutput<typeof vatRates>): string {
+  const active = rates.filter((r) => r.active).sort((a, b) => b.rateBp - a.rateBp);
+  if (active.length === 0) return i18n.t('parametres.noVatRate', { ns: 'ventes' });
+  const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
+  return active.map((r) => (r.label ? `${r.label} (${pct(r.rateBp)})` : pct(r.rateBp))).join(', ');
+}

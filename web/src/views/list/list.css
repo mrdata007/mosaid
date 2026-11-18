@@ -674,3 +674,9 @@
     min-inline-size: 0;
   }
 }
+
+/* Odoo pads a short configuration list with blank rows (V-22 … V-28): borders only, not clickable */
+.o-list__blank > td {
+  block-size: var(--o-list-blank-row-h);
+  padding-block: 0;
+}

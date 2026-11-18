@@ -13,7 +13,8 @@ const ORDER: ViewType[] = ['list', 'kanban', 'calendar', 'pivot', 'graph', 'acti
 export function ViewSwitcher({ views, active, onChange, order = ORDER }: { views: ViewType[]; active: ViewType | null; onChange: (v: ViewType) => void; order?: ViewType[] | undefined }) {
   const { t } = useTranslation('shell');
   const shown = [...order, ...views.filter((v) => !order.includes(v))].filter((v) => views.includes(v) || showStubs());
-  if (shown.length < 2 && !showStubs()) return null;
+  // one view only (configuration lists): the reference draws no switcher
+  if (shown.length < 2) return null;
   return (
     <div className="o-switcher" role="group" aria-label={t('views.list')}>
       {shown.map((v) => {

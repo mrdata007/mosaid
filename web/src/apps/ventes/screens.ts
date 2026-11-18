@@ -12,6 +12,7 @@ import { COMMANDES_LIST } from './commandes.list';
 import { CLIENT_FORM } from './clients.form';
 import { CLIENTS_KANBAN, CLIENTS_LIST } from './clients.list';
 import { PARAMETRES } from './parametres';
+import { ATTRIBUTS_LIST, CATEGORIES_PRODUITS_LIST, EQUIPES_CONFIG_LIST, ETIQUETTES_LIST, MODES_EXPEDITION_LIST, UNITE_FORM, UNITES_LIST } from './configuration';
 import {
   ANALYSE_CLIENTS_GRAPH,
   ANALYSE_CLIENTS_PIVOT,
@@ -32,6 +33,12 @@ export const SCREENS: AppScreens = {
   produits: { list: PRODUITS_LIST, kanban: PRODUITS_KANBAN, form: PRODUIT_FORM },
   variantes: { list: VARIANTES_LIST, kanban: VARIANTES_KANBAN, form: PRODUIT_FORM },
   parametres: { settings: PARAMETRES },
+  'config-equipes': { list: EQUIPES_CONFIG_LIST },
+  'modes-expedition': { list: MODES_EXPEDITION_LIST },
+  etiquettes: { list: ETIQUETTES_LIST },
+  attributs: { list: ATTRIBUTS_LIST },
+  'categories-produits': { list: CATEGORIES_PRODUITS_LIST },
+  'categories-udm': { list: UNITES_LIST, form: UNITE_FORM },
   'analyse-ventes': { graph: ANALYSE_VENTES_GRAPH, pivot: ANALYSE_VENTES_PIVOT },
   'analyse-vendeurs': { graph: ANALYSE_VENDEURS_GRAPH, pivot: ANALYSE_VENDEURS_PIVOT },
   'analyse-produits': { graph: ANALYSE_PRODUITS_GRAPH, pivot: ANALYSE_PRODUITS_PIVOT },
