@@ -5,6 +5,8 @@ import {
   customersList,
   itemsList,
   quotesAccept,
+  quotesCancel,
+  quotesConfirm,
   quotesCreate,
   quotesGet,
   quotesList,
@@ -18,7 +20,6 @@ import {
   type z,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
-import { quotesCancel, quotesConfirm } from './pending-ops';
 
 type Row = OpOutput<typeof quotesList>['rows'][number];
 // (the form part below uses its own Quote / Line types)
@@ -158,6 +159,8 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
           createdAt: '2026-11-18T09:00:00Z',
           pricesIncludeVat: false,
           projectId: null,
+          orderId: null,
+          cancelledAt: null,
           lines: i.lines.map(lineOf),
         }),
       );
@@ -183,8 +186,9 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       const q = quotes.get((input as { quoteId: string }).quoteId);
       if (!q) return notFound;
       if (q.status !== 'sent') return conflict;
-      quotes.set(q.id, { ...q, status: 'accepted' });
-      return { status: 200, body: { data: { orderId: uuid(next++) } } };
+      const orderId = uuid(next++);
+      quotes.set(q.id, { ...q, status: 'accepted', orderId });
+      return { status: 200, body: { data: { orderId } } };
     } },
     // quotes.confirm / quotes.cancel as on the API branch (W10b-7; pending-ops.ts until it merges)
     { op: quotesConfirm, answer: (input) => {
@@ -192,15 +196,16 @@ export function salesServer(seed: Quote[] = []): { entries: FixtureEntry[]; quot
       if (!q) return notFound;
       if (q.status !== 'draft' && q.status !== 'sent') return decided;
       const numbered = q.status === 'draft' ? { number: ++number, year: 2026, quoteDate: '2026-11-18' } : {};
-      quotes.set(q.id, { ...q, ...numbered, status: 'accepted' });
-      return { status: 200, body: { data: { orderId: uuid(next++) } } };
+      const orderId = uuid(next++);
+      quotes.set(q.id, { ...q, ...numbered, status: 'accepted', orderId });
+      return { status: 200, body: { data: { orderId } } };
     } },
     { op: quotesCancel, answer: (input) => {
       const q = quotes.get((input as { quoteId: string }).quoteId);
       if (!q) return notFound;
       if (q.status !== 'draft' && q.status !== 'sent') return decided;
-      // 'cancelled' is not in this branch's contract yet: the stand-in keeps the row and only answers
       cancelled.add(q.id);
+      quotes.set(q.id, { ...q, status: 'cancelled', cancelledAt: '2026-11-18T09:30:00Z' });
       return { status: 200, body: { data: { ok: true } } };
     } },
     { op: quotesRefuse, answer: (input) => {
@@ -265,6 +270,8 @@ export function demoQuote(status: Quote['status'], id = uuid(950)): Quote {
     createdAt: '2026-11-16T10:31:00Z',
     pricesIncludeVat: false,
     projectId: null,
+    orderId: status === 'accepted' ? uuid(951) : null,
+    cancelledAt: status === 'cancelled' ? '2026-11-17T15:00:00Z' : null,
     lines,
   };
 }

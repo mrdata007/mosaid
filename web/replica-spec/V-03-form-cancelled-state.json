@@ -1,9 +1,9 @@
 {
   "id": "V-03-form-cancelled-state",
-  "source": "Same anatomy as V-03-form-confirmed; the reference is a cancelled order (\"Annulé\"), ours the closest state the database has: a refused quote (\"Refusé\").",
+  "source": "Same anatomy as V-03-form-confirmed; the reference is a cancelled order (\"Annulé\"), ours a cancelled quote (quotes.cancel, 0049).",
   "viewport_css": {"width":1280,"height":575},
   "dpr": 1.5,
-  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000953",
+  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000954",
   "masks": [],
   "elements": {
     ".o-cp": {"x": 0, "y": 46, "width": 1280, "height": 59, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},

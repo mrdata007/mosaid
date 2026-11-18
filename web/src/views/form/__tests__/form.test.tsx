@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
@@ -65,8 +65,10 @@ describe('form: read and states', () => {
   });
 
   it.each([
-    // pilot build: stubs (Envoyer par email, Annuler until quotes.cancel merges) are not drawn
-    ['sent', 'Envoyé', ['Confirmer', 'Aperçu']],
+    // pilot build: stubs (Envoyer par email, PRO FORMA, Créer une facture) are not drawn
+    ['sent', 'Envoyé', ['Confirmer', 'Aperçu', 'Annuler']],
+    // cancelled: read-only, no "Mettre en devis" (Fable task D)
+    ['cancelled', 'Annulé', ['Aperçu']],
     ['accepted', 'Bon de commande', ['Aperçu']],
     ['refused', 'Refusé', ['Aperçu']],
   ] as const)('%s quote: current step "%s", buttons %j, nothing editable', async (status, step, buttons) => {
@@ -217,27 +219,22 @@ describe('form: actions', () => {
     expect(screen.getByText('Envoyé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
-  it('flag off: Confirmer on a draft and Annuler are stubs (replica only, inert), never send + accept', async () => {
+  it('replica build: the draft row is as catalogued (stubs inert)', async () => {
     vi.stubEnv('VITE_REPLICA', '1');
     try {
       const { user, calls } = renderForm(path());
       await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
       expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par email', 'Envoyer la facture PRO FORMA', 'Confirmer', 'Aperçu', 'Annuler']);
-      await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
-      await user.click(within(bar).getByRole('button', { name: 'Annuler' }));
-      expect(within(bar).getByRole('button', { name: 'Confirmer' })).toHaveAttribute('aria-disabled', 'true');
-      expect([...calls('quotes.send'), ...calls('quotes.accept'), ...calls('quotes.confirm'), ...calls('quotes.cancel')]).toHaveLength(0);
-      expect(screen.queryByRole('dialog')).toBeNull();
+      await user.click(within(bar).getByRole('button', { name: 'Envoyer par email' }));
+      expect(within(bar).getByRole('button', { name: 'Envoyer par email' })).toHaveAttribute('aria-disabled', 'true');
+      expect(calls('quotes.send')).toHaveLength(0);
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  describe('with quotes.confirm / quotes.cancel (VITE_QUOTE_CONFIRM_CANCEL=1)', () => {
-    beforeEach(() => vi.stubEnv('VITE_QUOTE_CONFIRM_CANCEL', '1'));
-    afterEach(() => vi.unstubAllEnvs());
-
+  describe('Confirmer (quotes.confirm) and Annuler (quotes.cancel)', () => {
     it('draft -> Confirmer: one quotes.confirm call (no send + accept), numbered, Bon de commande', async () => {
       const { user, calls } = renderForm(path());
       await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
@@ -269,10 +266,11 @@ describe('form: actions', () => {
       await waitFor(() => expect(calls('quotes.cancel')).toHaveLength(1));
       expect(server.cancelled.has(QUOTE.id)).toBe(true);
       expect(calls('quotes.refuse')).toHaveLength(0);
+      expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     });
   });
 
-  it('sent -> Confirmer (quotes.accept) -> Bon de commande', async () => {
+  it('sent -> Confirmer (quotes.confirm) -> Bon de commande', async () => {
     const { user } = renderForm(path(), [demoQuote('sent')]);
     await screen.findByRole('heading', { level: 1, name: '1042' });
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
@@ -288,18 +286,19 @@ describe('form: actions', () => {
     await waitFor(() => expect(open).toHaveBeenCalledWith(`/v1/files/${fileId}`, '_blank', 'noopener'));
   });
 
-  it('a refused transition from the server is shown (409)', async () => {
-    const { user, server } = renderForm(path(), [demoQuote('sent')]);
+  it('any other failure of an action is shown (not reloaded away)', async () => {
+    const { user, server, calls } = renderForm(path(), [demoQuote('sent')]);
     await screen.findByRole('heading', { level: 1, name: '1042' });
-    server.quotes.set(QUOTE.id, demoQuote('accepted')); // someone else confirmed it meanwhile
+    server.quotes.delete(QUOTE.id); // gone meanwhile: quotes.confirm answers 404
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
+    await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });
 
 describe('form: record pager and keyboard', () => {
   it('a row opened from the list has "N / M" and next goes to the next row', async () => {
-    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, lines: [] }));
+    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, cancelledAt: null, lines: [] }));
     const { user, router } = renderForm('/a/ventes/devis', seed);
     await screen.findByText('1-80 / 95');
     const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));

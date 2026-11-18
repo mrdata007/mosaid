@@ -4,7 +4,8 @@
 import {
   customersList,
   itemsList,
-  quotesAccept,
+  quotesCancel,
+  quotesConfirm,
   quotesCreate,
   quotesGet,
   quotesSend,
@@ -17,7 +18,6 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef, Many2OneSource, Option } from '../../views/form/types';
-import { quoteConfirmCancelLive, quotesCancel, quotesConfirm } from './pending-ops';
 
 export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
 
@@ -181,38 +181,31 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     { id: 'expired', labelKey: 'ventes:devisForm.steps.expired' },
     { id: 'cancelled', labelKey: 'ventes:devisForm.steps.cancelled' },
   ],
-  // Buttons per state as catalogued (ventes.md V-03-devis, V-03, V-03-cancelled, V-04). Confirmer on a draft
-  // and Annuler need quotes.confirm / quotes.cancel (W10b-7): stubs until they are merged (pending-ops.ts).
+  // Buttons per state as catalogued (ventes.md V-03-devis, V-03, V-03-cancelled, V-04). Confirmer = quotes.confirm
+  // (draft or sent -> order in one transaction), Annuler = quotes.cancel (W10b-7). A 409 already_decided
+  // (decided elsewhere meanwhile) reloads the quote and shows it as it now is (Fable task D).
   actions(r) {
-    const live = quoteConfirmCancelLive();
     const a = (id: string, extra: Partial<FormAction<Quote>> = {}): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.actions.${id}` as FormAction<Quote>['labelKey'], ...extra });
     const preview = a('preview', { pdf: 'quote' });
-    const confirm = (primary: boolean) =>
-      a('confirm', live ? { primary, reloadOnDecided: true, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) } : { primary, stub: true });
-    const cancel = a(
-      'cancel',
-      live
-        ? { confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' }, reloadOnDecided: true, run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }) }
-        : { stub: true },
-    );
+    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
+    const cancel = a('cancel', {
+      confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
+      reloadOnDecided: true,
+      run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }),
+    });
     const email = (primary: boolean) => a('email', { primary, stub: true });
     const proforma = (primary: boolean) => a('proforma', { primary, stub: true });
     if (!r) return [email(true), proforma(true), a('confirm', { stub: true }), a('preview', { stub: true })];
-    switch (r.status as string) {
+    switch (r.status) {
       case 'draft':
         return [email(true), proforma(true), confirm(false), preview, cancel];
       case 'sent':
-        // a sent quote can be confirmed today through quotes.accept (sent -> order), as before W10b
-        return [
-          email(false),
-          live ? confirm(true) : a('confirm', { primary: true, reloadOnDecided: true, run: (c, q) => c.callOp(quotesAccept, { quoteId: q.id }) }),
-          preview,
-          cancel,
-        ];
+        return [email(false), confirm(true), preview, cancel];
       case 'accepted':
+        // cancelling an order is not quotes.cancel: stub
         return [a('invoice', { primary: true, stub: true }), proforma(false), email(false), preview, a('cancel', { stub: true })];
       case 'cancelled':
-        // read-only; no "Mettre en devis" (Fable ruling, W10b task D)
+        // read-only; no "Mettre en devis" (Fable ruling, task D)
         return [proforma(false), preview];
       default:
         return [preview];

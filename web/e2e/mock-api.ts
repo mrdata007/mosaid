@@ -11,10 +11,11 @@ export const FORM_QUOTES = {
   sent: '00000000-0000-4000-8000-000000000951',
   accepted: '00000000-0000-4000-8000-000000000952',
   refused: '00000000-0000-4000-8000-000000000953',
+  cancelled: '00000000-0000-4000-8000-000000000954',
 } as const;
 
 export function formServer() {
-  return salesServer([demoQuote('draft', FORM_QUOTES.draft), demoQuote('sent', FORM_QUOTES.sent), demoQuote('accepted', FORM_QUOTES.accepted), demoQuote('refused', FORM_QUOTES.refused)]);
+  return salesServer([demoQuote('draft', FORM_QUOTES.draft), demoQuote('sent', FORM_QUOTES.sent), demoQuote('accepted', FORM_QUOTES.accepted), demoQuote('refused', FORM_QUOTES.refused), demoQuote('cancelled', FORM_QUOTES.cancelled)]);
 }
 
 export interface SeenRequest {
