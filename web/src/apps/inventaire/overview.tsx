@@ -23,7 +23,7 @@ export interface OpCard {
   id: 'receipts' | 'internal' | 'deliveries';
   titleKey: LabelKey;
   to: string;
-  /** "N À traiter" (null = no to-do state for this type: internal transfers are done at once). */
+  /** "N À traiter" (internal transfers are done at once: always 0, as the reference's card with nothing waiting). */
   todo: { count: number; to: string } | null;
   links: { id: string; text: string; to: string }[];
 }
@@ -48,7 +48,7 @@ export function overviewCards(c: OverviewCounts): OpCard[] {
       todo: { count: c.receiptsDraft, to: `${BASE}/receptions?f=draft` },
       links: c.receiptsCheck ? [{ id: 'check', text: i18n.t('overview.toCheck', { ns: 'inventaire', count: c.receiptsCheck }), to: `${BASE}/receptions?f=needs_check` }] : [],
     });
-  if (c.internal) cards.push({ id: 'internal', titleKey: k('internal'), to: `${BASE}/interne`, todo: null, links: [] });
+  if (c.internal) cards.push({ id: 'internal', titleKey: k('internal'), to: `${BASE}/interne`, todo: { count: 0, to: `${BASE}/interne` }, links: [] });
   if (c.deliveriesDraft !== null) cards.push({ id: 'deliveries', titleKey: k('deliveries'), to: `${BASE}/livraisons`, todo: { count: c.deliveriesDraft, to: `${BASE}/livraisons?f=draft` }, links: [] });
   return cards;
 }

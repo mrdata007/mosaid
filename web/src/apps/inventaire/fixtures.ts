@@ -28,7 +28,6 @@ import {
   suppliersList,
   transfersList,
   unitsList,
-  type OpDef,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
@@ -133,7 +132,8 @@ function receipt(n: number, s: { status: Receipt['status']; supplier: number | n
     lines: s.lines.map(([item, qty], i) => ({
       position: i + 1,
       itemId: invItemId(item),
-      description: null,
+      // the line's own text (a receipt typed on a phone keeps the item's name)
+      description: INV_ITEMS[item - 1]!.name,
       unitId: invUnitId(INV_ITEMS[item - 1]!.unit),
       qty: dec(qty),
       batchNumber: null,
@@ -595,5 +595,7 @@ export function onlyMissing(mine: readonly FixtureEntry[], existing: readonly Fi
   return mine.filter((e) => !have.has(e.op.name));
 }
 
-/** Names of the ops this server answers (tests). */
-export const opNames = (entries: readonly FixtureEntry[]) => entries.map((e: { op: OpDef }) => e.op.name);
+/** A shared fixture list plus the Inventaire answers for the ops it does not answer yet (replica gates). */
+export function withInventaire(existing: FixtureEntry[], opts?: InventaireOptions): FixtureEntry[] {
+  return [...existing, ...onlyMissing(inventaireServer(opts).entries, existing)];
+}

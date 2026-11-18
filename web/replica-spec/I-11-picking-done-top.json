@@ -1,0 +1,87 @@
+{
+  "id": "I-11-picking-done-top",
+  "source": "inventaire.md I-11 + I-11-picking-done.metrics.json (transfer state Fait, read-only; frame 1280 x 631 @1.5). Ours: a posted receipt (Brouillon › Fait), buttons Imprimer les étiquettes (stub) · Imprimer (stub) · Annuler (receipts.cancel). Left out: field y positions (our title row has no star line height of the reference; sheet values are data), the Retourner button (ours: Annuler), the line rows (data, below the frame top), the smart button Opérations détaillées (stub, drawn).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/inventaire/receptions/00000000-0000-4000-8063-000000000002",
+  "masks": [
+    {
+      "x": 200,
+      "y": 160,
+      "width": 430,
+      "height": 260
+    },
+    {
+      "x": 800,
+      "y": 160,
+      "width": 440,
+      "height": 260
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-statusbar": {
+      "x": 16,
+      "y": 113,
+      "width": 1233,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-statusbar__buttons .o-btn--secondary": {
+      "x": 16,
+      "y": 113,
+      "width": 169,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed",
+      "borderColor": "#e7e9ed"
+    },
+    ".o-statusbar__step[aria-current=\"step\"]": {
+      "y": 113,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-field__label": {
+      "x": 41,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827"
+    },
+    ".o-field__text--link": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#017e84"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    }
+  }
+}

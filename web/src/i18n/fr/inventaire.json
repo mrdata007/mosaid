@@ -58,7 +58,7 @@
       "cancelled": "Annulé"
     },
     "columns": {
-      "priority": "Priorité",
+      "priority": " ",
       "reference": "Référence",
       "from": "De",
       "to": "Vers",
@@ -217,7 +217,7 @@
       "unitCost": "Coût unitaire",
       "value": "Valeur totale",
       "onHand": "Disponible",
-      "adjust": "Ajustement de stock",
+      "adjust": " ",
       "usable": "Utilisable",
       "virtual": "Virtuellement disponible",
       "incoming": "Entrant",

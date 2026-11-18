@@ -90,7 +90,8 @@ describe('overview cards', () => {
     expect(cards.map((c) => c.id)).toEqual(['receipts', 'internal']);
     expect(cards[0]!.todo).toEqual({ count: 2, to: '/a/inventaire/receptions?f=draft' });
     expect(cards[0]!.links).toEqual([{ id: 'check', text: '1 À vérifier', to: '/a/inventaire/receptions?f=needs_check' }]);
-    expect(cards[1]!.todo).toBeNull();
+    // nothing ever waits: a transfer is done when it is saved
+    expect(cards[1]!.todo).toEqual({ count: 0, to: '/a/inventaire/interne' });
     expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
   });
 
