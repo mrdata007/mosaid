@@ -1,0 +1,133 @@
+// Pure pieces of the Chantiers screens (CW1): progress in basis points, the request lines as site_requests.draft
+// takes them, the office's choices for a request, the site store rows. No amount is computed here: progress and
+// stock levels are the server's (chantiers.progress, stock.on_hand), only formatted.
+import type { LabelKey } from '../registry';
+import { parseQty } from '../../views/form/parse';
+
+export type SiteRequestStatus = 'demande' | 'commande' | 'transfere' | 'refuse';
+export type SiteMode = 'suivi' | 'direct';
+export type MemberRole = 'chef' | 'conducteur' | 'magasinier' | 'lecture';
+
+export const ck = (s: string) => `chantiers:${s}` as LabelKey;
+export const statusKey = (s: SiteRequestStatus) => ck(`requestStatus.${s}`);
+export const modeKey = (m: SiteMode) => ck(`siteMode.${m}`);
+export const roleKey = (r: MemberRole) => ck(`roles.${r}`);
+export const MEMBER_ROLES: readonly MemberRole[] = ['chef', 'conducteur', 'magasinier', 'lecture'];
+
+export const REQUEST_TONE = { demande: 'warning', commande: 'info', transfere: 'success', refuse: 'danger' } as const;
+export const REQUEST_SHAPE = { demande: 'draft', commande: 'info', transfere: 'ok', refuse: 'danger' } as const;
+
+/** 4550 bp -> "45,5 %" (no-break space); null -> '' (no progress yet: nothing, never 0). */
+export function formatBp(bp: number | null): string {
+  if (bp === null) return '';
+  const pct = bp / 100;
+  return `${pct.toLocaleString('fr-MA', { maximumFractionDigits: 1 })} %`;
+}
+
+/** Width of a progress bar, 0..100 (a server figure over 100 % is drawn full). */
+export function barPercent(bp: number | null): number {
+  if (bp === null || bp <= 0) return 0;
+  return Math.min(100, bp / 100);
+}
+
+/** "45", "45,5", "45 %" -> 4550 bp; '' -> null; outside 0..100 or not a number -> NaN. */
+export function parsePercent(text: string): number | null {
+  const s = text.replace(/[\s %]/g, '');
+  if (s === '') return null;
+  const n = parseQty(s);
+  if (n === null || n < 0 || n > 100) return Number.NaN;
+  return Math.round(n * 100);
+}
+
+/** One line of the site chief's request as typed on the phone. */
+export interface RequestLineDraft {
+  key: string;
+  itemId: string | null;
+  text: string;
+  photoPath: string | null;
+  qty: string;
+  unitId: string | null;
+}
+
+export function newRequestLine(key: string = crypto.randomUUID()): RequestLineDraft {
+  return { key, itemId: null, text: '', photoPath: null, qty: '1', unitId: null };
+}
+
+/** Lines the chief has started (anything typed or chosen); an untouched blank line is dropped, never sent. */
+export function startedLines(lines: readonly RequestLineDraft[]): RequestLineDraft[] {
+  return lines.filter((l) => l.itemId !== null || l.text.trim() !== '' || l.photoPath !== null);
+}
+
+/** Per started line: 'qty' when it is not a number above 0; `none` = nothing started at all. */
+export function requestErrors(lines: readonly RequestLineDraft[]): { none: boolean; byLine: Record<string, 'qty'> } {
+  const byLine: Record<string, 'qty'> = {};
+  const started = startedLines(lines);
+  for (const l of started) {
+    const q = parseQty(l.qty);
+    if (q === null || q <= 0) byLine[l.key] = 'qty';
+  }
+  return { none: started.length === 0, byLine };
+}
+
+/** site_requests.draft lines (the database checks again: item, text or photo; quantity > 0). */
+export function requestLinesInput(lines: readonly RequestLineDraft[]) {
+  return startedLines(lines).map((l) => ({ itemId: l.itemId, text: l.text.trim(), photoPath: l.photoPath, qty: parseQty(l.qty) ?? 0, unitId: l.unitId }));
+}
+
+/** The office's buttons on a request (M-CW-21): only a request still 'demande' takes one, each by its right. */
+export function requestButtons(status: SiteRequestStatus, granted: ReadonlySet<string>): ('order' | 'transfer' | 'refuse')[] {
+  if (status !== 'demande') return [];
+  const out: ('order' | 'transfer' | 'refuse')[] = [];
+  if (granted.has('purchases.manage')) out.push('order');
+  if (granted.has('stock.post')) out.push('transfer');
+  if (granted.has('sites.manage')) out.push('refuse');
+  return out;
+}
+
+/** A request line as the office prices it for a purchase order (site_requests.to_purchase_order, PoLinePriced). */
+export interface OrderLineDraft {
+  key: string;
+  label: string;
+  itemId: string | null;
+  unitId: string | null;
+  qty: string;
+  price: string;
+  vatRateBp: number;
+}
+
+/** A line as the office sends it from the depot (site_requests.to_transfer): item and quantity in the base unit. */
+export interface TransferLineDraft {
+  key: string;
+  label: string;
+  itemId: string | null;
+  qty: string;
+}
+
+/** 'item' (no item chosen) or 'qty' per line, for both dialogs; lines left at quantity 0 are refused too. */
+export function officeLineErrors(lines: readonly { key: string; itemId: string | null; qty: string; unitId?: string | null }[], needsUnit = false): Record<string, 'item' | 'qty' | 'unit'> {
+  const e: Record<string, 'item' | 'qty' | 'unit'> = {};
+  for (const l of lines) {
+    const q = parseQty(l.qty);
+    if (!l.itemId) e[l.key] = 'item';
+    else if (needsUnit && !l.unitId) e[l.key] = 'unit';
+    else if (q === null || q <= 0) e[l.key] = 'qty';
+  }
+  return e;
+}
+
+/** Site store levels of one chantier out of stock.on_hand rows (searched by the store's name): its location only. */
+export function storeRows<R extends { locationId: string; qtyBase: string }>(rows: readonly R[], siteLocationId: string | null): R[] {
+  if (!siteLocationId) return [];
+  return rows.filter((r) => r.locationId === siteLocationId);
+}
+
+/** The site store's moves "received and used at once" (direct mode: source 'site_direct'), of this store only. */
+export function directRows<R extends { locationId: string | null; sourceType: string }>(rows: readonly R[], siteLocationId: string | null): R[] {
+  if (!siteLocationId) return [];
+  return rows.filter((r) => r.locationId === siteLocationId && r.sourceType === 'site_direct');
+}
+
+/** The one-button cancel of a direct receipt needs both rights (verdict C1 ruling 2): stock.correct and purchases.post. */
+export function canCancelDirect(granted: ReadonlySet<string>): boolean {
+  return granted.has('stock.correct') && granted.has('purchases.post');
+}

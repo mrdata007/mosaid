@@ -1,0 +1,691 @@
+// Demandes de matériaux (construction plan M-CH-40; replica-spec M-CW-20 list, M-CW-21 form, M-CW-22 phone request).
+// The site chief asks from his phone (item from the catalogue or a few words, quantity, photo optional:
+// site_requests.draft); the office answers a request still 'demande' with one of three buttons, each by its right:
+// Commander (site_requests.to_purchase_order, purchases.manage: a draft purchase order priced here, opened in Achats),
+// Transférer (site_requests.to_transfer, stock.post + PIN: depot -> site store), Refuser (site_requests.decide,
+// sites.manage, a reason). No price is ever shown to the site: the request has none.
+import {
+  FILE_MAX_BYTES,
+  FileUploadAnswer,
+  chantiersList,
+  itemsList,
+  locationsList,
+  siteRequestsDecide,
+  siteRequestsDraft,
+  siteRequestsGet,
+  siteRequestsList,
+  siteRequestsToPurchaseOrder,
+  siteRequestsToTransfer,
+  suppliersList,
+  unitsList,
+  vatRates,
+  type OpOutput,
+} from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { request } from '../../api/client';
+import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
+import { i18n } from '../../i18n';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useLabel, usePermissions } from '../../shell/context';
+import { ControlPanel } from '../../views/ControlPanel';
+import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
+import { parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import type { FieldDef, FormAction, FormDef, SmartButton } from '../../views/form/types';
+import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
+import { formatQty } from '../../views/list/widgets';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { grants } from '../permissions';
+import { photoUrl } from '../ventes/produits.values';
+import { withSiteEvent } from './events';
+import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requestErrors, requestLinesInput, statusKey, type OrderLineDraft, type RequestLineDraft, type TransferLineDraft } from './logic';
+import { useWrite } from './panels';
+import { BigButton, Refusal, Row } from './ui';
+
+export type SiteRequest = NonNullable<OpOutput<typeof siteRequestsGet>>;
+type RequestRow = RowOf<typeof siteRequestsList>;
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+export const requestPath = (id: string) => `/a/chantiers/demandes/${id}`;
+
+const REQUEST_SEARCH = {
+  filters: [
+    { id: 'mine', labelKey: ck('filters.mineRequests'), group: 1 },
+    { id: 'demande', labelKey: statusKey('demande'), group: 2 },
+    { id: 'commande', labelKey: statusKey('commande'), group: 2 },
+    { id: 'transfere', labelKey: statusKey('transfere'), group: 2 },
+    { id: 'refuse', labelKey: statusKey('refuse'), group: 2 },
+  ],
+  groupBys: [
+    { id: 'status', labelKey: ck('groupBy.status') },
+    { id: 'project', labelKey: ck('groupBy.project') },
+  ],
+  searchFields: [
+    { id: 'project', labelKey: ck('search.project') },
+    { id: 'text', labelKey: ck('search.text') },
+  ],
+  defaultFilters: [],
+  maxGroupBys: 1,
+};
+
+/** M-CW-20: N° · Chantier · Demandé par · Pour le · Lignes · Date · Statut. */
+export const REQUESTS_LIST = defineList({
+  op: siteRequestsList,
+  key: 'chantiers.demandes',
+  rowId: (r: RequestRow) => r.id,
+  columns: [
+    { id: 'number', labelKey: ck('requests.number'), widget: 'text', value: (r: RequestRow) => r.displayNumber, sort: 'number', width: 140, strong: true },
+    { id: 'project', labelKey: ck('requests.project'), widget: 'text', value: (r: RequestRow) => r.projectName, grow: true },
+    { id: 'askedBy', labelKey: ck('requests.askedBy'), widget: 'avatar', value: (r: RequestRow) => r.askedByName, width: 170 },
+    { id: 'neededOn', labelKey: ck('requests.neededOn'), widget: 'date', value: (r: RequestRow) => r.neededOn, sort: 'needed_on', width: 120 },
+    { id: 'lines', labelKey: ck('requests.lines'), widget: 'text', value: (r: RequestRow) => r.lineCount, width: 80 },
+    { id: 'date', labelKey: ck('requests.date'), widget: 'date', value: (r: RequestRow) => r.createdAt, sort: 'date', width: 150, optional: 'show' },
+    {
+      id: 'status',
+      labelKey: ck('requests.status'),
+      widget: 'badge',
+      value: (r: RequestRow) => r.status,
+      badge: (r: RequestRow) => ({ tone: REQUEST_TONE[r.status], s: REQUEST_SHAPE[r.status], labelKey: statusKey(r.status) }),
+      width: 130,
+    },
+  ] as ColumnDef<RequestRow>[],
+  search: REQUEST_SEARCH,
+  sortFields: ['date', 'needed_on', 'number'],
+  defaultSort: { field: 'date', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  newPath: '/a/chantiers/demande',
+  createNeeds: ['site_requests.draft'],
+});
+
+// ---- M-CW-21 form --------------------------------------------------------------------------------------
+
+type RF = FieldDef<Record<string, never>, SiteRequest>;
+const ro = (id: string, get: (r: SiteRequest) => unknown, widget: RF['widget'] = 'char', hidden?: (r: SiteRequest | null) => boolean): RF => ({
+  id,
+  labelKey: ck(`request.${id}`),
+  widget,
+  get: (_d, r) => (r ? get(r) : null),
+  readOnly: () => true,
+  ...(hidden ? { hidden } : {}),
+});
+
+const fa = (id: string, o: Partial<FormAction<SiteRequest>> = {}): FormAction<SiteRequest> => ({ id, labelKey: ck(`request.actions.${id}`), ...o });
+
+export function requestActions(r: SiteRequest | null): FormAction<SiteRequest>[] {
+  if (!r || r.status !== 'demande') return [];
+  return [
+    fa('order', { primary: true, needs: ['purchases.manage'], dialog: OrderDialog }),
+    fa('transfer', { primary: true, needs: ['stock.post'], dialog: TransferDialog }),
+    fa('refuse', { needs: ['sites.manage'], dialog: RefuseDialog }),
+  ];
+}
+
+export function requestSmartButtons(r: SiteRequest): SmartButton[] {
+  const out: SmartButton[] = [{ id: 'site', labelKey: ck('request.smart.site'), count: null, icon: 'document', to: `/a/chantiers/chantiers/${r.projectId}`, fit: true }];
+  if (r.purchaseOrderId) out.push({ id: 'po', labelKey: ck('request.smart.po'), count: null, icon: 'sales', to: `/a/achats/bons/${r.purchaseOrderId}`, fit: true });
+  if (r.transferIds.length > 0) out.push({ id: 'transfers', labelKey: ck('request.smart.transfers'), count: r.transferIds.length, icon: 'truck', inert: true });
+  return out;
+}
+
+export const REQUEST_FORM: FormDef<SiteRequest, Record<string, never>> = {
+  key: 'chantiers.demande.form',
+  newPath: '/a/chantiers/demande',
+  useRecord(rid) {
+    const q = useOp(siteRequestsGet, { requestId: rid ?? NO_ID }, { enabled: rid !== null });
+    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+  },
+  recordId: (r) => r.id,
+  title: (r) => r?.displayNumber ?? null,
+  titleLabelKey: ck('request.titleLabel'),
+  toDraft: () => ({}),
+  validate: () => ({}),
+  save: async (_c, _d, r) => r?.id ?? NO_ID,
+  canEdit: () => false,
+  status: (r) => r?.status ?? 'demande',
+  steps: [
+    { id: 'demande', labelKey: statusKey('demande') },
+    { id: 'commande', labelKey: statusKey('commande') },
+  ],
+  extraSteps: [
+    { id: 'transfere', labelKey: statusKey('transfere') },
+    { id: 'refuse', labelKey: statusKey('refuse') },
+  ],
+  banner: (r) => (r.status === 'refuse' ? { tone: 'danger', labelKey: ck('request.banner.refused'), text: i18n.t('request.banner.refused', { ns: 'chantiers', note: r.decisionNote ?? '' }) } : null),
+  smartButtons: requestSmartButtons,
+  actions: (r) => requestActions(r),
+  left: [ro('project', (r) => r.projectName), ro('askedBy', (r) => r.askedByName ?? ''), ro('neededOn', (r) => r.neededOn, 'date'), ro('note', (r) => r.note, 'text', (r) => !r?.note)],
+  right: [ro('createdAt', (r) => r.createdAt, 'date'), ro('decidedAt', (r) => r.decidedAt, 'date', (r) => !r?.decidedAt), ro('decidedBy', (r) => r.decidedByName ?? '', 'char', (r) => !r?.decidedByName)],
+  tabs: [{ id: 'lines', labelKey: ck('request.tabs.lines'), panel: RequestLines }],
+};
+
+function RequestLines({ rec }: { rec: SiteRequest }) {
+  const label = useLabel();
+  return (
+    <div className="o-cw-tab">
+      <table className="o-cw-table" aria-label={label(ck('request.tabs.lines'))}>
+        <thead>
+          <tr>
+            <th>{label(ck('request.line.what'))}</th>
+            <th className="o-cw-num">{label(ck('request.line.qty'))}</th>
+            <th>{label(ck('request.line.photo'))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rec.lines.map((l) => (
+            <tr key={l.position}>
+              <td>
+                {l.itemName && <strong>{l.itemName}</strong>}
+                {l.itemName && l.text ? <br /> : null}
+                {l.text}
+              </td>
+              <td className="o-cw-num" dir="ltr">
+                {formatQty(l.qty)} {l.unitCode ?? ''}
+              </td>
+              <td>{photoUrl(l.photoPath) && <img className="o-cw-thumb" src={photoUrl(l.photoPath)!} alt={label(ck('request.line.photo'))} />}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const lineLabel = (l: SiteRequest['lines'][number]) => [l.itemName, l.text].filter(Boolean).join(' — ') || '—';
+
+/** Order lines seeded from the request (pure): item / unit / quantity kept, price and VAT for the office to type. */
+export function orderLinesOf(r: SiteRequest, defaultVatBp: number): OrderLineDraft[] {
+  return r.lines.map((l) => ({ key: String(l.position), label: lineLabel(l), itemId: l.itemId, unitId: l.unitId, qty: qtyInput(l.qty), price: '', vatRateBp: defaultVatBp }));
+}
+export function transferLinesOf(r: SiteRequest): TransferLineDraft[] {
+  return r.lines.map((l) => ({ key: String(l.position), label: lineLabel(l), itemId: l.itemId, qty: qtyInput(l.qty) }));
+}
+
+function useItems() {
+  const q = useOp(itemsList, {});
+  return (q.data ?? []).filter((i) => i.active);
+}
+
+/** Commander: a draft purchase order (site_requests.to_purchase_order), then opened in Achats. */
+function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const navigate = useNavigate();
+  const w = useWrite();
+  const items = useItems();
+  const units = useOp(unitsList, {});
+  const vats = useOp(vatRates, {});
+  const suppliers = useOp(suppliersList, { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
+  const activeVats = (vats.data ?? []).filter((v) => v.active);
+  const [supplier, setSupplier] = useState('');
+  const [lines, setLines] = useState<OrderLineDraft[]>(() => orderLinesOf(rec, 2000));
+  const [expected, setExpected] = useState(rec.neededOn ?? '');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [eventKey] = useState(() => `site.po:${rec.id}:${crypto.randomUUID()}`);
+  const set = (key: string, patch: Partial<OrderLineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const submit = () => {
+    const e: Record<string, string> = officeLineErrors(lines, true);
+    for (const l of lines) if (!e[l.key] && parseMoney(l.price) === null) e[l.key] = 'price';
+    if (!supplier) e.supplier = 'supplier';
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
+    const input = {
+      requestId: rec.id,
+      supplierId: supplier,
+      expectedDate: expected || null,
+      lines: lines.map((l) => ({ itemId: l.itemId!, unitId: l.unitId!, qty: parseQty(l.qty)!, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: l.vatRateBp })),
+    };
+    void w.run(async () => {
+      const { id } = await withSiteEvent(eventKey, (clientEventId) => client.callOp(siteRequestsToPurchaseOrder, { clientEventId, ...input }));
+      void navigate(`/a/achats/bons/${id}`);
+    }, onClose);
+  };
+  return (
+    <Dialog
+      title={label(ck('order.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(ck('order.submit')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <Row labelKey={ck('order.supplier')}>
+        {(id) => (
+          <select id={id} className="o-field__input" value={supplier} aria-invalid={errors.supplier ? true : undefined} onChange={(e) => setSupplier(e.target.value)}>
+            <option value="" />
+            {(suppliers.data?.rows ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Row>
+      <Row labelKey={ck('order.expected')}>{(id) => <DateInput id={id} value={expected || null} onChange={(v) => setExpected(v ?? '')} invalid={false} />}</Row>
+      <table className="o-cw-table o-cw-office">
+        <thead>
+          <tr>
+            <th>{label(ck('order.asked'))}</th>
+            <th>{label(ck('order.item'))}</th>
+            <th>{label(ck('order.qty'))}</th>
+            <th>{label(ck('order.unit'))}</th>
+            <th>{label(ck('order.price'))}</th>
+            <th>{label(ck('order.vat'))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.key} data-error={errors[l.key] || undefined}>
+              <td>{l.label}</td>
+              <td>
+                <select
+                  className="o-field__input"
+                  aria-label={`${label(ck('order.item'))} ${l.label}`}
+                  value={l.itemId ?? ''}
+                  onChange={(e) => {
+                    const it = items.find((i) => i.id === e.target.value);
+                    set(l.key, { itemId: e.target.value || null, unitId: l.unitId ?? it?.baseUnitId ?? null });
+                  }}
+                >
+                  <option value="" />
+                  {items.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>
+                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('order.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
+              </td>
+              <td>
+                <select className="o-field__input" aria-label={`${label(ck('order.unit'))} ${l.label}`} value={l.unitId ?? ''} onChange={(e) => set(l.key, { unitId: e.target.value || null })}>
+                  <option value="" />
+                  {(units.data ?? []).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.code}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>
+                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('order.price'))} ${l.label}`} value={l.price} onChange={(e) => set(l.key, { price: e.target.value })} />
+              </td>
+              <td>
+                <select className="o-field__input" aria-label={`${label(ck('order.vat'))} ${l.label}`} value={String(l.vatRateBp)} onChange={(e) => set(l.key, { vatRateBp: Number(e.target.value) })}>
+                  {(activeVats.length ? activeVats : [{ rateBp: l.vatRateBp, label: null, active: true }]).map((v) => (
+                    <option key={v.rateBp} value={String(v.rateBp)}>
+                      {v.label ?? i18n.t('order.vatRate', { ns: 'chantiers', rate: v.rateBp / 100 })}
+                    </option>
+                  ))}
+                </select>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {Object.keys(errors).length > 0 && (
+        <p className="o-field__error" role="alert">
+          {label(ck('order.invalid'))}
+        </p>
+      )}
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}
+
+/** Transférer: from a depot to the site store, one transfer per line (site_requests.to_transfer, PIN). */
+function TransferDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const items = useItems();
+  const locations = useOp(locationsList, {});
+  const depots = (locations.data ?? []).filter((l) => l.active && (l.kind === 'warehouse' || l.kind === 'vehicle'));
+  const [from, setFrom] = useState('');
+  const [lines, setLines] = useState<TransferLineDraft[]>(() => transferLinesOf(rec));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [eventKey] = useState(() => `site.transfer:${rec.id}:${crypto.randomUUID()}`);
+  const fromValue = from || depots.find((l) => l.isDefault)?.id || '';
+  const set = (key: string, patch: Partial<TransferLineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const submit = () => {
+    const e: Record<string, string> = officeLineErrors(lines);
+    if (!fromValue) e.from = 'from';
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
+    const input = { requestId: rec.id, fromLocationId: fromValue, lines: lines.map((l) => ({ itemId: l.itemId!, batchId: null, qtyBase: parseQty(l.qty)! })) };
+    void w.run(() => withSiteEvent(eventKey, (clientEventId) => client.callOp(siteRequestsToTransfer, { clientEventId, ...input })), onClose);
+  };
+  return (
+    <Dialog
+      title={label(ck('transfer.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(ck('transfer.submit')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <Row labelKey={ck('transfer.from')}>
+        {(id) => (
+          <select id={id} className="o-field__input" value={fromValue} aria-invalid={errors.from ? true : undefined} onChange={(e) => setFrom(e.target.value)}>
+            <option value="" />
+            {depots.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Row>
+      <table className="o-cw-table o-cw-office">
+        <thead>
+          <tr>
+            <th>{label(ck('order.asked'))}</th>
+            <th>{label(ck('order.item'))}</th>
+            <th>{label(ck('transfer.qty'))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.key} data-error={errors[l.key] || undefined}>
+              <td>{l.label}</td>
+              <td>
+                <select className="o-field__input" aria-label={`${label(ck('order.item'))} ${l.label}`} value={l.itemId ?? ''} onChange={(e) => set(l.key, { itemId: e.target.value || null })}>
+                  <option value="" />
+                  {items.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>
+                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="o-cw-muted">{label(ck('transfer.help'))}</p>
+      {Object.keys(errors).length > 0 && (
+        <p className="o-field__error" role="alert">
+          {label(ck('order.invalid'))}
+        </p>
+      )}
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}
+
+/** Refuser: a reason is required (site_requests.decide). */
+function RefuseDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const [note, setNote] = useState('');
+  const [missing, setMissing] = useState(false);
+  const submit = () => {
+    if (!note.trim()) return setMissing(true);
+    void w.run(() => client.callOp(siteRequestsDecide, { requestId: rec.id, decision: 'refuse', note: note.trim() }), onClose);
+  };
+  return (
+    <Dialog
+      title={label(ck('refuse.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(ck('request.actions.refuse')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <Row labelKey={ck('refuse.reason')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" value={note} onChange={(e) => (setNote(e.target.value), setMissing(false))} />}</Row>
+      {missing && (
+        <p className="o-field__error" role="alert">
+          {label('views:form.required')}
+        </p>
+      )}
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}
+
+// ---- M-CW-22 the phone request ---------------------------------------------------------------------------
+
+/** The sites the caller works on (chantiers.list mine + active), for the phone pages' site choice. */
+export function useMySites() {
+  return useOp(chantiersList, { filters: ['active', 'mine'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
+}
+
+/** One site chosen by ?p=, else the list of the caller's sites (one tap each). */
+export function SitePicker({ basePath }: { basePath: string }) {
+  const label = useLabel();
+  const q = useMySites();
+  if (q.isPending) return <Loading rows={3} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.data.rows.length === 0) return <Empty title={label(ck('terrain.noSiteTitle'))} help={label(ck('terrain.noSiteHelp'))} />;
+  return (
+    <ul className="o-cw-sites" aria-label={label(ck('terrain.pick'))}>
+      {q.data.rows.map((s) => (
+        <li key={s.projectId}>
+          <Link className="o-cw-site" to={`${basePath}?p=${s.projectId}`}>
+            <span className="o-cw-site__name">{s.name}</span>
+            <span className="o-cw-muted">{s.city}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function RequestPage() {
+  const a = useAction();
+  const label = useLabel();
+  const [params] = useSearchParams();
+  const projectId = params.get('p');
+  return (
+    <div className="o-cw-page o-cw-phone">
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <div className="o-content o-cw-phone__body">
+        {projectId ? (
+          <RequestForm key={projectId} projectId={projectId} />
+        ) : (
+          <>
+            <p className="o-cw-lead">{label(ck('terrain.pickHelp'))}</p>
+            <SitePicker basePath="/a/chantiers/demande" />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RequestForm({ projectId }: { projectId: string }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const granted = usePermissions();
+  const items = useItems();
+  const units = useOp(unitsList, {});
+  const [lines, setLines] = useState<RequestLineDraft[]>(() => [newRequestLine()]);
+  const [neededOn, setNeededOn] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [shown, setShown] = useState(false);
+  const sending = useRef(false);
+  const [eventKey] = useState(() => `site.request:${crypto.randomUUID()}`);
+  const noteId = useId();
+  const dateId = useId();
+  const errs = requestErrors(lines);
+  const set = (key: string, patch: Partial<RequestLineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  if (!grants(granted, ['site_requests.draft'])) return <Empty title={label(ck('errors.forbidden'))} />;
+  const send = async () => {
+    setShown(true);
+    if (errs.none || Object.keys(errs.byLine).length > 0) return;
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const content = { projectId, neededOn: neededOn || null, note: note.trim(), lines: requestLinesInput(lines) };
+      const { id } = await withSiteEvent(eventKey, (clientEventId) => client.callOp(siteRequestsDraft, { clientEventId, ...content }));
+      await queryClient.invalidateQueries();
+      toast.success(label(ck('request.sent')));
+      void navigate(requestPath(id));
+    } catch (e) {
+      setError(e);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="o-cw-request">
+      <ol className="o-cw-lines">
+        {lines.map((l, i) => (
+          <li key={l.key} className="o-cw-line">
+            <span className="o-cw-line__no">{i + 1}</span>
+            <label className="o-cw-line__label">
+              <span>{label(ck('request.line.what'))}</span>
+              <input className="o-field__input o-cw-input" value={l.text} placeholder={label(ck('request.line.whatPlaceholder'))} onChange={(e) => set(l.key, { text: e.target.value })} />
+            </label>
+            <label className="o-cw-line__label">
+              <span>{label(ck('request.line.item'))}</span>
+              <select
+                className="o-field__input o-cw-input"
+                value={l.itemId ?? ''}
+                onChange={(e) => {
+                  const it = items.find((x) => x.id === e.target.value);
+                  set(l.key, { itemId: e.target.value || null, unitId: it?.baseUnitId ?? l.unitId });
+                }}
+              >
+                <option value="">{label(ck('request.line.noItem'))}</option>
+                {items.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="o-cw-line__qty">
+              <QtyStepper value={l.qty} onChange={(qty) => set(l.key, { qty })} invalid={shown && errs.byLine[l.key] === 'qty'} />
+              <select className="o-field__input o-cw-input o-cw-unit" aria-label={label(ck('request.line.unit'))} value={l.unitId ?? ''} onChange={(e) => set(l.key, { unitId: e.target.value || null })}>
+                <option value="" />
+                {(units.data ?? []).map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <PhotoField path={l.photoPath} onChange={(photoPath) => set(l.key, { photoPath })} />
+            {lines.length > 1 && (
+              <button type="button" className="o-cw-linkbtn" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
+                {label(ck('request.line.remove'))}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <BigButton icon="ask" labelKey={ck('request.addLine')} onClick={() => setLines((ls) => [...ls, newRequestLine()])} />
+      <div className="o-cw-line__label">
+        <label htmlFor={dateId}>{label(ck('request.neededOn'))}</label>
+        <DateInput id={dateId} value={neededOn || null} onChange={(v) => setNeededOn(v ?? '')} invalid={false} />
+      </div>
+      <div className="o-cw-line__label">
+        <label htmlFor={noteId}>{label(ck('request.note'))}</label>
+        <textarea id={noteId} className="o-field__input o-field__textarea o-cw-input" value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+      {shown && errs.none && (
+        <p className="o-field__error" role="alert">
+          {label(ck('request.empty'))}
+        </p>
+      )}
+      {shown && Object.keys(errs.byLine).length > 0 && (
+        <p className="o-field__error" role="alert">
+          {label(ck('store.qtyInvalid'))}
+        </p>
+      )}
+      <Refusal error={error} />
+      <BigButton icon="ask" labelKey={ck('request.send')} onClick={() => void send()} primary disabled={busy} />
+    </div>
+  );
+}
+
+/** A quantity with big − / + buttons (steps of 1; any decimal can be typed). */
+function QtyStepper({ value, onChange, invalid }: { value: string; onChange: (v: string) => void; invalid: boolean }) {
+  const label = useLabel();
+  const n = parseQty(value) ?? 0;
+  const step = (d: number) => onChange(String(Math.max(0, Math.round((n + d) * 1000) / 1000)).replace('.', ','));
+  return (
+    <span className="o-cw-stepper">
+      <button type="button" className="o-cw-stepper__btn" aria-label={label(ck('request.line.less'))} onClick={() => step(-1)} disabled={n <= 1}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h14" />
+        </svg>
+      </button>
+      <input className="o-field__input o-cw-stepper__input" inputMode="decimal" aria-label={label(ck('request.line.qty'))} aria-invalid={invalid || undefined} value={value} onChange={(e) => onChange(e.target.value)} />
+      <button type="button" className="o-cw-stepper__btn" aria-label={label(ck('request.line.more'))} onClick={() => step(1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
+    </span>
+  );
+}
+
+/** Photo optional: the phone's camera; uploaded at once (POST /v1/files kind material), the line keeps file:<id>. */
+function PhotoField({ path, onChange }: { path: string | null; onChange: (p: string | null) => void }) {
+  const label = useLabel();
+  const session = useSession();
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<'too_large' | 'failed' | null>(null);
+  const inputId = useId();
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > FILE_MAX_BYTES) return setRefusal('too_large');
+    const upload = session.transport.upload?.bind(session.transport);
+    if (!upload) return setRefusal('failed');
+    // the phone makes the id before upload: a retry of the same file never makes a second one
+    const fileId = crypto.randomUUID();
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await request(() => upload(`/v1/files?id=${fileId}&kind=material`, file), FileUploadAnswer, false);
+      onChange(`file:${fileId}`);
+    } catch {
+      setRefusal('failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const src = photoUrl(path);
+  return (
+    <div className="o-cw-photo">
+      {src ? (
+        <>
+          <img className="o-cw-thumb" src={src} alt={label(ck('request.line.photo'))} />
+          <button type="button" className="o-cw-linkbtn" onClick={() => onChange(null)}>
+            {label(ck('request.line.photoRemove'))}
+          </button>
+        </>
+      ) : (
+        <label className="o-cw-photo__btn" htmlFor={inputId} aria-busy={busy || undefined}>
+          <span aria-hidden="true" className="o-cw-photo__icon" />
+          {label(busy ? ck('request.line.photoBusy') : ck('request.line.photoAdd'))}
+        </label>
+      )}
+      <input id={inputId} className="o-cw-photo__input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => void pick(e.target.files?.[0])} />
+      {refusal && (
+        <p className="o-field__error" role="alert">
+          {label(ck(`request.line.photo_${refusal}`))}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,428 @@
+// CW1 Chantiers: the tile and menus by right, progress in bp both ways, the request lines as site_requests.draft
+// takes them (an untouched blank line is never sent), the office's buttons by right, the event-id rule, the site
+// row rule (a chief sees only his site), the create dialog (default lots, direct mode), the form (changed keys
+// only), lots progress (chef allowed, planned amount only with costs.view), the team, the site store (Utilisé /
+// Compter), the phone request, the office's Refuser / Transférer on a request, and the chief's phone page.
+import { mePermissions, type OpInput, chantiersCreate, chantiersSetMembers, chantiersUpdate, projectLotsSetProgress, siteRequestsDecide, siteRequestsDraft, siteRequestsToTransfer, siteStockCount, siteStockUse } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { companyServer } from '../../fixtures';
+import { APPS, visibleApps, visibleMenu } from '../../registry';
+import { CHANTIERS } from '../app';
+import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
+import { SiteEvent, withSiteEvent } from '../events';
+import { chantiersServer, itemId, locId, lotId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
+import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, storeRows } from '../logic';
+import { canSetProgress, withMember, withoutMember } from '../panels';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+type Role = keyof typeof ROLE_CODES;
+
+function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; server?: ChantiersOptions } = {}) {
+  const codes = ROLE_CODES[opts.role ?? 'owner'];
+  const cw = chantiersServer({ codes, ...opts.server });
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...cw.entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider apps={APPS} views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, cw, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+describe('Chantiers app by right', () => {
+  it('the tile needs sites.view; Demandes and Sur le chantier for every holder; not for a workshop role', () => {
+    expect(visibleApps([CHANTIERS], new Set(['sales.view']))).toHaveLength(0);
+    expect(visibleApps([CHANTIERS], new Set(ROLE_CODES.chef))).toHaveLength(1);
+    const chef = JSON.stringify(visibleMenu(CHANTIERS, new Set(ROLE_CODES.chef)));
+    for (const live of ['"chantiers"', '"terrain"', '"demandes"']) expect(chef).toContain(live);
+    expect(APPS).toContain(CHANTIERS);
+  });
+});
+
+describe('pure pieces', () => {
+  it('progress in bp: 4550 -> "45,5 %", typed "45,5" -> 4550, out of range NaN, empty null; bar capped', () => {
+    expect(formatBp(4550)).toBe('45,5 %');
+    expect(formatBp(10000)).toBe('100 %');
+    expect(formatBp(null)).toBe('');
+    expect(parsePercent('45,5')).toBe(4550);
+    expect(parsePercent('45 %')).toBe(4500);
+    expect(parsePercent('')).toBeNull();
+    expect(parsePercent('120')).toBeNaN();
+    expect(parsePercent('abc')).toBeNaN();
+    expect(barPercent(12000)).toBe(100);
+    expect(barPercent(null)).toBe(0);
+  });
+
+  it('request lines: an untouched blank line is dropped; a started line needs a quantity above 0', () => {
+    const a = { ...newRequestLine('a'), text: ' Treillis soudé ', qty: '5' };
+    const b = newRequestLine('b');
+    expect(requestErrors([b]).none).toBe(true);
+    expect(requestErrors([a, b])).toEqual({ none: false, byLine: {} });
+    expect(requestErrors([{ ...a, qty: '0' }]).byLine).toEqual({ a: 'qty' });
+    expect(requestLinesInput([a, b])).toEqual([{ itemId: null, text: 'Treillis soudé', photoPath: null, qty: 5, unitId: null }]);
+    const photo = { ...newRequestLine('c'), photoPath: 'file:00000000-0000-4000-8000-000000000009', qty: '2,5' };
+    expect(requestLinesInput([photo])[0]).toMatchObject({ qty: 2.5, text: '', photoPath: photo.photoPath });
+  });
+
+  it("office buttons: only on 'demande', each by its right", () => {
+    expect(requestButtons('demande', new Set(ROLE_CODES.owner))).toEqual(['order', 'transfer', 'refuse']);
+    expect(requestButtons('demande', new Set(ROLE_CODES.achats))).toEqual(['order']);
+    expect(requestButtons('demande', new Set(ROLE_CODES.chef))).toEqual([]);
+    expect(requestButtons('commande', new Set(ROLE_CODES.owner))).toEqual([]);
+    expect(officeLineErrors([{ key: '1', itemId: null, qty: '2' }, { key: '2', itemId: 'x', qty: '0', unitId: 'u' }, { key: '3', itemId: 'x', qty: '1', unitId: null }], true)).toEqual({ '1': 'item', '2': 'qty', '3': 'unit' });
+  });
+
+  it('site store: only the rows of this store; direct rows by source; the one-button cancel needs both rights', () => {
+    const rows = [
+      { locationId: 'a', qtyBase: '1.000', sourceType: 'site_direct' },
+      { locationId: 'b', qtyBase: '2.000', sourceType: 'site_direct' },
+      { locationId: 'a', qtyBase: '3.000', sourceType: 'site_use' },
+    ];
+    expect(storeRows(rows, 'a')).toHaveLength(2);
+    expect(storeRows(rows, null)).toEqual([]);
+    expect(directRows(rows, 'a')).toEqual([rows[0]]);
+    expect(canCancelDirect(new Set(['stock.correct', 'purchases.post']))).toBe(true);
+    expect(canCancelDirect(new Set(['stock.correct']))).toBe(false);
+  });
+
+  it('create input: an existing project sends no name; details only when typed', () => {
+    expect(createInput({ projectId: '', name: ' Villa ', city: 'Rabat', address: '', mode: 'direct', lots: ['VRD'] })).toEqual({ projectId: null, name: 'Villa', photoPath: null, details: { city: 'Rabat' }, siteMode: 'direct', lots: ['VRD'] });
+    expect(createInput({ projectId: siteId(9), name: 'x', city: '', address: '', mode: 'suivi', lots: [] })).toMatchObject({ projectId: siteId(9), name: null, details: {} });
+  });
+
+  it('form fields: only the changed keys; a cleared text is null', () => {
+    const cw = chantiersServer();
+    const getEntry = cw.entries.find((e) => e.op.name === 'chantiers.get')!;
+    const rec = (getEntry.answer({ projectId: siteId(1) }).body as { data: Chantier }).data;
+    const d = { ...chantierDraft(rec), city: 'Dar Bouazza', architect: '', siteMode: 'suivi' };
+    expect(chantierFields(d, rec)).toEqual({ city: 'Dar Bouazza', architect: null, siteMode: 'suivi' });
+    expect(chantierFields(chantierDraft(rec), rec)).toEqual({});
+    expect(cardSubtitle({ city: 'Bouskoura', progressBp: 4550, openRequests: 2 })).toBe('Bouskoura · Avancement 45,5 % · 2 demandes');
+  });
+
+  it('members: add, change a role, remove (pure); progress by sites.manage or chef / conducteur', () => {
+    const one = withMember([], { userId: 'u1', displayName: 'A', role: 'chef' });
+    expect(withMember(one, { userId: 'u1', displayName: 'A', role: 'lecture' })).toEqual([{ userId: 'u1', displayName: 'A', role: 'lecture' }]);
+    expect(withoutMember(one, 'u1')).toEqual([]);
+    expect(canSetProgress(new Set(), { myRole: 'chef' })).toBe(true);
+    expect(canSetProgress(new Set(), { myRole: 'magasinier' })).toBe(false);
+    expect(canSetProgress(new Set(['sites.manage']), { myRole: null })).toBe(true);
+  });
+
+  it('event ids: kept after a network failure, renewed after a refusal that wrote nothing, dropped after a success', async () => {
+    let k = 0;
+    const e = new SiteEvent(() => `id-${k++}`);
+    e.afterFailure('network');
+    expect(e.current).toBe('id-0');
+    e.afterFailure('pin');
+    expect(e.current).toBe('id-0');
+    e.afterFailure('invalid_event');
+    expect(e.current).toBe('id-0');
+    e.afterFailure('insufficient_stock');
+    expect(e.current).toBe('id-1');
+    const seen: string[] = [];
+    const run = (err?: unknown) => withSiteEvent('t', async (id) => (seen.push(id), err ? Promise.reject(err) : id));
+    await expect(run(new ApiFailure(0, 'network'))).rejects.toThrow();
+    await run();
+    await run();
+    expect(seen[0]).toBe(seen[1]);
+    expect(seen[2]).not.toBe(seen[1]);
+  });
+});
+
+describe('chantiers kanban, list and create', () => {
+  it('owner: the active sites as cards (archived one hidden by the default filter); a card opens the form', async () => {
+    const { user, router } = renderAt('/a/chantiers/chantiers');
+    await screen.findByText('Villa Bouskoura');
+    expect(screen.getByText('Immeuble Maarif')).toBeInTheDocument();
+    expect(screen.queryByText('Hangar Ain Sebaa')).toBeNull();
+    expect(screen.getByText(/Bouskoura · Avancement/)).toBeInTheDocument();
+    await user.click(screen.getByText('Villa Bouskoura'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/chantiers/chantiers/${siteId(1)}`));
+  });
+
+  it('the site row rule: the chief sees only the site he is a member of', async () => {
+    renderAt('/a/chantiers/chantiers', { role: 'chef' });
+    await screen.findByText('Villa Bouskoura');
+    expect(screen.queryByText('Immeuble Maarif')).toBeNull();
+  });
+
+  it('empty: no site yet', async () => {
+    renderAt('/a/chantiers/chantiers', { server: { empty: true } });
+    await waitFor(() => expect(document.querySelector('.o-state--loading')).toBeNull());
+    expect(screen.queryByText('Villa Bouskoura')).toBeNull();
+  });
+
+  it('Nouveau: the dialog sends chantiers.create (direct mode, the nine lots by default, an event id) and opens the form', async () => {
+    const { user, router, calls } = renderAt('/a/chantiers/chantiers?new=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Choisissez un projet ou donnez un nom.');
+    await user.type(within(dialog).getByLabelText('Nom du chantier'), 'Villa Dar Bouazza');
+    await user.type(within(dialog).getByLabelText('Ville'), 'Dar Bouazza');
+    await user.click(within(dialog).getByLabelText('VRD'));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
+    await waitFor(() => expect(calls(chantiersCreate.name)).toHaveLength(1));
+    const sent = calls(chantiersCreate.name)[0]!.input as OpInput<typeof chantiersCreate>;
+    expect(sent).toMatchObject({ projectId: null, name: 'Villa Dar Bouazza', siteMode: 'direct', details: { city: 'Dar Bouazza' } });
+    expect(sent.lots).toHaveLength(8);
+    expect(sent.lots).not.toContain('VRD');
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/chantiers\/0{8}-0000-4000-8090-/));
+  });
+});
+
+describe('chantier form', () => {
+  it('owner edits the city: chantiers.update with that key only', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    const city = screen.getByLabelText('Ville');
+    await user.clear(city);
+    await user.type(city, 'Dar Bouazza');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(chantiersUpdate.name)).toHaveLength(1));
+    expect(calls(chantiersUpdate.name)[0]!.input).toEqual({ projectId: siteId(1), fields: { city: 'Dar Bouazza' } });
+  });
+
+  it('Lots: progress typed in % -> bp; planned amount for the owner only (admin has no costs.view)', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Lots' }));
+    const table = await screen.findByRole('table', { name: 'Lots' });
+    expect(within(table).getByRole('columnheader', { name: 'Montant prévu' })).toBeInTheDocument();
+    await user.click(within(table).getByRole('button', { name: 'Avancement Gros œuvre' }));
+    const dialog = await screen.findByRole('dialog', { name: /Avancement du lot/ });
+    const input = within(dialog).getByLabelText('Avancement (%)');
+    await user.clear(input);
+    await user.type(input, '45,5');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(projectLotsSetProgress.name)).toHaveLength(1));
+    expect(calls(projectLotsSetProgress.name)[0]!.input).toEqual({ lotId: lotId(2), progressBp: 4550 });
+  });
+
+  it('admin: no planned amount column (the server sends null, the page draws nothing)', async () => {
+    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'admin' });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Lots' }));
+    const table = await screen.findByRole('table', { name: 'Lots' });
+    expect(within(table).queryByRole('columnheader', { name: 'Montant prévu' })).toBeNull();
+  });
+
+  it('the chief: read-only site fields, but he may type the progress of a lot', async () => {
+    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    expect(screen.queryByRole('textbox', { name: 'Ville' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Lots' }));
+    const table = await screen.findByRole('table', { name: 'Lots' });
+    expect(within(table).getByRole('button', { name: 'Avancement Terrassement' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajouter un lot' })).toBeNull();
+  });
+
+  it('Équipe: add a person as magasinier -> chantiers.set_members with the whole list', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Équipe' }));
+    const panel = await screen.findByRole('tabpanel');
+    await within(panel).findByRole('option', { name: 'Youssef Alami' });
+    await user.selectOptions(within(panel).getByRole('combobox', { name: 'Personne' }), 'Youssef Alami');
+    const roles = within(panel).getAllByRole('combobox', { name: 'Rôle' });
+    await user.selectOptions(roles[roles.length - 1]!, 'Magasinier');
+    await user.click(within(panel).getByRole('button', { name: 'Ajouter' }));
+    await user.click(within(panel).getByRole('button', { name: "Enregistrer l'équipe" }));
+    await waitFor(() => expect(calls(chantiersSetMembers.name)).toHaveLength(1));
+    const sent = calls(chantiersSetMembers.name)[0]!.input as OpInput<typeof chantiersSetMembers>;
+    expect(sent.members).toEqual([
+      { userId: '00000000-0000-4000-8000-000000000002', role: 'chef' },
+      { userId: '00000000-0000-4000-8098-000000000001', role: 'conducteur' },
+      { userId: '00000000-0000-4000-8098-000000000002', role: 'magasinier' },
+    ]);
+  });
+
+  it('Stock du chantier: only this store; Utilisé and Compter send the site ops with an event id', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(2)}`);
+    await screen.findByRole('heading', { name: 'Immeuble Maarif' });
+    await user.click(screen.getByRole('tab', { name: 'Stock du chantier' }));
+    const table = await screen.findByRole('table', { name: 'Stock du chantier' });
+    expect(within(table).getByText('Fer à béton HA12')).toBeInTheDocument();
+    expect(within(table).getByText('Carrelage 60x60')).toBeInTheDocument();
+    // the depot's cement is not in this store
+    expect(within(table).queryByText('Ciment CPJ45 50 kg')).toBeNull();
+    await user.click(within(table).getByRole('button', { name: 'Utilisé Fer à béton HA12' }));
+    let dialog = await screen.findByRole('dialog', { name: /Utilisé/ });
+    await user.type(within(dialog).getByLabelText('Quantité utilisée'), '10');
+    await user.click(within(dialog).getByRole('button', { name: 'Utilisé' }));
+    await waitFor(() => expect(calls(siteStockUse.name)).toHaveLength(1));
+    const use = calls(siteStockUse.name)[0]!.input as OpInput<typeof siteStockUse>;
+    expect(use).toMatchObject({ projectId: siteId(2), itemId: itemId(3), batchId: null, qtyBase: 10 });
+    expect(use.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(await screen.findByRole('table', { name: 'Stock du chantier' })).getByRole('button', { name: 'Compter Carrelage 60x60' }));
+    dialog = await screen.findByRole('dialog', { name: /Compter/ });
+    await user.type(within(dialog).getByLabelText('Quantité comptée'), '44');
+    await user.click(within(dialog).getByRole('button', { name: 'Compter' }));
+    await waitFor(() => expect(calls(siteStockCount.name)).toHaveLength(1));
+    expect(calls(siteStockCount.name)[0]!.input).toMatchObject({ projectId: siteId(2), itemId: itemId(4), countedQtyBase: 44 });
+  });
+
+  it('Stock du chantier: too much used -> the refusal in plain words, the dialog stays', async () => {
+    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(2)}`);
+    await screen.findByRole('heading', { name: 'Immeuble Maarif' });
+    await user.click(screen.getByRole('tab', { name: 'Stock du chantier' }));
+    const table = await screen.findByRole('table', { name: 'Stock du chantier' });
+    await user.click(within(table).getByRole('button', { name: 'Utilisé Carrelage 60x60' }));
+    const dialog = await screen.findByRole('dialog', { name: /Utilisé/ });
+    await user.type(within(dialog).getByLabelText('Quantité utilisée'), '999');
+    await user.click(within(dialog).getByRole('button', { name: 'Utilisé' }));
+    expect(await within(dialog).findByText('Pas assez de stock pour cela.')).toBeInTheDocument();
+  });
+
+  it('direct mode: the received-and-used rows; the chief (no stock.post) gets no Utilisé button', async () => {
+    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Stock du chantier' }));
+    const direct = await screen.findByRole('region', { name: 'Reçu et utilisé' });
+    expect(within(direct).getByText('Sable de rivière')).toBeInTheDocument();
+    // pilot build: the one-button cancel is a stub (no receipt link in the contract yet)
+    expect(screen.queryByRole('button', { name: 'Annuler la réception' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Utilisé/ })).toBeNull();
+  });
+});
+
+describe('material requests', () => {
+  it('Demandes list: the requests of the visible sites; the chief does not see the other site’s request', async () => {
+    renderAt('/a/chantiers/demandes');
+    await screen.findByText('DM-2026-0001');
+    expect(screen.getByText('DM-2026-0002')).toBeInTheDocument();
+    document.body.innerHTML = '';
+    renderAt('/a/chantiers/demandes', { role: 'chef' });
+    await screen.findByText('DM-2026-0001');
+    expect(screen.queryByText('DM-2026-0002')).toBeNull();
+  });
+
+  it('the form tab Demandes lists this site’s requests with a link to each', async () => {
+    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Demandes' }));
+    const table = await screen.findByRole('table', { name: 'Demandes' });
+    expect(within(table).getByRole('link', { name: 'DM-2026-0001' })).toHaveAttribute('href', `/a/chantiers/demandes/${reqId(1)}`);
+    expect(within(table).queryByText('DM-2026-0002')).toBeNull();
+  });
+
+  it('the chief asks from the phone page: text + quantity, a blank line dropped; the request opens', async () => {
+    const { user, router, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
+    await user.type(await screen.findByPlaceholderText('par ex. ciment 50 kg'), 'Treillis soudé');
+    await user.click(screen.getAllByRole('button', { name: 'Plus' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Autre article' }));
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(calls(siteRequestsDraft.name)).toHaveLength(1));
+    const sent = calls(siteRequestsDraft.name)[0]!.input as OpInput<typeof siteRequestsDraft>;
+    expect(sent).toMatchObject({ projectId: siteId(1), neededOn: null, lines: [{ itemId: null, text: 'Treillis soudé', photoPath: null, qty: 2, unitId: null }] });
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/demandes\//));
+  });
+
+  it('nothing typed: the page says what is missing and sends nothing', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
+    await user.click(await screen.findByRole('button', { name: 'Envoyer' }));
+    expect(await screen.findByText(/Écrivez ce qu'il faut/)).toBeInTheDocument();
+    expect(calls(siteRequestsDraft.name)).toHaveLength(0);
+  });
+
+  it('a chosen item sets its unit', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
+    const select = await screen.findByRole('combobox', { name: 'Article' });
+    await within(select).findByRole('option', { name: 'Ciment CPJ45 50 kg' });
+    await user.selectOptions(select, 'Ciment CPJ45 50 kg');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(calls(siteRequestsDraft.name)).toHaveLength(1));
+    expect((calls(siteRequestsDraft.name)[0]!.input as OpInput<typeof siteRequestsDraft>).lines[0]).toMatchObject({ itemId: itemId(1), unitId: unitId(1), qty: 1 });
+  });
+
+  it('office: Commander / Transférer / Refuser on a request still asked; Refuser needs a reason', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
+    await screen.findByRole('heading', { name: 'DM-2026-0001' });
+    expect(screen.getByRole('button', { name: 'Commander' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Transférer' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Refuser' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Refuser la demande' });
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Pas avant lundi');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    await waitFor(() => expect(calls(siteRequestsDecide.name)).toHaveLength(1));
+    expect(calls(siteRequestsDecide.name)[0]!.input).toEqual({ requestId: reqId(1), decision: 'refuse', note: 'Pas avant lundi' });
+  });
+
+  it('office: Transférer needs an item per line, then sends from the default depot', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
+    await screen.findByRole('heading', { name: 'DM-2026-0001' });
+    await user.click(screen.getByRole('button', { name: 'Transférer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Transférer du dépôt au chantier' });
+    await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
+    await waitFor(() => expect(calls(siteRequestsToTransfer.name)).toHaveLength(1));
+    const sent = calls(siteRequestsToTransfer.name)[0]!.input as OpInput<typeof siteRequestsToTransfer>;
+    expect(sent).toMatchObject({
+      requestId: reqId(1),
+      fromLocationId: locId(1),
+      lines: [
+        { itemId: itemId(1), batchId: null, qtyBase: 20 },
+        { itemId: itemId(3), batchId: null, qtyBase: 5 },
+      ],
+    });
+  });
+
+  it('the chief sees his request without any office button; a refused one says why', async () => {
+    renderAt(`/a/chantiers/demandes/${reqId(3)}`, { role: 'chef' });
+    await screen.findByRole('heading', { name: 'DM-2026-0003' });
+    expect(screen.getByText(/Déjà livré la semaine dernière/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Commander' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refuser' })).toBeNull();
+  });
+});
+
+describe('Sur le chantier (the chief’s phone page)', () => {
+  it('his only site opens by itself; Demander leads to the request page; Stock shows the store', async () => {
+    const { user, router } = renderAt('/a/chantiers/terrain', { role: 'chef' });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('button', { name: 'Demandes' }));
+    expect(await within(await screen.findByRole('region', { name: 'Demandes' })).findByText('DM-2026-0001')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Stock' }));
+    const stock = await screen.findByRole('region', { name: 'Stock' });
+    expect(await within(stock).findByText('Ciment CPJ45 50 kg')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Demander' }));
+    await waitFor(() => expect(router.state.location.search).toBe(`?p=${siteId(1)}`));
+    expect(router.state.location.pathname).toBe('/a/chantiers/demande');
+  });
+
+  it('a chief in no team yet: no site to pick, the sentence says who adds him', async () => {
+    renderAt('/a/chantiers/terrain', { role: 'chef', server: { empty: true } });
+    expect(await screen.findByText("Le bureau doit vous ajouter à l'équipe d'un chantier.")).toBeInTheDocument();
+  });
+});

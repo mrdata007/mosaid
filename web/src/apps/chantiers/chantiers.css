@@ -1,0 +1,435 @@
+/* Chantiers (CW1): the form's tab tables, the progress bar, the create dialog, and the site chief's phone pages
+   (Ali 19: same Odoo look, big clear buttons, icon + short word). App CSS: colours from the tokens. */
+.o-cw-muted {
+  color: var(--o-color-muted);
+}
+
+.o-cw-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 8px;
+}
+
+.o-cw-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.o-cw-table th,
+.o-cw-table td {
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--o-color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.o-cw-table th {
+  font-weight: 500;
+  color: var(--o-color-text-strong);
+}
+
+.o-cw-table .o-cw-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.o-cw-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.o-cw-office .o-field__input {
+  min-inline-size: 72px;
+}
+
+.o-cw-office tr[data-error] td {
+  background: var(--o-color-hover);
+}
+
+.o-cw-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-cw-link {
+  color: var(--o-color-link);
+}
+
+.o-cw-refusal {
+  margin: 0;
+  color: var(--o-color-danger);
+}
+
+.o-cw-h3 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--o-color-text-strong);
+}
+
+.o-cw-direct {
+  inline-size: 100%;
+}
+
+.o-cw-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+/* progress bar (lots, the site home) */
+.o-cw-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-cw-progress__bar {
+  display: inline-block;
+  inline-size: 120px;
+  block-size: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--o-color-hover);
+}
+
+.o-cw-progress__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--o-color-action);
+}
+
+.o-cw-progress__text {
+  min-inline-size: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.o-cw-pct,
+.o-cw-qty {
+  max-inline-size: 120px;
+}
+
+/* M-CW-11 create dialog */
+.o-cw-create {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.o-cw-choice,
+.o-cw-lots-pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.o-cw-choice__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.o-cw-choice__item > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.o-cw-lots-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 4px 12px;
+}
+
+.o-cw-lots-pick legend {
+  grid-column: 1 / -1;
+}
+
+.o-cw-lots-pick__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.o-cw-team-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-cw-team-add .o-field__input {
+  inline-size: auto;
+  min-inline-size: 180px;
+}
+
+/* ---- phone pages (M-CW-22, M-CW-30): one column, at most 560 px wide, big targets ---- */
+.o-cw-phone__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-inline-size: 560px;
+  padding: 12px 16px 32px;
+}
+
+.o-cw-lead {
+  margin: 0;
+  font-size: 16px;
+}
+
+.o-cw-sites,
+.o-cw-cards,
+.o-cw-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-cw-site,
+.o-cw-card,
+.o-cw-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  text-decoration: none;
+}
+
+.o-cw-site {
+  min-block-size: 64px;
+}
+
+.o-cw-site__name,
+.o-cw-card__name,
+.o-cw-home__name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--o-color-text-strong);
+}
+
+.o-cw-card__qty {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.o-cw-card__link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.o-cw-card__buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.o-cw-home {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.o-cw-home__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-cw-bigs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.o-cw-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 88px;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.o-cw-big[data-primary] {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
+}
+
+.o-cw-big:hover:not(:disabled) {
+  background: var(--o-color-hover);
+}
+
+.o-cw-big[data-primary]:hover:not(:disabled) {
+  background: var(--o-color-primary-hover);
+}
+
+.o-cw-big:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.o-cw-big__icon {
+  inline-size: 32px;
+  block-size: 32px;
+}
+
+/* the request form on the phone */
+.o-cw-request {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.o-cw-line {
+  position: relative;
+}
+
+.o-cw-line__no {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 12px;
+  color: var(--o-color-muted);
+}
+
+.o-cw-line__label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.o-cw-input {
+  min-block-size: 44px;
+  font-size: 16px;
+}
+
+.o-cw-line__qty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.o-cw-unit {
+  inline-size: auto;
+  min-inline-size: 90px;
+}
+
+.o-cw-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.o-cw-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  cursor: pointer;
+}
+
+.o-cw-stepper__btn svg {
+  inline-size: 22px;
+  block-size: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.o-cw-stepper__btn:disabled {
+  opacity: 0.4;
+}
+
+.o-cw-stepper__input {
+  inline-size: 80px;
+  min-block-size: 44px;
+  font-size: 18px;
+  text-align: center;
+}
+
+.o-cw-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.o-cw-photo__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 0 14px;
+  border: 1px dashed var(--o-color-border);
+  border-radius: 8px;
+  color: var(--o-color-text);
+  cursor: pointer;
+}
+
+.o-cw-photo__icon {
+  inline-size: 20px;
+  block-size: 16px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+}
+
+.o-cw-photo__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.o-cw-thumb {
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+@media (width <= 600px) {
+  .o-cw-phone__body {
+    padding-inline: 12px;
+  }
+
+  .o-cw-office {
+    display: block;
+    overflow-x: auto;
+  }
+}
