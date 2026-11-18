@@ -4,7 +4,8 @@
   "viewport_css": {"width":1280,"height":575},
   "dpr": 1.5,
   "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000950",
-  "masks": [],
+  "masks": [{"x":0,"y":455,"width":1280,"height":176}],
+  "chrome": [".o-navbar",".o-cp",".o-statusbar"],
   "elements": {
     ".o-cp": {"x": 0, "y": 46, "width": 1280, "height": 59, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
     ".o-statusbar": {"x": 16, "y": 113, "width": 1233, "height": 32},

@@ -172,41 +172,43 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                   {parent?.label}
                 </Link>
               ) : null}
-              <span className="o-form-crumbs__current" aria-current="page">
-                {title}
-              </span>
+              <div className="o-form-crumbs__row">
+                <span className="o-form-crumbs__current" aria-current="page">
+                  {title}
+                </span>
+                {gear.length > 0 && (
+                  <Dropdown label={t('actions')} button={<GearIcon />} buttonClassName="o-cp__gear" menuClassName="o-menu">
+                    {(close) =>
+                      gear.map((x) => (
+                        <button
+                          key={x.id}
+                          type="button"
+                          role="menuitem"
+                          className="o-menu__item"
+                          aria-disabled={x.stub || undefined}
+                          disabled={busy}
+                          onClick={() => {
+                            if (x.stub) return;
+                            close();
+                            void run(x);
+                          }}
+                        >
+                          {label(x.labelKey)}
+                        </button>
+                      ))
+                    }
+                  </Dropdown>
+                )}
+                <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
+                  <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>
+                    <SaveIcon />
+                  </button>
+                  <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
+                    <RefreshIcon />
+                  </button>
+                </span>
+              </div>
             </div>
-            {gear.length > 0 && (
-              <Dropdown label={t('actions')} button={<GearIcon />} buttonClassName="o-cp__gear" menuClassName="o-menu">
-                {(close) =>
-                  gear.map((x) => (
-                    <button
-                      key={x.id}
-                      type="button"
-                      role="menuitem"
-                      className="o-menu__item"
-                      aria-disabled={x.stub || undefined}
-                      disabled={busy}
-                      onClick={() => {
-                        if (x.stub) return;
-                        close();
-                        void run(x);
-                      }}
-                    >
-                      {label(x.labelKey)}
-                    </button>
-                  ))
-                }
-              </Dropdown>
-            )}
-            <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
-              <button type="button" className="o-form-dirty__btn" aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || busy} onClick={() => void save()}>
-                <SaveIcon />
-              </button>
-              <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
-                <RefreshIcon />
-              </button>
-            </span>
           </>
         }
         end={

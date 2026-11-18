@@ -5,6 +5,7 @@
   "dpr": 1.5,
   "route": "/",
   "masks": [],
+  "chrome": [".o-navbar",".o-apps > li"],
   "elements": {
     ".o-navbar": {"x": 0, "y": 0, "width": 1280, "height": 46, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#ffffff"},
     ".o-apps": {"x": 223, "y": 94, "width": 818},

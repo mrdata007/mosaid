@@ -5,6 +5,7 @@
   "dpr": 1.5,
   "route": "/a/ventes/devis",
   "masks": [{"x":41,"y":143,"width":1224,"height":432}],
+  "chrome": [".o-navbar",".o-cp",".o-list thead"],
   "elements": {
     ".o-navbar": {"x": 0, "y": 0, "width": 1280, "height": 46, "paddingBlock": 10, "paddingInline": 0, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#ffffff"},
     ".o-navbar__brand": {"x": 47, "y": 10, "width": 49, "height": 26, "paddingInline": 0, "radius": 4, "fontSize": 16.8, "fontWeight": 400, "lineHeight": 26, "color": "#374151"},

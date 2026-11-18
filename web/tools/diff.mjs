@@ -62,6 +62,28 @@ function inMasks(x, y, masks) {
   return false;
 }
 
+/** A rectangle minus a hole: up to 4 rectangles (above, below, left, right of the hole). */
+export function subtractRect(r, h) {
+  const x1 = Math.max(r.x, h.x);
+  const y1 = Math.max(r.y, h.y);
+  const x2 = Math.min(r.x + r.width, h.x + h.width);
+  const y2 = Math.min(r.y + r.height, h.y + h.height);
+  if (x1 >= x2 || y1 >= y2) return [r];
+  const out = [];
+  if (y1 > r.y) out.push({ x: r.x, y: r.y, width: r.width, height: y1 - r.y });
+  if (y2 < r.y + r.height) out.push({ x: r.x, y: y2, width: r.width, height: r.y + r.height - y2 });
+  if (x1 > r.x) out.push({ x: r.x, y: y1, width: x1 - r.x, height: y2 - y1 });
+  if (x2 < r.x + r.width) out.push({ x: x2, y: y1, width: r.x + r.width - x2, height: y2 - y1 });
+  return out;
+}
+
+/** Data masks never hide chrome (W-D4b §3): every chrome box is cut out of every mask. */
+export function masksMinusChrome(masks, chrome) {
+  let out = [...masks];
+  for (const h of chrome) out = out.flatMap((m) => subtractRect(m, h));
+  return out;
+}
+
 /** Distance map: for each pixel, is there an edge within `tol` px (square window)? */
 function dilate(edges, w, h, tol) {
   const near = new Uint8Array(w * h);
@@ -84,13 +106,15 @@ function dilate(edges, w, h, tol) {
 /**
  * Compare two same-size images. Returns the share of edge pixels (of both images, outside the masks)
  * that have no edge within `tolerance` px in the other image. 0 = same outlines.
+ * `regions` (optional): count only the pixels inside these boxes (the chrome number, W-D4b §3).
  * @param {Rgba} a @param {Rgba} b
- * @param {{ tolerance?: number, masks?: Rect[] }} [opts]
+ * @param {{ tolerance?: number, masks?: Rect[], regions?: Rect[] }} [opts]
  */
 export function compareEdges(a, b, opts = {}) {
   if (a.width !== b.width || a.height !== b.height) throw new Error(`size differs: ${a.width}x${a.height} vs ${b.width}x${b.height}`);
   const tol = opts.tolerance ?? DEFAULT_TOLERANCE;
   const masks = opts.masks ?? [];
+  const regions = opts.regions ?? null;
   const { width: w, height: h } = a;
   const ea = edgeMap(a);
   const eb = edgeMap(b);
@@ -101,6 +125,7 @@ export function compareEdges(a, b, opts = {}) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (masks.length && inMasks(x, y, masks)) continue;
+      if (regions && !inMasks(x, y, regions)) continue;
       const i = y * w + x;
       if (ea[i]) {
         total++;

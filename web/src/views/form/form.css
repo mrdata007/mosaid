@@ -28,6 +28,7 @@
 .o-form-crumbs {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   min-inline-size: 0;
 }
 
@@ -37,6 +38,13 @@
   line-height: var(--o-breadcrumb-parent-line);
   color: var(--o-color-link);
   text-decoration: none;
+}
+
+.o-form-crumbs__row {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-1);
+  block-size: var(--o-breadcrumb-current-line); /* the gear and the save / discard icons never make the line taller */
 }
 
 .o-form-crumbs__current {

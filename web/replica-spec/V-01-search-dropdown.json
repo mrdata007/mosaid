@@ -5,7 +5,8 @@
   "dpr": 1.5,
   "route": "/a/ventes/devis",
   "setup": {"clicks":[".o-searchview__toggle"]},
-  "masks": [],
+  "masks": [{"x":0,"y":143,"width":1280,"height":488}],
+  "chrome": [".o-navbar",".o-cp",".o-list thead",".o-search-menu"],
   "elements": {
     ".o-search-menu": {"x": 221, "y": 94, "width": 625, "paddingBlock": 16, "radius": 4, "borderWidth": 1, "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
     ".o-search-panel__col": {"width": 208, "paddingInline": 16, "borderColor": "#d8dadd"},

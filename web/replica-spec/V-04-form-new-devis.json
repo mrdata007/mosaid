@@ -5,6 +5,7 @@
   "dpr": 1.5,
   "route": "/a/ventes/devis/new",
   "masks": [],
+  "chrome": [".o-navbar",".o-cp",".o-statusbar"],
   "elements": {
     ".o-cp": {"x": 0, "y": 46, "width": 1280, "height": 59, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
     ".o-statusbar": {"x": 16, "y": 113, "width": 1233, "height": 32},

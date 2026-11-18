@@ -46,6 +46,9 @@ export interface ReplicaSpec {
   setup?: { routes?: Record<string, unknown>; clicks?: string[] };
   /** Data regions (names, amounts) ignored by the edge diff, in CSS px of the frame. */
   masks?: Rect[];
+  /** Chrome regions (gate 2 second number, W-D4b §3): selectors of OUR screen (every match counts),
+   *  measured in the page; the masks never hide them. */
+  chrome?: string[];
   elements: Record<string, Metrics>;
 }
 
@@ -59,6 +62,7 @@ export function parseSpec(json: unknown): ReplicaSpec {
   if (typeof s.dpr !== 'number') throw new Error(`spec ${s.id}: dpr missing`);
   if (typeof s.route !== 'string') throw new Error(`spec ${s.id}: route missing`);
   if (!s.elements || typeof s.elements !== 'object') throw new Error(`spec ${s.id}: elements missing`);
+  if (s.chrome !== undefined && (!Array.isArray(s.chrome) || s.chrome.some((c) => typeof c !== 'string'))) throw new Error(`spec ${s.id}: chrome must be a list of selectors`);
   for (const [sel, m] of Object.entries(s.elements)) {
     for (const [k, v] of Object.entries(m)) {
       if (!(METRIC_KEYS as readonly string[]).includes(k)) throw new Error(`spec ${s.id}: ${sel}: unknown metric ${k}`);

@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compareEdges, DEFAULT_TOLERANCE, resize, WARN_RATIO } from './diff.mjs';
+import { compareEdges, DEFAULT_TOLERANCE, masksMinusChrome, resize, subtractRect, WARN_RATIO } from './diff.mjs';
 
 const W = 200;
 const H = 120;
@@ -50,6 +50,32 @@ describe('compareEdges', () => {
     const b = scene({ extra: { x: 100, y: 100, w: 30, h: 10 } });
     expect(compareEdges(a, b).ratio).toBeGreaterThan(0);
     expect(compareEdges(a, b, { masks: [{ x: 95, y: 95, width: 45, height: 22 }] }).ratio).toBe(0);
+  });
+
+  it('chrome number: only the pixels inside the chrome regions count', () => {
+    const a = scene();
+    const b = scene({ extra: { x: 100, y: 100, w: 30, h: 10 } }); // a difference in the data area only
+    const navbar = [{ x: 0, y: 18, width: W, height: 20 }]; // the button row
+    expect(compareEdges(a, b).ratio).toBeGreaterThan(0);
+    expect(compareEdges(a, b, { regions: navbar }).ratio).toBe(0);
+    const c = scene({ extra: { x: 120, y: 24, w: 20, h: 6 } }); // a difference in the button row
+    expect(compareEdges(a, c, { regions: navbar }).ratio).toBeGreaterThan(compareEdges(a, c).ratio);
+  });
+
+  it('a data mask never hides a chrome box (menu over the rows)', () => {
+    const rows = { x: 0, y: 40, width: 200, height: 80 };
+    const menu = { x: 50, y: 30, width: 60, height: 40 };
+    const parts = subtractRect(rows, menu);
+    const area = (r) => r.width * r.height;
+    expect(parts.reduce((n, r) => n + area(r), 0)).toBe(area(rows) - 60 * 30);
+    expect(subtractRect(rows, { x: 0, y: 0, width: 10, height: 10 })).toEqual([rows]);
+    // a difference inside the menu box is still counted, one in the rows around it is not
+    const a = scene();
+    const inMenu = scene({ extra: { x: 60, y: 100, w: 20, h: 6 } });
+    const masks = masksMinusChrome([{ x: 0, y: 44, width: W, height: 76 }], [{ x: 55, y: 95, width: 40, height: 20 }]);
+    expect(compareEdges(a, inMenu, { masks }).ratio).toBeGreaterThan(0);
+    const aroundMenu = scene({ extra: { x: 120, y: 100, w: 20, h: 6 } });
+    expect(compareEdges(a, aroundMenu, { masks }).ratio).toBe(0);
   });
 
   it('refuses images of different sizes', () => {
