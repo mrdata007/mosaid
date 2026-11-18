@@ -1,0 +1,290 @@
+{
+  "app": "Chantiers",
+  "menu": {
+    "chantiers": "Chantiers",
+    "terrain": "Sur le chantier",
+    "demandes": "Demandes"
+  },
+  "done": "Fait",
+  "save": "Enregistrer",
+  "columns": {
+    "number": "N°",
+    "name": "Chantier",
+    "city": "Ville",
+    "chief": "Chef de chantier",
+    "progress": "Avancement",
+    "requests": "Demandes",
+    "start": "Début",
+    "status": "Statut"
+  },
+  "filters": {
+    "mine": "Mes chantiers",
+    "active": "En cours",
+    "archived": "Archivés",
+    "mineRequests": "Mes demandes"
+  },
+  "groupBy": {
+    "city": "Ville",
+    "status": "Statut",
+    "project": "Chantier"
+  },
+  "search": {
+    "name": "Chantier",
+    "city": "Ville",
+    "project": "Chantier",
+    "text": "Article"
+  },
+  "kanban": {
+    "progress": "Avancement {{value}}",
+    "requests_one": "{{count}} demande",
+    "requests_other": "{{count}} demandes"
+  },
+  "projectStatus": {
+    "draft": "Brouillon",
+    "accepted": "Accepté",
+    "closed": "Clôturé",
+    "cancelled": "Annulé"
+  },
+  "siteMode": {
+    "direct": "Utilisé à la réception",
+    "suivi": "Stock suivi"
+  },
+  "siteModeHelp": {
+    "direct": "Ce qui est reçu au chantier est compté comme utilisé tout de suite (sable, ciment, béton).",
+    "suivi": "Le matériel reste en stock au chantier jusqu'à « Utilisé » (fer, carrelage, menuiserie)."
+  },
+  "progressMode": {
+    "lots": "Par lots",
+    "bordereau": "Par bordereau"
+  },
+  "roles": {
+    "chef": "Chef de chantier",
+    "conducteur": "Conducteur de travaux",
+    "magasinier": "Magasinier",
+    "lecture": "Lecture seule"
+  },
+  "requestStatus": {
+    "demande": "Demandé",
+    "commande": "Commandé",
+    "transfere": "Transféré",
+    "refuse": "Refusé"
+  },
+  "progress": {
+    "label": "Avancement",
+    "none": "Pas encore d'avancement"
+  },
+  "create": {
+    "title": "Nouveau chantier",
+    "submit": "Créer le chantier",
+    "project": "Projet",
+    "newProject": "Nouveau projet",
+    "name": "Nom du chantier",
+    "namePlaceholder": "par ex. Villa Bouskoura",
+    "lots": "Lots",
+    "missing": "Choisissez un projet ou donnez un nom."
+  },
+  "form": {
+    "titleLabel": "Chantier"
+  },
+  "fields": {
+    "progress": "Avancement",
+    "address": "Adresse",
+    "city": "Ville",
+    "region": "Région",
+    "siteChief": "Chef de chantier",
+    "clientContact": "Contact client",
+    "siteMode": "Stock du chantier",
+    "progressMode": "Avancement calculé",
+    "plannedStart": "Début prévu",
+    "plannedEnd": "Fin prévue",
+    "architect": "Architecte",
+    "designOffice": "Bureau d'études",
+    "controlOffice": "Bureau de contrôle",
+    "safetyOfficer": "Responsable sécurité"
+  },
+  "tabs": {
+    "lots": "Lots",
+    "team": "Équipe",
+    "store": "Stock du chantier",
+    "requests": "Demandes",
+    "intervenants": "Intervenants"
+  },
+  "smart": {
+    "project": "Projet",
+    "requests": "Demandes",
+    "team": "Équipe"
+  },
+  "actions": {
+    "archive": "Archiver",
+    "unarchive": "Désarchiver"
+  },
+  "archive": {
+    "title": "Archiver ce chantier ?",
+    "body": "Il ne sera plus dans la liste « En cours ». Rien n'est supprimé."
+  },
+  "banner": {
+    "archived": "Chantier archivé",
+    "closed": "Le projet de ce chantier est clôturé ou annulé : lecture seule."
+  },
+  "lots": {
+    "no": "N°",
+    "name": "Lot",
+    "planned": "Montant prévu",
+    "progress": "Avancement",
+    "setProgress": "Avancement",
+    "progressTitle": "Avancement du lot",
+    "progressPct": "Avancement (%)",
+    "progressInvalid": "Un pourcentage entre 0 et 100.",
+    "add": "Ajouter un lot",
+    "addTitle": "Nouveau lot",
+    "amountInvalid": "Ce montant n'est pas valable.",
+    "emptyTitle": "Aucun lot",
+    "emptyHelp": "Ajoutez les lots du chantier (gros œuvre, électricité…) pour suivre l'avancement."
+  },
+  "team": {
+    "help": "Les membres voient ce chantier. Les autres ne le voient pas.",
+    "person": "Personne",
+    "role": "Rôle",
+    "remove": "Retirer",
+    "pick": "Choisir une personne",
+    "add": "Ajouter",
+    "save": "Enregistrer l'équipe",
+    "unknown": "Membre",
+    "emptyTitle": "Personne dans l'équipe",
+    "emptyHelp": "Ajoutez le chef de chantier pour qu'il voie ce chantier sur son téléphone."
+  },
+  "store": {
+    "item": "Article",
+    "batch": "Lot",
+    "qty": "Quantité",
+    "date": "Date",
+    "use": "Utilisé",
+    "count": "Compter",
+    "useTitle": "Utilisé :",
+    "countTitle": "Compter :",
+    "qtyUsed": "Quantité utilisée",
+    "qtyCounted": "Quantité comptée",
+    "qtyInvalid": "Une quantité plus grande que 0.",
+    "inStore": "Au chantier : {{qty}} {{unit}}",
+    "pinHelp": "Votre code PIN sera demandé.",
+    "countSame": "Même quantité : rien à corriger.",
+    "noStoreTitle": "Pas de stock de chantier",
+    "noStoreHelp": "Ce chantier n'a pas encore de stock.",
+    "emptyTitle": "Rien en stock au chantier",
+    "emptyHelp": "Le matériel transféré ou reçu au chantier apparaît ici.",
+    "emptyHelpDirect": "Ce chantier compte le matériel reçu comme utilisé : il ne reste en stock que ce qui est transféré du dépôt.",
+    "directTitle": "Reçu et utilisé",
+    "directEmpty": "Aucune réception au chantier.",
+    "cancelDirect": "Annuler la réception"
+  },
+  "requests": {
+    "number": "N°",
+    "project": "Chantier",
+    "askedBy": "Demandé par",
+    "neededOn": "Pour le",
+    "lines": "Lignes",
+    "date": "Date",
+    "status": "Statut",
+    "emptyTitle": "Aucune demande",
+    "emptyHelp": "Le chef de chantier demande le matériel depuis son téléphone."
+  },
+  "request": {
+    "new": "Demander du matériel",
+    "titleLabel": "Demande de matériel",
+    "project": "Chantier",
+    "askedBy": "Demandé par",
+    "neededOn": "Pour le",
+    "note": "Note",
+    "createdAt": "Demandé le",
+    "decidedAt": "Décidé le",
+    "decidedBy": "Décidé par",
+    "addLine": "Autre article",
+    "send": "Envoyer",
+    "sent": "Demande envoyée",
+    "empty": "Écrivez ce qu'il faut, choisissez un article ou prenez une photo.",
+    "tabs": {
+      "lines": "Articles"
+    },
+    "line": {
+      "what": "Quoi ?",
+      "whatPlaceholder": "par ex. ciment 50 kg",
+      "item": "Article",
+      "noItem": "Pas dans la liste",
+      "qty": "Quantité",
+      "less": "Moins",
+      "more": "Plus",
+      "unit": "Unité",
+      "photo": "Photo",
+      "photoAdd": "Photo",
+      "photoBusy": "Envoi…",
+      "photoRemove": "Enlever la photo",
+      "photo_too_large": "Photo trop lourde (5 Mo au plus).",
+      "photo_failed": "La photo n'est pas partie. Réessayez.",
+      "remove": "Enlever"
+    },
+    "actions": {
+      "order": "Commander",
+      "transfer": "Transférer",
+      "refuse": "Refuser"
+    },
+    "smart": {
+      "site": "Chantier",
+      "po": "Bon de commande",
+      "transfers": "Transferts"
+    },
+    "banner": {
+      "refused": "Refusée : {{note}}"
+    }
+  },
+  "order": {
+    "title": "Commander au fournisseur",
+    "submit": "Créer la demande de prix",
+    "supplier": "Fournisseur",
+    "expected": "Livraison prévue",
+    "asked": "Demandé",
+    "item": "Article",
+    "qty": "Quantité",
+    "unit": "Unité",
+    "price": "Prix unitaire",
+    "vat": "TVA",
+    "vatRate": "{{rate}} %",
+    "invalid": "Chaque ligne a besoin d'un article, d'une unité, d'une quantité et d'un prix ; et un fournisseur."
+  },
+  "transfer": {
+    "title": "Transférer du dépôt au chantier",
+    "submit": "Transférer",
+    "from": "Depuis",
+    "qty": "Quantité (unité de base)",
+    "help": "Votre code PIN sera demandé."
+  },
+  "refuse": {
+    "title": "Refuser la demande",
+    "reason": "Pourquoi ?"
+  },
+  "terrain": {
+    "pick": "Mes chantiers",
+    "pickHelp": "Choisissez le chantier.",
+    "noSiteTitle": "Aucun chantier",
+    "noSiteHelp": "Le bureau doit vous ajouter à l'équipe d'un chantier.",
+    "notFoundTitle": "Chantier introuvable",
+    "notFoundHelp": "Ce chantier n'existe pas ou vous n'êtes pas dans son équipe.",
+    "ask": "Demander",
+    "requests": "Demandes",
+    "stock": "Stock"
+  },
+  "errors": {
+    "network": "Pas de réseau. Réessayez : rien ne sera fait deux fois.",
+    "pin": "Le code PIN n'a pas été confirmé. Rien n'a été fait.",
+    "forbidden": "Vous n'avez pas le droit de faire ceci.",
+    "project_closed": "Ce chantier est clôturé, annulé ou archivé.",
+    "invalid_transition": "Cette demande a déjà été traitée. Rechargez la page.",
+    "code_taken": "Ce nom est déjà pris.",
+    "not_found": "Introuvable, ou vous ne voyez pas ce chantier.",
+    "invalid_event": "Cette action a peut-être déjà été enregistrée. Rechargez la page et vérifiez.",
+    "insufficient_stock": "Pas assez de stock pour cela.",
+    "invalid_quantity": "Cette quantité n'est pas valable.",
+    "batch_required": "Choisissez le lot de l'article.",
+    "invalid_rate": "Ce taux de TVA n'est pas actif.",
+    "other": "Ça n'a pas marché. Réessayez."
+  }
+}
