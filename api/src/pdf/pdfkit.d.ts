@@ -26,6 +26,8 @@ declare module 'pdfkit' {
     fillColor(color: string, opacity?: number): this;
     text(text: string, x?: number, y?: number, options?: TextOptions): this;
     text(text: string, options?: TextOptions): this;
+    /** Width in points of the text in the current font and size (pdfkit.org/docs/text, "widthOfString"). */
+    widthOfString(text: string): number;
     moveDown(lines?: number): this;
     save(): this;
     restore(): this;

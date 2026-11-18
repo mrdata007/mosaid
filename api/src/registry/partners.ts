@@ -85,7 +85,7 @@ export const PARTNERS_ENTRIES = [
     guard: { permission: 'partners.view' },
     map: pageOf,
   }),
-  // One customer: the list row's fields (same counters / clock rule) + the latest check's status.
+  // One customer: the list row's fields (same counters / clock rule) + app.text_check_status (current revision).
   registerOp(customersGet, {
     sql: `WITH g AS (SELECT app.require_permission('partners.view') AS ok),
           c AS MATERIALIZED (
@@ -107,10 +107,8 @@ export const PARTNERS_ENTRIES = [
                            'invoiceCount', CASE WHEN (SELECT ok FROM sv) THEN (
                              SELECT count(*)::int FROM public.invoices i
                               WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind = 'invoice' AND i.status = 'posted') END,
-                           'checkStatus', coalesce((
-                             SELECT k.status::text FROM public.text_checks k
-                              WHERE k.company_id = c.company_id AND k.subject_type = 'customer' AND k.subject_id = c.id
-                              ORDER BY k.subject_rev DESC, k.requested_at DESC LIMIT 1), 'none'))
+                           -- 0024 definer (partners.view): text_checks itself is readable with text.check only.
+                           'checkStatus', app.text_check_status('customer', c.id))
                     FROM c) AS customer
             FROM g`,
     params: (i) => [i.customerId],
