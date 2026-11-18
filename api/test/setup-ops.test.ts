@@ -319,6 +319,19 @@ const BODIES: Record<string, () => Promise<object>> = {
   'purchase_orders.get': async () => ({ purchaseOrderId: randomUUID() }),
   'receipts.list': async () => ({ filters: ['needs_check'] }),
   'receipts.get': async () => ({ receiptId: randomUUID() }),
+  'purchase_orders.create': async () => ({
+    clientEventId: randomUUID(),
+    supplierId: supplier,
+    lines: [{ itemId: cat.wood, unitId: cat.piece, qty: 1, lineTotalCentimes: 1000, vatCentimes: 0 }],
+  }),
+  'purchase_orders.update': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID(), lines: [] }),
+  'purchase_orders.send': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID() }),
+  'purchase_orders.cancel': async () => ({ clientEventId: randomUUID(), purchaseOrderId: randomUUID() }),
+  'purchase_orders.remaining': async () => ({ purchaseOrderId: randomUUID() }),
+  'receipts.draft': async () => ({ clientEventId: randomUUID(), lines: [{ itemId: cat.wood, qty: 1 }] }),
+  'receipts.update': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID() }),
+  'receipts.post': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID() }),
+  'receipts.cancel': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID(), reason: 'probe' }),
   'stock.on_hand': async () => ({ groupBy: 'location', filters: ['in_stock'] }),
   'stock.items': async () => ({ filters: ['below_min'], sort: { field: 'value', dir: 'desc' } }),
   'stock.reorder': async () => ({}),
@@ -437,7 +450,9 @@ describe('shop probe: every registry op as the shop phone', () => {
     for (const e of REGISTRY.values()) {
       const r = await op(e.op.name, SHOP, await BODIES[e.op.name]!());
       got[e.op.name] = r.status === 200 ? 'ok' : `${r.status} ${r.body.code}`;
-      want[e.op.name] = e.op.shop ? 'ok' : '403 forbidden_role';
+      // The shop account here sits on the worker role: a shop op its role lacks (receipts.draft needs
+      // purchases.draft, held by Magasin) is refused by the database, with the same code.
+      want[e.op.name] = e.op.shop && allowedFor('worker', e.guard) ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
   });

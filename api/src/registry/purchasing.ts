@@ -1,8 +1,26 @@
-// Achats reads (Plan 4b; tables of 0024 / 0025). S1 pattern: permission CTE, JSON under RLS, ListQuery
+// Achats reads and writes (Plan 4b; tables of 0024 / 0025, write wrappers 0052). S1 pattern: permission CTE, JSON under RLS, ListQuery
 // values compared inside one fixed statement ($1 … $10 as in accounting.ts).
-import { purchaseOrdersGet, purchaseOrdersList, receiptsGet, receiptsList, suppliersList } from '@erp/contract';
+import {
+  purchaseOrdersCancel,
+  purchaseOrdersCreate,
+  purchaseOrdersGet,
+  purchaseOrdersList,
+  purchaseOrdersRemaining,
+  purchaseOrdersSend,
+  purchaseOrdersUpdate,
+  receiptsCancel,
+  receiptsDraft,
+  receiptsGet,
+  receiptsList,
+  receiptsPost,
+  receiptsUpdate,
+  suppliersList,
+} from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { pageOf } from '../rows.js';
+import { idOf, int, ok, pageOf, snakeKeys, str } from '../rows.js';
+
+/** Contract lines -> the database's snake_case line keys (0025: _insert_po_lines / _insert_receipt_lines). */
+const linesJson = (lines: readonly Record<string, unknown>[]): string => JSON.stringify(lines.map((l) => snakeKeys(l)));
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 type LQ = {
@@ -198,7 +216,16 @@ export const PURCHASING_ENTRIES = [
                              SELECT json_agg(json_build_object('position', l.position, 'itemId', l.item_id, 'description', l.description,
                                                                'unitId', l.unit_id, 'qty', l.qty::text, 'batchNumber', l.batch_number,
                                                                'expiryDate', l.expiry_date, 'lineTotalCentimes', l.line_total_centimes,
-                                                               'vatCentimes', l.vat_centimes, 'poLineId', l.po_line_id) ORDER BY l.position)
+                                                               'vatCentimes', l.vat_centimes, 'poLineId', l.po_line_id,
+                                                               'overQtyBase', app.receipt_over_qty(l.id)::text,
+                                                               'openDrafts', coalesce((
+                                                                 SELECT json_agg(json_build_object('receiptId', r2.id, 'qtyBase', l2.qty_base::text)
+                                                                                 ORDER BY r2.drafted_at, r2.id)
+                                                                   FROM public.receipt_lines l2
+                                                                   JOIN public.receipts r2 ON r2.company_id = l2.company_id AND r2.id = l2.receipt_id
+                                                                  WHERE l2.company_id = l.company_id AND l.po_line_id IS NOT NULL
+                                                                    AND l2.po_line_id = l.po_line_id AND r2.status = 'draft' AND r2.id <> r.id), '[]'::json))
+                                             ORDER BY l.position)
                                FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
                     FROM public.receipts r
                     LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
@@ -207,5 +234,71 @@ export const PURCHASING_ENTRIES = [
     params: (i) => [i.receiptId],
     guard: { permission: 'purchases.view' },
     map: (rows) => col(rows, 'receipt') as never,
+  }),
+
+  // ---- writes: one app.* call each (0052 *_once wrappers: permission, event lock, replay) ----------
+  registerOp(purchaseOrdersCreate, {
+    sql: `SELECT app.create_purchase_order_once($1, $2, $3::jsonb, $4::date)::text AS id`,
+    params: (i) => [i.clientEventId, i.supplierId, linesJson(i.lines), i.expectedDate],
+    guard: { permission: 'purchases.manage' },
+    map: idOf,
+  }),
+  registerOp(purchaseOrdersUpdate, {
+    sql: `SELECT app.update_purchase_order_once($1, $2, $3::jsonb, $4::date)::text AS id`,
+    params: (i) => [i.clientEventId, i.purchaseOrderId, linesJson(i.lines), i.expectedDate],
+    guard: { permission: 'purchases.manage' },
+    map: ok,
+  }),
+  registerOp(purchaseOrdersSend, {
+    sql: `SELECT app.send_purchase_order_once($1, $2) AS number`,
+    params: (i) => [i.clientEventId, i.purchaseOrderId],
+    guard: { permission: 'purchases.manage' },
+    map: (rows) => ({ number: int(col(rows, 'number')) }),
+  }),
+  registerOp(purchaseOrdersCancel, {
+    sql: `SELECT app.cancel_purchase_order_once($1, $2)::text AS id`,
+    params: (i) => [i.clientEventId, i.purchaseOrderId],
+    guard: { permission: 'purchases.manage' },
+    map: ok,
+  }),
+  registerOp(purchaseOrdersRemaining, {
+    sql: `SELECT po_line_id::text AS po_line_id, item_id::text AS item_id, ordered_qty_base::text AS ordered,
+                 received_qty_base::text AS received, remaining_qty_base::text AS remaining
+            FROM app.po_remaining($1)`,
+    params: (i) => [i.purchaseOrderId],
+    guard: { permission: 'purchases.view' },
+    map: (rows) =>
+      rows.map((r) => ({
+        poLineId: str(r.po_line_id),
+        itemId: str(r.item_id),
+        orderedQtyBase: str(r.ordered),
+        receivedQtyBase: str(r.received),
+        remainingQtyBase: str(r.remaining),
+      })),
+  }),
+  // Idempotent on its own client_event_id (0025). No AI proposal from the web: NULL.
+  registerOp(receiptsDraft, {
+    sql: `SELECT app.draft_receipt($1, $2, $3, NULL, $4::jsonb, $5)::text AS id`,
+    params: (i) => [i.clientEventId, i.supplierId, i.photoPath, linesJson(i.lines), i.purchaseOrderId],
+    guard: { permission: 'purchases.draft' },
+    map: idOf,
+  }),
+  registerOp(receiptsUpdate, {
+    sql: `SELECT app.update_receipt_draft_once($1, $2, $3::jsonb, $4::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId, i.receiptId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : linesJson(i.lines)],
+    guard: { permission: 'purchases.manage' },
+    map: ok,
+  }),
+  registerOp(receiptsPost, {
+    sql: `SELECT app.post_receipt_once($1, $2) AS number`,
+    params: (i) => [i.clientEventId, i.receiptId],
+    guard: { permission: 'purchases.post' },
+    map: (rows) => ({ number: int(col(rows, 'number')) }),
+  }),
+  registerOp(receiptsCancel, {
+    sql: `SELECT app.cancel_receipt_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.receiptId, i.reason],
+    guard: { permission: 'purchases.post' },
+    map: ok,
   }),
 ];

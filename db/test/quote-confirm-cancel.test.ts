@@ -52,3 +52,26 @@ describe('0049 quotes check', () => {
     await expect(t.asUser(L.as('worker'), (x) => x('SELECT app.cancel_quote($1)', [d]))).rejects.toThrow(/forbidden_role/);
   });
 });
+
+describe('0051 quote transitions (any role, direct UPDATE included)', () => {
+  const as = (id: string, from: string) => t.asUser(L.as('owner'), (x) => x(from, [id]));
+  it('accepted or refused -> cancelled or sent: invalid_transition even as the admin connection; back to draft stays refused (immutable_row, 0028)', async () => {
+    const acc = await draft();
+    await as(acc, 'SELECT app.confirm_quote($1)');
+    const ref = await draft();
+    await as(ref, 'SELECT app.send_quote($1)');
+    await as(ref, 'SELECT app.refuse_quote($1)');
+    for (const id of [acc, ref]) {
+      expect(await fails(`UPDATE quotes SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2 WHERE id = $1`, [id, L.co.userIds.owner])).toMatch(/invalid_transition/);
+      expect(await fails(`UPDATE quotes SET status = 'sent' WHERE id = $1`, [id])).toMatch(/invalid_transition/);
+    }
+    const snt = await draft();
+    await as(snt, 'SELECT app.send_quote($1)');
+    expect(await fails(`UPDATE quotes SET status = 'draft' WHERE id = $1`, [snt])).toMatch(/immutable_row|invalid_transition/);
+    const cnl = await draft();
+    await as(cnl, 'SELECT app.cancel_quote($1)');
+    expect(await fails(`UPDATE quotes SET status = 'draft' WHERE id = $1`, [cnl])).toMatch(/immutable_row|invalid_transition/);
+    const role = await t.asAdmin((x) => x<{ r: string }>('SELECT current_user AS r'));
+    expect(role[0]!.r).not.toBe('app_user');
+  });
+});

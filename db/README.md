@@ -124,6 +124,9 @@ docker stop erp-pg     # --rm removes the container
 | `0048_file_owner` | review fix M1: `register_file` treats an existing id as "the same file" only for the person who registered it (another creator -> `invalid_event`); server PDF ids are an HMAC of a server secret |
 | `0049_quote_confirm_cancel` | W-D4b §5: quote status `cancelled`; quotes check relaxed (a cancelled quote may have no number); `app.confirm_quote` (draft or sent -> order in one transaction: send_quote then accept_quote) and `app.cancel_quote` (draft / sent -> cancelled), sales.manage; `cancelled_at` / `cancelled_by` (trigger allows them after send) |
 | `0050_run_step_times` | `app.run_step_times(run)`: step, employee, minutes (no labour), same figures as `run_step_minutes`, guard `app.require_member()` (member-level; 0013 list not editable) |
+| `0051_quote_transitions` | quote status only along draft -> sent / cancelled, sent -> accepted / refused / cancelled / expired, for every role (trigger, invalid_transition) |
+| `0052_purchase_events` | idempotent Achats writes as 0047: `create / update / send / cancel_purchase_order_once`, `update_receipt_draft_once`, `post_receipt_once`, `cancel_receipt_once` (same permission, event lock, replay = first result, other content -> invalid_event); client_events kinds extended |
+| `0053_over_receipt_note` | over-receipt allowed, never silent: `app.receipt_over_qty(line)` (purchases.view, from po_remaining); `post_receipt_once` writes one receipt note listing the excess (bill-posted receipts do not) |
 
 **`0013` and `0014` must always ship together.** `0013` alone carries a bug: its BEFORE DELETE trigger on `memberships` returns NULL for non-owner rows, which silently cancels the delete. `0014` fixes it. Never leave a database stopped at `0013`.
 
