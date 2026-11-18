@@ -11,6 +11,8 @@ import {
   invoicesCreate,
   invoicesPost,
   invoicesRequestCheck,
+  ordersCancel,
+  ordersClose,
   ordersGet,
   ordersList,
   quotesAccept,
@@ -304,6 +306,7 @@ export const SALES_ENTRIES = [
           ),
           lines AS (
             SELECT l.*, coalesce(l.qty_base, l.qty) AS ordered,
+                   CASE WHEN l.qty_base IS NULL OR l.qty_base = 0 THEN 1::numeric ELSE l.qty / l.qty_base END AS to_line,
                    CASE WHEN l.item_id IS NOT NULL THEN
                      (SELECT coalesce(sum(dl.qty_base), 0) FROM public.delivery_note_lines dl
                         JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
@@ -346,7 +349,13 @@ export const SALES_ENTRIES = [
                                       'orderedQty', l.ordered::numeric(14,3)::text,
                                       'deliveredQty', l.delivered::numeric(14,3)::text,
                                       'invoicedQty', l.invoiced::numeric(14,3)::text,
-                                      'toInvoiceQty', greatest(coalesce(l.delivered, l.ordered) - l.invoiced, 0)::numeric(14,3)::text)
+                                      'toInvoiceQty', greatest(coalesce(l.delivered, l.ordered) - l.invoiced, 0)::numeric(14,3)::text,
+                                      -- Line unit (verdict V4 doubt a): base figure x qty / qty_base, 3 decimals,
+                                      -- the base figure itself when the line has no base quantity.
+                                      'deliveredLineQty', round(l.delivered * l.to_line, 3)::numeric(14,3)::text,
+                                      'invoicedLineQty', round(l.invoiced * l.to_line, 3)::numeric(14,3)::text,
+                                      'toInvoiceLineQty',
+                                        round(greatest(coalesce(l.delivered, l.ordered) - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text)
                                     ORDER BY l.position)
                                FROM lines l), '[]'::json),
                            'deliveries', coalesce((
@@ -370,6 +379,21 @@ export const SALES_ENTRIES = [
     params: (i) => [i.orderId],
     guard: { permission: 'sales.view' },
     map: (rows) => col(rows, 'order_row') as never,
+  }),
+
+  // Annuler / Verrouiller an order (verdict V4 §4): one app.* call each (0028 / 0029); no PIN, no
+  // clientEventId (no money or stock moves; one way; a second call answers invalid_transition).
+  registerOp(ordersCancel, {
+    sql: `SELECT app.cancel_sales_order($1) AS done`,
+    params: (i) => [i.orderId],
+    guard: { permission: 'sales.manage' },
+    map: ok,
+  }),
+  registerOp(ordersClose, {
+    sql: `SELECT app.close_sales_order($1) AS done`,
+    params: (i) => [i.orderId],
+    guard: { permission: 'sales.manage' },
+    map: ok,
   }),
 
   registerOp(invoicesCreate, {

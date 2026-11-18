@@ -24,7 +24,9 @@ export const FileParams = z.strictObject({ id: z.uuid() });
 //   (document kind: purchases / sales / expenses view codes). A GET never makes a file.
 // A draft (or a not-posted invoice) carries "BROUILLON — sans valeur" and no number. A posted
 // invoice's PDF is made once and kept: asking again gives the same file.
-export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice'] as const;
+// 'order' (verdict V4 §5): "Bon de commande", BC number, line-unit quantities, ANNULÉ when cancelled;
+// the same content asked again gives the same file id (no duplicate file).
+export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';

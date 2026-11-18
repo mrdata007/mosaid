@@ -1,9 +1,15 @@
 // Customers and the Checker (Plan 4b S1). Writes: app.create_customer / update_customer /
 // decide_text_check (0024). Reads: one row whose first column calls app.require_permission, so a
 // role without the code gets forbidden_role from the database (not an empty list); RLS still applies.
-import { checksDecide, checksWaiting, customersCreate, customersList, customersUpdate } from '@erp/contract';
+// customers.list / customers.get rows (verdict V4 §1-§2): activityState = ONE
+// app.record_activity_states('customer', ids) call per page (0057); salesCount / invoiceCount = one
+// grouped count per table for the page's ids (never one per row), NULL without sales.view (checked
+// once with app.has_permission; the rows are under the sales.view RLS policy anyway).
+import { checksDecide, checksWaiting, customersCreate, customersGet, customersList, customersUpdate, PHOTO_PLACEHOLDER_WEB } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, iso, ok, pageOf, snakeKeys, str } from '../rows.js';
+
+const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 
 
 export const PARTNERS_ENTRIES = [
@@ -35,6 +41,26 @@ export const PARTNERS_ENTRIES = [
                      CASE WHEN $5::text = 'created' AND $6::text = 'desc' THEN b.created_at END DESC,
                      lower(b.name), b.id) AS rn
               FROM base b
+          ),
+          page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
+          -- The clock of the page: ONE call for all its ids (0057, partners.view checked inside, once).
+          st AS MATERIALIZED (
+            SELECT s.record_id, s.activity_state
+              FROM app.record_activity_states('customer', (SELECT coalesce(array_agg(p.id), '{}'::uuid[]) FROM page p)) s
+          ),
+          sv AS MATERIALIZED (SELECT app.has_permission('sales.view') AS ok),
+          -- Counters: one grouped count per table for the page's ids, only with sales.view.
+          so AS MATERIALIZED (
+            SELECT o.customer_id, count(*)::int AS n FROM public.sales_orders o
+             WHERE (SELECT ok FROM sv) AND o.company_id = app.current_company_id() AND o.status <> 'cancelled'
+               AND o.customer_id IN (SELECT p.id FROM page p)
+             GROUP BY o.customer_id
+          ),
+          inv AS MATERIALIZED (
+            SELECT i.customer_id, count(*)::int AS n FROM public.invoices i
+             WHERE (SELECT ok FROM sv) AND i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.status = 'posted'
+               AND i.customer_id IN (SELECT p.id FROM page p)
+             GROUP BY i.customer_id
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
@@ -42,8 +68,12 @@ export const PARTNERS_ENTRIES = [
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'legalName', r.legal_name, 'ice', r.ice,
                            'taxId', r.tax_id, 'address', r.address, 'city', r.city, 'phone', r.phone, 'isCompany', r.is_company,
-                           'paymentTermsDays', r.payment_terms_days, 'active', r.active) ORDER BY r.rn)
-                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                           'paymentTermsDays', r.payment_terms_days, 'active', r.active,
+                           'activityState', coalesce(st.activity_state, 'none'),
+                           'salesCount', CASE WHEN (SELECT ok FROM sv) THEN coalesce(so.n, 0) END,
+                           'invoiceCount', CASE WHEN (SELECT ok FROM sv) THEN coalesce(inv.n, 0) END) ORDER BY r.rn)
+                    FROM page r LEFT JOIN st ON st.record_id = r.id
+                    LEFT JOIN so ON so.customer_id = r.id LEFT JOIN inv ON inv.customer_id = r.id) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.key, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.key)
                     FROM (SELECT b.city AS key, count(*)::int AS n FROM base b WHERE $2::text = 'city' GROUP BY 1) x) AS groups
@@ -55,9 +85,42 @@ export const PARTNERS_ENTRIES = [
     guard: { permission: 'partners.view' },
     map: pageOf,
   }),
+  // One customer: the list row's fields (same counters / clock rule) + the latest check's status.
+  registerOp(customersGet, {
+    sql: `WITH g AS (SELECT app.require_permission('partners.view') AS ok),
+          c AS MATERIALIZED (
+            SELECT c.* FROM public.customers c WHERE c.company_id = app.current_company_id() AND c.id = $1
+          ),
+          st AS MATERIALIZED (
+            SELECT s.activity_state FROM app.record_activity_states('customer', (SELECT coalesce(array_agg(c.id), '{}'::uuid[]) FROM c)) s
+          ),
+          sv AS MATERIALIZED (SELECT app.has_permission('sales.view') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_build_object(
+                           'id', c.id, 'name', c.name, 'photoPath', c.photo_path, 'legalName', c.legal_name, 'ice', c.ice,
+                           'taxId', c.tax_id, 'address', c.address, 'city', c.city, 'phone', c.phone, 'isCompany', c.is_company,
+                           'paymentTermsDays', c.payment_terms_days, 'active', c.active,
+                           'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
+                           'salesCount', CASE WHEN (SELECT ok FROM sv) THEN (
+                             SELECT count(*)::int FROM public.sales_orders o
+                              WHERE o.company_id = c.company_id AND o.customer_id = c.id AND o.status <> 'cancelled') END,
+                           'invoiceCount', CASE WHEN (SELECT ok FROM sv) THEN (
+                             SELECT count(*)::int FROM public.invoices i
+                              WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind = 'invoice' AND i.status = 'posted') END,
+                           'checkStatus', coalesce((
+                             SELECT k.status::text FROM public.text_checks k
+                              WHERE k.company_id = c.company_id AND k.subject_type = 'customer' AND k.subject_id = c.id
+                              ORDER BY k.subject_rev DESC, k.requested_at DESC LIMIT 1), 'none'))
+                    FROM c) AS customer
+            FROM g`,
+    params: (i) => [i.customerId],
+    guard: { permission: 'partners.view' },
+    map: (rows) => col(rows, 'customer') as never,
+  }),
+  // No photoPath: the shared placeholder (the column stays NOT NULL; verdict V4 §6).
   registerOp(customersCreate, {
     sql: `SELECT app.create_customer($1, $2, $3::jsonb)::text AS id`,
-    params: (i) => [i.name, i.photoPath, JSON.stringify(snakeKeys(i.legal))],
+    params: (i) => [i.name, i.photoPath ?? PHOTO_PLACEHOLDER_WEB, JSON.stringify(snakeKeys(i.legal))],
     guard: { permission: 'partners.edit' },
     map: idOf,
   }),
