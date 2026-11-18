@@ -64,7 +64,12 @@ const CALLS: Record<string, (type: string, id: string) => [string, unknown[]]> =
 // _chatter_visible is the wall itself (chatter_require in an exception block, 0046).
 // record_activity_states (0057): set-based list read, checks the See code once and returns no row for
 // an unknown / other-company id instead of not_found (test/list-activity-states.test.ts).
-const NO_WALL = new Set(['record_activity_state', 'record_activity_states', '_chatter_table', '_chatter_visible']);
+// Drive (0064): the record type is a document's LINK, checked by app._drive_check_link (=
+// chatter_require read side) and app.drive_doc_visible (= _chatter_visible); test/drive-rights.test.ts.
+const NO_WALL = new Set([
+  'record_activity_state', 'record_activity_states', '_chatter_table', '_chatter_visible',
+  '_drive_check_link', 'drive_create_document_once', 'drive_doc_visible', 'drive_link_document',
+]);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>
   t.asAdmin(async (q) => {

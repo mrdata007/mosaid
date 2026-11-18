@@ -58,6 +58,10 @@ async function fresh(live = true): Promise<InvoicingCo> {
 // 1. Department templates
 // ---------------------------------------------------------------------------------------------
 
+
+/** Codes added to the department templates after 0036 (0045 chatter, 0064 drive). */
+const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload'];
+
 describe('templates of a company created after 0036', () => {
   let companyId: string;
 
@@ -98,9 +102,9 @@ describe('templates of a company created after 0036', () => {
     expect(TEMPLATE_ROLES.finance).toEqual(
       expect.arrayContaining(['cash.manage', 'payments.record', 'supplier_payments.record', 'expenses.confirm', 'vat.view', 'costs.view']),
     );
-    expect(sorted(TEMPLATE_ROLES.rh)).toEqual(['chatter.post', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
+    expect(sorted(TEMPLATE_ROLES.rh)).toEqual(['chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'wages.edit', 'wages.view']);
     expect(sorted(TEMPLATE_ROLES.production)).toEqual(
-      sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post']),
+      sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload']),
     );
   });
 });
@@ -180,8 +184,8 @@ describe('upgrade of a company created before 0036', () => {
     for (const k of ['achats', 'ventes', 'finance', 'rh', 'production'] as const) {
       const r = await db.query<{ id: string; name: string }>('SELECT id::text, name FROM company_roles WHERE company_id = $1 AND template_key = $2', [oldCo, k]);
       expect([k, r.length, r[0]?.name]).toEqual([k, 1, TEMPLATE_NAMES[k]]);
-      // chatter.post (0045) is not in the templates at 0036.
-      expect([k, await codesOf(r[0]!.id)]).toEqual([k, sorted(TEMPLATE_ROLES[k].filter((c) => c !== 'chatter.post'))]);
+      // chatter.post (0045) and the drive codes (0064) are not in the templates at 0036.
+      expect([k, await codesOf(r[0]!.id)]).toEqual([k, sorted(TEMPLATE_ROLES[k].filter((c) => !LATER_CODES.includes(c)))]);
     }
     const clash = await db.query<{ k: string | null; name: string }>(
       `SELECT template_key AS k, name FROM company_roles WHERE company_id = $1 AND lower(name) = 'finance'`,
