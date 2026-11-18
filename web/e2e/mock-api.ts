@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { itemsList, mePermissions } from '@erp/contract';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
+import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
 import { demoFixtures, type DemoPlan } from '../src/apps/fixtures';
 import type { DemoCustomer } from '../src/apps/ventes/clients.fixtures';
 import { ordersServer, ordersState, type DemoOrder } from '../src/apps/ventes/commandes.fixtures';
@@ -37,6 +38,8 @@ export interface SeenRequest {
 export const signedIn: RouteFixtures = {
   'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   'POST /v1/web/logout': { status: 200, body: { ok: true } },
+  // W3: a bill's scan (raw bytes; the mock passes the query and the size)
+  'POST /v1/files': fileUploadRoute,
 };
 
 export interface MockOptions {
@@ -52,6 +55,8 @@ export interface MockOptions {
   invoicingLive?: boolean;
   /** V5 invoicing server options (customers not checked, payments.view). */
   invoicing?: Omit<InvoicingOptions, 'live'>;
+  /** W3 Comptabilité server options (e.g. the home cards' sections). */
+  compta?: Omit<ComptaOptions, 'invoices'>;
   /** Orders that replace the demo order of the same id (e.g. demoPolicyOrder). */
   orders?: DemoOrder[];
 }
@@ -61,6 +66,7 @@ export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
   // one in-memory set of orders for the orders and the invoicing servers (a draft moves the order's Facturé)
   const orders = ordersState();
   for (const o of opts.orders ?? []) orders.put(o);
+  const inv = invoicingServer(orders, { ...opts.invoicing, live: opts.invoicingLive ?? false });
   return [
     ...(opts.first ?? []),
     ...(opts.permissions ? [fixture(mePermissions, opts.permissions)] : []),
@@ -71,8 +77,10 @@ export function defaultOps(opts: MockOptions = {}): FixtureEntry[] {
     ...withoutItems(formServer().entries),
     ...productsServer().entries,
     ...ordersServer(undefined, orders),
-    ...invoicingServer(orders, { ...opts.invoicing, live: opts.invoicingLive ?? false }).entries,
+    ...inv.entries,
     ...chatterServer().entries,
+    // W3 Comptabilité: the ledger invoices join the invoicing server's, allocations move their open amounts
+    ...comptaServer({ ...opts.compta, invoices: inv.invoices, paymentsView: opts.invoicing?.paymentsView, supplierPaymentsView: opts.permissions ? opts.permissions.includes('supplier_payments.view') : true }).entries,
   ];
 }
 
@@ -82,7 +90,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
   await page.route('**/v1/**', async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const body = req.method() === 'POST' ? (req.postDataJSON() as unknown) : undefined;
+    const url = new URL(req.url());
+    const body = req.method() !== 'POST' ? undefined : path === '/v1/files' ? { query: url.search.slice(1), bytes: req.postDataBuffer()?.length ?? 0 } : (req.postDataJSON() as unknown);
     seen.push({ method: req.method(), path, body, webHeader: req.headers()['x-mosaid-web'] });
     try {
       const answer = req.method() === 'GET' ? await transport.get(path) : await transport.post(path, body);

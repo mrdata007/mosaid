@@ -85,7 +85,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   // the company's flags, only for a form whose buttons depend on them (e.g. Verrouiller on an order)
   const company = useOp(meCompany, {}, { enabled: def.usesCompany === true });
   const ctx: FormContext = { company: def.usesCompany && company.data ? company.data : null };
-  const editable = def.canEdit(rec) && grants(granted, def.editNeeds ?? []) && !busy;
+  const editNeeds = typeof def.editNeeds === 'function' ? def.editNeeds(rec) : (def.editNeeds ?? []);
+  const editable = def.canEdit(rec) && grants(granted, editNeeds) && !busy;
   const listPath = `/a/${a.app.id}/${a.actionId}`;
 
   // Leaving with unsaved changes: ask (in-app links) or let the browser ask (reload, close).
@@ -111,6 +112,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     }
     setBusy(true);
     setFailure(null);
+    setFailureText(null);
     try {
       const id = await def.save(client, current, rec);
       dirtyRef.current = false;
@@ -121,6 +123,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: location.state });
       return true;
     } catch (e) {
+      const known = e instanceof ApiFailure ? def.saveErrorKeys?.[e.code] : undefined;
+      setFailureText(known ? label(known) : null);
       setFailure(e);
       return false;
     } finally {
@@ -345,7 +349,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
         {banner && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
-            {label(banner.labelKey)}
+            {banner.text ?? label(banner.labelKey)}
           </p>
         )}
         <div className="o-sheet">

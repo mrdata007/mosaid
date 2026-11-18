@@ -1,0 +1,30 @@
+/* Comptabilité money dialogs: label / value rows (the form's .o-field), the open documents as radio rows. */
+.o-money {
+  min-inline-size: min(560px, 80vw);
+}
+
+.o-money__docs {
+  margin: 0 0 var(--o-label-gap);
+  padding: 0;
+  border: 0;
+}
+
+.o-money__doc {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: var(--o-jdash-gap);
+  align-items: center;
+  padding-block: var(--o-field-pad-block);
+}
+
+.o-money__doc-number {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-money__doc-date {
+  color: var(--o-color-muted);
+}
+
+.o-money__refusal {
+  color: var(--o-color-danger);
+}

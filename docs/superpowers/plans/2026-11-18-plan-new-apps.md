@@ -66,6 +66,30 @@ Design doc links: §6.11 (project history), §6.12 (tender CRM, win and run), §
 | 0071 | `decomptes_and_payment_tracking` | MP3b | **REVIEW STOP** (money) |
 | 0072 | `wa` (was WhatsApp 0060) | S3 | **REVIEW STOP** |
 | 0073 | `marches_ai` (company tender profile, notice scores, file readings; Ali's decision 6, see §7) | A10 | **REVIEW STOP** (AI path) |
+| 0074–0077 | **built** (not reserved): `document_open_and_money_once`, `bill_without_file`, `money_a3b`, `invoice_policy` | A3 | done |
+| 0078 | `construction_enum_values` (chatter types `site_log`, `attendance_sheet`, `site_request`, `equipment`, `maintenance_request`; location kind `site`) | C1 | normal |
+| 0079 | `chantiers` | C1 | **REVIEW STOP** |
+| 0080 | `site_attendance` | C2a | **REVIEW STOP** (personal data, wages) |
+| 0081 | `site_logs` | C3 | normal + security read |
+| 0082 | `equipment` | C4 | normal |
+| 0083 | `btp_estimates` | C5 | **REVIEW STOP** |
+| 0084 | `private_contract_extras` | C6 | **REVIEW STOP** (money) |
+| 0085 | `subcontracts` | C7 | **REVIEW STOP** (money) |
+| 0086 | `construction_cost_bridges` | C8 | **REVIEW STOP** (cost figure) |
+| 0087 | `wholesale_enum_values` (chatter types `price_list`, `delivery_return`, `delivery_round`, `bank_deposit`) | G1 | normal |
+| 0088 | `item_barcodes_and_packaging` | G1 | normal |
+| 0089 | `price_lists` (lists, rules, customer prices, list price + discount on quote / order lines) | G2 | **REVIEW STOP** |
+| 0090 | `customer_credit` | G3 | **REVIEW STOP** (money) |
+| 0091 | `sales_reps` | G4 | **REVIEW STOP** (row rule) |
+| 0092 | `instrument_portfolio` | G5 | **REVIEW STOP** (money) |
+| 0093 | `delivery_returns` | G6 | **REVIEW STOP** (stock + invoiceable quantity) |
+| 0094 | `delivery_rounds` | G7 | **REVIEW STOP** |
+| 0095 | `batch_expiry_and_trace` | G8 | normal |
+| 0096 | `commissions` | G9 | normal |
+
+*Added 2026-11-18 (construction layer, `2026-11-18-plan-construction.md` §4; proposed, waiting for Ali):* `0078`–`0086` are reserved for it. Built today: up to `0061`, `0063`, `0064`, `0074`–`0077`. That plan also asks for three changes inside migrations reserved here and **not built yet**, with no new number: `0068` gains `company_qualifications`; `0070` names its table `contracts` with `client_kind` (`public` | `private`) and `direction` (`sale` only until `0085`), private term set empty; `0071` keeps the State payment clock for public contracts only. `0066` keeps `timesheet_lines.source` as a checked text and `0065` keeps the inbox class list extensible.
+
+*Added 2026-11-18 (wholesale layer, `2026-11-18-plan-wholesale.md` §4; proposed, waiting for Ali):* `0087`–`0096` are reserved for it. **Next free: `0097`.** One number will move: `0083_btp_estimates` restates the quote line functions that `0089` touches and will be cut after it, so by the rule below it takes the next free number at its cut. The construction changes inside `0070` / `0071` (public and private) are now decided by Ali, not proposed.
 
 Rule: the table fixes the **order**. A Block 3 gap migration takes the next free number when its branch is cut and the rest shifts; a file is never renumbered once merged into the web branch. The lead keeps one line "next free migration" in `STATUS.md`.
 
@@ -481,20 +505,20 @@ Drive: each tender gets a folder `Marchés publics / <year> / <reference>` with 
 
 ---
 
-## 7. Overall build order — two lanes, pilot with both kinds of company
+## 7. Overall build order — two lanes, pilot with three kinds of company
 
-*Rewritten 2026-11-18 (Fable) after Ali's decisions 1, 6 and 7. Replaces the single table of the same day. Nothing was built or run for this section; branches, worktrees and migration files were read only.*
+*Rewritten 2026-11-18 (Fable), third time, after Ali's decision "the pilot targets three kinds of company: construction (with fit-out; it is the Marchés publics company), workshops, distributors / wholesalers". It merges the construction layer (`2026-11-18-plan-construction.md`) and the wholesale layer (`2026-11-18-plan-wholesale.md`) into the two lanes. Replaces the two-company version of the same day (kept in `docs/_backup/2026-11-18-plan-new-apps.before-three-sector-gate.md`). Nothing was built or run for this section; branches, migration files and STATUS were read only.*
 
-**Where we are:** `main` = Ventes V1–V4. `feature/plan-4b-web` (not on main) = V6 Produits web + lock `0059` + trial `0060`. In flight: **Brief W** (lock / trial web) on `feature/plan-4b-web`; **`0061`** built on `feature/plan-4b-v6-api` (5d9756f), waiting for its Sonnet read; **S0** tool built on `feature/g-doc`, waiting for Ali's API-key run.
+**Where we are (read in the repo today):** migrations built to `0077`, plus `0063` / `0064` (Drive). API steps A1 (sale price), A2 (Drive server half) and A3 (money A3 / A3b / `0077`, Achats reads A3c) are built and merged into `feature/plan-4b-web`. Web: W1 (lock / trial) and W2 (Ventes V5–V9) built; **W3 Comptabilité is in flight** (uncommitted files under `web/` today — nobody else writes there). S0 tool still waits for Ali's API-key run. Next API step ready to launch: **C1 chantiers** (brief in the construction plan §9).
 
 ### Lane rules
 
 - **Web lane** = `web/` only, **one writer at a time**, on `feature/plan-4b-web`.
-- **API lane** = `api/` + `contract/` + `db/`, each step in its own worktree and branch cut from the tip of `feature/plan-4b-web` (plus any API branch not merged yet that it builds on). **One writer at a time on `db/migrations/`, the op registry and the contract index.** A second API worktree may run only when its brief lists files that no other open brief lists.
-- **Side lane** = `tools/` and `docs/` only (gate tests, probes, audits). No migration, never touches `web/`, `api/`, `contract/`, `db/migrations/`.
+- **API lane** = `api/` + `contract/` + `db/`, each step in its own worktree and branch cut from the tip of `feature/plan-4b-web` (plus any API branch not merged yet that it builds on). **New 2026-11-18: at most two API steps open at once, one per track** (below). Each brief lists the files it owns; **no file is in two open briefs**. The shared files (`db/src/permissions.ts`, the registry index, the contract index, the "last migration" pin, `db/README.md`) are written **only in a step's last commit, after it is rebased on whatever the other track merged**. One merge at a time; the second to merge re-runs Postgres 16 from an empty database.
+- **Side lane** = `tools/` and `docs/` only. No migration, never touches `web/`, `api/`, `contract/`, `db/migrations/`.
 - An API step is merged into `feature/plan-4b-web` only after its check (and its REVIEW STOP when marked). The web step that needs it starts after that merge. `main` moves only at a block sign-off, with Ali's OK.
-- **Migration numbers** are the reserved ones of §2. A lower number may merge **after** a higher one (the migrator applies any pending file) only if it restates no function or trigger that a merged higher file restated; the reviewer proves it with one Postgres 16 run from an empty database. If not, it takes the next free number.
-- **Next free migration: `0074`.** Built: up to `0061` (not merged yet). Reserved and not built: `0062` set-up, `0063` enums, `0064` drive, `0065` inbox, `0066` tasks / timesheets, `0067` crm, `0068` tenders, `0069` notices, `0070` contracts, `0071` décomptes, `0072` wa, `0073` marchés AI (new, below). The lead copies this line into `STATUS.md` and updates it at every branch cut.
+- **Migration numbers** are the reserved ones of §2. A lower number may merge **after** a higher one only if it restates no function or trigger that a merged higher file restated; the reviewer proves it with one Postgres 16 run from an empty database. If not, it takes the next free number when its branch is cut. **Known case:** `0083` (BTP quotes) restates the quote line functions that `0089` (price lists) touches first, so `0083` will take a new number.
+- **Next free migration: `0097`** (was `0074`, `0078`, then `0087`; moved by the wholesale plan, which reserves `0087`–`0096`). Built: up to `0061`, `0063`, `0064`, `0074`–`0077`. Reserved and not built: `0062` set-up, `0065` inbox, `0066` tasks / timesheets, `0067` crm, `0068` tenders, `0069` notices, `0070` contracts, `0071` décomptes, `0072` wa, `0073` marchés AI; construction `0078`–`0086`; wholesale `0087` enums, `0088` barcodes / packaging, `0089` price lists, `0090` customer credit, `0091` sales reps, `0092` instrument portfolio, `0093` delivery returns, `0094` delivery rounds, `0095` batch expiry / trace, `0096` commissions. The lead copies this line into `STATUS.md` (its two "next free: 0074" lines are stale) and updates it at every branch cut.
 
 ### What decisions 6 and 7 add to the slices
 
@@ -507,85 +531,152 @@ Drive: each tender gets a folder `Marchés publics / <year> / <reference>` with 
   - Tables for these (company tender profile, notice scores, file readings) = **`0073_marches_ai`**, REVIEW STOP (AI path). The AI never submits, never writes to the buyer.
 - **MP0 is split** so Marchés does not wait at the start: **MP0a** nature = works (the only verified set; Ali confirms) gates MP1. **MP0b** real files gate the MP3b reconciliation and the AI tests. The expert check of the default set and papers list gates **pilot use**, not the build (values are per contract, ticked by the Checker, templates marked "to check").
 
-### API lane
+### API lane — two tracks
+
+**Track M (long pole: Projets -> Marchés).** Nothing in it may wait for a sector step.
 
 | # | Step | Migration | Review | Waits on |
 |---|---|---|---|---|
-| A1 | Item placeholder + sale price (built) | `0061` | Sonnet security read, then merge | nothing |
-| A2 | **D1 Drive**: chatter enum values, then folders, versions, rights, log, encryption, quota | `0063`, `0064` | **REVIEW STOP** (files, keys, rights) | A1 merged. **Ali:** nothing to build; key procedure before real papers go in |
-| A3 | Missing ops for the next web steps (V5 / V9, Comptabilité, Achats), from the audit of Brief 3 | none expected; else next free | REVIEW STOP only if a money op is added | Brief 3 |
-| A4 | **PJ1 Projets**: tasks, stages, timesheets, cost by kind, `projects.journal` | `0066` | **REVIEW STOP** (changes an owner-only cost figure; hand-checked case) | A2 (uses the `0063` values) |
-| A5 | **S1 inbox** pipeline + server AI module (`DocReader`), upload path | `0065` | **REVIEW STOP** (files, AI path, rights) | A2. **Ali: S0 run with his API key + spend OK**, pass marks |
-| A6 | **MP1 tenders**: tender, lots, papers, price lines, cautions, vault types, checks | `0068` | **REVIEW STOP** (rights, owner-only costs, Checker gate) | A2, A4. **Ali: MP0a** (works first) |
-| A7 | **MP3a contracts**: terms, ordres de service, deadline function, avenants, receptions, contract owns a project. Hand-checked cases of §6.8 written first | `0070` | **REVIEW STOP** | A6 |
-| A8 | **MP3b décomptes**: attachements, décomptes, invoice from décompte, holdbacks, payment clocks, interest | `0071` | **REVIEW STOP (money)** + reconciled to a real contract to the centime | A7. **Ali: MP0b** finished contract with its décomptes; accountant on retenue / penalties |
-| A9 | **MI1 notice import**: shared notice table, importer login, nightly command, re-read at J-7 / J-2 | `0069` | **REVIEW STOP** (outside fetch, shared table) | A6; MI0 probe passed. **Ali:** public page on mosaid.ma + contact address; OK given for the HTML library |
-| A10 | **Marchés AI**: MP5 (AI-2), AI-3, AI-1, AI-4 in that order | `0073` | **REVIEW STOP** each AI path | A5, A6 (AI-1: A9; AI-4: A7). **Ali:** G-tender run + spend OK |
-| A11 | Block 4 read ops (owner home, Checker list), deploy preparation, backup + restore drill | none expected | security read of the deploy notes | **Ali:** server, DNS, backup box, master key copies |
-| — | **Pilot gate** (below) | | | |
-| A12 | **S3 WhatsApp** webhook + senders | `0072` | **REVIEW STOP** (public endpoint, identity) | deploy; **Ali:** Meta set-up |
-| A13 | **CR1 CRM**; first-run set-up (T2) | `0067`; `0062` | normal; T2 normal | after the pilot starts. T2: **Ali's** answers (lock / trial questions) |
+| A1–A3 | Sale price · Drive server half · money and Achats reads | `0061`, `0063`, `0064`, `0074`–`0077` | done | — |
+| A4 | **PJ1 Projets**: tasks, stages, timesheets, cost by kind, `projects.journal` (`timesheet_lines.source` = checked text, for C8) | `0066` | **REVIEW STOP** (owner-only cost figure; hand-checked case) | nothing — **launch now, beside C1** |
+| A6 | **MP1 tenders** (+ `company_qualifications`, construction C-11) | `0068` | **REVIEW STOP** | A4. **Ali: MP0a** (works first) |
+| A7 | **MP3a contracts — public and private from day one** (table `contracts`, `client_kind`, `direction`; Ali's decision) | `0070` | **REVIEW STOP** | A6 |
+| A8 | **MP3b décomptes / situations**, invoice from one, holdbacks, payment clocks (public only), interest | `0071` | **REVIEW STOP (money)** + reconciled to a real contract to the centime | A7. **Ali: MP0b** files; accountant |
+| A9 | **MI1 notice import** | `0069` | **REVIEW STOP** | A6; MI0 probe. **Ali:** public page on mosaid.ma |
+| A5 | **S1 inbox** + server AI module, upload path | `0065` | **REVIEW STOP** | **Ali: S0 run + spend OK.** Takes the first free slot of either track once that is done |
+| A10 | **Marchés AI**: MP5, AI-3, AI-1, AI-4 | `0073` | **REVIEW STOP** each | A5, A6 (AI-1: A9; AI-4: A7). **Ali:** G-tender run |
+| A11 | Block 4 read ops (owner home, Checker list), deploy preparation, backup + restore drill | none expected | security read of the deploy notes | **Ali:** server, DNS, backup box, key copies. **Needed by the first gate: pulled forward, see "What moved"** |
+
+**Track S (sectors: site core, wholesale order core).** Each step is independent of track M unless the last column says so.
+
+| # | Step | Migration | Review | Waits on | Gate |
+|---|---|---|---|---|---|
+| A14 | **C1 chantiers** | `0078`, `0079` | **REVIEW STOP** (row rule) | nothing — **launch now** | construction |
+| A15 | **C2a pointage** | `0080` | **REVIEW STOP** (personal data, wages) | A14 first green run | construction |
+| A22 | **G1 + G2 barcodes, packaging, price lists, line discount** | `0087`–`0089` | **REVIEW STOP** (sale documents, price visibility) | A15 merged (slot) | wholesale |
+| A23 | **G3 customer credit**: ceiling, block, release, hold | `0090` | **REVIEW STOP (money)** | A22 (slot) | wholesale |
+| A16 | **C3 site diary** (upload path; inbox classes after A5) | `0081` | normal + security read | A14 | construction |
+| A24 | **G4 reps**: portfolio, own-rows rule, zones, `salesperson` dimension | `0091` | **REVIEW STOP** (row rule) | A23 | wholesale |
+| A25 | **G5 portfolio**: instruments list, deposit slip, statement, late bills | `0092` | **REVIEW STOP (money)**, small | slot | wholesale |
+| A26 | **G6 bon de retour** (return before invoice) | `0093` | **REVIEW STOP** (stock + invoiceable qty) | slot | wholesale |
+| A17 | **C8 cost bridges**: pointage -> timesheet lines, costs by lot | `0086` | **REVIEW STOP** (cost figure) | **A4**, A15 | construction |
+| A18 | **C6 private contract extras**: advances, réserves, avenant budget | `0084` | **REVIEW STOP (money)** | **A8** | construction, if a private contract runs |
+| A28 | G8 lots: expiring list, trace, expired refusal | `0095` | normal | slot | wholesale, only for dated goods |
+| — | **Gates** (below) | | | | |
+| A27 | G7 delivery rounds, driver, collections | `0094` | **REVIEW STOP** | A26 | after the wholesale start |
+| A19 | C4 machines | `0082` | normal | A14 | after the construction start |
+| A20 | C5 BTP quotes (sections, métrés, library) | next free at the cut (was `0083`) | **REVIEW STOP** | A14, A7, A22 | after; **first** if the construction company is mostly fit-out for private clients |
+| A21 | C7 subcontracts | `0085` | **REVIEW STOP (money)** | A8 | after |
+| A29 | G9 commissions report | `0096` | normal | A24 | after |
+| A12 | S3 WhatsApp webhook + senders | `0072` | **REVIEW STOP** | deploy; **Ali:** Meta set-up | after |
+| A13 | CR1 CRM; first-run set-up (T2) | `0067`; `0062` | normal | **Ali's** answers | after |
+
+Order inside track S is construction, wholesale, construction, wholesale on purpose: both sectors move, and the reviewers never get two money stops of the same family in a row. If Ali names one sector as first to start, its steps go first; nothing else changes.
 
 ### Web lane (`feature/plan-4b-web`, one writer)
 
-| # | Step | Needs from the API lane | Review | Waits on |
+| # | Step | Needs from the API lane | Review | Gate it serves |
 |---|---|---|---|---|
-| W1 | **Brief W**: lock + trial screens (in flight) | `0059`, `0060` (merged) | QA by a different agent | nothing |
-| W2 | **Ventes rest**: sale price on V6 (`0061`) -> V5 À facturer -> V9 PDF / aperçu -> V7 -> V8 | A1, A3 | **REVIEW STOP: Block 2 sign-off**, then `main` (Ali's OK) | cataloguer values; **Ali:** trial reference sign-in |
-| W3 | **Comptabilité**: invoices, payments, bills, aging | A3 | QA; money screens = security check | **Ali:** accountant on invoice mentions |
-| W4 | **Achats**: orders, receipts, bills | A3 | QA | — |
-| W5 | **Drive**: D2 app + D3 "Documents N" on every form | A2 | QA; gates 1-3 | cataloguer: inspector, preview, upload dialog (**Ali:** sign-in) |
-| W6 | **Inbox S2** (upload path) | A5 | QA | S0 passed (**Ali**) |
-| W7 | **Inventaire -> Fabrication** | ops exist | QA | — |
-| W8 | **Projets**: PJ2 boards with drag (`@dnd-kit/core`, OK given), PJ3 timesheets + Bilan + journal | A4 | QA; owner-only figures checked per role | cataloguer: board of one project |
-| W9 | **L5 Checker waiting list** (moved up: Marchés leans on it) | A11 read ops | QA | — |
-| W10 | **Marchés, win half**: MP2 (tenders, papers, bordereau, cautions, Échéances) + MI2 Avis publiés | A6, A9 | QA; our own baselines (M- screens) | — |
-| W11 | **Marchés, run half**: MP4 (contracts, attachements, décomptes, payments, analyse) + the AI panels of A10 | A7, A8, A10 | **REVIEW STOP: Marchés sign-off** on the real contract | **Ali:** MP0b files; expert check of the default set |
-| W12 | **Contacts -> Employés -> Paramètres** (users, roles, devices) | ops exist | QA; roles / devices = security check | — |
-| W13 | **Block 4 pilot set**: L2 face login -> L4 shop floor (with tasks) -> L3 owner home -> L1 picture layer | A11 | REVIEW STOP on L2 (login) | **Ali:** photos, Darija clips, voice decision |
-| — | **Deploy P3 -> pilot gate** | A11 | Fable final review | **Ali:** server, DNS, publish |
-| W14 | CRM (CR2); first-run set-up screens (T2); WhatsApp sender screens (S3) | A12, A13 | QA | after the pilot starts |
-| W15 | Phones P1 / P2; remaining catalogue apps | — | as Plan 4b | — |
+| W1, W2 | Lock + trial · Ventes V5–V9 | done | Block 2 sign-off still to do (Ali's OK for `main`) | all |
+| W3 | **Comptabilité** (built 2026-11-18, QA next) | A3 | QA; money screens = security check | all |
+| W4 | **Achats** | A3c | QA | all |
+| W5 | **Drive** D2 + W12b "Documents N" on every form | A2 | QA; gates 1-3 | all |
+| W7a | **Inventaire** (depots, transfers, stock by place) | ops exist | QA | all |
+| GW1 | Packaging + barcode on product and lines, price lists, Remise % | A22 | QA; price visibility per role | wholesale (done here because it changes the Ventes forms just built) |
+| GW2 | Credit on the customer, blocked order + release | A23 | QA; money screen | wholesale |
+| W7b | **Fabrication** | ops exist | QA | workshop |
+| W8 | **Projets**: boards with drag, timesheets, Bilan, journal | A4 | QA; owner-only figures per role | workshop, construction |
+| CW1 | Chantier screens | A14 | QA; site row rule per role | construction |
+| W12 | **Contacts -> Employés -> Paramètres** (users, roles, devices) | ops exist | QA; security check | all |
+| CW2 + CW3 | Pointage + journal de chantier (phone width first) | A15, A16 | QA | construction |
+| GW3 | Rep phone screens, Vendeur fields, V-14 | A24 | QA; rep row rule | wholesale |
+| GW4 + GW5 | Portefeuille, remise en banque, relevé · bon de retour, scan screen | A25, A26 | QA; money screens | wholesale |
+| W9 | **Checker waiting list** | A11 read ops | QA | all |
+| W13 | **Block 4 pilot set**: L2 face login -> L4 shop floor -> L3 owner home -> L1 picture layer | A11 | REVIEW STOP on L2 | workshop (L3 owner home: all) |
+| — | **Deploy P3** | A11 | Fable final review | first gate |
+| W6 | Inbox S2 (upload path) | A5 | QA | construction |
+| W10 | Marchés, win half + Avis publiés | A6, A9 | QA; our own baselines | construction |
+| W11 | Marchés, run half (contracts, situations, payments) + AI panels | A7, A8, A10 | **REVIEW STOP: Marchés sign-off** on the real contract | construction |
+| CW-C6 | Private contract extras (advance, réserves) | A18 | QA; money screen | construction, if a private contract runs |
+| W14 | GW6 Tournées + driver phone; GW7 lots, commissions; CW4–CW6; CRM; set-up screens; WhatsApp senders | A27, A28, A29, A19–A21, A12, A13 | QA | after the starts |
+| W15 | Phones P1 / P2 (outbox); remaining catalogue apps | — | as Plan 4b | after |
 
-If the web lane is waiting for an API step, it takes the next step that is not blocked (W7 and W12 need nothing new) rather than standing still.
+- [x] **W3 built 2026-11-18** on `feature/plan-4b-web` (web/ only, 4 commits f8b5d54 … 9256a83 + gates commit; not merged): Tableau de bord (accounting.dashboard, null section = no card), Factures clients / Notes de crédit / Paiements (Enregistrer un paiement, Allouer, Annuler le lettrage, statuts déposé / encaissé / rejeté / annulé, PIN, one event id per dialog), Factures fournisseurs sans pièce (Checker, auto-approuvé flag, pièce jointe une fois, file_in_use), paiements fournisseurs, Fournisseurs (suppliers.*), Paramètres (owner switches, PIN) + Taxes. Missing fields / ops: `web/replica-spec/C-00-comptabilite.gaps.md`. Not in W3: aging / VAT / invoice-analysis screens (data exists), Checker list (W9).
 
-### Pilot gate — must exist before a workshop and a tender company start
+If the web lane is waiting for an API step, it takes the next step that is not blocked rather than standing still. The table is in the order that lets the gates close **workshop, then wholesale, then construction** (construction has the longest API chain). The total work is the same in any order.
 
-1. **Both:** Ventes complete (W2), Comptabilité (W3), Achats (W4), Drive with the nightly backup copy and one restore drill done (W5, A11), Projets with the Bilan (W8), users / roles / devices (W12), trial + lock (W1), deploy with the security headers (P3).
-2. **Workshop:** Inventaire + Fabrication (W7), Block 4 pilot set (W9, W13).
-3. **Tender company:** Marchés win + run (W10, W11), notice import running or stopped on purpose with the pasted link as fallback (A9), one real contract's décomptes reconciled to the centime (A8), the Checker list (W9), inbox by upload (W6), the AI steps that passed their measured test (A10; a step whose test failed stays off, the screen works by hand).
-4. **Papers, all Ali's:** lawyer's CNDP view (hosting, Drive, AI provider), accountant's answers (retenue, penalties, keeping period, invoice mentions), expert check of the "Travaux — CCAG-T 2016" set and the papers list, Drive master key in its two places.
-5. **Not in the gate:** CRM, WhatsApp number (S3: starts the day Meta's set-up and the deploy exist), voice notes (S4), first-run set-up (T2), public sign-up (T3), phones.
+### Pilot gate — three kinds of company
 
-**What moved against the morning's table:** Marchés (both halves, the import and the AI steps) and the Checker list are now before the pilot; CRM, the set-up wizard and WhatsApp are after. The pilot date moves later by about the size of Marchés (XL).
+**0. Common base (all three):** Ventes complete (W2), Comptabilité (W3), Achats (W4), Inventaire with several depots (W7a), Drive with the nightly backup copy and one restore drill done (W5, A11), users / roles / devices (W12), the Checker list (W9), owner home (L3), trial + lock (W1), deploy with the security headers (P3).
 
-### The three briefs to launch now (none touches `web/`)
+**1. Workshop (manufacturing):** Fabrication (W7b), Projets with the Bilan (W8), Block 4 pilot set: face login, shop floor with tasks, picture layer (W13).
 
-**Brief 1 — D1 Drive, server half** (dev-builder, Opus; API lane)
-- **Goal:** §3 of this plan: `0063_new_apps_enum_values` + `0064_drive`, the Drive ops, encrypted storage behind the existing `FileStore`, streamed upload to 25 MB for kind `drive`, download log.
-- **Branch:** `feature/drive-api`, own worktree, cut from `feature/plan-4b-v6-api` (so `0061` is under it). Merges after A1.
-- **Files owned:** `db/migrations/0063_*.sql`, `0064_*.sql`, `db/test/drive-*.test.ts`, `contract/src/ops/drive.ts` (new) + its line in the contract index, `api/src/files/*`, `api/src/registry/drive*` + its lines in `api/src/op-registry.ts`, `api/test/drive-*.test.ts`, the "last migration" pin, `db/README.md`. Nothing under `web/` except fixtures if a contract type forces it (say so in the report).
-- **Rules:** no new library (`node:crypto` only); master key from the environment, never in git or logs; existing files stay readable (`enc = none`); upload refused unless plan access is `full`, download allowed in read-only and writes its one log line (check the read-only transaction does not block it); ask before any install.
-- **Done when (outputs pasted):** every test of §3 "Tests" DB + API lines, PGlite and Postgres 16; all earlier suites green and untouched; root typecheck clean; a run from an empty database to `0064`.
-- **Then:** Sonnet security read (keys, rights matrix, file route) + Fable verdict before merge. **Report:** Done · Tested · Failed · Left · Your call.
+**2. Construction / fit-out — it is the Marchés publics company:**
+- Projets with the Bilan (W8); Marchés win + run (W10, W11) on contracts that are **public or private** (A7, A8); one real contract's décomptes reconciled to the centime; notice import running, or stopped on purpose with the pasted link as fallback (A9); inbox by upload (W6); the AI steps that passed their measured test (A10; a failed step stays off, the screen works by hand).
+- **Site core** in use on one real site: chantier, lots, site store (A14, CW1); roll call by the site chief with day labourers added on the spot and office validation (A15, CW2); diary by upload (A16, CW3); labour from pointage in the Bilan (A17).
+- **Only if the company has a private contract running:** advances and réserves (A18), and that contract's situations reconciled to the client's figures.
+- Not in its gate: machines, BTP quotes with métrés, subcontracts, WhatsApp photos, worker kiosk.
 
-**Brief 2 — G-tender: reading test on tender files** (dev-builder, Sonnet; side lane, no migration)
-- **Goal:** the measured test Ali asked for before any AI step of Marchés (decision 6; MP5). Same shape as G-doc: model ladder, stop at the first pass, tokens and cost per file.
-- **Branch:** `feature/g-tender`, cut from `feature/g-doc` (reuses its runner and cost guard).
-- **Files owned:** `tools/gate-tests/src/tender/**`, its tests, its `package.json` script line. Nothing else.
-- **Reads:** RC, CPS, BPU from a folder given by an environment value (`C:\dev\erp-data\a-deposer\6-marches-publics\`); a labels file beside them with the expected values: deadline day and hour, caution provisoire, estimate, qualification / classe, visite, ouverture, penalty rate, payment days, list of papers, price lines (no., unit, quantity).
-- **Rules:** without `--confirm-spend` it prints an estimate and makes **no** call; copies nothing into the repo; the report holds scores only, no page content; the key comes from the environment; invented files only in git.
-- **Done when:** vitest green on invented files, `tsc` clean, the dry run prints the estimate; a one-page note says what Ali must put in the folder and how to write the labels. **The real run is Ali's** (key + spend OK), like S0.
-- **Report:** Done · Tested · Failed · Left · Your call.
+**3. Wholesaler / distributor:**
+- Packaging units and barcodes on products and lines; price lists per customer with quantity prices, customer exceptions and line discount (A22, GW1).
+- Credit ceiling, blocked order, release with PIN, hold after a bounced cheque (A23, GW2).
+- Reps with their own customers, orders drafted on the phone **online** (A24, GW3).
+- Cheque / LCN portfolio, bank deposit slip, customer statement (A25, GW4).
+- Return before invoice; one invoice from the month's delivery notes (exists) (A26, GW5).
+- Signed delivery note = photo attached to the note (W12b); transfers between depots (W7a).
+- Lots / expiry list and trace (A28) **only if it sells dated goods**.
+- Not in its gate: delivery rounds and the driver phone, offline phone, commissions, AI reading of handwritten orders, WhatsApp orders.
 
-**Brief 3 — ops the next web steps will miss** (dev-qa, Sonnet; side lane, read only, no migration)
-- **Goal:** stop the web lane from finding missing ops in the middle of a screen (it happened on V4 and V6). For V5 À facturer, V9 PDF / aperçu, Comptabilité and Achats: every catalogued screen, column, filter, button and smart button against the contract and the registry.
-- **Reads:** `replica/odoo-catalogue/{ventes,comptabilite,achats}.md` and the buttons files, `contract/src/ops/{sales,invoicing,money,purchasing,accounting}.ts`, `db/gaps/*.md`.
-- **Files owned:** one new file, `docs/superpowers/plans/2026-11-18-web-next-ops-audit.md`. Changes no code.
-- **Done when:** one table per app: screen id · what it needs · op that gives it (name) or **missing** · size S / M · money or stock touched yes / no · needs a migration yes / no. Ends with the list of ops for step A3, in build order, and anything that should be a stub instead.
-- **Report:** Done · Tested (nothing run, read only) · Failed · Left · Your call.
+**4. Papers, all Ali's:** lawyer's CNDP view (hosting, Drive, AI provider; + worker ID photos and faces for construction; + signatures and shop-front photos for wholesale); accountant's answers (retenue, penalties, keeping period, invoice mentions; day labourers and CNSS; loi 69-21, cash sales, discounts on invoices); expert check of the "Travaux — CCAG-T 2016" set and the papers list; Drive master key in its two places; real files of each sector outside git (C0, G0, MP0b).
 
-Not launched now, and why: **MI0 probe** needs the public page on mosaid.ma (Ali) so the user agent is honest; **PJ1** and **MP1** write the same registry and migration folder as Brief 1, so they follow it; **S1** waits for the S0 run.
+**5. In no gate:** CRM, WhatsApp number, voice notes, first-run set-up (T2), public sign-up (T3), phones.
+
+**Recommendation — Ali's call: three gates, three starts.** Each company starts the day the common base and **its own** list are done; the first start also needs the deploy. Expected order: workshop, wholesaler, construction. One start date for all three would mean the workshop and the wholesaler wait for Marchés (XL) with nothing to gain, and three companies' first-week problems arrive the same week.
+
+### What moved, and why (against the two-company version)
+
+| Moved | From -> to | Why |
+|---|---|---|
+| Pilot gate | one gate, two kinds -> common base + one list per kind | Ali's decision: three kinds of company |
+| Inventaire, Checker list, owner home | workshop only -> common base | a site store and a wholesaler's depots are stock; legal-text checks and the owner's screen concern all three |
+| Projets with the Bilan | "both" -> workshop + construction | a wholesaler has no projects |
+| Construction site core (A14–A17, CW1–CW3) | "proposed, if Ali says yes" -> inside the construction gate | Ali's decisions on the construction plan |
+| A7 / A8 contracts | public -> public and private from day one | Ali's decision; avoids restating money functions later |
+| API lane | one writer -> two tracks, one writer each, shared files last | the Marchés chain is the long pole and must not queue behind sector steps; owned-files rule keeps "never two writers on the same files" |
+| A4 PJ1 Projets | after Drive, in line -> launch now, beside C1 | it heads the longest chain (A4 -> A6 -> A7 -> A8) and C8 needs it |
+| A5 S1 inbox | fixed place after PJ1 -> first free slot after Ali's S0 run | it is blocked by a human step, not by code |
+| A11 (owner home / Checker reads, deploy prep, backup drill) | last before the gate -> before the **first** gate | the workshop can start before Marchés is done |
+| Wholesale order core (A22–A26, GW1–GW5) | not planned -> track S and the web lane, before its gate | new layer; GW1 right after Inventaire because it changes Ventes forms just built |
+| W7 Inventaire -> Fabrication | one step -> W7a (all) and W7b (workshop) | only half of it is common |
+| `0083` BTP quotes | reserved number -> next free when cut | it will be cut after `0089`, which touches the same quote lines |
+| Next free migration | `0087` -> `0097` | wholesale reserves `0087`–`0096` |
+| Rounds / driver phone, machines, BTP quotes, subcontracts, commissions | — -> after the starts | size; none blocks a first month of real use |
+
+**Size added before the gates:** construction site core about one L; wholesale order core about two L (API S + L + M + M + S + M; web M + S + M + M + M). With staggered starts neither delays the workshop.
+
+### Briefs
+
+Launched or ready, text elsewhere: **C1 chantiers** and **C2a pointage** — construction plan §9 (C2a is cut from C1's branch at C1's first green run; its shared lines go in after C1 merges). The three briefs of the earlier version (Drive, G-tender, ops audit) are done or delivered.
+
+**The next two API briefs after C1** (neither touches `web/`):
+
+**Brief PJ1 — Projets, server half** (dev-builder, Opus; **track M; may start now, beside C1**)
+- **Goal:** §4 of this plan: `0066_project_tasks_and_timesheets`, the ops `projects.*`, `tasks.*`, `task_stages.*`, `project_tags.*`, `timesheets.*`, cost by kind in the "other" figure, `projects.journal`; codes `tasks.manage`, `timesheets.log`, `timesheets.approve`.
+- **Branch:** `feature/projets-api`, own worktree, cut from the tip of `feature/plan-4b-web`.
+- **Files owned:** `db/migrations/0066_*.sql`, `db/test/project-tasks-*.test.ts`, `db/test/timesheets-*.test.ts`, `contract/src/ops/projects.ts` (new), `api/src/registry/projects.ts` (new), `api/test/projets-*.test.ts`. Shared files (permissions, the two indexes, the pin, README) **in the last commit only, rebased on C1 if C1 merged first**. Nothing under `web/`.
+- **Rules:** `timesheet_lines.source` is a **checked text** (`manual`, `shop`; `attendance` comes with `0086`), not an enum; `projects.customer_id` is added here and nowhere else (builder checks `0023` / `0028` first); `app.project_actuals` is restated once, and returns the same figures for a project without timesheet lines (existing suite green, untouched); hourly cost never returned without `costs.view`; `set_stage` positions assigned by the server; no install.
+- **Done when (outputs pasted):** the DB and API test lines of §4, the hand-checked case (two runs + three timesheet lines), two concurrent drags on Postgres 16, PGlite + Postgres 16, a run from an empty database with every merged migration + `0066`; earlier suites green; root typecheck clean.
+- **Then:** Sonnet security read (cost figure, rights per role) + Fable verdict before merge. **Report:** Done · Tested · Failed · Left · Your call.
+
+**Brief G1+G2 — packaging, barcodes and price lists, server half** (dev-builder, Opus; **track S; starts when C2a is merged**)
+- **Goal:** wholesale plan §4: `0087_wholesale_enum_values`, `0088_item_barcodes_and_packaging`, `0089_price_lists`; ops `items.find_by_code`, the new `items.save` keys, `price_lists.*`, `price_list_rules.*`, `customer_prices.*`, `prices.for_line`; `listPriceCentimes` / `discountBp` on quote and order lines; code `pricelists.manage`.
+- **Branch:** `feature/pricing-api`, own worktree, cut from the tip of `feature/plan-4b-web` after C2a's merge.
+- **Files owned:** `db/migrations/0087_*.sql`–`0089_*.sql`, `db/test/pricing-*.test.ts`, `db/test/barcodes-*.test.ts`, `contract/src/ops/pricing.ts` (new), `api/src/registry/pricing.ts` (new), `api/test/pricing-*.test.ts`; in `contract/src/ops/{catalog,sales}.ts` and `api/src/registry/{catalog,sales}.ts` **only the keys named above** (no other open brief lists these four files: the lead checks before launch). Shared files in the last commit. If a contract type forces a web fixture, stop and say so.
+- **Rules:** the net unit price stays the only figure the totals read; **no invoice, credit-note or totals function is restated**; the discount rule is a trigger on the two line tables (if the builder finds it cannot be done without restating `app._create_quote` or the order writer, he stops and reports before writing); the server still never fills a missing price (`price_required` stays); `app.price_for` answers in the company's current HT / TTC mode and returns null without `sale_prices.view`; nothing reaches the shop phone; first match wins, no formula chains; no install.
+- **Done when (outputs pasted):** the hand-written price case of the wholesale plan §8 (eight calls, HT and TTC company), the one-centime refusal, role matrix (owner, ventes, finance, Checker, rep, shop phone), barcode lookup across the company wall, PGlite + Postgres 16 from an empty database; every earlier quote / order / invoice suite green and untouched; root typecheck clean.
+- **Then:** Sonnet security read (price visibility, sale documents) + Fable verdict. **Report:** Done · Tested · Failed · Left · Your call.
+
+Not launched now, and why: **G3 credit** restates nothing but reads `document_open` and adds triggers on orders and delivery notes — it follows G2 on the same track; **MP1** needs PJ1; **S1** waits for Ali's S0 run; **MI0 probe** waits for the public page on mosaid.ma; **C3** follows C1.
 
 ## 8. Risks
 
@@ -727,3 +818,4 @@ Read: `feature/drive-api` (a4515a6, d2fd495, b72b9d8, 2051a45; base 7de25bd): `0
 - Your calls: Drive daily limits 300 files per person / 1 000 per company (F4)? RH folder closed by default to everyone without the HR right (F2)?
 10. **Drive RH folder closed by default (2026-11-18):** only the owner and people with HR rights see it — **the Checker included is kept out** (today the Checker template holds `employees.view`, so D1's F2 rule alone lets it in). Fix in the next Drive API step: either a default access rule on the RH system root (owner + rh roles) or drop `employees.view` from the Checker template if no Checker task needs it — builder checks which Checker checks read employee data and picks the narrower fix; test that the Checker can't see RH.
 11. **Owner approving his own bill without a file: allowed, flagged** (on screen: "auto-approuvé · sans pièce scannée"). `app._owner_may_self_approve()` stays true.
+12. **Pilot targets three kinds of company (2026-11-18):** construction (with aménagement / fit-out; it is the Marchés publics company), manufacturing (workshops), distributors / wholesalers. §7 rewritten: common base + one gate per kind, API lane in two tracks, wholesale layer in `2026-11-18-plan-wholesale.md`, next free migration `0097`. `0070` / `0071` public and private from day one; pointage by the site chief's roll call; the chief may add a day labourer on the spot (construction plan, decisions 2–4).

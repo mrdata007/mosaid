@@ -1,0 +1,236 @@
+// Comptabilité › Tableau de bord (catalogue comptabilite.md C-01): the journal cards in two columns. Backed by
+// accounting.dashboard (one call). Each section is null when the person may not see it: then its card is not
+// drawn (never a 0). Sales card: drafts to validate, unpaid, late (count + server sum), each a link to the
+// customer invoices with that filter; bills card: to validate (+ unpaid / late with supplier_payments.view);
+// cash / bank cards: the cash position (a bank balance only when one was typed). Odoo's buttons with no op
+// (Nouvelle facture, Charger, Connecter la banque, Nouvelle transaction), the ⋮ menus, "Écarts dans la séquence",
+// the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
+import { accountingDashboard, type OpOutput } from '@erp/contract';
+import { Link } from 'react-router';
+import { useOp } from '../../api/query';
+import { grants } from '../permissions';
+import { i18n } from '../../i18n';
+import { Money } from '../../i18n/Money';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useLabel, usePermissions } from '../../shell/context';
+import { ControlPanel } from '../../views/ControlPanel';
+import { formatDateValue } from '../../views/list/widgets';
+import { showStubs } from '../../views/replica';
+import { Empty, ErrorState, Loading } from '../../views/states/states';
+import type { LabelKey } from '../registry';
+import './comptabilite.css';
+
+type Dashboard = OpOutput<typeof accountingDashboard>;
+const k = (s: string) => `compta:dashboard.${s}` as LabelKey;
+const BASE = '/a/comptabilite';
+
+export interface StatLine {
+  id: string;
+  /** Already translated ("3 Factures à valider"). */
+  text: string;
+  centimes: number | null;
+  to?: string;
+  warning?: boolean;
+  stub?: boolean;
+}
+
+export interface Card {
+  id: string;
+  titleKey: LabelKey;
+  to?: string;
+  accent?: boolean;
+  primary: { labelKey: LabelKey; to?: string; stub?: boolean } | null;
+  links: { id: string; labelKey: LabelKey; to?: string; stub?: boolean }[];
+  /** A muted line under the title (Odoo: the journal's e-mail alias; stub). */
+  subStub?: boolean;
+  stats: StatLine[];
+  chart: 'bars' | 'line' | null;
+  stub?: boolean;
+}
+
+const count = (key: string, n: number) => i18n.t(`dashboard.${key}` as 'dashboard.title', { ns: 'compta', count: n });
+
+/**
+ * The cards of the sections the server sent (null section = no card), in the reference's order. Pure: the
+ * figures are the server's; links carry the list filter that shows the same documents.
+ */
+export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card[] {
+  const cards: Card[] = [];
+  if (d.sales) {
+    cards.push({
+      id: 'sales',
+      titleKey: k('sales'),
+      to: `${BASE}/factures`,
+      accent: true,
+      primary: { labelKey: k('newInvoice'), stub: true },
+      links: [],
+      stats: [
+        { id: 'draft', text: count('toValidate', d.sales.draft.count), centimes: d.sales.draft.centimes, to: `${BASE}/factures?f=draft` },
+        { id: 'unpaid', text: count('unpaid', d.sales.unpaid.count), centimes: d.sales.unpaid.centimes, to: `${BASE}/factures?f=unpaid` },
+        { id: 'overdue', text: count('overdue', d.sales.overdue.count), centimes: d.sales.overdue.centimes, to: `${BASE}/factures?f=overdue` },
+        { id: 'gaps', text: i18n.t('dashboard.sequenceGaps', { ns: 'compta' }), centimes: null, warning: true, stub: true },
+      ],
+      chart: 'bars',
+    });
+  }
+  if (d.bills) {
+    const b = d.bills;
+    cards.push({
+      id: 'bills',
+      titleKey: k('bills'),
+      to: `${BASE}/factures-fournisseurs`,
+      accent: true,
+      primary: { labelKey: k('upload'), stub: true },
+      // "Créer manuellement": a bill typed by hand (bills.propose, purchases.draft), "sans pièce" until a file is attached
+      links: grants(granted, ['purchases.draft']) ? [{ id: 'manual', labelKey: k('createManually'), to: `${BASE}/factures-fournisseurs/new` }] : [],
+      subStub: true,
+      stats: [
+        { id: 'toValidate', text: count('toValidate', b.toValidate.count), centimes: b.toValidate.centimes, to: `${BASE}/factures-fournisseurs?f=proposed,needs_check` },
+        ...(b.unpaid ? [{ id: 'unpaid', text: count('billsUnpaid', b.unpaid.count), centimes: b.unpaid.centimes, to: `${BASE}/factures-fournisseurs?f=unpaid` }] : []),
+        ...(b.overdue ? [{ id: 'overdue', text: count('billsOverdue', b.overdue.count), centimes: b.overdue.centimes, to: `${BASE}/factures-fournisseurs?f=overdue` }] : []),
+      ],
+      chart: 'bars',
+    });
+  }
+  cards.push({ id: 'misc', titleKey: k('misc'), primary: { labelKey: k('newEntry'), stub: true }, links: [], stats: [], chart: null, stub: true });
+  if (d.cash) {
+    const c = d.cash;
+    cards.push({
+      id: 'bank',
+      titleKey: k('bank'),
+      primary: { labelKey: k('connectBank'), stub: true },
+      links: [
+        { id: 'newTx', labelKey: k('newTransaction'), stub: true },
+        { id: 'import', labelKey: k('importFile'), stub: true },
+      ],
+      // the last bank balance typed (none typed: no line, never 0)
+      stats: c.bankCentimes !== null ? [{ id: 'bank', text: i18n.t('dashboard.bankBalance', { ns: 'compta', date: c.bankAsOf ? formatDateValue(c.bankAsOf) : '' }), centimes: c.bankCentimes }] : [],
+      chart: 'line',
+    });
+    cards.push({
+      id: 'cash',
+      titleKey: k('cash'),
+      primary: { labelKey: k('newTransaction'), stub: true },
+      links: [],
+      stats: [{ id: 'cash', text: i18n.t('dashboard.cashBalance', { ns: 'compta' }), centimes: c.cashCentimes }],
+      chart: 'line',
+    });
+  }
+  cards.push({ id: 'pos', titleKey: k('pos'), primary: { labelKey: k('newEntry'), stub: true }, links: [], stats: [], chart: null, stub: true });
+  return cards;
+}
+
+/** Odoo's card menu toggle (vertical ellipsis), a glyph not a word. */
+const MENU_GLYPH = '⋮';
+
+const BUCKETS = ['due', 'lastWeek', 'thisWeek', 'nextWeek', 'week2', 'notDue'] as const;
+
+function CardView({ card }: { card: Card }) {
+  const label = useLabel();
+  const stubs = showStubs();
+  const shown = <T extends { stub?: boolean }>(x: T) => !x.stub || stubs;
+  return (
+    <article className="o-jcard" data-accent={card.accent || undefined} aria-labelledby={`jcard-${card.id}`}>
+      <div className="o-jcard__head">
+        {card.to ? (
+          <Link id={`jcard-${card.id}`} className="o-jcard__title" to={card.to}>
+            {label(card.titleKey)}
+          </Link>
+        ) : (
+          <span id={`jcard-${card.id}`} className="o-jcard__title">
+            {label(card.titleKey)}
+          </span>
+        )}
+        {stubs && (
+          <span className="o-jcard__menu" aria-disabled="true">
+            {MENU_GLYPH}
+          </span>
+        )}
+      </div>
+      {card.subStub && stubs && <div className="o-jcard__sub" aria-hidden="true" />}
+      <div className="o-jcard__body">
+        <div className="o-jcard__left">
+          {card.primary && shown(card.primary) && (
+            card.primary.to ? (
+              <Link className="o-btn o-btn--primary o-jcard__btn" to={card.primary.to}>
+                {label(card.primary.labelKey)}
+              </Link>
+            ) : (
+              <button type="button" className="o-btn o-btn--primary o-jcard__btn" aria-disabled={card.primary.stub || undefined}>
+                {label(card.primary.labelKey)}
+              </button>
+            )
+          )}
+          {card.links.filter(shown).map((l) =>
+            l.to ? (
+              <Link key={l.id} className="o-jcard__link" to={l.to}>
+                {label(l.labelKey)}
+              </Link>
+            ) : (
+              <span key={l.id} className="o-jcard__link" aria-disabled="true">
+                {label(l.labelKey)}
+              </span>
+            ),
+          )}
+        </div>
+        <ul className="o-jcard__stats">
+          {card.stats.filter(shown).map((s) => (
+            <li key={s.id} className="o-jcard__stat" data-stat={s.id}>
+              {s.to ? (
+                <Link className="o-jcard__link" to={s.to}>
+                  {s.text}
+                </Link>
+              ) : (
+                <span className="o-jcard__link" data-warning={s.warning || undefined} aria-disabled={s.stub || undefined}>
+                  {s.text}
+                </span>
+              )}
+              {s.centimes !== null && (
+                <span className="o-jcard__amount">
+                  <Money centimes={s.centimes} />
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {card.chart && stubs && (
+        // the reference's chart strip: no per-week figures in the database (gaps C-01), drawn empty
+        <div className="o-jcard__chart" data-kind={card.chart} aria-hidden="true">
+          {card.chart === 'bars' &&
+            BUCKETS.map((b) => (
+              <span key={b} className="o-jcard__bucket">
+                {label(k(`buckets.${b}`))}
+              </span>
+            ))}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function ComptaDashboard() {
+  const a = useAction();
+  const label = useLabel();
+  const granted = usePermissions();
+  const q = useOp(accountingDashboard, {});
+  const body = () => {
+    if (q.isPending) return <Loading rows={4} />;
+    if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+    const cards = dashboardCards(q.data, granted).filter((c) => !c.stub || showStubs());
+    if (!cards.some((c) => !c.stub)) return <Empty help={label(k('empty'))} />;
+    return (
+      <div className="o-jdash">
+        {cards.map((c) => (
+          <CardView key={c.id} card={c} />
+        ))}
+      </div>
+    );
+  };
+  return (
+    <div className="o-jdash-view">
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <div className="o-content o-jdash-content">{body()}</div>
+    </div>
+  );
+}

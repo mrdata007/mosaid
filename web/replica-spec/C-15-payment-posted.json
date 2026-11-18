@@ -1,0 +1,81 @@
+{
+  "id": "C-15-payment-posted",
+  "source": "comptabilite.md C-15 + C-15-payment-posted.metrics.json (state Comptabilisé): buttons row, current status arrow, sheet top. Left out: the reference's two buttons (Remettre en brouillon / Marquer comme envoyé: no such op; ours is Annuler le paiement), its joined smart button group (Pièce comptable: no ledger), the 3 steps vs 2 (Mosaid shows Déposé for cheques), the sheet height (ours lists the allocations).",
+  "viewport_css": {
+    "width": 1280,
+    "height": 631
+  },
+  "dpr": 1.5,
+  "route": "/a/comptabilite/paiements/00000000-0000-4000-8005-000000000011",
+  "masks": [
+    {
+      "x": 160,
+      "y": 230,
+      "width": 460,
+      "height": 200
+    },
+    {
+      "x": 790,
+      "y": 230,
+      "width": 440,
+      "height": 120
+    }
+  ],
+  "chrome": [
+    ".o-navbar",
+    ".o-cp",
+    ".o-statusbar"
+  ],
+  "elements": {
+    ".o-statusbar": {
+      "x": 16,
+      "y": 113,
+      "width": 1233,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 400,
+      "lineHeight": 21,
+      "color": "#374151"
+    },
+    ".o-statusbar__buttons .o-btn--secondary": {
+      "x": 16,
+      "y": 113,
+      "height": 32,
+      "paddingBlock": 5,
+      "paddingInline": 10,
+      "radius": 4,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#374151",
+      "backgroundColor": "#e7e9ed",
+      "borderColor": "#e7e9ed"
+    },
+    ".o-statusbar__step[aria-current=\"step\"]": {
+      "y": 113,
+      "height": 32,
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 21,
+      "color": "#111827",
+      "backgroundColor": "#e6f2f3",
+      "borderColor": "#017e84"
+    },
+    ".o-sheet": {
+      "x": 16,
+      "y": 153,
+      "width": 1233,
+      "paddingBlock": 24,
+      "paddingInline": 24,
+      "radius": 4,
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d8dadd"
+    },
+    ".o-sheet__title": {
+      "x": 41,
+      "fontSize": 33.6,
+      "fontWeight": 500,
+      "color": "#111827"
+    }
+  }
+}

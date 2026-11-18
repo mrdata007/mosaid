@@ -424,6 +424,17 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       if (status.length) rows = rows.filter((r) => (status as string[]).includes(r.status));
       const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice'] : f === 'credit_notes' ? ['credit_note'] : []));
       if (kinds.length) rows = rows.filter((r) => kinds.includes(r.kind));
+      // W3 payment filters, OR-ed (the server matches nothing for a caller without payments.view: open amounts null)
+      const pay = q.filters.filter((f) => f === 'unpaid' || f === 'paid' || f === 'overdue');
+      if (pay.length)
+        rows = rows.filter(
+          (r) =>
+            (pay.includes('unpaid') && (r.openCentimes ?? 0) > 0) ||
+            (pay.includes('paid') && (r.paymentState === 'paid' || r.paymentState === 'in_payment')) ||
+            (pay.includes('overdue') && (r.overdueDays ?? 0) > 0),
+        );
+      if (q.search?.field === 'customer') rows = rows.filter((r) => r.customerName.toLowerCase().includes(q.search!.text.toLowerCase()));
+      if (q.search?.field === 'number') rows = rows.filter((r) => r.displayNumber === q.search!.text);
       rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id.localeCompare(a.id)));
       const offset = q.offset ?? 0;
       return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };

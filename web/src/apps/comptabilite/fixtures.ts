@@ -1,0 +1,668 @@
+// Invented Comptabilité "server" for tests and Playwright (no company data): the home cards, customer and
+// supplier payments (status moves, allocation, release, record), vendor bills (propose / update / attach a
+// file once / Checker / confirm / reject) and suppliers. Every answer goes through the op's output schema
+// (fixture()), so it cannot drift from the contract. The figures it moves (open amounts after an allocation)
+// stand in for the database in tests only: the app never sums.
+import {
+  accountingDashboard,
+  billsAttachFile,
+  billsConfirm,
+  billsGet,
+  billsList,
+  billsPropose,
+  billsReject,
+  billsRequestCheck,
+  billsUpdate,
+  cashRegisters,
+  paymentsAllocate,
+  paymentsGet,
+  paymentsList,
+  paymentsRecord,
+  paymentsReleaseAllocation,
+  paymentsSetStatus,
+  supplierPaymentsAllocate,
+  supplierPaymentsGet,
+  supplierPaymentsList,
+  supplierPaymentsRecord,
+  supplierPaymentsReleaseAllocation,
+  supplierPaymentsSetStatus,
+  suppliersCreate,
+  suppliersGet,
+  suppliersList,
+  suppliersUpdate,
+  type OpInput,
+  type OpOutput,
+} from '@erp/contract';
+import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
+import { DEMO_CUSTOMERS } from '../ventes/fixtures';
+import type { DemoInvoice } from '../ventes/factures.fixtures';
+
+export type DemoDashboard = OpOutput<typeof accountingDashboard>;
+export type DemoPayment = NonNullable<OpOutput<typeof paymentsGet>>;
+export type DemoBill = NonNullable<OpOutput<typeof billsGet>>;
+export type DemoSupplier = NonNullable<OpOutput<typeof suppliersGet>>;
+type Allocation = { allocationId: string; paymentId: string; documentId: string; amountCentimes: number; released: boolean };
+
+const id = (block: string, n: number) => `00000000-0000-4000-${block}-${String(n).padStart(12, '0')}`;
+export const ledgerInvoiceId = (n: number) => id('8012', n);
+export const paymentId = (n: number) => id('8005', n);
+export const supplierPaymentId = (n: number) => id('8013', n);
+export const billId = (n: number) => id('8010', n);
+export const supplierId = (n: number) => id('8011', n);
+export const DEMO_FILE_ID = id('8014', 1);
+
+/** accounting.dashboard as the owner sees it (every section); `only` keeps the named sections, the others null. */
+export function demoDashboard(only?: ('sales' | 'bills' | 'cash' | 'billsPayments')[]): DemoDashboard {
+  const has = (s: 'sales' | 'bills' | 'cash' | 'billsPayments') => !only || only.includes(s);
+  return {
+    sales: has('sales') ? { draft: { count: 3, centimes: 1_284_000 }, unpaid: { count: 7, centimes: 4_517_550 }, overdue: { count: 2, centimes: 960_000 } } : null,
+    bills: has('bills')
+      ? { toValidate: { count: 4, centimes: 2_130_400 }, unpaid: has('billsPayments') ? { count: 5, centimes: 3_401_000 } : null, overdue: has('billsPayments') ? { count: 1, centimes: 250_000 } : null }
+      : null,
+    cash: has('cash') ? { cashCentimes: 1_250_075, bankCentimes: 18_400_000, bankAsOf: '2026-11-15' } : null,
+  };
+}
+
+export function dashboardFixture(d: DemoDashboard = demoDashboard()): FixtureEntry {
+  return fixture(accountingDashboard, d);
+}
+
+// ---- customer invoices of the Comptabilité lists (posted, with every payment state) ------------------
+
+const cust = (i: number) => DEMO_CUSTOMERS[i]!;
+
+function ledgerInvoice(n: number, c: number, p: { number: number; kind?: 'invoice' | 'credit_note'; ttc: number; date: string; due: string; open: number | null; state: DemoInvoice['paymentState']; overdue: number | null }): DemoInvoice {
+  const ht = Math.round(p.ttc / 1.2);
+  const kind = p.kind ?? 'invoice';
+  return {
+    id: ledgerInvoiceId(n),
+    kind,
+    status: 'posted',
+    number: p.number,
+    year: 2026,
+    displayNumber: `${kind === 'credit_note' ? 'AV' : 'FA'}-2026-${String(p.number).padStart(4, '0')}`,
+    invoiceDate: p.date,
+    dueDate: p.due,
+    customerId: cust(c).id,
+    customerName: cust(c).name,
+    salesOrderId: null,
+    htCentimes: ht,
+    vatCentimes: p.ttc - ht,
+    ttcCentimes: p.ttc,
+    createdAt: `${p.date}T10:00:00Z`,
+    openCentimes: p.open,
+    paymentState: p.state,
+    overdueDays: p.overdue,
+    pricesIncludeVat: false,
+    creditCentimes: p.open === null ? null : 0,
+    payments: [],
+    lines: [
+      {
+        lineId: id('8015', n),
+        position: 1,
+        itemId: null,
+        description: 'Travaux de menuiserie',
+        unitId: null,
+        qty: '1.000',
+        unitPriceCentimes: ht,
+        vatRateBp: 2000,
+        htCentimes: ht,
+        vatCentimes: p.ttc - ht,
+        ttcCentimes: p.ttc,
+        deliveryNoteLineId: null,
+        salesOrderLineId: null,
+      },
+    ],
+  };
+}
+
+/** Posted invoices of every payment state (and one credit note), as the database would give them. */
+export function demoLedgerInvoices(): DemoInvoice[] {
+  return [
+    ledgerInvoice(1, 0, { number: 3, ttc: 600_000, date: '2026-10-02', due: '2026-11-01', open: 0, state: 'paid', overdue: null }),
+    ledgerInvoice(2, 1, { number: 5, ttc: 1_200_000, date: '2026-09-20', due: '2026-10-20', open: 1_200_000, state: 'not_paid', overdue: 29 }),
+    ledgerInvoice(3, 2, { number: 7, ttc: 960_000, date: '2026-10-25', due: '2026-11-24', open: 0, state: 'in_payment', overdue: null }),
+    ledgerInvoice(4, 3, { number: 9, ttc: 480_000, date: '2026-11-10', due: '2026-12-30', open: 480_000, state: 'not_paid', overdue: null }),
+    ledgerInvoice(5, 0, { number: 1, kind: 'credit_note', ttc: 120_000, date: '2026-11-05', due: '2026-11-05', open: null, state: null, overdue: null }),
+  ];
+}
+
+// ---- payments ---------------------------------------------------------------------------------------
+
+function payment(p: Partial<DemoPayment> & Pick<DemoPayment, 'id' | 'method' | 'status' | 'amountCentimes' | 'paidOn' | 'partnerId' | 'partnerName'>, direction: 'in' | 'out'): DemoPayment {
+  return {
+    number: p.status === 'recorded' && p.method === 'cash' ? null : 10,
+    year: 2026,
+    allocatedCentimes: 0,
+    dueDate: null,
+    instrumentNumber: null,
+    bankName: null,
+    drawerName: null,
+    note: null,
+    createdAt: `${p.paidOn}T09:00:00Z`,
+    allocations: [],
+    ...p,
+    direction,
+  };
+}
+
+const SUPPLIERS = ['Bois du Moyen Atlas', 'Quincaillerie Derb Omar', 'Cuivrerie Fès', 'Transports Souss', 'Tissage Azilal'];
+
+export function demoSuppliers(): DemoSupplier[] {
+  return SUPPLIERS.map((name, i) => ({
+    id: supplierId(i + 1),
+    name,
+    photoPath: 'placeholder:web',
+    legalName: i === 0 ? 'Bois du Moyen Atlas SARL' : null,
+    ice: i === 0 ? '001234567000089' : null,
+    taxId: null,
+    address: null,
+    city: ['Azrou', 'Casablanca', 'Fès', 'Agadir', 'Azilal'][i]!,
+    phone: i < 2 ? `0522 00 00 0${i}` : null,
+    isCompany: true,
+    paymentTermsDays: i === 0 ? 30 : null,
+    active: i !== 4,
+    activityState: i === 1 ? 'today' : 'none',
+    checkStatus: i === 0 ? 'approved' : i === 1 ? 'waiting' : 'none',
+    purchaseOrderCount: i === 0 ? 4 : 0,
+    billCount: i === 0 ? 2 : i === 1 ? 1 : 0,
+  }));
+}
+
+// ---- vendor bills -----------------------------------------------------------------------------------
+
+const sup = (i: number) => ({ supplierId: supplierId(i + 1), supplierName: SUPPLIERS[i]! });
+
+function bill(n: number, p: Partial<DemoBill> & Pick<DemoBill, 'status'>): DemoBill {
+  const total = p.totalCentimes === undefined ? 360_000 : p.totalCentimes;
+  const vat = p.vatCentimes === undefined ? 60_000 : p.vatCentimes;
+  return {
+    id: billId(n),
+    kind: 'invoice',
+    number: null,
+    year: null,
+    ...sup(0),
+    supplierRef: `F-22${n}`,
+    invoiceDate: '2026-11-12',
+    dueDate: '2026-12-12',
+    totalCentimes: total,
+    vatCentimes: vat,
+    withoutFile: false,
+    openCentimes: null,
+    paymentState: null,
+    overdueDays: null,
+    checkReason: null,
+    photoPath: `file:${id('8016', n)}`,
+    creditCentimes: null,
+    payments: [],
+    madeWithoutFile: false,
+    fileCheck: null,
+    lines:
+      total === null
+        ? [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: null, vatCentimes: null, vatRateBp: 2000 }]
+        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total - (vat ?? 0), vatCentimes: vat, vatRateBp: 2000 }],
+    ...p,
+  };
+}
+
+const check = (status: 'waiting' | 'approved' | 'rejected', selfApproved = false) => ({
+  checkId: id('8017', 1),
+  status,
+  requestedBy: id('8018', 1),
+  requestedByName: 'Samir Démo',
+  requestedAt: '2026-11-12T10:00:00Z',
+  decidedBy: status === 'waiting' ? null : id('8018', selfApproved ? 1 : 2),
+  decidedByName: status === 'waiting' ? null : selfApproved ? 'Samir Démo' : 'Nadia Vérif',
+  decidedAt: status === 'waiting' ? null : '2026-11-13T10:00:00Z',
+  selfApproved,
+  matchesCurrent: true,
+});
+
+/** Forms the tests and gates open (invented). */
+export const FORM_BILLS = {
+  sansPiece: billId(1),
+  withFile: billId(2),
+  needsCheck: billId(3),
+  waiting: billId(4),
+  selfApproved: billId(5),
+  partial: billId(6),
+  overdue: billId(7),
+} as const;
+
+export function demoBills(): DemoBill[] {
+  const sansPiece = { photoPath: null, withoutFile: true, madeWithoutFile: true };
+  return [
+    bill(1, { status: 'proposed', ...sansPiece }),
+    bill(2, { status: 'proposed', ...sup(1), totalCentimes: 120_000, vatCentimes: 20_000 }),
+    bill(3, { status: 'needs_check', ...sup(2), totalCentimes: null, vatCentimes: null, checkReason: 'Total illisible sur la photo' }),
+    bill(4, { status: 'proposed', ...sup(3), ...sansPiece, fileCheck: check('waiting') }),
+    bill(5, { status: 'proposed', ...sup(0), ...sansPiece, fileCheck: check('approved', true) }),
+    bill(6, {
+      status: 'confirmed',
+      number: 3,
+      year: 2026,
+      totalCentimes: 800_000,
+      vatCentimes: 133_333,
+      invoiceDate: '2026-10-28',
+      dueDate: '2026-11-27',
+      openCentimes: 300_000,
+      paymentState: 'partial',
+      creditCentimes: 0,
+      payments: [{ allocationId: id('8019', 1), paymentId: supplierPaymentId(1), number: 4, year: 2026, method: 'transfer', status: 'cleared', paidOn: '2026-11-10', amountCentimes: 500_000, released: false }],
+    }),
+    bill(7, { status: 'confirmed', ...sup(1), number: 2, year: 2026, totalCentimes: 240_000, vatCentimes: 40_000, invoiceDate: '2026-10-06', dueDate: '2026-11-06', openCentimes: 240_000, paymentState: 'not_paid', overdueDays: 12, creditCentimes: 0 }),
+    bill(8, { status: 'confirmed', kind: 'credit_note', number: 1, year: 2026, totalCentimes: 60_000, vatCentimes: 10_000 }),
+    bill(9, { status: 'rejected', ...sup(2) }),
+  ];
+}
+
+const fail = (status: number, code: string): Answer => ({ status, body: { code } });
+
+/** POST /v1/files as the API answers it (contract files.ts FileUploadAnswer): the id the page made, a PDF. */
+export function fileUploadRoute(body: unknown): Answer {
+  const b = body as { query?: string; bytes?: number };
+  const q = new URLSearchParams(b.query ?? '');
+  if (q.get('kind') !== 'document' || !q.get('id')) return fail(400, 'invalid_input');
+  return { status: 200, body: { id: q.get('id'), mime: 'application/pdf', bytes: b.bytes ?? 0 } };
+}
+const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
+
+type ListQuery = { filters: string[]; search?: { field: string; text: string } | null; offset?: number; limit?: number };
+function page<R>(rows: R[], q: ListQuery) {
+  const offset = q.offset ?? 0;
+  return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };
+}
+
+export interface ComptaOptions {
+  /** The invoicing server's invoices: the ledger invoices are added to it, allocations change its open amounts. */
+  invoices?: Map<string, DemoInvoice>;
+  dashboard?: DemoDashboard;
+  /** The caller holds payments.view (default true): the ledger invoices carry their open amounts (else null). */
+  paymentsView?: boolean;
+  /** The caller holds supplier_payments.view: confirmed bills carry their open amounts (else null). */
+  supplierPaymentsView?: boolean;
+  /** Today (Casablanca) for the status dates, default 2026-11-18. */
+  today?: string;
+}
+
+/** The whole Comptabilité server over one in-memory state (invoices shared with the invoicing server). */
+export function comptaServer(opts: ComptaOptions = {}) {
+  const today = opts.today ?? '2026-11-18';
+  const invoices = opts.invoices ?? new Map<string, DemoInvoice>();
+  for (const inv of demoLedgerInvoices()) {
+    if (opts.paymentsView === false) Object.assign(inv, { openCentimes: null, paymentState: null, overdueDays: null, creditCentimes: null });
+    if (!invoices.has(inv.id)) invoices.set(inv.id, inv);
+  }
+  const bills = new Map(demoBills().map((b) => [b.id, b]));
+  if (opts.supplierPaymentsView === false) for (const b of bills.values()) Object.assign(b, { openCentimes: null, paymentState: null, overdueDays: null, creditCentimes: null, payments: [] });
+  const suppliers = new Map(demoSuppliers().map((s) => [s.id, s]));
+  const allocations = new Map<string, Allocation>();
+  const events = new Map<string, { hash: string; answer: Answer }>();
+  const attached: string[] = [];
+  let seq = 0;
+
+  const posted = [...invoices.values()].find((i) => i.status === 'posted' && i.payments.length > 0 && i.salesOrderId !== null);
+  const inPayment = invoices.get(ledgerInvoiceId(3))!;
+  const payments = new Map<string, DemoPayment>();
+  const addPayment = (p: DemoPayment) => payments.set(p.id, p);
+  if (posted) {
+    addPayment(payment({ id: paymentId(2), number: 4, method: 'transfer', status: 'cleared', amountCentimes: 1_000_000, allocatedCentimes: 1_000_000, paidOn: '2026-11-17', partnerId: posted.customerId, partnerName: posted.customerName, allocations: [{ documentId: posted.id, displayNumber: posted.displayNumber, amountCentimes: 1_000_000, released: false }] }, 'in'));
+    allocations.set(posted.payments[0]!.allocationId, { allocationId: posted.payments[0]!.allocationId, paymentId: paymentId(2), documentId: posted.id, amountCentimes: 1_000_000, released: false });
+  }
+  addPayment(payment({ id: paymentId(10), number: 5, method: 'cheque', status: 'recorded', amountCentimes: 960_000, allocatedCentimes: 960_000, paidOn: '2026-11-08', dueDate: '2026-11-25', instrumentNumber: 'CHQ 4471', bankName: 'Banque Populaire', drawerName: 'Ferronnerie Zitoune', partnerId: cust(2).id, partnerName: cust(2).name }, 'in'));
+  addPayment(payment({ id: paymentId(11), number: 6, method: 'cash', status: 'cleared', amountCentimes: 600_000, allocatedCentimes: 600_000, paidOn: '2026-10-30', partnerId: cust(0).id, partnerName: cust(0).name }, 'in'));
+  addPayment(payment({ id: paymentId(12), number: 7, method: 'transfer', status: 'cleared', amountCentimes: 300_000, allocatedCentimes: 0, paidOn: '2026-11-14', partnerId: cust(1).id, partnerName: cust(1).name, note: 'Acompte' }, 'in'));
+  addPayment(payment({ id: paymentId(13), number: 8, method: 'lcn', status: 'bounced', amountCentimes: 250_000, paidOn: '2026-10-15', dueDate: '2026-11-01', instrumentNumber: 'LCN 0091', partnerId: cust(3).id, partnerName: cust(3).name }, 'in'));
+  addPayment(payment({ id: paymentId(14), number: 9, method: 'cheque', status: 'cancelled', amountCentimes: 150_000, paidOn: '2026-10-01', instrumentNumber: 'CHQ 1200', partnerId: cust(4).id, partnerName: cust(4).name }, 'in'));
+  for (const [pid, inv] of [[paymentId(10), inPayment], [paymentId(11), invoices.get(ledgerInvoiceId(1))!]] as const) {
+    const p = payments.get(pid)!;
+    const allocationId = id('8020', allocations.size + 1);
+    allocations.set(allocationId, { allocationId, paymentId: pid, documentId: inv.id, amountCentimes: p.amountCentimes, released: false });
+    p.allocations = [{ documentId: inv.id, displayNumber: inv.displayNumber, amountCentimes: p.amountCentimes, released: false }];
+    inv.payments = [{ allocationId, paymentId: pid, number: p.number, year: p.year, method: p.method, status: p.status, paidOn: p.paidOn, amountCentimes: p.amountCentimes, released: false }];
+  }
+  addPayment(payment({ id: supplierPaymentId(1), number: 4, method: 'transfer', status: 'cleared', amountCentimes: 500_000, allocatedCentimes: 500_000, paidOn: '2026-11-10', partnerId: supplierId(1), partnerName: SUPPLIERS[0]!, allocations: [{ documentId: billId(6), displayNumber: null, amountCentimes: 500_000, released: false }] }, 'out'));
+  allocations.set(id('8019', 1), { allocationId: id('8019', 1), paymentId: supplierPaymentId(1), documentId: billId(6), amountCentimes: 500_000, released: false });
+  addPayment(payment({ id: supplierPaymentId(2), number: 5, method: 'cheque', status: 'recorded', amountCentimes: 200_000, paidOn: '2026-11-16', instrumentNumber: 'CHQ 0042', partnerId: supplierId(2), partnerName: SUPPLIERS[1]! }, 'out'));
+
+  /** One write per clientEventId: the same id and content -> the same answer; other content -> invalid_event. */
+  function once(eventId: string, input: unknown, run: () => Answer): Answer {
+    const hash = JSON.stringify({ ...(input as object), clientEventId: undefined });
+    const seen = events.get(eventId);
+    if (seen) return seen.hash === hash ? seen.answer : fail(400, 'invalid_event');
+    const answer = run();
+    if (answer.status === 200) events.set(eventId, { hash, answer });
+    return answer;
+  }
+
+  /** The open amount and state of a document after its allocations changed (test stand-in for app.document_open). */
+  function refreshInvoice(inv: DemoInvoice) {
+    const live = [...allocations.values()].filter((a) => a.documentId === inv.id && !a.released);
+    const paid = live.reduce((s, a) => s + a.amountCentimes, 0);
+    const pending = live.filter((a) => payments.get(a.paymentId)!.status !== 'cleared').length > 0;
+    inv.openCentimes = Math.max(0, inv.ttcCentimes - paid);
+    inv.paymentState = paid === 0 ? 'not_paid' : inv.openCentimes > 0 ? 'partial' : pending ? 'in_payment' : 'paid';
+    if (inv.openCentimes === 0) inv.overdueDays = null;
+    inv.payments = [...allocations.values()]
+      .filter((a) => a.documentId === inv.id)
+      .map((a) => {
+        const p = payments.get(a.paymentId)!;
+        return { allocationId: a.allocationId, paymentId: p.id, number: p.number, year: p.year, method: p.method, status: p.status, paidOn: p.paidOn, amountCentimes: a.amountCentimes, released: a.released };
+      });
+  }
+  function refreshBill(b: DemoBill) {
+    const live = [...allocations.values()].filter((a) => a.documentId === b.id && !a.released);
+    const paid = live.reduce((s, a) => s + a.amountCentimes, 0);
+    b.openCentimes = Math.max(0, (b.totalCentimes ?? 0) - paid);
+    b.paymentState = paid === 0 ? 'not_paid' : b.openCentimes > 0 ? 'partial' : 'paid';
+    b.payments = [...allocations.values()]
+      .filter((a) => a.documentId === b.id)
+      .map((a) => {
+        const p = payments.get(a.paymentId)!;
+        return { allocationId: a.allocationId, paymentId: p.id, number: p.number, year: p.year, method: p.method, status: p.status, paidOn: p.paidOn, amountCentimes: a.amountCentimes, released: a.released };
+      });
+  }
+  function refreshPayment(p: DemoPayment) {
+    const mine = [...allocations.values()].filter((a) => a.paymentId === p.id);
+    p.allocatedCentimes = mine.filter((a) => !a.released).reduce((s, a) => s + a.amountCentimes, 0);
+    p.allocations = mine.map((a) => ({ documentId: a.documentId, displayNumber: invoices.get(a.documentId)?.displayNumber ?? null, amountCentimes: a.amountCentimes, released: a.released }));
+  }
+  const refreshDoc = (docId: string) => {
+    const inv = invoices.get(docId);
+    if (inv) refreshInvoice(inv);
+    const b = bills.get(docId);
+    if (b) refreshBill(b);
+  };
+
+  const listPayments = (direction: 'in' | 'out') => (q: ListQuery) => {
+    let rows = [...payments.values()].filter((p) => p.direction === direction);
+    const status = q.filters.filter((f) => ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled'].includes(f));
+    if (status.length) rows = rows.filter((r) => status.includes(r.status));
+    const method = q.filters.filter((f) => ['cash', 'cheque', 'transfer', 'lcn'].includes(f));
+    if (method.length) rows = rows.filter((r) => method.includes(r.method));
+    if (q.search?.field === 'partner') rows = rows.filter((r) => (r.partnerName ?? '').toLowerCase().includes(q.search!.text.toLowerCase()));
+    rows.sort((a, b) => (a.paidOn < b.paidOn ? 1 : a.paidOn > b.paidOn ? -1 : a.id.localeCompare(b.id)));
+    return page(
+      rows.map(({ direction: _d, bankName: _b, drawerName: _r, note: _n, createdAt: _c, allocations: _a, ...r }) => r),
+      q,
+    );
+  };
+
+  const MOVES: Record<string, string[]> = {
+    'cheque:recorded': ['deposited', 'cleared', 'bounced', 'cancelled'],
+    'lcn:recorded': ['deposited', 'cleared', 'bounced', 'cancelled'],
+    'cheque:deposited': ['cleared', 'bounced'],
+    'lcn:deposited': ['cleared', 'bounced'],
+    'cheque:cleared': ['bounced'],
+    'lcn:cleared': ['bounced'],
+    'cash:cleared': ['cancelled'],
+    'transfer:cleared': ['cancelled'],
+  };
+  const setStatus = (direction: 'in' | 'out') => (raw: unknown): Answer => {
+    const i = raw as OpInput<typeof paymentsSetStatus>;
+    return once(i.clientEventId, i, () => {
+      const p = payments.get(i.paymentId);
+      if (!p || p.direction !== direction) return fail(404, 'not_found');
+      if (!(MOVES[`${p.method}:${p.status}`] ?? []).includes(i.status)) return fail(409, 'invalid_transition');
+      if (i.statusOn > today) return fail(400, 'invalid_date');
+      p.status = i.status;
+      if (i.status === 'bounced' || i.status === 'cancelled') for (const a of allocations.values()) if (a.paymentId === p.id) a.released = true;
+      refreshPayment(p);
+      for (const a of allocations.values()) if (a.paymentId === p.id) refreshDoc(a.documentId);
+      return data({ id: p.id });
+    });
+  };
+  const allocate = (direction: 'in' | 'out') => (raw: unknown): Answer => {
+    const i = raw as OpInput<typeof paymentsAllocate>;
+    return once(i.clientEventId, i, () => {
+      const p = payments.get(i.paymentId);
+      const inv = direction === 'in' ? invoices.get(i.documentId) : undefined;
+      const b = direction === 'out' ? bills.get(i.documentId) : undefined;
+      if (!p || p.direction !== direction || (!inv && !b)) return fail(404, 'not_found');
+      if (p.status === 'bounced' || p.status === 'cancelled') return fail(409, 'invalid_transition');
+      const partner = inv ? inv.customerId : b!.supplierId;
+      if (partner !== p.partnerId) return fail(400, 'partner_mismatch');
+      const open = inv ? inv.openCentimes : b!.openCentimes;
+      if (i.amountCentimes > p.amountCentimes - p.allocatedCentimes || open === null || i.amountCentimes > open) return fail(400, 'over_allocated');
+      const allocationId = id('8021', ++seq);
+      allocations.set(allocationId, { allocationId, paymentId: p.id, documentId: i.documentId, amountCentimes: i.amountCentimes, released: false });
+      refreshPayment(p);
+      refreshDoc(i.documentId);
+      return data({ id: allocationId });
+    });
+  };
+  const release = (direction: 'in' | 'out') => (raw: unknown): Answer => {
+    const i = raw as OpInput<typeof paymentsReleaseAllocation>;
+    return once(i.clientEventId, i, () => {
+      const a = allocations.get(i.allocationId);
+      if (!a || payments.get(a.paymentId)!.direction !== direction) return fail(404, 'not_found');
+      if (a.released) return fail(409, 'already_decided');
+      a.released = true;
+      refreshPayment(payments.get(a.paymentId)!);
+      refreshDoc(a.documentId);
+      return data({ id: a.allocationId });
+    });
+  };
+  const record = (direction: 'in' | 'out') => (raw: unknown): Answer => {
+    const i = raw as OpInput<typeof paymentsRecord> & { supplierId?: string };
+    return once(i.clientEventId, i, () => {
+      const partnerId = direction === 'in' ? (i as OpInput<typeof paymentsRecord>).customerId : (i as unknown as OpInput<typeof supplierPaymentsRecord>).supplierId;
+      const name = direction === 'in' ? DEMO_CUSTOMERS.find((c) => c.id === partnerId)?.name : suppliers.get(partnerId)?.name;
+      if (!name) return fail(404, 'not_found');
+      if ((i.method === 'cheque' || i.method === 'lcn') && !i.instrument.instrumentNumber) return fail(400, 'invalid_input');
+      const pid = id(direction === 'in' ? '8022' : '8023', ++seq);
+      const p = payment({ id: pid, number: 20 + seq, method: i.method, status: i.method === 'cash' || i.method === 'transfer' ? 'cleared' : 'recorded', amountCentimes: i.amountCentimes, paidOn: i.paidOn, dueDate: i.instrument.dueDate ?? null, instrumentNumber: i.instrument.instrumentNumber ?? null, bankName: i.instrument.bankName ?? null, partnerId, partnerName: name }, direction);
+      payments.set(pid, p);
+      for (const al of i.allocations) {
+        const allocationId = id('8021', ++seq);
+        allocations.set(allocationId, { allocationId, paymentId: pid, documentId: al.documentId, amountCentimes: al.amountCentimes, released: false });
+        refreshDoc(al.documentId);
+      }
+      refreshPayment(p);
+      return data({ id: pid });
+    });
+  };
+
+  const billRow = (b: DemoBill): OpOutput<typeof billsList>['rows'][number] => {
+    const { checkReason: _c, photoPath: _p, creditCentimes: _r, payments: _y, madeWithoutFile: _m, fileCheck: _f, lines: _l, ...r } = b;
+    return r;
+  };
+  const billHash = (b: DemoBill) => JSON.stringify([b.supplierId, b.supplierRef, b.invoiceDate, b.dueDate, b.totalCentimes, b.vatCentimes, b.lines, b.photoPath]);
+  const approvedHash = new Map<string, string>();
+  for (const b of bills.values()) if (b.fileCheck?.status === 'approved') approvedHash.set(b.id, billHash(b));
+
+  const entries: FixtureEntry[] = [
+    fixture(accountingDashboard, opts.dashboard ?? demoDashboard()),
+    fixture(cashRegisters, [
+      { id: id('8024', 1), name: 'Caisse atelier', photoPath: null, active: true, balanceCentimes: 1_250_075 },
+      { id: id('8024', 2), name: 'Ancienne caisse', photoPath: null, active: false, balanceCentimes: 0 },
+    ]),
+    fixture(paymentsList, listPayments('in')),
+    fixture(supplierPaymentsList, listPayments('out')),
+    fixture(paymentsGet, (i) => {
+      const p = payments.get(i.paymentId);
+      return p && p.direction === 'in' ? p : null;
+    }),
+    fixture(supplierPaymentsGet, (i) => {
+      const p = payments.get(i.paymentId);
+      return p && p.direction === 'out' ? p : null;
+    }),
+    { op: paymentsSetStatus, answer: setStatus('in') },
+    { op: supplierPaymentsSetStatus, answer: setStatus('out') },
+    { op: paymentsAllocate, answer: allocate('in') },
+    { op: supplierPaymentsAllocate, answer: allocate('out') },
+    { op: paymentsReleaseAllocation, answer: release('in') },
+    { op: supplierPaymentsReleaseAllocation, answer: release('out') },
+    { op: paymentsRecord, answer: record('in') },
+    { op: supplierPaymentsRecord, answer: record('out') },
+    fixture(billsList, (q) => {
+      let rows = [...bills.values()];
+      const status = q.filters.filter((f) => ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled'].includes(f));
+      if (status.length) rows = rows.filter((r) => (status as string[]).includes(r.status));
+      const kinds = q.filters.flatMap((f) => (f === 'invoices' ? ['invoice'] : f === 'credit_notes' ? ['credit_note'] : []));
+      if (kinds.length) rows = rows.filter((r) => kinds.includes(r.kind));
+      const pay = q.filters.filter((f) => f === 'unpaid' || f === 'paid' || f === 'overdue');
+      if (pay.length)
+        rows = rows.filter(
+          (r) =>
+            (pay.includes('unpaid') && (r.openCentimes ?? 0) > 0) ||
+            (pay.includes('paid') && (r.paymentState === 'paid' || r.paymentState === 'in_payment')) ||
+            (pay.includes('overdue') && (r.overdueDays ?? 0) > 0),
+        );
+      if (q.filters.includes('without_file')) rows = rows.filter((r) => r.withoutFile);
+      if (q.search?.field === 'supplier') rows = rows.filter((r) => (r.supplierName ?? '').toLowerCase().includes(q.search!.text.toLowerCase()));
+      if (q.search?.field === 'reference') rows = rows.filter((r) => r.supplierRef === q.search!.text);
+      rows.sort((a, b) => ((a.invoiceDate ?? '') < (b.invoiceDate ?? '') ? 1 : (a.invoiceDate ?? '') > (b.invoiceDate ?? '') ? -1 : b.id.localeCompare(a.id)));
+      return page(rows.map(billRow), q);
+    }),
+    fixture(billsGet, (i) => {
+      const b = bills.get(i.billId);
+      if (!b) return null;
+      // an edit or a file attached since the Checker's approval: the approval no longer covers the bill
+      if (b.fileCheck && approvedHash.has(b.id)) b.fileCheck = { ...b.fileCheck, matchesCurrent: approvedHash.get(b.id) === billHash(b) };
+      return b;
+    }),
+    {
+      op: billsPropose,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof billsPropose>;
+        return once(i.clientEventId, i, () => {
+          const s = suppliers.get(i.header.supplierId);
+          if (!s) return fail(404, 'not_found');
+          const n = 100 + ++seq;
+          const missing = i.header.totalCentimes === null || i.lines.length === 0;
+          const b = bill(n, {
+            status: missing ? 'needs_check' : 'proposed',
+            kind: i.kind,
+            supplierId: s.id,
+            supplierName: s.name,
+            supplierRef: i.header.supplierRef,
+            invoiceDate: i.header.invoiceDate,
+            dueDate: i.header.dueDate,
+            totalCentimes: i.header.totalCentimes,
+            vatCentimes: i.header.vatCentimes,
+            checkReason: missing ? 'Total ou lignes manquants' : null,
+            photoPath: i.fileId ? `file:${i.fileId}` : null,
+            withoutFile: i.fileId === null,
+            madeWithoutFile: i.fileId === null,
+            lines: i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null })),
+          });
+          bills.set(b.id, b);
+          return data({ id: b.id });
+        });
+      },
+    },
+    {
+      op: billsUpdate,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof billsUpdate>;
+        const b = bills.get(i.billId);
+        if (!b) return fail(404, 'not_found');
+        if (b.status !== 'proposed' && b.status !== 'needs_check') return fail(409, 'already_decided');
+        const h = i.header;
+        if (h.supplierId) {
+          const s = suppliers.get(h.supplierId);
+          if (!s) return fail(404, 'not_found');
+          Object.assign(b, { supplierId: s.id, supplierName: s.name });
+        }
+        for (const key of ['supplierRef', 'invoiceDate', 'dueDate', 'totalCentimes', 'vatCentimes'] as const) if (h[key] !== undefined) Object.assign(b, { [key]: h[key] });
+        if (i.lines) b.lines = i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null }));
+        const missing = b.totalCentimes === null || b.lines.length === 0;
+        b.status = missing ? 'needs_check' : 'proposed';
+        b.checkReason = missing ? 'Total ou lignes manquants' : null;
+        return data({ ok: true });
+      },
+    },
+    {
+      op: billsAttachFile,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof billsAttachFile>;
+        const b = bills.get(i.billId);
+        if (!b) return fail(404, 'not_found');
+        if (b.status === 'rejected') return fail(409, 'already_decided');
+        if (b.photoPath === `file:${i.fileId}`) return data({ id: b.id });
+        if (b.photoPath !== null) return fail(409, 'already_decided');
+        if (attached.includes(i.fileId) || [...bills.values()].some((x) => x.photoPath === `file:${i.fileId}`)) return fail(409, 'file_in_use');
+        attached.push(i.fileId);
+        b.photoPath = `file:${i.fileId}`;
+        b.withoutFile = false;
+        return data({ id: b.id });
+      },
+    },
+    {
+      op: billsRequestCheck,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof billsRequestCheck>;
+        const b = bills.get(i.billId);
+        if (!b) return fail(404, 'not_found');
+        if (!b.madeWithoutFile) return fail(400, 'invalid_event');
+        if (b.status !== 'proposed' && b.status !== 'needs_check') return fail(409, 'already_decided');
+        if (b.fileCheck?.status === 'waiting' && b.fileCheck.matchesCurrent) return data({ checkId: b.fileCheck.checkId });
+        b.fileCheck = { ...check('waiting'), checkId: id('8017', 10 + ++seq) };
+        approvedHash.delete(b.id);
+        return data({ checkId: b.fileCheck.checkId });
+      },
+    },
+    {
+      op: billsConfirm,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof billsConfirm>;
+        return once(i.clientEventId, i, () => {
+          const b = bills.get(i.billId);
+          if (!b) return fail(404, 'not_found');
+          if (b.status !== 'proposed') return fail(409, 'already_decided');
+          if (b.madeWithoutFile && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
+          b.status = 'confirmed';
+          b.number = 10 + seq;
+          b.year = 2026;
+          if (opts.supplierPaymentsView !== false) refreshBill(b);
+          return data({ id: b.id });
+        });
+      },
+    },
+    {
+      op: billsReject,
+      answer: (raw) => {
+        const b = bills.get((raw as OpInput<typeof billsReject>).billId);
+        if (!b) return fail(404, 'not_found');
+        if (b.status !== 'proposed' && b.status !== 'needs_check') return fail(409, 'already_decided');
+        b.status = 'rejected';
+        return data({ ok: true });
+      },
+    },
+    fixture(suppliersList, (q) => {
+      let rows = [...suppliers.values()].filter((s) => (q.filters.includes('archived') ? !s.active : q.filters.includes('active') ? s.active : true));
+      if (q.search?.field === 'name') rows = rows.filter((r) => r.name.toLowerCase().includes(q.search!.text.toLowerCase()));
+      if (q.search?.field === 'city') rows = rows.filter((r) => (r.city ?? '').toLowerCase().includes(q.search!.text.toLowerCase()));
+      rows.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      return page(
+        rows.map((s) => ({ id: s.id, name: s.name, photoPath: s.photoPath, legalName: s.legalName, ice: s.ice, city: s.city, phone: s.phone, active: s.active })),
+        q,
+      );
+    }),
+    fixture(suppliersGet, (i) => suppliers.get(i.supplierId) ?? null),
+    {
+      op: suppliersCreate,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof suppliersCreate>;
+        const sid = supplierId(100 + ++seq);
+        const l = i.legal ?? {};
+        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0 });
+        return data({ id: sid });
+      },
+    },
+    {
+      op: suppliersUpdate,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof suppliersUpdate>;
+        const s = suppliers.get(i.supplierId);
+        if (!s) return fail(404, 'not_found');
+        Object.assign(s, i.fields);
+        if (['legalName', 'ice', 'taxId', 'address', 'city', 'isCompany'].some((k) => k in i.fields)) s.checkStatus = 'waiting';
+        return data({ ok: true });
+      },
+    },
+  ];
+
+  return { entries, payments, bills, suppliers, invoices, allocations };
+}

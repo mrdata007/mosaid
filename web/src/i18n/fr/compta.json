@@ -1,0 +1,477 @@
+{
+  "app": "Comptabilité",
+  "menu": {
+    "tableau-de-bord": "Tableau de bord",
+    "clients-menu": "Clients",
+    "factures": "Factures clients",
+    "avoirs": "Notes de crédit",
+    "montants-a-regler": "Montants à régler",
+    "paiements": "Paiements",
+    "relances": "Rapports de relance",
+    "produits": "Produits",
+    "clients": "Clients",
+    "fournisseurs-menu": "Fournisseurs",
+    "factures-fournisseurs": "Factures fournisseurs",
+    "remboursements": "Remboursements",
+    "montants-fournisseurs": "Montants à régler",
+    "paiements-fournisseurs": "Paiements",
+    "notes-de-frais": "Notes de frais de l'employé",
+    "comptes-bancaires": "Comptes bancaires",
+    "produits-fournisseurs": "Produits",
+    "fournisseurs": "Fournisseurs",
+    "comptabilite-menu": "Comptabilité",
+    "h-journaux": "Journaux",
+    "pieces": "Pièces comptables",
+    "ecritures": "Écritures comptables",
+    "h-gestion": "Gestion",
+    "transferts": "Transferts automatiques",
+    "analytiques": "Écritures analytiques",
+    "immobilisations": "Immobilisations",
+    "h-actions": "Actions",
+    "rapprocher": "Rapprocher",
+    "verrouillage": "Dates de verrouillage",
+    "analyse-menu": "Analyse",
+    "h-releve": "Rapports de relevé",
+    "bilan": "Bilan",
+    "compte-resultat": "Compte de résultat",
+    "flux-tresorerie": "Flux de trésorerie",
+    "resume-general": "Résumé général",
+    "rapport-taxes": "Rapport de taxes",
+    "h-audit": "Rapports d'audit",
+    "grand-livre": "Grand livre",
+    "balance-generale": "Balance générale",
+    "rapport-journal": "Rapport du journal",
+    "h-partenaires": "Rapports de partenaires",
+    "livre-tiers": "Livre des tiers",
+    "balance-clients": "Balance agée des clients",
+    "balance-fournisseurs": "Balance agée des fournisseurs",
+    "h-analyse-gestion": "Gestion",
+    "analyse-factures": "Analyse des factures",
+    "amortissement": "Tableau d'amortissement",
+    "charges-avance": "Charges constatées d'avance",
+    "produits-avance": "Produits constatés d'avance",
+    "rapports-analytiques": "Rapports analytiques",
+    "configuration-menu": "Configuration",
+    "parametres": "Paramètres",
+    "h-facturation": "Facturation",
+    "conditions-paiement": "Conditions de paiement",
+    "niveaux-relance": "Niveaux de relance",
+    "incoterms": "Incoterms",
+    "h-banques": "Banques",
+    "ajouter-banque": "Ajouter un compte bancaire",
+    "modeles-reconciliation": "Modèles de réconciliation",
+    "synchronisation": "Synchronisation en ligne",
+    "h-comptabilite": "Comptabilité",
+    "plan-comptable": "Plan comptable",
+    "taxes": "Taxes",
+    "journaux": "Journaux",
+    "devises": "Devises",
+    "positions-fiscales": "Positions fiscales",
+    "groupes-journaux": "Groupes de journaux",
+    "unites-fiscales": "Unités fiscales",
+    "h-paiements": "Paiements",
+    "fournisseurs-paiement": "Fournisseurs de paiement",
+    "h-config-gestion": "Gestion",
+    "modeles-actif": "Modèles d'actif",
+    "categories-produits": "Catégories de produits",
+    "h-analytique": "Comptabilité analytique",
+    "modeles-distribution": "Modèles de distribution analytique",
+    "comptes-analytiques": "Comptes analytiques",
+    "plans-analytiques": "Plans analytiques"
+  },
+  "dashboard": {
+    "title": "Tableau de bord de la comptabilité",
+    "sales": "Factures clients",
+    "bills": "Factures fournisseurs",
+    "misc": "Opérations diverses",
+    "bank": "Banque",
+    "cash": "Espèces",
+    "pos": "Point de vente",
+    "newInvoice": "Nouvelle facture",
+    "upload": "Charger",
+    "createManually": "Créer manuellement",
+    "newEntry": "Nouvelle écriture",
+    "connectBank": "Connecter la banque",
+    "newTransaction": "Nouvelle transaction",
+    "importFile": "Importer un fichier",
+    "toValidate_one": "{{count}} Facture à valider",
+    "toValidate_other": "{{count}} Factures à valider",
+    "unpaid_one": "{{count}} Facture impayée",
+    "unpaid_other": "{{count}} Factures impayées",
+    "overdue_one": "{{count}} Facture en retard",
+    "overdue_other": "{{count}} Factures en retard",
+    "billsUnpaid_one": "{{count}} Facture à payer",
+    "billsUnpaid_other": "{{count}} Factures à payer",
+    "billsOverdue_one": "{{count}} Facture en retard",
+    "billsOverdue_other": "{{count}} Factures en retard",
+    "sequenceGaps": "Écarts dans la séquence",
+    "cashBalance": "Solde des caisses",
+    "bankBalance": "Solde saisi au {{date}}",
+    "empty": "Rien à montrer ici avec vos droits.",
+    "buckets": {
+      "due": "Dû",
+      "lastWeek": "Semaine passée",
+      "thisWeek": "Cette semaine",
+      "nextWeek": "Semaine prochaine",
+      "week2": "Dans 2 semaines",
+      "notDue": "Pas dû"
+    }
+  },
+  "factures": {
+    "overdueDays_one": "il y a {{count}} jour",
+    "overdueDays_other": "il y a {{count}} jours",
+    "columns": {
+      "number": "Numéro",
+      "customer": "Client",
+      "invoiceDate": "Date de facturation",
+      "dueDate": "Date d'échéance",
+      "activity": "Activités",
+      "ht": "Hors taxes",
+      "vat": "Taxe",
+      "total": "Total",
+      "open": "Montant dû",
+      "payment": "Paiement",
+      "status": "Statut"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "posted": "Comptabilisé",
+      "cancelled": "Annulé"
+    },
+    "paymentState": {
+      "not_paid": "Non payées",
+      "partial": "Partiellement réglé",
+      "in_payment": "En paiement",
+      "paid": "Payé"
+    },
+    "filters": {
+      "mine": "Mes factures",
+      "draft": "Brouillon",
+      "posted": "Comptabilisé",
+      "cancelled": "Annulé",
+      "unpaid": "Impayé",
+      "paid": "Payé",
+      "overdue": "Retard"
+    },
+    "groupBy": {
+      "customer": "Client",
+      "status": "Statut"
+    },
+    "search": {
+      "customer": "Client",
+      "number": "Numéro"
+    },
+    "selection": {
+      "pay": "Enregistrer un paiement",
+      "print": "Imprimer"
+    }
+  },
+  "paiements": {
+    "columns": {
+      "date": "Date",
+      "number": "Numéro",
+      "journal": "Journal",
+      "method": "Mode de paiement",
+      "customer": "Client",
+      "supplier": "Fournisseur",
+      "instrument": "N° de chèque / LCN",
+      "amount": "Montant",
+      "status": "Statut"
+    },
+    "status": {
+      "recorded": "Enregistré",
+      "deposited": "Déposé",
+      "cleared": "Comptabilisé",
+      "bounced": "Rejeté",
+      "cancelled": "Annulé"
+    },
+    "filters": {
+      "recorded": "Enregistré",
+      "deposited": "Déposé",
+      "cleared": "Comptabilisé",
+      "bounced": "Rejeté",
+      "cancelled": "Annulé"
+    },
+    "actions": {
+      "allocate": "Allouer",
+      "deposited": "Marquer comme déposé",
+      "cleared": "Marquer comme encaissé",
+      "bounced": "Marquer comme rejeté",
+      "cancelled": "Annuler le paiement"
+    },
+    "smart": {
+      "document": "Facture",
+      "documents": "Factures"
+    },
+    "fields": {
+      "type": "Type de paiement",
+      "amount": "Montant",
+      "allocated": "Montant alloué",
+      "date": "Date",
+      "memo": "Mémo",
+      "instrument": "Numéro",
+      "bank": "Banque",
+      "drawer": "Tireur",
+      "dueDate": "Échéance"
+    },
+    "receive": "Recevoir",
+    "send": "Envoyer",
+    "document": "Document",
+    "live": "Lettré",
+    "released": "Lettrage annulé",
+    "tabAllocations": "Factures payées",
+    "line": {
+      "document": "Facture",
+      "state": "État",
+      "amount": "Montant"
+    }
+  },
+  "bills": {
+    "draft": "Brouillon",
+    "sansPiece": "Sans pièce",
+    "fileAttached": "Pièce jointe",
+    "subtitle": "Facture fournisseur",
+    "creditSubtitle": "Avoir fournisseur",
+    "createdSansPiece": "Facture enregistrée sans pièce : demandez la vérification avant de la confirmer, ou joignez la pièce.",
+    "checkRequested": "Vérification demandée.",
+    "confirmed": "Facture confirmée.",
+    "columns": {
+      "number": "Numéro",
+      "supplier": "Fournisseur",
+      "invoiceDate": "Date de facturation",
+      "dueDate": "Date d'échéance",
+      "reference": "Référence",
+      "file": "Pièce",
+      "vat": "Taxe",
+      "total": "Total",
+      "open": "Montant dû",
+      "payment": "Paiement",
+      "status": "Statut"
+    },
+    "status": {
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "confirmed": "Comptabilisé",
+      "rejected": "Refusé",
+      "cancelled": "Annulé"
+    },
+    "filters": {
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "confirmed": "Comptabilisé",
+      "rejected": "Refusé",
+      "without_file": "Sans pièce"
+    },
+    "steps": {
+      "draft": "Brouillon",
+      "confirmed": "Comptabilisé",
+      "rejected": "Refusé",
+      "cancelled": "Annulé"
+    },
+    "fields": {
+      "supplier": "Fournisseur",
+      "reference": "Référence de la facture",
+      "file": "Pièce",
+      "invoiceDate": "Date de facturation",
+      "dueDate": "Date d'échéance",
+      "total": "Total TTC (imprimé)",
+      "vat": "TVA (imprimée)",
+      "open": "Montant dû",
+      "overdue": "Retard"
+    },
+    "tabLines": "Lignes de facture",
+    "line": {
+      "description": "Libellé",
+      "qty": "Quantité",
+      "total": "Hors taxes",
+      "rate": "Taxes",
+      "vat": "TVA"
+    },
+    "totals": {
+      "vat": "TVA :",
+      "total": "Total :",
+      "paidOn": "Payé le {{date}}",
+      "due": "Montant dû :"
+    },
+    "actions": {
+      "confirm": "Confirmer",
+      "requestCheck": "Demander la vérification",
+      "attach": "Joindre la pièce",
+      "reject": "Annuler",
+      "pay": "Enregistrer un paiement",
+      "release": "Annuler le lettrage"
+    },
+    "checkRequired": {
+      "title": "Vérification nécessaire",
+      "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle qu'elle est avant qu'on la confirme."
+    },
+    "rejectConfirm": {
+      "title": "Annuler cette facture ?",
+      "body": "La facture est refusée : elle ne sera ni confirmée ni payée.",
+      "confirm": "Annuler la facture"
+    },
+    "errors": {
+      "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
+      "invalid_event": "La facture a changé : rechargez la page puis confirmez.",
+      "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer.",
+      "maybeSaved": "Cette facture a peut-être déjà été enregistrée — vérifiez la liste des factures fournisseurs avant de recommencer."
+    },
+    "banner": {
+      "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
+      "sansPieceDone": "Sans pièce : aucun scan joint à cette facture.",
+      "waiting": "Sans pièce · en attente du Vérificateur (demandé par {{name}}).",
+      "approved": "Sans pièce · approuvée par {{name}}.",
+      "selfApproved": "Auto-approuvé · sans pièce scannée ({{name}}).",
+      "rejected": "Sans pièce · refusée par le Vérificateur : corrigez la facture puis redemandez la vérification.",
+      "changed": "La facture a changé depuis la demande de vérification : redemandez-la.",
+      "needsCheck": "À compléter : {{reason}}"
+    },
+    "smart": {
+      "purchases": "Achats",
+      "bills": "Factures"
+    }
+  },
+  "money": {
+    "done": "Fait.",
+    "recorded": "Paiement enregistré.",
+    "allocated": "Paiement alloué.",
+    "released": "Lettrage annulé : le document est de nouveau dû.",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "working": "Envoi en cours…",
+    "loading": "Chargement…",
+    "method": {
+      "cash": "Espèces",
+      "cheque": "Chèque",
+      "transfer": "Virement",
+      "lcn": "LCN"
+    },
+    "register": {
+      "title": "Enregistrer un paiement",
+      "confirm": "Créer un paiement",
+      "method": "Mode de paiement",
+      "register": "Caisse",
+      "amount": "Montant",
+      "date": "Date de paiement",
+      "number": "Numéro du chèque / LCN",
+      "bank": "Banque",
+      "dueDate": "Échéance"
+    },
+    "invalid": {
+      "amount": "Saisissez un montant (par exemple 1 250,00).",
+      "paidOn": "Saisissez la date du paiement.",
+      "number": "Saisissez le numéro du chèque ou de la LCN.",
+      "dueDate": "Une LCN a besoin de sa date d'échéance.",
+      "register": "Choisissez la caisse qui reçoit les espèces."
+    },
+    "status": {
+      "date": "Date",
+      "deposited": {
+        "title": "Chèque déposé",
+        "body": "Le chèque ou la LCN a été déposé à la banque ce jour-là.",
+        "confirm": "Marquer comme déposé"
+      },
+      "cleared": {
+        "title": "Paiement encaissé",
+        "body": "La banque a crédité ce paiement ce jour-là.",
+        "confirm": "Marquer comme encaissé"
+      },
+      "bounced": {
+        "title": "Paiement rejeté",
+        "body": "La banque a rejeté ce paiement. Les factures qu'il payait redeviennent dues.",
+        "confirm": "Marquer comme rejeté"
+      },
+      "cancelled": {
+        "title": "Annuler le paiement",
+        "body": "Le paiement est annulé. Les factures qu'il payait redeviennent dues ; un paiement en espèces est repris dans la caisse.",
+        "confirm": "Annuler le paiement"
+      }
+    },
+    "allocate": {
+      "title": "Allouer le paiement",
+      "free": "Reste à allouer :",
+      "document": "Facture ouverte",
+      "amount": "Montant à allouer",
+      "confirm": "Allouer",
+      "noneIn": "Aucune facture ouverte pour ce client.",
+      "noneOut": "Aucune facture ouverte pour ce fournisseur."
+    },
+    "release": {
+      "title": "Annuler le lettrage",
+      "body": "Ce paiement ne paiera plus ce document : le montant redevient dû.",
+      "payment": "Paiement",
+      "confirm": "Annuler le lettrage"
+    },
+    "refusal": {
+      "network": "Pas de réponse du serveur. Réessayez : rien ne sera enregistré deux fois.",
+      "pin": "Code PIN non saisi : rien n'a été enregistré.",
+      "forbidden": "Vous n'avez pas le droit de faire cela.",
+      "over_allocated": "Montant trop élevé : il dépasse ce qui reste à payer ou ce qui reste du paiement.",
+      "partner_mismatch": "Ce paiement et ce document ne sont pas du même partenaire.",
+      "invalid_transition": "Ce paiement ne peut plus changer ainsi (il a déjà changé d'état).",
+      "invalid_date": "Date refusée : pas dans le futur, ni avant le dernier changement.",
+      "invalid_event": "Cette opération a peut-être déjà été enregistrée — rechargez et vérifiez avant de recommencer.",
+      "already_decided": "C'est déjà fait : la page montre l'état actuel.",
+      "not_found": "Document introuvable.",
+      "invalid_amount": "Montant refusé.",
+      "other": "Réponse inattendue du serveur. Réessayez (rien ne sera enregistré deux fois) ou rechargez pour vérifier.",
+      "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs."
+    }
+  },
+  "attach": {
+    "title": "Joindre la pièce",
+    "body": "Choisissez le scan ou la photo de la facture du fournisseur (PDF, JPEG, PNG ou WebP, 5 Mo au plus). Une fois jointe, la pièce ne change plus.",
+    "file": "Fichier",
+    "confirm": "Joindre",
+    "done": "Pièce jointe.",
+    "refusal": {
+      "file_in_use": "Ce fichier est déjà la pièce d'un autre document (facture, réception, paiement ou note de frais). Choisissez le bon fichier.",
+      "already_decided": "Une pièce est déjà jointe à cette facture : elle ne change plus.",
+      "invalid_file": "Ce fichier n'est pas un PDF ni une image lisible.",
+      "too_large": "Fichier trop lourd : 5 Mo au plus.",
+      "network": "Pas de réponse du serveur. Réessayez : le fichier ne sera pas enregistré deux fois.",
+      "forbidden": "Vous n'avez pas le droit de joindre une pièce.",
+      "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
+      "other": "Refusé par le serveur. Rien n'a été joint."
+    }
+  },
+  "parametres": {
+    "sections": {
+      "fiscal": "Localisation fiscale",
+      "taxes": "Taxes",
+      "invoices": "Factures clients",
+      "vendorPayments": "Paiements fournisseurs"
+    },
+    "boxes": {
+      "localisation": "Localisation fiscale",
+      "defaultTaxes": "Taxes par défaut",
+      "rounding": "Méthode d'arrondi",
+      "cashBasis": "Comptabilité de trésorerie",
+      "invoicingLive": "Facturation en service",
+      "numberFormat": "Format du numéro de facture",
+      "postal": "Envoi postal",
+      "warnings": "Avertissements",
+      "amountInWords": "Montant total de la facture en toutes lettres",
+      "cheques": "Chèques"
+    },
+    "desc": {
+      "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. Ne se met en service que lorsque les mentions obligatoires sont vérifiées.",
+      "numberFormat": "Exemple : {kind_prefix}-{year}-{number:0000}. Ne change plus dès que la facturation est en service ou qu'une facture est numérotée."
+    },
+    "errors": {
+      "format_locked": "Le format ne change plus : la facturation est en service ou une facture est déjà numérotée.",
+      "invalid_event": "Format refusé : il faut {kind_prefix}, {year} et {number} (ou {number:0000}), sans autre accolade, 64 caractères au plus.",
+      "mentions_unverified": "La facturation ne peut pas être mise en service : une mention obligatoire de la société n'est pas encore vérifiée.",
+      "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
+      "pin_required": "Code PIN non saisi : rien n'a été changé.",
+      "oneAtATime": "Rien n'a été changé : enregistrez un réglage à la fois (d'abord le format, puis la mise en service), chacun avec votre code PIN."
+    },
+    "taxes": {
+      "name": "Nom de la taxe",
+      "rate": "Montant",
+      "active": "Active",
+      "yes": "Oui",
+      "no": "Non"
+    }
+  }
+}

@@ -79,6 +79,13 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'drive.view', requires: [], shopSafe: false },
   { code: 'drive.upload', requires: ['drive.view'], shopSafe: false },
   { code: 'drive.manage', requires: ['drive.view'], shopSafe: false },
+  // Chantiers (0079): open the app and see the sites you are a member of; see every site; create /
+  // edit sites, lots, members (and refuse a request); ask for materials from a site (shop-safe: a
+  // site phone may hold it). The row rule app.can_see_site = owner OR sites.view_all OR member.
+  { code: 'sites.view', requires: [], shopSafe: false },
+  { code: 'sites.view_all', requires: ['sites.view'], shopSafe: false },
+  { code: 'sites.manage', requires: ['sites.view_all'], shopSafe: false },
+  { code: 'site_requests.draft', requires: [], shopSafe: true },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -154,6 +161,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'chatter.post',
     'drive.view',
     'drive.upload',
+    // 0079: orders from site requests (no money on a site).
+    'sites.view',
+    'sites.view_all',
   ],
   // Customers = partners.edit (the same code covers suppliers). No costs.view.
   ventes: [
@@ -203,6 +213,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   worker: ['production.draft'],
   rep: ['production.draft', 'chatter.post'],
   driver: ['production.draft', 'expenses.draft'],
+  // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
+  chef_chantier: ['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft', 'stock.view_movements'],
   // LEGACY (before 0036): sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
   office: [
     ...OFFICE_BASE,
@@ -233,6 +245,7 @@ export const NEW_COMPANY_TEMPLATES: readonly Role[] = [
   'worker',
   'rep',
   'driver',
+  'chef_chantier',
 ];
 
 /** Templates kept only in companies created before 0036. */
@@ -253,6 +266,7 @@ export const TEMPLATE_NAMES: Record<Role, string> = {
   rep: 'rep',
   driver: 'driver',
   office: 'office',
+  chef_chantier: 'Chef de chantier',
 };
 
 /** Template roles created with draft_only = true (may be used by a shared shop phone). */

@@ -71,7 +71,7 @@ describe('home grid and menus', () => {
     expect(screen.getByText('Aucun enregistrement trouvé')).toBeInTheDocument();
   });
 
-  it('replica build: the 33 catalogued tiles in order, Ventes live at 8, the others inert stubs', async () => {
+  it('replica build: the 33 catalogued tiles in order, Ventes live at 8, Comptabilité at 11, the others inert stubs', async () => {
     vi.stubEnv('VITE_REPLICA', '1');
     try {
       renderShell('/', ['sales.view']);
@@ -83,11 +83,13 @@ describe('home grid and menus', () => {
       expect(tiles[6]!.textContent).toBe('CRM');
       expect(tiles[32]!.textContent).toBe('Paramètres');
       expect(within(tiles[7] as HTMLElement).getByRole('link', { name: 'Ventes' })).toBeInTheDocument();
-      expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(32);
-      expect(grid.querySelectorAll('a.o-app')).toHaveLength(1);
+      // W3: Comptabilité is live for sales.view (Factures clients)
+      expect(within(tiles[10] as HTMLElement).getByRole('link', { name: 'Comptabilité' })).toBeInTheDocument();
+      expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(31);
+      expect(grid.querySelectorAll('a.o-app')).toHaveLength(2);
       // W10c-5: the live Ventes tile shows our drawn icon; stub tiles keep the one neutral placeholder
       expect(tiles[7]!.querySelector('img.o-app__img')).not.toBeNull();
-      expect(grid.querySelectorAll('img.o-app__img')).toHaveLength(1);
+      expect(grid.querySelectorAll('img.o-app__img')).toHaveLength(2);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -96,7 +98,8 @@ describe('home grid and menus', () => {
   it('pilot build: only the apps the person may open (no stub tile)', async () => {
     renderShell('/', ['sales.view']);
     const grid = await screen.findByRole('region', { name: 'Applications' });
-    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(1);
+    // Ventes and Comptabilité (Factures clients needs sales.view only)
+    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(2);
   });
 
   it('with sales.view the Ventes tile opens its first action', async () => {

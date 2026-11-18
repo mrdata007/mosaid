@@ -4,7 +4,7 @@ import { createContext, Suspense, use, useCallback, useContext, useEffect, useMe
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { grants } from '../apps/permissions';
-import { findAction, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
+import { findAction, grantsAction, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
@@ -106,6 +106,10 @@ function ActionBody() {
     const form = views.form;
     if (form && a.action.form) return <>{form({ app: a.app, actionId: a.actionId, action: a.action, recordId: a.recordId })}</>;
   }
+  if (!a.recordId && a.action.page) {
+    const Page = a.action.page;
+    return <Page />;
+  }
   if (!a.recordId && a.action.settings && views.settings) return <>{views.settings({ app: a.app, actionId: a.actionId, action: a.action })}</>;
   const render = a.view ? views[a.view] : undefined;
   if (!render || a.recordId) {
@@ -155,7 +159,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const found = findAction(apps, params.app ?? '', params.action ?? '');
-  if (!found || !grants(granted, found.app.needs) || !grants(granted, found.action.needs)) return <Navigate to="/" replace />;
+  if (!found || !grants(granted, found.app.needs) || !grantsAction(granted, found.action)) return <Navigate to="/" replace />;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
       <Suspense fallback={<Loading rows={6} />}>

@@ -57,7 +57,7 @@ export const INVENTORY_ENTRIES = [
               JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
               LEFT JOIN public.batches b ON b.company_id = l.company_id AND b.id = l.batch_id
              WHERE l.company_id = app.current_company_id()
-               AND (NOT ($1::text[] && ARRAY['warehouse', 'vehicle', 'damaged']) OR loc.kind::text = ANY ($1::text[]))
+               AND (NOT ($1::text[] && ARRAY['warehouse', 'vehicle', 'damaged', 'site']) OR loc.kind::text = ANY ($1::text[]))
                AND (NOT ('in_stock' = ANY ($1::text[])) OR l.qty_base > 0)
                AND ($3::text IS NULL
                     OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))

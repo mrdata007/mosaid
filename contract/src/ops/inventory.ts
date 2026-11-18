@@ -16,7 +16,7 @@ import { defineOp } from '../op.js';
 import { Decimal, GroupKey, Id, InvoicePolicy, listPage, listQuery, PositiveQty, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
 
-const LocationKind = z.enum(['warehouse', 'vehicle', 'damaged']);
+const LocationKind = z.enum(['warehouse', 'vehicle', 'damaged', 'site']);
 export const MovementType = z.enum([
   'opening',
   'receipt',
@@ -44,7 +44,7 @@ export const MovementType = z.enum([
 export const stockOnHand = defineOp({
   name: 'stock.on_hand',
   input: listQuery({
-    filters: ['warehouse', 'vehicle', 'damaged', 'in_stock'],
+    filters: ['warehouse', 'vehicle', 'damaged', 'site', 'in_stock'],
     groupBys: ['item', 'location'],
     searchFields: ['item', 'location', 'batch'],
     sortFields: ['item', 'location', 'qty', 'expiry'],

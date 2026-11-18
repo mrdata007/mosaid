@@ -73,6 +73,7 @@
   --o-color-badge-info: #17a2b8; /* Devis */
   --o-color-badge-primary: var(--o-color-primary); /* Devis envoyé: the reference's primary decoration (not yet seen by the cataloguer) */
   --o-color-badge-danger: #d44c59; /* danger pill as measured in comptabilite.md / inventaire.md (Non payées, Annulé) */
+  --o-color-text-danger: #d44c59; /* C-10 overdue rows: number and "il y a N jours" (Odoo 17 text-danger) */
   --o-color-badge-warning: #e99d00; /* warning pill (comptabilite.md, inventaire.md) */
   --o-color-badge-warning-text: #000000; /* inventaire.md: black text on the warning pill */
   --o-color-badge-neutral: #d8dadd; /* Annulé */
@@ -110,4 +111,8 @@
   --o-shadow-dropdown: 0 4.8px 16px rgb(0 0 0 / 10%);
   --o-shadow-dialog: 0 4.8px 16px rgb(0 0 0 / 10%);
   --o-shadow-app-icon: inset 0 0 0 1px rgb(0 0 0 / 20%), 0 1px 1px rgb(0 0 0 / 2%), 0 2px 2px rgb(0 0 0 / 2%), 0 4px 4px rgb(0 0 0 / 2%), 0 8px 8px rgb(0 0 0 / 2%), 0 16px 16px rgb(0 0 0 / 2%);
+  /* Comptabilité C-01 journal cards (C-01-dashboard.metrics.json) */
+  --o-color-jcard-accent: #9872e6; /* left accent bar of the invoice / bill cards (colour index 11) */
+  --o-color-jcard-warning: #9a6b01; /* "Écarts dans la séquence" */
+  --o-color-jcard-chart: #e7e9ed; /* empty chart strip (no per-week figures) */
 }

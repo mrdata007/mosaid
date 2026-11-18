@@ -1,0 +1,97 @@
+// C-01 Tableau de bord: one card per section the server sent (null = no card, never a 0), the figures as the
+// server gave them, each count a link to the list with the same filter; nothing to show -> the empty state.
+import { accountingDashboard, mePermissions } from '@erp/contract';
+import { render, screen, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider } from '../../../shell/context';
+import { companyServer } from '../../fixtures';
+import { dashboardCards } from '../dashboard';
+import { dashboardFixture, demoDashboard } from '../fixtures';
+
+function renderAt(path: string, entries: FixtureEntry[], permissions: string[]) {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), ...companyServer(), ...entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+const plain = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
+
+describe('dashboardCards', () => {
+  it('draws only the sections the server sent, in the reference order', () => {
+    const all = dashboardCards(demoDashboard(), new Set(['purchases.draft']));
+    expect(all.filter((c) => !c.stub).map((c) => c.id)).toEqual(['sales', 'bills', 'bank', 'cash']);
+    const salesOnly = dashboardCards(demoDashboard(['sales']), new Set());
+    expect(salesOnly.filter((c) => !c.stub).map((c) => c.id)).toEqual(['sales']);
+  });
+
+  it('never makes a 0 for a section or a figure the person may not see', () => {
+    const bills = dashboardCards(demoDashboard(['bills']), new Set()).find((c) => c.id === 'bills')!;
+    // unpaid / overdue null without supplier_payments.view: no line at all
+    expect(bills.stats.map((s) => s.id)).toEqual(['toValidate']);
+    expect(bills.links).toEqual([]);
+    const noBank = dashboardCards({ ...demoDashboard(['cash']), cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } }, new Set());
+    expect(noBank.find((c) => c.id === 'bank')!.stats).toEqual([]);
+    expect(noBank.find((c) => c.id === 'cash')!.stats[0]!.centimes).toBe(0);
+  });
+
+  it('links each count to the list with the same filter', () => {
+    const sales = dashboardCards(demoDashboard(), new Set()).find((c) => c.id === 'sales')!;
+    expect(sales.stats.filter((s) => !s.stub).map((s) => [s.text, s.to])).toEqual([
+      ['3 Factures à valider', '/a/comptabilite/factures?f=draft'],
+      ['7 Factures impayées', '/a/comptabilite/factures?f=unpaid'],
+      ['2 Factures en retard', '/a/comptabilite/factures?f=overdue'],
+    ]);
+  });
+});
+
+describe('Tableau de bord screen', () => {
+  it('shows the cards with the server figures, and Créer manuellement only with purchases.draft', async () => {
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], ['sales.view', 'payments.view', 'purchases.view', 'purchases.draft', 'cash.view']);
+    const sales = await screen.findByRole('article', { name: 'Factures clients' });
+    expect(plain(within(sales).getByText('7 Factures impayées').closest('li')!.textContent)).toBe('7 Factures impayées45 175,50 DH');
+    const bills = screen.getByRole('article', { name: 'Factures fournisseurs' });
+    expect(within(bills).getByRole('link', { name: 'Créer manuellement' })).toHaveAttribute('href', '/a/comptabilite/factures-fournisseurs/new');
+    expect(screen.getByRole('article', { name: 'Espèces' })).toHaveTextContent(/12 500,75/);
+    // stubs (no op) are not drawn in the pilot build
+    expect(screen.queryByText('Écarts dans la séquence')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nouvelle facture' })).toBeNull();
+  });
+
+  it('a person with sales rights only: no sales card without payments.view (server null), empty state', async () => {
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture({ sales: null, bills: null, cash: null })], ['sales.view', 'cash.view']);
+    expect(await screen.findByText('Rien à montrer ici avec vos droits.')).toBeInTheDocument();
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('an error answer shows the error state with Réessayer', async () => {
+    renderAt('/a/comptabilite/tableau-de-bord', [failure(accountingDashboard, 500, 'internal')], ['payments.view']);
+    expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument();
+  });
+
+  it('the app tile opens the dashboard; without any of its rights, the first list instead', async () => {
+    const { router } = renderAt('/', [dashboardFixture()], ['sales.view']);
+    const tile = await screen.findByRole('link', { name: 'Comptabilité' });
+    expect(tile).toHaveAttribute('href', '/a/comptabilite/factures');
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('with payments.view the tile opens the dashboard', async () => {
+    renderAt('/', [dashboardFixture()], ['sales.view', 'payments.view']);
+    expect(await screen.findByRole('link', { name: 'Comptabilité' })).toHaveAttribute('href', '/a/comptabilite/tableau-de-bord');
+  });
+});

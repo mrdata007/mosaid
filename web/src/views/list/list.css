@@ -494,6 +494,10 @@
   color: var(--o-color-info-amount);
 }
 
+.o-list [data-danger] {
+  color: var(--o-color-text-danger);
+}
+
 .o-list .o-list__check {
   padding-inline: var(--o-list-check-pad-inline) var(--o-list-cell-pad-inline);
 }
