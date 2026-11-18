@@ -115,7 +115,7 @@ export function NewPersonPage() {
               </Field>
               {!shop && (
                 <Field label={t('users.fields.phone')} htmlFor={ids.phone} error={show(errors.phone)}>
-                  <input id={ids.phone} className="o-field__input" type="tel" dir="ltr" inputMode="tel" placeholder="06 12 34 56 78" value={phone} disabled={busy} onChange={(e) => setPhone(e.target.value)} />
+                  <input id={ids.phone} className="o-field__input" type="tel" dir="ltr" inputMode="tel" placeholder={t('newPerson.phonePlaceholder')} value={phone} disabled={busy} onChange={(e) => setPhone(e.target.value)} />
                 </Field>
               )}
               <Field label={t('users.fields.role')} htmlFor={ids.role} error={show(errors.role)}>

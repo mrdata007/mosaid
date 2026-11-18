@@ -60,7 +60,7 @@ export function FacePicker({ label, file, onChange, disabled }: { label: string;
           setUrl(f && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(f) : null);
         }}
       />
-      {file && url && <img className="mo-admin__face-preview" src={url} alt="" />}
+      {file && url && <img className="mo-admin__face-preview" src={url} alt={label} />}
     </Field>
   );
 }

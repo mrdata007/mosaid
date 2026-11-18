@@ -401,7 +401,7 @@ describe('Appareils', () => {
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
     await user.click(screen.getByText('Téléphone de Nadia'));
     await user.click(await screen.findByRole('button', { name: 'Révoquer' }));
-    await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: /Confirmer|Révoquer/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: "Révoquer l'appareil" })).getByRole('button', { name: 'Révoquer' }));
     await typePin(user);
     await waitFor(() => expect(calls('devices.revoke')).toHaveLength(2));
     expect(calls('devices.revoke')[1]!.input).toEqual({ deviceId: DEVICE.nadiaPhone });

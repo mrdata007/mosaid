@@ -86,6 +86,14 @@ export interface AdminOptions {
   fresh?: boolean;
 }
 
+/** POST /v1/files for a face photo (kind catalog, contract files.ts FileUploadAnswer): the id the page made. */
+export function faceUploadRoute(body: unknown): Answer {
+  const b = body as { query?: string; bytes?: number };
+  const q = new URLSearchParams(b.query ?? '');
+  if (q.get('kind') !== 'catalog' || !q.get('id')) return { status: 400, body: { code: 'invalid_input' } };
+  return { status: 200, body: { id: q.get('id'), mime: 'image/png', bytes: b.bytes ?? 0 } };
+}
+
 const ok = (data: unknown): Answer => ({ status: 200, body: { data } });
 const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 
@@ -221,6 +229,7 @@ export function adminServer(opts: AdminOptions = {}) {
   ];
 
   const routes: RouteFixtures = {
+    'POST /v1/files': faceUploadRoute,
     'POST /v1/auth/step-up': (body) => {
       if ((body as { pin?: string } | undefined)?.pin !== GOOD_PIN) return fail(401, 'invalid_login');
       state.fresh = true;

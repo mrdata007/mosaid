@@ -1,0 +1,143 @@
+// W12 Paramètres in the built app, every op answered by the invented admin server (made-up people, drawn faces):
+// the general page (no e-mail invitation), people (role change with the PIN asked again, a new device by a one-time
+// link + QR shown on screen), roles (ticks pull in what they require, a shop phone role takes draft codes only),
+// devices (kind, revoke with the PIN) and a new person.
+import { expect, test, type Page } from '@playwright/test';
+import { devicesList, meCompany, mePermissions } from '@erp/contract';
+import { fixture } from '../src/api/transport';
+import { companyServer, demoFixtures } from '../src/apps/fixtures';
+import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, type AdminOptions } from '../src/apps/parametres/fixtures';
+import { drawnAvatarSvg } from '../src/apps/employes/fixtures';
+import { mockApi, signedIn, type SeenRequest } from './mock-api';
+
+const OWNER = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage', 'partners.view'];
+
+async function open(page: Page, path: string, admin: AdminOptions = {}): Promise<SeenRequest[]> {
+  const s = adminServer(admin);
+  // the demo company's me.company / devices.list give way to the admin server's (the owner flag, the devices)
+  const demo = demoFixtures().filter((f) => f.op !== mePermissions && f.op !== devicesList && f.op !== meCompany);
+  const seen = await mockApi(page, { ops: [fixture(mePermissions, OWNER), ...companyServer({ isOwner: admin.owner ?? true }), ...demo, ...s.entries], routes: { ...signedIn, ...s.routes } });
+  // faces: drawn avatars only (registered after mockApi: this route answers first)
+  await page.route('**/v1/files/*', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: drawnAvatarSvg('Démo', 2) }));
+  await page.goto(path);
+  return seen;
+}
+
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.o-state--loading')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const bodies = (seen: SeenRequest[], path: string) => seen.filter((r) => r.path === path).map((r) => r.body);
+
+async function typePin(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+  await dialog.getByLabel('Code PIN (6 chiffres)').fill(GOOD_PIN);
+  await dialog.getByRole('button', { name: 'Valider' }).click();
+}
+
+test.describe('P-01 Paramètres généraux', () => {
+  test('people and devices, the links to the existing settings, no invitation by e-mail', async ({ page }) => {
+    await open(page, '/');
+    await page.getByRole('link', { name: 'Paramètres', exact: true }).click();
+    await expect(page).toHaveURL(/\/a\/parametres\/general$/);
+    await expect(page.getByText('6 utilisateurs actifs')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Inviter' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
+    await settle(page);
+    await expect(page).toHaveScreenshot('parametres-general.png');
+  });
+});
+
+test.describe('P-11 / P-12 Utilisateurs', () => {
+  test('the list, then a person: change the role with the PIN asked again', async ({ page }) => {
+    const seen = await open(page, '/a/parametres/utilisateurs');
+    await expect(page.getByRole('row', { name: /Youssef Bloqué/ })).toContainText('Bloqué');
+    await settle(page);
+    await expect(page).toHaveScreenshot('parametres-users-list.png');
+    await page.getByText('Karim Exemple').click();
+    await page.getByRole('combobox', { name: 'Rôle' }).selectOption(ROLE.magasin);
+    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await typePin(page);
+    await expect.poll(() => bodies(seen, '/v1/op/people.set_role').length).toBe(2);
+    expect(bodies(seen, '/v1/op/people.set_role')[1]).toEqual({ userId: PERSON.karim, roleId: ROLE.magasin });
+  });
+
+  test('Ajouter un appareil: PIN, then a one-time link and its QR on the screen (never sent)', async ({ page }) => {
+    const seen = await open(page, `/a/parametres/utilisateurs/${PERSON.karim}`);
+    await page.getByRole('button', { name: 'Ajouter un appareil' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Créer le lien' }).click();
+    await page.getByRole('dialog').getByLabel('Code PIN (6 chiffres)').fill(GOOD_PIN);
+    await page.getByRole('dialog').getByRole('button', { name: 'Valider' }).click();
+    const done = page.getByRole('dialog', { name: 'Lien pour Karim Exemple' });
+    await expect(done.getByRole('img', { name: "QR du lien d'inscription" })).toBeVisible();
+    await expect(done.getByRole('textbox', { name: "Lien d'inscription" })).toHaveValue(/\/enrol#c=Enrol\d{6}x+$/);
+    expect(bodies(seen, '/v1/auth/enrolments')).toHaveLength(2);
+    // nothing else left the page: no mail, no SMS route exists in the app
+    expect(seen.some((r) => /mail|sms|invite/i.test(r.path))).toBe(false);
+    await settle(page);
+    // the link (and so its QR) holds the preview port: both masked, the dialog's words are compared
+    await expect(page).toHaveScreenshot('parametres-enrol-qr.png', { mask: [done.getByRole('textbox', { name: "Lien d'inscription" }), done.getByRole('img', { name: "QR du lien d'inscription" })] });
+  });
+
+  test('a locked person: Débloquer on his phone', async ({ page }) => {
+    const seen = await open(page, `/a/parametres/utilisateurs/${PERSON.locked}`, { fresh: true });
+    await page.getByRole('button', { name: 'Débloquer' }).click();
+    await page.getByRole('dialog', { name: 'Débloquer Youssef Bloqué' }).getByRole('button', { name: 'Débloquer' }).click();
+    await expect.poll(() => bodies(seen, '/v1/op/people.unlock')).toEqual([{ userId: PERSON.locked, deviceId: DEVICE.lockedPhone }]);
+  });
+});
+
+test.describe('Rôles', () => {
+  test('ticks: a code brings what it requires; the shop role takes draft codes only', async ({ page }) => {
+    const seen = await open(page, `/a/parametres/roles/${ROLE.magasin}`, { fresh: true });
+    await page.getByRole('tab', { name: "Droits d'accès" }).click();
+    await page.getByRole('checkbox', { name: /Modifier les salaires/ }).check();
+    await expect(page.getByRole('checkbox', { name: /^Voir les employés/ })).toBeChecked();
+    await settle(page);
+    await expect(page).toHaveScreenshot('parametres-role-ticks.png');
+    await page.getByRole('button', { name: 'Enregistrer les droits' }).click();
+    await expect(page.getByText('Droits enregistrés')).toBeVisible();
+    expect(bodies(seen, '/v1/op/roles.set_permissions')).toEqual([{ roleId: ROLE.magasin, codes: ['employees.view', 'stock.post', 'stock.view_movements', 'wages.edit', 'wages.view'] }]);
+    await page.goto(`/a/parametres/roles/${ROLE.atelier}`);
+    await page.getByRole('tab', { name: "Droits d'accès" }).click();
+    await expect(page.getByRole('checkbox', { name: /Voir les ventes/ })).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: /Préparer une fabrication/ })).toBeEnabled();
+  });
+
+  test('not the owner: the roles he may give, read only', async ({ page }) => {
+    await open(page, '/a/parametres/roles', { owner: false });
+    await expect(page.getByText('Seul le propriétaire modifie les rôles.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Nouveau' })).toHaveCount(0);
+  });
+});
+
+test.describe('Appareils', () => {
+  test('the list by kind; revoke one with the PIN', async ({ page }) => {
+    const seen = await open(page, '/a/parametres/appareils');
+    await expect(page.getByRole('row', { name: /PC bureau/ })).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('parametres-devices.png');
+    await page.getByText('Téléphone de Nadia').click();
+    await page.getByRole('button', { name: 'Révoquer' }).click();
+    await page.getByRole('dialog', { name: "Révoquer l'appareil" }).getByRole('button', { name: 'Révoquer' }).click();
+    await typePin(page);
+    await expect.poll(() => bodies(seen, '/v1/op/devices.revoke').length).toBe(2);
+  });
+});
+
+test.describe('Nouvelle personne', () => {
+  test('phone, role and face; then the upload and people.create', async ({ page }) => {
+    const seen = await open(page, '/a/parametres/nouvel-utilisateur', { fresh: true });
+    await page.getByLabel('Nom', { exact: true }).fill('Rachid Nouveau');
+    await page.getByRole('textbox', { name: 'Téléphone' }).fill('06 12 34 56 78');
+    await page.getByRole('combobox', { name: 'Rôle' }).selectOption(ROLE.chef);
+    await page.getByLabel('Photo du visage').setInputFiles({ name: 'visage.svg', mimeType: 'image/png', buffer: Buffer.from(drawnAvatarSvg('Rachid Nouveau', 3)) });
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page).toHaveURL(/\/a\/parametres\/utilisateurs\/[0-9a-f-]{36}$/);
+    const create = bodies(seen, '/v1/op/people.create')[0] as { phone: string; facePhotoPath: string };
+    expect(create.phone).toBe('+212612345678');
+    expect(create.facePhotoPath).toMatch(/^file:[0-9a-f-]{36}$/);
+  });
+});

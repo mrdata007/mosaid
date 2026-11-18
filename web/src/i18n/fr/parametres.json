@@ -125,6 +125,7 @@
     "cancel": "Annuler",
     "required": "Obligatoire.",
     "badPhone": "Numéro de mobile non reconnu (ex. 06 12 34 56 78).",
+    "phonePlaceholder": "06 12 34 56 78",
     "faceRequired": "Choisissez la photo du visage.",
     "too_large": "La photo dépasse 5 Mo.",
     "unsupported": "Ce navigateur ne peut pas envoyer de photo.",

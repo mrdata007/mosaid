@@ -1,0 +1,78 @@
+// W12 Employés in the built app over the invented workers (drawn faces only, served by the file route): the kanban,
+// the list filters, the form by right (wages only with wages.view, changed with wages.edit; a CIN change goes to the
+// Checker) and a new employee with his face.
+import { expect, test, type Page } from '@playwright/test';
+import { mePermissions } from '@erp/contract';
+import { fixture } from '../src/api/transport';
+import { demoFixtures } from '../src/apps/fixtures';
+import { demoWorkers, drawnAvatarSvg, workerId, workersServer } from '../src/apps/employes/fixtures';
+import { faceUploadRoute } from '../src/apps/parametres/fixtures';
+import { mockApi, signedIn, type SeenRequest } from './mock-api';
+
+const RH = ['employees.view', 'employees.edit', 'wages.view', 'wages.edit'];
+const NAMES = new Map(demoWorkers().map((w, i) => [w.facePhotoPath.slice(5), { name: w.displayName, n: i }]));
+
+async function open(page: Page, path: string, permissions = RH): Promise<SeenRequest[]> {
+  const w = workersServer({ permissions });
+  const seen = await mockApi(page, { ops: [fixture(mePermissions, permissions), ...demoFixtures().filter((f) => f.op !== mePermissions), ...w.entries], routes: { ...signedIn, 'POST /v1/files': faceUploadRoute } });
+  // every face is a drawn avatar (no photo of anybody); registered after mockApi so it answers first
+  await page.route('**/v1/files/*', (r) => {
+    const id = new URL(r.request().url()).pathname.split('/').pop() ?? '';
+    const who = NAMES.get(id) ?? { name: 'Nouveau', n: 0 };
+    return r.fulfill({ status: 200, contentType: 'image/svg+xml', body: drawnAvatarSvg(who.name, who.n) });
+  });
+  await page.goto(path);
+  return seen;
+}
+
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.o-state--loading')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test.describe('E-01 / E-02 Employés', () => {
+  test('the tile opens the kanban with the faces; the list filters by kind', async ({ page }) => {
+    await open(page, '/');
+    await page.getByRole('link', { name: 'Employés', exact: true }).click();
+    await expect(page).toHaveURL(/\/a\/employes\/employes$/);
+    await expect(page.getByText('Brahim Démo')).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('employes-kanban.png');
+    await page.goto('/a/employes/employes?view=list&f=tacheron');
+    await expect(page.getByRole('row', { name: /Hassan Fictif/ })).toContainText('Tâcheron');
+    await expect(page.getByRole('row', { name: /Brahim Démo/ })).toHaveCount(0);
+  });
+});
+
+test.describe('E-10 employee form', () => {
+  test('employees.view only: no Salaire tab', async ({ page }) => {
+    await open(page, `/a/employes/employes/${workerId(1)}`, ['employees.view']);
+    await expect(page.getByRole('heading', { name: 'Brahim Démo' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Salaire' })).toHaveCount(0);
+  });
+
+  test('wages.edit: the day rate and the CIN, one save; the CIN goes to the Checker', async ({ page }) => {
+    const seen = await open(page, `/a/employes/employes/${workerId(1)}`);
+    await page.getByRole('tab', { name: 'Salaire' }).click();
+    await page.getByRole('textbox', { name: 'Taux' }).fill('260');
+    await page.getByRole('tab', { name: 'Informations privées' }).click();
+    await page.getByRole('textbox', { name: 'N° de CIN' }).fill('BK998877');
+    await settle(page);
+    await expect(page).toHaveScreenshot('employes-form-prive.png');
+    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await expect(page.getByText('Enregistré. Le CIN / CNSS part au Vérificateur.')).toBeVisible();
+    expect(seen.filter((r) => r.path === '/v1/op/workers.save').map((r) => r.body)).toEqual([{ id: workerId(1), idNumber: 'BK998877', dayRateCentimes: 26_000 }]);
+  });
+
+  test('a new employee: name and face first', async ({ page }) => {
+    const seen = await open(page, '/a/employes/nouveau');
+    await page.getByLabel("Nom de l'employé").fill('Nouvel Ouvrier');
+    await page.getByLabel("Type d'employé").selectOption('journalier');
+    await page.getByLabel('Photo du visage').setInputFiles({ name: 'visage.png', mimeType: 'image/png', buffer: Buffer.from(drawnAvatarSvg('Nouvel Ouvrier', 4)) });
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page).toHaveURL(/\/a\/employes\/employes\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { name: 'Nouvel Ouvrier' })).toBeVisible();
+    expect(seen.some((r) => r.path === '/v1/files' && String((r.body as { query: string }).query).includes('kind=catalog'))).toBe(true);
+  });
+});
