@@ -28,3 +28,8 @@ expiry banners over time, "Enregistrer votre abonnement" / "Acheter un abonnemen
 - Their flow asks for e-mail + phone + password and sends an e-mail link; ours is QR / one-time link + 6-digit PIN
   (no password, no e-mail needed by workers). Keep their *shape* (app choice → company → building animation →
   first home) for the owner's set-up; the "building" animation is a good moment for a spoken Darija welcome.
+
+## J02 / J04 in the trial — not captured (2026-11-18 00:11)
+`mosaid-test-2.odoo.com/odoo` redirected to the login page: the trial is signed out in Chrome. Signing in is
+forbidden to the agent, so first-run tours / set-up checklists, trial banners and the subscription pages (up to the card
+field) are still to do. Needs Ali to sign in to the trial in Chrome first.
