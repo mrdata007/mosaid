@@ -42,6 +42,7 @@ export * from './ops/analysis.js';
 export * from './ops/chatter.js';
 export * from './ops/accounting.js';
 export * from './ops/money.js';
+export * from './speech/index.js';
 export * from './ops/purchasing.js';
 export * from './ops/inventory.js';
 export * from './ops/plan.js';
