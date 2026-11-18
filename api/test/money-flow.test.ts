@@ -35,7 +35,7 @@ const count = async (sql: string, p: unknown[]) => (await t.asAdmin((q) => q<{ n
 
 async function postedInvoice(c: InvoicingCo, price: number): Promise<string> {
   const ventes = tok(c, 'ventes');
-  const id = (await op('invoices.create', ventes, { customerId: c.p.customer, lines: [{ description: 'Pose', qty: 2, unitPriceCentimes: price, vatRateBp: 2000 }] })).body.data!.id;
+  const id = (await op('invoices.create', ventes, { clientEventId: randomUUID(), customerId: c.p.customer, lines: [{ description: 'Pose', qty: 2, unitPriceCentimes: price, vatRateBp: 2000 }] })).body.data!.id;
   const check = (await op('invoices.request_check', ventes, { invoiceId: id })).body.data as unknown as { checkId: string };
   await op('checks.decide', tok(c, 'checker'), { checkId: check.checkId, approve: true });
   expect((await op('invoices.post', ventes, { invoiceId: id })).status).toBe(200);

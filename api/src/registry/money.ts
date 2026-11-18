@@ -1,8 +1,16 @@
 // Money writes (Plan 4b, REVIEW STOP): one app.*_once call each (0047: permission, event lock, replay,
 // then the existing function). stepUp is enforced by the executor from the contract.
 import {
+  billsAttachFile,
   billsConfirm,
+  billsPropose,
   billsReject,
+  billsRequestCheck,
+  billsUpdate,
+  paymentsAllocate,
+  paymentsReleaseAllocation,
+  supplierPaymentsAllocate,
+  supplierPaymentsReleaseAllocation,
   creditNotesCreate,
   creditNotesPost,
   paymentsRecord,
@@ -11,7 +19,7 @@ import {
   supplierPaymentsSetStatus,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, ok, snakeKeys } from '../rows.js';
+import { idOf, ok, snakeKeys, str } from '../rows.js';
 
 /** The database's instrument keys (migration 0033, payments): number, bank_name, drawer_name, due_date. */
 const instrument = (i: { instrumentNumber?: string; bankName?: string; drawerName?: string; dueDate?: string }) =>
@@ -74,5 +82,55 @@ export const MONEY_ENTRIES = [
     params: (i) => [i.billId],
     guard: { permission: 'purchases.manage' },
     map: ok,
+  }),
+  // 0074: allocate / release an existing payment (permission of the direction, then the event).
+  registerOp(paymentsAllocate, {
+    sql: `SELECT app.allocate_payment_once($1, 'in', $2, $3, $4)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes],
+    guard: { permission: 'payments.record' },
+    map: idOf,
+  }),
+  registerOp(supplierPaymentsAllocate, {
+    sql: `SELECT app.allocate_payment_once($1, 'out', $2, $3, $4)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.documentId, i.amountCentimes],
+    guard: { permission: 'supplier_payments.record' },
+    map: idOf,
+  }),
+  registerOp(paymentsReleaseAllocation, {
+    sql: `SELECT app.release_allocation_once($1, 'in', $2)::text AS id`,
+    params: (i) => [i.clientEventId, i.allocationId],
+    guard: { permission: 'payments.record' },
+    map: idOf,
+  }),
+  registerOp(supplierPaymentsReleaseAllocation, {
+    sql: `SELECT app.release_allocation_once($1, 'out', $2)::text AS id`,
+    params: (i) => [i.clientEventId, i.allocationId],
+    guard: { permission: 'supplier_payments.record' },
+    map: idOf,
+  }),
+  // 0075: vendor bills entered by hand (a file is optional: "sans pièce" needs the Checker).
+  registerOp(billsPropose, {
+    sql: `SELECT app.propose_supplier_bill_once($1, $2, $3::app.payable_kind, $4::jsonb, $5::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId, i.fileId, i.kind, JSON.stringify(snakeKeys(i.header)), JSON.stringify(i.lines.map((l) => snakeKeys(l)))],
+    guard: { permission: 'purchases.draft' },
+    map: idOf,
+  }),
+  registerOp(billsUpdate, {
+    sql: `SELECT app.update_supplier_invoice($1, $2::jsonb, $3::jsonb) AS done`,
+    params: (i) => [i.billId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : JSON.stringify(i.lines.map((l) => snakeKeys(l)))],
+    guard: { permission: 'purchases.manage' },
+    map: ok,
+  }),
+  registerOp(billsAttachFile, {
+    sql: `SELECT app.attach_supplier_invoice_file($1, $2)::text AS id`,
+    params: (i) => [i.billId, i.fileId],
+    guard: { permission: 'purchases.manage' },
+    map: idOf,
+  }),
+  registerOp(billsRequestCheck, {
+    sql: `SELECT app.request_supplier_invoice_check($1)::text AS check_id`,
+    params: (i) => [i.billId],
+    guard: { permission: 'purchases.manage' },
+    map: (rows) => ({ checkId: str(rows[0]?.check_id) }),
   }),
 ];

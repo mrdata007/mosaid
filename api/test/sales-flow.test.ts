@@ -9,6 +9,7 @@
 //   - permissions per template role (spot checks; the full matrix is in setup-ops.test.ts)
 //   - company B never sees A's quotes
 //   - seed-demo: invented company, 30 customers, 60 quotes in every reachable state, idempotent
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -223,7 +224,7 @@ describe('quotes.list takes a ListQuery', () => {
 
 describe('invoices: posting gates', () => {
   it('not live: draft -> post -> 409 not_live; nothing numbered', async () => {
-    const { id } = await data<{ id: string }>('invoices.create', tok(A, 'ventes'), { customerId: A.p.customer, lines: [line(1, 50000, 'Pose')] });
+    const { id } = await data<{ id: string }>('invoices.create', tok(A, 'ventes'), { clientEventId: randomUUID(), customerId: A.p.customer, lines: [line(1, 50000, 'Pose')] });
     expect(await op('invoices.post', tok(A, 'ventes'), { invoiceId: id })).toMatchObject({ status: 409, body: { code: 'not_live' } });
     const r = await t.asAdmin((q) => q<{ number: number | null; status: string }>('SELECT number, status::text AS status FROM invoices WHERE id = $1', [id]));
     expect(r[0]).toEqual({ number: null, status: 'draft' });
@@ -231,7 +232,7 @@ describe('invoices: posting gates', () => {
 
   it('live: first invoice of a customer -> 409 check_required; Checker approves its text -> posted with a number', async () => {
     const ventes = tok(L, 'ventes');
-    const { id } = await data<{ id: string }>('invoices.create', ventes, { customerId: L.p.customer, lines: [line(2, 150000)] });
+    const { id } = await data<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(2, 150000)] });
     expect(await op('invoices.post', ventes, { invoiceId: id })).toMatchObject({ status: 409, body: { code: 'check_required' } });
     const { checkId } = await data<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
     const waiting = await data<{ id: string; subjectType: string; subjectId: string }[]>('checks.waiting', tok(L, 'checker'));
@@ -262,12 +263,12 @@ describe('invoices: posting gates', () => {
     const page = await data<{ rows: unknown[]; total: number }>('customers.list', office, { limit: 1, sort: { field: 'name', dir: 'desc' } });
     expect(page.rows).toHaveLength(1);
     expect(page.total).toBeGreaterThanOrEqual(2);
-    const { id } = await data<{ id: string }>('invoices.create', office, { customerId: cust, lines: [line(1, 1000)] });
+    const { id } = await data<{ id: string }>('invoices.create', office, { clientEventId: randomUUID(), customerId: cust, lines: [line(1, 1000)] });
     expect(await op('invoices.post', office, { invoiceId: id })).toMatchObject({ status: 409, body: { code: 'check_required' } });
   });
 
   it('posting with a PIN check 10 minutes old -> 401 pin_required (before the database)', async () => {
-    const { id } = await data<{ id: string }>('invoices.create', tok(L, 'ventes'), { customerId: L.p.customer, lines: [line(1, 1000)] });
+    const { id } = await data<{ id: string }>('invoices.create', tok(L, 'ventes'), { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 1000)] });
     expect(await op('invoices.post', tok(L, 'ventes', false), { invoiceId: id })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     // Non-posting sales ops do not ask for the PIN.
     expect((await op('quotes.create', tok(L, 'ventes', false), { customerId: L.p.customer, lines: [line(1, 1000)] })).status).toBe(200);
@@ -277,7 +278,7 @@ describe('invoices: posting gates', () => {
 describe("cross-company ids: a session of company L with company A's ids", () => {
   it('quotes.get -> null; quotes.send / accept / update -> 404; invoices.post / request_check -> 404; nothing changes in A', async () => {
     const aQuote = (await data<{ id: string }>('quotes.create', tok(A, 'owner'), { customerId: A.p.customer, lines: [line(1, 1000)] })).id;
-    const aInvoice = (await data<{ id: string }>('invoices.create', tok(A, 'owner'), { customerId: A.p.customer, lines: [line(1, 1000)] })).id;
+    const aInvoice = (await data<{ id: string }>('invoices.create', tok(A, 'owner'), { clientEventId: randomUUID(), customerId: A.p.customer, lines: [line(1, 1000)] })).id;
     const l = tok(L, 'owner');
     expect(await data('quotes.get', l, { quoteId: aQuote })).toBeNull();
     for (const [name, body] of [

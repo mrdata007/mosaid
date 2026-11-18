@@ -1,5 +1,6 @@
 // Comptabilité reads through the API: every number equals what the database functions / tables give
 // to the same person; per-direction payment rules; another company's ids; roles without the codes.
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -47,7 +48,7 @@ beforeAll(async () => {
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
   const ventes = tok(L, 'ventes');
-  inv = (await data<{ id: string }>('invoices.create', ventes, {
+  inv = (await data<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(),
     customerId: L.p.customer,
     lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 100000, vatRateBp: 2000 }],
   })).id;

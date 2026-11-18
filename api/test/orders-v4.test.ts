@@ -8,6 +8,7 @@
 //      orders.aggregate leaves cancelled orders out with no status filter (0058), orders.list /
 //      orders.calendar keep every status; what a CLOSED order still allows, pinned
 //   (a) orders.get lines: deliveredLineQty / invoicedLineQty / toInvoiceLineQty in the line unit
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -136,7 +137,7 @@ describe('§4 orders.cancel / orders.close', () => {
     expect(await status('sales_orders', o1)).toBe('open');
     const o2 = await newOrder(L);
     const [line] = await orderLines(o2);
-    await data('invoices.create', k, {
+    await data('invoices.create', k, { clientEventId: randomUUID(),
       customerId: L.p.customer,
       salesOrderId: o2,
       lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 10000, vatRateBp: 2000, salesOrderLineId: line }],
@@ -247,12 +248,12 @@ describe('§4 what a CLOSED order still allows (pinned, not changed)', () => {
     expect(await call('deliveries.post', k, { deliveryNoteId: older })).toEqual(err(409, 'already_decided'));
     expect(await status('delivery_notes', posted)).toBe('posted');
     // Invoices: still allowed (only a CANCELLED order refuses an invoice, 0029), from its posted notes ...
-    const inv = (await data<{ id: string }>('invoices.create_from_deliveries', tok(L, 'ventes'), { deliveryNoteIds: [posted] })).id;
+    const inv = (await data<{ id: string }>('invoices.create_from_deliveries', tok(L, 'ventes'), { clientEventId: randomUUID(), deliveryNoteIds: [posted] })).id;
     await approveInvoiceText(t, L, inv);
     expect((await call('invoices.post', tok(L, 'ventes'), { invoiceId: inv })).status).toBe(200);
     expect(await status('invoices', inv)).toBe('posted');
     // ... and by hand on the order.
-    expect((await call('invoices.create', tok(L, 'ventes'), { customerId: L.p.customer, salesOrderId: o, lines: [{ description: 'Frais', qty: 1, unitPriceCentimes: 500, vatRateBp: 2000 }] })).status).toBe(200);
+    expect((await call('invoices.create', tok(L, 'ventes'), { clientEventId: randomUUID(), customerId: L.p.customer, salesOrderId: o, lines: [{ description: 'Frais', qty: 1, unitPriceCentimes: 500, vatRateBp: 2000 }] })).status).toBe(200);
     const g = await data<Order>('orders.get', k, { orderId: o });
     expect(g).toMatchObject({ status: 'closed' });
     expect(g.lines[0]).toMatchObject({ orderedQty: '5.000', deliveredQty: '3.000', invoicedQty: '3.000', toInvoiceQty: '0.000' });
@@ -286,7 +287,7 @@ describe('(a) orders.get line-unit quantities', () => {
     await data('deliveries.post', tok(C, 'owner'), { deliveryNoteId: dn });
     let l = (await data<Order>('orders.get', tok(C, 'ventes'), { orderId: o })).lines[0]!;
     expect(l).toMatchObject({ qty: '10.000', orderedQty: '120.000', deliveredQty: '72.000', deliveredLineQty: '6.000', invoicedLineQty: '0.000', toInvoiceLineQty: '6.000', toInvoiceQty: '72.000' });
-    await data('invoices.create_from_deliveries', tok(C, 'ventes'), { deliveryNoteIds: [dn] });
+    await data('invoices.create_from_deliveries', tok(C, 'ventes'), { clientEventId: randomUUID(), deliveryNoteIds: [dn] });
     l = (await data<Order>('orders.get', tok(C, 'ventes'), { orderId: o })).lines[0]!;
     expect(l).toMatchObject({ deliveredQty: '72.000', invoicedQty: '72.000', toInvoiceQty: '0.000', deliveredLineQty: '6.000', invoicedLineQty: '6.000', toInvoiceLineQty: '0.000' });
     // Sum check: line figure x factor = base figure.
@@ -362,7 +363,7 @@ describe('§3 orders.calendar', () => {
     await t.asUser(C.as('owner'), (q) => q('SELECT app.cancel_sales_order($1)', [cancelled]));
     const invoiced = await newOrder(C, SERVICE(5000), ids[0]);
     const [line] = await orderLines(invoiced);
-    await data('invoices.create', tok(C, 'ventes'), {
+    await data('invoices.create', tok(C, 'ventes'), { clientEventId: randomUUID(),
       customerId: ids[0],
       salesOrderId: invoiced,
       lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 5000, vatRateBp: 2000, salesOrderLineId: line }],

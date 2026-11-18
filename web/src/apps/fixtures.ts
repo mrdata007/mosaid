@@ -34,7 +34,7 @@ export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
 export function companyServer(init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean } = {}): FixtureEntry[] {
   const state = { lockConfirmedOrders: init.lockConfirmedOrders ?? false };
   return [
-    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: init.invoicingLive ?? false, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders })),
+    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: init.invoicingLive ?? false, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: '{kind_prefix}-{year}-{number:0000}', isOwner: true })),
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;
       return { ok: true as const };

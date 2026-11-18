@@ -40,7 +40,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 async function postedInvoice(c: InvoicingCo, price: number): Promise<string> {
   const ventes = tok(c, 'ventes');
-  const id = (await op('invoices.create', ventes, { customerId: c.p.customer, lines: [{ description: 'Pose', qty: 2, unitPriceCentimes: price, vatRateBp: 2000 }] })).body.data!
+  const id = (await op('invoices.create', ventes, { clientEventId: randomUUID(), customerId: c.p.customer, lines: [{ description: 'Pose', qty: 2, unitPriceCentimes: price, vatRateBp: 2000 }] })).body.data!
     .id as string;
   const check = (await op('invoices.request_check', ventes, { invoiceId: id })).body.data as { checkId: string };
   await op('checks.decide', tok(c, 'checker'), { checkId: check.checkId, approve: true });
@@ -161,7 +161,7 @@ describe('payments.set_status / supplier_payments.set_status', () => {
     const tr = (await op('payments.record', fin, { clientEventId: randomUUID(), customerId: L.p.customer, method: 'transfer', amountCentimes: 500, paidOn: today() })).body
       .data!.id as string;
     expect(code(await op('payments.set_status', fin, { clientEventId: randomUUID(), paymentId: tr, status: 'bounced', statusOn: today() }))).toEqual([409, 'invalid_transition']);
-    expect(code(await op('payments.set_status', fin, { clientEventId: randomUUID(), paymentId: lcn, status: 'cancelled', statusOn: today() }))).toEqual([400, 'invalid_input']);
+    expect(code(await op('payments.set_status', fin, { clientEventId: randomUUID(), paymentId: lcn, status: 'recorded', statusOn: today() }))).toEqual([400, 'invalid_input']);
     expect((await op('payments.set_status', fin, { clientEventId: randomUUID(), paymentId: lcn, status: 'cleared', statusOn: today() })).status).toBe(200);
   });
 

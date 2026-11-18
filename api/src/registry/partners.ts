@@ -129,7 +129,24 @@ export const PARTNERS_ENTRIES = [
     map: ok,
   }),
   registerOp(checksWaiting, {
-    sql: `SELECT id::text AS id, subject_type, subject_id::text AS subject_id, requested_at FROM app.waiting_checks()`,
+    // 0075: who asked, and for a bill without a file the snapshot the Checker approves (text_checks
+    // is readable with text.check, which waiting_checks has just required).
+    sql: `SELECT w.id::text AS id, w.subject_type, w.subject_id::text AS subject_id, w.requested_at,
+                 c.requested_by::text AS requested_by, u.display_name AS requested_by_name,
+                 CASE WHEN w.subject_type = 'supplier_invoice' THEN json_build_object(
+                   'supplierName', c.snapshot ->> 'supplier_name', 'supplierRef', c.snapshot ->> 'supplier_ref',
+                   'invoiceDate', c.snapshot ->> 'invoice_date', 'totalCentimes', (c.snapshot ->> 'total_centimes')::bigint,
+                   'vatCentimes', (c.snapshot ->> 'vat_centimes')::bigint, 'fileAttached', coalesce((c.snapshot ->> 'file_attached')::boolean, false),
+                   'lines', coalesce((SELECT json_agg(json_build_object(
+                                        'description', l ->> 'description', 'qty', l ->> 'qty',
+                                        'unitPriceCentimes', (l ->> 'unit_price_centimes')::bigint, 'vatCentimes', (l ->> 'vat_centimes')::bigint,
+                                        'vatRateBp', (l ->> 'vat_rate_bp')::int, 'lineTotalCentimes', (l ->> 'line_total_centimes')::bigint)
+                                      ORDER BY n)
+                                        FROM jsonb_array_elements(c.snapshot -> 'lines') WITH ORDINALITY AS e (l, n)), '[]'::json)) END AS bill
+            FROM app.waiting_checks() w
+            JOIN public.text_checks c ON c.id = w.id
+            LEFT JOIN public.users u ON u.id = c.requested_by
+           ORDER BY w.requested_at, w.id`,
     params: () => [],
     guard: { permission: 'text.check' },
     map: (rows) =>
@@ -138,6 +155,9 @@ export const PARTNERS_ENTRIES = [
         subjectType: str(r.subject_type) as 'customer',
         subjectId: str(r.subject_id),
         requestedAt: iso(r.requested_at),
+        requestedBy: str(r.requested_by),
+        requestedByName: r.requested_by_name === null || r.requested_by_name === undefined ? null : str(r.requested_by_name),
+        bill: (r.bill ?? null) as never,
       })),
   }),
   registerOp(checksDecide, {
