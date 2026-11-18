@@ -1,0 +1,205 @@
+// Kanban (plan W13; catalogue G-16, V-01-kanban): the action's list op drawn as cards, 3 columns of
+// 400 at 1280. Not grouped: a flat grid with the list's pager. Grouped (Regrouper par): one column per
+// group of the server (label and count), each column loading its own cards with groupKey, a "+" that opens
+// a new record. Cards open the record. No drag: no op changes a quote's status or customer freely (status
+// moves are business actions on the form), so nothing is dragged (W13 report).
+import type { OpInput } from '@erp/contract';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { useOp } from '../../api/query';
+import { Money } from '../../i18n/Money';
+import { Shape } from '../../mosaid/Shape';
+import { useAction } from '../../shell/ActionPage';
+import { useLabel, type ViewProps } from '../../shell/context';
+import { ActivityClock } from '../list/ActivityClock';
+import { Pager } from '../Pager';
+import { showStubs } from '../replica';
+import { toListQuery } from '../search/model';
+import { Empty, ErrorState, Loading } from '../states/states';
+import { ViewControlPanel } from '../ViewControlPanel';
+import type { KanbanViewDef } from './types';
+import './kanban.css';
+
+// oxlint-disable-next-line typescript/no-explicit-any -- rows are typed by each definition (defineKanban)
+type AnyKanban = KanbanViewDef<any>;
+
+interface Page {
+  rows: unknown[];
+  total: number;
+  groups: { key: string | null; label: string | null; count: number }[];
+}
+
+export function KanbanView({ action }: ViewProps) {
+  const def = action.kanban;
+  if (!def) return null;
+  return <KanbanScreen def={def} />;
+}
+
+function Card({ def, row, onOpen }: { def: AnyKanban; row: never; onOpen: () => void }) {
+  const label = useLabel();
+  const amount = def.amount?.(row) ?? null;
+  const badge = def.badge?.(row);
+  return (
+    <article
+      className="o-kanban__card"
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
+      <div className="o-kanban__line">
+        <span className="o-kanban__title">{def.title(row)}</span>
+        {amount !== null && (
+          <span className="o-kanban__amount">
+            <Money centimes={amount} />
+          </span>
+        )}
+      </div>
+      <div className="o-kanban__line o-kanban__line--end">
+        <span className="o-kanban__sub">
+          <span dir="ltr">{def.subtitle(row)}</span>
+          {def.activity && <ActivityClock state={def.activity(row)} className="o-kanban__activity" />}
+        </span>
+        {badge && (
+          <span className="o-badge o-kanban__badge" data-tone={badge.tone} data-s={badge.s}>
+            <Shape s={badge.s} />
+            {label(badge.labelKey)}
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function KanbanScreen({ def }: { def: AnyKanban }) {
+  const a = useAction();
+  const list = def.list;
+  const query = toListQuery(list.search, a.state, list);
+  const q = useOp(list.op, query as OpInput<typeof list.op>, { keepPrevious: true });
+  const page = q.data as Page | undefined;
+  const open = (rows: unknown[]) => (id: string) => a.openRecord(id, rows.map((r) => list.rowId(r as never)));
+
+  let body;
+  if (q.isPending) body = <Loading rows={4} />;
+  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (!page || page.total === 0) body = <Empty />;
+  else if (query.groupBy)
+    body = (
+      <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>
+        {page.groups.map((g) => (
+          <GroupColumn key={g.key ?? ''} def={def} query={query} group={g} />
+        ))}
+      </div>
+    );
+  else
+    body = (
+      <div className="o-kanban" aria-busy={q.isPlaceholderData || undefined}>
+        {page.rows.map((r) => (
+          <Card key={list.rowId(r as never)} def={def} row={r as never} onOpen={() => open(page.rows)(list.rowId(r as never))} />
+        ))}
+      </div>
+    );
+
+  return (
+    <div className="o-view o-kanban-view">
+      <ViewControlPanel
+        search={list.search}
+        prefsKey={list.key}
+        showNew={!list.createStub}
+        pager={page && !query.groupBy ? <Pager page={a.state.page} pageSize={list.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} /> : null}
+      />
+      <div className="o-content o-kanban-content">{body}</div>
+    </div>
+  );
+}
+
+/**
+ * One column of a grouped kanban: its cards come from the same query with the group's key, one page of the
+ * list's size at a time; "Charger plus" asks for the next page of that column (its own offset).
+ */
+function GroupColumn({ def, query, group }: { def: AnyKanban; query: object; group: Page['groups'][number] }) {
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const a = useAction();
+  const list = def.list;
+  const [pages, setPages] = useState(1);
+  const [ids, setIds] = useState<Record<number, string[]>>({});
+  // some groups come as codes (status): the definition names them
+  const key = def.groupLabelKey?.((query as { groupBy: string }).groupBy, group.key);
+  const name = key ? label(key) : (group.label ?? t('list.noGroup'));
+  const offsets = Array.from({ length: pages }, (_, i) => i * list.pageSize);
+  const loaded = Object.values(ids).reduce((n, x) => n + x.length, 0);
+  const allIds = offsets.flatMap((o) => ids[o] ?? []);
+  const lastReady = ids[offsets[offsets.length - 1]!] !== undefined;
+  return (
+    <section className="o-kanban__column" aria-label={name}>
+      <header className="o-kanban__column-head">
+        <span className="o-kanban__column-title">{name}</span>
+        <span className="o-kanban__column-count">{group.count}</span>
+        {a.action.form && !list.createStub && (
+          <Link className="o-kanban__quick" to={`/a/${a.app.id}/${a.actionId}/new`} aria-label={t('new')} title={t('new')}>
+            {t('kanban.add')}
+          </Link>
+        )}
+      </header>
+      {showStubs() && <div className="o-kanban__progress" aria-hidden="true" />}
+      {offsets.map((offset) => (
+        <ColumnPage
+          key={offset}
+          def={def}
+          query={query}
+          group={group}
+          offset={offset}
+          onRows={(rowIds) => setIds((m) => (m[offset]?.join() === rowIds.join() ? m : { ...m, [offset]: rowIds }))}
+          openIds={allIds}
+        />
+      ))}
+      {lastReady && group.count > loaded && loaded === pages * list.pageSize && (
+        <button type="button" className="o-btn o-btn--secondary o-kanban__load" onClick={() => setPages(pages + 1)}>
+          {t('kanban.loadMore')}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** One page of a column's cards (offset = this page's start inside the group). */
+function ColumnPage({
+  def,
+  query,
+  group,
+  offset,
+  onRows,
+  openIds,
+}: {
+  def: AnyKanban;
+  query: object;
+  group: Page['groups'][number];
+  offset: number;
+  onRows: (ids: string[]) => void;
+  openIds: string[];
+}) {
+  const a = useAction();
+  const list = def.list;
+  const q = useOp(list.op, { ...query, groupKey: { value: group.key }, offset } as OpInput<typeof list.op>);
+  const rows = (q.data as Page | undefined)?.rows;
+  const rowIds = rows?.map((r) => list.rowId(r as never));
+  useEffect(() => {
+    if (rowIds) onRows(rowIds);
+  });
+  if (q.isPending) return <Loading rows={2} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  return (
+    <>
+      {(rows ?? []).map((r) => (
+        <Card key={list.rowId(r as never)} def={def} row={r as never} onOpen={() => a.openRecord(list.rowId(r as never), openIds.length > 0 ? openIds : (rowIds ?? []))} />
+      ))}
+    </>
+  );
+}

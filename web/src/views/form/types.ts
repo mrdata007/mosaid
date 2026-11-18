@@ -3,6 +3,7 @@
 import type { ApiClient } from '../../api/client';
 import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
+import type { ChatterRecord } from '../chatter/Chatter';
 
 export type FieldWidget = 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags';
 
@@ -110,4 +111,6 @@ export interface FormDef<R, D, L = unknown> {
   tabs: { id: string; labelKey: LabelKey; stub?: boolean; when?: (rec: R | null) => boolean }[];
   lines: LinesDef<D, L>;
   totals: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean }[];
+  /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
+  chatter?: (rec: R) => ChatterRecord;
 }

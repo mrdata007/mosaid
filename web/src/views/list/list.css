@@ -653,7 +653,6 @@
   gap: var(--mo-s-3);
 }
 
-.o-cell__activity,
 .o-cell__handle {
   display: inline-block;
   inline-size: var(--o-icon);

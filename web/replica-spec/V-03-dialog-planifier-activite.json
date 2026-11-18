@@ -1,0 +1,17 @@
+{
+  "id": "V-03-dialog-planifier-activite",
+  "source": "00-global.md G-13 (dialog 980 wide at x 150, header p 16, title 16.8 / 500 #111827, white, footer buttons left, primary first) + V-03-form-confirmed.metrics.json chatter buttons; V-03-dialog-planifier-activite.jpg (Activités clicked). Field rows of the dialog are not measured (label column read from the screenshot only).",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000952",
+  "setup": {"clock": "2026-11-17T16:00:00Z", "scrollTo": {"selector": ".o-chatter__topbar", "y": 257}, "clicks": [".o-chatter__buttons > button:nth-child(4)"]},
+  "masks": [{"x":770,"y":190,"width":300,"height":35}],
+  "chrome": [".o-navbar",".o-cp",".o-dialog"],
+  "elements": {
+    ".o-dialog": {"x": 150, "width": 980, "backgroundColor": "#ffffff"},
+    ".o-dialog__header": {"paddingBlock": 16, "paddingInline": 16, "borderColor": "#d8dadd"},
+    ".o-dialog__title": {"fontSize": 16.8, "fontWeight": 500, "color": "#111827"},
+    ".o-dialog__footer .o-btn--primary": {"height": 32, "paddingBlock": 5, "paddingInline": 10, "fontSize": 14, "fontWeight": 500, "color": "#ffffff", "backgroundColor": "#714b67"},
+    ".o-dialog__footer .o-btn--secondary": {"height": 32, "color": "#374151", "backgroundColor": "#e7e9ed"}
+  }
+}

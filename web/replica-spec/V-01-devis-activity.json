@@ -1,0 +1,15 @@
+{
+  "id": "V-01-devis-activity",
+  "source": "V-01-devis-activity.metrics.json (frame 1280x575 @1.5): table, th_first, th_type. Empty as the reference (no planned activity on these quotes). Left out: th_type width (103 for the reference's nine types; the company has six, the columns share the width), table height (footer row read from the JPEG).",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis?view=activity",
+  "masks": [{"x":0,"y":326,"width":1280,"height":70}],
+  "chrome": [".o-navbar",".o-cp",".o-activity thead"],
+  "elements": {
+    ".o-switcher__btn[aria-pressed=\"true\"]": {"x": 1228, "y": 54, "width": 35, "height": 32, "color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84"},
+    ".o-activity": {"x": 0, "y": 103, "width": 1280, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#ffffff"},
+    ".o-activity__first": {"x": 0, "y": 103, "width": 300, "height": 157, "paddingBlock": 12, "paddingInline": 12, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "borderColor": "#d8dadd"},
+    ".o-activity__type:nth-child(2)": {"x": 300, "y": 103, "height": 157, "paddingBlock": 16, "paddingInline": 16, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "borderColor": "#d8dadd"}
+  }
+}

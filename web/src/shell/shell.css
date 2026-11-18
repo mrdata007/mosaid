@@ -364,6 +364,24 @@
     grid-column: 1 / -1;
     grid-row: 2;
   }
+
+  /* with six view buttons (W13 / W14) pager + switcher no longer fit beside Nouveau: their own row, both on
+     ONE row (verdict F4): pager at the start, the view buttons at the end */
+  .o-cp__end {
+    flex-wrap: nowrap;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: space-between;
+  }
+
+  .o-cp__end .o-switcher {
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  .o-cp__end:empty {
+    display: none;
+  }
 }
 
 .o-breadcrumbs {
@@ -395,4 +413,78 @@
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);
   color: var(--o-color-muted);
+}
+
+/* systray counter and Activités dropdown (G-03) */
+.o-navbar__icon {
+  position: relative;
+}
+
+.o-systray-counter {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: var(--o-counter-shift);
+  padding: var(--o-counter-pad-block) var(--o-counter-pad-inline);
+  border-radius: var(--o-badge-radius);
+  background: var(--o-color-counter-bg);
+  color: var(--o-color-badge-text);
+  font-size: var(--o-counter-font);
+  font-weight: var(--o-font-weight);
+  line-height: 1;
+}
+
+.o-activity-menu {
+  inline-size: var(--o-activity-menu-w);
+  padding: 0;
+}
+
+.o-activity-menu__group {
+  display: flex;
+  gap: var(--o-activity-row-pad);
+  align-items: center;
+  min-block-size: var(--o-activity-row-h);
+  padding: var(--o-activity-row-pad);
+  border-block-end: var(--o-hairline) solid var(--o-color-activity-row-border);
+}
+
+.o-activity-menu__icon {
+  inline-size: var(--o-activity-row-icon);
+  block-size: var(--o-activity-row-icon);
+  color: var(--o-color-link);
+}
+
+.o-activity-menu__title {
+  color: var(--o-color-text-strong);
+}
+
+.o-activity-menu__counts {
+  display: flex;
+  gap: var(--o-activity-row-pad);
+  color: var(--o-color-muted);
+}
+
+.o-activity-menu__counts [data-due="overdue"] {
+  color: var(--o-color-link);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-activity-menu__empty,
+.o-activity-menu__footer {
+  margin: 0;
+  padding: var(--o-activity-row-pad);
+  justify-content: center;
+  text-align: center;
+}
+
+/* a record view (kanban, calendar, pivot, graph, activity): control panel on top, its content scrolls */
+.o-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-kanban-view > .o-content,
+.o-pivot-view > .o-content {
+  scrollbar-gutter: stable; /* these references show their scrollbar (1265 wide content) */
 }

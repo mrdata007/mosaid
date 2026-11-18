@@ -2,6 +2,8 @@
 // points at view definitions rendered by the generic components in views/ (W7: list).
 import type { Namespace } from '../i18n';
 import type { FormDef } from '../views/form/types';
+import type { ActivityViewDef, AggregateViewDef, CalendarViewDef } from '../views/analysis/types';
+import type { KanbanViewDef } from '../views/kanban/types';
 import type { ListViewDef } from '../views/list/types';
 import { grants, type PermissionCode } from './permissions';
 
@@ -33,6 +35,15 @@ export interface ActionDef {
   /** The list view definition when views has 'list'. */
   // oxlint-disable-next-line typescript/no-explicit-any -- each action has its own op; the def is checked where it is written (defineList)
   list?: ListViewDef<any>;
+  /** The kanban cards when views has 'kanban' (W13). */
+  // oxlint-disable-next-line typescript/no-explicit-any -- checked where written (defineKanban)
+  kanban?: KanbanViewDef<any>;
+  /** W14 views, each from its fixed op. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- row type checked where written
+  calendar?: CalendarViewDef<any>;
+  pivot?: AggregateViewDef;
+  graph?: AggregateViewDef;
+  activity?: ActivityViewDef;
   /** The record screen (/a/:app/:action/:recordId). */
   // oxlint-disable-next-line typescript/no-explicit-any -- typed in its definition
   form?: FormDef<any, any, any>;
@@ -40,7 +51,7 @@ export interface ActionDef {
 
 /** The heavy part of an action (its list / form definitions), per action id. */
 // oxlint-disable-next-line typescript/no-explicit-any -- each action has its own op and record types (checked where written)
-export type AppScreens = Record<string, { list?: ListViewDef<any>; form?: FormDef<any, any, any> }>;
+export type AppScreens = Record<string, Pick<ActionDef, 'list' | 'form' | 'kanban' | 'calendar' | 'pivot' | 'graph' | 'activity'>>;
 
 export interface AppDef {
   id: string;
@@ -141,7 +152,7 @@ export const VENTES: AppDef = {
   ],
   loadScreens: () => import('./ventes/screens').then((m) => m.SCREENS),
   actions: {
-    devis: sales('ventes:menu.devis', ['list']),
+    devis: sales('ventes:menu.devis', ['list', 'kanban', 'calendar', 'pivot', 'graph', 'activity']),
     commandes: sales('ventes:menu.commandesList'),
     equipes: sales('ventes:menu.equipes'),
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: [] },

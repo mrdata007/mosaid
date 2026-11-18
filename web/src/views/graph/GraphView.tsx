@@ -1,0 +1,175 @@
+// Graph (plan W14; catalogue G-19, V-01-graph): the aggregate op drawn with Chart.js (MIT), its own lazy
+// chunk (never in the first load). Bars by default, x = the group-by facet's dimension or the definition's
+// default (Client), one measure (Total). Every value is the database's sum; sorting and the axis format
+// are presentation only.
+import type { OpInput } from '@erp/contract';
+import {
+  ArcElement,
+  BarController,
+  BarElement,
+  CategoryScale,
+  Chart,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PieController,
+  PointElement,
+  Tooltip,
+  type ChartConfiguration,
+} from 'chart.js';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useOp } from '../../api/query';
+import { formatNumber2 } from '../../i18n/format';
+import { useAction } from '../../shell/ActionPage';
+import { useLabel, type ViewProps } from '../../shell/context';
+import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
+import { useDimensionLabel } from '../analysis/labels';
+import type { AggregateViewDef, MeasureId } from '../analysis/types';
+import { BarChartIcon, LineChartIcon, PieChartIcon, SortAscIcon, SortDescIcon, StackIcon } from '../icons';
+import { MeasuresMenu } from '../pivot/PivotView';
+import { showStubs } from '../replica';
+import { activeFilters, searchOf } from '../search/model';
+import { Empty, ErrorState, Loading } from '../states/states';
+import { ViewControlPanel } from '../ViewControlPanel';
+import '../pivot/pivot.css';
+import './graph.css';
+
+Chart.register(BarController, BarElement, LineController, LineElement, PointElement, PieController, ArcElement, CategoryScale, LinearScale, Legend, Tooltip);
+
+type Mode = 'bar' | 'line' | 'pie';
+interface Cell {
+  rowKey: string | null;
+  rowLabel: string | null;
+  count: number;
+  htCentimes: number;
+  vatCentimes: number;
+  ttcCentimes: number;
+}
+
+/** Axis ticks as the reference: "14,00M", "500,00k", "0,00" (DH, from centimes). */
+export function tickLabel(measure: MeasureId, v: number): string {
+  if (measure === 'count') return String(v);
+  const dh = v / 100;
+  const abs = Math.abs(dh);
+  if (abs >= 1e6) return `${formatNumber2(dh / 1e6)}M`;
+  if (abs >= 1e3) return `${formatNumber2(dh / 1e3)}k`;
+  return formatNumber2(dh);
+}
+
+/** Colours read from the CSS roles (brand-map.css), so no colour is written in this file. */
+function cssVar(el: Element, name: string): string {
+  return getComputedStyle(el).getPropertyValue(name).trim();
+}
+
+export function GraphView({ action }: ViewProps) {
+  const def = action.graph;
+  if (!def) return null;
+  return <GraphScreen def={def} />;
+}
+
+function GraphScreen({ def }: { def: AggregateViewDef }) {
+  const { t } = useTranslation('views');
+  const a = useAction();
+  const lbl = useLabel();
+  const dimLabel = useDimensionLabel(def);
+  const [mode, setMode] = useState<Mode>('bar');
+  const [stacked, setStacked] = useState(true);
+  const [order, setOrder] = useState<'asc' | 'desc' | null>(null);
+  const [measure, setMeasure] = useState<MeasureId>(def.defaultMeasure);
+  const dim = a.state.groupBy.map((g) => def.groupByDimension[g]).find((d) => d !== undefined) ?? def.defaultRows;
+  const filters = activeFilters(def.search, a.state).filter((f) => def.opFilters.includes(f));
+  const search = searchOf(def.search, a.state);
+  const unapplied = unappliedFacets(def.search, a.state, { filters: def.opFilters, search: true, groupBy: true }).filter((x) => !(x.startsWith('groupBy:') && def.groupByDimension[x.slice(8)]));
+  const q = useOp(def.op, { rows: dim, cols: null, filters, search, dateFrom: null, dateTo: null } as OpInput<typeof def.op>, { keepPrevious: true });
+  const answer = q.data as { cells: Cell[]; truncated: boolean } | undefined;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const measureLabel = lbl(def.measures.find((m) => m.id === measure)!.labelKey);
+  const dimName = lbl(def.dimensions.find((d) => d.id === dim)!.labelKey);
+
+  const cells = answer ? [...answer.cells] : [];
+  if (order) cells.sort((x, y) => (x[measure] - y[measure]) * (order === 'asc' ? 1 : -1));
+  const labels = cells.map((c) => dimLabel(dim, c.rowKey, c.rowLabel));
+  const values = cells.map((c) => c[measure]);
+  const dataKey = JSON.stringify([labels, values, mode, stacked, measure]);
+
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el || values.length === 0) return;
+    const color = cssVar(el, '--o-color-chart');
+    const grid = cssVar(el, '--o-color-chart-grid');
+    const text = cssVar(el, '--o-color-text');
+    const font = { family: cssVar(el, '--o-font') };
+    const config: ChartConfiguration = {
+      type: mode,
+      data: { labels, datasets: [{ label: measureLabel, data: values, backgroundColor: color, borderColor: color }] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+          legend: { position: 'top', labels: { color: text, font } },
+          tooltip: { callbacks: { label: (ctx) => t('analysis.chart.tooltip', { measure: measureLabel, value: tickLabel(measure, Number(ctx.raw)) }) } },
+        },
+        scales:
+          mode === 'pie'
+            ? {}
+            : {
+                x: { stacked, grid: { color: grid }, ticks: { color: text, font, maxRotation: 45, minRotation: 45, autoSkip: false }, title: { display: true, text: dimName, color: text, font } },
+                y: { stacked, beginAtZero: true, grid: { color: grid }, ticks: { color: text, font, callback: (v) => tickLabel(measure, Number(v)) } },
+              },
+      },
+    };
+    const chart = new Chart(el, config);
+    return () => chart.destroy();
+    // the chart is rebuilt when what it shows changes (dataKey), not on every render
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataKey]);
+
+  let body;
+  if (q.isPending) body = <Loading rows={4} />;
+  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (values.length === 0) body = <Empty title={t('analysis.chart.empty')} />;
+  else
+    body = (
+      <div className="o-graph" aria-busy={q.isPlaceholderData || undefined}>
+        <canvas ref={canvas} role="img" aria-label={t('analysis.chart.label')} />
+      </div>
+    );
+
+  const toggle = (on: boolean, label: string, icon: ReactNode, onClick: () => void) => (
+    <button type="button" className="o-btn o-btn--secondary o-analysis__icon o-graph__icon" aria-pressed={on} aria-label={label} title={label} onClick={onClick}>
+      {icon}
+    </button>
+  );
+
+  return (
+    <div className="o-view o-graph-view">
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <div className="o-content o-analysis-content o-graph-content">
+        <div className="o-analysis__toolbar">
+          <MeasuresMenu def={def} measures={[measure]} multi={false} onChange={(m) => setMeasure(m[0] ?? def.defaultMeasure)} />
+          {showStubs() && (
+            <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+              {t('analysis.insertSheet')}
+            </button>
+          )}
+          <span className="o-analysis__group">
+            {toggle(mode === 'bar', t('analysis.chart.bar'), <BarChartIcon />, () => setMode('bar'))}
+            {toggle(mode === 'line', t('analysis.chart.line'), <LineChartIcon />, () => setMode('line'))}
+            {toggle(mode === 'pie', t('analysis.chart.pie'), <PieChartIcon />, () => setMode('pie'))}
+          </span>
+          {mode !== 'pie' && <span className="o-analysis__group">{toggle(stacked, t('analysis.chart.stacked'), <StackIcon />, () => setStacked(!stacked))}</span>}
+          <span className="o-analysis__group">
+            {toggle(order === 'desc', t('analysis.chart.desc'), <SortDescIcon />, () => setOrder(order === 'desc' ? null : 'desc'))}
+            {toggle(order === 'asc', t('analysis.chart.asc'), <SortAscIcon />, () => setOrder(order === 'asc' ? null : 'asc'))}
+          </span>
+        </div>
+        <NotApplied def={def.search} ids={unapplied} />
+        {answer?.truncated && <p className="o-not-applied">{t('analysis.truncated')}</p>}
+        {body}
+      </div>
+    </div>
+  );
+}

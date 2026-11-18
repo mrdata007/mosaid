@@ -2,8 +2,9 @@
 // output schema, so they cannot drift from the contract). No API, no database, invented data only.
 import type { Page } from '@playwright/test';
 import { fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
+import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures } from '../src/apps/fixtures';
-import { demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
+import { aggregateFixture, calendarFixture, demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
 
 /** Quotes the form screens open in e2e: one per state (invented). */
 export const FORM_QUOTES = {
@@ -31,7 +32,7 @@ export const signedIn: RouteFixtures = {
 };
 
 export async function mockApi(page: Page, opts: { routes?: RouteFixtures; ops?: FixtureEntry[] } = {}): Promise<SeenRequest[]> {
-  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture(), ...formServer().entries], opts.routes ?? signedIn);
+  const transport = fixtureTransport(opts.ops ?? [...demoFixtures(), quotesFixture(), aggregateFixture(), calendarFixture(), ...formServer().entries, ...chatterServer().entries], opts.routes ?? signedIn);
   const seen: SeenRequest[] = [];
   await page.route('**/v1/**', async (route) => {
     const req = route.request();

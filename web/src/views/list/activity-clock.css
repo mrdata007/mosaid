@@ -1,0 +1,23 @@
+/* Activity clock (list column Activités, kanban card line 2): colour = the row's activityState. */
+.o-activity-clock {
+  display: inline-grid;
+  place-items: center;
+  color: var(--o-color-muted);
+}
+
+.o-activity-clock svg {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+}
+
+.o-activity-clock[data-state="overdue"] {
+  color: var(--o-color-danger);
+}
+
+.o-activity-clock[data-state="today"] {
+  color: var(--o-color-badge-warning);
+}
+
+.o-activity-clock[data-state="planned"] {
+  color: var(--o-color-badge-success);
+}

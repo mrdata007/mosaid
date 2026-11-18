@@ -1,0 +1,15 @@
+{
+  "id": "V-03-form-chatter",
+  "source": "V-03-form-confirmed.metrics.json chatter_topbar / chatter_send / chatter_note (frame 1280x575 @1.5) + V-03-form-chatter.jpg (scrolled so the top bar starts under the sheet at y 257; Note x = 16 + 151 + 4). Quote in the Bon de commande state; thread = the reference's status change and creation, clock fixed one day later. Left out: Activités / follower / search x (read from the screenshot only), thread rows (not measured).",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000952",
+  "setup": {"clock": "2026-11-17T16:00:00Z", "scrollTo": {"selector": ".o-chatter__topbar", "y": 257}},
+  "masks": [{"x":0,"y":103,"width":1265,"height":153},{"x":0,"y":360,"width":1265,"height":215}],
+  "chrome": [".o-navbar",".o-cp",".o-chatter__topbar"],
+  "elements": {
+    ".o-chatter__topbar": {"x": 0, "y": 257, "width": 1265, "height": 48, "paddingInline": 16},
+    ".o-chatter__send": {"x": 16, "y": 265, "width": 151, "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#ffffff", "backgroundColor": "#714b67", "borderColor": "#714b67"},
+    ".o-chatter__buttons > button:nth-child(2)": {"x": 171, "y": 265, "width": 53, "height": 32, "paddingBlock": 5, "paddingInline": 10, "radius": 4, "fontSize": 14, "fontWeight": 500, "lineHeight": 21, "color": "#374151", "backgroundColor": "#e7e9ed", "borderColor": "#e7e9ed"}
+  }
+}

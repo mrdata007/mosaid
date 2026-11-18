@@ -12,7 +12,8 @@ export interface DialogButton {
   disabled?: boolean;
 }
 
-export function Dialog({ title, children, buttons, onClose }: { title: string; children: ReactNode; buttons: DialogButton[]; onClose: () => void }) {
+/** centered: the box sits in the middle of the frame (V-03-dialog-planifier-activite.jpg: (575 - 405) / 2 = 85). */
+export function Dialog({ title, children, buttons, onClose, centered }: { title: string; children: ReactNode; buttons: DialogButton[]; onClose: () => void; centered?: boolean }) {
   const { t } = useTranslation('views');
   const box = useRef<HTMLDivElement>(null);
   const before = useRef<Element | null>(null);
@@ -47,7 +48,7 @@ export function Dialog({ title, children, buttons, onClose }: { title: string; c
   }
 
   return (
-    <div className="o-dialog-backdrop">
+    <div className="o-dialog-backdrop" data-centered={centered || undefined}>
       <div ref={box} className="o-dialog" role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
         <header className="o-dialog__header">
           <h2 id={id} className="o-dialog__title">

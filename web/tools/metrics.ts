@@ -43,7 +43,12 @@ export interface ReplicaSpec {
   route: string;
   /** Before measuring: CSS selectors clicked in order (open a menu, tick a row). The API is answered by
    *  the e2e fixtures (invented data); `routes` adds or overrides answers for /v1 paths. */
-  setup?: { routes?: Record<string, unknown>; clicks?: string[] };
+  /**
+   * routes: invented /v1 answers; clicks: selectors clicked in order; scrollTo: scroll the page so the
+   * element's top sits at `y` (CSS px of the frame), for references taken scrolled (e.g. the chatter);
+   * clock: fixed browser time (ISO) so relative dates ("il y a 1 jour") and "today" match the reference.
+   */
+  setup?: { routes?: Record<string, unknown>; clicks?: string[]; scrollTo?: { selector: string; y: number }; clock?: string };
   /** Data regions (names, amounts) ignored by the edge diff, in CSS px of the frame. */
   masks?: Rect[];
   /** Chrome regions (gate 2 second number, W-D4b §3): selectors of OUR screen (every match counts),

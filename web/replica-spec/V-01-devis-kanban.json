@@ -1,0 +1,23 @@
+{
+  "id": "V-01-devis-kanban",
+  "source": "V-01-devis-kanban.metrics.json (frame 1280x575 @1.5): area, card, card2, card4, title, amount, badge, activity. Left out: title / amount width and amount x (text of the record), activity x (after the number and date, longer DV- numbers), badge x / width (label + our status shape), badge radius (the metrics file says 800, the JPEG shows square corners: gaps file).",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis?view=kanban",
+  "masks": [{"x":16,"y":116,"width":1233,"height":459}],
+  "chrome": [".o-navbar",".o-cp"],
+  "elements": {
+    ".o-cp": {"x": 0, "y": 46, "width": 1280, "height": 57, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
+    ".o-switcher__btn[aria-pressed=\"true\"]": {"x": 1084, "y": 54, "width": 35, "height": 32, "color": "#111827", "backgroundColor": "#e6f2f3", "borderColor": "#017e84"},
+    ".o-kanban-content": {"x": 0, "y": 103, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#f9fafb"},
+    ".o-kanban": {"x": 0, "y": 103, "width": 1265, "paddingInline": 16, "color": "#374151"},
+    ".o-kanban__card:nth-child(1)": {"x": 16, "y": 116, "width": 400, "height": 77, "paddingBlock": 8, "paddingInline": 8, "radius": 0, "borderWidth": 1, "fontSize": 14, "fontWeight": 400, "lineHeight": 21, "color": "#374151", "backgroundColor": "#ffffff", "borderColor": "#d8dadd"},
+    ".o-kanban__card:nth-child(2)": {"x": 432, "y": 116, "width": 400, "height": 77},
+    ".o-kanban__card:nth-child(4)": {"x": 16, "y": 200, "width": 400, "height": 77},
+    ".o-kanban__card:nth-child(1) .o-kanban__title": {"x": 25, "y": 127, "height": 21, "fontSize": 15.4, "fontWeight": 500, "lineHeight": 18.48, "color": "#111827"},
+    ".o-kanban__card:nth-child(1) .o-kanban__amount": {"y": 124, "height": 21, "fontSize": 14, "fontWeight": 700, "lineHeight": 21, "color": "#374151"},
+    ".o-kanban__card:nth-child(1) .o-kanban__badge": {"y": 166, "height": 17, "paddingBlock": 2.625, "paddingInline": 8.61, "fontSize": 10.5, "fontWeight": 400, "lineHeight": 11.55, "color": "#ffffff"},
+    ".o-kanban__card .o-kanban__badge[data-tone=\"success\"]": {"backgroundColor": "#28a745"},
+    ".o-kanban__card:nth-child(1) .o-kanban__activity": {"y": 163, "width": 24, "height": 19, "color": "#017e84"}
+  }
+}

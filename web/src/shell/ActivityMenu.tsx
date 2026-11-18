@@ -1,0 +1,58 @@
+// Systray clock (catalogue G-03 "Activités", chatter design §9): the person's own planned activities per
+// record type (activities.my_summary): a red counter (late + today) and a 350-wide dropdown, one row per
+// record type with "N En retard · N Aujourd'hui · N Futur(e)(s)". The counts come from the database.
+import { activitiesMySummary } from '@erp/contract';
+import { useTranslation } from 'react-i18next';
+import { useOp } from '../api/query';
+import { Dropdown } from '../views/Dropdown';
+import { ClockIcon } from '../views/icons';
+import { showStubs } from '../views/replica';
+import { ErrorState, Loading } from '../views/states/states';
+
+export function ActivityMenu() {
+  const { t } = useTranslation('shell');
+  const { t: tv } = useTranslation('views');
+  const q = useOp(activitiesMySummary, {});
+  const rows = q.data ?? [];
+  const due = rows.reduce((n, r) => n + r.overdue + r.today, 0);
+  return (
+    <Dropdown
+      label={t('systray.activities')}
+      align="end"
+      buttonClassName="o-navbar__item o-navbar__icon"
+      menuClassName="o-menu o-activity-menu"
+      button={
+        <>
+          <ClockIcon />
+          {due > 0 && <span className="o-systray-counter">{due}</span>}
+        </>
+      }
+    >
+      {() => (
+        <>
+          {q.isPending && <Loading rows={1} />}
+          {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
+          {q.data && rows.length === 0 && <p className="o-activity-menu__empty">{tv('chatter.systray.none')}</p>}
+          {rows.map((r) => (
+            <div key={r.recordType} className="o-activity-menu__group" role="menuitem" tabIndex={-1} data-menu-focus>
+              <ClockIcon className="o-activity-menu__icon" />
+              <div>
+                <div className="o-activity-menu__title">{tv(`chatter.recordTypes.${r.recordType}`)}</div>
+                <div className="o-activity-menu__counts">
+                  <span data-due="overdue">{tv('chatter.systray.late', { count: r.overdue })}</span>
+                  <span>{tv('chatter.systray.today', { count: r.today })}</span>
+                  <span>{tv('chatter.systray.future', { count: r.planned })}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+          {showStubs() && (
+            <span role="menuitem" aria-disabled="true" className="o-menu__item o-activity-menu__footer">
+              {tv('chatter.systray.requestDocument')}
+            </span>
+          )}
+        </>
+      )}
+    </Dropdown>
+  );
+}

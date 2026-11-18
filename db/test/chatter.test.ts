@@ -62,7 +62,9 @@ const CALLS: Record<string, (type: string, id: string) => [string, unknown[]]> =
 };
 // record_activity_state returns no content (design §5): it only filters on the caller's company.
 // _chatter_visible is the wall itself (chatter_require in an exception block, 0046).
-const NO_WALL = new Set(['record_activity_state', '_chatter_table', '_chatter_visible']);
+// record_activity_states (0057): set-based list read, checks the See code once and returns no row for
+// an unknown / other-company id instead of not_found (test/list-activity-states.test.ts).
+const NO_WALL = new Set(['record_activity_state', 'record_activity_states', '_chatter_table', '_chatter_visible']);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>
   t.asAdmin(async (q) => {

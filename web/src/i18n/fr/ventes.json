@@ -76,7 +76,23 @@
       "createInvoicesMenu": "Créer les factures",
       "markSent": "Marquer le devis comme Envoyé"
     },
-    "draftNumber": "Brouillon"
+    "draftNumber": "Brouillon",
+    "kanbanSub": "{{number}} {{date}}",
+    "analysis": {
+      "dimensions": {
+        "customer": "Client",
+        "status": "Statut",
+        "month": "Date du devis : Mois",
+        "year": "Date du devis : Année"
+      },
+      "measures": {
+        "count": "Nombre",
+        "ht": "Montant hors taxes",
+        "vat": "Taxes",
+        "ttc": "Total"
+      }
+    },
+    "calendarLabel": "{{customer}} ({{number}})"
   },
   "devisForm": {
     "draftTitle": "Nouveau",

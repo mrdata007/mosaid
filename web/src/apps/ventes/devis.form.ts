@@ -155,6 +155,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
+  chatter: (r) => ({ recordType: 'quote', recordId: r.id }),
   title: (r) => (r ? titleNumber(r) : null),
   toDraft,
   validate(d) {

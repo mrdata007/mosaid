@@ -298,3 +298,144 @@ export function RefreshIcon({ className }: P) {
     </svg>
   );
 }
+
+export function PaperclipIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M13 7.5l-5.2 5.2a3 3 0 0 1-4.3-4.2l5.6-5.6a2 2 0 0 1 2.9 2.8L6.4 11.3a1 1 0 0 1-1.4-1.4L10 4.9" />
+    </svg>
+  );
+}
+
+export function PencilIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path fill="currentColor" d="M11 2.5l2.5 2.5-7.5 7.5H3.5V10z" />
+    </svg>
+  );
+}
+
+/** A person outline (followers count, catalogue V-03-chatter). */
+export function PersonIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle {...stroke} cx="8" cy="5.5" r="2.8" />
+      <path {...stroke} d="M3 14v-1a5 5 0 0 1 10 0v1z" />
+    </svg>
+  );
+}
+
+/** Joined bars, the bar chart button (catalogue G-19); our own drawing. */
+export function BarChartIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path fill="currentColor" d="M2 14V8h3v6zM6.5 14V3h3v11zM11 14V6h3v8z" />
+    </svg>
+  );
+}
+
+export function LineChartIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2 13l4-5 3 3 5-7" />
+    </svg>
+  );
+}
+
+export function PieChartIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path fill="currentColor" d="M7.2 2.05A6 6 0 1 0 13.95 8.8H7.2z" />
+      <path fill="currentColor" d="M8.8 1.2v6h6a6 6 0 0 0-6-6z" />
+    </svg>
+  );
+}
+
+/** Stacked bars (graph "Empilé"). */
+export function StackIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path fill="currentColor" d="M2 14V9h4v5zM2 8V5h4v3zM10 14V7h4v7zM10 6V2h4v4z" />
+    </svg>
+  );
+}
+
+/** Sort descending / ascending (graph order buttons). */
+export function SortDescIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path fill="currentColor" d="M2 3h12v2H2zM2 7h9v2H2zM2 11h6v2H2z" />
+    </svg>
+  );
+}
+
+export function SortAscIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path fill="currentColor" d="M2 3h6v2H2zM2 7h9v2H2zM2 11h12v2H2z" />
+    </svg>
+  );
+}
+
+/** Swap axes (pivot "Inverser les axes"). */
+export function SwapIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M3 5h10l-2.5-2.5M13 11H3l2.5 2.5" />
+    </svg>
+  );
+}
+
+/** Expand all (pivot "Tout déplier"). */
+export function ExpandIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
+    </svg>
+  );
+}
+
+/** Download (pivot "Télécharger le xlsx"). */
+export function DownloadIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M8 2.5v8M4.5 7L8 10.5 11.5 7M2.5 13.5h11" />
+    </svg>
+  );
+}
+
+/** Plus / minus in a box (pivot header open / closed). */
+export function PlusBoxIcon({ className, minus }: P & { minus?: boolean }) {
+  return (
+    <svg {...base} className={className}>
+      {minus ? (
+        <>
+          <rect {...stroke} x="2.5" y="2.5" width="11" height="11" rx="1" />
+          <path {...stroke} d="M5.5 8h5" />
+        </>
+      ) : (
+        // closed: a filled square with the plus cut out (as the reference's closed header)
+        <path fill="currentColor" fillRule="evenodd" d="M3 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm4.25 2.5v2.75H4.5v1.5h2.75v2.75h1.5V8.75h2.75v-1.5H8.75V4.5z" />
+      )}
+    </svg>
+  );
+}
+
+/** Sidebar toggle (calendar). */
+export function SidebarIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="2" y="3" width="12" height="10" rx="1" />
+      <path {...stroke} d="M10 3v10" />
+    </svg>
+  );
+}
+
+export function SmileIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <circle {...stroke} cx="8" cy="8" r="6" />
+      <path {...stroke} d="M5.6 9.6a3 3 0 0 0 4.8 0M6 6.4h0.01M10 6.4h0.01" />
+    </svg>
+  );
+}

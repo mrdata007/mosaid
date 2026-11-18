@@ -10,9 +10,26 @@ describe('styles', () => {
     expect(read('src/styles/tokens.css').equals(read('../design/tokens.css'))).toBe(true);
   });
 
-  it('metrics are measured: no provisional value left (W10); every variable has a value', () => {
+  it('metrics are measured: provisional only on the verdict F1-F3 values (read from JPEGs, cataloguer to measure); every variable has a value', () => {
     const css = read('src/styles/odoo-metrics.css').toString('utf8');
-    expect(css).not.toMatch(/provisional/i);
+    const provisional = css
+      .split(/\r?\n/)
+      .filter((l) => /provisional/i.test(l))
+      .map((l) => /^\s*(--o-[a-z0-9-]+):/.exec(l)?.[1] ?? l.trim());
+    expect(provisional.sort()).toEqual(
+      [
+        '--o-activity-note-h',
+        '--o-activity-row-gap',
+        '--o-cal-chip-gap',
+        '--o-cal-chip-h',
+        '--o-cal-day-gap',
+        '--o-chatter-composer-max-h',
+        '--o-chatter-composer-tools-h',
+        '--o-chatter-composer-tools-inset',
+        '--o-chatter-composer-tools-pad',
+        '--o-dialog-close-pull',
+      ].sort(),
+    );
     const values = css.split('\n').filter((l) => /^\s*--o-[a-z0-9-]+:/.test(l));
     expect(values.length).toBeGreaterThan(80);
     for (const line of values) expect(line).toMatch(/:\s*\S.*;/);

@@ -1,0 +1,440 @@
+/* Chatter (G-22, V-03-chatter): sizes from odoo-metrics.css, colours from brand-map.css. Below the sheet at
+   1280 wide (G-21), on the page grey, full width: the top bar and the messages carry the 16 px inset. */
+.o-chatter {
+  margin-inline: calc(-1 * var(--o-sheet-bg-pad-inline));
+  padding-block-end: var(--o-chatter-end-pad);
+  color: var(--o-color-text);
+}
+
+.o-chatter__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--o-chatter-btn-gap);
+  min-block-size: var(--o-chatter-topbar-h);
+  padding: var(--o-chatter-topbar-pad-block) var(--o-chatter-pad-inline);
+}
+
+.o-chatter__buttons,
+.o-chatter__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--o-chatter-btn-gap);
+}
+
+/* search, paperclip, followers on a 29 px pitch (V-03-form-chatter.jpg) */
+.o-chatter__tools {
+  gap: 0;
+}
+
+.o-chatter__send {
+  inline-size: var(--o-chatter-send-w);
+}
+
+.o-chatter__tool {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--o-chatter-tool);
+  min-block-size: var(--o-btn-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-text);
+  cursor: pointer;
+}
+
+.o-chatter__tool svg {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
+.o-chatter__tool[aria-pressed="true"] {
+  color: var(--o-color-action);
+}
+
+.o-chatter__count {
+  font-size: var(--o-counter-font);
+  line-height: 1;
+}
+
+.o-chatter__follow {
+  min-inline-size: var(--o-chatter-follow-w);
+  min-block-size: var(--o-btn-h);
+  text-align: end;
+  padding: var(--o-btn-pad-block) var(--o-chatter-follow-pad-inline);
+  border: 0;
+  background: none;
+  color: var(--o-color-link);
+  font-weight: var(--o-font-weight-strong);
+  cursor: pointer;
+}
+
+.o-chatter__follow[data-following] {
+  color: var(--o-color-following);
+}
+
+.o-chatter__follow-off {
+  display: none;
+}
+
+.o-chatter__follow[data-following]:hover .o-chatter__follow-on {
+  display: none;
+}
+
+.o-chatter__follow[data-following]:hover .o-chatter__follow-off {
+  display: inline;
+  color: var(--o-color-danger);
+}
+
+.o-chatter__followers {
+  inline-size: var(--o-chatter-followers-w);
+}
+
+.o-chatter__follower {
+  display: flex;
+  align-items: center;
+  gap: var(--o-chatter-avatar-gap);
+  padding: var(--o-chatter-follower-pad-block) var(--o-menu-item-pad-inline);
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-chatter__follower-name {
+  flex: 1;
+  color: var(--o-color-link);
+}
+
+.o-chatter__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--o-chatter-avatar);
+  block-size: var(--o-chatter-avatar);
+  border-radius: var(--o-avatar-radius);
+  background: var(--o-color-avatar-bg);
+  color: var(--o-color-on-primary);
+  font-size: var(--o-navbar-brand-font);
+}
+
+.o-chatter__avatar--sm {
+  inline-size: var(--o-chatter-avatar-sm);
+  block-size: var(--o-chatter-avatar-sm);
+  font-size: var(--o-font-size);
+}
+
+.o-chatter__search {
+  display: flex;
+  gap: var(--o-chatter-btn-gap);
+  padding: 0 var(--o-chatter-pad-inline) var(--o-chatter-msg-pad-block);
+}
+
+.o-chatter__search-input {
+  flex: 1;
+  min-block-size: var(--o-btn-h);
+  padding: var(--o-search-pad-block) var(--o-search-pad-inline);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  font: inherit;
+}
+
+.o-chatter__composer {
+  display: flex;
+  gap: var(--o-chatter-avatar-gap);
+  padding: var(--o-chatter-msg-pad-block) var(--o-chatter-pad-inline);
+}
+
+.o-chatter__composer-main {
+  display: grid;
+  flex: 1;
+  gap: var(--o-chatter-avatar-gap);
+}
+
+.o-chatter__composer {
+  padding-block-start: var(--o-chatter-composer-gap);
+}
+
+/* F2: one bordered box (no focus colour of its own, as the reference while typing) holding a borderless
+   one-line text area and the icon row */
+.o-chatter__composer-box {
+  display: grid;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-chatter-composer-radius);
+  background: var(--o-color-surface);
+}
+
+.o-chatter__textarea {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-block-size: var(--o-chatter-composer-max-h);
+  padding: var(--o-chatter-composer-pad-block) var(--o-chatter-composer-pad-inline);
+  border: 0;
+  border-radius: var(--o-chatter-composer-radius);
+  background: none;
+  color: var(--o-color-text);
+  font: inherit;
+  line-height: var(--o-line-height);
+  resize: none;
+  overflow-y: auto;
+}
+
+.o-chatter__textarea:focus,
+.o-chatter__textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.o-chatter__composer-tools {
+  display: flex;
+  align-items: center;
+  block-size: var(--o-chatter-composer-tools-h);
+  margin-inline: var(--o-chatter-composer-tools-inset);
+  padding-inline: var(--o-chatter-composer-tools-pad);
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-chatter__composer-tools .o-chatter__tool {
+  min-block-size: 0;
+  color: var(--o-color-muted);
+  cursor: default;
+}
+
+.o-chatter__tool--end {
+  margin-inline-start: auto;
+}
+
+.o-chatter__activities {
+  padding: var(--o-chatter-msg-pad-block) var(--o-chatter-pad-inline);
+}
+
+.o-chatter__activities-title {
+  margin: 0;
+  font-size: var(--o-font-size);
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-chatter__activity {
+  display: flex;
+  gap: var(--o-chatter-avatar-gap);
+  padding-block: var(--o-chatter-msg-pad-block);
+}
+
+.o-chatter__activity-main {
+  flex: 1;
+}
+
+.o-chatter__activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--o-chatter-btn-gap);
+}
+
+.o-chatter__activity-head .o-chatter__when {
+  margin-inline-start: 0;
+}
+
+.o-chatter__due {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-badge-success);
+}
+
+.o-chatter__activity[data-due="today"] .o-chatter__due {
+  color: var(--o-color-badge-warning);
+}
+
+.o-chatter__activity[data-due="overdue"] .o-chatter__due {
+  color: var(--o-color-danger);
+}
+
+.o-chatter__activity-actions {
+  display: flex;
+  gap: var(--o-chatter-pad-inline);
+}
+
+.o-chatter__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-link);
+  font: inherit;
+  font-weight: var(--o-font-weight-strong);
+  cursor: pointer;
+}
+
+.o-chatter__more {
+  margin-inline-start: var(--o-chatter-pad-inline);
+}
+
+.o-chatter__day {
+  display: flex;
+  align-items: center;
+  gap: var(--o-chatter-day-gap);
+  margin: var(--o-chatter-day-before) var(--o-chatter-pad-inline) var(--o-chatter-day-after);
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text);
+}
+
+.o-chatter__day::before,
+.o-chatter__day::after {
+  flex: 1;
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+  content: "";
+}
+
+.o-chatter__msg {
+  display: flex;
+  margin-block-end: var(--o-chatter-msg-gap);
+  gap: var(--o-chatter-avatar-gap);
+  padding: var(--o-chatter-msg-pad-block) var(--o-chatter-pad-inline);
+}
+
+.o-chatter__msg-main {
+  min-inline-size: 0;
+}
+
+.o-chatter__author {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-chatter__when {
+  margin-inline-start: var(--o-chatter-btn-gap);
+  font-size: var(--o-menu-header-font);
+  color: var(--o-color-muted);
+}
+
+.o-chatter__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.o-chatter__done {
+  margin-inline-end: var(--o-chatter-btn-gap);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-chatter__tracking {
+  margin: 0;
+  padding-inline-start: var(--o-chatter-tracking-indent);
+}
+
+.o-chatter__tracking li {
+  display: list-item;
+}
+
+.o-chatter__tracking-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--o-chatter-avatar-gap);
+}
+
+.o-chatter__arrow::before {
+  content: "\27F6";
+}
+
+[dir="rtl"] .o-chatter__arrow::before {
+  content: "\27F5";
+}
+
+.o-chatter__new {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-link);
+}
+
+.o-chatter__field {
+  font-style: italic;
+  color: var(--o-color-muted);
+}
+
+/* dialog "Planifier une activité": two groups of label + field, then the note */
+.o-activity-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--o-activity-row-gap) var(--o-activity-group-gap);
+}
+
+.o-activity-form__group {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: var(--o-activity-row-gap) var(--o-activity-label-gap);
+}
+
+.o-activity-form__select {
+  position: relative;
+  display: grid;
+}
+
+.o-activity-form__select select {
+  appearance: none;
+  padding-inline-end: var(--o-chatter-pad-inline);
+}
+
+.o-activity-form__caret {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0;
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+  color: var(--o-color-action);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.o-activity-form__label {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+/* F3: as the form fields: no line at rest, a grey bottom line on hover, a coloured bottom line on focus
+   (never a four-sided frame) */
+.o-activity-form__input {
+  min-block-size: var(--o-field-h);
+  padding: var(--o-field-pad-block) 0;
+  border: 0;
+  border-block-end: var(--o-hairline) solid transparent;
+  background: none;
+  color: var(--o-color-text);
+  font: inherit;
+}
+
+.o-activity-form__input:hover {
+  border-block-end-color: var(--o-color-border);
+}
+
+.o-activity-form__input:focus,
+.o-activity-form__input:focus-visible {
+  border-block-end-color: var(--o-color-action);
+  outline: none;
+  box-shadow: none;
+}
+
+.o-activity-form__note {
+  grid-column: 1 / -1;
+  min-block-size: var(--o-activity-note-h);
+  padding: 0;
+  border: 0;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  color: var(--o-color-text);
+  font: inherit;
+  resize: none;
+}
+
+.o-activity-form__note:focus,
+.o-activity-form__note:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+@media (width < 48em) {
+  .o-activity-form,
+  .o-activity-form__group {
+    grid-template-columns: 1fr;
+  }
+}

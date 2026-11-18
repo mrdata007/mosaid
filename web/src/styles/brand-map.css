@@ -79,6 +79,16 @@
   --o-color-badge-neutral-text: #000000; /* "dark text" (ventes.md) */
 
   /* ---- tags (taxes) ---- */
+  --o-color-counter-bg: #dc3545; /* systray counters (G-00 Danger, G-03) */
+  --o-color-activity-row-border: rgb(0 0 0 / 13%); /* G-03 Activités dropdown row bottom border */
+  --o-color-pivot-measure: rgb(55 65 81 / 76%); /* pivot measure row: #374151 at 76 % (G-00, V-01-devis-pivot metrics) */
+  --o-color-chart: #1f77b4; /* graph bars (V-01-devis-graph.metrics.json note: from the screenshot) */
+  --o-color-chart-grid: #e6e6e6; /* graph grid lines: not measured, the form separator grey */
+  --o-color-cal-week: #808080; /* calendar week numbers (V-01-devis-calendar metrics week_no) */
+  --o-color-cal-week-bg: #f2f2f2;
+  --o-color-cal-muted: #9ca3af; /* days of the other months: read from the screenshot (light grey), not measured */
+  --o-color-following: #28a745; /* chatter "Abonné(e)": green text (ventes.md V-03-chatter; G-00 Success) */
+  --o-color-avatar-bg: #017e84; /* drawn initials avatar of a person (no photo of people, DECISIONS 2026-11-18): the action teal */
   --o-color-tag-bg: #e6dddd;
   --o-color-tag-text: #3c3c3c;
 

@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
-import { ChatIcon, ClockIcon, MenuIcon, MosaidMark } from '../views/icons';
+import { ChatIcon, MenuIcon, MosaidMark } from '../views/icons';
+import { ActivityMenu } from './ActivityMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './HomeGrid';
@@ -140,15 +141,12 @@ export function Navbar() {
       </nav>
       <div className="o-navbar__systray">
         {showStubs() && (
-          <>
-            <button type="button" className="o-navbar__item o-navbar__icon" aria-disabled="true" aria-label={t('systray.messages')}>
-              <ChatIcon />
-            </button>
-            <button type="button" className="o-navbar__item o-navbar__icon" aria-disabled="true" aria-label={t('systray.activities')}>
-              <ClockIcon />
-            </button>
-          </>
+          <button type="button" className="o-navbar__item o-navbar__icon" aria-disabled="true" aria-label={t('systray.messages')}>
+            <ChatIcon />
+          </button>
         )}
+        {/* live since W12: the person's own planned activities */}
+        <ActivityMenu />
         <UserMenu />
       </div>
     </header>

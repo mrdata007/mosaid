@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
+import { chatterServer } from '../../../apps/chatter-fixtures';
 import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -21,7 +22,7 @@ const VIEWS: ViewRenderers = {
 
 function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage']) {
   const server = salesServer(seed);
-  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries], {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...routes,
   });
@@ -176,7 +177,8 @@ describe('form: editing', () => {
     await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
     expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+    // the /new heading can still be mounted for one render after the navigation: wait for a stable one
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument());
   });
 });
 
@@ -346,7 +348,7 @@ describe('form: actions', () => {
 
 describe('form: record pager and keyboard', () => {
   it('a row opened from the list has "N / M" and next goes to the next row', async () => {
-    const seed = demoQuotes().map((r) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, orderDisplayNumber: null, cancelledAt: null, lines: [] }));
+    const seed = demoQuotes().map(({ activityState: _list, ...r }) => ({ ...r, pricesIncludeVat: false, projectId: null, orderId: null, orderDisplayNumber: null, cancelledAt: null, lines: [] }));
     const { user, router } = renderForm('/a/ventes/devis', seed);
     await screen.findByText('1-80 / 95');
     const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));

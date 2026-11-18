@@ -2,10 +2,10 @@ import { mePermissions, quotesList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
-import { demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
+import { answerQuotes, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -253,21 +253,21 @@ describe('optional columns', () => {
     expect(screen.getByRole('columnheader', { name: 'Montant hors taxes' })).toBeInTheDocument();
   });
 
-  it('the activity column is a stub: absent from the pilot build', async () => {
+  it('Activités: one clock per row coloured from the server activityState (pilot build, no stub)', async () => {
     renderList();
     await screen.findByText('1-80 / 95');
-    expect(screen.queryByRole('columnheader', { name: 'Activités' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
+    const page = answerQuotes(demoQuotes(), { filters: ['mine'] }).rows;
+    const states = dataRows().map((r) => r.querySelector('td[data-col="activity"] .o-activity-clock')?.getAttribute('data-state'));
+    expect(states).toEqual(page.map((q) => q.activityState));
+    // every state is on the first page, each with its own name for screen readers
+    expect(new Set(states)).toEqual(new Set(['none', 'overdue', 'today', 'planned']));
+    for (const name of ['Activité en retard', "Activité aujourd'hui", 'Activité planifiée', 'Aucune activité planifiée']) expect(screen.getAllByRole('img', { name }).length).toBeGreaterThan(0);
     // Nouveau is live now (the quote form exists, W11)
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
   });
 
-  it('with VITE_REPLICA=1 the stubs are drawn, inert', async () => {
-    vi.stubEnv('VITE_REPLICA', '1');
-    renderList();
-    await screen.findByText('1-80 / 95');
-    expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
-    vi.unstubAllEnvs();
-  });
+
 });
 
 describe('error', () => {

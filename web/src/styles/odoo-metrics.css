@@ -29,6 +29,16 @@
   --o-avatar: 24px;
   --o-avatar-radius: 4px;
 
+  /* systray counter and Activités dropdown (G-03): counter 9.8 / 400, p 3px 6px, m-end -4.9px; menu 350 wide, rows 60 tall p 8, icon 42 */
+  --o-counter-font: 9.8px;
+  --o-counter-pad-block: 3px;
+  --o-counter-pad-inline: 6px;
+  --o-counter-shift: -4.9px;
+  --o-activity-menu-w: 350px;
+  --o-activity-row-h: 60px;
+  --o-activity-row-pad: 8px;
+  --o-activity-row-icon: 42px;
+
   /* dropdown menus (G-07) */
   --o-dropdown-gap: 4px;
   --o-dropdown-radius: 4px;
@@ -141,8 +151,10 @@
   --o-dialog-top: 28px;
   --o-dialog-w: 980px;
   --o-dialog-pad: 16px;
+  --o-dialog-footer-pad: 15.5px; /* G-13: footer p 15.5px */
   --o-dialog-title-font: 16.8px;
   --o-dialog-close: 30px;
+  --o-dialog-close-pull: 8px; /* provisional (verdict F3, read from the JPEG): header line at y 142 (85 + 16 + 25.2 + 16), close x 8 px further out */
 
   /* form (G-21, V-03-form-confirmed metrics) */
   --o-form-cp-h: 59px;
@@ -193,6 +205,113 @@
   --o-total-big-font: 19px;
   --o-sheet-max: 1233px;
   --o-chatter-w: 400px;
+
+  /* kanban (G-16, V-01-devis-kanban.metrics.json: area, card, title, amount, badge, activity) */
+  --o-kanban-pad-inline: 8px; /* area p 8 */
+  --o-kanban-pad-block: 12px; /* area p 8 + card m 4: first card at 103 + 12 = 115 (measured 116, +-1) */
+  --o-kanban-card-gap-inline: 16px; /* card m 4px 8px: pitch 416 = 400 + 16 */
+  --o-kanban-card-gap-block: 8px; /* row pitch 84 (cards 77 + 2 x 4, minus the 0.67 border) */
+  --o-kanban-card-margin-inline: 8px;
+  --o-kanban-card-min: 300px; /* 3 columns at 1280 (1233 / 300 = 4 would be too many: 3 x 400 + 2 x 16 = 1232) */
+  --o-kanban-card-h: 77px;
+  --o-kanban-card-pad: 8px;
+  --o-kanban-card-pad-end: 9px; /* badge ends 183 and the clock 182 in a card ending 193: one px above the 8 px padding */
+  --o-kanban-title-font: 15.4px;
+  --o-kanban-title-line: 18.48px;
+  --o-kanban-title-pad-block: 3px; /* title box 127-148 under the amount line 124-145 */
+  --o-kanban-line-gap: 18px; /* line 2 at 163 (activity) after line 1 ends 145 */
+  --o-kanban-badge-font: 10.5px;
+  --o-kanban-badge-line: 11.55px;
+  --o-kanban-badge-pad-block: 2.625px;
+  --o-kanban-badge-pad-inline: 8.61px;
+  --o-kanban-badge-radius: 2px; /* V-01-devis-kanban.jpg: square corners; the metrics file says 800 (to re-measure, gaps file) */
+  --o-kanban-activity-w: 24px;
+  --o-kanban-activity-h: 19px;
+  --o-kanban-col-w: 300px; /* grouped columns: not in the catalogue (no grouped kanban captured) */
+
+  /* pivot / graph toolbar and pivot table (G-18 / G-19, V-01-devis-pivot and -graph metrics) */
+  --o-analysis-toolbar-pad-block: 8px; /* buttons at 111 under the control panel ending 103 */
+  --o-analysis-btn-gap: 4px; /* Mesures 16-106, sheet 110-311, icons from 315 */
+  --o-analysis-join-gap: 1px; /* joined icon buttons: centres 333 / 369 / 405 (35 wide, pitch 36) */
+  --o-analysis-icon-w: 35px; /* btn_icon 35 x 32 */
+  --o-measures-w: 90px; /* btn_measures 90 x 32 (our caret triangle is a little narrower than the reference's) */
+  --o-graph-icon-w: 37px; /* btn_active of the graph 37 x 32 */
+  --o-pivot-pad-block: 7.75px; /* th / td p 8px 4.8px measured; 7.75 so rows are 37.5 as the reference at 150 % (header rows 160 / 197 / 235) */
+  --o-pivot-pad-inline: 4.8px;
+  --o-pivot-indent: 30px; /* V-01-devis-pivot.jpg: child header box at 52, Total box at 21 */
+  --o-pivot-box-gap: 4px;
+  --o-graph-h: 416px; /* canvas 1280 x 416 from 159 (frame 575) */
+  --o-graph-pad-block: 8px;
+
+  /* calendar (G-17, V-01-devis-calendar metrics: toolbar, btn_prev, btn_today, title, grid, day_header, week_no, sidebar, mini_today) */
+  --o-cal-toolbar-h: 49px; /* toolbar 1280 x 49, p 8px 16px, bottom border */
+  --o-cal-today-w: 96px;
+  --o-cal-title-gap: 9px; /* Aujourd'hui ends 255, title at 268 (gap 4 + 9) */
+  --o-cal-head-pad-block: 8px; /* day_header p 8px 0 0, 29 high */
+  --o-cal-row-min: 57px; /* six weeks fill the height (frame 575: 57.5 each; 631: 75) */
+  --o-cal-chip-h: 18px; /* provisional (verdict F1, read from the JPEG): one event chip line */
+  --o-cal-chip-gap: 1px; /* provisional (verdict F1): space between chips */
+  --o-cal-week-w: 26px;
+  --o-cal-week-h: 23px;
+  --o-cal-week-pad: 4px;
+  --o-cal-week-radius: 3px; /* radius 0 0 3 0 */
+  --o-cal-week-font: 12px;
+  --o-cal-week-line: 15px;
+  --o-cal-today: 26px; /* the red circle (read from the screenshot, not measured) */
+  --o-cal-day-gap: -2px; /* provisional (verdict F1, read from the JPEG): day number / today circle centred 12 px under the row top (26 circle, 1 px row line) */
+  --o-cal-sidebar-w: 210px;
+  --o-cal-sidebar-pad-block: 8px; /* sidebar p 8px 16px 0 */
+  --o-cal-mini-day: 24px; /* mini_today 24 x 24 */
+  --o-cal-mini-head-h: 40px; /* sidebar from 160: title centred 177-180, weekday letters 200-224 (V-01-devis-calendar.jpg) */
+  --o-cal-scale-w: 63px; /* Mois button 92-155 (same image) */
+  --o-cal-mini-font: 12px;
+  --o-cal-mini-line: 18px;
+
+  /* activity view (G-20, V-01-devis-activity metrics: table, th_first, th_type) */
+  --o-activity-first-w: 300px;
+  --o-activity-head-h: 157px;
+  --o-activity-first-pad: 12px;
+  --o-activity-type-pad: 16px;
+  --o-activity-type-pad-end: 56px; /* labels end at 204 in a header ending 260 (V-01-devis-activity.jpg) */
+  --o-activity-toggle-w: 44px; /* sliders column 1236-1280 (V-01-devis-activity.jpg) */
+  --o-activity-foot-h: 65px; /* table 223 high = header 157 + footer row with the link */
+  --o-activity-foot-pad: 24px; /* "+" at 27 (same image) */
+  --o-activity-plan-gap: 9px; /* "+" ends 37, text from 46 */
+
+  /* chatter (G-22; V-03-form-confirmed metrics chatter_topbar / chatter_send / chatter_note; ventes.md V-03-chatter) */
+  --o-chatter-topbar-h: 48px;
+  --o-chatter-pad-inline: 16px;
+  --o-chatter-btn-gap: 4px; /* chatter_send m 8px 4px 8px 0 */
+  --o-chatter-send-w: 151px;
+  --o-chatter-msg-pad-block: 4px; /* messages p 4px 16px */
+  --o-chatter-avatar: 36px; /* avatar 36px r 4px */
+  --o-chatter-avatar-gap: 6px; /* V-03-form-chatter.jpg: avatar 16-52, author from 58 */
+  --o-chatter-avatar-sm: 26px; /* followers dropdown and activities: the list avatar size (G-15) */
+  --o-chatter-composer-pad-block: 10px; /* textarea p 10px 16px r 6px */
+  --o-chatter-composer-pad-inline: 16px;
+  --o-chatter-composer-radius: 6px;
+  --o-chatter-composer-h: 83px; /* V-03-chatter-note.jpg: box with textarea + icon row, 50 x 1280 / 768 */
+  --o-chatter-composer-tools-h: 39px; /* provisional (verdict F2, read from the JPEG): icon row inside the box, 83 - 2 - 41 - 1 */
+  --o-chatter-composer-tools-inset: 3px; /* provisional (verdict F2): the row's top line stops short of the box sides */
+  --o-chatter-composer-tools-pad: 9px; /* provisional (verdict F2): emoji icon from about 22 px inside the box */
+  --o-chatter-composer-max-h: 240px; /* provisional (verdict F2): the text area grows up to here, then scrolls */
+  --o-chatter-composer-gap: 23px; /* same image: top bar ends 305, composer box from 328 */
+  --o-chatter-tool: 29px; /* search, paperclip, followers: icon buttons of the top bar (V-03-form-chatter.jpg pitch) */
+  --o-chatter-topbar-pad-block: 8px; /* chatter_send m 8px ... 8px: 8 + 32 + 8 = 48 */
+  --o-chatter-day-gap: 16px; /* day separator: 14 / 500 centred on a 1 px line; gap text - line */
+  --o-chatter-day-before: 30px; /* V-03-form-chatter.jpg: top bar ends 305, separator text 335-356 */
+  --o-chatter-day-after: 15px; /* first message starts 371 (avatar 375 with p 4) */
+  --o-chatter-msg-gap: 9px; /* author lines 382 / 462: 4 + 3 x 21 + 4 + 9 */
+  --o-chatter-end-pad: 74px; /* last message ends 501, page ends 575 (reference scrolled to the end) */
+  --o-chatter-tracking-indent: 28px; /* tracking bullet list: value starts 86, author 58 */
+  --o-chatter-follow-pad-inline: 2px; /* Abonné(e) ends 1247, top bar content ends 1249 */
+  --o-chatter-follow-w: 108px; /* room for the hover label "Désabonner": followers button ends 1141 (pitch 29 from search 1068) */
+  --o-chatter-followers-w: 240px; /* followers dropdown, end-aligned to its button (V-03-chatter-followers.jpg: 541-685 x 1280 / 768) */
+  --o-chatter-follower-pad-block: 12px; /* follower rows 50 apart (same image: 221 / 251 x 1280 / 768), avatar 26 */
+  --o-activity-label-gap: 16px; /* dialog Planifier une activité: longest label + 16 (V-03-dialog-planifier-activite.jpg: 258 -> 274, 761 -> 777) */
+  --o-activity-group-gap: 32px; /* left group 167-624, right group 656-1113 */
+  --o-activity-row-gap: 13px; /* provisional (verdict F3, read from the JPEG): rows 37 apart (170 / 207) with fields 24 high */
+  --o-activity-note-h: 178px; /* provisional (verdict F3, read from the JPEG): note area 232-410, its line at y 411 */
 
   /* Mosaid-only parts on copied screens (toast, skeleton): not in the reference */
   --o-toast-w: 320px;

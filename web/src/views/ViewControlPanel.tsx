@@ -1,0 +1,48 @@
+// The control panel shared by the record views other than the list (kanban, calendar, pivot, graph,
+// activity; catalogue G-08): Nouveau (when the action has a form and the view shows it), breadcrumb, gear
+// (stub), the search bar of the action's list definition (the search is kept when the view changes: it
+// lives in the URL), then the pager (when given) and the view switcher.
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { Breadcrumbs, useAction } from '../shell/ActionPage';
+import { ControlPanel } from './ControlPanel';
+import { GearIcon } from './icons';
+import { showStubs } from './replica';
+import type { SearchDef, SearchState } from './search/model';
+import { SearchBar } from './search/SearchBar';
+import { ViewSwitcher } from './ViewSwitcher';
+
+export function ViewControlPanel({ search, prefsKey, showNew, pager }: { search: SearchDef; prefsKey: string; showNew: boolean; pager?: ReactNode }) {
+  const { t } = useTranslation('views');
+  const a = useAction();
+  // Nouveau opens the form, as on the list (the form itself hides writes without the right)
+  const canCreate = showNew && a.action.form !== undefined;
+  const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
+  return (
+    <ControlPanel
+      start={
+        <>
+          {canCreate && (
+            <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
+              {t('new')}
+            </Link>
+          )}
+          <Breadcrumbs crumbs={a.crumbs} />
+          {showStubs() && (
+            <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
+              <GearIcon />
+            </button>
+          )}
+        </>
+      }
+      middle={<SearchBar def={search} prefsKey={prefsKey} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
+      end={
+        <>
+          {pager}
+          <ViewSwitcher views={a.action.views} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v, page: 1 })} />
+        </>
+      }
+    />
+  );
+}

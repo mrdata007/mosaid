@@ -1,0 +1,245 @@
+import { activitiesMine, mePermissions, quotesAggregate, quotesCalendar } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { chatterServer, DEMO_ACTIVITY_TYPES } from '../../../apps/chatter-fixtures';
+import { DEMO_USER_ID } from '../../../apps/fixtures';
+import { aggregateFixture, answerAggregate, calendarFixture, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { ActivityView } from '../../activity/ActivityView';
+import { CalendarView } from '../../calendar/CalendarView';
+import { GraphView } from '../../graph/GraphView';
+import { ListView } from '../../list/ListView';
+import { PivotView } from '../../pivot/PivotView';
+
+// Chart.js draws on a canvas jsdom does not have: the chart is replaced by a recorder of its config
+const charts: { type: string; labels: string[]; values: number[]; label: string }[] = [];
+vi.mock('chart.js', () => {
+  class Chart {
+    static register() {}
+    constructor(_el: unknown, config: { type: string; data: { labels: string[]; datasets: { data: number[]; label: string }[] } }) {
+      charts.push({ type: config.type, labels: config.data.labels, values: config.data.datasets[0]!.data, label: config.data.datasets[0]!.label });
+    }
+    destroy() {}
+  }
+  const none = {};
+  return { Chart, ArcElement: none, BarController: none, BarElement: none, CategoryScale: none, Legend: none, LinearScale: none, LineController: none, LineElement: none, PieController: none, PointElement: none, Tooltip: none };
+});
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  pivot: (p) => <PivotView {...p} />,
+  graph: (p) => <GraphView {...p} />,
+  calendar: (p) => <CalendarView {...p} />,
+  activity: (p) => <ActivityView {...p} />,
+};
+
+const QUOTES = demoQuotes();
+
+function renderView(path: string, ops: FixtureEntry[] = []) {
+  const base = [quotesFixture(QUOTES), aggregateFixture(QUOTES), calendarFixture(QUOTES)].filter((b) => !ops.some((o) => o.op === b.op));
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), ...base, ...ops], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const user = userEvent.setup();
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  const calls = (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>);
+  return { router, user, calls };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  charts.length = 0;
+});
+afterEach(() => vi.useRealTimers());
+
+const cellText = (n: number) => new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(n / 100).map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.value)).join('');
+
+describe('pivot (W14)', () => {
+  it('rows = months, column Total, measure Total: every number is the server answer (Mes devis applied)', async () => {
+    const { calls } = renderView('/a/ventes/devis?view=pivot');
+    const table = await screen.findByRole('table');
+    const sums = answerAggregate(QUOTES, { rows: 'month', filters: ['mine'] });
+    expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
+    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: ['mine'] });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('opening the column header by Statut: cross cells, column totals and row totals each come from their own call', async () => {
+    const { user, calls } = renderView('/a/ventes/devis?view=pivot&f=');
+    await screen.findByText('octobre 2026');
+    await user.click(within(screen.getByRole('table')).getAllByRole('button', { name: /Déplier Total/ })[0]!);
+    await user.click(screen.getByRole('menuitem', { name: 'Statut' }));
+    await screen.findByText('Bon de commande');
+    const seen = calls('quotes.aggregate').map((c) => `${c.rows}/${c.cols}`);
+    expect(seen).toEqual(expect.arrayContaining(['month/null', 'status/null', 'month/status']));
+    // the accepted column of October = the server's cross cell
+    const cross = answerAggregate(QUOTES, { rows: 'month', cols: 'status', filters: [] }).cells.find((c) => c.colKey === 'accepted')!;
+    expect(screen.getAllByText(cellText(cross.ttcCentimes)).length).toBeGreaterThan(0);
+  });
+
+  it('Mesures: Nombre added as a second measure; Inverser les axes swaps rows and columns', async () => {
+    const { user, calls } = renderView('/a/ventes/devis?view=pivot');
+    await screen.findByText('octobre 2026');
+    await user.click(screen.getByRole('button', { name: 'Mesures' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Nombre' }));
+    expect(await screen.findByRole('columnheader', { name: 'Nombre' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Inverser les axes' }));
+    await waitFor(() => expect(screen.queryByText('octobre 2026', { selector: 'th[scope="row"] *' })).toBeNull());
+    expect(calls('quotes.aggregate').length).toBeGreaterThan(0);
+  });
+
+  it('the text search and the filters go to every call (0057): cells and totals follow them, no "not applied" notice', async () => {
+    const { calls } = renderView('/a/ventes/devis?view=pivot&f=mine,draft&q=customer:Atlas');
+    const table = await screen.findByRole('table');
+    const search = { field: 'customer' as const, text: 'Atlas' };
+    await waitFor(() => expect(calls('quotes.aggregate').length).toBeGreaterThan(0));
+    for (const c of calls('quotes.aggregate')) expect(c).toMatchObject({ filters: ['mine', 'draft'], search });
+    const sums = answerAggregate(QUOTES, { rows: 'month', filters: ['mine', 'draft'], search });
+    const atlasDrafts = QUOTES.filter((q) => q.status === 'draft' && q.customerName === 'Atelier Atlas');
+    expect(sums.totals.count).toBe(atlasDrafts.length);
+    expect(atlasDrafts.length).toBeGreaterThan(0);
+    expect(sums.totals.count).toBeLessThan(QUOTES.filter((q) => q.status !== 'cancelled').length);
+    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('errors show a retry with the request id', async () => {
+    renderView('/a/ventes/devis?view=pivot&q=customer:Atlas', [failure(quotesAggregate, 403, 'forbidden_role', 'req-p')]);
+    expect(await screen.findByText(/req-p/)).toBeInTheDocument();
+  });
+});
+
+describe('graph (W14)', () => {
+  it('bars by Client, measure Total, values from the server; line mode and descending order', async () => {
+    const { user } = renderView('/a/ventes/devis?view=graph&f=');
+    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+    const sums = answerAggregate(QUOTES, { rows: 'customer', filters: [] });
+    expect(charts.at(-1)).toMatchObject({ type: 'bar', label: 'Total', labels: sums.cells.map((c) => c.rowLabel), values: sums.cells.map((c) => c.ttcCentimes) });
+    await user.click(screen.getByRole('button', { name: 'Graphique linéaire' }));
+    await waitFor(() => expect(charts.at(-1)!.type).toBe('line'));
+    await user.click(screen.getByRole('button', { name: 'Descendant' }));
+    await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes).sort((a, b) => b - a)));
+  });
+
+  it('a number search is sent with the filters; the bars are the server answer for it', async () => {
+    const { calls } = renderView('/a/ventes/devis?view=graph&f=&q=number:DV-2026-0101');
+    const search = { field: 'number' as const, text: 'DV-2026-0101' };
+    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+    expect(calls('quotes.aggregate').at(-1)).toMatchObject({ rows: 'customer', filters: [], search });
+    const sums = answerAggregate(QUOTES, { rows: 'customer', filters: [], search });
+    expect(sums.cells).toHaveLength(1);
+    expect(charts.at(-1)).toMatchObject({ labels: sums.cells.map((c) => c.rowLabel), values: sums.cells.map((c) => c.ttcCentimes) });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('a Regrouper par Statut facet sets the x axis (status labels as on the badges)', async () => {
+    renderView('/a/ventes/devis?view=graph&g=status&f=');
+    await waitFor(() => expect(charts.at(-1)?.labels).toContain('Bon de commande'));
+  });
+});
+
+describe('calendar (W14)', () => {
+  it('month of today, Monday first, week numbers; ‹ goes to October with the quotes of the period; the filters go to the op (0057), no notice', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T10:00:00Z'));
+    const { user, calls, router } = renderView('/a/ventes/devis?view=calendar&f=mine,accepted');
+    expect(await screen.findByRole('heading', { name: 'novembre 2026' })).toBeInTheDocument();
+    expect((await screen.findAllByRole('columnheader')).map((h) => h.textContent)).toEqual(['LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.', 'DIM.']);
+    expect(screen.getByText('47')).toHaveClass('o-cal__week-no');
+    expect(calls('quotes.calendar')[0]).toEqual({ dateFrom: '2026-10-26', dateTo: '2026-12-06', filters: ['mine', 'accepted'], search: null });
+    expect(screen.queryByRole('note')).toBeNull();
+    await user.click(screen.getAllByRole('button', { name: 'Précédent' })[0]!);
+    expect(await screen.findByRole('heading', { name: 'octobre 2026' })).toBeInTheDocument();
+    const events = await screen.findAllByRole('button', { name: /\(DV-2026-/ });
+    const shown = QUOTES.filter((q) => q.status === 'accepted' && (q.quoteDate ?? '').startsWith('2026-10'));
+    // two chips a day at most in the month view: every chip shown is an accepted quote
+    expect(events.length).toBeGreaterThan(0);
+    for (const e of events) expect(shown.some((q) => e.textContent!.includes(q.displayNumber!))).toBe(true);
+    await user.click(events[0]!);
+    expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
+  });
+
+  it('a text search goes to the op: only the quotes of that customer are drawn; a group-by (not drawable) is said not applied', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-17T10:00:00Z'));
+    const { calls } = renderView('/a/ventes/devis?view=calendar&f=&q=customer:Safi&g=status');
+    expect(await screen.findByRole('heading', { name: 'octobre 2026' })).toBeInTheDocument();
+    expect(calls('quotes.calendar')[0]).toEqual({ dateFrom: '2026-09-28', dateTo: '2026-11-08', filters: [], search: { field: 'customer', text: 'Safi' } });
+    const events = await screen.findAllByRole('button', { name: /Céramique Safi/ });
+    expect(events.length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: /Atelier Atlas/ })).toHaveLength(0);
+    expect(screen.getByRole('note')).toHaveTextContent('Pas appliqué à cette vue : Statut.');
+  });
+
+  it('Année: four quarter calls (the op takes at most 92 days)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T10:00:00Z'));
+    const { user, calls } = renderView('/a/ventes/devis?view=calendar');
+    await screen.findByRole('heading', { name: 'novembre 2026' });
+    await user.click(await screen.findByRole('button', { name: 'Échelle' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Année' }));
+    expect(await screen.findByRole('heading', { name: '2026' })).toBeInTheDocument();
+    await waitFor(() => expect(calls('quotes.calendar').map((c) => c.dateFrom)).toEqual(expect.arrayContaining(['2026-01-01', '2026-04-01', '2026-07-01', '2026-10-01'])));
+  });
+
+  it('error state', async () => {
+    renderView('/a/ventes/devis?view=calendar', [failure(quotesCalendar, 500, 'internal', 'req-c')]);
+    expect(await screen.findByText(/req-c/)).toBeInTheDocument();
+  });
+});
+
+describe('activity view (W14)', () => {
+  it('no activity: the empty state (the replica build keeps the empty table of the reference)', async () => {
+    renderView('/a/ventes/devis?view=activity', chatterServer().entries);
+    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(document.querySelector('.o-activity')).toBeNull();
+    expect(screen.getByText('Vos activités planifiées sur ces enregistrements.')).toBeInTheDocument();
+    expect(screen.queryByText(/seules les 80 premières/)).toBeNull();
+  });
+
+  it('more than 80 activities: said on screen (one page only, as calendar / pivot)', async () => {
+    const q = QUOTES.find((x) => x.displayNumber)!;
+    const s = chatterServer({ recordLabel: (id) => (id === q.id ? q.displayNumber : null) });
+    const call = DEMO_ACTIVITY_TYPES.find((t) => t.key === 'call')!;
+    const row = {
+      id: '00000000-0000-4000-8000-000000009002', recordType: 'quote' as const, recordId: q.id, recordLabel: q.displayNumber, activityTypeId: call.id, typeKey: 'call', typeName: call.name, typeIcon: null,
+      summary: 'Relancer', dueDate: '2026-11-10', dueState: 'overdue' as const,
+    };
+    const entries = s.entries.filter((e) => e.op !== activitiesMine);
+    renderView('/a/ventes/devis?view=activity', [...entries, fixture(activitiesMine, { rows: [row], total: 120, groups: [], totals: null } as never)]);
+    expect(await screen.findByText('Plus de 80 activités : seules les 80 premières sont affichées.')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: new RegExp(q.displayNumber!) })).toBeInTheDocument();
+  });
+
+  it('my planned activity on a quote: one row (its number) with the due state in the type column; the row opens the quote', async () => {
+    const q = QUOTES.find((x) => x.displayNumber)!;
+    const s = chatterServer({ recordLabel: (id) => (id === q.id ? q.displayNumber : null) });
+    const call = DEMO_ACTIVITY_TYPES.find((t) => t.key === 'call')!;
+    s.activities.push({
+      id: '00000000-0000-4000-8000-000000009001', recordId: q.id, state: 'planned', activityTypeId: call.id, typeKey: 'call', typeName: call.name, typeIcon: null,
+      summary: 'Relancer', note: '', dueDate: '2026-11-10', dueState: 'overdue', assignedUserId: DEMO_USER_ID, assignedName: 'Samir Démo', createdBy: DEMO_USER_ID, createdAt: '2026-11-01T10:00:00Z',
+    });
+    const { user, router } = renderView('/a/ventes/devis?view=activity', s.entries);
+    const row = await screen.findByRole('row', { name: new RegExp(q.displayNumber!) });
+    const cells = within(row).getAllByRole('cell');
+    const col = DEMO_ACTIVITY_TYPES.indexOf(call);
+    expect(cells[col]).toHaveTextContent('En retard10/11/2026');
+    await user.click(row);
+    expect(router.state.location.pathname).toBe(`/a/ventes/devis/${q.id}`);
+  });
+});

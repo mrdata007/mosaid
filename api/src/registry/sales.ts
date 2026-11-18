@@ -3,7 +3,10 @@
 // Reads return one row: the first column calls app.require_permission (forbidden_role for a role
 // without the code), the data is JSON built by the statement under RLS.
 // quotes.list: every ListQuery value is an enum of the contract, passed as a parameter and compared
-// inside this one fixed statement (no SQL text from the client, no dynamic ORDER BY).
+// inside this one fixed statement (no SQL text from the client, no dynamic ORDER BY). The filter /
+// search condition is app._quote_list_match / app._order_list_match (0057), shared with the calendar
+// and the aggregates (registry/analysis.ts). activityState: one app.record_activity_states call per
+// page (0057), never one per row.
 import {
   invoicesCreate,
   invoicesPost,
@@ -50,11 +53,8 @@ export const SALES_ENTRIES = [
               FROM public.quotes q
               JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
              WHERE q.company_id = app.current_company_id()
-               AND (NOT ('mine' = ANY ($1::text[])) OR q.created_by = app.current_user_id())
-               AND (NOT ($1::text[] && ARRAY['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']) OR q.status::text = ANY ($1::text[]))
-               AND ($3::text IS NULL
-                    OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND app._doc_number_matches('quote', q.year, q.number, $4::text)))
+               -- filters + search: the one condition shared with quotes.calendar / quotes.aggregate (0057).
+               AND app._quote_list_match(q.status::text, q.created_by, q.year, q.number, c.name, $1::text[], $3::text, $4::text, false)
                -- $9 / $10: open one group (the key of the chosen groupBy, a bound value).
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN q.customer_id::text ELSE q.status::text END) IS NOT DISTINCT FROM $10::text))
@@ -75,6 +75,12 @@ export const SALES_ENTRIES = [
                      CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
                      b.created_at DESC, b.id) AS rn
               FROM base b
+          ),
+          page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
+          -- The clock of the page: ONE call for all its ids (0057, sales.view checked inside, once).
+          st AS MATERIALIZED (
+            SELECT s.record_id, s.activity_state
+              FROM app.record_activity_states('quote', (SELECT coalesce(array_agg(p.id), '{}'::uuid[]) FROM page p)) s
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
@@ -85,8 +91,8 @@ export const SALES_ENTRIES = [
                            'status', r.status, 'quoteDate', r.quote_date,
                            'validUntil', r.valid_until, 'customerId', r.customer_id, 'customerName', r.customer_name,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
-                           'createdAt', r.created_at) ORDER BY r.rn)
-                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                           'createdAt', r.created_at, 'activityState', coalesce(st.activity_state, 'none')) ORDER BY r.rn)
+                    FROM page r LEFT JOIN st ON st.record_id = r.id) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
@@ -206,8 +212,8 @@ export const SALES_ENTRIES = [
                AND l.sales_order_id IN (
                      SELECT o.id FROM public.sales_orders o
                       WHERE o.company_id = app.current_company_id()
-                        AND (NOT ('mine' = ANY ($1::text[])) OR o.created_by = app.current_user_id())
-                        AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[])))
+                        -- pre-filter (superset): to_invoice and search are applied in base.
+                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL))
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -229,12 +235,9 @@ export const SALES_ENTRIES = [
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
               LEFT JOIN progress p ON p.sales_order_id = o.id
              WHERE o.company_id = app.current_company_id()
-               AND (NOT ('to_invoice' = ANY ($1::text[])) OR (o.status <> 'cancelled' AND coalesce(p.any_left, false)))
-               AND (NOT ('mine' = ANY ($1::text[])) OR o.created_by = app.current_user_id())
-               AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[]))
-               AND ($3::text IS NULL
-                    OR ($3::text = 'customer' AND strpos(lower(c.name), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND app._doc_number_matches('sales_order', o.year, o.number, $4::text)))
+               -- filters + search: the one condition shared with orders.aggregate (0057).
+               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
+                                         $1::text[], $3::text, $4::text)
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN o.customer_id::text ELSE o.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -254,6 +257,11 @@ export const SALES_ENTRIES = [
                      CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN b.status END DESC,
                      b.year DESC, b.number DESC, b.id) AS rn
               FROM base b
+          ),
+          page AS MATERIALIZED (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int),
+          st AS MATERIALIZED (
+            SELECT s.record_id, s.activity_state
+              FROM app.record_activity_states('sales_order', (SELECT coalesce(array_agg(p.id), '{}'::uuid[]) FROM page p)) s
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
@@ -265,8 +273,8 @@ export const SALES_ENTRIES = [
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'quoteId', r.quote_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
                            'invoiceStatus', r.invoice_status, 'toInvoiceQty', r.qty_left::numeric(14,3)::text,
-                           'toInvoiceHtCentimes', r.ht_left) ORDER BY r.rn)
-                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                           'toInvoiceHtCentimes', r.ht_left, 'activityState', coalesce(st.activity_state, 'none')) ORDER BY r.rn)
+                    FROM page r LEFT JOIN st ON st.record_id = r.id) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,

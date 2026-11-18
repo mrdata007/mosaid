@@ -4,6 +4,7 @@ import { Money } from '../../i18n/Money';
 import { LOCALE } from '../../i18n';
 import { Shape } from '../../mosaid/Shape';
 import { useLabel } from '../../shell/context';
+import { ActivityClock } from './ActivityClock';
 import type { ColumnDef } from './types';
 
 const TZ = 'Africa/Casablanca';
@@ -47,7 +48,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
         </span>
       ) : null;
     case 'activity':
-      return <span className="o-cell__activity" aria-hidden="true" />;
+      return <ActivityClock state={v} />;
     case 'handle':
       return <span className="o-cell__handle" aria-hidden="true" />;
     case 'text':

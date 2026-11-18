@@ -10,6 +10,10 @@
   background: color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
 }
 
+.o-dialog-backdrop[data-centered] {
+  align-items: center;
+}
+
 .o-dialog {
   display: flex;
   flex-direction: column;
@@ -42,6 +46,9 @@
   place-items: center;
   inline-size: var(--o-dialog-close);
   block-size: var(--o-dialog-close);
+  /* F3: the close button hangs into the header padding, so the header is p 16 + title line (57) */
+  margin-block: calc(-1 * var(--o-dialog-close-pull));
+  margin-inline-end: calc(-1 * var(--o-dialog-close-pull));
   border: 0;
   background: none;
   color: var(--o-color-muted);
@@ -62,6 +69,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--o-cp-gap);
-  padding: var(--o-dialog-pad);
+  padding: var(--o-dialog-footer-pad) var(--o-dialog-pad);
   border-block-start: var(--o-hairline) solid var(--o-color-border);
 }

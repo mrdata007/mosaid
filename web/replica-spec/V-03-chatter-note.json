@@ -1,0 +1,16 @@
+{
+  "id": "V-03-chatter-note",
+  "source": "V-03-form-confirmed.metrics.json chatter_note.active (bg #f1edf0, text + border #714b67) + chatter_topbar / chatter_send; V-03-chatter-note.jpg (Note clicked: composer open; Envoyer un message turns secondary grey, read from this JPEG with the catalogued secondary colours). Composer: textarea p 10px 16px r 6px (ventes.md V-03-chatter); its box is not measured.",
+  "viewport_css": {"width":1280,"height":575},
+  "dpr": 1.5,
+  "route": "/a/ventes/devis/00000000-0000-4000-8000-000000000952",
+  "setup": {"clock": "2026-11-17T16:00:00Z", "scrollTo": {"selector": ".o-chatter__topbar", "y": 257}, "clicks": [".o-chatter__buttons > button:nth-child(2)"]},
+  "masks": [{"x":0,"y":103,"width":1265,"height":153},{"x":0,"y":440,"width":1265,"height":135}],
+  "chrome": [".o-navbar",".o-cp",".o-chatter__topbar"],
+  "elements": {
+    ".o-chatter__topbar": {"x": 0, "y": 257, "height": 48, "paddingInline": 16},
+    ".o-chatter__send": {"x": 16, "y": 265, "width": 151, "height": 32, "color": "#374151", "backgroundColor": "#e7e9ed"},
+    ".o-chatter__buttons > button:nth-child(2)": {"x": 171, "y": 265, "width": 53, "height": 32, "fontSize": 14, "fontWeight": 500, "color": "#714b67", "backgroundColor": "#f1edf0", "borderColor": "#714b67"},
+    ".o-chatter__textarea": {"paddingBlock": 10, "paddingInline": 16, "radius": 6, "fontSize": 14, "fontWeight": 400}
+  }
+}

@@ -1,0 +1,22 @@
+/* Graph (G-19, V-01-devis-graph metrics): the canvas fills the content under the toolbar. */
+.o-graph-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.o-graph-content .o-analysis__toolbar {
+  background: var(--o-color-page);
+}
+
+.o-graph {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  margin-block-start: var(--o-analysis-toolbar-pad-block);
+  background: var(--o-color-surface);
+}
+
+.o-graph__icon {
+  inline-size: var(--o-graph-icon-w);
+}
