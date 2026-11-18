@@ -54,6 +54,11 @@ export const SALE_PRICE_MAX_CENTIMES = 1_000_000_000_000;
  * of the call is saved. Inactive rate -> invalid_rate. The server never fills a document's price from it.
  * invoicePolicy (0077): order | delivery; left out = unchanged (a new item gets order). Each change is
  * audited. It sets the invoicing ceiling of this item's order lines (invoices.create / update / post).
+ * 0088 (wholesale G1): weightGrams (integer >= 0, null clears); packagings = the item's WHOLE list of
+ * unit conversions (a unit left out is removed with its barcodes; the base unit or a unit twice ->
+ * invalid_event; changing the factor of, or removing, a unit a document line uses -> 409 document_linked);
+ * barcodes = the item's WHOLE list of codes (unitId null / absent = base unit, else one of its packagings,
+ * else no_conversion; a code used by another item -> 409 code_taken). Read back with items.packaging.
  */
 export const itemsSave = defineOp({
   name: 'items.save',
@@ -69,6 +74,23 @@ export const itemsSave = defineOp({
     salePriceCentimes: z.number().int().min(0).max(SALE_PRICE_MAX_CENTIMES).nullable().optional(),
     saleVatRateBp: z.number().int().min(0).max(10000).optional(),
     invoicePolicy: InvoicePolicy.optional(),
+    weightGrams: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
+    packagings: z
+      .array(
+        z.strictObject({
+          unitId: Id,
+          factorToBase: z.number().finite().positive().max(1_000_000_000),
+          label: z.string().trim().min(1).max(80).nullable().optional(),
+          forSale: z.boolean().optional(),
+          forPurchase: z.boolean().optional(),
+        }),
+      )
+      .max(50)
+      .optional(),
+    barcodes: z
+      .array(z.strictObject({ code: z.string().trim().regex(/^[!-~]{1,64}$/), unitId: Id.nullable().optional() }))
+      .max(100)
+      .optional(),
   }),
   output: IdAnswer,
 });

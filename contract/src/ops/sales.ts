@@ -17,7 +17,20 @@ export const SalesLineInput = z.strictObject({
   unitPriceCentimes: z.number().int().min(0),
   vatRateBp: z.number().int().min(0).max(10000),
 });
-const Lines = z.array(SalesLineInput).min(1).max(200);
+/**
+ * A quote line (0089, wholesale G2): what the person accepted from prices.for_line, kept for display and
+ * history. listPriceCentimes = the price before the discount (Odoo "Prix unitaire"), discountBp = Rem.%
+ * (1000 = 10 %), priceRuleId = the price-list rule used. unitPriceCentimes stays the net (the only number
+ * the totals use) and must equal round(listPrice x (10000 - discount) / 10000) when listPriceCentimes is
+ * sent (else invalid_event); discountBp needs listPriceCentimes. A net under the proposed price by more
+ * than the writer's discount limit -> discount_over_limit (nothing saved).
+ */
+export const QuoteLineInput = SalesLineInput.extend({
+  listPriceCentimes: z.number().int().min(0).max(1_000_000_000_000).nullable().optional(),
+  discountBp: z.number().int().min(0).max(10000).nullable().optional(),
+  priceRuleId: Id.nullable().optional(),
+});
+const Lines = z.array(QuoteLineInput).min(1).max(200);
 
 export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
 
@@ -80,6 +93,10 @@ export const QuoteLine = z.strictObject({
   htCentimes: z.number().int(),
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
+  /** 0089: always sent by the API (null when not used); optional only so older fixtures still parse. */
+  listPriceCentimes: z.number().int().nullable().optional(),
+  discountBp: z.number().int().nullable().optional(),
+  priceRuleId: Id.nullable().optional(),
 });
 
 /** sales.view. One quote with its lines; null when it does not exist (or another company's). */
