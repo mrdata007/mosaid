@@ -1,0 +1,133 @@
+// Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
+// the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
+// stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
+import { accountingDashboard, projectsList, purchaseOrdersKpis, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { fixture, type FixtureEntry } from '../../api/transport';
+import { checksWaitingAny } from '../verification/logic';
+import type { TenderRow } from './logic';
+
+/** "Today" of the fixtures (Casablanca morning). */
+export const ACCUEIL_NOW = '2026-11-18T09:00:00.000Z';
+
+export const OWNER = [
+  'sales.view',
+  'payments.view',
+  'purchases.view',
+  'supplier_payments.view',
+  'cash.view',
+  'text.check',
+  'tenders.view',
+  'partners.view',
+  'sites.view',
+  'projects.manage',
+  'stock.view_movements',
+];
+export const VENTES_ONLY = ['sales.view', 'sales.manage', 'partners.view', 'payments.view'];
+export const CHECKER_ONLY = ['text.check', 'partners.view', 'sales.view', 'employees.view'];
+
+const has = (granted: readonly string[], c: string) => granted.includes(c);
+
+/** The server's rule (contract accounting.dashboard): a section the person may not see is null, never 0. */
+export function dashboardFor(granted: readonly string[]): OpOutput<typeof accountingDashboard> {
+  return {
+    sales: has(granted, 'sales.view') && has(granted, 'payments.view') ? { draft: { count: 3, centimes: 1_284_000 }, unpaid: { count: 7, centimes: 4_517_550 }, overdue: { count: 2, centimes: 960_000 } } : null,
+    bills: has(granted, 'purchases.view')
+      ? {
+          toValidate: { count: 4, centimes: 2_130_400 },
+          unpaid: has(granted, 'supplier_payments.view') ? { count: 5, centimes: 3_401_000 } : null,
+          overdue: has(granted, 'supplier_payments.view') ? { count: 1, centimes: 250_000 } : null,
+        }
+      : null,
+    cash: has(granted, 'cash.view') ? { cashCentimes: 1_250_000, bankCentimes: 18_640_000, bankAsOf: '2026-11-17' } : null,
+  };
+}
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+export function tenderRow(n: number, p: { reference: string; buyer: string; daysLeft: number | null; chip: TenderRow['deadlineChip']; stage?: TenderRow['stage'] }): TenderRow {
+  return {
+    id: id(9100 + n),
+    reference: p.reference,
+    object: 'Travaux de menuiserie aluminium',
+    buyerName: p.buyer,
+    buyerCustomerId: null,
+    nature: 'travaux',
+    procedure: 'aoo',
+    stage: p.stage ?? 'preparation',
+    estimateCentimes: 85_000_000,
+    cautionCentimes: 1_500_000,
+    submissionDeadline: null,
+    submissionDeadlineLocal: null,
+    daysLeft: p.daysLeft,
+    deadlineChip: p.chip,
+    openingLocal: null,
+    place: null,
+    qualificationText: null,
+    papersReady: 2,
+    papersTotal: 6,
+    papersRing: 'orange',
+    bidTtcCentimes: 0,
+    goDecision: null,
+    responsibleUserId: null,
+    responsibleName: null,
+    portalUrl: null,
+    createdAt: '2026-10-01T09:00:00.000Z',
+  };
+}
+
+/** Sorted by deadline as the server does; one already passed (left out by the tile), one without a date. */
+export const TENDERS: TenderRow[] = [
+  tenderRow(1, { reference: 'AO 12/2026', buyer: 'Commune de Témara', daysLeft: -2, chip: 'grey' }),
+  tenderRow(2, { reference: 'AO 31/2026', buyer: 'ONEE Branche Eau', daysLeft: 0, chip: 'red' }),
+  tenderRow(3, { reference: 'AO 07/2026/DRE', buyer: 'Direction régionale de l’équipement', daysLeft: 3, chip: 'orange' }),
+  tenderRow(4, { reference: 'AO 44/2026', buyer: 'Université Mohammed V', daysLeft: 12, chip: 'green' }),
+  tenderRow(5, { reference: 'AO 50/2026', buyer: 'Préfecture de Salé', daysLeft: 20, chip: 'neutral' }),
+  tenderRow(6, { reference: 'AO 51/2026', buyer: 'Agence urbaine', daysLeft: null, chip: null }),
+];
+
+export const KPIS: OpOutput<typeof purchaseOrdersKpis> = {
+  toSend: 2,
+  waiting: 4,
+  late: 1,
+  mine: { toSend: 1, waiting: 2, late: 0 },
+  avgOrderCentimes: 1_820_000,
+  bought7dCentimes: 5_460_000,
+  leadDays: 1.5,
+  sent7d: 3,
+};
+
+function waitingChecks(n: number): OpOutput<typeof checksWaitingAny> {
+  return Array.from({ length: n }, (_, i) => ({
+    id: id(9200 + i),
+    subjectType: 'customer',
+    subjectId: id(9300 + i),
+    requestedAt: '2026-11-17T10:00:00.000Z',
+    requestedBy: id(9400),
+    requestedByName: 'Karim Démo',
+    bill: null,
+  }));
+}
+
+export interface AccueilOptions {
+  checks?: number;
+  tenders?: TenderRow[];
+  sites?: number;
+  kpis?: OpOutput<typeof purchaseOrdersKpis>;
+  lowStock?: number;
+}
+
+function lowStock(n: number): OpOutput<typeof stockReorder> {
+  return Array.from({ length: n }, (_, i) => ({ itemId: id(9500 + i), code: `PRF-${100 + i}`, name: `Profilé aluminium ${i + 1}`, unitCode: 'm', qtyBase: '4.000', minQtyBase: '20.000' }));
+}
+
+/** The six ops of the page, answered for this set of rights (an op the person may not call is never asked). */
+export function accueilServer(granted: readonly string[], o: AccueilOptions = {}): FixtureEntry[] {
+  return [
+    fixture(accountingDashboard, dashboardFor(granted)),
+    fixture(checksWaitingAny, waitingChecks(o.checks ?? 3)),
+    fixture(purchaseOrdersKpis, o.kpis ?? KPIS),
+    fixture(tendersList, { rows: o.tenders ?? TENDERS, total: (o.tenders ?? TENDERS).length, groups: [], totals: null }),
+    fixture(stockReorder, lowStock(o.lowStock ?? 2)),
+    fixture(projectsList, { rows: [], total: o.sites ?? 4, groups: [], totals: null }),
+  ];
+}
