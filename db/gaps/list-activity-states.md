@@ -13,9 +13,7 @@ quotes.calendar, (c) search on quotes.aggregate / orders.aggregate. Deferred:
 - **Kanban column progress bar counts** (per-group activity counts): not here, with (d).
 - **(d) `quotes.activities`** (everyone's planned activities of a list's records): later, before the Block 2
   review stop (verdict §5 (d)).
-- **Contract**: `activityState` is `optional()` in `QuoteListRow` / `OrderListRow` only so the web fixtures
-  (not touched by the API task) still type-check; the API always sends it. Make it required in the web
-  wiring task once `web/src/apps/ventes/fixtures.ts` carries it.
+- **Contract**: done — `activityState` is now required in `QuoteListRow` / `OrderListRow` (web wiring, 2026-11-18).
 - **Web test to update in the wiring task**: `web/src/views/analysis/__tests__/views.test.tsx` expects the
   calendar input `{ dateFrom, dateTo }` exactly; the parsed input now also has `filters: []`, `search: null`.
 - **Aggregate default kept**: with no status filter, quotes.aggregate / margin_analysis leave cancelled
