@@ -603,7 +603,10 @@ describe('answers and logs', () => {
   it('no cookie value, secret, token, code or PIN (or their hashes) in any log line of this file', () => {
     expect(logs.length).toBeGreaterThan(20);
     const all = logs.join('\n');
-    for (const s of secrets) expect(all.includes(s), `leaked ${s.slice(0, 6)}...`).toBe(false);
+    // Short all-digit secrets (PINs) are matched as whole numbers only: a 6-digit PIN can turn up
+    // by chance inside a timestamp or a request id, which is not a leak.
+    const leaked = (s: string) => (/^\d{1,8}$/.test(s) ? new RegExp(`(?<!\\d)${s}(?!\\d)`).test(all) : all.includes(s));
+    for (const s of secrets) expect(leaked(s), `leaked ${s.slice(0, 6)}...`).toBe(false);
     expect(all).not.toMatch(/__Host-mo_(dev|sess)=/);
   });
 });

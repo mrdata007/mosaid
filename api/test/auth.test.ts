@@ -404,7 +404,10 @@ describe('logs', () => {
   it('no PIN, hash, secret or token in any log line of this file', () => {
     const text = h.logs.join('\n');
     expect(h.logs.length).toBeGreaterThan(20); // sanity: requests were logged
-    for (const s of secrets) expect(text.includes(s), 'leaked a secret into the logs').toBe(false);
+    // Short all-digit secrets (PINs) are matched as whole numbers only: a 6-digit PIN can turn up
+    // by chance inside a timestamp or a request id, which is not a leak.
+    const leaked = (s: string) => (/^\d{1,8}$/.test(s) ? new RegExp(`(?<!\\d)${s}(?!\\d)`).test(text) : text.includes(s));
+    for (const s of secrets) expect(leaked(s), 'leaked a secret into the logs').toBe(false);
     expect(text).not.toMatch(/scrypt\$/);
     expect(text).not.toContain(PEPPER);
   });
