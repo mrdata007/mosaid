@@ -11,7 +11,7 @@ import { i18n } from '../../i18n';
 import { defineKanban } from '../../views/kanban/types';
 import { formatQty } from '../../views/list/widgets';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
-import { photoUrl, unitCostCentimes } from './produits.values';
+import { photoUrl } from './produits.values';
 
 export type ProductRow = RowOf<typeof stockItems>;
 
@@ -37,7 +37,7 @@ const cost: ColumnDef<ProductRow> = {
   id: 'cost',
   labelKey: 'ventes:produits.columns.cost',
   widget: 'money',
-  value: (r) => unitCostCentimes(r.valueCentimes, r.qtyBase),
+  value: (r) => r.unitCostCentimes,
   width: 104,
   optional: 'show',
   needs: COST,

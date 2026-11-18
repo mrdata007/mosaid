@@ -18,7 +18,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { salesServer } from '../fixtures';
 import { changedFields, type Product } from '../produits.form';
 import { answerProducts, demoProducts, productsServer } from '../produits.fixtures';
-import { photoUrl, unitCostCentimes } from '../produits.values';
+import { photoUrl } from '../produits.values';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -58,15 +58,8 @@ describe('values', () => {
     expect(photoUrl(null)).toBeNull();
   });
 
-  it('unitCostCentimes: value / quantity rounded; null without the value or without stock (never an invented 0)', () => {
-    expect(unitCostCentimes(10000, '3.000')).toBe(3333);
-    expect(unitCostCentimes(null, '3.000')).toBeNull();
-    expect(unitCostCentimes(0, '0.000')).toBeNull();
-    expect(unitCostCentimes(500, '-1.000')).toBeNull();
-  });
-
   it('changedFields: only the keys that changed, the id always', () => {
-    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', unitCode: 'Unité', valueCentimes: null, salePriceCentimes: null, saleVatRateBp: null };
+    const rec: Product = { id: FIRST.id, code: 'IT-0001', name: 'Table', photoPath: 'placeholder:web', baseUnitId: 'u1', minQtyBase: '5.000', tracksBatches: false, active: true, qtyBase: '2.000', unitCode: 'Unité', valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null, saleVatRateBp: null };
     const same = { name: 'Table', code: 'IT-0001', unit: { value: 'u1', label: 'Unité' }, minQty: '5', tracksBatches: false };
     expect(changedFields(same, rec)).toEqual({ id: FIRST.id });
     expect(changedFields({ ...same, name: ' Table basse ', minQty: '', tracksBatches: true }, rec)).toEqual({ id: FIRST.id, name: 'Table basse', minQtyBase: null, tracksBatches: true });
@@ -95,13 +88,13 @@ describe('Produits kanban / list (V-10)', () => {
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
   });
 
-  it('list with costs.view: Coût = stock value / quantity; En stock; stub columns absent in the pilot build', async () => {
+  it('list with costs.view: Coût = server unit cost; En stock; stub columns absent in the pilot build', async () => {
     renderAt('/a/ventes/produits?view=list');
     const row = (await screen.findByRole('cell', { name: FIRST.name })).closest('tr')!;
     expect(screen.getByRole('columnheader', { name: 'Coût' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Prix de vente' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Prévu' })).toBeNull();
-    const cost = unitCostCentimes(FIRST.valueCentimes, FIRST.qtyBase)!;
+    const cost = FIRST.unitCostCentimes!;
     const costCell = row.querySelector('td[data-col="cost"]')!;
     expect(costCell.textContent).toContain(String(Math.floor(cost / 100)));
     expect(row.querySelector('td[data-col="onHand"]')!.textContent).toMatch(/\d,\d\d/);

@@ -7,7 +7,6 @@ import { fixture } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures } from '../src/apps/fixtures';
 import { demoProducts, productsServer } from '../src/apps/ventes/produits.fixtures';
-import { unitCostCentimes } from '../src/apps/ventes/produits.values';
 import { formServer, mockApi, withoutItems } from './mock-api';
 
 const all = demoProducts();
@@ -65,7 +64,7 @@ test('Coût follows costs.view: shown with it, absent without it (list column, o
   await mockApi(page, { ops: ops(WITH_COSTS) });
   await page.goto('/a/ventes/produits?view=list');
   const row = page.locator('tr.o-list__row').filter({ has: page.getByRole('cell', { name: FIRST.name, exact: true }) });
-  const cost = unitCostCentimes(FIRST.valueCentimes, FIRST.qtyBase)!;
+  const cost = FIRST.unitCostCentimes!;
   await expect(row.locator('td[data-col="cost"]')).toContainText(String(Math.floor(cost / 100)));
 
   // a salesperson without costs.view (and without stock_value.view)

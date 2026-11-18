@@ -16,7 +16,7 @@ import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { formatQty } from '../../views/list/widgets';
 import { useUnitOptions } from './devis.form';
-import { photoUrl, unitCostCentimes } from './produits.values';
+import { photoUrl } from './produits.values';
 
 type Item = OpOutput<typeof itemsList>[number];
 
@@ -24,6 +24,8 @@ export interface Product extends Item {
   /** From stock.items: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
   unitCode: string;
   valueCentimes: number | null;
+  /** Server unit cost (costs.view AND stock_value.view), else null. */
+  unitCostCentimes: number | null;
 }
 
 export interface ProductDraft {
@@ -70,7 +72,7 @@ export function useProduct(id: string | null) {
   );
   const row = item ? stock.data?.rows.find((r) => r.id === item.id) : undefined;
   const data: Product | null | undefined =
-    all.data === undefined ? undefined : !item ? null : stock.data === undefined ? undefined : { ...item, unitCode: row?.unitCode ?? '', valueCentimes: row?.valueCentimes ?? null, qtyBase: row?.qtyBase ?? item.qtyBase };
+    all.data === undefined ? undefined : !item ? null : stock.data === undefined ? undefined : { ...item, unitCode: row?.unitCode ?? '', valueCentimes: row?.valueCentimes ?? null, unitCostCentimes: row?.unitCostCentimes ?? null, qtyBase: row?.qtyBase ?? item.qtyBase };
   return {
     data,
     isPending: all.isPending || (item !== undefined && stock.isPending),
@@ -101,13 +103,13 @@ const EDIT = ['catalog.edit'] as const;
 
 const fields = {
   unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
-  // read-only: the CMUP of the stock (server value / quantity), only with costs.view
+  // read-only: the server's unit cost (CMUP), only with costs.view AND stock_value.view
   cost: {
     id: 'cost',
     labelKey: f('cost'),
     widget: 'money',
     needs: ['costs.view'],
-    get: (_d, r) => (r ? unitCostCentimes(r.valueCentimes, r.qtyBase) : null),
+    get: (_d, r) => (r ? r.unitCostCentimes : null),
     suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
   } satisfies F,
   code: { id: 'code', labelKey: f('code'), widget: 'char', get: (d) => d.code, set: (d, v) => ({ ...d, code: String(v) }) } satisfies F,
