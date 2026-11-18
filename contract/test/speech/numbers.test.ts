@@ -42,3 +42,37 @@ describe('Darija numbers', () => {
     expect(() => textOf(['ary.nope'])).toThrow();
   });
 });
+
+import { frAmount, frDays, frInteger } from '../../src/speech/fr-numbers.js';
+
+describe('French numbers', () => {
+  it('matches the 10 test amounts', () => {
+    expect(textOf(frAmount(45000)!)).toBe('quatre cent cinquante dirhams');
+    expect(textOf(frAmount(125000)!)).toBe('mille deux cent cinquante dirhams');
+    expect(textOf(frAmount(1240000)!)).toBe('douze mille quatre cents dirhams');
+    expect(textOf(frAmount(18200000)!)).toBe('cent quatre-vingt-deux mille dirhams');
+    expect(textOf(frAmount(350000000)!)).toBe('trois millions cinq cent mille dirhams');
+    expect(textOf(frAmount(7500)!)).toBe('soixante-quinze dirhams');
+    expect(textOf(frAmount(280000)!)).toBe('deux mille huit cents dirhams');
+    expect(textOf(frAmount(4500000)!)).toBe('quarante-cinq mille dirhams');
+    expect(textOf(frAmount(65000000)!)).toBe('six cent cinquante mille dirhams');
+    expect(textOf(frAmount(9950)!)).toBe('quatre-vingt-dix-neuf dirhams et cinquante centimes');
+  });
+  it('agreement rules', () => {
+    expect(textOf(frAmount(100000000)!)).toBe('un million de dirhams');
+    expect(textOf(frAmount(8000000)!)).toBe('quatre-vingt mille dirhams');
+    expect(textOf(frAmount(20000)!)).toBe('deux cents dirhams');
+    expect(textOf(frAmount(100)!)).toBe('un dirham');
+    expect(textOf(frAmount(50)!)).toBe('cinquante centimes');
+    expect(textOf(frAmount(101)!)).toBe('un dirham et un centime');
+    expect(textOf(frInteger(80)!)).toBe('quatre-vingts');
+    expect(textOf(frInteger(71)!)).toBe('soixante et onze');
+    expect(textOf(frInteger(200_000_000)!)).toBe('deux cents millions');
+    expect(textOf(frInteger(1005)!)).toBe('mille cinq');
+    expect(textOf(frDays(1)!)).toBe('un jour');
+    expect(textOf(frDays(30)!)).toBe('trente jours');
+  });
+  it('rejects what it cannot say', () => {
+    for (const v of [-1, 12.5, NaN, 100_000_000_000]) expect(frAmount(v)).toBeNull();
+  });
+});

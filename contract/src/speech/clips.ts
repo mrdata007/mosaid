@@ -39,19 +39,35 @@ function buildAry(): Record<string, string> {
   return m;
 }
 
-const TABLES: Record<SpeechLang, Record<string, string>> = { ary: buildAry(), fr: {} };
+const FR_UNITS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix',
+  'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+const FR_TENS = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante'];
 
-export function registerClips(lang: SpeechLang, table: Record<string, string>): void {
-  Object.assign(TABLES[lang], table);
+function frBelow100(n: number): string {
+  if (n <= 16) return FR_UNITS[n]!;
+  if (n < 20) return `dix-${FR_UNITS[n - 10]}`;
+  if (n < 70) {
+    const t = Math.floor(n / 10), u = n % 10;
+    return u === 0 ? FR_TENS[t]! : u === 1 ? `${FR_TENS[t]} et un` : `${FR_TENS[t]}-${FR_UNITS[u]}`;
+  }
+  if (n < 80) return n === 71 ? 'soixante et onze' : `soixante-${frBelow100(n - 60)}`;
+  if (n === 80) return 'quatre-vingts';
+  return `quatre-vingt-${frBelow100(n - 80)}`;
 }
 
-export const CLIP_TEXT: Record<string, string> = new Proxy({} as Record<string, string>, {
-  get: (_t, id: string) => TABLES.ary[id] ?? TABLES.fr[id],
-  has: (_t, id: string) => id in TABLES.ary || id in TABLES.fr,
-  ownKeys: () => [...Object.keys(TABLES.ary), ...Object.keys(TABLES.fr)],
-  getOwnPropertyDescriptor: (_t, id: string) =>
-    id in TABLES.ary || id in TABLES.fr ? { enumerable: true, configurable: true, value: TABLES.ary[id] ?? TABLES.fr[id] } : undefined,
-});
+function buildFr(): Record<string, string> {
+  const m: Record<string, string> = {};
+  for (let n = 0; n < 100; n++) m[`fr.n.${n}`] = frBelow100(n);
+  m['fr.n.80x'] = 'quatre-vingt';
+  for (const w of ['cent', 'cents', 'mille', 'million', 'millions', 'de', 'dirham', 'dirhams', 'et',
+    'centime', 'centimes', 'jour', 'jours']) m[`fr.${w}`] = w;
+  return m;
+}
+
+const TABLES: Record<SpeechLang, Record<string, string>> = { ary: buildAry(), fr: buildFr() };
+
+/** Every clip id of both languages -> its text. */
+export const CLIP_TEXT: Readonly<Record<string, string>> = { ...TABLES.ary, ...TABLES.fr };
 
 export function clipIds(lang: SpeechLang): readonly string[] {
   return Object.keys(TABLES[lang]);
