@@ -20,9 +20,10 @@ import contacts from './fr/contacts.json';
 import employes from './fr/employes.json';
 import parametres from './fr/parametres.json';
 import accueil from './fr/accueil.json';
+import pointage from './fr/pointage.json';
 
 export const defaultNS = 'common';
-export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification, chantiers, contacts, employes, parametres, accueil } } as const;
+export const resources = { fr: { common, auth, shell, views, ventes, plan, compta, achats, inventaire, fabrication, documents, projet, marches, verification, chantiers, contacts, employes, parametres, accueil, pointage } } as const;
 export const LOCALE = 'fr-MA';
 export type Namespace = keyof (typeof resources)['fr'];
 
