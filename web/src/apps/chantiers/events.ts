@@ -76,6 +76,7 @@ export const SITE_CODES = [
   'batch_required',
   'invalid_rate',
   'invalid_date',
+  'stock_moved_after',
 ] as const;
 export type SiteCode = (typeof SITE_CODES)[number] | 'other';
 

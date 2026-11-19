@@ -18,10 +18,11 @@ Ids: M-CH-00 is already the Vérification app's spec id, so the construction scr
 
 ## Stubs (replica build only)
 
-- Stock du chantier, "Reçu et utilisé" rows: **Annuler la réception** (verdict C1 ruling 2: `stock.reverse` of the
-  `site_direct` row, then `receipts.cancel`, one button for a holder of `stock.correct` + `purchases.post`). Drawn
-  inert: the contract has no link from a `site_direct` row (its `sourceId` is the receipt MOVEMENT) to the receipt
-  document, and `receipts.get` lines carry neither their line id nor their movement id.
+- Stock du chantier, "Reçu et utilisé" rows: **Annuler la réception** (verdict C1 ruling 2). The server op exists
+  since 0104 (`site_stock.cancel_direct_receipt`, input `receiptId`), but the web cannot name the receipt of a row:
+  a `site_direct` row's `sourceId` is the receipt MOVEMENT, the receipt movement's `sourceId` is the receipt LINE,
+  and no op maps either to the receipt (`receipts.get` lines carry no id, `receipts.list` has no location filter).
+  Still drawn inert (replica build only) until item 2 below lands.
 
 ## Missing ops / fields (asked of the API lane), exact contract
 
@@ -30,15 +31,15 @@ Ids: M-CH-00 is already the Vérification app's spec id, so the construction scr
    it). Ask: `meCompany` output `+ constructionPack: z.boolean()`; `company.set_construction_pack` input
    `z.strictObject({ on: z.boolean() })`, output `Ok`, owner only (forbidden_role). The web then adds the flag to the
    app's visibility (shared registry: one `when` on AppDef) and the admin lane hides template `chef_chantier`.
-2. **Direct receipt cancel in one step** (preferred): `site_stock.cancel_direct_receipt` input
-   `z.strictObject({ clientEventId: Id, receiptId: Id, reason: z.string().trim().min(1).max(500) })`, output `Ok`,
-   `stepUp: true`, needs `stock.correct` + `purchases.post`; reverses every `site_direct` row of the receipt's
-   movements and cancels the receipt in ONE transaction (no half-done state). Fallback (web does both steps):
-   `receipts.get` lines `+ stockMovementId: Id.nullable()` and `stock.moves` input `+ sourceIds: z.array(Id).max(200).nullable().default(null)`.
-3. `stock.on_hand` / `stock.moves` input `+ locationId: Id.nullable().default(null)`: the site store is read today by
-   searching the store's NAME (`search: { field: 'location' }`) and keeping its id's rows in the page (80 rows at
-   most; another store whose name contains this one's is read and dropped).
-4. `chantiers.list` is not `shop: true`: a chief on a shop-enrolled site phone (not his own login) cannot list his
+2. **Done in 0104 except one field.** `site_stock.cancel_direct_receipt` is on the server. Still missing for the
+   button: `stock.moves` row `+ receiptId: Id.nullable()` (the receipt of a `receipt_line` / `site_direct` row, null
+   otherwise). The web then shows "Annuler la réception" per row (stock.correct + purchases.post), confirm dialog with
+   a required reason, PIN by the API client, clientEventId by the money.tsx rule, and `stock_moved_after` said as
+   "Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible."
+3. **Done (0104), wired:** the store tab reads `stock.on_hand` / `stock.moves` with the store's exact `locationId`
+   (no name search, no client filter); a pager shows past 80 rows.
+4. **Decided (lead, 0104): stays closed to the site phone** (the phone lists its sites with `attendance.my_sites`).
+   Was: `chantiers.list` is not `shop: true`: a chief on a shop-enrolled site phone (not his own login) cannot list his
    sites; `site_requests.*` are shop-safe. Either mark `chantiers.list` / `chantiers.get` shop or confirm that the
    chief always uses his own login (plan C-6 says he does).
 5. Kanban card: no progress bar / head-count / last photo on the generic card (PR-01 note of the plan): the
