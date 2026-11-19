@@ -15,6 +15,9 @@
 --      call); stock_movements_select reads its legs too. Transfer legs are never reversed (0020), so no
 --      reversal row is left half-shown. Values of such a leg still follow hidden_stock_value_locations.
 -- 5. The 0170 locationId guard (magasin / ventes / production may filter by any store) is kept.
+-- Explicit price rights win (Ali 2026-11-19): purchase_prices.view still shows receipt / opening values in
+--   the depot to a site-scoped caller (as receipt prices do), never in another site's store. The role
+--   editor warns when a role mixes site rights and price rights.
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. Who is site-scoped: the site codes only
@@ -112,7 +115,11 @@ CREATE OR REPLACE VIEW public.stock_movement_values WITH (security_barrier = tru
     FROM public.stock_movements m
    WHERE m.company_id = (SELECT app.current_company_id())
      AND (
-       (SELECT app.has_permission('stock_value.view'))
-       OR (m.movement_type IN ('receipt', 'opening') AND (SELECT app.has_permission('purchase_prices.view')))
-     )
-     AND NOT (m.location_id = ANY ((SELECT app.hidden_stock_value_locations())::uuid[]));
+       -- stock value: a site-scoped caller only on its own site stores (ruling 1)
+       ((SELECT app.has_permission('stock_value.view'))
+        AND NOT (m.location_id = ANY ((SELECT app.hidden_stock_value_locations())::uuid[])))
+       -- purchase prices: an explicit price right wins (ruling 5, Ali 2026-11-19): receipt / opening
+       -- values of the depot too, never of another site's store (the 0170 site rule)
+       OR (m.movement_type IN ('receipt', 'opening') AND (SELECT app.has_permission('purchase_prices.view'))
+           AND NOT (m.location_id = ANY ((SELECT app.hidden_stock_locations())::uuid[])))
+     );

@@ -134,11 +134,16 @@ describe('stock_movement_values (owner-rights view)', () => {
     const bIds = await idsAt(storeB);
     const aIds = await idsAt(storeA);
     const depotIds = await idsAt(C.cat.warehouse);
+    // stock_value.view requires purchase_prices.view (0012): the depot RECEIPT values show (explicit price
+    // right wins, Ali 2026-11-19); every other depot value (transfers out) stays hidden
+    const depotReceipts = (await admin<{ id: string }>(`SELECT id::text FROM stock_movements WHERE location_id = $1 AND movement_type = 'receipt'`, [C.cat.warehouse])).map((r) => r.id);
+    const depotOther = depotIds.filter((id) => !depotReceipts.includes(id));
     expect(bIds.length).toBeGreaterThan(0);
-    expect(depotIds.length).toBeGreaterThan(0);
+    expect(depotOther.length).toBeGreaterThan(0);
     const chief = await valueIds(valuesChief);
     expect(chief.some((id) => bIds.includes(id))).toBe(false);
-    expect(chief.some((id) => depotIds.includes(id))).toBe(false);
+    expect(chief.some((id) => depotOther.includes(id))).toBe(false);
+    expect(depotReceipts.every((id) => chief.includes(id))).toBe(true);
     expect(aIds.every((id) => chief.includes(id))).toBe(true);
     for (const who of [C.as('owner'), memberOnly]) {
       const ids = await valueIds(who);
@@ -264,5 +269,25 @@ describe('transfers with one end in a site of the caller (Ali 2026-11-19)', () =
     expect(await valueIds(valuesChief)).not.toContain(ab.id);
     expect(await visible(C.as('magasin'))).toEqual(expect.arrayContaining(legs.map((l) => l.id)));
     expect(await levelLocs(C.as('chef_chantier'))).not.toContain(storeB); // the quantities of B stay hidden
+  });
+});
+
+describe('explicit price rights win (Ali 2026-11-19)', () => {
+  it('a site role with purchase_prices.view: depot receipt values yes, other site receipt values no, no stock value', async () => {
+    const pricer = await member('Chef prix A', '+212600000975', '{sites.view,stock.view_movements,purchase_prices.view}');
+    await t.asUser(C.as('owner'), (q) =>
+      q('SELECT app.set_chantier_members($1, $2::jsonb)', [siteA, JSON.stringify([C.co.userIds.chef_chantier, pricer.userId].map((u) => ({ user_id: u, role: 'chef' })))]),
+    );
+    const at = async (loc: string, type: string) =>
+      (await admin<{ id: string }>('SELECT id::text FROM stock_movements WHERE location_id = $1 AND movement_type = $2', [loc, type])).map((r) => r.id);
+    const depotReceipts = await at(C.cat.warehouse, 'receipt');
+    const bReceipts = await at(storeB, 'receipt');
+    const aTransfers = await at(storeA, 'transfer_in');
+    expect(depotReceipts.length).toBeGreaterThan(0);
+    expect(bReceipts.length).toBeGreaterThan(0); // the receipt into B of the receipts test
+    const ids = await valueIds(pricer);
+    expect(depotReceipts.every((id) => ids.includes(id))).toBe(true);
+    expect(ids.some((id) => bReceipts.includes(id))).toBe(false);
+    expect(ids.some((id) => aTransfers.includes(id))).toBe(false); // no stock_value.view
   });
 });
