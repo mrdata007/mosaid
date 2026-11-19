@@ -220,7 +220,7 @@ Run: `npm --prefix tools/gate-tests run g-doc -- --confirm-spend --max-usd 10` o
 Pass marks used: type, TTC, ICE >= 95 %; date, number >= 90 %. Bold = below the mark (or the pass).
 
 - **Cheapest model that passes: Opus, about $0.045 per document** (a one-page invoice ~$0.024; long bundles $0.10-$0.40). 1,000 documents a month ≈ $45 of reading per company at today's prices.
-- **Caveat: none of the 56 labels is checked by Ali yet** (`checked_by_ali` empty), so these scores compare the model with unchecked labels. The PASS is provisional until Ali checks at least the rows the models disagree on; the per-document table in the report shows them (X marks).
+- **Labels checked, result final (2026-11-19):** Ali checked all 56 rows of `labels.csv` by eye and found them correct; `checked_by_ali` is now set on every row, with no value changed (checked against the backup `labels.before-checked-2026-11-19.csv`: 0 differences). Re-scored offline from the saved run, no new AI call, no spend: the scores above are unchanged, now on 56/56 checked rows (type n=56, TTC n=47, ICE n=25, date n=55, number n=50). **Opus PASS is confirmed, no longer provisional.**
 - Sonnet is close (misses only on document type, 52/56); a Sonnet classifier pass + Opus on hard pages could be measured later if cost matters.
 - Next: the real `DocReader` (Claude API, Opus) behind `INBOX_READER=claude`, with the monthly AI cap per company (plan D4), is a slice of its own (spend in production = Ali's call).
 
