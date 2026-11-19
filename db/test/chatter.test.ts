@@ -73,6 +73,8 @@ const NO_WALL = new Set([
   '_drive_doc_keep',
   // 0107: the state word of a linked record, for the document reads (NULL for another company, no wall needed)
   'drive_linked_state',
+  // 0107: whether a cancelled record's document may be deleted (false for another company, no wall needed)
+  'drive_doc_deletable',
 ]);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>
