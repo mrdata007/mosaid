@@ -154,6 +154,7 @@ describe('logic', () => {
     expect(decideRefusalOf(new ApiFailure(403, 'unknown_code'))).toBe('forbidden');
     expect(decideRefusalOf(new ApiFailure(409, 'already_decided'))).toBe('already_decided');
     expect(decideRefusalOf(new ApiFailure(404, 'not_found'))).toBe('not_found');
+    expect(decideRefusalOf(new ApiFailure(409, 'stale'))).toBe('stale');
     expect(decideRefusalOf(new ApiFailure(0, 'network'))).toBe('network');
     expect(decideRefusalOf(new ApiFailure(502, 'unknown_code'))).toBe('network');
     expect(decideRefusalOf(new Error('x'))).toBe('other');
@@ -370,7 +371,8 @@ describe('review and decide', () => {
     expect(calls('tenders.get')[0]!.input).toEqual({ tenderId: v.marches.tenders[2]!.id });
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Approuvée')).toBeInTheDocument();
-    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: true, note: null });
+    // MP1b: the revision the page shows goes with the decision (0103 expectedRev)
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: true, note: null, expectedRev: 1 });
     expect(v.marches.entries.find((e) => e.op.name === 'tenders.get')!.answer({ tenderId: v.marches.tenders[2]!.id }).body).toMatchObject({ data: { checkState: 'approved' } });
   });
 
@@ -383,6 +385,22 @@ describe('review and decide', () => {
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
   });
 
+  it('tender bid changed AFTER the page read it: the server says stale (409), locked, no Réessayer, read again', async () => {
+    const { user, calls, v } = renderAt(at(CK.tender));
+    expect(await screen.findByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
+    v.marches.tenders[2]!.bidRev = 2;
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText('Ce dossier a changé depuis l’ouverture — rechargez et vérifiez à nouveau.'.replace('’', "'"))).toBeInTheDocument();
+    expect(calls('checks.decide')).toHaveLength(1);
+    expect(calls('checks.decide')[0]!.input).toMatchObject({ expectedRev: 1 });
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refuser' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    // the reads are asked again: the new revision is said
+    expect(await screen.findByText('Demandé sur la version 1 ; la version actuelle est la 2.')).toBeInTheDocument();
+    expect(screen.getByText('En attente')).toBeInTheDocument();
+  });
+
   it('tender bid: reject with a reason -> the bid is rejected', async () => {
     const { user, calls, v } = renderAt(at(CK.tender));
     await user.click(await screen.findByRole('button', { name: 'Refuser' }));
@@ -390,7 +408,7 @@ describe('review and decide', () => {
     await user.type(within(dialog).getByLabelText('Motif'), 'Prix 104 manquant au bordereau');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     expect(await screen.findByText('Refusée')).toBeInTheDocument();
-    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: false, note: 'Prix 104 manquant au bordereau' });
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: false, note: 'Prix 104 manquant au bordereau', expectedRev: 1 });
     expect(v.marches.entries.find((e) => e.op.name === 'tenders.get')!.answer({ tenderId: v.marches.tenders[2]!.id }).body).toMatchObject({ data: { checkState: 'rejected' } });
   });
 
@@ -412,12 +430,21 @@ describe('review and decide', () => {
     expect(v.marches.entries.find((e) => e.op.name === 'guarantees.get')!.answer({ guaranteeId: g.id }).body).toMatchObject({ data: { checkState: 'approved' } });
   });
 
-  it('qualification certificate: the row as it is now; approve', async () => {
+  it('qualification certificate: the row as it is now, its revision; approve with expectedRev', async () => {
     const { user, calls } = renderAt(at(CK.qualification));
     expect(await screen.findByText('QC-2025-1183')).toBeInTheDocument();
     expect(screen.getByText('A.4 — Travaux de bâtiment')).toBeInTheDocument();
+    expect(screen.getByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.qualification, approve: true, note: null, expectedRev: 1 });
+  });
+
+  it('qualification changed since asked (0103 rev): said, Approuver disabled', async () => {
+    const { v } = renderAt(at(CK.qualification));
+    v.marches.qualifications[0]!.rev = 3;
+    expect(await screen.findByText('Demandé sur la version 1 ; la version actuelle est la 3.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
   });
 
   it('company legal details: no read op yet, nothing to decide', async () => {

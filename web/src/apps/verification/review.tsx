@@ -4,6 +4,7 @@
 // the RH-folder fix opens it through the check, verdict C2a §8). Customer / supplier: the card as it is now
 // (customers.get / suppliers.get: no snapshot read). First invoice: invoices.get and its customer's ICE.
 // Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
+// MP1b: those three send expectedRev = the check's subjectRev; a 409 stale locks the buttons (reload).
 // Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
 import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -39,7 +40,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 /** The decision write: one check, one decision (see logic.ts for the event rule). */
-function useDecide(checkId: string) {
+function useDecide(checkId: string, expectedRev: number | undefined) {
   const { t } = useTranslation('verification');
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -56,7 +57,7 @@ function useDecide(checkId: string) {
     setBusy(true);
     setRefusal(null);
     try {
-      await client.callOp(checksDecide, { checkId, approve, note });
+      await client.callOp(checksDecide, expectedRev === undefined ? { checkId, approve, note } : { checkId, approve, note, expectedRev });
       rememberDecided(checkId);
       toast.success(t(approve ? 'review.approved' : 'review.rejected'));
       await queryClient.invalidateQueries();
@@ -65,7 +66,7 @@ function useDecide(checkId: string) {
       const r = decideRefusalOf(e);
       setRefusal(r);
       if (r === 'already_decided') rememberDecided(checkId);
-      if (r === 'already_decided' || r === 'not_found' || r === 'other') await queryClient.invalidateQueries();
+      if (r === 'already_decided' || r === 'not_found' || r === 'stale' || r === 'other') await queryClient.invalidateQueries();
       return false;
     } finally {
       sending.current = false;
@@ -392,7 +393,8 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   const subject = q.data ? subjectOf(q.data.subjectType) : null;
   const iq = useOp(workersIdentityCheck, { checkId }, { enabled: subject === 'worker_identity' });
   const mp = useMarchesSubject(q.data);
-  const decide = useDecide(checkId);
+  // Marchés subjects: the revision this page shows goes with the decision (0103 expectedRev -> stale)
+  const decide = useDecide(checkId, mp.active && q.data ? q.data.subjectRev : undefined);
   const [rejecting, setRejecting] = useState(false);
 
   if (q.isPending) return <Loading rows={6} />;
@@ -404,7 +406,8 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   const changed = (c.bill?.contentChanged ?? false) || (s === 'worker_identity' && (iq.data?.contentChanged ?? false)) || mp.changed;
   // the worker's read must be there before deciding (the Checker approves what he saw)
   const readable = decidable(c.subjectType) && (s !== 'worker_identity' || Boolean(iq.data)) && (s !== 'supplier_invoice' || c.bill !== null) && (!mp.active || mp.ready);
-  const canDecide = waiting && readable && decide.refusal !== 'network';
+  // stale = locked until the page is reloaded (as money.tsx's invalid_event); network = only "Réessayer"
+  const canDecide = waiting && readable && decide.refusal !== 'network' && decide.refusal !== 'stale';
 
   let body: ReactNode;
   if (s === 'unknown')

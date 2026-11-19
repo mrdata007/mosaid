@@ -8,7 +8,7 @@ import { mePermissions, tendersCreate, tendersList, tendersMarkLost, tendersMark
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -26,7 +26,7 @@ import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { MARCHES } from '../app';
 import { TenderEvent, withTenderEvent } from '../events';
 import { guaranteeId, lotId, marchesServer, ROLE_CODES, tenderId, type MarchesOptions, type MarchesServer } from '../fixtures';
-import { allReady, byDay, cautionsAsked, chipWords, deadlinePassed, dropRefusal, guaranteeButtons, guaranteeFields, importFields, localText, monthRange, noteOk, parseLocalText, parseMonth, parsePasted, parsePercentBp, parseWhole, readiness, shiftMonth, tenderButtons, vaultTone, type Guarantee } from '../logic';
+import { allReady, byDay, cautionsAsked, checkWordKey, chipWords, deadlinePassed, dropRefusal, guaranteeButtons, guaranteeFields, importFields, localText, monthRange, noteOk, parseLocalText, parseMonth, parsePasted, parsePercentBp, parseWhole, readiness, readyKey, shiftMonth, tenderButtons, vaultTone, type Guarantee } from '../logic';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -43,6 +43,7 @@ function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; ser
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...mp.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
+    [`POST /v1/documents/tender/${tenderId(3)}/pdf`]: { status: 200, body: { fileId: TENDER_PDF, bytes: 4200 } },
     'POST /v1/files': (body: unknown) => {
       const q = new URLSearchParams((body as { query: string }).query);
       return { status: 200, body: { id: q.get('id'), mime: 'application/pdf', bytes: (body as { bytes: number }).bytes } };
@@ -59,6 +60,7 @@ function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; ser
   return { router, mp, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
+const TENDER_PDF = '00000000-0000-4000-8000-00000000b0de';
 const noRawKeys = () => expect(document.body.textContent ?? '').not.toMatch(/marches:/);
 
 describe('Marchés app by right', () => {
@@ -138,6 +140,19 @@ describe('times, chip, paste, gate (pure)', () => {
     expect(readiness(t, lines(tenderId(3)), cautionsAsked(t, [])).filter((i) => !i.ok).map((i) => i.id)).toEqual(['cautionActive', 'cautionChecked', 'bidChecked']);
   });
 
+  it('MP1b checkRedo: "à refaire" only for state none after an approval; the gate says it when every unchecked caution is one', () => {
+    expect(checkWordKey({ checkState: 'none', checkRedo: true })).toBe('checkState.redo');
+    expect(checkWordKey({ checkState: 'none', checkRedo: false })).toBe('checkState.none');
+    expect(checkWordKey({ checkState: 'rejected', checkRedo: false })).toBe('checkState.rejected');
+    const mp = marchesServer();
+    const get = (id: string) => (mp.entries.find((e) => e.op.name === 'tenders.get')!.answer({ tenderId: id }).body as { data: never }).data;
+    const t = get(tenderId(3)) as Parameters<typeof readiness>[0];
+    const redo = readiness({ ...t, checkRedo: true }, null, cautionsAsked(t, [{ id: guaranteeId(1), lotId: lotId(1), status: 'active', checkState: 'none', checkRedo: true }]));
+    expect(redo.filter((i) => i.redo).map(readyKey)).toEqual(['ready.cautionChecked.redo', 'ready.bidChecked.redo']);
+    const never = readiness(t, null, cautionsAsked(t, [{ id: guaranteeId(1), lotId: lotId(1), status: 'active', checkState: 'waiting', checkRedo: false }]));
+    expect(never.filter((i) => !i.ok && (i.id === 'cautionChecked' || i.id === 'bidChecked')).map(readyKey)).toEqual(['ready.cautionChecked.ko', 'ready.bidChecked.ko']);
+  });
+
   it('buttons by right and stage: ventes prepares (no go / file), the Checker writes nothing', () => {
     const base = { goDecision: null, checkState: 'none' as const };
     expect(tenderButtons({ ...base, stage: 'etude', canManage: true, canSubmit: true })).toEqual(['go', 'nogo', 'requestCheck', 'cancel']);
@@ -196,6 +211,27 @@ describe('M-MP-01 board', () => {
     noRawKeys();
   });
 
+  it('MP1b list fields on the cards: activity clock (activityState), site visit (server text), late-filing mark', async () => {
+    const mp = marchesServer();
+    mp.tenders.find((t) => t.id === tenderId(4))!.submittedLateEntry = true;
+    renderAt('/a/marches/appels-offres', { mp });
+    const etude = await screen.findByRole('region', { name: 'Étude' });
+    const card = await within(etude).findByRole('article', { name: 'AO 18/2026' });
+    expect(within(card).getByRole('img', { name: "Activité aujourd'hui" })).toHaveAttribute('data-state', 'today');
+    expect(card).toHaveTextContent('Visite21/11/2026 10:00');
+    const filed = await within(screen.getByRole('region', { name: 'Déposé' })).findByRole('article', { name: 'AO 09/2026' });
+    expect(within(filed).getByText('Dépôt saisi en retard')).toBeInTheDocument();
+    expect(within(card).queryByText('Dépôt saisi en retard')).toBeNull();
+  });
+
+  it('MP1b list: the activity column, the late filing on the stage badge', async () => {
+    const mp = marchesServer();
+    mp.tenders.find((t) => t.id === tenderId(4))!.submittedLateEntry = true;
+    renderAt('/a/marches/appels-offres?view=list', { mp });
+    expect(await screen.findByText('Déposé (saisi en retard)')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
+  });
+
   it('Nouveau: the create dialog (pasted portal link checked here, one event id) opens the new tender', async () => {
     const { user, calls, router } = renderAt('/a/marches/appels-offres?new=1');
     const dialog = await screen.findByRole('dialog', { name: "Nouvel appel d'offres" });
@@ -222,9 +258,10 @@ describe('M-MP-10 form', () => {
   it('owner: Résumé lists what is missing before filing (caution vérifiée, offre vérifiée); bordereau foot = tender_lines.list (14,17)', async () => {
     const { user } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
     const gate = await screen.findByRole('list', { name: 'Prêt à déposer ?' });
-    await within(gate).findByText('1 caution pas encore vérifiée (ou modifiée depuis : vérification à refaire)');
+    await within(gate).findByText('1 caution pas encore vérifiée');
     expect(within(gate).getByText('Caution provisoire active')).toBeInTheDocument();
-    expect(within(gate).getByText('Offre pas encore vérifiée (ou modifiée depuis : vérification à refaire)')).toBeInTheDocument();
+    expect(within(gate).getByText('Offre pas encore vérifiée')).toBeInTheDocument();
+    expect(screen.getByText('Pas encore demandée')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Marquer déposé' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     const table = await screen.findByRole('table', { name: 'Bordereau des prix' });
@@ -245,6 +282,16 @@ describe('M-MP-10 form', () => {
     await screen.findByText(/Aucune ligne/);
     expect(screen.queryByRole('columnheader', { name: 'Coût estimé' })).toBeNull();
     expect(calls('tender_lines.price_from_estimate')).toHaveLength(0);
+  });
+
+  it('Imprimer le bordereau (MP1b): the server PDF of kind tender, opened in a tab; the Checker may print too', async () => {
+    const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+    vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { role: 'checker' });
+    await user.click(await screen.findByRole('button', { name: 'Imprimer le bordereau' }));
+    await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${TENDER_PDF}`));
+    expect(calls(`POST /v1/documents/tender/${tenderId(3)}/pdf`)).toHaveLength(1);
+    vi.restoreAllMocks();
   });
 
   it('the Checker reads, edits nothing (no buttons, no line actions)', async () => {
@@ -330,8 +377,48 @@ describe('M-MP-10 form', () => {
     expect(sent.receiptDocumentId).toMatch(/^[0-9a-f-]{36}$/);
     // one receipt document, even though mark_submitted went twice (PIN)
     expect(calls('drive_documents.create')).toHaveLength(1);
-    // in the tender's folder, not linked (0064 refuses a link to a tender)
-    expect(calls('drive_documents.create')[0]!.input).toMatchObject({ folderId: expect.stringMatching(/^[0-9a-f-]{36}$/), linked: null });
+    // in the tender's folder, linked to the tender (MP1b: 0103 lets a Drive document link to a tender)
+    expect(calls('drive_documents.create')[0]!.input).toMatchObject({ folderId: expect.stringMatching(/^[0-9a-f-]{36}$/), linked: { recordType: 'tender', recordId: tenderId(3) } });
+  });
+
+  it('a filing in time may join the portal receipt (optional), linked to the tender', async () => {
+    const mp = marchesServer();
+    mp.approveBid(tenderId(3));
+    mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp });
+    await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
+    const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
+    await within(dialog).findByText('Offre vérifiée par le vérificateur');
+    await user.upload(within(dialog).getByLabelText('Reçu du portail (facultatif)'), new File(['%PDF'], 'recu.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
+    await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
+    expect(calls('drive_documents.create')[0]!.input).toMatchObject({ linked: { recordType: 'tender', recordId: tenderId(3) } });
+    const sent = calls(tendersMarkSubmitted.name)[0]!.input as OpInput<typeof tendersMarkSubmitted>;
+    expect(sent.receiptDocumentId).toMatch(/^[0-9a-f-]{36}$/);
+    // Résultat: the filing time is the server's text, the receipt opens in Documents
+    await user.click(screen.getByRole('tab', { name: 'Résultat' }));
+    expect(await screen.findByText('Déposée le')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir dans Documents' })).toHaveAttribute('href', `/a/documents/documents?doc=${sent.receiptDocumentId}`);
+  });
+
+  it('Résultat: the filing time is submittedAtLocal as the server wrote it (no conversion)', async () => {
+    const { user } = renderAt(`/a/marches/appels-offres/${tenderId(4)}`);
+    await user.click(await screen.findByRole('tab', { name: 'Résultat' }));
+    const row = (await screen.findByText('Déposée le')).closest('div')!;
+    // the fixture's server text is '2026-11-09T15:00': re-written for the eye only
+    expect(row).toHaveTextContent('09/11/2026 15:00');
+  });
+
+  it('an approved bid edited since: "Vérification à refaire", not "Pas encore demandée" (0103 checkRedo)', async () => {
+    const mp = marchesServer();
+    mp.approveBid(tenderId(3));
+    mp.tenders.find((t) => t.id === tenderId(3))!.bidRev += 1;
+    renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp });
+    const gate = await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    expect(within(gate).getByText('Offre modifiée depuis son approbation : vérification à refaire')).toBeInTheDocument();
+    expect(screen.getByText("Vérification à refaire (modifiée depuis l'approbation)")).toBeInTheDocument();
+    expect(screen.getByText(/L'offre a changé depuis son approbation/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Demander la vérification' })).toBeInTheDocument();
   });
 
   it('Perdu (M-MP-11): winner, amount, rank, reason; the caution goes "à libérer"', async () => {
@@ -447,12 +534,41 @@ describe('M-MP-40 Cautions', () => {
     noRawKeys();
   });
 
+  it('the bank paper (MP1b): uploaded into the tender folder, linked to the caution, set on it; opened from the form', async () => {
+    const mp = marchesServer();
+    const g = mp.guarantees.find((x) => x.lotId === lotId(1))!;
+    const { user, calls } = renderAt(`/a/marches/cautions/${g.id}`, { mp });
+    await user.click(await screen.findByRole('button', { name: 'Joindre le papier de la banque' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Papier de la banque' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Joindre' }));
+    expect(within(dialog).getByText('Choisissez le fichier du papier de la banque.')).toBeInTheDocument();
+    await user.upload(within(dialog).getByLabelText('Fichier (PDF ou photo)'), new File(['%PDF'], 'caution.pdf', { type: 'application/pdf' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Joindre' }));
+    await waitFor(() => expect(calls('guarantees.save')).toHaveLength(1));
+    const folder = mp.tenders.find((t) => t.id === tenderId(3))!.driveFolderId;
+    expect(calls('drive_documents.create')[0]!.input).toMatchObject({ folderId: folder, name: 'caution.pdf', linked: { recordType: 'guarantee', recordId: g.id } });
+    const docId = g.documentId!;
+    expect(calls('guarantees.save')[0]!.input).toEqual({ guaranteeId: g.id, fields: { documentId: docId } });
+    expect(await screen.findByRole('link', { name: /Papier de la banque/ })).toHaveAttribute('href', `/a/documents/documents?doc=${docId}`);
+    expect(screen.getByRole('button', { name: 'Remplacer le papier de la banque' })).toBeInTheDocument();
+  });
+
+  it('an approved caution edited since: "vérification à refaire" on the banner (0103 checkRedo)', async () => {
+    const mp = marchesServer();
+    const g = mp.guarantees.find((x) => x.lotId === lotId(1))!;
+    mp.approveCaution(g.id);
+    mp.editCaution(g.id, g.amountCentimes);
+    renderAt(`/a/marches/cautions/${g.id}`, { mp });
+    expect(await screen.findByText(/La caution a changé depuis son approbation/)).toBeInTheDocument();
+  });
+
   it('the Checker reads a caution and writes nothing', async () => {
     const mp = marchesServer({ codes: ROLE_CODES.checker });
     renderAt(`/a/marches/cautions/${mp.guarantees[1]!.id}`, { mp, role: 'checker' });
     expect(await screen.findByText('CP-2026-0042')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Demander la mainlevée' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Joindre le papier de la banque' })).toBeNull();
   });
 });
 

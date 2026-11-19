@@ -135,7 +135,7 @@ export interface ErrorDialog<R> {
 }
 
 /** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
-export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq';
+export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq' | 'tender';
 
 /** One line of the previewed document, as the database gives it. */
 export interface PreviewLine {

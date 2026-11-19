@@ -94,6 +94,7 @@
     "forbidden": "Vous n'avez pas le droit de décider cette vérification.",
     "network": "Pas de réponse du serveur. Votre décision n'est peut-être pas enregistrée : réessayez.",
     "invalid_input": "Le motif est trop long (500 caractères au plus).",
+    "stale": "Ce dossier a changé depuis l'ouverture — rechargez et vérifiez à nouveau.",
     "other": "La décision n'a pas pu être enregistrée. Rechargez la page puis vérifiez l'état de la demande."
   },
   "rejectDialog": {
