@@ -280,6 +280,8 @@ export const itemsPurchaseHistory = defineOp({
       date: IsoDate,
       number: z.number().int(),
       year: z.number().int(),
+      /** BCF-YYYY-NNNN as purchase_orders.get shows it; null only if the order has no number. */
+      displayNumber: z.string().nullable(),
       status: z.enum(['sent', 'closed']),
       supplierId: Id,
       supplierName: z.string(),
