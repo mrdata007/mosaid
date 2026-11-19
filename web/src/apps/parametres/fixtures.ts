@@ -68,13 +68,13 @@ export function demoPeople(): Person[] {
 }
 
 export function demoDevices(): Device[] {
-  const d = (id: string, label: string, userId: string, name: string, extra: Partial<Device> = {}): Device => ({ id, label, userId, displayName: name, isShop: false, enrolledAt: '2026-10-01T08:00:00Z', revokedAt: null, lastSessionAt: '2026-11-17T09:30:00Z', ...extra });
+  const d = (id: string, label: string, userId: string, name: string, extra: Partial<Device> = {}): Device => ({ id, label, userId, displayName: name, isShop: false, kind: 'phone', enrolledAt: '2026-10-01T08:00:00Z', revokedAt: null, lastSessionAt: '2026-11-17T09:30:00Z', ...extra });
   return [
-    d(DEVICE.ownerPc, 'PC bureau', PERSON.owner, 'Samir Démo'),
+    d(DEVICE.ownerPc, 'PC bureau', PERSON.owner, 'Samir Démo', { kind: 'web' }),
     d(DEVICE.karimPhone, 'Téléphone de Karim', PERSON.karim, 'Karim Exemple'),
     d(DEVICE.nadiaPhone, 'Téléphone de Nadia', PERSON.nadia, 'Nadia Fictive'),
     d(DEVICE.lockedPhone, 'Téléphone de Youssef', PERSON.locked, 'Youssef Bloqué'),
-    d(DEVICE.shopPhone, "Téléphone d'atelier", PERSON.shop, 'Atelier principal', { isShop: true }),
+    d(DEVICE.shopPhone, "Téléphone d'atelier", PERSON.shop, 'Atelier principal', { isShop: true, kind: 'shop' }),
     d(DEVICE.oldPhone, 'Ancien téléphone', PERSON.karim, 'Karim Exemple', { revokedAt: '2026-11-01T10:00:00Z', lastSessionAt: '2026-10-30T18:00:00Z' }),
   ];
 }
