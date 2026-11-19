@@ -5,7 +5,7 @@
 // A sender's own item (full = false) shows its pages, status and note only: the read fields are null.
 // Writes: Créer le brouillon (inbox.create_draft, optional supplier from suppliers.list), Reclasser, Relire, Rejeter
 // (confirm). The draft itself is confirmed in Achats with its own rules (PIN); nothing is posted here.
-import { inboxCreateDraft, inboxGet, inboxReclassify, inboxReject, inboxRetry, InboxSettableClass, LIST_MAX, suppliersList } from '@erp/contract';
+import { inboxBin, inboxCreateDraft, inboxGet, inboxReclassify, inboxReject, inboxRetry, InboxSettableClass, LIST_MAX, suppliersList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +21,8 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { ChevronIcon } from '../../views/icons-shell';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
-import { dayText, inboxCode, itemActions, linkedPath, localText, reasonKey, stepOf, STEPS, type InboxCode, type Item } from './logic';
+import { BinEvent } from './events';
+import { canBin, dayText, inboxCode, itemActions, linkedPath, localText, reasonKey, stepOf, STEPS, type InboxCode, type Item } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
 
 const SETTABLE = InboxSettableClass.options;
@@ -330,6 +331,60 @@ function RejectDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: 
   );
 }
 
+/**
+ * "Supprimer": one clientEventId for this dialog (BinEvent, kept on "Supprimer" again after an unknown outcome).
+ * A failure stays in the dialog; success leaves it (the form goes back to the list with its notice).
+ */
+function BinDialog({ itemId, onDone, onClose }: { itemId: string; onDone: () => void; onClose: () => void }) {
+  const { t } = useTranslation('inbox');
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const event = useRef(new BinEvent());
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<InboxCode | null>(null);
+  async function go() {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await client.callOp(inboxBin, { clientEventId: event.current.current, id: itemId });
+    } catch (e) {
+      const code = inboxCode(e);
+      event.current.afterFailure(code);
+      setRefusal(code);
+      // the item moved meanwhile (read, decided, gone): the page behind shows it as it now is
+      if (code === 'already_decided' || code === 'not_ready' || code === 'not_found') await queryClient.invalidateQueries();
+      sending.current = false;
+      setBusy(false);
+      return;
+    }
+    sending.current = false;
+    setBusy(false);
+    onDone();
+  }
+  return (
+    <Dialog
+      title={t('binDialog.title')}
+      onClose={onClose}
+      buttons={[
+        { label: t('binDialog.confirm'), primary: true, disabled: busy, onClick: () => void go() },
+        { label: t('binDialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <div className="o-inbox-dialog">
+        <p className="o-dialog__text">{t('binDialog.body')}</p>
+        {refusal && (
+          <p className="o-field__error" role="alert">
+            {t(`errors.${refusal}`)}
+          </p>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 function Banner({ tone, children }: { tone: 'warning' | 'danger'; children: ReactNode }) {
   return (
     <p className="o-form-banner o-inbox-item__banner" role={tone === 'danger' ? 'alert' : 'status'} data-tone={tone}>
@@ -339,15 +394,17 @@ function Banner({ tone, children }: { tone: 'warning' | 'danger'; children: Reac
   );
 }
 
-type Dialogs = 'draft' | 'reclass' | 'reject' | null;
+type Dialogs = 'draft' | 'reclass' | 'reject' | 'bin' | null;
 
-export function ItemForm({ itemId, crumbs, onOpen }: { itemId: string; crumbs: (title: string) => Crumb[]; onOpen: (id: string) => void }) {
+export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; crumbs: (title: string) => Crumb[]; onOpen: (id: string) => void; onBack: () => void }) {
   const { t } = useTranslation('inbox');
   const client = useApiClient();
   const granted = usePermissions();
   const navigate = useNavigate();
   const q = useOp(inboxGet, { id: itemId });
   const write = useWrite();
+  const toast = useToast();
+  const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialogs>(null);
 
   const item = q.data;
@@ -394,6 +451,11 @@ export function ItemForm({ itemId, crumbs, onOpen }: { itemId: string; crumbs: (
             {acts.reject && (
               <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} onClick={() => (write.clear(), setDialog('reject'))}>
                 {t('actions.reject')}
+              </button>
+            )}
+            {canBin(item, granted) && (
+              <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} onClick={() => (write.clear(), setDialog('bin'))}>
+                {t('actions.bin')}
               </button>
             )}
           </div>
@@ -452,6 +514,18 @@ export function ItemForm({ itemId, crumbs, onOpen }: { itemId: string; crumbs: (
       {dialog === 'draft' && <DraftDialog item={item} busy={write.busy} onClose={close} onConfirm={(supplierId) => void write.run(() => client.callOp(inboxCreateDraft, { id: item.id, supplierId }), 'draftDone').then(close)} />}
       {dialog === 'reclass' && <ReclassDialog item={item} busy={write.busy} onClose={close} onConfirm={(cls) => void write.run(() => client.callOp(inboxReclassify, { id: item.id, class: cls }), 'reclassified').then(close)} />}
       {dialog === 'reject' && <RejectDialog busy={write.busy} onClose={close} onConfirm={() => void write.run(() => client.callOp(inboxReject, { id: item.id }), 'rejected').then(close)} />}
+      {dialog === 'bin' && (
+        <BinDialog
+          itemId={item.id}
+          onClose={close}
+          onDone={() => {
+            close();
+            toast.success(t('actions.binned'));
+            onBack();
+            void queryClient.invalidateQueries();
+          }}
+        />
+      )}
     </div>
   );
 }

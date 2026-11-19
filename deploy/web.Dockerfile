@@ -23,6 +23,9 @@ RUN cd web && npm run build
 FROM ${CADDY_IMAGE}
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /srv/web/dist /srv/www
+# The public site (SITE_DOMAIN): landing/ as it is, no build step (tools/, README, .ref/ left out by
+# web.Dockerfile.dockerignore).
+COPY landing/ /srv/site
 # Not root: uid 1000 owns Caddy's data (certificates) and config folders; a fresh named volume takes
 # this owner. Binding 80/443 as non-root: sysctl net.ipv4.ip_unprivileged_port_start=0 (compose).
 RUN mkdir -p /data/caddy /config/caddy && chown -R 1000:1000 /data /config

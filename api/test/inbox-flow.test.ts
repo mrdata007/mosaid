@@ -235,3 +235,32 @@ describe('config', () => {
     ).toBe('fake');
   });
 });
+
+describe('bin (0116)', () => {
+  it('the sender bins and restores; a binned page is 404; after 30 days the nightly purge removes rows and bytes', async () => {
+    const { purgeDrive } = await import('../src/cli/purge-drive.js');
+    const { item, file } = await send('rep', null);
+    const ev = randomUUID();
+    expect((await op<{ id: string }>('inbox.bin', tok('rep'), { clientEventId: ev, id: item })).data.id).toBe(item);
+    expect((await op<{ id: string }>('inbox.bin', tok('rep'), { clientEventId: ev, id: item })).status).toBe(200);
+    expect((await download(tok('rep'), file)).statusCode).toBe(404);
+    expect((await op('inbox.get', tok('rep'), { id: item })).status).toBe(404);
+    const bin = await op<{ id: string; purgeOnLocal: string }[]>('inbox.bin_list', tok('rep'));
+    expect(bin.data.find((x) => x.id === item)?.purgeOnLocal).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    // ventes (no process, not the sender) cannot bin or restore it.
+    expect((await op('inbox.restore', tok('ventes'), { clientEventId: randomUUID(), id: item })).code).toBe('forbidden_role');
+    expect((await op('inbox.restore', tok('rep'), { clientEventId: randomUUID(), id: item })).status).toBe(200);
+    expect((await download(tok('rep'), file)).statusCode).toBe(200);
+    // Bin again, 31 days old, then the nightly job.
+    await op('inbox.bin', tok('rep'), { clientEventId: randomUUID(), id: item });
+    await t.asAdmin((q) => q(`UPDATE inbox_items SET binned_at = now() - interval '31 days' WHERE id = $1`, [item]));
+    const path = join(dir, C.co.companyId, file);
+    expect(statSync(path).size).toBeGreaterThan(0);
+    const s = await purgeDrive(t.db, diskStore(dir), { dryRun: false });
+    expect(s.files.inbox_bin).toBeGreaterThanOrEqual(1);
+    expect(s.stillQueued).toBe(0);
+    expect(() => statSync(path)).toThrow();
+    expect(await t.asAdmin((q) => q(`SELECT 1 FROM inbox_items WHERE id = $1`, [item]))).toEqual([]);
+    expect((await op('inbox.restore', tok('rep'), { clientEventId: randomUUID(), id: item })).status).toBe(404);
+  });
+});

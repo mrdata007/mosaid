@@ -47,6 +47,10 @@ const EnvSchema = z.object({
   // production, TRUST_PROXY is off and every WEB_ORIGINS entry is http on loopback.
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
   NODE_ENV: z.string().optional(),
+  // Marchés AI (0140/0141): the Claude API key. Absent or empty = no model client (the AI routes
+  // answer 503 ai_unavailable). Set = calls are possible, but only for a company whose switch is on,
+  // inside its budget. Never logged, never in git.
+  ANTHROPIC_API_KEY: z.string().optional(),
   // AI connectors (MCP plan M1). MCP_PUBLIC_URL = the issuer origin, e.g. https://mcp.mosaid.ma (the
   // connector URL people paste is <it>/mcp). Empty = no MCP or OAuth route is registered at all.
   MCP_PUBLIC_URL: z.string().default(''),
@@ -72,6 +76,9 @@ const EnvSchema = z.object({
   MCP_CALLS_PER_MIN: z.coerce.number().int().min(1).default(60),
   MCP_CALLS_PER_DAY: z.coerce.number().int().min(1).default(2000),
   MCP_COMPANY_CALLS_PER_DAY: z.coerce.number().int().min(1).default(10000),
+  // Draft tools (M3), per connection, on top of the limits above.
+  MCP_DRAFTS_PER_MIN: z.coerce.number().int().min(1).default(10),
+  MCP_DRAFTS_PER_DAY: z.coerce.number().int().min(1).default(100),
   MCP_REGISTER_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
   // Public site (mosaid.ma): exact origins allowed to send POST /v1/public/demo-request (CORS on that
   // route only), comma-separated. https, or http on loopback for a local test.
@@ -118,6 +125,9 @@ export interface McpConfig {
   callsPerMinute: number;
   callsPerDay: number;
   companyCallsPerDay: number;
+  /** Draft tools per connection (M3), counted on top of the general limits. */
+  draftsPerMinute: number;
+  draftsPerDay: number;
   registerIpMax: number;
 }
 
@@ -144,6 +154,8 @@ export interface Config {
   cookieSecure: boolean;
   /** AI connectors; absent or null = off. */
   mcp?: McpConfig | null;
+  /** Marchés AI: Claude API key (ANTHROPIC_API_KEY); null or absent = no model client. */
+  anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
   inboxReader?: 'off' | 'fake';
   inboxPollMs?: number;
@@ -155,7 +167,7 @@ export interface Config {
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
 function mcpConfig(
-  e: { MCP_PUBLIC_URL: string; MCP_CONSENT_URL: string; MCP_REDIRECT_URIS: string; MCP_CIMD_HOSTS: string; MCP_DEV_LOOPBACK: string; MCP_CALLS_PER_MIN: number; MCP_CALLS_PER_DAY: number; MCP_COMPANY_CALLS_PER_DAY: number; MCP_REGISTER_IP_MAX_PER_MIN: number; HOST: string; NODE_ENV?: string | undefined; TRUST_PROXY: string },
+  e: { MCP_PUBLIC_URL: string; MCP_CONSENT_URL: string; MCP_REDIRECT_URIS: string; MCP_CIMD_HOSTS: string; MCP_DEV_LOOPBACK: string; MCP_CALLS_PER_MIN: number; MCP_CALLS_PER_DAY: number; MCP_COMPANY_CALLS_PER_DAY: number; MCP_DRAFTS_PER_MIN: number; MCP_DRAFTS_PER_DAY: number; MCP_REGISTER_IP_MAX_PER_MIN: number; HOST: string; NODE_ENV?: string | undefined; TRUST_PROXY: string },
   webOrigins: readonly string[],
   bad: string[],
 ): McpConfig | null {
@@ -199,6 +211,8 @@ function mcpConfig(
     callsPerMinute: e.MCP_CALLS_PER_MIN,
     callsPerDay: e.MCP_CALLS_PER_DAY,
     companyCallsPerDay: e.MCP_COMPANY_CALLS_PER_DAY,
+    draftsPerMinute: e.MCP_DRAFTS_PER_MIN,
+    draftsPerDay: e.MCP_DRAFTS_PER_DAY,
     registerIpMax: e.MCP_REGISTER_IP_MAX_PER_MIN,
   };
 }
@@ -257,6 +271,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     webOrigins,
     cookieSecure,
     mcp,
+    anthropicApiKey: e.ANTHROPIC_API_KEY?.trim() ? e.ANTHROPIC_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,

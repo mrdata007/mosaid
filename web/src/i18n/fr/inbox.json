@@ -173,6 +173,9 @@
     "reclassify": "Reclasser",
     "retry": "Relire",
     "reject": "Rejeter",
+    "bin": "Supprimer",
+    "binned": "Mis à la corbeille",
+    "restored": "Document restauré.",
     "working": "En cours…",
     "draftDone": "Brouillon créé.",
     "reclassified": "Type changé.",
@@ -204,5 +207,21 @@
     "body": "Le document reste dans la boîte, marqué Rejeté. Aucun brouillon ne sera fait.",
     "confirm": "Rejeter",
     "cancel": "Annuler"
+  },
+  "binDialog": {
+    "title": "Supprimer le document",
+    "body": "Le document va dans la corbeille. Vous pouvez le restaurer pendant 30 jours, puis il est effacé pour de bon, avec ses pages.",
+    "confirm": "Supprimer",
+    "cancel": "Annuler"
+  },
+  "bin": {
+    "title": "Corbeille",
+    "help": "Les documents supprimés restent 30 jours ici. Passé ce délai, ils sont effacés pour de bon.",
+    "empty": "La corbeille est vide.",
+    "binnedAt": "Supprimé le",
+    "binnedBy": "par",
+    "purgeOn": "Effacé définitivement le",
+    "restore": "Restaurer",
+    "restoreRow": "Restaurer le document du {{date}}"
   }
 }

@@ -5,12 +5,13 @@
 //  - the status bar step, the reason sentence, the page checks before any byte leaves (type, 5 MB, 10 pages);
 //  - the refusal codes said in plain French (errors.*), 'not_ready' included.
 // Times: receivedAtLocal is Casablanca text from the server; it is only re-ordered (dd/mm/yyyy hh:mm), never converted.
-import { FILE_MAX_BYTES, INBOX_MAX_PAGES, INBOX_REASONS, type InboxItem, type InboxRow, type z } from '@erp/contract';
+import { FILE_MAX_BYTES, INBOX_MAX_PAGES, INBOX_REASONS, type InboxBinRow, type InboxItem, type InboxRow, type z } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { grants } from '../permissions';
 
 export type Row = z.infer<typeof InboxRow>;
 export type Item = z.infer<typeof InboxItem>;
+export type BinRow = z.infer<typeof InboxBinRow>;
 export type InboxClass = NonNullable<Row['class']>;
 export type InboxStatus = Row['status'];
 
@@ -134,6 +135,33 @@ export function itemActions(item: Pick<Row, 'full' | 'status' | 'class' | 'linke
     retry: !linked && item.duplicateOf === null && (s === 'failed' || s === 'not_read' || s === 'needs_check' || s === 'proposed'),
     reject: !linked && !(['rejected', 'drafted', 'done', 'reading'] as InboxStatus[]).includes(s),
   };
+}
+
+// ---- the bin (0116: inbox.bin / inbox.restore / inbox.bin_list) ----
+
+/** The statuses a sender may bin on his own item. */
+const SENDER_BIN: readonly InboxStatus[] = ['received', 'proposed', 'needs_check', 'failed', 'not_read'];
+/** The statuses inbox.process may bin: the open ones and rejected (never reading, drafted, done). */
+const PROCESS_BIN: readonly InboxStatus[] = [...SENDER_BIN, 'rejected'];
+
+/**
+ * "Supprimer" shows only when the server cannot refuse for the state or the right (0116 app._inbox_may_bin):
+ * inbox.process on a full item (open or rejected), or the sender (`mine`) on his own open item.
+ */
+export function canBin(item: Pick<Row, 'full' | 'mine' | 'status' | 'linkedId'>, granted: ReadonlySet<string>): boolean {
+  if (item.linkedId !== null) return false;
+  if (item.full && grants(granted, ['inbox.process']) && PROCESS_BIN.includes(item.status)) return true;
+  return item.mine && granted.has('inbox.submit') && SENDER_BIN.includes(item.status);
+}
+
+/** The Corbeille entry and list: for inbox.submit or inbox.process holders. */
+export function binAllowed(granted: ReadonlySet<string>): boolean {
+  return granted.has('inbox.submit') || granted.has('inbox.process');
+}
+
+/** "2026-12-18T10:45" -> "18/12/2026": the purge day, date only, from the server's text. */
+export function purgeDay(v: string): string {
+  return dayText(v.slice(0, 10));
 }
 
 /** Where "Ouvrir la facture" / "Ouvrir la réception" leads (the screens Comptabilité / Achats already have). */

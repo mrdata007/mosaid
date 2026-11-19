@@ -17,3 +17,6 @@ tools
 api
 db
 deploy/.localtest
+landing/tools
+landing/.ref
+landing/README.md

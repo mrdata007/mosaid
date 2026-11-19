@@ -3,6 +3,14 @@
   background: var(--o-color-page);
 }
 
+/* the grey page runs to the bottom of the window, not only behind the cards */
+.o-jdash-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
 .o-jdash-view .o-cp__start {
   min-block-size: var(--o-jdash-cp-row);
 }

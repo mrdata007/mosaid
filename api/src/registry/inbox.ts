@@ -3,6 +3,9 @@
 // the intake.* functions under app_auth (api/src/inbox/worker.ts), never through /v1/op.
 import {
   defineOp,
+  inboxBin,
+  inboxBinList,
+  inboxRestore,
   inboxCounts,
   inboxCreateDraft,
   inboxGet,
@@ -68,6 +71,25 @@ export const INBOX_ENTRIES = [
     params: (i) => [i.id],
     guard: { permission: 'inbox.process' },
     map: ok,
+  }),
+  // 0116 bin: the sender (own open item) or inbox.process; the function decides per item.
+  registerOp(inboxBin, {
+    sql: `SELECT app.inbox_bin_once($1, $2)::text AS id`,
+    params: (i) => [i.clientEventId, i.id],
+    guard: { permission: 'inbox.submit' },
+    map: idOf,
+  }),
+  registerOp(inboxRestore, {
+    sql: `SELECT app.inbox_restore_once($1, $2)::text AS id`,
+    params: (i) => [i.clientEventId, i.id],
+    guard: { permission: 'inbox.submit' },
+    map: idOf,
+  }),
+  registerOp(inboxBinList, {
+    sql: `SELECT app.inbox_bin_list() AS item`,
+    params: () => [],
+    guard: { permission: 'inbox.submit' },
+    map: (rows) => json(rows.map((r) => r.item)),
   }),
 ];
 

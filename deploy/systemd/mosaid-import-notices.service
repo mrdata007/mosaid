@@ -1,0 +1,19 @@
+# Nightly import of public tender notices from www.marchespublics.gov.ma (0135, plan §6.10). Polite:
+# robots.txt first, one request every 10 s at least, at most 300 a night, 01:00-05:00 Casablanca only;
+# a refusal stops the night (alert line, exit 0); three refused nights = halted until a person runs
+# `deploy/mosaid.sh import-notices --resume`.
+# NOT enabled by install.sh: switch it on only after the MI0 probe and Ali's OK, once
+# DATABASE_NOTICE_URL (deploy/notice-importer-login.sql) is in the ops service env (NOTICE_BOT_INFO_URL defaults to https://mosaid.ma/bot/).
+[Unit]
+Description=Mosaid nightly public tender notice import
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh import-notices
+# The night window ends at 05:00; the importer stops itself there.
+TimeoutStartSec=4h

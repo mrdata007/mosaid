@@ -12,9 +12,13 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // `invoice_mention_rules` (Plan 3, 0029) is the global, provisional list of required invoice
 // mentions [Verify]; RLS on, no policy, no grant (read through app.invoice_missing_mentions).
 // chatter_tracked_fields (0045): global read-only reference, no company, no app_user privilege.
+// tender_notices / notice_import_runs (0135): the public tender notices, one shared list for every
+// company (no company column by design, plan §6.10): RLS on, read policy tenders.view, written only by
+// the importer's role through definer functions; no app_user grant on the runs.
 // demo_requests (0190): requests from the public site, people with no company yet; RLS forced,
 // owner policy only, no app_user / app_auth privilege (written and read by definer functions).
-const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields', 'demo_requests']);
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields',
+  'tender_notices', 'notice_import_runs', 'demo_requests']);
 
 let t: TestDb;
 

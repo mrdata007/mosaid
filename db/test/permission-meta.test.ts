@@ -35,9 +35,12 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
-// filtered through memberships of the current company; demo_requests (0190) = public-site requests,
-// no company, one policy TO app_owner for its definer functions, no app_user / app_auth privilege).
-const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users', 'demo_requests']);
+// filtered through memberships of the current company).
+// tender_notices / notice_import_runs (0135): the public tender notices shared by every company (no company
+// column by design); read policy tenders.view of the caller's company.
+// demo_requests (0190): public-site requests, no company, one policy TO app_owner for its definer
+// functions, no app_user / app_auth privilege.
+const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users', 'tender_notices', 'notice_import_runs', 'demo_requests']);
 
 let t: TestDb;
 let A: SeededCompany;
@@ -229,7 +232,8 @@ describe('sensitive columns', () => {
     // payments.view ('in' rows) / supplier_payments.view ('out' rows). expenses (0034) —
     // expenses.view. item_sale_prices (0061) — sale_prices.view. tenders, tender_lots,
     // tender_price_lines, guarantees (0068) — tenders.view. price_list_rules,
-    // customer_item_prices (0089) — sale_prices.view.
+    // customer_item_prices (0089) — sale_prices.view. tender_notices (0135) — tenders.view.
+    // opportunities (0145, expected revenue) — crm.view (+ own cards unless crm.view_all).
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'cash_movements',
@@ -240,6 +244,7 @@ describe('sensitive columns', () => {
       'invoices',
       'item_costs',
       'item_sale_prices',
+      'opportunities',
       'payment_allocations',
       'payments',
       'price_list_rules',
@@ -255,6 +260,7 @@ describe('sensitive columns', () => {
       'supplier_invoice_lines',
       'supplier_invoices',
       'tender_lots',
+      'tender_notices',
       'tender_price_lines',
       'tenders',
     ]);

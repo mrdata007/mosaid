@@ -11,6 +11,13 @@ createServer(async (req, res) => {
   try {
     let body = await readFile(f); const t = types[extname(f)] || 'application/octet-stream';
     const h = { 'content-type': t, 'cache-control': t.startsWith('text/html') ? 'no-cache' : 'public, max-age=31536000' };
+    // SITE_CSP=<api origin>: send the production Content-Security-Policy and Referrer-Policy of
+    // deploy/caddy/Caddyfile (public site block), with that API origin, to test the form under them.
+    if (process.env.SITE_CSP && t.startsWith('text/html')) {
+      const api = process.env.SITE_CSP;
+      h['content-security-policy'] = `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; font-src 'self'; connect-src 'self' ${api}; form-action 'self' ${api} https://api.mosaid.ma; frame-ancestors 'none'; base-uri 'none'`;
+      h['referrer-policy'] = 'strict-origin-when-cross-origin';
+    }
     if (/text|svg|javascript/.test(t) && /gzip/.test(req.headers['accept-encoding'] || '')) { body = gzipSync(body); h['content-encoding'] = 'gzip'; }
     res.writeHead(200, h).end(body);
   } catch { res.writeHead(404).end('not found'); }

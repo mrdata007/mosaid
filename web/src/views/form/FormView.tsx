@@ -202,7 +202,26 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   }
 
   const status = def.status(rec);
-  const steps = [...def.steps, ...def.extraSteps.filter((s) => s.id === status)];
+  // a form with server steps (useSteps) calls its hook on every render (the def never changes for a screen)
+  const serverSteps = def.useSteps?.(rec);
+  const steps = [...(serverSteps ?? def.steps), ...def.extraSteps.filter((s) => s.id === status)];
+  const stepRun = rec && def.stepTo && editable ? def.stepTo(rec) : null;
+  async function moveTo(stepId: string) {
+    if (!stepRun) return;
+    if (dirty && !(await save())) return;
+    setBusy(true);
+    setFailure(null);
+    setFailureText(null);
+    try {
+      await stepRun(client, stepId);
+      await queryClient.invalidateQueries();
+    } catch (e) {
+      setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
+      await queryClient.invalidateQueries();
+    } finally {
+      setBusy(false);
+    }
+  }
   const allowed = (x: FormAction<unknown>) => (!x.stub || showStubs()) && grants(granted, x.needs ?? []);
   const actions = def.actions(rec, ctx).filter(allowed);
   const gear = (def.gear?.(rec) ?? []).filter(allowed);
@@ -346,7 +365,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <div className="o-content">
         <div className="o-form-bg">
         {(steps.length > 0 || actions.length > 0) && (
-          <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={press} />
+          <Statusbar actions={actions} steps={steps} current={status} busy={busy} onAction={press} onStep={stepRun ? (id) => void moveTo(id) : undefined} />
         )}
         {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} />}
         {banner && (

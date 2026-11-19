@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test of the running stack, from outside, through Caddy (A11). Reads APP_DOMAIN, API_DOMAIN,
+# Smoke test of the running stack, from outside, through Caddy (A11). Reads SITE_DOMAIN, APP_DOMAIN, API_DOMAIN,
 # MCP_DOMAIN, HTTPS_PORT from MOSAID_ENV_FILE. Local test: SMOKE_RESOLVE=127.0.0.1 sends the names
 # to this machine, SMOKE_INSECURE=1 accepts Caddy's local test certificate. On the server, run it
 # with neither: it then also proves the Let's Encrypt certificates are valid.
@@ -9,13 +9,13 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${MOSAID_ENV_FILE:-/etc/mosaid/mosaid.env}"
 get() { grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
-APP="$(get APP_DOMAIN)"; API="$(get API_DOMAIN)"; MCP="$(get MCP_DOMAIN)"; PORT="$(get HTTPS_PORT)"; PORT="${PORT:-443}"
-[[ -n "$APP" && -n "$API" && -n "$MCP" ]] || { echo "APP_DOMAIN / API_DOMAIN / MCP_DOMAIN missing in $ENV_FILE" >&2; exit 1; }
+SITE="$(get SITE_DOMAIN)"; APP="$(get APP_DOMAIN)"; API="$(get API_DOMAIN)"; MCP="$(get MCP_DOMAIN)"; PORT="$(get HTTPS_PORT)"; PORT="${PORT:-443}"
+[[ -n "$SITE" && -n "$APP" && -n "$API" && -n "$MCP" ]] || { echo "SITE_DOMAIN / APP_DOMAIN / API_DOMAIN / MCP_DOMAIN missing in $ENV_FILE" >&2; exit 1; }
 
 CURL=(curl -sS -m 20)
 [[ "${SMOKE_INSECURE:-0}" == 1 ]] && CURL+=(-k)
 if [[ -n "${SMOKE_RESOLVE:-}" ]]; then
-  for h in "$APP" "$API" "$MCP"; do CURL+=(--resolve "$h:$PORT:$SMOKE_RESOLVE"); done
+  for h in "$SITE" "www.$SITE" "$APP" "$API" "$MCP"; do CURL+=(--resolve "$h:$PORT:$SMOKE_RESOLVE"); done
 fi
 url() { if [[ "$PORT" == 443 ]]; then echo "https://$1$2"; else echo "https://$1:$PORT$2"; fi; }
 
@@ -25,7 +25,7 @@ ko() { echo "  FAIL  $*"; FAIL=1; }
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 command -v cygpath >/dev/null && TMP="$(cygpath -m "$TMP")"   # Git Bash: native curl.exe needs C:/... paths
 
-echo "smoke test: app=$APP api=$API mcp=$MCP port=$PORT"
+echo "smoke test: site=$SITE app=$APP api=$API mcp=$MCP port=$PORT"
 
 # 1. login page: index.html, status 200, the app's root element
 code="$("${CURL[@]}" -D "$TMP/h" -o "$TMP/index.html" -w '%{http_code}' "$(url "$APP" /)")"
@@ -72,6 +72,12 @@ body="$("${CURL[@]}" -X POST -H 'content-type: application/json' -d '{}' "$(url 
 # 7. MCP name: only /mcp, /.well-known, /oauth reach the API; anything else 404
 code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$(url "$MCP" /)")"
 [[ "$code" == 404 ]] && ok "MCP name, other path -> 404" || ko "MCP name / -> $code"
+
+# 8. public site: the notice reader's bot page (named in its user agent) answers, www sends to the site
+code="$("${CURL[@]}" -o "$TMP/bot" -w '%{http_code}' "$(url "$SITE" /bot/)")"
+[[ "$code" == 200 ]] && grep -q 'MosaidBot' "$TMP/bot" && ok "https://$SITE/bot/ -> bot page" || ko "bot page -> $code"
+loc="$("${CURL[@]}" -o /dev/null -w '%{http_code} %{redirect_url}' "$(url "www.$SITE" /bot/)")"
+[[ "$loc" == 301\ https://$SITE* ]] && ok "www.$SITE -> $SITE" || ko "www redirect -> $loc"
 
 if [[ $FAIL -ne 0 ]]; then echo "SMOKE TEST FAILED"; exit 1; fi
 echo "SMOKE TEST OK"

@@ -1,0 +1,192 @@
+// One night of the notice import (plan §6.10). Order:
+//   1. halted?  the last three nights were refused (403 / 429 / captcha, robots unreadable, off-host
+//      redirect), or the last run was 'halted' -> record a 'halted' run and stop, until a person runs
+//      it once with --resume.
+//   2. outside 01:00-05:00 Casablanca -> nothing at all (no request, no run row).
+//   3. robots.txt: refused -> 'blocked'; anything but a readable file -> 'robots_unreadable'; the list
+//      path disallowed -> 'robots_disallowed'.
+//   4. list pages (until one brings no new key); the keys already in the table are never asked again.
+//   5. one detail page per new notice; a page we cannot READ = an unreadable notice (flagged row), never
+//      a crash or a guess; a page we cannot GET counts as unreadable but is not published (asked again).
+//   6. more than 20 % unreadable (checked as we go once 10 are read, and at the end) -> 'portal_changed':
+//      NOTHING of this run is published. Else everything read is published in one transaction (also
+//      when the night stopped early for budget / window / refusal: what was fully read is good).
+// Raw pages are kept NOTICE_RAW_DIR/<day>/<org>_<ref>.html for 30 days (parser repair), then removed.
+// Every stop is an alert line on stderr; the exit code stays 0 (the scheduler is not a pager).
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { casablancaDay, inWindow, noticeDetailPath, REFUSAL_REASONS, type ImportLimits } from './config.js';
+import type { Clock, PoliteFetcher, StopReason } from './fetcher.js';
+import { parseListPage, parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
+import { parseRobots } from './robots.js';
+import type { NoticeStore } from './store.js';
+
+export type RunStop = StopReason | 'robots_unreadable' | 'portal_changed' | 'halted' | 'error';
+
+export interface ImportDeps {
+  store: NoticeStore;
+  fetcher: PoliteFetcher;
+  clock: Clock;
+  limits: ImportLimits;
+  /** The list path with '{page}' (config DEFAULT_LIST_PATH or NOTICE_LIST_PATH). */
+  listPath: string;
+  /** Keep raw pages here; null = keep nothing. */
+  rawDir: string | null;
+  log: (line: string) => void;
+  alert: (line: string) => void;
+}
+
+export interface ImportSummary {
+  ran: boolean;
+  stopped: RunStop | null;
+  requests: number;
+  listed: number;
+  knownBefore: number;
+  read: number;
+  unreadable: number;
+  published: { new: number; known: number } | null;
+}
+
+export async function purgeRaw(rawDir: string, today: string, keepDays: number): Promise<number> {
+  let removed = 0;
+  let names: string[];
+  try {
+    names = await readdir(rawDir);
+  } catch {
+    return 0;
+  }
+  const cutoff = new Date(`${today}T00:00:00Z`).getTime() - keepDays * 86_400_000;
+  for (const name of names) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(name)) continue;
+    if (new Date(`${name}T00:00:00Z`).getTime() < cutoff) {
+      await rm(join(rawDir, name), { recursive: true, force: true });
+      removed++;
+    }
+  }
+  return removed;
+}
+
+export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {}): Promise<ImportSummary> {
+  const { store, fetcher, clock, limits } = deps;
+  const summary: ImportSummary = { ran: false, stopped: null, requests: 0, listed: 0, knownBefore: 0, read: 0, unreadable: 0, published: null };
+
+  // 1. halted
+  if (!opts.resume) {
+    const h = await store.history(3);
+    const refused = (r: string) => (REFUSAL_REASONS as readonly string[]).includes(r);
+    if (h[0] === 'halted' || (h.length === 3 && h.every(refused))) {
+      const run = await store.begin();
+      await store.end(run, 0, 0, 0, 'halted');
+      deps.alert('ALERT notice import halted: refused three nights in a row; a person must look, then run once with --resume');
+      return { ...summary, ran: true, stopped: 'halted' };
+    }
+  }
+
+  // 2. window
+  if (!inWindow(clock.now(), limits)) {
+    deps.log(`notice import: outside the ${limits.windowStartHour}:00-${limits.windowEndHour}:00 Casablanca window, nothing done`);
+    return summary;
+  }
+
+  const today = casablancaDay(clock.now());
+  if (deps.rawDir) await purgeRaw(deps.rawDir, today, limits.rawKeepDays);
+
+  const run = await store.begin();
+  summary.ran = true;
+  const notices: ParsedNotice[] = [];
+  let stopped: RunStop | null = null;
+  try {
+    // 3. robots.txt
+    const rb = await fetcher.robotsTxt();
+    if (rb.kind === 'stop') stopped = rb.reason;
+    else if (rb.kind === 'refused') stopped = 'blocked';
+    else if (rb.kind === 'unreadable') stopped = 'robots_unreadable';
+    else fetcher.setRobots(parseRobots(rb.body));
+
+    // 4. list pages
+    const keys: NoticeKey[] = [];
+    const seen = new Set<string>();
+    for (let page = 1; stopped === null && page <= limits.maxListPages; page++) {
+      const r = await fetcher.get(deps.listPath.replace('{page}', String(page)));
+      if (r.kind === 'stop') {
+        stopped = r.reason;
+        break;
+      }
+      if (r.kind === 'disallowed') {
+        if (page === 1) stopped = 'robots_disallowed';
+        break;
+      }
+      if (r.kind === 'error') {
+        if (page === 1) stopped = 'error';
+        break;
+      }
+      let added = 0;
+      for (const k of parseListPage(r.body)) {
+        const id = `${k.org}/${k.ref}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        keys.push(k);
+        added++;
+      }
+      if (added === 0) break;
+    }
+    summary.listed = keys.length;
+
+    // 5. detail pages of the new notices
+    const known = new Set(stopped === null ? await store.known(keys.map((k) => `${k.org}/${k.ref}`)) : []);
+    summary.knownBefore = known.size;
+    for (const k of keys) {
+      if (stopped !== null) break;
+      if (known.has(`${k.org}/${k.ref}`)) continue;
+      const r = await fetcher.get(noticeDetailPath(k.org, k.ref));
+      if (r.kind === 'stop') {
+        stopped = r.reason;
+        break;
+      }
+      if (r.kind === 'disallowed') continue;
+      summary.read++;
+      if (r.kind === 'error') {
+        // A page we could not GET (404, 500, timeout, too big) counts as unreadable for the 20 % rule
+        // but is NOT published: its key stays unknown and is asked again another night.
+        summary.unreadable++;
+      } else {
+        const n = parseNoticePage(k, r.body);
+        if (deps.rawDir) {
+          const dir = join(deps.rawDir, today);
+          await mkdir(dir, { recursive: true });
+          await writeFile(join(dir, `${k.org}_${k.ref}.html`), r.body, 'utf8');
+        }
+        if (n.parse_status === 'illisible') summary.unreadable++;
+        notices.push(n);
+      }
+      if (summary.read >= 10 && summary.unreadable / summary.read > limits.unreadableRatio) {
+        stopped = 'portal_changed';
+        break;
+      }
+    }
+
+    // 6. publish (or not)
+    if (stopped !== 'portal_changed' && summary.read > 0 && summary.unreadable / summary.read > limits.unreadableRatio) {
+      stopped = 'portal_changed';
+    }
+    if (stopped !== 'portal_changed' && notices.length > 0) {
+      summary.published = await store.publish(run, notices);
+    }
+  } catch (err) {
+    stopped = 'error';
+    deps.alert(`ALERT notice import failed: ${err instanceof Error ? err.message : 'unknown'}`);
+  }
+  summary.requests = fetcher.requests;
+  summary.stopped = stopped;
+  await store.end(run, summary.requests, summary.knownBefore, summary.unreadable, stopped);
+  if (stopped !== null) {
+    deps.alert(`ALERT notice import stopped: ${stopped} (requests ${summary.requests}, read ${summary.read}, unreadable ${summary.unreadable})`);
+  } else if (summary.unreadable > 0) {
+    deps.alert(`ALERT notice import: ${summary.unreadable} unreadable notice(s) flagged`);
+  }
+  deps.log(
+    `notice import: requests ${summary.requests}, listed ${summary.listed}, already known ${summary.knownBefore}, read ${summary.read}, ` +
+      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, stopped ${stopped ?? 'no'}`,
+  );
+  return summary;
+}

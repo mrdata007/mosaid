@@ -3,7 +3,7 @@
 // a sender with inbox.submit only ("Mes envois", no amounts, no action button), the office (buttons), the upload
 // (POST /v1/files then inbox.upload, in order, one clientEventId kept across "Réessayer"), the item form and its
 // writes (create draft with a supplier, reclassify, retry, reject with confirmation), not_ready in French.
-import { inboxList, inboxReclassify, inboxUpload, mePermissions } from '@erp/contract';
+import { inboxBin, inboxBinList, inboxGet, inboxList, inboxReclassify, inboxRestore, inboxUpload, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -19,8 +19,8 @@ import { companyServer } from '../../fixtures';
 import { APPS, visibleApps } from '../../registry';
 import { INBOX } from '../app';
 import { resetPending, UploadEvent } from '../events';
-import { IB, IB_SUPPLIERS, inboxServer, OFFICE, SENDER, VIEWER, type InboxOptions } from '../fixtures';
-import { countOf, fileProblem, inboxCode, itemActions, linkedPath, listInput, localText, parsePanel, reasonKey, stepOf, tooManyPages } from '../logic';
+import { demoInbox, IB, IB_SUPPLIERS, inboxServer, OFFICE, SENDER, VIEWER, type InboxOptions } from '../fixtures';
+import { binAllowed, canBin, countOf, fileProblem, inboxCode, itemActions, linkedPath, listInput, localText, parsePanel, purgeDay, reasonKey, stepOf, tooManyPages } from '../logic';
 
 const VIEWS: ViewRenderers = {};
 const BASE = '/a/inbox/boite';
@@ -311,5 +311,142 @@ describe('item form', () => {
   it('an item that is gone says so', async () => {
     renderAt(`${BASE}?item=00000000-0000-4000-8000-0000000e9999`);
     expect(await screen.findByText("Ce document n'existe plus ou ne vous est pas visible.")).toBeInTheDocument();
+  });
+});
+
+describe('the bin (Corbeille)', () => {
+  const answer = (s: ReturnType<typeof inboxServer>, op: { name: string }, input: unknown) => s.entries.find((e) => e.op.name === op.name)!.answer(input);
+  const NET = "Pas de connexion : rien n'est perdu, réessayez.";
+
+  it('Supprimer shows only where the server cannot refuse for state or right', () => {
+    const base = { full: true, mine: false, status: 'needs_check' as const, linkedId: null };
+    const office = new Set(OFFICE);
+    for (const status of ['received', 'proposed', 'needs_check', 'failed', 'not_read', 'rejected'] as const) expect(canBin({ ...base, status }, office)).toBe(true);
+    for (const status of ['reading', 'drafted', 'done'] as const) expect(canBin({ ...base, status }, office)).toBe(false);
+    expect(canBin({ ...base, linkedId: 'b' }, office)).toBe(false);
+    // a viewer (full, no inbox.process): no button
+    expect(canBin(base, new Set(VIEWER))).toBe(false);
+    // a sender's own view: the open statuses only, never rejected
+    const sender = new Set(SENDER);
+    expect(canBin({ ...base, full: false, mine: true }, sender)).toBe(true);
+    // the sender on the full view of his own item (inbox.view without inbox.process)
+    expect(canBin({ ...base, mine: true }, new Set([...VIEWER, 'inbox.submit']))).toBe(true);
+    expect(canBin({ ...base, full: false, mine: true, status: 'rejected' }, sender)).toBe(false);
+    expect(canBin({ ...base, full: false, mine: true, status: 'drafted' }, sender)).toBe(false);
+    expect(canBin({ ...base, full: false, mine: true }, new Set(['inbox.view']))).toBe(false);
+    expect(binAllowed(new Set(['inbox.view']))).toBe(false);
+    expect(binAllowed(new Set(SENDER))).toBe(true);
+    expect(purgeDay('2026-12-18T10:45')).toBe('18/12/2026');
+  });
+
+  it('a sender bins his own open item, sees it in the Corbeille, restores it', async () => {
+    const { user, calls } = renderAt(`${BASE}?item=${IB.unread}`, { permissions: SENDER });
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/dans la corbeille\. Vous pouvez le restaurer pendant 30 jours, puis il est effacé pour de bon/)).toBeInTheDocument();
+    expect(calls('inbox.bin')).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    // back to the list with the notice; the item is gone from the list
+    expect(await screen.findByText('Mis à la corbeille')).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelectorAll('tr[data-item]')).toHaveLength(2));
+    expect(rowOf(IB.unread)).toBeNull();
+    expect(calls('inbox.bin')[0]?.input).toMatchObject({ id: IB.unread });
+
+    const panel = screen.getByRole('navigation', { name: 'Classement' });
+    await user.click(within(panel).getByRole('button', { name: 'Corbeille' }));
+    const row = await waitFor(() => {
+      const r = rowOf(IB.unread);
+      expect(r).not.toBeNull();
+      return r!;
+    });
+    expect(row).toHaveTextContent('18/11/2026 09:12');
+    expect(row).toHaveTextContent('Samir Démo');
+    expect(row).toHaveTextContent('18/11/2026 10:45');
+    expect(row).toHaveTextContent('18/12/2026');
+    await user.click(within(row).getByRole('button', { name: /Restaurer/ }));
+    expect(await screen.findByText('La corbeille est vide.')).toBeInTheDocument();
+    expect(calls('inbox.restore')[0]?.input).toMatchObject({ id: IB.unread });
+    await user.click(within(panel).getByRole('button', { name: 'Mes envois' }));
+    await waitFor(() => expect(rowOf(IB.unread)).not.toBeNull());
+  });
+
+  it('a sender cannot bin a drafted item: no button, and the server says already_decided', async () => {
+    const items = demoInbox();
+    const mine = items.find((x) => x.item.id === IB.slip)!;
+    mine.item = { ...mine.item, status: 'drafted', linkedId: IB.drafted, linkedType: 'supplier_invoice' };
+    const { calls, s } = renderAt(`${BASE}?item=${IB.slip}`, { permissions: SENDER, server: { items } });
+    expect(await screen.findByText(/le contenu lu et les montants sont réservés au bureau/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull();
+    expect(await answer(s, inboxBin, { clientEventId: '00000000-0000-4000-8000-00000000a001', id: IB.slip })).toMatchObject({ status: 409, body: { code: 'already_decided' } });
+    expect(calls('inbox.bin')).toHaveLength(0);
+  });
+
+  it('the rules of the fixtures: reading, forbidden, replay, 30 days', async () => {
+    const items = demoInbox();
+    items.find((x) => x.item.id === IB.order)!.item.status = 'reading';
+    items.find((x) => x.item.id === IB.other)!.bin = { atLocal: '2026-10-01T09:00', byName: 'Karim Chauffeur' };
+    items.find((x) => x.item.id === IB.failed)!.bin = { atLocal: '2026-11-10T09:00', byName: 'Karim Chauffeur' };
+    const office = inboxServer({ items });
+    const e = (n: number) => `00000000-0000-4000-8000-00000000b${String(n).padStart(3, '0')}`;
+    expect(await answer(office, inboxBin, { clientEventId: e(1), id: IB.order })).toMatchObject({ status: 409, body: { code: 'not_ready' } });
+    expect(await answer(office, inboxBin, { clientEventId: e(2), id: IB.drafted })).toMatchObject({ status: 409, body: { code: 'already_decided' } });
+    // the replay answers the first item; another content under the same id is invalid_event
+    expect(await answer(office, inboxBin, { clientEventId: e(3), id: IB.payment })).toMatchObject({ status: 200 });
+    expect(await answer(office, inboxBin, { clientEventId: e(3), id: IB.payment })).toMatchObject({ status: 200, body: { data: { id: IB.payment } } });
+    expect(await answer(office, inboxBin, { clientEventId: e(3), id: IB.invoice })).toMatchObject({ status: 409, body: { code: 'invalid_event' } });
+    // binned: hidden from get; after 30 days: not listed, not restorable; within 30 days: listed with its purge day
+    expect(await answer(office, inboxGet, { id: IB.payment })).toMatchObject({ status: 404 });
+    const list = (await answer(office, inboxBinList, {})) as { body: { data: { id: string; purgeOnLocal: string }[] } };
+    expect(list.body.data.map((r) => r.id).sort()).toEqual([IB.failed, IB.payment].sort());
+    expect(list.body.data.find((r) => r.id === IB.failed)!.purgeOnLocal).toBe('2026-12-10T09:00');
+    expect(await answer(office, inboxRestore, { clientEventId: e(4), id: IB.other })).toMatchObject({ status: 404 });
+    // a viewer may not bin or list
+    const viewer = inboxServer({ permissions: ['inbox.view'] });
+    expect(await answer(viewer, inboxBin, { clientEventId: e(5), id: IB.invoice })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await answer(viewer, inboxBinList, {})).toMatchObject({ status: 403 });
+    // a sender may not bin somebody else's item
+    const sender = inboxServer({ permissions: SENDER });
+    expect(await answer(sender, inboxBin, { clientEventId: e(6), id: IB.invoice })).toMatchObject({ status: 404 });
+  });
+
+  it('a processor bins a rejected item; it leaves the list', async () => {
+    const { user, calls } = renderAt(`${BASE}?item=${IB.rejected}`);
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }));
+    expect(await screen.findByText('Mis à la corbeille')).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelectorAll('tr[data-item]')).toHaveLength(9));
+    expect(rowOf(IB.rejected)).toBeNull();
+    expect(calls('inbox.bin')[0]?.input).toMatchObject({ id: IB.rejected });
+    await user.click(within(screen.getByRole('navigation', { name: 'Classement' })).getByRole('button', { name: 'Corbeille' }));
+    expect(await waitFor(() => rowOf(IB.rejected)!)).toHaveTextContent('Karim Chauffeur');
+  });
+
+  it('a viewer has no Supprimer button', async () => {
+    renderAt(`${BASE}?item=${IB.invoice}`, { permissions: ['inbox.view', 'purchases.view'] });
+    expect(await screen.findByRole('heading', { name: 'FA-2026-0412' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull();
+  });
+
+  it('the same event id goes again after an unknown outcome (Supprimer, Restaurer)', async () => {
+    const { user, calls } = renderAt(`${BASE}?item=${IB.unread}`, { first: [failure(inboxBin, 503, 'internal'), failure(inboxRestore, 503, 'internal')] });
+    await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    expect(await within(dialog).findByText(NET)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    expect(await screen.findByText('Mis à la corbeille')).toBeInTheDocument();
+    const sent = calls('inbox.bin').map((c) => c.input as { clientEventId: string });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
+
+    await user.click(within(await screen.findByRole('navigation', { name: 'Classement' })).getByRole('button', { name: 'Corbeille' }));
+    const row = await waitFor(() => rowOf(IB.unread)!);
+    await user.click(within(row).getByRole('button', { name: /Restaurer/ }));
+    expect(await screen.findByText(NET)).toBeInTheDocument();
+    await user.click(within(rowOf(IB.unread)!).getByRole('button', { name: /Restaurer/ }));
+    expect(await screen.findByText('La corbeille est vide.')).toBeInTheDocument();
+    const back = calls('inbox.restore').map((c) => c.input as { clientEventId: string });
+    expect(back).toHaveLength(2);
+    expect(back[1]!.clientEventId).toBe(back[0]!.clientEventId);
   });
 });

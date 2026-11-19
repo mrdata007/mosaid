@@ -3,8 +3,8 @@
 //     MCP-Protocol-Version / Mcp-Method / Mcp-Name headers; a header that disagrees with the body -> 400;
 //   - 2025 era: initialize handshake, then stateless tools/list and tools/call; GET / DELETE -> 405;
 //   - Origin present and not allowed -> 403; wrong Host -> 403;
-//   - tools/list: deterministic, read tools carry readOnlyHint; the allow-list TOOL_OPS maps only
-//     existing, non-stepUp, read ops;
+//   - tools/list: deterministic, read tools carry readOnlyHint, draft tools do not; the allow-list
+//     TOOL_OPS maps only existing, non-stepUp ops, and its write ops are exactly the four draft ops (M3);
 //   - every call writes one audit row (who, client, tool, ops, result); audit write failing -> no data;
 //   - rate limits trip and recover (per connection per minute).
 import { Writable } from 'node:stream';
@@ -16,7 +16,7 @@ import { makePinHasher } from '../src/auth/pin.js';
 import type { McpConfig } from '../src/config.js';
 import type { DbPool } from '../src/db.js';
 import { beginCall, endCall } from '../src/mcp/audit.js';
-import { INSTRUCTIONS, READ_TOOL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
+import { DRAFT_TOOL_OPS, DRAFT_WRITE_OPS, INSTRUCTIONS, READ_TOOL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { countingHasher, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
@@ -72,15 +72,24 @@ afterAll(async () => {
 });
 
 describe('tool allow-list (meta)', () => {
-  it('every mapped op exists in the registry, is a read, and has no stepUp; tools = mosaid_contexte, rechercher', () => {
-    expect(Object.keys(TOOL_OPS).sort()).toEqual(['mosaid_contexte', 'rechercher']);
-    expect(TOOL_OPS).toEqual(READ_TOOL_OPS);
+  it('tools = read tools + the four draft tools; every mapped op exists and has no stepUp; the write ops are exactly the four draft ops', () => {
+    expect(Object.keys(TOOL_OPS).sort()).toEqual([...Object.keys(READ_TOOL_OPS), ...Object.keys(DRAFT_TOOL_OPS)].sort());
+    expect(Object.keys(DRAFT_TOOL_OPS).sort()).toEqual(['creer_demande_chantier', 'creer_demande_de_prix_brouillon', 'creer_devis_brouillon', 'proposer_facture_fournisseur']);
+    for (const tool of Object.keys(READ_TOOL_OPS)) expect([tool, Object.keys(DRAFT_TOOL_OPS).includes(tool)]).toEqual([tool, false]);
+    const writes = new Set<string>();
     for (const [tool, ops] of Object.entries(TOOL_OPS)) {
       for (const name of ops) {
         const e = REGISTRY.get(name);
-        expect([tool, name, Boolean(e), e?.op.stepUp, isRead(name)]).toEqual([tool, name, true, false, true]);
+        expect([tool, name, Boolean(e), e?.op.stepUp]).toEqual([tool, name, true, false]);
+        if (!isRead(name)) writes.add(name);
       }
     }
+    expect([...writes].sort()).toEqual(['bills.propose', 'purchase_orders.create', 'quotes.create', 'site_requests.draft']);
+    expect([...DRAFT_WRITE_OPS].sort()).toEqual([...writes].sort());
+    // Read tools map reads only.
+    for (const [tool, ops] of Object.entries(READ_TOOL_OPS)) for (const name of ops) expect([tool, name, isRead(name)]).toEqual([tool, name, true]);
+    // Each draft tool maps exactly one write op.
+    for (const [tool, ops] of Object.entries(DRAFT_TOOL_OPS)) expect([tool, ops.filter((n) => !isRead(n)).length]).toEqual([tool, 1]);
   });
 
   it('the server instructions keep their safety sentence inside the first 512 characters', () => {
@@ -99,14 +108,18 @@ describe('2026-07-28 era', () => {
     expect(JSON.stringify(result)).toContain('tools');
   });
 
-  it('tools/list: same list, same order, read tools with readOnlyHint, French titles', async () => {
+  it('tools/list: same list, same order, read tools with readOnlyHint, draft tools without, French titles', async () => {
     const r1 = await modern(app, access, 'tools/list');
     const r2 = await modern(app, access, 'tools/list');
     expect(r1.status).toBe(200);
     const tools = (r1.body.result as { tools: { name: string; title?: string; annotations?: Record<string, unknown> }[] }).tools;
-    expect(tools.map((x) => x.name)).toEqual(['mosaid_contexte', 'rechercher']);
+    expect(tools.map((x) => x.name).sort()).toEqual(Object.keys(TOOL_OPS).sort());
     expect((r2.body.result as { tools: { name: string }[] }).tools.map((x) => x.name)).toEqual(tools.map((x) => x.name));
-    for (const tool of tools) expect([tool.name, tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint]).toEqual([tool.name, true, false]);
+    for (const tool of tools) {
+      const draft = Object.keys(DRAFT_TOOL_OPS).includes(tool.name);
+      expect([tool.name, tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint]).toEqual([tool.name, !draft, false]);
+      if (draft) expect([tool.name, tool.annotations?.idempotentHint, tool.annotations?.openWorldHint]).toEqual([tool.name, true, false]);
+    }
     expect(tools[0]!.title).toBe('Contexte Mosaid');
   });
 
@@ -136,7 +149,7 @@ describe('2026-07-28 era', () => {
     const u = await modern(app, access, 'tools/call', { name: 'payments_record', arguments: {} });
     expect(JSON.stringify(u.body)).not.toContain('Atelier A');
     expect(u.body.error ?? (u.body.result as { isError?: boolean }).isError).toBeTruthy();
-    const bad = await modern(app, access, 'tools/call', { name: 'rechercher', arguments: { type: 'factures', texte: 'x' } });
+    const bad = await modern(app, access, 'tools/call', { name: 'rechercher', arguments: { type: 'employes', texte: 'x' } });
     expect(bad.body.error ?? (bad.body.result as { isError?: boolean }).isError).toBeTruthy();
   });
 });
@@ -152,7 +165,7 @@ describe('2025 era (initialize handshake, stateless)', () => {
     expect(result.capabilities.tools).toBeDefined();
     expect(init.headers['mcp-session-id']).toBeUndefined();
     const list = await legacy(app, access, 'tools/list');
-    expect((list.body.result as { tools: { name: string }[] }).tools.map((x) => x.name)).toEqual(['mosaid_contexte', 'rechercher']);
+    expect((list.body.result as { tools: { name: string }[] }).tools.map((x) => x.name).sort()).toEqual(Object.keys(TOOL_OPS).sort());
     const r = toolText(await legacy(app, access, 'tools/call', { name: 'rechercher', arguments: { type: 'clients', texte: 'client 1' } }));
     expect(r.text).toContain('Client 1');
   });

@@ -2,19 +2,21 @@
 // as Odoo's search panel), the rows of inbox.list on the right, newest first, "Téléverser" in the control panel.
 // ?f=<panel entry> filters, ?p=<page> pages, ?item=<id> opens the item form (item.tsx) under the list it came from.
 // A sender without inbox.view lists "Mes envois" (mine = true): the read fields come null and show "—".
-import { inboxCounts, inboxList } from '@erp/contract';
-import { useState, type KeyboardEvent } from 'react';
+import { inboxBinList, inboxCounts, inboxList, inboxRestore } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { useOp } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ChevronIcon } from '../../views/icons-shell';
-import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { BinEvent } from './events';
 import { ItemForm } from './item';
-import { countOf, listInput, localText, PAGE_SIZE, PANEL, parsePanel, partnerText, senderOnly, type PanelFilter, type Row } from './logic';
+import { binAllowed, countOf, inboxCode, listInput, localText, PAGE_SIZE, PANEL, parsePanel, partnerText, purgeDay, senderOnly, type BinRow, type InboxCode, type PanelFilter, type Row } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
 import { UploadDialog } from './upload';
 import './inbox.css';
@@ -71,7 +73,102 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
   );
 }
 
-function Panel({ active, mine, onChoose }: { active: PanelFilter; mine: boolean; onChoose: (f: PanelFilter) => void }) {
+/** The Corbeille: inbox.bin_list as a list, "Restaurer" per row (one event id per row until it works, kept on retry). */
+function BinTable() {
+  const { t } = useTranslation('inbox');
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const q = useOp(inboxBinList, {});
+  const events = useRef(new Map<string, BinEvent>());
+  const sending = useRef(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<InboxCode | null>(null);
+  const none = t('none');
+
+  async function restore(r: BinRow) {
+    if (sending.current) return;
+    sending.current = true;
+    setBusyId(r.id);
+    setRefusal(null);
+    let event = events.current.get(r.id);
+    if (!event) events.current.set(r.id, (event = new BinEvent()));
+    try {
+      await client.callOp(inboxRestore, { clientEventId: event.current, id: r.id });
+      events.current.delete(r.id);
+      toast.success(t('actions.restored'));
+      await queryClient.invalidateQueries();
+    } catch (e) {
+      const code = inboxCode(e);
+      event.afterFailure(code);
+      setRefusal(code);
+      if (code === 'not_found' || code === 'already_decided' || code === 'not_ready') await queryClient.invalidateQueries();
+    } finally {
+      sending.current = false;
+      setBusyId(null);
+    }
+  }
+
+  let body;
+  if (q.isPending) body = <Loading rows={4} />;
+  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t(`errors.${inboxCode(q.error)}`)} />;
+  else if (q.data.length === 0) body = <Empty title={t('bin.empty')} help={t('bin.help')} />;
+  else
+    body = (
+      <div className="o-list__scroll">
+        <table className="o-list o-inbox__list" data-bin="">
+          <thead>
+            <tr>
+              <th className="o-list__head">{t('col.receivedAt')}</th>
+              <th className="o-list__head">{t('col.sender')}</th>
+              <th className="o-list__head">{t('col.class')}</th>
+              <th className="o-list__head">{t('bin.binnedAt')}</th>
+              <th className="o-list__head">{t('bin.binnedBy')}</th>
+              <th className="o-list__head">{t('bin.purgeOn')}</th>
+              <th className="o-list__head" />
+            </tr>
+          </thead>
+          <tbody>
+            {q.data.map((r) => (
+              <tr key={r.id} className="o-list__row" data-item={r.id}>
+                <td className="o-list__cell">
+                  <span dir="ltr">{localText(r.receivedAtLocal)}</span>
+                </td>
+                <td className="o-list__cell">{r.senderName ?? none}</td>
+                <td className="o-list__cell">
+                  <ClassLabel cls={r.class} />
+                </td>
+                <td className="o-list__cell">
+                  <span dir="ltr">{localText(r.binnedAtLocal)}</span>
+                </td>
+                <td className="o-list__cell">{r.binnedByName ?? none}</td>
+                <td className="o-list__cell">
+                  <span dir="ltr">{purgeDay(r.purgeOnLocal)}</span>
+                </td>
+                <td className="o-list__cell">
+                  <button type="button" className="o-btn o-btn--secondary" disabled={busyId !== null} aria-label={t('bin.restoreRow', { date: localText(r.receivedAtLocal) })} onClick={() => void restore(r)}>
+                    {t('bin.restore')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  return (
+    <>
+      {refusal && (
+        <p className="o-form-banner o-inbox-item__banner" role="alert" data-tone="danger">
+          {t(`errors.${refusal}`)}
+        </p>
+      )}
+      {body}
+    </>
+  );
+}
+
+function Panel({ active, mine, binActive, onChoose, onBin }: { active: PanelFilter; mine: boolean; binActive: boolean; onChoose: (f: PanelFilter) => void; onBin?: () => void }) {
   const { t } = useTranslation('inbox');
   const counts = useOp(inboxCounts, {});
   return (
@@ -83,13 +180,20 @@ function Panel({ active, mine, onChoose }: { active: PanelFilter; mine: boolean;
           const n = countOf(counts.data, f);
           return (
             <li key={f}>
-              <button type="button" className="o-inbox__filter" data-filter={f} aria-current={f === active || undefined} onClick={() => onChoose(f)}>
+              <button type="button" className="o-inbox__filter" data-filter={f} aria-current={(!binActive && f === active) || undefined} onClick={() => onChoose(f)}>
                 <span className="o-inbox__filter-name">{f === 'all' && mine ? t('mine') : t(`panel.${f}`)}</span>
                 {n !== null && n > 0 && <span className="o-inbox__count">{n}</span>}
               </button>
             </li>
           );
         })}
+        {onBin && (
+          <li className="o-inbox__bin-entry">
+            <button type="button" className="o-inbox__filter" data-filter="bin" aria-current={binActive || undefined} onClick={onBin}>
+              <span className="o-inbox__filter-name">{t('bin.title')}</span>
+            </button>
+          </li>
+        )}
       </ul>
     </nav>
   );
@@ -106,7 +210,8 @@ export function InboxPage() {
   const f = parsePanel(params.get('f'));
   const page = Math.max(1, Number(params.get('p')) || 1);
   const open = params.get('item');
-  const q = useOp(inboxList, listInput(f, mine, page), { keepPrevious: true });
+  const bin = binAllowed(granted) && params.get('f') === 'bin';
+  const q = useOp(inboxList, listInput(f, mine, page), { keepPrevious: true, enabled: !bin });
   const title = mine ? t('mine') : label(a.action.titleKey);
   const base = `/a/${a.app.id}/${a.actionId}`;
 
@@ -122,14 +227,15 @@ export function InboxPage() {
     back.delete('item');
     const qs = back.toString();
     const crumbs = (itemTitle: string): Crumb[] => [{ label: title, to: `${base}${qs ? `?${qs}` : ''}` }, { label: itemTitle }];
-    return <ItemForm itemId={open} crumbs={crumbs} onOpen={(id) => set({ item: id })} />;
+    return <ItemForm itemId={open} crumbs={crumbs} onOpen={(id) => set({ item: id })} onBack={() => set({ item: null })} />;
   }
 
   const rows = q.data ?? [];
   // inbox.list has no total: a full page means there may be a next one
-  const more = rows.length === PAGE_SIZE;
+  const more = !bin && rows.length === PAGE_SIZE;
   let body;
-  if (q.isPending) body = <Loading rows={6} />;
+  if (bin) body = <BinTable />;
+  else if (q.isPending) body = <Loading rows={6} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else if (rows.length === 0) body = f === 'all' ? <Empty title={t('empty.title')} help={t('empty.help')} /> : <Empty title={t('empty.filter')} />;
   else body = <InboxTable rows={rows} onOpen={(id) => set({ item: id })} />;
@@ -144,11 +250,11 @@ export function InboxPage() {
                 {t('upload.button')}
               </button>
             )}
-            <Breadcrumbs crumbs={[{ label: title }]} />
+            <Breadcrumbs crumbs={bin ? [{ label: title, to: base }, { label: t('bin.title') }] : [{ label: title }]} />
           </>
         }
         end={
-          page > 1 || more ? (
+          !bin && (page > 1 || more) ? (
             <span className="o-inbox__pager" role="group" aria-label={t('pager.label')}>
               <span className="o-inbox__pager-value">{t('pager.page', { n: page })}</span>
               <button type="button" className="o-btn o-btn--secondary" aria-label={t('pager.prev')} disabled={page === 1} onClick={() => set({ p: page === 2 ? null : String(page - 1) })}>
@@ -162,7 +268,7 @@ export function InboxPage() {
         }
       />
       <div className="o-inbox__body">
-        <Panel active={f} mine={mine} onChoose={(x) => set({ f: x === 'all' ? null : x, p: null }, true)} />
+        <Panel active={f} mine={mine} binActive={bin} onChoose={(x) => set({ f: x === 'all' ? null : x, p: null }, true)} onBin={binAllowed(granted) ? () => set({ f: 'bin', p: null }, true) : undefined} />
         <main className="o-inbox__main" aria-label={title}>
           {body}
         </main>

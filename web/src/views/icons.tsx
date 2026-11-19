@@ -128,7 +128,7 @@ export function GraphViewIcon({ className }: P) {
 /** Arrow to the inline end ("→ Attributs" links of the settings page, V-20). */
 export function ArrowRightIcon({ className }: P) {
   return (
-    <svg {...base} className={className}>
+    <svg {...base} className={`mo-mirror ${className ?? ''}`}>
       <path {...stroke} d="M2.5 8h11M9.5 4l4 4-4 4" />
     </svg>
   );
