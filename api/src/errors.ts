@@ -55,6 +55,7 @@ const CONFLICT: readonly DbCode[] = [
   'run_closed',
   'run_not_closable',
   'stale',
+  'stock_moved_after',
   'tender_not_ready',
   'value_changed',
   'worker_busy',

@@ -3,7 +3,7 @@
 // CTE referenced in FROM), values only through item_costs / stock_movement_values (their own
 // permission filters), minutes and labour only through app.run_step_minutes (costs.view, called only
 // when the caller holds it). ListQuery values are compared inside one statement ($1 … $10, as in
-// purchasing.ts).
+// purchasing.ts); $11 = locationId (0104: app.require_stock_location, an exact id).
 import {
   batchesList,
   batchesSuggest,
@@ -49,15 +49,17 @@ const listParams = (i: LQ) => [
 export const INVENTORY_ENTRIES = [
   // Every member reads levels, items, locations and batches (RLS: own company).
   registerOp(stockOnHand, {
-    sql: `WITH base AS (
+    sql: `WITH lf AS (SELECT app.require_stock_location($11::uuid) AS ok),
+          base AS (
             SELECT l.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, l.location_id,
                    loc.name AS location_name, loc.kind::text AS location_kind, l.batch_id, b.batch_number, b.expiry_date, l.qty_base
-              FROM public.stock_levels l
+              FROM lf, public.stock_levels l
               JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
               JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
               LEFT JOIN public.batches b ON b.company_id = l.company_id AND b.id = l.batch_id
              WHERE l.company_id = app.current_company_id()
+               AND ($11::uuid IS NULL OR l.location_id = $11::uuid)
                AND (NOT ($1::text[] && ARRAY['warehouse', 'vehicle', 'damaged', 'site']) OR loc.kind::text = ANY ($1::text[]))
                AND (NOT ('in_stock' = ANY ($1::text[])) OR l.qty_base > 0)
                AND ($3::text IS NULL
@@ -92,8 +94,9 @@ export const INVENTORY_ENTRIES = [
                     FROM (SELECT CASE $2::text WHEN 'item' THEN b.item_id::text ELSE b.location_id::text END AS key,
                                  CASE $2::text WHEN 'item' THEN b.item_code || ' ' || b.item_name ELSE b.location_name END AS label,
                                  count(*)::int AS n
-                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups`,
-    params: listParams,
+                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+            FROM lf`,
+    params: (i) => [...listParams(i), i.locationId ?? null],
     guard: 'member_no_shop',
     map: pageOf,
   }),
@@ -245,17 +248,19 @@ export const INVENTORY_ENTRIES = [
   // forbidden_role). Values from stock_movement_values, which filters by permission itself.
   registerOp(stockMoves, {
     sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok),
+          lf AS (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
           base AS (
             SELECT m.id, m.seq, m.occurred_at, m.movement_type::text AS type, m.item_id, i.code AS item_code, i.name AS item_name,
                    u.code AS unit_code, m.location_id, loc.name AS location_name, m.batch_id, b.batch_number, m.qty_base,
                    m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, m.reason, v.value_centimes
-              FROM g, public.stock_movements m
+              FROM g, lf, public.stock_movements m
               JOIN public.items i ON i.company_id = m.company_id AND i.id = m.item_id
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
               LEFT JOIN public.locations loc ON loc.company_id = m.company_id AND loc.id = m.location_id
               LEFT JOIN public.batches b ON b.company_id = m.company_id AND b.id = m.batch_id
               LEFT JOIN public.stock_movement_values v ON v.id = m.id
              WHERE m.company_id = app.current_company_id()
+               AND ($11::uuid IS NULL OR m.location_id = $11::uuid)
                AND (NOT ($1::text[] && ARRAY['receipts', 'deliveries', 'production', 'transfers', 'corrections'])
                     OR ('receipts' = ANY ($1::text[]) AND m.movement_type::text IN ('opening', 'receipt', 'supplier_return'))
                     OR ('deliveries' = ANY ($1::text[]) AND m.movement_type::text IN ('delivery', 'customer_return'))
@@ -305,8 +310,8 @@ export const INVENTORY_ENTRIES = [
                                       ELSE b.type END AS label,
                                  count(*)::int AS n
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
-            FROM g`,
-    params: listParams,
+            FROM g, lf`,
+    params: (i) => [...listParams(i), i.locationId ?? null],
     guard: { permission: 'stock.view_movements' },
     map: pageOf,
   }),

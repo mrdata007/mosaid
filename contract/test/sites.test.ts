@@ -1,5 +1,5 @@
-// Chantiers (0079): the contract side. 19 ops; only the three request reads / draft are meant for a
-// site phone; the stock moves ask for a PIN; inputs refuse extra keys and a site kind on locations.save.
+// Chantiers (0079): the contract side. 20 ops (0104: site_stock.cancel_direct_receipt); only the three
+// request reads / draft are meant for a site phone; the stock moves ask for a PIN; inputs refuse extra keys and a site kind on locations.save.
 import { describe, expect, it } from 'vitest';
 import {
   ALL_OPS,
@@ -19,14 +19,19 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('chantiers contract', () => {
-  it('19 ops in ALL_OPS; shop: site_requests list / get / draft only; step-up: transfer, use, count', () => {
-    expect(SITES_OPS.length).toBe(19);
+  it('20 ops in ALL_OPS; shop: site_requests list / get / draft only; step-up: transfer, use, count, cancel direct receipt', () => {
+    expect(SITES_OPS.length).toBe(20);
     for (const o of SITES_OPS) {
       expect(ALL_OPS).toContain(o);
       expect(o.name).toMatch(/^(chantiers|project_lots|site_requests|site_stock)\.[a-z_]+$/);
     }
     expect(SITES_OPS.filter((o) => o.shop).map((o) => o.name).sort()).toEqual(['site_requests.draft', 'site_requests.get', 'site_requests.list']);
-    expect(SITES_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['site_requests.to_transfer', 'site_stock.count', 'site_stock.use']);
+    expect(SITES_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
+      'site_requests.to_transfer',
+      'site_stock.cancel_direct_receipt',
+      'site_stock.count',
+      'site_stock.use',
+    ]);
   });
 
   it('create: defaults (direct store, the nine lots), extra keys refused', () => {

@@ -618,6 +618,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'site_stock.use': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, qtyBase: 1 }),
   'site_stock.count': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, countedQtyBase: 0 }),
+  // 0104: a receipt id nobody has: past the guard -> not_found.
+  'site_stock.cancel_direct_receipt': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID(), reason: 'probe' }),
   // Projets (0066)
   'projects.list': async () => ({ filters: ['open', 'mine'], groupBy: 'status', search: { field: 'name', text: 'projet' }, tagId: await pjTag() }),
   'projects.aggregate': async () => ({}),
@@ -861,7 +863,7 @@ describe('shop probe: every registry op as the shop phone', () => {
       want[e.op.name] = e.op.shop && allowedFor('worker', e.guard) ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
-  });
+  }, 240_000); // one call per registry op (as the plan-gate sweeps): times out at 30 s under load
 
   it('the API refuses before the database: a non-shop op that the shop role WOULD pass in the database -> 403', async () => {
     // devices.list is refused by the database too; here the shop session holds a context whose
