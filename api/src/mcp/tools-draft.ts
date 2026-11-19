@@ -186,12 +186,11 @@ export function registerDraftTools(server: McpServer, deps: ToolDeps): void {
     {
       title: 'Proposer une facture fournisseur',
       description:
-        "Propose une facture (ou un avoir) fournisseur à partir de ce que la personne a sous les yeux. fichierId = un document DÉJÀ dans Mosaid (sinon : « sans pièce »). " +
+        "Propose une facture (ou un avoir) fournisseur « sans pièce » à partir de ce que la personne a sous les yeux (la pièce se joint ensuite dans Mosaid). " +
         "Montants en centimes, tels qu'imprimés sur la facture. commandeId = facturer les quantités reçues d'une commande (sans lignes). " +
         'La facture reste une proposition : une personne la vérifie et la confirme dans Mosaid avec le PIN.',
       inputSchema: z.strictObject({
         fournisseurId: id().describe('Identifiant du fournisseur'),
-        fichierId: id().optional().describe('Document déjà dans Mosaid (facultatif : sans pièce sinon)'),
         type: z.enum(['facture', 'avoir']).default('facture').describe('facture ou avoir'),
         commandeId: id().optional().describe('Commande fournisseur à facturer (lignes faites par Mosaid ; facture seulement)'),
         referenceFournisseur: z.string().trim().min(1).max(100).optional().describe('Numéro de la facture chez le fournisseur'),
@@ -222,7 +221,8 @@ export function registerDraftTools(server: McpServer, deps: ToolDeps): void {
         const billId = ((await call('bills.propose', {
           clientEventId: eventId,
           ...(args.commandeId ? { purchaseOrderId: args.commandeId } : {}),
-          fileId: args.fichierId ?? null,
+          // v1: never a file through the assistant (security review: no Drive folder check on files ids).
+          fileId: null,
           kind: args.type === 'avoir' ? 'credit_note' : 'invoice',
           header: {
             supplierId: args.fournisseurId,

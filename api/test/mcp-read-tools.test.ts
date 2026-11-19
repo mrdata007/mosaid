@@ -173,7 +173,7 @@ afterAll(async () => {
 });
 
 describe('allow-list', () => {
-  it('every mapped op exists, is a read and has no stepUp; projets.journal and quotes.margin_analysis are mapped', () => {
+  it('every mapped op exists, is a read and has no stepUp; quotes.margin_analysis is mapped, projects.journal is not', () => {
     for (const [tool, ops] of Object.entries(READ_TOOL_OPS)) {
       for (const name of ops) {
         const e = REGISTRY.get(name);
@@ -315,8 +315,8 @@ describe('each tool once (owner): French, DH, dates, printed numbers + ids', () 
     expect(pr.text).toMatch(new RegExp(`Projet \\d{4}-\\d{4} Projet Alpha — .*Client 1.*\\(id : ${project}\\)`));
     expect((await callTool('owner', 'projets', { id: project })).text).toContain('Projet Alpha');
     expect((await callTool('owner', 'projets', { vue: 'compteurs' })).text).toContain('Projets par statut');
-    // projects.journal needs projects.manage, never connector-safe (a manage code; note bodies).
-    expect(await callTool('owner', 'projets', { vue: 'journal', id: project })).toMatchObject({ isError: true, text: REFUSED });
+    // No journal view: projects.journal needs projects.manage, never connector-safe (security review).
+    expect((await callTool('owner', 'projets', { vue: 'journal', id: project })).isError).toBe(true);
     const m = await callTool('owner', 'marches');
     expect(m.text).toMatch(new RegExp(`AO AO 12/2026 — Commune de Tiznit — repéré — Voirie — estimation 50 000,00 DH \\(id : ${tender}\\)`));
     expect((await callTool('owner', 'marches', { vue: 'fiche', id: tender })).text).toContain('Objet : Voirie');

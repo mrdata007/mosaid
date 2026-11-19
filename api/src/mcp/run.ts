@@ -164,6 +164,9 @@ export function draftSessions(mcp: McpConfig): SessionResolver {
   };
 }
 
+/** Business refusal codes a draft op may raise (named in the answer; anything else stays generic). */
+const BUSINESS_CODES = new Set(['invalid_amount', 'invalid_rate', 'invalid_quantity', 'invalid_unit', 'invalid_event', 'invalid_transition', 'empty_document', 'invalid_date', 'invalid_lines', 'duplicate']);
+
 /** The French sentence of a draft tool's refusal (the read sentences where they fit). */
 export function draftErrorSentence(code: string): string {
   switch (code) {
@@ -189,8 +192,8 @@ export function draftErrorSentence(code: string): string {
     case 'internal':
       return errorSentence(code);
     default:
-      // A business refusal of the database (invalid_rate, empty_document…): its code only, never a raw message.
-      return /^[a-z_]{1,40}$/.test(code) ? `Mosaid a refusé ce brouillon (motif : ${code}). Rien n'a été créé.` : errorSentence('internal');
+      // A business refusal: only a known code is named, never a raw database message.
+      return BUSINESS_CODES.has(code) ? `Mosaid a refusé ce brouillon (motif : ${code}). Rien n'a été créé.` : "Mosaid a refusé ce brouillon. Rien n'a été créé.";
   }
 }
 

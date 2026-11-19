@@ -3,7 +3,7 @@
 // French sentence with isError: true. Every tool runs EXISTING registry ops through runReadTool (no
 // SQL here); what the op leaves null for the role stays absent (never 0). Free text goes through
 // field() (300 characters). Left out on purpose: employees, wages, people, roles, devices,
-// attendance, chatter notes (projects.journal note bodies dropped), Drive file contents (titles only).
+// attendance, chatter notes and projects.journal (projects.manage; note bodies), Drive file contents (titles only).
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from '@erp/contract';
 import { ApiError, mapDbError } from '../errors.js';
@@ -78,7 +78,7 @@ export const READ_TOOL_OPS = {
   stock: ['stock.on_hand', 'stock.items', 'stock.reorder', 'stock.moves', 'transfers.list', 'items.purchase_history'],
   chantiers: ['chantiers.list', 'chantiers.get', 'site_requests.list'],
   production: ['runs.list', 'runs.get'],
-  projets: ['projects.list', 'projects.get', 'projects.aggregate', 'projects.journal'],
+  projets: ['projects.list', 'projects.get', 'projects.aggregate'],
   marches: ['tenders.list', 'tenders.get', 'tenders.aggregate', 'guarantees.list', 'guarantees.get'],
   search: [
     'customers.list',
@@ -119,7 +119,8 @@ export const ROWS_MAX = 50;
 /** search: rows per type (OpenAI deep research shape). */
 const SEARCH_ROWS = 5;
 /** fetch: the record's text stays well under the 40 000-character cut (the answer is JSON). */
-const FETCH_TEXT_MAX = 30_000;
+// Cut well under 40 000: the text is JSON-escaped once more in the answer.
+const FETCH_TEXT_MAX = 20_000;
 
 type Row = Record<string, unknown>;
 interface Page {
@@ -446,6 +447,9 @@ export const GET_TYPES = [...LIST_TYPES, 'demandes_chantier', 'ordres_fabricatio
 // ---- output helpers ------------------------------------------------------------------------------
 
 /** Keys never sent: file pointers, photos, per-employee work lines (wages), note bodies, UI flags. */
+// Never sent: exact keys, plus any key that names a photo, file, path, note body, secret or hash (a future
+// op field cannot slip through).
+const DROP_RE = /photo|file|path|body|secret|token|hash/i;
 const DROP = new Set(['photoPath', 'fileId', 'work', 'body', 'deletable', 'canWrite', 'canManage', 'canClose', 'canManageTasks', 'canSubmit', 'canSeeCosts']);
 
 /** A record as the op returned it: null / absent keys stay absent, strings cut at 300, at most 100 items per list. */
@@ -457,7 +461,7 @@ export function clean(v: unknown): unknown {
   if (typeof v === 'object') {
     const o: Row = {};
     for (const [k, x] of Object.entries(v as Row)) {
-      if (DROP.has(k)) continue;
+      if (DROP.has(k) || DROP_RE.test(k)) continue;
       const c = clean(x);
       if (c !== undefined) o[k] = c;
     }
@@ -524,7 +528,7 @@ const OBJECT_LABELS: Record<string, string> = { progress: 'Avancement', stockIte
 function scalars(r: Row): string[] {
   const out: string[] = [];
   for (const [k, v] of Object.entries(r)) {
-    if (v === null || v === undefined || typeof v === 'object') continue;
+    if (v === null || v === undefined || typeof v === 'object' || DROP.has(k) || DROP_RE.test(k)) continue;
     const l = labelOf(k);
     if (l) out.push(`${l} : ${valueOf(k, v)}`);
   }
@@ -536,7 +540,7 @@ function detailText(deps: ToolDeps, kind: Kind, r: Row): string {
   const id = idOf(kind, r);
   const parts = [kind.title(r), `Identifiant : ${id}`, `Lien : ${webBase(deps)}${kind.path(id)}`, ...scalars(r)];
   for (const [k, v] of Object.entries(r)) {
-    if (DROP.has(k) || v === null || typeof v !== 'object') continue;
+    if (DROP.has(k) || DROP_RE.test(k) || v === null || typeof v !== 'object') continue;
     if (Array.isArray(v)) {
       const items = v.filter((x): x is Row => typeof x === 'object' && x !== null);
       if (items.length === 0) continue;
@@ -1056,9 +1060,9 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
   tool(
     'projets',
     'Projets',
-    "Les projets : vue = liste (recherche par nom ou client ; filtres open, draft, accepted, closed, cancelled, mine), fiche (donner « id »), compteurs (par statut et santé), journal (les événements datés d'un projet, sans le texte des notes ; donner « id »).",
+    "Les projets : vue = liste (recherche par nom ou client ; filtres open, draft, accepted, closed, cancelled, mine), fiche (donner « id »), compteurs (par statut et santé).",
     z.strictObject({
-      vue: z.enum(['liste', 'fiche', 'compteurs', 'journal']).optional(),
+      vue: z.enum(['liste', 'fiche', 'compteurs']).optional(),
       id: idArg.optional().describe('Identifiant du projet'),
       texte: texteArg.optional(),
       filtres: filtresArg,
@@ -1082,17 +1086,6 @@ export function registerReadTools(server: McpServer, deps: ToolDeps): void {
           ...a.byHealth.map((x) => `- ${x.health ? word(x.health) : 'non renseignée'} : ${String(x.count)}`),
         ].join('\n');
         return { text, structured: clean(a) as Row, rows: null };
-      }
-      if (vue === 'journal') {
-        if (!args.id) throw badInput();
-        const items = (await call('projects.journal', { projectId: args.id, limit: p.lignes })) as Row[];
-        const text =
-          items.length === 0
-            ? 'Journal du projet : rien.'
-            : `Journal du projet (${items.length} événement(s), du plus récent) :\n${items
-                .map((x) => `- ${date(x.at as string)} — ${word(x.kind)}${x.label ? ` — ${s(x, 'label')}` : ''}${typeof x.amountCentimes === 'number' ? ` — ${dh(x.amountCentimes)}` : ''}${x.authorName ? ` — ${s(x, 'authorName')}` : ''} (id : ${String(x.recordId)})`)
-                .join('\n')}`;
-        return { text, structured: { evenements: clean(items) }, rows: items.length };
       }
       return listOut(deps, kind, await listPage(call, kind, { ...p, texte: args.texte, filtres: args.filtres }), p, args.texte ? `pour « ${field(args.texte)} »` : '');
     },
