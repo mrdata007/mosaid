@@ -88,6 +88,9 @@ export const AUDITED_TABLES = [
   'price_list_rules',
   'customer_item_prices',
   'discount_limits',
+  // Wholesale G4 (0166): delivery zones, the reps' customer scope
+  'delivery_zones',
+  'rep_scopes',
   // 0101: the keeping periods of personal photos and the bin (who changed them, when)
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)

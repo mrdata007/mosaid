@@ -103,11 +103,14 @@ export const ANALYSIS_ENTRIES = [
           ),
           base AS (
             SELECT o.status::text AS status, o.customer_id::text AS customer_id, c.name AS customer_name, o.order_date AS d,
+                   o.salesperson_user_id::text AS salesperson_id, u.display_name AS salesperson_name,
                    o.ht_centimes, o.vat_centimes, o.ttc_centimes,
                    CASE WHEN o.status = 'cancelled' THEN 0 ELSE coalesce(p.ht_left, 0) END AS ht_left
               FROM public.sales_orders o
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
               LEFT JOIN progress p ON p.sales_order_id = o.id
+              -- 0166 (V-14): the order's salesperson
+              LEFT JOIN public.users u ON u.id = o.salesperson_user_id
              WHERE o.company_id = app.current_company_id()
                AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
                                          $3::text[], $6::text, $7::text, true)
@@ -115,13 +118,13 @@ export const ANALYSIS_ENTRIES = [
                AND ($5::date IS NULL OR o.order_date <= $5::date)
           ),
           keyed AS (
-            SELECT CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+            SELECT CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id WHEN 'salesperson' THEN b.salesperson_id
                                  WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rk,
-                   CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                   CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name WHEN 'salesperson' THEN b.salesperson_name
                                  WHEN 'month' THEN to_char(b.d, 'YYYY-MM') ELSE to_char(b.d, 'YYYY') END AS rl,
-                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id WHEN 'salesperson' THEN b.salesperson_id
                                  WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS ck,
-                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name
+                   CASE $2::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_name WHEN 'salesperson' THEN b.salesperson_name
                                  WHEN 'month' THEN to_char(b.d, 'YYYY-MM') WHEN 'year' THEN to_char(b.d, 'YYYY') END AS cl,
                    b.ht_centimes, b.vat_centimes, b.ttc_centimes, b.ht_left
               FROM base b
