@@ -23,6 +23,7 @@ import { PEOPLE_ENTRIES } from './people.js';
 import { PRODUCTION_ENTRIES } from './production.js';
 import { PROJECTS_ENTRIES } from './projects.js';
 import { TENDERS_ENTRIES } from './tenders.js';
+import { NOTICES_ENTRIES } from './notices.js';
 import { PURCHASING_ENTRIES } from './purchasing.js';
 import { SALES_ENTRIES } from './sales.js';
 import { SITES_ENTRIES } from './sites.js';
@@ -54,6 +55,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PROJECTS_ENTRIES,
   ...ATTENDANCE_ENTRIES,
   ...TENDERS_ENTRIES,
+  ...NOTICES_ENTRIES,
   ...WHOLESALE_ENTRIES,
   ...VOICE_ENTRIES,
   ...CONNECTORS_ENTRIES,

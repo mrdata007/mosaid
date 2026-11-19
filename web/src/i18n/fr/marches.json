@@ -591,5 +591,94 @@
     "editOne": "Modifier : {{name}}",
     "empty": "Aucune pièce dans ce modèle.",
     "mark": "Modèle"
+  },
+  "notices": {
+    "missing": "à vérifier sur le portail",
+    "readAt": "Lu sur le portail le {{at}}",
+    "updated": "Mis à jour le {{at}}",
+    "neverRun": "Aucun avis importé pour l’instant.",
+    "stopped": "Import arrêté",
+    "stoppedSince": "Dernière mise à jour complète le {{at}}.",
+    "stopReasonLine": "Raison : {{reason}}.",
+    "halted": "Trois nuits refusées de suite : quelqu’un doit regarder avant la reprise.",
+    "statusError": "État de l’import indisponible.",
+    "stopReason": {
+      "robots_unreadable": "les règles du portail sont illisibles",
+      "robots_disallowed": "le portail n’autorise plus la lecture",
+      "blocked": "le portail a refusé la lecture",
+      "off_host_redirect": "le portail renvoie vers un autre site",
+      "portal_changed": "les pages du portail ont changé",
+      "budget_reached": "le nombre de pages de la nuit est atteint",
+      "window_ended": "la fenêtre de la nuit est finie",
+      "halted": "arrêt demandé",
+      "error": "erreur pendant la lecture"
+    },
+    "range": {
+      "estMin": "Estimation min (DH)",
+      "estMax": "Estimation max (DH)",
+      "cautMax": "Caution max (DH)",
+      "invalid": "Montant non compris : écrivez par exemple 1 404 000,00"
+    },
+    "filters": {
+      "dueWeek": "Clôture sous 7 jours",
+      "dueMonth": "Clôture sous 30 jours",
+      "withCaution": "Avec caution",
+      "followed": "Suivis",
+      "notFollowed": "Pas encore suivis",
+      "showClosed": "Afficher les avis clos"
+    },
+    "groupBy": {
+      "procedure": "Procédure",
+      "nature": "Nature",
+      "buyer": "Acheteur",
+      "place": "Lieu"
+    },
+    "search": {
+      "words": "Objet",
+      "reference": "Référence",
+      "buyer": "Acheteur",
+      "place": "Lieu",
+      "qualification": "Qualification"
+    },
+    "columns": {
+      "procedure": "Procédure",
+      "place": "Lieu",
+      "caution": "Caution",
+      "followed": "Suivi"
+    },
+    "followedBadge": "Suivi",
+    "emptyTitle": "Aucun avis publié pour ces filtres",
+    "emptyHelp": "Les avis du portail des marchés publics arrivent chaque nuit. Changez les filtres ou affichez les avis clos.",
+    "sheet": "Avis publié",
+    "tab": "Avis",
+    "illisible": "Cette page du portail n’a pas pu être lue : vérifiez chaque information sur le portail.",
+    "partiel": "Certaines informations n’ont pas pu être lues : elles sont marquées « à vérifier sur le portail ».",
+    "follow": "Suivre cet appel d’offres",
+    "openTender": "Voir l’appel d’offres",
+    "openPortal": "Ouvrir sur le portail",
+    "retry": "Réessayer",
+    "followed": "Appel d’offres créé à l’étape Repéré.",
+    "alreadyFollowed": "Déjà suivi : voici l’appel d’offres existant.",
+    "natureTitle": "Nature de l’appel d’offres",
+    "natureBody": "Le portail n’indique pas la nature de cet avis. Choisissez-la pour préparer les bonnes pièces.",
+    "natureConfirm": "Suivre",
+    "fields": {
+      "procedure": "Procédure",
+      "nature": "Nature",
+      "reference": "Référence",
+      "object": "Objet",
+      "buyer": "Acheteur",
+      "place": "Lieu d’exécution",
+      "deadline": "Date limite de dépôt",
+      "estimate": "Estimation",
+      "caution": "Caution provisoire",
+      "qualification": "Qualification",
+      "site_visit": "Visite des lieux",
+      "opening": "Ouverture des plis"
+    },
+    "errors": {
+      "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
+      "deadline_passed": "La date limite de cet avis est passée : il ne peut plus être suivi."
+    }
   }
 }
