@@ -129,6 +129,7 @@
   --o-list-cell-pad-inline: 4.8px;
   --o-list-check-col: 41px;
   --o-list-check-pad-inline: 16px;
+  --o-list-edge-pad: 16px; /* $o-horizontal-padding: first / last cell of a table without the checkbox / optional column */
   --o-check: 14px;
   --o-list-optional-col: 32px;
   --o-list-opt-icon-w: 18px;
