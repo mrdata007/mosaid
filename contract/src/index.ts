@@ -66,4 +66,4 @@ export * from './ops/inbox.js';
 export * from './ops/ai.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...NOTICES_OPS, ...WHOLESALE_OPS, ...VOICE_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS];
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...NOTICES_OPS, ...WHOLESALE_OPS, ...VOICE_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS];
