@@ -23,6 +23,9 @@ export const API_ONLY_CODES = [
   // Plan 4b W4: a cookie-authenticated browser request without the X-Mosaid-Web header or from an
   // Origin not in WEB_ORIGINS (CSRF guard)
   'bad_origin',
+  // 0141 Marchés AI: no model client on this server (AI not switched on here), or the model
+  // could not be reached (503).
+  'ai_unavailable',
   // 0060 trial: the company's trial is over (read-only: a write was refused by the database's
   // read-only transaction, SQLSTATE 25006), or the account is blocked (only plan.status /
   // me.permissions / me.company run). Both 403.
@@ -34,6 +37,11 @@ export const API_ONLY_CODES = [
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
 export const DB_CODES = [
+  // 0140 / 0141 Marchés AI (409): the AI task is off for this company (switch set by us), the
+  // month's AI budget would be passed by the next call, another AI task runs on this tender.
+  'ai_budget_exceeded',
+  'ai_busy',
+  'ai_disabled',
   // 0054: stock.revalue when the value changed since the user saw it.
   'value_changed',
   'already_decided',

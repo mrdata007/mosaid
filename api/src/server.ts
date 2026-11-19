@@ -14,6 +14,9 @@ import { registerSharedFaceRoutes } from './auth/shared.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
+import { fileURLToPath } from 'node:url';
+import { registerAiRoutes } from './ai/routes.js';
+import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
@@ -46,6 +49,10 @@ export interface ServerDeps {
   cimdFetch?: CimdFetcher;
   /** AI connectors: the AI log writer (tests make it fail). Default: the database. */
   mcpAudit?: ToolDeps['audit'];
+  /** Marchés AI (0141): the model client. Default null = AI off on this server (503 ai_unavailable). Tests: a fake. */
+  aiClient?: ModelClient | null;
+  /** Marchés AI: folder of the sector packs. Default: the repository's knowledge/. */
+  knowledgeRoot?: string;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -158,6 +165,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
+  });
+
+  // Marchés AI (0140 / 0141): reading of a tender file and go / no-go advice, as proposals only.
+  void app.register(async (scope) => {
+    registerAiRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      client: deps.aiClient ?? null,
+      knowledgeRoot: deps.knowledgeRoot ?? fileURLToPath(new URL('../../knowledge', import.meta.url)),
+      ipMax: config.filesIpMax,
+    });
   });
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp

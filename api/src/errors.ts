@@ -19,6 +19,9 @@ const NOT_FOUND: readonly DbCode[] = ['not_found'];
 // State codes: the request was well formed but the thing is not in a state that allows it.
 const CONFLICT: readonly DbCode[] = [
   'not_ready',
+  'ai_budget_exceeded',
+  'ai_busy',
+  'ai_disabled',
   'already_decided',
   'already_reversed',
   'backdated',

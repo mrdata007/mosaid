@@ -181,5 +181,10 @@ export const READ_OPS = new Set([
   'inbox.counts',
   'inbox.get',
   'inbox.bin_list',
+  // Marchés AI (0140 / 0141)
+  'ai_proposals.list',
+  'ai_proposals.get',
+  'ai.budget',
+  'ai.usage_summary',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

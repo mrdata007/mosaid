@@ -815,6 +815,13 @@ const BODIES: Record<string, () => Promise<object>> = {
   'inbox.bin': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
   'inbox.restore': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
   'inbox.bin_list': async () => ({}),
+  // Marchés AI (0140 / 0141): unknown proposal -> not_found past the guard.
+  'ai_proposals.list': async () => ({ tenderId: await mpTender() }),
+  'ai_proposals.get': async () => ({ id: randomUUID() }),
+  'ai_proposals.accept_reading': async () => ({ clientEventId: randomUUID(), proposalId: randomUUID(), selection: {} }),
+  'ai_proposals.reject': async () => ({ proposalId: randomUUID() }),
+  'ai.budget': async () => ({}),
+  'ai.usage_summary': async () => ({}),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

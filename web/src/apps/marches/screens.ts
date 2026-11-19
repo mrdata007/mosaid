@@ -4,6 +4,8 @@ import '../../i18n/ns/marches';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
+import { AiCostsPage } from './ai-costs';
+import { AiProposalPage } from './ai-review';
 import { ConfigurationPage } from './config';
 import { GUARANTEE_FORM, GUARANTEES_KANBAN, GUARANTEES_LIST } from './guarantees';
 import { NOTICE_FORM, NOTICES_KANBAN, NOTICES_LIST } from './notices';
@@ -19,4 +21,6 @@ export const SCREENS: AppScreens = {
   echeances: { page: EcheancesPage },
   pieces: { page: PiecesPage },
   configuration: { page: ConfigurationPage },
+  'couts-ia': { page: AiCostsPage },
+  ia: { page: AiProposalPage },
 };

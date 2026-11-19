@@ -97,6 +97,8 @@ export const AUDITED_TABLES = [
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
   'company_sectors',
   'ai_doc_switches',
+  // 0140: the company's monthly AI budget (set by us).
+  'ai_budgets',
   'ai_corrections',
 ] as const;
 
