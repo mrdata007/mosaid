@@ -31,6 +31,7 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
     codes: [
       c('payments.view', ['sales.view']),
       c('payments.record', ['payments.view']),
+      c('credit.manage', ['payments.view']),
       c('supplier_payments.view', ['purchases.view']),
       c('supplier_payments.record', ['supplier_payments.view']),
       c('cash.view'),

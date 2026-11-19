@@ -766,6 +766,12 @@ const BODIES: Record<string, () => Promise<object>> = {
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
+  // Wholesale G3 (0165)
+  'customers.exposure': async () => ({ customerId: customer }),
+  'customers.credit_check': async () => ({ customerId: customer, extraCentimes: 100 }),
+  'customers.credit_colour': async () => ({ customerId: customer }),
+  'customers.set_credit': async () => ({ clientEventId: randomUUID(), customerId: customer, creditLimitCentimes: null, maxOverdueDays: null }),
+  'company.set_credit_warn_pct': async () => ({ pct: 80 }),
   // Voice (0110)
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),

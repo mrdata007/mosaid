@@ -228,11 +228,14 @@ describe('sensitive columns', () => {
     // payments.view ('in' rows) / supplier_payments.view ('out' rows). expenses (0034) —
     // expenses.view. item_sale_prices (0061) — sale_prices.view. tenders, tender_lots,
     // tender_price_lines, guarantees (0068) — tenders.view. price_list_rules,
-    // customer_item_prices (0089) — sale_prices.view.
+    // customer_item_prices (0089) — sale_prices.view. customers.credit_limit_centimes (0165) —
+    // partners.view (a setting on the customer card; the exposure figures are payments.view, read
+    // through app.customer_exposure).
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'cash_movements',
       'customer_item_prices',
+      'customers',
       'expenses',
       'guarantees',
       'invoice_lines',
