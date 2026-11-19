@@ -40,6 +40,7 @@ const CONFLICT: readonly DbCode[] = [
   'immutable_row',
   'insufficient_cash',
   'insufficient_stock',
+  'instrument_unavailable',
   'invalid_transition',
   'last_owner',
   'mentions_unverified',

@@ -70,6 +70,8 @@ export const DB_CODES = [
   'immutable_row',
   'insufficient_cash',
   'insufficient_stock',
+  // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)
+  'instrument_unavailable',
   'invalid_amount',
   'invalid_date',
   'invalid_event',

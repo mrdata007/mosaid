@@ -303,6 +303,8 @@ const newRule = async () =>
   asOwner('SELECT app.save_price_list_rule($1::jsonb)::text AS id', [
     JSON.stringify({ price_list_id: await newPriceList(), item_id: cat.wood, fixed_price_centimes: 100 }),
   ]);
+// Wholesale G5 (0167): a fresh draft deposit slip (cancel probes need a draft each time).
+const newSlip = () => asOwner('SELECT app.save_bank_deposit($1::jsonb)::text AS id', ['{}']);
 const newCustomerPrice = async () =>
   asOwner('SELECT app.save_customer_price($1::jsonb)::text AS id', [JSON.stringify({ customer_id: await newCustomer(), item_id: cat.wood, price_centimes: 100 })]);
 
@@ -766,6 +768,17 @@ const BODIES: Record<string, () => Promise<object>> = {
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
+  // Wholesale G5 (0167)
+  'instruments.list': async () => ({}),
+  'bank_deposits.list': async () => ({}),
+  'bank_deposits.get': async () => ({ id: await newSlip() }),
+  'bank_deposits.save': async () => ({ note: 'Probe' }),
+  'bank_deposits.cancel': async () => ({ id: await newSlip() }),
+  // Unknown slip -> not_found, past the permission check.
+  'bank_deposits.done': async () => ({ clientEventId: randomUUID(), id: randomUUID(), depositedOn: '2026-01-15' }),
+  'customers.statement': async () => ({ customerId: customer, from: '2026-01-01', to: '2026-01-31' }),
+  'bills.late_list': async () => ({}),
+  'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
   // Voice (0110)
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
@@ -1003,6 +1016,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'site_requests.draft': 'site_requests',
     'tenders.create': 'tenders',
     'price_lists.save': 'price_lists',
+    'bank_deposits.save': 'bank_deposits',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

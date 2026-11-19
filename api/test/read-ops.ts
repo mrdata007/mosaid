@@ -164,6 +164,12 @@ export const READ_OPS = new Set([
   'customer_prices.list',
   'prices.for_line',
   'discount_limits.list',
+  // Wholesale G5 (0167)
+  'instruments.list',
+  'bank_deposits.list',
+  'bank_deposits.get',
+  'customers.statement',
+  'bills.late_list',
   // Voice (0110)
   'voice.status',
   // AI connectors (0098)
