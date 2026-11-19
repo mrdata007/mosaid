@@ -123,7 +123,7 @@ fill() { # fill <NAME> <value>: only when the line exists and is empty
 rnd() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
 for v in POSTGRES_PASSWORD ERP_MIGRATOR_PASSWORD ERP_API_PASSWORD PIN_PEPPER; do fill "$v" "$(rnd)"; done
 missing=()
-for v in APP_DOMAIN API_DOMAIN MCP_DOMAIN ACME_EMAIL FILES_MASTER_KEY AGE_RECIPIENT BACKUP_REMOTE; do
+for v in SITE_DOMAIN APP_DOMAIN API_DOMAIN MCP_DOMAIN ACME_EMAIL FILES_MASTER_KEY AGE_RECIPIENT BACKUP_REMOTE; do
   [[ -n "$(val "$v")" ]] || missing+=("$v")
 done
 if [[ ${#missing[@]} -gt 0 ]]; then
@@ -136,8 +136,7 @@ echo "   all required values present (not printed)"
 
 say "6. DNS"
 ip="$(curl -fsS -4 -m 10 https://api.ipify.org || true)"
-for v in APP_DOMAIN API_DOMAIN MCP_DOMAIN; do
-  name="$(val "$v")"
+for name in "$(val SITE_DOMAIN)" "www.$(val SITE_DOMAIN)" "$(val APP_DOMAIN)" "$(val API_DOMAIN)" "$(val MCP_DOMAIN)"; do
   got="$(dig +short A "$name" | tail -n 1)"
   if [[ -n "$ip" && "$got" == "$ip" ]]; then echo "   ok   $name -> $got"; else echo "   WARN $name -> ${got:-nothing} (this server: ${ip:-unknown}); HTTPS certificates will fail until it points here"; fi
 done

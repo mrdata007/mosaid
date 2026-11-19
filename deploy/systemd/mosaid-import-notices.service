@@ -3,7 +3,7 @@
 # a refusal stops the night (alert line, exit 0); three refused nights = halted until a person runs
 # `deploy/mosaid.sh import-notices --resume`.
 # NOT enabled by install.sh: switch it on only after the MI0 probe and Ali's OK, once
-# DATABASE_NOTICE_URL (deploy/notice-importer-login.sql) and NOTICE_BOT_INFO_URL are in the ops service env.
+# DATABASE_NOTICE_URL (deploy/notice-importer-login.sql) is in the ops service env (NOTICE_BOT_INFO_URL defaults to https://mosaid.ma/bot/).
 [Unit]
 Description=Mosaid nightly public tender notice import
 Requires=docker.service
