@@ -175,5 +175,6 @@ export const READ_OPS = new Set([
   'inbox.list',
   'inbox.counts',
   'inbox.get',
+  'inbox.bin_list',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

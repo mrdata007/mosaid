@@ -8,6 +8,7 @@
 //    nothing (logic.ts NOTHING_WRITTEN), so a changed page list is not refused as invalid_event.
 // Nothing of the files' content is kept here: ids only, in memory, never in the browser's storage.
 import { FileUploadAnswer, inboxUpload } from '@erp/contract';
+// The bin (inbox.bin / inbox.restore) follows the same rule: BinEvent below.
 import type { ApiClient } from '../../api/client';
 import { request } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
@@ -27,6 +28,12 @@ export class UploadEvent {
     if (NOTHING_WRITTEN.includes(code)) this.id = this.make();
   }
 }
+
+/**
+ * One bin dialog = one event id; one "Restaurer" flow (a row, until it works) = one event id. Same rule as the upload:
+ * kept after a failure whose outcome is unknown, renewed after a refusal certain to have written nothing.
+ */
+export class BinEvent extends UploadEvent {}
 
 export interface ChosenPage {
   key: string;

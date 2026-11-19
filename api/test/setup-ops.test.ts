@@ -788,6 +788,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'inbox.create_draft': async () => ({ id: randomUUID() }),
   'inbox.retry': async () => ({ id: randomUUID() }),
   'inbox.reject': async () => ({ id: randomUUID() }),
+  'inbox.bin': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'inbox.restore': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'inbox.bin_list': async () => ({}),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
