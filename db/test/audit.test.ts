@@ -9,6 +9,8 @@ import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type Seed
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 export const AUDITED_TABLES = [
+  // CRM (0145): cards carry an expected revenue.
+  'opportunities',
   'companies',
   'memberships',
   'enrolled_devices',

@@ -54,6 +54,8 @@ export const DB_CODES = [
   'budget_frozen',
   'check_required',
   'code_taken',
+  // 0145: "Nouveau devis" on a CRM card without a customer (409)
+  'customer_required',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)

@@ -26,6 +26,7 @@ import type employes from './fr/employes.json';
 import type parametres from './fr/parametres.json';
 import type accueil from './fr/accueil.json';
 import type pointage from './fr/pointage.json';
+import type crm from './fr/crm.json';
 import type inbox from './fr/inbox.json';
 import type poste from './fr/poste.json';
 
@@ -47,6 +48,7 @@ type LazyCatalogues = {
   parametres: typeof parametres;
   accueil: typeof accueil;
   pointage: typeof pointage;
+  crm: typeof crm;
   inbox: typeof inbox;
   poste: typeof poste;
 };
