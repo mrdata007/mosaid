@@ -146,7 +146,7 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
     await expect(page).toHaveScreenshot('mp-12-tender-check.png');
     await page.getByRole('button', { name: 'Approuver' }).click();
     await expect(page.locator('.o-verif__state')).toContainText('Approuvée');
-    expect(decides(seen)).toEqual([{ checkId: CK.tender, approve: true, note: null }]);
+    expect(decides(seen)).toEqual([{ checkId: CK.tender, approve: true, note: null, expectedRev: 1 }]);
     expect(seen.some((r) => r.path === '/v1/op/tender_lines.list')).toBe(true);
   });
 
@@ -157,7 +157,7 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
     await dialog.getByLabel('Motif').fill('Prix 104 absent du bordereau');
     await dialog.getByRole('button', { name: 'Refuser' }).click();
     await expect(page.locator('.o-verif__state')).toContainText('Refusée');
-    expect(decides(seen)).toEqual([{ checkId: CK.tender, approve: false, note: 'Prix 104 absent du bordereau' }]);
+    expect(decides(seen)).toEqual([{ checkId: CK.tender, approve: false, note: 'Prix 104 absent du bordereau', expectedRev: 1 }]);
   });
 
   test('caution asked by me: bank, reference, amount; the server refuses my own approval; the owner may', async ({ page }) => {

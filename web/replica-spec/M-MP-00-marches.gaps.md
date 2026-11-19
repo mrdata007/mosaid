@@ -6,13 +6,13 @@ No Odoo reference: our own M- ids, gate 3 baselines only (`e2e/__screenshots__/m
 
 | # | What the screen needs | Today | Effect |
 |---|---|---|---|
-| 1 | Amounts in words (acte d'engagement) | no op | The bordereau shows figures only (Ali's open point (a)). |
-| 2 | "An approval of an older revision existed" (`checkState: 'superseded'` or `lastApprovedRev`) on `tenders.get` and `guarantees.get` | `none` after an edit | "Vérification à refaire" (rule 8) cannot be told apart from "never asked": the sentence says both. |
-| 3 | `activityState`, `submittedLateEntry`, `siteVisitLocal` on `tenders.list` rows | absent | No activity clock and no late-filing mark on the card (the form shows the mark); no site visit on the card. |
-| 4 | `submittedAtLocal` (Casablanca text of the filing time) on `tenders.get` | instant only | The Résultat tab shows the filed revision, not the time (the web never converts). |
-| 5 | Drive link to a `tender` / `guarantee` record | `app._drive_check_link` (0064) refuses both | The portal receipt goes into the tender's folder unlinked; "Documents" opens the folder. |
-| 6 | `drive_documents.list` filter by doc type | group-by only | The attach dialog uses `groupBy: doc_type` + `groupKey`. |
-| 7 | `tenders.pdf` (MP1b) | not merged | No "Imprimer le bordereau" button yet. |
+| 1 | Amounts in words (acte d'engagement) | **served (MP1b, 0103)**: printed by the server on the bordereau PDF | The web shows no words of its own; they are on "Imprimer le bordereau". |
+| 2 | "An approval of an older revision existed" on `tenders.get` and `guarantees.get` | **served (0103 `checkRedo`)** | Résumé "Vérification à refaire (modifiée depuis l'approbation)" vs "Pas encore demandée"; the "prêt à déposer ?" list and the tender / caution banners say "à refaire" (the cautions line only when every caution still to check is one; mixed = "pas encore vérifiée"). |
+| 3 | `activityState`, `submittedLateEntry`, `siteVisitLocal` on `tenders.list` rows | **served (0103)** | Card: activity clock, "Visite" (server text), orange "Dépôt saisi en retard". List: Activités column; stage badge "Déposé (saisi en retard)"; Visite des lieux and Dépôt tardif as optional columns (hidden by default). |
+| 4 | `submittedAtLocal` on `tenders.get` | **served (0103)** | Résultat "Déposée le" = the server's text re-written for the eye (no conversion), plus the receipt link. |
+| 5 | Drive link to a `tender` / `guarantee` record | **served (0103 `_drive_check_link`)** | The portal receipt (late filing: required; filing in time: optional, only with drive.upload) is created in the tender's folder LINKED to the tender. The caution's bank paper: see #10. |
+| 6 | `drive_documents.list` filter by doc type | group-by only (not in MP1b) | The attach dialog uses `groupBy: doc_type` + `groupKey`. |
+| 7 | `tenders.pdf` (MP1b) | **served**: `POST /v1/documents/tender/:id/pdf` | "Imprimer le bordereau" on the tender form (every reader, tenders.view): the server's PDF in a new tab (read / print), like the other PDFs' Imprimer. No in-app Aperçu page (the bordereau has lots and per-rate VAT the shared preview does not draw). |
 
 ## W10b (built 2026-11-18): gaps
 
@@ -21,8 +21,8 @@ Screens: M-MP-12 (the Checker's review in Vérification: tender bid, caution, qu
 | # | What the screen needs | Today | Effect |
 |---|---|---|---|
 | 8 | The snapshot the Checker approves (`text_checks.snapshot` of a `tender_bid` / `guarantee`) in `checks.get` | not sent | The review shows the bid / caution AS IT IS NOW and compares the revision asked (`subjectRev`) with the current one (`bidRev` / `rev`); a different revision blocks Approuver. Not "field X changed from A to B". |
-| 9 | `rev` on `company_qualifications.list` rows | absent | A qualification check cannot tell "changed since asked"; the row as it is now is shown. |
-| 10 | Bank paper picker on the caution form (`guarantees.save documentId`) | the op takes it; no picker built | The caution's bank paper is attached through Documents; the Checker sees "Aucun papier joint" or an "Ouvrir dans Documents" link. Kept simple (decision 19). |
+| 9 | `rev` on `company_qualifications.list` rows | **served (0103)** | The qualification check compares the revision asked with the row's, like the bid and the caution. All three send `checks.decide expectedRev` = the check's `subjectRev`; a 409 `stale` says "Ce dossier a changé depuis l'ouverture — rechargez et vérifiez à nouveau.", locks the buttons (no Réessayer) and reads the check again. |
+| 10 | Bank paper on the caution form (`guarantees.save documentId`) | **built (MP1b)**: upload only | "Joindre / Remplacer le papier de la banque" (tenders.manage + drive.upload, caution à constituer or active): the file goes into the tender's Drive folder linked to the caution, then `guarantees.save documentId`; "Papier de la banque" smart button opens it. Picking a document already in Drive is not offered (kept simple). A caution without a tender folder says so. |
 | 11 | `guarantees.list` `checkState` per row | absent | The list / board show the status, not the check state (the form shows it). |
 | 12 | Note on `guarantees.mark_called` | the op takes one | "Saisie par l'acheteur" is a confirm without a note. |
 | 13 | Create a caution other than the prepared provisoire (définitive, retenue: MP3a) | `guarantees.save` = provisoire only | No "Nouveau" on Cautions. |
