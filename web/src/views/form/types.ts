@@ -173,6 +173,8 @@ export interface PreviewDef<R> {
 export interface Step {
   id: string;
   labelKey: LabelKey;
+  /** The step's name as the server gives it (e.g. a CRM stage), shown instead of labelKey. */
+  text?: string;
 }
 
 /** A smart button of the control panel (catalogue V-03: "Livraison 1", "Factures 1"): a count from the record. */
@@ -255,6 +257,13 @@ export interface FormDef<R, D, L = unknown> {
   canEdit: (rec: R | null) => boolean;
   status: (rec: R | null) => string;
   steps: Step[];
+  /** Hook: the steps from the server (e.g. the company's CRM stages), replacing `steps`; called on every render. */
+  useSteps?: (rec: R | null) => Step[];
+  /**
+   * A click on a step moves the record there (e.g. CR-10: opportunities.set_stage); null / absent = steps are
+   * not clickable for this record. The record is read again after; a refusal shows as the action errors do.
+   */
+  stepTo?: (rec: R) => ((client: ApiClient, stepId: string) => Promise<unknown>) | null;
   /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
   extraSteps: Step[];
   actions: (rec: R | null, ctx: FormContext) => FormAction<R>[];

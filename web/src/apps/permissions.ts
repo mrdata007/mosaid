@@ -63,6 +63,10 @@ export const PERMISSION_CODES = [
   'chatter.post',
   'pricelists.manage',
   'connectors.link',
+  'crm.view',
+  'crm.view_all',
+  'crm.manage',
+  'crm.configure',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

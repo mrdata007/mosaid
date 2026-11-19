@@ -373,6 +373,7 @@
     "fabrication": "Fabrication et coûts",
     "projets": "Projets et chantiers",
     "employes": "Employés et présences",
+    "crm": "CRM",
     "marches": "Marchés publics",
     "documents": "Documents",
     "administration": "Administration"
@@ -428,6 +429,10 @@
     "wages_edit": "Modifier les salaires",
     "attendance_draft": "Faire l'appel (brouillon)",
     "attendance_approve": "Valider les présences",
+    "crm_view": "Ouvrir le CRM (ses opportunités)",
+    "crm_view_all": "Voir toutes les opportunités",
+    "crm_manage": "Gérer les opportunités",
+    "crm_configure": "Configurer le CRM (étapes, motifs de la perte)",
     "tenders_view": "Voir les marchés",
     "tenders_manage": "Préparer les marchés",
     "tenders_submit": "Déposer une offre",
