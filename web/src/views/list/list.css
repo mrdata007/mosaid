@@ -459,12 +459,13 @@
 }
 
 /* Odoo's table gutter: a table without the checkbox (or optional-columns) column still keeps its text 16 px
-   from the screen edge, as the reference's first / last cells (verification, pointage, report tables). */
-.o-list:not(:has(.o-list__check)) tr > :first-child {
+   from the screen edge, as the reference's first / last cells (verification, pointage, report tables).
+   Only a table that fills the page: one inside a sheet, card or section already has that inset. */
+.o-content > .o-list__scroll > .o-list:not(:has(.o-list__check)) tr > :first-child {
   padding-inline-start: var(--o-list-edge-pad);
 }
 
-.o-list:not(:has(.o-list__opt)) tr > :last-child {
+.o-content > .o-list__scroll > .o-list:not(:has(.o-list__opt)) tr > :last-child {
   padding-inline-end: var(--o-list-edge-pad);
 }
 
