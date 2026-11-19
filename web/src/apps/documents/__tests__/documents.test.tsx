@@ -134,6 +134,39 @@ describe('pure helpers', () => {
     expect(listInput(state, { kind: 'trash' }, []).filters).toContain('trashed');
     expect(listInput(state, { kind: 'trash' }, []).folderId).toBeNull();
   });
+
+  it('doc-type filter: one vault type -> docType; the vault entry -> anyVaultType; none -> all; unknown ids dropped', () => {
+    const base = { view: null, groupBy: [], search: [], sort: null, page: 1 };
+    const ws = { kind: 'all' } as const;
+    const one = listInput({ ...base, filters: ['doctype_attestation_cnss'] }, ws, []);
+    expect(one.docType).toBe('attestation_cnss');
+    expect(one.anyVaultType).toBe(false);
+    expect(one.filters).toEqual([]);
+    const any = listInput({ ...base, filters: ['doctype_vault'] }, ws, []);
+    expect(any.docType).toBeNull();
+    expect(any.anyVaultType).toBe(true);
+    const none = listInput({ ...base, filters: ['mine'] }, ws, []);
+    expect(none.docType).toBeNull();
+    expect(none.anyVaultType).toBe(false);
+    expect(listInput({ ...base, filters: ['doctype_nope'] }, ws, []).docType).toBeNull();
+  });
+
+  it('doc-type filter on the demo data returns only that type; the vault entry only typed papers', async () => {
+    const transport = fixtureTransport(driveServer({}).entries);
+    const ask = async (extra: object) => {
+      const r = (await transport.post('/v1/op/drive_documents.list', { filters: [], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, folderId: null, tagIds: [], linked: null, groupKey: null, docType: null, anyVaultType: false, ...extra })) as { body: { data: { rows: { docType: string | null }[] } } };
+      return r.body.data.rows;
+    };
+    const all = await ask({});
+    const one = await ask({ docType: 'attestation_cnss' });
+    expect(one.length).toBeGreaterThan(0);
+    expect(one.length).toBeLessThan(all.length);
+    expect(one.every((d) => d.docType === 'attestation_cnss')).toBe(true);
+    const vault = await ask({ anyVaultType: true });
+    expect(vault.length).toBeGreaterThanOrEqual(one.length);
+    expect(vault.every((d) => d.docType !== null)).toBe(true);
+    expect(await ask({ docType: 'statuts', anyVaultType: true })).toEqual([]);
+  });
 });
 
 describe('DO-01 Documents by right', () => {

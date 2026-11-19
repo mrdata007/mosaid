@@ -28,6 +28,7 @@ import {
   driveFoldersSave,
   driveFoldersSetAccess,
   driveRecordDocuments,
+  VAULT_DOC_TYPES,
   driveTagsList,
   driveTagsSave,
   driveTagsSaveCategory,
@@ -171,7 +172,7 @@ function expiryState(expiresOn: string | null, today: string): Doc['expiryState'
   return d < 0 ? 'expired' : d <= 30 * DAY ? 'soon' : 'valid';
 }
 
-type ListQuery = { filters: string[]; search: { field: string; text: string } | null; sort: { field: string; dir: 'asc' | 'desc' }; offset: number; limit: number; folderId: string | null; tagIds: string[]; linked: { recordType: string; recordId: string } | null };
+type ListQuery = { filters: string[]; search: { field: string; text: string } | null; sort: { field: string; dir: 'asc' | 'desc' }; offset: number; limit: number; folderId: string | null; tagIds: string[]; linked: { recordType: string; recordId: string } | null; docType?: string | null; anyVaultType?: boolean };
 
 /** The whole Drive server over one in-memory state, plus the upload route (POST /v1/files, kind drive). */
 export function driveServer(opts: DriveOptions = {}) {
@@ -324,6 +325,8 @@ export function driveServer(opts: DriveOptions = {}) {
       if (q.folderId) rows = rows.filter((d) => d.folderId === q.folderId);
       if (q.tagIds.length) rows = rows.filter((d) => q.tagIds.every((t) => d.tagIds.includes(t)));
       if (q.linked) rows = rows.filter((d) => d.linkedType === q.linked!.recordType && d.linkedId === q.linked!.recordId);
+      if (q.docType) rows = rows.filter((d) => d.docType === q.docType);
+      if (q.anyVaultType) rows = rows.filter((d) => d.docType !== null && (VAULT_DOC_TYPES as readonly string[]).includes(d.docType));
       if (q.filters.includes('mine')) rows = rows.filter((d) => d.ownerId === DEMO_USER_ID);
       if (q.filters.includes('locked')) rows = rows.filter((d) => d.locked);
       const lk = q.filters.includes('linked');

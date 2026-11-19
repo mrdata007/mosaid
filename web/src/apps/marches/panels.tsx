@@ -359,6 +359,8 @@ function AttachDialog({ paper, onClose }: { paper: Paper; onClose: () => void })
       folderId: null,
       tagIds: [],
       linked: null,
+      docType: null,
+      anyVaultType: false,
     },
     { enabled: grants(granted, ['drive.view']) },
   );

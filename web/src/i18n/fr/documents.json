@@ -44,7 +44,18 @@
     "expired": "Expiré",
     "lateActivities": "Activités en retard",
     "todayActivities": "Activités du jour",
-    "futureActivities": "Activités futures"
+    "futureActivities": "Activités futures",
+    "docTypes": {
+      "attestation_fiscale": "Attestation fiscale",
+      "attestation_cnss": "Attestation CNSS",
+      "registre_commerce": "Registre de commerce",
+      "statuts": "Statuts",
+      "pouvoirs": "Pouvoirs",
+      "references": "Attestations de références",
+      "certificat_qualification": "Certificat de qualification",
+      "assurance": "Assurance",
+      "vault": "Pièces de la société"
+    }
   },
   "search": {
     "name": "Document"

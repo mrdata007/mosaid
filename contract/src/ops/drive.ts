@@ -175,6 +175,10 @@ export const DriveDocument = z.strictObject({
  * within 30 days, not past) / expired (OR between the two), trashed (the bin INSTEAD of the live
  * documents). folderId: exactly that folder (not its children). tagIds: every tag listed. linked:
  * documents of one record. Search: name (substring, case-insensitive).
+ * docType: only the documents of that exact type (null = all types), e.g. 'attestation_fiscale'.
+ * anyVaultType: only documents whose type is one of the company vault papers (VAULT_DOC_TYPES);
+ * with docType both must hold. Both only narrow the rows: folder access, drive_level and the bin
+ * rules still apply first.
  */
 export const DriveDocumentsQuery = listQuery({
   filters: ['mine', 'locked', 'linked', 'unlinked', 'expiring', 'expired', 'trashed'],
@@ -186,6 +190,8 @@ export const DriveDocumentsQuery = listQuery({
   folderId: Id.nullable().default(null),
   tagIds: z.array(Id).max(20).default([]),
   linked: DriveLink.nullable().default(null),
+  docType: DocType.nullable().default(null),
+  anyVaultType: z.boolean().default(false),
   ...GroupKey,
 });
 export const driveDocumentsList = defineOp({ name: 'drive_documents.list', input: DriveDocumentsQuery, output: listPage(DriveDocument) });

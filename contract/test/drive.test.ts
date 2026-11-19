@@ -45,8 +45,12 @@ describe('drive contract', () => {
       folderId: null,
       tagIds: [],
       linked: null,
+      docType: null,
+      anyVaultType: false,
       groupKey: null,
     });
+    expect(DriveDocumentsQuery.parse({ docType: 'attestation_cnss', anyVaultType: true })).toMatchObject({ docType: 'attestation_cnss', anyVaultType: true });
+    expect(DriveDocumentsQuery.safeParse({ docType: 'Not A Type' }).success).toBe(false);
     expect(DriveDocumentsQuery.safeParse({ filters: ['trashed', 'expiring'] }).success).toBe(true);
     expect(DriveDocumentsQuery.safeParse({ filters: ['deleted'] }).success).toBe(false);
     expect(DriveDocumentsQuery.safeParse({ sort: { field: 'size', dir: 'asc' } }).success).toBe(false);
