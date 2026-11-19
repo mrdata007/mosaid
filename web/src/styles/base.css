@@ -38,6 +38,12 @@ textarea {
   color: inherit;
 }
 
+/* Links as the reference: the link colour, never the browser's underline (each screen styles its own hover). */
+a {
+  color: var(--o-color-link);
+  text-decoration: none;
+}
+
 /* Money and numbers: never mirrored, isolated from the text direction around them. */
 .mo-money {
   direction: ltr;
