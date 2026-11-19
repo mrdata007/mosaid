@@ -112,7 +112,7 @@ describe('portfolio rules', () => {
     expect(linePath({ ...base, kind: 'credit_note' })).toBe('/a/comptabilite/avoirs/d1');
     expect(linePath({ ...base, kind: 'payment_bounced' })).toBe('/a/comptabilite/paiements/d1');
     expect(linePath({ ...base, kind: 'opening' })).toBeNull();
-    expect(paymentText({ ...base, kind: 'payment', method: 'cheque', instrumentNumber: 'CHQ 5512' })).toBe('Chèque CHQ 5512');
+    expect(paymentText({ ...base, kind: 'payment', method: 'cheque', instrumentNumber: '5512' })).toBe('Chèque 5512');
     expect(yearStart('2026-11-18')).toBe('2026-01-01');
   });
 });
@@ -123,30 +123,30 @@ describe('M-C-80 Portefeuille', () => {
     await screen.findByRole('columnheader', { name: /Date d'encaissement convenue/ });
     const rows = await screen.findAllByRole('row');
     const text = rows.map((r) => r.textContent ?? '');
-    // the server's order: CHQ 4410 (received 01/11, no agreed day), LCN 0091, LCN 3301, CHQ 5512, CHQ 7790
-    expect(text.findIndex((t) => t.includes('LCN 3301'))).toBeLessThan(text.findIndex((t) => t.includes('CHQ 5512')));
-    expect(screen.queryByText('CHQ 0042')).toBeNull();
+    // the server's order: 2001, 4410 and 0091 (01/11), 3301 (10/11), 5512 (20/11), 7790 (25/11)
+    expect(text.findIndex((t) => t.includes('3301'))).toBeLessThan(text.findIndex((t) => t.includes('5512')));
+    expect(screen.queryByText('0042')).toBeNull();
     expect(calls(instrumentsList.name)[0]!.input).toMatchObject({ direction: 'in', due: null });
-    expect(screen.getByRole('row', { name: /LCN 3301/ })).toHaveTextContent('8 jours de retard');
+    expect(screen.getByRole('row', { name: /3301/ })).toHaveTextContent('8 jours de retard');
   });
 
   it('the filter "En retard" sends due=late; Fournisseurs shows the cheques given to suppliers', async () => {
     const { calls } = renderAt('/a/comptabilite/portefeuille?f=late');
-    await screen.findByRole('row', { name: /LCN 3301/ });
-    expect(screen.queryByRole('row', { name: /CHQ 7790/ })).toBeNull();
+    await screen.findByRole('row', { name: /3301/ });
+    expect(screen.queryByRole('row', { name: /7790/ })).toBeNull();
     expect(calls(instrumentsList.name).at(-1)!.input).toMatchObject({ direction: 'in', due: 'late' });
   });
 
   it('Fournisseurs (direction out) with supplier_payments.view', async () => {
     const { calls } = renderAt('/a/comptabilite/portefeuille?f=suppliers');
-    await screen.findByRole('row', { name: /CHQ 0042/ });
+    await screen.findByRole('row', { name: /0042/ });
     expect(screen.getByRole('row', { name: /Bois du Moyen Atlas/ })).toBeInTheDocument();
     expect(calls(instrumentsList.name).at(-1)!.input).toMatchObject({ direction: 'out', due: null });
   });
 
   it('without supplier_payments.view the Fournisseurs filter is not drawn and a typed one is ignored', async () => {
     const { user, calls } = renderAt('/a/comptabilite/portefeuille?f=suppliers', { permissions: ['payments.view', 'payments.record'] });
-    await screen.findByRole('row', { name: /CHQ 5512/ });
+    await screen.findByRole('row', { name: /5512/ });
     expect(calls(instrumentsList.name).at(-1)!.input).toMatchObject({ direction: 'in', due: null });
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     expect(await screen.findByRole('menuitemcheckbox', { name: 'En retard' })).toBeInTheDocument();
@@ -157,8 +157,8 @@ describe('M-C-80 Portefeuille', () => {
     const { router, user } = renderAt('/a/comptabilite/portefeuille?view=kanban');
     const recorded = await screen.findByRole('region', { name: 'En portefeuille' });
     expect(within(recorded).getAllByRole('button')).toHaveLength(3);
-    expect(screen.getByRole('region', { name: 'Impayé' })).toHaveTextContent('LCN 0091');
-    await user.click(within(recorded).getByRole('button', { name: /CHQ 5512/ }));
+    expect(screen.getByRole('region', { name: 'Impayé' })).toHaveTextContent('0091');
+    await user.click(within(recorded).getByRole('button', { name: /5512/ }));
     expect(router.state.location.pathname).toBe(`/a/comptabilite/paiements/${instrumentId(1)}`);
   });
 });
@@ -167,7 +167,7 @@ describe('M-C-81 Remise en banque', () => {
   it('a done slip is read only with its REM- number, no Valider, no print', async () => {
     renderAt(`/a/comptabilite/remises/${slipId(1)}`);
     expect((await screen.findAllByText('REM-2026-0001')).length).toBeGreaterThan(0);
-    expect(screen.getByText('CHQ 4410', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('4410', { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Imprimer/ })).toBeNull();
   });
@@ -178,7 +178,7 @@ describe('M-C-81 Remise en banque', () => {
     const picker = screen.getByRole('combobox', { name: /Chèque \/ LCN 1/ });
     await user.click(picker);
     await user.type(picker, '5512');
-    await user.click(await screen.findByRole('option', { name: /CHQ 5512/ }));
+    await user.click(await screen.findByRole('option', { name: /5512/ }));
     // only depositable ones were offered (instruments.list depositable)
     expect(calls(instrumentsList.name).some((c) => (c.input as { depositable?: boolean }).depositable === true)).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));

@@ -140,7 +140,7 @@ function Band({ title, rows }: { title: string; rows: LateRow[] }) {
                 <td>{r.supplierName}</td>
                 <td>{r.supplierRef ?? ''}</td>
                 <td>
-                  <Link to={`/a/comptabilite/factures-fournisseurs/${encodeURIComponent(r.billId)}`}>{billNumber(r)}</Link>
+                  <Link className="o-link" to={`/a/comptabilite/factures-fournisseurs/${encodeURIComponent(r.billId)}`}>{billNumber(r)}</Link>
                 </td>
                 <td>{formatDateValue(r.invoiceDate)}</td>
                 <td>{r.dueDate ? formatDateValue(r.dueDate) : ''}</td>

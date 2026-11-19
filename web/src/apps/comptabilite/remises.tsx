@@ -330,7 +330,7 @@ export const REMISE_FORM: FormDef<Slip, SlipDraft, SlipLine> = {
           return day ? formatDateValue(day) : '';
         },
       },
-      { id: 'bank', labelKey: k('line.bank'), widget: 'char', width: 160, optional: 'show', get: (l) => l.bank, useDisplay: (l) => usePicked(l)?.bankName ?? l.bank ?? '' },
+      { id: 'bank', labelKey: k('line.bank'), widget: 'char', width: 160, optional: 'hide', get: (l) => l.bank, useDisplay: (l) => usePicked(l)?.bankName ?? l.bank ?? '' },
       { id: 'amount', labelKey: k('line.amount'), widget: 'amount', width: 130, get: (l) => l.amount },
     ],
   },

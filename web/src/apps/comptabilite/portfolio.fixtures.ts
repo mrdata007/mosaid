@@ -65,14 +65,14 @@ interface Instrument {
 export function demoInstruments(): Instrument[] {
   const i = (n: number, p: Omit<Instrument, 'paymentId' | 'number' | 'statusChangedOn'> & { statusChangedOn?: string }): Instrument => ({ paymentId: instrumentId(n), number: 20 + n, statusChangedOn: p.statusChangedOn ?? p.paidOn, ...p });
   return [
-    i(1, { direction: 'in', method: 'cheque', instrumentNumber: 'CHQ 5512', bankName: 'Attijariwafa bank', drawerName: cust(0).name, amountCentimes: 1_200_000, paidOn: '2026-11-02', agreedDueDate: '2026-11-20', status: 'recorded', partnerId: cust(0).id, partnerName: cust(0).name }),
-    i(2, { direction: 'in', method: 'lcn', instrumentNumber: 'LCN 3301', bankName: 'BMCE Bank', drawerName: cust(1).name, amountCentimes: 845_050, paidOn: '2026-10-20', agreedDueDate: '2026-11-10', status: 'recorded', partnerId: cust(1).id, partnerName: cust(1).name }),
-    i(3, { direction: 'in', method: 'cheque', instrumentNumber: 'CHQ 7790', bankName: 'Banque Populaire', drawerName: cust(2).name, amountCentimes: 960_000, paidOn: '2026-11-08', agreedDueDate: '2026-11-25', status: 'recorded', partnerId: cust(2).id, partnerName: cust(2).name }),
-    i(4, { direction: 'in', method: 'cheque', instrumentNumber: 'CHQ 4410', bankName: 'CIH Bank', drawerName: cust(3).name, amountCentimes: 300_000, paidOn: '2026-11-01', agreedDueDate: null, status: 'deposited', statusChangedOn: '2026-11-05', partnerId: cust(3).id, partnerName: cust(3).name }),
-    i(5, { direction: 'in', method: 'lcn', instrumentNumber: 'LCN 0091', bankName: 'Crédit du Maroc', drawerName: cust(4).name, amountCentimes: 250_000, paidOn: '2026-10-15', agreedDueDate: '2026-11-01', status: 'bounced', statusChangedOn: '2026-11-04', partnerId: cust(4).id, partnerName: cust(4).name }),
-    i(6, { direction: 'in', method: 'cheque', instrumentNumber: 'CHQ 2001', bankName: 'Attijariwafa bank', drawerName: cust(0).name, amountCentimes: 150_000, paidOn: '2026-10-05', agreedDueDate: null, status: 'cleared', statusChangedOn: '2026-10-12', partnerId: cust(0).id, partnerName: cust(0).name }),
-    i(7, { direction: 'out', method: 'cheque', instrumentNumber: 'CHQ 0042', bankName: 'Banque Populaire', drawerName: null, amountCentimes: 200_000, paidOn: '2026-11-16', agreedDueDate: '2026-11-21', status: 'recorded', partnerId: supplierRef(1), partnerName: 'Bois du Moyen Atlas' }),
-    i(8, { direction: 'out', method: 'lcn', instrumentNumber: 'LCN 7001', bankName: 'Banque Populaire', drawerName: null, amountCentimes: 480_000, paidOn: '2026-11-12', agreedDueDate: '2026-12-15', status: 'recorded', partnerId: supplierRef(2), partnerName: 'Quincaillerie Derb Omar' }),
+    i(1, { direction: 'in', method: 'cheque', instrumentNumber: '5512', bankName: 'Attijariwafa bank', drawerName: cust(0).name, amountCentimes: 1_200_000, paidOn: '2026-11-02', agreedDueDate: '2026-11-20', status: 'recorded', partnerId: cust(0).id, partnerName: cust(0).name }),
+    i(2, { direction: 'in', method: 'lcn', instrumentNumber: '3301', bankName: 'BMCE Bank', drawerName: cust(1).name, amountCentimes: 845_050, paidOn: '2026-10-20', agreedDueDate: '2026-11-10', status: 'recorded', partnerId: cust(1).id, partnerName: cust(1).name }),
+    i(3, { direction: 'in', method: 'cheque', instrumentNumber: '7790', bankName: 'Banque Populaire', drawerName: cust(2).name, amountCentimes: 960_000, paidOn: '2026-11-08', agreedDueDate: '2026-11-25', status: 'recorded', partnerId: cust(2).id, partnerName: cust(2).name }),
+    i(4, { direction: 'in', method: 'cheque', instrumentNumber: '4410', bankName: 'CIH Bank', drawerName: cust(3).name, amountCentimes: 300_000, paidOn: '2026-11-01', agreedDueDate: null, status: 'deposited', statusChangedOn: '2026-11-05', partnerId: cust(3).id, partnerName: cust(3).name }),
+    i(5, { direction: 'in', method: 'lcn', instrumentNumber: '0091', bankName: 'Crédit du Maroc', drawerName: cust(4).name, amountCentimes: 250_000, paidOn: '2026-10-15', agreedDueDate: '2026-11-01', status: 'bounced', statusChangedOn: '2026-11-04', partnerId: cust(4).id, partnerName: cust(4).name }),
+    i(6, { direction: 'in', method: 'cheque', instrumentNumber: '2001', bankName: 'Attijariwafa bank', drawerName: cust(0).name, amountCentimes: 150_000, paidOn: '2026-10-05', agreedDueDate: null, status: 'cleared', statusChangedOn: '2026-10-12', partnerId: cust(0).id, partnerName: cust(0).name }),
+    i(7, { direction: 'out', method: 'cheque', instrumentNumber: '0042', bankName: 'Banque Populaire', drawerName: null, amountCentimes: 200_000, paidOn: '2026-11-16', agreedDueDate: '2026-11-21', status: 'recorded', partnerId: supplierRef(1), partnerName: 'Bois du Moyen Atlas' }),
+    i(8, { direction: 'out', method: 'lcn', instrumentNumber: '7001', bankName: 'Banque Populaire', drawerName: null, amountCentimes: 480_000, paidOn: '2026-11-12', agreedDueDate: '2026-12-15', status: 'recorded', partnerId: supplierRef(2), partnerName: 'Quincaillerie Derb Omar' }),
   ];
 }
 
@@ -273,10 +273,10 @@ export function portfolioServer(opts: PortfolioOptions = {}) {
       { date: '2026-09-30', kind: 'invoice' as const, number: 'FA-2026-0041', debit: 1_800_000, credit: 0, method: null, instrumentNumber: null, paymentStatus: null, dueDate: '2026-10-30' },
       { date: '2026-10-05', kind: 'payment' as const, number: '2026-0031', debit: 0, credit: 600_000, method: 'transfer' as const, instrumentNumber: null, paymentStatus: 'cleared' as const, dueDate: null },
       { date: '2026-10-20', kind: 'invoice' as const, number: 'FA-2026-0057', debit: 1_200_000, credit: 0, method: null, instrumentNumber: null, paymentStatus: null, dueDate: '2026-11-19' },
-      { date: '2026-11-02', kind: 'payment' as const, number: '2026-0021', debit: 0, credit: 1_200_000, method: 'cheque' as const, instrumentNumber: 'CHQ 5512', paymentStatus: 'recorded' as const, dueDate: '2026-11-20' },
+      { date: '2026-11-02', kind: 'payment' as const, number: '2026-0021', debit: 0, credit: 1_200_000, method: 'cheque' as const, instrumentNumber: '5512', paymentStatus: 'recorded' as const, dueDate: '2026-11-20' },
       { date: '2026-11-06', kind: 'credit_note' as const, number: 'AV-2026-0004', debit: 0, credit: 150_000, method: null, instrumentNumber: null, paymentStatus: null, dueDate: null },
-      { date: '2026-11-12', kind: 'payment' as const, number: '2026-0040', debit: 0, credit: 250_000, method: 'lcn' as const, instrumentNumber: 'LCN 0093', paymentStatus: 'bounced' as const, dueDate: '2026-11-14' },
-      { date: '2026-11-14', kind: 'payment_bounced' as const, number: '2026-0040', debit: 250_000, credit: 0, method: 'lcn' as const, instrumentNumber: 'LCN 0093', paymentStatus: 'bounced' as const, dueDate: '2026-11-14' },
+      { date: '2026-11-12', kind: 'payment' as const, number: '2026-0040', debit: 0, credit: 250_000, method: 'lcn' as const, instrumentNumber: '0093', paymentStatus: 'bounced' as const, dueDate: '2026-11-14' },
+      { date: '2026-11-14', kind: 'payment_bounced' as const, number: '2026-0040', debit: 250_000, credit: 0, method: 'lcn' as const, instrumentNumber: '0093', paymentStatus: 'bounced' as const, dueDate: '2026-11-14' },
     ];
     const before = moves.filter((m) => m.date < i.from).reduce((n, m) => n + m.debit - m.credit, 0);
     let balance = before;

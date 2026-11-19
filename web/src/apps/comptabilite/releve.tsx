@@ -38,7 +38,7 @@ export function linePath(l: Line): string | null {
   return `/a/comptabilite/paiements/${encodeURIComponent(l.documentId)}`;
 }
 
-/** "Chèque CHQ 5512" for a payment line; nothing for a document. */
+/** "Chèque 5512" for a payment line; nothing for a document. */
 export function paymentText(l: Line): string {
   if (!l.method) return '';
   return `${i18n.t(`money.method.${l.method}`, { ns: 'compta' })}${l.instrumentNumber ? ` ${l.instrumentNumber}` : ''}`;
@@ -85,7 +85,7 @@ function StatementTable({ s }: { s: Statement }) {
                 return (
                   <tr key={`${l.documentId}-${i}`} data-kind={l.kind}>
                     <td>{formatDateValue(l.date)}</td>
-                    <td>{to ? <Link to={to}>{words}</Link> : words}</td>
+                    <td>{to ? <Link className="o-link" to={to}>{words}</Link> : words}</td>
                     <td>
                       {paymentText(l)}
                       {status && (

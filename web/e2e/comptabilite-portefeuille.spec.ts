@@ -26,21 +26,21 @@ test.describe('M-C-80 Portefeuille', () => {
     await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto('/a/comptabilite/portefeuille');
     await expect(page.getByRole('columnheader', { name: "Date d'encaissement convenue" })).toBeVisible();
-    await expect(page.getByRole('row', { name: /LCN 3301/ })).toContainText('8 jours de retard');
+    await expect(page.getByRole('row', { name: /3301/ })).toContainText('8 jours de retard');
     await settle(page);
     await expect(page).toHaveScreenshot('portefeuille-list.png');
     await page.goto('/a/comptabilite/portefeuille?f=late');
-    await expect(page.getByRole('row', { name: /LCN 3301/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /CHQ 7790/ })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /3301/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /7790/ })).toHaveCount(0);
     await page.goto('/a/comptabilite/portefeuille?f=week');
-    await expect(page.getByRole('row', { name: /CHQ 5512/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /CHQ 7790/ })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /5512/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /7790/ })).toHaveCount(0);
     await page.goto('/a/comptabilite/portefeuille?f=suppliers');
-    await expect(page.getByRole('row', { name: /CHQ 0042/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /CHQ 5512/ })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /0042/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /5512/ })).toHaveCount(0);
     await page.goto('/a/comptabilite/portefeuille?view=kanban');
-    await expect(page.getByRole('region', { name: 'En portefeuille' })).toContainText('CHQ 5512');
-    await expect(page.getByRole('region', { name: 'Impayé' })).toContainText('LCN 0091');
+    await expect(page.getByRole('region', { name: 'En portefeuille' })).toContainText('5512');
+    await expect(page.getByRole('region', { name: 'Impayé' })).toContainText('0091');
     await settle(page);
     await expect(page).toHaveScreenshot('portefeuille-kanban.png');
   });
@@ -68,6 +68,9 @@ test.describe('M-C-81 Remise en banque', () => {
     await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
     await expect(page.locator('.o-lines')).toContainText('12 000,00');
     await expect(page.locator('.o-lines')).toContainText('8 450,50');
+    // the saved draft as it is read back (and no "Enregistré" toast over the total)
+    await page.reload();
+    await expect(page.locator('.o-lines')).toContainText('8 450,50');
     await settle(page);
     await expect(page).toHaveScreenshot('remise-draft.png');
     await page.getByRole('button', { name: 'Valider' }).click();
@@ -82,7 +85,7 @@ test.describe('M-C-81 Remise en banque', () => {
     expect(sent).toHaveLength(2);
     expect(new Set(sent.map((x) => x.clientEventId)).size).toBe(1);
     await page.goto('/a/comptabilite/portefeuille?f=week');
-    await expect(page.getByRole('row', { name: /CHQ 5512/ })).toContainText('Déposé');
+    await expect(page.getByRole('row', { name: /5512/ })).toContainText('Déposé');
   });
 
   test('a done slip is read only, no print button', async ({ page }) => {
