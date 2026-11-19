@@ -2,7 +2,7 @@
 // what the person touches to log in) or the shop phone account (people.create_shop: a label and a draft-only
 // role). No e-mail invitation (P-01 "Inviter" is not built): the new person's phone is added afterwards from the
 // form, with a one-time link / QR shown on the screen. Both ops ask the admin's PIN again.
-import { peopleCreate, peopleCreateShop, rolesAssignable } from '@erp/contract';
+import { meCompany, peopleCreate, peopleCreateShop, rolesAssignable } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -13,7 +13,7 @@ import { useSession } from '../../auth/session';
 import { Breadcrumbs } from '../../shell/ActionPage';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState } from '../../views/states/states';
-import { normalizePhone, roleChoices } from './logic';
+import { normalizePhone, roleChoices, withoutPackRoles } from './logic';
 import { FacePicker, Field, uploadFace } from './ui';
 
 const REFUSALS = ['phone_taken', 'forbidden_role', 'draft_only_role', 'role_inactive'] as const;
@@ -37,7 +37,9 @@ export function NewPersonPage() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
 
-  const choices = roleChoices(roles.data ?? [], shop);
+  const company = useOp(meCompany, {});
+  // 0175: no Chef de chantier to give while the construction pack is off
+  const choices = withoutPackRoles(roleChoices(roles.data ?? [], shop), company.data?.constructionPack ?? true);
   const e164 = normalizePhone(phone);
   const errors = {
     name: name.trim() === '' ? t('newPerson.required') : null,

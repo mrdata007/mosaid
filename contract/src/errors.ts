@@ -28,6 +28,8 @@ export const API_ONLY_CODES = [
   // me.permissions / me.company run). Both 403.
   'account_read_only',
   'account_blocked',
+  // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
+  'pack_off',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
