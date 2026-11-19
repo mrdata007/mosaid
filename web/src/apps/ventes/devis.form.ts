@@ -1,6 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
+import { QuoteCreditAlert } from './wholesale/CreditAlert';
 import {
   customersList,
   itemsList,
@@ -180,6 +181,8 @@ const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null
 
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   key: 'ventes.devis.form',
+  // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
+  notice: QuoteCreditAlert,
   useRecord(id) {
     const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
@@ -309,6 +312,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       set: (d, v) => ({ ...d, validUntil: (v as string | null) ?? null }),
     },
     { id: 'quoteDate', labelKey: 'ventes:devisForm.quoteDate', widget: 'date', get: (_d, r) => r?.quoteDate ?? null },
+    // GW3: the quote's Vendeur (0166; the customer's rep, else the author), read-only, once the server sends it
+    { id: 'salesperson', labelKey: 'ventes:reps.salesperson', widget: 'char', get: (_d, r) => r?.salespersonName ?? '', readOnly: () => true, hidden: (r) => !r?.salespersonName },
     { id: 'paymentTerms', labelKey: 'ventes:devisForm.paymentTerms', widget: 'many2one', get: () => null, stub: true },
   ],
   tabs: [

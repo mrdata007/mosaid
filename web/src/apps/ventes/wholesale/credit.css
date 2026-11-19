@@ -1,0 +1,202 @@
+/* GW2c (credit) and GW3 (reps) screens: Odoo's credit alert, the customer's credit card (M-V-31) and the
+   rep's phone screens (M-V-40). */
+
+/* ventes.md V-46: the credit alert above the sheet (measured .alert.alert-warning, light theme) */
+.o-credit-alert {
+  max-inline-size: var(--o-sheet-max);
+  margin: 0 auto 8px;
+  padding: 8px 16px;
+  border: 1px solid #fbd89d;
+  border-radius: 6px;
+  background: #fdecce;
+  color: #623f04;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* M-V-31: exposure bar, colour chip, figures */
+.o-credit-card {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+
+.o-credit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.o-credit-chip::before {
+  content: '';
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: #28a745;
+}
+
+.o-credit-chip[data-colour='orange']::before {
+  background: #e99d00;
+}
+
+.o-credit-chip[data-colour='red']::before {
+  background: #d23f3a;
+}
+
+.o-credit-bar {
+  position: relative;
+  display: flex;
+  block-size: 14px;
+  border-radius: 7px;
+  background: #e9ecef;
+  overflow: hidden;
+}
+
+.o-credit-swatch[data-part='invoices'] {
+  background: #017e84;
+}
+
+.o-credit-swatch[data-part='instruments'] {
+  background: #5fb8bc;
+}
+
+.o-credit-swatch[data-part='delivered'] {
+  background: #714b67;
+}
+
+.o-credit-swatch[data-part='orders'] {
+  background: #b59bae;
+}
+
+.o-credit-bar__limit {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 2px;
+  background: #212529;
+}
+
+.o-credit-legend {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.o-credit-legend .o-credit-swatch {
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 2px;
+}
+
+.o-credit-legend [data-num] {
+  text-align: end;
+}
+
+/* M-V-40: the rep's phone screens (phone width first, online only) */
+.o-rep {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.o-rep-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.o-rep-card {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  background: #fff;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.o-rep-card__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.o-rep-card__name {
+  font-weight: 500;
+  font-size: 16px;
+}
+
+.o-rep-line {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.o-rep-line__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.o-rep-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.o-rep-qty .o-btn {
+  inline-size: 44px;
+  block-size: 44px;
+  font-size: 20px;
+  padding: 0;
+}
+
+.o-rep-qty .o-field__input {
+  inline-size: 64px;
+  text-align: center;
+}
+
+.o-rep-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-rep-bar .o-btn {
+  min-block-size: 44px;
+}
+
+.o-rep-said {
+  color: #d23f3a;
+  font-size: 13px;
+}
+
+.o-rep-pick {
+  display: grid;
+  gap: 4px;
+  max-block-size: 260px;
+  overflow-y: auto;
+}
+
+.o-rep-pick button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
