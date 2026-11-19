@@ -92,6 +92,8 @@ export const DB_CODES = [
   'over_credit',
   'over_delivered',
   'over_invoiced',
+  // 0168: a bon de retour above delivered - already returned - already credited (400)
+  'over_returned',
   'owner_role_locked',
   'partner_mismatch',
   'phone_taken',
@@ -101,6 +103,8 @@ export const DB_CODES = [
   // 0080: attendance.sheet_validate while a worker on the sheet is still proposed (409)
   'proposal_pending',
   'quota_exceeded',
+  // 0168: a bon de retour on a line already invoiced: use a credit note (409)
+  'return_invoiced',
   'reversal_not_possible',
   'role_in_use',
   'role_inactive',

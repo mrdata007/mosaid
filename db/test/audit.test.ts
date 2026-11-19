@@ -96,6 +96,9 @@ export const AUDITED_TABLES = [
   'company_sectors',
   'ai_doc_switches',
   'ai_corrections',
+  // 0168: bon de retour (every write: draft, lines, post, cancel)
+  'delivery_returns',
+  'delivery_return_lines',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
