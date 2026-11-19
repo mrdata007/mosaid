@@ -122,6 +122,29 @@ describe('the switch', () => {
     expect(await flag(A.co.companyId)).toBe(true);
   });
 
+  it('follows the activity: a wholesale sector turns it off, btp on again; once the owner chose, sectors no longer change it', async () => {
+    const C = await seedInvoicing(t, 'Négoce Tanger');
+    const addSector = (s: string) => t.asAdmin((q) => q('SELECT app.admin_add_company_sector($1, $2)', [C.co.companyId, s]));
+    const dropSector = (s: string) => t.asAdmin((q) => q('DELETE FROM company_sectors WHERE company_id = $1 AND sector = $2', [C.co.companyId, s]));
+    expect(await flag(C.co.companyId)).toBe(true); // no sector yet: activity unknown
+    await addSector('negoce');
+    expect(await flag(C.co.companyId)).toBe(false);
+    await addSector('fabrication');
+    expect(await flag(C.co.companyId)).toBe(false);
+    await addSector('amenagement');
+    expect(await flag(C.co.companyId)).toBe(true);
+    await dropSector('amenagement');
+    expect(await flag(C.co.companyId)).toBe(false);
+    // the owner turns it on by hand: a sector change no longer moves it
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.set_construction_pack(true)'));
+    expect(await flag(C.co.companyId)).toBe(true);
+    await addSector('btp');
+    await dropSector('btp');
+    expect(await flag(C.co.companyId)).toBe(true);
+    // the other companies are not touched by C's sectors
+    expect(await flag(B.co.companyId)).toBe(true);
+  });
+
   it('pack codes: 9 codes, every one a real permission', async () => {
     const r = await t.asAdmin((q) =>
       q<{ c: string; known: boolean }>('SELECT c, EXISTS (SELECT 1 FROM permissions p WHERE p.code = c) AS known FROM unnest(app.construction_pack_codes()) AS c'),
