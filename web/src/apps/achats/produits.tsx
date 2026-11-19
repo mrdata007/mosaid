@@ -11,8 +11,8 @@ import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product } from '../ventes/produits.form';
-/** items.purchase_history has no printed number (gaps A-10): the year and number as the database gives them, never a made-up BCF form. */
-const historyNumber = (r: { number: number; year: number }) => `${r.year}/${String(r.number).padStart(4, '0')}`;
+/** The printed order number from the server (same as purchase_orders.get); the year/number form only if it is null. */
+const historyNumber = (r: { number: number; year: number; displayNumber: string | null }) => r.displayNumber ?? `${r.year}/${String(r.number).padStart(4, '0')}`;
 
 const k = (s: string) => `achats:history.${s}` as LabelKey;
 

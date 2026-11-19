@@ -291,10 +291,15 @@ describe('purchase_orders.get, kpis, calendar, items.purchase_history', () => {
   });
 
   it('items.purchase_history: sent / closed only, supplier filter, limit, HT unit price', async () => {
-    type H = { purchaseOrderId: string; unitPriceHtCentimes: number; qty: string }[];
+    type H = { purchaseOrderId: string; displayNumber: string | null; unitPriceHtCentimes: number; qty: string }[];
     const h = await data<H>('items.purchase_history', tok(L, 'achats'), { itemId: L.cat.wood });
     expect(h.map((r) => r.purchaseOrderId).sort()).toEqual(pick('B', 'C', 'D', 'E'));
     expect(h.find((r) => r.purchaseOrderId === po.B)).toMatchObject({ qty: '10.000', unitPriceHtCentimes: 1000 });
+    for (const r of h) {
+      const g = await data<{ displayNumber: string }>('purchase_orders.get', tok(L, 'achats'), { purchaseOrderId: r.purchaseOrderId });
+      expect(r.displayNumber).toMatch(/^BCF-\d{4}-\d{4}$/);
+      expect(r.displayNumber).toBe(g.displayNumber);
+    }
     expect(await data<H>('items.purchase_history', tok(L, 'achats'), { itemId: L.cat.wood, limit: 2 })).toHaveLength(2);
     expect(await data<H>('items.purchase_history', tok(L, 'achats'), { itemId: L.cat.wood, supplierId: randomUUID() })).toEqual([]);
     expect((await op('items.purchase_history', tok(L, 'achats'), { itemId: L.cat.wood, limit: 21 })).status).toBe(400);

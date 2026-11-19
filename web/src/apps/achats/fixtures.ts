@@ -373,7 +373,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
         .flatMap((p) => p.lines.filter((l) => l.itemId === i.itemId).map((l) => ({ p, l })))
         .sort((a, b) => (dateOf(a.p) < dateOf(b.p) ? 1 : -1))
         .slice(0, i.limit)
-        .map(({ p, l }) => ({ purchaseOrderId: p.id, date: dateOf(p), number: p.number!, year: p.year!, status: p.status as 'sent' | 'closed', supplierId: p.supplierId, supplierName: p.supplierName, unitId: l.unitId, qty: l.qty, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes, unitPriceHtCentimes: Math.round((l.lineTotalCentimes - l.vatCentimes) / Number(l.qty)) })),
+        .map(({ p, l }) => ({ purchaseOrderId: p.id, date: dateOf(p), number: p.number!, year: p.year!, displayNumber: p.displayNumber, status: p.status as 'sent' | 'closed', supplierId: p.supplierId, supplierName: p.supplierName, unitId: l.unitId, qty: l.qty, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes, unitPriceHtCentimes: Math.round((l.lineTotalCentimes - l.vatCentimes) / Number(l.qty)) })),
     ),
     {
       op: purchaseOrdersCreate,

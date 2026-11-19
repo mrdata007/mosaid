@@ -680,6 +680,7 @@ export const PURCHASING_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok)
           SELECT g.ok IS NULL AS checked,
                  coalesce((SELECT json_agg(json_build_object('purchaseOrderId', x.po_id, 'date', x.order_date, 'number', x.number, 'year', x.year,
+                                                             'displayNumber', app._doc_display_number('purchase_order', x.year, x.number),
                                                              'status', x.status, 'supplierId', x.supplier_id, 'supplierName', x.supplier_name,
                                                              'unitId', x.unit_id, 'qty', x.qty::text, 'lineTotalCentimes', x.line_total_centimes,
                                                              'vatCentimes', x.vat_centimes,
