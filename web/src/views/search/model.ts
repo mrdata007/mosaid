@@ -22,6 +22,8 @@ export interface FilterDef {
   exclusive?: true;
   /** No op filter behind it: drawn inert in the replica build only, never active. */
   stub?: true;
+  /** Permissions the filter needs (me.permissions); without them it is not drawn (e.g. M-C-80 Fournisseurs: supplier_payments.view). */
+  needs?: readonly string[];
 }
 
 export interface GroupByDef {

@@ -270,8 +270,8 @@ export const COMPTABILITE: AppDef = {
   needs: [],
   menu: [
     cl('tableau-de-bord'),
-    ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cs('relances'), cs('produits'), cl('clients')]),
-    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cs('notes-de-frais'), cs('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
+    ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('portefeuille'), cl('remises'), cl('releve-client'), cs('relances'), cs('produits'), cl('clients')]),
+    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cs('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cs('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
       ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cs('rapport-taxes')]),
@@ -306,6 +306,12 @@ export const COMPTABILITE: AppDef = {
     'paiements-fournisseurs': compta('compta:menu.paiements-fournisseurs', ['supplier_payments.view'], ['list'], ['list', 'kanban', 'graph', 'activity']),
     // C-18: kanban by default, list
     fournisseurs: { titleKey: 'compta:menu.fournisseurs', needs: ['partners.view', 'purchases.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
+    // Mosaid (wholesale GW4): M-C-80 Portefeuille (cheques / LCN by agreed cashing day; list + kanban by state),
+    // M-C-81 Remises en banque (deposit slips), M-C-82 Relevé client (on screen), M-C-83 Factures hors délai
+    portefeuille: compta('compta:menu.portefeuille', ['payments.view'], ['list', 'kanban'], ['list', 'kanban']),
+    remises: compta('compta:menu.remises', ['payments.view'], ['list'], ['list']),
+    'releve-client': compta('compta:menu.releve-client', ['payments.view']),
+    'factures-hors-delai': compta('compta:menu.factures-hors-delai', ['supplier_payments.view']),
     // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
     parametres: compta('compta:menu.parametres', ['sales.view']),
     // C-67 on vat.rates (read only: vat.save_rate is missing)
