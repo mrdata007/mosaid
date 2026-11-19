@@ -3,7 +3,7 @@
 // default terms, L1 Terrassement 1 000 m3 x 50,00 DH and L2 Béton 200 m3 x 1 200,00 DH; D1 (L1 400, L2 50) invoiced,
 // D2 (L1 1 000, L2 150) approved by the buyer and the Checker (retenue capped at 2 436 000 c). M-002 has a late
 // payment in a quarter without a moratory rate; P-001 is a private contract ("Situation n°", "Client"). The figures
-// this file derives (décompte totals, VAT per instalment, retenue cap, penalty, payment clock) stand in for the
+// this file derives (décompte totals, VAT on the running total, retenue cap, penalty, payment clock) stand in for the
 // database in tests only: the screens never compute them. Every answer goes through the op's output schema (the
 // transport), so it cannot drift from the contract. `withWonTender` adds a won tender carrying the worked example's
 // lines to the Marchés server, for the run path won tender -> Créer le marché -> attachement -> décompte -> invoice.
@@ -328,7 +328,7 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
       htByRate.set(r, (htByRate.get(r) ?? 0) + revisionHt);
     }
     const vatByRate = new Map<number, number>();
-    for (const [rate, ht] of htByRate) vatByRate.set(rate, (prev.vatByRate.get(rate) ?? 0) + roundHalfAway(((ht - (prev.htByRate.get(rate) ?? 0)) * rate) / 10_000));
+    for (const [rate, ht] of htByRate) vatByRate.set(rate, roundHalfAway((ht * rate) / 10_000)); // VAT on the running total (as the server)
     const ht = worksHt + revisionHt;
     const vat = [...vatByRate.values()].reduce((s, v) => s + v, 0);
     const ttc = ht + vat;

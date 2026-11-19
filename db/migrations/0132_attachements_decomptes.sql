@@ -18,13 +18,19 @@
 --    ours where not typed):
 --      works HT per VAT rate = sum over prix lines of round(qty_cum x unit price)
 --      revision HT = sign x revision_prix amount, at revision_vat_rate_bp (none -> terms_incomplete)
---      VAT per rate: cum_vat = previous cum_vat + round((cum_ht - previous cum_ht) x rate / 10000)
+--      VAT per rate on the running total: cum_vat = round(cum_ht x rate / 10000) (Ali 2026-11-19: the
+--      buyer and the TGR work out VAT on the cumulative HT; period VAT = cum_vat - previous cum_vat)
 --      ttc = ht + vat
 --      retenue = 0 when replaced by a caution, else min(round(basis x retenue_bp / 10000),
 --                round(cap base x retenue_cap_bp / 10000)); basis / cap base = ttc or ht
 --                (retenue_basis), cap base = contract amount now (initial + approved avenants)
 --      penalty = min(round(current ttc x penalty_per_day_millionths x penalty_days_ours / 1 000 000),
---                round(current ttc x penalty_cap_bp / 10000))
+--                round(current ttc x penalty_cap_bp / 10000)); current ttc = the contract amount now
+--                (initial + approved avenants, TTC), never the décompte's; days late from the contract
+--                deadline. Cumulative, so each instalment takes off only the penalty not taken yet.
+--      penalty_days_ours follows the deadline (app._decompte_refresh_days) on brouillon décomptes
+--                until typed (penalty_days_typed): stops, extensions and the provisional reception
+--                recount it, so the last décompte after the reception carries the exact number.
 --      buyer side of retenue / penalty: the typed buyer amount, else the rule on the buyer figures
 --      net = ttc - retenue - penalty - avance - retenue_source + (sign x autre)
 --      period = cumulative - previous, per figure and per rate; this instalment = period net.
@@ -89,6 +95,7 @@ CREATE TABLE public.decomptes (
   period_to              date NOT NULL,
   status                 text NOT NULL DEFAULT 'brouillon' CHECK (status IN ('brouillon', 'propose', 'approuve', 'facture')),
   penalty_days_ours      integer NOT NULL DEFAULT 0 CHECK (penalty_days_ours BETWEEN 0 AND 36500),
+  penalty_days_typed     boolean NOT NULL DEFAULT false,
   approved_on            date,
   buyer_net_cum_centimes bigint CHECK (buyer_net_cum_centimes BETWEEN -100000000000000 AND 100000000000000),
   buyer_document_id      uuid,
@@ -440,7 +447,7 @@ CREATE FUNCTION app._decompte_cum(p_decompte uuid, p_side text) RETURNS jsonb
       RAISE EXCEPTION 'terms_incomplete';
     END IF;
 
-    -- HT per rate (works + revision), VAT per instalment against the previous buyer figures.
+    -- HT per rate (works + revision), VAT on the cumulative HT of each rate.
     WITH w AS (
       SELECT pl.vat_rate_bp AS rate,
              sum(round(CASE WHEN v_buyer THEN coalesce(l.qty_cum_buyer, l.qty_cum_ours) ELSE l.qty_cum_ours END * pl.unit_price_centimes))::bigint AS ht
@@ -462,7 +469,7 @@ CREATE FUNCTION app._decompte_cum(p_decompte uuid, p_side text) RETURNS jsonb
     )
     SELECT coalesce(jsonb_agg(jsonb_build_object(
                       'rate_bp', r.rate, 'ht', r.ht,
-                      'vat', coalesce(p.vat, 0) + round((r.ht - coalesce(p.ht, 0))::numeric * r.rate / 10000)::bigint)
+                      'vat', round(r.ht::numeric * r.rate / 10000)::bigint)
                     ORDER BY r.rate), '[]'::jsonb),
            (SELECT coalesce(sum(w.ht), 0)::bigint FROM w)
       INTO v_rates, v_works
@@ -661,6 +668,25 @@ CREATE FUNCTION app._contract_touch_decomptes(p_contract uuid) RETURNS void
      WHERE d.contract_id = p_contract AND d.status <> 'facture'
        AND t.company_id = d.company_id AND t.subject_type = 'decompte_approved' AND t.subject_id = d.id AND t.status = 'waiting';
     UPDATE public.decomptes d SET rev = d.rev + 1, updated_at = now() WHERE d.contract_id = p_contract AND d.status <> 'facture';
+    PERFORM app._decompte_refresh_days(p_contract);
+  END
+  $$;
+
+-- Internal (Ali 2026-11-19, "recount at the provisional reception"). The brouillon décomptes of a
+-- contract whose penalty days were not typed take the days late of the deadline as of their
+-- period_to again (stop / restart orders, extensions, the provisional reception); a changed row gets
+-- a new rev. Proposed / approved décomptes keep what was sent to the buyer.
+CREATE FUNCTION app._decompte_refresh_days(p_contract uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    UPDATE public.decomptes d
+       SET penalty_days_ours = x.days, rev = d.rev + 1, updated_at = now()
+      FROM (SELECT y.id, coalesce((SELECT z.days_late FROM app._contract_deadline(y.contract_id, y.period_to) z), 0) AS days
+              FROM public.decomptes y
+             WHERE y.contract_id = p_contract AND y.status = 'brouillon' AND NOT y.penalty_days_typed) x
+     WHERE d.id = x.id AND d.penalty_days_ours <> x.days;
   END
   $$;
 
@@ -797,8 +823,8 @@ CREATE FUNCTION app.decompte_create(p_contract uuid, p_fields jsonb) RETURNS uui
     ELSE
       v_days := coalesce((SELECT x.days_late FROM app._contract_deadline(k.id, v_to) x), 0);
     END IF;
-    INSERT INTO public.decomptes (company_id, contract_id, number, kind, attachement_id, period_to, penalty_days_ours, created_by)
-    VALUES (c, k.id, coalesce(v_prev.number, 0) + 1, v_kind, v_att, v_to, v_days, app.current_user_id())
+    INSERT INTO public.decomptes (company_id, contract_id, number, kind, attachement_id, period_to, penalty_days_ours, penalty_days_typed, created_by)
+    VALUES (c, k.id, coalesce(v_prev.number, 0) + 1, v_kind, v_att, v_to, v_days, p_fields ? 'penalty_days_ours', app.current_user_id())
     RETURNING id INTO v;
     INSERT INTO public.decompte_lines (company_id, contract_id, decompte_id, price_line_id, qty_cum_ours)
     SELECT c, k.id, v, pl.id,
@@ -866,8 +892,12 @@ CREATE FUNCTION app.decompte_save(p_decompte uuid, p_fields jsonb) RETURNS void
       v_days := app._j_int(p_fields, 'penalty_days_ours');
       IF v_days IS NULL OR v_days NOT BETWEEN 0 AND 36500 THEN RAISE EXCEPTION 'invalid_event'; END IF;
       d.penalty_days_ours := v_days;
+      d.penalty_days_typed := true;
+    ELSIF NOT d.penalty_days_typed THEN
+      d.penalty_days_ours := coalesce((SELECT x.days_late FROM app._contract_deadline(d.contract_id, d.period_to) x), 0);
     END IF;
-    UPDATE public.decomptes SET period_to = d.period_to, penalty_days_ours = d.penalty_days_ours WHERE id = d.id;
+    UPDATE public.decomptes SET period_to = d.period_to, penalty_days_ours = d.penalty_days_ours, penalty_days_typed = d.penalty_days_typed
+     WHERE id = d.id;
     IF p_fields ? 'lines' THEN
       PERFORM app._decompte_write_lines(d, p_fields -> 'lines');
     END IF;
@@ -1025,6 +1055,7 @@ BEGIN
     'app._decompte_locked(uuid)',
     'app._decompte_touch(uuid)',
     'app._contract_touch_decomptes(uuid)',
+    'app._decompte_refresh_days(uuid)',
     'app._decompte_write_lines(public.decomptes, jsonb)',
     'app._decompte_write_adjustments(public.decomptes, jsonb)'
   ] LOOP

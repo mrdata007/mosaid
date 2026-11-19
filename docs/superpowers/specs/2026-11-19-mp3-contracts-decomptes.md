@@ -63,10 +63,10 @@ All figures are **cumulative to date**; "period" = this décompte minus the prev
 
 1. works_ht per VAT rate = Σ over prix lines `app._line_amounts`-style round(qty_cum × unit_price) (qty_cum of that side; buyer side falls back to ours where null).
 2. revision_ht = `revision_prix` adjustment (cumulative), at revision_vat_rate_bp.
-3. **VAT, per rate: cum_vat = previous cum_vat + round(period_ht_at_rate × rate / 10000)** — VAT is computed on each instalment so the invoice (same engine rule) matches the décompte to the centime. *(Your call: the buyer may print round(cum_ht × rate); a 1-centime gap then shows as a gap row.)*
+3. **VAT, per rate, on the running total: cum_vat = round(cum_ht_at_rate × rate / 10000)**; period VAT = cum_vat − previous cum_vat (decided by Ali 2026-11-19: décomptes provisoires are cumulative and the buyer and the TGR work VAT out on the cumulative HT). The invoice from the décompte carries this period VAT on its line of that rate (it may differ by a centime from round(period HT × rate)).
 4. ttc_cum = ht_cum + vat_cum.
 5. retenue_cum = 0 if retenue_replaced_by_caution, else **min(round(basis_cum × retenue_bp / 10000), round(cap_base × retenue_cap_bp / 10000))**, basis = ttc_cum or ht_cum (retenue_basis), cap_base = current contract amount in the same basis (initial + approved avenants).
-6. penalty_cum = **min(round(current_ttc × penalty_per_day_millionths × penalty_days / 1 000 000), round(current_ttc × penalty_cap_bp / 10000))**; penalty_days = ours (default from `app.contract_deadline` days late when the décompte is created) — buyer side = typed buyer amount.
+6. penalty_cum = **min(round(current_ttc × penalty_per_day_millionths × penalty_days / 1 000 000), round(current_ttc × penalty_cap_bp / 10000))**; current_ttc = the contract amount now (initial + approved avenants, TTC), never the décompte's; cumulative, so each instalment takes off only the penalty not taken before; capped. penalty_days = ours: until typed it follows `app.contract_deadline` days late as of period_to on brouillon décomptes (stop / restart orders, extensions, the provisional reception recount it, so the last décompte after the reception carries the exact number); a typed number stays; proposed / approved décomptes keep what was sent. Buyer side = typed buyer amount.
 7. net_cum = ttc_cum − retenue_cum − penalty_cum − avance_cum − retenue_source_cum ± autre_cum.
 8. period_* = cum − previous cum for every figure; this instalment = period net.
 9. Returns jsonb: per-line (ours qty, buyer qty, ours ht, buyer ht, gap bool), per-rate, adjustments, totals ours and buyer, period, caps reached flags, `buyer_net_matches` (buyer_net_cum typed = computed buyer net).
@@ -83,7 +83,7 @@ Machine checks: `save` refuses a line whose qty_cum_ours < previous décompte's 
 `app.payment_delay(decompte)`:
 - service_fait = typed, else **filed_on + 31 days** *(Your call: "deemed the 31st day")*.
 - due_on = service_fait + payment_days + suspended days (suspension days that start before the current due date; an open suspension counts to today).
-- paid_on = date the invoice became fully paid (latest allocated payment date), else NULL.
+- paid_on = date the invoice became fully paid (latest allocated payment date), else NULL. Fully paid = allocations + credit notes ≥ invoice TTC − all its holdbacks (retenue, penalty, advance repayment, withholding, autre), i.e. the real net.
 - days_late = max(0, (paid_on or today Casablanca) − due_on).
 - base = period TTC − period retenue (décret 2-16-344 art. 8) *(Your call: penalties not deducted)*.
 - interest = Σ over calendar quarters of the late days: **round(base × days_in_quarter × rate_bp / (10000 × 365))**; any quarter without a rate -> interest NULL + `missing_quarters`.
@@ -98,7 +98,7 @@ Initial HT 29 000 000 · VAT 5 800 000 · TTC 34 800 000. Caution définitive = 
 | | D1 (L1 400, L2 50) | D2 (L1 1 000, L2 150) |
 |---|---|---|
 | works HT cum | 8 000 000 | 23 000 000 |
-| VAT cum (per instalment) | 1 600 000 | 4 600 000 |
+| VAT cum (on the running total) | 1 600 000 | 4 600 000 |
 | TTC cum | 9 600 000 | 27 600 000 |
 | retenue cum | 960 000 | 2 436 000 (capped; uncapped 2 760 000) |
 | net cum | 8 640 000 | 25 164 000 |
@@ -120,7 +120,7 @@ Deadline: notified 2026-01-05, commencement effective 2026-01-15, 90 days -> pla
   - art. 5–6: service fait deemed "le 31ème jour" → filed_on + 31 **confirmed**.
   - art. 10: interest base = principal TTC minus the retenue (penalties not named) → **confirmed**.
   - art. 11: interest = créance × jours × taux / 365; rate = 3-month T-bill average of the previous quarter + 1 point, rounded up to a tenth → **confirmed**.
-- Still NOT confirmed (Your call): TTC or HT as the base of retenue, caution and penalty (the texts say "montant du marché"; we default to TTC, the amount of the acte d'engagement, and keep `retenue_basis`); VAT per instalment vs on the cumulative HT; the real décompte layout; a real published quarterly rate; real décompte figures (no public Moroccan décompte found).
+- Still NOT confirmed (Your call): (settled by Ali 2026-11-19: TTC base for retenue / caution / penalty, VAT on the cumulative HT, penalty on the contract amount with its cap, paid = real net, CPS terms override the CCAG-T 2016 defaults per contract) the real décompte layout; a real published quarterly rate; real décompte figures (no public Moroccan décompte found).
 - Extra test case (cap on cumulative retenue, invented example of https://monchantier.ma/blog/checklist-decompte-tgr-maroc): contract 1 000 000 DH, cap 70 000 DH, 65 000 DH already held, new acompte 120 000 DH → retenue of this décompte 5 000 DH (not 12 000).
 
 ## Ops (contract `contract/src/ops/contracts.ts`, API `api/src/registry/contracts.ts`)

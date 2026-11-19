@@ -316,6 +316,7 @@ CREATE FUNCTION app.service_order_save(p_contract uuid, p_id uuid, p_fields json
        WHERE id = s.id;
     END IF;
     PERFORM app._contract_status_from_orders(k.id);
+    PERFORM app._decompte_refresh_days(k.id);
     RETURN s.id;
   END
   $$;
@@ -360,6 +361,7 @@ CREATE FUNCTION app.service_order_delete(p_id uuid) RETURNS void
     END IF;
     DELETE FROM public.service_orders WHERE id = p_id;
     PERFORM app._contract_status_from_orders(k.id);
+    PERFORM app._decompte_refresh_days(k.id);
   END
   $$;
 
@@ -811,6 +813,7 @@ CREATE FUNCTION app.reception_save(p_contract uuid, p_kind text, p_fields jsonb)
         PERFORM app._marches_todo('public_contract', k.id, 'Demander la mainlevée', NULL);
       END IF;
     END IF;
+    PERFORM app._decompte_refresh_days(k.id);
     RETURN r.id;
   END
   $$;

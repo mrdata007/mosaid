@@ -115,7 +115,7 @@ export function DecomptePanel({ rec }: { rec: Decompte }) {
     if (pd === null || pd === 'invalid') errors.push('days');
     setBad(errors);
     if (errors.length > 0) return;
-    void w.run(() => client.callOp(decomptesSave, { decompteId: rec.id, fields: { penaltyDaysOurs: pd as number }, lines }), () => undefined, mk('saved'));
+    void w.run(() => client.callOp(decomptesSave, { decompteId: rec.id, fields: pd === rec.penaltyDaysOurs ? {} : { penaltyDaysOurs: pd as number }, lines }), () => undefined, mk('saved'));
   };
   const b = rec.buyer;
   return (

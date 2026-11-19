@@ -452,3 +452,72 @@ describe('invoiced amount for a role without sales.view (QA API M1)', () => {
     expect(Number(await B.val<string>(B.as('owner'), 'SELECT app.contract_invoiced_ttc($1)::text AS v', [K]))).toBe(0);
   });
 });
+
+describe('Ali 2026-11-19: VAT on the running total, not per instalment', () => {
+  // L1 100,03 DH at 20 %: one unit = HT 10 003, VAT 2 000,6 -> 2 001. Per instalment the VAT would
+  // pile up 2 001 x n; on the running total it is round(10 003 n x 20 %): 2 001, 4 001, 6 002.
+  it('three instalments of one unit: cumulative VAT 2 001 / 4 001 / 6 002 (per instalment would say 6 003)', async () => {
+    const K = await createContract(t, A, {
+      lines: [
+        { price_no: '1', designation: 'Bordure', unit: 'u', quantity: 10, unit_price_centimes: 10003, vat_rate_bp: 2000 },
+        { price_no: '2', designation: 'Divers', unit: 'u', quantity: 1, unit_price_centimes: 100, vat_rate_bp: 2000 },
+      ],
+    });
+    const { l1 } = await priceLines(t, K);
+    await approveTerms(t, A, K);
+    const cumVat: number[] = [];
+    const periodVat: number[] = [];
+    for (const [n, to] of [[1, '2026-02-28'], [2, '2026-03-31'], [3, '2026-04-30']] as const) {
+      const r = await runDecompte(t, A, K, { [l1]: n }, { periodTo: to });
+      const c = await compute(r.id);
+      cumVat.push(c.cum.vat);
+      periodVat.push(c.period.vat);
+      const inv = await t.asAdmin((q) => q<{ vat: string }>('SELECT vat_centimes::text AS vat FROM invoices WHERE id = $1', [r.invoice]));
+      expect(Number(inv[0]!.vat)).toBe(c.period.vat);
+    }
+    expect(cumVat).toEqual([2001, 4001, 6002]);
+    expect(periodVat).toEqual([2001, 2000, 2001]);
+  });
+});
+
+describe('Ali 2026-11-19: penalty days follow the deadline until typed (recount at the provisional reception)', () => {
+  const so = (k: string, fields: object) => A.call(A.as('ventes'), 'SELECT app.service_order_save($1, NULL, $2::jsonb)', [k, JSON.stringify(fields)]);
+  const days = async (d: string) =>
+    (await t.asAdmin((q) => q<{ n: number; typed: boolean; rev: number }>('SELECT penalty_days_ours AS n, penalty_days_typed AS typed, rev FROM decomptes WHERE id = $1', [d])))[0]!;
+
+  it('planned end 2026-04-14: a brouillon to 2026-04-30 says 16 days, a stop order and the reception recount it, a typed number stays', async () => {
+    const K = await createContract(t, A);
+    const { l1 } = await priceLines(t, K);
+    await approveTerms(t, A, K);
+    await so(K, { kind: 'commencement', notified_on: '2026-01-05', effective_on: '2026-01-15' });
+    const d = await A.val<string>(A.as('ventes'), 'SELECT app.decompte_create($1, $2::jsonb)::text AS v', [K, JSON.stringify({ period_to: '2026-04-30' })]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [d, JSON.stringify({ lines: [{ price_line_id: l1, qty_cum_ours: 400 }] })]);
+    expect(await days(d)).toMatchObject({ n: 16, typed: false });
+    // Penalty on the contract amount (34 800 000 TTC), not on the décompte: 34 800 x 16 = 556 800.
+    expect((await compute(d, 'ours')).cum.penalty).toBe(556_800);
+    // A 15-day extension: 1 day late.
+    await so(K, { kind: 'prolongation', notified_on: '2026-03-01', days: 15 });
+    expect((await days(d)).n).toBe(1);
+    // Provisional reception 2026-05-05 (planned end now 2026-04-29); the last décompte to 2026-05-31
+    // counts the late days up to the reception only: 6.
+    await A.call(A.as('ventes'), `SELECT app.reception_save($1, 'provisoire', '{"reception_on": "2026-05-05"}'::jsonb)`, [K]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [d, JSON.stringify({ period_to: '2026-05-31' })]);
+    expect(await days(d)).toMatchObject({ n: 6, typed: false });
+    // Typed: kept, even when the period moves again (no more orders after the reception).
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [d, JSON.stringify({ penalty_days_ours: 7 })]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [d, JSON.stringify({ period_to: '2026-06-30' })]);
+    expect(await days(d)).toMatchObject({ n: 7, typed: true });
+  });
+
+  it('a proposed décompte keeps the days sent to the buyer', async () => {
+    const K = await createContract(t, A);
+    const { l1 } = await priceLines(t, K);
+    await approveTerms(t, A, K);
+    await so(K, { kind: 'commencement', notified_on: '2026-01-05', effective_on: '2026-01-15' });
+    const d = await A.val<string>(A.as('ventes'), 'SELECT app.decompte_create($1, $2::jsonb)::text AS v', [K, JSON.stringify({ period_to: '2026-04-30' })]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [d, JSON.stringify({ lines: [{ price_line_id: l1, qty_cum_ours: 400 }] })]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_propose($1)', [d]);
+    await so(K, { kind: 'prolongation', notified_on: '2026-03-01', days: 15 });
+    expect((await days(d)).n).toBe(16);
+  });
+});

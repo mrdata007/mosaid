@@ -205,3 +205,28 @@ describe('missing rate, private contracts, the rate table', () => {
     await expect(t.asAdmin((q) => q(`SELECT app.admin_set_moratory_rate('2026-Q5', 1, NULL)`))).rejects.toThrow('invalid_input');
   });
 });
+
+describe('Ali 2026-11-19: paid = the real net (TTC - retenue - penalty - advance)', () => {
+  it('D1 with a 10-day penalty: net 9 600 000 - 960 000 - 348 000 = 8 292 000 received -> paid', async () => {
+    const K = await createContract(t, A);
+    const L = await priceLines(t, K);
+    await approveTerms(t, A, K);
+    const r = await runDecompte(t, A, K, { [L.l1]: 400, [L.l2]: 50 }, { fields: { penalty_days_ours: 10 } });
+    const hb = await t.asAdmin((q) =>
+      q<{ kind: string; a: string }>('SELECT kind, amount_centimes::text AS a FROM invoice_holdbacks WHERE invoice_id = $1 ORDER BY kind', [r.invoice]),
+    );
+    expect(hb).toEqual([
+      { kind: 'penalite', a: '348000' },
+      { kind: 'retenue_garantie', a: '960000' },
+    ]);
+    await clock(r.id, { filed_on: '2026-03-01' });
+    await approveInvoiceText(t, A, r.invoice!);
+    await postInvoice(t, A.as('office'), r.invoice!);
+    await A.call(
+      A.as('admin'),
+      `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)`,
+      [A.p.customer, 8_292_000, '2026-04-02', JSON.stringify([{ document_id: r.invoice, amount_centimes: 8_292_000 }])],
+    );
+    expect((await delay(r.id)).paid_on).toBe('2026-04-02');
+  });
+});

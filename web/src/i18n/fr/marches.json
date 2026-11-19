@@ -870,7 +870,7 @@
     "period": "Période",
     "capReached": "plafond atteint",
     "penaltyDays": "Jours de retard retenus",
-    "penaltyDaysHint": "Proposé d'après le délai du marché.",
+    "penaltyDaysHint": "Suit le délai du marché (arrêts, prolongations, réception provisoire) tant que vous ne le changez pas.",
     "saveQty": "Enregistrer les quantités",
     "badQty": "Tapez des quantités positives (3 décimales au plus) et un nombre de jours.",
     "editHelp": "Tapez nos quantités cumulées. Celles du {{party}} se saisissent avec « Saisir les chiffres approuvés ».",
