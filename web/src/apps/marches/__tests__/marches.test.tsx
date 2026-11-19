@@ -8,7 +8,7 @@ import { mePermissions, tendersCreate, tendersList, tendersMarkLost, tendersMark
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -43,6 +43,7 @@ function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; ser
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...mp.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
+    [`POST /v1/documents/tender/${tenderId(3)}/pdf`]: { status: 200, body: { fileId: TENDER_PDF, bytes: 4200 } },
     'POST /v1/files': (body: unknown) => {
       const q = new URLSearchParams((body as { query: string }).query);
       return { status: 200, body: { id: q.get('id'), mime: 'application/pdf', bytes: (body as { bytes: number }).bytes } };
@@ -59,6 +60,7 @@ function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; ser
   return { router, mp, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
+const TENDER_PDF = '00000000-0000-4000-8000-00000000b0de';
 const noRawKeys = () => expect(document.body.textContent ?? '').not.toMatch(/marches:/);
 
 describe('Marchés app by right', () => {
@@ -280,6 +282,16 @@ describe('M-MP-10 form', () => {
     await screen.findByText(/Aucune ligne/);
     expect(screen.queryByRole('columnheader', { name: 'Coût estimé' })).toBeNull();
     expect(calls('tender_lines.price_from_estimate')).toHaveLength(0);
+  });
+
+  it('Imprimer le bordereau (MP1b): the server PDF of kind tender, opened in a tab; the Checker may print too', async () => {
+    const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+    vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { role: 'checker' });
+    await user.click(await screen.findByRole('button', { name: 'Imprimer le bordereau' }));
+    await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${TENDER_PDF}`));
+    expect(calls(`POST /v1/documents/tender/${tenderId(3)}/pdf`)).toHaveLength(1);
+    vi.restoreAllMocks();
   });
 
   it('the Checker reads, edits nothing (no buttons, no line actions)', async () => {
