@@ -354,6 +354,12 @@ const BODIES: Record<string, () => Promise<object>> = {
   'people.set_role': async () => ({ userId: await member(), roleId: A.roleIds.rep }),
   'people.reset_pin': async () => memberWithPhone(),
   'people.unlock': async () => memberWithPhone(),
+  // 0156
+  'people.unlock_now': async () => ({ userId: await member() }),
+  'notices.mine': async () => ({}),
+  'notices.read': async () => ({}),
+  'recovery.get': async () => ({}),
+  'recovery.set_email': async () => ({ email: `r-${uniq()}@example.test` }),
   // Admin ops (0106)
   'people.rename': async () => ({ userId: await member(), displayName: `N ${uniq()}` }),
   'people.set_face': async () => {

@@ -5,7 +5,7 @@
 // (enrolment link + QR, never sent by us), resets a forgotten PIN and unlocks (people.reset_pin / people.unlock, on
 // one of the person's phones), corrects the name and changes the face (0106 people.rename / people.set_face, gear).
 // Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
-import { peopleList, peopleSetActive, peopleSetRole, rolesAssignable } from '@erp/contract';
+import { peopleList, peopleSetActive, peopleSetRole, peopleUnlockNow, rolesAssignable } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -114,7 +114,17 @@ export function personActions(p: Person | null): FormAction<Person>[] {
   if (!p || !p.manageable || !p.active) return [];
   const out: FormAction<Person>[] = [{ id: 'enrol', labelKey: k('actions.enrol'), needs: MANAGE, dialog: EnrolDialog, primary: !p.isShopAccount && !p.hasPin }];
   if (!p.isShopAccount) {
-    if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
+    // 0156: a worker's timed lock ends by itself; "Débloquer maintenant" ends it early, the PIN is kept.
+    if (p.locked && p.lockMinutesLeft !== null)
+      out.push({
+        id: 'unlockNow',
+        labelKey: k('actions.unlockNow'),
+        needs: MANAGE,
+        primary: true,
+        confirm: { titleKey: k('actions.unlockNowTitle'), bodyKey: k('actions.unlockNowBody'), values: (x) => ({ name: x.displayName }) },
+        run: (c, x) => c.callOp(peopleUnlockNow, { userId: x.userId }),
+      });
+    else if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
     else if (p.hasPin) out.push({ id: 'reset', labelKey: k('actions.reset'), needs: MANAGE, dialog: ResetPinDialog });
   }
   return out;
@@ -141,6 +151,8 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
   extraSteps: [],
   actions: (p) => personActions(p),
   banner(p) {
+    if (p.locked && p.lockMinutesLeft !== null)
+      return { tone: 'warning', labelKey: k('banner.locked'), text: i18n.t('users.banner.lockedFor', { ns: 'parametres', count: p.lockMinutesLeft }) };
     if (p.locked) return { tone: 'danger', labelKey: k('banner.locked') };
     if (!p.manageable) return { tone: 'info', labelKey: k(p.isOwner ? 'banner.owner' : 'banner.notManageable') };
     if (!p.isShopAccount && !p.hasPin && p.active) return { tone: 'info', labelKey: k('banner.noPin') };

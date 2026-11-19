@@ -5,6 +5,7 @@ import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { PIN_LENGTH, PinField } from './PinField';
+import { RecoverLink } from './RecoveryPage';
 import { MAX_TRIES, useSession } from './session';
 
 export function LoginPage() {
@@ -47,6 +48,7 @@ export function LoginPage() {
           {t('pin.submit')}
         </button>
       </form>
+      <RecoverLink />
     </AuthCard>
   );
 }
@@ -187,6 +189,7 @@ export function NoDevicePage() {
   return (
     <AuthCard title={t('noDevice.title')}>
       <p className="mo-auth__help">{t('noDevice.help')}</p>
+      <RecoverLink />
     </AuthCard>
   );
 }
@@ -211,6 +214,7 @@ export function LockedPage() {
       <p className="mo-auth__help" role="alert">
         {t('locked.help')}
       </p>
+      <RecoverLink />
     </AuthCard>
   );
 }

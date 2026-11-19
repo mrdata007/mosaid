@@ -13,6 +13,11 @@ import {
   peopleSetActive,
   peopleSetRole,
   peopleUnlock,
+  peopleUnlockNow,
+  noticesMine,
+  noticesRead,
+  recoveryGet,
+  recoverySetEmail,
   rolesAssignable,
   rolesCreate,
   rolesList,
@@ -21,7 +26,7 @@ import {
   rolesSetPermissions,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { bool, idOf, int, jsonOf, ok, str, strArray, strOrNull } from '../rows.js';
+import { bool, idOf, int, iso, jsonOf, ok, str, strArray, strOrNull } from '../rows.js';
 
 const roleRow = (r: Record<string, unknown>) => ({
   id: str(r.id),
@@ -35,7 +40,7 @@ const roleRow = (r: Record<string, unknown>) => ({
 export const PEOPLE_ENTRIES = [
   registerOp(peopleList, {
     sql: `SELECT user_id::text AS user_id, display_name, face_photo_path, is_shop_account, role_id::text AS role_id, role_name,
-                 is_owner, active, has_pin, locked, phone_tail, manageable
+                 is_owner, active, has_pin, locked, phone_tail, manageable, lock_minutes_left
             FROM app.list_members()`,
     params: () => [],
     guard: 'users_admin',
@@ -53,6 +58,7 @@ export const PEOPLE_ENTRIES = [
         locked: bool(r.locked),
         phoneTail: strOrNull(r.phone_tail),
         manageable: bool(r.manageable),
+        lockMinutesLeft: r.lock_minutes_left == null ? null : int(r.lock_minutes_left),
       })),
   }),
   registerOp(peopleCreate, {
@@ -90,6 +96,49 @@ export const PEOPLE_ENTRIES = [
     params: (i) => [i.userId, i.deviceId],
     guard: 'users_admin',
     map: (rows) => ({ wasLocked: bool(rows[0]?.was_locked) }),
+  }),
+  // 0156: early end of a timed lock (the PIN is kept).
+  registerOp(peopleUnlockNow, {
+    sql: `SELECT app.unlock_member_now($1::uuid) AS was_locked`,
+    params: (i) => [i.userId],
+    guard: 'users_admin',
+    map: (rows) => ({ wasLocked: bool(rows[0]?.was_locked) }),
+  }),
+  // 0156: the caller's own notices; the database answers only his (an owner / admin ever has any).
+  registerOp(noticesMine, {
+    sql: `SELECT id::text AS id, kind, subject_user_id::text AS subject_user_id, subject_name, lock_minutes, created_at, is_read
+            FROM app.my_notices()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) =>
+      rows.map((r) => ({
+        id: str(r.id),
+        kind: str(r.kind) as 'member_locked' | 'owner_recovered' | 'recovery_email_set',
+        subjectUserId: str(r.subject_user_id),
+        subjectName: str(r.subject_name),
+        lockMinutes: r.lock_minutes == null ? null : int(r.lock_minutes),
+        createdAt: iso(r.created_at),
+        read: bool(r.is_read),
+      })),
+  }),
+  registerOp(noticesRead, {
+    sql: `SELECT app.read_notices($1::uuid[]) AS n`,
+    params: (i) => [i.ids ?? null],
+    guard: 'member_no_shop',
+    map: (rows) => ({ count: int(rows[0]?.n) }),
+  }),
+  // 0156: the owner's own recovery contacts.
+  registerOp(recoveryGet, {
+    sql: `SELECT phone_tail, email, email_verified FROM app.my_recovery()`,
+    params: () => [],
+    guard: 'owner',
+    map: (rows) => ({ phoneTail: strOrNull(rows[0]?.phone_tail), email: strOrNull(rows[0]?.email), emailVerified: bool(rows[0]?.email_verified) }),
+  }),
+  registerOp(recoverySetEmail, {
+    sql: `SELECT app.set_recovery_email($1::text)`,
+    params: (i) => [i.email],
+    guard: 'owner',
+    map: ok,
   }),
   // 0106: name and face of a person (same limits as the other people.* ops).
   registerOp(peopleRename, {

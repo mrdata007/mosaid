@@ -146,8 +146,9 @@ describe('0038 auth: who can touch what', () => {
           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'auth' AND c.relkind = 'r' ORDER BY 1`),
     );
-    // 0098: the AI connectors' OAuth tables.
+    // 0098: the AI connectors' OAuth tables. 0156: account_notices, recoveries.
     expect(rows.map((r) => r.name)).toEqual([
+      'account_notices',
       'connector_tokens',
       'connectors',
       'credentials',
@@ -157,6 +158,7 @@ describe('0038 auth: who can touch what', () => {
       'oauth_clients',
       'oauth_codes',
       'oauth_requests',
+      'recoveries',
       'sessions',
     ]);
     for (const r of rows) expect(r, r.name).toMatchObject({ owner: 'app_owner', rls: true, policies: 0 });

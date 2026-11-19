@@ -9,6 +9,24 @@
     "societes": "Sociétés",
     "inscriptions": "Codes d'inscription"
   },
+  "recovery": {
+    "section": "Récupération du compte",
+    "title": "Code de récupération du propriétaire",
+    "help": "Si vous oubliez votre code PIN ou si votre compte est bloqué, un code à 6 chiffres est envoyé à votre téléphone (…{{tail}}) ou à cet e-mail.",
+    "helpNoPhone": "Si vous oubliez votre code PIN ou si votre compte est bloqué, un code à 6 chiffres est envoyé à cet e-mail.",
+    "email": "E-mail de récupération",
+    "save": "Enregistrer",
+    "invalid": "Cette adresse e-mail n'est pas valide.",
+    "taken": "Cette adresse est déjà utilisée par une autre personne.",
+    "error": "L'e-mail n'a pas été enregistré. Réessayez.",
+    "unverified": "Pas encore vérifié : cet e-mail ne sert pas tant que vous n'avez pas tapé le code qui y est envoyé.",
+    "verified": "E-mail vérifié.",
+    "sendCheck": "Envoyer un code de vérification",
+    "checkCode": "Code reçu par e-mail",
+    "checkConfirm": "Vérifier",
+    "checkBad": "Code faux ou expiré.",
+    "checkUnavailable": "L'envoi de codes n'est pas encore en service."
+  },
   "general": {
     "title": "Paramètres",
     "apps": "Applications",
@@ -99,6 +117,8 @@
     },
     "banner": {
       "locked": "Bloqué après trop de codes PIN faux. Débloquez-le : il choisira un nouveau code sur un de ses téléphones.",
+      "lockedFor_one": "Bloqué après 5 codes PIN faux : il pourra réessayer dans {{count}} minute. Vous pouvez le débloquer maintenant.",
+      "lockedFor_other": "Bloqué après 5 codes PIN faux : il pourra réessayer dans {{count}} minutes. Vous pouvez le débloquer maintenant.",
       "owner": "Propriétaire du compte : personne d'autre ne le modifie.",
       "notManageable": "Vous ne pouvez pas modifier cette personne : elle a des droits que vous n'avez pas.",
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
@@ -107,6 +127,9 @@
       "enrol": "Ajouter un appareil",
       "reset": "Réinitialiser le PIN",
       "unlock": "Débloquer",
+      "unlockNow": "Débloquer maintenant",
+      "unlockNowTitle": "Débloquer {{name}} maintenant",
+      "unlockNowBody": "{{name}} pourra se connecter tout de suite avec son code PIN actuel.",
       "archive": "Archiver",
       "archiveTitle": "Archiver la personne",
       "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se ferment. Vous pourrez le réactiver.",
