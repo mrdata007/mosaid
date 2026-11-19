@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseGoAdvice } from '../src/ai/go-advice.js';
 import { countPdfPages, estimateUsage } from '../src/ai/routes.js';
-import { decimal, parseTenderReading, suspiciousText, time } from '../src/ai/tender-read.js';
+import { deflateSync } from 'node:zlib';
+import { date, decimal, parseTenderReading, suspiciousText, time, validityDays } from '../src/ai/tender-read.js';
 
 const base = { header: {}, lots: [], papers: [], lines: [], totals: {}, terms: {}, risks: [], suspicious_instructions: false };
 const parse = (o: object, stop = 'end_turn') => parseTenderReading(JSON.stringify({ ...base, ...o }), stop);
@@ -77,6 +78,53 @@ describe('QA fixes', () => {
     expect(countPdfPages(Buffer.from('<< /Type /Pages >> << /Type /Page >> << /Type/Page >>'))).toBe(2);
     const u = estimateUsage({ system: 'a'.repeat(300), cacheable: '', perCall: '', instruction: '', documents: [{ data: Buffer.alloc(3000) }], maxOutputTokens: 16000 });
     expect(u).toEqual({ inputTokens: 1100, outputTokens: 16000, cacheWriteTokens: 0, cacheReadTokens: 0 });
+  });
+});
+
+describe('first paid run fixes', () => {
+  it('French long dates with a weekday; a weekday that does not match the date -> nothing', () => {
+    expect(date('Jeudi 19 Novembre 2026')).toBe('2026-11-19');
+    expect(date('Jeudi 12 Novembre 2026 à 11h00')).toBe('2026-11-12');
+    expect(date('le 1er décembre 2026')).toBe('2026-12-01');
+    expect(date('Lundi 19 Novembre 2026')).toBeUndefined();
+    expect(date('09/12/2030')).toBe('2030-12-09');
+    expect(date('bientôt')).toBeUndefined();
+  });
+  it('a visit printed with weekday and hour is read', () => {
+    expect(parse({ header: { visite: 'Jeudi 12 Novembre 2026 à 11h00' } })!.reading.header.site_visit_at).toBe('2026-11-12T11:00');
+  });
+  it('no separate deadline -> the opening session (with its printed text); an hour-less opening gives nothing', () => {
+    const r = parse({ header: { opening_date: 'Jeudi 19 Novembre 2026', opening_time: '10h00' } })!.reading;
+    expect(r.header.opening_at).toBe('2026-11-19T10:00');
+    expect(r.header.submission_deadline).toBe('2026-11-19T10:00');
+    expect(r.printed.submission_deadline).toContain('Jeudi 19 Novembre 2026');
+    const own = parse({ header: { deadline_date: '18/11/2026', deadline_time: '16h00', opening_date: '19/11/2026', opening_time: '10h00' } })!.reading;
+    expect(own.header.submission_deadline).toBe('2026-11-18T16:00');
+    expect(parse({ header: { opening_date: '30 novembre 2026' } })!.reading.header.submission_deadline).toBeUndefined();
+  });
+  it('offer validity: words and digits must agree; months are not days', () => {
+    expect(validityDays('soixante jours (60 jours)')).toBe(60);
+    expect(validityDays('quatre-vingt-dix (90) jours')).toBe(90);
+    expect(validityDays('soixante-quinze (60) jours')).toBeUndefined();
+    expect(validityDays('120 jours')).toBe(120);
+    expect(validityDays('3 mois')).toBeUndefined();
+    expect(validityDays('soixante jours')).toBe(60);
+  });
+  it('"lot unique" is lot 1, also on the price lines', () => {
+    const r = parse({ lots: [{ no: 'unique', object: 'Cloisons' }], lines: [{ lot: 'unique', kind: 'prix', designation: 'Porte', quantity: '2' }] })!.reading;
+    expect(r.lots.map((l) => l.lot_no)).toEqual([1]);
+    expect(r.lines[0]!.lot_no).toBe(1);
+    expect(parse({ lots: [{ no: 'unique', object: 'A' }, { no: '2', object: 'B' }] })!.reading.dropped).toContain('lots.0');
+  });
+  it('pages packed in a compressed object stream are counted; none found -> 0 (the route refuses the file)', () => {
+    const objs = deflateSync(Buffer.from('1 0 2 40 << /Type /Page /Parent 3 0 R >> << /Type /Page /Parent 3 0 R >>', 'latin1'));
+    const pdf = Buffer.concat([
+      Buffer.from(`%PDF-1.5\n5 0 obj\n<< /Type /ObjStm /N 2 /First 8 /Filter /FlateDecode /Length ${objs.length} >>\nstream\n`, 'latin1'),
+      objs,
+      Buffer.from('\nendstream\nendobj\n%%EOF', 'latin1'),
+    ]);
+    expect(countPdfPages(pdf)).toBe(2);
+    expect(countPdfPages(Buffer.from('%PDF-1.5 nothing here'))).toBe(0);
   });
 });
 
