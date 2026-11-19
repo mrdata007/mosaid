@@ -34,6 +34,7 @@ const arr = (rows: Record<string, unknown>[], name: string): never => (Array.isA
 
 const VIEW = { permission: 'crm.view' } as const;
 const MANAGE = { permission: 'crm.manage' } as const;
+const CONFIGURE = { permission: 'crm.configure' } as const;
 
 export const CRM_ENTRIES = [
   // ---- cards --------------------------------------------------------------------------------------
@@ -303,13 +304,13 @@ export const CRM_ENTRIES = [
   registerOp(crmStagesSave, {
     sql: `SELECT app.crm_stage_save($1, $2, $3, $4)::text AS id`,
     params: (i) => [i.id, i.name, i.folded, i.isWon],
-    guard: MANAGE,
+    guard: CONFIGURE,
     map: idOf,
   }),
   registerOp(crmStagesReorder, {
     sql: `SELECT app.crm_stages_reorder($1::uuid[])`,
     params: (i) => [i.stageIds],
-    guard: MANAGE,
+    guard: CONFIGURE,
     map: ok,
   }),
   // useCount: the cards the caller may see that carry the reason.
@@ -326,7 +327,7 @@ export const CRM_ENTRIES = [
   registerOp(crmLostReasonsSave, {
     sql: `SELECT app.crm_lost_reason_save($1, $2, $3)::text AS id`,
     params: (i) => [i.id, i.name, i.active],
-    guard: MANAGE,
+    guard: CONFIGURE,
     map: idOf,
   }),
   registerOp(crmTagsList, {

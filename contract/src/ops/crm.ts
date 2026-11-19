@@ -5,7 +5,8 @@
 //
 // Rights (all checked in the database): crm.view opens the app and shows one's OWN cards (salesperson
 // or author); crm.view_all shows every card of the company; crm.manage writes cards, stages, tags and
-// lost reasons (on the cards the caller sees); opportunities.create_quote needs sales.manage too;
+// tags (on the cards the caller sees); crm.configure writes the company-wide stages and lost reasons;
+// opportunities.create_quote needs sales.manage too;
 // linking a customer needs partners.view. A card the caller may not see answers 404 not_found.
 // Errors: a lost card dragged -> 409 invalid_transition (reopen first); won / lost twice -> 409
 // already_decided; reopen an open card -> 409 invalid_transition; "Nouveau devis" without a customer ->
@@ -234,7 +235,7 @@ export const CrmStage = z.strictObject({
 });
 /** crm.view. The company's stages in board order. */
 export const crmStagesList = defineOp({ name: 'crm_stages.list', input: z.strictObject({}), output: z.array(CrmStage) });
-/** crm.manage. New stage at the end (id null; at most 30) or rename / fold / won flag. */
+/** crm.configure. New stage at the end (id null; at most 30) or rename / fold / won flag. */
 export const crmStagesSave = defineOp({
   name: 'crm_stages.save',
   input: z.strictObject({
@@ -245,7 +246,7 @@ export const crmStagesSave = defineOp({
   }),
   output: IdAnswer,
 });
-/** crm.manage. Every stage exactly once, in the new order (else 400 invalid_event). */
+/** crm.configure. Every stage exactly once, in the new order (else 400 invalid_event). */
 export const crmStagesReorder = defineOp({
   name: 'crm_stages.reorder',
   input: z.strictObject({ stageIds: z.array(Id).min(1).max(30) }),
@@ -255,7 +256,7 @@ export const crmStagesReorder = defineOp({
 export const CrmLostReason = z.strictObject({ id: Id, name: z.string(), active: z.boolean(), useCount: z.number().int() });
 /** crm.view. The company's lost reasons by name (inactive ones too; the Perdu dialog offers the active ones). */
 export const crmLostReasonsList = defineOp({ name: 'crm_lost_reasons.list', input: z.strictObject({}), output: z.array(CrmLostReason) });
-/** crm.manage. New (id null) or rename / (de)activate; same name (any case) -> 409 code_taken. */
+/** crm.configure. New (id null) or rename / (de)activate; same name (any case) -> 409 code_taken. */
 export const crmLostReasonsSave = defineOp({
   name: 'crm_lost_reasons.save',
   input: z.strictObject({ id: Id.nullable().default(null), name: z.string().trim().min(1).max(120), active: z.boolean().default(true) }),

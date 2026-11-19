@@ -297,7 +297,13 @@ describe('the drag and the states', () => {
     await t.asUser(adm, (q) => q('SELECT app.crm_stages_reorder($1::uuid[])', [[ids[0], ids[1], ids[2], n, ids[3]]]));
     expect((await stagesOf(co)).map((s) => s.name)).toEqual(['Nouveau', 'Qualifié', 'Proposition', 'Négociation', 'Gagné']);
     expect(await fails(adm, `SELECT app.crm_stage_save($1, 'X', false, false)`, [S['Nouveau']])).toContain('not_found');
-    expect(await fails(as(co, 'ventes'), 'SELECT app.crm_stages_reorder($1::uuid[])', [ids])).toContain('invalid_event');
+    // QA M1: stages and lost reasons are company-wide: crm.configure (admin), not a rep / ventes.
+    for (const r of ['ventes', 'rep'] as const) {
+      expect(await fails(as(co, r), 'SELECT app.crm_stages_reorder($1::uuid[])', [ids])).toContain('forbidden_role');
+      expect(await fails(as(co, r), `SELECT app.crm_stage_save($1, 'X', false, true)`, [ids[0]])).toContain('forbidden_role');
+      expect(await fails(as(co, r), `SELECT app.crm_lost_reason_save(NULL, 'X', true)`)).toContain('forbidden_role');
+    }
+    await t.asUser(as(co, 'ventes'), (q) => q(`SELECT app.crm_tag_save(NULL, 'Rep tag', 1)`));
   });
 });
 
@@ -335,7 +341,9 @@ describe('chatter and activities', () => {
   it('opportunity threads follow the card rule; other types still work', async () => {
     const mine = await create(as(A, 'rep'), 'Chatter card');
     await t.asUser(as(A, 'rep'), (q) => q(`SELECT app.chatter_require('opportunity', $1, true)`, [mine]));
-    expect(await fails(as(A, 'ventes'), `SELECT app.chatter_require('opportunity', $1, false)`, [mine])).toContain('forbidden_role');
+    // A hidden card answers as an unknown one (QA L1); without crm.view: forbidden_role.
+    expect(await fails(as(A, 'ventes'), `SELECT app.chatter_require('opportunity', $1, false)`, [mine])).toContain('not_found');
+    expect(await fails(as(A, 'worker'), `SELECT app.chatter_require('opportunity', $1, false)`, [mine])).toContain('forbidden_role');
     await t.asUser(as(A, 'admin'), (q) => q(`SELECT app.chatter_require('opportunity', $1, false)`, [mine]));
     expect(await fails(as(B, 'owner'), `SELECT app.chatter_require('opportunity', $1, false)`, [mine])).toContain('not_found');
     // A quote still goes through the previous body.
@@ -374,5 +382,38 @@ describe('the company wall', () => {
       'not_found',
     );
     expect(await val<number>(as(B, 'owner'), 'SELECT count(*)::int AS v FROM crm_stages WHERE company_id = $1', [A.companyId])).toBe(0);
+  });
+});
+
+describe('QA fixes', () => {
+  it('H1: the customer name in the card thread needs partners.view', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ p: string | null }>(`SELECT needs_permission AS p FROM chatter_tracked_fields WHERE record_type = 'opportunity' AND column_name = 'customer_id'`),
+    );
+    expect(rows).toEqual([{ p: 'partners.view' }]);
+  });
+
+  it('L1: dropping "after" a hidden card is not_found (no existence oracle)', async () => {
+    const hidden = await create(as(A, 'ventes'), 'Hidden after');
+    const mine = await create(as(A, 'rep'), 'Rep mover');
+    expect(await fails(as(A, 'rep'), 'SELECT app.opportunity_set_stage($1, $2, $3)', [mine, S['Nouveau'], hidden])).toContain('not_found');
+  });
+
+  it('L2: a replayed event answers only someone who may see the card', async () => {
+    const ev = crypto.randomUUID();
+    await create(as(A, 'ventes'), 'Replay card', null, {}, ev);
+    expect(await fails(as(A, 'rep'), `SELECT app.opportunity_create_once($1, 'Replay card', NULL, '{}'::jsonb)`, [ev])).toContain('invalid_event');
+  });
+
+  it('L4 / L5: an unchanged customer needs no partners.view; a new salesperson must be an active, non-shop member', async () => {
+    const id = await create(as(A, 'ventes'), 'Keep customer', null, { customer_id: pA.customer, salesperson_user_id: A.userIds.rep });
+    // The rep (no partners.view) re-sends the form with the same customer: accepted.
+    await t.asUser(as(A, 'rep'), (q) => q(`SELECT app.opportunity_update($1, jsonb_build_object('customer_id', $2::text, 'city', 'Rabat'))`, [id, pA.customer]));
+    const shop = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT m.user_id::text AS id FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.company_id = $1 AND u.is_shop_account LIMIT 1`, [A.companyId]))
+    )[0]?.id;
+    if (shop) {
+      expect(await fails(as(A, 'admin'), `SELECT app.opportunity_update($1, jsonb_build_object('salesperson_user_id', $2::text))`, [id, shop])).toContain('not_found');
+    }
   });
 });

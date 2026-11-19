@@ -113,10 +113,12 @@ export const PERMISSIONS: readonly Permission[] = [
   // default: in NO template (admin included); the CEO ticks it on a role.
   { code: 'connectors.link', requires: [], shopSafe: false, connectorSafe: false },
   // CRM (0145): open the app and see one's own cards (salesperson or author); see every card of the
-  // company; write cards, stages, tags and lost reasons ("Nouveau devis" needs sales.manage too).
+  // company; write cards and tags ("Nouveau devis" needs sales.manage too); configure the company-wide
+  // stages and lost reasons (admin template only, QA M1).
   { code: 'crm.view', requires: [], shopSafe: false, connectorSafe: true },
   { code: 'crm.view_all', requires: ['crm.view'], shopSafe: false, connectorSafe: true },
   { code: 'crm.manage', requires: ['crm.view'], shopSafe: false, connectorSafe: false },
+  { code: 'crm.configure', requires: ['crm.manage'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);

@@ -303,6 +303,7 @@ export const MATRIX: readonly Probe[] = [
   { code: 'crm.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM crm_stages') },
   { code: 'crm.view_all', deny: 'zero_rows', kind: 'rows', run: (q, f) => q('SELECT id FROM opportunities WHERE id = $1', [f.opp]) },
   { code: 'crm.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_tag_save(NULL, 'Probe', 0)`) },
+  { code: 'crm.configure', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_lost_reason_save(NULL, 'Probe', true)`) },
 ];
 
 let t: TestDb;

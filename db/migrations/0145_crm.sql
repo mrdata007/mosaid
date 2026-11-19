@@ -3,8 +3,8 @@
 -- renumbered: this session holds 0145-0149). No money moves, no stock, no PIN.
 --
 -- 1. Permissions crm.view (open the app, see one's own cards), crm.view_all (+ crm.view: every card of
---    the company), crm.manage (+ crm.view: write cards, stages, tags, lost reasons). Templates of NEW
---    companies: admin all three; ventes and rep crm.view + crm.manage (own cards only: they see the
+--    the company), crm.manage (+ crm.view: write cards and tags), crm.configure (+ crm.manage: the
+--    company-wide stages and lost reasons; QA M1). Templates of NEW companies: admin all four; ventes and rep crm.view + crm.manage (own cards only: they see the
 --    cards where they are the salesperson or that they created). Existing companies: owners only until the CEO
 --    ticks them (rule of 0012).
 -- 2. crm_stages (company-wide, one team; Nouveau · Qualifié · Proposition · Gagné seeded for every
@@ -47,9 +47,10 @@
 INSERT INTO public.permissions (code, requires, shop_safe, connector_safe) VALUES
   ('crm.view', '{}', false, true),
   ('crm.view_all', '{crm.view}', false, true),
-  ('crm.manage', '{crm.view}', false, false);
+  ('crm.manage', '{crm.view}', false, false),
+  ('crm.configure', '{crm.manage}', false, false);
 INSERT INTO public.template_role_permissions (template_key, permission_code) VALUES
-  ('admin', 'crm.view'), ('admin', 'crm.view_all'), ('admin', 'crm.manage'),
+  ('admin', 'crm.view'), ('admin', 'crm.view_all'), ('admin', 'crm.manage'), ('admin', 'crm.configure'),
   ('ventes', 'crm.view'), ('ventes', 'crm.manage'),
   ('rep', 'crm.view'), ('rep', 'crm.manage');
 
@@ -380,7 +381,7 @@ CREATE FUNCTION app._opportunity_apply_fields(p_id uuid, p_fields jsonb) RETURNS
         RAISE EXCEPTION 'invalid_event';
       END IF;
     END IF;
-    IF p_fields ? 'customer_id' THEN
+    IF p_fields ? 'customer_id' AND app._j_uuid(p_fields, 'customer_id') IS DISTINCT FROM o.customer_id THEN
       o.customer_id := app._j_uuid(p_fields, 'customer_id');
       IF o.customer_id IS NOT NULL THEN
         -- Linking a customer reveals its name: partners.view (customers' own See code).
@@ -423,11 +424,11 @@ CREATE FUNCTION app._opportunity_apply_fields(p_id uuid, p_fields jsonb) RETURNS
       END IF;
       o.probability_bp := v_n::integer;
     END IF;
-    IF p_fields ? 'salesperson_user_id' THEN
+    IF p_fields ? 'salesperson_user_id' AND app._j_uuid(p_fields, 'salesperson_user_id') IS DISTINCT FROM o.salesperson_user_id THEN
       o.salesperson_user_id := app._j_uuid(p_fields, 'salesperson_user_id');
-      IF o.salesperson_user_id IS NOT NULL
-         AND NOT EXISTS (SELECT 1 FROM public.memberships m WHERE m.company_id = c AND m.user_id = o.salesperson_user_id) THEN
-        RAISE EXCEPTION 'not_found';
+      -- A new salesperson is an active member, not a shop account (as an activity's assignee).
+      IF o.salesperson_user_id IS NOT NULL THEN
+        PERFORM app._chatter_member(o.salesperson_user_id);
       END IF;
     END IF;
     IF p_fields ? 'priority' THEN
@@ -528,6 +529,10 @@ CREATE FUNCTION app.opportunity_create_once(p_event uuid, p_name text, p_stage_i
     h := md5(jsonb_build_array(p_name, p_stage_id, p_fields)::text);
     v := app._event_begin(p_event, 'opportunity_create', h);
     IF v IS NOT NULL THEN
+      -- Events are company-wide: answer a replay only to someone who may see the card.
+      IF NOT EXISTS (SELECT 1 FROM public.opportunities x WHERE x.id = v AND app.crm_visible(x.salesperson_user_id, x.created_by)) THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
       RETURN v;
     END IF;
     IF p_name IS NULL OR btrim(p_name) = '' OR length(btrim(p_name)) > 200 OR jsonb_typeof(v_fields) <> 'object' THEN
@@ -589,7 +594,8 @@ CREATE FUNCTION app.opportunity_set_stage(p_id uuid, p_stage_id uuid, p_after_id
       RAISE EXCEPTION 'invalid_transition';
     END IF;
     IF p_after_id IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM public.opportunities x WHERE x.company_id = c AND x.id = p_after_id AND x.stage_id = p_stage_id) THEN
+       AND NOT EXISTS (SELECT 1 FROM public.opportunities x WHERE x.company_id = c AND x.id = p_after_id AND x.stage_id = p_stage_id
+                          AND app.crm_visible(x.salesperson_user_id, x.created_by)) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
     PERFORM app._opportunity_place(p_id, o.stage_id, p_stage_id, p_after_id);
@@ -704,14 +710,15 @@ CREATE FUNCTION app.opportunity_create_quote_once(p_event uuid, p_id uuid) RETUR
     h text;
   BEGIN
     PERFORM app.require_permission('crm.manage');
+    -- The card first (not_found for a card the caller cannot see), then the sales right, then the
+    -- replay (so a replay never answers someone who could not make the quote).
+    o := app._opportunity_for_write(p_id);
+    PERFORM app.require_permission('sales.manage');
     h := md5(jsonb_build_array(p_id)::text);
     v := app._event_begin(p_event, 'opportunity_quote', h);
     IF v IS NOT NULL THEN
       RETURN v;
     END IF;
-    -- The card first (not_found for a card the caller cannot see), then the sales right.
-    o := app._opportunity_for_write(p_id);
-    PERFORM app.require_permission('sales.manage');
     IF o.state = 'lost' THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
@@ -730,7 +737,7 @@ CREATE FUNCTION app.opportunity_create_quote_once(p_event uuid, p_id uuid) RETUR
 -- 7. Stages, lost reasons, tags
 -- ---------------------------------------------------------------------------------------------
 
--- crm.manage. New stage at the end (p_id NULL; at most 30) or rename / fold / won flag.
+-- crm.configure. New stage at the end (p_id NULL; at most 30) or rename / fold / won flag.
 -- Changing the won flag does not change the state of the cards already in the stage.
 CREATE FUNCTION app.crm_stage_save(p_id uuid, p_name text, p_folded boolean, p_is_won boolean) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -740,7 +747,7 @@ CREATE FUNCTION app.crm_stage_save(p_id uuid, p_name text, p_folded boolean, p_i
     c uuid;
     v uuid;
   BEGIN
-    PERFORM app.require_permission('crm.manage');
+    PERFORM app.require_permission('crm.configure');
     c := app.current_company_id();
     IF p_name IS NULL OR btrim(p_name) = '' OR length(btrim(p_name)) > 60 OR p_folded IS NULL OR p_is_won IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
@@ -765,7 +772,7 @@ CREATE FUNCTION app.crm_stage_save(p_id uuid, p_name text, p_folded boolean, p_i
   END
   $$;
 
--- crm.manage. Every stage of the company exactly once, in the new order.
+-- crm.configure. Every stage of the company exactly once, in the new order.
 CREATE FUNCTION app.crm_stages_reorder(p_stage_ids uuid[]) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -773,7 +780,7 @@ CREATE FUNCTION app.crm_stages_reorder(p_stage_ids uuid[]) RETURNS void
   DECLARE
     c uuid;
   BEGIN
-    PERFORM app.require_permission('crm.manage');
+    PERFORM app.require_permission('crm.configure');
     c := app.current_company_id();
     PERFORM app._lock_crm_stages(c);
     IF p_stage_ids IS NULL OR cardinality(p_stage_ids) <> (SELECT count(DISTINCT x) FROM unnest(p_stage_ids) x)
@@ -787,7 +794,7 @@ CREATE FUNCTION app.crm_stages_reorder(p_stage_ids uuid[]) RETURNS void
   END
   $$;
 
--- crm.manage. New reason (p_id NULL) or rename / (de)activate. Same name (any case) -> code_taken.
+-- crm.configure. New reason (p_id NULL) or rename / (de)activate. Same name (any case) -> code_taken.
 CREATE FUNCTION app.crm_lost_reason_save(p_id uuid, p_name text, p_active boolean) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -796,7 +803,7 @@ CREATE FUNCTION app.crm_lost_reason_save(p_id uuid, p_name text, p_active boolea
     c uuid;
     v uuid;
   BEGIN
-    PERFORM app.require_permission('crm.manage');
+    PERFORM app.require_permission('crm.configure');
     c := app.current_company_id();
     IF p_name IS NULL OR btrim(p_name) = '' OR length(btrim(p_name)) > 120 OR p_active IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
@@ -949,8 +956,12 @@ CREATE FUNCTION app.chatter_require(p_type app.chatter_record_type, p_id uuid, p
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    IF NOT app.has_permission('crm.view') OR NOT app.crm_visible(o.salesperson_user_id, o.created_by) THEN
+    IF NOT app.has_permission('crm.view') THEN
       RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    -- A card the caller may not see answers as an unknown one (no hint that it exists).
+    IF NOT app.crm_visible(o.salesperson_user_id, o.created_by) THEN
+      RAISE EXCEPTION 'not_found';
     END IF;
     IF p_write THEN
       PERFORM app.require_permission('chatter.post');
@@ -974,7 +985,7 @@ INSERT INTO public.chatter_tracked_fields (record_type, column_name, label_key, 
   ('opportunity', 'expected_revenue_centimes', 'expected_revenue', 'money', NULL),
   ('opportunity', 'expected_close', 'expected_close', 'date', NULL),
   ('opportunity', 'salesperson_user_id', 'salesperson', 'user', NULL),
-  ('opportunity', 'customer_id', 'customer', 'customer', NULL);
+  ('opportunity', 'customer_id', 'customer', 'customer', 'partners.view');
 
 -- ---------------------------------------------------------------------------------------------
 -- 10. Ownership and EXECUTE grants
