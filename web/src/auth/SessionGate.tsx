@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Transport } from '../api/transport';
 import { ApiProvider } from '../api/query';
 import { FacePickerPage } from './FacePickerPage';
+import { ConsentNoDevicePage, isConsentPath } from '../connect/ConsentNoDevice';
 import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionErrorPage, SessionExpiredPage, SessionLoading } from './pages';
 import { SessionProvider, useSession } from './session';
 import { StepUpDialog } from './StepUpDialog';
@@ -16,7 +17,8 @@ function Gate({ children }: { children: ReactNode }) {
     case 'enrol':
       return <EnrolPage />;
     case 'no_device':
-      return <NoDevicePage />;
+      // MCP plan §3.1: a browser that is not enrolled cannot link an assistant (no "ask for a link" here)
+      return isConsentPath(window.location.pathname) ? <ConsentNoDevicePage /> : <NoDevicePage />;
     case 'choose_pin':
       return <ChoosePinPage />;
     case 'login':
