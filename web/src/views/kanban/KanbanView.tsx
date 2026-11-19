@@ -3,6 +3,8 @@
 // group of the server (label and count), each column loading its own cards with groupKey, a "+" that opens
 // a new record. Cards open the record. No drag: no op changes a quote's status or customer freely (status
 // moves are business actions on the form), so nothing is dragged (W13 report).
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';

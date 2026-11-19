@@ -2,7 +2,6 @@
 // to ask for (by right only, so no call is refused), the tiles made from the server's answers (a null section or
 // a figure not asked = no tile, never a 0), the list each tile opens, and the "page d'accueil" preference.
 import type { accountingDashboard, OpOutput, purchaseOrdersKpis, tendersList } from '@erp/contract';
-import { readPref, writePref } from '../../lib/prefs';
 import { grants } from '../permissions';
 import { findAction, grantsAction, type AppDef } from '../registry';
 
@@ -185,28 +184,6 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
   return tiles;
 }
 
-// ---- "page d'accueil" (lib/prefs.ts: a screen setting kept in this browser) ----------------------------------
+// ---- "page d'accueil": start-pref.ts (first load: the home route reads it) ----------------------------------
 
-export type HomeStart = 'apps' | 'accueil';
-const isStart = (v: unknown): v is HomeStart => v === 'apps' || v === 'accueil';
-
-/** The start page of this browser: the app grid (default) or Accueil. */
-export const readHomeStart = (): HomeStart => readPref<HomeStart>(`home.start`, 'apps', isStart);
-export const writeHomeStart = (v: HomeStart): void => writePref(`home.start`, v);
-
-export const ACCUEIL_PATH = '/a/accueil/accueil';
-
-/**
- * The home route sends to Accueil until Accueil has been seen once in this page load (after sign-in); then the
- * app grid stays one click away (the navbar's home button). Marked by the Accueil page itself (an effect), so a
- * double render never loses the redirect.
- */
-let seen = false;
-export const startOnAccueil = (): boolean => !seen && readHomeStart() === 'accueil';
-export function markAccueilSeen(): void {
-  seen = true;
-}
-/** Tests only: a fresh page load. */
-export function resetAccueilSeen(): void {
-  seen = false;
-}
+export { ACCUEIL_PATH, markAccueilSeen, readHomeStart, resetAccueilSeen, startOnAccueil, writeHomeStart, type HomeStart } from './start-pref';

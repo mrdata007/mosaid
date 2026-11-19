@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
-import { ChatIcon, MenuIcon, MosaidMark } from '../views/icons';
+import { ChatIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { ActivityMenu } from './ActivityMenu';
 import { showStubs } from '../views/replica';

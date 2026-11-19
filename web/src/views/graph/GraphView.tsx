@@ -2,6 +2,8 @@
 // chunk (never in the first load). Bars by default, x = the group-by facet's dimension or the definition's
 // default (Client), one measure (Total). Every value is the database's sum; sorting and the axis format
 // are presentation only.
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import {
   ArcElement,

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { Shape } from '../../mosaid/Shape';
 import { readOnlyKey, usePlan } from '../../plan/context';
-import { CloseIcon } from '../icons';
+import { CloseIcon } from '../icons-shell';
 import './states.css';
 
 export function Loading({ rows = 3 }: { rows?: number }) {

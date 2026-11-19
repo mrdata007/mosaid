@@ -1,5 +1,7 @@
 // A list screen from its definition (plan W7): search model <-> URL <-> ListQuery -> the op -> table.
 // Every state: loading skeleton, error + retry, empty, rows; selection bar; optional columns per browser.
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';

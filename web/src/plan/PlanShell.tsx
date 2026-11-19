@@ -9,7 +9,7 @@ import { Link } from 'react-router';
 import { useOp } from '../api/query';
 import { useSession } from '../auth/session';
 import { readPref, writePref } from '../lib/prefs';
-import { CloseIcon, LockIcon } from '../views/icons';
+import { CloseIcon, LockIcon } from '../views/icons-shell';
 import { Loading, useToast } from '../views/states/states';
 import { contactHref } from './contact';
 import { HIDE_ABOVE_DAYS, PlanContext, readOnlyKey, trialKey, usePlan } from './context';

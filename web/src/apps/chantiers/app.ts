@@ -30,10 +30,6 @@ export const CHANTIERS: AppDef = {
     // M-CW-20 list, M-CW-21 form at /a/chantiers/demandes/<requestId>
     demandes: act(m('demandes'), ['sites.view'], ['list'], ['list']),
     // M-CW-22: a new request from the phone (?p=<projectId>); no menu entry (button on M-CW-30 / M-CW-20)
-    demande: act(ck('request.new'), ['site_requests.draft']),
+    demande: act('chantiers:request.new', ['site_requests.draft']),
   },
 };
-
-function ck(s: string): LabelKey {
-  return `chantiers:${s}` as LabelKey;
-}
