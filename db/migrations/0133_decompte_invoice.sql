@@ -238,6 +238,22 @@ CREATE FUNCTION app.holdbacks_list(p_contract uuid)
   END
   $$;
 
+-- contracts.view. TTC invoiced on a contract: its décomptes' invoices that are not cancelled (drafts
+-- included). Definer so a contracts.view holder without sales.view gets the real figure, not 0
+-- (invoices RLS needs sales.view; QA API finding M1).
+CREATE FUNCTION app.contract_invoiced_ttc(p_contract uuid) RETURNS bigint
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app.require_permission('contracts.view');
+    RETURN (SELECT coalesce(sum(i.ttc_centimes), 0)::bigint
+              FROM public.decomptes d
+              JOIN public.invoices i ON i.company_id = d.company_id AND i.id = d.invoice_id
+             WHERE d.company_id = app.current_company_id() AND d.contract_id = p_contract AND i.status <> 'cancelled');
+  END
+  $$;
+
 DO $$
 DECLARE
   f text;
@@ -246,7 +262,7 @@ BEGIN
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
-  FOREACH f IN ARRAY ARRAY['app._rate_label(integer)', 'app.create_invoice_from_decompte_once(uuid, uuid, date)', 'app.holdbacks_list(uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['app._rate_label(integer)', 'app.create_invoice_from_decompte_once(uuid, uuid, date)', 'app.holdbacks_list(uuid)', 'app.contract_invoiced_ttc(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);

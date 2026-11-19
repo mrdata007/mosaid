@@ -108,9 +108,7 @@ export const CONTRACTS_ENTRIES = [
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'tenderId', r.tender_id, 'projectId', r.project_id,
                            'status', r.status, 'approvalNotifiedOn', r.approval_notified_on, 'executionDays', r.execution_days,
                            'initialTtcCentimes', r.initial_ttc_centimes, 'currentTtcCentimes', r.current_ttc,
-                           'invoicedTtcCentimes', (SELECT coalesce(sum(i.ttc_centimes), 0)::bigint FROM public.invoices i
-                                                    WHERE i.company_id = app.current_company_id() AND i.status <> 'cancelled'
-                                                      AND i.id IN (SELECT x.invoice_id FROM public.decomptes x WHERE x.contract_id = r.id AND x.invoice_id IS NOT NULL)),
+                           'invoicedTtcCentimes', app.contract_invoiced_ttc(r.id),
                            'plannedEndOn', r.planned_end, 'daysLate', r.days_late,
                            'decompteCount', (SELECT count(*)::int FROM public.decomptes x WHERE x.contract_id = r.id),
                            'termsCheckState', app.contract_check_state('contract_terms', r.id), 'createdAt', r.created_at)
@@ -168,9 +166,7 @@ export const CONTRACTS_ENTRIES = [
                     'amounts', jsonb_build_object(
                       'initialHtCentimes', k.initial_ht_centimes, 'initialVatCentimes', k.initial_vat_centimes,
                       'initialTtcCentimes', k.initial_ttc_centimes, 'currentTtcCentimes', (SELECT am.ttc_centimes FROM am),
-                      'invoicedTtcCentimes', (SELECT coalesce(sum(i.ttc_centimes), 0)::bigint FROM public.invoices i
-                                               WHERE i.company_id = k.company_id AND i.status <> 'cancelled'
-                                                 AND i.id IN (SELECT x.invoice_id FROM public.decomptes x WHERE x.contract_id = k.id AND x.invoice_id IS NOT NULL))),
+                      'invoicedTtcCentimes', app.contract_invoiced_ttc(k.id)),
                     'deadline', (SELECT jsonb_build_object('startOn', dl.start_on, 'plannedEndOn', dl.planned_end, 'stoppedDays', dl.stopped_days,
                                                            'extensionDays', dl.extension_days, 'daysLate', coalesce(dl.days_late, 0)) FROM dl),
                     'decompteCount', (SELECT count(*)::int FROM public.decomptes x WHERE x.contract_id = k.id),

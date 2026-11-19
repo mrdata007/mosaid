@@ -431,3 +431,24 @@ describe('attachements', () => {
     expect(q[0]!.q).toBe('120.500');
   });
 });
+
+describe('invoiced amount for a role without sales.view (QA API M1)', () => {
+  it('app.contract_invoiced_ttc gives the real TTC to a contracts.view holder without sales.view', async () => {
+    const C = await seedContractsCo(t, 'MP3 C');
+    const K = await createContract(t, C);
+    const L = await priceLines(t, K);
+    await approveTerms(t, C, K);
+    await runDecompte(t, C, K, { [L.l1]: 400, [L.l2]: 50 });
+    await t.asAdmin((q) =>
+      q(
+        `DELETE FROM role_permissions WHERE permission_code = 'sales.view'
+            AND role_id = (SELECT id FROM company_roles WHERE company_id = $1 AND template_key = 'checker')`,
+        [C.co.companyId],
+      ),
+    );
+    const seen = await t.asUser(C.as('checker'), (q) => q<{ n: string }>('SELECT count(*)::text AS n FROM invoices'));
+    expect(seen[0]!.n).toBe('0');
+    expect(Number(await C.val<string>(C.as('checker'), 'SELECT app.contract_invoiced_ttc($1)::text AS v', [K]))).toBe(9_600_000);
+    expect(Number(await B.val<string>(B.as('owner'), 'SELECT app.contract_invoiced_ttc($1)::text AS v', [K]))).toBe(0);
+  });
+});
