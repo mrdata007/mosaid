@@ -93,7 +93,8 @@ export const ALL_CODES: readonly CodeInfo[] = CODE_GROUPS.flatMap((g) => g.codes
 const BY_CODE = new Map(ALL_CODES.map((x) => [x.code, x]));
 
 /** Codes listed here that the database of this branch may not know yet (0098 lands with the MCP step). */
-export const LATER_CODES: ReadonlySet<string> = new Set(['connectors.link']);
+// connectors.link arrived with MCP M1 (0098): no code is waiting for the database any more.
+export const LATER_CODES: ReadonlySet<string> = new Set<string>([]);
 
 export function codeInfo(code: string): CodeInfo | undefined {
   return BY_CODE.get(code);

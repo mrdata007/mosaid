@@ -330,6 +330,21 @@ const BODIES: Record<string, () => Promise<object>> = {
   'people.set_role': async () => ({ userId: await member(), roleId: A.roleIds.rep }),
   'people.reset_pin': async () => memberWithPhone(),
   'people.unlock': async () => memberWithPhone(),
+  // Admin ops (0106)
+  'people.rename': async () => ({ userId: await member(), displayName: `N ${uniq()}` }),
+  'people.set_face': async () => {
+    const f = randomUUID();
+    await asOwner(`SELECT app.register_file($1, 'face', 'image/jpeg', 10, $2)::text AS id`, [f, 'f'.repeat(64)]);
+    return { userId: await member(), facePhotoPath: `file:${f}` };
+  },
+  'enrolments.list': async () => ({}),
+  'enrolments.cancel': async () => ({
+    enrolmentId: await asOwner(`SELECT app.create_enrolment($1, false, 'p', encode(sha256(gen_random_uuid()::text::bytea), 'hex'))::text AS id`, [
+      await member(),
+    ]),
+  }),
+  'company.legal_get': async () => ({}),
+  'company.set_legal_details': async () => ({ city: `Ville ${uniq()}` }),
   'roles.list': async () => ({}),
   'roles.assignable': async () => ({}),
   'roles.create': async () => ({ name: `R ${uniq()}` }),
@@ -569,6 +584,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'drive_documents.lock': async () => ({ id: await driveDoc(), locked: true }),
   'drive_documents.trash': async () => ({ id: await driveDoc() }),
   'drive_documents.restore': async () => ({ id: await driveDoc() }),
+  'drive_documents.delete_permanently': async () => ({ id: await driveDoc(), confirmPermanent: true }),
   'drive_versions.list': async () => ({ documentId: await driveDoc() }),
   'drive_versions.restore': async () => {
     const d = await driveDoc();
@@ -617,6 +633,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'site_stock.use': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, qtyBase: 1 }),
   'site_stock.count': async () => ({ clientEventId: randomUUID(), projectId: await site(), itemId: cat.wood, countedQtyBase: 0 }),
+  // 0104: a receipt id nobody has: past the guard -> not_found.
+  'site_stock.cancel_direct_receipt': async () => ({ clientEventId: randomUUID(), receiptId: randomUUID(), reason: 'probe' }),
   // Projets (0066)
   'projects.list': async () => ({ filters: ['open', 'mine'], groupBy: 'status', search: { field: 'name', text: 'projet' }, tagId: await pjTag() }),
   'projects.aggregate': async () => ({}),
@@ -752,6 +770,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
   'voice.set_language': async () => ({ language: 'ary' }),
+  // AI connectors (0098)
+  'ai_connectors.settings': async () => ({}),
+  'company.set_ai_connectors': async () => ({ allowed: false }),
+  'company.set_ai_drafts': async () => ({ allowed: false }),
+  'ai_connections.list': async () => ({}),
+  'ai_connections.mine': async () => ({}),
+  // Unknown connection -> not_found, past the guard (any member but the shop phone).
+  'ai_connections.revoke_mine': async () => ({ deviceId: randomUUID() }),
+  'ai_tool_calls.list': async () => ({ limit: 5 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -860,7 +887,7 @@ describe('shop probe: every registry op as the shop phone', () => {
       want[e.op.name] = e.op.shop && allowedFor('worker', e.guard) ? 'ok' : '403 forbidden_role';
     }
     expect(got).toEqual(want);
-  });
+  }, 240_000); // one call per registry op (as the plan-gate sweeps): times out at 30 s under load
 
   it('the API refuses before the database: a non-shop op that the shop role WOULD pass in the database -> 403', async () => {
     // devices.list is refused by the database too; here the shop session holds a context whose

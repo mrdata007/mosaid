@@ -1,6 +1,6 @@
 // Small building blocks of the hand-made pages of Paramètres and Employés (new person, new employee, the
 // general settings page): the Odoo form sheet look (o-sheet / o-field classes of the form engine), a face upload,
-// and the photo upload itself. A face photo is sent as raw bytes (POST /v1/files?id=<uuid>&kind=catalog; the id
+// and the photo upload itself. A face photo is sent as raw bytes (POST /v1/files?id=<uuid>&kind=face; the id
 // is made once per page, so a retry with the same file is the same upload) and becomes "file:<id>".
 import { FILE_MAX_BYTES, FileUploadAnswer, filePath } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
@@ -27,10 +27,10 @@ export function Field({ label, children, error, htmlFor }: { label: string; chil
 }
 
 /**
- * The face photo kind on the file route: the database knows catalog / material / document / drive only, so a
- * face is stored as a catalog picture (gaps P-00: no "face" kind yet).
+ * The face photo kind on the file route (0106): readable only by the person, employees.view / users.manage and
+ * the company's active shop / site phone account (the server's rule), never encrypted, images only.
  */
-export const FACE_FILE_KIND = 'catalog';
+export const FACE_FILE_KIND = 'face';
 
 /** Uploads a face photo and answers its photo path ("file:<id>"). Too big -> Error('too_large'), no file route -> Error('unsupported') (nothing sent). */
 export async function uploadFace(transport: Transport, fileId: string, file: File): Promise<string> {

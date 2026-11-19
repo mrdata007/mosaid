@@ -1,16 +1,23 @@
 // Paramètres › Utilisateurs & Sociétés › Sociétés (catalogue P-20 list, P-21 form). One company per account: the
-// list holds me.company. The legal details (raison sociale, forme, capital, ICE, IF, RC, patente, CNSS, adresse,
-// téléphone, e-mail, banque, RIB) live in the database (company_legal_details, app.set_company_legal_details, with
-// the Checker's 'company_legal' check) but no op reads or writes them yet (gaps P-00): the form shows the name and
-// the switches' home (Comptabilité / Ventes Paramètres), the legal fields are drawn in the replica build only.
-import { meCompany, type OpOutput } from '@erp/contract';
+// list holds me.company. The form reads and writes the legal details (0106: company.legal_get /
+// company.set_legal_details, company.edit, PIN again): raison sociale, forme juridique (the server's fixed list),
+// capital, ICE, IF, RC + ville du tribunal, patente / TP, CNSS, adresse, ville, téléphone, e-mail, banque, RIB. The
+// same checks as the server, said in French under each field; a real change goes to the Checker ('company_legal'
+// check, needed before invoicing live), the banner and the toast say so. No client event: the same values again
+// change nothing (replay-safe by value).
+import { companyLegalGet, companySetLegalDetails, LEGAL_FORMS, meCompany, type OpOutput } from '@erp/contract';
+import { useMemo } from 'react';
 import { useOp } from '../../api/query';
-import type { FieldDef, FormDef } from '../../views/form/types';
+import { i18n } from '../../i18n';
+import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { defineLocalList, type ColumnDef } from '../../views/list/types';
 import type { LabelKey } from '../registry';
+import { legalInput, legalProblem, legalProblems, toLegalDraft, type CompanyLegal, type LegalDraft, type LegalProblem } from './legal';
 
 export type Company = OpOutput<typeof meCompany>;
+export type CompanyRecord = Company & { legal: CompanyLegal };
 const k = (s: string) => `parametres:company.${s}` as LabelKey;
+const EDIT = ['company.edit'] as const;
 
 export const COMPANIES_LIST = defineLocalList<typeof meCompany, Company>({
   op: meCompany,
@@ -34,32 +41,103 @@ export const COMPANIES_LIST = defineLocalList<typeof meCompany, Company>({
 
 function useCompany(id: string | null) {
   const q = useOp(meCompany, {}, { enabled: id !== null });
-  const data = id === null || q.data === undefined ? undefined : q.data.id === id ? q.data : null;
-  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+  const legal = useOp(companyLegalGet, {}, { enabled: id !== null });
+  const data = useMemo(() => {
+    if (id === null || q.data === undefined) return undefined;
+    if (q.data.id !== id) return null;
+    return legal.data === undefined ? undefined : { ...q.data, legal: legal.data };
+  }, [id, q.data, legal.data]);
+  return {
+    data,
+    isPending: q.isPending || legal.isPending,
+    error: q.error ?? legal.error,
+    refetch: () => {
+      void q.refetch();
+      void legal.refetch();
+    },
+  };
 }
 
-/** A legal field of P-21 the ops cannot read yet: drawn in the replica build only, never a made-up value. */
-const legal = (id: string): FieldDef<Record<string, never>, Company> => ({ id, labelKey: k(`fields.${id}`), widget: 'char', get: () => null, stub: true });
+/** The French sentence of a field's problem (the server's rule). */
+export function problemText(p: LegalProblem): string {
+  const t = (key: Exclude<LegalProblem['key'], 'digits'> | 'digits' | 'digitsExact', o: Record<string, number> = {}) => i18n.t(`company.problems.${key}`, { ns: 'parametres', ...o });
+  if (p.key === 'digits') return p.min === p.max ? t('digitsExact', { max: p.max }) : t('digits', { min: p.min, max: p.max });
+  if (p.key === 'tooLong') return t('tooLong', { max: p.max });
+  return t(p.key);
+}
 
-export const COMPANY_FORM: FormDef<Company, Record<string, never>> = {
+/** The Checker line above the sheet: waiting / refused say so; otherwise the note that a change goes to the Checker. */
+export function legalBanner(r: CompanyRecord): { tone: 'info' | 'warning' | 'danger'; labelKey: LabelKey } {
+  if (r.legal.checkStatus === 'waiting') return { tone: 'warning', labelKey: k('banner.waiting') };
+  if (r.legal.checkStatus === 'rejected') return { tone: 'danger', labelKey: k('banner.rejected') };
+  return { tone: 'info', labelKey: k('banner.toChecker') };
+}
+
+/** Hook: the server's fixed list of legal forms (plus the stored one if it is older and not in it). */
+function useLegalFormOptions(): Option[] {
+  const current = useOp(companyLegalGet, {}).data?.legalForm ?? '';
+  return useMemo(() => legalFormOptions(current), [current]);
+}
+
+export const legalFormOptions = (current: string): Option[] => {
+  const list: string[] = [...LEGAL_FORMS];
+  // a form typed before 0106 that is not in the list is still shown as stored
+  if (current && !list.includes(current)) list.push(current);
+  return list.map((x) => ({ value: x, label: x }));
+};
+
+type F = FieldDef<LegalDraft, CompanyRecord>;
+const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
+  id,
+  labelKey: k(`fields.${id}`),
+  widget: 'char',
+  get: (d) => d[id],
+  set: (d, v) => ({ ...d, [id]: typeof v === 'string' ? v : '' }),
+  // the server's rule, in French, as soon as the typed value breaks it
+  useHint: (d) => {
+    const p = legalProblem(d, id);
+    return p ? problemText(p) : null;
+  },
+  ...extra,
+});
+
+export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
   key: 'parametres.companies.form',
   createStub: true,
+  editNeeds: EDIT,
   useRecord: useCompany,
   recordId: (c) => c.id,
   title: (c) => c?.name ?? null,
   titleLabelKey: k('fields.name'),
-  toDraft: () => ({}),
-  validate: () => ({}),
-  save: (_c, _d, rec) => Promise.resolve(rec?.id ?? ''),
-  canEdit: () => false,
+  toDraft: (c) => toLegalDraft(c?.legal ?? null),
+  validate: (d) => Object.fromEntries(Object.entries(legalProblems(d)).map(([f, p]) => [f, p.key === 'cityRequired' ? 'required' : p.key === 'capital' ? 'invalidAmount' : 'invalidNumber'])),
+  async save(client, d, rec) {
+    if (!rec) throw new Error('one company per account');
+    const input = legalInput(d, toLegalDraft(rec.legal));
+    if (input) await client.callOp(companySetLegalDetails, input);
+    return rec.id;
+  },
+  saveErrorKeys: { invalid_ice: k('errors.invalidIce'), invalid_amount: k('errors.invalidAmount'), invalid_event: k('errors.invalidEvent'), forbidden_role: k('errors.forbidden') },
+  savedKey: (d, rec) => (rec && legalInput(d, toLegalDraft(rec.legal)) ? k('savedToChecker') : null),
+  canEdit: (c) => c !== null,
   status: () => '',
   steps: [],
   extraSteps: [],
   actions: () => [],
-  banner: () => ({ tone: 'info', labelKey: k('banner.legalLater') }),
+  banner: legalBanner,
   photo: () => null,
-  left: [legal('address'), legal('ice'), legal('taxId'), legal('tradeRegister'), legal('professionalTax'), legal('cnss')],
-  right: [legal('phone'), legal('email'), legal('bank'), legal('rib')],
+  left: [
+    field('legalName'),
+    { ...field('legalForm'), widget: 'selection', useOptions: useLegalFormOptions, set: (d, v) => ({ ...d, legalForm: typeof v === 'string' ? v : '' }), useHint: () => null },
+    field('capital', { suffix: () => 'DH' }),
+    field('ice'),
+    field('taxId'),
+    field('tradeRegister'),
+    field('tradeRegisterCity'),
+    field('professionalTax'),
+    field('cnssNumber'),
+  ],
+  right: [field('address'), field('city'), field('phone'), field('email'), field('bankName'), field('bankAccount')],
   tabs: [
     { id: 'general', labelKey: k('tabs.general'), left: [], right: [] },
     { id: 'branches', labelKey: k('tabs.branches'), stub: true, left: [], right: [] },

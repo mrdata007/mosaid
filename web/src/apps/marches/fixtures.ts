@@ -85,7 +85,7 @@ type Lot = TenderRec['lots'][number];
 type Req = Omit<OpOutput<typeof tenderRequirementsList>['rows'][number], 'state' | 'lotNo' | 'documentName' | 'documentExpiresOn'> & { tenderId: string; state: 'pret' | 'expire' | 'manquant' };
 type Line = Omit<OpOutput<typeof tenderLinesList>['lines'][number], 'lotNo' | 'htCentimes' | 'vatCentimes' | 'ttcCentimes'> & { tenderId: string };
 type Totals = OpOutput<typeof tenderLinesList>['totals'][number];
-type G = Omit<NonNullable<OpOutput<typeof guaranteesGet>>, 'tenderReference' | 'buyerName' | 'lotNo' | 'ruleCentimes' | 'canManage' | 'checkState'> & { checkRev: number | null; checkWaiting: boolean };
+type G = Omit<NonNullable<OpOutput<typeof guaranteesGet>>, 'tenderReference' | 'buyerName' | 'lotNo' | 'ruleCentimes' | 'canManage' | 'checkState' | 'checkRedo'> & { checkRev: number | null; checkWaiting: boolean };
 
 export interface MarchesOptions {
   codes?: readonly string[];
@@ -94,7 +94,7 @@ export interface MarchesOptions {
   empty?: boolean;
 }
 
-type T = Omit<TenderRec, 'lots' | 'papersReady' | 'papersTotal' | 'papersRing' | 'papersExpired' | 'papersMissing' | 'bidTtcCentimes' | 'bidHtCentimes' | 'bidVatCentimes' | 'unpricedLines' | 'guaranteeCount' | 'daysLeft' | 'deadlineChip' | 'checkState' | 'canManage' | 'canSubmit' | 'canSeeCosts' | 'responsibleName'> & {
+type T = Omit<TenderRec, 'lots' | 'papersReady' | 'papersTotal' | 'papersRing' | 'papersExpired' | 'papersMissing' | 'bidTtcCentimes' | 'bidHtCentimes' | 'bidVatCentimes' | 'unpricedLines' | 'guaranteeCount' | 'daysLeft' | 'deadlineChip' | 'checkState' | 'canManage' | 'canSubmit' | 'canSeeCosts' | 'responsibleName' | 'checkRedo' | 'submittedAtLocal'> & {
   checkRev: number | null;
   checkWaiting: boolean;
 };
@@ -174,7 +174,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
     ? []
     : [
         tender(1, 'AO 21/2026', 'Réfection de la voirie du quartier Démo', 'repere', { ...deadline('2026-12-16T10:00'), estimateCentimes: 245_000_000, cautionCentimes: 3_000_000, openingLocal: '2026-12-16T10:30' }),
-        tender(2, 'AO 18/2026', 'Construction d’un bloc sanitaire', 'etude', { ...deadline('2026-11-25T11:00'), estimateCentimes: 48_000_000, buyerName: 'Office Démo' }),
+        tender(2, 'AO 18/2026', 'Construction d’un bloc sanitaire', 'etude', { ...deadline('2026-11-25T11:00'), estimateCentimes: 48_000_000, buyerName: 'Office Démo', siteVisitAt: '2026-11-21T09:00:00.000Z', siteVisitLocal: '2026-11-21T10:00' }),
         // ready but for the checks: go said, papers ready, one lot with the 14,17 lines, its caution active
         tender(3, 'AO 14/2026', 'Aménagement d’une salle de formation', 'preparation', {
           ...deadline('2026-11-20T10:00'),
@@ -303,6 +303,10 @@ export function marchesServer(opts: MarchesOptions = {}) {
   const checkState = (x: { checkRev: number | null; checkWaiting: boolean }, rev: number) => (x.checkRev === rev ? 'approved' : x.checkWaiting ? 'waiting' : 'none');
   const tenderCheck = (t: T): TenderRec['checkState'] => (t.checkRev === -t.bidRev ? 'rejected' : checkState(t, t.bidRev));
   const gCheck = (g: G) => checkState(g, g.rev);
+  /** MP1b (0103 checkRedo): state none and an older revision approved (checkRev keeps the last approved one). */
+  const redo = (x: { checkRev: number | null }, state: string) => state === 'none' && x.checkRev !== null && x.checkRev > 0;
+  /** The planned activities (tenders.list activityState): one tender has a call to make today. */
+  const activities = new Map<string, 'overdue' | 'today' | 'planned'>([[tenderId(2), 'today']]);
   const bump = (t: T) => {
     t.bidRev += 1;
     t.checkWaiting = false;
@@ -311,15 +315,28 @@ export function marchesServer(opts: MarchesOptions = {}) {
     const p = gatePapers(t.id);
     const tot = totals(t.id).find((x) => x.isTotal)!;
     const { checkRev: _c, checkWaiting: _w, portalRef: _pr, portalOrg: _po, openingAt: _oa, siteVisitAt: _sa, siteVisitLocal: _sl, questionsDeadline: _q, questionsDeadlineLocal: _ql, offerValidityDays: _ov, projectId: _pj, pricesIncludeVat: _pi, bidRev: _br, goDecidedBy: _gb, goDecidedAt: _ga, goNote: _gn, submittedAt: _sat, submittedBy: _sb, submittedRev: _sr, submittedLateEntry: _sle, submittedNote: _sn, portalReceiptDocumentId: _prd, winnerName: _wn, winningAmountCentimes: _wa, ourRank: _or, lostReason: _lr, resultAt: _ra, cancelReason: _cr, driveFolderId: _df, documentCount: _dc, ...base } = t;
-    return { ...base, ...chip(t), papersReady: p.ready, papersTotal: p.total, papersRing: ring(p), bidTtcCentimes: tot.ttcCentimes, responsibleName: t.responsibleUserId ? (DEMO_MEMBERS.find((m) => m.userId === t.responsibleUserId)?.displayName ?? null) : null };
+    return {
+      ...base,
+      ...chip(t),
+      papersReady: p.ready,
+      papersTotal: p.total,
+      papersRing: ring(p),
+      bidTtcCentimes: tot.ttcCentimes,
+      responsibleName: t.responsibleUserId ? (DEMO_MEMBERS.find((m) => m.userId === t.responsibleUserId)?.displayName ?? null) : null,
+      // MP1b list fields (0103)
+      activityState: activities.get(t.id) ?? 'none',
+      submittedLateEntry: t.submittedLateEntry,
+      siteVisitLocal: t.siteVisitLocal,
+    };
   };
   const get = (t: T): TenderRec => {
     const p = gatePapers(t.id);
     const tot = totals(t.id).find((x) => x.isTotal)!;
     const { checkRev: _c, checkWaiting: _w, ...rest } = t;
+    const { activityState: _as, ...listRow } = row(t);
     return {
       ...rest,
-      ...row(t),
+      ...listRow,
       lots: lotsOf(t.id).map(({ tenderId: _t, ...l }) => l),
       papersExpired: p.expired,
       papersMissing: p.missing,
@@ -329,6 +346,9 @@ export function marchesServer(opts: MarchesOptions = {}) {
       guaranteeCount: gs.filter((g) => g.tenderId === t.id).length,
       documentCount: has('drive.view') ? t.documentCount : 0,
       checkState: tenderCheck(t),
+      // MP1b: "à refaire" from the last approved revision; the filing time is its own wall-clock text.
+      checkRedo: redo(t, tenderCheck(t)),
+      submittedAtLocal: t.submittedAt ? t.submittedAt.slice(0, 16) : null,
       canManage: has('tenders.manage'),
       canSubmit: has('tenders.submit'),
       canSeeCosts: has('costs.view'),
@@ -346,7 +366,8 @@ export function marchesServer(opts: MarchesOptions = {}) {
     ? []
     : [{ id: qualificationId(1), sectorCode: 'A', sectorLabel: 'Construction', qualificationCode: 'A.4', qualificationLabel: 'Travaux de bâtiment', class: '4', certificateNo: 'QC-2025-1183', issuedOn: '2025-03-01', expiresOn: '2028-02-28', expired: false, driveDocumentId: docId(3), checkState: 'none', rev: 1, checkRev: null, checkWaiting: false }];
   const qRow = (q: Qual): OpOutput<typeof companyQualificationsList>[number] => {
-    const { rev: _r, checkRev: _c, checkWaiting: _w, ...base } = q;
+    const { checkRev: _c, checkWaiting: _w, ...base } = q;
+    // 0103: the list carries the row's revision (checks.decide expectedRev).
     return { ...base, checkState: checkState(q, q.rev) };
   };
   const templates: OpOutput<typeof tenderTemplatesList> = TEMPLATE.map(([envelope, label, docType], i) => ({ id: id('868b', i + 1), nature: 'travaux' as const, envelope, label, askedFrom: 'tous' as const, docType, position: i + 1, toCheck: true, active: true }));
@@ -681,7 +702,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
     entry(guaranteesGet, (q: { guaranteeId: string }) => {
       const g = gs.find((x) => x.id === q.guaranteeId);
       if (!g) return ok(null);
-      return ok({ ...gRow(g), documentId: g.documentId, callNote: g.callNote, rev: g.rev, checkState: gCheck(g), canManage: has('tenders.manage') });
+      return ok({ ...gRow(g), documentId: g.documentId, callNote: g.callNote, rev: g.rev, checkState: gCheck(g), checkRedo: redo(g, gCheck(g)), canManage: has('tenders.manage') });
     }),
     entry(guaranteesSave, (q: OpInput<typeof guaranteesSave>) =>
       guard('tenders.manage', () => {

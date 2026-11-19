@@ -175,7 +175,12 @@
     "emptyHelpDirect": "Ce chantier compte le matériel reçu comme utilisé : il ne reste en stock que ce qui est transféré du dépôt.",
     "directTitle": "Reçu et utilisé",
     "directEmpty": "Aucune réception au chantier.",
-    "cancelDirect": "Annuler la réception"
+    "cancelDirect": "Annuler la réception",
+    "cancelDirectTitle": "Annuler la réception de",
+    "cancelDirectConfirm": "Cette réception a été comptée comme utilisée au chantier. L'annuler remet le coût du chantier à ce qu'il était et annule la réception.",
+    "cancelDirectReason": "Raison de l'annulation",
+    "cancelDirectReasonNeeded": "Dites pourquoi.",
+    "cancelDirectKeep": "Garder"
   },
   "requests": {
     "number": "N°",
@@ -286,6 +291,9 @@
     "batch_required": "Choisissez le lot de l'article.",
     "invalid_rate": "Ce taux de TVA n'est pas actif.",
     "invalid_date": "Cette date n'est pas valable.",
+    "stock_moved_after": "Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible.",
+    "already_decided": "Cette réception est déjà annulée. Rechargez la page.",
+    "document_linked": "Cette réception est liée à une facture fournisseur confirmée : annulation impossible.",
     "other": "Ça n'a pas marché. Réessayez."
   }
 }

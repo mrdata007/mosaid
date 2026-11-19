@@ -56,7 +56,8 @@
     "none": "Pas encore demandée",
     "waiting": "En attente du vérificateur",
     "approved": "Approuvée",
-    "rejected": "Refusée — à refaire"
+    "rejected": "Refusée — à refaire",
+    "redo": "Vérification à refaire (modifiée depuis l'approbation)"
   },
   "guaranteeStatus": {
     "a_constituer": "À constituer",
@@ -98,7 +99,10 @@
     "estimate": "Estimation",
     "bid": "Notre offre TTC",
     "papers": "Pièces",
-    "stage": "Étape"
+    "stage": "Étape",
+    "siteVisit": "Visite des lieux",
+    "late": "Dépôt tardif",
+    "activity": "Activités"
   },
   "chip": {
     "days": "J-{{n}}",
@@ -114,7 +118,10 @@
     "qualification": "Qualification",
     "deadline": "Dépôt",
     "opening": "Ouverture",
-    "notice": "Avis officiel"
+    "notice": "Avis officiel",
+    "siteVisit": "Visite",
+    "late": "Dépôt saisi en retard",
+    "stageLate": "Déposé (saisi en retard)"
   },
   "board": {
     "moveRefused": "Déplacement refusé",
@@ -172,7 +179,8 @@
     "file": "Marquer déposé",
     "won": "Gagné",
     "lost": "Perdu",
-    "cancel": "Annuler l'appel d'offres"
+    "cancel": "Annuler l'appel d'offres",
+    "printBordereau": "Imprimer le bordereau"
   },
   "go": {
     "title": "On répond à cet appel d'offres ?",
@@ -207,7 +215,8 @@
     "late": "Dépôt saisi après la date limite : {{note}}",
     "cancelled": "Annulé : {{reason}}",
     "rejected": "Le vérificateur a refusé cette version de l'offre : corrigez puis redemandez la vérification.",
-    "filed": "Offre déposée : elle ne peut plus être modifiée."
+    "filed": "Offre déposée : elle ne peut plus être modifiée.",
+    "redo": "L'offre a changé depuis son approbation : vérification à refaire avant le dépôt."
   },
   "summary": {
     "noDeadline": "Pas encore de date limite",
@@ -249,12 +258,15 @@
     },
     "cautionChecked": {
       "ok": "Caution vérifiée par le vérificateur",
-      "ko_one": "{{count}} caution pas encore vérifiée (ou modifiée depuis : vérification à refaire)",
-      "ko_other": "{{count}} cautions pas encore vérifiées (ou modifiées depuis : vérification à refaire)"
+      "ko_one": "{{count}} caution pas encore vérifiée",
+      "ko_other": "{{count}} cautions pas encore vérifiées",
+      "redo_one": "{{count}} caution modifiée depuis son approbation : vérification à refaire",
+      "redo_other": "{{count}} cautions modifiées depuis leur approbation : vérification à refaire"
     },
     "bidChecked": {
       "ok": "Offre vérifiée par le vérificateur",
-      "ko": "Offre pas encore vérifiée (ou modifiée depuis : vérification à refaire)"
+      "ko": "Offre pas encore vérifiée",
+      "redo": "Offre modifiée depuis son approbation : vérification à refaire"
     }
   },
   "file": {
@@ -274,6 +286,7 @@
     "noteRule": "La note doit faire de 10 à 500 caractères.",
     "receipt": "Reçu du portail",
     "receiptRequired": "Joignez le reçu de dépôt du portail.",
+    "receiptOptional": "Reçu du portail (facultatif)",
     "noUpload": "Vous ne pouvez pas ajouter de document ici : demandez à quelqu'un qui peut déposer des documents.",
     "pin": "Votre code PIN sera demandé.",
     "submit": "Marquer déposé",
@@ -368,6 +381,7 @@
   },
   "result": {
     "stage": "Étape",
+    "filedAt": "Déposée le",
     "filedRev": "Version déposée",
     "rev": "Version {{rev}}",
     "late": "Saisie tardive",
@@ -375,7 +389,9 @@
     "amount": "Montant retenu",
     "rank": "Notre rang",
     "reason": "Raison",
-    "cancelReason": "Raison de l'annulation"
+    "cancelReason": "Raison de l'annulation",
+    "receipt": "Reçu du portail",
+    "openReceipt": "Ouvrir dans Documents"
   },
   "guarantees": {
     "tender": "Appel d'offres",
@@ -439,7 +455,19 @@
     "requestCheck": "Demander la vérification",
     "requestRelease": "Demander la mainlevée",
     "released": "Marquer libérée",
-    "called": "Saisie par l'acheteur"
+    "called": "Saisie par l'acheteur",
+    "attachPaper": "Joindre le papier de la banque",
+    "replacePaper": "Remplacer le papier de la banque"
+  },
+  "gPaper": {
+    "title": "Papier de la banque",
+    "body": "Le papier est rangé dans le dossier Documents de l'appel d'offres et rattaché à cette caution. Le vérificateur le compare avec le montant, la banque et la référence.",
+    "file": "Fichier (PDF ou photo)",
+    "required": "Choisissez le fichier du papier de la banque.",
+    "noFolder": "Cet appel d'offres n'a pas de dossier Documents : le papier ne peut pas être joint ici.",
+    "submit": "Joindre",
+    "done": "Papier de la banque joint.",
+    "open": "Papier de la banque"
   },
   "gActivate": {
     "title": "La banque a remis la caution ?",
@@ -461,7 +489,8 @@
     "approved": "Caution vérifiée par le vérificateur (cette version).",
     "waiting": "En attente du vérificateur.",
     "rejected": "Le vérificateur a refusé cette caution : corrigez puis redemandez la vérification.",
-    "none": "Caution pas encore vérifiée : demandez la vérification avant le dépôt."
+    "none": "Caution pas encore vérifiée : demandez la vérification avant le dépôt.",
+    "redo": "La caution a changé depuis son approbation : vérification à refaire avant le dépôt."
   },
   "calendarKind": {
     "submission_deadline": "Date limite de dépôt",

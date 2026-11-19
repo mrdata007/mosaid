@@ -1,5 +1,10 @@
 // The Contacts screens, loaded on first use of the app (its own chunk). Customers and suppliers are the Ventes /
 // Comptabilité records: the same list, kanban and form definitions (no second copy of a partner screen).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/contacts';
+import '../../i18n/ns/compta';
+import '../../i18n/ns/ventes';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, supplierFormDef } from '../comptabilite/fournisseurs';
 import { CLIENT_FORM } from '../ventes/clients.form';

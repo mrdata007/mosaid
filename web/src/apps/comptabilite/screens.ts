@@ -1,5 +1,9 @@
 // The Comptabilité screens, loaded on first use of the app (its own chunk, plan W-D4b §5 bundle budget).
 // Customer invoices and customers are the Ventes records: the same form / list definitions.
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/compta';
+import '../../i18n/ns/ventes';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { CLIENT_FORM } from '../ventes/clients.form';
 import { CLIENTS_KANBAN, CLIENTS_LIST } from '../ventes/clients.list';

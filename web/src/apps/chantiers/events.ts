@@ -21,6 +21,8 @@ export const SITE_NOTHING_WRITTEN: readonly string[] = [
   'invalid_movement',
   'batch_required',
   'invalid_rate',
+  'document_linked',
+  'stock_moved_after',
 ];
 
 /** One word for a failure: network (or a 5xx), pin (cancelled / wrong PIN), forbidden (403), else the API code. */
@@ -76,6 +78,9 @@ export const SITE_CODES = [
   'batch_required',
   'invalid_rate',
   'invalid_date',
+  'stock_moved_after',
+  'already_decided',
+  'document_linked',
 ] as const;
 export type SiteCode = (typeof SITE_CODES)[number] | 'other';
 

@@ -3,6 +3,9 @@
 // wages.edit). The face is the worker's own photo file (file route, the server's rules); the ID card photo is
 // never shown. Kanban (default) and list; Activité / Graphique / Pivot / Hiérarchie are not built (gaps E-00).
 // "Nouveau" opens the new-employee page (face first: the server needs one).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/employes';
+import '../../i18n/ns/views';
 import { workersList, workersSave } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
@@ -14,6 +17,7 @@ import { defineLocalList, type BadgeTone } from '../../views/list/types';
 import type { Status } from '../../mosaid/Shape';
 import type { AppScreens, LabelKey } from '../registry';
 import { photoUrl } from '../ventes/produits.values';
+import { formatDateValue } from '../../views/list/widgets';
 import { identityBanner, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
 import { NewEmployeePage } from './new';
 import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
@@ -35,8 +39,8 @@ export const EMPLOYES_LIST = defineLocalList({
     { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (w: Worker) => w.displayName, sort: 'name', grow: true },
     { id: 'trade', labelKey: k('columns.trade'), widget: 'text', value: (w: Worker) => w.trade, sort: 'trade', optional: 'show', width: 150 },
     { id: 'kind', labelKey: k('columns.kind'), widget: 'badge', value: (w: Worker) => w.workerKind, badge: (w: Worker) => KIND_BADGE[w.workerKind] ?? null, optional: 'show', width: 120 },
-    // no site of a worker in workers.list (gaps E-00): drawn in the replica build only
-    { id: 'site', labelKey: k('columns.site'), widget: 'text', value: () => null, optional: 'show', width: 150, stub: true },
+    // 0106: the chantier of the worker's latest roll call (null when none or a site the caller may not see)
+    { id: 'site', labelKey: k('columns.site'), widget: 'text', value: (w: Worker) => w.siteName ?? null, sort: 'site', optional: 'show', width: 150 },
     { id: 'hiredOn', labelKey: k('columns.hiredOn'), widget: 'date', value: (w: Worker) => w.hiredOn, sort: 'hiredOn', optional: 'show', width: 140 },
     { id: 'cnss', labelKey: k('columns.cnss'), widget: 'text', value: (w: Worker) => i18n.t(`cnss.${w.cnssState}`, { ns: 'employes' }), optional: 'show', width: 140 },
   ],
@@ -54,11 +58,12 @@ export const EMPLOYES_LIST = defineLocalList({
     searchFields: [
       { id: 'name', labelKey: k('search.name') },
       { id: 'trade', labelKey: k('search.trade') },
+      { id: 'site', labelKey: k('search.site') },
     ],
     defaultFilters: [],
     maxGroupBys: 1,
   },
-  sortFields: ['name', 'trade', 'hiredOn'],
+  sortFields: ['name', 'trade', 'site', 'hiredOn'],
   defaultSort: { field: 'name', dir: 'asc' },
   pageSize: 80,
   selectionActions: [],
@@ -87,6 +92,13 @@ function useEmployee(id: string | null) {
     return w ? { ...w, wagesEdit } : null;
   }, [q.data, id, wagesEdit]);
   return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+}
+
+/** Under the chantier: the day of the roll call it comes from (0106 siteLastDay), or that there is none. */
+export function siteHint(w: Pick<Worker, 'siteName' | 'siteLastDay'> | null): string | null {
+  if (!w) return null;
+  if (w.siteName && w.siteLastDay) return i18n.t('form.siteFrom', { ns: 'employes', date: formatDateValue(w.siteLastDay) });
+  return w.siteName ? null : i18n.t('form.noSite', { ns: 'employes' });
 }
 
 type F = FieldDef<EmployeeDraft, Employee>;
@@ -143,8 +155,8 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
   left: [
     { ...char('trade'), widget: 'selection', useOptions: tradeOptions, set: (d, v) => ({ ...d, trade: typeof v === 'string' ? v : '' }) },
     { id: 'workerKind', labelKey: k('fields.workerKind'), widget: 'selection', required: true, useOptions: kindOptions, get: (d) => d.workerKind, set: (d, v) => ({ ...d, workerKind: typeof v === 'string' ? v : '' }) },
-    // no site of a worker in the ops yet (gaps E-00)
-    { id: 'site', labelKey: k('fields.site'), widget: 'many2one', get: () => null, stub: true },
+    // 0106: read only, from the roll calls (the site is set on the sheets, not on the worker)
+    { id: 'site', labelKey: k('fields.site'), widget: 'char', get: (_d, w) => w?.siteName ?? null, readOnly: () => true, useHint: (_d, w) => siteHint(w) },
   ],
   right: [date('hiredOn'), date('leftOn'), { id: 'cnssState', labelKey: k('fields.cnssState'), widget: 'char', get: (_d, w) => (w ? i18n.t(`cnss.${w.cnssState}`, { ns: 'employes' }) : null), readOnly: () => true }],
   tabs: [

@@ -46,6 +46,32 @@ const EnvSchema = z.object({
   // production, TRUST_PROXY is off and every WEB_ORIGINS entry is http on loopback.
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
   NODE_ENV: z.string().optional(),
+  // AI connectors (MCP plan M1). MCP_PUBLIC_URL = the issuer origin, e.g. https://mcp.mosaid.ma (the
+  // connector URL people paste is <it>/mcp). Empty = no MCP or OAuth route is registered at all.
+  MCP_PUBLIC_URL: z.string().default(''),
+  // The web app's consent page (enrolled browser + PIN), e.g. https://app.mosaid.ma/connecteurs/autoriser.
+  // Its origin must be one of WEB_ORIGINS.
+  MCP_CONSENT_URL: z.string().default(''),
+  // Redirect URIs a client may use (comma-separated, exact; an entry ending in {id} matches one path
+  // segment of letters, digits, '-' and '_'). Default: Claude and ChatGPT only (plan §3.1).
+  // Why the ChatGPT {id} entry stays (security review M1): OpenAI's apps-sdk auth page lists two
+  // callbacks, connector_platform_oauth_redirect (servers with RFC 9207 `iss`, as here) and
+  // connector/oauth/{callback_id}; a ChatGPT DCR may list both, and one off-list URI refuses the whole
+  // registration. The pattern is host-fixed to chatgpt.com and one safe path segment, so a code can
+  // only ever go back to ChatGPT. Drop it from MCP_REDIRECT_URIS once M4 shows ChatGPT never sends it.
+  MCP_REDIRECT_URIS: z
+    .string()
+    .default('https://claude.ai/api/mcp/auth_callback,https://chatgpt.com/connector_platform_oauth_redirect,https://chatgpt.com/connector/oauth/{id}'),
+  // Hosts whose Client ID Metadata Documents (CIMD) the server fetches (no other host, no redirect).
+  MCP_CIMD_HOSTS: z.string().default('claude.ai,chatgpt.com'),
+  // Dev only: MCP Inspector on loopback (http://localhost / 127.0.0.1 redirects, an http issuer on
+  // loopback). Refused unless HOST is loopback, NODE_ENV is not production and TRUST_PROXY is off.
+  MCP_DEV_LOOPBACK: z.enum(['true', 'false']).default('false'),
+  // Per connection: calls per minute and per day; per company per day; DCR registrations per IP and minute.
+  MCP_CALLS_PER_MIN: z.coerce.number().int().min(1).default(60),
+  MCP_CALLS_PER_DAY: z.coerce.number().int().min(1).default(2000),
+  MCP_COMPANY_CALLS_PER_DAY: z.coerce.number().int().min(1).default(10000),
+  MCP_REGISTER_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -67,6 +93,26 @@ function parseOrigin(s: string): string | null {
   if (u.protocol === 'https:') return s;
   if (u.protocol === 'http:' && LOOPBACK_HOSTS.has(u.hostname.replace(/^\[|\]$/g, ''))) return s;
   return null;
+}
+
+/** AI connectors (MCP plan M1). Absent / null = off: no /mcp, /oauth or /.well-known route. */
+export interface McpConfig {
+  /** Issuer = this origin (https; http only on loopback with devLoopback). */
+  issuer: string;
+  /** The protected resource (the connector URL): issuer + '/mcp'. */
+  resource: string;
+  /** The web app's consent page. */
+  consentUrl: string;
+  /** Allowed redirect URIs: exact, or a prefix ending in '{id}' (one safe path segment). */
+  redirectUris: readonly string[];
+  /** Hosts a CIMD document may be fetched from. */
+  cimdHosts: readonly string[];
+  /** MCP Inspector on loopback (dev only). */
+  devLoopback: boolean;
+  callsPerMinute: number;
+  callsPerDay: number;
+  companyCallsPerDay: number;
+  registerIpMax: number;
 }
 
 export interface Config {
@@ -92,6 +138,58 @@ export interface Config {
   webOrigins: readonly string[];
   /** true: __Host- cookie names + Secure. false: dev on loopback only. */
   cookieSecure: boolean;
+  /** AI connectors; absent or null = off. */
+  mcp?: McpConfig | null;
+}
+
+/** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
+function mcpConfig(
+  e: { MCP_PUBLIC_URL: string; MCP_CONSENT_URL: string; MCP_REDIRECT_URIS: string; MCP_CIMD_HOSTS: string; MCP_DEV_LOOPBACK: string; MCP_CALLS_PER_MIN: number; MCP_CALLS_PER_DAY: number; MCP_COMPANY_CALLS_PER_DAY: number; MCP_REGISTER_IP_MAX_PER_MIN: number; HOST: string; NODE_ENV?: string | undefined; TRUST_PROXY: string },
+  webOrigins: readonly string[],
+  bad: string[],
+): McpConfig | null {
+  const devLoopback = e.MCP_DEV_LOOPBACK === 'true';
+  if (devLoopback && (!LOOPBACK_HOSTS.has(e.HOST) || e.NODE_ENV === 'production' || e.TRUST_PROXY === 'true')) bad.push('MCP_DEV_LOOPBACK');
+  if (e.MCP_PUBLIC_URL.trim() === '') return null;
+  const issuer = parseOrigin(e.MCP_PUBLIC_URL.trim());
+  if (!issuer || (issuer.startsWith('http:') && !devLoopback)) {
+    bad.push('MCP_PUBLIC_URL');
+    return null;
+  }
+  let consentOk = false;
+  try {
+    const c = new URL(e.MCP_CONSENT_URL.trim());
+    consentOk = c.search === '' && c.hash === '' && webOrigins.includes(c.origin);
+  } catch {
+    consentOk = false;
+  }
+  if (!consentOk) bad.push('MCP_CONSENT_URL');
+  const redirectUris = e.MCP_REDIRECT_URIS.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  const redirectOk = redirectUris.length > 0 && redirectUris.every((r) => {
+    try {
+      const base = r.endsWith('{id}') ? r.slice(0, -4) : r;
+      if (/[{}]/.test(base) || (r.endsWith('{id}') && !base.endsWith('/'))) return false;
+      const u = new URL(`${base}x`);
+      return u.protocol === 'https:' && u.search === '' && u.hash === '' && u.username === '' && u.password === '';
+    } catch {
+      return false;
+    }
+  });
+  if (!redirectOk) bad.push('MCP_REDIRECT_URIS');
+  const cimdHosts = e.MCP_CIMD_HOSTS.split(',').map((x) => x.trim().toLowerCase()).filter((x) => x !== '');
+  if (cimdHosts.some((h) => !/^[a-z0-9.-]+$/.test(h))) bad.push('MCP_CIMD_HOSTS');
+  return {
+    issuer,
+    resource: `${issuer}/mcp`,
+    consentUrl: e.MCP_CONSENT_URL.trim(),
+    redirectUris,
+    cimdHosts,
+    devLoopback,
+    callsPerMinute: e.MCP_CALLS_PER_MIN,
+    callsPerDay: e.MCP_CALLS_PER_DAY,
+    companyCallsPerDay: e.MCP_COMPANY_CALLS_PER_DAY,
+    registerIpMax: e.MCP_REGISTER_IP_MAX_PER_MIN,
+  };
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -123,6 +221,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // Verdict D1 F3a: a production server (NODE_ENV=production or Secure cookies) never runs without
   // the Drive key; dev / tests on loopback keep "starts, Drive answers 500".
   if (!filesMasterKey && !bad.includes('FILES_MASTER_KEY') && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('FILES_MASTER_KEY');
+  const mcp = mcpConfig(e, webOrigins, bad);
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -143,5 +242,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     elevenLabsApiKey: e.ELEVENLABS_API_KEY ? e.ELEVENLABS_API_KEY : null,
     webOrigins,
     cookieSecure,
+    mcp,
   };
 }

@@ -2,6 +2,8 @@
 // axis (the op groups by one row dimension and one column dimension). Every number is the database's:
 // the cross cells (rows x cols), the row totals (rows only), the column totals (cols only) and the grand
 // total each come from their own call; nothing is added up here.
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

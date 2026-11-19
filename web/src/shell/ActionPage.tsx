@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { useTranslation } from 'react-i18next';
 import { grants } from '../apps/permissions';
 import { findAction, grantsAction, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
-import { ChevronIcon } from '../views/icons';
+import { ChevronIcon } from '../views/icons-shell';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
@@ -141,6 +141,11 @@ function screensOf(app: AppDef): Promise<AppScreens> {
     screensCache.set(app.id, p);
   }
   return p;
+}
+
+/** Starts loading an app's screens before it is opened (pointer over / focus on its home tile); errors are left to the real open. */
+export function prefetchApp(app: AppDef): void {
+  screensOf(app).catch(() => undefined);
 }
 
 /** The action with its screens (list / form) from the app's lazy chunk. */

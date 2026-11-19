@@ -78,6 +78,7 @@ export function demoFixtures(opts: { plan?: DemoPlan[]; lockConfirmedOrders?: bo
         userId: DEMO_USER_ID,
         displayName: 'Samir Démo',
         isShop: false,
+        kind: 'web',
         enrolledAt: '2026-11-17T08:00:00Z',
         revokedAt: null,
         lastSessionAt: '2026-11-17T09:30:00Z',

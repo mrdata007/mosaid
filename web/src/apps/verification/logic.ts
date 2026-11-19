@@ -11,6 +11,9 @@
 // write's key (one check, one decision). By the rule of Comptabilité money.tsx: after an answer whose outcome is
 // unknown (network, 5xx) the SAME decision goes again; already_decided means it was written (by this click or
 // another person): the check is read again and shown as decided, never sent twice with another choice.
+// MP1b: for tender_bid / guarantee / company_qualification the decision carries expectedRev (the check's
+// subjectRev); 409 stale = the dossier moved since the page read it: nothing written, locked like money.tsx's
+// invalid_event (no "Réessayer"; reload and look again).
 import { checksGet, checksWaiting, defineOp, z, type OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 
@@ -50,7 +53,8 @@ export function decidable(type: string): boolean {
  * Marchés subjects (W10b): the server keeps what was asked as a snapshot it does not send; checks.get gives the
  * revision asked (subjectRev) and tenders.get / guarantees.get the current one (bidRev / rev). A different revision =
  * the bid or the caution changed since the request (the server supersedes the waiting check on a new revision): the
- * Checker may not approve it. null = no revision to compare (company_qualifications.list carries none).
+ * Checker may not approve it. null = no revision to compare. MP1b (0103): company_qualifications.list carries rev
+ * too, and checks.decide sends expectedRev = subjectRev for the three Marchés subjects (409 stale if it moved).
  */
 export function revisionChanged(askedRev: number, currentRev: number | null | undefined): boolean {
   return currentRev !== null && currentRev !== undefined && currentRev !== askedRev;
@@ -129,7 +133,7 @@ export function iceState(ice: string | null): 'missing' | 'ok' | 'bad' {
 
 // ---- decide ----
 
-export const DECIDE_REFUSALS = ['self', 'already_decided', 'not_found', 'forbidden', 'network', 'invalid_input', 'other'] as const;
+export const DECIDE_REFUSALS = ['self', 'already_decided', 'not_found', 'forbidden', 'network', 'invalid_input', 'stale', 'other'] as const;
 export type DecideRefusal = (typeof DECIDE_REFUSALS)[number];
 
 /**
@@ -146,6 +150,8 @@ export function decideRefusalOf(e: unknown): DecideRefusal {
   if (e.code === 'already_decided') return 'already_decided';
   if (e.status === 404 || e.code === 'not_found') return 'not_found';
   if (e.code === 'invalid_input') return 'invalid_input';
+  // 0103: expectedRev given and the subject's live revision differs (409, nothing written): reload, never retry
+  if (e.code === 'stale') return 'stale';
   return 'other';
 }
 

@@ -80,6 +80,8 @@ export const devicesList = defineOp({
       userId: z.uuid().nullable(),
       displayName: z.string().nullable(),
       isShop: z.boolean(),
+      /** 0098: phone | web (browser enrolled from 0098 on; older browsers show 'phone') | shop | connector (an AI assistant's connection). */
+      kind: z.enum(['phone', 'web', 'shop', 'connector']),
       enrolledAt: z.string(),
       revokedAt: z.string().nullable(),
       lastSessionAt: z.string().nullable(),
@@ -94,4 +96,38 @@ export const devicesRevoke = defineOp({
   stepUp: true,
 });
 
-export const AUTH_OPS = [devicesList, devicesRevoke] as const;
+/**
+ * 0106, owner / users.manage. Phone codes still usable (not used, not expired, not cancelled). Never the
+ * code or anything derived from it. manageable = the caller may cancel it.
+ */
+export const enrolmentsList = defineOp({
+  name: 'enrolments.list',
+  input: z.strictObject({}),
+  output: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      forUserId: z.uuid(),
+      forName: z.string(),
+      isShop: z.boolean(),
+      label: z.string(),
+      createdBy: z.uuid(),
+      createdByName: z.string().nullable(),
+      createdAt: z.string(),
+      expiresAt: z.string(),
+      manageable: z.boolean(),
+    }),
+  ),
+});
+
+/**
+ * 0106, owner / users.manage covering the person. Withdraws an unused code at once. Already cancelled
+ * or expired -> ok (nothing done); already used -> invalid_transition; another company's -> not_found.
+ */
+export const enrolmentsCancel = defineOp({
+  name: 'enrolments.cancel',
+  input: z.strictObject({ enrolmentId: z.uuid() }),
+  output: z.strictObject({ ok: z.literal(true) }),
+  stepUp: true,
+});
+
+export const AUTH_OPS = [devicesList, devicesRevoke, enrolmentsList, enrolmentsCancel] as const;

@@ -1,6 +1,8 @@
 // A record screen from its FormDef (plan W11; catalogue V-03 / V-04 / G-21): control panel with the
 // two-line breadcrumb and the save / discard indicator, statusbar, sheet with title, two field groups,
 // notebook with the editable lines and the server's totals. Leaving with unsaved changes asks first.
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';

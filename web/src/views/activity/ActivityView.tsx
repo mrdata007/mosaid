@@ -3,6 +3,8 @@
 // person's activities for a set of records yet, see the W14 report); columns = the company's activity
 // types (activity_types.list). A cell shows the due state and date of the first activity of that type;
 // a row opens its record. "+ Planifier une activité" (record picker) and the column toggle are stubs.
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import { activitiesMine, activityTypesList, type OpOutput } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';

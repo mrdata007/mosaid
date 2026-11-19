@@ -1,5 +1,9 @@
 // The Ventes screens (list and form definitions), loaded on first use of the app: its own chunk
 // (plan W-D4b §5 bundle budget). The registry keeps only the menu and the actions' rights.
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/ventes';
+import '../../i18n/ns/compta';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { DEVIS_ACTIVITY, DEVIS_CALENDAR, DEVIS_GRAPH, DEVIS_PIVOT } from './devis.analysis';
 import { DEVIS_FORM } from './devis.form';

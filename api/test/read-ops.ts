@@ -5,6 +5,9 @@ export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
   'people.list',
+  // 0106
+  'company.legal_get',
+  'enrolments.list',
   'roles.list',
   'roles.assignable',
   'employees.faces',
@@ -47,6 +50,7 @@ export const READ_OPS = new Set([
   // Plan 4b V9 (internal, PDF route)
   'documents.legal',
   'documents.legal_purchase',
+  'documents.tender_bordereau', // MP1b (0103)
   // Comptabilité reads
   'payments.list',
   'supplier_payments.list',
@@ -162,5 +166,10 @@ export const READ_OPS = new Set([
   'discount_limits.list',
   // Voice (0110)
   'voice.status',
+  // AI connectors (0098)
+  'ai_connectors.settings',
+  'ai_connections.list',
+  'ai_connections.mine',
+  'ai_tool_calls.list',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

@@ -2,7 +2,8 @@
 // check), Lots, Dossier (papers per envelope with their state on the submission day), Bordereau des prix (lines HT
 // only, the foot per lot = Total HT / TVA x % / Total TTC from tender_lines.list totals: the web adds nothing up,
 // rule 4; the cost column and "Prix depuis l'estimation" only with canSeeCosts, rule 5; lines pasted from a
-// spreadsheet, preview then all or nothing), Résultat. Every write re-reads the record and its lists. A filed or
+// spreadsheet, preview then all or nothing), Résultat (MP1b: the filing time as the server's Casablanca text
+// submittedAtLocal, the portal receipt linked to the tender). Every write re-reads the record and its lists. A filed or
 // closed tender is read-only (rule 9).
 import {
   driveDocumentsList,
@@ -27,6 +28,7 @@ import {
 } from '@erp/contract';
 import { useQueries } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useApiClient, useOp, opKey } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -34,7 +36,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
-import { allReady, cautionsAsked, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
+import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, readyKey, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
@@ -49,7 +51,7 @@ export function useGate(rec: Tender) {
   const provisoires = (gl.data?.rows ?? []).filter((g) => g.kind === 'provisoire');
   const client = useApiClient();
   const gets = useQueries({ queries: provisoires.map((g) => ({ queryKey: opKey(guaranteesGet, { guaranteeId: g.id }), queryFn: () => client.callOp(guaranteesGet, { guaranteeId: g.id }) })) });
-  const withCheck = provisoires.map((g, i) => ({ id: g.id, lotId: g.lotId, status: g.status, checkState: gets[i]?.data?.checkState ?? 'none' }));
+  const withCheck = provisoires.map((g, i) => ({ id: g.id, lotId: g.lotId, status: g.status, checkState: gets[i]?.data?.checkState ?? 'none', checkRedo: gets[i]?.data?.checkRedo ?? false }));
   const cautions: CautionAsked[] = cautionsAsked(rec, withCheck);
   const pending = lines.isPending || gl.isPending || gets.some((g) => g.isPending);
   const error = lines.error ?? gl.error ?? gets.find((g) => g.isError)?.error ?? null;
@@ -64,7 +66,7 @@ export function ReadyList({ items }: { items: readonly ReadyItem[] }) {
       {items.map((i) => (
         <li key={i.id} className="o-mp-ready__item" data-ok={i.ok || undefined} data-tone={i.ok ? 'green' : i.orange ? 'orange' : 'red'}>
           <span className="o-mp-ready__mark" aria-hidden="true" />
-          <span>{mt(`ready.${i.id}.${i.ok ? 'ok' : 'ko'}`, { count: i.n })}</span>
+          <span>{mt(readyKey(i), { count: i.n })}</span>
         </li>
       ))}
     </ul>
@@ -93,9 +95,9 @@ export function SummaryPanel({ rec }: { rec: Tender }) {
             </strong>
           </div>
         )}
-        <div className="o-mp-summary__check" data-state={rec.checkState}>
+        <div className="o-mp-summary__check" data-state={rec.checkState} data-redo={(rec.checkState === 'none' && rec.checkRedo) || undefined}>
           <span className="o-mp-muted">{label(mk('summary.check'))}</span>
-          <strong>{label(mk(`checkState.${rec.checkState}`))}</strong>
+          <strong>{label(mk(checkWordKey(rec)))}</strong>
         </div>
         {rec.portalUrl && (
           <a className="o-mp-link" href={rec.portalUrl} target="_blank" rel="noreferrer noopener">
@@ -869,8 +871,10 @@ export function ResultPanel({ rec }: { rec: Tender }) {
     <div className="o-mp-tab">
       <dl className="o-mp-result">
         {row('result.stage', label(mk(`stage.${rec.stage}`)))}
+        {rec.submittedAtLocal && row('result.filedAt', <span dir="ltr">{localText(rec.submittedAtLocal)}</span>)}
         {rec.submittedRev !== null && row('result.filedRev', mt('result.rev', { rev: rec.submittedRev }))}
         {rec.submittedLateEntry && row('result.late', rec.submittedNote ?? '')}
+        {rec.portalReceiptDocumentId && row('result.receipt', <Link to={`/a/documents/documents?doc=${rec.portalReceiptDocumentId}`}>{label(mk('result.openReceipt'))}</Link>)}
         {rec.winnerName && row('result.winner', rec.winnerName)}
         {rec.winningAmountCentimes !== null && row('result.amount', <Money centimes={rec.winningAmountCentimes} />)}
         {rec.ourRank !== null && row('result.rank', String(rec.ourRank))}

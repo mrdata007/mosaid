@@ -1,0 +1,242 @@
+# Pack commun : ce que l'IA doit savoir pour lire n'importe quel papier
+# d'une entreprise marocaine (tous les métiers).
+# Une règle = une entrée. Chaque règle a une source.
+# source "à vérifier" = pas encore confirmé dans le texte officiel : voir knowledge/btp/README.md (liste, partie « Pack commun »).
+sector: commun
+version: "1.2.1"
+
+glossary:
+  # --- Papiers et numéros de l'entreprise ---
+  - term: ICE
+    meaning: Identifiant commun de l'entreprise. Numéro de 15 chiffres, sur les factures du vendeur et du client.
+    also: [identifiant commun de l'entreprise]
+  - term: IF
+    meaning: Identifiant fiscal de l'entreprise (numéro donné par les impôts).
+    also: [identifiant fiscal]
+  - term: RC
+    meaning: Registre de commerce. Numéro + ville du tribunal. Attention, dans un dossier d'appel d'offres "RC" veut dire règlement de consultation.
+    also: [registre de commerce, registre du commerce]
+  - term: CNSS
+    meaning: Caisse nationale de sécurité sociale. Numéro d'affiliation de l'employeur ; attestation CNSS demandée dans les marchés.
+    also: [caisse nationale de sécurité sociale]
+  - term: Taxe professionnelle
+    meaning: Impôt local de l'entreprise ; son numéro figure souvent sur les factures.
+    also: [patente, TP]
+  - term: Attestation fiscale
+    meaning: Papier des impôts qui dit que l'entreprise est en règle ; a une date de validité.
+    also: [attestation de régularité fiscale]
+
+  # --- Montants et TVA ---
+  - term: HT
+    meaning: Hors taxes ; montant avant TVA.
+    also: [hors taxes]
+  - term: TVA
+    meaning: Taxe sur la valeur ajoutée ; ajoutée au montant HT.
+    also: [taxe sur la valeur ajoutée]
+  - term: TTC
+    meaning: Toutes taxes comprises ; HT + TVA.
+    also: [toutes taxes comprises]
+  - term: DH
+    meaning: Dirham marocain. 1 DH = 100 santim.
+    also: [MAD, dirham, dirhams, Dhs, درهم, derham]
+  - term: Centime
+    meaning: 1/100 de dirham (le santim).
+    also: [santim, سنتيم]
+  - term: Arrêté à la somme de
+    meaning: Phrase qui donne le total en toutes lettres en bas d'une facture ou d'un devis. Doit dire le même montant que les chiffres.
+    also: [arrêté la présente facture à la somme de, arrêté le présent devis à la somme de]
+  - term: Bon de commande
+    meaning: Papier par lequel le client commande ; a un numéro et une date.
+    also: [BC]
+  - term: Bon de livraison
+    meaning: Papier signé à la livraison ; quantités livrées.
+    also: [BL]
+
+  - term: Chèque
+    meaning: Papier par lequel le client demande à sa banque de payer une somme à quelqu'un. Le papier montre le montant en chiffres et en lettres, le bénéficiaire, le lieu, la date et la signature. Règles légales, voir règle cheque_payable_a_vue (à vérifier).
+    also: [chèque bancaire, شيك]
+  - term: Non endossable
+    meaning: Mention imprimée sur le chèque, "non endossable (sauf au profit d'un établissement bancaire)". Effet légal, voir règle cheque_barre_non_endossable (à vérifier).
+    also: [non endossable sauf au profit d'un établissement bancaire, غير قابل للتظهير]
+  - term: Chèque barré
+    meaning: Chèque avec deux traits en travers. Effet légal, voir règle cheque_barre_non_endossable (à vérifier).
+    also: [barré, barrement, شيك مسطر]
+
+  # --- Nombres en darija (oral) ---
+  - term: wahed
+    meaning: un (1)
+    also: [واحد]
+  - term: jouj
+    meaning: deux (2)
+    also: [جوج, jouje, zouj]
+  - term: tlata
+    meaning: trois (3)
+    also: [تلاتة]
+  - term: rb3a
+    meaning: quatre (4)
+    also: [ربعة, rab3a, reb3a]
+  - term: khamsa
+    meaning: cinq (5)
+    also: [خمسة]
+  - term: stta
+    meaning: six (6)
+    also: [ستة, setta]
+  - term: sb3a
+    meaning: sept (7)
+    also: [سبعة, sab3a, seb3a]
+  - term: tmnya
+    meaning: huit (8)
+    also: [تمنية, tmenya]
+  - term: ts3ud
+    meaning: neuf (9)
+    also: [تسعود, tes3oud]
+  - term: 3achra
+    meaning: dix (10)
+    also: [عشرة, achra]
+  - term: miya
+    meaning: cent (100)
+    also: [مية, mya]
+  - term: alf
+    meaning: mille (1 000)
+    also: [ألف]
+  - term: nos
+    meaning: demi, la moitié
+    also: [نص, nouss]
+  - term: rbe3
+    meaning: un quart
+    also: [ربع, rob3]
+  - term: ryal
+    meaning: Unité orale de prix. 1 DH = 20 ryal (1 ryal = 5 santim). Exemple, "alf ryal" = 50 DH. Cela explique ce que veut dire l'oral ; sur un document, recopier le montant tel qu'il est écrit.
+    also: [ريال, rial, riyal]
+  - term: mlyoun
+    meaning: À l'oral, "mlyoun" veut souvent dire un million de santim = 10 000 DH. Sur un papier écrit, un million de dirhams = 1 000 000 DH. En cas de doute, demander.
+    also: [مليون, melyoun, million de santim]
+
+  # --- Unités ---
+  - term: m²
+    meaning: Mètre carré (surface).
+    also: [m2, mètre carré, mitro carré]
+  - term: m³
+    meaning: Mètre cube (volume).
+    also: [m3, mètre cube, mitro cube]
+  - term: ml
+    meaning: Mètre linéaire (longueur). Sur une facture de matériaux, vérifier que ce n'est pas un millilitre.
+    also: [mètre linéaire, m.l.]
+  - term: mitro
+    meaning: Mètre (darija).
+    also: [ميترو]
+  - term: U
+    meaning: Unité (à la pièce).
+    also: [unité, pièce, pce]
+  - term: Ens
+    meaning: Ensemble (un lot complet compté une fois).
+    also: [ensemble]
+  - term: Forfait
+    meaning: Prix global pour un travail entier, sans quantité détaillée.
+    also: [Ft, Ff, F]
+  - term: kg
+    meaning: Kilogramme.
+    also: [kilo, kilogramme, كيلو]
+  - term: tonne
+    meaning: 1 000 kg.
+    also: [T, tonna, طونة]
+  - term: khancha
+    meaning: Sac (de ciment, de plâtre, etc.).
+    also: [خنشة, sac]
+  - term: nhar
+    meaning: Jour, journée (de travail).
+    also: [نهار, journée]
+
+doc_types:
+  - code: cheque
+    label_fr: Chèque
+    looks_like: >-
+      Un chèque bancaire marocain, en français et en arabe, de la Société Générale ou de la Banque Populaire
+      (même disposition). En haut, le nom de la banque, et "Chèque série ... N° ..." avec le numéro du chèque.
+      Une ligne "Payez contre ce chèque" où le montant est écrit en toutes lettres. Une case "DH" avec le montant
+      en chiffres. "À l'ordre de" suivi du bénéficiaire. "Émis à" (le lieu) et "Le" (la date). Une case "Payable à"
+      avec l'agence de la banque, son adresse et son téléphone. La mention imprimée
+      "NON ENDOSSABLE (sauf au profit d'un établissement bancaire)". Une zone de signature. En bas, une ligne
+      de chiffres codés (ligne de lecture machine) qui n'est pas à recopier dans les champs. Sur le talon du
+      chèque (la souche) : Date, Bénéficiaire, Solde précédent, Objet, Montant du chèque, Nouveau solde.
+    fields:
+      - {key: montant_chiffres, label_fr: Montant en chiffres (case DH), kind: amount_centimes, required: true}
+      - {key: montant_lettres, label_fr: Montant en toutes lettres (ligne "Payez contre ce chèque"), kind: text, required: false}
+      - {key: beneficiaire, label_fr: Bénéficiaire (à l'ordre de), kind: text, required: false}
+      - {key: lieu_emission, label_fr: Lieu d'émission (Émis à), kind: text, required: false}
+      - {key: date_emission, label_fr: Date d'émission (Le), kind: date, required: false}
+      - {key: banque, label_fr: Banque (nom imprimé), kind: text, required: false}
+      - {key: agence, label_fr: "Agence : première ligne de la case Payable à (nom de l'agence seulement, sans adresse ni téléphone)", kind: text, required: false}
+      - {key: serie_numero, label_fr: Série et numéro du chèque, kind: text, required: false}
+      - {key: non_endossable, label_fr: Mention "non endossable" telle qu'imprimée (vide si absente), kind: text, required: false}
+    checks: []
+    examples: []
+
+rules:
+  # --- Règles de lecture (choix de Mosaid, pas des valeurs légales) ---
+  # kind: lecture = envoyée à l'IA quand elle lit un papier. Sans kind (= metier) : savoir du métier, jamais envoyé à la lecture.
+  - id: lecture_ne_rien_inventer
+    text_fr: Si un chiffre, une date ou un nom n'est pas lisible ou n'est pas sur le papier, le champ reste vide. L'IA ne devine jamais.
+    source: règle de lecture Mosaid
+    reads: []
+    kind: lecture
+  - id: lecture_nombres
+    text_fr: "Les montants sont écrits à la française : espace pour les milliers, virgule pour les décimales (1 234 567,89 DH). L'IA recopie le montant exactement comme il est écrit, avec ses espaces, sa virgule et son unité. Le serveur fait la conversion."
+    source: règle de lecture Mosaid
+    reads: []
+    kind: lecture
+  - id: lecture_dates
+    text_fr: "Les dates sont écrites jour/mois/année (05/03/2026 = 5 mars 2026, jamais le 3 mai). L'IA recopie la date telle qu'elle est écrite. Le serveur fait la conversion."
+    source: règle de lecture Mosaid
+    reads: []
+    kind: lecture
+  - id: lecture_pourcentages
+    text_fr: "Un pourcentage est recopié tel qu'il est écrit (7 %, 7,5 %). Un pour mille (‰) n'est pas un pour cent : 1 ‰ = 0,1 %. Le serveur fait la conversion."
+    source: règle de lecture Mosaid
+    reads: []
+    kind: lecture
+  - id: lecture_montant_en_lettres
+    text_fr: Si le total en toutes lettres ne dit pas le même montant que le total en chiffres, l'IA lit les deux et signale l'écart. Elle ne choisit pas.
+    source: règle de lecture Mosaid
+    reads: []
+    kind: lecture
+  - id: lecture_tva_du_papier
+    text_fr: Le taux et le montant de TVA sont lus sur le papier, jamais recalculés à la place de ce qui est écrit. Un taux qui n'est pas dans la liste connue est signalé.
+    source: règle de lecture Mosaid
+    reads: []
+    kind: lecture
+
+  - id: cheque_ligne_code_ignoree
+    text_fr: La ligne de chiffres codés en bas du chèque et le texte imprimé de la banque ne sont pas des montants. Le montant est celui de la case "DH" et de la ligne "Payez contre ce chèque". La souche (talon) peut avoir un autre montant écrit à la main ; si les deux sont lus, signaler un écart.
+    source: règle de lecture Mosaid
+    reads: [cheque]
+    kind: lecture
+
+  # --- Valeurs légales pas encore confirmées dans le texte officiel ---
+  - id: cheque_lettres_priment
+    text_fr: "Sur un chèque, si la somme en lettres et la somme en chiffres sont différentes, la somme en lettres fait foi (loi 15-95, Code de commerce, partie chèque ; article à confirmer). Pour l'IA, la règle de lecture lecture_montant_en_lettres s'applique : elle signale l'écart, elle ne choisit pas."
+    source: à vérifier
+    reads: []
+  - id: cheque_payable_a_vue
+    text_fr: Le chèque est payable à vue. Un chèque a un délai de présentation à la banque après sa date d'émission ; la durée exacte est à confirmer.
+    source: à vérifier
+    reads: []
+  - id: cheque_barre_non_endossable
+    text_fr: Un chèque barré (deux traits) ou marqué non endossable ne peut être encaissé que par une banque. Articles exacts à confirmer (loi 15-95).
+    source: à vérifier
+    reads: []
+
+  - id: tva_taux
+    text_fr: "Taux normal de TVA : 20 %. Taux réduits existants : 7 %, 10 %, 14 %, en cours de changement depuis la loi de finances 2024. Liste à confirmer avec le comptable."
+    source: à vérifier
+    reads: []
+  - id: ice_format
+    text_fr: L'ICE a 15 chiffres, sans lettre. Un ICE lu avec un autre nombre de chiffres est signalé.
+    source: à vérifier
+    reads: []
+  - id: facture_mentions
+    text_fr: "Une facture porte au moins : nom et adresse du vendeur, ICE, IF, RC, numéro et date de facture, nom et ICE du client, désignation, quantité, prix HT, taux et montant de TVA, total TTC. Liste exacte à confirmer (Code général des impôts)."
+    source: à vérifier
+    reads: []
+
+owner_questions: []

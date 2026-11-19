@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { devicesList, meCompany, mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { companyServer, demoFixtures } from '../src/apps/fixtures';
-import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, type AdminOptions } from '../src/apps/parametres/fixtures';
+import { adminServer, DEVICE, ENROLMENT, GOOD_PIN, PERSON, ROLE, type AdminOptions } from '../src/apps/parametres/fixtures';
 import { drawnAvatarSvg } from '../src/apps/employes/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
@@ -139,5 +139,57 @@ test.describe('Nouvelle personne', () => {
     const create = bodies(seen, '/v1/op/people.create')[0] as { phone: string; facePhotoPath: string };
     expect(create.phone).toBe('+212612345678');
     expect(create.facePhotoPath).toMatch(/^file:[0-9a-f-]{36}$/);
+  });
+});
+
+test.describe('0106 Sociétés: legal details', () => {
+  test('a wrong ICE is said in French; a good one asks the PIN and goes to the Checker', async ({ page }) => {
+    const seen = await open(page, '/a/parametres/societes');
+    await page.getByText('Atelier Démo', { exact: true }).click();
+    await expect(page.getByText(/Toute modification des informations légales part au Vérificateur/)).toBeVisible();
+    const ice = page.getByRole('textbox', { name: 'ICE' });
+    await expect(ice).toHaveValue('001234567000089');
+    await ice.fill('12345');
+    await expect(page.getByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeVisible();
+    await ice.fill('0012 3456 7000 090');
+    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await typePin(page);
+    await expect(page.getByText('Enregistré. Les informations légales partent au Vérificateur.')).toBeVisible();
+    expect(bodies(seen, '/v1/op/company.set_legal_details')).toEqual([{ ice: '001234567000090' }, { ice: '001234567000090' }]);
+  });
+});
+
+test.describe('0106 people: rename and face', () => {
+  test('Corriger le nom, then Changer le visage (upload kind face)', async ({ page }) => {
+    const seen = await open(page, `/a/parametres/utilisateurs/${PERSON.karim}`, { fresh: true });
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Corriger le nom' }).click();
+    const rename = page.getByRole('dialog', { name: 'Corriger le nom de Karim Exemple' });
+    await rename.getByLabel('Nom').fill('Karim Corrigé');
+    await rename.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page.getByRole('heading', { name: 'Karim Corrigé' })).toBeVisible();
+    expect(bodies(seen, '/v1/op/people.rename')).toEqual([{ userId: PERSON.karim, displayName: 'Karim Corrigé' }]);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Changer le visage' }).click();
+    const face = page.getByRole('dialog', { name: 'Changer le visage de Karim Corrigé' });
+    await face.getByLabel('Photo du visage').setInputFiles({ name: 'visage.png', mimeType: 'image/png', buffer: Buffer.from(drawnAvatarSvg('Karim Corrigé', 2)) });
+    await face.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect.poll(() => bodies(seen, '/v1/op/people.set_face').length).toBe(1);
+    const upload = seen.find((r) => r.path === '/v1/files')!.body as { query: string };
+    expect(new URLSearchParams(upload.query).get('kind')).toBe('face');
+    expect(bodies(seen, '/v1/op/people.set_face')[0]).toEqual({ userId: PERSON.karim, facePhotoPath: `file:${new URLSearchParams(upload.query).get('id')}` });
+  });
+});
+
+test.describe("0106 Codes d'inscription", () => {
+  test('the unused links; Annuler le lien with the PIN', async ({ page }) => {
+    const seen = await open(page, '/a/parametres/inscriptions');
+    await expect(page.getByRole('row', { name: /Téléphone de Hind/ })).toBeVisible();
+    await page.getByText('Téléphone de Hind').click();
+    await page.getByRole('button', { name: 'Annuler le lien' }).click();
+    await page.getByRole('dialog', { name: "Annuler le lien d'inscription" }).getByRole('button', { name: 'Annuler le lien' }).click();
+    await typePin(page);
+    await expect.poll(() => bodies(seen, '/v1/op/enrolments.cancel').length).toBe(2);
+    expect(bodies(seen, '/v1/op/enrolments.cancel')[1]).toEqual({ enrolmentId: ENROLMENT.hind });
   });
 });

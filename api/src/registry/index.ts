@@ -9,6 +9,7 @@ import { ATTENDANCE_ENTRIES } from './attendance.js';
 import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
 import { CATALOG_ENTRIES } from './catalog.js';
 import { CHATTER_ENTRIES } from './chatter.js';
+import { CONNECTORS_ENTRIES, CONNECTORS_INTERNAL_ENTRIES } from './connectors.js';
 import { CORE_ENTRIES } from './core.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { DRIVE_ENTRIES, DRIVE_INTERNAL_ENTRIES } from './drive.js';
@@ -54,6 +55,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...TENDERS_ENTRIES,
   ...WHOLESALE_ENTRIES,
   ...VOICE_ENTRIES,
+  ...CONNECTORS_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
@@ -63,4 +65,5 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...DOCUMENTS_INTERNAL_ENTRIES,
   ...DRIVE_INTERNAL_ENTRIES,
   ...VOICE_INTERNAL_ENTRIES,
+  ...CONNECTORS_INTERNAL_ENTRIES,
 ]);

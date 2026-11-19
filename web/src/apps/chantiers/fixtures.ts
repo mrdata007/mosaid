@@ -25,6 +25,7 @@ import {
   siteRequestsList,
   siteRequestsToPurchaseOrder,
   siteRequestsToTransfer,
+  siteStockCancelDirectReceipt,
   siteStockCount,
   siteStockUse,
   stockMoves,
@@ -40,6 +41,7 @@ import { DEMO_USER_ID } from '../fixtures';
 
 const id = (block: string, n: number) => `00000000-0000-4000-${block}-${String(n).padStart(12, '0')}`;
 export const siteId = (n: number) => id('8090', n);
+export const receiptId = (n: number) => id('8082', n);
 export const lotId = (n: number) => id('8091', n);
 export const reqId = (n: number) => id('8092', n);
 export const itemId = (n: number) => id('8093', n);
@@ -206,9 +208,11 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
   const moves: Move[] = opts.empty
     ? []
     : [
-        { id: moveId(1), occurredAt: at('2026-11-12', 8, 30), type: 'issue_production', itemId: itemId(2), itemCode: 'SAB-01', itemName: 'Sable de rivière', unitCode: 'm³', locationId: locId(11), locationName: locations[2]!.name, batchId: null, batchNumber: null, qtyBase: '-6.000', sourceType: 'site_direct', sourceId: moveId(101), transferId: null, projectId: siteId(1), reversesId: null, reason: null, valueCentimes: null },
-        { id: moveId(2), occurredAt: at('2026-11-14', 9), type: 'issue_production', itemId: itemId(1), itemCode: 'CIM-45', itemName: 'Ciment CPJ45 50 kg', unitCode: 'sac', locationId: locId(11), locationName: locations[2]!.name, batchId: null, batchNumber: null, qtyBase: '-40.000', sourceType: 'site_direct', sourceId: moveId(102), transferId: null, projectId: siteId(1), reversesId: null, reason: null, valueCentimes: null },
+        { id: moveId(1), occurredAt: at('2026-11-12', 8, 30), type: 'issue_production', itemId: itemId(2), itemCode: 'SAB-01', itemName: 'Sable de rivière', unitCode: 'm³', locationId: locId(11), locationName: locations[2]!.name, batchId: null, batchNumber: null, qtyBase: '-6.000', sourceType: 'site_direct', sourceId: moveId(101), transferId: null, projectId: siteId(1), reversesId: null, reason: null, valueCentimes: null, receiptId: receiptId(1) },
+        { id: moveId(2), occurredAt: at('2026-11-14', 9), type: 'issue_production', itemId: itemId(1), itemCode: 'CIM-45', itemName: 'Ciment CPJ45 50 kg', unitCode: 'sac', locationId: locId(11), locationName: locations[2]!.name, batchId: null, batchNumber: null, qtyBase: '-40.000', sourceType: 'site_direct', sourceId: moveId(102), transferId: null, projectId: siteId(1), reversesId: null, reason: null, valueCentimes: null, receiptId: receiptId(2) },
       ];
+
+  const cancelled = new Set<string>();
 
   type Req = Omit<RequestRec, 'projectName' | 'askedByName' | 'lineCount' | 'decidedByName'>;
   const reqs: Req[] = opts.empty
@@ -439,6 +443,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
       const kinds = (q.filters ?? []).filter((f) => f !== 'in_stock');
       if (kinds.length) rows = rows.filter((l) => kinds.includes(l.locationKind));
       if (q.search?.field === 'location') rows = rows.filter((l) => contains(l.locationName, q.search!.text));
+      if (q.locationId) rows = rows.filter((l) => l.locationId === q.locationId);
       return page(rows, q);
     }),
     {
@@ -447,6 +452,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
         if (!has('stock.view_movements')) return fail(403, 'forbidden_role');
         let rows = moves;
         if (q.search?.field === 'location') rows = rows.filter((m) => contains(m.locationName, q.search!.text));
+        if (q.locationId) rows = rows.filter((m) => m.locationId === q.locationId);
         return ok(page(rows, q));
       }),
     },
@@ -621,6 +627,17 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
         if (!l || Number(l.qtyBase) < i.qtyBase) return fail(409, 'insufficient_stock');
         addLevel(s.siteLocationId!, i.itemId, -i.qtyBase);
         return ok({ id: moveId(n++) });
+      });
+    }),
+    entry(siteStockCancelDirectReceipt, (i: OpInput<typeof siteStockCancelDirectReceipt>) => {
+      if (!has('stock.correct') || !has('purchases.post')) return fail(403, 'forbidden_role');
+      return once(i.clientEventId, i, () => {
+        const m = moves.find((x) => x.receiptId === i.receiptId);
+        if (!m) return cancelled.has(i.receiptId) ? fail(409, 'already_decided') : fail(404, 'not_found');
+        if (i.receiptId === receiptId(2)) return fail(409, 'stock_moved_after');
+        cancelled.add(i.receiptId);
+        moves.splice(moves.indexOf(m), 1);
+        return ok({ id: i.receiptId });
       });
     }),
     entry(siteStockCount, (i: OpInput<typeof siteStockCount>) => {

@@ -209,7 +209,8 @@ describe('company legal details', () => {
       [2, 'waiting'],
     ]);
     expect(cs[1]!.snapshot).toMatchObject({ legal_name: 'Atelier A SARL', ice: '003456789000034', city: 'Fès', bank_name: 'Banque X' });
-    expect(Object.keys(cs[1]!.snapshot).length).toBe(14);
+    // 14 columns of 0024 + trade_register_city (0106).
+    expect(Object.keys(cs[1]!.snapshot).length).toBe(15);
     // Same values again: no new revision.
     const r3 = await one<{ r: number }>(as(A, 'owner'), `SELECT app.set_company_legal_details('{"bank_name":"Banque X"}') AS r`);
     expect(r3.r).toBe(2);

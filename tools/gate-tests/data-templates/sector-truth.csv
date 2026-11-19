@@ -1,0 +1,10 @@
+file,doc_type,group,field_key,value
+example-avis-1.pdf,avis_ao,printed,reference,AO 00/2026
+example-avis-1.pdf,avis_ao,printed,buyer,Commune d'Exemple
+example-avis-1.pdf,avis_ao,printed,object,Travaux de voirie (exemple)
+example-avis-1.pdf,avis_ao,printed,deadline_date,12/03/2026
+example-avis-1.pdf,avis_ao,printed,deadline_time,10h00
+example-avis-1.pdf,avis_ao,printed,caution_provisoire,"12 000,00"
+example-avis-2.pdf,avis_ao,handwritten,reference,AO 99/2026
+example-avis-2.pdf,avis_ao,handwritten,deadline_date,15/04/2026
+example-avis-2.pdf,avis_ao,handwritten,estimation,"1 500 000,00"

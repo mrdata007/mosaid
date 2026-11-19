@@ -1,4 +1,7 @@
 // The Projet screens, loaded on first use of the app (its own chunk, bundle budget).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/projet';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { ProjectBoard } from './board';
 import { AnalysePage, TagsPage } from './config';

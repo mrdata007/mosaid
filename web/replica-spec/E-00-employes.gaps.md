@@ -10,7 +10,11 @@ References: `replica/screens/employes/E-*.jpg` (Odoo 17, account `mon-atelier1`)
   keys are sent only by someone holding wages.edit, and only when changed (sending them at all needs the right).
 - CIN / CNSS on the form (Informations privées): each change opens the Checker's identity check (banner while it
   waits or after a refusal). The **ID card photo is never shown** (idDocumentId is not read here).
-- Faces: the worker's own face file (file route, the server's rules). Fixtures and baselines: drawn avatars only.
+- Faces: the worker's own face file (file route, the server's rules; new uploads kind `face` since 0106). Fixtures
+  and baselines: drawn avatars only.
+- Chantier (0106): list column and form field (read only) from workers.list siteName, the site of the latest roll
+  call; under the field "Selon le pointage du …" (siteLastDay), or "Pas de pointage sur un chantier que vous voyez."
+  (none, or a site the caller may not see). Sortable and searchable in the list.
 - New employee: its own page (name + face first; workers.save refuses one without a face), then the form.
 - Kind (Permanent / Journalier / Tâcheron) as a filter group and a list pill (Mosaid: no such Odoo filter).
 
@@ -27,11 +31,9 @@ References: `replica/screens/employes/E-*.jpg` (Odoo 17, account `mon-atelier1`)
 
 - Menus: Organigramme, Tous les contrats, Départements, Configuration (Départements, Lieux de travail, Raisons du
   départ, Postes de travail, Types d'emploi, Horaires de travail, Plans, Badges).
-- List column and form field **Chantier**; gear Imprimer, Dupliquer.
+- Gear Imprimer, Dupliquer.
 
 ## Missing ops / fields
 
-- The site (chantier) of a worker: not in workers.list (sheets carry the site, not the worker). Wanted: a
-  `siteId` / `siteName` per worker, or a filter of workers.list by site.
-- A face file kind: the upload uses kind `catalog` (the file route knows catalog / material / document / drive).
+- Served by 0106 and wired: the worker's site (siteId / siteName / siteLastDay) and the face file kind.
 - Departments, job titles, work e-mail / phone, contracts: no tables.

@@ -23,6 +23,11 @@ import { REGISTRY } from './registry/index.js';
 import { speechFromConfig, type SpeechProvider } from './voice/provider.js';
 import { registerVoiceRoutes, withVoiceAvailable } from './voice/routes.js';
 import { diskVoiceClips, type VoiceClipStore } from './voice/store.js';
+import { registerMcpRoute } from './mcp/route.js';
+import type { ToolDeps } from './mcp/tools.js';
+import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
+import { registerConsentRoutes } from './oauth/consent.js';
+import { registerOAuthRoutes } from './oauth/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -46,6 +51,10 @@ export interface ServerDeps {
   speech?: SpeechProvider | null;
   /** Where name clips live. Default: <config.filesDir>/voice/. */
   voiceClips?: VoiceClipStore;
+  /** AI connectors: how a CIMD document is fetched. Default: https with the limits of oauth/clients.ts. Tests: a fake. */
+  cimdFetch?: CimdFetcher;
+  /** AI connectors: the AI log writer (tests make it fail). Default: the database. */
+  mcpAudit?: ToolDeps['audit'];
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -72,7 +81,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Login answers are never stored by a browser or a proxy.
   app.addHook('onSend', async (req, reply) => {
-    if (req.url.startsWith('/v1/auth/') || req.url.startsWith('/v1/web/')) reply.header('cache-control', 'no-store');
+    if (req.url.startsWith('/v1/auth/') || req.url.startsWith('/v1/web/') || req.url.startsWith('/v1/connectors/') || req.url.startsWith('/oauth/') || req.url === '/mcp') {
+      reply.header('cache-control', 'no-store');
+    }
   });
 
   // Cookies (browser login, Plan 4b W-D3), then the CSRF guard: both load in this order and apply to
@@ -167,6 +178,26 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
   });
+
+  // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp
+  // never read cookies; the consent routes take the browser's session cookie only.
+  const mcp = config.mcp;
+  if (mcp) {
+    void app.register(async (scope) => {
+      registerOAuthRoutes(scope, { pool: deps.db, mcp, cimdFetch: deps.cimdFetch ?? httpCimdFetcher, ipMax: config.authIpMax });
+    });
+    void app.register(async (scope) => {
+      registerConsentRoutes(scope, { pool: deps.db, mcp, sessions, now, cookies, ipMax: config.authIpMax });
+      registerMcpRoute(scope, {
+        pool: deps.db,
+        mcp,
+        now,
+        registry,
+        ipMax: config.opIpMax,
+        ...(deps.mcpAudit ? { audit: deps.mcpAudit } : {}),
+      });
+    });
+  }
 
   return app;
 }

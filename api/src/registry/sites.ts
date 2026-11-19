@@ -23,6 +23,7 @@ import {
   siteRequestsList,
   siteRequestsToPurchaseOrder,
   siteRequestsToTransfer,
+  siteStockCancelDirectReceipt,
   siteStockCount,
   siteStockUse,
 } from '@erp/contract';
@@ -383,5 +384,14 @@ export const SITES_ENTRIES = [
     params: (i) => [i.clientEventId, i.projectId, i.itemId, i.batchId, i.countedQtyBase],
     guard: { permission: 'stock.post' },
     map: (rows) => ({ movementId: (col(rows, 'id') as string | null) ?? null }),
+  }),
+  // 0104: the uses of a direct-store receipt reversed and the receipt cancelled, one transaction.
+  // The database checks stock.correct AND purchases.post (the declared guard is the rarer one: only
+  // the owner holds stock.correct among the templates, 0037).
+  registerOp(siteStockCancelDirectReceipt, {
+    sql: `SELECT app.cancel_direct_receipt_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.receiptId, i.reason],
+    guard: { permission: 'stock.correct' },
+    map: idOf,
   }),
 ];

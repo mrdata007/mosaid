@@ -11,98 +11,107 @@ export interface Permission {
   requires: readonly string[];
   /** May sit on a draft_only role (shared shop phone). */
   shopSafe: boolean;
+  /**
+   * 0098: usable through an AI connector (Claude / ChatGPT). A code that is not connector-safe answers
+   * false in app.has_permission when the current device is a connector, owner included: reads, plus
+   * sales.manage / purchases.manage / the draft codes the M3 draft tools need.
+   */
+  connectorSafe: boolean;
 }
 
 export const PERMISSIONS: readonly Permission[] = [
-  { code: 'company.edit', requires: [], shopSafe: false },
-  { code: 'catalog.edit', requires: [], shopSafe: false },
-  { code: 'numbering.view', requires: [], shopSafe: false },
-  { code: 'stock.view_movements', requires: [], shopSafe: true },
-  { code: 'stock.post', requires: ['stock.view_movements'], shopSafe: false },
-  { code: 'stock_value.view', requires: ['purchase_prices.view'], shopSafe: false },
-  { code: 'purchase_prices.view', requires: [], shopSafe: false },
-  { code: 'employees.view', requires: [], shopSafe: false },
-  { code: 'employees.edit', requires: ['employees.view'], shopSafe: false },
-  { code: 'wages.view', requires: ['employees.view'], shopSafe: false },
-  { code: 'wages.edit', requires: ['wages.view'], shopSafe: false },
-  { code: 'production.draft', requires: [], shopSafe: true },
+  { code: 'company.edit', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'catalog.edit', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'numbering.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'stock.view_movements', requires: [], shopSafe: true, connectorSafe: true },
+  { code: 'stock.post', requires: ['stock.view_movements'], shopSafe: false, connectorSafe: false },
+  { code: 'stock_value.view', requires: ['purchase_prices.view'], shopSafe: false, connectorSafe: true },
+  { code: 'purchase_prices.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'employees.view', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'employees.edit', requires: ['employees.view'], shopSafe: false, connectorSafe: false },
+  { code: 'wages.view', requires: ['employees.view'], shopSafe: false, connectorSafe: false },
+  { code: 'wages.edit', requires: ['wages.view'], shopSafe: false, connectorSafe: false },
+  { code: 'production.draft', requires: [], shopSafe: true, connectorSafe: false },
   // Closing a run posts its finished goods (migration 0021).
-  { code: 'production.manage', requires: ['stock.post'], shopSafe: false },
+  { code: 'production.manage', requires: ['stock.post'], shopSafe: false, connectorSafe: false },
   // Confirming a usage line posts stock (migration 0017).
-  { code: 'production.confirm', requires: ['stock.post'], shopSafe: false },
-  { code: 'sale_prices.view', requires: [], shopSafe: false },
-  { code: 'projects.manage', requires: ['sale_prices.view'], shopSafe: false },
-  { code: 'projects.assign_run', requires: [], shopSafe: false },
-  { code: 'costs.view', requires: ['wages.view', 'purchase_prices.view', 'sale_prices.view'], shopSafe: false },
-  { code: 'costs.edit', requires: ['costs.view'], shopSafe: false },
-  { code: 'ai_log.view', requires: [], shopSafe: false },
-  { code: 'audit.view', requires: ['costs.view', 'stock_value.view'], shopSafe: false },
+  { code: 'production.confirm', requires: ['stock.post'], shopSafe: false, connectorSafe: false },
+  { code: 'sale_prices.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'projects.manage', requires: ['sale_prices.view'], shopSafe: false, connectorSafe: false },
+  { code: 'projects.assign_run', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'costs.view', requires: ['wages.view', 'purchase_prices.view', 'sale_prices.view'], shopSafe: false, connectorSafe: true },
+  { code: 'costs.edit', requires: ['costs.view'], shopSafe: false, connectorSafe: false },
+  { code: 'ai_log.view', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'audit.view', requires: ['costs.view', 'stock_value.view'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0020): value-only revaluation and reversal of stock movements.
-  { code: 'stock.correct', requires: ['stock.post', 'stock_value.view'], shopSafe: false },
+  { code: 'stock.correct', requires: ['stock.post', 'stock_value.view'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0023): close, cancel and reopen projects.
-  { code: 'projects.close', requires: ['projects.manage'], shopSafe: false },
+  { code: 'projects.close', requires: ['projects.manage'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0024): customers / suppliers, the Checker's text checks.
-  { code: 'partners.view', requires: [], shopSafe: false },
-  { code: 'partners.edit', requires: ['partners.view'], shopSafe: false },
-  { code: 'text.check', requires: ['partners.view'], shopSafe: false },
+  { code: 'partners.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'partners.edit', requires: ['partners.view'], shopSafe: false, connectorSafe: false },
+  { code: 'text.check', requires: ['partners.view'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0025): buying. The draft code is shop-safe (photo + quantities, never a price).
-  { code: 'purchases.draft', requires: [], shopSafe: true },
-  { code: 'purchases.view', requires: ['purchase_prices.view', 'partners.view'], shopSafe: false },
-  { code: 'purchases.manage', requires: ['purchases.view'], shopSafe: false },
-  { code: 'purchases.post', requires: ['purchases.manage', 'stock.post'], shopSafe: false },
+  { code: 'purchases.draft', requires: [], shopSafe: true, connectorSafe: true },
+  { code: 'purchases.view', requires: ['purchase_prices.view', 'partners.view'], shopSafe: false, connectorSafe: true },
+  { code: 'purchases.manage', requires: ['purchases.view'], shopSafe: false, connectorSafe: true },
+  { code: 'purchases.post', requires: ['purchases.manage', 'stock.post'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0028): quotes, sales orders, delivery notes (and invoices, 0029).
-  { code: 'sales.view', requires: ['sale_prices.view', 'partners.view'], shopSafe: false },
-  { code: 'sales.manage', requires: ['sales.view'], shopSafe: false },
-  { code: 'sales.post', requires: ['sales.manage', 'stock.post'], shopSafe: false },
+  { code: 'sales.view', requires: ['sale_prices.view', 'partners.view'], shopSafe: false, connectorSafe: true },
+  { code: 'sales.manage', requires: ['sales.view'], shopSafe: false, connectorSafe: true },
+  { code: 'sales.post', requires: ['sales.manage', 'stock.post'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0032): cash registers, cash ledger, manual bank balance.
-  { code: 'cash.view', requires: [], shopSafe: false },
-  { code: 'cash.manage', requires: ['cash.view'], shopSafe: false },
+  { code: 'cash.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'cash.manage', requires: ['cash.view'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0033): payments, allocations, aging.
-  { code: 'payments.view', requires: ['sales.view'], shopSafe: false },
-  { code: 'payments.record', requires: ['payments.view'], shopSafe: false },
-  { code: 'supplier_payments.view', requires: ['purchases.view'], shopSafe: false },
-  { code: 'supplier_payments.record', requires: ['supplier_payments.view'], shopSafe: false },
+  { code: 'payments.view', requires: ['sales.view'], shopSafe: false, connectorSafe: true },
+  { code: 'payments.record', requires: ['payments.view'], shopSafe: false, connectorSafe: false },
+  { code: 'supplier_payments.view', requires: ['purchases.view'], shopSafe: false, connectorSafe: true },
+  { code: 'supplier_payments.record', requires: ['supplier_payments.view'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0034): expenses by photo (the draft code is shop-safe), monthly TVA summary.
-  { code: 'expenses.draft', requires: [], shopSafe: true },
-  { code: 'expenses.view', requires: [], shopSafe: false },
-  { code: 'expenses.confirm', requires: ['expenses.view'], shopSafe: false },
-  { code: 'vat.view', requires: ['sales.view', 'purchases.view', 'expenses.view'], shopSafe: false },
+  { code: 'expenses.draft', requires: [], shopSafe: true, connectorSafe: false },
+  { code: 'expenses.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'expenses.confirm', requires: ['expenses.view'], shopSafe: false, connectorSafe: false },
+  { code: 'vat.view', requires: ['sales.view', 'purchases.view', 'expenses.view'], shopSafe: false, connectorSafe: true },
   // Plan 4 (0039): delegated account admin [DECISIONS 2026-11-17, "like Google Admin"]. Add people,
   // deactivate them, reset PINs, unlock, phone codes and revocations, give an existing role — never
   // on an owner, never a role or a person holding a code the holder lacks. Role editing stays owner-only.
-  { code: 'users.manage', requires: [], shopSafe: false },
+  { code: 'users.manage', requires: [], shopSafe: false, connectorSafe: false },
   // Plan 4b W12a (0045): post notes, plan / complete activities, follow records (reading = the
   // record's own See code). Office templates get it; worker, driver and the shop account do not.
-  { code: 'chatter.post', requires: [], shopSafe: false },
+  { code: 'chatter.post', requires: [], shopSafe: false, connectorSafe: false },
   // Drive (0064): open the app; upload / new version / rename / move / tag / link (folder write level
   // too); folders, rights, tags, lock and bin. Folder rules (drive_folder_access) narrow them further.
-  { code: 'drive.view', requires: [], shopSafe: false },
-  { code: 'drive.upload', requires: ['drive.view'], shopSafe: false },
-  { code: 'drive.manage', requires: ['drive.view'], shopSafe: false },
+  { code: 'drive.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'drive.upload', requires: ['drive.view'], shopSafe: false, connectorSafe: false },
+  { code: 'drive.manage', requires: ['drive.view'], shopSafe: false, connectorSafe: false },
   // Chantiers (0079): open the app and see the sites you are a member of; see every site; create /
   // edit sites, lots, members (and refuse a request); ask for materials from a site (shop-safe: a
   // site phone may hold it). The row rule app.can_see_site = owner OR sites.view_all OR member.
-  { code: 'sites.view', requires: [], shopSafe: false },
-  { code: 'sites.view_all', requires: ['sites.view'], shopSafe: false },
-  { code: 'sites.manage', requires: ['sites.view_all'], shopSafe: false },
-  { code: 'site_requests.draft', requires: [], shopSafe: true },
+  { code: 'sites.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'sites.view_all', requires: ['sites.view'], shopSafe: false, connectorSafe: true },
+  { code: 'sites.manage', requires: ['sites.view_all'], shopSafe: false, connectorSafe: false },
+  { code: 'site_requests.draft', requires: [], shopSafe: true, connectorSafe: true },
   // Projets (0066): tasks, stages and assignees; log time (own lines; another employee's needs
   // tasks.manage too); validate lines (a validated line is frozen and counts in the job's labour).
-  { code: 'tasks.manage', requires: [], shopSafe: false },
-  { code: 'timesheets.log', requires: [], shopSafe: false },
-  { code: 'timesheets.approve', requires: ['timesheets.log'], shopSafe: false },
+  { code: 'tasks.manage', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'timesheets.log', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'timesheets.approve', requires: ['timesheets.log'], shopSafe: false, connectorSafe: false },
   // Pointage (0080): fill and sign the roll call, propose a worker (shop-safe: a site phone drafts,
   // never signs, never proposes); validate / reject / correct sheets, accept workers, month list.
-  { code: 'attendance.draft', requires: [], shopSafe: true },
-  { code: 'attendance.approve', requires: ['employees.view', 'sites.view_all'], shopSafe: false },
+  { code: 'attendance.draft', requires: [], shopSafe: true, connectorSafe: false },
+  { code: 'attendance.approve', requires: ['employees.view', 'sites.view_all'], shopSafe: false, connectorSafe: false },
   // Marchés publics (0068): read tenders, papers, lines (never a cost), guarantees, qualifications;
   // write them; go / no-go and "Marquer déposé" (with a fresh PIN in the API).
-  { code: 'tenders.view', requires: [], shopSafe: false },
-  { code: 'tenders.manage', requires: ['tenders.view'], shopSafe: false },
-  { code: 'tenders.submit', requires: ['tenders.manage'], shopSafe: false },
+  { code: 'tenders.view', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'tenders.manage', requires: ['tenders.view'], shopSafe: false, connectorSafe: false },
+  { code: 'tenders.submit', requires: ['tenders.manage'], shopSafe: false, connectorSafe: false },
   // Wholesale G2 (0089): write price lists, their rules, customer prices, a customer's list and the
   // discount limits (reading them is sale_prices.view). Template admin only (Verdict G1/G2 F2: who writes prices also writes the proposal).
-  { code: 'pricelists.manage', requires: ['sale_prices.view'], shopSafe: false },
+  { code: 'pricelists.manage', requires: ['sale_prices.view'], shopSafe: false, connectorSafe: false },
+  // AI connectors (0098, Ali 2026-11-18 decision 3): link Claude / ChatGPT to Mosaid. Owner only by
+  // default: in NO template (admin included); the CEO ticks it on a role.
+  { code: 'connectors.link', requires: [], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -147,6 +156,9 @@ function codesReaching(roots: readonly string[]): Set<string> {
  */
 export const ADMIN_EXCLUDED: ReadonlySet<string> = codesReaching(['costs.view', 'stock_value.view']);
 
+/** Codes no template gets, admin included (the owner holds them; the CEO ticks them on a role). 0098. */
+export const OWNER_ONLY_BY_DEFAULT: ReadonlySet<string> = new Set(['connectors.link']);
+
 /**
  * What each template role holds when a company is created (app.create_template_roles).
  * `owner` lists every code because is_owner means "everything"; in the database the owner role
@@ -163,7 +175,7 @@ export const ADMIN_EXCLUDED: ReadonlySet<string> = codesReaching(['costs.view', 
  */
 export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   owner: PERMISSION_CODES,
-  admin: PERMISSION_CODES.filter((c) => !ADMIN_EXCLUDED.has(c)),
+  admin: PERMISSION_CODES.filter((c) => !ADMIN_EXCLUDED.has(c) && !OWNER_ONLY_BY_DEFAULT.has(c)),
   achats: [
     'purchases.draft',
     'purchases.view',

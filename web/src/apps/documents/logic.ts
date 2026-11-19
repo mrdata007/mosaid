@@ -9,6 +9,14 @@ import { LOCALE } from '../../i18n';
 export type Folder = OpOutput<typeof driveFoldersList>[number];
 export type TagCategory = OpOutput<typeof driveTagsList>[number];
 export type DocDetail = NonNullable<OpOutput<typeof driveDocumentsGet>>;
+
+/** 0107: the linked record is cancelled ("Annulé" badge). */
+export const isCancelledLink = (d: { linkedRecordState: string | null }): boolean => d.linkedRecordState === 'cancelled';
+/**
+ * 0107: the server's `deletable` (record cancelled from its draft, never posted / confirmed). A record posted
+ * then cancelled shows "Annulé" but stays kept: no delete. The server checks again on the delete.
+ */
+export const canDeleteForever = (d: { deletable: boolean }): boolean => d.deletable;
 export type Usage = OpOutput<typeof driveUsage>;
 
 /** The workspace panel's choice: every folder, one folder, or the bin (filter `trashed`). */

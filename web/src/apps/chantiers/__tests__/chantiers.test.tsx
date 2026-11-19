@@ -3,8 +3,8 @@
 // row rule (a chief sees only his site), the create dialog (default lots, direct mode), the form (changed keys
 // only), lots progress (chef allowed, planned amount only with costs.view), the team, the site store (Utilisé /
 // Compter), the phone request, the office's Refuser / Transférer on a request, and the chief's phone page.
-import { mePermissions, type OpInput, chantiersCreate, chantiersSetMembers, chantiersUpdate, projectLotsSetProgress, siteRequestsDecide, siteRequestsDraft, siteRequestsToTransfer, siteStockCount, siteStockUse } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { mePermissions, type OpInput, chantiersCreate, chantiersSetMembers, chantiersUpdate, projectLotsSetProgress, siteRequestsDecide, siteStockCancelDirectReceipt, siteRequestsDraft, siteRequestsToTransfer, siteStockCount, siteStockUse } from '@erp/contract';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -22,9 +22,9 @@ import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { CHANTIERS } from '../app';
 import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
-import { SiteEvent, withSiteEvent } from '../events';
-import { chantiersServer, itemId, locId, lotId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
-import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, storeRows } from '../logic';
+import { SiteEvent, siteCode, withSiteEvent } from '../events';
+import { chantiersServer, itemId, locId, lotId, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
+import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput } from '../logic';
 import { canSetProgress, withMember, withoutMember } from '../panels';
 
 const VIEWS: ViewRenderers = {
@@ -36,7 +36,7 @@ const VIEWS: ViewRenderers = {
 type Role = keyof typeof ROLE_CODES;
 
 function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; server?: ChantiersOptions } = {}) {
-  const codes = ROLE_CODES[opts.role ?? 'owner'];
+  const codes = opts.server?.codes ?? ROLE_CODES[opts.role ?? 'owner'];
   const cw = chantiersServer({ codes, ...opts.server });
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...cw.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
@@ -95,15 +95,12 @@ describe('pure pieces', () => {
     expect(officeLineErrors([{ key: '1', itemId: null, qty: '2' }, { key: '2', itemId: 'x', qty: '0', unitId: 'u' }, { key: '3', itemId: 'x', qty: '1', unitId: null }], true)).toEqual({ '1': 'item', '2': 'qty', '3': 'unit' });
   });
 
-  it('site store: only the rows of this store; direct rows by source; the one-button cancel needs both rights', () => {
+  it('site store: direct rows by source (the store is the server filter); the one-button cancel needs both rights', () => {
     const rows = [
       { locationId: 'a', qtyBase: '1.000', sourceType: 'site_direct' },
-      { locationId: 'b', qtyBase: '2.000', sourceType: 'site_direct' },
       { locationId: 'a', qtyBase: '3.000', sourceType: 'site_use' },
     ];
-    expect(storeRows(rows, 'a')).toHaveLength(2);
-    expect(storeRows(rows, null)).toEqual([]);
-    expect(directRows(rows, 'a')).toEqual([rows[0]]);
+    expect(directRows(rows)).toEqual([rows[0]]);
     expect(canCancelDirect(new Set(['stock.correct', 'purchases.post']))).toBe(true);
     expect(canCancelDirect(new Set(['stock.correct']))).toBe(false);
   });
@@ -150,6 +147,10 @@ describe('pure pieces', () => {
     await run();
     expect(seen[0]).toBe(seen[1]);
     expect(seen[2]).not.toBe(seen[1]);
+  });
+
+  it('stock_moved_after (0104) is said in plain words, not the generic sentence', () => {
+    expect(siteCode(new ApiFailure(409, 'stock_moved_after'))).toBe('stock_moved_after');
   });
 });
 
@@ -268,8 +269,9 @@ describe('chantier form', () => {
     const table = await screen.findByRole('table', { name: 'Stock du chantier' });
     expect(within(table).getByText('Fer à béton HA12')).toBeInTheDocument();
     expect(within(table).getByText('Carrelage 60x60')).toBeInTheDocument();
-    // the depot's cement is not in this store
+    // the depot's cement is not in this store: read by the store's exact id (0104), never by its name
     expect(within(table).queryByText('Ciment CPJ45 50 kg')).toBeNull();
+    expect(calls('stock.on_hand').at(-1)!.input).toMatchObject({ locationId: locId(12), search: null, offset: 0 });
     await user.click(within(table).getByRole('button', { name: 'Utilisé Fer à béton HA12' }));
     let dialog = await screen.findByRole('dialog', { name: /Utilisé/ });
     await user.type(within(dialog).getByLabelText('Quantité utilisée'), '10');
@@ -300,14 +302,63 @@ describe('chantier form', () => {
   });
 
   it('direct mode: the received-and-used rows; the chief (no stock.post) gets no Utilisé button', async () => {
-    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });
     await user.click(screen.getByRole('tab', { name: 'Stock du chantier' }));
     const direct = await screen.findByRole('region', { name: 'Reçu et utilisé' });
     expect(within(direct).getByText('Sable de rivière')).toBeInTheDocument();
-    // pilot build: the one-button cancel is a stub (no receipt link in the contract yet)
+    expect(calls('stock.moves').at(-1)!.input).toMatchObject({ locationId: locId(11), search: null });
+    // the chief holds neither stock.correct nor purchases.post: no cancel button
     expect(screen.queryByRole('button', { name: 'Annuler la réception' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Utilisé/ })).toBeNull();
+  });
+});
+
+describe('Annuler la réception (direct mode)', () => {
+  const open = async (role: Role = 'owner') => {
+    const r = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await r.user.click(screen.getByRole('tab', { name: 'Stock du chantier' }));
+    return { ...r, direct: await screen.findByRole('region', { name: 'Reçu et utilisé' }) };
+  };
+
+  it('confirm dialog, reason required, one op with the row receiptId and a clientEventId; the row goes away', async () => {
+    const { user, calls, direct } = await open();
+    await user.click(within(direct).getByRole('button', { name: 'Annuler la réception Sable de rivière' }));
+    const dialog = await screen.findByRole('dialog', { name: /Annuler la réception de Sable/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
+    expect(await within(dialog).findByText('Dites pourquoi.')).toBeInTheDocument();
+    expect(calls(siteStockCancelDirectReceipt.name)).toHaveLength(0);
+    await user.type(within(dialog).getByLabelText("Raison de l'annulation"), ' Livré au mauvais chantier ');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
+    await waitFor(() => expect(calls(siteStockCancelDirectReceipt.name)).toHaveLength(1));
+    const sent = calls(siteStockCancelDirectReceipt.name)[0]!.input as OpInput<typeof siteStockCancelDirectReceipt>;
+    expect(sent).toMatchObject({ receiptId: receiptId(1), reason: 'Livré au mauvais chantier' });
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Reçu et utilisé' })).queryByText('Sable de rivière')).toBeNull());
+  });
+
+  it('stock_moved_after: the sentence in plain words, the dialog stays', async () => {
+    const { user, direct } = await open();
+    await user.click(within(direct).getByRole('button', { name: 'Annuler la réception Ciment CPJ45 50 kg' }));
+    const dialog = await screen.findByRole('dialog', { name: /Annuler la réception de Ciment/ });
+    await user.type(within(dialog).getByLabelText("Raison de l'annulation"), 'erreur');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
+    expect(await within(dialog).findByText('Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible.')).toBeInTheDocument();
+  });
+
+  it('no button without both rights (stock.correct and purchases.post)', async () => {
+    const without = (code: string) => ROLE_CODES.owner.filter((c) => c !== code);
+    for (const missing of ['stock.correct', 'purchases.post']) {
+      const r = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { server: { codes: without(missing) } });
+      await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+      await r.user.click(screen.getByRole('tab', { name: 'Stock du chantier' }));
+      const direct = await screen.findByRole('region', { name: 'Reçu et utilisé' });
+      expect(within(direct).getByText('Sable de rivière')).toBeInTheDocument();
+      expect(within(direct).queryByRole('button', { name: /Annuler la réception/ })).toBeNull();
+      cleanup();
+    }
   });
 });
 
@@ -374,6 +425,17 @@ describe('material requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(calls(siteRequestsDecide.name)).toHaveLength(1));
     expect(calls(siteRequestsDecide.name)[0]!.input).toEqual({ requestId: reqId(1), decision: 'refuse', note: 'Pas avant lundi' });
+  });
+
+  it('office: a double click on Refuser sends one decision (no event id in the contract)', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
+    await screen.findByRole('heading', { name: 'DM-2026-0001' });
+    await user.click(screen.getByRole('button', { name: 'Refuser' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Refuser la demande' });
+    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Doublon');
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Refuser' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls(siteRequestsDecide.name)).toHaveLength(1);
   });
 
   it('office: Transférer needs an item per line, then sends from the default depot', async () => {

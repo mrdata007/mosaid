@@ -1,5 +1,10 @@
 // The Inventaire screens, loaded on first use of the app (its own chunk, bundle budget). Products and units are
 // the Ventes screens (same items, same ops); the product form adds the stock smart buttons (stock.tsx).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/inventaire';
+import '../../i18n/ns/compta';
+import '../../i18n/ns/ventes';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { ATTRIBUTS_LIST, CATEGORIES_PRODUITS_LIST, UNITE_FORM, UNITES_LIST } from '../ventes/configuration';
 import { PRODUITS_KANBAN, PRODUITS_LIST, VARIANTES_KANBAN, VARIANTES_LIST } from '../ventes/produits.list';

@@ -169,7 +169,18 @@ export const checksWaiting = defineOp({
  */
 export const checksDecide = defineOp({
   name: 'checks.decide',
-  input: z.strictObject({ checkId: Id, approve: z.boolean(), note: z.string().trim().max(500).nullable().default(null) }),
+  input: z.strictObject({
+    checkId: Id,
+    approve: z.boolean(),
+    note: z.string().trim().max(500).nullable().default(null),
+    /**
+     * 0103 (optional): the subject revision the Checker's page shows (checks.waiting / checks.get
+     * subjectRev). Given and the subject's current revision differs (tender bid, guarantee,
+     * qualification: their live revision; other subjects: the check's own) -> 409 stale, nothing
+     * written. Absent = as before.
+     */
+    expectedRev: z.number().int().min(0).nullable().optional(),
+  }),
   output: Ok,
 });
 

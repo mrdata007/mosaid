@@ -77,6 +77,28 @@ export const peopleUnlock = defineOp({
   stepUp: true,
 });
 
+/**
+ * 0106. Correct a person's name (80 characters; the shop phone's label: 60). Same limits as the other
+ * people.* ops; never a person who is also in another company (other_company). Same name = nothing.
+ */
+export const peopleRename = defineOp({
+  name: 'people.rename',
+  input: z.strictObject({ userId: Id, displayName: z.string().trim().min(1).max(80) }),
+  output: Ok,
+  stepUp: true,
+});
+
+/**
+ * 0106. A new face: `file:<id>` of a file uploaded with kind 'face' (POST /v1/files?kind=face), else
+ * invalid_event; a shop account has none (invalid_event). Same limits as people.rename.
+ */
+export const peopleSetFace = defineOp({
+  name: 'people.set_face',
+  input: z.strictObject({ userId: Id, facePhotoPath: PhotoPath }),
+  output: Ok,
+  stepUp: true,
+});
+
 const RoleRow = {
   id: Id,
   name: z.string(),
@@ -173,6 +195,8 @@ export const PEOPLE_OPS = [
   peopleSetRole,
   peopleResetPin,
   peopleUnlock,
+  peopleRename,
+  peopleSetFace,
   rolesList,
   rolesAssignable,
   rolesCreate,

@@ -1,4 +1,8 @@
 // The Marchés screens, loaded on first use of the app (its own chunk, bundle budget).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/marches';
+import '../../i18n/ns/compta';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { ConfigurationPage } from './config';
 import { GUARANTEE_FORM, GUARANTEES_KANBAN, GUARANTEES_LIST } from './guarantees';

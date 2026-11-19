@@ -3,6 +3,8 @@
 // STOP). Every figure is the record's (the database's). The official document is the server's PDF:
 // Télécharger / Imprimer make it on click (never on page load). A draft carries the server's draft mark and
 // no number, as its PDF does. J12 was never captured: this page is Mosaid's own layout (no gate 1 / 2).
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import { CANCELLED_MARK, DRAFT_MARK, meCompany } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -82,6 +82,7 @@
     "name": "Nom du document",
     "locked": "Verrouillé",
     "inTrash": "Dans la corbeille",
+    "cancelled": "Annulé",
     "folder": "Espace de travail",
     "owner": "Détenteur",
     "tags": "Étiquettes",
@@ -121,12 +122,21 @@
     "lock": "Verrouiller",
     "unlock": "Déverrouiller",
     "trash": "Corbeille",
-    "restore": "Restaurer"
+    "restore": "Restaurer",
+    "deleteForever": "Supprimer définitivement"
   },
   "chatter": {
     "send": "Envoyer message",
     "note": "Note",
     "activity": "Activité"
+  },
+  "forever": {
+    "title": "Supprimer définitivement",
+    "body": "Supprimé pour toujours — impossible de le récupérer.",
+    "why": "La pièce liée est annulée : le document est gardé tant que vous ne le supprimez pas.",
+    "confirm": "Supprimer définitivement",
+    "cancel": "Ignorer",
+    "done": "Document supprimé définitivement"
   },
   "bin": {
     "title": "Déplacer vers la corbeille",
