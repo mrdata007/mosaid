@@ -21,7 +21,9 @@ import { SettingsPage } from '../../../views/settings/SettingsPage';
 import { fileUploadRoute } from '../../comptabilite/fixtures';
 import { companyServer, demoPlan, planFixtures } from '../../fixtures';
 import { DOCUMENTS, firstAction, visibleApps, visibleMenu } from '../../registry';
-import { listInput } from '../DrivePage';
+import type { ViewState } from '../../../views/url-state';
+import { activeFilters, toggleFilter } from '../../../views/search/model';
+import { DOCS_SEARCH, listInput } from '../DrivePage';
 import { espaceDraft, espaceWrites, type Espace } from '../espaces';
 import { resetPending } from '../events';
 import { CANCELLED_DOCS, driveServer, DOCS, FOLDERS, ROLES, TAGS, type DriveOptions } from '../fixtures';
@@ -149,6 +151,21 @@ describe('pure helpers', () => {
     expect(none.docType).toBeNull();
     expect(none.anyVaultType).toBe(false);
     expect(listInput({ ...base, filters: ['doctype_nope'] }, ws, []).docType).toBeNull();
+  });
+
+  it('doc-type group is a single choice: ticking B unticks A; the vault entry is one of the choices', () => {
+    const ws = { kind: 'all' } as const;
+    let st: ViewState = { view: null, filters: ['mine'], groupBy: [], search: [], sort: null, page: 1 };
+    const tick = (id: string) => { st = { ...st, ...toggleFilter(DOCS_SEARCH, st, id) }; };
+    tick('doctype_statuts');
+    tick('doctype_assurance');
+    expect(activeFilters(DOCS_SEARCH, st)).toEqual(['mine', 'doctype_assurance']);
+    expect(listInput(st, ws, []).docType).toBe('assurance');
+    tick('doctype_vault');
+    expect(activeFilters(DOCS_SEARCH, st)).toEqual(['mine', 'doctype_vault']);
+    expect(listInput(st, ws, [])).toMatchObject({ docType: null, anyVaultType: true });
+    tick('doctype_vault');
+    expect(activeFilters(DOCS_SEARCH, st)).toEqual(['mine']);
   });
 
   it('doc-type filter on the demo data returns only that type; the vault entry only typed papers', async () => {

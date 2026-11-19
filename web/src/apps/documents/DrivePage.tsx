@@ -55,9 +55,9 @@ export const DOCS_SEARCH: SearchDef = {
     // Mosaid (M-DO-31): papers whose date runs out
     { id: 'expiring', labelKey: k('filters.expiring'), group: 4 },
     { id: 'expired', labelKey: k('filters.expired'), group: 4 },
-    // Mosaid (M-DO-32): the company papers by type (the op takes one type: the first one chosen counts)
-    ...VAULT_DOC_TYPES.map((t) => ({ id: `${DOCTYPE_PREFIX}${t}`, labelKey: k(`filters.docTypes.${t}`), group: 6 })),
-    { id: VAULT_ANY, labelKey: k('filters.docTypes.vault'), group: 6 },
+    // Mosaid (M-DO-32): the company papers by type (one choice at a time: the group is exclusive)
+    ...VAULT_DOC_TYPES.map((t) => ({ id: `${DOCTYPE_PREFIX}${t}`, labelKey: k(`filters.docTypes.${t}`), group: 6, exclusive: true as const })),
+    { id: VAULT_ANY, labelKey: k('filters.docTypes.vault'), group: 6, exclusive: true },
     { id: 'late_activities', labelKey: k('filters.lateActivities'), group: 5, stub: true },
     { id: 'today_activities', labelKey: k('filters.todayActivities'), group: 5, stub: true },
     { id: 'future_activities', labelKey: k('filters.futureActivities'), group: 5, stub: true },
