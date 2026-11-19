@@ -3,6 +3,9 @@
 // wages.edit). The face is the worker's own photo file (file route, the server's rules); the ID card photo is
 // never shown. Kanban (default) and list; Activité / Graphique / Pivot / Hiérarchie are not built (gaps E-00).
 // "Nouveau" opens the new-employee page (face first: the server needs one).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/employes';
+import '../../i18n/ns/views';
 import { workersList, workersSave } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';

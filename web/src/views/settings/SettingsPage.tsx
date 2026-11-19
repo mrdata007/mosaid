@@ -2,6 +2,8 @@
 // sections of setting boxes in two columns. As Odoo, a tick is only a draft until "Enregistrer"; "Ignorer"
 // drops it. Only the def's live boxes are drawn in the pilot build (and only for people with the live
 // permission); every other box is a stub of the replica build (inert, catalogued state).
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

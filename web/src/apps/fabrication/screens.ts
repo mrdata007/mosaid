@@ -1,6 +1,12 @@
 // The Fabrication screens, loaded on first use of the app (its own chunk, bundle budget). Products / variants are
 // the Ventes lists with the Inventaire product form (same items, same ops; F-20 / F-22 = I-30 / I-32); Rebut is the
 // Inventaire screen (F-12 = I-21, same action in the reference).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/fabrication';
+import '../../i18n/ns/compta';
+import '../../i18n/ns/inventaire';
+import '../../i18n/ns/ventes';
+import '../../i18n/ns/views';
 import { REBUT_LIST, SCRAP_FORM } from '../inventaire/transferts';
 import { INV_PRODUIT_FORM } from '../inventaire/stock';
 import type { AppScreens } from '../registry';

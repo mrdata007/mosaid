@@ -1,5 +1,10 @@
 // The Achats screens, loaded on first use of the app (its own chunk, plan W-D4b §5 bundle budget). Suppliers
 // are the Comptabilité screens (same op, same form); products and units are the Ventes screens.
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/achats';
+import '../../i18n/ns/compta';
+import '../../i18n/ns/ventes';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { supplierFormDef } from '../comptabilite/fournisseurs';
 import { FOURNISSEURS_KANBAN, FOURNISSEURS_LIST } from '../comptabilite/fournisseurs';

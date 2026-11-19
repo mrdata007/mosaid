@@ -1,4 +1,7 @@
 // The Paramètres screens, loaded on first use of the app (its own chunk).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/parametres';
+import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { COMPANIES_LIST, COMPANY_FORM } from './company';
 import { DEVICE_FORM, DEVICES_LIST } from './devices';
