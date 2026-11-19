@@ -630,3 +630,8 @@
     grid-column: 2;
   }
 }
+
+/* MP1b: the late-filing mark on a card (the chip's orange), under the facts */
+.o-mp-card__late {
+  align-self: flex-start;
+}

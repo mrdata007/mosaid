@@ -5,17 +5,25 @@
 // on an active caution (F4: the Checker approves it at its current revision before the bid can be filed; any change
 // of amount, bank or reference is a new revision and asks again); mainlevée, libérée, saisie. Rights are the server's
 // (canManage); a refusal is said in plain words.
-import { guaranteesGet, guaranteesList, guaranteesMarkCalled, guaranteesMarkReleased, guaranteesRequestCheck, guaranteesRequestRelease, guaranteesSave, tendersAggregate, type OpInput } from '@erp/contract';
-import { useOp } from '../../api/query';
+// MP1b: "Joindre le papier de la banque" uploads the bank's paper into the tender's Drive folder, LINKED to the
+// caution (0103 _drive_check_link takes 'guarantee'; drive_documents.create with its own event + file id by the
+// documents/events.ts rule), then guarantees.save documentId; "Papier de la banque" opens it in Documents. The
+// banner tells "vérification à refaire" (checkRedo) from "pas encore vérifiée".
+import { driveDocumentsCreate, guaranteesGet, guaranteesList, guaranteesMarkCalled, guaranteesMarkReleased, guaranteesRequestCheck, guaranteesRequestRelease, guaranteesSave, tendersAggregate, tendersGet, type OpInput } from '@erp/contract';
+import { useRef, useState } from 'react';
+import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
+import { Dialog } from '../../views/dialog/Dialog';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
-import { ErrorState } from '../../views/states/states';
+import { ErrorState, Loading } from '../../views/states/states';
+import { uploadKey, uploadThen } from '../documents/events';
 import { guaranteeButtons, guaranteeFields, type Guarantee, type GuaranteeDraft } from './logic';
-import { mk, mt } from './ui';
+import { mk, mt, Refusal, Row, useWrite } from './ui';
 
 type GRow = RowOf<typeof guaranteesList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -138,6 +146,8 @@ export function guaranteeActions(r: Guarantee | null): FormAction<Guarantee>[] {
     out.push(ga('requestCheck', { primary: true, run: (c, rec) => c.callOp(guaranteesRequestCheck, { guaranteeId: rec.id }), doneKey: mk('check.asked'), reloadOnDecided: true }));
   if (which.includes('requestRelease')) out.push(ga('requestRelease', { confirm: { titleKey: mk('gRelease.title'), bodyKey: mk('gRelease.body') }, run: (c, rec) => c.callOp(guaranteesRequestRelease, { guaranteeId: rec.id, on: null }), reloadOn: ['invalid_transition'] }));
   if (which.includes('released')) out.push(ga('released', { confirm: { titleKey: mk('gReleased.title'), bodyKey: mk('gReleased.body') }, run: (c, rec) => c.callOp(guaranteesMarkReleased, { guaranteeId: rec.id, on: null }), reloadOn: ['invalid_transition'] }));
+  // the bank's paper (MP1b): while the caution can still be edited, by someone who may upload
+  if (editable(r)) out.push(ga(r.documentId ? 'replacePaper' : 'attachPaper', { needs: ['drive.upload'], dialog: PaperDialog }));
   if (which.includes('called')) out.push(ga('called', { confirm: { titleKey: mk('gCalled.title'), bodyKey: mk('gCalled.body') }, run: (c, rec) => c.callOp(guaranteesMarkCalled, { guaranteeId: rec.id, on: null, note: null }), reloadOn: ['invalid_transition'] }));
   return out;
 }
@@ -188,9 +198,12 @@ export const GUARANTEE_FORM: FormDef<Guarantee, GuaranteeDraft> = {
     if (r.checkState === 'approved') return { tone: 'success', labelKey: mk('gBanner.approved') };
     if (r.checkState === 'waiting') return { tone: 'info', labelKey: mk('gBanner.waiting') };
     if (r.checkState === 'rejected') return { tone: 'danger', labelKey: mk('gBanner.rejected') };
-    return { tone: 'warning', labelKey: mk('gBanner.none') };
+    return { tone: 'warning', labelKey: mk(r.checkRedo ? 'gBanner.redo' : 'gBanner.none') };
   },
-  smartButtons: (r) => (r.tenderId ? [{ id: 'tender', labelKey: mk('guarantees.tender'), count: null, icon: 'document', to: `/a/marches/appels-offres/${r.tenderId}` }] : []),
+  smartButtons: (r) => [
+    ...(r.tenderId ? [{ id: 'tender', labelKey: mk('guarantees.tender'), count: null, icon: 'document' as const, to: `/a/marches/appels-offres/${r.tenderId}` }] : []),
+    ...(r.documentId ? [{ id: 'paper', labelKey: mk('gPaper.open'), count: null, icon: 'document' as const, to: `/a/documents/documents?doc=${r.documentId}` }] : []),
+  ],
   actions: (r) => guaranteeActions(r),
   left: [
     shown('guarantees.tender', (r) => [r.tenderReference, r.buyerName].filter(Boolean).join(' — ') || null),
@@ -208,3 +221,69 @@ export const GUARANTEE_FORM: FormDef<Guarantee, GuaranteeDraft> = {
   ],
   tabs: [],
 };
+
+// ---- the bank's paper (MP1b) ---------------------------------------------------------------------------
+
+/** Upload the bank's paper into the tender's folder, linked to the caution, then set it on the caution. */
+function PaperDialog({ rec, onClose }: { rec: Guarantee; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const session = useSession();
+  const w = useWrite();
+  const tq = useOp(tendersGet, { tenderId: rec.tenderId ?? NO_ID }, { enabled: rec.tenderId !== null });
+  const [file, setFile] = useState<File | null>(null);
+  const [missing, setMissing] = useState(false);
+  // the Drive document made by a first try whose caution save failed: not uploaded twice
+  const made = useRef<string | null>(null);
+  const folderId = tq.data?.driveFolderId ?? null;
+  const submit = () => {
+    if (!file && !made.current) {
+      setMissing(true);
+      return;
+    }
+    if (!folderId) return;
+    void w.run(
+      async () => {
+        if (!made.current && file) {
+          const out = await uploadThen(session.transport, uploadKey(`gpaper:${rec.id}`, file), file, (fileId, eventId) =>
+            client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId, name: file.name.slice(0, 200) || 'caution.pdf', fileId, linked: { recordType: 'guarantee', recordId: rec.id }, docType: null, issuedOn: null, expiresOn: null }),
+          );
+          made.current = out.id;
+        }
+        await client.callOp(guaranteesSave, { guaranteeId: rec.id, fields: { documentId: made.current } });
+      },
+      onClose,
+      mk('gPaper.done'),
+    );
+  };
+  const noFolder = rec.tenderId === null || (tq.data !== undefined && !folderId);
+  return (
+    <Dialog
+      title={label(mk('gPaper.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(mk('gPaper.submit')), primary: true, onClick: submit, disabled: w.busy || noFolder || tq.isPending },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <p className="o-mp-dialog__text">{label(mk('gPaper.body'))}</p>
+      {rec.tenderId !== null && tq.isPending ? (
+        <Loading rows={1} />
+      ) : tq.isError ? (
+        <ErrorState error={tq.error} onRetry={() => void tq.refetch()} />
+      ) : noFolder ? (
+        <p className="o-mp-warn">{label(mk('gPaper.noFolder'))}</p>
+      ) : (
+        <Row labelKey={mk('gPaper.file')}>
+          {(id) => <input id={id} type="file" className="o-field__input" accept="application/pdf,image/*" aria-invalid={missing || undefined} onChange={(e) => (setFile(e.target.files?.[0] ?? null), (made.current = null), setMissing(false))} />}
+        </Row>
+      )}
+      {missing && (
+        <p className="o-field__error" role="alert">
+          {label(mk('gPaper.required'))}
+        </p>
+      )}
+      <Refusal error={w.error} />
+    </Dialog>
+  );
+}

@@ -5,6 +5,8 @@
 // server, papers ring, caution, qualification, opening, the official notice link. Hours are Casablanca wall-clock
 // text (rule 3). The form follows canManage / canSubmit (rule 6); a filed or closed tender is read-only (rule 9).
 // "Nouveau" opens the create dialog over the board or list (?new=1) with one event id per dialog (rule 10).
+// MP1b: list rows / cards carry the activity clock (activityState), the late-filing mark and the site visit (server
+// text); the form prints the bordereau (the server's PDF, kind tender) and tells "vérification à refaire" (checkRedo).
 import { membersPick, PortalUrl, publicBuyersList, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersMarkWon, tendersRequestCheck, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -21,6 +23,7 @@ import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
 import { toListQuery } from '../../views/search/model';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { ActivityClock } from '../../views/list/ActivityClock';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
 import { grants } from '../permissions';
 import { withTenderEvent } from './events';
@@ -74,7 +77,10 @@ export const TENDERS_LIST = defineList({
     { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: TenderRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
     { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes, width: 150, optional: 'show' },
     { id: 'papers', labelKey: mk('columns.papers'), widget: 'text', value: (r: TenderRow) => (r.papersRing ? mt('ring.text', { ready: r.papersReady, total: r.papersTotal }) : ''), width: 80, optional: 'show' },
-    { id: 'stage', labelKey: mk('columns.stage'), widget: 'badge', value: (r: TenderRow) => r.stage, badge: (r: TenderRow) => ({ tone: STAGE_TONE[r.stage], s: 'info', labelKey: stageKey(r.stage) }), width: 120 },
+    { id: 'siteVisit', labelKey: mk('columns.siteVisit'), widget: 'text', value: (r: TenderRow) => localText(r.siteVisitLocal), width: 140, optional: 'hide' },
+    { id: 'late', labelKey: mk('columns.late'), widget: 'text', value: (r: TenderRow) => (r.submittedLateEntry ? mt('card.late') : ''), danger: (r: TenderRow) => r.submittedLateEntry, width: 110, optional: 'hide' },
+    { id: 'activity', labelKey: mk('columns.activity'), widget: 'activity', value: (r: TenderRow) => r.activityState, optional: 'show', width: 63 },
+    { id: 'stage', labelKey: mk('columns.stage'), widget: 'badge', value: (r: TenderRow) => r.stage, badge: (r: TenderRow) => (r.submittedLateEntry ? { tone: 'warning', s: 'warn', labelKey: mk('card.stageLate') } : { tone: STAGE_TONE[r.stage], s: 'info', labelKey: stageKey(r.stage) }), width: 120 },
   ] as ColumnDef<TenderRow>[],
   search: TENDER_SEARCH,
   sortFields: ['deadline', 'created', 'estimate', 'reference'],
@@ -145,8 +151,20 @@ function TenderCard({ t }: { t: TenderRow }) {
             <dd dir="ltr">{localText(t.openingLocal)}</dd>
           </div>
         )}
+        {t.siteVisitLocal && (
+          <div>
+            <dt>{label(mk('card.siteVisit'))}</dt>
+            <dd dir="ltr">{localText(t.siteVisitLocal)}</dd>
+          </div>
+        )}
       </dl>
+      {t.submittedLateEntry && (
+        <span className="o-mp-chip o-mp-card__late" data-tone="orange">
+          {label(mk('card.late'))}
+        </span>
+      )}
       <div className="o-mp-card__bottom">
+        <ActivityClock state={t.activityState} />
         <PapersRing ready={t.papersReady} total={t.papersTotal} ring={t.papersRing} />
         {t.portalUrl && (
           <a className="o-mp-card__link" href={t.portalUrl} target="_blank" rel="noreferrer noopener">
@@ -553,6 +571,8 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
     if (r.submittedLateEntry) return { tone: 'warning', labelKey: mk('banner.late'), text: mt('banner.late', { note: r.submittedNote ?? '' }) };
     if (r.stage === 'annule') return { tone: 'danger', labelKey: mk('banner.cancelled'), text: mt('banner.cancelled', { reason: r.cancelReason ?? '' }) };
     if (r.checkState === 'rejected') return { tone: 'danger', labelKey: mk('banner.rejected') };
+    // MP1b (0103 checkRedo): an approved revision was edited since; the new one was never asked
+    if (r.checkState === 'none' && r.checkRedo && !isReadOnly(r.stage)) return { tone: 'warning', labelKey: mk('banner.redo') };
     if (r.stage === 'depose') return { tone: 'info', labelKey: mk('banner.filed') };
     return null;
   },
