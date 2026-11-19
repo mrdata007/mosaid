@@ -18,11 +18,8 @@ Ids: M-CH-00 is already the Vérification app's spec id, so the construction scr
 
 ## Stubs (replica build only)
 
-- Stock du chantier, "Reçu et utilisé" rows: **Annuler la réception** (verdict C1 ruling 2). The server op exists
-  since 0104 (`site_stock.cancel_direct_receipt`, input `receiptId`), but the web cannot name the receipt of a row:
-  a `site_direct` row's `sourceId` is the receipt MOVEMENT, the receipt movement's `sourceId` is the receipt LINE,
-  and no op maps either to the receipt (`receipts.get` lines carry no id, `receipts.list` has no location filter).
-  Still drawn inert (replica build only) until item 2 below lands.
+None left. "Annuler la réception" (verdict C1 ruling 2) is a real button since `stock.moves` rows carry `receiptId`
+(2026-11-19): see item 2.
 
 ## Missing ops / fields (asked of the API lane), exact contract
 
@@ -31,11 +28,14 @@ Ids: M-CH-00 is already the Vérification app's spec id, so the construction scr
    it). Ask: `meCompany` output `+ constructionPack: z.boolean()`; `company.set_construction_pack` input
    `z.strictObject({ on: z.boolean() })`, output `Ok`, owner only (forbidden_role). The web then adds the flag to the
    app's visibility (shared registry: one `when` on AppDef) and the admin lane hides template `chef_chantier`.
-2. **Done in 0104 except one field.** `site_stock.cancel_direct_receipt` is on the server. Still missing for the
-   button: `stock.moves` row `+ receiptId: Id.nullable()` (the receipt of a `receipt_line` / `site_direct` row, null
-   otherwise). The web then shows "Annuler la réception" per row (stock.correct + purchases.post), confirm dialog with
-   a required reason, PIN by the API client, clientEventId by the money.tsx rule, and `stock_moved_after` said as
-   "Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible."
+2. **Done and wired.** `site_stock.cancel_direct_receipt` (0104) + `stock.moves` row `receiptId: Id.nullable()` (the receipt of
+   a `receipt` / `receipt_line` / `site_direct` row, found through `receipt_lines`; null otherwise and for a reader without
+   `purchases.view`; read only, no migration: the read is SQL inside the API registry). The web shows "Annuler la réception"
+   per "Reçu et utilisé" row for a holder of stock.correct AND purchases.post on an open site: confirm dialog with a
+   required reason, PIN by the API client (stepUp), one clientEventId while the write is pending (events.ts, the money.tsx
+   rule), and plain sentences for `stock_moved_after` ("Ce matériel a déjà été utilisé, compté ou transféré après la
+   réception — annulation impossible."), `already_decided` and `document_linked`. Not done: a row of an already cancelled
+   receipt is still listed (the server answers `already_decided`); `stock.moves` has no "reversed" flag to hide it.
 3. **Done (0104), wired:** the store tab reads `stock.on_hand` / `stock.moves` with the store's exact `locationId`
    (no name search, no client filter); a pager shows past 80 rows.
 4. **Decided (lead, 0104): stays closed to the site phone** (the phone lists its sites with `attendance.my_sites`).

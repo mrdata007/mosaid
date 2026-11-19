@@ -199,6 +199,8 @@ export const stockMoves = defineOp({
       reversesId: Id.nullable(),
       reason: z.string().nullable(),
       valueCentimes: z.number().int().nullable(),
+      // The receipt this row traces back to (receipt / receipt_line / site_direct rows), else null.
+      receiptId: Id.nullable(),
     }),
   ),
 });

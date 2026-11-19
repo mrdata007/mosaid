@@ -248,6 +248,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       reversesId: null,
       reason: null,
       valueCentimes: null,
+      receiptId: null,
       ...extra,
     });
   }

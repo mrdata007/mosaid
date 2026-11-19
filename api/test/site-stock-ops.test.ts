@@ -169,6 +169,28 @@ describe('locationId on stock.on_hand / stock.moves', () => {
     expect(depot.rows.every((r) => r.locationId === C.cat.warehouse)).toBe(true);
   });
 
+  it('receiptId: set on the receipt rows and their site_direct uses of a receipt, null otherwise, no leak across companies', async () => {
+    const k = tok(C, 'owner');
+    const direct = await receive(4, 40000, store);
+    const depot = await receive(2, 20000, C.cat.warehouse);
+    type Row = { type: string; sourceType: string; receiptId: string | null };
+    const inSite = (await data<Page<Row>>('stock.moves', k, { locationId: store })).rows.filter((r) => r.type === 'receipt' || r.sourceType === 'site_direct');
+    expect(inSite.length).toBeGreaterThanOrEqual(2);
+    const mine = (await data<Page<Row & { id: string }>>('stock.moves', k, { locationId: store })).rows.filter((r) => r.receiptId === direct);
+    expect(mine.map((r) => r.sourceType).sort()).toEqual(['receipt_line', 'site_direct']);
+    const wh = (await data<Page<Row>>('stock.moves', k, { locationId: C.cat.warehouse })).rows.filter((r) => r.receiptId === depot);
+    expect(wh.map((r) => r.sourceType)).toEqual(['receipt_line']);
+    const all = (await data<Page<Row>>('stock.moves', k, {})).rows;
+    expect(all.filter((r) => r.receiptId === null).every((r) => !['site_direct'].includes(r.sourceType))).toBe(true);
+    expect(all.filter((r) => r.type === 'transfer_in' || r.type === 'transfer_out').every((r) => r.receiptId === null)).toBe(true);
+    // the site chief reads the store (stock.view_movements) but holds no purchases.view: no receipt id at all
+    const chiefRows = (await data<Page<Row>>('stock.moves', tok(C, 'chef_chantier'), { locationId: store })).rows;
+    expect(chiefRows.some((r) => r.sourceType === 'site_direct')).toBe(true);
+    expect(chiefRows.every((r) => r.receiptId === null)).toBe(true);
+    const other = (await data<Page<Row>>('stock.moves', tok(Z, 'owner'), {})).rows;
+    expect(other.some((r) => r.receiptId === direct || r.receiptId === depot)).toBe(false);
+  });
+
   it('forbidden: other company -> 404, an unseen site store -> 404 (chief of another site), no stock.view_movements -> 403', async () => {
     expect(await call('stock.on_hand', tok(Z, 'owner'), { locationId: store })).toEqual(err(404, 'not_found'));
     expect(await call('stock.moves', tok(Z, 'owner'), { locationId: store })).toEqual(err(404, 'not_found'));
