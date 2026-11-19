@@ -9,7 +9,8 @@ import { z } from 'zod';
 
 // 'drive' (0064): Drive documents, up to 25 MB, more types, encrypted at rest (ops/drive.ts).
 // 'face' (0106): a person's or a worker's face (images, 5 MB). Readable only by that person and by
-// employees.view / users.manage holders (never a catalogue viewer, never a shop phone); served no-store.
+// employees.view / users.manage holders and the company's shop / site phone (its face picker); never a
+// member with catalogue rights only, never another company; served no-store.
 export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face'] as const;
 export const FileKind = z.enum(FILE_KINDS);
 export const FILE_MAX_BYTES = 5 * 1024 * 1024;

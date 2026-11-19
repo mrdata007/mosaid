@@ -28,8 +28,9 @@
 --    member_renamed, face_changed.
 -- 3. files kind 'face' (images only, 5 MB, never encrypted; counted with the photos). Readable ONLY by
 --    the person whose face it is (users.face_photo_path, or an employee linked to him) and by roles
---    that see staff records: employees.view or users.manage (the owner holds both). A catalogue
---    viewer, a shop phone, the uploader himself without those codes: 404. app._face_file_visible
+--    that see staff records: employees.view or users.manage (the owner holds both), and by the
+--    company's shop / site phone account (its picker shows the workers' faces). A member with
+--    catalogue rights only, the uploader himself without those codes, another company: 404. app._face_file_visible
 --    (definer) is the one rule, used by files_select (restated: the 0064 policy + the face branch).
 --    app.register_file (7 arguments) is rewritten in place (its own current body, the kind list
 --    replaced once, count checked; rule of 0080). The file route serves a face with no-store.
@@ -318,7 +319,8 @@ END
 $$;
 
 -- The one rule for a face file: the person whose face it is (as a member: users.face_photo_path; as
--- a worker linked to his login: employees.face_photo_path), or employees.view / users.manage.
+-- a worker linked to his login: employees.face_photo_path), employees.view / users.manage, or the
+-- company's shop / site phone account (an active shop account member of this company).
 CREATE FUNCTION app._face_file_visible(p_file uuid) RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -326,6 +328,11 @@ CREATE FUNCTION app._face_file_visible(p_file uuid) RETURNS boolean
     SELECT app.current_company_id() IS NOT NULL
        AND (app.has_permission('employees.view')
             OR app.has_permission('users.manage')
+            -- The shop / site phone of the company (shared device account): its picker shows the
+            -- workers' faces so people who cannot read tap their own.
+            OR EXISTS (SELECT 1 FROM public.users u
+                         JOIN public.memberships m ON m.user_id = u.id AND m.company_id = app.current_company_id() AND m.active
+                        WHERE u.id = app.current_user_id() AND u.is_shop_account AND u.active)
             OR EXISTS (SELECT 1 FROM public.users u
                         WHERE u.id = app.current_user_id() AND u.face_photo_path = 'file:' || p_file::text)
             OR EXISTS (SELECT 1 FROM public.employees e

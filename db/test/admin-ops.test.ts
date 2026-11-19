@@ -226,6 +226,19 @@ describe("files kind 'face'", () => {
     expect(await sees(A.as('worker'), cat)).toBe(true);
   });
 
+  it('the shop / site phone of the same company reads it (face picker); another company\'s shop phone does not', async () => {
+    const face = await photo(A.as('owner'));
+    const shopA = await val<string>(A.as('owner'), 'SELECT app.create_shop_account($1, $2)::text AS v', ['Téléphone chantier', A.co.roleIds.magasin]);
+    const shopB = await val<string>(B.as('owner'), 'SELECT app.create_shop_account($1, $2)::text AS v', ['Téléphone B', B.co.roleIds.magasin]);
+    expect(await sees({ userId: shopA, companyId: A.co.companyId }, face)).toBe(true);
+    expect(await sees({ userId: shopB, companyId: B.co.companyId }, face)).toBe(false);
+    // The same draft-only role held by a named member (catalogue rights only): no.
+    expect(await sees(A.as('magasin'), face)).toBe(false);
+    // A deactivated shop account: no.
+    await t.asUser(A.as('owner'), (q) => q('SELECT app.set_member_active($1, false)', [shopA]));
+    expect(await sees({ userId: shopA, companyId: A.co.companyId }, face)).toBe(false);
+  });
+
   it("a worker linked to his login sees his own face (employees.face_photo_path)", async () => {
     const u = await member(A.as('owner'), A.co.roleIds.worker, 'Ouvrier');
     const face = await photo(A.as('owner'));

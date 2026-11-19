@@ -230,6 +230,25 @@ describe('face files on the file route', () => {
     expect(c.headers['cache-control']).toBe('private, max-age=31536000, immutable');
   });
 
+  it('shop / site phone: same company 200 (no-store), other company 404; catalogue-only member 404', async () => {
+    const shopOf = async (c: InvoicingCo, label: string) => {
+      const id = (
+        await t.asUser(c.as('owner'), (q) => q<{ v: string }>('SELECT app.create_shop_account($1, $2)::text AS v', [label, c.co.roleIds.magasin]))
+      )[0]!.v;
+      const k = `${c.co.companyId}.shop.${id}`;
+      contexts.set(k, { ctx: { userId: id, companyId: c.co.companyId, deviceId: c.co.deviceId, isShop: true }, fresh: false });
+      return k;
+    };
+    const face = randomUUID();
+    expect(await upload(tok(A, 'owner'), face, 'face')).toBe(200);
+    const same = await download(await shopOf(A, 'Téléphone chantier A'), face);
+    expect(same.statusCode).toBe(200);
+    expect(same.headers['cache-control']).toBe('private, no-store');
+    expect((await download(await shopOf(B, 'Téléphone chantier B'), face)).statusCode).toBe(404);
+    expect((await download(tok(A, 'magasin'), face)).statusCode).toBe(404);
+    expect((await download(tok(A, 'worker'), face)).statusCode).toBe(404);
+  });
+
   it('a PDF as face -> 400 invalid_file', async () => {
     expect(await upload(tok(A, 'owner'), randomUUID(), 'face', Buffer.from('%PDF-1.7\n1 0 obj\n'))).toBe(400);
   });
