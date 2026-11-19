@@ -117,6 +117,12 @@ describe('company.legal_get / company.set_legal_details', () => {
     expect((await data<{ legalRev: number }>('company.set_legal_details', tok(A, 'admin'), { capitalCentimes: 10_000_000 })).legalRev).toBe(r.legalRev);
   });
 
+  it('a stale PIN -> 401 pin_required, nothing written (RIB / ICE are printed on every document)', async () => {
+    const before = await data<{ legalRev: number }>('company.legal_get', tok(A, 'owner', false));
+    expect(code(await op('company.set_legal_details', tok(A, 'owner', false), { bankAccount: '9'.repeat(24) }))).toEqual([401, 'pin_required']);
+    expect((await data<{ legalRev: number; bankAccount: string }>('company.legal_get', tok(A, 'owner')))).toMatchObject({ legalRev: before.legalRev });
+  });
+
   it('no permission (ventes, rh, worker) -> 403 forbidden_role', async () => {
     for (const role of ['ventes', 'rh', 'worker'] as const) {
       expect(code(await op('company.legal_get', tok(A, role)))).toEqual([403, 'forbidden_role']);
@@ -200,6 +206,10 @@ describe('people.rename / people.set_face', () => {
     try {
       expect(code(await op('people.rename', tok(A, 'owner'), { userId: u, displayName: 'Après' }))).toEqual([403, 'account_read_only']);
       expect(code(await op('people.set_face', tok(A, 'owner'), { userId: u, facePhotoPath: `file:${randomUUID()}` }))).toEqual([403, 'account_read_only']);
+      await blocked(A);
+      expect(code(await op('people.rename', tok(A, 'owner'), { userId: u, displayName: 'Après' }))).toEqual([403, 'account_blocked']);
+      expect(code(await op('people.set_face', tok(A, 'owner'), { userId: u, facePhotoPath: `file:${randomUUID()}` }))).toEqual([403, 'account_blocked']);
+      expect(code(await op('enrolments.cancel', tok(A, 'owner'), { enrolmentId: randomUUID() }))).toEqual([403, 'account_blocked']);
     } finally {
       await active(A);
     }
@@ -286,6 +296,7 @@ describe('enrolments.list / enrolments.cancel', () => {
     expect(code(await op('enrolments.cancel', tok(B, 'owner'), { enrolmentId: id }))).toEqual([404, 'not_found']);
     expect((await data<{ id: string }[]>('enrolments.list', tok(B, 'owner'))).some((r) => r.id === id)).toBe(false);
     expect(code(await op('enrolments.cancel', tok(A, 'owner'), { enrolmentId: 'x' }))).toEqual([400, 'invalid_input']);
+    expect(code(await op('enrolments.cancel', tok(A, 'owner', false), { enrolmentId: id }))).toEqual([401, 'pin_required']);
     await readOnly(A);
     try {
       expect((await op('enrolments.list', tok(A, 'owner'))).status).toBe(200);

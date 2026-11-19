@@ -169,6 +169,7 @@ export const companySetLegalDetails = defineOp({
   name: 'company.set_legal_details',
   input: CompanyLegalInput,
   output: z.strictObject({ legalRev: z.number().int() }),
+  stepUp: true,
 });
 
 export const CORE_OPS = [

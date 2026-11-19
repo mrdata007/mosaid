@@ -125,6 +125,7 @@ export const enrolmentsCancel = defineOp({
   name: 'enrolments.cancel',
   input: z.strictObject({ enrolmentId: z.uuid() }),
   output: z.strictObject({ ok: z.literal(true) }),
+  stepUp: true,
 });
 
 export const AUTH_OPS = [devicesList, devicesRevoke, enrolmentsList, enrolmentsCancel] as const;

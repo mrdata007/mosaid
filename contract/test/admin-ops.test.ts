@@ -18,13 +18,13 @@ const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 const ok = (input: object) => companySetLegalDetails.input.safeParse(input).success;
 
 describe('admin ops contract (0106)', () => {
-  it('in ALL_OPS; none for the shop phone; PIN asked for people.rename / people.set_face only', () => {
+  it('in ALL_OPS; none for the shop phone; PIN asked for every write (set_legal_details, rename, set_face, enrolments.cancel)', () => {
     const ops = [companyLegalGet, companySetLegalDetails, peopleRename, peopleSetFace, enrolmentsList, enrolmentsCancel];
     for (const o of ops) {
       expect(ALL_OPS).toContain(o);
       expect(o.shop ?? false).toBe(false);
     }
-    expect(ops.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['people.rename', 'people.set_face']);
+    expect(ops.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['company.set_legal_details', 'people.rename', 'people.set_face', 'enrolments.cancel']);
   });
 
   it('legal details: Moroccan shapes (spaces allowed in the numbers), null clears, unknown key refused', () => {
