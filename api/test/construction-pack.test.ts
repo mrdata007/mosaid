@@ -25,6 +25,7 @@ let Z: InvoicingCo;
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let site = '';
+let tenderCheck = '';
 
 const PACK_CODES = ['attendance.approve', 'attendance.draft', 'site_requests.draft', 'sites.manage', 'sites.view', 'sites.view_all', 'tenders.manage', 'tenders.submit', 'tenders.view'];
 
@@ -69,7 +70,7 @@ describe('the pack op list', () => {
     const names = [...REGISTRY.keys()];
     for (const p of CONSTRUCTION_PACK_PREFIXES) expect(names.some((n) => n.startsWith(p)), p).toBe(true);
     for (const o of CONSTRUCTION_PACK_OPS) expect(REGISTRY.has(o) || INTERNAL_REGISTRY.has(o), o).toBe(true);
-    for (const o of ['me.permissions', 'me.company', 'plan.status', 'company.set_construction_pack', 'projects.list', 'projects.get', 'tasks.list', 'workers.list', 'workers.save', 'stock.transfer', 'receipts.post']) {
+    for (const o of ['ai.budget', 'ai.usage_summary', 'ai.finish', 'shopfloor.board', 'me.permissions', 'me.company', 'plan.status', 'company.set_construction_pack', 'projects.list', 'projects.get', 'tasks.list', 'workers.list', 'workers.save', 'stock.transfer', 'receipts.post']) {
       expect(isConstructionPackOp(o), o).toBe(false);
     }
     // what the gate covers today (a new op of the pack shows up here once its prefix is listed)
@@ -124,6 +125,33 @@ describe('switching the pack', () => {
     expect(await call('tenders.list', owner, {})).toEqual(PACK_OFF);
     expect(await call('vault.expiring', owner, {})).toEqual(PACK_OFF);
     expect(await call('workers.proposals', owner, {})).toEqual(PACK_OFF);
+    // main after 0175: public tender notices (0135) and the Marchés AI proposals (0141)
+    expect(await call('tender_notices.list', owner, {})).toEqual(PACK_OFF);
+    expect(await call('tenders.create_from_notice', owner, { clientEventId: randomUUID(), noticeId: randomUUID() })).toEqual(PACK_OFF);
+    expect(await call('ai_proposals.list', owner, { tenderId: randomUUID() })).toEqual(PACK_OFF);
+    // the Checker: a tender check leaves the waiting list and is refused by id; a customer check is untouched
+    const check = async (subjectType: string) =>
+      (
+        await t.asAdmin((q) =>
+          q<{ id: string }>(
+            `INSERT INTO text_checks (company_id, subject_type, subject_id, subject_rev, snapshot, requested_by)
+             VALUES ($1, $2, gen_random_uuid(), 1, '{}'::jsonb, $3) RETURNING id::text AS id`,
+            [C.co.companyId, subjectType, C.co.userIds.owner],
+          ),
+        )
+      )[0]!.id;
+    tenderCheck = await check('tender_bid');
+    const customerCheck = await check('customer');
+    const waitingIds = async () => (await data<{ id: string }[]>('checks.waiting', tok(C, 'checker'))).map((w) => w.id);
+    expect(await waitingIds()).toContain(customerCheck);
+    expect(await waitingIds()).not.toContain(tenderCheck);
+    expect(await call('checks.get', tok(C, 'checker'), { checkId: tenderCheck })).toEqual(PACK_OFF);
+    expect(await call('checks.decide', tok(C, 'checker'), { checkId: tenderCheck, approve: true, note: null })).toEqual(PACK_OFF);
+    expect((await call('checks.get', tok(C, 'checker'), { checkId: customerCheck })).status).toBe(200);
+    // no text.check: still the op's own refusal, not pack_off
+    expect((await call('checks.get', tok(C, 'ventes'), { checkId: tenderCheck })).body).toEqual({ code: 'forbidden_role' });
+    // general AI cost reads stay open
+    expect((await call('ai.budget', owner, {})).status).toBe(200);
 
     // the bordereau PDF route (internal op through runOp) and a tender's chatter thread are refused too
     const pdf = await app.inject({ method: 'POST', url: `/v1/documents/tender/${randomUUID()}/pdf`, headers: bearer(owner) });
@@ -148,5 +176,7 @@ describe('switching the pack', () => {
     expect(g.lots.map((l) => l.name)).toEqual(['Gros œuvre', 'Peinture']);
     expect(g.siteLocationId).toEqual(expect.any(String));
     expect(await data<string[]>('me.permissions', owner)).toEqual(expect.arrayContaining(PACK_CODES));
+    expect((await data<{ id: string }[]>('checks.waiting', tok(C, 'checker'))).map((w) => w.id)).toContain(tenderCheck);
+    expect((await call('checks.get', tok(C, 'checker'), { checkId: tenderCheck })).status).toBe(200);
   });
 });

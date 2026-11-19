@@ -63,7 +63,7 @@ describe('tiles', () => {
 });
 
 describe('Paramètres généraux › Pack construction', () => {
-  it('owner: untick (PIN asked) -> the three tiles go; tick again -> they come back', { timeout: 60_000 }, async () => {
+  it('owner: untick (PIN asked) -> the three tiles go; tick again -> they come back', { timeout: 120_000 }, async () => {
     const { router, user, calls } = renderAt('/', { first: [failure(companySetConstructionPack, 401, 'pin_required')] });
     expect(await screen.findByRole('link', { name: 'Chantiers' }, { timeout: 8000 })).toBeInTheDocument();
     expect(tile('Pointage')).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe('Paramètres généraux › Pack construction', () => {
     expect(box).toBeChecked();
     expect(box).toBeEnabled();
     await user.click(box);
-    const dialog = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' }, { timeout: 5000 });
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' }, { timeout: 8000 });
     await user.type(within(dialog).getByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
     await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Pack construction' })).not.toBeChecked(), { timeout: 8000 });

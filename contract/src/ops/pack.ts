@@ -43,6 +43,9 @@ export const CONSTRUCTION_PACK_PREFIXES: readonly string[] = Object.freeze([
   'public_buyers.',
   'guarantees.',
   'company_qualifications.',
+  // public tender notices (0135) and the Marchés AI proposals (0140 / 0141: tasks tender_read / tender_go only)
+  'tender_notices.',
+  'ai_proposals.',
 ]);
 
 /**
@@ -54,6 +57,10 @@ export const CONSTRUCTION_PACK_OPS: readonly string[] = Object.freeze([
   'vault.expiring',
   // the bordereau PDF's read (internal op, run by the PDF route through runOp)
   'documents.tender_bordereau',
+  // the Marchés AI runs (internal, POST /v1/ai/tender-read and /v1/ai/tender-go): no AI spend while off.
+  // ai.finish stays open so a run already started can close; ai.budget / ai.usage_summary are general.
+  'ai.tender_read_begin',
+  'ai.tender_go_begin',
   'workers.propose',
   'workers.proposals',
   'workers.accept',
@@ -64,6 +71,14 @@ export const CONSTRUCTION_PACK_OPS: readonly string[] = Object.freeze([
 export function isConstructionPackOp(opName: string): boolean {
   return CONSTRUCTION_PACK_OPS.includes(opName) || CONSTRUCTION_PACK_PREFIXES.some((p) => opName.startsWith(p));
 }
+
+/**
+ * Checker subjects of the pack (0100): while it is off, checks.waiting leaves them out (SQL) and
+ * checks.get / checks.decide on one of them answer 403 pack_off (the gate looks the check up by id).
+ */
+export const CONSTRUCTION_PACK_CHECK_SUBJECTS: readonly string[] = Object.freeze(['tender_bid', 'guarantee', 'company_qualification']);
+/** Ops that name a Checker check by `checkId` (the gate reads its subject type when the pack is off). */
+export const CHECK_BY_ID_OPS: readonly string[] = Object.freeze(['checks.get', 'checks.decide']);
 
 /** Chatter record types of the pack: a chatter.* call naming one is refused too while the pack is off. */
 export const CONSTRUCTION_PACK_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee']);
