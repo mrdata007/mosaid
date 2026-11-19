@@ -198,6 +198,45 @@ describe('site day', () => {
       await call('attendance.sheet_save', b, { clientEventId: randomUUID(), projectId: siteB, workDate: today, days: [{ employeeId: ahmed, state: 'demi' }] }),
     ).toEqual(err(409, 'worker_busy'));
   });
+
+  it("faces (kind 'face', 0113): an active journalier for the chiefs, no-store; a permanent without a roll-call row, a deactivated worker, a deactivated chief: 404", async () => {
+    const owner = C.as('owner');
+    const one = async (sql: string, params: unknown[] = []) => (await t.asUser(owner, (q) => q<{ v: string }>(sql, params)))[0]!.v;
+    const faceOf = async () => {
+      const f = await upload(tok(C, 'owner'), 'face');
+      expect(f.status, JSON.stringify(f.body)).toBe(200);
+      return f.id;
+    };
+    const get = (id: string, token: string) => app.inject({ method: 'GET', url: `/v1/files/${id}`, headers: bearer(token) });
+    const chiefC = await one(`SELECT app.create_member('Chef C', '+212600000962', $1, $2)::text AS v`, [C.co.roleIds.chef_chantier, `file:${randomUUID()}`]);
+    await data('chantiers.set_members', tok(C, 'admin'), { projectId: siteB, members: [{ userId: chiefB, role: 'chef' }, { userId: chiefC, role: 'chef' }] });
+    const jFace = await faceOf();
+    const journalier = await one(`SELECT app.save_employee($1::jsonb)::text AS v`, [
+      JSON.stringify({ display_name: 'Omar', face_photo_path: `file:${jFace}`, worker_kind: 'journalier', pay_basis: 'jour' }),
+    ]);
+    const pFace = await faceOf();
+    await one(`SELECT app.save_employee($1::jsonb)::text AS v`, [JSON.stringify({ display_name: 'Karim', face_photo_path: `file:${pFace}` })]);
+    for (const who of [chief(), tokFor(C, chiefB), tokFor(C, chiefC)]) {
+      const r = await get(jFace, who);
+      expect(r.statusCode).toBe(200);
+      expect(r.headers['cache-control']).toBe('private, no-store');
+      expect((await get(pFace, who)).statusCode).toBe(404);
+    }
+    expect((await get(jFace, tok(C, 'worker'))).statusCode).toBe(404);
+    expect((await get(jFace, tok(Z, 'chef_chantier'))).statusCode).toBe(404);
+    // A deactivated chief account: refused before any file lookup (403 not_member, the same answer as for an
+    // unknown id: nothing is said about the face). The database rule itself hides it too (db worker-faces test).
+    const c = tokFor(C, chiefC);
+    await t.asAdmin((q) => q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [C.co.companyId, chiefC]));
+    for (const id of [jFace, randomUUID()]) {
+      const r = await get(id, c);
+      expect([r.statusCode, r.json()]).toEqual([403, { code: 'not_member' }]);
+    }
+    // A deactivated worker: gone for the chiefs, still there for the office.
+    await one(`SELECT app.save_employee($1::jsonb)::text AS v`, [JSON.stringify({ id: journalier, active: false })]);
+    expect((await get(jFace, chief())).statusCode).toBe(404);
+    expect((await get(jFace, tok(C, 'rh'))).statusCode).toBe(200);
+  });
 });
 
 describe('office day', () => {
