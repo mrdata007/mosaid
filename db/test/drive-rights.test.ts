@@ -207,7 +207,9 @@ describe('0064 rights matrix', () => {
     const d = await newDoc(as('ventes'), open, 'A lier');
     await expect(t.asUser(as('ventes'), (q) => q(`SELECT app.drive_link_document($1, 'employee', $2)`, [d, employee]))).rejects.toThrow('forbidden_role');
     await expect(t.asUser(as('ventes'), (q) => q(`SELECT app.drive_link_document($1, 'drive_document', $2)`, [d, docOpen]))).rejects.toThrow('invalid_event');
-    await expect(t.asUser(as('ventes'), (q) => q(`SELECT app.drive_link_document($1, 'tender', $2)`, [d, randomUUID()]))).rejects.toThrow('invalid_event');
+    await expect(t.asUser(as('ventes'), (q) => q(`SELECT app.drive_link_document($1, 'opportunity', $2)`, [d, randomUUID()]))).rejects.toThrow('invalid_event');
+    // 0103: a tender / guarantee is linkable (record rule tenders.view); an unknown id -> not_found.
+    await expect(t.asUser(as('ventes'), (q) => q(`SELECT app.drive_link_document($1, 'tender', $2)`, [d, randomUUID()]))).rejects.toThrow('not_found');
     await t.asUser(as('ventes'), (q) => q(`SELECT app.drive_link_document($1, 'invoice', $2)`, [d, inv]));
     expect(await sees(as('rh'), d)).toBe(false);
     await t.asUser(as('ventes'), (q) => q('SELECT app.drive_unlink_document($1)', [d]));

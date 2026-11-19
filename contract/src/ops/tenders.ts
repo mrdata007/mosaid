@@ -26,7 +26,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Timestamp } from './common.js';
 import { DocType } from './drive.js';
-import { IsoDate } from './sales.js';
+import { ActivityState, IsoDate } from './sales.js';
 
 export const TenderStage = z.enum(['repere', 'etude', 'preparation', 'depose', 'gagne', 'perdu', 'annule']);
 /** The stages the board's drag may set (the others have their own ops). */
@@ -40,7 +40,11 @@ export const RequirementState = z.enum(['pret', 'expire', 'manquant', 'sans_obje
 /** J-n chip (§6.10 idea 1): green > 14 days, neutral 8-14, orange 3-7, red <= 2, grey = passed or not open. */
 export const DeadlineChip = z.enum(['green', 'neutral', 'orange', 'red', 'grey']);
 export const PapersRing = z.enum(['green', 'orange', 'red']);
-/** The Checker's answer on the CURRENT revision (an older approval counts as none). */
+/**
+ * The Checker's answer on the CURRENT revision (an older approval counts as none). The *.get answers
+ * add checkRedo (MP1b, 0103): true = 'none' because an edit came after an approval ("vérification à
+ * refaire"), false = never asked (or waiting / approved / rejected).
+ */
 export const CheckState = z.enum(['none', 'waiting', 'approved', 'rejected']);
 export const TenderLineKind = z.enum(['section', 'prix']);
 export const GuaranteeKind = z.enum(['provisoire', 'definitive', 'retenue', 'avance', 'autre']);
@@ -122,7 +126,17 @@ export const TendersQuery = listQuery({
   sortFields: ['deadline', 'created', 'estimate', 'reference'],
   defaultSort: { field: 'deadline', dir: 'asc' },
 }).extend({ ...GroupKey });
-export const tendersList = defineOp({ name: 'tenders.list', input: TendersQuery, output: listPage(TenderRow) });
+/**
+ * A list row (MP1b, 0103): activityState = the worst planned activity on the tender (one
+ * app.record_activity_states call per page); submittedLateEntry = the late-typed filing mark (F5);
+ * siteVisitLocal = the site visit, Casablanca wall-clock.
+ */
+export const TenderListRow = TenderRow.extend({
+  activityState: ActivityState,
+  submittedLateEntry: z.boolean(),
+  siteVisitLocal: z.string().nullable(),
+});
+export const tendersList = defineOp({ name: 'tenders.list', input: TendersQuery, output: listPage(TenderListRow) });
 
 /**
  * tenders.view. The board's column heads (count, estimate sum per stage) and "argent bloqué en banque":
@@ -194,10 +208,14 @@ export const tendersGet = defineOp({
     pricesIncludeVat: z.boolean(),
     bidRev: z.number().int(),
     checkState: CheckState,
+    /** "Vérification à refaire": state none after an edit that followed an approval (0103). */
+    checkRedo: z.boolean(),
     goDecidedBy: Id.nullable(),
     goDecidedAt: Timestamp.nullable(),
     goNote: z.string().nullable(),
     submittedAt: Timestamp.nullable(),
+    /** The filing time as Casablanca wall-clock text, printed by the server (the web never converts). */
+    submittedAtLocal: z.string().nullable(),
     submittedBy: Id.nullable(),
     submittedRev: z.number().int().nullable(),
     /** Recorded after the deadline with a stated time, a note and the portal receipt (Verdict MP1 F5). */
@@ -674,6 +692,8 @@ export const guaranteesGet = defineOp({
     callNote: z.string().nullable(),
     rev: z.number().int(),
     checkState: CheckState,
+    /** "Vérification à refaire" (0103), as tenders.get. */
+    checkRedo: z.boolean(),
     canManage: z.boolean(),
   }).nullable(),
 });
@@ -739,6 +759,8 @@ export const CompanyQualificationRow = z.strictObject({
   /** Casablanca today past expiresOn. */
   expired: z.boolean(),
   driveDocumentId: Id.nullable(),
+  /** The row's revision (0103): checks.decide expectedRev compares against it. */
+  rev: z.number().int(),
   checkState: CheckState,
 });
 

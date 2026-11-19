@@ -13,8 +13,12 @@
 // customer details) gives a new file instead of a clash.
 // A3d: purchase_order / rfq (purchase_orders.get + documents.legal_purchase: purchases.view), file id
 // fixed the same way as an order's (kind, id and content).
+// MP1b: tender = the bordereau des prix / détail estimatif (documents.tender_bordereau: tenders.view,
+// company term; HT lines, VAT per lot and rate, TTC, amounts in words, all from the database; never a
+// cost). Before the filing it carries "Document de travail — non déposé" and no number; a cancelled
+// tender ANNULÉ; filed / won / lost: no mark, the filing time printed. File id fixed by tender + content.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { PdfDocumentParams } from '@erp/contract';
+import { CANCELLED_MARK, PdfDocumentParams } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
@@ -22,6 +26,7 @@ import { runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import type { FileStore } from '../files/store.js';
+import { BORDEREAU_DRAFT_MARK, renderBordereau, type BordereauFigures, type BordereauGroup } from './bordereau.js';
 import { legalLines, renderPdf, type PdfDoc } from './render.js';
 
 export interface PdfDeps {
@@ -46,7 +51,7 @@ export function postedInvoiceFileId(invoiceId: string, key: Buffer): string {
 }
 
 /** File id of an order PDF: fixed for one order and one exact content (see the header). */
-export function orderFileId(orderId: string, sha256: string, key: Buffer, kind: 'order' | 'purchase_order' | 'rfq' = 'order'): string {
+export function orderFileId(orderId: string, sha256: string, key: Buffer, kind: 'order' | 'purchase_order' | 'rfq' | 'tender' = 'order'): string {
   const h = createHmac('sha256', key).update(`mosaid-pdf:${kind}:${orderId}:${sha256}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
@@ -106,6 +111,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     purchase: get('purchase_orders.get'),
     legal: get('documents.legal'),
     legalPurchase: get('documents.legal_purchase'),
+    bordereau: get('documents.tender_bordereau'),
     fileGet: get('files.get'),
     fileRegister: get('files.register'),
   };
@@ -116,6 +122,47 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const p = PdfDocumentParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
     const { kind, id } = p.data;
+    if (kind === 'tender') {
+      const b = (await runOp(exec, ops.bordereau, token, { tenderId: id })) as {
+        companyName: string;
+        company: Record<string, unknown> | null;
+        tender: {
+          reference: string;
+          object: string;
+          buyerName: string;
+          stage: string;
+          submissionDeadlineLocal: string | null;
+          submittedAtLocal: string | null;
+          offerValidityDays: number | null;
+          createdAt: string;
+        };
+        groups: BordereauGroup[];
+        total: BordereauFigures;
+      } | null;
+      if (!b) return reply.code(404).send({ code: 'not_found' });
+      const filed = ['depose', 'gagne', 'perdu'].includes(b.tender.stage);
+      // Casablanca wall-clock text from the server ('YYYY-MM-DDTHH:MM') -> '09/12/2030 à 10:00'.
+      const local = (v: string | null) => (v ? `${v.slice(0, 10).split('-').reverse().join('/')} à ${v.slice(11, 16)}` : null);
+      const dates: [string, string][] = [];
+      const deadline = local(b.tender.submissionDeadlineLocal);
+      if (deadline) dates.push(['Date limite de dépôt', deadline]);
+      const submitted = local(b.tender.submittedAtLocal);
+      if (filed && submitted) dates.push(['Offre déposée', submitted]);
+      if (b.tender.offerValidityDays) dates.push(["Validité de l'offre", `${b.tender.offerValidityDays} jours`]);
+      const bytes = await renderBordereau({
+        company: { name: (b.company?.legal_name as string | undefined) ?? b.companyName, lines: legalLines(b.company) },
+        reference: b.tender.reference,
+        object: b.tender.object,
+        buyerName: b.tender.buyerName,
+        dates,
+        mark: b.tender.stage === 'annule' ? CANCELLED_MARK : filed ? null : BORDEREAU_DRAFT_MARK,
+        groups: b.groups,
+        total: b.total,
+        creationDate: new Date(b.tender.createdAt),
+      });
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      return saveFixed(token, orderFileId(id, sha256, deps.idKey, 'tender'), bytes, sha256);
+    }
     if (kind === 'purchase_order' || kind === 'rfq') {
       // A3d: a purchase order ("Bon de commande", prices) or a request for quotation ("Demande de prix", no
       // prices, as Odoo's): our company issues it (left), the supplier receives it (right). A draft order
