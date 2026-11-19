@@ -8,8 +8,8 @@
 -- 1. The site roll call. A member with attendance.draft or attendance.approve reads the face of a
 --    worker that his roll-call grid shows him on a site he may see (app.can_see_site), i.e. the rule
 --    of the roster / proposals / days of app.attendance_sheet_get (0080, 0105):
---      - an employee: active day labourer / tâcheron (the roster offers them on every visible site),
---        or with a roll-call row (attendance_days) on a visible site;
+--      - an employee, ACTIVE only (as the roster): a day labourer / tâcheron (the roster offers them on every
+--        visible site), or any kind with a roll-call row (attendance_days) on a visible site;
 --      - a proposal: still 'propose' on a visible site, or with a roll-call row on a visible site.
 -- 2. The proposer reads the face of his own pending proposal (even once he is off the site).
 --
@@ -56,7 +56,9 @@ CREATE OR REPLACE FUNCTION app._face_file_visible(p_file uuid) RETURNS boolean
             OR ((app.has_permission('attendance.draft') OR app.has_permission('attendance.approve'))
                 AND (EXISTS (SELECT 1 FROM public.employees e
                               WHERE e.company_id = app.current_company_id() AND e.face_photo_path = 'file:' || p_file::text
-                                AND ((e.active AND e.worker_kind IN ('journalier', 'tacheron')
+                                -- active only, both branches (the roster of 0105 shows active employees only)
+                                AND e.active
+                                AND ((e.worker_kind IN ('journalier', 'tacheron')
                                       AND EXISTS (SELECT 1 FROM public.chantiers s
                                                    WHERE s.company_id = e.company_id AND app.can_see_site(s.project_id)))
                                      OR EXISTS (SELECT 1 FROM public.attendance_days d

@@ -175,6 +175,28 @@ describe("who reads a day worker's face (kind 'face')", () => {
     expect(await sees(as(chiefB), pFace)).toBe(false);
   });
 
+  it('a permanent employee with no roll-call row: hidden from every chief', async () => {
+    const face = await photo(C.as('owner'));
+    await saveEmployee({ display_name: 'Bureau', face_photo_path: `file:${face}`, worker_kind: 'permanent' });
+    for (const u of [chiefA, chiefA2, chiefB, draftNoSite]) expect(await sees(as(u), face)).toBe(false);
+    expect(await sees(C.as('rh'), face)).toBe(true);
+  });
+
+  it('a deactivated employee: hidden from the chiefs, even with a roll-call row on their site (as the roster)', async () => {
+    const face = await photo(C.as('owner'));
+    const emp = await saveEmployee({ display_name: 'Ancien permanent', face_photo_path: `file:${face}` });
+    await rollCall(as(chiefB), siteB, [{ employee_id: emp, state: 'present' }]);
+    expect(await sees(as(chiefB), face)).toBe(true);
+    await saveEmployee({ id: emp, active: false });
+    expect(await sees(as(chiefB), face)).toBe(false);
+    const jFace = await photo(C.as('owner'));
+    const j = await saveEmployee({ display_name: 'Journalier parti', face_photo_path: `file:${jFace}`, worker_kind: 'journalier' });
+    expect(await sees(as(chiefA), jFace)).toBe(true);
+    await saveEmployee({ id: j, active: false });
+    expect(await sees(as(chiefA), jFace)).toBe(false);
+    expect(await sees(C.as('rh'), face)).toBe(true);
+  });
+
   it("an accepted proposal: the employee's face for the site (journalier)", async () => {
     const face = await photo(as(chiefA));
     const prop = await propose(as(chiefA), siteA, 'Mbark', `file:${face}`);
@@ -199,5 +221,13 @@ describe("who reads a day worker's face (kind 'face')", () => {
     expect(await sees(as(chiefA), owners)).toBe(false);
     expect(await sees(as(chiefA2), owners)).toBe(false);
     expect(await sees(C.as('owner'), owners)).toBe(true);
+  });
+
+  it('a deactivated member account (a chief): 404 for the faces he saw', async () => {
+    const face = await photo(C.as('owner'));
+    await saveEmployee({ display_name: 'Journalier vu', face_photo_path: `file:${face}`, worker_kind: 'journalier' });
+    expect(await sees(as(chiefA2), face)).toBe(true);
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.set_member_active($1, false)', [chiefA2]));
+    expect(await sees(as(chiefA2), face)).toBe(false);
   });
 });
