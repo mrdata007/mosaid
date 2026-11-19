@@ -516,7 +516,7 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
   if (which.includes('lost')) out.push(fa('lost', { dialog: LostDialog }));
   // MP1b: the server's bordereau des prix / détail estimatif (kind tender, tenders.view: every reader may print;
   // the draft / ANNULÉ marks, figures and amounts in words are the server's). Opens in a new tab to read or print.
-  out.push(fa('printBordereau', { pdf: 'tender' }));
+  out.push(fa('printBordereau', { pdf: 'tender', needs: ['tenders.view'] }));
   if (which.includes('cancel')) out.push(fa('cancel', { dialog: CancelDialog }));
   return out;
 }

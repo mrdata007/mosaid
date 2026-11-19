@@ -24,6 +24,8 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { MARCHES } from '../app';
+import { grants } from '../../permissions';
+import { tenderActions } from '../tenders';
 import { contentKey, TenderEvent, withTenderEvent } from '../events';
 import { guaranteeId, lotId, marchesServer, ROLE_CODES, tenderId, type MarchesOptions, type MarchesServer } from '../fixtures';
 import { allReady, byDay, cautionsAsked, checkWordKey, chipWords, deadlinePassed, dropRefusal, guaranteeButtons, guaranteeFields, importFields, localText, monthRange, noteOk, parseLocalText, parseMonth, parsePasted, parsePercentBp, parseWhole, readiness, readyKey, shiftMonth, tenderButtons, vaultTone, type Guarantee } from '../logic';
@@ -161,6 +163,19 @@ describe('times, chip, paste, gate (pure)', () => {
     expect(tenderButtons({ ...base, stage: 'depose', canManage: true, canSubmit: true })).toEqual(['won', 'lost', 'cancel']);
     expect(tenderButtons({ ...base, stage: 'etude', canManage: false, canSubmit: false })).toEqual([]);
     expect(tenderButtons({ ...base, stage: 'gagne', canManage: true, canSubmit: true })).toEqual([]);
+  });
+});
+
+describe('Imprimer le bordereau by right', () => {
+  it('needs tenders.view: dropped from the form without it, kept with it (and the Checker, who only reads, keeps it)', () => {
+    const mp = marchesServer();
+    const t = (mp.entries.find((e) => e.op.name === 'tenders.get')!.answer({ tenderId: tenderId(3) }).body as { data: never }).data as Parameters<typeof tenderActions>[0];
+    const shown = (codes: readonly string[]) => tenderActions(t).filter((a) => grants(new Set(codes), a.needs ?? [])).map((a) => a.id);
+    expect(tenderActions(t).find((a) => a.id === 'printBordereau')?.needs).toEqual(['tenders.view']);
+    expect(shown(ROLE_CODES.achats)).not.toContain('printBordereau');
+    expect(shown(ROLE_CODES.ventes.filter((c) => c !== 'tenders.view'))).not.toContain('printBordereau');
+    expect(shown(ROLE_CODES.ventes)).toContain('printBordereau');
+    expect(shown(ROLE_CODES.checker)).toContain('printBordereau');
   });
 });
 
