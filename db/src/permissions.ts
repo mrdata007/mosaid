@@ -124,6 +124,10 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'crm.view_all', requires: ['crm.view'], shopSafe: false, connectorSafe: true },
   { code: 'crm.manage', requires: ['crm.view'], shopSafe: false, connectorSafe: false },
   { code: 'crm.configure', requires: ['crm.manage'], shopSafe: false, connectorSafe: false },
+  // Imports (0195, plan 2026-11-19 D7): the "Importer" button and every import route / op. Each row's
+  // own op still checks its own code. Template admin only (owner holds every code); never a shop phone,
+  // never an AI connector.
+  { code: 'data.import', requires: [], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
