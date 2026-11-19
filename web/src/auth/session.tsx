@@ -30,6 +30,8 @@ export interface SessionValue {
   signedIn(): Promise<void>;
   logout(): Promise<void>;
   stepUpOpen: boolean;
+  /** Open the step-up dialog (PIN again); true once the API accepted the PIN, false if cancelled. */
+  requestStepUp(): Promise<boolean>;
   finishStepUp(ok: boolean): void;
   /** Called on every 403 account_read_only / account_blocked (after plan.status was marked stale); returns the unsubscribe. */
   onAccountRefused(listener: (code: AccountCode) => void): () => void;
@@ -148,10 +150,11 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       signedIn,
       logout,
       stepUpOpen,
+      requestStepUp,
       finishStepUp,
       onAccountRefused,
     }),
-    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, finishStepUp, onAccountRefused],
+    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -103,7 +103,7 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'attendance.approve', requires: ['employees.view', 'sites.view_all'], shopSafe: false, connectorSafe: false },
   // Marchés publics (0068): read tenders, papers, lines (never a cost), guarantees, qualifications;
   // write them; go / no-go and "Marquer déposé" (with a fresh PIN in the API).
-  { code: 'tenders.view', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'tenders.view', requires: [], shopSafe: false, connectorSafe: true },
   { code: 'tenders.manage', requires: ['tenders.view'], shopSafe: false, connectorSafe: false },
   { code: 'tenders.submit', requires: ['tenders.manage'], shopSafe: false, connectorSafe: false },
   // Wholesale G2 (0089): write price lists, their rules, customer prices, a customer's list and the
