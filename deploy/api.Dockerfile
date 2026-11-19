@@ -3,7 +3,7 @@
 # Two targets:
 #   api  the server (and the one-shot `migrate` service). Runs TypeScript with tsx, a runtime
 #        dependency of api/ (no compile step yet), as the unprivileged `node` user.
-#   ops  backup / restore tools: the api code + node + pg_dump/pg_restore 16 (same major as the
+#   ops  backup / restore tools: the api code (knowledge/ included, it is under /srv) + node + pg_dump/pg_restore 16 (same major as the
 #        database) + age (dump encryption) + rclone (copy to the backup box) + curl (alert hook).
 
 # Base images: pinned (version + digest). docker-compose.prod.yml passes the same values as build
@@ -19,10 +19,16 @@ COPY contract/package.json contract/package-lock.json contract/
 RUN cd contract && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY api/package.json api/package-lock.json api/
 RUN cd api && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# knowledge/: the sector packs the AI reading uses (api/src/ai imports ../../../knowledge/src, the packs
+# are read from /srv/knowledge/<sector>/pack.yaml). Runtime packages only (yaml, zod).
+COPY knowledge/package.json knowledge/package-lock.json knowledge/
+RUN cd knowledge && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY contract/src contract/src
 COPY db/src db/src
 COPY db/migrations db/migrations
 COPY api/src api/src
+# Code + every pack folder; tests left out by api.Dockerfile.dockerignore.
+COPY knowledge/ knowledge/
 COPY deploy/scripts/ops /srv/deploy
 # FILES_DIR and the backup staging folder: created here so a fresh named volume takes this owner.
 RUN mkdir -p /data/files /backup && chown node:node /data/files /backup && chmod 700 /data/files /backup
