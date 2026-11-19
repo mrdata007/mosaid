@@ -20,7 +20,7 @@ import type { SearchDef } from '../../views/search/model';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
-import { CODE_GROUPS, LATER_CODES, shopViolations, tickable, toggleCode } from './catalogue';
+import { CODE_GROUPS, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode } from './catalogue';
 import { roleRecs, rolesPage, type RoleRec } from './logic';
 
 const k = (s: string) => `parametres:roles.${s}` as LabelKey;
@@ -210,6 +210,7 @@ export function PermissionGrid({ rec }: { rec: RoleRec }) {
   const editable = rec.editable && rec.active;
   const dirty = codes.size !== rec.permissions.length || rec.permissions.some((x) => !codes.has(x));
   const bad = shopViolations(codes, rec.draftOnly);
+  const priceMix = sitePriceMix(codes);
   const refusal = gridRefusal(failure);
 
   async function save() {
@@ -245,6 +246,11 @@ export function PermissionGrid({ rec }: { rec: RoleRec }) {
       {bad.length > 0 && (
         <p className="o-field__error" role="alert">
           {t('roles.grid.shopBad', { codes: bad.join(', ') })}
+        </p>
+      )}
+      {priceMix.length > 0 && (
+        <p className="o-form-banner mo-admin__site-prices" role="status" data-tone="warning">
+          {t('roles.grid.sitePrices', { codes: priceMix.map((x) => label(`parametres:codes.${x.replace('.', '_')}` as LabelKey)).join(', ') })}
         </p>
       )}
       <div className="mo-admin__groups">

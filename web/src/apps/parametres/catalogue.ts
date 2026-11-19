@@ -131,6 +131,20 @@ export function tickable(code: string, draftOnly: boolean): boolean {
   return withRequired(code).every((x) => BY_CODE.get(x)?.shopSafe === true);
 }
 
+/** Price codes that are not limited to the person's own sites (0170). */
+export const SITE_PRICE_CODES = ['purchase_prices.view', 'sale_prices.view'] as const;
+
+/**
+ * 0170 (Ali 2026-11-19): a role with a site code and no sites.view_all is limited to its own sites for stock
+ * (the server's app.stock_site_scoped), but an explicit price right still wins: it shows prices outside those
+ * sites (e.g. depot receipts). The ticked price codes of such a role, for a warning; [] otherwise. Never blocks.
+ */
+export function sitePriceMix(codes: Iterable<string>): string[] {
+  const set = new Set(codes);
+  const siteScoped = !set.has('sites.view_all') && (set.has('sites.view') || set.has('site_requests.draft') || set.has('attendance.draft'));
+  return siteScoped ? SITE_PRICE_CODES.filter((x) => set.has(x)) : [];
+}
+
 /** Codes of a draft-only role that break the shop rule (the database refuses them). */
 export function shopViolations(codes: Iterable<string>, draftOnly: boolean): string[] {
   return draftOnly ? [...codes].filter((x) => BY_CODE.get(x)?.shopSafe !== true) : [];
