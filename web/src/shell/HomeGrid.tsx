@@ -1,12 +1,14 @@
 // Home (G-01): one tile per app the person may open — white tile, our icon in the app's hue, the caption.
 // Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
+// Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { CATALOGUE_TILES } from '../apps/catalogue';
 import { firstAction, visibleApps, type AppDef } from '../apps/registry';
-import { AppGlyph, StubAppIcon } from '../views/icons';
+import { AppGlyph, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
+import { prefetchApp } from './ActionPage';
 import { appIconUrl } from './app-icons';
 import { useLabel, usePermissions, useShellConfig } from './context';
 
@@ -26,7 +28,7 @@ export function HomeGrid() {
 
   const live = (a: AppDef) => (
     <li key={a.id}>
-      <Link className="o-app" data-hue={a.hue} to={`/a/${a.id}/${firstAction(a, granted) ?? ''}`}>
+      <Link className="o-app" data-hue={a.hue} to={`/a/${a.id}/${firstAction(a, granted) ?? ''}`} onPointerEnter={() => prefetchApp(a)} onFocus={() => prefetchApp(a)}>
         <span className="o-app__icon">
           <AppIcon app={a} />
         </span>

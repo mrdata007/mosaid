@@ -8,7 +8,8 @@ test.beforeEach(async ({ page }) => {
 test('built app opens in the installed Chrome', async ({ page, browser }, info) => {
   await page.goto('/');
   await expect(page.locator('#app')).toBeAttached();
-  expect(Number(await page.locator('#app').getAttribute('data-ops'))).toBeGreaterThan(0);
+  // the op count loads in its own chunk just after the frame (bundle budget): wait for it
+  await expect(page.locator('#app')).toHaveAttribute('data-ops', /^[1-9]\d*$/);
   // channel 'chrome' = the PC's Google Chrome (version like 157.x), not a downloaded Chromium.
   expect(browser.browserType().name()).toBe('chromium');
   await page.screenshot({ path: info.outputPath(`smoke-${info.project.name}.png`) });
