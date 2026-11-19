@@ -27,6 +27,7 @@ import type parametres from './fr/parametres.json';
 import type accueil from './fr/accueil.json';
 import type pointage from './fr/pointage.json';
 import type inbox from './fr/inbox.json';
+import type poste from './fr/poste.json';
 
 /** The catalogues that load with their screens (one loader each in ns/): the views' and each app's. */
 type LazyCatalogues = {
@@ -47,6 +48,7 @@ type LazyCatalogues = {
   accueil: typeof accueil;
   pointage: typeof pointage;
   inbox: typeof inbox;
+  poste: typeof poste;
 };
 export type LazyNamespace = keyof LazyCatalogues;
 type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shell; plan: typeof plan } & LazyCatalogues;
