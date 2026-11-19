@@ -63,6 +63,8 @@ export interface MockOptions {
   orders?: DemoOrder[];
   /** W5 Drive server options (the caller's codes and role for the folder rules, quota). */
   drive?: DriveOptions;
+  /** The sales server of the quote forms (default formServer()); e.g. the CRM writes its draft quotes into it. */
+  sales?: ReturnType<typeof salesServer>;
 }
 
 export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.drive)): FixtureEntry[] {
@@ -78,7 +80,7 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     quotesFixture(),
     aggregateFixture(),
     calendarFixture(),
-    ...withoutItems(formServer().entries),
+    ...withoutItems((opts.sales ?? formServer()).entries),
     ...productsServer().entries,
     ...ordersServer(undefined, orders),
     ...inv.entries,

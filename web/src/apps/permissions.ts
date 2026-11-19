@@ -67,6 +67,10 @@ export const PERMISSION_CODES = [
   'inbox.submit',
   'inbox.view',
   'inbox.process',
+  'crm.view',
+  'crm.view_all',
+  'crm.manage',
+  'crm.configure',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

@@ -75,6 +75,9 @@ const NO_WALL = new Set([
   'drive_linked_state',
   // 0107: whether a cancelled record's document may be deleted (false for another company, no wall needed)
   'drive_doc_deletable',
+  // 0145: the previous bodies, renamed and wrapped by app.chatter_require / app._chatter_table (which
+  // CALLS test); revoked from app_user, called only by the wrappers.
+  '_chatter_require_before_crm', '_chatter_table_before_crm',
 ]);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>
