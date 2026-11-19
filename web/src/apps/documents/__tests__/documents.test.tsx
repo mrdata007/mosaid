@@ -293,11 +293,9 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
 });
 
 describe('0107 documents of a cancelled record (Ali: kept, shown as cancelled, deleted only by choice)', () => {
-  it('helper: only a cancelled record of a deletable type', () => {
-    expect(canDeleteForever({ linkedType: 'sales_order', linkedRecordState: 'cancelled' })).toBe(true);
-    expect(canDeleteForever({ linkedType: 'sales_order', linkedRecordState: 'active' })).toBe(false);
-    expect(canDeleteForever({ linkedType: 'payment', linkedRecordState: 'cancelled' })).toBe(false);
-    expect(canDeleteForever({ linkedType: null, linkedRecordState: null })).toBe(false);
+  it('helper: the server decides (deletable = cancelled from its draft, never posted)', () => {
+    expect(canDeleteForever({ deletable: true })).toBe(true);
+    expect(canDeleteForever({ deletable: false })).toBe(false);
   });
 
   it('the card and the inspector say "Annulé"; an open order shows no badge and no delete', async () => {
@@ -311,10 +309,12 @@ describe('0107 documents of a cancelled record (Ali: kept, shown as cancelled, d
     await user.click(card);
     await waitFor(() => expect(inspector()).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledOrder));
     expect(within(inspector()).getByText('Annulé')).toBeInTheDocument();
+    // A record posted / confirmed then cancelled (here an order, born confirmed): kept, no delete.
+    expect(within(inspector()).queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull();
   });
 
-  it('Supprimer définitivement: the warning, then the PIN, then gone (confirmPermanent sent)', async () => {
-    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}&doc=${CANCELLED_DOCS.cancelledOrder}`, {
+  it('Supprimer définitivement: the warning, then the PIN, then gone (confirmPermanent and the same event id sent)', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}&doc=${CANCELLED_DOCS.cancelledDraft}`, {
       drive: { withCancelled: true },
       first: [failure(driveDocumentsDeletePermanently, 401, 'pin_required')],
     });
@@ -326,12 +326,29 @@ describe('0107 documents of a cancelled record (Ali: kept, shown as cancelled, d
     await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
     await user.click(screen.getByRole('button', { name: 'Valider' }));
     await screen.findByText('Document supprimé définitivement');
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Bon de commande annulé/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Facture brouillon annulée/ })).toBeNull());
     const sent = calls(driveDocumentsDeletePermanently.name).map((c) => c.input as OpInput<typeof driveDocumentsDeletePermanently>);
-    expect(sent).toEqual([
-      { id: CANCELLED_DOCS.cancelledOrder, confirmPermanent: true },
-      { id: CANCELLED_DOCS.cancelledOrder, confirmPermanent: true },
-    ]);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ id: CANCELLED_DOCS.cancelledDraft, confirmPermanent: true });
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it('a retry after a network failure sends the same event; not_found on that retry counts as done', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}&doc=${CANCELLED_DOCS.cancelledDraft}`, {
+      drive: { withCancelled: true },
+      first: [failure(driveDocumentsDeletePermanently, 503, 'internal'), failure(driveDocumentsDeletePermanently, 404, 'not_found')],
+    });
+    await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Supprimer définitivement' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer définitivement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer définitivement' }));
+    await waitFor(() => expect(calls(driveDocumentsDeletePermanently.name)).toHaveLength(1));
+    // Outcome unknown (503): ask again; the same event id goes.
+    await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Supprimer définitivement' })));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer définitivement' })).getByRole('button', { name: 'Supprimer définitivement' }));
+    await screen.findByText('Document supprimé définitivement');
+    const sent = calls(driveDocumentsDeletePermanently.name).map((c) => c.input as OpInput<typeof driveDocumentsDeletePermanently>);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
   });
 
   it('without drive.manage (ventes): the badge, no delete button', async () => {

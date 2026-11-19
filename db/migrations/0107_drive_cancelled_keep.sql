@@ -11,11 +11,23 @@
 --    'missing' (record not found). Definer, state word only (no amount): the document row is already
 --    visible only to someone who may see the record (0064 record rule). Returned as
 --    linkedRecordState by drive_documents.list / get and drive.record_documents.
--- 3. app.drive_delete_permanently(document, confirm): the deliberate delete. drive.manage (the API
---    adds a fresh PIN), confirm must be true (invalid_event), the document must be linked to a
---    record of a cancellable type (sales order, purchase order, invoice, delivery note, receipt,
---    supplier bill, expense) whose state is 'cancelled', else document_linked: a posted invoice, a
---    payment, a tender, a guarantee, a contract or a décompte is never deleted this way. Versions,
+-- 2b. app.drive_doc_deletable(company, type, id) (QA: Moroccan 10-year keeping of accounting papers):
+--    true only for a record cancelled WITHOUT ever having been posted / confirmed / numbered, i.e.
+--    cancelled from its draft. How "ever posted" is read, per table (no 'was posted' flag exists; the
+--    number is given at posting and kept on cancel, so a number = it was posted):
+--      invoice                      status cancelled AND number IS NULL AND posted_at IS NULL
+--      delivery note, receipt       status cancelled AND number IS NULL (CHECK: number <=> posted_by/at)
+--      purchase order               status cancelled AND number IS NULL (numbered when sent)
+--      supplier bill, expense       status rejected (refused from proposed / needs_check: never
+--                                   confirmed). 'cancelled' (0035: confirmed -> cancelled) stays kept.
+--      sales order                  never (numbered at creation: born confirmed)
+--      anything else                never (payments, tenders, guarantees, contracts, décomptes...)
+--    Returned as `deletable` by the document reads (the web shows "Annulé" for every cancelled record
+--    and the delete button only when deletable).
+-- 3. app.drive_delete_permanently(document, confirm, event): the deliberate delete. drive.manage (the
+--    API adds a fresh PIN), confirm must be true (invalid_event), app.drive_doc_deletable must be true,
+--    else document_linked. Optional client event id (kind 'drive_delete', money rule): the same id
+--    again answers ok without doing anything (the document is already gone). Versions,
 --    tags and file rows go, the storage count is lowered, the bytes are queued in drive_purge_queue
 --    (reason 'deleted'; the nightly purge-drive removes them), the document row is deleted or, when
 --    another row still points to it, kept as a hidden tombstone (purged_at). One 'purge' line in the
@@ -90,6 +102,35 @@ ALTER FUNCTION app.drive_linked_state(uuid, app.chatter_record_type, uuid) OWNER
 REVOKE EXECUTE ON FUNCTION app.drive_linked_state(uuid, app.chatter_record_type, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.drive_linked_state(uuid, app.chatter_record_type, uuid) TO app_user;
 
+CREATE FUNCTION app.drive_doc_deletable(p_company uuid, p_type app.chatter_record_type, p_id uuid) RETURNS boolean
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF p_type IS NULL OR p_id IS NULL OR p_company IS DISTINCT FROM app.current_company_id() THEN
+      RETURN false;
+    END IF;
+    RETURN CASE p_type
+      WHEN 'invoice' THEN EXISTS (SELECT 1 FROM public.invoices x WHERE x.company_id = p_company AND x.id = p_id
+                                     AND x.status = 'cancelled' AND x.number IS NULL AND x.posted_at IS NULL)
+      WHEN 'delivery_note' THEN EXISTS (SELECT 1 FROM public.delivery_notes x WHERE x.company_id = p_company AND x.id = p_id
+                                           AND x.status = 'cancelled' AND x.number IS NULL)
+      WHEN 'receipt' THEN EXISTS (SELECT 1 FROM public.receipts x WHERE x.company_id = p_company AND x.id = p_id
+                                     AND x.status = 'cancelled' AND x.number IS NULL)
+      WHEN 'purchase_order' THEN EXISTS (SELECT 1 FROM public.purchase_orders x WHERE x.company_id = p_company AND x.id = p_id
+                                            AND x.status = 'cancelled' AND x.number IS NULL)
+      WHEN 'supplier_invoice' THEN EXISTS (SELECT 1 FROM public.supplier_invoices x WHERE x.company_id = p_company AND x.id = p_id
+                                              AND x.status::text = 'rejected')
+      WHEN 'expense' THEN EXISTS (SELECT 1 FROM public.expenses x WHERE x.company_id = p_company AND x.id = p_id
+                                     AND x.status::text = 'rejected')
+      ELSE false
+    END;
+  END
+  $$;
+ALTER FUNCTION app.drive_doc_deletable(uuid, app.chatter_record_type, uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.drive_doc_deletable(uuid, app.chatter_record_type, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.drive_doc_deletable(uuid, app.chatter_record_type, uuid) TO app_user;
+
 -- ---------------------------------------------------------------------------------------------
 -- 3. Guards restated (0101 bodies + the deliberate delete of one document)
 -- ---------------------------------------------------------------------------------------------
@@ -141,7 +182,7 @@ ALTER TABLE public.drive_purge_queue ADD CONSTRAINT drive_purge_queue_reason_che
 -- 4. The deliberate permanent delete
 -- ---------------------------------------------------------------------------------------------
 
-CREATE FUNCTION app.drive_delete_permanently(p_document uuid, p_confirm boolean) RETURNS void
+CREATE FUNCTION app.drive_delete_permanently(p_document uuid, p_confirm boolean, p_event uuid DEFAULT NULL) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -149,14 +190,18 @@ CREATE FUNCTION app.drive_delete_permanently(p_document uuid, p_confirm boolean)
     d public.drive_documents%ROWTYPE;
     v_files uuid[];
     v_bytes bigint;
+    h text;
   BEGIN
-    d := app._drive_doc_for_manage(p_document);
+    PERFORM app.require_permission('drive.manage');
     IF p_confirm IS DISTINCT FROM true THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    IF d.linked_type IS NULL
-       OR d.linked_type NOT IN ('sales_order', 'purchase_order', 'invoice', 'delivery_note', 'receipt', 'supplier_invoice', 'expense')
-       OR app.drive_linked_state(d.company_id, d.linked_type, d.linked_id) IS DISTINCT FROM 'cancelled' THEN
+    h := md5(jsonb_build_array('drive_delete', p_document)::text);
+    IF p_event IS NOT NULL AND app._event_begin(p_event, 'drive_delete', h) IS NOT NULL THEN
+      RETURN;
+    END IF;
+    d := app._drive_doc_for_manage(p_document);
+    IF NOT app.drive_doc_deletable(d.company_id, d.linked_type, d.linked_id) THEN
       RAISE EXCEPTION 'document_linked';
     END IF;
     SELECT coalesce(array_agg(DISTINCT v.file_id), '{}') INTO v_files
@@ -186,8 +231,11 @@ CREATE FUNCTION app.drive_delete_permanently(p_document uuid, p_confirm boolean)
        WHERE x.company_id = d.company_id AND x.id = d.id;
     END;
     PERFORM set_config('app.drive_delete_doc', '', true);
+    IF p_event IS NOT NULL THEN
+      PERFORM app._event_end(p_event, 'drive_delete', h, d.id);
+    END IF;
   END
   $$;
-ALTER FUNCTION app.drive_delete_permanently(uuid, boolean) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app.drive_delete_permanently(uuid, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.drive_delete_permanently(uuid, boolean) TO app_user;
+ALTER FUNCTION app.drive_delete_permanently(uuid, boolean, uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.drive_delete_permanently(uuid, boolean, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.drive_delete_permanently(uuid, boolean, uuid) TO app_user;

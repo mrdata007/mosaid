@@ -36,7 +36,7 @@ import { showStubs } from '../../views/replica';
 import { Loading } from '../../views/states/states';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
-import { uploadKey, uploadThen, withEvent } from './events';
+import { uploadKey, uploadThen, withEvent, withEventGoneIsDone } from './events';
 import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelledLink, fileUrl, formatBytes, recordPath, tagLabels, writableFolders, type DocDetail, type DriveRefusal, type Folder, type TagCategory } from './logic';
 import { FileIcon } from './icons';
 
@@ -353,10 +353,15 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
               disabled: w.busy,
               // fresh PIN: the client asks it on 401 pin_required and sends the same call again
               onClick: () =>
-                void w.run(() => client.callOp(driveDocumentsDeletePermanently, { id: doc.id, confirmPermanent: true }), k('forever.done')).then((ok) => {
-                  setForeverAsk(false);
-                  if (ok) onGone();
-                }),
+                void w
+                  .run(
+                    () => withEventGoneIsDone(`forever:${doc.id}`, (eventId) => client.callOp(driveDocumentsDeletePermanently, { id: doc.id, confirmPermanent: true, clientEventId: eventId })),
+                    k('forever.done'),
+                  )
+                  .then((ok) => {
+                    setForeverAsk(false);
+                    if (ok) onGone();
+                  }),
             },
             { label: label(k('forever.cancel')), onClick: () => setForeverAsk(false) },
           ]}

@@ -126,13 +126,18 @@ test.describe('0107 cancelled records (Ali: kept, shown, deleted only by choice)
     await card.click();
     await expect(inspector(page)).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledOrder);
     await expect(inspector(page).getByText('Annulé', { exact: true })).toBeVisible();
+    // An order is born confirmed: kept, no delete. A draft invoice cancelled (never posted) may go.
+    await expect(inspector(page).getByRole('button', { name: 'Supprimer définitivement' })).toHaveCount(0);
+    const draft = page.getByRole('button', { name: /Facture brouillon annulée/ });
+    await draft.click();
+    await expect(inspector(page)).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledDraft);
     await inspector(page).getByRole('button', { name: 'Supprimer définitivement' }).click();
     const dialog = page.getByRole('dialog', { name: 'Supprimer définitivement' });
     await expect(dialog.getByText('Supprimé pour toujours — impossible de le récupérer.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Supprimer définitivement' }).click();
-    await expect(card).toHaveCount(0);
+    await expect(draft).toHaveCount(0);
     const sent = seen.filter((r) => r.path === '/v1/op/drive_documents.delete_permanently');
-    expect(sent.map((r) => r.body)).toEqual([{ id: CANCELLED_DOCS.cancelledOrder, confirmPermanent: true }]);
+    expect(sent.map((r) => r.body)).toEqual([{ id: CANCELLED_DOCS.cancelledDraft, confirmPermanent: true, clientEventId: expect.any(String) }]);
   });
 });
 

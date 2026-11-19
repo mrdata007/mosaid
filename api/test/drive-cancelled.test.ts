@@ -37,22 +37,33 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 async function one<T>(ctx: UserCtx, sql: string, params: unknown[] = []): Promise<T> {
   return (await t.asUser(ctx, (q) => q<{ v: T }>(sql, params)))[0]!.v;
 }
-async function cancelledOrderDoc(co: InvoicingCo, name: string, cancel = true): Promise<{ order: string; doc: string }> {
+async function linkedDoc(co: InvoicingCo, name: string, type: string, id: string): Promise<string> {
   const owner = co.as('owner');
-  const order = await one<string>(owner, 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [co.p.customer, JSON.stringify([serviceLine(1000)])]);
-  if (cancel) await t.asUser(owner, (q) => q('SELECT app.cancel_sales_order($1)', [order]));
   const folder = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM drive_folders WHERE company_id = $1 AND system_key = 'ventes'`, [co.co.companyId])))[0]!.id;
   const file = randomUUID();
   const key = await one<string>(owner, 'SELECT key_id::text AS v FROM app.drive_upload_key(gen_random_uuid(), $1)', [`k1:${'A'.repeat(80)}`]);
   await one(owner, `SELECT app.register_file($1, 'drive', 'application/pdf', 100, $2, 'aesgcm-v1', $3)::text AS v`, [file, sha(file), key]);
-  const doc = await one<string>(owner, `SELECT app.drive_create_document_once($1, $2, $3, $4, 'sales_order', $5, NULL, NULL, NULL)::text AS v`, [
+  return one<string>(owner, `SELECT app.drive_create_document_once($1, $2, $3, $4, $5, $6, NULL, NULL, NULL)::text AS v`, [
     randomUUID(),
     folder,
     name,
     file,
-    order,
+    type,
+    id,
   ]);
-  return { order, doc };
+}
+/** A sales order (born confirmed), cancelled or not, and a document linked to it: never deletable. */
+async function cancelledOrderDoc(co: InvoicingCo, name: string, cancel = true): Promise<{ order: string; doc: string }> {
+  const owner = co.as('owner');
+  const order = await one<string>(owner, 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [co.p.customer, JSON.stringify([serviceLine(1000)])]);
+  if (cancel) await t.asUser(owner, (q) => q('SELECT app.cancel_sales_order($1)', [order]));
+  return { order, doc: await linkedDoc(co, name, 'sales_order', order) };
+}
+/** A draft invoice cancelled (never posted) and a document linked to it: deletable. */
+async function draftCancelledInvoiceDoc(co: InvoicingCo, name: string): Promise<string> {
+  const inv = await one<string>(co.as('office'), 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [co.p.customer, JSON.stringify([serviceLine(1000)])]);
+  await t.asUser(co.as('owner'), (q) => q('SELECT app.cancel_draft_invoice($1)', [inv]));
+  return linkedDoc(co, name, 'invoice', inv);
 }
 
 beforeAll(async () => {
@@ -70,24 +81,27 @@ afterAll(async () => {
 });
 
 describe('0107 cancelled documents through the API', () => {
-  it('reads carry linkedRecordState = cancelled', async () => {
+  it('reads carry linkedRecordState and deletable (cancelled order: kept; draft invoice cancelled: deletable)', async () => {
     const { order, doc } = await cancelledOrderDoc(A, 'Commande annulée');
     const got = await call('drive_documents.get', tok(A, 'ventes'), { id: doc });
     expect(got.status).toBe(200);
-    expect(got.body.data).toMatchObject({ id: doc, linkedType: 'sales_order', linkedRecordState: 'cancelled' });
+    expect(got.body.data).toMatchObject({ id: doc, linkedType: 'sales_order', linkedRecordState: 'cancelled', deletable: false });
+    const inv = await draftCancelledInvoiceDoc(A, 'Brouillon annulé');
+    expect((await call('drive_documents.get', tok(A, 'owner'), { id: inv })).body.data).toMatchObject({ linkedRecordState: 'cancelled', deletable: true });
     const list = await call('drive_documents.list', tok(A, 'ventes'), {});
     expect((list.body.data as { rows: { id: string; linkedRecordState: string | null }[] }).rows.find((r) => r.id === doc)?.linkedRecordState).toBe('cancelled');
     const rec = await call('drive.record_documents', tok(A, 'ventes'), { recordType: 'sales_order', recordId: order });
     expect((rec.body.data as { rows: { linkedRecordState: string }[] }).rows.map((r) => r.linkedRecordState)).toEqual(['cancelled']);
   });
 
-  it('delete: PIN, right, explicit confirm, then gone', async () => {
-    const { doc } = await cancelledOrderDoc(A, 'À supprimer');
-    const body = { id: doc, confirmPermanent: true };
+  it('delete: PIN, right, explicit confirm, then gone; the same clientEventId again = ok', async () => {
+    const doc = await draftCancelledInvoiceDoc(A, 'À supprimer');
+    const body = { id: doc, confirmPermanent: true, clientEventId: randomUUID() };
     expect((await call('drive_documents.delete_permanently', tok(A, 'owner', false), body)).body.code).toBe('pin_required');
     expect(await call('drive_documents.delete_permanently', tok(A, 'ventes'), body)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect((await call('drive_documents.delete_permanently', tok(A, 'owner'), { id: doc })).status).toBe(400);
     expect((await call('drive_documents.delete_permanently', tok(A, 'owner'), { id: doc, confirmPermanent: false })).status).toBe(400);
+    expect((await call('drive_documents.delete_permanently', tok(A, 'owner'), body)).status).toBe(200);
     expect((await call('drive_documents.delete_permanently', tok(A, 'owner'), body)).status).toBe(200);
     expect((await call('drive_documents.get', tok(A, 'owner'), { id: doc })).body.data).toBeNull();
     const ev = await call('drive_events.list', tok(A, 'owner'), { documentId: doc, limit: 10 });
@@ -97,10 +111,12 @@ describe('0107 cancelled documents through the API', () => {
     });
   });
 
-  it('an open order -> 409 document_linked; read-only company -> 403 account_read_only, document kept', async () => {
-    const { doc } = await cancelledOrderDoc(A, 'Commande ouverte', false);
-    expect(await call('drive_documents.delete_permanently', tok(A, 'owner'), { id: doc, confirmPermanent: true })).toEqual({ status: 409, body: { code: 'document_linked' } });
-    const ro = await cancelledOrderDoc(R, 'Lecture seule');
+  it('an open or a cancelled order -> 409 document_linked; read-only company -> 403 account_read_only, document kept', async () => {
+    for (const cancel of [false, true]) {
+      const { doc } = await cancelledOrderDoc(A, `Commande ${cancel ? 'annulée' : 'ouverte'} 2`, cancel);
+      expect(await call('drive_documents.delete_permanently', tok(A, 'owner'), { id: doc, confirmPermanent: true })).toEqual({ status: 409, body: { code: 'document_linked' } });
+    }
+    const ro = { doc: await draftCancelledInvoiceDoc(R, 'Lecture seule') };
     await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 5 WHERE id = $1`, [R.co.companyId]));
     expect(await call('drive_documents.delete_permanently', tok(R, 'owner'), { id: ro.doc, confirmPermanent: true })).toEqual({
       status: 403,
