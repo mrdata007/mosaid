@@ -86,6 +86,8 @@ export const DB_CODES = [
   'no_stock_item',
   'not_found',
   'not_live',
+  // 0135: tenders.create_from_notice on a notice the importer could not read (409)
+  'notice_unreadable',
   'not_member',
   'other_company',
   'over_allocated',

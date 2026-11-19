@@ -44,6 +44,7 @@ const CONFLICT: readonly DbCode[] = [
   'last_owner',
   'mentions_unverified',
   'not_live',
+  'notice_unreadable',
   'owner_role_locked',
   'phone_taken',
   'project_closed',

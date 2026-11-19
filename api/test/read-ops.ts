@@ -153,6 +153,11 @@ export const READ_OPS = new Set([
   'guarantees.get',
   'company_qualifications.list',
   'vault.expiring',
+  // 0135
+  'tender_notices.list',
+  'tender_notices.get',
+  'tender_notices.match_link',
+  'tender_notices.status',
   // Wholesale (0088 / 0089)
   'items.packaging',
   'packagings.list',

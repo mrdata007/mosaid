@@ -270,6 +270,22 @@ const newTender = (extra: object = {}) =>
     JSON.stringify({ reference: `AO ${uniq()}`, buyer_name: 'Commune', object: 'Probe', nature: 'travaux', submission_deadline: '2030-12-01T10:00', ...extra }),
   ]);
 const mpTender = async () => (mpTenderId ||= await newTender());
+// Notices (0135): one shared notice, published as the importer's role (it cannot read it back).
+let noticeIdProbe = '';
+const noticeOf = async () => {
+  if (noticeIdProbe) return noticeIdProbe;
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_notice_importer');
+    const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
+    await q('SELECT app.notice_import_publish($1, $2::jsonb)', [
+      run,
+      JSON.stringify([{ org: 'probe', ref: '424242', reference: 'AO probe', object: 'Probe', buyer_name: 'Commune probe', nature: 'travaux', submission_deadline_local: '2030-12-01T10:00' }]),
+    ]);
+    await q('SELECT app.notice_import_end($1, 1, 0, 0, NULL)', [run]);
+  });
+  noticeIdProbe = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM tender_notices WHERE portal_ref = '424242'`)))[0]!.id;
+  return noticeIdProbe;
+};
 const mpLine = async () => asOwner(`SELECT app.tender_line_save($1, NULL, '{"designation": "Probe", "quantity": 1}'::jsonb)::text AS id`, [await mpTender()]);
 const mpLot = async () =>
   asOwner(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [await mpTender(), JSON.stringify({ lot_no: ++mpLotNo, object: 'Lot' })]);
@@ -747,6 +763,14 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company_qualifications.delete': async () => ({ qualificationId: await mpQual() }),
   'company_qualifications.request_check': async () => ({ qualificationId: await mpQual() }),
   'vault.expiring': async () => ({ withinDays: 30 }),
+  // Notices (0135)
+  'tender_notices.list': async () => ({ filters: ['travaux', 'not_followed'], search: { field: 'words', text: 'probe' } }),
+  'tender_notices.get': async () => ({ noticeId: await noticeOf() }),
+  'tender_notices.match_link': async () => ({
+    portalUrl: 'https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseDetailsConsultation&refConsultation=424242&orgAcronyme=probe',
+  }),
+  'tender_notices.status': async () => ({}),
+  'tenders.create_from_notice': async () => ({ clientEventId: randomUUID(), noticeId: await noticeOf() }),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
   'packagings.list': async () => ({}),
