@@ -5,7 +5,7 @@
 // PIN), the company and the general page; a new person (phone, face, role) and the shop phone account.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { mePermissions } from '@erp/contract';
+import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -26,7 +26,9 @@ import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, tickab
 import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, uid, type AdminOptions } from '../fixtures';
 import { deviceKind, enrolLink, filterDevices, filterPeople, maskedPhone, normalizePhone, personState, pinDevicesOf, roleChoices, type Device } from '../logic';
 import { chooseVersion, dataCodewords, qrMatrix } from '../qr';
-import { demoDevices, demoPeople, demoRoles } from '../fixtures';
+import { demoDevices, demoLegal, demoPeople, demoRoles, ENROLMENT } from '../fixtures';
+import { legalFormOptions, problemText } from '../company';
+import { legalInput, legalProblem, legalProblems, toLegalDraft } from '../legal';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -184,7 +186,7 @@ describe('tile and menus', () => {
     const owner = new Set(OWNER_CODES);
     expect(visibleApps(APPS, owner).map((a) => a.id)).toContain('parametres');
     const ids = (g: Set<string>) => visibleMenu(PARAMETRES, g).flatMap((n) => [n.id, ...(n.children ?? []).map((c) => c.id)]);
-    expect(ids(owner)).toEqual(['general', 'utilisateurs-societes', 'utilisateurs', 'roles', 'appareils', 'societes']);
+    expect(ids(owner)).toEqual(['general', 'utilisateurs-societes', 'utilisateurs', 'roles', 'appareils', 'inscriptions', 'societes']);
     expect(ids(new Set(['users.manage']))).not.toContain('societes');
     expect(visibleApps(APPS, new Set(['sales.view'])).map((a) => a.id)).not.toContain('parametres');
   });
@@ -298,7 +300,7 @@ describe('Nouvelle personne', () => {
     await waitFor(() => expect(calls('people.create')).toHaveLength(1));
     const upload = calls('POST /v1/files')[0]!.input as { query: string };
     const fileId = new URLSearchParams(upload.query).get('id');
-    expect(new URLSearchParams(upload.query).get('kind')).toBe('catalog');
+    expect(new URLSearchParams(upload.query).get('kind')).toBe('face');
     expect(calls('people.create')[0]!.input).toEqual({ displayName: 'Rachid Nouveau', phone: '+212612345678', roleId: ROLE.chef, facePhotoPath: `file:${fileId}` });
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/parametres/utilisateurs/${uid(101)}`));
   });
@@ -429,9 +431,163 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(calls('people.list')).toHaveLength(0);
   });
 
-  it('Sociétés: the one company; its form says the legal fields come later', async () => {
+  it('Sociétés: the one company; its form reads the legal details and says a change goes to the Checker', async () => {
     const { user } = renderAt('/a/parametres/societes');
     await user.click(await screen.findByText('Atelier Démo'));
-    expect(await screen.findByText(/Les informations légales \(ICE à 15 chiffres/)).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'ICE' })).toHaveValue('001234567000089');
+    expect(screen.getByRole('textbox', { name: 'Capital' })).toHaveValue('100000');
+    expect(screen.getByRole('combobox', { name: 'Forme juridique' })).toHaveValue('SARL');
+    expect(screen.getByText(/Toute modification des informations légales part au Vérificateur/)).toBeInTheDocument();
+  });
+});
+
+describe('0106 company legal details', () => {
+  const base = toLegalDraft(demoLegal());
+
+  it('the server\'s rules: digits once spaces are removed, an RC with its city, the capital an amount', () => {
+    expect(legalProblem({ ...base, ice: '0012 3456 7000 089' }, 'ice')).toBeNull();
+    expect(legalProblem({ ...base, ice: '12345' }, 'ice')).toEqual({ key: 'digits', min: 15, max: 15 });
+    expect(legalProblem({ ...base, taxId: '12345' }, 'taxId')).toEqual({ key: 'digits', min: 6, max: 10 });
+    expect(legalProblem({ ...base, professionalTax: '1234' }, 'professionalTax')).toEqual({ key: 'digits', min: 5, max: 12 });
+    expect(legalProblem({ ...base, cnssNumber: '12345678901' }, 'cnssNumber')).toEqual({ key: 'digits', min: 7, max: 10 });
+    expect(legalProblem({ ...base, bankAccount: '0117 8000 0012 3456 7890 123' }, 'bankAccount')).toEqual({ key: 'digits', min: 24, max: 24 });
+    expect(legalProblem({ ...base, tradeRegisterCity: '' }, 'tradeRegisterCity')).toEqual({ key: 'cityRequired' });
+    expect(legalProblem({ ...base, tradeRegister: '', tradeRegisterCity: '' }, 'tradeRegisterCity')).toBeNull();
+    expect(legalProblem({ ...base, capital: '100 000,50' }, 'capital')).toBeNull();
+    expect(legalProblem({ ...base, capital: 'cent mille' }, 'capital')).toEqual({ key: 'capital' });
+    expect(legalProblem({ ...base, email: 'pas-un-mail' }, 'email')).toEqual({ key: 'email' });
+    expect(legalProblem({ ...base, phone: '05 22 12 34 56' }, 'phone')).toBeNull();
+    expect(legalProblem({ ...base, legalName: 'x'.repeat(201) }, 'legalName')).toEqual({ key: 'tooLong', max: 200 });
+    expect(legalProblem({ ...base, ice: '' }, 'ice')).toBeNull();
+    expect(legalProblems(base)).toEqual({});
+    expect(problemText({ key: 'digits', min: 15, max: 15 })).toBe('Il faut exactement 15 chiffres (les espaces ne comptent pas).');
+    expect(problemText({ key: 'digits', min: 6, max: 10 })).toBe('Il faut de 6 à 10 chiffres (les espaces ne comptent pas).');
+  });
+
+  it('only the changed keys are sent: spaces removed, empty = cleared, the capital in centimes, the RC with its city', () => {
+    expect(legalInput(base, base)).toBeNull();
+    expect(legalInput({ ...base, ice: '0012 3456 7000 090', cnssNumber: '' }, base)).toEqual({ ice: '001234567000090', cnssNumber: null });
+    expect(legalInput({ ...base, capital: '250 000' }, base)).toEqual({ capitalCentimes: 25_000_000 });
+    expect(legalInput({ ...base, tradeRegister: '99999' }, base)).toEqual({ tradeRegister: '99999', tradeRegisterCity: 'Casablanca' });
+    expect(legalInput({ ...base, legalForm: 'SA' }, base)).toEqual({ legalForm: 'SA' });
+    // a capital stored before 0106 in another format is shown as it is and not sent back untouched
+    const old = toLegalDraft({ ...demoLegal(), capitalCentimes: null, capitalText: 'cent mille dirhams' });
+    expect(old.capital).toBe('cent mille dirhams');
+    expect(legalInput(old, old)).toBeNull();
+    expect(legalFormOptions('SARL').map((o) => o.value)).toEqual([...LEGAL_FORMS]);
+    expect(legalFormOptions('Ancienne forme').at(-1)).toEqual({ value: 'Ancienne forme', label: 'Ancienne forme' });
+  });
+
+  it('a wrong ICE is said in French under the field and nothing is sent; a good one asks the PIN, then goes to the Checker', async () => {
+    const { user, calls, admin } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByText('Atelier Démo'));
+    const ice = await screen.findByRole('textbox', { name: 'ICE' });
+    await user.clear(ice);
+    await user.type(ice, '12345');
+    expect(screen.getByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(calls('company.set_legal_details')).toHaveLength(0);
+    await user.clear(ice);
+    await user.type(ice, '0012 3456 7000 090');
+    expect(screen.queryByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await typePin(user);
+    expect(await screen.findByText('Enregistré. Les informations légales partent au Vérificateur.')).toBeInTheDocument();
+    expect(calls('company.set_legal_details').map((c) => c.input)).toEqual([{ ice: '001234567000090' }, { ice: '001234567000090' }]);
+    expect(admin.state.legal.checkStatus).toBe('waiting');
+    expect(await screen.findByText(/attendent le Vérificateur/)).toBeInTheDocument();
+  });
+
+  it('the server\'s refusal of a shape is said plainly', async () => {
+    const refuse = { op: companySetLegalDetails, answer: () => ({ status: 400, body: { code: 'invalid_ice' } }) };
+    const { user } = renderAt('/a/parametres/societes', { first: [refuse], admin: { fresh: true } });
+    await user.click(await screen.findByText('Atelier Démo'));
+    const city = await screen.findByRole('textbox', { name: 'Ville' });
+    await user.clear(city);
+    await user.type(city, 'Rabat');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(await screen.findByText("L'ICE doit compter exactement 15 chiffres.")).toBeInTheDocument();
+  });
+});
+
+describe('0106 people: rename and face', () => {
+  it('Corriger le nom (gear): people.rename after the PIN', async () => {
+    const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
+    await screen.findByRole('heading', { name: 'Karim Exemple' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Corriger le nom' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Corriger le nom de Karim Exemple' });
+    const name = within(dialog).getByLabelText('Nom');
+    await user.clear(name);
+    await user.type(name, 'Karim Corrigé');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await typePin(user);
+    await waitFor(() => expect(calls('people.rename')).toHaveLength(2));
+    expect(calls('people.rename')[1]!.input).toEqual({ userId: PERSON.karim, displayName: 'Karim Corrigé' });
+    expect(await screen.findByRole('heading', { name: 'Karim Corrigé' })).toBeInTheDocument();
+  });
+
+  it('Changer le visage: the photo is uploaded with kind face, then people.set_face', async () => {
+    const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.nadia}`, { admin: { fresh: true } });
+    await screen.findByRole('heading', { name: 'Nadia Fictive' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Changer le visage' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Changer le visage de Nadia Fictive' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(within(dialog).getByText('Choisissez la photo du visage.')).toBeInTheDocument();
+    await user.upload(within(dialog).getByLabelText('Photo du visage'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('people.set_face')).toHaveLength(1));
+    const upload = new URLSearchParams((calls('POST /v1/files')[0]!.input as { query: string }).query);
+    expect(upload.get('kind')).toBe('face');
+    expect(calls('people.set_face')[0]!.input).toEqual({ userId: PERSON.nadia, facePhotoPath: `file:${upload.get('id')}` });
+  });
+
+  it('the shop phone: rename only (no face)', async () => {
+    const { user } = renderAt(`/a/parametres/utilisateurs/${PERSON.shop}`);
+    await screen.findByRole('heading', { name: 'Atelier principal' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Corriger le nom' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Changer le visage' })).toBeNull();
+  });
+
+  it('other_company is said plainly', async () => {
+    const refuse = { op: peopleRename, answer: () => ({ status: 409, body: { code: 'other_company' } }) };
+    const { user } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { first: [refuse] });
+    await screen.findByRole('heading', { name: 'Karim Exemple' });
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Corriger le nom' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Corriger le nom de Karim Exemple' });
+    await user.type(within(dialog).getByLabelText('Nom'), ' B');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByText(/fait aussi partie d'une autre société/)).toBeInTheDocument();
+  });
+});
+
+describe('0106 codes d\'inscription', () => {
+  it('the unused links; Annuler le lien asks the PIN, then enrolments.cancel', async () => {
+    const { user, calls } = renderAt('/a/parametres/inscriptions');
+    expect(await screen.findByText('Téléphone de Hind')).toBeInTheDocument();
+    expect(screen.getByText("Téléphone d'atelier 2")).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    await user.click(screen.getByText('Téléphone de Hind'));
+    await user.click(await screen.findByRole('button', { name: 'Annuler le lien' }));
+    await user.click(within(await screen.findByRole('dialog', { name: "Annuler le lien d'inscription" })).getByRole('button', { name: 'Annuler le lien' }));
+    await typePin(user);
+    await waitFor(() => expect(calls('enrolments.cancel')).toHaveLength(2));
+    expect(calls('enrolments.cancel')[1]!.input).toEqual({ enrolmentId: ENROLMENT.hind });
+    expect(await screen.findByText('Lien annulé')).toBeInTheDocument();
+  });
+
+  it('a link the caller may not cancel: no button, a plain note', async () => {
+    renderAt(`/a/parametres/inscriptions/${ENROLMENT.leila}`);
+    expect(await screen.findByText(/Vous ne pouvez pas annuler ce lien/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Annuler le lien' })).toBeNull();
+  });
+
+  it('none left: the list says so', async () => {
+    renderAt('/a/parametres/inscriptions', { first: [fixture(enrolmentsList, [])] });
+    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(screen.queryByText('Téléphone de Hind')).toBeNull();
   });
 });

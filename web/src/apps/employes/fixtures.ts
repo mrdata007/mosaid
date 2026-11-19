@@ -16,6 +16,11 @@ const NAMES = [
 ];
 const TRADES = ['Maçon', 'Coffreur', 'Ferrailleur', 'Manœuvre', 'Électricien', 'Plombier', 'Carreleur', 'Peintre', 'Menuisier', "Chef d'équipe", 'Manœuvre', 'Maçon'];
 const KINDS: Worker['workerKind'][] = ['permanent', 'journalier', 'tacheron'];
+/** Invented chantiers (0106 workers.list siteId / siteName). */
+export const SITES = [
+  { id: '00000000-0000-4000-8000-000000007501', name: 'Chantier Démo Nord' },
+  { id: '00000000-0000-4000-8000-000000007502', name: 'Chantier Exemple Sud' },
+] as const;
 
 /** Invented workers: every third one archived from the 10th on, every fourth without CNSS. */
 export function demoWorkers(n = 12): Worker[] {
@@ -35,6 +40,8 @@ export function demoWorkers(n = 12): Worker[] {
     identityStatus: i === 1 ? 'waiting' : i === 2 ? 'rejected' : 'approved',
     payBasis: KINDS[i % 3] === 'permanent' ? 'mois' : KINDS[i % 3] === 'tacheron' ? 'tache' : 'jour',
     dayRateCentimes: 20_000 + i * 1_000,
+    // 0106: the chantier of the latest roll call (every fifth one never counted on a visible site)
+    ...(i % 5 === 4 ? { siteId: null, siteName: null, siteLastDay: null } : { siteId: SITES[i % 2]!.id, siteName: SITES[i % 2]!.name, siteLastDay: `2026-11-${String(10 + (i % 7)).padStart(2, '0')}` }),
   }));
 }
 

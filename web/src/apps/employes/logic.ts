@@ -104,8 +104,8 @@ export function filterWorkers(all: readonly Worker[], filters: readonly string[]
 /** workers.list answers the whole set: filters, search, sort and the page are cut here. */
 export function workersPage(all: readonly Worker[], query: ListQueryLike): LocalPage<Worker> {
   return localPage(filterWorkers(all, query.filters), query, {
-    search: { name: (w) => w.displayName, trade: (w) => w.trade },
-    sort: { name: (w) => w.displayName, trade: (w) => w.trade, hiredOn: (w) => w.hiredOn ?? '' },
+    search: { name: (w) => w.displayName, trade: (w) => w.trade, site: (w) => w.siteName ?? '' },
+    sort: { name: (w) => w.displayName, trade: (w) => w.trade, site: (w) => w.siteName ?? '', hiredOn: (w) => w.hiredOn ?? '' },
   });
 }
 
