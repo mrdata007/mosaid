@@ -20,7 +20,7 @@
     "configuration": "Configuration",
     "parametres": "Paramètres",
     "configEquipes": "Équipes commerciales",
-    "bonsDeCommandes": "Bons de commandes",
+    "bonsDeCommandes": "Bons de commande",
     "modesExpedition": "Modes d'expédition",
     "etiquettes": "Étiquettes",
     "configProduits": "Produits",
@@ -54,7 +54,7 @@
       "mine": "Mes devis",
       "draft": "Devis",
       "sent": "Devis envoyé",
-      "accepted": "Bons de commandes",
+      "accepted": "Bons de commande",
       "refused": "Refusés",
       "expired": "Expirés"
     },
@@ -79,7 +79,7 @@
       "accrual": "Saisie des revenus courus",
       "cancel": "Annuler les devis",
       "createInvoicesMenu": "Créer les factures",
-      "markSent": "Marquer le devis comme Envoyé"
+      "markSent": "Marquer le devis comme envoyé"
     },
     "draftNumber": "Brouillon",
     "kanbanSub": "{{number}} {{date}}",
@@ -119,7 +119,7 @@
       "qty": "Quantité",
       "unit": "UdM",
       "price": "Prix unitaire",
-      "vat": "Taxes",
+      "vat": "TVA",
       "ht": "Hors taxes"
     },
     "totals": {
@@ -136,8 +136,8 @@
       "cancelled": "Annulé"
     },
     "actions": {
-      "email": "Envoyer par email",
-      "proforma": "Envoyer la facture PRO FORMA",
+      "email": "Envoyer par e-mail",
+      "proforma": "Envoyer la facture pro forma",
       "confirm": "Confirmer",
       "preview": "Aperçu",
       "cancel": "Annuler",
@@ -161,7 +161,7 @@
     }
   },
   "commandes": {
-    "title": "Bons de commandes",
+    "title": "Bons de commande",
     "columns": {
       "number": "Numéro",
       "orderDate": "Date de la commande",
@@ -225,7 +225,7 @@
       "invoiced": "Facturé",
       "unit": "UdM",
       "price": "Prix unitaire",
-      "vat": "Taxes",
+      "vat": "TVA",
       "ht": "Hors taxes"
     },
     "totals": {
@@ -242,8 +242,8 @@
     },
     "actions": {
       "invoice": "Créer une facture",
-      "proforma": "Envoyer la facture PRO FORMA",
-      "email": "Envoyer par email",
+      "proforma": "Envoyer la facture pro forma",
+      "email": "Envoyer par e-mail",
       "preview": "Aperçu",
       "cancel": "Annuler",
       "lock": "Verrouiller",
@@ -286,19 +286,19 @@
     },
     "boxes": {
       "variants": "Variantes",
-      "variantGrid": "Grille d'entrée des variantes",
+      "variantGrid": "Grille de saisie des variantes",
       "uom": "Unités de mesure",
-      "emailContent": "Envoyer le contenu par email.",
+      "emailContent": "Envoyer le contenu par e-mail.",
       "packaging": "Conditionnements de produits",
       "discounts": "Remises",
-      "loyalty": "Remises, Fidélité & Cartes-Cadeaux",
+      "loyalty": "Remises, fidélité & cartes cadeaux",
       "pricelists": "Listes de prix",
       "customerAccount": "Compte client",
       "margins": "Marges",
       "defaults": "Valeurs par défaut",
       "templates": "Modèles de devis",
       "warnings": "Avertissements de vente",
-      "pdfBuilder": "Constructeur de devis en PDF",
+      "pdfBuilder": "Générateur de devis en PDF",
       "lockConfirmedOrders": "Verrouiller les ventes confirmées",
       "proforma": "Facture pro forma",
       "deliveryMethods": "Modes de livraison",
@@ -318,11 +318,11 @@
       "vatRates": "Taux de TVA"
     },
     "desc": {
-      "variants": "Vendre les variantes d'un produit en utilisant les attributs (taille, couleur, ect.)",
+      "variants": "Vendre les variantes d'un produit en utilisant les attributs (taille, couleur, etc.)",
       "variantGrid": "Ajouter plusieurs variantes à une commande à partir d'une grille",
       "uom": "Acheter et vendre des produits dans des unités de mesure différentes",
-      "emailContent": "Envoyer un email spécifique quand la facture est validée",
-      "packaging": "Vendre les produits par multiple du # d'unités par paquet",
+      "emailContent": "Envoyer un e-mail spécifique quand la facture est validée",
+      "packaging": "Vendre les produits par multiple du nombre d'unités par paquet",
       "lockConfirmedOrders": "Ne plus modifier les commandes une fois confirmées",
       "pricesIncludeVat": "Les prix des devis, des commandes et des factures sont saisis TVA comprise.",
       "invoicingLive": "Les factures reçoivent leur numéro légal. Le propriétaire la met en service après la vérification des mentions légales."
@@ -337,7 +337,7 @@
     "columns": {
       "name": "Nom",
       "phone": "Téléphone",
-      "email": "Email",
+      "email": "E-mail",
       "salesperson": "Vendeur",
       "activity": "Activités",
       "city": "Ville",
@@ -429,13 +429,13 @@
     },
     "tabs": {
       "general": "Informations générales",
-      "variants": "Attributs & Variantes",
+      "variants": "Attributs et variantes",
       "sale": "Vente",
       "inventory": "Inventaire",
       "accounting": "Comptabilité"
     },
     "fields": {
-      "type": "Product Type",
+      "type": "Type de produit",
       "invoicePolicy": "Politique de facturation",
       "unit": "Unité de mesure",
       "purchaseUnit": "UdM achat",
@@ -480,13 +480,13 @@
   "analyse": {
     "title": {
       "ventes": "Analyse des ventes",
-      "vendeurs": "Analyse des ventes par vendeurs",
+      "vendeurs": "Analyse des ventes par vendeur",
       "produits": "Analyse des produits de la vente",
-      "clients": "Analyse des ventes par clients"
+      "clients": "Analyse des ventes par client"
     },
     "filters": {
       "quotes": "Devis",
-      "orders": "Bons de commandes",
+      "orders": "Bons de commande",
       "date": "Date de la commande",
       "last365": "365 derniers jours",
       "toInvoice": "À facturer",
@@ -505,7 +505,7 @@
       "date": "Date de la commande"
     },
     "measures": {
-      "lines": "# de lignes",
+      "lines": "Nombre de lignes",
       "discount": "Montant de la remise",
       "toInvoiceHt": "Montant hors taxes à facturer",
       "invoicedHt": "Montant hors taxes facturé",
@@ -708,9 +708,9 @@
     "draftTitle": "Brouillon",
     "customer": "Client",
     "deliveryAddress": "Adresse de livraison",
-    "amountWords": "Arrêter la présente facture à la somme de",
-    "orderRef": "N° Commande",
-    "deliveryRef": "Bon Livraison N° :",
+    "amountWords": "Arrêtée la présente facture à la somme de",
+    "orderRef": "N° de commande",
+    "deliveryRef": "Bon de livraison N° :",
     "invoiceDate": "Date de facturation",
     "paymentRef": "Référence du paiement",
     "dueDate": "Date d'échéance",
@@ -728,7 +728,7 @@
       "qty": "Quantité",
       "unit": "UdM",
       "price": "Prix",
-      "vat": "Taxes",
+      "vat": "TVA",
       "ht": "Hors taxes"
     },
     "totals": {
@@ -828,7 +828,7 @@
       "allLines": "Sur toutes les lignes de commande",
       "apply": "Appliquer",
       "ignore": "Ignorer",
-      "invalid": "Tapez un pourcentage entre 0 et 100."
+      "invalid": "Saisissez un pourcentage entre 0 et 100."
     },
     "validity": {
       "between": "du {{from}} au {{to}}",
@@ -839,7 +839,7 @@
       "document_linked": "Refusé : un document utilise déjà cette unité (on ne peut ni la retirer ni changer son contenu).",
       "code_taken": "Ce code-barres est déjà utilisé par un autre produit.",
       "no_conversion": "Cette unité n’est pas une unité de ce produit.",
-      "invalid_event": "Refusé : vérifiez les champs (un prix fixe doit nommer un produit).",
+      "invalid_event": "Refusé : vérifiez les champs (un prix fixe doit désigner un produit).",
       "invalid_date": "La date de début est après la date de fin.",
       "invalid_amount": "Montant ou pourcentage invalide.",
       "duplicate_rule": "Une règle identique existe déjà (même produit, unité, quantité et période).",
@@ -847,7 +847,7 @@
       "discount_over_limit": "Remise au-delà de votre limite.",
       "not_found": "Introuvable : il a peut-être été supprimé. Rechargez la page.",
       "network": "Pas de connexion. Réessayez.",
-      "forbidden": "Vous n’avez pas le droit de faire ce changement (votre propre limite ou votre rôle se changent par quelqu’un d’autre).",
+      "forbidden": "Vous n’avez pas le droit de faire ce changement (votre propre limite ou votre rôle ne peut être modifié que par quelqu’un d’autre).",
       "generic": "Le changement n’a pas pu être enregistré. Réessayez.",
       "archivedDefault": "Une liste archivée ne peut pas être la liste par défaut."
     },
@@ -928,7 +928,7 @@
         "noSalePrice": "Pas de prix de vente"
       },
       "dialog": {
-        "title": "Créer Règles de liste de prix",
+        "title": "Créer des règles de liste de prix",
         "editTitle": "Modifier la règle",
         "apply": "Appliquer",
         "discount": "Remise",
@@ -940,20 +940,20 @@
         "minQty": "Quantité minimum",
         "validFrom": "Valable du",
         "validTo": "Valable jusqu’au",
-        "saveClose": "Enregistrer & Fermer",
-        "saveNew": "Enregistrer & Créer",
+        "saveClose": "Enregistrer & fermer",
+        "saveNew": "Enregistrer & créer",
         "ignore": "Ignorer"
       },
       "problems": {
-        "price": "Tapez le prix fixe.",
-        "discount": "Tapez une remise entre 0 et 100 %.",
+        "price": "Saisissez le prix fixe.",
+        "discount": "Saisissez une remise entre 0 et 100 %.",
         "item": "Un prix fixe doit nommer un produit.",
-        "minQty": "Tapez une quantité minimum (0 ou plus).",
+        "minQty": "Saisissez une quantité minimum (0 ou plus).",
         "dates": "La date de début est après la date de fin."
       }
     },
     "customer": {
-      "tab": "Ventes & Achats",
+      "tab": "Ventes & achats",
       "section": "Ventes",
       "priceList": "Liste de prix",
       "companyDefault": "Liste par défaut de la société",
@@ -971,7 +971,7 @@
     },
     "limits": {
       "title": "Limites de remise",
-      "help": "Combien chacun peut descendre sous le prix proposé. Un rôle sans valeur = 0 %. Une personne sans valeur suit son rôle. Le propriétaire n’a pas de limite.",
+      "help": "De combien chacun peut descendre sous le prix proposé. Un rôle sans valeur = 0 %. Une personne sans valeur suit son rôle. Le propriétaire n’a pas de limite.",
       "roles": "Rôles",
       "people": "Personnes",
       "columns": {

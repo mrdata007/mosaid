@@ -116,7 +116,7 @@ describe('Analyse des ventes (V-13)', () => {
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
     expect(calls()[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18', dateTo: '2026-11-18', search: null });
     // the facets are the reference's
-    expect(screen.getByText('Bons de commandes')).toBeInTheDocument();
+    expect(screen.getByText('Bons de commande')).toBeInTheDocument();
     expect(screen.getByText('Date de la commande : 365 derniers jours')).toBeInTheDocument();
   });
 

@@ -51,7 +51,7 @@ describe('Commandes list (V-05)', () => {
     const { user, calls, router } = renderAt('/a/ventes/commandes');
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
     expect(calls('orders.list')[0]!.input).toMatchObject({ filters: [], groupBy: null, sort: { field: 'date', dir: 'desc' } });
-    expect(screen.getByText('Bons de commandes')).toBeInTheDocument();
+    expect(screen.getByText('Bons de commande')).toBeInTheDocument();
     expect(screen.getAllByText(/^BC-2026-0\d{3}$/).length).toBe(80);
     expect(screen.getAllByText('À facturer', { selector: '.o-badge' }).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Entièrement facturé', { selector: '.o-badge' }).length).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ describe('Order form (V-03 order states)', () => {
 
   it('an unknown order shows the empty state with the way back', async () => {
     renderAt('/a/ventes/commandes/00000000-0000-4000-8000-000000009999');
-    expect(await screen.findByRole('link', { name: 'Bons de commandes' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Bons de commande' })).toBeInTheDocument();
   });
 });
 

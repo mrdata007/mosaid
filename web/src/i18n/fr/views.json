@@ -113,7 +113,7 @@
     "messagePlaceholder": "Envoyer un message aux abonnés...",
     "publish": "Publier",
     "send": "Envoyer",
-    "emojis": "Emojis",
+    "emojis": "Émojis",
     "attach": "Joindre des fichiers",
     "fullComposer": "Éditeur avancé",
     "loadMore": "Charger plus",
@@ -195,7 +195,7 @@
     "systray": {
       "late": "{{count}} En retard",
       "today": "{{count}} Aujourd'hui",
-      "future": "{{count}} Futur(e)(s)",
+      "future": "{{count}} À venir",
       "none": "Aucune activité à venir.",
       "requestDocument": "Demander un document"
     },

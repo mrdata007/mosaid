@@ -361,7 +361,7 @@ describe('M-MP-10 form', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
     await within(dialog).findByText('Offre vérifiée par le vérificateur');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le dépôt' }));
-    expect(within(dialog).getByText(/Tapez l'heure du dépôt/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Saisissez l'heure du dépôt/)).toBeInTheDocument();
     expect(within(dialog).getByText('La note doit faire de 10 à 500 caractères.')).toBeInTheDocument();
     expect(within(dialog).getByText('Joignez le reçu de dépôt du portail.')).toBeInTheDocument();
     expect(calls(tendersMarkSubmitted.name)).toHaveLength(0);

@@ -145,10 +145,10 @@ describe('Aperçu (V9, J12)', () => {
 });
 
 describe('e-mail composer preview (V-03-email): nothing is ever sent', () => {
-  it('pilot build: no "Envoyer par email" button at all', async () => {
+  it('pilot build: no "Envoyer par e-mail" button at all', async () => {
     renderAt(`/a/ventes/devis/${SENT}`);
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
-    expect(screen.queryByRole('button', { name: 'Envoyer par email' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Envoyer par e-mail' })).toBeNull();
   });
 
   it('replica build: the composer filled from the record; Envoyer inert; the attachment is the server PDF', async () => {
@@ -157,7 +157,7 @@ describe('e-mail composer preview (V-03-email): nothing is ever sent', () => {
     vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
     const { user, posts, calls } = renderAt(`/a/ventes/devis/${SENT}`, { [`POST /v1/documents/quote/${SENT}/pdf`]: { status: 200, body: { fileId: FILE, bytes: 900 } } });
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
-    await user.click(screen.getByRole('button', { name: 'Envoyer par email' }));
+    await user.click(screen.getByRole('button', { name: 'Envoyer par e-mail' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
     await waitFor(() => expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Atelier Démo Devis (Réf DV-2026-1042)'));
     expect(within(dialog).getByTestId('email-body')).toHaveTextContent(`Votre devis DV-2026-1042 d'un montant de ${money(demoQuote('sent').ttcCentimes)} attend votre validation.`);

@@ -9,7 +9,7 @@
     "espaces": "Espaces de travail",
     "etiquettes": "Étiquettes",
     "actions": "Actions",
-    "partages": "Partages & Emails",
+    "partages": "Partages et e-mails",
     "typesActivites": "Types d'activités",
     "plansActivite": "Plans d'activité",
     "modeles": "Modèles de feuille de calcul"
@@ -230,7 +230,7 @@
     "document": "Document",
     "tags": "Étiquettes",
     "contact": "Contact",
-    "owner": "Détenteur",
+    "owner": "Propriétaire",
     "type": "Type",
     "created": "Créé le"
   },

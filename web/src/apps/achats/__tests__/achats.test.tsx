@@ -141,7 +141,7 @@ describe('order rules', () => {
     expect(typed).toMatchObject({ price: '', vatRateBp: null, typed: { lineTotalCentimes: 288_000, vatCentimes: 48_000 }, savedHt: 240_000 });
     expect(PO_FORM.lines!.lineReadOnly!(typed!)).toBe(true);
     expect(PO_FORM.lines!.lineReadOnly!(priced!)).toBe(false);
-    expect(lineDescription(typed!)).toMatch(/ancienne ligne/);
+    expect(lineDescription(typed!)).toMatch(/ancienne ligne/i);
     expect(validatePo(d)).toEqual({});
     expect(poLinesInput(d.lines)[1]).toEqual({ itemId: typed!.item!.value, unitId: typed!.unitId, qty: 12, lineTotalCentimes: 288_000, vatCentimes: 48_000 });
   });
@@ -303,7 +303,7 @@ describe('screens', () => {
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
-    expect(screen.getByText(/ancienne ligne, montant saisi/)).toBeInTheDocument();
+    expect(screen.getByText(/ancienne ligne, montant saisi/i)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Référence fournisseur' })).toHaveValue('');
   });
 

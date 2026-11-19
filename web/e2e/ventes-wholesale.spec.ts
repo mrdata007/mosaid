@@ -91,13 +91,13 @@ test('Wholesale: the price list rule dialog (Prix fixe needs a product) and toda
   await expect(page.getByRole('cell', { name: /90,00/ })).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter une ligne' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Enregistrer & Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Enregistrer & fermer' }).click();
   await expect(dialog.getByText('Un prix fixe doit nommer un produit.')).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Produit' }).fill('Table');
   await dialog.getByRole('option', { name: TABLE.name, exact: true }).click();
   await dialog.getByRole('textbox', { name: 'Prix fixe' }).fill('80');
   await dialog.getByLabel('Quantité minimum').fill('50');
-  await dialog.getByRole('button', { name: 'Enregistrer & Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Enregistrer & fermer' }).click();
   await expect(dialog).toBeHidden();
   expect(seen.filter((r) => r.path === '/v1/op/price_list_rules.save').at(-1)!.body).toMatchObject({ priceListId: LIST_ID, itemId: TABLE.id, minQty: 50, fixedPriceCentimes: 8000 });
   await expect(page.getByRole('cell', { name: /80,00/ }).first()).toBeVisible();

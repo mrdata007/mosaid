@@ -93,7 +93,7 @@
     },
     "banner": {
       "locked": "Bloqué après trop de codes PIN faux. Débloquez-le : il choisira un nouveau code sur un de ses téléphones.",
-      "owner": "Propriétaire du compte : personne d'autre ne le modifie.",
+      "owner": "Propriétaire du compte : personne d'autre ne peut le modifier.",
       "notManageable": "Vous ne pouvez pas modifier cette personne : elle a des droits que vous n'avez pas.",
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
     },
@@ -103,14 +103,14 @@
       "unlock": "Débloquer",
       "archive": "Archiver",
       "archiveTitle": "Archiver la personne",
-      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se ferment. Vous pourrez le réactiver.",
+      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se fermeront. Vous pourrez le réactiver.",
       "unarchive": "Réactiver",
       "rename": "Corriger le nom",
       "face": "Changer le visage"
     },
     "errors": {
       "forbidden": "Vous ne pouvez pas donner ce rôle.",
-      "draftOnly": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "draftOnly": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "lastOwner": "Il faut toujours au moins un propriétaire actif.",
       "roleInactive": "Ce rôle est archivé.",
       "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support peut la modifier.",
@@ -155,7 +155,7 @@
     "refused": {
       "phone_taken": "Ce numéro est déjà celui d'une autre personne.",
       "forbidden_role": "Vous ne pouvez pas donner ce rôle.",
-      "draft_only_role": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "draft_only_role": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "role_inactive": "Ce rôle est archivé."
     }
   },
@@ -169,7 +169,7 @@
     "create": "Créer le lien",
     "retry": "Réessayer",
     "cancel": "Annuler",
-    "pinHelp": "Pour créer ce lien, tapez votre code PIN.",
+    "pinHelp": "Pour créer ce lien, saisissez votre code PIN.",
     "confirmPin": "Valider",
     "doneTitle": "Lien pour {{name}}",
     "scan": "Faites scanner ce QR avec l'appareil, ou ouvrez le lien sur l'appareil.",
@@ -334,17 +334,17 @@
       "address": "Adresse",
       "city": "Ville",
       "phone": "Téléphone",
-      "email": "Email",
+      "email": "E-mail",
       "bankName": "Banque",
       "bankAccount": "RIB"
     },
     "tabs": {
       "general": "Informations générales",
-      "branches": "Branches"
+      "branches": "Succursales"
     },
     "banner": {
-      "toChecker": "Toute modification des informations légales part au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
-      "waiting": "Les informations légales attendent le Vérificateur. Les factures officielles attendent son accord.",
+      "toChecker": "Toute modification des informations légales est soumise au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
+      "waiting": "Les informations légales sont en attente de validation par le Vérificateur. Les factures officielles attendent son accord.",
       "rejected": "Le Vérificateur a refusé les informations légales : corrigez-les et enregistrez à nouveau."
     },
     "problems": {
@@ -362,7 +362,7 @@
       "invalidEvent": "Une information n'a pas la forme attendue (par exemple un RC sans la ville du tribunal). Vérifiez les champs.",
       "forbidden": "Vous n'avez pas le droit de modifier la société."
     },
-    "savedToChecker": "Enregistré. Les informations légales partent au Vérificateur."
+    "savedToChecker": "Enregistré. Les informations légales sont soumises au Vérificateur."
   },
   "groups": {
     "ventes": "Ventes",
@@ -455,8 +455,8 @@
     "languageHelp": "La langue dans laquelle l'application vous parle.",
     "ary": "Darija",
     "fr": "Français",
-    "spendTitle": "Dépense voix ce mois-ci",
-    "spendLabel": "Dépense voix du mois",
+    "spendTitle": "Dépense vocale ce mois-ci",
+    "spendLabel": "Dépense vocale du mois",
     "spendAmount": "{{spent}} $ sur {{cap}} $",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
   },

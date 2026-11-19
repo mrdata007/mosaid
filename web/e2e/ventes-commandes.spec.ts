@@ -31,7 +31,7 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
   await expect(page.getByRole('button', { name: /Livraison\s*1/ })).toBeVisible();
   // back to the filtered list
-  await page.getByRole('link', { name: 'Bons de commandes' }).click();
+  await page.getByRole('link', { name: 'Bons de commande' }).click();
   await expect(page.getByText(`1-${n} / ${n}`)).toBeVisible();
 });
 

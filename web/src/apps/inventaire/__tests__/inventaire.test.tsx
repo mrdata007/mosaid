@@ -89,7 +89,7 @@ describe('overview cards', () => {
     const cards = overviewCards({ receiptsDraft: 2, receiptsCheck: 1, deliveriesDraft: null, internal: true });
     expect(cards.map((c) => c.id)).toEqual(['receipts', 'internal']);
     expect(cards[0]!.todo).toEqual({ count: 2, to: '/a/inventaire/receptions?f=draft' });
-    expect(cards[0]!.links).toEqual([{ id: 'check', text: '1 À vérifier', to: '/a/inventaire/receptions?f=needs_check' }]);
+    expect(cards[0]!.links).toEqual([{ id: 'check', text: '1 à vérifier', to: '/a/inventaire/receptions?f=needs_check' }]);
     // nothing ever waits: a transfer is done when it is saved
     expect(cards[1]!.todo).toEqual({ count: 0, to: '/a/inventaire/interne' });
     expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
@@ -98,9 +98,9 @@ describe('overview cards', () => {
   it('renders the server totals', async () => {
     renderAt('/a/inventaire/apercu');
     const receipts = await screen.findByRole('article', { name: 'Réceptions' });
-    await waitFor(() => expect(within(receipts).getByRole('link', { name: '2 À traiter' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft'));
+    await waitFor(() => expect(within(receipts).getByRole('link', { name: '2 à traiter' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft'));
     expect(within(receipts).getByText('Dépôt principal')).toBeInTheDocument();
-    expect(within(screen.getByRole('article', { name: 'Livraisons' })).getByRole('link', { name: '1 À traiter' })).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Livraisons' })).getByRole('link', { name: '1 à traiter' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Transferts internes' })).toBeInTheDocument();
   });
 

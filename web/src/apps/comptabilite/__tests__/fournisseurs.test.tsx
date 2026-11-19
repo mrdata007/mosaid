@@ -85,7 +85,7 @@ describe('vendor bills screens', () => {
     expect(within(sans).getByText('Sans pièce')).toBeInTheDocument();
     expect(within(screen.getByText('F-222').closest('tr')!).queryByText('Sans pièce')).toBeNull();
     const partial = screen.getByText('2026/0003').closest('tr')!;
-    expect(within(partial).getByText('Partiellement réglé')).toBeInTheDocument();
+    expect(within(partial).getByText('Partiellement réglée')).toBeInTheDocument();
   });
 
   it('Créer manuellement: a bill without a file (fileId null); a double save sends one event id', async () => {

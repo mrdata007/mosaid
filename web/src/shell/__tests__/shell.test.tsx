@@ -144,7 +144,7 @@ describe('home grid and menus', () => {
       const { user, router } = renderShell('/a/ventes/devis', ['sales.view', 'sales.manage']);
       await user.click(await screen.findByRole('button', { name: 'Configuration' }));
       const menu = screen.getByRole('menu');
-      expect(within(menu).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Bons de commandes', 'Produits', 'Paiements en ligne', 'Unités de mesure']);
+      expect(within(menu).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Bons de commande', 'Produits', 'Paiements en ligne', 'Unités de mesure']);
       const item = within(menu).getByRole('menuitem', { name: 'Fournisseurs de paiement' });
       expect(item).toHaveAttribute('aria-disabled', 'true');
       expect(item.tagName).toBe('SPAN');

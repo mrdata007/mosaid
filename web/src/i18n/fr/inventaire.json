@@ -44,11 +44,11 @@
     "receipts": "Réceptions",
     "internal": "Transferts internes",
     "deliveries": "Livraisons",
-    "empty": "Aucune opération de stock à afficher pour vos droits.",
-    "todo_one": "{{count}} À traiter",
-    "todo_other": "{{count}} À traiter",
-    "toCheck_one": "{{count}} À vérifier",
-    "toCheck_other": "{{count}} À vérifier"
+    "empty": "Aucune opération de stock à afficher selon vos droits.",
+    "todo_one": "{{count}} à traiter",
+    "todo_other": "{{count}} à traiter",
+    "toCheck_one": "{{count}} à vérifier",
+    "toCheck_other": "{{count}} à vérifier"
   },
   "picking": {
     "status": {
@@ -101,7 +101,7 @@
     },
     "tabs": {
       "operations": "Opérations",
-      "info": "Info complémentaire",
+      "info": "Informations complémentaires",
       "note": "Note"
     },
     "lines": {

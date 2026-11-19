@@ -117,11 +117,11 @@ describe('Factures clients (C-10)', () => {
   it('shows the Paiement pill and "il y a N jours" from the server', async () => {
     renderAt('/a/comptabilite/factures');
     const row = (await screen.findByText('FA-2026-0005')).closest('tr')!;
-    expect(within(row).getByText('Non payées')).toBeInTheDocument();
+    expect(within(row).getByText('Non payée')).toBeInTheDocument();
     expect(within(row).getByText('il y a 29 jours')).toBeInTheDocument();
     expect(within(row).getByText('il y a 29 jours').closest('td')).toHaveAttribute('data-danger');
     const paid = screen.getByText('FA-2026-0003').closest('tr')!;
-    expect(within(paid).getByText('Payé')).toBeInTheDocument();
+    expect(within(paid).getByText('Payée')).toBeInTheDocument();
     // credit notes are on their own menu
     expect(screen.queryByText('AV-2026-0001')).toBeNull();
   });
@@ -129,7 +129,7 @@ describe('Factures clients (C-10)', () => {
   it('without payments.view: no Paiement column, no pill, no "il y a"', async () => {
     renderAt('/a/comptabilite/factures', { permissions: ['sales.view'], paymentsView: false });
     const row = (await screen.findByText('FA-2026-0005')).closest('tr')!;
-    expect(within(row).queryByText('Non payées')).toBeNull();
+    expect(within(row).queryByText('Non payée')).toBeNull();
     expect(within(row).queryByText(/il y a/)).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Paiement' })).toBeNull();
   });
@@ -181,22 +181,22 @@ describe('payments (C-15)', () => {
 
   it('invalid_event: no new id, "peut-être déjà enregistrée", the button is blocked', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`, { first: [failure(paymentsAllocate, 400, 'invalid_event')] });
-    await user.click(await screen.findByRole('button', { name: 'Allouer' }));
-    const dialog = screen.getByRole('dialog', { name: 'Allouer le paiement' });
+    await user.click(await screen.findByRole('button', { name: 'Affecter' }));
+    const dialog = screen.getByRole('dialog', { name: 'Affecter le paiement' });
     await user.click(await within(dialog).findByRole('radio', { name: /FA-2026-0005/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Affecter' }));
     expect(await within(dialog).findByText(/peut-être déjà été enregistrée/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Allouer' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Affecter' })).toBeDisabled();
     expect(calls('payments.allocate')).toHaveLength(1);
   });
 
   it('Allouer: the free amount of a payment on an open invoice of the same customer', async () => {
     const { user, calls, compta } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`);
-    await user.click(await screen.findByRole('button', { name: 'Allouer' }));
-    const dialog = screen.getByRole('dialog', { name: 'Allouer le paiement' });
+    await user.click(await screen.findByRole('button', { name: 'Affecter' }));
+    const dialog = screen.getByRole('dialog', { name: 'Affecter le paiement' });
     await user.click(await within(dialog).findByRole('radio', { name: /FA-2026-0005/ }));
-    expect(within(dialog).getByLabelText('Montant à allouer')).toHaveValue('3000,00');
-    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    expect(within(dialog).getByLabelText('Montant à affecter')).toHaveValue('3000,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Affecter' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('payments.allocate').map((c) => c.input)).toEqual([expect.objectContaining({ paymentId: paymentId(12), documentId: ledgerInvoiceId(2), amountCentimes: 300_000 })]);
     expect(compta.invoices.get(ledgerInvoiceId(2))!.paymentState).toBe('partial');
@@ -204,12 +204,12 @@ describe('payments (C-15)', () => {
 
   it('an over-allocation refusal is said plainly and the next try has a new event id', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(12)}`, { first: [failure(paymentsAllocate, 400, 'over_allocated')] });
-    await user.click(await screen.findByRole('button', { name: 'Allouer' }));
-    const dialog = screen.getByRole('dialog', { name: 'Allouer le paiement' });
+    await user.click(await screen.findByRole('button', { name: 'Affecter' }));
+    const dialog = screen.getByRole('dialog', { name: 'Affecter le paiement' });
     await user.click(await within(dialog).findByRole('radio', { name: /FA-2026-0005/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Affecter' }));
     await within(dialog).findByText(/Montant trop élevé/);
-    await user.click(within(dialog).getByRole('button', { name: 'Allouer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Affecter' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const ids = calls('payments.allocate').map((c) => (c.input as { clientEventId: string }).clientEventId);
     expect(ids).toHaveLength(2);
@@ -219,7 +219,7 @@ describe('payments (C-15)', () => {
   it('without payments.record: no status or allocation button', async () => {
     renderAt(`/a/comptabilite/paiements/${paymentId(12)}`, { permissions: ['sales.view', 'payments.view'] });
     expect(await screen.findByRole('heading', { level: 1, name: '2026/0007' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Allouer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Affecter' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Annuler le paiement' })).toBeNull();
   });
 });
