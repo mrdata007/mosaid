@@ -81,6 +81,8 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('attendance.approve', ['employees.view', 'sites.view_all']),
     ],
   },
+  // 0145 CRM: own cards, every card, write cards and tags, configure stages and lost reasons
+  { id: 'crm', codes: [c('crm.view'), c('crm.view_all', ['crm.view']), c('crm.manage', ['crm.view']), c('crm.configure', ['crm.manage'])] },
   { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage']), c('contracts.view'), c('contracts.manage', ['contracts.view']), c('contracts.post', ['contracts.manage'])] },
   { id: 'documents', codes: [c('drive.view'), c('drive.upload', ['drive.view']), c('drive.manage', ['drive.view'])] },
   // 0115 Boîte de réception: inbox.submit is shop-safe (the shop phone sends papers)

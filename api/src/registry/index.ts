@@ -13,6 +13,7 @@ import { CHATTER_ENTRIES } from './chatter.js';
 import { CONNECTORS_ENTRIES, CONNECTORS_INTERNAL_ENTRIES } from './connectors.js';
 import { CONTRACTS_ENTRIES } from './contracts.js';
 import { CORE_ENTRIES } from './core.js';
+import { CRM_ENTRIES } from './crm.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { DRIVE_ENTRIES, DRIVE_INTERNAL_ENTRIES } from './drive.js';
 import { FILES_INTERNAL_ENTRIES } from './files.js';
@@ -64,6 +65,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
   ...AI_ENTRIES,
+  ...CRM_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

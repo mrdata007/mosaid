@@ -231,6 +231,7 @@ describe('sensitive columns', () => {
     // expenses.view. item_sale_prices (0061) — sale_prices.view. tenders, tender_lots,
     // tender_price_lines, guarantees (0068) — tenders.view. price_list_rules,
     // customer_item_prices (0089) — sale_prices.view. tender_notices (0135) — tenders.view.
+    // opportunities (0145, expected revenue) — crm.view (+ own cards unless crm.view_all).
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'cash_movements',
@@ -247,6 +248,7 @@ describe('sensitive columns', () => {
       'invoices',
       'item_costs',
       'item_sale_prices',
+      'opportunities',
       'payment_allocations',
       'payments',
       'price_list_rules',

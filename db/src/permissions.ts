@@ -122,6 +122,13 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'inbox.submit', requires: [], shopSafe: true, connectorSafe: false },
   { code: 'inbox.view', requires: [], shopSafe: false, connectorSafe: false },
   { code: 'inbox.process', requires: ['inbox.view'], shopSafe: false, connectorSafe: false },
+  // CRM (0145): open the app and see one's own cards (salesperson or author); see every card of the
+  // company; write cards and tags ("Nouveau devis" needs sales.manage too); configure the company-wide
+  // stages and lost reasons (admin template only, QA M1).
+  { code: 'crm.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'crm.view_all', requires: ['crm.view'], shopSafe: false, connectorSafe: true },
+  { code: 'crm.manage', requires: ['crm.view'], shopSafe: false, connectorSafe: false },
+  { code: 'crm.configure', requires: ['crm.manage'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -232,6 +239,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // 0115
     'inbox.submit',
     'inbox.view',
+    // 0145: the pipeline, own cards only (crm.view_all is ticked by the CEO).
+    'crm.view',
+    'crm.manage',
   ],
   finance: [
     'cash.view',
@@ -285,7 +295,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   // 0115: staff with a personal login send papers to the inbox (inbox.submit); not the draft-only
   // worker / magasin templates (shared phones), where the CEO may tick it.
   worker: ['production.draft'],
-  rep: ['production.draft', 'chatter.post', 'inbox.submit'],
+  // 0145: + the pipeline, own cards only.
+  rep: ['production.draft', 'chatter.post', 'inbox.submit', 'crm.view', 'crm.manage'],
   driver: ['production.draft', 'expenses.draft', 'inbox.submit'],
   // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
   // 0080: + attendance.draft (roll call, sign with his PIN, propose a day labourer).

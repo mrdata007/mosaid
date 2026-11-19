@@ -185,6 +185,7 @@ export function draftErrorSentence(code: string): string {
       return 'Demande mal formée : vérifiez les identifiants, les quantités et les montants.';
     case 'no_session':
     case 'pin_required':
+    case 'pack_off':
     case 'account_blocked':
     case 'account_read_only':
     case 'rate_limited':

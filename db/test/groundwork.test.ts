@@ -67,9 +67,9 @@ describe('template roles from template_role_permissions (0019)', () => {
     // (tasks.manage, timesheets.log, timesheets.approve); 55 from 0079 (sites.view, sites.view_all,
     // sites.manage, site_requests.draft); 57 from 0080 (attendance.draft, attendance.approve);
     // 60 from 0068 (tenders.view, tenders.manage, tenders.submit); 61 from 0089 (pricelists.manage); 62 from 0098 (connectors.link, no template);
-    // 65 from 0115 (inbox.submit, inbox.view, inbox.process); 68 from 0130 (contracts.view, contracts.manage, contracts.post).
-    expect(PERMISSION_CODES.length).toBe(68);
-    expect((await codes('admin')).length).toBe(68 - 5 - 1);
+    // 65 from 0115 (inbox.submit, inbox.view, inbox.process); 68 from 0130 (contracts.view, contracts.manage, contracts.post); 72 from 0145 (crm.view, crm.view_all, crm.manage, crm.configure).
+    expect(PERMISSION_CODES.length).toBe(72);
+    expect((await codes('admin')).length).toBe(72 - 5 - 1);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);

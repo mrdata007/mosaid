@@ -47,6 +47,8 @@ export function errorSentence(code: string): string {
       return "La connexion à Mosaid n'est plus valable. Reconnectez l'assistant depuis Mosaid.";
     case 'pin_required':
       return 'Cette action se fait dans Mosaid, avec le PIN.';
+    case 'pack_off':
+      return "Le pack construction (chantiers, pointage, marchés) est désactivé pour cette société. Le patron peut le réactiver dans Mosaid, Paramètres généraux.";
     case 'account_blocked':
       return "Le compte Mosaid de la société est bloqué. Seul le patron peut le rouvrir dans Mosaid.";
     case 'account_read_only':
