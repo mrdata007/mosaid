@@ -1,0 +1,19 @@
+// Boîte de réception (WhatsApp inbox, slice S1 = the upload path; Mosaid only, no Odoo tile; plan
+// docs/superpowers/plans/2026-11-18-whatsapp-inbox.md "Web screens"). One page: the list with the class counters on
+// the left (inbox.counts / inbox.list), "Téléverser" (POST /v1/files?kind=inbox then inbox.upload) and the item form
+// at ?item=<id> (inbox.get: the pages left, the read fields right, the actions by right and state).
+// The tile shows with inbox.submit (a sender: "Mes envois", no amounts) or inbox.view (the office).
+import type { AppDef } from '../registry';
+
+export const INBOX: AppDef = {
+  id: 'inbox',
+  nameKey: 'inbox:app',
+  icon: 'documents',
+  hue: 'teal',
+  needs: [],
+  menu: [{ id: 'boite', labelKey: 'inbox:menu.boite', action: 'boite' }],
+  loadScreens: () => import('./screens').then((x) => x.SCREENS),
+  actions: {
+    boite: { titleKey: 'inbox:title', needs: [], anyOf: ['inbox.submit', 'inbox.view'], views: [] },
+  },
+};

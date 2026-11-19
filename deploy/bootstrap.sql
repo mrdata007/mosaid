@@ -11,6 +11,10 @@
 -- erp_api               : the API's login. NOINHERIT: it holds no privilege of its own and must
 --                         SET LOCAL ROLE app_user, or app_auth (login functions only, 0038), in
 --                         every transaction.
+-- app_notice_importer   : the NOLOGIN role of 0135 (the notice import: EXECUTE on its five import
+--                         functions, no privilege on any table). Its login erp_notice_importer is
+--                         made by hand with deploy/notice-importer-login.sql when the import is
+--                         switched on (after the MI0 probe and Ali's OK).
 \set ON_ERROR_STOP on
 
 SELECT 'CREATE ROLE app_owner NOLOGIN NOBYPASSRLS'
@@ -19,11 +23,13 @@ SELECT 'CREATE ROLE app_user NOLOGIN NOBYPASSRLS'
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') \gexec
 SELECT 'CREATE ROLE app_auth NOLOGIN NOBYPASSRLS'
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_auth') \gexec
+SELECT 'CREATE ROLE app_notice_importer NOLOGIN NOBYPASSRLS'
+ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_notice_importer') \gexec
 
 CREATE ROLE erp_migrator LOGIN BYPASSRLS PASSWORD :'migrator_password';
 CREATE ROLE erp_api LOGIN NOINHERIT NOBYPASSRLS PASSWORD :'api_password';
 
-GRANT app_owner, app_user, app_auth TO erp_migrator WITH ADMIN OPTION;
+GRANT app_owner, app_user, app_auth, app_notice_importer TO erp_migrator WITH ADMIN OPTION;
 GRANT app_user, app_auth TO erp_api;
 
 -- 0064 creates auth.file_key_probe() with `SET app.key_probe = 'on'`. Since PostgreSQL 15 a

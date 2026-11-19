@@ -31,6 +31,10 @@ export const API_ONLY_CODES = [
   // me.permissions / me.company run). Both 403.
   'account_read_only',
   'account_blocked',
+  // 0155: a shared-device route (face tiles / photo) from a browser that is not the company's shared device
+  'no_device',
+  // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
+  'pack_off',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -50,6 +54,8 @@ export const DB_CODES = [
   'budget_frozen',
   'check_required',
   'code_taken',
+  // 0145: "Nouveau devis" on a CRM card without a customer (409)
+  'customer_required',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
@@ -94,6 +100,8 @@ export const DB_CODES = [
   'no_stock_item',
   'not_found',
   'not_live',
+  // 0135: tenders.create_from_notice on a notice the importer could not read (409)
+  'notice_unreadable',
   'not_member',
   'other_company',
   'over_allocated',
@@ -121,6 +129,8 @@ export const DB_CODES = [
   'stock_moved_after',
   // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
   'tender_not_ready',
+  // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
+  'not_ready',
   'totals_mismatch',
   'unknown_permission',
   // 0080: a worker counted more than one full day on one date across sites (409)

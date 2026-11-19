@@ -17,6 +17,8 @@ export const READ_OPS = new Set([
   'locations.list',
   'products.list',
   'runs.open',
+  // 0150 (shop floor)
+  'shopfloor.board',
   'usages.to_confirm',
   // 0102 (SP1)
   'transfers.get',
@@ -130,6 +132,13 @@ export const READ_OPS = new Set([
   'tasks.get',
   'timesheets.list',
   'timesheets.aggregate',
+  // CRM (0145)
+  'opportunities.list',
+  'opportunities.aggregate',
+  'opportunities.get',
+  'crm_stages.list',
+  'crm_lost_reasons.list',
+  'crm_tags.list',
   // Pointage (0080)
   'attendance.sheet_get',
   'attendance.list',
@@ -153,6 +162,11 @@ export const READ_OPS = new Set([
   'guarantees.get',
   'company_qualifications.list',
   'vault.expiring',
+  // 0135
+  'tender_notices.list',
+  'tender_notices.get',
+  'tender_notices.match_link',
+  'tender_notices.status',
   // Wholesale (0088 / 0089)
   'items.packaging',
   'packagings.list',
@@ -171,6 +185,11 @@ export const READ_OPS = new Set([
   'ai_connections.list',
   'ai_connections.mine',
   'ai_tool_calls.list',
+  // Boîte de réception (0115)
+  'inbox.list',
+  'inbox.counts',
+  'inbox.get',
+  'inbox.bin_list',
   // Marchés AI (0140 / 0141)
   'ai_proposals.list',
   'ai_proposals.get',

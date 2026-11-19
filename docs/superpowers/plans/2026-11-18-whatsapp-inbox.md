@@ -207,6 +207,23 @@ Costs, margins and stock value stay owner-only as decided on 2026-11-17; the inb
 - **Web:** vitest + e2e for upload -> item -> draft -> confirm with PIN; replica gates on the kanban and form against the Documents catalogue.
 - **Live smoke test with Meta's test number** (slice 3): Ali sends the messages himself.
 
+## S0 result (G-doc run 2026-11-19, Ali's OK, cap $10)
+
+Run: `npm --prefix tools/gate-tests run g-doc -- --confirm-spend --max-usd 10` on the 56 redacted documents (133 pages; 111 sent, row 37 capped at 20 of 42 pages). **Spent: $3.83 in total.** Report (scores, tokens and cost only): `tools/gate-tests/out/g-doc-report-2026-11-19T19-12-07-121Z.md` (git-ignored).
+
+| Model | Result | Cost per document | Cost per page | Type | TTC exact | ICE exact | Date | Number |
+|---|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | FAIL | $0.001 | $0.001 | 96.4 % | **91.5 %** | **92.0 %** | 94.5 % | 92.0 % |
+| claude-sonnet-5-5 | FAIL | $0.022 | $0.011 | **92.9 %** | 95.7 % | 96.0 % | 94.5 % | 92.0 % |
+| claude-opus-5-5 | **PASS** | **$0.045** | $0.023 | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+
+Pass marks used: type, TTC, ICE >= 95 %; date, number >= 90 %. Bold = below the mark (or the pass).
+
+- **Cheapest model that passes: Opus, about $0.045 per document** (a one-page invoice ~$0.024; long bundles $0.10-$0.40). 1,000 documents a month ≈ $45 of reading per company at today's prices.
+- **Caveat: none of the 56 labels is checked by Ali yet** (`checked_by_ali` empty), so these scores compare the model with unchecked labels. The PASS is provisional until Ali checks at least the rows the models disagree on; the per-document table in the report shows them (X marks).
+- Sonnet is close (misses only on document type, 52/56); a Sonnet classifier pass + Opus on hard pages could be measured later if cost matters.
+- Next: the real `DocReader` (Claude API, Opus) behind `INBOX_READER=claude`, with the monthly AI cap per company (plan D4), is a slice of its own (spend in production = Ali's call).
+
 ## Order of work
 
 | Slice | What | Needs | Gate |

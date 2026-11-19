@@ -16,7 +16,8 @@
     "purge-oauth": "tsx src/cli/purge-oauth.ts",
     "set-plan": "tsx src/cli/set-plan.ts",
     "set-ai-switch": "tsx src/cli/set-ai-switch.ts",
-    "drive-backup": "tsx src/cli/drive-backup.ts"
+    "drive-backup": "tsx src/cli/drive-backup.ts",
+    "import-notices": "tsx src/cli/import-notices.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.9.0",

@@ -3,6 +3,9 @@ import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
 import { realModelClient } from './ai/anthropic.js';
 import { checkMasterKey } from './files/keycheck.js';
+import { diskStore } from './files/store.js';
+import { FakeDocReader } from './inbox/reader.js';
+import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
 
 let config: Config;
@@ -27,8 +30,17 @@ try {
 const aiClient = config.anthropicApiKey ? realModelClient(config.anthropicApiKey) : null;
 console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
 const app = buildServer({ db, config, aiClient });
+// Inbox reader (0115): off unless INBOX_READER says otherwise; 'fake' is refused in production.
+const stopInbox =
+  config.inboxReader === 'fake'
+    ? startInboxWorker(
+        { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: new FakeDocReader(), log: app.log },
+        config.inboxPollMs ?? 5000,
+      )
+    : null;
 
 const stop = async () => {
+  if (stopInbox) await stopInbox();
   await app.close();
   await db.end();
   process.exit(0);

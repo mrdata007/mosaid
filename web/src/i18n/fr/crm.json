@@ -1,0 +1,234 @@
+{
+  "app": "CRM",
+  "menu": {
+    "ventes-menu": "Ventes",
+    "pipeline": "Mon pipeline",
+    "mes-activites": "Mes activités",
+    "mes-devis": "Mes devis",
+    "equipes": "Équipes",
+    "clients": "Clients",
+    "analyse-menu": "Analyse",
+    "prevision": "Prévision",
+    "analyse": "Pipeline",
+    "configuration-menu": "Configuration",
+    "parametres": "Paramètres",
+    "etapes": "Étapes",
+    "etiquettes": "Étiquettes",
+    "motifs": "Motifs de la perte"
+  },
+  "state": {
+    "open": "En cours",
+    "won": "Gagné",
+    "lost": "Perdu"
+  },
+  "source": {
+    "walk_in": "Visite au magasin",
+    "phone": "Téléphone",
+    "whatsapp": "WhatsApp",
+    "referral": "Recommandation",
+    "tender": "Appel d'offres",
+    "other": "Autre"
+  },
+  "priority": {
+    "0": "Normale",
+    "1": "Bonne",
+    "2": "Très bonne",
+    "3": "Excellente"
+  },
+  "filters": {
+    "mine": "Mon pipeline",
+    "unassigned": "Non assigné",
+    "open": "En cours",
+    "won": "Gagné",
+    "lost": "Perdu",
+    "archived": "Archivé",
+    "myActivities": "Mes activités",
+    "overdue": "Activités en retard"
+  },
+  "groupBy": {
+    "stage": "Étape",
+    "salesperson": "Vendeur",
+    "close_month": "Clôture prévue",
+    "source": "Source",
+    "lost_reason": "Motif de la perte",
+    "customer": "Client",
+    "state": "Statut"
+  },
+  "search": {
+    "name": "Opportunité",
+    "contact": "Contact",
+    "customer": "Client"
+  },
+  "columns": {
+    "name": "Opportunité",
+    "contact": "Contact",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "city": "Ville",
+    "salesperson": "Vendeur",
+    "stage": "Étape",
+    "revenue": "Revenu attendu",
+    "close": "Clôture prévue",
+    "activity": "Activités",
+    "nextActivity": "Prochaine activité",
+    "nextDate": "Échéance",
+    "state": "Statut",
+    "priority": "Priorité"
+  },
+  "fields": {
+    "name": "Opportunité",
+    "namePlaceholder": "par ex. Cuisine sur mesure",
+    "revenue": "Revenu attendu",
+    "probability": "Probabilité",
+    "customer": "Client",
+    "contactName": "Contact",
+    "partnerName": "Société",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "city": "Ville",
+    "salesperson": "Vendeur",
+    "close": "Clôture prévue",
+    "priority": "Priorité",
+    "tags": "Étiquettes",
+    "source": "Source",
+    "lostReason": "Motif de la perte",
+    "lostNote": "Note de la perte",
+    "createdBy": "Créé par",
+    "description": "Notes internes",
+    "descriptionPlaceholder": "Ajouter une description…",
+    "dh": "DH",
+    "percent": "%"
+  },
+  "tabs": {
+    "notes": "Notes internes",
+    "extra": "Informations complémentaires"
+  },
+  "actions": {
+    "newQuote": "Nouveau devis",
+    "createCustomer": "Créer le client",
+    "won": "Gagné",
+    "lost": "Perdu",
+    "reopen": "Restaurer",
+    "archive": "Archiver",
+    "unarchive": "Désarchiver"
+  },
+  "smart": {
+    "quotes": "Devis"
+  },
+  "ribbon": {
+    "won": "Gagné"
+  },
+  "banner": {
+    "lost": "Perdu",
+    "lostReason": "Perdu : {{reason}}",
+    "archived": "Cette opportunité est archivée.",
+    "ordered": "Le devis est devenu une commande : marquer comme gagné ?",
+    "noCustomer": "Pour faire un devis, il faut d'abord un client : utilisez « Créer le client »."
+  },
+  "lost": {
+    "title": "Marquer comme perdu",
+    "reason": "Motif de la perte",
+    "note": "Note",
+    "notePlaceholder": "Pourquoi l'avons-nous perdue ?",
+    "submit": "Marquer comme perdu",
+    "needReason": "Choisissez un motif de la perte.",
+    "noReason": "Aucun motif actif : ajoutez-en un dans Configuration › Motifs de la perte."
+  },
+  "customer": {
+    "title": "Créer le client",
+    "body": "Le client est créé dans Ventes et passe au contrôle, puis il est relié à cette opportunité.",
+    "name": "Nom du client",
+    "phone": "Téléphone",
+    "city": "Ville",
+    "isCompany": "Société",
+    "submit": "Créer et relier",
+    "noRight": "Créer un client demande le droit de modifier les contacts."
+  },
+  "quote": {
+    "title": "Devis",
+    "none": "Aucun devis pour cette opportunité.",
+    "draft": "Brouillon",
+    "ordered": "Commande"
+  },
+  "board": {
+    "quickCreate": "Créer une opportunité",
+    "quickIn": "Créer une opportunité dans {{stage}}",
+    "plusGlyph": "+",
+    "add": "Ajouter",
+    "edit": "Modifier",
+    "namePlaceholder": "par ex. Cuisine sur mesure",
+    "contactPlaceholder": "par ex. Société Démo",
+    "revenuePlaceholder": "0,00",
+    "moveRefused": "Déplacement refusé : la carte reprend sa place.",
+    "emptyTitle": "Créez votre première opportunité",
+    "emptyHelp": "Suivez vos prospects du premier contact jusqu'au devis.",
+    "noStage": "Aucune étape : ajoutez-en une dans Configuration › Étapes.",
+    "activityBar": "Activités : {{overdue}} en retard, {{today}} aujourd'hui, {{planned}} prévues",
+    "stars": "Priorité : {{label}}",
+    "gearGlyph": "⚙",
+    "stageSettings": "Paramètres de l'étape {{stage}}",
+    "newStage": "+ Étape"
+  },
+  "stages": {
+    "name": "Nom de l'étape",
+    "folded": "Repliée",
+    "isWon": "Étape gagnée",
+    "isWonHelp": "Une carte déposée ici est gagnée ; sortie d'ici, elle repart en cours.",
+    "edit": "Modifier l'étape",
+    "new": "Nouvelle étape",
+    "up": "Monter {{name}}",
+    "down": "Descendre {{name}}",
+    "yes": "Oui",
+    "emptyTitle": "Aucune étape",
+    "emptyHelp": "Ajoutez les étapes de votre pipeline.",
+    "upGlyph": "↑",
+    "downGlyph": "↓"
+  },
+  "tags": {
+    "name": "Nom de l'étiquette",
+    "color": "Couleur",
+    "edit": "Modifier l'étiquette",
+    "new": "Nouvelle étiquette",
+    "emptyTitle": "Aucune étiquette",
+    "emptyHelp": "Les étiquettes classent vos opportunités."
+  },
+  "reasons": {
+    "name": "Motif",
+    "active": "Actif",
+    "useCount": "Opportunités",
+    "edit": "Modifier le motif",
+    "new": "Nouveau motif",
+    "yes": "Oui",
+    "no": "Non",
+    "emptyTitle": "Aucun motif de la perte",
+    "emptyHelp": "Les motifs expliquent pourquoi une opportunité a été perdue."
+  },
+  "colors": {
+    "0": "Sans couleur",
+    "1": "Rouge",
+    "2": "Orange",
+    "3": "Jaune",
+    "4": "Cyan",
+    "5": "Violet",
+    "6": "Saumon",
+    "7": "Turquoise",
+    "8": "Bleu",
+    "9": "Framboise",
+    "10": "Vert",
+    "11": "Lilas"
+  },
+  "done": "Fait",
+  "redirect": "Ouverture dans Ventes…",
+  "errors": {
+    "network": "Le serveur ne répond pas. Réessayez : rien n'est envoyé deux fois.",
+    "forbidden": "Vous n'avez pas le droit de faire cela.",
+    "not_found": "Cette opportunité n'existe plus ou ne vous est pas visible.",
+    "invalid_transition": "Impossible dans cet état : une opportunité perdue doit d'abord être restaurée.",
+    "already_decided": "Cette opportunité a déjà été marquée gagnée ou perdue.",
+    "customer_required": "Il faut un client pour faire un devis : créez-le d'abord.",
+    "code_taken": "Ce nom existe déjà.",
+    "invalid_event": "Cet envoi a déjà été reçu avec un autre contenu : rechargez la page et vérifiez.",
+    "invalid_input": "Une valeur n'est pas acceptée.",
+    "other": "Une erreur est survenue. Réessayez."
+  }
+}

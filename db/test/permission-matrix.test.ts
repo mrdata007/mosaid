@@ -29,6 +29,8 @@ interface Fixture {
   /** 0079: a chantier every user of A is a member of, and one with no member. */
   site: string;
   siteHidden: string;
+  /** 0145: a CRM card of the owner (salesperson and author): only crm.view_all (or the owner) reads it. */
+  opp: string;
 }
 
 interface Probe {
@@ -297,6 +299,28 @@ export const MATRIX: readonly Probe[] = [
   // AI connectors (0098): the consent functions need a live OAuth request and a personal device too
   // (db/test/ai-connectors-rights, api/test/mcp-oauth), so the probe is the guard they start with.
   { code: 'connectors.link', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('connectors.link')`) },
+  // Boîte de réception (0115): the company key for an upload; reading the list; rejecting an item
+  // (unknown item -> not_found, past the guard).
+  {
+    code: 'inbox.submit',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT * FROM app.inbox_upload_key(gen_random_uuid(), 'k1:${'A'.repeat(80)}')`),
+  },
+  { code: 'inbox.view', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('inbox.view')`) },
+  {
+    code: 'inbox.process',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.inbox_reject(gen_random_uuid());
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
+  // CRM (0145): stages are seeded for every company; the owner's card is nobody else's own card.
+  { code: 'crm.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM crm_stages') },
+  { code: 'crm.view_all', deny: 'zero_rows', kind: 'rows', run: (q, f) => q('SELECT id FROM opportunities WHERE id = $1', [f.opp]) },
+  { code: 'crm.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_tag_save(NULL, 'Probe', 0)`) },
+  { code: 'crm.configure', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_lost_reason_save(NULL, 'Probe', true)`) },
 ];
 
 let t: TestDb;
@@ -390,7 +414,10 @@ beforeAll(async () => {
   await t.asUser(owner, (q) =>
     q('SELECT app.set_chantier_members($1, $2::jsonb)', [site, JSON.stringify(Object.values(A.userIds).map((u) => ({ user_id: u, role: 'lecture' })))]),
   );
-  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register, expense, site, siteHidden };
+  const opp = (
+    await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.opportunity_create_once(gen_random_uuid(), 'Probe card', NULL, '{}'::jsonb)::text AS id`))
+  )[0]!.id;
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register, expense, site, siteHidden, opp };
 });
 
 afterAll(async () => {
