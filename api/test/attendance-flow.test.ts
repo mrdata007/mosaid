@@ -135,14 +135,22 @@ describe('site day', () => {
     const up = await upload(chief());
     expect(up.status, JSON.stringify(up.body)).toBe(200);
     expect((await t.asAdmin((q) => q<{ enc: string; kind: string }>('SELECT enc, kind FROM files WHERE id = $1', [up.id])))[0]).toEqual({ enc: 'aesgcm-v1', kind: 'drive' });
-    const face = await upload(chief(), 'catalog');
-    expect(face.status).toBe(200);
+    // 0113: the face as kind 'face' (not readable by every member).
+    const face = await upload(chief(), 'face');
+    expect(face.status, JSON.stringify(face.body)).toBe(200);
     const body = { clientEventId: randomUUID(), projectId: siteA, displayName: 'Youssef', trade: 'Manœuvre', facePhotoPath: `file:${face.id}`, idFileId: up.id };
     proposal = (await data<{ id: string }>('workers.propose', chief(), body)).id;
     expect((await data<{ id: string }>('workers.propose', chief(), body)).id).toBe(proposal);
     expect(await call('workers.propose', chief(), { ...body, displayName: 'Autre' })).toEqual(err(400, 'invalid_event'));
     // The chief cannot download it back.
     expect((await app.inject({ method: 'GET', url: `/v1/files/${up.id}`, headers: bearer(chief()) })).statusCode).toBe(404);
+    // The face: the chief (proposer, site member) and the site phone read it, no-store; a catalogue-only member does not.
+    for (const who of [chief(), shop()]) {
+      const r = await app.inject({ method: 'GET', url: `/v1/files/${face.id}`, headers: bearer(who) });
+      expect(r.statusCode).toBe(200);
+      expect(r.headers['cache-control']).toBe('private, no-store');
+    }
+    expect((await app.inject({ method: 'GET', url: `/v1/files/${face.id}`, headers: bearer(tok(C, 'worker')) })).statusCode).toBe(404);
     expect((await upload(shop())).status).toBe(403);
     expect(await call('workers.propose', shop(), { ...body, clientEventId: randomUUID() })).toEqual(err(403, 'forbidden_role'));
     expect((await upload(tok(C, 'worker'))).status).toBe(403);

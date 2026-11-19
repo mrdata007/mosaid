@@ -215,7 +215,7 @@ export const NOTHING_WRITTEN: readonly Refusal[] = [
 
 /** The only picture types the server takes for a face or an ID card photo (contract files.ts, 0080). */
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-/** Face photo: a photo file (kind catalog), 5 MB. */
+/** Face photo: a photo file (kind face), 5 MB. */
 export const FACE_MAX_BYTES = 5 * 1024 * 1024;
 /** ID card photo: an encrypted Drive file (kind drive), 25 MB. */
 export const ID_MAX_BYTES = 25 * 1024 * 1024;

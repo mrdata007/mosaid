@@ -164,7 +164,7 @@ describe('M-PT-01 Appel du jour', () => {
 describe('M-PT-02 Ajouter un journalier', () => {
   const jpeg = (name: string) => new File(['photo-bytes'], name, { type: 'image/jpeg', lastModified: 7 });
 
-  it('ID card first (kind drive), face (kind catalog), then workers.propose with the CIN as idNumber (never in the note); the card is never drawn', async () => {
+  it('ID card first (kind drive), face (kind face), then workers.propose with the CIN as idNumber (never in the note); the card is never drawn', async () => {
     const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
     await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
     const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
@@ -184,7 +184,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const uploads = calls('POST /v1/files').map((c) => new URLSearchParams((c.input as { query: string }).query));
-    expect(uploads.map((u) => u.get('kind'))).toEqual(['drive', 'catalog']);
+    expect(uploads.map((u) => u.get('kind'))).toEqual(['drive', 'face']);
     const propose = calls('workers.propose')[0]!.input as Record<string, string>;
     expect(propose).toMatchObject({ projectId: SITES.anfa.id, displayName: 'Driss Kabbaj', trade: 'Coffreur', idFileId: uploads[0]!.get('id'), facePhotoPath: `file:${uploads[1]!.get('id')}`, note: '', idNumber: 'BK556677' });
     // the new face is on the grid, ready to tap

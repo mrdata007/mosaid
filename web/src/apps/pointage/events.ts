@@ -69,7 +69,7 @@ export function resetPending(): void {
  * POST /v1/files?id=<pending id>&kind=<kind>; answers the file id. A refused file (type, size) forgets its id so
  * a new photo of the same name gets a new one.
  */
-export async function uploadPhoto(transport: Transport, key: string, kind: 'catalog' | 'drive', file: Blob): Promise<string> {
+export async function uploadPhoto(transport: Transport, key: string, kind: 'catalog' | 'drive' | 'face', file: Blob): Promise<string> {
   const upload = transport.upload?.bind(transport);
   if (!upload) throw new ApiFailure(0, 'network');
   const id = pendingFileId(key);

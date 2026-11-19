@@ -708,6 +708,6 @@ export function photoUploadRoute(body: unknown): Answer {
   const query = new URLSearchParams((body as { query?: string } | undefined)?.query ?? '');
   const fid = query.get('id');
   const kind = query.get('kind');
-  if (!fid || (kind !== 'catalog' && kind !== 'drive')) return { status: 400, body: { code: 'invalid_file' } };
+  if (!fid || (kind !== 'catalog' && kind !== 'drive' && kind !== 'face')) return { status: 400, body: { code: 'invalid_file' } };
   return { status: 200, body: { id: fid, mime: 'image/jpeg', bytes: (body as { bytes?: number }).bytes ?? 1 } };
 }
