@@ -19,6 +19,7 @@
     "drive-backup": "tsx src/cli/drive-backup.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.9.0",
     "@erp/contract": "file:../contract",
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.2.2",
