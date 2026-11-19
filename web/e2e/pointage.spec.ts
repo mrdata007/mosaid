@@ -80,7 +80,7 @@ test.describe('M-PT-01 / 02 site day', () => {
     await expect(page).toHaveScreenshot('pointage-add-worker.png');
     await dialog.getByRole('button', { name: 'Envoyer au bureau' }).click();
     await expect(dialog).toHaveCount(0);
-    expect(uploads.map((q) => new URLSearchParams(q).get('kind'))).toEqual(['drive', 'catalog']);
+    expect(uploads.map((q) => new URLSearchParams(q).get('kind'))).toEqual(['drive', 'face']);
     expect(bodies(seen, 'workers.propose')[0]).toMatchObject({ displayName: 'Driss Kabbaj', note: '', idNumber: 'BK556677', idFileId: new URLSearchParams(uploads[0]).get('id') });
 
     await face(page, 'Driss Kabbaj').getByRole('button', { name: 'Présent' }).click();

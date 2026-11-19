@@ -1,7 +1,7 @@
 // M-PT-02 Ajouter un journalier (plan-construction C-6; Ali 2026-11-18): a new day labourer seen on the site. The
 // chief takes the FACE photo and the ID CARD photo on the spot, types the name and the CIN, picks the trade. The ID
 // card photo goes first as an encrypted Drive file (POST /v1/files?kind=drive: jpeg / png / webp), the face as a
-// photo (kind catalog), then workers.propose with both. The ID photo is never shown back on this screen (no
+// photo (kind face, 0113), then workers.propose with both. The ID photo is never shown back on this screen (no
 // preview before or after the upload: only "Carte prise"); the office reads it. A shared site phone cannot propose
 // (403: the chief logs in with his own face + PIN). The CIN goes as workers.propose idNumber (0105: stored apart,
 // read back only by the RH folder's readers with employees.view); never in the note.
@@ -94,7 +94,8 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
     try {
       // the ID card first (encrypted Drive file), then the face; both ids stay the same on "Réessayer"
       const idFileId = await uploadPhoto(session.transport, fileKey('id', card), 'drive', card);
-      const faceId = await uploadPhoto(session.transport, fileKey('face', face), 'catalog', face);
+      // the face as kind 'face' (0113): read only by the site's roll call, the office and the person, not every member
+      const faceId = await uploadPhoto(session.transport, fileKey('face', face), 'face', face);
       const input = { projectId: siteId, displayName: name.trim(), trade: trade.trim(), facePhotoPath: `file:${faceId}`, idFileId, note: note.trim(), idNumber: cinRef };
       await withEvent(`propose|${JSON.stringify(input)}`, (clientEventId) => client.callOp(workersPropose, { clientEventId, ...input }));
       // the face's local preview is freed as soon as it is sent
