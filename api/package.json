@@ -12,6 +12,7 @@
     "reset-owner": "tsx src/cli/reset-owner.ts",
     "seed-demo": "tsx src/cli/seed-demo.ts",
     "purge-events": "tsx src/cli/purge-events.ts",
+    "purge-imports": "tsx src/cli/purge-imports.ts",
     "purge-drive": "tsx src/cli/purge-drive.ts",
     "purge-oauth": "tsx src/cli/purge-oauth.ts",
     "set-plan": "tsx src/cli/set-plan.ts",

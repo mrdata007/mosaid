@@ -195,5 +195,10 @@ export const READ_OPS = new Set([
   'ai_proposals.get',
   'ai.budget',
   'ai.usage_summary',
+  // Imports (0195)
+  'imports.targets',
+  'imports.list',
+  'imports.get',
+  'imports.rows',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

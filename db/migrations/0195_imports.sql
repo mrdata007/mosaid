@@ -91,6 +91,8 @@ CREATE TABLE public.import_jobs (
   status       text NOT NULL DEFAULT 'uploaded'
                CHECK (status IN ('uploaded', 'mapped', 'checking', 'checked', 'importing', 'done', 'cancelled', 'expired')),
   row_count    integer NOT NULL CHECK (row_count BETWEEN 1 AND 5000),
+  -- the file's line of the header (blank lines may come first): a staged line L is file line L + header_row - 1
+  header_row   integer NOT NULL DEFAULT 1 CHECK (header_row BETWEEN 1 AND 1000000),
   next_row     integer NOT NULL DEFAULT 0 CHECK (next_row >= 0 AND next_row <= row_count),
   counts       jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(counts) = 'object'),
   -- the whole file's issues found by the first check chunk ([{line, code, params}]); cleared with the results
@@ -109,7 +111,7 @@ CREATE INDEX import_jobs_open_idx ON public.import_jobs (created_at) WHERE cells
 CREATE TABLE public.import_job_rows (
   company_id uuid NOT NULL,
   job_id     uuid NOT NULL,
-  -- the line in the file (the header is line 1, so the first data line is 2)
+  -- the data line's place: 2 = the first line under the header (file line = line + header_row - 1)
   line       integer NOT NULL CHECK (line BETWEEN 2 AND 5001),
   cells      jsonb CHECK (cells IS NULL OR jsonb_typeof(cells) = 'array'),
   row_key    text CHECK (row_key IS NULL OR (btrim(row_key) <> '' AND length(row_key) <= 200)),
@@ -225,7 +227,8 @@ CREATE FUNCTION app.import_upload_check(p_job uuid, p_target text) RETURNS boole
 -- -> the existing job (created = false), nothing counted twice; anything else on that id ->
 -- invalid_event. Limits: quota_exceeded. Answers {id, created, staged}.
 CREATE FUNCTION app.import_job_create(p_id uuid, p_target text, p_file_name text, p_sha256 text, p_format text,
-                                      p_sheet_name text, p_encoding text, p_headers jsonb, p_row_count integer)
+                                      p_sheet_name text, p_encoding text, p_headers jsonb, p_row_count integer,
+                                      p_header_row integer DEFAULT 1)
   RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -242,7 +245,8 @@ CREATE FUNCTION app.import_job_create(p_id uuid, p_target text, p_file_name text
        OR length(p_sheet_name) > 100 OR length(p_encoding) > 40
        OR p_headers IS NULL OR jsonb_typeof(p_headers) <> 'array' OR jsonb_array_length(p_headers) NOT BETWEEN 1 AND 60
        OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_headers) h WHERE jsonb_typeof(h) <> 'string' OR length(h #>> '{}') > 2000)
-       OR p_row_count IS NULL OR p_row_count NOT BETWEEN 1 AND 5000 THEN
+       OR p_row_count IS NULL OR p_row_count NOT BETWEEN 1 AND 5000
+       OR p_header_row IS NULL OR p_header_row NOT BETWEEN 1 AND 1000000 THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     -- one creation at a time per company: the limits below count what is committed
@@ -256,9 +260,10 @@ CREATE FUNCTION app.import_job_create(p_id uuid, p_target text, p_file_name text
                                 'staged', (SELECT count(*) FROM public.import_job_rows r WHERE r.job_id = v.id));
     END IF;
     PERFORM app._import_limits(v_company);
-    INSERT INTO public.import_jobs (id, company_id, target, file_name, sha256, format, sheet_name, encoding, headers, row_count, created_by)
+    INSERT INTO public.import_jobs (id, company_id, target, file_name, sha256, format, sheet_name, encoding, headers, row_count,
+                                    header_row, created_by)
     VALUES (p_id, v_company, p_target, btrim(p_file_name), p_sha256, p_format, p_sheet_name, p_encoding, p_headers, p_row_count,
-            app.current_user_id());
+            p_header_row, app.current_user_id());
     RETURN jsonb_build_object('id', p_id, 'created', true, 'staged', 0);
   END
   $$;
@@ -364,7 +369,9 @@ CREATE FUNCTION app.import_job_cancel(p_job uuid) RETURNS boolean
   END
   $$;
 
--- What the API needs to drive a chunk: the author's job (not_found otherwise). No lock.
+-- What the API needs to drive a chunk: the author's job (not_found otherwise). No lock. The one
+-- function that does NOT hide a pack job while the pack is off: the API reads the target here and
+-- its gate answers pack_off for check / run / report (every other function: not_found).
 CREATE FUNCTION app.import_job_head(p_job uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -375,14 +382,14 @@ CREATE FUNCTION app.import_job_head(p_job uuid) RETURNS jsonb
     PERFORM app.require_permission('data.import');
     SELECT j.* INTO v FROM public.import_jobs j
      WHERE j.company_id = app.current_company_id() AND j.id = p_job AND j.created_by = app.current_user_id();
-    IF NOT FOUND OR NOT app.import_job_visible(v.target) THEN
+    IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;
     RETURN jsonb_build_object(
       'id', v.id, 'target', v.target, 'status', CASE WHEN app._import_is_open(v.status, v.created_at) OR v.status IN ('done', 'cancelled')
                                                   THEN v.status ELSE 'expired' END,
       'headers', v.headers, 'mapping', v.mapping, 'options', v.options, 'mappingHash', v.mapping_hash,
-      'rowCount', v.row_count, 'nextRow', v.next_row, 'counts', v.counts, 'fileIssues', v.file_issues,
+      'rowCount', v.row_count, 'nextRow', v.next_row, 'counts', v.counts, 'fileIssues', v.file_issues, 'headerRow', v.header_row,
       'cellsPurged', v.cells_purged_at IS NOT NULL, 'fileName', v.file_name);
   END
   $$;
@@ -723,7 +730,7 @@ BEGIN
     'app.import_pack_targets()',
     'app.import_job_visible(text)',
     'app.import_upload_check(uuid,text)',
-    'app.import_job_create(uuid,text,text,text,text,text,text,jsonb,integer)',
+    'app.import_job_create(uuid,text,text,text,text,text,text,jsonb,integer,integer)',
     'app.import_job_stage_rows(uuid,integer,jsonb)',
     'app.import_job_set_mapping(uuid,jsonb,jsonb)',
     'app.import_job_cancel(uuid)',

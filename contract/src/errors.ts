@@ -135,6 +135,8 @@ export const DB_CODES = [
   'unknown_permission',
   // 0080: a worker counted more than one full day on one date across sites (409)
   'worker_busy',
+  // 0195: another import of the same company and target is running a chunk right now (409)
+  'import_busy',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

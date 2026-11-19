@@ -1,0 +1,266 @@
+// Excel / CSV imports (0195, plan 2026-11-19 D4-D7, §5). Every op needs data.import (the database
+// checks it). Public ops: the screen's reads, the mapping and the cancel. Internal ops (never public,
+// run only by api/src/imports through runOp / runBatch): the pre-body check, staging, the chunk steps
+// and the replay keys. The rows themselves are written by the targets' own ops (customers.create, …),
+// never by an op here. A call naming a construction-pack target (`target`) is a pack call
+// (contract/src/ops/pack.ts).
+import { z } from 'zod';
+import { IMPORT_MAX_COLUMNS, IMPORT_MAX_ROWS, ImportMapping } from '../imports/fields.js';
+import { defineOp } from '../op.js';
+import { Id, Ok, Timestamp } from './common.js';
+
+export const ImportTargetKeyText = z.string().regex(/^[a-z][a-z_]{1,39}$/);
+export const ImportJobStatus = z.enum(['uploaded', 'mapped', 'checking', 'checked', 'importing', 'done', 'cancelled', 'expired']);
+export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
+export const ImportRowStatus = z.enum(['ok', 'warning', 'error', 'created', 'updated', 'exists', 'already_imported']);
+export type ImportRowStatus = z.infer<typeof ImportRowStatus>;
+export const ImportCellValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export const ImportCounts = z.record(z.string(), z.number().int());
+export const ImportParams = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
+export const ImportPhase = z.enum(['check', 'run']);
+export const MappingHash = z.string().regex(/^[0-9a-f]{64}$/);
+/** A file entity of import_refs (0195). */
+export const ImportRefEntity = z.enum(['customer', 'supplier', 'product', 'customer_invoice', 'supplier_bill', 'employee', 'stock_opening', 'price_rule', 'tender_lines']);
+export type ImportRefEntity = z.infer<typeof ImportRefEntity>;
+/** A whole-file issue found by the first check chunk (line = staged line, 2 = first under the header). */
+export const ImportFileIssue = z.strictObject({ line: z.number().int().min(2), code: z.string(), params: ImportParams.optional() });
+
+const FieldMeta = z.strictObject({
+  key: z.string(),
+  labelFr: z.string(),
+  labelAr: z.string().optional(),
+  aliases: z.array(z.string()),
+  required: z.boolean().optional(),
+  kind: z.string(),
+  pii: z.boolean().optional(),
+  example: z.string(),
+  help: z.string().optional(),
+  needs: z.array(z.string()).optional(),
+});
+export const ImportTargetMetaSchema = z.strictObject({
+  key: z.string(),
+  labelFr: z.string(),
+  pack: z.boolean(),
+  maxRows: z.number().int(),
+  partial: z.boolean(),
+  needs: z.array(z.string()),
+  fields: z.array(FieldMeta),
+});
+
+export const ImportJobSummary = z.strictObject({
+  id: Id,
+  target: z.string(),
+  fileName: z.string(),
+  status: ImportJobStatus,
+  rowCount: z.number().int(),
+  nextRow: z.number().int(),
+  counts: ImportCounts,
+  createdAt: Timestamp,
+  /** Already written for Morocco ('19/11/2026 14:05'): the web converts nothing. */
+  createdAtText: z.string(),
+  mine: z.boolean(),
+});
+
+// ---- public ---------------------------------------------------------------------------------------
+
+/** The targets the caller may import into (needs codes held; pack ones left out while the pack is off), with their columns. */
+export const importsTargets = defineOp({ name: 'imports.targets', input: z.strictObject({}), output: z.array(ImportTargetMetaSchema) });
+
+/** The caller's recent jobs (the owner: everyone's), newest first, 50 at most. Pack jobs left out while the pack is off. */
+export const importsList = defineOp({ name: 'imports.list', input: z.strictObject({}), output: z.array(ImportJobSummary) });
+
+/** One job (author or owner; another company's or a hidden pack job -> 404). Sample: first 5 lines, personal columns masked (author only, else []). */
+export const importsGet = defineOp({
+  name: 'imports.get',
+  input: z.strictObject({ jobId: Id }),
+  output: ImportJobSummary.extend({
+    format: z.enum(['xlsx', 'csv']),
+    sheetName: z.string().nullable(),
+    encoding: z.string().nullable(),
+    headers: z.array(z.string()),
+    mapping: ImportMapping,
+    options: z.record(z.string(), z.unknown()),
+    mappingHash: MappingHash.nullable(),
+    fileIssues: z.array(ImportFileIssue),
+    sample: z.array(z.array(ImportCellValue)),
+    cellsPurged: z.boolean(),
+    /** The file's line of the header: a result's `line` is already the file's line. */
+    headerRow: z.number().int(),
+  }),
+});
+
+/** The result lines of the author's job (paged; errors only on demand). `line` = the line in the file. Cells shown with personal columns masked, null once purged. */
+export const importsRows = defineOp({
+  name: 'imports.rows',
+  input: z.strictObject({
+    jobId: Id,
+    onlyErrors: z.boolean().default(false),
+    offset: z.number().int().min(0).max(IMPORT_MAX_ROWS).default(0),
+    limit: z.number().int().min(1).max(200).default(100),
+  }),
+  output: z.strictObject({
+    total: z.number().int(),
+    rows: z.array(
+      z.strictObject({
+        line: z.number().int(),
+        status: ImportRowStatus.nullable(),
+        code: z.string().nullable(),
+        params: ImportParams.nullable(),
+        cells: z.array(ImportCellValue).nullable(),
+      }),
+    ),
+  }),
+});
+
+/** Column mapping + options. Same values: nothing changes; otherwise results cleared, back to mapped. Answers the hash `run` must name. */
+export const importsSetMapping = defineOp({
+  name: 'imports.set_mapping',
+  input: z.strictObject({ jobId: Id, mapping: ImportMapping, options: z.record(z.string(), z.unknown()).default({}) }),
+  output: z.strictObject({ mappingHash: MappingHash }),
+});
+
+/** Stops a job (author or owner); lines already imported stay; cells deleted. */
+export const importsCancel = defineOp({ name: 'imports.cancel', input: z.strictObject({ jobId: Id }), output: Ok });
+
+export const IMPORTS_OPS = [importsTargets, importsList, importsGet, importsRows, importsSetMapping, importsCancel] as const;
+
+// ---- internal (api/src/imports only) --------------------------------------------------------------
+
+/** Before the body: data.import, limits (an upload retry on the caller's own id passes). */
+export const importsPrecheck = defineOp({ name: 'imports.precheck', input: z.strictObject({ id: Id, target: ImportTargetKeyText }), output: Ok });
+
+export const importsStage = defineOp({
+  name: 'imports.stage',
+  input: z.strictObject({
+    id: Id,
+    target: ImportTargetKeyText,
+    fileName: z.string().min(1).max(200),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    format: z.enum(['xlsx', 'csv']),
+    sheetName: z.string().max(100).nullable(),
+    encoding: z.string().max(40).nullable(),
+    headers: z.array(z.string().max(2000)).min(1).max(IMPORT_MAX_COLUMNS),
+    rowCount: z.number().int().min(1).max(IMPORT_MAX_ROWS),
+    /** The file's line of the header (S0 ParsedSheet.headerRow). */
+    headerRow: z.number().int().min(1).max(1_000_000),
+  }),
+  output: z.strictObject({ id: Id, created: z.boolean(), staged: z.number().int() }),
+});
+
+export const importsStageRows = defineOp({
+  name: 'imports.stage_rows',
+  input: z.strictObject({ jobId: Id, firstLine: z.number().int().min(2), rows: z.array(z.array(ImportCellValue).max(IMPORT_MAX_COLUMNS)).min(1).max(1000) }),
+  output: z.strictObject({ staged: z.number().int() }),
+});
+
+export const ImportJobHead = z.strictObject({
+  id: Id,
+  target: z.string(),
+  status: ImportJobStatus,
+  headers: z.array(z.string()),
+  mapping: ImportMapping,
+  options: z.record(z.string(), z.unknown()),
+  mappingHash: MappingHash.nullable(),
+  rowCount: z.number().int(),
+  nextRow: z.number().int(),
+  counts: ImportCounts,
+  fileIssues: z.array(ImportFileIssue),
+  cellsPurged: z.boolean(),
+  fileName: z.string(),
+  headerRow: z.number().int(),
+});
+export type ImportJobHead = z.infer<typeof ImportJobHead>;
+export const importsHead = defineOp({ name: 'imports.head', input: z.strictObject({ jobId: Id }), output: ImportJobHead });
+
+export const ImportLine = z.strictObject({ line: z.number().int(), cells: z.array(ImportCellValue) });
+export const importsCells = defineOp({ name: 'imports.cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
+
+export const ImportChunkState = z.strictObject({
+  replay: z.boolean(),
+  status: ImportJobStatus,
+  nextRow: z.number().int(),
+  rowCount: z.number().int(),
+  counts: ImportCounts,
+});
+export type ImportChunkState = z.infer<typeof ImportChunkState>;
+
+export const importsChunkBegin = defineOp({
+  name: 'imports.chunk_begin',
+  input: z.strictObject({
+    jobId: Id,
+    target: ImportTargetKeyText,
+    phase: ImportPhase,
+    fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS),
+    size: z.number().int().min(1).max(IMPORT_MAX_ROWS),
+    mappingHash: MappingHash,
+  }),
+  output: ImportChunkState.extend({ rows: z.array(ImportLine) }),
+});
+
+export const ImportLineResult = z.strictObject({
+  line: z.number().int(),
+  status: ImportRowStatus,
+  code: z.string().nullable().optional(),
+  params: ImportParams.nullable().optional(),
+  key: z.string().max(200).nullable().optional(),
+  targetId: Id.nullable().optional(),
+});
+export type ImportLineResult = z.infer<typeof ImportLineResult>;
+
+export const importsChunkSave = defineOp({
+  name: 'imports.chunk_save',
+  input: z.strictObject({
+    jobId: Id,
+    phase: ImportPhase,
+    fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS),
+    mappingHash: MappingHash,
+    results: z.array(ImportLineResult).min(1).max(IMPORT_MAX_ROWS),
+    fileIssues: z.array(ImportFileIssue).nullable().default(null),
+  }),
+  output: ImportChunkState,
+});
+
+export const importsFinish = defineOp({ name: 'imports.finish', input: z.strictObject({ jobId: Id }), output: ImportChunkState });
+
+export const importsRefClaim = defineOp({
+  name: 'imports.ref_claim',
+  input: z.strictObject({ jobId: Id, entity: ImportRefEntity, key: z.string().min(1).max(200), targetId: Id }),
+  output: z.strictObject({ claimed: z.boolean() }),
+});
+
+export const importsRefsFind = defineOp({
+  name: 'imports.refs_find',
+  input: z.strictObject({ entity: ImportRefEntity, keys: z.array(z.string().min(1).max(200)).max(IMPORT_MAX_ROWS) }),
+  output: z.array(z.strictObject({ key: z.string(), targetId: Id })),
+});
+
+// ---- routes (api/src/imports/routes.ts) -----------------------------------------------------------
+
+/** POST /v1/imports?id=&target=&name=  (body = the file bytes). */
+export const ImportUploadQuery = z.strictObject({ id: Id, target: ImportTargetKeyText, name: z.string().max(200).optional() });
+export const ImportJobParams = z.strictObject({ id: Id });
+export const ImportTemplateParams = z.strictObject({ target: ImportTargetKeyText });
+/** POST /v1/imports/:id/check */
+export const ImportCheckBody = z.strictObject({ fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS) });
+/** POST /v1/imports/:id/run (fresh PIN): the hash of the mapping the check was made with. */
+export const ImportRunBody = z.strictObject({ fromRow: z.number().int().min(0).max(IMPORT_MAX_ROWS), mappingHash: MappingHash });
+
+export const ImportUploadAnswer = z.strictObject({
+  id: Id,
+  target: z.string(),
+  format: z.enum(['xlsx', 'csv']),
+  sheetName: z.string().nullable(),
+  encoding: z.string().nullable(),
+  headers: z.array(z.string()),
+  rowCount: z.number().int(),
+  /** First 5 lines; columns suggested for a personal field already masked. */
+  sample: z.array(z.array(ImportCellValue)),
+  /** Field key -> column, guessed from the headers. */
+  suggested: ImportMapping,
+  missing: z.array(z.string()),
+  unused: z.array(z.string()),
+});
+export type ImportUploadAnswer = z.infer<typeof ImportUploadAnswer>;
+
+export const ImportChunkAnswer = ImportChunkState.extend({ done: z.boolean() });
+export type ImportChunkAnswer = z.infer<typeof ImportChunkAnswer>;

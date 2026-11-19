@@ -249,7 +249,9 @@ describe('row security', () => {
     await stage(c, id, 2, [['x']]);
     await t.asUser(c, (q) => q('SELECT app.set_construction_pack(false)'));
     try {
-      expect(await err(c, 'SELECT app.import_job_head($1)', [id])).toBe('not_found');
+      // the head stays readable (the API's gate answers pack_off); everything else: not_found
+      expect(await err(c, 'SELECT app.import_job_head($1)', [id])).toBe('ok');
+      expect(await err(c, 'SELECT app.import_job_cells($1)', [id])).toBe('not_found');
       expect(await err(c, 'SELECT app.import_job_set_mapping($1, $2::jsonb, $3::jsonb)', [id, '{}', '{}'])).toBe('not_found');
       expect((await t.asUser(c, (q) => q('SELECT id FROM import_jobs WHERE id = $1', [id]))).length).toBe(0);
     } finally {

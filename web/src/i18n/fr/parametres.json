@@ -452,6 +452,7 @@
     "ai_log_view": "Voir le journal de l'IA",
     "chatter_post": "Écrire des notes et activités",
     "connectors_link": "Relier un assistant IA",
+    "data_import": "Importer des données (fichiers Excel / CSV)",
     "inbox_submit": "Envoyer des papiers à la boîte de réception",
     "inbox_view": "Ouvrir la boîte de réception",
     "inbox_process": "Traiter la boîte de réception (reclasser, brouillon, rejeter)"

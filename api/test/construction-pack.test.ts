@@ -8,7 +8,7 @@
 //     projects / workers.list still answer; the other company is untouched
 //   - on again: the chantier, its lots and its store come back exactly as they were (nothing deleted)
 import { randomUUID } from 'node:crypto';
-import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
+import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_IMPORT_TARGETS, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -17,6 +17,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
+import { testTarget } from './fixtures/import-test-target.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
 let t: TestDb;
@@ -56,7 +57,17 @@ beforeAll(async () => {
   C = await seedInvoicing(t, 'Atelier Fès');
   Z = await seedInvoicing(t, 'BTP Oujda');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  // 0195: the pack's import targets, as test-only targets (S1 registers no real one yet)
+  app = buildServer({
+    db: pool,
+    config: testConfig(),
+    sessions,
+    importTargets: new Map([
+      ['tender_lines', testTarget('tender_lines', { pack: true })],
+      ['site_opening_stock', testTarget('site_opening_stock', { pack: true })],
+      ['customers', testTarget('customers')],
+    ]),
+  });
   await app.ready();
 });
 afterAll(async () => {
@@ -80,6 +91,14 @@ describe('the pack op list', () => {
     expect(isConstructionPackCall('chatter.thread', { recordType: 'guarantee', recordId: randomUUID() })).toBe(true);
     expect(isConstructionPackCall('chatter.thread', { recordType: 'invoice', recordId: randomUUID() })).toBe(false);
     expect(isConstructionPackCall('quotes.list', { recordType: 'tender' })).toBe(false);
+    // imports (0195): an imports.* call naming a pack target
+    for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target }), target).toBe(true);
+    expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target: 'customers' })).toBe(false);
+  });
+
+  it('the contract import target list = the database one (app.import_pack_targets)', async () => {
+    const r = await t.asAdmin((q) => q<{ v: string[] }>('SELECT app.import_pack_targets() AS v'));
+    expect([...r[0]!.v].sort()).toEqual([...CONSTRUCTION_PACK_IMPORT_TARGETS].sort());
   });
 
   it('the contract code list = the database one', async () => {
@@ -166,6 +185,36 @@ describe('switching the pack', () => {
     // the other company keeps its pack
     expect((await call('chantiers.list', tok(Z, 'owner'), {})).status).toBe(200);
     expect(await data<string[]>('me.permissions', tok(Z, 'owner'))).toEqual(expect.arrayContaining(PACK_CODES));
+  });
+
+  it('imports (0195): pack targets -> pack_off on upload, template, check, run, report; a pack job hidden; other targets unchanged', async () => {
+    const owner = tok(C, 'owner');
+    // pack on again for the set-up, off for the checks
+    expect(await data('company.set_construction_pack', owner, { on: true })).toEqual({ on: true });
+    const file = Buffer.from('Nom;ICE;CIN\r\nLigne Un;;\r\n', 'utf8');
+    const up = (target: string, id = randomUUID()) =>
+      app.inject({ method: 'POST', url: `/v1/imports?id=${id}&target=${target}`, headers: { ...bearer(owner), 'content-type': 'text/csv' }, payload: file });
+    const jobId = randomUUID();
+    expect((await up('tender_lines', jobId)).statusCode).toBe(200);
+    const hash = (await data<{ mappingHash: string }>('imports.set_mapping', owner, { jobId, mapping: { name: 0 }, options: {} })).mappingHash;
+    expect(await data('company.set_construction_pack', owner, { on: false })).toEqual({ on: false });
+    const codeOf = (r: { statusCode: number; json: () => unknown }) => [r.statusCode, (r.json() as { code?: string }).code];
+    for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect([target, codeOf(await up(target))]).toEqual([target, [403, 'pack_off']]);
+    expect(codeOf(await app.inject({ method: 'GET', url: '/v1/imports/templates/site_opening_stock', headers: bearer(owner) }))).toEqual([403, 'pack_off']);
+    expect(codeOf(await app.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } }))).toEqual([403, 'pack_off']);
+    expect(codeOf(await app.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } }))).toEqual([403, 'pack_off']);
+    expect(codeOf(await app.inject({ method: 'GET', url: `/v1/imports/${jobId}/report`, headers: bearer(owner) }))).toEqual([403, 'pack_off']);
+    expect((await data<{ id: string }[]>('imports.list', owner)).map((j) => j.id)).not.toContain(jobId);
+    expect((await call('imports.get', owner, { jobId })).status).toBe(404);
+    // a general target is unchanged
+    const other = randomUUID();
+    expect((await up('customers', other)).statusCode).toBe(200);
+    await data('imports.cancel', owner, { jobId: other });
+    // back on: the job is there again as it was
+    expect(await data('company.set_construction_pack', owner, { on: true })).toEqual({ on: true });
+    expect(await data<{ id: string; status: string }>('imports.get', owner, { jobId })).toMatchObject({ id: jobId, status: 'mapped' });
+    await data('imports.cancel', owner, { jobId });
+    expect(await data('company.set_construction_pack', owner, { on: false })).toEqual({ on: false });
   });
 
   it('on again: the chantier, its lots and its store as they were', async () => {

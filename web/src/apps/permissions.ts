@@ -71,6 +71,8 @@ export const PERMISSION_CODES = [
   'crm.view_all',
   'crm.manage',
   'crm.configure',
+  // 0195 Imports Excel / CSV (the "Importer" button)
+  'data.import',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

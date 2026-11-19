@@ -863,6 +863,13 @@ const BODIES: Record<string, () => Promise<object>> = {
   'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
   'crm_tags.list': async () => ({}),
   'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
+  // Imports (0195): data.import. An unknown job -> not_found past the guard.
+  'imports.targets': async () => ({}),
+  'imports.list': async () => ({}),
+  'imports.get': async () => ({ jobId: randomUUID() }),
+  'imports.rows': async () => ({ jobId: randomUUID() }),
+  'imports.set_mapping': async () => ({ jobId: randomUUID(), mapping: { name: 0 }, options: {} }),
+  'imports.cancel': async () => ({ jobId: randomUUID() }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

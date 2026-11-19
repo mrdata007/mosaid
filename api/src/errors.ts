@@ -43,6 +43,7 @@ const CONFLICT: readonly DbCode[] = [
   'file_in_use',
   'format_locked',
   'immutable_row',
+  'import_busy',
   'insufficient_cash',
   'insufficient_stock',
   'invalid_transition',

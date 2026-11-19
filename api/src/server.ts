@@ -14,6 +14,9 @@ import { registerSharedFaceRoutes } from './auth/shared.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
+import { registerImportRoutes } from './imports/routes.js';
+import { IMPORT_TARGETS } from './imports/targets/index.js';
+import type { AnyImportTarget } from './imports/targets/types.js';
 import { fileURLToPath } from 'node:url';
 import { registerAiRoutes } from './ai/routes.js';
 import type { ModelClient } from './ai/client.js';
@@ -53,6 +56,8 @@ export interface ServerDeps {
   aiClient?: ModelClient | null;
   /** Marchés AI: folder of the sector packs. Default: the repository's knowledge/. */
   knowledgeRoot?: string;
+  /** Excel / CSV imports (0195): the targets. Default: IMPORT_TARGETS. Tests add a test-only target. */
+  importTargets?: ReadonlyMap<string, AnyImportTarget>;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -153,6 +158,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       uploadIpMax: config.filesIpMax,
       readIpMax: config.opIpMax,
       masterKey: config.filesMasterKey ?? null,
+    });
+  });
+
+  // Excel / CSV imports (0195): raw-bytes upload in its own scope (everything checked before the body),
+  // chunks and downloads in another.
+  void app.register(async (scope) => {
+    registerImportRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      registry,
+      targets: deps.importTargets ?? IMPORT_TARGETS,
+      uploadIpMax: config.filesIpMax,
+      readIpMax: config.opIpMax,
     });
   });
 
