@@ -88,6 +88,9 @@ export const AUDITED_TABLES = [
   'price_list_rules',
   'customer_item_prices',
   'discount_limits',
+  // 0167: bank deposit slips and their lines (money: which cheques / LCN went to the bank, the total)
+  'bank_deposits',
+  'bank_deposit_lines',
   // 0101: the keeping periods of personal photos and the bin (who changed them, when)
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
