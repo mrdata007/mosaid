@@ -134,3 +134,73 @@
   display: grid;
   gap: var(--mo-s-3);
 }
+
+/* 0155: the shared device's face tiles (a picture to pick from). */
+.mo-auth__card--wide {
+  inline-size: min(100%, 720px);
+}
+
+.mo-faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--mo-s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo-faces__tile {
+  display: grid;
+  justify-items: center;
+  gap: var(--mo-s-2);
+  inline-size: 100%;
+  min-block-size: var(--mo-tap-min);
+  padding: var(--mo-s-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mo-r-xl);
+  color: var(--o-color-text-strong);
+  cursor: pointer;
+}
+
+.mo-faces__tile:hover,
+.mo-faces__tile:focus-visible {
+  background: var(--o-color-page);
+  border-color: var(--o-color-border);
+}
+
+.mo-faces__name {
+  font-weight: var(--mo-weight-medium);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.mo-face {
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  border-radius: var(--mo-r-xl);
+  background: var(--o-color-page);
+  border: 1px solid var(--o-color-border);
+}
+
+.mo-face--tile {
+  inline-size: 88px;
+  block-size: 88px;
+}
+
+.mo-face--big {
+  inline-size: 120px;
+  block-size: 120px;
+  margin: 0 auto var(--mo-s-3);
+}
+
+.mo-face--empty {
+  font-size: var(--mo-text-xl);
+  font-weight: var(--mo-weight-bold);
+  color: var(--o-color-muted);
+}
+
+.mo-face-back {
+  margin-block-start: var(--mo-s-3);
+}
