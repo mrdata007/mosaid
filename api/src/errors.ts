@@ -27,6 +27,7 @@ const CONFLICT: readonly DbCode[] = [
   'code_taken',
   'deadline_passed',
   'connectors_off',
+  'cumulative_decrease',
   'document_linked',
   'drafts_off',
   'duplicate_document',
@@ -43,6 +44,7 @@ const CONFLICT: readonly DbCode[] = [
   'invalid_transition',
   'last_owner',
   'mentions_unverified',
+  'negative_instalment',
   'not_live',
   'owner_role_locked',
   'phone_taken',
@@ -59,6 +61,7 @@ const CONFLICT: readonly DbCode[] = [
   'stale',
   'stock_moved_after',
   'tender_not_ready',
+  'terms_incomplete',
   'value_changed',
   'worker_busy',
 ];

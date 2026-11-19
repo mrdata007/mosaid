@@ -12,7 +12,7 @@
 //
 // Errors: 409 invalid_transition (status moves, an edit of a décompte that is no longer a brouillon),
 // 409 terms_incomplete (propose without complete terms), 409 cumulative_decrease (a quantity below the
-// previous décompte's), 409 totals_mismatch (the typed buyer net differs from the computed one),
+// previous décompte's), 400 totals_mismatch (the typed buyer net differs from the computed one),
 // 409 check_required (no approved check at the current revision), 409 negative_instalment,
 // 409 duplicate_document (number taken, second reception of a kind), 409 already_decided,
 // 400 invalid_event (same clientEventId, other content), 400 invalid_amount / invalid_date,
@@ -26,8 +26,11 @@ import { CheckState, GuaranteeForm, TenderLineKind, TenderNature } from './tende
 export const ContractNature = TenderNature;
 export const ContractClientKind = z.enum(['public', 'private']);
 export const ContractStatus = z.enum(['notifie', 'en_cours', 'ajourne', 'recu_provisoire', 'recu_definitif', 'solde', 'resilie']);
-/** The statuses a user may set by hand (the others follow service orders and receptions). */
-export const ContractManualStatus = z.enum(['ajourne', 'en_cours', 'solde', 'resilie']);
+/**
+ * The statuses a user may set by hand: recu_definitif -> solde, an open contract -> resilie. ajourne /
+ * en_cours follow the service orders (arret / reprise), the receptions the rest.
+ */
+export const ContractManualStatus = z.enum(['solde', 'resilie']);
 export const ContractTermSetKey = z.enum(['travaux_ccag_t_2016', 'fournitures', 'services', 'prive']);
 export const RetenueBasis = z.enum(['ttc', 'ht']);
 export const ServiceOrderKind = z.enum([
@@ -256,7 +259,10 @@ export const contractsCreate = defineOp({
   output: IdAnswer,
 });
 
-/** contracts.manage. A key absent = unchanged. The price lines and initial amounts are frozen. */
+/**
+ * contracts.manage. A key absent = unchanged (a change is a new terms revision). The customer, the price
+ * lines and the initial amounts are frozen; the résiliation note is written by contracts.set_status.
+ */
 export const contractsUpdate = defineOp({
   name: 'contracts.update',
   input: z.strictObject({
@@ -264,10 +270,8 @@ export const contractsUpdate = defineOp({
     fields: z.strictObject({
       number: ShortText(60).optional(),
       object: ShortText(2000).optional(),
-      customerId: Id.optional(),
       approvalNotifiedOn: IsoDate.optional(),
       executionDays: z.number().int().min(1).max(36_500).optional(),
-      resiliationNote: Note.nullable().optional(),
     }),
   }),
   output: Ok,
@@ -288,8 +292,9 @@ export const contractsRequestTermsCheck = defineOp({
 });
 
 /**
- * contracts.manage. Manual moves only (ajourne <-> en_cours, solde, resilie; resilie needs a note);
- * the other statuses follow service orders and receptions. Anything else -> 409 invalid_transition.
+ * contracts.manage. recu_definitif -> solde; an open contract (notifie, en_cours, ajourne,
+ * recu_provisoire) -> resilie with a note (400 invalid_event without). Anything else -> 409
+ * invalid_transition. The other statuses follow service orders and receptions.
  */
 export const contractsSetStatus = defineOp({
   name: 'contracts.set_status',
@@ -514,6 +519,8 @@ export const contractGuaranteesSave = defineOp({
       bank: ShortText(120).nullable().optional(),
       reference: ShortText(120).nullable().optional(),
       amountCentimes: z.number().int().min(1).max(100_000_000_000_000).optional(),
+      /** Why the amount differs from the rule (required when there is no rule: avance / autre). */
+      amountReason: ShortText(500).nullable().optional(),
       issuedOn: IsoDate.nullable().optional(),
       expectedReleaseOn: IsoDate.nullable().optional(),
       documentId: Id.nullable().optional(),
@@ -735,21 +742,21 @@ export const decomptesCreate = defineOp({
   output: IdAnswer,
 });
 
+/** Our manual adjustments (retenue_garantie / penalite are computed and refused here). */
 export const AdjustmentInput = z.strictObject({
   code: AdjustmentCode,
   label: ShortText(200),
   sign: z.union([z.literal(1), z.literal(-1)]),
   /** Cumulative to date, magnitude (the sign is applied by the server). */
   amountCumOursCentimes: Money,
-  amountCumBuyerCentimes: Money.nullable().default(null),
 });
 
 /**
- * contracts.manage. Edits a brouillon décompte (409 invalid_transition otherwise); the buyer's
- * quantities / amounts are typed here too, before record_approved. lines replaces the cumulative
- * quantities; a quantity below the previous décompte's -> 409 cumulative_decrease. adjustments replaces
- * the manual adjustments (retenue_garantie and penalite are computed and refused, 400 invalid_event).
- * A saved change bumps rev (a new check).
+ * contracts.manage. Edits OUR side of a brouillon décompte (409 already_decided otherwise). lines sets
+ * our cumulative quantities; a quantity below the previous décompte's -> 409 cumulative_decrease.
+ * adjustments replaces the manual adjustments (retenue_garantie and penalite are computed and refused,
+ * 400 invalid_event). kind / attachementId are fixed at creation (400 invalid_event). The buyer's
+ * figures are typed with decomptes.record_approved. A saved change bumps rev (a new check).
  */
 export const decomptesSave = defineOp({
   name: 'decomptes.save',
@@ -761,7 +768,7 @@ export const decomptesSave = defineOp({
       periodTo: IsoDate.optional(),
       penaltyDaysOurs: z.number().int().min(0).max(3650).optional(),
     }).optional(),
-    lines: z.array(z.strictObject({ priceLineId: Id, qtyCumOurs: Qty, qtyCumBuyer: Qty.nullable().default(null) })).max(2000).optional(),
+    lines: z.array(z.strictObject({ priceLineId: Id, qtyCumOurs: Qty })).max(2000).optional(),
     adjustments: z.array(AdjustmentInput).max(50).optional(),
   }),
   output: Ok,
@@ -771,8 +778,11 @@ export const decomptesSave = defineOp({
 export const decomptesPropose = defineOp({ name: 'decomptes.propose', input: z.strictObject({ decompteId: Id }), output: Ok });
 
 /**
- * contracts.manage. propose -> approuve: the buyer's figures (already saved) and the net printed on the
- * buyer's paper. 409 totals_mismatch when buyerNetCumCentimes differs from the computed buyer net.
+ * contracts.manage. propose (or approuve, before the invoice) -> approuve: the buyer's figures and the
+ * net printed on the buyer's paper. lines: the buyer's cumulative quantity per prix line (null = same
+ * as ours); adjustments: the buyer's cumulative amount per code already on the décompte (null = ours /
+ * the rule; an unknown code -> 400 invalid_event). The server computes the buyer side from them;
+ * buyerNetCumCentimes different from that computed net -> 400 totals_mismatch, nothing kept.
  */
 export const decomptesRecordApproved = defineOp({
   name: 'decomptes.record_approved',
@@ -781,6 +791,8 @@ export const decomptesRecordApproved = defineOp({
     approvedOn: IsoDate,
     buyerNetCumCentimes: Centimes,
     buyerDocumentId: Id.nullable().default(null),
+    lines: z.array(z.strictObject({ priceLineId: Id, qtyCumBuyer: Qty.nullable() })).max(2000).optional(),
+    adjustments: z.array(z.strictObject({ code: AdjustmentCode, amountCumBuyerCentimes: Money.nullable() })).max(50).optional(),
   }),
   output: Ok,
 });
