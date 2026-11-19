@@ -97,6 +97,8 @@ export const RecoveryContact = z.string().trim().min(5).max(254);
 export const WebRecoveryStartBody = z.strictObject({ contact: RecoveryContact });
 export const RecoveryCode = z.string().regex(/^[0-9]{6}$/);
 export const WebRecoveryFinishBody = z.strictObject({ code: RecoveryCode });
+/** POST /v1/web/recovery/email/finish (signed-in owner): the code sent to his new recovery e-mail. */
+export const WebEmailCheckBody = z.strictObject({ code: RecoveryCode });
 /** Lifetime of a recovery code (and of the recovery cookie). */
 export const RECOVERY_CODE_SECONDS = 10 * 60;
 

@@ -70,6 +70,8 @@ export function NoticeMenu() {
                 <div className="o-activity-menu__title">
                   {n.kind === 'owner_recovered'
                     ? t('notices.recovered', { name: n.subjectName })
+                    : n.kind === 'recovery_email_set'
+                      ? t('notices.emailSet', { name: n.subjectName })
                     : n.lockMinutes === null
                       ? t('notices.lockedUntilUnlocked', { name: n.subjectName })
                       : t('notices.lockedFor', { name: n.subjectName, count: n.lockMinutes })}

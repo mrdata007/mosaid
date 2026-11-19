@@ -11,6 +11,7 @@ import {
   WebFacesAnswer,
   WebLoginAnswer,
   WebLoginBody,
+  WebEmailCheckBody,
   WebPinBody,
   WebRecoveryFinishBody,
   WebRecoveryStartBody,
@@ -46,6 +47,9 @@ export interface AuthApi {
   recoveryStart(contact: string): Promise<void>;
   /** 0156 owner recovery: the code, in the same browser -> this browser must choose a new PIN. */
   recoveryFinish(code: string): Promise<void>;
+  /** 0156 signed-in owner: a code to his new recovery e-mail, then the code typed back (verifies it). */
+  emailCheckStart(): Promise<void>;
+  emailCheckFinish(code: string): Promise<void>;
 }
 
 /** A tile's photo on the shared device (device cookie; an <img> loads it, never cached). */
@@ -87,6 +91,13 @@ export function authApi(t: Transport): AuthApi {
     recoveryFinish: async (code) => {
       const b = body(WebRecoveryFinishBody, { code });
       await request(() => t.post('/v1/web/recovery/finish', b), WebEnrolAnswer, false);
+    },
+    emailCheckStart: async () => {
+      await request(() => t.post('/v1/web/recovery/email/start', {}), OkAnswer, false);
+    },
+    emailCheckFinish: async (code) => {
+      const b = body(WebEmailCheckBody, { code });
+      await request(() => t.post('/v1/web/recovery/email/finish', b), OkAnswer, false);
     },
   };
 }

@@ -18,7 +18,14 @@
     "save": "Enregistrer",
     "invalid": "Cette adresse e-mail n'est pas valide.",
     "taken": "Cette adresse est déjà utilisée par une autre personne.",
-    "error": "L'e-mail n'a pas été enregistré. Réessayez."
+    "error": "L'e-mail n'a pas été enregistré. Réessayez.",
+    "unverified": "Pas encore vérifié : cet e-mail ne sert pas tant que vous n'avez pas tapé le code qui y est envoyé.",
+    "verified": "E-mail vérifié.",
+    "sendCheck": "Envoyer un code de vérification",
+    "checkCode": "Code reçu par e-mail",
+    "checkConfirm": "Vérifier",
+    "checkBad": "Code faux ou expiré.",
+    "checkUnavailable": "L'envoi de codes n'est pas encore en service."
   },
   "general": {
     "title": "Paramètres",

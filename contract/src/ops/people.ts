@@ -92,7 +92,7 @@ export const peopleUnlockNow = defineOp({
 
 // ---- 0156: notices for the owner and the admins (each lock-out, an owner's recovery) ----------------
 
-export const NoticeKind = z.enum(['member_locked', 'owner_recovered']);
+export const NoticeKind = z.enum(['member_locked', 'owner_recovered', 'recovery_email_set']);
 /** The caller's own last 30 notices (60 days), newest first. Only owners and admins ever have any. */
 export const noticesMine = defineOp({
   name: 'notices.mine',
@@ -119,14 +119,17 @@ export const noticesRead = defineOp({
 
 // ---- 0156: the owner's recovery contacts (his own) ---------------------------------------------------
 
-/** The owner's own recovery contacts: the phone (last 4 digits) and the e-mail. Not an owner = nulls. */
+/** The owner's own recovery contacts: the phone (last 4 digits) and the e-mail (used only once verified). Owner only (403 forbidden_role). */
 export const recoveryGet = defineOp({
   name: 'recovery.get',
   input: z.strictObject({}),
-  output: z.strictObject({ phoneTail: z.string().nullable(), email: z.string().nullable() }),
+  output: z.strictObject({ phoneTail: z.string().nullable(), email: z.string().nullable(), emailVerified: z.boolean() }),
 });
 export const RecoveryEmail = z.string().trim().toLowerCase().max(254).regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
-/** The owner sets (or clears: null) the e-mail his recovery code may go to. 409 email_taken. */
+/**
+ * The owner sets (or clears: null) the e-mail his recovery code may go to. 409 email_taken. A new e-mail is
+ * used only after POST /v1/web/recovery/email/start + /finish (a code sent to it, typed back).
+ */
 export const recoverySetEmail = defineOp({
   name: 'recovery.set_email',
   input: z.strictObject({ email: RecoveryEmail.nullable() }),

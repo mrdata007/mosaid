@@ -10,7 +10,7 @@
 // The code is sent by a RecoverySender. None configured -> 503 recovery_unavailable (production needs a
 // real SMS / e-mail provider, Ali's choice). The dev server on loopback logs the code (main.ts).
 import { randomInt } from 'node:crypto';
-import { RECOVERY_CODE_SECONDS, WebRecoveryFinishBody, WebRecoveryStartBody } from '@erp/contract';
+import { RECOVERY_CODE_SECONDS, WebEmailCheckBody, WebRecoveryFinishBody, WebRecoveryStartBody } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
@@ -103,8 +103,11 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
       );
       const r = rows[0];
       if (r) {
-        // Not awaited: the answer takes the same time for a known and an unknown contact.
-        void sender.send({ channel: r.channel, to: r.destination, code }).catch(() => deps.logError(`recovery_send_failed:${r.channel}`));
+        // Not awaited: the answer takes the same time for a known and an unknown contact. Wrapped so a
+        // sender that throws at once never turns into a 500 that only known contacts would get.
+        void Promise.resolve()
+          .then(() => sender.send({ channel: r.channel, to: r.destination, code }))
+          .catch(() => deps.logError(`recovery_send_failed:${r.channel}`));
       }
     }
     reply.setCookie(cookies.recovery, token, { ...base, maxAge: RECOVERY_CODE_SECONDS });
@@ -135,5 +138,38 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     reply.clearCookie(cookies.session, base);
     reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
     return { needsPin: true };
+  });
+
+  // The signed-in owner proves his new recovery e-mail: a code sent to it, typed back. Until then the
+  // e-mail is not used for recovery (a mistyped address never becomes a way in).
+  app.post('/v1/web/recovery/email/start', { config: startPerIp }, async (req, reply) => {
+    if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
+    const token = cookieValue(req, cookies.session);
+    if (!token) return reply.code(401).send({ code: 'no_session' });
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const rows = await authTx(pool, (c) =>
+      c.query<{ destination: string }>('SELECT destination FROM auth.start_email_check($1, $2)', [sha256hex(token), sha256hex(`${token}:${code}`)]),
+    );
+    const r = rows[0];
+    if (!r) return reply.code(409).send({ code: 'invalid_code' });
+    try {
+      await sender.send({ channel: 'email', to: r.destination, code });
+    } catch {
+      deps.logError('recovery_send_failed:email');
+      return reply.code(503).send({ code: 'recovery_unavailable' });
+    }
+    return { ok: true };
+  });
+
+  app.post('/v1/web/recovery/email/finish', { config: finishPerIp }, async (req, reply) => {
+    if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
+    const b = parseBody(WebEmailCheckBody, req.body);
+    const token = cookieValue(req, cookies.session);
+    if (!token) return reply.code(401).send({ code: 'no_session' });
+    const rows = await authTx(pool, (c) =>
+      c.query<{ ok: boolean }>('SELECT auth.finish_email_check($1, $2) AS ok', [sha256hex(token), sha256hex(`${token}:${b.code}`)]),
+    );
+    if (rows[0]?.ok !== true) return reply.code(401).send({ code: 'invalid_code' });
+    return { ok: true };
   });
 }

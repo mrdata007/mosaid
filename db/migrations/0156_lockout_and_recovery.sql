@@ -18,7 +18,12 @@
 --    that may choose a new PIN (24 h, as an enrolment). Choosing the PIN clears the lock (set_pin).
 --    10 minutes, 5 tries per code, 3 codes an hour per owner; an unknown contact gets the same answer
 --    as a known one. Only an owner can recover this way. The other owners and admins get a notice.
---    The recovery e-mail is set by the owner himself (app.set_recovery_email).
+--    The recovery e-mail is set by the owner himself (app.set_recovery_email) and is used only once he
+--    typed back a code sent to it (auth.start_email_check / auth.finish_email_check); a change is a
+--    notice to the other owners and admins. Earlier open codes stay valid (a stranger who knows the
+--    owner's contact cannot kill his code); at most 3 codes an hour and 6 a day per owner, and after 10
+--    wrong codes in 24 h no new code that day. The owner himself also gets a notice after a recovery.
+--    (QA 2026-11-19.)
 -- Migration range of this work: 0155-0159.
 
 -- ---------------------------------------------------------------------------------------------
@@ -40,7 +45,16 @@ CREATE FUNCTION auth._is_admin(p_company uuid, p_user uuid) RETURNS boolean
                                        AND rp.permission_code = 'users.manage')))
   $$;
 
--- 0155's body + never the owner or an admin.
+-- Owner or admin in ANY company (a worker here who is an admin elsewhere is treated as an admin: off
+-- the tiles, locked until unlocked).
+CREATE FUNCTION auth._is_admin_anywhere(p_user uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+    SELECT EXISTS (SELECT 1 FROM public.memberships m WHERE m.user_id = p_user AND m.active AND auth._is_admin(m.company_id, p_user))
+  $$;
+
+-- 0155's body + never the owner or an admin (of any company).
 CREATE OR REPLACE FUNCTION auth._shared_person(p_company uuid, p_user uuid) RETURNS uuid
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
@@ -53,7 +67,7 @@ CREATE OR REPLACE FUNCTION auth._shared_person(p_company uuid, p_user uuid) RETU
        AND u.active AND NOT u.is_shop_account
        AND m.active
        AND c.pin_hash IS NOT NULL
-       AND NOT auth._is_admin(p_company, u.id)
+       AND NOT auth._is_admin_anywhere(u.id)
        AND auth._face_file_of(u.id, p_company) IS NOT NULL
   $$;
 
@@ -82,7 +96,7 @@ CREATE TABLE auth.account_notices (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id      uuid NOT NULL REFERENCES public.companies (id),
   user_id         uuid NOT NULL,
-  kind            text NOT NULL CHECK (kind IN ('member_locked', 'owner_recovered')),
+  kind            text NOT NULL CHECK (kind IN ('member_locked', 'owner_recovered', 'recovery_email_set')),
   subject_user_id uuid NOT NULL,
   -- member_locked: the minutes of a timed lock; NULL = locked until unlocked.
   lock_minutes    integer CHECK (lock_minutes IS NULL OR lock_minutes > 0),
@@ -121,7 +135,7 @@ CREATE FUNCTION auth._apply_lock(c auth.credentials, p_company uuid, p_device uu
     v_minutes integer;
   BEGIN
     c.locked_at := now();
-    IF auth._is_admin(p_company, c.user_id) THEN
+    IF auth._is_admin_anywhere(c.user_id) THEN
       c.locked_until := NULL;
     ELSE
       c.lock_count := c.lock_count + 1;
@@ -356,6 +370,7 @@ CREATE FUNCTION app.my_notices()
       JOIN public.users u ON u.id = n.subject_user_id
      WHERE n.company_id = app.current_company_id()
        AND n.user_id = app.current_user_id()
+       AND auth._is_admin(n.company_id, n.user_id)
        AND n.created_at > now() - interval '60 days'
      ORDER BY n.created_at DESC, n.id
      LIMIT 30
@@ -383,6 +398,12 @@ CREATE FUNCTION app.read_notices(p_ids uuid[]) RETURNS integer
 ALTER TABLE auth.credentials ADD COLUMN email text
   CHECK (email IS NULL OR (email = lower(btrim(email)) AND length(email) <= 254 AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'));
 CREATE UNIQUE INDEX credentials_email_key ON auth.credentials (email) WHERE email IS NOT NULL;
+-- The e-mail is used for recovery only once verified (a code sent to it, typed back by the owner).
+ALTER TABLE auth.credentials ADD COLUMN email_verified_at timestamptz;
+ALTER TABLE auth.credentials ADD COLUMN email_code_hash text CHECK (email_code_hash IS NULL OR email_code_hash ~ '^[0-9a-f]{64}$');
+ALTER TABLE auth.credentials ADD COLUMN email_code_until timestamptz;
+ALTER TABLE auth.credentials ADD COLUMN email_code_tries integer NOT NULL DEFAULT 0 CHECK (email_code_tries >= 0);
+ALTER TABLE auth.credentials ADD CONSTRAINT credentials_email_verified_check CHECK (email_verified_at IS NULL OR email IS NOT NULL);
 
 CREATE TABLE auth.recoveries (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -409,7 +430,7 @@ ALTER TABLE auth.events ADD CONSTRAINT events_kind_check CHECK (kind IN (
   'enrolment_created', 'device_enrolled', 'pin_set', 'locked', 'unlocked', 'device_revoked',
   'member_created', 'shop_account_created', 'member_deactivated', 'member_reactivated', 'pin_reset', 'role_assigned',
   'member_renamed', 'face_changed', 'enrolment_cancelled',
-  'recovery_requested', 'recovered', 'recovery_email_set'));
+  'recovery_requested', 'recovered', 'recovery_email_set', 'recovery_email_code', 'recovery_email_verified'));
 
 -- The owner's own membership behind a contact (phone E.164 or e-mail, the API normalises it): an
 -- active owner, person active, not a shop account. No row = not an owner's contact.
@@ -424,16 +445,17 @@ CREATE FUNCTION auth._owner_by_contact(p_contact text) RETURNS TABLE (user_id uu
       JOIN public.users u ON u.id = c.user_id
       JOIN public.memberships m ON m.user_id = u.id
       JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
-     WHERE (c.phone_e164 = p_contact OR c.email = p_contact)
+     WHERE (c.phone_e164 = p_contact OR (c.email = p_contact AND c.email_verified_at IS NOT NULL))
        AND u.active AND NOT u.is_shop_account
        AND m.active AND r.active AND r.is_owner
      ORDER BY m.created_at, m.company_id
      LIMIT 1
   $$;
 
--- Step 1. A code for the owner behind p_contact, unless he already had 3 in the last hour. Returns
--- where to send it, or no row (unknown contact, not an owner, too many codes): the API answers the
--- same either way. An earlier open code of the same owner stops working.
+-- Step 1. A code for the owner behind p_contact. Returns where to send it, or no row (unknown contact,
+-- not an owner, 3 codes in the last hour, 6 in the last day, or 10 wrong codes in the last day): the
+-- API answers the same either way. Earlier open codes stay valid (nobody can kill the owner's code by
+-- asking for another one).
 CREATE FUNCTION auth.start_owner_recovery(p_contact text, p_request_hash text, p_code_hash text)
   RETURNS TABLE (channel text, destination text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -451,10 +473,12 @@ CREATE FUNCTION auth.start_owner_recovery(p_contact text, p_request_hash text, p
       RETURN;
     END IF;
     PERFORM 1 FROM auth.credentials c WHERE c.user_id = o.user_id FOR UPDATE;
-    IF (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 hour') >= 3 THEN
+    IF (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 hour') >= 3
+       OR (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 day') >= 6
+       OR (SELECT coalesce(sum(CASE WHEN r.used_at IS NULL THEN r.attempts ELSE r.attempts - 1 END), 0)
+             FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 day') >= 10 THEN
       RETURN;
     END IF;
-    UPDATE auth.recoveries r SET expires_at = now() WHERE r.user_id = o.user_id AND r.used_at IS NULL AND r.expires_at > now();
     INSERT INTO auth.recoveries (company_id, user_id, channel, request_hash, code_hash, expires_at)
       VALUES (o.company_id, o.user_id, o.channel, p_request_hash, p_code_hash, now() + interval '10 minutes');
     PERFORM auth._event(o.company_id, o.user_id, NULL, 'recovery_requested', NULL);
@@ -505,12 +529,15 @@ CREATE FUNCTION auth.finish_owner_recovery(p_request_hash text, p_code_hash text
     UPDATE auth.recoveries r SET used_at = now(), device_id = v_dev WHERE r.id = rc.id;
     PERFORM auth._event(rc.company_id, rc.user_id, v_dev, 'recovered', NULL);
     PERFORM auth._notify_admins(rc.company_id, rc.user_id, 'owner_recovered', NULL);
+    -- The owner himself too (a sole owner sees that a recovery happened, on any of his devices).
+    INSERT INTO auth.account_notices (company_id, user_id, kind, subject_user_id) VALUES (rc.company_id, rc.user_id, 'owner_recovered', rc.user_id);
     RETURN QUERY SELECT v_dev, true;
   END
   $$;
 
 -- The owner sets (or clears, NULL) the e-mail his recovery code may go to. Owner only, his own.
--- 'email_taken' when another person already uses it.
+-- 'email_taken' when another person already uses it. A new e-mail is NOT used before it is verified
+-- (auth.start_email_check / finish_email_check); the other owners and admins get a notice.
 CREATE FUNCTION app.set_recovery_email(p_email text) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -527,21 +554,97 @@ CREATE FUNCTION app.set_recovery_email(p_email text) RETURNS void
       RAISE EXCEPTION 'email_taken';
     END IF;
     INSERT INTO auth.credentials (user_id) VALUES (v_user) ON CONFLICT (user_id) DO NOTHING;
-    UPDATE auth.credentials c SET email = v_email WHERE c.user_id = v_user AND c.email IS DISTINCT FROM v_email;
+    BEGIN
+      UPDATE auth.credentials c
+         SET email = v_email, email_verified_at = NULL, email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0
+       WHERE c.user_id = v_user AND c.email IS DISTINCT FROM v_email;
+    EXCEPTION WHEN unique_violation THEN
+      RAISE EXCEPTION 'email_taken';
+    END;
     IF FOUND THEN
       PERFORM auth._event_by(v_company, v_user, NULL, 'recovery_email_set', NULL);
+      PERFORM auth._notify_admins(v_company, v_user, 'recovery_email_set', NULL);
     END IF;
   END
   $$;
 
--- The owner's own recovery contacts (phone: last 4 digits only).
-CREATE FUNCTION app.my_recovery() RETURNS TABLE (phone_tail text, email text)
-  LANGUAGE sql STABLE SECURITY DEFINER
+-- The owner's own recovery contacts (phone: last 4 digits only). Not an owner -> forbidden_role.
+CREATE FUNCTION app.my_recovery() RETURNS TABLE (phone_tail text, email text, email_verified boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
-    SELECT right(c.phone_e164, 4), c.email
-      FROM auth.credentials c
-     WHERE c.user_id = app.current_user_id() AND app.is_owner()
+  BEGIN
+    IF app.current_user_id() IS NULL OR NOT app.is_owner() THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    RETURN QUERY
+      SELECT right(c.phone_e164, 4), c.email, c.email_verified_at IS NOT NULL
+        FROM (SELECT app.current_user_id() AS id) me
+        LEFT JOIN auth.credentials c ON c.user_id = me.id;
+  END
+  $$;
+
+-- The owner signed in (session token) asks for a code to his unverified recovery e-mail: 10 minutes,
+-- 5 tries, at most 3 codes an hour. Returns the address to send it to, or no row.
+CREATE FUNCTION auth.start_email_check(p_token_hash text, p_code_hash text) RETURNS TABLE (destination text)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    s record;
+    c auth.credentials;
+  BEGIN
+    IF p_code_hash IS NULL OR p_code_hash !~ '^[0-9a-f]{64}$' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    SELECT * INTO s FROM auth.session_context(p_token_hash);
+    IF NOT FOUND OR s.is_shop OR NOT EXISTS (
+         SELECT 1 FROM public.memberships m JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+          WHERE m.company_id = s.company_id AND m.user_id = s.user_id AND r.active AND r.is_owner) THEN
+      RETURN;
+    END IF;
+    SELECT * INTO c FROM auth.credentials cr WHERE cr.user_id = s.user_id FOR UPDATE;
+    IF NOT FOUND OR c.email IS NULL OR c.email_verified_at IS NOT NULL THEN
+      RETURN;
+    END IF;
+    IF (SELECT count(*) FROM auth.events e WHERE e.user_id = s.user_id AND e.kind = 'recovery_email_code'
+          AND e.at > now() - interval '1 hour') >= 3 THEN
+      RETURN;
+    END IF;
+    UPDATE auth.credentials cr SET email_code_hash = p_code_hash, email_code_until = now() + interval '10 minutes', email_code_tries = 0
+     WHERE cr.user_id = s.user_id;
+    PERFORM auth._event(s.company_id, s.user_id, s.device_id, 'recovery_email_code', NULL);
+    RETURN QUERY SELECT c.email;
+  END
+  $$;
+
+-- The code typed back: counted, then compared. true = the e-mail is verified now.
+CREATE FUNCTION auth.finish_email_check(p_token_hash text, p_code_hash text) RETURNS boolean
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+  DECLARE
+    s record;
+    c auth.credentials;
+  BEGIN
+    SELECT * INTO s FROM auth.session_context(p_token_hash);
+    IF NOT FOUND OR s.is_shop THEN
+      RETURN false;
+    END IF;
+    SELECT * INTO c FROM auth.credentials cr WHERE cr.user_id = s.user_id FOR UPDATE;
+    IF NOT FOUND OR c.email_code_hash IS NULL OR c.email_code_until <= now() OR c.email_code_tries >= 5 THEN
+      RETURN false;
+    END IF;
+    UPDATE auth.credentials cr SET email_code_tries = cr.email_code_tries + 1 WHERE cr.user_id = s.user_id;
+    IF p_code_hash IS DISTINCT FROM c.email_code_hash THEN
+      RETURN false;
+    END IF;
+    UPDATE auth.credentials cr SET email_verified_at = now(), email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0
+     WHERE cr.user_id = s.user_id;
+    PERFORM auth._event(s.company_id, s.user_id, s.device_id, 'recovery_email_verified', NULL);
+    RETURN true;
+  END
   $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -549,6 +652,9 @@ CREATE FUNCTION app.my_recovery() RETURNS TABLE (phone_tail text, email text)
 -- ---------------------------------------------------------------------------------------------
 
 ALTER FUNCTION auth._is_admin(uuid, uuid) OWNER TO app_owner;
+ALTER FUNCTION auth._is_admin_anywhere(uuid) OWNER TO app_owner;
+ALTER FUNCTION auth.start_email_check(text, text) OWNER TO app_owner;
+ALTER FUNCTION auth.finish_email_check(text, text) OWNER TO app_owner;
 ALTER FUNCTION auth._shared_person(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION auth._lock_minutes(integer) OWNER TO app_owner;
 ALTER FUNCTION auth._notify_admins(uuid, uuid, text, integer) OWNER TO app_owner;
@@ -569,6 +675,9 @@ ALTER FUNCTION app.set_recovery_email(text) OWNER TO app_owner;
 ALTER FUNCTION app.my_recovery() OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION auth._is_admin(uuid, uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION auth._is_admin_anywhere(uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION auth.start_email_check(text, text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION auth.finish_email_check(text, text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._lock_minutes(integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._notify_admins(uuid, uuid, text, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._apply_lock(auth.credentials, uuid, uuid) FROM PUBLIC;
@@ -588,5 +697,7 @@ GRANT EXECUTE ON FUNCTION app.my_notices() TO app_user;
 GRANT EXECUTE ON FUNCTION app.read_notices(uuid[]) TO app_user;
 GRANT EXECUTE ON FUNCTION auth.start_owner_recovery(text, text, text) TO app_auth;
 GRANT EXECUTE ON FUNCTION auth.finish_owner_recovery(text, text, text) TO app_auth;
+GRANT EXECUTE ON FUNCTION auth.start_email_check(text, text) TO app_auth;
+GRANT EXECUTE ON FUNCTION auth.finish_email_check(text, text) TO app_auth;
 GRANT EXECUTE ON FUNCTION app.set_recovery_email(text) TO app_user;
 GRANT EXECUTE ON FUNCTION app.my_recovery() TO app_user;

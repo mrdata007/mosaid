@@ -111,6 +111,19 @@ describe('0156 face tiles: never the owner or an admin', () => {
   });
 });
 
+describe('0156 admin in another company', () => {
+  it('a worker of A who is an admin of B: off A\'s tiles and locked until unlocked', async () => {
+    const d = await sharedDevice(A);
+    const w = await person(A);
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [B.companyId, w, B.roleIds.admin]);
+    const tiles = await asAuth((q) => q<{ user_id: string }>('SELECT user_id::text AS user_id FROM auth.face_tiles($1)', [sha(d.secret)]));
+    expect(tiles.map((r) => r.user_id)).not.toContain(w);
+    await fiveWrong(A, w);
+    const c = await sql<{ until: string | null }>('SELECT locked_until AS until FROM auth.credentials WHERE user_id = $1', [w]);
+    expect(c[0]!.until).toBeNull();
+  });
+});
+
 describe('0156 timed lock-out of a worker', () => {
   it('5 wrong -> 15 min; after it runs out a fresh count of 5 -> 30 min; then 60; a good PIN resets the scale', async () => {
     const w = await person(A);
@@ -288,7 +301,7 @@ describe('0156 owner recovery', () => {
     const id = await person(co, 'owner');
     const phone = (await sql<{ p: string }>('SELECT phone_e164 AS p FROM auth.credentials WHERE user_id = $1', [id]))[0]!.p;
     const email = `owner.${phoneSeq}@example.test`;
-    await sql('UPDATE auth.credentials SET email = $2 WHERE user_id = $1', [id, email]);
+    await sql('UPDATE auth.credentials SET email = $2, email_verified_at = now() WHERE user_id = $1', [id, email]);
     await fiveWrong(co, id);
     return { id, phone, email };
   }
@@ -309,7 +322,8 @@ describe('0156 owner recovery', () => {
     expect(await finish(req, '123456', rnd())).toEqual([]);
     const told = await sql<{ user_id: string }>(`SELECT user_id::text AS user_id FROM auth.account_notices WHERE subject_user_id = $1 AND kind = 'owner_recovered'`, [o.id]);
     expect(told.map((x) => x.user_id)).toContain(A.userIds.admin);
-    expect(told.map((x) => x.user_id)).not.toContain(o.id);
+    // The owner himself too (a sole owner sees it).
+    expect(told.map((x) => x.user_id)).toContain(o.id);
   });
 
   it('e-mail code works the same (case of the address does not matter to the API, stored lower-case)', async () => {
@@ -329,13 +343,14 @@ describe('0156 owner recovery', () => {
     await start(o.phone, req2, '222222');
     await sql(`UPDATE auth.recoveries SET expires_at = now() - interval '1 second' WHERE request_hash = $1`, [sha(req2)]);
     expect(await finish(req2, '222222', rnd())).toEqual([]);
-    // Two in the last hour so far; a third is allowed, it ends any open older one.
+    // A newer code does not stop the older one (nobody can kill the owner's code by asking again).
     const o2 = await lockedOwner(A);
     const a = rnd();
     const b = rnd();
     await start(o2.phone, a, '333333');
     await start(o2.phone, b, '444444');
-    expect(await finish(a, '333333', rnd())).toEqual([]);
+    expect(await finish(a, '333333', rnd())).toHaveLength(1);
+    // b is still open but spending a code of the same owner does not matter here: it is its own request.
     expect(await finish(b, '444444', rnd())).toHaveLength(1);
   });
 
@@ -369,9 +384,61 @@ describe('0156 owner recovery', () => {
     ]);
     await expect(as(ctx(A, 'admin'), 'SELECT app.set_recovery_email($1)', ['x@example.test'])).rejects.toThrow('forbidden_role');
     await expect(as(ctx(B, 'owner'), 'SELECT app.set_recovery_email($1)', ['patron.a@example.test'])).rejects.toThrow('email_taken');
-    expect(await as(ctx(A, 'admin'), 'SELECT * FROM app.my_recovery()')).toEqual([]);
+    await expect(as(ctx(A, 'admin'), 'SELECT * FROM app.my_recovery()')).rejects.toThrow('forbidden_role');
     await as(ctx(A, 'owner'), 'SELECT app.set_recovery_email(NULL)');
     expect((await as<{ email: string | null }>(ctx(A, 'owner'), 'SELECT email FROM app.my_recovery()'))[0]!.email).toBeNull();
+  });
+
+  it('10 wrong codes in a day: no new code that day; 6 codes a day at most', async () => {
+    const o = await lockedOwner(A);
+    const a = rnd();
+    const b = rnd();
+    await start(o.phone, a, '111111');
+    await start(o.phone, b, '222222');
+    for (let i = 0; i < 5; i++) await finish(a, '999999', rnd());
+    for (let i = 0; i < 5; i++) await finish(b, '999999', rnd());
+    expect(await start(o.phone, rnd(), '333333')).toEqual([]);
+    const o2 = await lockedOwner(A);
+    // 3 an hour; 6 in the day (moved out of the last hour): the 7th gets nothing.
+    for (let i = 0; i < 3; i++) expect(await start(o2.phone, rnd(), '123123')).toHaveLength(1);
+    await sql(`UPDATE auth.recoveries SET created_at = now() - interval '2 hours' WHERE user_id = $1`, [o2.id]);
+    for (let i = 0; i < 3; i++) expect(await start(o2.phone, rnd(), '123123')).toHaveLength(1);
+    await sql(`UPDATE auth.recoveries SET created_at = now() - interval '2 hours' WHERE user_id = $1`, [o2.id]);
+    expect(await start(o2.phone, rnd(), '123123')).toEqual([]);
+  });
+
+  it('an e-mail not verified is never used; the owner verifies it with a code (session)', async () => {
+    const o = await person(B, 'owner');
+    await sql(`UPDATE auth.credentials SET email = 'neuf.b@example.test' WHERE user_id = $1`, [o]);
+    expect(await start('neuf.b@example.test', rnd(), '123456')).toEqual([]);
+    // A phone of this owner, and a session on it.
+    const enrol = rnd();
+    await sql(
+      `INSERT INTO auth.enrolments (company_id, code_hash, for_user_id, is_shop, device_label, created_by, expires_at)
+       VALUES ($1, $2, $3, false, 'tel', $3, now() + interval '10 minutes')`,
+      [B.companyId, sha(enrol), o],
+    );
+    const dev = await asAuth((q) => q<{ device_id: string }>('SELECT device_id::text AS device_id FROM auth.redeem_enrolment($1, $2)', [sha(enrol), sha(rnd())]));
+    const tok = rnd();
+    await sql(
+      `INSERT INTO auth.sessions (token_hash, user_id, company_id, device_id, expires_at, pin_verified_at) VALUES ($1, $2, $3, $4, now() + interval '1 hour', now())`,
+      [sha(tok), o, B.companyId, dev[0]!.device_id],
+    );
+    const sent = await asAuth((q) => q<{ destination: string }>('SELECT destination FROM auth.start_email_check($1, $2)', [sha(tok), sha('c1')]));
+    expect(sent).toEqual([{ destination: 'neuf.b@example.test' }]);
+    expect(await asAuth((q) => q<{ ok: boolean }>('SELECT auth.finish_email_check($1, $2) AS ok', [sha(tok), sha('wrong')]))).toEqual([{ ok: false }]);
+    expect(await asAuth((q) => q<{ ok: boolean }>('SELECT auth.finish_email_check($1, $2) AS ok', [sha(tok), sha('c1')]))).toEqual([{ ok: true }]);
+    expect(await start('neuf.b@example.test', rnd(), '123456')).toHaveLength(1);
+  });
+
+  it('changing the recovery e-mail un-verifies it and tells the other owners / admins', async () => {
+    await sql(`UPDATE auth.credentials SET email = 'old.a@example.test', email_verified_at = now() WHERE user_id = $1`, [A.userIds.owner]);
+    await as(ctx(A, 'owner'), 'SELECT app.set_recovery_email($1)', ['nouveau.a@example.test']);
+    const c = await sql<{ v: boolean }>('SELECT email_verified_at IS NOT NULL AS v FROM auth.credentials WHERE user_id = $1', [A.userIds.owner]);
+    expect(c[0]!.v).toBe(false);
+    const n = await sql<{ user_id: string }>(`SELECT user_id::text AS user_id FROM auth.account_notices WHERE kind = 'recovery_email_set' AND subject_user_id = $1`, [A.userIds.owner]);
+    expect(n.map((x) => x.user_id)).toContain(A.userIds.admin);
+    await as(ctx(A, 'owner'), 'SELECT app.set_recovery_email(NULL)');
   });
 
   it('app_user cannot call the recovery functions; app_auth cannot read the tables', async () => {

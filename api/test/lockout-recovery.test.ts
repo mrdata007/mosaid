@@ -250,11 +250,33 @@ describe('owner recovery by a code', () => {
     expect(set.status).toBe(200);
     expect((await op('recovery.get', {}, ownerA.token!)).body.data).toMatchObject({ email: 'patron@example.test', phoneTail: expect.any(String) });
     expect((await op('recovery.set_email', { email: 'a@example.test' }, adm.phone.token!)).status).toBe(403);
+    expect((await op('recovery.get', {}, ownerA.token!)).body.data).toMatchObject({ emailVerified: false });
+    // Not verified yet: never used.
     const b = new Browser();
+    sent.length = 0;
+    await b.post('/v1/web/recovery/start', { contact: 'patron@example.test' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([]);
+    // The owner, signed in in a browser, verifies it: a code to the e-mail, typed back.
+    const web = new Browser();
+    expect((await web.post('/v1/web/enrol', { code: await code(ownerA, A.userIds.owner, false) })).body).toEqual({ needsPin: true });
+    expect((await web.post('/v1/web/pin', { pin: '729461' })).status).toBe(200);
+    expect((await web.post('/v1/web/login', { pin: '729461' })).status).toBe(200);
+    expect(await web.post('/v1/web/recovery/email/start')).toEqual({ status: 200, body: { ok: true } });
+    expect(sent).toEqual([expect.objectContaining({ channel: 'email', to: 'patron@example.test' })]);
+    const check = sent[0]!.code;
+    expect((await web.post('/v1/web/recovery/email/finish', { code: check === '000000' ? '111111' : '000000' })).status).toBe(401);
+    expect((await web.post('/v1/web/recovery/email/finish', { code: check })).status).toBe(200);
+    // set_pin of the browser above ended the phone's session: log the phone in again.
+    const again = await post(app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: '729461' });
+    ownerA = { ...ownerA, token: String(again.body.token) };
+    expect((await op('recovery.get', {}, ownerA.token!)).body.data).toMatchObject({ emailVerified: true });
     sent.length = 0;
     await b.post('/v1/web/recovery/start', { contact: ' PATRON@example.test ' });
     await new Promise((r) => setTimeout(r, 0));
     expect(sent).toEqual([expect.objectContaining({ channel: 'email', to: 'patron@example.test' })]);
+    // No session -> 401.
+    expect((await new Browser().post('/v1/web/recovery/email/start')).status).toBe(401);
   });
 
   it('a server with no code sender: 503 recovery_unavailable, before anything else', async () => {
