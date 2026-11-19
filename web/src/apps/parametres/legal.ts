@@ -2,7 +2,7 @@
 // P-21 form, the same checks as the server (contract CompanyLegalInput: digits once the spaces are removed) said in
 // French, and the input holding only the keys that changed (absent = kept, null = cleared). A real change opens
 // the Checker's 'company_legal' check; the same values again change nothing on the server.
-import { type companyLegalGet, type companySetLegalDetails, type OpInput, type OpOutput } from '@erp/contract';
+import { LEGAL_ID_RULES, normalizeLegalId, type companyLegalGet, type companySetLegalDetails, type LegalIdKind, type OpInput, type OpOutput } from '@erp/contract';
 import { parseMoney } from '../../views/form/parse';
 
 export type LegalInput = OpInput<typeof companySetLegalDetails>;
@@ -28,8 +28,14 @@ export interface LegalDraft {
 
 export const LEGAL_KEYS = ['legalName', 'legalForm', 'capital', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'cnssNumber', 'address', 'city', 'phone', 'email', 'bankName', 'bankAccount'] as const satisfies readonly (keyof LegalDraft)[];
 
-/** Digit fields: [min, max] digits once the spaces are removed (server: ICE 15, IF 6-10, RC 1-10, TP 5-12, CNSS 7-10, RIB 24). */
-export const DIGITS = { ice: [15, 15], taxId: [6, 10], tradeRegister: [1, 10], professionalTax: [5, 12], cnssNumber: [7, 10], bankAccount: [24, 24] } as const;
+const bounds = (k: LegalIdKind) => [LEGAL_ID_RULES[k].min, LEGAL_ID_RULES[k].max] as const;
+/**
+ * Digit fields: [min, max] digits once the spaces are removed (server: ICE 15, IF 6-10, RC 1-10, TP 5-12, CNSS 7-10,
+ * RIB 24). The four legal ids take their bounds from the shared rule (contract legal-ids.ts, 0197), and lose dots /
+ * dashes too.
+ */
+export const DIGITS = { ice: bounds('ice'), taxId: bounds('taxId'), tradeRegister: bounds('tradeRegister'), professionalTax: bounds('professionalTax'), cnssNumber: [7, 10], bankAccount: [24, 24] } as const;
+const LEGAL_IDS: readonly string[] = ['ice', 'taxId', 'tradeRegister', 'professionalTax'] satisfies LegalIdKind[];
 /** Text fields: the most characters the server takes. */
 export const MAX_TEXT = { legalName: 200, tradeRegisterCity: 60, address: 300, city: 80, bankName: 100 } as const;
 
@@ -71,6 +77,8 @@ export type LegalProblem =
   | { key: 'tooLong'; max: number };
 
 const noSpaces = (v: string) => v.replace(/\s/g, '');
+/** As the server stores a digit field: a legal id without spaces / dots / dashes, the others without spaces. */
+const digitsOf = (field: string, v: string) => (LEGAL_IDS.includes(field) ? normalizeLegalId(v) : noSpaces(v));
 
 /** What is wrong with one field of the draft (the server's rule), or null. Empty = cleared, always fine. The legal form is a pick from the list. */
 export function legalProblem(d: LegalDraft, field: keyof LegalDraft): LegalProblem | null {
@@ -79,7 +87,7 @@ export function legalProblem(d: LegalDraft, field: keyof LegalDraft): LegalProbl
   if (v === '') return null;
   if (field in DIGITS) {
     const [min, max] = DIGITS[field as keyof typeof DIGITS];
-    return new RegExp(`^[0-9]{${min},${max}}$`).test(noSpaces(v)) && v.length <= 40 ? null : { key: 'digits', min, max };
+    return new RegExp(`^[0-9]{${min},${max}}$`).test(digitsOf(field, v)) && v.length <= 40 ? null : { key: 'digits', min, max };
   }
   if (field in MAX_TEXT) {
     const max = MAX_TEXT[field as keyof typeof MAX_TEXT];
@@ -111,7 +119,7 @@ export function legalInput(d: LegalDraft, before: LegalDraft): LegalInput | null
     const now = d[f].trim();
     if (now === before[f].trim()) continue;
     if (f === 'capital') out.capitalCentimes = now === '' ? null : parseMoney(now);
-    else if (f in DIGITS) out[f] = now === '' ? null : noSpaces(now);
+    else if (f in DIGITS) out[f] = now === '' ? null : digitsOf(f, now);
     else out[f] = now === '' ? null : now;
   }
   // the server wants the court city with an RC: send the city along when only the RC changed

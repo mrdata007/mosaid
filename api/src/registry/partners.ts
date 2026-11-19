@@ -79,7 +79,8 @@ export const PARTNERS_ENTRIES = [
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'legalName', r.legal_name, 'ice', r.ice,
-                           'taxId', r.tax_id, 'address', r.address, 'city', r.city, 'phone', r.phone, 'isCompany', r.is_company,
+                           'taxId', r.tax_id, 'tradeRegister', r.trade_register,
+                           'tradeRegisterCity', r.trade_register_city, 'professionalTax', r.professional_tax, 'address', r.address, 'city', r.city, 'phone', r.phone, 'isCompany', r.is_company,
                            'paymentTermsDays', r.payment_terms_days, 'active', r.active,
                            'activityState', coalesce(st.activity_state, 'none'),
                            'salesCount', CASE WHEN (SELECT ok FROM sv) THEN coalesce(so.n, 0) END,
@@ -110,7 +111,8 @@ export const PARTNERS_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
                            'id', c.id, 'name', c.name, 'photoPath', c.photo_path, 'legalName', c.legal_name, 'ice', c.ice,
-                           'taxId', c.tax_id, 'address', c.address, 'city', c.city, 'phone', c.phone, 'isCompany', c.is_company,
+                           'taxId', c.tax_id, 'tradeRegister', c.trade_register,
+                           'tradeRegisterCity', c.trade_register_city, 'professionalTax', c.professional_tax, 'address', c.address, 'city', c.city, 'phone', c.phone, 'isCompany', c.is_company,
                            'paymentTermsDays', c.payment_terms_days, 'active', c.active,
                            'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
                            'salesCount', CASE WHEN (SELECT ok FROM sv) THEN (
@@ -205,7 +207,8 @@ export const PARTNERS_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
                            'id', s.id, 'name', s.name, 'photoPath', s.photo_path, 'legalName', s.legal_name, 'ice', s.ice,
-                           'taxId', s.tax_id, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
+                           'taxId', s.tax_id, 'tradeRegister', s.trade_register,
+                           'tradeRegisterCity', s.trade_register_city, 'professionalTax', s.professional_tax, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
                            'paymentTermsDays', s.payment_terms_days, 'active', s.active,
                            'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
                            'checkStatus', app.text_check_status('supplier', s.id),

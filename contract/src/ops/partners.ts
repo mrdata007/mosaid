@@ -4,6 +4,10 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
 import { ActivityState } from './sales.js';
+import { legalIdSchema, RC_CITY_MAX } from '../legal-ids.js';
+
+// The legal-id rules (ICE / IF / RC / patente) and the import's header synonyms, exported with the partners.
+export * from '../legal-ids.js';
 
 /**
  * The photo column of a partner made without a picture (the column stays NOT NULL). One place for
@@ -12,11 +16,22 @@ import { ActivityState } from './sales.js';
 export const PHOTO_PLACEHOLDER_ODOO = 'placeholder:odoo-import';
 export const PHOTO_PLACEHOLDER_WEB = 'placeholder:web';
 
-/** Legal / contact fields as the database takes them (0024 _partner_fields); the database checks the ICE. */
+/**
+ * Legal / contact fields as the database takes them (0197 _partner_fields). ICE / IF / RC / patente:
+ * the hard rule of legal-ids.ts (spaces, dots, dashes allowed; the database removes them, stores the
+ * digits and checks again: ICE -> invalid_ice, the others -> invalid_event). A value of unusual length
+ * is accepted (the form warns, legalIdWarning).
+ */
 export const PartnerLegal = z.strictObject({
   legalName: z.string().trim().min(1).max(200).nullable().optional(),
-  ice: z.string().trim().min(1).max(30).nullable().optional(),
-  taxId: z.string().trim().min(1).max(60).nullable().optional(),
+  ice: legalIdSchema('ice').nullable().optional(),
+  taxId: legalIdSchema('taxId').nullable().optional(),
+  /** RC (registre de commerce) number, 0197. */
+  tradeRegister: legalIdSchema('tradeRegister').nullable().optional(),
+  /** The court city of the RC ("RC 12345 Casablanca"), 0197. Optional (the form warns when missing). */
+  tradeRegisterCity: z.string().trim().min(1).max(RC_CITY_MAX).regex(/^[^\u0000-\u001f]*$/).nullable().optional(),
+  /** Patente / TP (taxe professionnelle), 0197. */
+  professionalTax: legalIdSchema('professionalTax').nullable().optional(),
   address: z.string().trim().min(1).max(300).nullable().optional(),
   city: z.string().trim().min(1).max(100).nullable().optional(),
   phone: z.string().trim().min(1).max(40).nullable().optional(),
@@ -33,6 +48,9 @@ export const Customer = z.strictObject({
   legalName: z.string().nullable(),
   ice: z.string().nullable(),
   taxId: z.string().nullable(),
+  tradeRegister: z.string().nullable(),
+  tradeRegisterCity: z.string().nullable(),
+  professionalTax: z.string().nullable(),
   address: z.string().nullable(),
   city: z.string().nullable(),
   phone: z.string().nullable(),
