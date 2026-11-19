@@ -28,6 +28,12 @@ export const API_ONLY_CODES = [
   // me.permissions / me.company run). Both 403.
   'account_read_only',
   'account_blocked',
+  // Voice slice 6 (POST /v1/voice/name): no ElevenLabs key on the server (503); the company's "say
+  // names" switch is off (403); this month's voice budget is used up (402); ElevenLabs failed (502).
+  'voice_off',
+  'voice_names_off',
+  'voice_budget_reached',
+  'voice_provider_error', 'voice_name_busy',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

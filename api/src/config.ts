@@ -34,6 +34,10 @@ const EnvSchema = z.object({
   // start the key must open the oldest stored company key (api/src/files/keycheck.ts). FILES_MASTER_KEY_ID: its short label, stored in front of each wrapped key.
   FILES_MASTER_KEY: z.string().optional(),
   FILES_MASTER_KEY_ID: z.string().optional(),
+  // Voice slice 6: the ElevenLabs key for names spoken at run time (POST /v1/voice/name). Optional:
+  // without it new names answer 503 voice_off and voice.status says available false; stored clips
+  // and the pack still play. Lives only in the server environment: never in git, a log, the web app.
+  ELEVENLABS_API_KEY: z.string().optional(),
   // Browser login (Plan 4b W-D3). Comma-separated origins allowed to send cookie-authenticated
   // requests (e.g. https://app.mosaid.ma). Empty = no browser may use the cookie routes.
   WEB_ORIGINS: z.string().default(''),
@@ -82,6 +86,8 @@ export interface Config {
   filesDir: string;
   /** Drive master key (FILES_MASTER_KEY); null or absent = Drive off. */
   filesMasterKey?: MasterKey | null;
+  /** ElevenLabs key (ELEVENLABS_API_KEY); null or absent = no new name clips. Never logged. */
+  elevenLabsApiKey?: string | null;
   /** Exact origins allowed for cookie-authenticated (browser) requests. */
   webOrigins: readonly string[];
   /** true: __Host- cookie names + Secure. false: dev on loopback only. */
@@ -134,6 +140,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     healthIpMax: e.HEALTH_IP_MAX_PER_MIN,
     filesDir: e.FILES_DIR,
     filesMasterKey,
+    elevenLabsApiKey: e.ELEVENLABS_API_KEY ? e.ELEVENLABS_API_KEY : null,
     webOrigins,
     cookieSecure,
   };

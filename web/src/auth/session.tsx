@@ -8,6 +8,7 @@ import { createClient, type AccountCode, type ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi } from './web-api';
+import { forgetNameClips } from '../voice/name';
 
 export type SessionView = 'loading' | 'enrol' | 'no_device' | 'choose_pin' | 'login' | 'signed_in' | 'expired' | 'locked' | 'error';
 
@@ -130,6 +131,8 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   const logout = useCallback(async () => {
     await auth.logout();
     queryClient.clear();
+    // a shared PC: the next person must not hear this company's names (voice slice 6)
+    await forgetNameClips();
     finishStepUp(false);
     setView('login');
   }, [auth, queryClient, finishStepUp]);

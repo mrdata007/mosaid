@@ -20,6 +20,9 @@ import { inTransaction, runOp, type SessionResolver } from './executor.js';
 import { sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
+import { speechFromConfig, type SpeechProvider } from './voice/provider.js';
+import { registerVoiceRoutes, withVoiceAvailable } from './voice/routes.js';
+import { diskVoiceClips, type VoiceClipStore } from './voice/store.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -36,11 +39,20 @@ export interface ServerDeps {
   logStream?: Writable;
   /** Where file bytes live. Default: a disk store at config.filesDir. */
   files?: FileStore;
+  /**
+   * Speech engine for names (voice slice 6). Default: from config.elevenLabsApiKey (none without a
+   * key; the fake under NODE_ENV=test). null: voice off. Tests pass the fake.
+   */
+  speech?: SpeechProvider | null;
+  /** Where name clips live. Default: <config.filesDir>/voice/. */
+  voiceClips?: VoiceClipStore;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const { config } = deps;
-  const registry = deps.registry ?? REGISTRY;
+  const speech = deps.speech === undefined ? speechFromConfig(config.elevenLabsApiKey ?? null) : deps.speech;
+  // voice.status tells the web whether new names can be spoken (spec §6.5: no key -> speaker hidden).
+  const registry = withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null);
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
@@ -134,6 +146,19 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       uploadIpMax: config.filesIpMax,
       readIpMax: config.opIpMax,
       masterKey: config.filesMasterKey ?? null,
+    });
+  });
+
+  // Names spoken at run time (voice slice 6): own scope, JSON body of 4 KB at most.
+  void app.register(async (scope) => {
+    registerVoiceRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      ipMax: config.filesIpMax,
+      speech,
+      clips: deps.voiceClips ?? diskVoiceClips(config.filesDir),
     });
   });
 

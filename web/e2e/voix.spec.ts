@@ -9,7 +9,7 @@ import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 type Status = OpOutput<typeof voiceStatus>;
 const OWNER = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage', 'partners.view'];
-const START: Status = { voice: 'badr', language: 'ary', packVersion: 'v1', names: false, listening: false, consented: false, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 };
+const START: Status = { voice: 'badr', language: 'ary', packVersion: 'v1', names: false, listening: false, consented: false, available: true, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 };
 
 function voiceServer() {
   let state = START;

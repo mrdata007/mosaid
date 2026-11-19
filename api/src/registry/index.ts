@@ -26,7 +26,7 @@ import { SALES_ENTRIES } from './sales.js';
 import { SITES_ENTRIES } from './sites.js';
 import { STOCK_ENTRIES } from './stock.js';
 import { WHOLESALE_ENTRIES } from './wholesale.js';
-import { VOICE_ENTRIES } from './voice.js';
+import { VOICE_ENTRIES, VOICE_INTERNAL_ENTRIES } from './voice.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -62,4 +62,5 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...FILES_INTERNAL_ENTRIES,
   ...DOCUMENTS_INTERNAL_ENTRIES,
   ...DRIVE_INTERNAL_ENTRIES,
+  ...VOICE_INTERNAL_ENTRIES,
 ]);

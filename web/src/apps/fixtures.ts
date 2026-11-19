@@ -68,7 +68,7 @@ export function demoFixtures(opts: { plan?: DemoPlan[]; lockConfirmedOrders?: bo
   return [
     fixture(mePermissions, DEMO_PERMISSIONS),
     // voice slice 5: the Voix card in Paramètres généraux (owner view: spend shown)
-    fixture(voiceStatus, { voice: 'badr', language: 'ary', packVersion: 'v1', names: true, listening: false, consented: false, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 }),
+    fixture(voiceStatus, { voice: 'badr', language: 'ary', packVersion: 'v1', names: true, listening: false, consented: false, available: true, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 }),
     ...companyServer({ lockConfirmedOrders: opts.lockConfirmedOrders, invoicingLive: opts.invoicingLive }),
     ...planFixtures(...(opts.plan ?? [])),
     fixture(devicesList, [
