@@ -14,7 +14,9 @@ import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
 import { chatterServer } from '../../chatter-fixtures';
-import { changedFields, createInput, legalIdErrors, legalIdFieldHint, touchesLegal, type CustomerDraft } from '../clients.form';
+import { demoSuppliers } from '../../comptabilite/fixtures';
+import { supplierFormDef, type Supplier } from '../../comptabilite/fournisseurs';
+import { changedFields, CLIENT_FORM, createInput, LEGACY_HINT, legalIdErrors, legalIdFieldHint, touchesLegal, type Customer, type CustomerDraft } from '../clients.form';
 import { demoCustomers } from '../clients.fixtures';
 import { salesServer } from '../fixtures';
 
@@ -24,8 +26,8 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 
-function renderAt(path: string) {
-  const server = salesServer();
+function renderAt(path: string, customers = demoCustomers()) {
+  const server = salesServer([], customers);
   const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'partners.view', 'partners.edit']), ...server.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
@@ -113,5 +115,45 @@ describe('customer form: the RC field', () => {
     expect(await screen.findByText("RC inhabituel : 9 chiffres (d'habitude 2 à 7). Vérifiez le numéro.")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { tradeRegister: '123456789' } }]));
+  });
+});
+
+describe('a legal id saved before 0197 (free text) does not block an unrelated change', () => {
+  const LEGACY_IF = '12345/AB';
+
+  it('customer form: phone change saves (only the phone is sent); the IF shows the soft line, not an error', async () => {
+    const rows = demoCustomers().map((c, i) => (i === 0 ? { ...c, taxId: LEGACY_IF } : c));
+    const { user, server } = renderAt(`/a/ventes/clients/${FIRST.id}`, rows);
+    const taxId = await screen.findByRole('textbox', { name: 'Identifiant fiscal (IF)' }, { timeout: 15000 });
+    expect(taxId).toHaveValue(LEGACY_IF);
+    expect(screen.getByText(LEGACY_HINT)).toBeInTheDocument();
+    const phone = screen.getByRole('textbox', { name: 'Téléphone' });
+    await user.clear(phone);
+    await user.type(phone, '0522 00 11 22');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { phone: '0522 00 11 22' } }]));
+  });
+
+  it('customer: a changed IF is checked again (the legacy pass is only for the saved value)', () => {
+    const rec: Customer = { ...FIRST, taxId: LEGACY_IF, checkStatus: 'approved' };
+    const d = draft({ taxId: LEGACY_IF });
+    expect(CLIENT_FORM.validate(d, rec)).toEqual({});
+    expect(legalIdFieldHint(d, 'taxId', rec)).toBe(LEGACY_HINT);
+    expect(CLIENT_FORM.validate({ ...d, taxId: '12345/AC' }, rec)).toEqual({ taxId: 'invalidNumber' });
+    expect(legalIdErrors({ ...d, taxId: ` ${LEGACY_IF} ` }, rec)).toEqual({});
+    // a new partner has no saved value: refused
+    expect(CLIENT_FORM.validate(d, null)).toEqual({ taxId: 'invalidNumber' });
+  });
+
+  it('supplier form (Fournisseurs): same rule through supplierFormDef', () => {
+    const form = supplierFormDef(CLIENT_FORM as never);
+    const s0 = demoSuppliers()[0]!;
+    const rec: Supplier = { ...s0, taxId: LEGACY_IF, checkStatus: 'approved', purchaseOrderCount: 0, billCount: 0 };
+    const d = form.toDraft(rec);
+    expect(d.taxId).toBe(LEGACY_IF);
+    expect(form.validate({ ...d, phone: '0522001122' }, rec)).toEqual({});
+    expect(form.validate({ ...d, taxId: 'IF 99' }, rec)).toEqual({ taxId: 'invalidNumber' });
+    const field = form.left.find((f) => f.id === 'taxId')!;
+    expect(field.useHint?.(d, rec)).toBe(LEGACY_HINT);
   });
 });
