@@ -38,7 +38,7 @@
 --    over_days = oldest late > max days; warn = over_limit OR over_days (V-46 orange warning; confirming
 --    stays allowed); extra < 0 -> invalid_amount; exclude_order not this customer's -> not_found.
 --    app.customer_credit_colour(customer) [sales.view OR payments.view]: the colour only, no amount
---    (0166 opens it to sales.own on the rep's own customers).
+--    (0166 does NOT open it to sales.own: a rep gets the colour of his own customers from app.rep_customers).
 -- 6. Writes: app.set_customer_credit(customer, limit, days) [credit.manage] and its replay-safe wrapper
 --    app.set_customer_credit_once (client_events kind 'customer_credit'); app.set_credit_warn_pct(1..100)
 --    [credit.manage]. limit outside 0..1 000 000 000 000 -> invalid_amount; days outside 0..3650 ->

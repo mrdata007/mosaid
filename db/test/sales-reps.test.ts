@@ -315,3 +315,67 @@ describe('delivery zones and visit note', () => {
     await expect(val(other.as('owner'), 'SELECT app.save_delivery_zone($1::jsonb)::text AS v', [JSON.stringify({ id: z, name: 'Y' })])).rejects.toThrow('not_found');
   });
 });
+
+// 0169 (QA finding 2): a limited rep reads only the default list and the lists of his own customers.
+describe('price lists for a limited rep (0169)', () => {
+  let base = '';
+  let listA = '';
+  let listB = '';
+  const saveList = (p: object) => val<string>(owner(), 'SELECT app.save_price_list($1::jsonb)::text AS v', [JSON.stringify(p)]);
+  const saveRule = (p: object) => val<string>(owner(), 'SELECT app.save_price_list_rule($1::jsonb)::text AS v', [JSON.stringify(p)]);
+  const lists = (who: UserCtx) => val<string[]>(who, 'SELECT coalesce(array_agg(id::text ORDER BY id), $1) AS v FROM price_lists', ['{}']);
+  const ruleLists = (who: UserCtx) =>
+    val<string[]>(who, 'SELECT coalesce(array_agg(DISTINCT price_list_id::text ORDER BY price_list_id::text), $1) AS v FROM price_list_rules', ['{}']);
+  const preview = (who: UserCtx, list: string) =>
+    val<number>(who, 'SELECT count(*)::int AS v FROM app.price_list_preview($1)', [list]);
+  const sorted = (a: string[]) => [...a].sort();
+
+  beforeAll(async () => {
+    base = await saveList({ name: 'Base' });
+    await saveList({ id: base, is_default: true });
+    listA = await saveList({ name: 'Spéciale A' });
+    listB = await saveList({ name: 'Spéciale B' });
+    for (const l of [base, listA, listB]) await saveRule({ price_list_id: l, item_id: c.chair, discount_bp: 500 });
+    await t.asUser(owner(), (q) => q('SELECT app.set_customer_price_list($1, $2)', [CA, listA]));
+    await t.asUser(owner(), (q) => q('SELECT app.set_customer_price_list($1, $2)', [CB, listB]));
+  });
+
+  it('rep A: default + his customer\'s list (lists, rules, preview); B\'s list is not found', async () => {
+    expect(await lists(repA)).toEqual(sorted([base, listA]));
+    expect(await ruleLists(repA)).toEqual(sorted([base, listA]));
+    expect(await preview(repA, base)).toBe(1);
+    expect(await preview(repA, listA)).toBe(1);
+    await expect(preview(repA, listB)).rejects.toThrow('not_found');
+    expect(await lists(repB)).toEqual(sorted([base, listB]));
+    await expect(preview(repB, listA)).rejects.toThrow('not_found');
+  });
+
+  it('unchanged for the office (sales.view), pricelists.manage, and a rep with scope all', async () => {
+    const all = sorted([base, listA, listB]);
+    expect(await lists(c.as('ventes'))).toEqual(all);
+    expect(await ruleLists(c.as('ventes'))).toEqual(all);
+    expect(await preview(c.as('ventes'), listB)).toBe(1);
+    expect(await lists(c.as('admin'))).toEqual(all);
+    // scope all
+    await setScope(null, repA.userId, 'all');
+    expect(await lists(repA)).toEqual(all);
+    expect(await preview(repA, listB)).toBe(1);
+    await setScope(null, repA.userId, null);
+    expect(await lists(repA)).toEqual(sorted([base, listA]));
+    // the rep role given pricelists.manage: every list
+    await t.asAdmin((q) =>
+      q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'pricelists.manage')`, [c.co.companyId, c.co.roleIds.rep]),
+    );
+    try {
+      expect(await lists(repA)).toEqual(all);
+      expect(await preview(repA, listB)).toBe(1);
+    } finally {
+      await t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE role_id = $1 AND permission_code = 'pricelists.manage'`, [c.co.roleIds.rep]));
+    }
+    // moving B's customer to rep A opens list B to him
+    await setRep(CB, repA.userId);
+    expect(await lists(repA)).toEqual(all);
+    await setRep(CB, repB.userId);
+    expect(await lists(repA)).toEqual(sorted([base, listA]));
+  });
+});
