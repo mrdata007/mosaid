@@ -439,6 +439,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
       const kinds = (q.filters ?? []).filter((f) => f !== 'in_stock');
       if (kinds.length) rows = rows.filter((l) => kinds.includes(l.locationKind));
       if (q.search?.field === 'location') rows = rows.filter((l) => contains(l.locationName, q.search!.text));
+      if (q.locationId) rows = rows.filter((l) => l.locationId === q.locationId);
       return page(rows, q);
     }),
     {
@@ -447,6 +448,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
         if (!has('stock.view_movements')) return fail(403, 'forbidden_role');
         let rows = moves;
         if (q.search?.field === 'location') rows = rows.filter((m) => contains(m.locationName, q.search!.text));
+        if (q.locationId) rows = rows.filter((m) => m.locationId === q.locationId);
         return ok(page(rows, q));
       }),
     },

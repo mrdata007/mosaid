@@ -286,6 +286,7 @@
     "batch_required": "Choisissez le lot de l'article.",
     "invalid_rate": "Ce taux de TVA n'est pas actif.",
     "invalid_date": "Cette date n'est pas valable.",
+    "stock_moved_after": "Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible.",
     "other": "Ça n'a pas marché. Réessayez."
   }
 }

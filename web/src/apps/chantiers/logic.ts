@@ -115,16 +115,9 @@ export function officeLineErrors(lines: readonly { key: string; itemId: string |
   return e;
 }
 
-/** Site store levels of one chantier out of stock.on_hand rows (searched by the store's name): its location only. */
-export function storeRows<R extends { locationId: string; qtyBase: string }>(rows: readonly R[], siteLocationId: string | null): R[] {
-  if (!siteLocationId) return [];
-  return rows.filter((r) => r.locationId === siteLocationId);
-}
-
-/** The site store's moves "received and used at once" (direct mode: source 'site_direct'), of this store only. */
-export function directRows<R extends { locationId: string | null; sourceType: string }>(rows: readonly R[], siteLocationId: string | null): R[] {
-  if (!siteLocationId) return [];
-  return rows.filter((r) => r.locationId === siteLocationId && r.sourceType === 'site_direct');
+/** The site store's moves "received and used at once" (direct mode: source 'site_direct'); the store is the server's locationId filter. */
+export function directRows<R extends { sourceType: string }>(rows: readonly R[]): R[] {
+  return rows.filter((r) => r.sourceType === 'site_direct');
 }
 
 /** The one-button cancel of a direct receipt needs both rights (verdict C1 ruling 2): stock.correct and purchases.post. */

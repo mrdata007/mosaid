@@ -22,9 +22,9 @@ import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { CHANTIERS } from '../app';
 import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
-import { SiteEvent, withSiteEvent } from '../events';
+import { SiteEvent, siteCode, withSiteEvent } from '../events';
 import { chantiersServer, itemId, locId, lotId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
-import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, storeRows } from '../logic';
+import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput } from '../logic';
 import { canSetProgress, withMember, withoutMember } from '../panels';
 
 const VIEWS: ViewRenderers = {
@@ -95,15 +95,12 @@ describe('pure pieces', () => {
     expect(officeLineErrors([{ key: '1', itemId: null, qty: '2' }, { key: '2', itemId: 'x', qty: '0', unitId: 'u' }, { key: '3', itemId: 'x', qty: '1', unitId: null }], true)).toEqual({ '1': 'item', '2': 'qty', '3': 'unit' });
   });
 
-  it('site store: only the rows of this store; direct rows by source; the one-button cancel needs both rights', () => {
+  it('site store: direct rows by source (the store is the server filter); the one-button cancel needs both rights', () => {
     const rows = [
       { locationId: 'a', qtyBase: '1.000', sourceType: 'site_direct' },
-      { locationId: 'b', qtyBase: '2.000', sourceType: 'site_direct' },
       { locationId: 'a', qtyBase: '3.000', sourceType: 'site_use' },
     ];
-    expect(storeRows(rows, 'a')).toHaveLength(2);
-    expect(storeRows(rows, null)).toEqual([]);
-    expect(directRows(rows, 'a')).toEqual([rows[0]]);
+    expect(directRows(rows)).toEqual([rows[0]]);
     expect(canCancelDirect(new Set(['stock.correct', 'purchases.post']))).toBe(true);
     expect(canCancelDirect(new Set(['stock.correct']))).toBe(false);
   });
@@ -150,6 +147,10 @@ describe('pure pieces', () => {
     await run();
     expect(seen[0]).toBe(seen[1]);
     expect(seen[2]).not.toBe(seen[1]);
+  });
+
+  it('stock_moved_after (0104) is said in plain words, not the generic sentence', () => {
+    expect(siteCode(new ApiFailure(409, 'stock_moved_after'))).toBe('stock_moved_after');
   });
 });
 
@@ -268,8 +269,9 @@ describe('chantier form', () => {
     const table = await screen.findByRole('table', { name: 'Stock du chantier' });
     expect(within(table).getByText('Fer à béton HA12')).toBeInTheDocument();
     expect(within(table).getByText('Carrelage 60x60')).toBeInTheDocument();
-    // the depot's cement is not in this store
+    // the depot's cement is not in this store: read by the store's exact id (0104), never by its name
     expect(within(table).queryByText('Ciment CPJ45 50 kg')).toBeNull();
+    expect(calls('stock.on_hand').at(-1)!.input).toMatchObject({ locationId: locId(12), search: null, offset: 0 });
     await user.click(within(table).getByRole('button', { name: 'Utilisé Fer à béton HA12' }));
     let dialog = await screen.findByRole('dialog', { name: /Utilisé/ });
     await user.type(within(dialog).getByLabelText('Quantité utilisée'), '10');
@@ -300,11 +302,12 @@ describe('chantier form', () => {
   });
 
   it('direct mode: the received-and-used rows; the chief (no stock.post) gets no Utilisé button', async () => {
-    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });
     await user.click(screen.getByRole('tab', { name: 'Stock du chantier' }));
     const direct = await screen.findByRole('region', { name: 'Reçu et utilisé' });
     expect(within(direct).getByText('Sable de rivière')).toBeInTheDocument();
+    expect(calls('stock.moves').at(-1)!.input).toMatchObject({ locationId: locId(11), search: null });
     // pilot build: the one-button cancel is a stub (no receipt link in the contract yet)
     expect(screen.queryByRole('button', { name: 'Annuler la réception' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Utilisé/ })).toBeNull();
@@ -374,6 +377,17 @@ describe('material requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(calls(siteRequestsDecide.name)).toHaveLength(1));
     expect(calls(siteRequestsDecide.name)[0]!.input).toEqual({ requestId: reqId(1), decision: 'refuse', note: 'Pas avant lundi' });
+  });
+
+  it('office: a double click on Refuser sends one decision (no event id in the contract)', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
+    await screen.findByRole('heading', { name: 'DM-2026-0001' });
+    await user.click(screen.getByRole('button', { name: 'Refuser' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Refuser la demande' });
+    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Doublon');
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Refuser' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls(siteRequestsDecide.name)).toHaveLength(1);
   });
 
   it('office: Transférer needs an item per line, then sends from the default depot', async () => {
