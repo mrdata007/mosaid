@@ -1,7 +1,9 @@
 // 0170 (REVIEW STOP: stock reads). Site store quantities follow the site row rule:
-//   - site-scoped callers (site chief template, site phone = draft-only member, a custom role that is
-//     only a chantier member) read stock_levels / stock_movements / stock_movement_values of their own
-//     sites' stores and of non-site stores, never of another site's store
+//   - site-scoped callers (a site code without sites.view_all: site chief template, site phone) read
+//     stock_levels / stock_movements of their own sites' stores and of non-site stores, never of another
+//     site's store; stock money (item_costs, stock_movement_values) only of their own sites' stores
+//   - Ali 2026-11-19: chantier membership alone never removes access (a member without a site code reads
+//     like an office role); a transfer with one end in the caller's own site store is shown (both legs)
 //   - office roles (owner, admin, achats, ventes, magasin, production, checker, office, finance, rh,
 //     worker) read exactly what the admin connection reads (unchanged)
 //   - the invoker functions on top follow (app.low_stock_items here; app.suggest_batches in the API test)
@@ -18,7 +20,7 @@ let storeA = '';
 let siteB = '';
 let storeB = '';
 let phone: UserCtx; // draft-only role, site_requests.draft only, member of A
-let memberOnly: UserCtx; // stock.view_movements + stock_value.view, no site code, member of A
+let memberOnly: UserCtx; // stock.view_movements + stock_value.view, no site code, member of A: NOT scoped
 let valuesChief: UserCtx; // sites.view + stock.view_movements + stock_value.view, member of A
 
 const uuid = () => crypto.randomUUID();
@@ -76,11 +78,11 @@ afterAll(async () => {
 });
 
 describe('who is site-scoped', () => {
-  it('chief, site phone, member-only role -> true; every office template -> false', async () => {
+  it('chief, site phone -> true; a member without a site code and every office template -> false', async () => {
     const scoped = (who: UserCtx) => val<boolean>(who, 'SELECT app.stock_site_scoped() AS v');
     expect(await scoped(C.as('chef_chantier'))).toBe(true);
     expect(await scoped(phone)).toBe(true);
-    expect(await scoped(memberOnly)).toBe(true);
+    expect(await scoped(memberOnly)).toBe(false); // membership never removes access
     expect(await scoped(valuesChief)).toBe(true);
     for (const r of OFFICE) expect([r, await scoped(C.as(r))]).toEqual([r, false]);
   });
@@ -92,18 +94,20 @@ describe('stock_levels', () => {
     expect(all).toContain(storeA);
     expect(all).toContain(storeB);
     const want = all.filter((l) => l !== storeB);
-    for (const who of [C.as('chef_chantier'), phone, memberOnly, valuesChief]) {
+    for (const who of [C.as('chef_chantier'), phone, valuesChief]) {
       expect(await levelLocs(who)).toEqual(want);
       expect(await woodTotal(who)).toBe('89.000'); // 82 depot + 7 site A, not the 11 of site B
     }
   });
 
-  it('office roles: unchanged (every location the admin connection sees)', async () => {
+  it('office roles and a member without a site code: unchanged (every location the admin connection sees)', async () => {
     const all = await allLevelLocs();
     for (const r of OFFICE) {
       expect([r, await levelLocs(C.as(r))]).toEqual([r, all]);
       expect([r, await woodTotal(C.as(r))]).toEqual([r, '100.000']);
     }
+    expect(await levelLocs(memberOnly)).toEqual(all);
+    expect(await woodTotal(memberOnly)).toBe('100.000');
   });
 });
 
@@ -111,7 +115,8 @@ describe('stock_movements', () => {
   it('site-scoped with stock.view_movements: own site + depot moves, never the other site', async () => {
     const all = await allMoveLocs();
     expect(all).toContain(storeB);
-    for (const who of [C.as('chef_chantier'), memberOnly, valuesChief]) expect(await moveLocs(who)).toEqual(all.filter((l) => l !== storeB));
+    for (const who of [C.as('chef_chantier'), valuesChief]) expect(await moveLocs(who)).toEqual(all.filter((l) => l !== storeB));
+    expect(await moveLocs(memberOnly)).toEqual(all);
     expect(await moveLocs(phone)).toEqual([]); // no stock.view_movements at all
   });
 
@@ -124,17 +129,30 @@ describe('stock_movements', () => {
 });
 
 describe('stock_movement_values (owner-rights view)', () => {
-  it('site-scoped with stock_value.view: values of the other site rows are hidden; office unchanged', async () => {
-    const bIds = (await admin<{ id: string }>('SELECT id::text FROM stock_movements WHERE location_id = $1', [storeB])).map((r) => r.id);
-    const aIds = (await admin<{ id: string }>('SELECT id::text FROM stock_movements WHERE location_id = $1', [storeA])).map((r) => r.id);
+  it('site-scoped with stock_value.view: values of its own site store only (depot = quantities, no money); office unchanged', async () => {
+    const idsAt = async (loc: string) => (await admin<{ id: string }>('SELECT id::text FROM stock_movements WHERE location_id = $1', [loc])).map((r) => r.id);
+    const bIds = await idsAt(storeB);
+    const aIds = await idsAt(storeA);
+    const depotIds = await idsAt(C.cat.warehouse);
     expect(bIds.length).toBeGreaterThan(0);
-    for (const who of [memberOnly, valuesChief]) {
+    expect(depotIds.length).toBeGreaterThan(0);
+    const chief = await valueIds(valuesChief);
+    expect(chief.some((id) => bIds.includes(id))).toBe(false);
+    expect(chief.some((id) => depotIds.includes(id))).toBe(false);
+    expect(aIds.every((id) => chief.includes(id))).toBe(true);
+    for (const who of [C.as('owner'), memberOnly]) {
       const ids = await valueIds(who);
-      expect(ids.some((id) => bIds.includes(id))).toBe(false);
-      expect(aIds.every((id) => ids.includes(id))).toBe(true);
+      expect([...bIds, ...depotIds].every((id) => ids.includes(id))).toBe(true);
     }
-    const ownerIds = await valueIds(C.as('owner'));
-    expect(bIds.every((id) => ownerIds.includes(id))).toBe(true);
+  });
+
+  it('item_costs (the item value over every store): never for a site-scoped caller; office and member-only unchanged', async () => {
+    const costs = async (who: UserCtx) => (await t.asUser(who, (q) => q<{ i: string }>('SELECT item_id::text AS i FROM item_costs'))).map((r) => r.i);
+    expect(await costs(valuesChief)).toEqual([]);
+    expect(await costs(C.as('owner'))).toContain(C.cat.wood);
+    expect(await costs(memberOnly)).toContain(C.cat.wood);
+    expect(await val<boolean>(valuesChief, 'SELECT app.can_see_stock_value() AS v')).toBe(false);
+    expect(await val<boolean>(memberOnly, 'SELECT app.can_see_stock_value() AS v')).toBe(true);
   });
 });
 
@@ -158,12 +176,13 @@ describe('invoker functions on top', () => {
 describe('app.require_stock_location (locationId filter)', () => {
   it('site-scoped: other site store -> not_found, own store and depot pass; office without sites.view_all: every store passes', async () => {
     const check = (who: UserCtx, id: string) => val<boolean>(who, 'SELECT app.require_stock_location($1) AS v', [id]);
-    for (const who of [C.as('chef_chantier'), phone, memberOnly]) {
+    for (const who of [C.as('chef_chantier'), phone]) {
       await expect(check(who, storeB)).rejects.toThrow('not_found');
       expect(await check(who, storeA)).toBe(true);
       expect(await check(who, C.cat.warehouse)).toBe(true);
     }
     for (const r of ['magasin', 'ventes', 'production', 'checker'] as Role[]) expect([r, await check(C.as(r), storeB)]).toEqual([r, true]);
+    expect(await check(memberOnly, storeB)).toBe(true);
     await expect(check(C.as('magasin'), uuid())).rejects.toThrow('not_found');
   });
 });
@@ -223,5 +242,27 @@ describe('sites.view_all and writes', () => {
     expect((await admin<{ q: string }>('SELECT qty_base::text AS q FROM stock_levels WHERE location_id = $1', [storeB]))[0]!.q).toBe('10.000');
     const notB = (await admin<{ q: string }>('SELECT sum(qty_base)::text AS q FROM stock_levels WHERE item_id = $1 AND location_id <> $2', [C.cat.wood, storeB]))[0]!.q;
     expect(await woodTotal(C.as('chef_chantier'))).toBe(notB);
+  });
+});
+
+describe('transfers with one end in a site of the caller (Ali 2026-11-19)', () => {
+  it('site A -> site B: both legs readable by the chief of A (no value on the B leg); depot -> B stays hidden', async () => {
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.transfer_stock($1, $2, $3, NULL, 2)', [C.cat.wood, storeA, storeB]));
+    const legs = await admin<{ id: string }>(
+      `SELECT id::text FROM stock_movements WHERE transfer_id IS NOT NULL AND location_id = $1 ORDER BY seq`,
+      [storeB],
+    );
+    const depotB = legs[0]!; // the depot -> B leg in B
+    const ab = legs.at(-1)!; // the A -> B leg in B
+    const visible = async (who: UserCtx) =>
+      (await t.asUser(who, (q) => q<{ id: string }>('SELECT id::text FROM stock_movements WHERE location_id = $1', [storeB]))).map((r) => r.id);
+    for (const who of [C.as('chef_chantier'), valuesChief]) {
+      const ids = await visible(who);
+      expect(ids).toContain(ab.id);
+      expect(ids).not.toContain(depotB.id);
+    }
+    expect(await valueIds(valuesChief)).not.toContain(ab.id);
+    expect(await visible(C.as('magasin'))).toEqual(expect.arrayContaining(legs.map((l) => l.id)));
+    expect(await levelLocs(C.as('chef_chantier'))).not.toContain(storeB); // the quantities of B stay hidden
   });
 });

@@ -102,7 +102,7 @@ export const INVENTORY_ENTRIES = [
   }),
 
   // belowMin = the item is in app.low_stock_items() (the database's reorder rule). The value is the
-  // item_costs total: that table's policy shows it with stock_value.view only, and the CASE keeps it
+  // item_costs total: that table's policy shows it with stock_value.view only, never to a site-scoped caller (app.can_see_stock_value, 0170), and the CASE keeps it
   // null (not 0) for everyone else. unitCostCentimes: see the note above INVENTORY_ENTRIES.
   registerOp(stockItems, {
     sql: `WITH low AS (SELECT s.item_id FROM app.low_stock_items() s),
@@ -114,10 +114,10 @@ export const INVENTORY_ENTRIES = [
                               JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
                               WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3) AS usable,
                    EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id) AS below_min,
-                   CASE WHEN (SELECT app.has_permission('stock_value.view'))
+                   CASE WHEN (SELECT app.can_see_stock_value())
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
                                         WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END AS value,
-                   CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.has_permission('stock_value.view'))
+                   CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.can_see_stock_value())
                         THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
                                WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END AS unit_cost,
                    CASE WHEN (SELECT app.has_permission('sale_prices.view'))
@@ -202,10 +202,10 @@ export const INVENTORY_ENTRIES = [
                                                 JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
                                                WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3)::text,
                     'belowMin', EXISTS (SELECT 1 FROM app.low_stock_items() s WHERE s.item_id = i.id),
-                    'valueCentimes', CASE WHEN (SELECT app.has_permission('stock_value.view'))
+                    'valueCentimes', CASE WHEN (SELECT app.can_see_stock_value())
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
                                         WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END,
-                    'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.has_permission('stock_value.view'))
+                    'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.can_see_stock_value())
                         THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
                                WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END,
                     'salePriceCentimes', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
