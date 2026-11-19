@@ -1096,7 +1096,7 @@
         "own": "Ses clients",
         "all": "Tous les clients"
       },
-      "notSet": "Non réglé (ses clients)",
+      "notSet": "Non réglé",
       "fromRole": "Comme son rôle",
       "emptyRoles": "Aucun rôle.",
       "emptyPeople": "Aucune personne."

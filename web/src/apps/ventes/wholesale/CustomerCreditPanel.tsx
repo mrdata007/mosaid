@@ -142,7 +142,7 @@ export function CustomerCreditPanel({ rec }: { rec: { id: string } }) {
   return (
     <div className="o-wholesale-customer">
       <div className="o-wholesale-section">{label(k('section'))}</div>
-      <LimitsForm key={`${q.data.creditLimitCentimes}-${q.data.maxOverdueDays}`} customerId={rec.id} e={q.data} />
+      <LimitsForm customerId={rec.id} e={q.data} />
       <div className="o-wholesale-section">{label(k('card.title'))}</div>
       <CreditCard e={q.data} />
     </div>
