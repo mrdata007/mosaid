@@ -10,9 +10,13 @@ import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
+import { registerSharedFaceRoutes } from './auth/shared.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
+import { fileURLToPath } from 'node:url';
+import { registerAiRoutes } from './ai/routes.js';
+import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
@@ -45,6 +49,10 @@ export interface ServerDeps {
   cimdFetch?: CimdFetcher;
   /** AI connectors: the AI log writer (tests make it fail). Default: the database. */
   mcpAudit?: ToolDeps['audit'];
+  /** Marchés AI (0141): the model client. Default null = AI off on this server (503 ai_unavailable). Tests: a fake. */
+  aiClient?: ModelClient | null;
+  /** Marchés AI: folder of the sector packs. Default: the repository's knowledge/. */
+  knowledgeRoot?: string;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -148,10 +156,30 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   });
 
+  // 0155: the shared device's face photos (device cookie, no session: outside the file routes' scope).
+  void app.register(async (scope) => {
+    registerSharedFaceRoutes(scope, { pool: deps.db, files, cookies, readIpMax: config.opIpMax });
+  });
+
   // PDFs of sales documents (Plan 4b V9): POST makes the file, GET /v1/files/:id serves it.
   void app.register(async (scope) => {
     const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
+  });
+
+  // Marchés AI (0140 / 0141): reading of a tender file and go / no-go advice, as proposals only.
+  void app.register(async (scope) => {
+    registerAiRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      client: deps.aiClient ?? null,
+      knowledgeRoot: deps.knowledgeRoot ?? fileURLToPath(new URL('../../knowledge', import.meta.url)),
+      ipMax: config.filesIpMax,
+    });
   });
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp

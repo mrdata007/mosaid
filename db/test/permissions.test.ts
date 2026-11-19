@@ -161,7 +161,7 @@ describe('has_permission / require_permission / is_owner / my_permissions', () =
   it('my_permissions as checker = the 4 (+4) checker codes, sorted', async () => {
     const rows = await t.asUser(ctx(A, 'checker'), (q) => q<{ p: string[] }>('SELECT app.my_permissions() AS p'));
     expect(rows[0]!.p).toEqual(sorted(TEMPLATE_ROLES.checker));
-    expect(rows[0]!.p.length).toBe(4 + 7); // + drive.view (0064), tenders.view (0068), contracts.view (0130)
+    expect(rows[0]!.p.length).toBe(4 + 9); // + drive.view (0064), tenders.view (0068), inbox.submit, inbox.view (0115), contracts.view (0130)
   });
 
   it("A's office pointed at B, or no context -> false / not_member", async () => {

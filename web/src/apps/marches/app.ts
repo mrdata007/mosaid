@@ -4,8 +4,11 @@
 // bloqué en banque"), Échéances (M-MP-03), Pièces à renouveler (vault.expiring, drive.view), Configuration (M-MP-90).
 // MP3 (contracts and décomptes, contracts.view): Marchés (M-MP-20 list / board by status, M-MP-21 form), Décomptes
 // (list, M-MP-31 form), Paiements (M-MP-50), and the attachement form (M-MP-30, no menu: opened from its contract).
-// Replica build only (not built): Avis publiés (W10c, after MI1), Analyse (MP4). No Odoo reference: our own M- ids.
-// Every right is the server's (tenders.view / manage / submit, contracts.view / manage / post, costs.view).
+// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Replica build only (not built): Analyse (MP4). No Odoo reference:
+// our own M- ids. Every right is the server's (tenders.view / manage / submit, contracts.view / manage / post, costs.view).
+// Marchés AI (0140 / 0141): the review of an AI proposal (ia, opened from the tender's IA tab, not in the menu) and
+// Configuration › Coûts IA (ai.usage_summary, owner only: the menu needs ai_log.view, which no template role holds,
+// and the page itself shows nothing to anyone but the owner).
 import type { PermissionCode } from '../permissions';
 import type { ActionDef, AppDef, LabelKey, MenuNode, ViewType } from '../registry';
 
@@ -21,7 +24,7 @@ export const MARCHES: AppDef = {
   hue: 'teal',
   needs: ['tenders.view'],
   menu: [
-    head('ao-menu', [leaf('appels-offres'), leaf('avis', true)]),
+    head('ao-menu', [leaf('appels-offres'), leaf('avis')]),
     leaf('contrats'),
     leaf('cautions'),
     leaf('decomptes'),
@@ -29,7 +32,7 @@ export const MARCHES: AppDef = {
     leaf('echeances'),
     leaf('pieces'),
     leaf('analyse', true),
-    leaf('configuration'),
+    head('config-menu', [{ id: 'configuration', labelKey: m('parametres'), action: 'configuration' }, leaf('couts-ia')]),
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
@@ -39,7 +42,10 @@ export const MARCHES: AppDef = {
     echeances: act('echeances', []),
     pieces: act('pieces', ['drive.view']),
     configuration: act('configuration', ['tenders.manage']),
-    avis: act('avis', []),
+    // M-MP-05 cards (default) · list; M-MP-06 notice sheet (notices.tsx)
+    'couts-ia': act('couts-ia', ['ai_log.view']),
+    ia: act('ia', []),
+    avis: act('avis', [], ['kanban', 'list']),
     // M-MP-20 list (default) · board by status
     contrats: act('contrats', ['contracts.view'], ['list', 'kanban'], ['list', 'kanban']),
     decomptes: act('decomptes', ['contracts.view'], ['list'], ['list']),

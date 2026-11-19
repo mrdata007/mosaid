@@ -7,6 +7,7 @@
 // "Nouveau" opens the create dialog over the board or list (?new=1) with one event id per dialog (rule 10).
 // MP1b: list rows / cards carry the activity clock (activityState), the late-filing mark and the site visit (server
 // text); the form prints the bordereau (the server's PDF, kind tender) and tells "vérification à refaire" (checkRedo).
+// Marchés AI: the IA tab (ai.tsx) holds "Lire le dossier (IA)", "Avis IA (go / no-go)" and the tender's proposals.
 import { membersPick, PortalUrl, publicBuyersList, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersMarkWon, tendersRequestCheck, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -26,6 +27,7 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { ActivityClock } from '../../views/list/ActivityClock';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
 import { grants } from '../permissions';
+import { AiPanel } from './ai';
 import { withTenderEvent } from './events';
 import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, type Stage, type Tender } from './logic';
 import { FileDialog, LostDialog } from './dialogs';
@@ -603,6 +605,8 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
     { id: 'lots', labelKey: mk('tabs.lots'), panel: LotsPanel },
     { id: 'dossier', labelKey: mk('tabs.papers'), panel: PapersPanel },
     { id: 'bordereau', labelKey: mk('tabs.lines'), panel: BordereauPanel },
+    // Marchés AI (0141): read the tender file, go / no-go advice, the AI proposals of the tender
+    { id: 'ia', labelKey: mk('tabs.ai'), panel: AiPanel },
     { id: 'resultat', labelKey: mk('tabs.result'), panel: ResultPanel, when: (r) => r !== null && (r.stage === 'depose' || r.stage === 'gagne' || r.stage === 'perdu' || r.stage === 'annule') },
   ],
 };

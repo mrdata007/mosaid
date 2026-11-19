@@ -18,6 +18,10 @@ const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_com
 const NOT_FOUND: readonly DbCode[] = ['not_found'];
 // State codes: the request was well formed but the thing is not in a state that allows it.
 const CONFLICT: readonly DbCode[] = [
+  'not_ready',
+  'ai_budget_exceeded',
+  'ai_busy',
+  'ai_disabled',
   'already_decided',
   'already_reversed',
   'backdated',
@@ -46,6 +50,7 @@ const CONFLICT: readonly DbCode[] = [
   'mentions_unverified',
   'negative_instalment',
   'not_live',
+  'notice_unreadable',
   'owner_role_locked',
   'phone_taken',
   'project_closed',

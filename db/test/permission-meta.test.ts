@@ -36,7 +36,9 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
 // filtered through memberships of the current company).
-const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users']);
+// tender_notices / notice_import_runs (0135): the public tender notices shared by every company (no company
+// column by design); read policy tenders.view of the caller's company.
+const GLOBAL_POLICY_TABLES = new Set(['permissions', 'users', 'tender_notices', 'notice_import_runs']);
 
 let t: TestDb;
 let A: SeededCompany;
@@ -228,7 +230,7 @@ describe('sensitive columns', () => {
     // payments.view ('in' rows) / supplier_payments.view ('out' rows). expenses (0034) —
     // expenses.view. item_sale_prices (0061) — sale_prices.view. tenders, tender_lots,
     // tender_price_lines, guarantees (0068) — tenders.view. price_list_rules,
-    // customer_item_prices (0089) — sale_prices.view.
+    // customer_item_prices (0089) — sale_prices.view. tender_notices (0135) — tenders.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'cash_movements',
@@ -260,6 +262,7 @@ describe('sensitive columns', () => {
       'supplier_invoice_lines',
       'supplier_invoices',
       'tender_lots',
+      'tender_notices',
       'tender_price_lines',
       'tenders',
     ]);

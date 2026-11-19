@@ -310,6 +310,23 @@ export const MATRIX: readonly Probe[] = [
   // AI connectors (0098): the consent functions need a live OAuth request and a personal device too
   // (db/test/ai-connectors-rights, api/test/mcp-oauth), so the probe is the guard they start with.
   { code: 'connectors.link', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('connectors.link')`) },
+  // Boîte de réception (0115): the company key for an upload; reading the list; rejecting an item
+  // (unknown item -> not_found, past the guard).
+  {
+    code: 'inbox.submit',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`SELECT * FROM app.inbox_upload_key(gen_random_uuid(), 'k1:${'A'.repeat(80)}')`),
+  },
+  { code: 'inbox.view', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('inbox.view')`) },
+  {
+    code: 'inbox.process',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.inbox_reject(gen_random_uuid());
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
 ];
 
 let t: TestDb;

@@ -1,7 +1,8 @@
 // 0043: browser login helpers.
 //   auth.web_state: no_device / needs_pin / signed_out / signed_in, told only to the holder of the
 //   secret (and token); another device's session never counts as signed_in.
-//   auth.redeem_web_enrolment: personal codes only; a shop code is refused AND stays usable.
+//   auth.redeem_web_enrolment: personal codes; from 0155 also a shop code (the browser becomes the
+//   company's shared device, kind 'shop'; web_state answers 'shared').
 //   Both: app_auth only.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -77,13 +78,13 @@ describe('0043 auth.redeem_web_enrolment', () => {
     expect(await redeemWeb(c, rnd())).toEqual([]);
   });
 
-  it('a shop code -> nothing, and the code stays unused for the shop phone', async () => {
+  it('0155: a shop code -> the shared device (kind shop, no PIN), single use', async () => {
     const c = await code(await shopAccount(), true);
-    expect(await redeemWeb(c, rnd())).toEqual([]);
-    const used = await t.asAdmin((q) => q<{ used: boolean }>('SELECT used_at IS NOT NULL AS used FROM auth.enrolments WHERE code_hash = $1', [sha(c)]));
-    expect(used[0]!.used).toBe(false);
-    const phone = await asAuth((q) => q('SELECT * FROM auth.redeem_enrolment($1, $2)', [sha(c), sha(rnd())]));
-    expect(phone).toHaveLength(1);
+    const r = await redeemWeb(c, rnd());
+    expect(r).toEqual([{ device_id: expect.any(String), needs_pin: false }]);
+    const kind = await t.asAdmin((q) => q<{ kind: string }>('SELECT kind FROM enrolled_devices WHERE id = $1', [r[0]!.device_id]));
+    expect(kind[0]!.kind).toBe('shop');
+    expect(await asAuth((q) => q('SELECT * FROM auth.redeem_enrolment($1, $2)', [sha(c), sha(rnd())]))).toEqual([]);
   });
 
   it('an unknown code -> nothing', async () => {
@@ -136,11 +137,11 @@ describe('0043 auth.web_state', () => {
     expect((await state(secret, token2))[0]!.state).toBe('signed_out');
   });
 
-  it('a shop device secret -> no_device', async () => {
+  it("0155: a shop device secret -> 'shared' with the shop account's name", async () => {
     const secret = rnd();
     const c = await code(await shopAccount(), true);
     await asAuth((q) => q('SELECT * FROM auth.redeem_enrolment($1, $2)', [sha(c), sha(secret)]));
-    expect(await state(secret, null)).toEqual([]);
+    expect(await state(secret, null)).toEqual([{ state: 'shared', display_name: 'Comptoir' }]);
   });
 
   it('app_user cannot call either function', async () => {
@@ -151,7 +152,7 @@ describe('0043 auth.web_state', () => {
 });
 
 describe('0044 auth.revoke_web_device', () => {
-  it('revokes the device with that secret and its sessions, records device_revoked; unknown / shop / already revoked -> false', async () => {
+  it('revokes the device with that secret and its sessions, records device_revoked; unknown / already revoked -> false; 0155: a shop device too', async () => {
     const id = await member('Web Five');
     const secret = rnd();
     const device = (await redeemWeb(await code(id), secret))[0]!.device_id;
@@ -169,6 +170,7 @@ describe('0044 auth.revoke_web_device', () => {
     const shopSecret = rnd();
     const shopCode = await code(await shopAccount(), true);
     expect(await asAuth((q) => q('SELECT * FROM auth.redeem_enrolment($1, $2)', [sha(shopCode), sha(shopSecret)]))).toHaveLength(1);
+    expect(await revoke(shopSecret)).toBe(true);
     expect(await revoke(shopSecret)).toBe(false);
   });
 });

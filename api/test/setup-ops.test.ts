@@ -270,6 +270,22 @@ const newTender = (extra: object = {}) =>
     JSON.stringify({ reference: `AO ${uniq()}`, buyer_name: 'Commune', object: 'Probe', nature: 'travaux', submission_deadline: '2030-12-01T10:00', ...extra }),
   ]);
 const mpTender = async () => (mpTenderId ||= await newTender());
+// Notices (0135): one shared notice, published as the importer's role (it cannot read it back).
+let noticeIdProbe = '';
+const noticeOf = async () => {
+  if (noticeIdProbe) return noticeIdProbe;
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_notice_importer');
+    const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
+    await q('SELECT app.notice_import_publish($1, $2::jsonb)', [
+      run,
+      JSON.stringify([{ org: 'probe', ref: '424242', reference: 'AO probe', object: 'Probe', buyer_name: 'Commune probe', nature: 'travaux', submission_deadline_local: '2030-12-01T10:00' }]),
+    ]);
+    await q('SELECT app.notice_import_end($1, 1, 0, 0, NULL)', [run]);
+  });
+  noticeIdProbe = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM tender_notices WHERE portal_ref = '424242'`)))[0]!.id;
+  return noticeIdProbe;
+};
 const mpLine = async () => asOwner(`SELECT app.tender_line_save($1, NULL, '{"designation": "Probe", "quantity": 1}'::jsonb)::text AS id`, [await mpTender()]);
 const mpLot = async () =>
   asOwner(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [await mpTender(), JSON.stringify({ lot_no: ++mpLotNo, object: 'Lot' })]);
@@ -379,6 +395,15 @@ const BODIES: Record<string, () => Promise<object>> = {
     stepId: prod.s1,
     employeeId: prod.e1,
     kind: 'start',
+    deviceAt: new Date().toISOString(),
+  }),
+  // 0150 (shop floor)
+  'shopfloor.board': async () => ({}),
+  'steps.done': async () => ({
+    clientEventId: randomUUID(),
+    runId: run,
+    stepId: prod.s1,
+    employeeId: prod.e1,
     deviceAt: new Date().toISOString(),
   }),
   'steps.decide': async () => {
@@ -506,6 +531,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bills.reject': async () => ({ billId: randomUUID() }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
+  // 0175: on -> no change (the pack stays on for the rest of the matrix)
+  'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
   'supplier_payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
@@ -795,6 +822,14 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company_qualifications.delete': async () => ({ qualificationId: await mpQual() }),
   'company_qualifications.request_check': async () => ({ qualificationId: await mpQual() }),
   'vault.expiring': async () => ({ withinDays: 30 }),
+  // Notices (0135)
+  'tender_notices.list': async () => ({ filters: ['travaux', 'not_followed'], search: { field: 'words', text: 'probe' } }),
+  'tender_notices.get': async () => ({ noticeId: await noticeOf() }),
+  'tender_notices.match_link': async () => ({
+    portalUrl: 'https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseDetailsConsultation&refConsultation=424242&orgAcronyme=probe',
+  }),
+  'tender_notices.status': async () => ({}),
+  'tenders.create_from_notice': async () => ({ clientEventId: randomUUID(), noticeId: await noticeOf() }),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
   'packagings.list': async () => ({}),
@@ -827,6 +862,25 @@ const BODIES: Record<string, () => Promise<object>> = {
   // Unknown connection -> not_found, past the guard (any member but the shop phone).
   'ai_connections.revoke_mine': async () => ({ deviceId: randomUUID() }),
   'ai_tool_calls.list': async () => ({ limit: 5 }),
+  // Boîte de réception (0115). Unknown item / page -> not_found, past the guard.
+  'inbox.list': async () => ({}),
+  'inbox.counts': async () => ({}),
+  'inbox.get': async () => ({ id: randomUUID() }),
+  'inbox.upload': async () => ({ clientEventId: randomUUID(), fileIds: [randomUUID()] }),
+  'inbox.reclassify': async () => ({ id: randomUUID(), class: 'other' }),
+  'inbox.create_draft': async () => ({ id: randomUUID() }),
+  'inbox.retry': async () => ({ id: randomUUID() }),
+  'inbox.reject': async () => ({ id: randomUUID() }),
+  'inbox.bin': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'inbox.restore': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'inbox.bin_list': async () => ({}),
+  // Marchés AI (0140 / 0141): unknown proposal -> not_found past the guard.
+  'ai_proposals.list': async () => ({ tenderId: await mpTender() }),
+  'ai_proposals.get': async () => ({ id: randomUUID() }),
+  'ai_proposals.accept_reading': async () => ({ clientEventId: randomUUID(), proposalId: randomUUID(), selection: {} }),
+  'ai_proposals.reject': async () => ({ proposalId: randomUUID() }),
+  'ai.budget': async () => ({}),
+  'ai.usage_summary': async () => ({}),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

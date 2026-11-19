@@ -5,12 +5,13 @@
 //   - the SERVER makes the 32-byte device secret at enrolment and keeps it only in an httpOnly
 //     cookie; the session token too. No secret or token is ever in a body, so page script never
 //     sees one;
-//   - only personal codes are redeemed (auth.redeem_web_enrolment, 0043);
+//   - personal codes, and (0155) shop codes: that browser becomes the company's shared device, where
+//     a person taps his face and types his own PIN (/v1/web/shared/*, shared.ts);
 //   - every request here passed the web guard first (web-guard.ts: X-Mosaid-Web + Origin).
 // Cookies: HttpOnly; SameSite=Strict; Path=/; no Domain; `__Host-` names + Secure unless the dev
 // mode of config.ts (COOKIE_SECURE=false, loopback only). Device cookie: 400 days (the longest a
 // browser keeps a cookie under RFC 6265bis), renewed at each login. Session cookie: 12 hours.
-import { WebEnrolBody, WebLoginBody, WebPinBody, WebSessionAnswer } from '@erp/contract';
+import { SHARED_SESSION_SECONDS, WebEnrolBody, WebFaceLoginBody, WebFacesAnswer, WebLoginBody, WebPinBody, WebSessionAnswer } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
@@ -20,6 +21,7 @@ import { cookieValue, type WebCookies } from '../http.js';
 import type { PinHasher } from './pin.js';
 import { choosePin, pinLogin } from './routes.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
+import { faceLogin, sharedTiles } from './shared.js';
 
 export interface WebDeps {
   pool: DbPool;
@@ -52,7 +54,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
 
   const base = { httpOnly: true, secure: cookies.secure, sameSite: 'strict' as const, path: '/' };
   const setDevice = (reply: FastifyReply, secret: string) => reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
-  const setSession = (reply: FastifyReply, token: string) => reply.setCookie(cookies.session, token, { ...base, maxAge: SESSION_SECONDS });
+  const setSession = (reply: FastifyReply, token: string, maxAge = SESSION_SECONDS) => reply.setCookie(cookies.session, token, { ...base, maxAge });
   // The clearing Set-Cookie must carry the same Secure / Path, or a browser refuses it for __Host-.
   const clearSession = (reply: FastifyReply) => reply.clearCookie(cookies.session, base);
 
@@ -124,6 +126,31 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     return { expiresInSeconds: SESSION_SECONDS };
   });
 
+  // 0155: the shared device's tiles. Only a browser enrolled as the company's shop device gets any:
+  // no cookie, or any other cookie -> 401 no_device and nothing else.
+  app.get('/v1/web/shared/faces', { config: readPerIp }, async (req, reply) => {
+    const secret = cookieValue(req, cookies.device);
+    const got = secret ? await sharedTiles(pool, secret) : null;
+    if (!got) return reply.code(401).send({ code: 'no_device' });
+    return WebFacesAnswer.parse({ faces: got.tiles });
+  });
+
+  // 0155: tap a face, type that person's PIN -> a 30-minute session cookie on the shared device.
+  app.post('/v1/web/shared/login', { config: perIp }, async (req, reply) => {
+    const b = parseBody(WebFaceLoginBody, req.body);
+    const secret = cookieValue(req, cookies.device);
+    if (!secret) {
+      await deps.pins.dummy();
+      return reply.code(401).send({ code: 'invalid_login' });
+    }
+    await limitDevice(req);
+    const r = await faceLogin(deps, secret, b.userId, b.pin);
+    if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
+    await revokeSessionCookie(req);
+    setSession(reply, r.token, SHARED_SESSION_SECONDS);
+    return { expiresInSeconds: SHARED_SESSION_SECONDS };
+  });
+
   // Ends the session and clears its cookie. The device cookie stays: the admin revokes a browser
   // like a phone (devices.revoke).
   app.post('/v1/web/logout', { config: perIp }, async (req, reply) => {
@@ -136,14 +163,17 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     const secret = cookieValue(req, cookies.device);
     if (!secret) return { state: 'no_device' };
     const token = cookieValue(req, cookies.session);
-    const rows = await authTx(pool, (c) =>
-      c.query<{ state: string; display_name: string }>('SELECT state, display_name FROM auth.web_state($1, $2)', [
+    const { rows, shared } = await authTx(pool, async (c) => {
+      const rows = await c.query<{ state: string; display_name: string }>('SELECT state, display_name FROM auth.web_state($1, $2)', [
         sha256hex(secret),
         token ? sha256hex(token) : null,
-      ]),
-    );
+      ]);
+      // 0155: signed in on the shared device -> the web signs out by itself when nobody uses it.
+      const shared = rows[0]?.state === 'signed_in' && (await c.query('SELECT 1 FROM auth.shared_device($1)', [sha256hex(secret)])).length > 0;
+      return { rows, shared };
+    });
     const r = rows[0];
     if (!r) return { state: 'no_device' };
-    return WebSessionAnswer.parse({ state: r.state, displayName: r.display_name });
+    return WebSessionAnswer.parse({ state: r.state, displayName: r.display_name, ...(shared ? { shared: true } : {}) });
   });
 }

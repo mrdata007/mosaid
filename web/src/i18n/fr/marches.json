@@ -12,7 +12,11 @@
     "analyse": "Analyse",
     "configuration": "Configuration",
     "pieces": "Pièces à renouveler",
-    "attachements": "Attachements"
+    "attachements": "Attachements",
+    "config-menu": "Configuration",
+    "parametres": "Qualifications et modèles",
+    "couts-ia": "Coûts IA",
+    "ia": "Proposition IA"
   },
   "stage": {
     "repere": "Repéré",
@@ -167,7 +171,8 @@
     "lots": "Lots",
     "papers": "Dossier",
     "lines": "Bordereau des prix",
-    "result": "Résultat"
+    "result": "Résultat",
+    "ai": "IA"
   },
   "smart": {
     "documents": "Documents",
@@ -445,7 +450,12 @@
     "totals_mismatch": "Le net saisi ne correspond pas aux chiffres du maître d'ouvrage saisis : rien n'a été enregistré. Vérifiez le papier et les quantités.",
     "negative_instalment": "Le montant de la période est négatif à un taux de TVA : la facture ne peut pas être créée (il faut un avoir).",
     "contract_number_taken": "Ce numéro de marché est déjà pris.",
-    "invalid_date_contract": "Date refusée."
+    "invalid_date_contract": "Date refusée.",
+    "ai_unavailable": "L'IA n'est pas disponible sur ce serveur pour le moment. Réessayez plus tard.",
+    "ai_disabled": "L'IA n'est pas activée pour votre société.",
+    "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
+    "ai_busy": "Une tâche IA est déjà en cours sur cet appel d'offres. Attendez qu'elle se termine.",
+    "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes."
   },
   "guaranteeForm": {
     "caution_bancaire": "Caution bancaire",
@@ -1022,5 +1032,283 @@
     "expected": "Libération prévue",
     "released": "Libérée le",
     "atDefinitive": "À la réception définitive"
+  },
+  "notices": {
+    "missing": "à vérifier sur le portail",
+    "readAt": "Lu sur le portail le {{at}}",
+    "updated": "Mis à jour le {{at}}",
+    "neverRun": "Aucun avis importé pour l’instant.",
+    "stopped": "Import arrêté",
+    "stoppedSince": "Dernière mise à jour complète le {{at}}.",
+    "stopReasonLine": "Raison : {{reason}}.",
+    "halted": "Trois nuits refusées de suite : quelqu’un doit regarder avant la reprise.",
+    "statusError": "État de l’import indisponible.",
+    "stopReason": {
+      "robots_unreadable": "les règles du portail sont illisibles",
+      "robots_disallowed": "le portail n’autorise plus la lecture",
+      "blocked": "le portail a refusé la lecture",
+      "off_host_redirect": "le portail renvoie vers un autre site",
+      "portal_changed": "les pages du portail ont changé",
+      "budget_reached": "le nombre de pages de la nuit est atteint",
+      "window_ended": "la fenêtre de la nuit est finie",
+      "halted": "arrêt demandé",
+      "error": "erreur pendant la lecture"
+    },
+    "range": {
+      "estMin": "Estimation min (DH)",
+      "estMax": "Estimation max (DH)",
+      "cautMax": "Caution max (DH)",
+      "invalid": "Montant non compris : écrivez par exemple 1 404 000,00"
+    },
+    "filters": {
+      "dueWeek": "Clôture sous 7 jours",
+      "dueMonth": "Clôture sous 30 jours",
+      "withCaution": "Avec caution",
+      "followed": "Suivis",
+      "notFollowed": "Pas encore suivis",
+      "showClosed": "Afficher les avis clos"
+    },
+    "groupBy": {
+      "procedure": "Procédure",
+      "nature": "Nature",
+      "buyer": "Acheteur",
+      "place": "Lieu"
+    },
+    "search": {
+      "words": "Objet",
+      "reference": "Référence",
+      "buyer": "Acheteur",
+      "place": "Lieu",
+      "qualification": "Qualification"
+    },
+    "columns": {
+      "procedure": "Procédure",
+      "place": "Lieu",
+      "caution": "Caution",
+      "followed": "Suivi"
+    },
+    "followedBadge": "Suivi",
+    "emptyTitle": "Aucun avis publié pour ces filtres",
+    "emptyHelp": "Les avis du portail des marchés publics arrivent chaque nuit. Changez les filtres ou affichez les avis clos.",
+    "sheet": "Avis publié",
+    "tab": "Avis",
+    "illisible": "Cette page du portail n’a pas pu être lue : vérifiez chaque information sur le portail.",
+    "partiel": "Certaines informations n’ont pas pu être lues : elles sont marquées « à vérifier sur le portail ».",
+    "follow": "Suivre cet appel d’offres",
+    "openTender": "Voir l’appel d’offres",
+    "openPortal": "Ouvrir sur le portail",
+    "retry": "Réessayer",
+    "followed": "Appel d’offres créé à l’étape Repéré.",
+    "alreadyFollowed": "Déjà suivi : voici l’appel d’offres existant.",
+    "natureTitle": "Nature de l’appel d’offres",
+    "natureBody": "Le portail n’indique pas la nature de cet avis. Choisissez-la pour préparer les bonnes pièces.",
+    "natureConfirm": "Suivre",
+    "fields": {
+      "procedure": "Procédure",
+      "nature": "Nature",
+      "reference": "Référence",
+      "object": "Objet",
+      "buyer": "Acheteur",
+      "place": "Lieu d’exécution",
+      "deadline": "Date limite de dépôt",
+      "estimate": "Estimation",
+      "caution": "Caution provisoire",
+      "qualification": "Qualification",
+      "site_visit": "Visite des lieux",
+      "opening": "Ouverture des plis"
+    },
+    "errors": {
+      "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
+      "deadline_passed": "La date limite de cet avis est passée : il ne peut plus être suivi."
+    }
+  },
+  "ai": {
+    "read": "Lire le dossier (IA)",
+    "go": "Avis IA (go / no-go)",
+    "help": "L'IA lit les fichiers et propose. Rien n'est enregistré tant que vous n'avez pas relu et appliqué.",
+    "budgetBlocked": "Budget IA du mois atteint",
+    "budgetWarn": "Budget IA à 80 %",
+    "noFolder": "Cet appel d'offres n'a pas de dossier dans Documents.",
+    "running": {
+      "read": "L'IA lit le dossier… cela peut prendre une minute.",
+      "go": "L'IA prépare son avis… cela peut prendre une minute."
+    },
+    "pick": {
+      "title": "Lire le dossier (IA)",
+      "help": "Choisissez de 1 à 5 fichiers PDF du sous-dossier « 1 Dossier d'appel d'offres » (RC, CPS, BPU, avis).",
+      "none": "Aucun PDF dans le dossier de cet appel d'offres. Ajoutez les fichiers dans Documents.",
+      "count": "{{count}} / 5 choisis",
+      "run": "Lancer la lecture",
+      "openFolder": "Ouvrir le dossier",
+      "files": "Fichiers PDF",
+      "noSubFolder": "Le dossier de cet appel d'offres n'a pas de sous-dossier « 1 Dossier d'appel d'offres » : l'IA ne lit que les fichiers de ce sous-dossier."
+    },
+    "outcome": {
+      "echec": "L'IA n'a pas pu terminer : {{reason}}",
+      "en_cours": "Cette tâche IA est encore en cours. Revenez dans une minute."
+    },
+    "failure": {
+      "pack_changed": "la configuration de l'IA a changé, elle doit être revérifiée par Mosaid.",
+      "too_large": "les fichiers sont trop gros (20 Mo au plus en tout).",
+      "document_unreadable": "un fichier n'a pas pu être lu.",
+      "model_timeout": "l'IA n'a pas répondu à temps.",
+      "model_error": "l'IA n'a pas pu être jointe.",
+      "model_refused": "l'IA a refusé de lire ce dossier.",
+      "bad_answer": "la réponse de l'IA n'était pas utilisable.",
+      "other": "erreur inconnue."
+    },
+    "advice": {
+      "title": "Avis de l'IA",
+      "rec": {
+        "go": "Go conseillé",
+        "no_go": "No-go conseillé",
+        "a_voir": "À voir"
+      },
+      "side": {
+        "pour": "Pour",
+        "contre": "Contre",
+        "a_verifier": "À vérifier"
+      },
+      "youDecide": "L'IA conseille, c'est vous qui décidez.",
+      "useButtons": "Pour décider, utilisez les boutons Go / No-go en haut de la fiche.",
+      "open": "Voir l'avis"
+    },
+    "list": {
+      "title": "Propositions de l'IA",
+      "empty": "Aucune proposition IA pour cet appel d'offres.",
+      "task": "Tâche",
+      "status": "État",
+      "date": "Date",
+      "who": "Par",
+      "applied": "Appliqué",
+      "open": "Ouvrir",
+      "appliedText": "En-tête {{header}}, lots {{lots}}, pièces {{papers}}, lignes {{lines}}"
+    },
+    "task": {
+      "tender_read": "Lecture du dossier",
+      "tender_go": "Avis go / no-go"
+    },
+    "status": {
+      "en_cours": "En cours",
+      "propose": "À relire",
+      "echec": "Échec",
+      "accepte": "Appliquée",
+      "rejete": "Rejetée"
+    },
+    "flags": {
+      "consigne_suspecte": "Le fichier semble contenir des consignes adressées à l'IA. Vérifiez chaque ligne avant d'appliquer.",
+      "tronque": "Lecture incomplète : la réponse de l'IA a été coupée, des lignes peuvent manquer.",
+      "champs_ecartes": "Certains champs n'ont pas pu être lus : {{list}}"
+    },
+    "review": {
+      "title": "Proposition IA",
+      "documents": "Fichiers lus",
+      "noDocuments": "Aucun fichier.",
+      "header": "En-tête de l'appel d'offres",
+      "printed": "lu sur le document : {{text}}",
+      "keep": "Garder",
+      "keepRow": "Garder la ligne {{n}}",
+      "lots": "Lots",
+      "papers": "Pièces demandées",
+      "lines": "Bordereau des prix (sans prix : l'IA ne chiffre jamais)",
+      "checks": "Contrôles",
+      "terms": "Clauses du contrat (à saisir dans le contrat)",
+      "risks": "Risques relevés",
+      "none": "Rien de lu.",
+      "apply": "Appliquer la sélection",
+      "reject": "Rejeter",
+      "rejectTitle": "Rejeter la proposition",
+      "rejectReason": "Raison (facultatif)",
+      "applied": "Sélection appliquée à l'appel d'offres.",
+      "rejected": "Proposition rejetée.",
+      "readOnly": "Proposition en lecture seule.",
+      "invalid": "Valeur refusée : corrigez-la ou décochez-la.",
+      "nothing": "Rien n'est coché : il n'y a rien à appliquer.",
+      "by": "Proposée le {{date}} par {{who}}",
+      "decided": "{{status}} le {{date}} par {{who}}",
+      "reason": "Raison : {{reason}}",
+      "model": "Modèle : {{model}}",
+      "someone": "—",
+      "back": "Retour à l'appel d'offres",
+      "notFound": "Proposition introuvable.",
+      "lineKind": {
+        "section": "Section",
+        "prix": "Prix"
+      },
+      "cols": {
+        "lotNo": "Lot",
+        "object": "Objet",
+        "estimate": "Estimation",
+        "caution": "Caution",
+        "envelope": "Enveloppe",
+        "label": "Pièce",
+        "askedFrom": "Demandée à",
+        "priceNo": "N° prix",
+        "kind": "Type",
+        "designation": "Désignation",
+        "unit": "Unité",
+        "quantity": "Quantité",
+        "check": "Contrôle",
+        "result": "Résultat",
+        "term": "Clause",
+        "value": "Valeur lue"
+      },
+      "checkResult": {
+        "pass": "Juste",
+        "fail": "Écart",
+        "missing": "Manquant"
+      },
+      "check": {
+        "ttc": "Total HT + TVA = Total TTC"
+      }
+    },
+    "field": {
+      "reference": "Référence",
+      "buyer_name": "Acheteur",
+      "object": "Objet",
+      "estimate_centimes": "Estimation (DH)",
+      "caution_centimes": "Caution provisoire (DH)",
+      "submission_deadline": "Date limite de dépôt",
+      "opening_at": "Ouverture des plis",
+      "site_visit_at": "Visite des lieux",
+      "offer_validity_days": "Validité de l'offre (jours)",
+      "place": "Lieu",
+      "qualification_text": "Qualification demandée"
+    },
+    "term": {
+      "execution_days": "Délai d'exécution",
+      "caution_definitive_pct": "Caution définitive",
+      "retenue_pct": "Retenue de garantie",
+      "retenue_cap_pct": "Plafond de la retenue",
+      "penalty_per_mille": "Pénalités de retard",
+      "penalty_cap_pct": "Plafond des pénalités",
+      "guarantee_months": "Délai de garantie",
+      "payment_days": "Délai de paiement",
+      "price_revision": "Révision des prix",
+      "advance": "Avance"
+    },
+    "costs": {
+      "ownerOnly": "Page réservée au propriétaire de la société.",
+      "limit": "Budget IA du mois",
+      "spent": "Dépensé ce mois",
+      "usd": "{{v}} USD",
+      "byMonth": "Par mois, tâche et modèle",
+      "month": "Mois",
+      "task": "Tâche",
+      "model": "Modèle",
+      "calls": "Appels",
+      "tokensIn": "Jetons lus",
+      "tokensOut": "Jetons écrits",
+      "cost": "Coût",
+      "recent": "Derniers appels",
+      "when": "Date",
+      "who": "Par",
+      "outcome": "Résultat",
+      "outcomes": {
+        "ok": "Réussi",
+        "echec": "Échec"
+      },
+      "empty": "Aucun appel IA pour le moment."
+    }
   }
 }

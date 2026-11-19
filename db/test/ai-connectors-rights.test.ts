@@ -63,6 +63,7 @@ describe('connector_safe catalogue', () => {
         'stock.view_movements',
         'stock_value.view',
         'supplier_payments.view',
+        'tenders.view', // 0161 (MCP M2: the marches read tool)
         'vat.view',
       ].sort(),
     );
