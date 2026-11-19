@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Fabrication"><path d="M41.00 23.00L35.14 28.67L37.75 32.99L29.67 34.14L29.25 39.17L22.04 35.35L18.75 39.17L15.16 31.84L10.25 32.99L11.65 24.96L7.00 23.00L12.86 17.33L10.25 13.01L18.33 11.86L18.75 6.83L25.96 10.65L29.25 6.83L32.84 14.16L37.75 13.01L36.35 21.04Z" fill="#3B2BF5" stroke="#3B2BF5" stroke-width="2"/><circle cx="24" cy="23" r="4" fill="#fff" stroke="none"/><path d="M3 27h42v6.500a2.500 2.500 0 0 1-2.500 2.500h-37A2.500 2.500 0 0 1 3 33.500z" fill="#0E0E14" stroke="#0E0E14" stroke-width="2"/><path d="M10 36v7M38 36v7" stroke="#0E0E14"/></svg>
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="48" height="48">
+  <title>Fabrication factory icon</title>
+  <g stroke="#3B2BF5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M686 226C669 216 680 179 649 179H623C609 179 600 176 588 172C565 204 530 218 493 213C454 209 423 183 425 144C427 101 484 64 534 84C547 50 574 29 607 29C642 28 673 52 685 86C724 79 760 107 768 145C775 179 757 216 734 225C716 232 701 225 686 226Z" fill="#FFFFFF" stroke-width="30" />
+    <path d="M615 518L647 250Q649 227 671 227H786Q808 227 810 250L866 735L776 818Z" fill="#D9D5FD" stroke-width="30" />
+    <path d="M644 300H814" fill="none" stroke-width="30" />
+    <path d="M85 922V575Q85 554 103 542L286 420Q304 408 317 420Q327 428 327 442V540L509 419Q526 407 541 420Q552 429 552 444V537L731 418Q749 406 765 419Q779 429 779 446V925Q779 965 738 965H126Q85 965 85 922Z" fill="#D9D5FD" stroke-width="30" />
+    <g fill="#FFFFFF" stroke-width="22">
+      <rect x="158" y="608" width="130" height="87" rx="24" />
+      <rect x="352" y="608" width="130" height="87" rx="24" />
+      <rect x="546" y="607" width="130" height="86" rx="24" />
+    </g>
+    <path d="M233 960V825C233 799 253 779 279 779H488C514 779 534 799 534 825V960" fill="#FFFFFF" stroke-width="30" />
+    <path d="M766 672H804Q831 672 832 699L833 723L859 737L881 724Q905 710 920 735L936 763Q951 789 927 804L907 817Q909 837 907 852L927 865Q951 881 937 906L921 933Q907 957 882 944L860 932L832 948V970Q832 997 805 997H765Q738 997 737 971L736 948L708 934L686 947Q662 960 647 936L631 909Q616 883 640 867L661 854Q658 835 661 819L640 806Q617 791 631 766L648 738Q662 714 687 728L709 739L737 722L738 699Q738 672 766 672Z" fill="#D9D5FD" stroke-width="28" />
+    <circle cx="784" cy="837" r="59" fill="#FFFFFF" stroke-width="23" />
+  </g>
+</svg>
