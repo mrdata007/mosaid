@@ -280,8 +280,8 @@ export const TENDERS_ENTRIES = [
     map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
   }),
   registerOp(tendersMarkSubmitted, {
-    sql: `SELECT app.tender_mark_submitted($1, $2, $3, $4)`,
-    params: (i) => [i.tenderId, i.submittedAtLocal, i.note, i.receiptDocumentId],
+    sql: `SELECT app.tender_mark_submitted_once($1, $2, $3, $4, $5)`,
+    params: (i) => [i.clientEventId, i.tenderId, i.submittedAtLocal, i.note, i.receiptDocumentId],
     guard: { permission: 'tenders.submit' },
     map: ok,
   }),
@@ -554,8 +554,8 @@ export const TENDERS_ENTRIES = [
     map: (rows) => col(rows, 'guarantee') as never,
   }),
   registerOp(guaranteesSave, {
-    sql: `SELECT app.guarantee_save($1, $2::jsonb)::text AS id`,
-    params: (i) => [i.guaranteeId ?? null, jsonOf({ ...i.fields, tenderId: i.tenderId, lotId: i.lotId })],
+    sql: `SELECT app.guarantee_save_once($1, $2, $3::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId, i.guaranteeId ?? null, jsonOf({ ...i.fields, tenderId: i.tenderId, lotId: i.lotId })],
     guard: { permission: 'tenders.manage' },
     map: idOf,
   }),

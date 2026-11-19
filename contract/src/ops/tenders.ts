@@ -338,11 +338,13 @@ export const tendersRequestCheck = defineOp({
  * revision (409 check_required). submittedAtLocal = the filing time in Casablanca wall-clock (null =
  * now; later than now -> 400 invalid_date; later than the deadline -> 409 deadline_passed). Recorded
  * AFTER the deadline: submittedAtLocal, a note of 10..500 characters and receiptDocumentId are all
- * required (else 409 deadline_passed); the tender is then flagged submittedLateEntry.
+ * required (else 409 deadline_passed); the tender is then flagged submittedLateEntry. Same clientEventId + same
+ * content -> ok again (nothing re-run); other content -> 400 invalid_event (0114).
  */
 export const tendersMarkSubmitted = defineOp({
   name: 'tenders.mark_submitted',
   input: z.strictObject({
+    clientEventId: Id,
     tenderId: Id,
     submittedAtLocal: LocalDateTime.nullable().default(null),
     note: z.string().trim().max(500).nullable().default(null),
@@ -704,10 +706,12 @@ export const guaranteesGet = defineOp({
  * guarantee (400 invalid_event). The amount must equal the caution asked (lot, else tender) or carry an
  * amountReason (400 invalid_amount). A second live provisoire on the same tender / lot -> 409
  * duplicate_document (the prepared one is to be filled in). Lost / cancelled tender -> 409 already_decided.
+ * Same clientEventId + same content -> the first id (nothing re-run); other content -> 400 invalid_event (0114).
  */
 export const guaranteesSave = defineOp({
   name: 'guarantees.save',
   input: z.strictObject({
+    clientEventId: Id,
     guaranteeId: Id.optional(),
     tenderId: Id.optional(),
     lotId: Id.nullable().optional(),

@@ -15,6 +15,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { Loading, ErrorState } from '../../views/states/states';
 import { uploadKey, uploadThen } from '../documents/events';
+import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { grants } from '../permissions';
 import { allReady, deadlinePassed, localText, noteOk, parseLocalText, parseWhole, type Tender } from './logic';
 import { ReadyList, useGate } from './panels';
@@ -52,7 +53,8 @@ export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
         );
         receiptId.current = out.id;
       }
-      await client.callOp(tendersMarkSubmitted, { tenderId: rec.id, submittedAtLocal: local === 'invalid' ? null : local, note: note.trim() || null, receiptDocumentId: receiptId.current });
+      const content = { tenderId: rec.id, submittedAtLocal: local === 'invalid' ? null : local, note: note.trim() || null, receiptDocumentId: receiptId.current };
+      await withTenderEvent(contentKey('submit', rec.id, content), (clientEventId) => client.callOp(tendersMarkSubmitted, { clientEventId, ...content }), CONTENT_EVENT_MS);
     }, onClose, mk('file.done'));
   };
 

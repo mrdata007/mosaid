@@ -519,6 +519,10 @@ export function marchesServer(opts: MarchesOptions = {}) {
     ),
     entry(tendersMarkSubmitted, (q: OpInput<typeof tendersMarkSubmitted>) =>
       guard('tenders.submit', () => {
+        // 0114: same event + same content -> the first answer; other content -> invalid_event
+        const key = JSON.stringify({ ...q, clientEventId: undefined });
+        const seen = events.get(q.clientEventId);
+        if (seen) return seen.content === key ? ok(seen.answer) : fail(400, 'invalid_event');
         const t = find(q.tenderId);
         if (!t) return fail(404, 'not_found');
         if (t.stage !== 'preparation' || t.goDecision !== 'go') return fail(409, 'tender_not_ready');
@@ -539,6 +543,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
         const note = q.note?.trim() ?? '';
         if (late && (!at || note.length < 10 || !q.receiptDocumentId)) return fail(409, 'deadline_passed');
         Object.assign(t, { stage: 'depose', submittedAt: iso(at ?? nowLocal), submittedBy: DEMO_USER_ID, submittedRev: t.bidRev, submittedLateEntry: late, submittedNote: note || null, portalReceiptDocumentId: q.receiptDocumentId ?? null });
+        events.set(q.clientEventId, { content: key, answer: { ok: true } });
         return ok({ ok: true });
       }),
     ),
@@ -706,6 +711,9 @@ export function marchesServer(opts: MarchesOptions = {}) {
     }),
     entry(guaranteesSave, (q: OpInput<typeof guaranteesSave>) =>
       guard('tenders.manage', () => {
+        const key = JSON.stringify({ ...q, clientEventId: undefined });
+        const seen = events.get(q.clientEventId);
+        if (seen) return seen.content === key ? ok(seen.answer) : fail(400, 'invalid_event');
         const g = q.guaranteeId ? gs.find((x) => x.id === q.guaranteeId) : undefined;
         if (!g) return fail(404, 'not_found');
         if (g.status !== 'a_constituer' && g.status !== 'active') return fail(409, 'already_decided');
@@ -719,6 +727,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
           g.rev += 1;
           g.checkWaiting = false;
         }
+        events.set(q.clientEventId, { content: key, answer: { id: g.id } });
         return ok({ id: g.id });
       }),
     ),

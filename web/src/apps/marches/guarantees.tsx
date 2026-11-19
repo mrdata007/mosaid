@@ -11,6 +11,7 @@
 // banner tells "vérification à refaire" (checkRedo) from "pas encore vérifiée".
 import { driveDocumentsCreate, guaranteesGet, guaranteesList, guaranteesMarkCalled, guaranteesMarkReleased, guaranteesRequestCheck, guaranteesRequestRelease, guaranteesSave, tendersAggregate, tendersGet, type OpInput } from '@erp/contract';
 import { useRef, useState } from 'react';
+import type { ApiClient } from '../../api/client';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -22,6 +23,7 @@ import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
 import { ErrorState, Loading } from '../../views/states/states';
 import { uploadKey, uploadThen } from '../documents/events';
+import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { guaranteeButtons, guaranteeFields, type Guarantee, type GuaranteeDraft } from './logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -129,6 +131,11 @@ const date = (id: 'issuedOn' | 'expectedReleaseOn', labelKey: string): GF => ({ 
 const shown = (labelKey: string, value: (r: Guarantee) => string | null): GF => ({ id: labelKey, labelKey: mk(labelKey), widget: 'char', get: (_d, r) => (r ? value(r) : null), readOnly: () => true });
 const ga = (id: string, o: Partial<FormAction<Guarantee>> = {}): FormAction<Guarantee> => ({ id, labelKey: mk(`gActions.${id}`), ...o });
 
+/** guarantees.save with its event (0114): a retry of the same change replays the first answer. */
+function saveGuarantee(c: ApiClient, guaranteeId: string, fields: OpInput<typeof guaranteesSave>['fields']) {
+  return withTenderEvent(contentKey('guarantee', guaranteeId, fields), (clientEventId) => c.callOp(guaranteesSave, { clientEventId, guaranteeId, fields }), CONTENT_EVENT_MS);
+}
+
 export function guaranteeActions(r: Guarantee | null): FormAction<Guarantee>[] {
   if (!r) return [];
   const which = guaranteeButtons(r);
@@ -138,7 +145,7 @@ export function guaranteeActions(r: Guarantee | null): FormAction<Guarantee>[] {
       ga('activate', {
         primary: true,
         confirm: { titleKey: mk('gActivate.title'), bodyKey: mk('gActivate.body') },
-        run: (c, rec) => c.callOp(guaranteesSave, { guaranteeId: rec.id, fields: { status: 'active' } }),
+        run: (c, rec) => saveGuarantee(c, rec.id, { status: 'active' }),
         errorKeys: { invalid_event: mk('errors.activate_missing'), invalid_amount: mk('errors.invalid_amount_caution') },
       }),
     );
@@ -185,7 +192,7 @@ export const GUARANTEE_FORM: FormDef<Guarantee, GuaranteeDraft> = {
   async save(client, d, r) {
     if (!r) throw new Error('a provisoire is prepared with its tender');
     const fields = guaranteeFields(d, r);
-    if (Object.keys(fields).length > 0) await client.callOp(guaranteesSave, { guaranteeId: r.id, fields: fields as OpInput<typeof guaranteesSave>['fields'] });
+    if (Object.keys(fields).length > 0) await saveGuarantee(client, r.id, fields as OpInput<typeof guaranteesSave>['fields']);
     return r.id;
   },
   saveErrorKeys: { invalid_amount: mk('errors.invalid_amount_caution'), invalid_event: mk('errors.activate_missing'), already_decided: mk('errors.guarantee_decided') },
@@ -250,7 +257,7 @@ function PaperDialog({ rec, onClose }: { rec: Guarantee; onClose: () => void }) 
           );
           made.current = out.id;
         }
-        await client.callOp(guaranteesSave, { guaranteeId: rec.id, fields: { documentId: made.current } });
+        await saveGuarantee(client, rec.id, { documentId: made.current });
       },
       onClose,
       mk('gPaper.done'),

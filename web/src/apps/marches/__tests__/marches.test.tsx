@@ -24,7 +24,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { MARCHES } from '../app';
-import { TenderEvent, withTenderEvent } from '../events';
+import { contentKey, TenderEvent, withTenderEvent } from '../events';
 import { guaranteeId, lotId, marchesServer, ROLE_CODES, tenderId, type MarchesOptions, type MarchesServer } from '../fixtures';
 import { allReady, byDay, cautionsAsked, checkWordKey, chipWords, deadlinePassed, dropRefusal, guaranteeButtons, guaranteeFields, importFields, localText, monthRange, noteOk, parseLocalText, parseMonth, parsePasted, parsePercentBp, parseWhole, readiness, readyKey, shiftMonth, tenderButtons, vaultTone, type Guarantee } from '../logic';
 
@@ -193,6 +193,29 @@ describe('event id of tenders.create (rule of money.tsx)', () => {
     expect(seen[0]).toBe(seen[1]);
     expect(seen[2]).not.toBe(seen[1]);
   });
+
+  it('content-keyed writes (0114): same content keeps the event, changed content gets its own, an old one expires', async () => {
+    const seen: string[] = [];
+    const net = new ApiFailure(0, 'network');
+    const run = (fields: object, err?: ApiFailure, maxAge = 60_000) =>
+      withTenderEvent(contentKey('guarantee', 'g-1', fields), async (id) => {
+        seen.push(id);
+        if (err) throw err;
+        return 'ok';
+      }, maxAge);
+    await expect(run({ reference: 'X' }, net)).rejects.toThrow();
+    // the person changed the field after the lost answer: another write, another event (no invalid_event lock)
+    await run({ reference: 'Y' });
+    expect(seen[1]).not.toBe(seen[0]);
+    // the same content again within the time: the first event (the server replays the first answer)
+    await run({ reference: 'X' });
+    expect(seen[2]).toBe(seen[0]);
+    // a pending event older than maxAge is not reused
+    await expect(run({ reference: 'Z' }, net)).rejects.toThrow();
+    await run({ reference: 'Z' }, undefined, -1);
+    expect(seen[4]).not.toBe(seen[3]);
+    expect(contentKey('guarantee', 'g-1', { a: 1 })).not.toBe(contentKey('guarantee', 'g-2', { a: 1 }));
+  });
 });
 
 describe('M-MP-01 board', () => {
@@ -346,9 +369,28 @@ describe('M-MP-10 form', () => {
     await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
     const sent = calls(tendersMarkSubmitted.name).map((c) => c.input as OpInput<typeof tendersMarkSubmitted>);
     expect(sent).toHaveLength(2);
-    expect(sent[1]).toEqual({ tenderId: tenderId(3), submittedAtLocal: null, note: null, receiptDocumentId: null });
+    expect(sent[1]).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), tenderId: tenderId(3), submittedAtLocal: null, note: null, receiptDocumentId: null });
+    // the PIN retry is the same write: the same event (0114)
+    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
     expect(screen.queryByRole('button', { name: 'Marquer déposé' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Gagné' })).toBeInTheDocument();
+  });
+
+  it('"Marquer déposé" whose answer is lost (5xx): the retry carries the same event, the server answers the first filing', async () => {
+    const mp = marchesServer();
+    mp.approveBid(tenderId(3));
+    mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 503, 'unavailable')] });
+    await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
+    const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
+    await within(dialog).findByText('Caution vérifiée par le vérificateur');
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
+    await waitFor(() => expect(calls(tendersMarkSubmitted.name)).toHaveLength(1));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
+    await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
+    const sent = calls(tendersMarkSubmitted.name).map((c) => c.input as OpInput<typeof tendersMarkSubmitted>);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
   });
 
   it('after the deadline: "Dépôt déjà fait sur le portail ?" needs the time, a 10..500 note and the receipt', async () => {
@@ -521,11 +563,13 @@ describe('M-MP-40 Cautions', () => {
     await user.type(screen.getByLabelText("Date d'émission"), '15/11/2026');
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(calls('guarantees.save')).toHaveLength(1));
-    expect(calls('guarantees.save')[0]!.input).toEqual({ guaranteeId: g.id, fields: { bank: 'Banque Démo', reference: 'CP-2026-0077', issuedOn: '2026-11-15' } });
+    expect(calls('guarantees.save')[0]!.input).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), guaranteeId: g.id, fields: { bank: 'Banque Démo', reference: 'CP-2026-0077', issuedOn: '2026-11-15' } });
     await user.click(await screen.findByRole('button', { name: 'Activer' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmer' }));
     await waitFor(() => expect(calls('guarantees.save')).toHaveLength(2));
-    expect(calls('guarantees.save')[1]!.input).toEqual({ guaranteeId: g.id, fields: { status: 'active' } });
+    expect(calls('guarantees.save')[1]!.input).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), guaranteeId: g.id, fields: { status: 'active' } });
+    // two different writes: two events
+    expect((calls('guarantees.save')[1]!.input as { clientEventId: string }).clientEventId).not.toBe((calls('guarantees.save')[0]!.input as { clientEventId: string }).clientEventId);
     expect(await screen.findByText(/Caution pas encore vérifiée/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
     await waitFor(() => expect(calls('guarantees.request_check')).toHaveLength(1));
@@ -548,7 +592,7 @@ describe('M-MP-40 Cautions', () => {
     const folder = mp.tenders.find((t) => t.id === tenderId(3))!.driveFolderId;
     expect(calls('drive_documents.create')[0]!.input).toMatchObject({ folderId: folder, name: 'caution.pdf', linked: { recordType: 'guarantee', recordId: g.id } });
     const docId = g.documentId!;
-    expect(calls('guarantees.save')[0]!.input).toEqual({ guaranteeId: g.id, fields: { documentId: docId } });
+    expect(calls('guarantees.save')[0]!.input).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), guaranteeId: g.id, fields: { documentId: docId } });
     expect(await screen.findByRole('link', { name: /Papier de la banque/ })).toHaveAttribute('href', `/a/documents/documents?doc=${docId}`);
     expect(screen.getByRole('button', { name: 'Remplacer le papier de la banque' })).toBeInTheDocument();
   });

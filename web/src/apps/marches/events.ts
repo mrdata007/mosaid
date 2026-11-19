@@ -35,6 +35,8 @@ export class TenderEvent {
   constructor(private readonly make: () => string = () => crypto.randomUUID()) {
     this.id = make();
   }
+  /** When the pending event was made (a content-keyed write lets it go after CONTENT_EVENT_MS). */
+  readonly born = Date.now();
   get current(): string {
     return this.id;
   }
@@ -45,9 +47,12 @@ export class TenderEvent {
 
 const pending = new Map<string, TenderEvent>();
 
-/** Runs a create with the pending event of `key` (made on first use, dropped after a success). */
-export async function withTenderEvent<T>(key: string, write: (eventId: string) => Promise<T>): Promise<T> {
+/** Runs a write with the pending event of `key` (made on first use, dropped after a success). maxAgeMs: an older
+ *  pending event is replaced by a new one (content-keyed writes: a person typing the same value again much later
+ *  means it again, and must not get the first answer replayed without the value being applied). */
+export async function withTenderEvent<T>(key: string, write: (eventId: string) => Promise<T>, maxAgeMs?: number): Promise<T> {
   let e = pending.get(key);
+  if (e && maxAgeMs !== undefined && Date.now() - e.born > maxAgeMs) e = undefined;
   if (!e) pending.set(key, (e = new TenderEvent()));
   try {
     const out = await write(e.current);
@@ -57,6 +62,16 @@ export async function withTenderEvent<T>(key: string, write: (eventId: string) =
     e.afterFailure(refusalOf(err));
     throw err;
   }
+}
+
+/** The event key of a write on an existing record: the same record and the same content keep one event while it is
+ *  pending (a retry replays the first answer); other content is another write, with its own event (never
+ *  invalid_event for a person who changed a field after a network failure). */
+/** How long a content-keyed retry keeps its event: long enough for "réessayer" after a lost answer. */
+export const CONTENT_EVENT_MS = 5 * 60 * 1000;
+
+export function contentKey(kind: string, recordId: string, content: unknown): string {
+  return `${kind}:${recordId}:${JSON.stringify(content)}`;
 }
 
 /** Codes said in plain words (marches:errors.*); anything else: the generic sentence. */

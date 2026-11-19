@@ -219,9 +219,9 @@ describe('the win path through the API', () => {
 
   it('"Marquer déposé": a stale PIN -> 401; red items one by one; Checker approval (new subject in checks.waiting / checks.get)', async () => {
     const admin = tok(A, 'admin');
-    const submit = () => op('tenders.mark_submitted', admin, { tenderId: T });
-    expect(await op('tenders.mark_submitted', tok(A, 'admin', false), { tenderId: T })).toEqual({ status: 401, body: { code: 'pin_required' } });
-    expect(await op('tenders.mark_submitted', ventes(), { tenderId: T })).toEqual(refused('forbidden_role', 403));
+    const submit = () => op('tenders.mark_submitted', admin, { clientEventId: randomUUID(), tenderId: T });
+    expect(await op('tenders.mark_submitted', tok(A, 'admin', false), { clientEventId: randomUUID(), tenderId: T })).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await op('tenders.mark_submitted', ventes(), { clientEventId: randomUUID(), tenderId: T })).toEqual(refused('forbidden_role', 403));
     expect(await submit()).toEqual(refused('tender_not_ready'));
     await data('tenders.decide_go', admin, { tenderId: T, go: true, note: 'On y va' });
     expect((await data<Row>('tenders.get', ventes(), { tenderId: T })).stage).toBe('preparation');
@@ -231,8 +231,15 @@ describe('the win path through the API', () => {
     expect(gs.rows).toHaveLength(1);
     expect(gs.rows[0]).toMatchObject({ status: 'a_constituer', amountCentimes: 2_000_000, ruleCentimes: 2_000_000 });
     const G = gs.rows[0]!.id as string;
-    expect(await op('guarantees.save', ventes(), { guaranteeId: G, fields: { amountCentimes: 1_900_000 } })).toEqual(refused('invalid_amount', 400));
-    await data('guarantees.save', ventes(), { guaranteeId: G, fields: { status: 'active', bank: 'Banque Test', reference: 'CP-1', issuedOn: '2026-11-15' } });
+    expect(await op('guarantees.save', ventes(), { clientEventId: randomUUID(), guaranteeId: G, fields: { amountCentimes: 1_900_000 } })).toEqual(refused('invalid_amount', 400));
+    const gEvent = randomUUID();
+    const gActive = { clientEventId: gEvent, guaranteeId: G, fields: { status: 'active', bank: 'Banque Test', reference: 'CP-1', issuedOn: '2026-11-15' } };
+    expect(await data('guarantees.save', ventes(), gActive)).toEqual({ id: G });
+    // 0114: an answer lost on the network -> the same event again gives the first answer; the same event
+    // with other content -> invalid_event (nothing written).
+    expect(await data('guarantees.save', ventes(), gActive)).toEqual({ id: G });
+    expect(await op('guarantees.save', ventes(), { ...gActive, fields: { ...gActive.fields, reference: 'CP-2' } })).toEqual(refused('invalid_event', 400));
+    expect((await data<Row>('guarantees.get', ventes(), { guaranteeId: G })).reference).toBe('CP-1');
     expect(await submit()).toEqual(refused('check_required'));
     const { checkId } = await data<{ checkId: string }>('tenders.request_check', ventes(), { tenderId: T });
     const waiting = await data<Row[]>('checks.waiting', tok(A, 'checker'));
@@ -246,7 +253,13 @@ describe('the win path through the API', () => {
     expect((await data<Row[]>('checks.waiting', tok(A, 'checker'))).find((w) => w.id === gc)).toMatchObject({ subjectType: 'guarantee' });
     await data('checks.decide', tok(A, 'checker'), { checkId: gc, approve: true, note: null });
     expect((await data<Row>('guarantees.get', ventes(), { guaranteeId: G })).checkState).toBe('approved');
-    await data('tenders.mark_submitted', admin, { tenderId: T });
+    const filed = { clientEventId: randomUUID(), tenderId: T, submittedAtLocal: null, note: null, receiptDocumentId: null };
+    await data('tenders.mark_submitted', admin, filed);
+    // 0114: the filing's answer lost -> the same event again is ok (not already_decided), nothing re-run;
+    // a new event is a new filing (already_decided); the same event with other content -> invalid_event.
+    expect(await op('tenders.mark_submitted', admin, filed)).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await op('tenders.mark_submitted', admin, { ...filed, clientEventId: randomUUID() })).toEqual(refused('already_decided'));
+    expect(await op('tenders.mark_submitted', admin, { ...filed, note: 'Autre texte' })).toEqual(refused('invalid_event', 400));
     const g = await data<Row>('tenders.get', ventes(), { tenderId: T });
     expect(g).toMatchObject({ stage: 'depose', deadlineChip: 'grey', submittedBy: A.userIds.admin, submittedLateEntry: false, submittedNote: null });
     expect(g.submittedRev).toBe(g.bidRev);
@@ -277,7 +290,7 @@ describe('the lost path, guarantees, qualifications, vault, buyers, templates', 
       })
     ).id;
     const G = (await data<Page<Row>>('guarantees.list', v, { tenderId: T })).rows[0]!.id as string;
-    await data('guarantees.save', v, { guaranteeId: G, fields: { status: 'active', form: 'depot', issuedOn: '2026-11-16' } });
+    await data('guarantees.save', v, { clientEventId: randomUUID(), guaranteeId: G, fields: { status: 'active', form: 'depot', issuedOn: '2026-11-16' } });
     await t.asAdmin((q) => q(`UPDATE tenders SET stage = 'depose', submitted_at = now(), submitted_by = $2, submitted_rev = bid_rev WHERE id = $1`, [T, A.userIds.admin]));
     await data('tenders.mark_lost', v, { tenderId: T, winnerName: 'Entreprise X', winningAmountCentimes: 8_000_000, ourRank: 3, reason: 'Prix' });
     const g = await data<Row>('guarantees.get', v, { guaranteeId: G });

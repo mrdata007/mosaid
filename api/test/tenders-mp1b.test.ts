@@ -273,11 +273,11 @@ describe('list rows, get, guarantees.get, Drive links', () => {
     expect(p).toContain(`Offre déposée : 30/05/2030 à ${(filed.submittedAtLocal as string).slice(11)}`);
     // A guarantee approved then edited.
     const G = (await data<{ rows: Row[] }>('guarantees.list', v, { tenderId: T })).rows[0]!.id as string;
-    await data('guarantees.save', v, { guaranteeId: G, fields: { status: 'active', bank: 'Banque Test', reference: 'CP-9', issuedOn: '2026-11-15' } });
+    await data('guarantees.save', v, { clientEventId: randomUUID(), guaranteeId: G, fields: { status: 'active', bank: 'Banque Test', reference: 'CP-9', issuedOn: '2026-11-15' } });
     const gc = (await data<{ checkId: string }>('guarantees.request_check', v, { guaranteeId: G })).checkId;
     await data('checks.decide', tok(A, 'checker'), { checkId: gc, approve: true, note: null });
     expect(await data<Row>('guarantees.get', v, { guaranteeId: G })).toMatchObject({ checkState: 'approved', checkRedo: false });
-    await data('guarantees.save', v, { guaranteeId: G, fields: { reference: 'CP-10' } });
+    await data('guarantees.save', v, { clientEventId: randomUUID(), guaranteeId: G, fields: { reference: 'CP-10' } });
     expect(await data<Row>('guarantees.get', v, { guaranteeId: G })).toMatchObject({ checkState: 'none', checkRedo: true });
   });
 

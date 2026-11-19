@@ -80,7 +80,7 @@ async function approveOnScreen(checker: Page, subjectId: string, heading: RegExp
 async function cautionReady(ventes: Page, checker: Page, tenderId: string) {
   const gl = await ok(op<{ rows: { id: string; kind: string }[] }>(ventes, 'guarantees.list', { tenderId }));
   const g = gl.rows.find((x) => x.kind === 'provisoire')!;
-  await ok(op(ventes, 'guarantees.save', { guaranteeId: g.id, fields: { status: 'active', bank: 'Banque E2E', reference: `CP-${tenderId.slice(0, 6)}`, issuedOn: new Date().toISOString().slice(0, 10) } }));
+  await ok(op(ventes, 'guarantees.save', { clientEventId: crypto.randomUUID(), guaranteeId: g.id, fields: { status: 'active', bank: 'Banque E2E', reference: `CP-${tenderId.slice(0, 6)}`, issuedOn: new Date().toISOString().slice(0, 10) } }));
   await ok(op(ventes, 'guarantees.request_check', { guaranteeId: g.id }));
   await approve(checker, g.id);
   return g.id;
@@ -223,7 +223,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
 
   // 9. a second tender filed then lost: its caution goes "à libérer"
   const id2 = await readyTender(ventes, checker, owner, 'AO E2E-2', '2027-04-01T10:00');
-  const filed = await op(owner, 'tenders.mark_submitted', { tenderId: id2 });
+  const filed = await op(owner, 'tenders.mark_submitted', { clientEventId: crypto.randomUUID(), tenderId: id2 });
   expect(filed.code ?? 'ok').toBe('ok');
   await owner.goto(`/a/marches/appels-offres/${id2}`);
   await owner.getByRole('button', { name: 'Perdu' }).click();

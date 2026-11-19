@@ -177,7 +177,7 @@ test.describe('win path', () => {
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
     expect(ops(seen, 'tenders.mark_submitted')).toHaveLength(2);
-    expect(ops(seen, 'tenders.mark_submitted')[1]!.body).toEqual({ tenderId: id, submittedAtLocal: null, note: null, receiptDocumentId: null });
+    expect(ops(seen, 'tenders.mark_submitted')[1]!.body).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), tenderId: id, submittedAtLocal: null, note: null, receiptDocumentId: null });
     await expect(page.getByRole('button', { name: 'Gagné' })).toBeVisible();
   });
 
