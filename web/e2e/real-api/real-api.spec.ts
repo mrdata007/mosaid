@@ -157,7 +157,7 @@ test('real API: enrol, PIN, op, step-up, logout, replace prompt, login', async (
   const rows = <T,>(r: { body: unknown }) => (r.body as { data: T }).data;
   const supplier = rows<{ rows: { id: string }[] }>(await op(page, 'suppliers.list', { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 5, groupKey: null })).rows[0]!;
   const item = rows<{ id: string; baseUnitId: string; active: boolean }[]>(await op(page, 'items.list', {})).find((i) => i.active)!;
-  const po = await op(page, 'purchase_orders.create', { clientEventId: crypto.randomUUID(), supplierId: supplier.id, expectedDate: null, lines: [{ itemId: item.id, unitId: item.baseUnitId, qty: 3, lineTotalCentimes: 36000, vatCentimes: 6000 }] });
+  const po = await op(page, 'purchase_orders.create', { clientEventId: crypto.randomUUID(), supplierId: supplier.id, expectedDate: null, lines: [{ itemId: item.id, unitId: item.baseUnitId, qty: 3, unitPriceCentimes: 10000, vatRateBp: 2000 }] });
   expect(po.status).toBe(200);
   const poId = rows<{ id: string }>(po).id;
   await page.goto('/a/achats/demandes');
