@@ -150,6 +150,19 @@ describe('app.shopfloor_board', () => {
     await expect(done(as(B, 'worker'), crypto.randomUUID(), L.prod.s1, L.prod.e1, 26)).rejects.toThrow(/not_found/);
   });
 
+  it('marks_done is written only through finish_step_done: no UPDATE for app_user; a start can never carry it', async () => {
+    await expect(t.asUser(shop, (q) => q('UPDATE step_events SET marks_done = true WHERE run_id = $1', [run]))).rejects.toThrow(/permission denied/);
+    await expect(
+      t.asAdmin((q) =>
+        q(
+          `INSERT INTO step_events (company_id, client_event_id, run_id, step_id, employee_id, kind, device_at, hourly_cost_centimes, created_by, marks_done)
+           VALUES ($1, gen_random_uuid(), $2, $3, $4, 'start', now(), 0, $5, true)`,
+          [L.co.companyId, run, L.prod.s1, L.prod.e1, L.co.userIds.owner],
+        ),
+      ),
+    ).rejects.toThrow(/step_events_marks_done_check/);
+  });
+
   it('a closed run leaves the board', async () => {
     // nobody on a step any more (closing waits for running steps)
     const open = (await board(shop)).find((r) => r.run_id === run)!;
