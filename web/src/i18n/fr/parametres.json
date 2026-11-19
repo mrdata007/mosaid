@@ -6,7 +6,8 @@
     "utilisateurs": "Utilisateurs",
     "roles": "Rôles",
     "appareils": "Appareils",
-    "societes": "Sociétés"
+    "societes": "Sociétés",
+    "inscriptions": "Codes d'inscription"
   },
   "general": {
     "title": "Paramètres",
@@ -103,16 +104,38 @@
       "archive": "Archiver",
       "archiveTitle": "Archiver la personne",
       "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se ferment. Vous pourrez le réactiver.",
-      "unarchive": "Réactiver"
+      "unarchive": "Réactiver",
+      "rename": "Corriger le nom",
+      "face": "Changer le visage"
     },
     "errors": {
       "forbidden": "Vous ne pouvez pas donner ce rôle.",
       "draftOnly": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
       "lastOwner": "Il faut toujours au moins un propriétaire actif.",
-      "roleInactive": "Ce rôle est archivé."
+      "roleInactive": "Ce rôle est archivé.",
+      "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support peut la modifier.",
+      "invalidFace": "Cette photo n'a pas été acceptée. Choisissez une image JPEG, PNG ou WebP."
     },
     "rightsOf": "Droits du rôle « {{role}} » (ils se modifient sur le rôle).",
-    "rightsHidden": "Vous ne voyez pas les droits du rôle « {{role}} »."
+    "rightsHidden": "Vous ne voyez pas les droits du rôle « {{role}} ».",
+    "rename": {
+      "title": "Corriger le nom de {{name}}",
+      "titleShop": "Renommer le téléphone d'atelier",
+      "label": "Nom",
+      "help": "Le nouveau nom apparaît partout dans Mosaid. Votre code PIN est demandé.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "required": "Obligatoire.",
+      "done": "Nom corrigé"
+    },
+    "face": {
+      "title": "Changer le visage de {{name}}",
+      "help": "La photo que la personne touche pour se connecter. Seuls elle, les responsables du personnel et le téléphone d'atelier la voient. Votre code PIN est demandé.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "required": "Choisissez la photo du visage.",
+      "done": "Visage changé"
+    }
   },
   "newPerson": {
     "title": "Nouvelle personne",
@@ -299,24 +322,47 @@
     },
     "fields": {
       "name": "Nom de la société",
-      "address": "Adresse",
+      "legalName": "Raison sociale",
+      "legalForm": "Forme juridique",
+      "capital": "Capital",
       "ice": "ICE",
       "taxId": "IF (identifiant fiscal)",
       "tradeRegister": "RC",
-      "professionalTax": "Patente",
-      "cnss": "N° CNSS",
+      "tradeRegisterCity": "Ville du tribunal (RC)",
+      "professionalTax": "Patente / TP",
+      "cnssNumber": "N° CNSS",
+      "address": "Adresse",
+      "city": "Ville",
       "phone": "Téléphone",
       "email": "Email",
-      "bank": "Banque",
-      "rib": "RIB"
+      "bankName": "Banque",
+      "bankAccount": "RIB"
     },
     "tabs": {
       "general": "Informations générales",
       "branches": "Branches"
     },
     "banner": {
-      "legalLater": "Les informations légales (ICE à 15 chiffres, IF, RC, patente, CNSS, RIB) se liront et se modifieront ici bientôt ; le Vérificateur les contrôle avant les factures."
-    }
+      "toChecker": "Toute modification des informations légales part au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
+      "waiting": "Les informations légales attendent le Vérificateur. Les factures officielles attendent son accord.",
+      "rejected": "Le Vérificateur a refusé les informations légales : corrigez-les et enregistrez à nouveau."
+    },
+    "problems": {
+      "digitsExact": "Il faut exactement {{max}} chiffres (les espaces ne comptent pas).",
+      "digits": "Il faut de {{min}} à {{max}} chiffres (les espaces ne comptent pas).",
+      "cityRequired": "Avec un RC, indiquez la ville du tribunal.",
+      "capital": "Montant non reconnu (ex. 100 000).",
+      "phone": "Numéro de téléphone non reconnu (ex. 05 22 12 34 56).",
+      "email": "Adresse e-mail non reconnue.",
+      "tooLong": "Trop long : {{max}} caractères au plus."
+    },
+    "errors": {
+      "invalidIce": "L'ICE doit compter exactement 15 chiffres.",
+      "invalidAmount": "Le capital n'est pas un montant accepté.",
+      "invalidEvent": "Une information n'a pas la forme attendue (par exemple un RC sans la ville du tribunal). Vérifiez les champs.",
+      "forbidden": "Vous n'avez pas le droit de modifier la société."
+    },
+    "savedToChecker": "Enregistré. Les informations légales partent au Vérificateur."
   },
   "groups": {
     "ventes": "Ventes",
@@ -413,5 +459,33 @@
     "spendLabel": "Dépense voix du mois",
     "spendAmount": "{{spent}} $ sur {{cap}} $",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
+  },
+  "enrolments": {
+    "columns": {
+      "person": "Pour",
+      "label": "Appareil",
+      "createdBy": "Créé par",
+      "createdAt": "Créé le",
+      "expiresAt": "Expire le"
+    },
+    "fields": {
+      "person": "Pour",
+      "kind": "Type",
+      "label": "Appareil",
+      "createdBy": "Créé par",
+      "createdAt": "Créé le",
+      "expiresAt": "Expire le"
+    },
+    "search": {
+      "person": "Pour",
+      "label": "Appareil"
+    },
+    "banner": "Un lien d'inscription pas encore utilisé. Annulez-le s'il a été montré à la mauvaise personne : il ne marchera plus.",
+    "bannerNotYours": "Vous ne pouvez pas annuler ce lien : la personne a des droits que vous n'avez pas.",
+    "cancel": "Annuler le lien",
+    "cancelTitle": "Annuler le lien d'inscription",
+    "cancelBody": "Le lien pour « {{label}} » ({{name}}) ne marchera plus. Votre code PIN est demandé.",
+    "cancelBack": "Garder",
+    "cancelled": "Lien annulé"
   }
 }

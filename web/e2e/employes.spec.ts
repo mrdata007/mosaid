@@ -41,6 +41,8 @@ test.describe('E-01 / E-02 Employés', () => {
     await expect(page).toHaveScreenshot('employes-kanban.png');
     await page.goto('/a/employes/employes?view=list&f=tacheron');
     await expect(page.getByRole('row', { name: /Hassan Fictif/ })).toContainText('Tâcheron');
+    // 0106: the chantier of the latest roll call
+    await expect(page.getByRole('row', { name: /Hassan Fictif/ })).toContainText('Chantier Démo Nord');
     await expect(page.getByRole('row', { name: /Brahim Démo/ })).toHaveCount(0);
   });
 });
@@ -73,6 +75,6 @@ test.describe('E-10 employee form', () => {
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page).toHaveURL(/\/a\/employes\/employes\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { name: 'Nouvel Ouvrier' })).toBeVisible();
-    expect(seen.some((r) => r.path === '/v1/files' && String((r.body as { query: string }).query).includes('kind=catalog'))).toBe(true);
+    expect(seen.some((r) => r.path === '/v1/files' && String((r.body as { query: string }).query).includes('kind=face'))).toBe(true);
   });
 });

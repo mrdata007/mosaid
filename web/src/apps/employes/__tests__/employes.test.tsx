@@ -18,6 +18,7 @@ import { ListView } from '../../../views/list/ListView';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { EMPLOYES } from '../app';
+import { siteHint } from '../screens';
 import { demoWorkers, drawnAvatarSvg, workerId, workersServer } from '../fixtures';
 import { filterWorkers, toDraft, touchesIdentity, validateDraft, workerCreateInput, workerUpdateInput, type Employee } from '../logic';
 
@@ -114,6 +115,25 @@ describe('Employés screens', () => {
     expect(rows.length).toBeGreaterThan(1);
     for (const r of rows.slice(1)) if (r.textContent?.trim()) expect(within(r).getByText('Tâcheron')).toBeInTheDocument();
     expect(user).toBeDefined();
+  });
+
+  it('0106 list: the Chantier column from workers.list (empty when none or a hidden site)', async () => {
+    renderAt('/a/employes/employes?view=list');
+    const brahim = (await screen.findByText('Brahim Démo')).closest('tr')!;
+    expect(within(brahim).getByText('Chantier Démo Nord')).toBeInTheDocument();
+    const youssef = screen.getByText('Youssef Exemple').closest('tr')!;
+    expect(within(youssef).getByText('Chantier Exemple Sud')).toBeInTheDocument();
+    const mustapha = screen.getByText('Mustapha Essai').closest('tr')!;
+    expect(within(mustapha).queryByText(/Chantier/)).toBeNull();
+  });
+
+  it('0106 form: the chantier read only, with the day of the roll call it comes from', async () => {
+    renderAt(`/a/employes/employes/${workerId(1)}`);
+    expect(await screen.findByText('Chantier Démo Nord')).toBeInTheDocument();
+    expect(screen.getByText('Selon le pointage du 10/11/2026.')).toBeInTheDocument();
+    expect(siteHint({ siteName: null, siteLastDay: null })).toBe('Pas de pointage sur un chantier que vous voyez.');
+    // a server before 0106 sends no site keys at all
+    expect(siteHint({})).toBe('Pas de pointage sur un chantier que vous voyez.');
   });
 
   it('employees.view only: no Salaire tab, nothing editable, the server sent no wage', async () => {

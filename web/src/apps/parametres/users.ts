@@ -3,7 +3,8 @@
 // on that person (manageable: never on an owner, never on someone holding a code the caller lacks). The form changes
 // the role (people.set_role, roles from roles.assignable), archives / reactivates (people.set_active), adds a device
 // (enrolment link + QR, never sent by us), resets a forgotten PIN and unlocks (people.reset_pin / people.unlock, on
-// one of the person's phones). Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
+// one of the person's phones), corrects the name and changes the face (0106 people.rename / people.set_face, gear).
+// Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
 import { peopleList, peopleSetActive, peopleSetRole, rolesAssignable } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
@@ -16,6 +17,7 @@ import type { LabelKey } from '../registry';
 import { photoUrl } from '../ventes/produits.values';
 import { maskedPhone, peoplePage, personState, type Person } from './logic';
 import { EnrolDialog, PersonDevices, ResetPinDialog, UnlockDialog } from './people-dialogs';
+import { FaceDialog, RenameDialog } from './person-edit';
 import { PersonRights } from './rights';
 
 const k = (s: string) => `parametres:users.${s}` as LabelKey;
@@ -148,7 +150,12 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
   photo: (p) => (p && !p.isShopAccount ? photoUrl(p.facePhotoPath) : null),
   gear(p) {
     if (!p || !p.manageable) return [];
+    // 0106: correct the name, change the face (never on an archived person; a shop phone has no face)
+    const edits: FormAction<Person>[] = p.active
+      ? [{ id: 'rename', labelKey: k('actions.rename'), needs: MANAGE, dialog: RenameDialog }, ...(p.isShopAccount ? [] : [{ id: 'face', labelKey: k('actions.face'), needs: MANAGE, dialog: FaceDialog }])]
+      : [];
     return [
+      ...edits,
       p.active
         ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner') } }
         : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: MANAGE, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: true }) },

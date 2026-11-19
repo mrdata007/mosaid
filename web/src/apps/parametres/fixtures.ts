@@ -4,13 +4,19 @@
 // "manageable" or not, a shop phone account on a draft-only role only, the last owner kept, a revoked device,
 // a one-time code per request (never twice the same).
 import {
+  companyLegalGet,
+  companySetLegalDetails,
   devicesList,
   devicesRevoke,
+  enrolmentsCancel,
+  enrolmentsList,
   peopleCreate,
   peopleCreateShop,
   peopleList,
+  peopleRename,
   peopleResetPin,
   peopleSetActive,
+  peopleSetFace,
   peopleSetRole,
   peopleUnlock,
   rolesAssignable,
@@ -28,11 +34,14 @@ import { withRequired } from './catalogue';
 type Person = OpOutput<typeof peopleList>[number];
 type Role = OpOutput<typeof rolesList>[number];
 type Device = OpOutput<typeof devicesList>[number];
+type Enrolment = OpOutput<typeof enrolmentsList>[number];
+type Legal = OpOutput<typeof companyLegalGet>;
 
 export const uid = (n: number) => `00000000-0000-4000-8000-${String(8000 + n).padStart(12, '0')}`;
 export const ROLE = { owner: uid(1), admin: uid(2), chef: uid(3), magasin: uid(4), atelier: uid(5), ancien: uid(6) } as const;
 export const PERSON = { owner: uid(11), karim: uid(12), nadia: uid(13), locked: uid(14), noPin: uid(15), shop: uid(16), archived: uid(17), otherOwner: uid(18) } as const;
 export const DEVICE = { ownerPc: uid(21), karimPhone: uid(22), nadiaPhone: uid(23), lockedPhone: uid(24), shopPhone: uid(25), oldPhone: uid(26) } as const;
+export const ENROLMENT = { hind: uid(31), shop: uid(32), leila: uid(33) } as const;
 export const GOOD_PIN = '482913';
 export const ADMIN_NOW = '2026-11-18T10:00:00Z';
 
@@ -79,6 +88,47 @@ export function demoDevices(): Device[] {
   ];
 }
 
+/** Unused sign-up links (0106 enrolments.list): one for a person, one for the shop phone, one the caller may not cancel. */
+export function demoEnrolments(): Enrolment[] {
+  const e = (id: string, forUserId: string, forName: string, label: string, extra: Partial<Enrolment> = {}): Enrolment => ({ id, forUserId, forName, isShop: false, label, createdBy: PERSON.owner, createdByName: 'Samir Démo', createdAt: '2026-11-18T09:55:00Z', expiresAt: '2026-11-18T10:05:00Z', manageable: true, ...extra });
+  return [
+    e(ENROLMENT.hind, PERSON.noPin, 'Hind Nouvelle', 'Téléphone de Hind'),
+    e(ENROLMENT.shop, PERSON.shop, 'Atelier principal', "Téléphone d'atelier 2", { isShop: true, createdAt: '2026-11-18T09:58:00Z', expiresAt: '2026-11-18T10:08:00Z' }),
+    e(ENROLMENT.leila, PERSON.otherOwner, 'Leila Démo', 'Tablette de Leila', { createdBy: PERSON.otherOwner, createdByName: 'Leila Démo', manageable: false, createdAt: '2026-11-18T09:50:00Z', expiresAt: '2026-11-18T10:00:00Z' }),
+  ];
+}
+
+/** Invented legal details (0106 company.legal_get): made-up numbers in the server's shapes, approved by the Checker. */
+export function demoLegal(): Legal {
+  return {
+    legalName: 'Atelier Démo SARL',
+    legalForm: 'SARL',
+    capitalText: '100 000 DH',
+    capitalCentimes: 10_000_000,
+    ice: '001234567000089',
+    taxId: '12345678',
+    tradeRegister: '54321',
+    tradeRegisterCity: 'Casablanca',
+    professionalTax: '34567890',
+    cnssNumber: '7654321',
+    address: "12 rue de l'Exemple",
+    city: 'Casablanca',
+    phone: '+212522000000',
+    email: 'contact@exemple.ma',
+    bankName: 'Banque Démo',
+    bankAccount: '011780000012345678901234',
+    legalRev: 3,
+    checkStatus: 'approved',
+    updatedAt: '2026-11-10T09:00:00Z',
+  };
+}
+
+/** The server's digit rules (0106): [min, max] once the spaces are removed. */
+const LEGAL_DIGITS: Record<string, [number, number]> = { ice: [15, 15], taxId: [6, 10], tradeRegister: [1, 10], professionalTax: [5, 12], cnssNumber: [7, 10], bankAccount: [24, 24] };
+
+/** "100 000 DH" from centimes (the server's capital_text). */
+const capitalText = (centimes: number) => `${String(Math.floor(centimes / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} DH`;
+
 export interface AdminOptions {
   /** The caller is the owner (roles.list allowed, every role assignable). Default true. */
   owner?: boolean;
@@ -86,11 +136,11 @@ export interface AdminOptions {
   fresh?: boolean;
 }
 
-/** POST /v1/files for a face photo (kind catalog, contract files.ts FileUploadAnswer): the id the page made. */
+/** POST /v1/files for a face photo (kind face since 0106, contract files.ts FileUploadAnswer): the id the page made. */
 export function faceUploadRoute(body: unknown): Answer {
   const b = body as { query?: string; bytes?: number };
   const q = new URLSearchParams(b.query ?? '');
-  if (q.get('kind') !== 'catalog' || !q.get('id')) return { status: 400, body: { code: 'invalid_input' } };
+  if (q.get('kind') !== 'face' || !q.get('id')) return { status: 400, body: { code: 'invalid_input' } };
   return { status: 200, body: { id: q.get('id'), mime: 'image/png', bytes: b.bytes ?? 0 } };
 }
 
@@ -100,7 +150,7 @@ const fail = (status: number, code: string): Answer => ({ status, body: { code }
 /** The whole admin server: op fixtures and the two routes (enrolments, step-up). */
 export function adminServer(opts: AdminOptions = {}) {
   const owner = opts.owner ?? true;
-  const state = { roles: demoRoles(), people: demoPeople(), devices: demoDevices(), fresh: opts.fresh ?? false, codes: [] as string[], made: 0 };
+  const state = { roles: demoRoles(), people: demoPeople(), devices: demoDevices(), enrolments: demoEnrolments(), legal: demoLegal(), fresh: opts.fresh ?? false, codes: [] as string[], made: 0 };
   const role = (id: string) => state.roles.find((r) => r.id === id);
   const person = (id: string) => state.people.find((p) => p.userId === id);
   const counted = () => state.roles.map((r) => ({ ...r, members: state.people.filter((p) => p.roleId === r.id && p.active).length }));
@@ -220,6 +270,43 @@ export function adminServer(opts: AdminOptions = {}) {
         return ok({ ok: true });
       }),
     ),
+    guarded(peopleRename, (i) => {
+      const p = manageable(i.userId);
+      if (!p) return fail(403, 'forbidden_role');
+      p.displayName = String(i.displayName);
+      return ok({ ok: true });
+    }),
+    guarded(peopleSetFace, (i) => {
+      const p = manageable(i.userId);
+      if (!p) return fail(403, 'forbidden_role');
+      if (p.isShopAccount) return fail(400, 'invalid_event');
+      p.facePhotoPath = String(i.facePhotoPath);
+      return ok({ ok: true });
+    }),
+    { op: enrolmentsList, answer: () => ok(state.enrolments) },
+    guarded(enrolmentsCancel, (i) => {
+      const e = state.enrolments.find((x) => x.id === i.enrolmentId);
+      // already cancelled or expired: ok, nothing done
+      if (!e) return ok({ ok: true });
+      if (!e.manageable) return fail(403, 'forbidden_role');
+      state.enrolments = state.enrolments.filter((x) => x !== e);
+      return ok({ ok: true });
+    }),
+    { op: companyLegalGet, answer: () => ok(state.legal) },
+    guarded(companySetLegalDetails, (i) => {
+      // the server's checks: digits once the spaces are removed, an RC with its court city
+      for (const [key, [min, max]] of Object.entries(LEGAL_DIGITS)) {
+        const v = i[key];
+        if (typeof v === 'string' && !new RegExp(`^[0-9]{${min},${max}}$`).test(v.replace(/\s/g, ''))) return fail(400, key === 'ice' ? 'invalid_ice' : 'invalid_event');
+      }
+      const next = { ...state.legal, ...i } as Legal;
+      if (next.tradeRegister && !next.tradeRegisterCity) return fail(400, 'invalid_event');
+      if ('capitalCentimes' in i) next.capitalText = typeof i.capitalCentimes === 'number' ? capitalText(i.capitalCentimes) : null;
+      // the same values again change nothing (replay-safe by value); a real change opens the Checker's check
+      const before = state.legal as unknown as Record<string, unknown>;
+      if (Object.keys(i).some((key) => before[key] !== i[key])) state.legal = { ...next, legalRev: state.legal.legalRev + 1, checkStatus: 'waiting', updatedAt: ADMIN_NOW };
+      return ok({ legalRev: state.legal.legalRev });
+    }),
     guarded(devicesRevoke, (i) => {
       const d = state.devices.find((x) => x.id === i.deviceId);
       if (!d) return fail(404, 'not_found');
