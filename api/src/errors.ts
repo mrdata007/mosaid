@@ -34,6 +34,7 @@ const CONFLICT: readonly DbCode[] = [
   'duplicate_partner',
   'duplicate_rule',
   'duplicate_unit',
+  'email_taken',
   'expired_only',
   'file_in_use',
   'format_locked',

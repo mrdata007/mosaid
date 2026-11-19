@@ -12,6 +12,8 @@ import {
   WebLoginAnswer,
   WebLoginBody,
   WebPinBody,
+  WebRecoveryFinishBody,
+  WebRecoveryStartBody,
   WebSessionAnswer,
   z,
 } from '@erp/contract';
@@ -40,6 +42,10 @@ export interface AuthApi {
   faces(): Promise<FaceTile[]>;
   /** 0155 shared device: the tapped person's own PIN. */
   faceLogin(userId: string, pin: string): Promise<void>;
+  /** 0156 owner recovery: a code to the owner's phone or e-mail (same answer for any contact). */
+  recoveryStart(contact: string): Promise<void>;
+  /** 0156 owner recovery: the code, in the same browser -> this browser must choose a new PIN. */
+  recoveryFinish(code: string): Promise<void>;
 }
 
 /** A tile's photo on the shared device (device cookie; an <img> loads it, never cached). */
@@ -73,6 +79,14 @@ export function authApi(t: Transport): AuthApi {
     faceLogin: async (userId, pin) => {
       const b = body(WebFaceLoginBody, { userId, pin });
       await request(() => t.post('/v1/web/shared/login', b), WebLoginAnswer, false);
+    },
+    recoveryStart: async (contact) => {
+      const b = body(WebRecoveryStartBody, { contact });
+      await request(() => t.post('/v1/web/recovery/start', b), OkAnswer, false);
+    },
+    recoveryFinish: async (code) => {
+      const b = body(WebRecoveryFinishBody, { code });
+      await request(() => t.post('/v1/web/recovery/finish', b), WebEnrolAnswer, false);
     },
   };
 }

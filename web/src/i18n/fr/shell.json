@@ -17,7 +17,14 @@
   },
   "systray": {
     "activities": "Activités",
-    "messages": "Messages"
+    "messages": "Messages",
+    "notices": "Alertes des comptes"
+  },
+  "notices": {
+    "lockedFor_one": "{{name}} est bloqué {{count}} minute (5 codes PIN faux)",
+    "lockedFor_other": "{{name}} est bloqué {{count}} minutes (5 codes PIN faux)",
+    "lockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (5 codes PIN faux)",
+    "recovered": "{{name}} a récupéré son compte avec un code"
   },
   "sections": "Menus de l'application",
   "catalogueApps": {

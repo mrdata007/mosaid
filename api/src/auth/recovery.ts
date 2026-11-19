@@ -1,0 +1,139 @@
+// Owner recovery (0156): the owner who forgot his PIN or is locked out gets a 6-digit code on the phone
+// or e-mail of his account and, in the same browser, chooses a new PIN. No other admin is needed.
+//   POST /v1/web/recovery/start  { contact }  -> always { ok: true } (known contact or not, same answer;
+//        the sending is not awaited, so the time does not tell either). The browser gets an httpOnly
+//        recovery cookie holding a random request token; the database keeps only hashes.
+//   POST /v1/web/recovery/finish { code }     -> the code is bound to that request (hash of token + code),
+//        5 tries, 10 minutes, once. Right -> the browser becomes a new device of the owner (as a web
+//        enrolment: the device cookie, needs PIN), the device it held before is revoked.
+// Only an owner can recover (auth.start_owner_recovery); the other owners and admins get a notice.
+// The code is sent by a RecoverySender. None configured -> 503 recovery_unavailable (production needs a
+// real SMS / e-mail provider, Ali's choice). The dev server on loopback logs the code (main.ts).
+import { randomInt } from 'node:crypto';
+import { RECOVERY_CODE_SECONDS, WebRecoveryFinishBody, WebRecoveryStartBody } from '@erp/contract';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Config } from '../config.js';
+import type { DbConn, DbPool } from '../db.js';
+import { ApiError } from '../errors.js';
+import { inTransaction } from '../executor.js';
+import { cookieValue, type WebCookies } from '../http.js';
+import { newToken, sha256hex } from './session.js';
+import { DEVICE_COOKIE_SECONDS } from './web-routes.js';
+
+export interface RecoveryMessage {
+  channel: 'sms' | 'email';
+  /** E.164 phone or e-mail address, from the owner's credentials. */
+  to: string;
+  code: string;
+}
+
+export interface RecoverySender {
+  send(m: RecoveryMessage): Promise<void>;
+}
+
+/** Dev only (loopback server, insecure cookies): writes the code to stderr instead of sending it. */
+export function devLogRecoverySender(write: (line: string) => void = (l) => process.stderr.write(`${l}\n`)): RecoverySender {
+  return {
+    send(m) {
+      write(`[dev] recovery code for ${m.channel} …${m.to.slice(-4)}: ${m.code}`);
+      return Promise.resolve();
+    },
+  };
+}
+
+/** A phone as stored (E.164), a Moroccan 0X number made +212X, or a lower-case e-mail; null = neither. */
+export function normaliseContact(raw: string): string | null {
+  const s = raw.trim();
+  if (s.includes('@')) {
+    const e = s.toLowerCase();
+    return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 254 ? e : null;
+  }
+  const digits = s.replace(/[\s.()-]/g, '');
+  if (/^\+[1-9][0-9]{7,14}$/.test(digits)) return digits;
+  if (/^00[1-9][0-9]{7,14}$/.test(digits)) return `+${digits.slice(2)}`;
+  if (/^0[5-7][0-9]{8}$/.test(digits)) return `+212${digits.slice(1)}`;
+  return null;
+}
+
+const codeHash = (token: string, code: string) => sha256hex(`${token}:${code}`);
+
+function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
+  return inTransaction(pool, async (conn) => {
+    await conn.query('SET LOCAL ROLE app_auth');
+    return fn(conn);
+  });
+}
+
+function parseBody<T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } }, body: unknown): T {
+  const r = schema.safeParse(body ?? {});
+  if (!r.success) throw new ApiError(400, 'invalid_input');
+  return r.data;
+}
+
+export interface RecoveryDeps {
+  pool: DbPool;
+  config: Config;
+  cookies: WebCookies;
+  sender: RecoverySender | null;
+  /** Where a failed sending is reported (never the code). */
+  logError: (msg: string) => void;
+}
+
+export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps): void {
+  const { pool, config, cookies, sender } = deps;
+  // A code request may send a message: the enrolment limit per IP (default 10 a minute); the database
+  // adds 3 codes an hour per owner.
+  const startPerIp = { rateLimit: { max: config.enrolIpMax, timeWindow: 60_000 } };
+  const finishPerIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
+  const base = { httpOnly: true, secure: cookies.secure, sameSite: 'strict' as const, path: '/' };
+
+  app.post('/v1/web/recovery/start', { config: startPerIp }, async (req, reply) => {
+    if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
+    const b = parseBody(WebRecoveryStartBody, req.body);
+    const token = newToken();
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const contact = normaliseContact(b.contact);
+    if (contact) {
+      const rows = await authTx(pool, (c) =>
+        c.query<{ channel: 'sms' | 'email'; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3)', [
+          contact,
+          sha256hex(token),
+          codeHash(token, code),
+        ]),
+      );
+      const r = rows[0];
+      if (r) {
+        // Not awaited: the answer takes the same time for a known and an unknown contact.
+        void sender.send({ channel: r.channel, to: r.destination, code }).catch(() => deps.logError(`recovery_send_failed:${r.channel}`));
+      }
+    }
+    reply.setCookie(cookies.recovery, token, { ...base, maxAge: RECOVERY_CODE_SECONDS });
+    return { ok: true };
+  });
+
+  app.post('/v1/web/recovery/finish', { config: finishPerIp }, async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
+    const b = parseBody(WebRecoveryFinishBody, req.body);
+    const token = cookieValue(req, cookies.recovery);
+    if (!token) return reply.code(401).send({ code: 'invalid_code' });
+    const secret = newToken();
+    const old = cookieValue(req, cookies.device);
+    const oldSession = cookieValue(req, cookies.session);
+    const rows = await authTx(pool, async (c) => {
+      const r = await c.query<{ device_id: string }>('SELECT device_id::text AS device_id FROM auth.finish_owner_recovery($1, $2, $3)', [
+        sha256hex(token),
+        codeHash(token, b.code),
+        sha256hex(secret),
+      ]);
+      // As /v1/web/enrol: the device this browser held before ends (only after a right code).
+      if (r[0] && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
+      if (r[0] && oldSession) await c.query('SELECT auth.revoke_session($1)', [sha256hex(oldSession)]);
+      return r;
+    });
+    if (!rows[0]) return reply.code(401).send({ code: 'invalid_code' });
+    reply.clearCookie(cookies.recovery, base);
+    reply.clearCookie(cookies.session, base);
+    reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
+    return { needsPin: true };
+  });
+}

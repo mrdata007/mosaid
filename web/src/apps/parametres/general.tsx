@@ -16,6 +16,7 @@ import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading } from '../../views/states/states';
 import '../../views/settings/settings.css';
+import { RecoveryBox } from './recovery';
 import { VoiceSection } from './voice';
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
@@ -93,12 +94,20 @@ function CompanySection({ canEdit }: { canEdit: boolean }) {
   if (company.isPending) return <Loading rows={2} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
   return (
-    <Section id="companies" title={t('general.companies')}>
-      <Box title={company.data.name} desc={t('general.companyHelp')}>
-        {canEdit && <Go to={`/a/parametres/societes/${encodeURIComponent(company.data.id)}`}>{t('general.updateInfo')}</Go>}
-      </Box>
-      <Box title={t('general.oneCompany')}>{canEdit && <Go to="/a/parametres/societes">{t('general.manageCompanies')}</Go>}</Box>
-    </Section>
+    <>
+      <Section id="companies" title={t('general.companies')}>
+        <Box title={company.data.name} desc={t('general.companyHelp')}>
+          {canEdit && <Go to={`/a/parametres/societes/${encodeURIComponent(company.data.id)}`}>{t('general.updateInfo')}</Go>}
+        </Box>
+        <Box title={t('general.oneCompany')}>{canEdit && <Go to="/a/parametres/societes">{t('general.manageCompanies')}</Go>}</Box>
+      </Section>
+      {/* 0156: the owner's own recovery code (phone or e-mail), no other admin needed */}
+      {company.data.isOwner && (
+        <Section id="recovery" title={t('recovery.section')}>
+          <RecoveryBox wrap={(title, desc, body) => <Box title={title} desc={desc}>{body}</Box>} />
+        </Section>
+      )}
+    </>
   );
 }
 

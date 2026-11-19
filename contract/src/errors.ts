@@ -30,6 +30,8 @@ export const API_ONLY_CODES = [
   'account_blocked',
   // 0155: a shared-device route (face tiles / photo) from a browser that is not the company's shared device
   'no_device',
+  // 0156: owner recovery is not set up on this server (no code sender configured)
+  'recovery_unavailable',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -58,6 +60,8 @@ export const DB_CODES = [
   'duplicate_document',
   // 0080: workers.save / workers.accept, a CIN already used by another employee of the company (409)
   'duplicate_id_number',
+  // 0156: recovery.set_email, the address is another person's (409)
+  'email_taken',
   'duplicate_partner',
   // 0089: a price-list rule / customer price that already exists for the same key (409)
   'duplicate_rule',

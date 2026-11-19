@@ -85,6 +85,21 @@ export const WebFacesAnswer = z.strictObject({ faces: z.array(FaceTile) });
 /** POST /v1/web/shared/login — device cookie (shared device) + the chosen person + his PIN -> session cookie. */
 export const WebFaceLoginBody = z.strictObject({ userId: z.uuid(), pin: Pin });
 
+// ---- owner recovery (0156): a code to the owner's phone or e-mail, no other admin needed ---------
+// POST /v1/web/recovery/start { contact } -> always { ok: true } (a known contact or not); the code
+// goes to the owner's phone (SMS) or e-mail; the browser gets an httpOnly recovery cookie (10 min).
+// POST /v1/web/recovery/finish { code } (same browser) -> this browser becomes a new device of the
+// owner that must choose a new PIN ({ needsPin: true }; then POST /v1/web/pin). 401 invalid_code
+// otherwise (5 tries per code). 503 recovery_unavailable when the server has no code sender.
+
+/** A phone number (+212..., or a Moroccan 0X... number) or an e-mail address. */
+export const RecoveryContact = z.string().trim().min(5).max(254);
+export const WebRecoveryStartBody = z.strictObject({ contact: RecoveryContact });
+export const RecoveryCode = z.string().regex(/^[0-9]{6}$/);
+export const WebRecoveryFinishBody = z.strictObject({ code: RecoveryCode });
+/** Lifetime of a recovery code (and of the recovery cookie). */
+export const RECOVERY_CODE_SECONDS = 10 * 60;
+
 // ---- operations (POST /v1/op/:name) --------------------------------------------------------
 
 export const devicesList = defineOp({

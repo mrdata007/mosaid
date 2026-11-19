@@ -2,6 +2,7 @@
 import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
 import { checkMasterKey } from './files/keycheck.js';
+import { devLogRecoverySender } from './auth/recovery.js';
 import { buildServer } from './server.js';
 
 let config: Config;
@@ -22,7 +23,9 @@ try {
   await db.end();
   process.exit(1);
 }
-const app = buildServer({ db, config });
+// 0156: no SMS / e-mail provider yet. The dev server (loopback, insecure cookies only: config.ts) logs
+// the owner's recovery code; any other server answers 503 recovery_unavailable.
+const app = buildServer({ db, config, recoverySender: config.cookieSecure ? null : devLogRecoverySender() });
 
 const stop = async () => {
   await app.close();

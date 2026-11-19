@@ -11,6 +11,7 @@ import { dbSessions } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
+import { registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
@@ -46,6 +47,8 @@ export interface ServerDeps {
   cimdFetch?: CimdFetcher;
   /** AI connectors: the AI log writer (tests make it fail). Default: the database. */
   mcpAudit?: ToolDeps['audit'];
+  /** 0156: sends the owner's recovery code. Absent = owner recovery answers 503 recovery_unavailable. */
+  recoverySender?: RecoverySender | null;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -133,6 +136,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now, cookies });
     registerWebRoutes(scope, { pool: deps.db, pins, config, cookies });
+    registerRecoveryRoutes(scope, {
+      pool: deps.db,
+      config,
+      cookies,
+      sender: deps.recoverySender ?? null,
+      logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
+    });
   });
 
   // Own scope: its raw-bytes body parser applies to the file routes only.
