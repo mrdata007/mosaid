@@ -5,7 +5,7 @@
 // visible), the write rules (not_ready while reading, already_decided once drafted / decided, not_found when the
 // caller may not see the item in full) and the replay rule of clientEventId (same content = the same item, other
 // content = invalid_event). Times are Casablanca text, fixed, so the screens and baselines do not move.
-import { inboxCounts, inboxCreateDraft, inboxGet, inboxList, inboxReclassify, inboxReject, inboxRetry, inboxUpload, suppliersList, type OpInput } from '@erp/contract';
+import { INBOX_BIN_DAYS, inboxBin, inboxBinList, inboxCounts, inboxCreateDraft, inboxGet, inboxList, inboxReclassify, inboxReject, inboxRestore, inboxRetry, inboxUpload, suppliersList, type OpInput } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
 import type { InboxClass, InboxStatus, Item } from './logic';
@@ -73,7 +73,20 @@ export const VIEWER = ['inbox.submit', 'inbox.view', 'purchases.view', 'payments
 
 type Fields = NonNullable<Item['fields']>;
 interface Stored {
-  item: Omit<Item, 'full'>;
+  item: Omit<Item, 'full' | 'mine'>;
+  /** In the bin since (Casablanca text) by whom; absent = in the box. */
+  bin?: { atLocal: string; byName: string | null };
+}
+
+/** The fixed "now" of the demo server (Casablanca text): the 30 days of the bin count from it. */
+export const IB_NOW = '2026-11-18T10:45';
+
+const MINUTE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/;
+/** The text a number of days later (calendar arithmetic on the text, no time zone). */
+export function addDays(v: string, days: number): string {
+  const m = MINUTE.exec(v)!;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+  return `${d.toISOString().slice(0, 10)}T${m[4]}`;
 }
 
 const NO_FIELDS: Fields = { partnerName: null, partnerIce: null, reference: null, documentDate: null, dueDate: null, totalCentimes: null, vatCentimes: null, lowConfidence: [], lines: [] };
@@ -248,23 +261,30 @@ export function inboxServer(opts: InboxOptions = {}) {
     if (perms.has('inbox.view') && classRight(s.item.class)) return 'full';
     return s.item.senderId === PEOPLE.me.id && perms.has('inbox.submit') ? 'own' : 'none';
   };
+  // 0116 app._inbox_may_bin: inbox.process on a full item, open or rejected; the sender on his own open item.
+  const mayBin = (s: Stored): boolean =>
+    (perms.has('inbox.process') && access(s) === 'full' && ['received', 'proposed', 'needs_check', 'failed', 'not_read', 'rejected'].includes(s.item.status)) ||
+    (s.item.senderId === PEOPLE.me.id && perms.has('inbox.submit') && ['received', 'proposed', 'needs_check', 'failed', 'not_read'].includes(s.item.status));
   const view = (s: Stored): Item => {
     const a = access(s);
-    if (a === 'full') return { ...s.item, full: true };
-    return { ...s.item, full: false, partnerId: null, partnerName: null, matchBasis: null, readPartnerName: null, reference: null, totalCentimes: null, fields: null };
+    const mine = s.item.senderId === PEOPLE.me.id;
+    if (a === 'full') return { ...s.item, full: true, mine };
+    return { ...s.item, full: false, mine, partnerId: null, partnerName: null, matchBasis: null, readPartnerName: null, reference: null, totalCentimes: null, fields: null };
   };
   const row = (s: Stored) => {
     const { files: _f, decidedAtLocal: _d, fields: _x, ...r } = view(s);
     return r;
   };
-  const visible = () => [...items.values()].filter((s) => access(s) !== 'none');
+  const binned = (s: Stored) => s.bin !== undefined;
+  const expired = (s: Stored) => s.bin !== undefined && addDays(s.bin.atLocal, INBOX_BIN_DAYS) < IB_NOW;
+  const visible = () => [...items.values()].filter((s) => !binned(s) && access(s) !== 'none');
   const open = (s: Stored) => s.item.status !== 'done' && s.item.status !== 'rejected';
 
   /** The item for a writer (inbox.process, full access), else the refusal. */
   function lock(raw: unknown): Stored | Answer {
     if (!perms.has('inbox.process')) return fail(403, 'forbidden_role');
     const s = items.get((raw as { id: string }).id);
-    if (!s || access(s) !== 'full') return fail(404, 'not_found');
+    if (!s || binned(s) || access(s) !== 'full') return fail(404, 'not_found');
     return s;
   }
   const isAnswer = (x: Stored | Answer): x is Answer => 'status' in x;
@@ -306,7 +326,7 @@ export function inboxServer(opts: InboxOptions = {}) {
       answer: (raw) => {
         if (!reader()) return fail(403, 'forbidden_role');
         const s = items.get((raw as { id: string }).id);
-        return !s || access(s) === 'none' ? fail(404, 'not_found') : data(view(s));
+        return !s || binned(s) || access(s) === 'none' ? fail(404, 'not_found') : data(view(s));
       },
     },
     {
@@ -389,6 +409,55 @@ export function inboxServer(opts: InboxOptions = {}) {
         if (['drafted', 'done', 'reading'].includes(s.item.status)) return fail(409, s.item.status === 'reading' ? 'not_ready' : 'already_decided');
         s.item = { ...s.item, status: 'rejected', decidedAtLocal: '2026-11-18T10:45' };
         return data({ ok: true });
+      },
+    },
+    {
+      op: inboxBin,
+      answer: (raw) => {
+        const q = raw as OpInput<typeof inboxBin>;
+        if (!perms.has('inbox.submit') && !perms.has('inbox.process')) return fail(403, 'forbidden_role');
+        const seen = events.get(q.clientEventId);
+        if (seen) return seen.content === `bin:${q.id}` ? data({ id: seen.itemId }) : fail(409, 'invalid_event');
+        const s = items.get(q.id);
+        if (!s || access(s) === 'none') return fail(404, 'not_found');
+        // binning twice does nothing more
+        if (binned(s)) return data({ id: s.item.id });
+        const st = s.item.status;
+        if (st === 'reading') return fail(409, 'not_ready');
+        if (st === 'drafted' || st === 'done' || s.item.linkedId) return fail(409, 'already_decided');
+        if (!mayBin(s)) return fail(403, 'forbidden_role');
+        s.bin = { atLocal: IB_NOW, byName: PEOPLE.me.name };
+        events.set(q.clientEventId, { content: `bin:${q.id}`, itemId: s.item.id });
+        return data({ id: s.item.id });
+      },
+    },
+    {
+      op: inboxRestore,
+      answer: (raw) => {
+        const q = raw as OpInput<typeof inboxRestore>;
+        if (!perms.has('inbox.submit') && !perms.has('inbox.process')) return fail(403, 'forbidden_role');
+        const seen = events.get(q.clientEventId);
+        if (seen) return seen.content === `restore:${q.id}` ? data({ id: seen.itemId }) : fail(409, 'invalid_event');
+        const s = items.get(q.id);
+        if (!s || access(s) === 'none') return fail(404, 'not_found');
+        if (!binned(s)) return data({ id: s.item.id });
+        // after the 30 days the item is as good as gone
+        if (expired(s)) return fail(404, 'not_found');
+        if (!mayBin(s)) return fail(403, 'forbidden_role');
+        delete s.bin;
+        events.set(q.clientEventId, { content: `restore:${q.id}`, itemId: s.item.id });
+        return data({ id: s.item.id });
+      },
+    },
+    {
+      op: inboxBinList,
+      answer: () => {
+        if (!perms.has('inbox.submit') && !perms.has('inbox.process')) return fail(403, 'forbidden_role');
+        const rows = [...items.values()]
+          .filter((s) => binned(s) && !expired(s) && mayBin(s))
+          .sort((a, b) => b.bin!.atLocal.localeCompare(a.bin!.atLocal))
+          .map((s) => ({ ...row(s), binnedAtLocal: s.bin!.atLocal, binnedByName: s.bin!.byName, purgeOnLocal: addDays(s.bin!.atLocal, INBOX_BIN_DAYS) }));
+        return data(rows);
       },
     },
     {

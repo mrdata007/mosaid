@@ -61,6 +61,8 @@ export const InboxRow = z.strictObject({
   linkedId: Id.nullable(),
   /** The caller sees what was read (amounts, partner, reference). */
   full: z.boolean(),
+  /** 0116: the caller sent this item. */
+  mine: z.boolean(),
   partnerId: Id.nullable(),
   /** The matched supplier's name in Mosaid. */
   partnerName: z.string().nullable(),
@@ -178,7 +180,57 @@ export const inboxReject = defineOp({
   output: Ok,
 });
 
-export const INBOX_OPS = [inboxList, inboxCounts, inboxGet, inboxUpload, inboxReclassify, inboxCreateDraft, inboxRetry, inboxReject] as const;
+// ---- the bin (0116) ------------------------------------------------------------------------------
+// "Supprimer" puts an item (all its pages) in the bin for INBOX_BIN_DAYS; it can be restored in that
+// time, then the nightly purge erases it for good (rows, file rows, bytes). Who: the sender, his own
+// open item (received, proposed, needs_check, failed, not_read); inbox.process, open or rejected.
+// Never drafted / done (already_decided), never while reading (not_ready).
+export const INBOX_BIN_DAYS = 30;
+
+/** inbox.submit (own open item) or inbox.process. Replay-safe; binning twice does nothing more. */
+export const inboxBin = defineOp({
+  name: 'inbox.bin',
+  input: z.strictObject({ clientEventId: Id, id: Id }),
+  output: IdAnswer,
+  shop: true,
+});
+
+/** The same people, within INBOX_BIN_DAYS of the binning (after that: not_found). Replay-safe. */
+export const inboxRestore = defineOp({
+  name: 'inbox.restore',
+  input: z.strictObject({ clientEventId: Id, id: Id }),
+  output: IdAnswer,
+  shop: true,
+});
+
+export const InboxBinRow = InboxRow.extend({
+  binnedAtLocal: LocalMinute,
+  binnedByName: z.string().nullable(),
+  /** The Casablanca minute after which the purge erases it. */
+  purgeOnLocal: LocalMinute,
+});
+
+/** The binned items the caller may restore, newest first (at most 200). */
+export const inboxBinList = defineOp({
+  name: 'inbox.bin_list',
+  input: z.strictObject({}),
+  output: z.array(InboxBinRow),
+  shop: true,
+});
+
+export const INBOX_OPS = [
+  inboxList,
+  inboxCounts,
+  inboxGet,
+  inboxUpload,
+  inboxReclassify,
+  inboxCreateDraft,
+  inboxRetry,
+  inboxReject,
+  inboxBin,
+  inboxRestore,
+  inboxBinList,
+] as const;
 
 // ---- the reader's answer (server only: DocReader -> intake.apply_reading) ----------------------
 // What a DocReader returns. The API checks this shape before the database; the database checks

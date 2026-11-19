@@ -30,6 +30,7 @@ const row = {
   linkedType: null,
   linkedId: null,
   full: false,
+  mine: true,
   partnerId: null,
   partnerName: null,
   matchBasis: null,
@@ -50,6 +51,9 @@ describe('inbox ops', () => {
       ['inbox.create_draft', false, false],
       ['inbox.retry', false, false],
       ['inbox.reject', false, false],
+      ['inbox.bin', true, false],
+      ['inbox.restore', true, false],
+      ['inbox.bin_list', true, false],
     ]);
     expect(FILE_KINDS).toContain('inbox');
   });
