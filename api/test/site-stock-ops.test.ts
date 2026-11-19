@@ -183,6 +183,10 @@ describe('locationId on stock.on_hand / stock.moves', () => {
     const all = (await data<Page<Row>>('stock.moves', k, {})).rows;
     expect(all.filter((r) => r.receiptId === null).every((r) => !['site_direct'].includes(r.sourceType))).toBe(true);
     expect(all.filter((r) => r.type === 'transfer_in' || r.type === 'transfer_out').every((r) => r.receiptId === null)).toBe(true);
+    // the site chief reads the store (stock.view_movements) but holds no purchases.view: no receipt id at all
+    const chiefRows = (await data<Page<Row>>('stock.moves', tok(C, 'chef_chantier'), { locationId: store })).rows;
+    expect(chiefRows.some((r) => r.sourceType === 'site_direct')).toBe(true);
+    expect(chiefRows.every((r) => r.receiptId === null)).toBe(true);
     const other = (await data<Page<Row>>('stock.moves', tok(Z, 'owner'), {})).rows;
     expect(other.some((r) => r.receiptId === direct || r.receiptId === depot)).toBe(false);
   });

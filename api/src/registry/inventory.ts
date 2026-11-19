@@ -253,7 +253,8 @@ export const INVENTORY_ENTRIES = [
             SELECT m.id, m.seq, m.occurred_at, m.movement_type::text AS type, m.item_id, i.code AS item_code, i.name AS item_name,
                    u.code AS unit_code, m.location_id, loc.name AS location_name, m.batch_id, b.batch_number, m.qty_base,
                    m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, m.reason, v.value_centimes,
-                   CASE WHEN m.source_type = 'site_direct'
+                   CASE WHEN NOT app.has_permission('purchases.view') THEN NULL
+                        WHEN m.source_type = 'site_direct'
                         THEN (SELECT rl.receipt_id FROM public.receipt_lines rl
                                WHERE rl.company_id = m.company_id AND rl.stock_movement_id = m.source_id)
                         WHEN m.source_type IN ('receipt', 'receipt_line')

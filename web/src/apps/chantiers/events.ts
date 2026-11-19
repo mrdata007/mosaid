@@ -21,7 +21,6 @@ export const SITE_NOTHING_WRITTEN: readonly string[] = [
   'invalid_movement',
   'batch_required',
   'invalid_rate',
-  'already_decided',
   'document_linked',
   'stock_moved_after',
 ];
