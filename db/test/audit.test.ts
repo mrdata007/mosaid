@@ -92,9 +92,13 @@ export const AUDITED_TABLES = [
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
   'voice_consents',
+  // 0115 inbox_items: audited by its own masked trigger since 0116 (app.tg_inbox_audit: note and
+  // read fields never in clear), so not in this app.audit_row list (db/test/inbox-bin.test.ts).
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
   'company_sectors',
   'ai_doc_switches',
+  // 0140: the company's monthly AI budget (set by us).
+  'ai_budgets',
   'ai_corrections',
 ] as const;
 
@@ -103,6 +107,7 @@ const NOT_AUDITED: Record<string, string> = {
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
   run_step_totals: 'written once at close; the close is an audited production_runs row',
+  tender_notices: 'public notices (no company data), written once by the importer role and never updated; each night is a notice_import_runs row',
 };
 
 let t: TestDb;

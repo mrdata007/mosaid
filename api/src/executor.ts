@@ -1,7 +1,7 @@
 // The trust boundary. A request names an operation; the executor runs that operation's fixed SQL in
 // one transaction:
 //   BEGIN -> (session check) -> SET LOCAL ROLE app_user -> set_config(app.user_id | app.company_id |
-//   app.device_id, ..., true) -> plan gate (0060) -> the one statement -> COMMIT;  any error -> ROLLBACK.
+//   app.device_id, ..., true) -> plan gate (0060) -> pack gate (0175) -> the one statement -> COMMIT;  any error -> ROLLBACK.
 // Plan gate: app.plan_status().access of the caller's company. 'blocked' -> only PLAN_BLOCKED_ALLOW
 // runs (403 account_blocked); 'read_only' -> SET TRANSACTION READ ONLY before the statement, so
 // PostgreSQL itself refuses any write (SQLSTATE 25006 -> 403 account_read_only): default-deny, no
@@ -9,7 +9,7 @@
 // SET LOCAL and set_config(..., true) end with the transaction, so nothing reaches the next request
 // on the same connection. No SQL text, table or column name ever comes from the client.
 import type { DbConn, DbPool } from './db.js';
-import { PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed } from '@erp/contract';
+import { CHECK_BY_ID_OPS, CONSTRUCTION_PACK_CHECK_SUBJECTS, isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed } from '@erp/contract';
 import { ApiError } from './errors.js';
 import type { RegistryEntry } from './op-registry.js';
 
@@ -106,6 +106,25 @@ export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOpt
   return 'blocked';
 }
 
+/**
+ * The construction pack gate (0175), after the plan gate: an op of the pack, or a chatter call on a
+ * tender / guarantee (contract/src/ops/pack.ts), while the company has the pack off -> 403 pack_off,
+ * before its SQL runs. Other calls: no query. Exported for the tests.
+ */
+export async function applyPackGate(conn: DbConn, opName: string, input: unknown = undefined): Promise<void> {
+  const byCheck = CHECK_BY_ID_OPS.includes(opName);
+  if (!byCheck && !isConstructionPackCall(opName, input)) return;
+  const r = await conn.query<{ pack_on: boolean }>('SELECT app.construction_pack_on() AS pack_on');
+  if (r[0]?.pack_on === true) return;
+  if (!byCheck) throw new ApiError(403, 'pack_off');
+  // a Checker check on a pack subject (tender bid, guarantee, qualification): refused; other checks run.
+  // text_checks is company-scoped by its policy; an unknown id finds nothing and goes on (the op answers).
+  const id = (input as { checkId?: unknown } | null)?.checkId;
+  if (typeof id !== 'string') return;
+  const s = await conn.query<{ subject_type: string }>('SELECT c.subject_type FROM public.text_checks c WHERE c.id = $1', [id]);
+  if (s[0] && CONSTRUCTION_PACK_CHECK_SUBJECTS.includes(s[0].subject_type)) throw new ApiError(403, 'pack_off');
+}
+
 /** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
 export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown, opts: RunOpOptions = {}): Promise<unknown> {
   const rows = await inTransaction(deps.pool, async (conn) => {
@@ -117,6 +136,7 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
     if (entry.op.stepUp && !stepUpFresh(session, deps.now())) throw new ApiError(401, 'pin_required');
     await setUserContext(conn, session);
     await applyPlanGate(conn, entry.op.name, opts, input);
+    await applyPackGate(conn, entry.op.name, input);
     return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
   });
   const mapped = entry.map ? entry.map(rows) : rows;

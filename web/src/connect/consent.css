@@ -1,0 +1,136 @@
+/* AI connector consent card (MCP plan §3.1): the login card, wider, with label / value rows like a form sheet. */
+.mo-consent {
+  align-items: start;
+}
+
+.mo-consent__card {
+  inline-size: min(100%, 520px);
+  margin-block: var(--mo-s-5);
+}
+
+.mo-consent__logo {
+  inline-size: 128px;
+  margin-block-end: var(--mo-s-5);
+}
+
+.mo-consent__facts {
+  display: grid;
+  gap: var(--mo-s-3);
+  margin: 0 0 var(--mo-s-6);
+  padding-block-end: var(--mo-s-5);
+  border-block-end: 1px solid var(--o-color-separator);
+}
+
+.mo-consent__fact {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: var(--mo-s-4);
+  align-items: baseline;
+}
+
+.mo-consent__fact dt {
+  font-weight: var(--mo-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.mo-consent__fact dd {
+  display: grid;
+  gap: var(--mo-s-1);
+  margin: 0;
+  color: var(--o-color-text);
+  overflow-wrap: anywhere;
+}
+
+.mo-consent__strong {
+  font-weight: var(--mo-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.mo-consent__declared,
+.mo-consent__note {
+  display: block;
+  font-size: var(--mo-text-sm);
+  color: var(--o-color-muted);
+}
+
+.mo-consent__heading {
+  margin: 0 0 var(--mo-s-3);
+  padding: 0;
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.mo-consent__scopes {
+  display: grid;
+  gap: var(--mo-s-4);
+  margin: 0 0 var(--mo-s-5);
+  padding: 0;
+  border: 0;
+}
+
+.mo-consent__tick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--mo-s-3);
+  align-items: start;
+  cursor: pointer;
+}
+
+.mo-consent__tick input {
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  margin: 0.2em 0 0;
+  accent-color: var(--o-color-primary);
+}
+
+.mo-consent__tick:has(input:disabled) {
+  cursor: default;
+}
+
+.mo-consent__never {
+  margin: 0 0 var(--mo-s-5);
+}
+
+.mo-consent__warning {
+  margin: 0 0 var(--mo-s-4);
+  padding: var(--mo-s-4) var(--mo-s-5);
+  border-inline-start: 4px solid var(--mo-warn);
+  border-radius: var(--mo-r-sm);
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
+  font-weight: var(--mo-weight-bold);
+}
+
+.mo-consent__abroad {
+  margin: 0 0 var(--mo-s-5);
+  font-size: var(--mo-text-sm);
+  color: var(--o-color-muted);
+}
+
+.mo-consent__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+}
+
+.mo-consent__actions > button {
+  inline-size: auto;
+  flex: 1 1 10em;
+}
+
+@media (width <= 480px) {
+  .mo-consent {
+    padding: var(--mo-s-3);
+  }
+
+  .mo-consent__card {
+    margin-block: 0;
+    padding: var(--mo-s-7) var(--mo-s-5);
+  }
+
+  .mo-consent__fact {
+    grid-template-columns: 1fr;
+    gap: var(--mo-s-1);
+  }
+}

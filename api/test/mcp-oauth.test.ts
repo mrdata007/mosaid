@@ -690,7 +690,8 @@ describe('the connector session in runOp: five locks', () => {
     const bb = await signedIn(ownerB, B.userIds.owner, OWNER_PIN, false);
     const lb = await link(app, bb, { pin: OWNER_PIN });
     const r = toolText(await call(lb.access, 'rechercher', { type: 'clients', texte: 'Client 1' }));
-    expect(r.text).toContain('Aucun client');
+    expect(r.text).toContain('Aucun résultat');
+    expect((r.structured as { total: number }).total).toBe(0);
     expect(toolText(await call(lb.access, 'mosaid_contexte')).text).toContain('Atelier B');
   });
 });

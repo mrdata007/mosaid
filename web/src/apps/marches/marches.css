@@ -640,3 +640,253 @@
 .o-mp-card__late {
   align-self: flex-start;
 }
+
+/* Marchés AI (0141): the IA tab, the read dialog, the proposal review (split view like M-MP-12), the costs page. */
+.o-mp-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.o-mp-ai__run {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.o-mp-ai__running {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--o-color-muted);
+}
+
+.o-mp-ai__spinner {
+  inline-size: 16px;
+  block-size: 16px;
+  border: 2px solid var(--o-color-border);
+  border-block-start-color: var(--o-color-link);
+  border-radius: 50%;
+  animation: o-mp-ai-spin 0.9s linear infinite;
+}
+
+@keyframes o-mp-ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o-mp-ai__spinner {
+    animation: none;
+  }
+}
+
+.o-mp-ai__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.o-mp-ai__pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-mp-ai__advice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-inline-start: 4px solid var(--o-mp-orange-line);
+  border-radius: 4px;
+}
+
+.o-mp-ai__advice[data-rec="go"] {
+  border-inline-start-color: var(--o-mp-green-line);
+}
+
+.o-mp-ai__advice[data-rec="no_go"] {
+  border-inline-start-color: var(--o-mp-red-line);
+}
+
+.o-mp-ai__advice-head,
+.o-mp-ai__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-mp-ai__h {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-ai__h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.o-mp-ai__summary,
+.o-mp-ai__reasons ul {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.o-mp-ai__decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  background: var(--o-mp-grey-bg);
+}
+
+.o-mp-ai__flags {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-mp-ai__flag {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--o-mp-orange-bg);
+  color: var(--o-mp-orange);
+  font-weight: 600;
+}
+
+.o-mp-ai__flag[data-flag="consigne_suspecte"] {
+  background: var(--o-mp-red-bg);
+  color: var(--o-mp-red);
+}
+
+.o-mp-ai__page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.o-mp-ai__split {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 3fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (width <= 900px) {
+  .o-mp-ai__split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.o-mp-ai__docs {
+  position: sticky;
+  inset-block-start: 0;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 4px;
+}
+
+.o-mp-ai__doclist {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+  overflow-wrap: anywhere;
+}
+
+.o-mp-ai__review,
+.o-mp-ai__section,
+.o-mp-ai__costs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.o-mp-ai__review {
+  gap: 16px;
+}
+
+.o-mp-ai__hrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.o-mp-ai__keep {
+  margin-block-start: 10px;
+}
+
+.o-mp-ai__hfield {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.o-mp-ai__hrow[data-off] .o-field__label,
+.o-mp-table tr[data-off] td {
+  opacity: 0.5;
+}
+
+.o-mp-ai__input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.o-mp-ai__checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-mp-ai__checks li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.o-mp-ai__terms {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.o-mp-ai__terms div {
+  display: contents;
+}
+
+.o-mp-ai__terms dt {
+  color: var(--o-color-muted);
+}
+
+.o-mp-ai__terms dd {
+  margin: 0;
+}
+
+.o-mp-ai__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 0;
+}
+
+.o-mp-ai__totals dt {
+  color: var(--o-color-muted);
+}
+
+.o-mp-ai__totals dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}

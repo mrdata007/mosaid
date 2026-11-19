@@ -158,6 +158,9 @@ export const PARTNERS_ENTRIES = [
             FROM app.waiting_checks() w
             JOIN public.text_checks c ON c.id = w.id
             LEFT JOIN public.users u ON u.id = c.requested_by
+           -- 0175: the construction pack's subjects (contract CONSTRUCTION_PACK_CHECK_SUBJECTS) only while it is on
+           WHERE app.construction_pack_on()
+              OR w.subject_type NOT IN ('tender_bid', 'guarantee', 'company_qualification', 'contract_terms', 'decompte_approved')
            ORDER BY w.requested_at, w.id`,
     params: () => [],
     guard: { permission: 'text.check' },

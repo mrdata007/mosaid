@@ -20,6 +20,8 @@ export const MCP: McpConfig = {
   callsPerMinute: 10_000,
   callsPerDay: 100_000,
   companyCallsPerDay: 100_000,
+  draftsPerMinute: 10_000,
+  draftsPerDay: 100_000,
   registerIpMax: 10_000,
 };
 
