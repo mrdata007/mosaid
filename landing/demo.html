@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demander une démo — Mosaid</title>
+<meta name="description" content="Demandez une démonstration de Mosaid, l'ERP avec IA des PME marocaines.">
+<link rel="icon" href="img/mosaid_favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script src="main-lite.js" defer></script>
+</head>
+<body style="background:var(--paper)">
+<main class="wrap" style="max-width:640px;padding-block:40px 80px">
+  <a href="./"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid, retour à l'accueil" width="152" height="44"></a>
+  <!-- Without JavaScript the browser hands the form to the visitor's mail app (mailto). Nothing is sent by this site. -->
+  <form class="form" id="demo-form" action="mailto:contact@mosaid.ma" method="post" enctype="text/plain" style="background:#fff;border-radius:var(--r-l);margin-top:24px">
+    <h1 class="h2" style="font-size:32px">Demander une démo</h1>
+    <p>Ce formulaire n'envoie rien en ligne : il ouvre votre messagerie avec le message prêt.</p>
+    <div class="two"><label>Nom<input name="nom" autocomplete="name" required></label><label>Société<input name="societe" autocomplete="organization" required></label></div>
+    <div class="two"><label>Téléphone<input name="tel" type="tel" autocomplete="tel" inputmode="tel"></label>
+      <label>Métier<select name="metier"><option>BTP et aménagement</option><option>Fabrication</option><option>Négoce et distribution</option><option>Marchés publics</option><option>Autre</option></select></label></div>
+    <label>Message<textarea name="message" placeholder="Ce que vous voulez voir en démo"></textarea></label>
+    <div class="actions"><a class="btn btn--dark btn--lg" href="./">Retour</a><button class="btn btn--primary btn--lg" type="submit">Préparer l'e-mail</button></div>
+    <p class="note">Rien n'est enregistré sur ce site.</p>
+  </form>
+</main>
+</body>
+</html>

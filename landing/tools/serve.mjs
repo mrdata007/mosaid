@@ -1,0 +1,17 @@
+// Local static server with gzip, like the production nginx will do. node landing/tools/serve.mjs [port]
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import { extname, join, normalize, resolve } from 'node:path';
+const root = resolve(import.meta.dirname, '..'), port = +(process.argv[2] || 4322);
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+createServer(async (req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+  const f = normalize(join(root, p)); if (!f.startsWith(root) || f.includes('.ref') || f.includes('tools')) { res.writeHead(404).end(); return; }
+  try {
+    let body = await readFile(f); const t = types[extname(f)] || 'application/octet-stream';
+    const h = { 'content-type': t, 'cache-control': t.startsWith('text/html') ? 'no-cache' : 'public, max-age=31536000' };
+    if (/text|svg|javascript/.test(t) && /gzip/.test(req.headers['accept-encoding'] || '')) { body = gzipSync(body); h['content-encoding'] = 'gzip'; }
+    res.writeHead(200, h).end(body);
+  } catch { res.writeHead(404).end('not found'); }
+}).listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port));
