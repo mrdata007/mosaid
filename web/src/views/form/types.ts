@@ -228,6 +228,11 @@ export interface FormDef<R, D, L = unknown> {
   picture?: (draft: D) => 'company' | 'person';
   /** A line above the sheet about the record's state (e.g. a customer's Checker status), or null. */
   banner?: (rec: R, ctx: FormContext) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null;
+  /**
+   * A block of its own above the sheet, under the banner (e.g. GW2c: Odoo's orange credit alert V-46, read
+   * from its own op): rendered for a saved record only.
+   */
+  notice?: ComponentType<{ rec: R }>;
   /** The ribbon across the sheet's top end corner (catalogue C-11: PARTIEL, EN PAIEMENT, PAYÉ), or null. */
   ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */

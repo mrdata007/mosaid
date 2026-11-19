@@ -1,0 +1,304 @@
+// GW2c (credit, warn only) + GW3 (reps): the pure helpers (alert lines, exposure bar, terms note, the rep's
+// line figures and limit, replay keys), and the screens on invented fixtures: the V-46 alert on an open quote
+// (amounts with payments.view, the sentence only without; Confirmer still runs), the customer's Comptabilité
+// tab (set_credit with credit.manage, read-only otherwise), Vendeur on the customer, Portée des vendeurs, and
+// the rep's Mes clients -> Ma commande -> Envoyer au bureau (own customers only).
+import { customersGet, itemsList, mePermissions, quotesCreate, quotesGet, quotesUpdate } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { firstAction, VENTES, visibleApps, visibleMenu } from '../../registry';
+import { DEMO_CUSTOMERS, demoQuote, salesServer } from '../fixtures';
+import { productsServer } from '../produits.fixtures';
+import { alertApplies, alertLines, colourOnlyLines, exposureBar, parseDays, parseLimit, parseWarnPct, termsNote, type CreditCheck, type Exposure } from '../wholesale/credit';
+import { creditRepsServer, OTHER_CUSTOMER, REP_CUSTOMERS, REP_ID, REP_ROLE, withRepFields } from '../wholesale/credit-reps.fixtures';
+import { visitInput } from '../wholesale/CustomerSalesPanel';
+import { TABLE, wholesaleServer } from '../wholesale/fixtures';
+import { contentKey, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, stepQty, type RepCustomer, type RepLine } from '../wholesale/reps';
+import { scopeValue } from '../wholesale/RepScopes';
+import { nextPosition } from '../wholesale/ZonesPage';
+import { parseMoney } from '../../../views/form/parse';
+import type { Proposal } from '../wholesale/pricing';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+const QUOTE = '00000000-0000-4000-8000-000000000950';
+const OFFICE = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view', 'partners.edit', 'payments.view', 'credit.manage', 'pricelists.manage'];
+const NO_MONEY = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view'];
+const REP = ['sales.own', 'sale_prices.view', 'chatter.post'];
+
+function renderAt(path: string, permissions: string[], opts: { owed?: number } = {}) {
+  const sales = salesServer([demoQuote('draft', QUOTE)]);
+  const credit = creditRepsServer(opts);
+  const ws = wholesaleServer({ create: sales.entries.find((e) => e.op === quotesCreate)!, update: sales.entries.find((e) => e.op === quotesUpdate)! });
+  const wrapped = sales.entries.filter((e) => e.op === customersGet || e.op === quotesGet).map((e) => withRepFields(e, credit));
+  const first: FixtureEntry[] = [fixture(mePermissions, permissions), ...credit.entries, ...ws.entries, ...wrapped];
+  const taken = new Set(first.map((e) => e.op.name));
+  const rest = [...sales.entries.filter((e) => e.op !== itemsList), ...productsServer().entries, ...chatterServer().entries].filter((e) => !taken.has(e.op.name));
+  const transport = fixtureTransport([...first, ...rest], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), credit, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+/** formatMoney's no-break spaces as plain spaces (the sentences are compared as read). */
+const plain = (s: string) => s.replace(/[  ]/g, ' ');
+
+const check = (patch: Partial<CreditCheck> = {}): CreditCheck => ({
+  customerId: 'c1',
+  creditLimitCentimes: 100_000,
+  maxOverdueDays: 30,
+  exposureCentimes: 80_000,
+  extraCentimes: 136_000,
+  totalAfterCentimes: 216_000,
+  oldestOverdueDays: null,
+  bouncedUnsettled: false,
+  overLimit: true,
+  overDays: false,
+  warn: true,
+  colour: 'red',
+  ...patch,
+});
+
+const exposure = (patch: Partial<Exposure> = {}): Exposure => ({
+  customerId: 'c1',
+  creditLimitCentimes: 100_000,
+  maxOverdueDays: null,
+  warnPct: 80,
+  invoicesOpenCentimes: 40_000,
+  pendingInstrumentsCentimes: 10_000,
+  onAccountCentimes: 0,
+  receivableCentimes: 50_000,
+  deliveredNotInvoicedCentimes: 5_000,
+  openOrdersCentimes: 25_000,
+  exposureCentimes: 80_000,
+  oldestOverdueDays: null,
+  bouncedCount: 0,
+  bouncedCentimes: 0,
+  bouncedUnsettled: false,
+  colour: 'orange',
+  ...patch,
+});
+
+describe('credit (pure)', () => {
+  it('V-46 lines: limit + total with this document; days late; bounced only with another reason; none when not over', () => {
+    expect(alertLines('Atlas', check()).map(plain)).toEqual(['Atlas a atteint sa limite de crédit de : 1 000,00 DH', 'Montant total dû (y compris ce document) : 2 160,00 DH']);
+    expect(alertLines('Atlas', check({ overLimit: false, overDays: true, oldestOverdueDays: 45, warn: true }))).toEqual(['Atlas a une facture en retard de 45 jours (maximum : 30 jours).']);
+    expect(alertLines('Atlas', check({ bouncedUnsettled: true }))).toHaveLength(3);
+    expect(alertLines('Atlas', check({ overLimit: false, warn: false, bouncedUnsettled: true }))).toEqual([]);
+    expect(alertLines('Atlas', check({ overLimit: false, warn: false }))).toEqual([]);
+  });
+
+  it('without payments.view: one sentence, no amount, only when red', () => {
+    const red = colourOnlyLines('Atlas', 'red');
+    expect(red).toHaveLength(1);
+    expect(red[0]).not.toMatch(/\d/);
+    expect(colourOnlyLines('Atlas', 'orange')).toEqual([]);
+  });
+
+  it('the alert is drawn on an open document only (V-50: gone once confirmed)', () => {
+    expect(alertApplies({ kind: 'quote', status: 'draft' })).toBe(true);
+    expect(alertApplies({ kind: 'quote', status: 'sent' })).toBe(true);
+    expect(alertApplies({ kind: 'quote', status: 'accepted' })).toBe(false);
+    expect(alertApplies({ kind: 'order', status: 'open' })).toBe(true);
+    expect(alertApplies({ kind: 'order', status: 'closed' })).toBe(false);
+  });
+
+  it('exposure bar: four parts against the limit (or the total when over), the limit mark', () => {
+    const b = exposureBar(exposure());
+    expect(b.scaleCentimes).toBe(100_000);
+    expect(b.parts.map((p) => p.pct)).toEqual([40, 10, 5, 25]);
+    expect(b.limitPct).toBe(100);
+    const over = exposureBar(exposure({ invoicesOpenCentimes: 160_000 }));
+    expect(over.scaleCentimes).toBe(200_000);
+    expect(over.limitPct).toBe(50);
+    expect(exposureBar(exposure({ creditLimitCentimes: null })).limitPct).toBeNull();
+    expect(exposureBar(exposure({ creditLimitCentimes: null, invoicesOpenCentimes: 0, pendingInstrumentsCentimes: 0, deliveredNotInvoicedCentimes: 0, openOrdersCentimes: 0 })).parts.every((p) => p.pct === 0)).toBe(true);
+  });
+
+  it('terms over 120 days -> "voir le comptable"; limit / days / % parsing', () => {
+    expect(termsNote('121')).toMatch(/voir le comptable/);
+    expect(termsNote('120')).toBeNull();
+    expect(termsNote('')).toBeNull();
+    expect(parseLimit('', parseMoney)).toBeNull();
+    expect(parseLimit('1 000,50', parseMoney)).toBe(100_050);
+    expect(parseLimit('abc', parseMoney)).toBe('invalid');
+    expect(parseDays('')).toBeNull();
+    expect(parseDays('60')).toBe(60);
+    expect(parseDays('3651')).toBe('invalid');
+    expect(parseDays('-1')).toBe('invalid');
+    expect(parseWarnPct('80')).toBe(80);
+    expect(parseWarnPct('80 %')).toBe(80);
+    expect(parseWarnPct('0')).toBe('invalid');
+    expect(parseWarnPct('101')).toBe('invalid');
+  });
+});
+
+const repRow = (patch: Partial<RepCustomer>): RepCustomer => ({ id: 'c', name: 'X', photoPath: 'p', city: null, phone: null, zoneId: null, zoneName: null, visitNote: null, salespersonUserId: null, colour: 'green', openBalanceCentimes: 0, ...patch });
+const repLine = (patch: Partial<RepLine> = {}): RepLine => ({ key: 'l1', itemId: 'i1', name: 'Table', unitId: null, qty: '3', discount: '', typed: false, ...patch });
+const prop = (patch: Partial<Proposal> = {}): Proposal => ({ itemId: 'i1', unitId: 'u1', qty: '3.000', priceCentimes: 90_000, listPriceCentimes: 100_000, discountBp: 1000, source: 'rule', priceRuleId: 'r1', priceListId: 'l1', vatRateBp: 2000, vatModeSkipped: false, ...patch });
+
+describe('reps (pure)', () => {
+  it('cards filter on name, city, zone; quantity steps never under 1', () => {
+    const rows = [repRow({ id: 'a', name: 'Atlas', city: 'Rabat' }), repRow({ id: 'b', name: 'Bâti', zoneName: 'Maârif' })];
+    expect(filterCustomers(rows, 'maâ').map((r) => r.id)).toEqual(['b']);
+    expect(filterCustomers(rows, 'RABAT').map((r) => r.id)).toEqual(['a']);
+    expect(filterCustomers(rows, ' ').length).toBe(2);
+    expect(stepQty('1', -1)).toBe('1');
+    expect(stepQty('2,5', 1)).toBe('3');
+    expect(stepQty('', 1)).toBe('1');
+  });
+
+  it('line figures: the proposal until the rep types a Rem.%; the server rounding; no price -> not sendable', () => {
+    expect(lineFigures(repLine(), prop())).toMatchObject({ list: 100_000, bp: 1000, net: 90_000, vatRateBp: 2000, priceRuleId: 'r1' });
+    expect(lineFigures(repLine({ typed: true, discount: '12,5' }), prop())).toMatchObject({ bp: 1250, net: 87_500 });
+    expect(lineFigures(repLine({ typed: true, discount: '' }), prop())).toMatchObject({ bp: null, net: 100_000 });
+    expect(lineFigures(repLine(), prop({ priceCentimes: null }))).toBeNull();
+    expect(lineFigures(repLine(), undefined)).toBeNull();
+  });
+
+  it('the limit: under the proposed net by more than the maximum (G2 rule); the owner has none', () => {
+    expect(overLimit(90_000, 90_000, 0)).toBe(false);
+    expect(overLimit(89_999, 90_000, 0)).toBe(true);
+    expect(overLimit(85_500, 90_000, 500)).toBe(false);
+    expect(overLimit(85_499, 90_000, 500)).toBe(true);
+    expect(overLimit(1, 90_000, 10_000)).toBe(false);
+    expect(overLimit(1, null, 0)).toBe(false);
+  });
+
+  it('rep lines: the net, list price and Rem.% the server re-checks; refused when a line has no price or a bad quantity', () => {
+    const proposals = new Map([['l1', prop()]]);
+    expect(repLinesInput([repLine()], proposals)).toEqual([{ itemId: 'i1', qty: 3, unitPriceCentimes: 90_000, vatRateBp: 2000, listPriceCentimes: 100_000, discountBp: 1000, priceRuleId: 'r1' }]);
+    expect(repLinesInput([repLine({ unitId: 'u2' })], proposals)![0]).toMatchObject({ unitId: 'u2' });
+    expect(repLinesInput([repLine({ qty: '0' })], proposals)).toBeNull();
+    expect(repLinesInput([repLine({ typed: true, discount: 'x' })], proposals)).toBeNull();
+    expect(repLinesInput([repLine({ key: 'l2' })], proposals)).toBeNull();
+  });
+
+  it('states and who may edit; the same content keeps its replay key', () => {
+    expect(repQuoteState({ status: 'draft', submittedAt: null })).toBe('draft');
+    expect(repQuoteState({ status: 'draft', submittedAt: '2026-11-19T09:00:00Z' })).toBe('submitted');
+    expect(repQuoteState({ status: 'accepted', submittedAt: 'x' })).toBe('confirmed');
+    expect(repCanEdit({ status: 'draft', source: 'rep', submittedAt: null })).toBe(true);
+    expect(repCanEdit({ status: 'draft', source: 'office', submittedAt: null })).toBe(false);
+    expect(repCanEdit({ status: 'draft', source: 'rep', submittedAt: 'x' })).toBe(false);
+    expect(contentKey('create', 'c', [])).toBe(contentKey('create', 'c', []));
+    expect(contentKey('create', 'c', [])).not.toBe(contentKey('create', 'd', []));
+    expect(scopeValue('')).toBeNull();
+    expect(scopeValue('all')).toBe('all');
+    expect(nextPosition([{ position: 3 }, { position: 1 }])).toBe(4);
+    expect(nextPosition([])).toBe(1);
+    expect(visitInput('c', null, '  ')).toEqual({ customerId: 'c', zoneId: null, visitNote: null });
+  });
+
+  it('a rep sees the Ventes app with Mes clients only; the office does not lose a thing', () => {
+    const rep = new Set(REP);
+    expect(visibleApps([VENTES], rep)).toHaveLength(1);
+    expect(firstAction(VENTES, rep)).toBe('mes-clients');
+    expect(visibleMenu(VENTES, rep).flatMap((n) => n.children ?? [n]).map((n) => n.id)).toEqual(['mes-clients']);
+    expect(visibleApps([VENTES], new Set(['partners.view']))).toHaveLength(0);
+    expect(firstAction(VENTES, new Set(OFFICE))).toBe('devis');
+  });
+});
+
+describe('credit on screen (fixtures)', () => {
+  it('V-46: the open quote over the limit shows the orange alert with the amounts; Confirmer still runs', async () => {
+    const { user, calls } = renderAt(`/a/ventes/devis/${QUOTE}`, OFFICE);
+    const alert = await screen.findByText(/a atteint sa limite de crédit de : 1 000,00/);
+    expect(alert.closest('.o-credit-alert')).not.toBeNull();
+    expect(screen.getByText(/Montant total dû \(y compris ce document\) : 17 840,00/)).toBeInTheDocument();
+    expect(calls('customers.credit_check')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[0]!.id, extraCentimes: 1_704_000, excludeOrderId: null });
+    expect(screen.getByText('Karim Terrain')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
+  });
+
+  it('without payments.view: the sentence only, never an amount', async () => {
+    renderAt(`/a/ventes/devis/${QUOTE}`, NO_MONEY, { owed: 120_000 });
+    const alert = await screen.findByText(/a atteint sa limite de crédit ou a un retard de paiement/);
+    expect(alert.closest('.o-credit-alert')!.textContent).not.toMatch(/\d/);
+  });
+
+  it('Comptabilité tab: the card and the limits; credit.manage saves with an event id', async () => {
+    const { user, calls } = renderAt(`/a/ventes/clients/${DEMO_CUSTOMERS[0]!.id}`, OFFICE);
+    await user.click(await screen.findByRole('tab', { name: 'Comptabilité' }));
+    expect(await screen.findByTestId('credit-colour')).toHaveTextContent('Proche de la limite');
+    const limit = screen.getByLabelText('Limite de crédit');
+    expect(limit).toHaveValue('1000,00');
+    await user.clear(limit);
+    await user.type(limit, '1500');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('customers.set_credit')).toHaveLength(1));
+    expect(calls('customers.set_credit')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[0]!.id, creditLimitCentimes: 150_000, maxOverdueDays: 60, clientEventId: expect.any(String) });
+  });
+
+  it('Comptabilité tab read-only without credit.manage', async () => {
+    const { user } = renderAt(`/a/ventes/clients/${DEMO_CUSTOMERS[0]!.id}`, OFFICE.filter((c) => c !== 'credit.manage'));
+    await user.click(await screen.findByRole('tab', { name: 'Comptabilité' }));
+    expect(await screen.findByTestId('credit-limit')).toHaveTextContent('1 000,00');
+    expect(screen.queryByLabelText('Limite de crédit')).toBeNull();
+  });
+
+  it('Ventes & Achats: Vendeur set with sales.manage, the zone and the visit note shown', async () => {
+    const { user, calls } = renderAt(`/a/ventes/clients/${OTHER_CUSTOMER.id}`, OFFICE);
+    await user.click(await screen.findByRole('tab', { name: 'Ventes & Achats' }));
+    const select = await screen.findByLabelText('Vendeur');
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Karim Terrain' })).toBeInTheDocument());
+    await user.selectOptions(select, REP_ID);
+    await waitFor(() => expect(calls('customers.set_salesperson')[0]!.input).toEqual({ customerId: OTHER_CUSTOMER.id, userId: REP_ID }));
+  });
+});
+
+describe('reps on screen (fixtures)', () => {
+  it('Portée des vendeurs: the rep role gets "Tous les clients"', async () => {
+    const { user, calls } = renderAt('/a/ventes/portee-vendeurs', OFFICE);
+    const cell = await screen.findByRole('combobox', { name: 'Clients vus Vendeur terrain' });
+    await user.selectOptions(cell, 'all');
+    await waitFor(() => expect(calls('rep_scopes.set')[0]!.input).toEqual({ roleId: REP_ROLE, userId: null, scope: 'all' }));
+  });
+
+  it('Mes clients: own customers only; a new order with + and Envoyer au bureau (create then submit)', async () => {
+    const { user, calls, credit } = renderAt('/a/ventes/mes-clients', REP);
+    expect(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: REP_CUSTOMERS[1]!.name })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: OTHER_CUSTOMER.name })).toBeNull();
+    // never an exposure amount: the open balance only
+    expect(screen.getAllByText(/Solde ouvert/).length).toBe(2);
+    await user.click(screen.getByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
+    await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await user.click(screen.getByRole('button', { name: `Plus ${TABLE.name}` }));
+    expect(screen.getByRole('textbox', { name: `Quantité ${TABLE.name}` })).toHaveValue('2');
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+    await user.click(screen.getByRole('button', { name: 'Envoyer au bureau' }));
+    expect(await screen.findByText(/Envoyé au bureau : il le confirmera/)).toBeInTheDocument();
+    expect(calls('rep.quote_create')[0]!.input).toMatchObject({ customerId: REP_CUSTOMERS[0]!.id, lines: [{ itemId: TABLE.id, qty: 2, unitPriceCentimes: 10_000 }] });
+    expect(calls('rep.quote_submit')).toHaveLength(1);
+    expect(credit.quotes[0]!.submittedAt).not.toBeNull();
+    // the office ops are never called by the rep's screen
+    expect(calls('customers.list')).toHaveLength(0);
+    expect(calls('customers.exposure')).toHaveLength(0);
+  });
+});

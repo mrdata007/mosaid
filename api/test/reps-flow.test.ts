@@ -135,4 +135,19 @@ describe('G4 reps through the API', () => {
     expect((await data<Record<string, unknown>[]>('rep.customers', tok('rep')))[0]).toMatchObject({ zoneName: 'Maârif', visitNote: 'Fermé le vendredi' });
     expect(await call('delivery_zones.save', tok('rep'), { name: 'X' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });
+
+  it('GW3 reads: customers.get / quotes.get / orders.get carry the Vendeur', async () => {
+    expect(await data('customers.get', tok('ventes'), { customerId: CA })).toMatchObject({
+      salespersonUserId: L.co.userIds.rep,
+      salespersonName: expect.any(String),
+      zoneName: 'Maârif',
+      zoneId: expect.any(String),
+      visitNote: 'Fermé le vendredi',
+    });
+    expect(await data('customers.get', tok('ventes'), { customerId: CB })).toMatchObject({ salespersonUserId: repB, salespersonName: 'Rep B', zoneId: null, zoneName: null, visitNote: null });
+    const [q] = await data<{ id: string }[]>('rep.quotes', tok('rep'));
+    expect(await data('quotes.get', tok('ventes'), { quoteId: q!.id })).toMatchObject({ salespersonUserId: L.co.userIds.rep, source: 'rep', submittedAt: expect.any(String) });
+    const [o] = await data<{ id: string }[]>('rep.orders', tok('rep'));
+    expect(await data('orders.get', tok('ventes'), { orderId: o!.id })).toMatchObject({ salespersonUserId: L.co.userIds.rep, salespersonName: expect.any(String) });
+  });
 });

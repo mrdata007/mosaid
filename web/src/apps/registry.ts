@@ -90,6 +90,8 @@ export interface AppDef {
   icon: AppIcon;
   hue: AppHue;
   needs: PermissionCode[];
+  /** At least one of these too, besides `needs` (e.g. Ventes: the office's sales.view or a rep's sales.own). */
+  anyOf?: PermissionCode[];
   menu: MenuNode[];
   actions: Record<string, ActionDef>;
   /** Loads the app's screens on first use: one lazy chunk per app (bundle budget, W10b-8). */
@@ -106,7 +108,9 @@ export const VENTES: AppDef = {
   nameKey: 'ventes:app',
   icon: 'sales',
   hue: 'indigo',
-  needs: ['sales.view'],
+  // GW3: the office (sales.view) or a rep (sales.own: his Mes clients screen only); every action has its own needs
+  needs: [],
+  anyOf: ['sales.view', 'sales.own'],
   menu: [
     {
       id: 'commandes',
@@ -116,6 +120,8 @@ export const VENTES: AppDef = {
         { id: 'commandes-list', labelKey: 'ventes:menu.commandesList', action: 'commandes' },
         { id: 'equipes', labelKey: 'ventes:menu.equipes', action: 'equipes', replicaOnly: true },
         { id: 'clients', labelKey: 'ventes:menu.clients', action: 'clients' },
+        // GW3 (M-V-40): the rep's phone screen (sales.own)
+        { id: 'mes-clients', labelKey: 'ventes:menu.mesClients', action: 'mes-clients' },
       ],
     },
     {
@@ -143,8 +149,8 @@ export const VENTES: AppDef = {
       labelKey: 'ventes:menu.analyse',
       children: [
         { id: 'analyse-ventes', labelKey: 'ventes:menu.analyseVentes', action: 'analyse-ventes' },
-        // V-14 / V-15: no salesperson dimension, no per-line aggregate yet (V7 gaps): replica build only
-        { id: 'analyse-vendeurs', labelKey: 'ventes:menu.analyseVendeurs', action: 'analyse-vendeurs', replicaOnly: true },
+        // V-14: orders.aggregate by salesperson (0166); V-15: no per-line aggregate yet (V7 gaps): replica build only
+        { id: 'analyse-vendeurs', labelKey: 'ventes:menu.analyseVendeurs', action: 'analyse-vendeurs' },
         { id: 'analyse-produits', labelKey: 'ventes:menu.analyseProduits', action: 'analyse-produits', replicaOnly: true },
         { id: 'analyse-clients', labelKey: 'ventes:menu.analyseClients', action: 'analyse-clients' },
       ],
@@ -157,6 +163,10 @@ export const VENTES: AppDef = {
         { id: 'config-equipes', labelKey: 'ventes:menu.configEquipes', action: 'config-equipes', replicaOnly: true },
         // GW2 (M-): the discount limits per role / person
         { id: 'limites-remise', labelKey: 'ventes:menu.limitesRemise', action: 'limites-remise' },
+        // GW3 (M-): who sees which customers; GW3: the delivery zones; GW2c: the credit warning threshold
+        { id: 'portee-vendeurs', labelKey: 'ventes:menu.porteeVendeurs', action: 'portee-vendeurs' },
+        { id: 'zones-livraison', labelKey: 'ventes:menu.zonesLivraison', action: 'zones-livraison' },
+        { id: 'alerte-credit', labelKey: 'ventes:menu.alerteCredit', action: 'alerte-credit' },
         {
           id: 'bons-de-commandes',
           labelKey: 'ventes:menu.bonsDeCommandes',
@@ -232,10 +242,21 @@ export const VENTES: AppDef = {
     // wholesale GW1 / GW2: nothing of the prices without sale_prices.view; limits need pricelists.manage
     'listes-prix': { titleKey: 'ventes:menu.listesPrix', needs: ['sales.view', 'sale_prices.view'], views: ['list'], refViews: ['list', 'kanban'] },
     'limites-remise': { titleKey: 'ventes:wholesale.limits.title', needs: ['pricelists.manage'], views: [] },
+    // GW3 / GW2c (M-): rep scopes (pricelists.manage, as Limites de remise), zones (partners.edit), credit % (credit.manage, PIN)
+    'portee-vendeurs': { titleKey: 'ventes:reps.scopes.title', needs: ['pricelists.manage'], views: [] },
+    'zones-livraison': { titleKey: 'ventes:reps.zones.title', needs: ['partners.edit'], views: [] },
+    'alerte-credit': { titleKey: 'ventes:credit.settings.title', needs: ['credit.manage'], views: [] },
+    // GW3 (M-V-40): Mes clients / Ma commande, phone width first, online only; rep.* ops only
+    'mes-clients': { titleKey: 'ventes:reps.mine.title', needs: ['sales.own'], views: [] },
     conditionnements: configList('ventes:wholesale.lists.packagingsTitle'),
     'codes-barres': configList('ventes:wholesale.lists.barcodesTitle'),
   },
 };
+
+/** The app's `needs` and, when it has one, at least one of `anyOf`. */
+export function grantsApp(granted: ReadonlySet<string>, a: Pick<AppDef, 'needs' | 'anyOf'>): boolean {
+  return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
+}
 
 /** The action's `needs` and, when it has one, at least one of `anyOf`. */
 export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf'>): boolean {
@@ -473,7 +494,7 @@ export function firstAction(app: AppDef, granted: ReadonlySet<string>): string |
 
 /** Apps whose `needs` are granted and that have at least one granted action. */
 export function visibleApps(apps: readonly AppDef[], granted: ReadonlySet<string>): AppDef[] {
-  return apps.filter((a) => grants(granted, a.needs) && firstAction(a, granted) !== null);
+  return apps.filter((a) => grantsApp(granted, a) && firstAction(a, granted) !== null);
 }
 
 export function findAction(apps: readonly AppDef[], appId: string, actionId: string): { app: AppDef; action: ActionDef } | null {
