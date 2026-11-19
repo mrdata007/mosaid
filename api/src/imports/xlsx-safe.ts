@@ -197,37 +197,90 @@ function xmlUnescape(s: string): string {
   });
 }
 
-function attrs(tagBody: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const m of tagBody.matchAll(/([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
-    out[m[1] as string] = xmlUnescape(m[3] ?? m[4] ?? '');
+const NAME = /[A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?/y;
+const ATTR = /\s*([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)\s*=\s*(?:"([^"]*)"|'([^']*)')/y;
+const localName = (name: string) => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
+
+/**
+ * Every element whose local name is `wanted`, with its attributes keyed by LOCAL name, read the
+ * way read-excel-file reads them (prefixes dropped, xmlns declarations ignored). A tag holding the
+ * same local attribute twice (`id` and `r:id`, `name` and `x:name`) is refused: the library would
+ * keep one of them and we must look at the very same value. Comments, CDATA and processing
+ * instructions are skipped as the library's parser does. Linear in the input.
+ */
+function scanTags(xml: string, wanted: string): Map<string, string>[] {
+  const out: Map<string, string>[] = [];
+  let i = 0;
+  while ((i = xml.indexOf('<', i)) >= 0) {
+    const skipTo = (open: string, close: string): boolean => {
+      if (!xml.startsWith(open, i)) return false;
+      const e = xml.indexOf(close, i + open.length);
+      if (e < 0) refuse('unsafe_file');
+      i = e + close.length;
+      return true;
+    };
+    if (skipTo('<!--', '-->') || skipTo('<![CDATA[', ']]>') || skipTo('<?', '?>')) continue;
+    NAME.lastIndex = i + 1;
+    const m = NAME.exec(xml);
+    if (!m || localName(m[0]) !== wanted) {
+      i++;
+      continue;
+    }
+    // Attributes up to '>' (never inside quotes); '<' cannot appear in a tag.
+    const attrs = new Map<string, string>();
+    let p = NAME.lastIndex;
+    for (;;) {
+      ATTR.lastIndex = p;
+      const a = ATTR.exec(xml);
+      if (!a) break;
+      p = ATTR.lastIndex;
+      const name = a[1] as string;
+      if (name === 'xmlns' || name.startsWith('xmlns:')) continue;
+      const local = localName(name);
+      if (attrs.has(local)) refuse('unsafe_file');
+      attrs.set(local, xmlUnescape(a[2] ?? a[3] ?? ''));
+    }
+    const close = /\s*\/?>/y;
+    close.lastIndex = p;
+    if (!close.exec(xml)) refuse('unsafe_file');
+    out.push(attrs);
+    i = close.lastIndex;
   }
   return out;
 }
 
+const WORKSHEET_REL = new Set([
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet',
+  'http://purl.oclc.org/ooxml/officeDocument/relationships/worksheet',
+]);
+
 interface SheetRef {
   name: string;
+  /** The part read-excel-file will open for this sheet (its own rule: '/x' -> 'x', else 'xl/' + x), or null. */
   part: string | null;
 }
 
-/** Sheet names in workbook order with their part path (from xl/_rels/workbook.xml.rels). */
+/** Sheet names in workbook order with their part, resolved exactly as read-excel-file resolves it. */
 function listSheets(workbook: string, rels: string | undefined): SheetRef[] {
   const targets = new Map<string, string>();
-  for (const m of (rels ?? '').matchAll(/<(?:[\w.-]+:)?Relationship\b([^>]*)>/g)) {
-    const a = attrs(m[1] ?? '');
-    if (a.Id && a.Target) targets.set(a.Id, a.Target);
+  for (const a of scanTags(rels ?? '', 'Relationship')) {
+    const id = a.get('Id');
+    const target = a.get('Target');
+    if (id === undefined || target === undefined || !WORKSHEET_REL.has(a.get('Type') ?? '')) continue;
+    if (targets.has(id)) refuse('unsafe_file');
+    targets.set(id, target);
   }
   const sheets: SheetRef[] = [];
-  for (const m of workbook.matchAll(/<(?:[\w.-]+:)?sheet\b([^>]*)>/g)) {
-    const a = attrs(m[1] ?? '');
-    const rid = Object.entries(a).find(([k]) => /(^|:)id$/.test(k) && k !== 'sheetId')?.[1];
-    const target = rid ? targets.get(rid) : undefined;
-    let part: string | null = null;
-    if (target) {
-      const t = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
-      part = t.split('/').some((s) => s === '..') ? null : t;
-    }
-    sheets.push({ name: a.name ?? '', part });
+  const seen = new Set<string>();
+  for (const a of scanTags(workbook, 'sheet')) {
+    const name = a.get('name');
+    const rid = a.get('id');
+    if (!name || !rid) refuse('unsafe_file');
+    if (seen.has(name!)) refuse('unsafe_file');
+    seen.add(name!);
+    const target = targets.get(rid!);
+    const part = target === undefined || target === '' ? null : target.startsWith('/') ? target.slice(1) : `xl/${target}`;
+    sheets.push({ name: name!, part });
   }
   return sheets;
 }
@@ -245,21 +298,26 @@ function columnIndex(letters: string): number {
   return n;
 }
 
-/** Counts rows / checks row and column indexes of a sheet part before any parsing. */
+/** Counts rows / checks every row and column index of a sheet part before any parsing. */
 function checkSheetSize(xml: string, maxRows: number): void {
   const rowLimit = maxRows + 1 + XLSX_LIMITS.rowSlack;
+  // Every r / prefix:r attribute is checked (the library keeps one of them, we do not guess which).
+  const rAttrs = (body: string) => [...body.matchAll(/(?:^|\s)(?:[A-Za-z_][\w.-]*:)?r\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((m) => m[1] ?? m[2] ?? '');
   let rows = 0;
   for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?row\b([^>]*)>/g)) {
     rows++;
     if (rows > rowLimit) refuse('too_many_rows');
-    const r = /\br\s*=\s*["'](\d+)["']/.exec(m[1] ?? '');
-    if (r && Number(r[1]) > rowLimit) refuse('too_many_rows');
+    for (const r of rAttrs(m[1] ?? '')) {
+      if (!/^\d{1,7}$/.test(r) || Number(r) > rowLimit) refuse('too_many_rows');
+    }
   }
   for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?c\b([^>]*)>/g)) {
-    const ref = /\br\s*=\s*["']([A-Za-z]{1,4})(\d+)["']/.exec(m[1] ?? '');
-    if (!ref) continue;
-    if (columnIndex(ref[1] as string) > XLSX_LIMITS.maxColumnIndex) refuse('too_many_columns');
-    if (Number(ref[2]) > rowLimit) refuse('too_many_rows');
+    for (const r of rAttrs(m[1] ?? '')) {
+      const ref = /^([A-Za-z]{1,3})(\d{1,7})$/.exec(r);
+      if (!ref) refuse('unsafe_file');
+      if (columnIndex(ref![1] as string) > XLSX_LIMITS.maxColumnIndex) refuse('too_many_columns');
+      if (Number(ref![2]) > rowLimit) refuse('too_many_rows');
+    }
   }
 }
 
@@ -307,15 +365,10 @@ export function sanitizeXlsx(bytes: Buffer, opts: { maxRows: number; preferSheet
   if (sheets.length === 0) refuse('empty_file');
   const wanted = opts.preferSheet ? foldName(opts.preferSheet) : null;
   const chosen = (wanted !== null ? sheets.find((s) => foldName(s.name) === wanted) : undefined) ?? sheets[0]!;
-  const chosenPart = chosen.part ? parts.get(chosen.part) : undefined;
-  if (chosenPart) {
-    checkSheetSize(chosenPart.toString('latin1'), opts.maxRows);
-  } else {
-    // Unusual layout: check every worksheet part.
-    for (const [name, data] of parts) {
-      if (/^xl\/worksheets\/[^/]+\.xml$/.test(name)) checkSheetSize(data.toString('latin1'), opts.maxRows);
-    }
-  }
+  // The exact part the library will open must be one we checked; anything else is refused.
+  const chosenPart = chosen.part === null ? undefined : parts.get(chosen.part);
+  if (!chosenPart || !/^xl\/.+\.xml$/.test(chosen.part ?? '')) refuse('unsafe_file');
+  checkSheetSize(chosenPart!.toString('latin1'), opts.maxRows);
 
   const zip = writeStoredZip(kept.map((e) => ({ name: e.name, data: parts.get(e.name)! })));
   return { zip, sheetName: chosen.name, sheetNames: sheets.map((s) => s.name) };

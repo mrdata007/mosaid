@@ -21,12 +21,14 @@ export interface XlsxSheet {
 }
 
 const MAX_CELL = 32_767;
-const FORMULA_START = /^[=+\-@\t\r]/;
+// = + - @ (also full-width ＝ ＋ － ＠), alone or after leading spaces / line breaks; or a leading tab / CR / LF.
+const FORMULA_START = /^[\t\r\n]|^[\s 　]*[=+\-@＝＋－＠]/;
 // XML 1.0 forbids these; lone surrogates too.
 const XML_INVALID = /[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
 /**
- * The text a cell is written with. Text starting with = + - @ tab or CR gets a leading ' so no
+ * The text a cell is written with. Text starting with = + - @ (full-width too, also after leading
+ * spaces or line breaks), tab, CR or LF gets a leading ' so no
  * spreadsheet ever runs it as a formula; booleans -> oui / non; null -> ''.
  */
 export function safeCell(v: WriteCell): string {

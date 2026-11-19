@@ -1,7 +1,7 @@
 // Uploaded import files (plan D3 / §7 "Malicious and wrong files"): every fixture is built here.
 import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ImportFileError, parseUpload, parserStats, type ParsedSheet } from '../src/imports/parse.js';
+import { ImportFileError, parseUpload, parserStats, stopParserThread, type ParsedSheet } from '../src/imports/parse.js';
 import { sanitizeXlsx, writeStoredZip } from '../src/imports/xlsx-safe.js';
 import { safeCell, writeXlsx } from '../src/imports/xlsx-write.js';
 import { oleFile, rawZip, sheetXml, xlsxEntries, xlsxFile } from './fixtures-imports.js';
@@ -22,6 +22,7 @@ const parse = (b: Buffer, limits: { maxRows: number; preferSheet?: string } = LI
 
 afterEach(() => {
   delete process.env.IMPORT_PARSE_TIMEOUT_MS;
+  delete process.env.IMPORT_PARSE_MEMORY_MB;
 });
 
 describe('a good xlsx', () => {
@@ -458,4 +459,120 @@ describe('our xlsx writer', () => {
     const z = writeStoredZip(xlsxEntries().map((e) => ({ name: e.name, data: Buffer.from(e.data) })));
     expect(sanitizeXlsx(z, LIMITS).sheetNames).toEqual(['Feuil1']);
   });
+});
+
+// Security review (REVIEW STOP 1) regressions: the gate must look at exactly what the library reads.
+describe('the gate and the library agree on the sheet', () => {
+  const inline = (v: string) => ({ raw: `<c r="{ref}" t="inlineStr"><is><t>${v}</t></is></c>` });
+  const bigSheet = (rows: number) =>
+    `<?xml version="1.0"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${Array.from(
+      { length: rows },
+      (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>x</t></is></c></row>`,
+    ).join('')}</sheetData></worksheet>`;
+  const small = sheetXml([[inline('Nom')], [inline('a')]], []);
+  const withWorkbook = (edit: (wb: string) => string, sheets = [{ name: 'S', xml: bigSheet(20_000) }, { name: 'Z', xml: small }]) => {
+    const entries = xlsxEntries({ sheets });
+    const wb = entries.find((e) => e.name === 'xl/workbook.xml')!;
+    wb.data = edit(wb.data as string);
+    return rawZip(entries);
+  };
+  const withRels = (edit: (rels: string) => string) => {
+    const entries = xlsxEntries({ sheets: [{ name: 'S', xml: small }] });
+    const rels = entries.find((e) => e.name === 'xl/_rels/workbook.xml.rels')!;
+    rels.data = edit(rels.data as string);
+    return rawZip(entries);
+  };
+
+  it('a sheet tag with both id and r:id -> refused (the library would read the other sheet)', async () => {
+    const f = withWorkbook((wb) => wb.replace('<sheet name="S" sheetId="1" r:id="rId1"/>', '<sheet name="S" sheetId="1" id="rId2" r:id="rId1"/>'));
+    expect(await refusal(parse(f))).toBe('unsafe_file');
+    const g = withWorkbook((wb) => wb.replace('<sheet name="S" sheetId="1" r:id="rId1"/>', '<sheet name="S" sheetId="1" r:id="rId2" x:id="rId1"/>'));
+    expect(await refusal(parse(g))).toBe('unsafe_file');
+  });
+
+  it('name and x:name on one sheet, two sheets with one name, a sheet without id -> refused', async () => {
+    expect(await refusal(parse(withWorkbook((wb) => wb.replace('<sheet name="Z"', '<sheet x:name="S" name="Z"'))))).toBe('unsafe_file');
+    expect(await refusal(parse(withWorkbook((wb) => wb.replace('<sheet name="Z"', '<sheet name="S"'))))).toBe('unsafe_file');
+    expect(await refusal(parse(withWorkbook((wb) => wb.replace(' r:id="rId1"', ''))))).toBe('unsafe_file');
+  });
+
+  it('a sheet tag hidden in a comment is skipped, as the library skips it', async () => {
+    const f = withWorkbook(
+      (wb) => wb.replace('<sheets>', '<sheets><!-- <sheet name="Old" sheetId="9" r:id="rId2"/> -->'),
+      [
+        { name: 'Feuil1', xml: small },
+        { name: 'Autre', xml: small },
+      ],
+    );
+    const out = await parse(f);
+    expect(out.sheetName).toBe('Feuil1');
+    expect(out.rows).toEqual([['a']]);
+  });
+
+  it('the big sheet itself is still refused by the row count when it is the one read', async () => {
+    expect(await refusal(parse(withWorkbook((wb) => wb)))).toBe('too_many_rows');
+  });
+
+  it('a target the library would resolve elsewhere (./, ../, missing, not a worksheet) -> refused', async () => {
+    for (const t of ['./worksheets/sheet1.xml', '../xl/worksheets/sheet1.xml', 'worksheets/none.xml', '']) {
+      expect(await refusal(parse(withRels((r) => r.replace('Target="worksheets/sheet1.xml"', `Target="${t}"`)))), t).toBe('unsafe_file');
+    }
+    const chart = withRels((r) => r.replace('relationships/worksheet"', 'relationships/chartsheet"'));
+    expect(await refusal(parse(chart))).toBe('unsafe_file');
+  });
+
+  it('an absolute target (/xl/...) is read, as the library allows it', async () => {
+    const f = withRels((r) => r.replace('Target="worksheets/sheet1.xml"', 'Target="/xl/worksheets/sheet1.xml"'));
+    expect((await parse(f)).rows).toEqual([['a']]);
+  });
+
+  it('every r attribute counts: r and x:r on a row or a cell, odd r values', async () => {
+    const xml = (cells: string) =>
+      `<?xml version="1.0"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:x="urn:x"><sheetData>${cells}</sheetData></worksheet>`;
+    const one = (x: string) => xlsxFile({ sheets: [{ name: 'S', xml: xml(x) }] });
+    expect(await refusal(parse(one('<row r="1" x:r="999999"><c r="A1" t="inlineStr"><is><t>a</t></is></c></row>')))).toBe('too_many_rows');
+    expect(await refusal(parse(one('<row r="1"><c r="A1" x:r="XFD1" t="inlineStr"><is><t>a</t></is></c></row>')))).toBe('too_many_columns');
+    expect(await refusal(parse(one('<row r="1e9"><c t="inlineStr"><is><t>a</t></is></c></row>')))).toBe('too_many_rows');
+    expect(await refusal(parse(one('<row r="1"><c r="1A" t="inlineStr"><is><t>a</t></is></c></row>')))).toBe('unsafe_file');
+  });
+
+  it('unclosed tags do not make the gate slow (400 KB of "<row " / "<sheet ")', async () => {
+    const rows = xlsxFile({ sheets: [{ name: 'S', xml: '<worksheet><sheetData>' + '<row '.repeat(80_000) + '</sheetData></worksheet>' }] });
+    let t0 = Date.now();
+    sanitizeXlsx(rows, LIMITS); // the gate alone (the library then gives up or hits the 15 s limit)
+    expect(Date.now() - t0).toBeLessThan(2000);
+    const wb = withWorkbook((w) => w.replace('<sheets>', '<sheets>' + '<sheet '.repeat(60_000)), [{ name: 'S', xml: small }]);
+    t0 = Date.now();
+    expect(await refusal(parse(wb))).toBe('unsafe_file');
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+});
+
+describe('more review fixes', () => {
+  it('a CSV whose first header starts with "PK" is a CSV', async () => {
+    const out = await parse(Buffer.from('PK;Nom\n1;Atlas\n'));
+    expect(out.format).toBe('csv');
+    expect(out.rows).toEqual([['1', 'Atlas']]);
+    expect(await refusal(parse(Buffer.from([0x50, 0x4b, 0x05, 0x06, ...Buffer.alloc(18)])))).toBe('unsupported_type');
+  });
+
+  it('safeCell also catches leading spaces / line breaks and full-width signs', () => {
+    for (const v of [' =1+1', '\n=1+1', '  @SUM(A1)', ' -2', '＝1+1', '＋1', '－1', '＠x', '\nx']) {
+      expect(safeCell(v), JSON.stringify(v)).toBe(`'${v}`);
+    }
+    expect(safeCell(' a = b')).toBe(' a = b');
+  });
+
+  it('a parse over the memory cap -> the thread dies, refused unsafe_file; the next parse works', async () => {
+    const wide = xlsxFile({
+      sheets: [{ name: 'S', rows: Array.from({ length: 5000 }, (_, r) => Array.from({ length: 40 }, (_, c) => `ligne ${r} colonne ${c} ${'x'.repeat(40)}`)) }],
+    });
+    expect(await stopParserThread()).toBe(true);
+    process.env.IMPORT_PARSE_MEMORY_MB = '24';
+    expect((await parse(xlsxFile())).rows).toHaveLength(1); // the capped thread starts and parses a small file
+    expect(await refusal(parse(wide))).toBe('unsafe_file'); // ERR_WORKER_OUT_OF_MEMORY
+    expect(parserStats().threadAlive).toBe(false);
+    delete process.env.IMPORT_PARSE_MEMORY_MB;
+    expect((await parse(xlsxFile())).rows).toEqual([['Atlas Bois', 'Fès']]);
+  }, 120_000);
 });

@@ -33,7 +33,14 @@ export interface ParsedSheet {
 export const IMPORT_MAX_COLUMNS = 60;
 export const IMPORT_MAX_CELL_CHARS = 2000;
 const PARSE_TIMEOUT_MS = 15_000;
-const WORKER_LIMITS = { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 };
+const WORKER_OLD_GEN_MB = 256;
+
+function workerLimits() {
+  // Tests lower it to prove an out-of-memory parse is refused; it can only be lowered, never raised.
+  const v = Number(process.env.IMPORT_PARSE_MEMORY_MB);
+  const old = Number.isFinite(v) && v > 0 ? Math.min(v, WORKER_OLD_GEN_MB) : WORKER_OLD_GEN_MB;
+  return { maxOldGenerationSizeMb: old, maxYoungGenerationSizeMb: Math.min(32, old), stackSizeMb: 4 };
+}
 
 const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const startsWith = (b: Buffer, sig: readonly number[]) => b.length >= sig.length && sig.every((x, i) => b[i] === x);
@@ -52,14 +59,15 @@ export async function parseUpload(bytes: Buffer, limits: { maxRows: number; pref
       throw new ImportFileError('unsafe_file');
     }
     const matrix = await parseInWorker(clean.zip, clean.sheetName);
-    return shape('xlsx', clean.sheetName, null, matrix, limits.maxRows);
+    return safeShape('xlsx', clean.sheetName, null, matrix, limits.maxRows);
   }
   if (startsWith(bytes, OLE)) {
     // Excel's password-protected .xlsx is an OLE file holding an "EncryptedPackage" stream.
     if (bytes.includes(Buffer.from('EncryptedPackage', 'utf16le'))) throw new ImportFileError('unsafe_file');
     throw new ImportFileError('old_xls');
   }
-  if (startsWith(bytes, [0x50, 0x4b]) || sniffMime(bytes)) throw new ImportFileError('unsupported_type');
+  // An empty or spanned zip; a CSV may well start with the letters "PK".
+  if (startsWith(bytes, [0x50, 0x4b, 0x05, 0x06]) || startsWith(bytes, [0x50, 0x4b, 0x07, 0x08]) || sniffMime(bytes)) throw new ImportFileError('unsupported_type');
   if (startsWith(bytes, [0xff, 0xfe]) || startsWith(bytes, [0xfe, 0xff])) throw new ImportFileError('bad_encoding'); // UTF-16 text
   if (bytes.includes(0)) throw new ImportFileError('unsupported_type'); // some other binary file
 
@@ -76,7 +84,17 @@ export async function parseUpload(bytes: Buffer, limits: { maxRows: number; pref
     if (msg === 'csv_too_many_columns') throw new ImportFileError('too_many_columns');
     throw new ImportFileError('unsupported_type'); // csv_unclosed_quote: a cut or broken file
   }
-  return shape('csv', null, decoded.encoding, records, limits.maxRows);
+  return safeShape('csv', null, decoded.encoding, records, limits.maxRows);
+}
+
+/** shape(), with any unexpected error (never an internal one) turned into a refusal. */
+function safeShape(...args: Parameters<typeof shape>): ParsedSheet {
+  try {
+    return shape(...args);
+  } catch (e) {
+    if (e instanceof ImportFileError) throw e;
+    throw new ImportFileError('unsupported_type');
+  }
 }
 
 const isBlank = (c: ImportCell) => c === null;
@@ -89,6 +107,7 @@ function shape(
   matrix: readonly (readonly ImportCell[])[],
   maxRows: number,
 ): ParsedSheet {
+  if (matrix.length > maxRows + 1 + 2 * XLSX_LIMITS.rowSlack) throw new ImportFileError('too_many_rows');
   const rows: ImportCell[][] = matrix.map((r) => {
     const out = r.map((c): ImportCell => {
       if (typeof c !== 'string') return c ?? null;
@@ -103,7 +122,8 @@ function shape(
   const headerIdx = rows.findIndex((r) => r.length > 0);
   if (headerIdx < 0) throw new ImportFileError('empty_file');
   const data = rows.slice(headerIdx + 1);
-  const width = Math.max(...rows.slice(headerIdx).map((r) => r.length));
+  let width = 0;
+  for (let i = headerIdx; i < rows.length; i++) width = Math.max(width, rows[i]!.length);
   if (width > IMPORT_MAX_COLUMNS) throw new ImportFileError('too_many_columns');
   const filled = data.filter((r) => r.length > 0).length;
   if (filled > maxRows || data.length > maxRows + XLSX_LIMITS.rowSlack) throw new ImportFileError('too_many_rows');
@@ -152,6 +172,17 @@ export function parserStats(): { spawned: number; killed: number; busyRefusals: 
   return { ...stats, running, waiting: waiting.length, threadAlive: thread !== null };
 }
 
+/** Stops the idle parser thread (shutdown; tests). A running parse is not interrupted: returns false. */
+export async function stopParserThread(): Promise<boolean> {
+  if (running) return false;
+  const t = thread;
+  if (t) {
+    kill(t);
+    await t.worker.terminate();
+  }
+  return true;
+}
+
 async function acquire(): Promise<void> {
   if (!running) {
     running = true;
@@ -185,10 +216,13 @@ function spawn(): ParserThread {
   stats.spawned++;
   const worker = new Worker(WORKER_URL, {
     execArgv: ['--import', TSX_LOADER],
-    resourceLimits: WORKER_LIMITS,
+    resourceLimits: workerLimits(),
+    // Piped and thrown away: whatever the library prints never reaches the API logs (it could hold a cell).
     stdout: true,
     stderr: true,
   });
+  worker.stdout.resume();
+  worker.stderr.resume();
   const t: ParserThread = { worker, ready: Promise.resolve(), uses: 0, onDeath: null, onDone: null };
   t.ready = new Promise<void>((resolve, reject) => {
     worker.on('message', (msg: { type: 'ready' } | DoneMsg) => {
