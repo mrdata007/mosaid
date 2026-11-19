@@ -1,0 +1,241 @@
+// GW4 (wholesale): Portefeuille (M-C-80), Remises en banque (M-C-81), Relevé client (M-C-82), Factures hors délai
+// (M-C-83). Pure rules (op input of the filters, board columns, slip save input, refusals of "Valider", bands,
+// thresholds) and the screens over the invented portfolio server: nothing is summed in the web.
+import { bankDepositsDone, bankDepositsSave, billsLateList, companySetLateBillDays, customersStatement, instrumentsList, mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { KanbanView } from '../../../views/kanban/KanbanView';
+import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { salesServer } from '../../ventes/fixtures';
+import { lateBands, parseThresholds } from '../hors-delai';
+import { boardColumns, portfolioInput, type Instrument } from '../portefeuille';
+import { instrumentId, portfolioServer, slipId } from '../portfolio.fixtures';
+import { linePath, paymentText, yearStart } from '../releve';
+import { doneRefusal, saveInput, toSlipDraft, type SlipDraft } from '../remises';
+
+const VIEWS: ViewRenderers = {
+  list: (p) => <ListView {...p} />,
+  kanban: (p) => <KanbanView {...p} />,
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+
+const ACCOUNTANT = ['sales.view', 'partners.view', 'payments.view', 'payments.record', 'supplier_payments.view'];
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+  const pf = portfolioServer();
+  const transport = fixtureTransport(
+    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ACCOUNTANT), ...companyServer(), ...pf.entries, ...salesServer().entries, ...chatterServer().entries],
+    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+  );
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, pf, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+describe('portfolio rules', () => {
+  it('the filters give one due value and the direction; Fournisseurs only with supplier_payments.view', () => {
+    const all = new Set(['payments.view', 'supplier_payments.view']);
+    expect(portfolioInput([], all)).toEqual({ direction: 'in' });
+    expect(portfolioInput(['late'], all)).toEqual({ direction: 'in', due: 'late' });
+    expect(portfolioInput(['week', 'suppliers'], all)).toEqual({ direction: 'out', due: 'week' });
+    expect(portfolioInput(['suppliers'], new Set(['payments.view']))).toEqual({ direction: 'in' });
+  });
+
+  it('the board has one column per state in the life of a cheque; an empty cancelled column is not drawn', () => {
+    const row = (paymentId: string, status: Instrument['status']) => ({ paymentId, status }) as Instrument;
+    const cols = boardColumns([row('a', 'deposited'), row('b', 'recorded'), row('c', 'recorded')]);
+    expect(cols.map((c) => c.state)).toEqual(['recorded', 'deposited', 'cleared', 'bounced']);
+    expect(cols[0]!.rows.map((r) => r.paymentId)).toEqual(['b', 'c']);
+    expect(boardColumns([row('x', 'cancelled')]).map((c) => c.state)).toContain('cancelled');
+  });
+
+  it('a new slip sends only what was typed (the server fills the bank); an existing one sends every key; cheques once', () => {
+    const d: SlipDraft = {
+      bankName: ' ',
+      bankAccount: '',
+      depositedOn: null,
+      note: '',
+      lines: [
+        { key: '1', instrument: { value: 'p1', label: 'x' }, customer: null, dueDate: null, bank: null, amount: null },
+        { key: '2', instrument: { value: 'p1', label: 'x' }, customer: null, dueDate: null, bank: null, amount: null },
+        { key: '3', instrument: null, customer: null, dueDate: null, bank: null, amount: null },
+      ],
+    };
+    expect(saveInput(d, null)).toEqual({ paymentIds: ['p1'] });
+    const rec = { id: 's1' } as Parameters<typeof saveInput>[1];
+    expect(saveInput({ ...d, bankName: 'CIH Bank', depositedOn: '2026-11-18' }, rec)).toEqual({ id: 's1', bankName: 'CIH Bank', bankAccount: null, depositedOn: '2026-11-18', note: null, paymentIds: ['p1'] });
+    expect(toSlipDraft(null)).toEqual({ bankName: '', bankAccount: '', depositedOn: null, note: '', lines: [] });
+  });
+
+  it('"Valider" refusals: slip codes said plainly; the event id is renewed only when nothing was written', () => {
+    expect(doneRefusal(new ApiFailure(409, 'instrument_unavailable'))).toEqual({ key: 'compta:remises.errors.instrument_unavailable', renew: true });
+    expect(doneRefusal(new ApiFailure(400, 'empty_document')).renew).toBe(true);
+    expect(doneRefusal(new ApiFailure(409, 'already_decided'))).toEqual({ key: 'compta:remises.errors.already_decided', renew: false });
+    expect(doneRefusal(new ApiFailure(0, 'network'))).toEqual({ key: 'compta:money.refusal.network', renew: false });
+    expect(doneRefusal(new ApiFailure(401, 'pin_required'))).toEqual({ key: 'compta:money.refusal.pin', renew: false });
+    expect(doneRefusal(new ApiFailure(400, 'invalid_event'))).toEqual({ key: 'compta:money.refusal.invalid_event', renew: false });
+    expect(doneRefusal(new Error('x')).renew).toBe(false);
+  });
+
+  it('late bills: the longer band first; thresholds are whole days, first < second, 1..3650', () => {
+    const r = (billId: string, band: 'over_first' | 'over_second') => ({ billId, band }) as never;
+    const bands = lateBands({ asOf: '2026-11-18', firstDays: 60, secondDays: 120, rows: [r('a', 'over_first'), r('b', 'over_second')] });
+    expect(bands.map((b) => b.title)).toEqual(['Plus de 120 jours', 'De 61 à 120 jours']);
+    expect(parseThresholds('60', '120')).toEqual({ firstDays: 60, secondDays: 120 });
+    expect(parseThresholds('120', '60')).toBeNull();
+    expect(parseThresholds('0', '60')).toBeNull();
+    expect(parseThresholds('30', '4000')).toBeNull();
+    expect(parseThresholds('3,5', '60')).toBeNull();
+  });
+
+  it('statement lines open their document; a payment says its method and number', () => {
+    const base = { date: '2026-11-02', documentId: 'd1', number: null, method: null, instrumentNumber: null, paymentStatus: null, dueDate: null, debitCentimes: 0, creditCentimes: 0, balanceCentimes: 0 };
+    expect(linePath({ ...base, kind: 'invoice' })).toBe('/a/comptabilite/factures/d1');
+    expect(linePath({ ...base, kind: 'credit_note' })).toBe('/a/comptabilite/avoirs/d1');
+    expect(linePath({ ...base, kind: 'payment_bounced' })).toBe('/a/comptabilite/paiements/d1');
+    expect(linePath({ ...base, kind: 'opening' })).toBeNull();
+    expect(paymentText({ ...base, kind: 'payment', method: 'cheque', instrumentNumber: 'CHQ 5512' })).toBe('Chèque CHQ 5512');
+    expect(yearStart('2026-11-18')).toBe('2026-01-01');
+  });
+});
+
+describe('M-C-80 Portefeuille', () => {
+  it('lists cheques and LCN in by agreed cashing day; En retard asks the server for due=late', async () => {
+    const { calls } = renderAt('/a/comptabilite/portefeuille');
+    await screen.findByRole('columnheader', { name: /Date d'encaissement convenue/ });
+    const rows = await screen.findAllByRole('row');
+    const text = rows.map((r) => r.textContent ?? '');
+    // the server's order: CHQ 4410 (received 01/11, no agreed day), LCN 0091, LCN 3301, CHQ 5512, CHQ 7790
+    expect(text.findIndex((t) => t.includes('LCN 3301'))).toBeLessThan(text.findIndex((t) => t.includes('CHQ 5512')));
+    expect(screen.queryByText('CHQ 0042')).toBeNull();
+    expect(calls(instrumentsList.name)[0]!.input).toMatchObject({ direction: 'in', due: null });
+    expect(screen.getByRole('row', { name: /LCN 3301/ })).toHaveTextContent('8 jours de retard');
+  });
+
+  it('the filter "En retard" sends due=late; Fournisseurs shows the cheques given to suppliers', async () => {
+    const { calls } = renderAt('/a/comptabilite/portefeuille?f=late');
+    await screen.findByRole('row', { name: /LCN 3301/ });
+    expect(screen.queryByRole('row', { name: /CHQ 7790/ })).toBeNull();
+    expect(calls(instrumentsList.name).at(-1)!.input).toMatchObject({ direction: 'in', due: 'late' });
+  });
+
+  it('Fournisseurs (direction out) with supplier_payments.view', async () => {
+    const { calls } = renderAt('/a/comptabilite/portefeuille?f=suppliers');
+    await screen.findByRole('row', { name: /CHQ 0042/ });
+    expect(screen.getByRole('row', { name: /Bois du Moyen Atlas/ })).toBeInTheDocument();
+    expect(calls(instrumentsList.name).at(-1)!.input).toMatchObject({ direction: 'out', due: null });
+  });
+
+  it('without supplier_payments.view the Fournisseurs filter is not drawn and a typed one is ignored', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/portefeuille?f=suppliers', { permissions: ['payments.view', 'payments.record'] });
+    await screen.findByRole('row', { name: /CHQ 5512/ });
+    expect(calls(instrumentsList.name).at(-1)!.input).toMatchObject({ direction: 'in', due: null });
+    await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
+    expect(await screen.findByRole('menuitemcheckbox', { name: 'En retard' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Fournisseurs' })).toBeNull();
+  });
+
+  it('kanban: one column per state, a card opens its payment', async () => {
+    const { router, user } = renderAt('/a/comptabilite/portefeuille?view=kanban');
+    const recorded = await screen.findByRole('region', { name: 'En portefeuille' });
+    expect(within(recorded).getAllByRole('button')).toHaveLength(3);
+    expect(screen.getByRole('region', { name: 'Impayé' })).toHaveTextContent('LCN 0091');
+    await user.click(within(recorded).getByRole('button', { name: /CHQ 5512/ }));
+    expect(router.state.location.pathname).toBe(`/a/comptabilite/paiements/${instrumentId(1)}`);
+  });
+});
+
+describe('M-C-81 Remise en banque', () => {
+  it('a done slip is read only with its REM- number, no Valider, no print', async () => {
+    renderAt(`/a/comptabilite/remises/${slipId(1)}`);
+    expect((await screen.findAllByText('REM-2026-0001')).length).toBeGreaterThan(0);
+    expect(screen.getByText('CHQ 4410', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Imprimer/ })).toBeNull();
+  });
+
+  it('a new slip: pick a depositable cheque, Enregistrer (draft, no PIN), then Valider sends one event id', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/remises/new');
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un chèque ou une LCN' }));
+    const picker = screen.getByRole('combobox', { name: /Chèque \/ LCN 1/ });
+    await user.click(picker);
+    await user.type(picker, '5512');
+    await user.click(await screen.findByRole('option', { name: /CHQ 5512/ }));
+    // only depositable ones were offered (instruments.list depositable)
+    expect(calls(instrumentsList.name).some((c) => (c.input as { depositable?: boolean }).depositable === true)).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(bankDepositsSave.name)).toHaveLength(1));
+    expect(calls(bankDepositsSave.name)[0]!.input).toEqual({ paymentIds: [instrumentId(1)] });
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Valider la remise' });
+    // the fixture server's today is 18/11/2026 (a later day is refused as invalid_date)
+    const day = within(dialog).getByRole('textbox', { name: 'Date du dépôt' });
+    await user.clear(day);
+    await user.type(day, '18/11/2026{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+    await waitFor(() => expect(calls(bankDepositsDone.name)).toHaveLength(1));
+    const sent = calls(bankDepositsDone.name)[0]!.input as { clientEventId: string; depositedOn: string };
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await screen.findAllByText('REM-2026-0002')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('M-C-82 Relevé client', () => {
+  it('asks for a customer, then shows opening, lines with the running balance and closing (the server figures)', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/releve-client');
+    expect(await screen.findByText('Choisissez un client pour voir son relevé.')).toBeInTheDocument();
+    const box = screen.getByRole('combobox', { name: 'Client' });
+    await user.click(box);
+    await user.type(box, 'Atlas');
+    await user.click(await screen.findByRole('option', { name: 'Atelier Atlas' }));
+    const closing = await screen.findByTestId('statement-closing');
+    expect(closing).toHaveTextContent('10 500,00');
+    expect(screen.getByTestId('statement-opening')).toHaveTextContent('0,00');
+    expect(screen.getByRole('row', { name: /Paiement rejeté/ })).toBeInTheDocument();
+    expect(calls(customersStatement.name).at(-1)!.input).toMatchObject({ from: expect.stringMatching(/-01-01$/) });
+  });
+});
+
+describe('M-C-83 Factures fournisseurs hors délai', () => {
+  it('two bands, the accountant note, thresholds saved with company.edit', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/factures-hors-delai', { permissions: [...ACCOUNTANT, 'company.edit'] });
+    expect(await screen.findByRole('region', { name: 'Plus de 120 jours' })).toHaveTextContent('CF-0912');
+    expect(screen.getByRole('region', { name: 'De 61 à 120 jours' })).toHaveTextContent('F-221');
+    expect(screen.getByRole('note')).toHaveTextContent('aucune pénalité calculée, voir le comptable');
+    const first = screen.getByRole('textbox', { name: 'Premier seuil (jours)' });
+    await user.clear(first);
+    await user.type(first, '200');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('plus petit que le second');
+    expect(calls(companySetLateBillDays.name)).toHaveLength(0);
+    await user.clear(first);
+    await user.type(first, '90');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(companySetLateBillDays.name).map((c) => c.input)).toEqual([{ firstDays: 90, secondDays: 120 }]));
+    await waitFor(() => expect(calls(billsLateList.name).length).toBeGreaterThan(1));
+  });
+
+  it('without company.edit the thresholds are read only', async () => {
+    renderAt('/a/comptabilite/factures-hors-delai');
+    expect(await screen.findByText('Seuils : 60 et 120 jours.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Premier seuil (jours)' })).toBeNull();
+  });
+});

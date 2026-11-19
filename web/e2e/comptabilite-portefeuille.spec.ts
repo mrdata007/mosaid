@@ -1,0 +1,125 @@
+// GW4 (wholesale) in the built app, every op answered by the invented portfolio server: M-C-80 Portefeuille
+// (filters, kanban by state), M-C-81 Remise en banque (pick cheques -> Enregistrer -> Valider with the PIN -> REM-
+// number, one event id), M-C-82 Relevé client (balances), M-C-83 Factures hors délai (two bands). Our own baselines
+// (Mosaid screens, no reference) at both sizes (desktop and phone projects).
+import { expect, test, type Page } from '@playwright/test';
+import { bankDepositsDone } from '@erp/contract';
+import { failure } from '../src/api/transport';
+import { slipId } from '../src/apps/comptabilite/portfolio.fixtures';
+import { mockApi, signedIn } from './mock-api';
+
+const ACCOUNTANT = ['sales.view', 'partners.view', 'payments.view', 'payments.record', 'supplier_payments.view', 'supplier_payments.record', 'purchases.view', 'company.edit'];
+
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.o-state--loading')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test.beforeEach(async ({ page }) => {
+  // the fixture server's today is 2026-11-18 (a Wednesday): the page's dates agree
+  await page.clock.setFixedTime(new Date('2026-11-18T12:00:00Z'));
+});
+
+test.describe('M-C-80 Portefeuille', () => {
+  test('by agreed cashing day; En retard; Fournisseurs; kanban by state', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/portefeuille');
+    await expect(page.getByRole('columnheader', { name: "Date d'encaissement convenue" })).toBeVisible();
+    await expect(page.getByRole('row', { name: /LCN 3301/ })).toContainText('8 jours de retard');
+    await settle(page);
+    await expect(page).toHaveScreenshot('portefeuille-list.png');
+    await page.goto('/a/comptabilite/portefeuille?f=late');
+    await expect(page.getByRole('row', { name: /LCN 3301/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /CHQ 7790/ })).toHaveCount(0);
+    await page.goto('/a/comptabilite/portefeuille?f=week');
+    await expect(page.getByRole('row', { name: /CHQ 5512/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /CHQ 7790/ })).toHaveCount(0);
+    await page.goto('/a/comptabilite/portefeuille?f=suppliers');
+    await expect(page.getByRole('row', { name: /CHQ 0042/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /CHQ 5512/ })).toHaveCount(0);
+    await page.goto('/a/comptabilite/portefeuille?view=kanban');
+    await expect(page.getByRole('region', { name: 'En portefeuille' })).toContainText('CHQ 5512');
+    await expect(page.getByRole('region', { name: 'Impayé' })).toContainText('LCN 0091');
+    await settle(page);
+    await expect(page).toHaveScreenshot('portefeuille-kanban.png');
+  });
+});
+
+test.describe('M-C-81 Remise en banque', () => {
+  test('pick two cheques, Enregistrer, Valider with the PIN: REM- number, one event id, cheques deposited', async ({ page }) => {
+    const seen = await mockApi(page, {
+      permissions: ACCOUNTANT,
+      routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
+      first: [failure(bankDepositsDone, 401, 'pin_required')],
+    });
+    await page.goto('/a/comptabilite/remises');
+    await expect(page.getByRole('row', { name: /REM-2026-0001/ })).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('remises-list.png');
+    await page.getByRole('link', { name: 'Nouveau' }).click();
+    for (const [n, number] of [[1, '5512'], [2, '3301']] as const) {
+      await page.getByRole('button', { name: 'Ajouter un chèque ou une LCN' }).click();
+      const picker = page.getByRole('combobox', { name: `Chèque / LCN ${n}` });
+      await picker.click();
+      await picker.fill(number);
+      await page.getByRole('option', { name: new RegExp(number) }).click();
+    }
+    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await expect(page.locator('.o-lines')).toContainText('12 000,00');
+    await expect(page.locator('.o-lines')).toContainText('8 450,50');
+    await settle(page);
+    await expect(page).toHaveScreenshot('remise-draft.png');
+    await page.getByRole('button', { name: 'Valider' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Valider la remise' });
+    await dialog.getByRole('button', { name: 'Valider' }).click();
+    await page.getByLabel(/^Code PIN/).fill('482913');
+    await page.getByRole('button', { name: 'Valider' }).last().click();
+    await expect(page.getByText('REM-2026-0002').first()).toBeVisible();
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Déposée');
+    await expect(page.getByRole('button', { name: 'Valider' })).toHaveCount(0);
+    const sent = seen.filter((r) => r.path === '/v1/op/bank_deposits.done').map((r) => r.body as { clientEventId: string });
+    expect(sent).toHaveLength(2);
+    expect(new Set(sent.map((x) => x.clientEventId)).size).toBe(1);
+    await page.goto('/a/comptabilite/portefeuille?f=week');
+    await expect(page.getByRole('row', { name: /CHQ 5512/ })).toContainText('Déposé');
+  });
+
+  test('a done slip is read only, no print button', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto(`/a/comptabilite/remises/${slipId(1)}`);
+    await expect(page.getByText('REM-2026-0001').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Imprimer/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Valider' })).toHaveCount(0);
+    await settle(page);
+    await expect(page).toHaveScreenshot('remise-done.png');
+  });
+});
+
+test.describe('M-C-82 Relevé client', () => {
+  test('a customer and a period: opening, running balance, closing', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/releve-client');
+    await expect(page.getByText('Choisissez un client pour voir son relevé.')).toBeVisible();
+    const box = page.getByRole('combobox', { name: 'Client' });
+    await box.click();
+    await box.fill('Atlas');
+    await page.getByRole('option', { name: 'Atelier Atlas' }).click();
+    await expect(page.getByTestId('statement-closing')).toContainText('10 500,00');
+    await expect(page.getByRole('row', { name: /FA-2026-0057/ })).toContainText('24 000,00');
+    await settle(page);
+    await expect(page).toHaveScreenshot('releve-client.png');
+  });
+});
+
+test.describe('M-C-83 Factures fournisseurs hors délai', () => {
+  test('two bands for the accountant, no penalty computed', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT });
+    await page.goto('/a/comptabilite/factures-hors-delai');
+    await expect(page.getByRole('region', { name: 'Plus de 120 jours' })).toContainText('CF-0912');
+    await expect(page.getByRole('region', { name: 'De 61 à 120 jours' })).toContainText('F-221');
+    await expect(page.getByRole('note')).toContainText('voir le comptable');
+    await settle(page);
+    await expect(page).toHaveScreenshot('factures-hors-delai.png');
+  });
+});
