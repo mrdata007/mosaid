@@ -252,7 +252,14 @@ export const INVENTORY_ENTRIES = [
           base AS (
             SELECT m.id, m.seq, m.occurred_at, m.movement_type::text AS type, m.item_id, i.code AS item_code, i.name AS item_name,
                    u.code AS unit_code, m.location_id, loc.name AS location_name, m.batch_id, b.batch_number, m.qty_base,
-                   m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, m.reason, v.value_centimes
+                   m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, m.reason, v.value_centimes,
+                   CASE WHEN m.source_type = 'site_direct'
+                        THEN (SELECT rl.receipt_id FROM public.receipt_lines rl
+                               WHERE rl.company_id = m.company_id AND rl.stock_movement_id = m.source_id)
+                        WHEN m.source_type IN ('receipt', 'receipt_line')
+                        THEN (SELECT rl.receipt_id FROM public.receipt_lines rl
+                               WHERE rl.company_id = m.company_id AND (rl.stock_movement_id = m.id OR rl.id = m.source_id) LIMIT 1)
+                   END AS receipt_id
               FROM g, lf, public.stock_movements m
               JOIN public.items i ON i.company_id = m.company_id AND i.id = m.item_id
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
@@ -300,7 +307,8 @@ export const INVENTORY_ENTRIES = [
                                                     'locationId', r.location_id, 'locationName', r.location_name, 'batchId', r.batch_id,
                                                     'batchNumber', r.batch_number, 'qtyBase', r.qty_base::text, 'sourceType', r.source_type,
                                                     'sourceId', r.source_id, 'transferId', r.transfer_id, 'projectId', r.project_id,
-                                                    'reversesId', r.reverses_id, 'reason', r.reason, 'valueCentimes', r.value_centimes)
+                                                    'reversesId', r.reverses_id, 'reason', r.reason, 'valueCentimes', r.value_centimes,
+                                                    'receiptId', r.receipt_id)
                                   ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
