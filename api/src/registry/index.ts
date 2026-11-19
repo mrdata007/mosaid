@@ -20,6 +20,7 @@ import { INBOX_ENTRIES, INBOX_INTERNAL_ENTRIES } from './inbox.js';
 import { INVENTORY_ENTRIES } from './inventory.js';
 import { INVOICING_ENTRIES } from './invoicing.js';
 import { MONEY_ENTRIES } from './money.js';
+import { OPENING_ITEMS_ENTRIES } from './opening-items.js';
 import { PARTNERS_ENTRIES } from './partners.js';
 import { PEOPLE_ENTRIES } from './people.js';
 import { PRODUCTION_ENTRIES } from './production.js';
@@ -50,6 +51,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CHATTER_ENTRIES,
   ...ACCOUNTING_ENTRIES,
   ...MONEY_ENTRIES,
+  ...OPENING_ITEMS_ENTRIES,
   ...PURCHASING_ENTRIES,
   ...INVENTORY_ENTRIES,
   ...DRIVE_ENTRIES,

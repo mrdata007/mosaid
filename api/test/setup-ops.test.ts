@@ -534,6 +534,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'credit_notes.create': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }),
   'bills.confirm': async () => ({ clientEventId: randomUUID(), billId: randomUUID() }),
   'credit_notes.post': async () => ({ clientEventId: randomUUID(), creditNoteId: randomUUID() }),
+  'customer_open_items.add': async () => ({ clientEventId: randomUUID(), customerId: customer, reference: `OUV-${uniq()}`, amountCentimes: 1000, date: '2026-01-15' }),
+  'supplier_open_items.add': async () => ({ clientEventId: randomUUID(), supplierId: supplier, reference: `OUVF-${uniq()}`, amountCentimes: 1000, date: '2026-01-15' }),
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
