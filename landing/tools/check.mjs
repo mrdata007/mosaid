@@ -1,8 +1,8 @@
-// Behaviour + basic accessibility checks for the landing page. node landing/tools/check.mjs <url> <outDir>
+// Behaviour + basic accessibility checks for the landing page. node landing/tools/check.mjs <url> <outDir> [fr|ar]
 import { createRequire } from 'node:module';
 const require = createRequire('C:/dev/moussaid/web/package.json');
 const { chromium, devices } = require('@playwright/test');
-const [url, out] = process.argv.slice(2);
+const [url, out, lang = 'fr'] = process.argv.slice(2);
 const b = await chromium.launch({ channel: 'chrome' });
 const res = []; const ok = (name, pass, info = '') => res.push(`${pass ? 'PASS' : 'FAIL'}  ${name}${info ? '  (' + info + ')' : ''}`);
 const errors = [];
@@ -29,7 +29,7 @@ ok('tab click shows its scene', await p.evaluate(() => document.querySelectorAll
 await p.screenshot({ path: `${out}/state-tabs.png` });
 const x0 = await p.evaluate(() => document.getElementById('slider-apps').scrollLeft);
 await p.click('[data-for="slider-apps"] [data-dir="1"]'); await p.waitForTimeout(900);
-ok('apps slider moves on next', (await p.evaluate(() => document.getElementById('slider-apps').scrollLeft)) > x0);
+ok('apps slider moves on next', Math.abs(await p.evaluate(() => document.getElementById('slider-apps').scrollLeft)) > Math.abs(x0));
 await p.click('a.nav__cta, .nav__cta a'); await p.waitForTimeout(300);
 ok('demo dialog opens', await p.isVisible('#demo'));
 await p.fill('#demo input[name=nom]', 'Test'); await p.fill('#demo input[name=societe]', 'Exemple SARL');
@@ -53,12 +53,12 @@ const a = await p.evaluate(() => {
   r.external = [...document.querySelectorAll('[src],[href]')].map((e) => e.getAttribute('src') || e.getAttribute('href')).filter((u) => /^https?:/.test(u) && !/mosaid\.ma/.test(u));
   return r;
 });
-ok('html lang set', a.lang === 'fr'); ok('all images have alt', a.imgsNoAlt === 0); ok('all links/buttons have a name', a.btnNoName === 0, String(a.btnNoName));
+ok('html lang set', a.lang === lang); ok('all images have alt', a.imgsNoAlt === 0); ok('all links/buttons have a name', a.btnNoName === 0, String(a.btnNoName));
 ok('one h1', a.h1 === 1); ok('no heading level jump', !a.headingJump); ok('all inputs labelled', a.inputsNoLabel === 0); ok('no duplicate ids', a.dupIds.length === 0, a.dupIds.join(','));
 ok('no outside hosts linked or loaded', a.external.length === 0, a.external.join(','));
 
 // RTL
-await p.goto(url + '?dir=rtl', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
+await p.goto(url + (url.includes('?') ? '&' : '?') + 'dir=rtl', { waitUntil: 'networkidle' }); await p.waitForTimeout(400);
 await p.screenshot({ path: `${out}/state-rtl.png` });
 ok('rtl: no sideways scroll', (await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)));
 

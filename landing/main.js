@@ -5,6 +5,11 @@
   // Address the demo form writes to (confirmed by Ali, 2026-11-19).
   const DEMO_EMAIL = 'contact@mosaid.ma';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Words this script writes itself, per page language (index.html = fr, ar.html = ar).
+  const T = {
+    fr: { open: 'Ouvrir le menu', close: 'Fermer le menu', subject: 'Demande de démo Mosaid - ' },
+    ar: { open: 'فتح القائمة', close: 'إغلاق القائمة', subject: 'طلب عرض تجريبي Mosaid - ' },
+  }[document.documentElement.lang] || { open: 'Ouvrir le menu', close: 'Fermer le menu', subject: 'Demande de démo Mosaid - ' };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -38,7 +43,7 @@
   const burger = $('.nav__burger'), panel = $('#mpanel');
   const setPanel = (on) => {
     panel.classList.toggle('is-open', on); nav.classList.toggle('menu-open', on);
-    burger.setAttribute('aria-expanded', String(on)); burger.setAttribute('aria-label', on ? 'Fermer le menu' : 'Ouvrir le menu');
+    burger.setAttribute('aria-expanded', String(on)); burger.setAttribute('aria-label', on ? T.close : T.open);
     $('use', burger).setAttribute('href', on ? '#i-x' : '#i-menu');
     document.body.style.overflow = on ? 'hidden' : '';
   };
@@ -81,9 +86,10 @@
     const rtl = () => getComputedStyle(s).direction === 'rtl' ? -1 : 1;
     const upd = () => { const x = Math.abs(s.scrollLeft); prev.disabled = x < 4; next.disabled = x + s.clientWidth >= s.scrollWidth - 4; };
     $$('button', a).forEach((b) => b.addEventListener('click', () => s.scrollBy({ left: +b.dataset.dir * step() * rtl(), behavior: reduce ? 'auto' : 'smooth' })));
-    s.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd();
+    s.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd);
+    addEventListener('load', () => requestAnimationFrame(upd)); // measure after first paint, not during it
   });
-  $$('[data-slide]').forEach((l) => l.addEventListener('click', () => { const s = $('#slider-metiers'); const sl = $$('.slide', s)[+l.dataset.slide]; if (sl) s.scrollTo({ left: sl.offsetLeft - s.offsetLeft, behavior: 'auto' }); }));
+  $$('[data-slide]').forEach((l) => l.addEventListener('click', () => { const s = $('#slider-metiers'); const sl = $$('.slide', s)[+l.dataset.slide]; if (sl) s.scrollTo({ left: s.scrollLeft + sl.getBoundingClientRect().left - s.getBoundingClientRect().left, behavior: 'auto' }); }));
 
   // --- Demo dialog: opens the visitor's own mail app, sends nothing from this site
   const dlg = $('#demo'), form = $('#demo-form');
@@ -95,9 +101,10 @@
   if (form) form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
-    const f = new FormData(form);
-    const body = `Nom : ${f.get('nom')}\nSociété : ${f.get('societe')}\nTéléphone : ${f.get('tel') || '-'}\nMétier : ${f.get('metier')}\n\n${f.get('message') || ''}`;
-    location.href = `mailto:${DEMO_EMAIL}?subject=${encodeURIComponent('Demande de démo Mosaid - ' + f.get('societe'))}&body=${encodeURIComponent(body)}`;
+    // One line per field, using the field's own label, so the mail reads in the page's language.
+    const lines = [...form.elements].filter((el) => el.name && el.name !== 'message').map((el) => `${el.closest('label').firstChild.textContent.trim()} : ${el.value || '-'}`);
+    const body = lines.join('\n') + '\n\n' + (form.elements.message.value || '');
+    location.href = `mailto:${DEMO_EMAIL}?subject=${encodeURIComponent(T.subject + form.elements.societe.value)}&body=${encodeURIComponent(body)}`;
     if (dlg && dlg.open) dlg.close();
   });
 })();
