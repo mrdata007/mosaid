@@ -308,10 +308,17 @@ h1, h2 { font-family: var(--head); letter-spacing: -0.02em; }
 .apps .slider { margin-inline-end: calc(-1 * var(--gutter)); padding-inline-end: var(--gutter); }
 .app { width: 310px; height: 340px; border-radius: var(--r-m); position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 12px; color: var(--ink); }
 .app__art { position: absolute; inset: 0; }
-.app__art.a1 { background: radial-gradient(circle at 20% 20%, var(--indigo-300), transparent 45%), repeating-linear-gradient(135deg, var(--indigo) 0 22px, #2D1FD0 22px 44px); }
-.app__art.a2 { background: radial-gradient(circle at 80% 10%, var(--indigo), transparent 50%), repeating-radial-gradient(circle at 0 100%, var(--ink) 0 18px, #23224A 18px 36px); }
-.app__art.a3 { background: conic-gradient(from 45deg at 50% 40%, var(--indigo-300), var(--indigo), var(--ink), var(--indigo-300)); }
-.app__art.a4 { background: repeating-linear-gradient(90deg, var(--indigo-100) 0 30px, var(--indigo-300) 30px 60px), var(--indigo-100); }
+/* Our own flowing-line texture (img/flow.svg), shown at a different crop / tint on each card. */
+.app__art { background: #3B2BF5 url(img/flow.svg) center / cover no-repeat; }
+.app__art.t2 { background-size: 170%; background-position: 80% 20%; }
+.app__art.t3 { background-size: 140%; background-position: 10% 70%; filter: hue-rotate(14deg); }
+.app__art.t4 { background-size: 220%; background-position: 40% 90%; }
+.app__art.t5 { background-size: 160%; background-position: 95% 55%; filter: hue-rotate(-10deg); }
+.app__art.t6 { background-size: 200%; background-position: 25% 10%; filter: saturate(1.2); }
+.app:hover .app__art, .app:focus-visible .app__art { transform: scale(1.04); }
+.app__art { transition: transform .5s var(--ease); }
+/* "Who built it" headline: large, black, breaks with hyphens on narrow screens. */
+.h2.built { max-width: 900px; font-size: clamp(34px, 3.9vw, 50px); -webkit-hyphens: manual; hyphens: manual; }
 .app__card { position: relative; background: #fff; border-radius: 14px; padding: 16px 18px; width: 100%; display: grid; gap: 10px; transition: transform .3s var(--ease); }
 .app:hover .app__card { transform: translateY(-6px); }
 .app__card .icon { width: 28px; height: 28px; color: var(--indigo); }
@@ -473,6 +480,8 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .story__big { font-size: 22px; }
   .story__pic { height: 300px; }
   .app { width: 270px; height: 320px; }
+  .h2.built { font-size: 40px; line-height: 1.02; -webkit-hyphens: auto; hyphens: auto; }
+  html:lang(ar) .h2.built { font-size: 32px; line-height: 1.4; }
   .end { margin-top: 88px; }
   .final h2 { font-size: 40px; }
   .foot__cols { grid-template-columns: 1fr 1fr; }

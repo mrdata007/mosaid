@@ -12,6 +12,9 @@ const b = await chromium.launch({ channel: 'chrome' });
 const ctx = await b.newContext({ ...opts, reducedMotion: 'reduce' });
 const p = await ctx.newPage();
 await p.goto(url, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+// Pages using content-visibility: auto skip drawing off-screen sections; draw everything for the capture
+// (same layout, the optimisation only skips painting).
+await p.addStyleTag({ content: '*{content-visibility:visible !important}' });
 const H0 = await p.evaluate(() => document.documentElement.scrollHeight);
 for (let y = 0; y < H0; y += 400) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(150); }
 await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(800);
