@@ -6,7 +6,8 @@
 -- 1. payment_clocks (one per décompte: filed_on, service_fait_on typed or NULL) +
 --    payment_clock_suspensions (from_on, to_on NULL = still running, reason). Written by
 --    app.payment_clock_save (contracts.manage), public contracts with payment_decree only (else
---    invalid_event).
+--    invalid_event), an invoiced décompte (else invalid_transition) of an open contract
+--    (already_decided); overlapping suspensions -> invalid_date.
 -- 2. moratory_rates (quarter 'YYYY-Qn', rate_bp, source_note): no company (national rate), RLS on,
 --    read by any signed-in member of a company, no app_user write.
 -- 3. app.payment_delay(décompte) (contracts.view):
@@ -131,6 +132,11 @@ CREATE FUNCTION app.payment_clock_save(p_decompte uuid, p_fields jsonb) RETURNS 
     IF k.client_kind <> 'public' OR k.payment_decree IS NOT TRUE THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
+    -- QA fix (LOW 9): an invoiced décompte of an open contract only.
+    PERFORM app._contract_require_open(k.status);
+    IF d.status <> 'facture' THEN
+      RAISE EXCEPTION 'invalid_transition';
+    END IF;
     PERFORM app._json_keys(p_fields, ARRAY['filed_on', 'service_fait_on', 'suspensions']);
     SELECT x.id, x.filed_on, x.service_fait_on INTO v, v_filed, v_sf FROM public.payment_clocks x WHERE x.decompte_id = d.id FOR UPDATE;
     IF p_fields ? 'filed_on' THEN v_filed := app._j_date(p_fields, 'filed_on'); END IF;
@@ -166,6 +172,12 @@ CREATE FUNCTION app.payment_clock_save(p_decompte uuid, p_fields jsonb) RETURNS 
         END IF;
         INSERT INTO public.payment_clock_suspensions (company_id, clock_id, from_on, to_on, reason) VALUES (c, v, v_from, v_to, v_reason);
       END LOOP;
+      -- QA fix (LOW 8): suspensions may touch, never overlap ([from, to), an open one runs on).
+      IF EXISTS (SELECT 1 FROM public.payment_clock_suspensions a JOIN public.payment_clock_suspensions b
+                   ON a.clock_id = b.clock_id AND a.id < b.id
+                  WHERE a.clock_id = v AND daterange(a.from_on, a.to_on, '[)') && daterange(b.from_on, b.to_on, '[)')) THEN
+        RAISE EXCEPTION 'invalid_date';
+      END IF;
     END IF;
     RETURN v;
   END

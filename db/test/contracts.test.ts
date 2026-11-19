@@ -171,6 +171,19 @@ describe('deadline (hand-checked)', () => {
     expect((await contractRow(K)).status).toBe('ajourne');
   });
 
+  it('LOW 7: a provisional reception after as_of does not end the clock', async () => {
+    const K = await createContract(t, A);
+    await so(K, { kind: 'commencement', notified_on: '2026-01-05', effective_on: '2026-01-15' });
+    await A.call(A.as('ventes'), `SELECT app.reception_save($1, 'provisoire', '{"reception_on": "2026-06-01"}'::jsonb)`, [K]);
+    const ends = await t.asUser(A.as('checker'), (q) =>
+      q<{ a: string; b: string }>(
+        `SELECT (SELECT end_on::text FROM app.contract_deadline($1, '2026-03-01')) AS a, (SELECT end_on::text FROM app.contract_deadline($1, '2026-07-01')) AS b`,
+        [K],
+      ),
+    );
+    expect(ends[0]).toEqual({ a: '2026-03-01', b: '2026-06-01' });
+  });
+
   it('machine checks: prolongation needs days, arret needs a commencement before it, no future notification', async () => {
     const K = await createContract(t, A);
     await expect(so(K, { kind: 'prolongation', notified_on: '2026-02-01' })).rejects.toThrow('invalid_event');

@@ -198,7 +198,9 @@ CREATE FUNCTION app._contract_deadline(p_contract uuid, p_as_of date)
     IF start_on IS NOT NULL THEN
       planned_end := start_on + execution_days - 1 + stopped_days + extension_days;
     END IF;
-    end_on := coalesce((SELECT r.reception_on FROM public.contract_receptions r WHERE r.contract_id = p_contract AND r.kind = 'provisoire'), v_as_of);
+    -- QA fix (LOW 7): the provisional reception ends the clock only once it has happened by as_of.
+    end_on := coalesce((SELECT r.reception_on FROM public.contract_receptions r
+                         WHERE r.contract_id = p_contract AND r.kind = 'provisoire' AND r.reception_on <= v_as_of), v_as_of);
     days_late := CASE WHEN planned_end IS NULL THEN NULL ELSE greatest(0, end_on - planned_end) END;
     RETURN NEXT;
   END
@@ -490,6 +492,8 @@ CREATE FUNCTION app.amendment_approve(p_id uuid, p_on date) RETURNS void
     UPDATE public.contract_amendments SET status = 'approuve', approved_on = v_on WHERE id = a.id;
     UPDATE public.contracts SET updated_at = now() WHERE id = k.id;
     PERFORM app._contract_sync_guarantees(k.id);
+    -- QA fix (HIGH 2): the caps of the décomptes not invoiced yet move: new rev, check superseded.
+    PERFORM app._contract_touch_decomptes(k.id);
   END
   $$;
 

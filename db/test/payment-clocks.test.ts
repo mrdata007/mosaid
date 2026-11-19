@@ -135,6 +135,23 @@ describe('the clock of D1 on M-001 (end to end)', () => {
     await expect(clock(D, { suspensions: [{ from_on: '2026-03-01' }] })).rejects.toThrow('invalid_event');
   });
 
+  it('LOW 8: overlapping suspensions -> invalid_date (touching ones pass)', async () => {
+    await expect(
+      clock(D, {
+        suspensions: [
+          { from_on: '2026-03-01', to_on: '2026-03-11', reason: 'A' },
+          { from_on: '2026-03-10', to_on: '2026-03-12', reason: 'B' },
+        ],
+      }),
+    ).rejects.toThrow('invalid_date');
+    await expect(clock(D, { suspensions: [{ from_on: '2026-03-01', reason: 'A' }, { from_on: '2026-03-05', to_on: '2026-03-06', reason: 'B' }] })).rejects.toThrow(
+      'invalid_date',
+    );
+    await clock(D, { suspensions: [{ from_on: '2026-03-01', to_on: '2026-03-11', reason: 'A' }, { from_on: '2026-03-11', to_on: '2026-03-12', reason: 'B' }] });
+    expect((await delay(D)).suspended_days).toBe(11);
+    await clock(D, { suspensions: [] });
+  });
+
   it('rights: checker reads but cannot set the clock; no contracts.view -> forbidden_role; B -> not_found', async () => {
     await expect(clock(D, { filed_on: '2025-12-19' }, A.as('checker'))).rejects.toThrow('forbidden_role');
     await expect(delay(D, A.as('achats'))).rejects.toThrow('forbidden_role');
@@ -158,6 +175,13 @@ describe('missing rate, private contracts, the rate table', () => {
     expect(d.due_on).toBe('2026-05-01');
     expect(d.interest).toBeNull();
     expect(d.missing_quarters).toContain('2026-Q3');
+  });
+
+  it('LOW 9: only an invoiced décompte has a clock (invalid_transition)', async () => {
+    const K = await createContract(t, A);
+    const L = await priceLines(t, K);
+    const r = await runDecompte(t, A, K, { [L.l1]: 10 }, { invoice: false });
+    await expect(clock(r.id, { filed_on: '2026-03-01' })).rejects.toThrow('invalid_transition');
   });
 
   it('private contract: no clock (invalid_event), due = the invoice due date, no interest', async () => {

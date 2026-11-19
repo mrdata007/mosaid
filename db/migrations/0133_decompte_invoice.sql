@@ -9,8 +9,8 @@
 -- 2. app.create_invoice_from_decompte_once(event, décompte, invoice_date): contracts.post AND
 --    sales.manage (API stepUp: PIN). Same event + same content -> the same invoice id (nothing
 --    re-run); other content -> invalid_event (client_events kind decompte_invoice). Needs: décompte
---    approuve (facture -> already_decided; a facture whose draft invoice was CANCELLED may be invoiced
---    again: its holdbacks go with it), the decompte_approved check APPROVED at the décompte's current
+--    approuve (facture -> already_decided; QA fix MEDIUM 4: cancelling its draft invoice sends the
+--    décompte back to approuve, trigger below), the decompte_approved check APPROVED at the décompte's current
 --    rev and the contract_terms check APPROVED at the current terms_rev (else check_required; the
 --    asker cannot approve his own, 0130). Builds a DRAFT invoice with the steps of app.create_invoice
 --    (0077 body): open project (the contract's), customer = the contract's, prices_include_vat =
@@ -66,6 +66,42 @@ CREATE FUNCTION app.tg_reception_holdbacks() RETURNS trigger
 CREATE TRIGGER contract_receptions_holdbacks AFTER INSERT OR UPDATE OF reception_on ON public.contract_receptions
   FOR EACH ROW EXECUTE FUNCTION app.tg_reception_holdbacks();
 
+-- QA fix (MEDIUM 4). Trigger: the draft invoice of a décompte cancelled -> the décompte is
+-- approuve again (invoice_id and frozen figures cleared, its holdbacks removed) so it can be invoiced
+-- again and décompte n+1 cannot open on it. Its rev moves (new check) when its live buyer figures
+-- differ from the frozen ones. A later décompte already open -> document_linked (cancel refused).
+CREATE FUNCTION app.tg_invoice_cancel_decompte() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    d public.decomptes%ROWTYPE;
+    v_live jsonb;
+  BEGIN
+    IF NEW.status <> 'cancelled' OR OLD.status = 'cancelled' THEN
+      RETURN NULL;
+    END IF;
+    FOR d IN SELECT * FROM public.decomptes x WHERE x.company_id = NEW.company_id AND x.invoice_id = NEW.id FOR UPDATE LOOP
+      IF EXISTS (SELECT 1 FROM public.decomptes x WHERE x.contract_id = d.contract_id AND x.number > d.number) THEN
+        RAISE EXCEPTION 'document_linked';
+      END IF;
+      DELETE FROM public.invoice_holdbacks h WHERE h.invoice_id = NEW.id;
+      UPDATE public.decomptes SET status = 'approuve', invoice_id = NULL, frozen_figures = NULL, updated_at = now() WHERE id = d.id;
+      BEGIN
+        v_live := app._decompte_cum(d.id, 'buyer');
+      EXCEPTION WHEN raise_exception THEN
+        v_live := NULL;
+      END;
+      IF v_live IS DISTINCT FROM d.frozen_figures -> 'buyer' THEN
+        UPDATE public.decomptes SET rev = rev + 1 WHERE id = d.id;
+      END IF;
+    END LOOP;
+    RETURN NULL;
+  END
+  $$;
+CREATE TRIGGER invoices_cancel_decompte AFTER UPDATE OF status ON public.invoices
+  FOR EACH ROW EXECUTE FUNCTION app.tg_invoice_cancel_decompte();
+
 -- "20" for 2000 bp, "5,5" for 550 bp.
 CREATE FUNCTION app._rate_label(p_rate_bp integer) RETURNS text
   LANGUAGE sql IMMUTABLE
@@ -92,11 +128,7 @@ CREATE FUNCTION app._create_invoice_from_decompte(p_decompte uuid, p_invoice_dat
     d := app._decompte_locked(p_decompte);
     SELECT * INTO k FROM public.contracts x WHERE x.id = d.contract_id;
     IF d.status = 'facture' THEN
-      IF EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = d.invoice_id AND i.status = 'cancelled') THEN
-        DELETE FROM public.invoice_holdbacks h WHERE h.invoice_id = d.invoice_id;
-      ELSE
-        RAISE EXCEPTION 'already_decided';
-      END IF;
+      RAISE EXCEPTION 'already_decided';
     ELSIF d.status <> 'approuve' THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
@@ -116,6 +148,11 @@ CREATE FUNCTION app._create_invoice_from_decompte(p_decompte uuid, p_invoice_dat
     per := comp -> 'period';
     IF EXISTS (SELECT 1 FROM jsonb_array_elements(per -> 'rates') e WHERE (e ->> 'ht')::bigint < 0) THEN
       RAISE EXCEPTION 'negative_instalment';
+    END IF;
+    -- QA fix (MEDIUM 3): a positive "autre" in the period is owed by the buyer but is neither an
+    -- invoice line nor a holdback here: refused (Left: invoice it as its own line).
+    IF (per ->> 'autre')::bigint > 0 THEN
+      RAISE EXCEPTION 'invalid_amount';
     END IF;
     v_title := CASE WHEN k.client_kind = 'private' THEN 'Situation n° ' || d.number
                     WHEN d.kind = 'dernier_provisoire' THEN 'Dernier décompte provisoire n° ' || d.number
@@ -149,7 +186,11 @@ CREATE FUNCTION app._create_invoice_from_decompte(p_decompte uuid, p_invoice_dat
                    ('avance_remboursement', (per ->> 'avance')::bigint), ('retenue_source', (per ->> 'retenue_source')::bigint),
                    ('autre', -least((per ->> 'autre')::bigint, 0))) AS h (kind, amt)
      WHERE h.amt <> 0;
-    UPDATE public.decomptes SET status = 'facture', invoice_id = v_id, updated_at = now() WHERE id = d.id;
+    -- QA fix (HIGH 1): the figures are frozen as invoiced (ours and buyer, cumulative).
+    UPDATE public.decomptes
+       SET status = 'facture', invoice_id = v_id, updated_at = now(),
+           frozen_figures = jsonb_build_object('ours', app._decompte_cum(d.id, 'ours'), 'buyer', app._decompte_cum(d.id, 'buyer'))
+     WHERE id = d.id;
     RETURN v_id;
   END
   $$;
@@ -201,7 +242,7 @@ DO $$
 DECLARE
   f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['app.tg_reception_holdbacks()', 'app._create_invoice_from_decompte(uuid, date)'] LOOP
+  FOREACH f IN ARRAY ARRAY['app.tg_reception_holdbacks()', 'app.tg_invoice_cancel_decompte()', 'app._create_invoice_from_decompte(uuid, date)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;

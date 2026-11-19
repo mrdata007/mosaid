@@ -37,7 +37,8 @@
 --    contract_guarantee_save (0131) writes them.
 -- 6. text_checks subjects + contract_terms, decompte_approved (full list restated after 0100).
 --    app.decide_text_check restated from the 0100 body + the two subjects in the "asker cannot
---    approve" branch (owner under app._owner_may_self_approve() excepted).
+--    approve" branch, and (QA MEDIUM 5) the user who recorded a décompte's buyer figures cannot
+--    approve its decompte_approved check (owner under app._owner_may_self_approve() excepted).
 -- 7. Chatter: public_contract and decompte join app.chatter_require (contracts.view) and
 --    app._chatter_table, restated from the 0068 bodies (the latest). The decompte branch reads
 --    public.decomptes (0132), bound at run time.
@@ -288,6 +289,13 @@ CREATE OR REPLACE FUNCTION app.decide_text_check(p_check_id uuid, p_approve bool
        AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
       RAISE EXCEPTION 'forbidden_role';
     END IF;
+    -- QA fix (MEDIUM 5): who recorded the buyer's figures (0132 decomptes.recorded_by) cannot approve them.
+    IF v_type = 'decompte_approved'
+       AND EXISTS (SELECT 1 FROM public.decomptes d
+                    WHERE d.company_id = app.current_company_id() AND d.id = v_subject AND d.recorded_by = v_me)
+       AND NOT (app.is_owner() AND app._owner_may_self_approve()) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
     UPDATE public.text_checks
        SET status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END::app.check_status,
            decided_by = v_me, decided_at = now(), note = nullif(btrim(p_note), '')
@@ -389,13 +397,19 @@ CREATE FUNCTION app._contract_line_amounts(p_contract uuid)
   $$;
 
 -- A terms change: next terms revision, the waiting contract_terms check superseded.
+-- QA fix (HIGH 1): the contract's décomptes not invoiced yet are computed from the live terms, so
+-- each gets a new rev and its waiting decompte_approved check is superseded (app._contract_touch_decomptes,
+-- 0132, bound at run time). Invoiced décomptes keep their frozen figures (0133).
 CREATE FUNCTION app._contract_touch_terms(p_contract uuid) RETURNS void
-  LANGUAGE sql VOLATILE
+  LANGUAGE plpgsql VOLATILE
   SET search_path = app, public, pg_temp
   AS $$
+  BEGIN
     UPDATE public.contracts SET terms_rev = terms_rev + 1, updated_at = now() WHERE id = p_contract;
     UPDATE public.text_checks SET status = 'superseded'
      WHERE company_id = app.current_company_id() AND subject_type = 'contract_terms' AND subject_id = p_contract AND status = 'waiting';
+    PERFORM app._contract_touch_decomptes(p_contract);
+  END
   $$;
 
 -- The définitive caution the rule asks: ceil(initial_ttc x bp / 10000 / 100) x 100 (up to the

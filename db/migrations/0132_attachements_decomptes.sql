@@ -94,6 +94,10 @@ CREATE TABLE public.decomptes (
   buyer_document_id      uuid,
   rev                    integer NOT NULL DEFAULT 1 CHECK (rev >= 1),
   invoice_id             uuid,
+  -- QA fix (MEDIUM 5): who recorded the buyer's figures (cannot approve their check).
+  recorded_by            uuid,
+  -- QA fix (HIGH 1): the figures frozen when invoiced: {"ours": cum, "buyer": cum} as app._decompte_cum.
+  frozen_figures         jsonb,
   created_by             uuid NOT NULL,
   created_at             timestamptz NOT NULL DEFAULT now(),
   updated_at             timestamptz NOT NULL DEFAULT now(),
@@ -102,10 +106,13 @@ CREATE TABLE public.decomptes (
   UNIQUE (contract_id, number),
   CHECK ((status IN ('approuve', 'facture')) = (approved_on IS NOT NULL AND buyer_net_cum_centimes IS NOT NULL)),
   CHECK ((status = 'facture') = (invoice_id IS NOT NULL)),
+  CHECK ((status = 'facture') = (frozen_figures IS NOT NULL)),
+  CHECK (status IN ('brouillon', 'propose') OR recorded_by IS NOT NULL),
   FOREIGN KEY (company_id, contract_id) REFERENCES public.contracts (company_id, id),
   FOREIGN KEY (company_id, contract_id, attachement_id) REFERENCES public.attachements (company_id, contract_id, id),
   FOREIGN KEY (company_id, buyer_document_id) REFERENCES public.drive_documents (company_id, id),
   FOREIGN KEY (company_id, invoice_id) REFERENCES public.invoices (company_id, id),
+  FOREIGN KEY (company_id, recorded_by) REFERENCES public.memberships (company_id, user_id),
   FOREIGN KEY (company_id, created_by) REFERENCES public.memberships (company_id, user_id)
 );
 -- One décompte not invoiced yet per contract.
@@ -406,6 +413,11 @@ CREATE FUNCTION app._decompte_cum(p_decompte uuid, p_side text) RETURNS jsonb
       RAISE EXCEPTION 'invalid_event';
     END IF;
     SELECT * INTO d FROM public.decomptes x WHERE x.id = p_decompte;
+    -- QA fix (HIGH 1): an invoiced décompte answers its frozen figures (a later terms or avenant
+    -- change never rewrites what was invoiced and held back).
+    IF d.status = 'facture' AND d.frozen_figures IS NOT NULL THEN
+      RETURN d.frozen_figures -> p_side;
+    END IF;
     SELECT * INTO k FROM public.contracts x WHERE x.id = d.contract_id;
     v_prev := app._decompte_previous(d.id);
     IF v_prev IS NOT NULL THEN
@@ -636,6 +648,22 @@ CREATE FUNCTION app._decompte_touch(p_decompte uuid) RETURNS void
   END
   $$;
 
+-- Internal (QA fixes HIGH 1 / 2): the contract's terms or current amount changed -> every décompte
+-- not invoiced yet gets a new rev and its waiting decompte_approved check is superseded (an approved
+-- check is then for an older rev: check_required again). Invoiced ones keep their frozen figures.
+CREATE FUNCTION app._contract_touch_decomptes(p_contract uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    UPDATE public.text_checks t SET status = 'superseded'
+      FROM public.decomptes d
+     WHERE d.contract_id = p_contract AND d.status <> 'facture'
+       AND t.company_id = d.company_id AND t.subject_type = 'decompte_approved' AND t.subject_id = d.id AND t.status = 'waiting';
+    UPDATE public.decomptes d SET rev = d.rev + 1, updated_at = now() WHERE d.contract_id = p_contract AND d.status <> 'facture';
+  END
+  $$;
+
 -- Internal: writes our cumulative quantities [{price_line_id, qty_cum_ours}] (cumulative_decrease
 -- against the previous décompte's buyer quantity, else ours).
 CREATE FUNCTION app._decompte_write_lines(d public.decomptes, p_lines jsonb) RETURNS void
@@ -742,7 +770,10 @@ CREATE FUNCTION app.decompte_create(p_contract uuid, p_fields jsonb) RETURNS uui
       RAISE EXCEPTION 'invalid_event';
     END IF;
     SELECT * INTO v_prev FROM public.decomptes x WHERE x.contract_id = k.id ORDER BY x.number DESC LIMIT 1;
-    IF v_prev.id IS NOT NULL AND (v_prev.status <> 'facture' OR v_prev.kind = 'definitif') THEN
+    -- QA fix (MEDIUM 4): n must be invoiced on a LIVE invoice (a cancelled one sends n back to
+    -- approuve, 0133 trigger; checked here too).
+    IF v_prev.id IS NOT NULL AND (v_prev.status <> 'facture' OR v_prev.kind = 'definitif'
+                                  OR EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = v_prev.invoice_id AND i.status = 'cancelled')) THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
     IF v_kind = 'definitif' AND NOT EXISTS (SELECT 1 FROM public.contract_receptions r WHERE r.contract_id = k.id AND r.kind = 'provisoire') THEN
@@ -938,7 +969,8 @@ CREATE FUNCTION app.decompte_record_approved(p_decompte uuid, p_fields jsonb) RE
       END LOOP;
     END IF;
     UPDATE public.decomptes
-       SET status = 'approuve', approved_on = v_on, buyer_net_cum_centimes = v_net, buyer_document_id = v_doc, updated_at = now()
+       SET status = 'approuve', approved_on = v_on, buyer_net_cum_centimes = v_net, buyer_document_id = v_doc,
+           recorded_by = app.current_user_id(), updated_at = now()
      WHERE id = d.id;
     IF (app._decompte_cum(d.id, 'buyer') ->> 'net')::bigint <> v_net THEN
       RAISE EXCEPTION 'totals_mismatch';
@@ -992,6 +1024,7 @@ BEGIN
     'app._decompte_compute(uuid, text)',
     'app._decompte_locked(uuid)',
     'app._decompte_touch(uuid)',
+    'app._contract_touch_decomptes(uuid)',
     'app._decompte_write_lines(public.decomptes, jsonb)',
     'app._decompte_write_adjustments(public.decomptes, jsonb)'
   ] LOOP

@@ -335,6 +335,43 @@ describe('invoice from a décompte', () => {
   });
 });
 
+describe('QA fixes: cancelled invoice, who recorded the buyer figures', () => {
+  it('MEDIUM 4: cancelling the draft invoice sends the décompte back to approuve (no n+1), it can be invoiced again', async () => {
+    const K = await createContract(t, A);
+    const L = await priceLines(t, K);
+    await approveTerms(t, A, K);
+    const r = await runDecompte(t, A, K, { [L.l1]: 400 });
+    await A.call(A.as('admin'), 'SELECT app.cancel_draft_invoice($1)', [r.invoice]);
+    const d = await t.asAdmin((q) =>
+      q<{ s: string; i: string | null; f: unknown; rev: number }>('SELECT status AS s, invoice_id::text AS i, frozen_figures AS f, rev FROM decomptes WHERE id = $1', [r.id]),
+    );
+    expect(d[0]).toMatchObject({ s: 'approuve', i: null, f: null });
+    expect(await t.asAdmin((q) => q('SELECT id FROM invoice_holdbacks WHERE invoice_id = $1', [r.invoice]))).toEqual([]);
+    await expect(A.call(A.as('ventes'), 'SELECT app.decompte_create($1, $2::jsonb)', [K, JSON.stringify({ period_to: '2026-03-31' })])).rejects.toThrow(
+      'invalid_transition',
+    );
+    // Same figures -> same rev: the approved check still holds; invoiced again.
+    const inv2 = await A.val<string>(A.as('admin'), 'SELECT app.create_invoice_from_decompte_once($1, $2, NULL)::text AS v', [crypto.randomUUID(), r.id]);
+    expect(inv2).not.toBe(r.invoice);
+    // With décompte n+1 open, cancelling n's invoice is refused.
+    await A.call(A.as('ventes'), 'SELECT app.decompte_create($1, $2::jsonb)', [K, JSON.stringify({ period_to: '2026-03-31' })]);
+    await expect(A.call(A.as('admin'), 'SELECT app.cancel_draft_invoice($1)', [inv2])).rejects.toThrow('document_linked');
+  });
+
+  it('MEDIUM 5: who recorded the buyer figures cannot approve their check (another user asked it)', async () => {
+    const K = await createContract(t, A);
+    const L = await priceLines(t, K);
+    const d = await A.val<string>(A.as('ventes'), 'SELECT app.decompte_create($1, $2::jsonb)::text AS v', [K, JSON.stringify({ period_to: '2026-02-28' })]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [d, JSON.stringify({ lines: [{ price_line_id: L.l1, qty_cum_ours: 10 }] })]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_propose($1)', [d]);
+    // admin (contracts.manage + text.check) records 54 000 (50 000 + 10 000 VAT - 6 000 retenue).
+    await A.call(A.as('admin'), 'SELECT app.decompte_record_approved($1, $2::jsonb)', [d, JSON.stringify({ approved_on: '2026-03-10', buyer_net_cum_centimes: 54_000 })]);
+    const check = await A.val<string>(A.as('ventes'), 'SELECT app.decompte_request_check($1)::text AS v', [d]);
+    await expect(A.call(A.as('admin'), 'SELECT app.decide_text_check($1, true)', [check])).rejects.toThrow('forbidden_role');
+    await A.call(A.as('checker'), 'SELECT app.decide_text_check($1, true)', [check]);
+  });
+});
+
 describe('rights and the company wall', () => {
   it('a role without contracts.view: forbidden_role on reads and writes, no row through RLS', async () => {
     const K = await createContract(t, A);
