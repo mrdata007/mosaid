@@ -20,7 +20,7 @@ function Face({ tile, size }: { tile: FaceTile; size: 'tile' | 'big' }) {
       {shortName(tile.displayName).slice(0, 1).toUpperCase()}
     </span>
   ) : (
-    <img className={`mo-face mo-face--${size}`} src={sharedFaceUrl(tile.faceFileId)} alt="" onError={() => setBroken(true)} />
+    <img className={`mo-face mo-face--${size}`} src={sharedFaceUrl(tile.faceFileId)} alt={''} onError={() => setBroken(true)} />
   );
 }
 
