@@ -171,5 +171,9 @@ export const READ_OPS = new Set([
   'ai_connections.list',
   'ai_connections.mine',
   'ai_tool_calls.list',
+  // Boîte de réception (0115)
+  'inbox.list',
+  'inbox.counts',
+  'inbox.get',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

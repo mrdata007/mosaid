@@ -92,6 +92,8 @@ export const AUDITED_TABLES = [
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
   'voice_consents',
+  // 0115: inbox items (who sent what, who reclassified / drafted / rejected it)
+  'inbox_items',
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
   'company_sectors',
   'ai_doc_switches',

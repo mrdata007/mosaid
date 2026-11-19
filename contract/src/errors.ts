@@ -113,6 +113,8 @@ export const DB_CODES = [
   'stock_moved_after',
   // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
   'tender_not_ready',
+  // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
+  'not_ready',
   'totals_mismatch',
   'unknown_permission',
   // 0080: a worker counted more than one full day on one date across sites (409)

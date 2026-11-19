@@ -375,6 +375,7 @@
     "employes": "Employés et présences",
     "marches": "Marchés publics",
     "documents": "Documents",
+    "inbox": "Boîte de réception",
     "administration": "Administration"
   },
   "codes": {
@@ -439,7 +440,10 @@
     "audit_view": "Voir le journal d'audit",
     "ai_log_view": "Voir le journal de l'IA",
     "chatter_post": "Écrire des notes et activités",
-    "connectors_link": "Relier un assistant IA"
+    "connectors_link": "Relier un assistant IA",
+    "inbox_submit": "Envoyer des papiers à la boîte de réception",
+    "inbox_view": "Ouvrir la boîte de réception",
+    "inbox_process": "Traiter la boîte de réception (reclasser, brouillon, rejeter)"
   },
   "voice": {
     "title": "Voix",

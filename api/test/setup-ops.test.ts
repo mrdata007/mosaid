@@ -779,6 +779,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   // Unknown connection -> not_found, past the guard (any member but the shop phone).
   'ai_connections.revoke_mine': async () => ({ deviceId: randomUUID() }),
   'ai_tool_calls.list': async () => ({ limit: 5 }),
+  // Boîte de réception (0115). Unknown item / page -> not_found, past the guard.
+  'inbox.list': async () => ({}),
+  'inbox.counts': async () => ({}),
+  'inbox.get': async () => ({ id: randomUUID() }),
+  'inbox.upload': async () => ({ clientEventId: randomUUID(), fileIds: [randomUUID()] }),
+  'inbox.reclassify': async () => ({ id: randomUUID(), class: 'other' }),
+  'inbox.create_draft': async () => ({ id: randomUUID() }),
+  'inbox.retry': async () => ({ id: randomUUID() }),
+  'inbox.reject': async () => ({ id: randomUUID() }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
