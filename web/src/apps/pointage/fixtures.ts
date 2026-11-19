@@ -654,6 +654,8 @@ export function pointageServer(opts: PointageOptions = {}) {
           ownerName: PEOPLE.karim.name,
           linkedType: null,
           linkedId: null,
+          linkedRecordState: null,
+          deletable: false,
           source: 'upload',
           docType: null,
           issuedOn: null,
