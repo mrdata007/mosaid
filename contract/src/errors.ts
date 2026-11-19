@@ -105,6 +105,8 @@ export const DB_CODES = [
   'run_not_closable',
   // 0103: checks.decide with expectedRev when the subject changed since the Checker's page read it (409)
   'stale',
+  // 0104: site_stock.cancel_direct_receipt when the site store moved on that item after the receipt (409)
+  'stock_moved_after',
   // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
   'tender_not_ready',
   'totals_mismatch',
