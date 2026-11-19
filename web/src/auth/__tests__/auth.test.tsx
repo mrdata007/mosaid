@@ -261,7 +261,8 @@ describe('login', () => {
 
 describe('signed in', () => {
   it('an op answering 401 no_session -> "session expired" -> login', async () => {
-    const { user } = setup({ 'GET /v1/web/session': session('signed_in', 'Samir') }, [failure(mePermissions, 401, 'no_session')]);
+    // "Se reconnecter" reads the session again (0155: a shared device goes back to its faces); expired -> signed_out
+    const { user } = setup({ 'GET /v1/web/session': [session('signed_in', 'Samir'), session('signed_out', 'Samir')] }, [failure(mePermissions, 401, 'no_session')]);
     await screen.findByText('signed-in-app');
     await user.click(screen.getByRole('button', { name: 'load' }));
     expect(await screen.findByRole('heading', { name: 'Session expirée' })).toBeInTheDocument();
@@ -338,7 +339,7 @@ describe('shared device', () => {
       [fixture(mePermissions, DEMO_PERMISSIONS)],
     );
     expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
-    const tile = screen.getByRole('button', { name: 'Samira Placeholder' });
+    const tile = await screen.findByRole('button', { name: 'Samira Placeholder' });
     expect(tile.querySelector('img')?.getAttribute('src')).toContain(`/v1/shared-faces/${F2}`);
     await user.click(tile);
     expect(screen.getByText('Bonjour Samira Placeholder')).toBeInTheDocument();
