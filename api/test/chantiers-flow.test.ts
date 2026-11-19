@@ -6,7 +6,7 @@
 //     other company's owner sees nothing
 //   - no price for the chief: plannedAmountCentimes null for him, a number for the owner
 //   - site phone (shop session, draft-only role + site_requests.draft, member): list / get / draft
-//     and (0104) chantiers.list work; every other chantier op -> 403 from the API
+//     work; every other chantier op -> 403 from the API
 //   - replays: same clientEventId + same body -> same id, other body -> invalid_event (create, draft,
 //     transfer, use, count)
 //   - step-up: use / count / transfer without a fresh PIN -> 401 pin_required
@@ -237,9 +237,8 @@ describe('site phone (shop session)', () => {
     const r = (await data<{ id: string }>('site_requests.draft', p, { clientEventId: randomUUID(), projectId: siteA, lines: [{ text: 'Sable', qty: 3 }] })).id;
     expect(await data('site_requests.get', p, { requestId: r })).toMatchObject({ status: 'demande', askedBy: phone });
     expect((await data<Page<{ id: string }>>('site_requests.list', p, { filters: ['mine'] })).rows.map((x) => x.id)).toEqual([r]);
-    // 0104: chantiers.list is shop-safe (row rule alone: its site only).
-    expect((await data<Page<SiteRow>>('chantiers.list', p)).rows.map((x) => x.projectId)).toEqual([siteA]);
     for (const [name, body] of [
+      ['chantiers.list', {}],
       ['chantiers.get', { projectId: siteA }],
       ['site_requests.decide', { requestId: r, decision: 'refuse', note: 'x' }],
       ['site_stock.use', { clientEventId: randomUUID(), projectId: siteA, itemId: C.cat.wood, qtyBase: 1 }],

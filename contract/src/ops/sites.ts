@@ -96,10 +96,9 @@ export const ChantierRow = z.strictObject({
 });
 
 /**
- * Every member, the site phone included (0104 follow-up, gaps M-CW-00 item 4): the sites the caller
- * may see by the row rule alone (owner, sites.view_all, or a member of the site; a member of none ->
- * empty), as site_requests.list. progressBp needs sites.view (null without it: the shop phone).
- * Filters: active / archived (OR-ed), mine (a member). Search: name (project name contains), city.
+ * sites.view. The sites the caller may see (row rule). Filters: active / archived (OR-ed), mine (a
+ * member). Search: name (project name contains), city. Not for the shared site phone (least
+ * privilege): it lists its sites with attendance.my_sites (0105).
  */
 export const chantiersList = defineOp({
   name: 'chantiers.list',
@@ -111,7 +110,6 @@ export const chantiersList = defineOp({
     defaultSort: { field: 'number', dir: 'desc' },
   }).extend(GroupKey),
   output: listPage(ChantierRow),
-  shop: true,
 });
 
 /** sites.view. Counts of the visible sites by one dimension (same filters / search as the list). */

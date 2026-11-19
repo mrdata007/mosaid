@@ -1,11 +1,10 @@
-// 0104 through the API (gaps M-CW-00 items 2-4):
+// 0104 through the API (gaps M-CW-00 items 2-3):
 //   - site_stock.cancel_direct_receipt: one step (uses reversed + receipt cancelled), PIN step-up,
 //     replay (same body -> same id, other body -> invalid_event), stock_moved_after, company wall,
 //     no permission (admin / chief -> 403), plan gate read-only / blocked -> 403 and nothing changes
 //   - stock.on_hand / stock.moves locationId: that location only (exact id); another company's /
 //     an unseen site's store -> 404; stock.moves without stock.view_movements -> 403
-//   - chantiers.list on the site phone (shop session): its site only, no progress; a member of no
-//     site -> empty
+//   - chantiers.list stays closed to the site phone (least privilege; it uses attendance.my_sites)
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
@@ -183,13 +182,9 @@ describe('locationId on stock.on_hand / stock.moves', () => {
 });
 
 describe('chantiers.list on the site phone', () => {
-  it('shop session: its site only, progress null; a member of no site -> empty; owner sees both', async () => {
+  it('stays closed to the shop session (403); the phone lists its site with attendance.my_sites', async () => {
     const p = tokFor(C, phone, { shop: true });
-    const rows = (await data<Page<{ projectId: string; progressBp: number | null }>>('chantiers.list', p)).rows;
-    expect(rows.map((r) => [r.projectId, r.progressBp])).toEqual([[site, null]]);
-    expect((await data<Page<unknown>>('chantiers.list', tok(C, 'ventes'))).total).toBe(0);
-    const owner = (await data<Page<{ projectId: string; progressBp: number | null }>>('chantiers.list', tok(C, 'owner'))).rows;
-    expect(owner.map((r) => r.projectId)).toEqual(expect.arrayContaining([site, other]));
-    expect(await call('chantiers.get', p, { projectId: site })).toEqual(err(403, 'forbidden_role'));
+    expect(await call('chantiers.list', p)).toEqual(err(403, 'forbidden_role'));
+    expect(await call('chantiers.list', tok(C, 'ventes'))).toEqual(err(403, 'forbidden_role'));
   });
 });
