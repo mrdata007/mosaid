@@ -499,6 +499,10 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     await expect(set(c.co.roleIds.rep, c.co.userIds.rep, 100)).rejects.toThrow('invalid_event');
     await expect(set(c.co.roleIds.rep, null, 10001)).rejects.toThrow('invalid_amount');
     await expect(set(other.co.roleIds.rep, null, 100)).rejects.toThrow('not_found');
+    // 0150 (Gemini rights H1b): a non-owner gives no more than his own limit (admin: 0 until the owner sets one).
+    await expect(set(c.co.roleIds.rep, null, 300, c.as('admin'))).rejects.toThrow('forbidden_role');
+    await set(null, c.co.userIds.admin, 700);
+    await expect(set(c.co.roleIds.rep, null, 701, c.as('admin'))).rejects.toThrow('forbidden_role');
     await set(c.co.roleIds.rep, null, 300, c.as('admin')); // admin may set another role
     await set(c.co.roleIds.ventes, null, 700, c.as('admin')); // admin sets ventes
     expect(await mine(ventes)).toBe(700);

@@ -537,6 +537,14 @@ describe('review fixes (W4 review)', () => {
     expect(phone.statusCode).toBe(200);
   });
 
+  it('Gemini rights M4: Sec-Fetch-Site same-site (a sibling sub-domain) with a cookie -> 403, a file GET included; none (typed URL) passes', async () => {
+    const b = await signedIn(ownerA, A.userIds.magasin, keep('385027'));
+    const sibling = { extra: { 'sec-fetch-site': 'same-site' } };
+    expect(await b.get(`/v1/files/${randomUUID()}`, { header: false, origin: null, ...sibling })).toMatchObject({ status: 403, body: { code: 'bad_origin' } });
+    expect(await b.post('/v1/op/me.permissions', {}, sibling)).toMatchObject({ status: 403 });
+    expect((await b.post('/v1/op/me.permissions', {}, { extra: { 'sec-fetch-site': 'none' } })).status).toBe(200);
+  });
+
   it('re-enrolling a browser that holds a device cookie revokes the old device (and its session); a junk code revokes nothing', async () => {
     const b = await signedIn(ownerA, A.userIds.office, keep('617340'));
     const oldDev = b.jar.get('__Host-mo_dev')!;

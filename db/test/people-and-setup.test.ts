@@ -221,7 +221,7 @@ describe('0039 delegated admin (users.manage): the full set of actions', () => {
     expect(ev.find((e) => e.kind === 'role_assigned')!.role_id).toBe(A.roleIds.rep);
   });
 
-  it('admin lists members (with manageable flag) and the roles he may give (not owner, not finance)', async () => {
+  it('admin lists members (with manageable flag) and the roles he may give (not owner, not finance, not admin: 0150 H1a)', async () => {
     const members = await as<{ user_id: string; manageable: boolean; is_owner: boolean }>(
       admin(),
       'SELECT user_id::text, manageable, is_owner FROM app.list_members()',
@@ -234,7 +234,8 @@ describe('0039 delegated admin (users.manage): the full set of actions', () => {
     const roles = await as<{ id: string }>(admin(), 'SELECT id::text FROM app.list_assignable_roles()');
     const ids = roles.map((r) => r.id);
     expect(ids).toContain(A.roleIds.worker);
-    expect(ids).toContain(A.roleIds.admin);
+    // 0150 (Gemini rights H1a): a role holding users.manage is the owner's to give.
+    expect(ids).not.toContain(A.roleIds.admin);
     expect(ids).not.toContain(A.roleIds.owner);
     expect(ids).not.toContain(A.roleIds.finance);
     // The owner may give every role.
@@ -331,9 +332,10 @@ describe('0039 delegated admin: privilege-escalation attempts are refused by the
     const target = await createMember(o, empty, 'Target');
     await expect(as(h, 'SELECT app.set_member_role($1, $2)', [target, A.roleIds.worker])).rejects.toThrow('forbidden_role');
     await expect(as(h, 'SELECT app.reset_pin($1, $2)', [A.userIds.worker, A.deviceId])).rejects.toThrow('forbidden_role');
-    await as(h, 'SELECT app.set_member_role($1, $2)', [target, um]);
+    // 0150 (Gemini rights H1a): not even his own role (it holds users.manage).
+    await expect(as(h, 'SELECT app.set_member_role($1, $2)', [target, um])).rejects.toThrow('forbidden_role');
     const ids = (await as<{ id: string }>(h, 'SELECT id::text FROM app.list_assignable_roles()')).map((r) => r.id).sort();
-    expect(ids).toEqual([um, empty].sort());
+    expect(ids).toEqual([empty]);
   });
 
   it('direct table writes stay owner-only (policy): admin UPDATE memberships changes 0 rows', async () => {

@@ -4,7 +4,7 @@
 // must also prove it comes from our own page script:
 //   - a request is "cookie-authenticated" when it has no valid Bearer header and carries one of our
 //     two cookies (any value), or when it goes to a /v1/web/* route (those work only with cookies);
-//   - `Sec-Fetch-Site: cross-site` -> refused, whatever the method;
+//   - `Sec-Fetch-Site` other than same-origin / none (cross-site, same-site) -> refused, whatever the method;
 //   - unsafe methods (POST, ...): header `X-Mosaid-Web: 1` AND an `Origin` listed in WEB_ORIGINS;
 //     a custom header cannot be sent cross-origin without a CORS preflight, and this API answers no
 //     preflight (no CORS anywhere);
@@ -34,7 +34,11 @@ export function webGuardAllows(req: FastifyRequest, o: WebGuardOptions, allowed:
 
   // A browser that says the request comes from another site is refused outright (GETs included,
   // e.g. an <img> on another site): Fetch Metadata, sent by current browsers on every request.
-  if (req.headers['sec-fetch-site'] === 'cross-site') return false;
+  // Gemini rights M4: 'same-site' (a sibling sub-domain) too. Our web page is served from the API's
+  // own origin (Caddy /v1 on the app domain; Vite proxies in dev), so a cookie request from our
+  // page says 'same-origin', or 'none' for a typed URL / bookmark. No header (old browser): allowed.
+  const sfs = req.headers['sec-fetch-site'];
+  if (sfs !== undefined && sfs !== 'same-origin' && sfs !== 'none') return false;
   const origin = req.headers.origin;
   const headerOk = req.headers[WEB_HEADER] === '1';
   if (origin !== undefined && !allowed.has(origin)) return false;

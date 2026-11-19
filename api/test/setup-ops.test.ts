@@ -746,7 +746,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customers.set_price_list': async () => ({ customerId: await newCustomer(), priceListId: await whList() }),
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
-  'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
+  // 0150 (Gemini rights H1b): a non-owner may not give more than his own limit (the template admin has
+  // none), so the probe removes the limit: what the guard allows, the database then accepts.
+  'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: null }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
