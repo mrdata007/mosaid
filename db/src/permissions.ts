@@ -112,6 +112,11 @@ export const PERMISSIONS: readonly Permission[] = [
   // AI connectors (0098, Ali 2026-11-18 decision 3): link Claude / ChatGPT to Mosaid. Owner only by
   // default: in NO template (admin included); the CEO ticks it on a role.
   { code: 'connectors.link', requires: [], shopSafe: false, connectorSafe: false },
+  // CRM (0145): open the app and see one's own cards (salesperson or author); see every card of the
+  // company; write cards, stages, tags and lost reasons ("Nouveau devis" needs sales.manage too).
+  { code: 'crm.view', requires: [], shopSafe: false, connectorSafe: true },
+  { code: 'crm.view_all', requires: ['crm.view'], shopSafe: false, connectorSafe: true },
+  { code: 'crm.manage', requires: ['crm.view'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -212,6 +217,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // 0068: prepares the bids (no go / no-go, no filing, no cost).
     'tenders.view',
     'tenders.manage',
+    // 0145: the pipeline, own cards only (crm.view_all is ticked by the CEO).
+    'crm.view',
+    'crm.manage',
   ],
   finance: [
     'cash.view',
@@ -257,7 +265,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   // 0068 tenders.view: the Checker reads the bid it approves (never a cost).
   checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view'],
   worker: ['production.draft'],
-  rep: ['production.draft', 'chatter.post'],
+  // 0145: + the pipeline, own cards only.
+  rep: ['production.draft', 'chatter.post', 'crm.view', 'crm.manage'],
   driver: ['production.draft', 'expenses.draft'],
   // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
   // 0080: + attendance.draft (roll call, sign with his PIN, propose a day labourer).

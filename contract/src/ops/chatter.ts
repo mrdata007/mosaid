@@ -10,7 +10,7 @@ import { IsoDate } from './sales.js';
 export const RecordType = z.enum([
   'quote', 'sales_order', 'delivery_note', 'invoice', 'customer', 'supplier', 'purchase_order', 'receipt',
   'supplier_invoice', 'payment', 'expense', 'product', 'item', 'production_run', 'project', 'employee',
-  'project_task', 'tender', 'guarantee',
+  'project_task', 'tender', 'guarantee', 'opportunity',
 ]);
 const Ref = { recordType: RecordType, recordId: Id };
 export const DueState = z.enum(['overdue', 'today', 'planned']);

@@ -130,6 +130,13 @@ export const READ_OPS = new Set([
   'tasks.get',
   'timesheets.list',
   'timesheets.aggregate',
+  // CRM (0145)
+  'opportunities.list',
+  'opportunities.aggregate',
+  'opportunities.get',
+  'crm_stages.list',
+  'crm_lost_reasons.list',
+  'crm_tags.list',
   // Pointage (0080)
   'attendance.sheet_get',
   'attendance.list',
