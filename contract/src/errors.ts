@@ -62,6 +62,8 @@ export const DB_CODES = [
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
   'connectors_off',
+  // 0132: decomptes.save, a cumulative quantity below the previous décompte's (409)
+  'cumulative_decrease',
   'delivery_required',
   // 0089: a quote / order line under the proposed price by more than the writer's discount limit (400)
   'discount_over_limit',
@@ -99,6 +101,8 @@ export const DB_CODES = [
   'last_owner',
   'mentions_unverified',
   'missing_mentions',
+  // 0133: decomptes.create_invoice, a negative instalment at a VAT rate (credit note path = Left) (409)
+  'negative_instalment',
   'no_conversion',
   'no_estimate',
   'no_stock_item',
@@ -133,6 +137,8 @@ export const DB_CODES = [
   'stock_moved_after',
   // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
   'tender_not_ready',
+  // 0130-0133: a contract term is empty (request a terms check, create / propose a décompte, invoice) (409)
+  'terms_incomplete',
   // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
   'not_ready',
   'totals_mismatch',

@@ -11,6 +11,7 @@ import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
 import { CATALOG_ENTRIES } from './catalog.js';
 import { CHATTER_ENTRIES } from './chatter.js';
 import { CONNECTORS_ENTRIES, CONNECTORS_INTERNAL_ENTRIES } from './connectors.js';
+import { CONTRACTS_ENTRIES } from './contracts.js';
 import { CORE_ENTRIES } from './core.js';
 import { CRM_ENTRIES } from './crm.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
@@ -57,6 +58,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PROJECTS_ENTRIES,
   ...ATTENDANCE_ENTRIES,
   ...TENDERS_ENTRIES,
+  ...CONTRACTS_ENTRIES,
   ...NOTICES_ENTRIES,
   ...WHOLESALE_ENTRIES,
   ...VOICE_ENTRIES,

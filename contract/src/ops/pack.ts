@@ -18,6 +18,10 @@ export const CONSTRUCTION_PACK_CODES: readonly string[] = Object.freeze([
   'tenders.view',
   'tenders.manage',
   'tenders.submit',
+  // Marchés MP3 (0130-0134; in app.construction_pack_codes() since 0176)
+  'contracts.view',
+  'contracts.manage',
+  'contracts.post',
 ]);
 
 /**
@@ -43,6 +47,19 @@ export const CONSTRUCTION_PACK_PREFIXES: readonly string[] = Object.freeze([
   'public_buyers.',
   'guarantees.',
   'company_qualifications.',
+  // Marchés MP3: contracts and décomptes (0130-0134)
+  'contracts.',
+  'contract_lines.',
+  'contract_term_sets.',
+  'contract_guarantees.',
+  'service_orders.',
+  'amendments.',
+  'receptions.',
+  'attachements.',
+  'decomptes.',
+  'holdbacks.',
+  'payment_clocks.',
+  'public_payments.',
   // public tender notices (0135) and the Marchés AI proposals (0140 / 0141: tasks tender_read / tender_go only)
   'tender_notices.',
   'ai_proposals.',

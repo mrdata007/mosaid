@@ -16,7 +16,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // company (no company column by design, plan §6.10): RLS on, read policy tenders.view, written only by
 // the importer's role through definer functions; no app_user grant on the runs.
 const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields',
-  'tender_notices', 'notice_import_runs']);
+  'tender_notices', 'notice_import_runs', 'moratory_rates']);
+// moratory_rates (0134): the national quarterly late-payment rate; RLS on, read by any signed-in
+// member, no app_user write (admin CLI only).
 
 let t: TestDb;
 
