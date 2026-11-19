@@ -76,7 +76,14 @@ export function isConstructionPackOp(opName: string): boolean {
  * Checker subjects of the pack (0100): while it is off, checks.waiting leaves them out (SQL) and
  * checks.get / checks.decide on one of them answer 403 pack_off (the gate looks the check up by id).
  */
-export const CONSTRUCTION_PACK_CHECK_SUBJECTS: readonly string[] = Object.freeze(['tender_bid', 'guarantee', 'company_qualification']);
+export const CONSTRUCTION_PACK_CHECK_SUBJECTS: readonly string[] = Object.freeze([
+  'tender_bid',
+  'guarantee',
+  'company_qualification',
+  // MP3 (0176, branch claude/mp3-decomptes): public contract terms and approved décomptes
+  'contract_terms',
+  'decompte_approved',
+]);
 /** Ops that name a Checker check by `checkId` (the gate reads its subject type when the pack is off). */
 export const CHECK_BY_ID_OPS: readonly string[] = Object.freeze(['checks.get', 'checks.decide']);
 

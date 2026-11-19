@@ -8,7 +8,7 @@
 //     projects / workers.list still answer; the other company is untouched
 //   - on again: the chantier, its lots and its store come back exactly as they were (nothing deleted)
 import { randomUUID } from 'node:crypto';
-import { CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
+import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -178,5 +178,13 @@ describe('switching the pack', () => {
     expect(await data<string[]>('me.permissions', owner)).toEqual(expect.arrayContaining(PACK_CODES));
     expect((await data<{ id: string }[]>('checks.waiting', tok(C, 'checker'))).map((w) => w.id)).toContain(tenderCheck);
     expect((await call('checks.get', tok(C, 'checker'), { checkId: tenderCheck })).status).toBe(200);
+  });
+});
+
+describe('checker subjects', () => {
+  it('the checks.waiting SQL filter names exactly CONSTRUCTION_PACK_CHECK_SUBJECTS', () => {
+    const sql = REGISTRY.get('checks.waiting')!.sql;
+    const listed = [...(/subject_type NOT IN \(([^)]*)\)/.exec(sql)?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(listed.sort()).toEqual([...CONSTRUCTION_PACK_CHECK_SUBJECTS].sort());
   });
 });
