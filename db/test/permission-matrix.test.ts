@@ -294,6 +294,9 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q) => q(`SELECT app.save_price_list('{"name": "Probe"}'::jsonb)`),
   },
+  // AI connectors (0098): the consent functions need a live OAuth request and a personal device too
+  // (db/test/ai-connectors-rights, api/test/mcp-oauth), so the probe is the guard they start with.
+  { code: 'connectors.link', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('connectors.link')`) },
 ];
 
 let t: TestDb;

@@ -35,14 +35,16 @@ async function requirePermission(c: UserCtx, code: string): Promise<unknown> {
 const sorted = (xs: readonly string[]): string[] => [...xs].sort();
 
 describe('permission catalogue', () => {
-  it('has every code of PERMISSIONS, with the same requires and shop_safe', async () => {
+  it('has every code of PERMISSIONS, with the same requires, shop_safe and connector_safe (0098)', async () => {
     const rows = await t.asAdmin((q) =>
-      q<{ code: string; requires: string[]; shop_safe: boolean }>('SELECT code, requires, shop_safe FROM permissions ORDER BY code'),
+      q<{ code: string; requires: string[]; shop_safe: boolean; connector_safe: boolean }>(
+        'SELECT code, requires, shop_safe, connector_safe FROM permissions ORDER BY code',
+      ),
     );
     expect(rows.length).toBe(PERMISSIONS.length);
     expect(PERMISSIONS.length).toBeGreaterThanOrEqual(22); // the 22 codes of Plan 2b, plus those of later plans
-    const fromDb = rows.map((r) => ({ code: r.code, requires: sorted(r.requires), shopSafe: r.shop_safe }));
-    const fromTs = PERMISSIONS.map((p) => ({ code: p.code, requires: sorted(p.requires), shopSafe: p.shopSafe }));
+    const fromDb = rows.map((r) => ({ code: r.code, requires: sorted(r.requires), shopSafe: r.shop_safe, connectorSafe: r.connector_safe }));
+    const fromTs = PERMISSIONS.map((p) => ({ code: p.code, requires: sorted(p.requires), shopSafe: p.shopSafe, connectorSafe: p.connectorSafe }));
     expect(sorted(fromDb.map((r) => JSON.stringify(r)))).toEqual(sorted(fromTs.map((r) => JSON.stringify(r))));
   });
 

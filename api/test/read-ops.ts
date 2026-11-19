@@ -166,5 +166,10 @@ export const READ_OPS = new Set([
   'discount_limits.list',
   // Voice (0110)
   'voice.status',
+  // AI connectors (0098)
+  'ai_connectors.settings',
+  'ai_connections.list',
+  'ai_connections.mine',
+  'ai_tool_calls.list',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

@@ -8,7 +8,7 @@ const iso = (v: unknown): string | null => (v === null || v === undefined ? null
 
 export const AUTH_ENTRIES = [
   registerOp(devicesList, {
-    sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, enrolled_at, revoked_at, last_session_at
+    sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, kind, enrolled_at, revoked_at, last_session_at
             FROM app.list_devices()`,
     params: () => [],
     guard: 'users_admin',
@@ -19,6 +19,7 @@ export const AUTH_ENTRIES = [
         userId: r.user_id === null ? null : String(r.user_id),
         displayName: r.display_name === null ? null : String(r.display_name),
         isShop: r.is_shop === true,
+        kind: r.kind as 'phone' | 'web' | 'shop' | 'connector',
         enrolledAt: iso(r.enrolled_at) ?? '',
         revokedAt: iso(r.revoked_at),
         lastSessionAt: iso(r.last_session_at),

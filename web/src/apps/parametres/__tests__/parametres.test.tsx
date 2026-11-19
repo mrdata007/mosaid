@@ -121,7 +121,8 @@ describe('admin rules', () => {
   });
 
   it('device kinds (connector from 0098, the old rows by isShop), the phones that may choose a new PIN', () => {
-    const base = demoDevices()[0]!;
+    // A row as an API before 0098 sent it (no kind): the kind falls back on isShop.
+    const { kind: _kind, ...base } = demoDevices()[0]!;
     expect(deviceKind({ ...base, kind: 'connector' } as Device & { kind: string })).toBe('connector');
     expect(deviceKind({ ...base, kind: 'web' } as Device & { kind: string })).toBe('web');
     expect(deviceKind({ ...base, isShop: true })).toBe('shop');
