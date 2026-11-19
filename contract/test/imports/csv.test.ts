@@ -22,6 +22,10 @@ describe('parseCsv', () => {
     ]);
   });
 
+  it('guesses from the first filled line when blank lines come first', () => {
+    expect(parseCsv('\r\n\r\na;b\n1;2\n')).toEqual([[''], [''], ['a', 'b'], ['1', '2']]);
+  });
+
   it('honours an Excel "sep=" first line', () => {
     expect(parseCsv('sep=;\r\na,b;c\r\n1;2\r\n')).toEqual([
       ['a,b', 'c'],

@@ -18,7 +18,7 @@ export function parseCsv(input: string, limits: CsvLimits = {}): string[][] {
     delim = sep[1] as string;
     s = s.slice(sep[0].length);
   } else {
-    delim = guessDelimiter(s.split(/\r?\n/, 1)[0] ?? '');
+    delim = guessDelimiter(firstFilledLine(s));
   }
   const maxRecords = limits.maxRecords ?? Infinity;
   const maxFields = limits.maxFields ?? Infinity;
@@ -75,6 +75,19 @@ export function parseCsv(input: string, limits: CsvLimits = {}): string[][] {
     pushRow();
   }
   return out;
+}
+
+/** The first line holding something (blank lines above the header are skipped). */
+function firstFilledLine(s: string): string {
+  let at = 0;
+  while (at < s.length) {
+    let end = s.indexOf('\n', at);
+    if (end < 0) end = s.length;
+    const line = s.slice(at, end).replace(/\r$/, '');
+    if (line.trim() !== '') return line;
+    at = end + 1;
+  }
+  return '';
 }
 
 function guessDelimiter(line: string): string {
