@@ -2,14 +2,12 @@
 // No tracking, no cookies, no request to another site.
 (() => {
   'use strict';
-  // Address the demo form writes to (confirmed by Ali, 2026-11-19).
-  const DEMO_EMAIL = 'contact@mosaid.ma';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Words this script writes itself, per page language (index.html = fr, ar.html = ar).
   const T = {
-    fr: { open: 'Ouvrir le menu', close: 'Fermer le menu', subject: 'Demande de démo Mosaid - ' },
-    ar: { open: 'فتح القائمة', close: 'إغلاق القائمة', subject: 'طلب عرض تجريبي Mosaid - ' },
-  }[document.documentElement.lang] || { open: 'Ouvrir le menu', close: 'Fermer le menu', subject: 'Demande de démo Mosaid - ' };
+    fr: { open: 'Ouvrir le menu', close: 'Fermer le menu' },
+    ar: { open: 'فتح القائمة', close: 'إغلاق القائمة' },
+  }[document.documentElement.lang] || { open: 'Ouvrir le menu', close: 'Fermer le menu' };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -91,20 +89,11 @@
   });
   $$('[data-slide]').forEach((l) => l.addEventListener('click', () => { const s = $('#slider-metiers'); const sl = $$('.slide', s)[+l.dataset.slide]; if (sl) s.scrollTo({ left: s.scrollLeft + sl.getBoundingClientRect().left - s.getBoundingClientRect().left, behavior: 'auto' }); }));
 
-  // --- Demo dialog: opens the visitor's own mail app, sends nothing from this site
-  const dlg = $('#demo'), form = $('#demo-form');
+  // --- Demo dialog (the form inside is handled by form.js)
+  const dlg = $('#demo');
   if (dlg && typeof dlg.showModal === 'function') {
-    $$('[data-demo]').forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); closePanel(); close(); dlg.showModal(); $('input', dlg).focus(); }));
+    $$('[data-demo]').forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); closePanel(); close(); dlg.showModal(); const f = $('input:not([tabindex="-1"])', dlg); if (f) f.focus(); }));
     $$('[data-close]', dlg).forEach((b) => b.addEventListener('click', () => dlg.close()));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }
-  if (form) form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!form.reportValidity()) return;
-    // One line per field, using the field's own label, so the mail reads in the page's language.
-    const lines = [...form.elements].filter((el) => el.name && el.name !== 'message').map((el) => `${el.closest('label').firstChild.textContent.trim()} : ${el.value || '-'}`);
-    const body = lines.join('\n') + '\n\n' + (form.elements.message.value || '');
-    location.href = `mailto:${DEMO_EMAIL}?subject=${encodeURIComponent(T.subject + form.elements.societe.value)}&body=${encodeURIComponent(body)}`;
-    if (dlg && dlg.open) dlg.close();
-  });
 })();

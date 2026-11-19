@@ -377,6 +377,28 @@ html:lang(ar) .announce a { font-size: 14.5px; }
 /* Sections below the first screen are laid out only when they come near the screen (big win for Arabic text). */
 .sec, .ai, .facts, .end, .foot { content-visibility: auto; contain-intrinsic-size: auto 700px; }
 
+/* ---------- "Parlez à notre équipe" form (form.js) ---------- */
+.fld { display: grid; gap: 6px; align-content: start; }
+.fld__l { font-size: 14px; font-weight: 500; }
+.fld__l small { font-weight: 400; color: var(--muted); }
+.star { color: #C81E3A; }
+.err { min-height: 0; font-size: 13px; color: #9E1029; }
+.err:empty { display: none; }
+.form [aria-invalid="true"] { border-color: #C81E3A; box-shadow: 0 0 0 1px #C81E3A; }
+.form input::placeholder { color: #6F7186; }
+.hp { position: absolute; inset-inline-start: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.form__msg { font-size: 14px; color: var(--text-2); }
+.form__msg:empty { display: none; }
+.form__msg.is-bad { color: #9E1029; font-weight: 500; }
+.form .note a { text-decoration: underline; text-underline-offset: 2px; }
+.alert { display: none; margin: 0; padding: 12px 14px; border-radius: var(--r-s); background: #FDE6EA; color: #9E1029; font-size: 14px; border: 1px solid #C81E3A; }
+.alert:target { display: block; }
+.done { padding: 28px 0 8px; outline: none; }
+.done h2 { font: 600 26px/1.2 var(--head); }
+.done p { margin-top: 10px; }
+.demo-page { background: #fff; border-radius: var(--r-l); margin-top: 24px; }
+dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
+
 /* reveal on scroll (only when JS is on) */
 .js .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
 .js .reveal.is-in { opacity: 1; transform: none; }

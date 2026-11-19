@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Mosaid — l'ERP avec IA pour les PME marocaines</title>
 <meta name="description" content="Mosaid réunit comptabilité, achats, stock, fabrication, chantiers et marchés publics. Envoyez une photo de facture : Mosaid prépare le brouillon, vous validez avec votre code.">
 <meta name="theme-color" content="#F3F3F8">
@@ -19,6 +20,7 @@
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js')</script>
 <script src="main.js" defer></script>
+<script src="form.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -425,16 +427,20 @@
 </footer>
 
 <dialog class="demo" id="demo" aria-labelledby="demo-title">
-  <form class="form" id="demo-form" method="dialog">
+  <form class="form" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
     <button class="x" type="button" data-close aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
-    <h2 id="demo-title">Demander une démo</h2>
-    <p>Dites-nous qui vous êtes. Ce formulaire n'envoie rien en ligne : il ouvre votre messagerie avec le message prêt.</p>
-    <div class="two"><label>Nom<input name="nom" autocomplete="name" required></label><label>Société<input name="societe" autocomplete="organization" required></label></div>
-    <div class="two"><label>Téléphone<input name="tel" type="tel" autocomplete="tel" inputmode="tel"></label>
-      <label>Métier<select name="metier"><option>BTP et aménagement</option><option>Fabrication</option><option>Négoce et distribution</option><option>Marchés publics</option><option>Autre</option></select></label></div>
-    <label>Message<textarea name="message" placeholder="Ce que vous voulez voir en démo"></textarea></label>
-    <div class="actions"><button class="btn btn--dark btn--lg" type="button" data-close>Annuler</button><button class="btn btn--primary btn--lg" type="submit">Préparer l'e-mail</button></div>
-    <p class="note">Rien n'est enregistré sur ce site.</p>
+    <h2 id="demo-title">Parlez à notre équipe</h2>
+    <p>Échangeons sur vos besoins et faisons ensemble le tour de la plateforme.</p>
+    
+    <div class="two"><label class="fld" for="f-prenom"><span class="fld__l">Prénom <span class="star" aria-hidden="true">*</span></span><input id="f-prenom" name="prenom" aria-describedby="err-prenom" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom"></span></label><label class="fld" for="f-nom"><span class="fld__l">Nom <span class="star" aria-hidden="true">*</span></span><input id="f-nom" name="nom" aria-describedby="err-nom" autocomplete="family-name" required maxlength="80"><span class="err" id="err-nom"></span></label></div>
+    <label class="fld" for="f-email"><span class="fld__l">Email professionnel <span class="star" aria-hidden="true">*</span></span><input id="f-email" name="email" aria-describedby="err-email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="prenom@entreprise.ma"><span class="err" id="err-email"></span></label>
+    <div class="two"><label class="fld" for="f-taille"><span class="fld__l">Taille de l'entreprise <span class="star" aria-hidden="true">*</span></span><select id="f-taille" name="taille" aria-describedby="err-taille" required><option value="" selected disabled>Choisir…</option><option value="1-10">1 à 10 salariés</option><option value="11-50">11 à 50 salariés</option><option value="51-200">51 à 200 salariés</option><option value="200+">Plus de 200 salariés</option></select><span class="err" id="err-taille"></span></label><label class="fld" for="f-entreprise"><span class="fld__l">Nom de l'entreprise <span class="star" aria-hidden="true">*</span></span><input id="f-entreprise" name="entreprise" aria-describedby="err-entreprise" autocomplete="organization" required minlength="2" maxlength="160"><span class="err" id="err-entreprise"></span></label></div>
+    <label class="fld" for="f-ice"><span class="fld__l">ICE de l'entreprise <span class="star" aria-hidden="true">*</span> <small>15 chiffres</small></span><input id="f-ice" name="ice" aria-describedby="err-ice" inputmode="numeric" autocomplete="off" required pattern="(\s*[0-9]){15}\s*" maxlength="30" dir="ltr" placeholder="000000000000000"><span class="err" id="err-ice"></span></label>
+    <div class="two"><label class="fld" for="f-role"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role"></span></label><label class="fld" for="f-source"><span class="fld__l">Comment nous avez-vous connus ? <small>(facultatif)</small></span><input id="f-source" name="source" aria-describedby="err-source" maxlength="200" placeholder="Salon, recommandation, recherche…"><span class="err" id="err-source"></span></label></div>
+    <div class="hp" aria-hidden="true"><label>Ne pas remplir ce champ<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
+    <p class="form__msg" role="status" aria-live="polite"></p>
+    <div class="actions"><button class="btn btn--primary btn--lg" type="submit">Envoyer</button></div>
+    <p class="note">Vos informations servent uniquement à vous recontacter au sujet de Mosaid (loi 09-08). Pour les faire supprimer : contact@mosaid.ma. <a href="legal.html#confidentialite">Confidentialité</a></p>
   </form>
 </dialog>
 </body>

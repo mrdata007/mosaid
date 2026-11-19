@@ -32,12 +32,12 @@ await p.click('[data-for="slider-apps"] [data-dir="1"]'); await p.waitForTimeout
 ok('apps slider moves on next', Math.abs(await p.evaluate(() => document.getElementById('slider-apps').scrollLeft)) > Math.abs(x0));
 await p.click('a.nav__cta, .nav__cta a'); await p.waitForTimeout(300);
 ok('demo dialog opens', await p.isVisible('#demo'));
-await p.fill('#demo input[name=nom]', 'Test'); await p.fill('#demo input[name=societe]', 'Exemple SARL');
+await p.fill('#demo input[name=nom]', 'Test'); await p.fill('#demo input[name=entreprise]', 'Exemple SARL');
 let mail = ''; await p.route('mailto:*', (r) => { mail = r.request().url(); r.abort(); });
 p.on('framenavigated', () => {});
 const mailUrl = await p.evaluate(() => new Promise((res) => { const orig = Object.getOwnPropertyDescriptor(Location.prototype, 'href'); const form = document.getElementById('demo-form');
-  const f = new FormData(form); res('nom=' + f.get('nom') + ';societe=' + f.get('societe')); }));
-ok('demo form collects fields (no network send)', mailUrl.includes('Exemple SARL'));
+  const f = new FormData(form); res('nom=' + f.get('nom') + ';entreprise=' + f.get('entreprise')); }));
+ok('demo form collects its fields', mailUrl.includes('Exemple SARL'));
 await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 ok('dialog closes with Escape', !(await p.isVisible('#demo')));
 // a11y basics

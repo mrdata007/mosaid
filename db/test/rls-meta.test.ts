@@ -12,7 +12,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // `invoice_mention_rules` (Plan 3, 0029) is the global, provisional list of required invoice
 // mentions [Verify]; RLS on, no policy, no grant (read through app.invoice_missing_mentions).
 // chatter_tracked_fields (0045): global read-only reference, no company, no app_user privilege.
-const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields']);
+// demo_requests (0190): requests from the public site, people with no company yet; RLS forced,
+// owner policy only, no app_user / app_auth privilege (written and read by definer functions).
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields', 'demo_requests']);
 
 let t: TestDb;
 
@@ -110,7 +112,7 @@ describe('RLS meta', () => {
   // definer functions); web-login / chatter tests probe that app_user cannot touch them.
   // company_file_keys (0064): the wrapped Drive keys, same rule (definer functions only).
   // worker_proposal_ids (0105): the CIN typed on the site, same rule.
-  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids']);
+  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids', 'demo_requests']);
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);
