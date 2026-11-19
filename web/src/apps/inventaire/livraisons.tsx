@@ -5,6 +5,9 @@
 // the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub:
 // deliveries.create has no clientEventId (a double click makes two drafts; gaps I-00). A note's lines are read
 // only (no deliveries.update op). Columns without data in deliveries.list (De, Vers, Document d'origine) are stubs.
+// GW5: Fait = Retourner (sales.manage) opens the bon de retour dialog (retours.tsx); the lines show "Retourné" (the
+// server's posted returns) and the smart button "Retours" leads to the note's bons de retour. A note with a posted
+// return cannot be cancelled (document_linked, said in plain words by the cancel dialog).
 import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -20,6 +23,7 @@ import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
+import { noteReturnsButton, ReturnDialog } from './retours';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -155,19 +159,23 @@ export const validateDeliveryAction = da('validate', {
 });
 const cancelAction = da('cancel', { needs: ['sales.post'], dialog: CancelDeliveryDialog });
 const printAction = da('print', { pdf: 'delivery_note' });
+/** GW5: the bon de retour dialog (a draft BR; Valider with the PIN is on the BR form). */
+export const returnDeliveryAction = da('return', { needs: ['sales.manage'], dialog: ReturnDialog });
 
-/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Imprimer (BL PDF) · Annuler (Retourner: stub); Annulé = none. */
+/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Imprimer (BL PDF) · Retourner · Annuler; Annulé = none. */
 export function deliveryActions(r: Delivery | null): FormAction<Delivery>[] {
   if (!r) return [];
   if (r.status === 'draft') return [validateDeliveryAction, da('printLabels', { stub: true }), cancelAction];
-  if (r.status === 'posted') return [da('printLabels', { stub: true }), printAction, da('return', { stub: true }), cancelAction];
+  if (r.status === 'posted') return [da('printLabels', { stub: true }), printAction, returnDeliveryAction, cancelAction];
   return [da('printLabels', { stub: true })];
 }
 
 export function deliverySmartButtons(r: Delivery): SmartButton[] {
+  const returns = noteReturnsButton(r);
   return [
     { id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document', stub: true },
     ...(r.salesOrderId ? [{ id: 'order', labelKey: k('smart.order'), count: null, icon: 'sales' as const, fit: true, to: `/a/ventes/commandes/${r.salesOrderId}` }] : []),
+    ...(returns ? [returns] : []),
   ];
 }
 
@@ -177,6 +185,8 @@ interface DeliveryLine {
   description: string;
   qty: string;
   unitId: string;
+  /** GW5: taken back by posted bons de retour (the server's figure). */
+  returned: string;
 }
 interface DeliveryDraft {
   lines: DeliveryLine[];
@@ -197,7 +207,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   titleStar: true,
   title: (r) => (r ? deliveryNumber(r) : null),
   // the lines as the database has them (read only)
-  toDraft: (r) => ({ lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId })) }),
+  toDraft: (r) => ({ lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId, returned: qtyInput(l.returnedQty) })) }),
   validate: () => ({}),
   save: (_c, _d, r) => Promise.resolve(r!.id),
   // no deliveries.update: a note is changed by cancelling it (its order makes a new one)
@@ -231,12 +241,14 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: '', itemId: '', description: '', qty: '', unitId: '' }),
+    newLine: () => ({ key: '', itemId: '', description: '', qty: '', unitId: '', returned: '' }),
     stubLinks: [],
     columns: [
       { id: 'product', labelKey: p('lines.product'), widget: 'many2one', get: (l) => ({ value: l.itemId, label: l.description }), useDisplay: (l) => useItemName(l.itemId) || l.description },
       { id: 'qty', labelKey: p('lines.qty'), widget: 'number', width: 120, get: (l) => l.qty },
       { id: 'unit', labelKey: p('lines.unit'), widget: 'many2one', width: 110, get: (l) => ({ value: l.unitId, label: '' }), useDisplay: (l) => useUnitCode(l.unitId) },
+      // GW5: what posted bons de retour took back (0 when none)
+      { id: 'returned', labelKey: k('lines.returned'), widget: 'number', width: 110, get: (l) => l.returned },
     ],
   },
 };

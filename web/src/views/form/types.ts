@@ -81,6 +81,8 @@ export interface LinesDef<D, L> {
   stubLinks: LabelKey[];
   /** The add link's words when the lines are not products (e.g. DO-11 "Ajouter une ligne"); default "Ajouter un produit". */
   addKey?: LabelKey;
+  /** The rows are given (e.g. GW5: one per delivery note line of a bon de retour): no add link, no trash. */
+  fixed?: boolean;
   /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
   lineReadOnly?: (line: L) => boolean;
   /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */
@@ -135,7 +137,7 @@ export interface ErrorDialog<R> {
 }
 
 /** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
-export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq' | 'tender';
+export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq' | 'tender' | 'delivery_return';
 
 /** One line of the previewed document, as the database gives it. */
 export interface PreviewLine {
