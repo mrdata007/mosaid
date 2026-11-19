@@ -2,7 +2,7 @@
 // No tracking, no cookies, no request to another site.
 (() => {
   'use strict';
-  // Address the demo form writes to. Ali: confirm this mailbox exists before going live.
+  // Address the demo form writes to (confirmed by Ali, 2026-11-19).
   const DEMO_EMAIL = 'contact@mosaid.ma';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = (s, r = document) => r.querySelector(s);

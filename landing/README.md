@@ -11,7 +11,7 @@ The web app lives at `app.mosaid.ma`; this folder is only the marketing page.
 - **Arabic ready**: logical CSS properties everywhere; `?dir=rtl` mirrors the page for a layout check.
   An Arabic translation is not written yet (footer shows "العربية bientôt").
 - **Demo form**: sends nothing. It opens the visitor's mail app (`mailto:`) with the message filled in.
-  Address: `DEMO_EMAIL` in `main.js` and the `action` in `demo.html` (`contact@mosaid.ma`, to confirm).
+  Address: `DEMO_EMAIL` in `main.js` and the `action` in `demo.html` (`contact@mosaid.ma`).
 - **No tracking**: no cookie, no analytics, no request to another host.
 
 ## Run locally
@@ -28,9 +28,15 @@ node landing/tools/serve.mjs 4322      # gzip + cache headers like production, h
 | `tools/sections.mjs <url> <prefix> [desktop\|phone] [single\|wide]` | one screenshot per section |
 | `tools/sheet.mjs <out.png> <cols> <width> label=img ...` | side-by-side / contact sheet |
 | `tools/check.mjs <url> <outDir>` | menus, tabs, sliders, dialog, phone menu, RTL, basic accessibility |
-| `tools/perf.mjs <url>` | phone load under slow-4G + 4x CPU (Lighthouse is not installed) |
+| `tools/perf.mjs <url>` | rough phone load under slow-4G + 4x CPU |
 
 They use Playwright from `web/node_modules` and the installed Chrome.
+
+Lighthouse (in the npx cache, not a project dependency):
+
+```
+npx lighthouse@12 http://127.0.0.1:4322/ --form-factor=mobile --view
+```
 
 ## Deploy (later, not done)
 
