@@ -145,6 +145,20 @@
   color: var(--o-color-text-strong);
 }
 
+/* steps that move the record (CRM stages): the whole step is the button */
+.o-statusbar__step-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-statusbar__step-btn:hover {
+  color: var(--o-color-action);
+}
+
 /* the chevron between steps: a rotated square on the step's end edge */
 .o-statusbar__step:not(:last-child)::after {
   content: "";

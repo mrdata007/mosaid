@@ -1,0 +1,285 @@
+/* CRM (CR-01 board cards and heads, CR-10 bits, configuration tables). Light theme; colours from the tokens. */
+.o-crm-board-content {
+  background: var(--o-color-page);
+}
+
+.o-crm-col__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 16px 4px;
+}
+
+.o-crm-col__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 24px;
+}
+
+.o-crm-col__title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 16.8px;
+  font-weight: 500;
+  color: var(--o-color-text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-crm-col__sum {
+  margin-inline-start: auto;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.o-crm-col__count {
+  min-inline-size: 16px;
+  color: var(--o-color-text);
+  text-align: end;
+}
+
+.o-crm-col__count[data-zero] {
+  opacity: 0.25;
+}
+
+.o-crm-col__btn {
+  inline-size: 28px;
+  block-size: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--o-color-muted);
+  cursor: pointer;
+}
+
+.o-crm-col__btn:hover {
+  background: var(--o-color-hover);
+  color: var(--o-color-text);
+}
+
+/* the activity bar of a column head: red / orange / green parts on a grey track */
+.o-crm-bar {
+  display: flex;
+  flex: 1;
+  block-size: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--o-color-badge-neutral);
+}
+
+.o-crm-bar__part[data-tone="overdue"] {
+  background: var(--o-color-danger);
+}
+
+.o-crm-bar__part[data-tone="today"] {
+  background: var(--o-color-badge-warning);
+}
+
+.o-crm-bar__part[data-tone="planned"] {
+  background: var(--o-color-badge-success);
+}
+
+.o-crm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-block-size: 73px;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-surface);
+}
+
+.o-crm-card:hover {
+  border-color: var(--o-color-border-strong);
+}
+
+.o-crm-card__title {
+  padding-inline-end: 48px;
+  color: var(--o-color-text-strong);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.o-crm-card__amount {
+  font-weight: 500;
+}
+
+.o-crm-card__muted,
+.o-crm-muted {
+  color: var(--o-color-muted);
+}
+
+.o-crm-card__bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-crm-card__end {
+  margin-inline-start: auto;
+}
+
+/* "Gagné" / "Perdu" corner ribbon of a card */
+.o-crm-card__ribbon {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: -26px;
+  inline-size: 96px;
+  padding-block: 2px;
+  background: var(--o-color-badge-success);
+  color: var(--o-color-badge-text);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  transform: rotate(45deg);
+}
+
+.o-crm-card__ribbon[data-tone="danger"] {
+  background: var(--o-color-badge-danger);
+}
+
+[dir="rtl"] .o-crm-card__ribbon {
+  transform: rotate(-45deg);
+}
+
+.o-crm-stars {
+  display: inline-flex;
+  color: var(--o-color-muted);
+}
+
+.o-crm-star[data-on] {
+  color: var(--o-color-badge-warning);
+}
+
+.o-crm-star[data-on] svg path {
+  fill: currentcolor;
+}
+
+.o-crm-avatar {
+  inline-size: 22px;
+  block-size: 22px;
+  font-size: 12px;
+}
+
+.o-crm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.o-crm-tag {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--o-color-badge-neutral);
+  color: var(--o-color-badge-neutral-text);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.o-crm-tag[data-color="1"] { background: #f4c4c4; }
+.o-crm-tag[data-color="2"] { background: #f9d9b6; }
+.o-crm-tag[data-color="3"] { background: #f6ecb0; }
+.o-crm-tag[data-color="4"] { background: #c4e6f0; }
+.o-crm-tag[data-color="5"] { background: #d9cbe8; }
+.o-crm-tag[data-color="6"] { background: #f5d0c4; }
+.o-crm-tag[data-color="7"] { background: #c0e5df; }
+.o-crm-tag[data-color="8"] { background: #c8d5f0; }
+.o-crm-tag[data-color="9"] { background: #efc4d6; }
+.o-crm-tag[data-color="10"] { background: #cce8c4; }
+.o-crm-tag[data-color="11"] { background: #e2d2ec; }
+
+.o-crm-chip {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--o-color-badge-success);
+  color: var(--o-color-badge-text);
+  font-size: 12px;
+}
+
+.o-crm-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--o-color-surface);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 0.3);
+}
+
+.o-crm-quick__label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.o-crm-quick__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-crm-refusal {
+  margin: 0;
+  color: var(--o-color-text-danger);
+}
+
+.o-crm-quotes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-crm-quotes__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.o-crm-table {
+  max-inline-size: 720px;
+}
+
+.o-crm-table__move {
+  inline-size: 72px;
+  white-space: nowrap;
+}
+
+.o-crm-iconbtn {
+  inline-size: 28px;
+  block-size: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--o-color-muted);
+  cursor: pointer;
+}
+
+.o-crm-iconbtn:hover:not(:disabled) {
+  background: var(--o-color-hover);
+  color: var(--o-color-text);
+}
+
+.o-crm-num {
+  text-align: end;
+}
+
+.o-list__row[data-inactive] {
+  color: var(--o-color-muted);
+}
+
+.o-crm-newstage {
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: 8px;
+  white-space: nowrap;
+}

@@ -42,7 +42,13 @@
       "chatgpt": "ChatGPT"
     },
     "connectorHelp": "Relier un assistant IA au compte (lecture et brouillons seulement, avec votre accord).",
-    "connectorLater": "Bientôt disponible."
+    "connectorLater": "Bientôt disponible.",
+    "packs": "Métiers",
+    "constructionPack": "Pack construction",
+    "constructionPackHelp": "Chantiers, Pointage, stocks de chantier et Marchés publics. Pour une entreprise de construction ou d'aménagement.",
+    "constructionPackOffNote": "Désactiver masque ces applications et leurs menus. Rien n'est supprimé : en le réactivant, tout revient comme avant.",
+    "constructionPackOwner": "Seul le propriétaire peut changer ce réglage (code PIN demandé).",
+    "constructionPackError": "Le réglage n'a pas été changé. Réessayez."
   },
   "users": {
     "columns": {
@@ -374,8 +380,10 @@
     "fabrication": "Fabrication et coûts",
     "projets": "Projets et chantiers",
     "employes": "Employés et présences",
+    "crm": "CRM",
     "marches": "Marchés publics",
     "documents": "Documents",
+    "inbox": "Boîte de réception",
     "administration": "Administration"
   },
   "codes": {
@@ -429,6 +437,10 @@
     "wages_edit": "Modifier les salaires",
     "attendance_draft": "Faire l'appel (brouillon)",
     "attendance_approve": "Valider les présences",
+    "crm_view": "Ouvrir le CRM (ses opportunités)",
+    "crm_view_all": "Voir toutes les opportunités",
+    "crm_manage": "Gérer les opportunités",
+    "crm_configure": "Configurer le CRM (étapes, motifs de la perte)",
     "tenders_view": "Voir les marchés",
     "tenders_manage": "Préparer les marchés",
     "tenders_submit": "Déposer une offre",
@@ -440,7 +452,10 @@
     "audit_view": "Voir le journal d'audit",
     "ai_log_view": "Voir le journal de l'IA",
     "chatter_post": "Écrire des notes et activités",
-    "connectors_link": "Relier un assistant IA"
+    "connectors_link": "Relier un assistant IA",
+    "inbox_submit": "Envoyer des papiers à la boîte de réception",
+    "inbox_view": "Ouvrir la boîte de réception",
+    "inbox_process": "Traiter la boîte de réception (reclasser, brouillon, rejeter)"
   },
   "voice": {
     "title": "Voix",

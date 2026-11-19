@@ -71,8 +71,8 @@ describe('Marchés app by right', () => {
     expect(visibleApps([MARCHES], new Set(ROLE_CODES.checker))).toHaveLength(1);
     expect(visibleApps([MARCHES], new Set(ROLE_CODES.achats))).toHaveLength(0);
     const owner = JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.owner)));
-    for (const live of ['"appels-offres"', '"cautions"', '"echeances"', '"configuration"']) expect(owner).toContain(live);
-    for (const stub of ['"avis"', '"contrats"', '"decomptes"', '"paiements"', '"analyse"']) expect(owner).not.toContain(stub);
+    for (const live of ['"appels-offres"', '"avis"', '"cautions"', '"echeances"', '"configuration"']) expect(owner).toContain(live);
+    for (const stub of ['"contrats"', '"decomptes"', '"paiements"', '"analyse"']) expect(owner).not.toContain(stub);
     expect(JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.owner), true))).toContain('"decomptes"');
     expect(JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.checker)))).not.toContain('"configuration"');
   });

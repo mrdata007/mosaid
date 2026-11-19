@@ -3,13 +3,13 @@
 // The PIN only ever lives in a component's state while it is typed; nothing here stores anything.
 import type { QueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { planStatus } from '@erp/contract';
+import { planStatus, SHARED_IDLE_MS } from '@erp/contract';
 import { createClient, type AccountCode, type ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi } from './web-api';
 
-export type SessionView = 'loading' | 'enrol' | 'no_device' | 'choose_pin' | 'login' | 'signed_in' | 'expired' | 'locked' | 'error';
+export type SessionView = 'loading' | 'enrol' | 'no_device' | 'choose_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error';
 
 /** Wrong PINs in a row before the database locks the person (0038: locks at 5). */
 export const MAX_TRIES = 5;
@@ -30,6 +30,8 @@ export interface SessionValue {
   signedIn(): Promise<void>;
   logout(): Promise<void>;
   stepUpOpen: boolean;
+  /** Open the step-up dialog (PIN again); true once the API accepted the PIN, false if cancelled. */
+  requestStepUp(): Promise<boolean>;
   finishStepUp(ok: boolean): void;
   /** Called on every 403 account_read_only / account_blocked (after plan.status was marked stale); returns the unsubscribe. */
   onAccountRefused(listener: (code: AccountCode) => void): () => void;
@@ -43,13 +45,14 @@ export function useSession(): SessionValue {
   return v;
 }
 
-const VIEW_OF_STATE = { no_device: 'no_device', needs_pin: 'choose_pin', signed_out: 'login', signed_in: 'signed_in' } as const;
+const VIEW_OF_STATE = { no_device: 'no_device', needs_pin: 'choose_pin', signed_out: 'login', signed_in: 'signed_in', shared: 'shared' } as const;
 
 export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
   // The link's code is read once, at the first render, then wiped from the address bar (effect below).
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
   const [view, setView] = useState<SessionView>(enrolCode !== null ? 'enrol' : 'loading');
   const [displayName, setDisplayName] = useState<string | undefined>();
+  const [shared, setShared] = useState(false);
   const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const pendingStepUp = useRef<Promise<boolean> | null>(null);
@@ -104,6 +107,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       const s = await auth.session();
       setFailure(null);
       setDisplayName(s.displayName);
+      setShared(s.shared === true);
       setView(VIEW_OF_STATE[s.state]);
     } catch (e) {
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
@@ -127,12 +131,31 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     await refresh();
   }, [queryClient, refresh]);
 
+  // After logout: the login screen this browser needs (a shared device goes back to its faces).
   const logout = useCallback(async () => {
     await auth.logout();
     queryClient.clear();
     finishStepUp(false);
-    setView('login');
-  }, [auth, queryClient, finishStepUp]);
+    await refresh();
+  }, [auth, queryClient, finishStepUp, refresh]);
+
+  // 0155: signed in on the shared device -> back to the faces after SHARED_IDLE_MS without a tap or a key
+  // (the next person never finds the previous one signed in). The server's 30 minutes stay the limit.
+  useEffect(() => {
+    if (!(shared && view === 'signed_in')) return;
+    const out = () => void logout().catch(() => undefined);
+    let timer = window.setTimeout(out, SHARED_IDLE_MS);
+    const touch = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(out, SHARED_IDLE_MS);
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    for (const e of events) window.addEventListener(e, touch, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, touch);
+    };
+  }, [shared, view, logout]);
 
   const value = useMemo<SessionValue>(
     () => ({
@@ -148,10 +171,11 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       signedIn,
       logout,
       stepUpOpen,
+      requestStepUp,
       finishStepUp,
       onAccountRefused,
     }),
-    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, finishStepUp, onAccountRefused],
+    [view, displayName, enrolCode, failure, auth, client, transport, refresh, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
