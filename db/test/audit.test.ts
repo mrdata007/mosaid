@@ -91,6 +91,9 @@ export const AUDITED_TABLES = [
   // 0167: bank deposit slips and their lines (money: which cheques / LCN went to the bank, the total)
   'bank_deposits',
   'bank_deposit_lines',
+  // Wholesale G4 (0166): delivery zones, the reps' customer scope
+  'delivery_zones',
+  'rep_scopes',
   // 0101: the keeping periods of personal photos and the bin (who changed them, when)
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)

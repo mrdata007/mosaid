@@ -109,6 +109,12 @@ export const PERMISSIONS: readonly Permission[] = [
   // Wholesale G2 (0089): write price lists, their rules, customer prices, a customer's list and the
   // discount limits (reading them is sale_prices.view). Template admin only (Verdict G1/G2 F2: who writes prices also writes the proposal).
   { code: 'pricelists.manage', requires: ['sale_prices.view'], shopSafe: false, connectorSafe: false },
+  // Wholesale G3 (0165, warn only): a customer's credit limit and maximum days late, the company's
+  // orange threshold (PIN in the API). Templates admin + finance.
+  { code: 'credit.manage', requires: ['payments.view'], shopSafe: false, connectorSafe: false },
+  // Wholesale G4 (0166): a sales rep's own customers (scope setting per role / person, default own),
+  // their quotes and orders, the credit colour; draft quotes submitted to the office. Template rep.
+  { code: 'sales.own', requires: ['sale_prices.view'], shopSafe: false, connectorSafe: false },
   // AI connectors (0098, Ali 2026-11-18 decision 3): link Claude / ChatGPT to Mosaid. Owner only by
   // default: in NO template (admin included); the CEO ticks it on a role.
   { code: 'connectors.link', requires: [], shopSafe: false, connectorSafe: false },
@@ -236,6 +242,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'chatter.post',
     'drive.view',
     'drive.upload',
+    // 0165
+    'credit.manage',
   ],
   rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload'],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).
@@ -257,7 +265,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   // 0068 tenders.view: the Checker reads the bid it approves (never a cost).
   checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view'],
   worker: ['production.draft'],
-  rep: ['production.draft', 'chatter.post'],
+  // 0166: sales.own + sale_prices.view (production.draft kept).
+  rep: ['production.draft', 'chatter.post', 'sales.own', 'sale_prices.view'],
   driver: ['production.draft', 'expenses.draft'],
   // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
   // 0080: + attendance.draft (roll call, sign with his PIN, propose a day labourer).

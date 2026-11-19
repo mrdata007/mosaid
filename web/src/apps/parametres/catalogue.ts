@@ -21,7 +21,7 @@ export interface CodeGroup {
 const c = (code: string, requires: readonly string[] = [], shopSafe = false): CodeInfo => ({ code, requires, shopSafe });
 
 export const CODE_GROUPS: readonly CodeGroup[] = [
-  { id: 'ventes', codes: [c('sales.view', ['sale_prices.view', 'partners.view']), c('sales.manage', ['sales.view']), c('sales.post', ['sales.manage', 'stock.post']), c('sale_prices.view'), c('pricelists.manage', ['sale_prices.view'])] },
+  { id: 'ventes', codes: [c('sales.view', ['sale_prices.view', 'partners.view']), c('sales.manage', ['sales.view']), c('sales.post', ['sales.manage', 'stock.post']), c('sale_prices.view'), c('pricelists.manage', ['sale_prices.view']), c('sales.own', ['sale_prices.view'])] },
   {
     id: 'achats',
     codes: [c('purchases.draft', [], true), c('purchases.view', ['purchase_prices.view', 'partners.view']), c('purchases.manage', ['purchases.view']), c('purchases.post', ['purchases.manage', 'stock.post']), c('purchase_prices.view')],
@@ -31,6 +31,7 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
     codes: [
       c('payments.view', ['sales.view']),
       c('payments.record', ['payments.view']),
+      c('credit.manage', ['payments.view']),
       c('supplier_payments.view', ['purchases.view']),
       c('supplier_payments.record', ['supplier_payments.view']),
       c('cash.view'),

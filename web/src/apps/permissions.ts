@@ -62,6 +62,8 @@ export const PERMISSION_CODES = [
   'users.manage',
   'chatter.post',
   'pricelists.manage',
+  'credit.manage',
+  'sales.own',
   'connectors.link',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];

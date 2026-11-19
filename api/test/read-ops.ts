@@ -173,6 +173,17 @@ export const READ_OPS = new Set([
   'bank_deposits.get',
   'customers.statement',
   'bills.late_list',
+  // Wholesale G3 (0165)
+  'customers.exposure',
+  'customers.credit_check',
+  'customers.credit_colour',
+  // Wholesale G4 (0166)
+  'delivery_zones.list',
+  'rep_scopes.list',
+  'rep.customers',
+  'rep.quotes',
+  'rep.orders',
+  'rep.quote_get',
   // Voice (0110)
   'voice.status',
   // AI connectors (0098)
