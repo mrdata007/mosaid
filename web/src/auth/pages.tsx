@@ -117,7 +117,8 @@ export function EnrolPage() {
     sent.current = true;
     setPhase('sending');
     s.auth.enrol(code).then(
-      (r) => s.go(r.needsPin ? 'choose_pin' : 'login'),
+      // no PIN to choose: a personal browser asks its PIN, a shared device shows its faces (0155)
+      (r) => (r.needsPin ? s.go('choose_pin') : void s.refresh()),
       (err: unknown) => {
         setPhase('send_failed');
         setError(t(authErrorKey(err instanceof ApiFailure && err.code === 'invalid_input' ? new ApiFailure(401, 'invalid_code') : err)));
@@ -196,7 +197,7 @@ export function SessionExpiredPage() {
   return (
     <AuthCard title={t('expired.title')}>
       <p className="mo-auth__help">{t('expired.help')}</p>
-      <button className="mo-auth__submit" type="button" onClick={() => s.go('login')}>
+      <button className="mo-auth__submit" type="button" onClick={() => void s.refresh()}>
         {t('expired.again')}
       </button>
     </AuthCard>

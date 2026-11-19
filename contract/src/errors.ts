@@ -23,15 +23,27 @@ export const API_ONLY_CODES = [
   // Plan 4b W4: a cookie-authenticated browser request without the X-Mosaid-Web header or from an
   // Origin not in WEB_ORIGINS (CSRF guard)
   'bad_origin',
+  // 0141 Marchés AI: no model client on this server (AI not switched on here), or the model
+  // could not be reached (503).
+  'ai_unavailable',
   // 0060 trial: the company's trial is over (read-only: a write was refused by the database's
   // read-only transaction, SQLSTATE 25006), or the account is blocked (only plan.status /
   // me.permissions / me.company run). Both 403.
   'account_read_only',
   'account_blocked',
+  // 0155: a shared-device route (face tiles / photo) from a browser that is not the company's shared device
+  'no_device',
+  // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
+  'pack_off',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
 export const DB_CODES = [
+  // 0140 / 0141 Marchés AI (409): the AI task is off for this company (switch set by us), the
+  // month's AI budget would be passed by the next call, another AI task runs on this tender.
+  'ai_budget_exceeded',
+  'ai_busy',
+  'ai_disabled',
   // 0054: stock.revalue when the value changed since the user saw it.
   'value_changed',
   'already_decided',
@@ -88,6 +100,8 @@ export const DB_CODES = [
   'no_stock_item',
   'not_found',
   'not_live',
+  // 0135: tenders.create_from_notice on a notice the importer could not read (409)
+  'notice_unreadable',
   'not_member',
   'other_company',
   'over_allocated',
@@ -115,6 +129,8 @@ export const DB_CODES = [
   'stock_moved_after',
   // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
   'tender_not_ready',
+  // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
+  'not_ready',
   'totals_mismatch',
   'unknown_permission',
   // 0080: a worker counted more than one full day on one date across sites (409)

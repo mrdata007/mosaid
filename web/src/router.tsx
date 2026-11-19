@@ -1,14 +1,29 @@
 // Routes (plan W6): / home grid, /a/:app/:action, /a/:app/:action/:recordId, /abonnement (plan 4b: the
-// offers page, also open to a blocked company); anything else -> home.
+// offers page, also open to a blocked company), /connecteurs/autoriser (MCP: AI connector consent); anything else -> home.
 // React Router 8, data mode, client only. View state is in the query string (views/url-state.ts).
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { SessionLoading } from './auth/pages';
 import { ActionPage } from './shell/ActionPage';
 import { HomeStart } from './apps/accueil/start';
 import { RouteError, Shell } from './shell/Shell';
 import { SubscriptionPage } from './plan/PlanShell';
+import { CONSENT_PATH } from './connect/ConsentNoDevice';
+
+// MCP plan §3.1: the AI connector's consent page, its own chunk, outside the shell (no navbar, no plan gate)
+const ConsentPage = lazy(() => import('./connect/ConsentPage').then((m) => ({ default: m.ConsentPage })));
 
 export function appRoutes(): RouteObject[] {
   return [
+    {
+      path: CONSENT_PATH,
+      element: (
+        <Suspense fallback={<SessionLoading />}>
+          <ConsentPage />
+        </Suspense>
+      ),
+      errorElement: <RouteError />,
+    },
     {
       path: '/',
       element: <Shell />,

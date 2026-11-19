@@ -8,14 +8,14 @@
 // only), then the Bearer token (Authorization header ONLY, never a cookie): no / bad token -> 401 with
 // WWW-Authenticate: Bearer resource_metadata="…", scope="mosaid.read" (RFC 9728 / RFC 6750).
 import { toNodeHandler } from '@modelcontextprotocol/node';
-import { bearerAuthChallengeResponse, createMcpHandler, verifyBearerToken, type AuthInfo } from '@modelcontextprotocol/server';
+import { bearerAuthChallengeResponse, createMcpHandler, OAuthError, OAuthErrorCode, verifyBearerToken, type AuthInfo } from '@modelcontextprotocol/server';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { McpConfig } from '../config.js';
 import type { DbPool } from '../db.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { CHALLENGE_SCOPES, resourceMetadataUrl } from '../oauth/metadata.js';
 import { connectorVerifier } from './session.js';
-import { buildMcpServer, type ToolDeps } from './tools.js';
+import { buildMcpServer, DRAFT_TOOL_OPS, type ToolDeps } from './tools.js';
 
 export interface McpRouteDeps {
   pool: DbPool;
@@ -45,6 +45,19 @@ async function sendWeb(reply: FastifyReply, res: Response): Promise<FastifyReply
   });
   return reply.send(await res.text());
 }
+
+/** The scopes a draft tool asks for in its 403 challenge (M3). */
+export const DRAFT_CHALLENGE_SCOPES = ['mosaid.read', 'mosaid.draft'];
+
+const isDraftCall = (m: unknown): boolean => {
+  if (m === null || typeof m !== 'object' || Array.isArray(m)) return false;
+  const o = m as { method?: unknown; params?: unknown };
+  const name = o.params !== null && typeof o.params === 'object' ? (o.params as { name?: unknown }).name : undefined;
+  return o.method === 'tools/call' && typeof name === 'string' && Object.prototype.hasOwnProperty.call(DRAFT_TOOL_OPS, name);
+};
+
+/** A JSON-RPC message, or a (2025-era) batch, that calls a draft tool. */
+export const callsDraftTool = (body: unknown): boolean => (Array.isArray(body) ? body.some(isDraftCall) : isDraftCall(body));
 
 const forbidden = (reply: FastifyReply, message: string) =>
   reply.code(403).header('content-type', 'application/json').send({ jsonrpc: '2.0', error: { code: -32000, message }, id: null });
@@ -87,6 +100,18 @@ export function registerMcpRoute(app: FastifyInstance, deps: McpRouteDeps): void
         auth = await verifyBearerToken(req.headers.authorization, verifyOpts);
       } catch (err) {
         return sendWeb(reply, bearerAuthChallengeResponse(err, { requiredScopes: CHALLENGE_SCOPES, resourceMetadataUrl: metadataUrl }));
+      }
+      // M3: a draft tool with a token that lacks mosaid.draft (a read-only link, or "Brouillons autorisés"
+      // off) -> 403 insufficient_scope before the SDK (RFC 6750 §3.1; MCP authorization "scope challenge"):
+      // the assistant sends the person back to the consent screen. tools/list stays the same for everyone.
+      if (req.method === 'POST' && callsDraftTool(req.body) && !auth.scopes.includes('mosaid.draft')) {
+        return sendWeb(
+          reply,
+          bearerAuthChallengeResponse(new OAuthError(OAuthErrorCode.InsufficientScope, 'Draft tools need the mosaid.draft scope'), {
+            requiredScopes: DRAFT_CHALLENGE_SCOPES,
+            resourceMetadataUrl: metadataUrl,
+          }),
+        );
       }
       reply.hijack();
       // The client's IP rides with the token: the AI log keys its one 'rate_limited' row per minute on both.

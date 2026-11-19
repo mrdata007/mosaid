@@ -24,6 +24,8 @@ export const meCompany = defineOp({
     invoiceNumberFormat: z.string(),
     /** The caller holds the owner role: only then show the owner switches (invoicing live, number format). */
     isOwner: z.boolean(),
+    /** 0175: the construction pack (Chantiers, Pointage, site stores, Marchés) is on. */
+    constructionPack: z.boolean(),
   }),
   shop: true,
 });

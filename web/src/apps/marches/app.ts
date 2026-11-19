@@ -2,8 +2,11 @@
 // screens load on first use (screens.ts, one lazy chunk). Live: Appels d'offres (M-MP-01 board with drag, M-MP-02
 // list, M-MP-10 form, create dialog, M-MP-11 lost dialog), Cautions (W10b: M-MP-40 list / board / form with "Argent
 // bloqué en banque"), Échéances (M-MP-03), Pièces à renouveler (vault.expiring, drive.view), Configuration (M-MP-90).
-// Replica build only (not built): Avis publiés (W10c, after MI1), Marchés, Décomptes, Paiements, Analyse (MP3a / b,
+// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Replica build only (not built): Marchés, Décomptes, Paiements, Analyse (MP3a / b,
 // MP4). No Odoo reference: our own M- ids. Every right is the server's (tenders.view / manage / submit, costs.view).
+// Marchés AI (0140 / 0141): the review of an AI proposal (ia, opened from the tender's IA tab, not in the menu) and
+// Configuration › Coûts IA (ai.usage_summary, owner only: the menu needs ai_log.view, which no template role holds,
+// and the page itself shows nothing to anyone but the owner).
 import type { PermissionCode } from '../permissions';
 import type { ActionDef, AppDef, LabelKey, MenuNode, ViewType } from '../registry';
 
@@ -19,7 +22,7 @@ export const MARCHES: AppDef = {
   hue: 'teal',
   needs: ['tenders.view'],
   menu: [
-    head('ao-menu', [leaf('appels-offres'), leaf('avis', true)]),
+    head('ao-menu', [leaf('appels-offres'), leaf('avis')]),
     leaf('contrats', true),
     leaf('cautions'),
     leaf('decomptes', true),
@@ -27,7 +30,7 @@ export const MARCHES: AppDef = {
     leaf('echeances'),
     leaf('pieces'),
     leaf('analyse', true),
-    leaf('configuration'),
+    head('config-menu', [{ id: 'configuration', labelKey: m('parametres'), action: 'configuration' }, leaf('couts-ia')]),
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
@@ -37,7 +40,10 @@ export const MARCHES: AppDef = {
     echeances: act('echeances', []),
     pieces: act('pieces', ['drive.view']),
     configuration: act('configuration', ['tenders.manage']),
-    avis: act('avis', []),
+    // M-MP-05 cards (default) · list; M-MP-06 notice sheet (notices.tsx)
+    'couts-ia': act('couts-ia', ['ai_log.view']),
+    ia: act('ia', []),
+    avis: act('avis', [], ['kanban', 'list']),
     contrats: act('contrats', []),
     decomptes: act('decomptes', []),
     paiements: act('paiements', []),

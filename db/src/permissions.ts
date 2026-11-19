@@ -103,7 +103,7 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'attendance.approve', requires: ['employees.view', 'sites.view_all'], shopSafe: false, connectorSafe: false },
   // Marchés publics (0068): read tenders, papers, lines (never a cost), guarantees, qualifications;
   // write them; go / no-go and "Marquer déposé" (with a fresh PIN in the API).
-  { code: 'tenders.view', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'tenders.view', requires: [], shopSafe: false, connectorSafe: true },
   { code: 'tenders.manage', requires: ['tenders.view'], shopSafe: false, connectorSafe: false },
   { code: 'tenders.submit', requires: ['tenders.manage'], shopSafe: false, connectorSafe: false },
   // Wholesale G2 (0089): write price lists, their rules, customer prices, a customer's list and the
@@ -112,6 +112,11 @@ export const PERMISSIONS: readonly Permission[] = [
   // AI connectors (0098, Ali 2026-11-18 decision 3): link Claude / ChatGPT to Mosaid. Owner only by
   // default: in NO template (admin included); the CEO ticks it on a role.
   { code: 'connectors.link', requires: [], shopSafe: false, connectorSafe: false },
+  // Boîte de réception (0115): send / upload papers (shop-safe: the shop phone uploads); open the
+  // inbox (what each class allows); reclassify, make the draft, retry, reject.
+  { code: 'inbox.submit', requires: [], shopSafe: true, connectorSafe: false },
+  { code: 'inbox.view', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'inbox.process', requires: ['inbox.view'], shopSafe: false, connectorSafe: false },
   // CRM (0145): open the app and see one's own cards (salesperson or author); see every card of the
   // company; write cards and tags ("Nouveau devis" needs sales.manage too); configure the company-wide
   // stages and lost reasons (admin template only, QA M1).
@@ -200,6 +205,10 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // 0079: orders from site requests (no money on a site).
     'sites.view',
     'sites.view_all',
+    // 0115
+    'inbox.submit',
+    'inbox.view',
+    'inbox.process',
   ],
   // Customers = partners.edit (the same code covers suppliers). No costs.view.
   ventes: [
@@ -219,6 +228,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // 0068: prepares the bids (no go / no-go, no filing, no cost).
     'tenders.view',
     'tenders.manage',
+    // 0115
+    'inbox.submit',
+    'inbox.view',
     // 0145: the pipeline, own cards only (crm.view_all is ticked by the CEO).
     'crm.view',
     'crm.manage',
@@ -246,8 +258,12 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'chatter.post',
     'drive.view',
     'drive.upload',
+    // 0115
+    'inbox.submit',
+    'inbox.view',
+    'inbox.process',
   ],
-  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload'],
+  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit'],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).
   magasin: ['production.draft', 'stock.view_movements', 'purchases.draft'],
   production: [
@@ -263,16 +279,20 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'tasks.manage',
     'timesheets.log',
     'timesheets.approve',
+    // 0115
+    'inbox.submit',
   ],
   // 0068 tenders.view: the Checker reads the bid it approves (never a cost).
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view', 'inbox.submit', 'inbox.view'],
+  // 0115: staff with a personal login send papers to the inbox (inbox.submit); not the draft-only
+  // worker / magasin templates (shared phones), where the CEO may tick it.
   worker: ['production.draft'],
   // 0145: + the pipeline, own cards only.
-  rep: ['production.draft', 'chatter.post', 'crm.view', 'crm.manage'],
-  driver: ['production.draft', 'expenses.draft'],
+  rep: ['production.draft', 'chatter.post', 'inbox.submit', 'crm.view', 'crm.manage'],
+  driver: ['production.draft', 'expenses.draft', 'inbox.submit'],
   // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
   // 0080: + attendance.draft (roll call, sign with his PIN, propose a day labourer).
-  chef_chantier: ['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft', 'stock.view_movements', 'attendance.draft'],
+  chef_chantier: ['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft', 'stock.view_movements', 'attendance.draft', 'inbox.submit'],
   // LEGACY (before 0036): sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
   office: [
     ...OFFICE_BASE,

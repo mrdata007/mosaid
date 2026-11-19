@@ -4,6 +4,7 @@ import {
   companySetLegalDetails,
   companySetInvoiceNumberFormat,
   companySetInvoicingLive,
+  companySetConstructionPack,
   companySetLockConfirmedOrders,
   meCompany,
   mePermissions,
@@ -15,14 +16,18 @@ import { jsonOf, ok } from '../rows.js';
 
 export const CORE_ENTRIES = [
   registerOp(mePermissions, {
-    sql: `SELECT app.my_permissions() AS codes`,
+    // 0175: the construction pack's codes are left out while the pack is off (the web hides its apps);
+    // the database's own permission checks are unchanged.
+    sql: `SELECT ARRAY(SELECT u.c FROM unnest(app.my_permissions()) WITH ORDINALITY AS u(c, n)
+                         WHERE app.construction_pack_on() OR u.c <> ALL (app.construction_pack_codes())
+                         ORDER BY u.n) AS codes`,
     params: () => [],
     guard: 'member',
     map: (rows) => (rows[0]?.codes as string[] | undefined) ?? [],
   }),
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
-                 c.invoice_number_format, app.is_owner() AS is_owner
+                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
     params: () => [],
@@ -38,6 +43,7 @@ export const CORE_ENTRIES = [
         lockConfirmedOrders: r.lock_confirmed_orders === true,
         invoiceNumberFormat: String(r.invoice_number_format),
         isOwner: r.is_owner === true,
+        constructionPack: r.construction_pack === true,
       };
     },
   }),
@@ -49,6 +55,14 @@ export const CORE_ENTRIES = [
   }),
   // Owner switches (0035 / 0036): the database refuses anyone but the owner (forbidden_role); the
   // contract asks a fresh PIN.
+  // 0175: owner only in the database (forbidden_role), fresh PIN in the contract. Not a pack op itself:
+  // it must run while the pack is off.
+  registerOp(companySetConstructionPack, {
+    sql: `SELECT app.set_construction_pack($1) AS pack_on`,
+    params: (i) => [i.on],
+    guard: 'owner',
+    map: (rows) => ({ on: rows[0]?.pack_on === true }),
+  }),
   registerOp(companySetInvoicingLive, {
     sql: `SELECT app.set_invoicing_live($1) AS done`,
     params: (i) => [i.on],
