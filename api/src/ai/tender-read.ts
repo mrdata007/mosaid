@@ -37,6 +37,9 @@ const ANSWER_FORMAT = `Answer with ONE JSON object and nothing else, with exactl
 }
 s = the text exactly as printed (a string) or null. "lines" = the bordereau des prix rows in order: a heading row is "section",
 a priced row is "prix" (number, designation, unit, quantity; never a price). "papers" = the pieces the bidder must file.
+"deadline_date" / "deadline_time" = the last moment to hand in the bids. In Moroccan public tenders this is the date and hour of the
+bid-opening session (séance d'ouverture des plis) unless another limit is printed: then give that date and hour in BOTH deadline_* and opening_*.
+Dates and hours exactly as printed (e.g. "Jeudi 19 Novembre 2026", "10h00").
 "risks" = at most 10 short points of the CPS a small company should weigh before bidding (penalties, short delays,
 retention, advance, revision), each under 200 characters.`;
 
@@ -91,9 +94,47 @@ const amount = (v: unknown): number | undefined => {
   const n = normalizeValue('amount_centimes', typeof v === 'number' ? String(v) : (v as string));
   return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= 100_000_000_000_000 ? n : undefined;
 };
-const date = (v: unknown): string | undefined => {
-  const n = v === null || v === undefined ? null : normalizeValue('date', String(v));
-  return typeof n === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n) ? n : undefined;
+const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const fold = (t: string) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+/**
+ * A date as printed -> "YYYY-MM-DD". Takes the date inside a longer text ("Jeudi 19 Novembre 2026 à 10h00"). A printed
+ * weekday must match the date, else nothing (a misread digit is not guessed around).
+ */
+export const date = (v: unknown): string | undefined => {
+  if (v === null || v === undefined) return undefined;
+  const t = fold(String(v)).replace(/\s+/g, ' ').trim();
+  const m = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{4}\b|\b\d{1,2}(?:er)?\s+[a-z]+\s+\d{4}\b/.exec(t);
+  if (!m) return undefined;
+  const n = normalizeValue('date', m[0]);
+  if (typeof n !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(n)) return undefined;
+  const wd = WEEKDAYS.find((w) => new RegExp(`\\b${w}\\b`).test(t));
+  if (wd !== undefined && WEEKDAYS[new Date(`${n}T12:00:00Z`).getUTCDay()] !== wd) return undefined;
+  return n;
+};
+/** French number words used for offer validity ("soixante-quinze" = 75). Only these; anything else is not read. */
+const NUMBER_WORDS: Record<string, number> = {
+  trente: 30, quarante: 40, 'quarante-cinq': 45, cinquante: 50, soixante: 60, 'soixante-quinze': 75, 'quatre-vingt': 80,
+  'quatre-vingts': 80, 'quatre-vingt-dix': 90, cent: 100, 'cent-vingt': 120, 'cent-cinquante': 150, 'cent-quatre-vingts': 180,
+};
+/**
+ * Offer validity in DAYS: "90 jours", "soixante jours (60 jours)" -> 60. Months / years / weeks are not days (dropped);
+ * words and digits that disagree ("soixante-quinze (60) jours") -> dropped: the person reads the file.
+ */
+export const validityDays = (v: unknown): number | undefined => {
+  if (v === null || v === undefined) return undefined;
+  if (typeof v === 'number') return Number.isInteger(v) && v >= 1 && v <= 3650 ? v : undefined;
+  const t = fold(String(v)).replace(/\s+/g, ' ').trim();
+  if (/\b(mois|ans?|annees?|semaines?)\b/.test(t)) return undefined;
+  const digits = [...new Set((t.match(/\d+/g) ?? []).map(Number))];
+  const words = t.replace(/\(.*?\)/g, ' ').replace(/[^a-z-]+/g, ' ').trim().replace(/\s+/g, '-');
+  const w = Object.entries(NUMBER_WORDS)
+    .filter(([k]) => new RegExp(`(^|-)${k}(-jours?|-|$)`).test(words))
+    .sort((a, b) => b[0].length - a[0].length)[0]?.[1];
+  if (digits.length > 1) return undefined;
+  const d = digits[0];
+  if (d !== undefined && w !== undefined && d !== w) return undefined;
+  const n = d ?? w;
+  return n !== undefined && n >= 1 && n <= 3650 ? n : undefined;
 };
 /** "10h00", "10 h", "10:30", "à 10 heures 30" -> "10:00" / "10:30". */
 export const time = (v: unknown): string | undefined => {
@@ -155,20 +196,26 @@ export function parseTenderReading(text: string, stopReason: string): ParsedRead
   const od = date(h.opening_date);
   const ot = time(h.opening_time);
   keep('opening_at', od && ot ? `${od}T${ot}` : undefined, h.opening_date === null || h.opening_date === undefined ? undefined : `${h.opening_date ?? ''} ${h.opening_time ?? ''}`);
+  // Moroccan rule: the bids are handed in up to the opening session. No deadline printed apart -> the opening one
+  // (shown with its printed text; the person checks it like every other field).
+  if (header.submission_deadline === undefined && header.opening_at !== undefined && !dropped.includes('header.submission_deadline')) {
+    header.submission_deadline = header.opening_at;
+    printed.submission_deadline = `Séance d'ouverture des plis : ${printed.opening_at ?? ''}`.slice(0, 2000);
+  }
   const vd = date(h.visite);
   // No hour printed -> no visit time (never an invented hour): the person types it.
   const vt = time(h.visite);
   keep('site_visit_at', vd && vt ? `${vd}T${vt}` : undefined, h.visite);
-  // Days only: "3 mois" is not 3 days (dropped, the person types it).
-  const ovd = h.offer_validity_days;
-  const ovdText = ovd === null || ovd === undefined ? '' : String(ovd);
-  keep('offer_validity_days', /mois|an|semaine/i.test(ovdText) ? undefined : int(ovd, 1, 3650), ovd);
+  // Days only: "3 mois" is not 3 days; words and digits must agree (validityDays).
+  keep('offer_validity_days', validityDays(h.offer_validity_days), h.offer_validity_days);
   keep('place', str(h.ouverture, 200), h.ouverture);
   keep('qualification_text', str(h.qualification, 1000), h.qualification);
 
   const lots: AiTenderReading['lots'] = [];
-  for (const [i, l] of (r.lots ?? []).slice(0, 50).entries()) {
-    const no = int(l.no, 1, 999);
+  const rawLots = (r.lots ?? []).slice(0, 50);
+  for (const [i, l] of rawLots.entries()) {
+    // "Lot unique" (one lot only) is lot 1.
+    const no = rawLots.length === 1 && /\bunique\b/i.test(String(l.no ?? '')) ? 1 : int(l.no, 1, 999);
     const object = str(l.object, 1000);
     if (no === undefined || object === undefined || lots.some((x) => x.lot_no === no)) {
       dropped.push(`lots.${i}`);
@@ -195,7 +242,8 @@ export function parseTenderReading(text: string, stopReason: string): ParsedRead
   for (const [i, l] of (r.lines ?? []).slice(0, 500).entries()) {
     const designation = str(l.designation, 2000);
     const kind = String(l.kind ?? '').trim().toLowerCase() === 'section' ? 'section' : 'prix';
-    const lotNo = l.lot === null || l.lot === undefined || String(l.lot).trim() === '' ? null : int(l.lot, 1, 999);
+    const lotText = l.lot === null || l.lot === undefined ? '' : String(l.lot).trim();
+    const lotNo = lotText === '' ? null : lots.length === 1 && /\bunique\b/i.test(lotText) ? lots[0]!.lot_no : int(l.lot, 1, 999);
     if (designation === undefined || lotNo === undefined) {
       dropped.push(`lines.${i}`);
       continue;

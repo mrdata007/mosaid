@@ -1,6 +1,7 @@
 // Process entry: read config, open the pool, listen. Stops cleanly on SIGINT / SIGTERM.
 import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
+import { realModelClient } from './ai/anthropic.js';
 import { checkMasterKey } from './files/keycheck.js';
 import { diskStore } from './files/store.js';
 import { FakeDocReader } from './inbox/reader.js';
@@ -25,7 +26,10 @@ try {
   await db.end();
   process.exit(1);
 }
-const app = buildServer({ db, config });
+// Marchés AI: a real (paid) model client only when the key is set; the log says on / off, never the key.
+const aiClient = config.anthropicApiKey ? realModelClient(config.anthropicApiKey) : null;
+console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
+const app = buildServer({ db, config, aiClient });
 // Inbox reader (0115): off unless INBOX_READER says otherwise; 'fake' is refused in production.
 const stopInbox =
   config.inboxReader === 'fake'

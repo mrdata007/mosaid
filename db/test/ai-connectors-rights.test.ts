@@ -57,6 +57,9 @@ describe('connector_safe catalogue', () => {
         'sale_prices.view',
         'sales.manage',
         'sales.view',
+        // 0145: reading the pipeline
+        'crm.view',
+        'crm.view_all',
         'site_requests.draft',
         'sites.view',
         'sites.view_all',

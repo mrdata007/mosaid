@@ -621,7 +621,8 @@ const PRINTED = /^[A-Za-z]{0,4}[-\s]?\d[\d\-/]*$/;
 
 const isRefusal = (e: unknown): boolean => {
   const code = e instanceof ApiError ? e.code : mapDbError(e)?.code;
-  return code === 'forbidden_role' || code === 'not_member';
+  // 0175: a construction-pack list while the pack is off is skipped like a missing right
+  return code === 'forbidden_role' || code === 'not_member' || code === 'pack_off';
 };
 
 /** What a list op accepts (filters, sort fields, search fields), read from its own input schema. */

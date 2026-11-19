@@ -506,6 +506,11 @@
   padding: 16px;
 }
 
+/* a page table runs edge to edge like every list (it keeps the 16 px text gutter itself) */
+.o-mp-page .o-content > .o-list__scroll {
+  margin-inline: -16px;
+}
+
 .o-mp-month {
   display: inline-flex;
   align-items: center;

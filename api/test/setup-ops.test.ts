@@ -235,6 +235,14 @@ const siteRequest = async () =>
   asOwner(`SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, '', '[{"text": "Ciment", "qty": 1}]'::jsonb)::text AS id`, [await site()]);
 // Projets (0066) fixtures: one open project for reads and task / line writes; fresh projects, tasks and
 // draft lines where a call changes their state (accept, close, cancel, reopen, drag, validate, delete).
+// CRM (0145): a fresh card of the owner (salesperson and author) with the customer; the company's stages.
+const crmCard = () =>
+  asOwner(`SELECT app.opportunity_create_once(gen_random_uuid(), $1, NULL, jsonb_build_object('customer_id', $2::text))::text AS id`, [`Carte ${uniq()}`, customer]);
+const crmStageIds = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM crm_stages WHERE company_id = $1 ORDER BY position', [A.companyId]))).map((r) => r.id);
+const crmReason = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM crm_lost_reasons WHERE company_id = $1 AND active ORDER BY name LIMIT 1', [A.companyId])))[0]!.id;
+
 let pjProjectId = '';
 let pjTagId = '';
 const newProject = () => asOwner(`SELECT app.create_project($1, 'test/p.jpg')::text AS id`, [`Projet ${uniq()}`]);
@@ -397,6 +405,15 @@ const BODIES: Record<string, () => Promise<object>> = {
     kind: 'start',
     deviceAt: new Date().toISOString(),
   }),
+  // 0150 (shop floor)
+  'shopfloor.board': async () => ({}),
+  'steps.done': async () => ({
+    clientEventId: randomUUID(),
+    runId: run,
+    stepId: prod.s1,
+    employeeId: prod.e1,
+    deviceAt: new Date().toISOString(),
+  }),
   'steps.decide': async () => {
     const id = await t
       .asUser({ userId: A.userIds.worker, companyId: A.companyId }, (q) =>
@@ -522,6 +539,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bills.reject': async () => ({ billId: randomUUID() }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
+  // 0175: on -> no change (the pack stays on for the rest of the matrix)
+  'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
   'supplier_payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
@@ -822,6 +841,26 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ai_proposals.reject': async () => ({ proposalId: randomUUID() }),
   'ai.budget': async () => ({}),
   'ai.usage_summary': async () => ({}),
+  // CRM (0145). Writes on the owner's card: a role with crm.manage but not crm.view_all gets not_found
+  // past the guard (the row rule), which the matrix counts as allowed by the guard.
+  'opportunities.list': async () => ({ filters: ['open', 'mine'], groupBy: 'stage', search: { field: 'contact', text: 'probe' } }),
+  'opportunities.aggregate': async () => ({ filters: ['overdue'] }),
+  'opportunities.get': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.create': async () => ({ clientEventId: randomUUID(), name: 'Probe', contactName: 'Contact', expectedRevenueCentimes: 100_00, priority: 2 }),
+  'opportunities.update': async () => ({ opportunityId: await crmCard(), fields: { probabilityBp: 5000, city: 'Fès' } }),
+  'opportunities.set_stage': async () => ({ opportunityId: await crmCard(), stageId: (await crmStageIds())[1]!, afterId: null }),
+  'opportunities.mark_won': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.mark_lost': async () => ({ opportunityId: await crmCard(), lostReasonId: await crmReason(), note: 'probe' }),
+  'opportunities.reopen': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.archive': async () => ({ opportunityId: await crmCard(), archived: true }),
+  'opportunities.create_quote': async () => ({ clientEventId: randomUUID(), opportunityId: await crmCard() }),
+  'crm_stages.list': async () => ({}),
+  'crm_stages.save': async () => ({ id: (await crmStageIds())[0]!, name: 'Nouveau' }),
+  'crm_stages.reorder': async () => ({ stageIds: await crmStageIds() }),
+  'crm_lost_reasons.list': async () => ({}),
+  'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
+  'crm_tags.list': async () => ({}),
+  'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

@@ -33,6 +33,8 @@ export const API_ONLY_CODES = [
   'account_blocked',
   // 0155: a shared-device route (face tiles / photo) from a browser that is not the company's shared device
   'no_device',
+  // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
+  'pack_off',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -52,6 +54,8 @@ export const DB_CODES = [
   'budget_frozen',
   'check_required',
   'code_taken',
+  // 0145: "Nouveau devis" on a CRM card without a customer (409)
+  'customer_required',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)

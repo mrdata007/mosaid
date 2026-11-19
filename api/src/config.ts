@@ -47,6 +47,10 @@ const EnvSchema = z.object({
   // production, TRUST_PROXY is off and every WEB_ORIGINS entry is http on loopback.
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
   NODE_ENV: z.string().optional(),
+  // Marchés AI (0140/0141): the Claude API key. Absent or empty = no model client (the AI routes
+  // answer 503 ai_unavailable). Set = calls are possible, but only for a company whose switch is on,
+  // inside its budget. Never logged, never in git.
+  ANTHROPIC_API_KEY: z.string().optional(),
   // AI connectors (MCP plan M1). MCP_PUBLIC_URL = the issuer origin, e.g. https://mcp.mosaid.ma (the
   // connector URL people paste is <it>/mcp). Empty = no MCP or OAuth route is registered at all.
   MCP_PUBLIC_URL: z.string().default(''),
@@ -145,6 +149,8 @@ export interface Config {
   cookieSecure: boolean;
   /** AI connectors; absent or null = off. */
   mcp?: McpConfig | null;
+  /** Marchés AI: Claude API key (ANTHROPIC_API_KEY); null or absent = no model client. */
+  anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
   inboxReader?: 'off' | 'fake';
   inboxPollMs?: number;
@@ -253,6 +259,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     webOrigins,
     cookieSecure,
     mcp,
+    anthropicApiKey: e.ANTHROPIC_API_KEY?.trim() ? e.ANTHROPIC_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,
     inboxPollMs: e.INBOX_POLL_MS,
   };
