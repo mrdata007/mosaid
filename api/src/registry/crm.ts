@@ -40,7 +40,8 @@ export const CRM_ENTRIES = [
   // $1 filters, $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir, $7 offset,
   // $8 limit, $9 tagId, $10 stageId, $11 / $12 open one group.
   registerOp(opportunitiesList, {
-    sql: `WITH acts AS MATERIALIZED (SELECT * FROM app.crm_activities()),
+    sql: `WITH g AS (SELECT app.require_permission('crm.view') AS ok),
+          acts AS MATERIALIZED (SELECT * FROM app.crm_activities()),
           base AS (
             SELECT o.id, o.name, o.customer_id, cu.name AS customer_name, o.contact_name, o.partner_name, o.phone, o.email, o.city,
                    o.expected_revenue_centimes, o.probability_bp, o.stage_id, s.name AS stage_name, s.position AS stage_position,
@@ -117,7 +118,9 @@ export const CRM_ENTRIES = [
                                   ORDER BY x.gsort NULLS LAST, x.gkey)
                     FROM (SELECT k.gkey, min(k.glabel) AS glabel, min(k.gsort) AS gsort, count(*)::int AS n,
                                  coalesce(sum(k.expected_revenue_centimes), 0)::bigint AS rev
-                            FROM keyed k WHERE $2::text IS NOT NULL GROUP BY k.gkey) x) AS groups`,
+                            FROM keyed k WHERE $2::text IS NOT NULL GROUP BY k.gkey) x) AS groups,
+                 g.ok IS NULL AS checked
+            FROM g`,
     params: (i) => [
       i.filters,
       i.groupBy,
@@ -138,7 +141,8 @@ export const CRM_ENTRIES = [
 
   // $1 filters, $2 search field, $3 search text, $4 tagId. Same rule as the list (no stage filter).
   registerOp(opportunitiesAggregate, {
-    sql: `WITH acts AS MATERIALIZED (SELECT * FROM app.crm_activities()),
+    sql: `WITH g AS (SELECT app.require_permission('crm.view') AS ok),
+          acts AS MATERIALIZED (SELECT * FROM app.crm_activities()),
           base AS (
             SELECT o.stage_id, o.expected_revenue_centimes, coalesce(a.activity_state, 'none') AS activity_state
               FROM public.opportunities o
@@ -163,14 +167,17 @@ export const CRM_ENTRIES = [
                              FROM public.crm_stages s LEFT JOIN per p ON p.stage_id = s.id
                             WHERE s.company_id = app.current_company_id()), '[]'::json) AS by_stage,
                  (SELECT json_build_object('count', count(*)::int, 'expectedRevenueCentimes', coalesce(sum(b.expected_revenue_centimes), 0)::bigint)
-                    FROM base b) AS total`,
+                    FROM base b) AS total,
+                 g.ok IS NULL AS checked
+            FROM g`,
     params: (i) => [i.filters, i.search?.field ?? null, i.search?.text ?? null, i.tagId],
     guard: VIEW,
     map: (rows) => ({ byStage: arr(rows, 'by_stage'), total: col(rows, 'total') as never }),
   }),
 
   registerOp(opportunitiesGet, {
-    sql: `WITH o AS (
+    sql: `WITH g AS (SELECT app.require_permission('crm.view') AS ok),
+          o AS (
             SELECT o.*, cu.name AS customer_name, s.name AS stage_name, u.display_name AS salesperson_name, r.name AS lost_reason_name,
                    cb.display_name AS created_by_name
               FROM public.opportunities o
@@ -206,7 +213,9 @@ export const CRM_ENTRIES = [
                     'canManage', app.has_permission('crm.manage'),
                     'canCreateQuote', app.has_permission('crm.manage') AND app.has_permission('sales.manage'),
                     'canLinkCustomer', app.has_permission('crm.manage') AND app.has_permission('partners.view'))
-                    FROM o) AS opportunity`,
+                    FROM o) AS opportunity,
+                 g.ok IS NULL AS checked
+            FROM g`,
     params: (i) => [i.opportunityId],
     guard: VIEW,
     map: (rows) => col(rows, 'opportunity') as never,
@@ -284,8 +293,9 @@ export const CRM_ENTRIES = [
   // ---- stages, lost reasons, tags -----------------------------------------------------------------
   registerOp(crmStagesList, {
     sql: `SELECT json_agg(json_build_object('id', s.id, 'name', s.name, 'position', s.position, 'folded', s.folded, 'isWon', s.is_won)
-                          ORDER BY s.position, s.id) AS list
-            FROM public.crm_stages s WHERE s.company_id = app.current_company_id()`,
+                          ORDER BY s.position, s.id) FILTER (WHERE s.id IS NOT NULL) AS list, bool_and(g.ok IS NULL) AS checked
+            FROM (SELECT app.require_permission('crm.view') AS ok) g
+            LEFT JOIN public.crm_stages s ON s.company_id = app.current_company_id()`,
     params: () => [],
     guard: VIEW,
     map: (rows) => arr(rows, 'list'),
@@ -306,8 +316,9 @@ export const CRM_ENTRIES = [
   registerOp(crmLostReasonsList, {
     sql: `SELECT json_agg(json_build_object('id', r.id, 'name', r.name, 'active', r.active,
                           'useCount', (SELECT count(*)::int FROM public.opportunities o WHERE o.company_id = r.company_id AND o.lost_reason_id = r.id))
-                          ORDER BY lower(r.name), r.id) AS list
-            FROM public.crm_lost_reasons r WHERE r.company_id = app.current_company_id()`,
+                          ORDER BY lower(r.name), r.id) FILTER (WHERE r.id IS NOT NULL) AS list, bool_and(g.ok IS NULL) AS checked
+            FROM (SELECT app.require_permission('crm.view') AS ok) g
+            LEFT JOIN public.crm_lost_reasons r ON r.company_id = app.current_company_id()`,
     params: () => [],
     guard: VIEW,
     map: (rows) => arr(rows, 'list'),
@@ -319,8 +330,9 @@ export const CRM_ENTRIES = [
     map: idOf,
   }),
   registerOp(crmTagsList, {
-    sql: `SELECT json_agg(json_build_object('id', g.id, 'name', g.name, 'color', g.color) ORDER BY lower(g.name), g.id) AS list
-            FROM public.crm_tags g WHERE g.company_id = app.current_company_id()`,
+    sql: `SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) ORDER BY lower(t.name), t.id) FILTER (WHERE t.id IS NOT NULL) AS list, bool_and(g.ok IS NULL) AS checked
+            FROM (SELECT app.require_permission('crm.view') AS ok) g
+            LEFT JOIN public.crm_tags t ON t.company_id = app.current_company_id()`,
     params: () => [],
     guard: VIEW,
     map: (rows) => arr(rows, 'list'),
