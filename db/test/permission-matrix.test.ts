@@ -287,6 +287,19 @@ export const MATRIX: readonly Probe[] = [
       q(`DO $$ BEGIN PERFORM app.tender_decide_go(gen_random_uuid(), true, NULL);
            EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
   },
+  // Marchés contracts (0130). manage / post pass their permission check, then meet an unknown
+  // contract / décompte (not_found), which the DO block swallows: only forbidden_role escapes.
+  { code: 'contracts.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.public_payments()') },
+  {
+    code: 'contracts.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.contract_update(gen_random_uuid(), '{}'::jsonb);
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
+  // The invoice also needs sales.manage (tested in db/test/decomptes.test.ts): the probe is its guard.
+  { code: 'contracts.post', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('contracts.post')`) },
   // Wholesale G2 (0089): a new price list (the permission check comes first).
   {
     code: 'pricelists.manage',

@@ -106,6 +106,11 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'tenders.view', requires: [], shopSafe: false, connectorSafe: false },
   { code: 'tenders.manage', requires: ['tenders.view'], shopSafe: false, connectorSafe: false },
   { code: 'tenders.submit', requires: ['tenders.manage'], shopSafe: false, connectorSafe: false },
+  // Marchés contracts and décomptes (0130): read contracts, events, décomptes, holdbacks, clocks;
+  // write them; invoice from an approved décompte (with sales.manage, PIN in the API).
+  { code: 'contracts.view', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'contracts.manage', requires: ['contracts.view'], shopSafe: false, connectorSafe: false },
+  { code: 'contracts.post', requires: ['contracts.manage'], shopSafe: false, connectorSafe: false },
   // Wholesale G2 (0089): write price lists, their rules, customer prices, a customer's list and the
   // discount limits (reading them is sale_prices.view). Template admin only (Verdict G1/G2 F2: who writes prices also writes the proposal).
   { code: 'pricelists.manage', requires: ['sale_prices.view'], shopSafe: false, connectorSafe: false },
@@ -212,6 +217,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // 0068: prepares the bids (no go / no-go, no filing, no cost).
     'tenders.view',
     'tenders.manage',
+    // 0130: contracts and décomptes (no invoice from a décompte).
+    'contracts.view',
+    'contracts.manage',
   ],
   finance: [
     'cash.view',
@@ -255,7 +263,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'timesheets.approve',
   ],
   // 0068 tenders.view: the Checker reads the bid it approves (never a cost).
-  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view'],
+  checker: ['numbering.view', 'stock.view_movements', 'employees.view', 'sale_prices.view', 'partners.view', 'text.check', 'sales.view', 'chatter.post', 'drive.view', 'tenders.view', 'contracts.view'],
   worker: ['production.draft'],
   rep: ['production.draft', 'chatter.post'],
   driver: ['production.draft', 'expenses.draft'],

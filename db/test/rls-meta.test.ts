@@ -12,7 +12,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // `invoice_mention_rules` (Plan 3, 0029) is the global, provisional list of required invoice
 // mentions [Verify]; RLS on, no policy, no grant (read through app.invoice_missing_mentions).
 // chatter_tracked_fields (0045): global read-only reference, no company, no app_user privilege.
-const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields']);
+// moratory_rates (0134): the national quarterly late-payment rate; RLS on, read by any signed-in
+// member, no app_user write (admin CLI only).
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields', 'moratory_rates']);
 
 let t: TestDb;
 
