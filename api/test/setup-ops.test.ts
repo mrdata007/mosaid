@@ -522,6 +522,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bills.reject': async () => ({ billId: randomUUID() }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
+  // 0175: on -> no change (the pack stays on for the rest of the matrix)
+  'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
   'supplier_payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),

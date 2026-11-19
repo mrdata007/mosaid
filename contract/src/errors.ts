@@ -33,6 +33,8 @@ export const API_ONLY_CODES = [
   'account_blocked',
   // 0155: a shared-device route (face tiles / photo) from a browser that is not the company's shared device
   'no_device',
+  // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
+  'pack_off',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
