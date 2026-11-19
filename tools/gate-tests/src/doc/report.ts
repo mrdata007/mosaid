@@ -90,7 +90,31 @@ export function renderModel(m: ModelResult): string {
   return out.join('\n');
 }
 
-export function renderReport(results: ModelResult[], winner: string | null, stopReason: string): string {
+/** One line per model, earlier run first: verdict, cost per document and the five field rates. */
+export function renderComparison(earlier: ModelResult[], current: ModelResult[]): string[] {
+  const line = (m: ModelResult, when: string): string => {
+    const perDoc = m.docs.length === 0 ? 0 : m.costUSD / m.docs.length;
+    const rates = FIELDS.map((f) => {
+      const r = m.all[f].rate;
+      const below = r !== null && r < PASS_MARKS[f];
+      return below ? `**${pct(r)}**` : pct(r);
+    });
+    return `| ${m.model} | ${when} | ${m.verdict} | ${formatUSD(perDoc)} | ${rates.join(' | ')} |`;
+  };
+  return [
+    '## Side by side',
+    '',
+    `| Model | Run | Result | Cost per document | ${FIELDS.map((f) => `${FIELD_NAMES[f]} (>= ${pct(PASS_MARKS[f])})`).join(' | ')} |`,
+    `|---|---|---|---|${FIELDS.map(() => '---').join('|')}|`,
+    ...earlier.map((m) => line(m, 'earlier')),
+    ...current.map((m) => line(m, 'this run')),
+    '',
+    'Bold = below the pass mark. Earlier rows are copied from the earlier report, not re-run.',
+    '',
+  ];
+}
+
+export function renderReport(results: ModelResult[], winner: string | null, stopReason: string, earlier: ModelResult[] = []): string {
   const total = results.reduce((s, r) => s + r.costUSD, 0);
   return [
     '# G-doc: document reading gate test',
@@ -98,6 +122,7 @@ export function renderReport(results: ModelResult[], winner: string | null, stop
     `Result: ${winner === null ? `no model passed (${stopReason})` : `${winner} is the cheapest model that passes`}`,
     `Total spent: ${formatUSD(total)}`,
     '',
+    ...(earlier.length > 0 ? renderComparison(earlier, results) : []),
     'This report holds scores, tokens and cost only: no page content, names or numbers from the documents.',
     '',
     ...results.map(renderModel),
