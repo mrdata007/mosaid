@@ -41,6 +41,8 @@ test.describe('E-01 / E-02 Employés', () => {
     await expect(page).toHaveScreenshot('employes-kanban.png');
     await page.goto('/a/employes/employes?view=list&f=tacheron');
     await expect(page.getByRole('row', { name: /Hassan Fictif/ })).toContainText('Tâcheron');
+    // 0106: the chantier of the latest roll call
+    await expect(page.getByRole('row', { name: /Hassan Fictif/ })).toContainText('Chantier Démo Nord');
     await expect(page.getByRole('row', { name: /Brahim Démo/ })).toHaveCount(0);
   });
 });
