@@ -34,6 +34,11 @@ const EnvSchema = z.object({
   // start the key must open the oldest stored company key (api/src/files/keycheck.ts). FILES_MASTER_KEY_ID: its short label, stored in front of each wrapped key.
   FILES_MASTER_KEY: z.string().optional(),
   FILES_MASTER_KEY_ID: z.string().optional(),
+  // Boîte de réception (0115): who reads uploaded papers. 'off' (default): items wait as 'received'.
+  // 'fake': a test reader with no network and no cost (dev / demo only; refused in production). A
+  // real reader (Claude API) comes after the S0 gate test and Ali's spend OK.
+  INBOX_READER: z.enum(['off', 'fake']).default('off'),
+  INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
   // Browser login (Plan 4b W-D3). Comma-separated origins allowed to send cookie-authenticated
   // requests (e.g. https://app.mosaid.ma). Empty = no browser may use the cookie routes.
   WEB_ORIGINS: z.string().default(''),
@@ -67,6 +72,9 @@ const EnvSchema = z.object({
   MCP_CALLS_PER_MIN: z.coerce.number().int().min(1).default(60),
   MCP_CALLS_PER_DAY: z.coerce.number().int().min(1).default(2000),
   MCP_COMPANY_CALLS_PER_DAY: z.coerce.number().int().min(1).default(10000),
+  // Draft tools (M3), per connection, on top of the limits above.
+  MCP_DRAFTS_PER_MIN: z.coerce.number().int().min(1).default(10),
+  MCP_DRAFTS_PER_DAY: z.coerce.number().int().min(1).default(100),
   MCP_REGISTER_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
 });
 
@@ -108,6 +116,9 @@ export interface McpConfig {
   callsPerMinute: number;
   callsPerDay: number;
   companyCallsPerDay: number;
+  /** Draft tools per connection (M3), counted on top of the general limits. */
+  draftsPerMinute: number;
+  draftsPerDay: number;
   registerIpMax: number;
 }
 
@@ -134,11 +145,14 @@ export interface Config {
   cookieSecure: boolean;
   /** AI connectors; absent or null = off. */
   mcp?: McpConfig | null;
+  /** Inbox reader (0115); absent = off. */
+  inboxReader?: 'off' | 'fake';
+  inboxPollMs?: number;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
 function mcpConfig(
-  e: { MCP_PUBLIC_URL: string; MCP_CONSENT_URL: string; MCP_REDIRECT_URIS: string; MCP_CIMD_HOSTS: string; MCP_DEV_LOOPBACK: string; MCP_CALLS_PER_MIN: number; MCP_CALLS_PER_DAY: number; MCP_COMPANY_CALLS_PER_DAY: number; MCP_REGISTER_IP_MAX_PER_MIN: number; HOST: string; NODE_ENV?: string | undefined; TRUST_PROXY: string },
+  e: { MCP_PUBLIC_URL: string; MCP_CONSENT_URL: string; MCP_REDIRECT_URIS: string; MCP_CIMD_HOSTS: string; MCP_DEV_LOOPBACK: string; MCP_CALLS_PER_MIN: number; MCP_CALLS_PER_DAY: number; MCP_COMPANY_CALLS_PER_DAY: number; MCP_DRAFTS_PER_MIN: number; MCP_DRAFTS_PER_DAY: number; MCP_REGISTER_IP_MAX_PER_MIN: number; HOST: string; NODE_ENV?: string | undefined; TRUST_PROXY: string },
   webOrigins: readonly string[],
   bad: string[],
 ): McpConfig | null {
@@ -182,6 +196,8 @@ function mcpConfig(
     callsPerMinute: e.MCP_CALLS_PER_MIN,
     callsPerDay: e.MCP_CALLS_PER_DAY,
     companyCallsPerDay: e.MCP_COMPANY_CALLS_PER_DAY,
+    draftsPerMinute: e.MCP_DRAFTS_PER_MIN,
+    draftsPerDay: e.MCP_DRAFTS_PER_DAY,
     registerIpMax: e.MCP_REGISTER_IP_MAX_PER_MIN,
   };
 }
@@ -216,6 +232,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // the Drive key; dev / tests on loopback keep "starts, Drive answers 500".
   if (!filesMasterKey && !bad.includes('FILES_MASTER_KEY') && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('FILES_MASTER_KEY');
   const mcp = mcpConfig(e, webOrigins, bad);
+  if (e.INBOX_READER === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('INBOX_READER');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -236,5 +253,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     webOrigins,
     cookieSecure,
     mcp,
+    inboxReader: e.INBOX_READER,
+    inboxPollMs: e.INBOX_POLL_MS,
   };
 }

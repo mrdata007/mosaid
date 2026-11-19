@@ -9,6 +9,8 @@ import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type Seed
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 export const AUDITED_TABLES = [
+  // CRM (0145): cards carry an expected revenue.
+  'opportunities',
   'companies',
   'memberships',
   'enrolled_devices',
@@ -92,9 +94,13 @@ export const AUDITED_TABLES = [
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
   'voice_consents',
+  // 0115 inbox_items: audited by its own masked trigger since 0116 (app.tg_inbox_audit: note and
+  // read fields never in clear), so not in this app.audit_row list (db/test/inbox-bin.test.ts).
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
   'company_sectors',
   'ai_doc_switches',
+  // 0140: the company's monthly AI budget (set by us).
+  'ai_budgets',
   'ai_corrections',
 ] as const;
 

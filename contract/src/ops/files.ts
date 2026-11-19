@@ -11,7 +11,9 @@ import { z } from 'zod';
 // 'face' (0106): a person's or a worker's face (images, 5 MB). Readable only by that person and by
 // employees.view / users.manage holders and the company's shop / site phone (its face picker); never a
 // member with catalogue rights only, never another company; served no-store.
-export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face'] as const;
+// 'inbox' (0115): a page sent to the Boîte de réception (jpeg / png / webp / pdf, 5 MB), encrypted at
+// rest like Drive; readable by its uploader and by who sees its inbox item (or the bill it became).
+export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face', 'inbox'] as const;
 export const FileKind = z.enum(FILE_KINDS);
 export const FILE_MAX_BYTES = 5 * 1024 * 1024;
 

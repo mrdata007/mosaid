@@ -137,12 +137,65 @@ export const usagesReverse = defineOp({
   output: Ok,
 });
 
+/**
+ * 0150 (shop floor). A step tap that also says "this step is finished for the run" (Terminé): the same
+ * finish event as steps.record (one clientEventId, replay-safe: the same id gives the same event), marked done.
+ * A step is done while nobody is on it and a done mark comes after its last start; a new start opens it again.
+ */
+export const stepsDone = defineOp({
+  name: 'steps.done',
+  input: z.strictObject({
+    clientEventId: Id,
+    runId: Id,
+    stepId: Id,
+    employeeId: Id,
+    deviceAt: z.iso.datetime({ offset: true }),
+  }),
+  output: IdAnswer,
+  shop: true,
+});
+
+/**
+ * 0150 (shop floor). production.draft. What the worker's screen shows, in one read: the open runs (oldest
+ * first) with their product's name and photo and the product's active steps in order, each with its name,
+ * photo, who is on it now (employee ids) and whether it is done. No cost, no stock figure, no price.
+ */
+export const shopfloorBoard = defineOp({
+  name: 'shopfloor.board',
+  input: z.strictObject({}),
+  output: z.array(
+    z.strictObject({
+      runId: Id,
+      number: z.number().int(),
+      year: z.number().int(),
+      quantity: Decimal,
+      createdAt: Timestamp,
+      productId: Id,
+      productName: z.string(),
+      productPhotoPath: z.string(),
+      steps: z.array(
+        z.strictObject({
+          stepId: Id,
+          position: z.number().int(),
+          name: z.string(),
+          photoPath: z.string(),
+          running: z.array(Id),
+          done: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+  shop: true,
+});
+
 export const PRODUCTION_OPS = [
   runsOpen,
   runsCreate,
   runsClose,
   runsSetAbnormal,
   stepsRecord,
+  stepsDone,
+  shopfloorBoard,
   stepsDecide,
   usagesToConfirm,
   usagesPropose,

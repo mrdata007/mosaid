@@ -4,6 +4,7 @@
 // exactly one app.* function call. One op = one statement; bigger things are SQL functions.
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
+import { AI_ENTRIES, AI_INTERNAL_ENTRIES } from './ai.js';
 import { ANALYSIS_ENTRIES } from './analysis.js';
 import { ATTENDANCE_ENTRIES } from './attendance.js';
 import { AUTH_ENTRIES, AUTH_INTERNAL_ENTRIES } from './auth.js';
@@ -11,9 +12,11 @@ import { CATALOG_ENTRIES } from './catalog.js';
 import { CHATTER_ENTRIES } from './chatter.js';
 import { CONNECTORS_ENTRIES, CONNECTORS_INTERNAL_ENTRIES } from './connectors.js';
 import { CORE_ENTRIES } from './core.js';
+import { CRM_ENTRIES } from './crm.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { DRIVE_ENTRIES, DRIVE_INTERNAL_ENTRIES } from './drive.js';
 import { FILES_INTERNAL_ENTRIES } from './files.js';
+import { INBOX_ENTRIES, INBOX_INTERNAL_ENTRIES } from './inbox.js';
 import { INVENTORY_ENTRIES } from './inventory.js';
 import { INVOICING_ENTRIES } from './invoicing.js';
 import { MONEY_ENTRIES } from './money.js';
@@ -58,6 +61,9 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...WHOLESALE_ENTRIES,
   ...VOICE_ENTRIES,
   ...CONNECTORS_ENTRIES,
+  ...INBOX_ENTRIES,
+  ...AI_ENTRIES,
+  ...CRM_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
@@ -67,4 +73,6 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...DOCUMENTS_INTERNAL_ENTRIES,
   ...DRIVE_INTERNAL_ENTRIES,
   ...CONNECTORS_INTERNAL_ENTRIES,
+  ...INBOX_INTERNAL_ENTRIES,
+  ...AI_INTERNAL_ENTRIES,
 ]);

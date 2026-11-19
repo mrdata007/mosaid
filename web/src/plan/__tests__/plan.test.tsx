@@ -29,6 +29,8 @@ const VIEWS: ViewRenderers = {
 };
 
 function renderAt(path: string, plans: DemoPlan[], opts: { ops?: FixtureEntry[]; permissions?: string[] } = {}) {
+  // like the server: signed in until logout, then signed out (logout reads the session again, 0155)
+  let signedIn = true;
   const transport = fixtureTransport(
     [
       fixture(mePermissions, opts.permissions ?? ['sales.view', 'sales.manage']),
@@ -40,8 +42,11 @@ function renderAt(path: string, plans: DemoPlan[], opts: { ops?: FixtureEntry[];
       ...chatterServer().entries,
     ],
     {
-      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
-      'POST /v1/web/logout': { status: 200, body: { ok: true } },
+      'GET /v1/web/session': () => ({ status: 200, body: { state: signedIn ? 'signed_in' : 'signed_out', displayName: 'Samir' } }),
+      'POST /v1/web/logout': () => {
+        signedIn = false;
+        return { status: 200, body: { ok: true } };
+      },
     },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
