@@ -246,6 +246,14 @@ const siteRequest = async () =>
   asOwner(`SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, '', '[{"text": "Ciment", "qty": 1}]'::jsonb)::text AS id`, [await site()]);
 // Projets (0066) fixtures: one open project for reads and task / line writes; fresh projects, tasks and
 // draft lines where a call changes their state (accept, close, cancel, reopen, drag, validate, delete).
+// CRM (0145): a fresh card of the owner (salesperson and author) with the customer; the company's stages.
+const crmCard = () =>
+  asOwner(`SELECT app.opportunity_create_once(gen_random_uuid(), $1, NULL, jsonb_build_object('customer_id', $2::text))::text AS id`, [`Carte ${uniq()}`, customer]);
+const crmStageIds = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM crm_stages WHERE company_id = $1 ORDER BY position', [A.companyId]))).map((r) => r.id);
+const crmReason = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM crm_lost_reasons WHERE company_id = $1 AND active ORDER BY name LIMIT 1', [A.companyId])))[0]!.id;
+
 let pjProjectId = '';
 let pjTagId = '';
 const newProject = () => asOwner(`SELECT app.create_project($1, 'test/p.jpg')::text AS id`, [`Projet ${uniq()}`]);
@@ -281,6 +289,22 @@ const newTender = (extra: object = {}) =>
     JSON.stringify({ reference: `AO ${uniq()}`, buyer_name: 'Commune', object: 'Probe', nature: 'travaux', submission_deadline: '2030-12-01T10:00', ...extra }),
   ]);
 const mpTender = async () => (mpTenderId ||= await newTender());
+// Notices (0135): one shared notice, published as the importer's role (it cannot read it back).
+let noticeIdProbe = '';
+const noticeOf = async () => {
+  if (noticeIdProbe) return noticeIdProbe;
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_notice_importer');
+    const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
+    await q('SELECT app.notice_import_publish($1, $2::jsonb)', [
+      run,
+      JSON.stringify([{ org: 'probe', ref: '424242', reference: 'AO probe', object: 'Probe', buyer_name: 'Commune probe', nature: 'travaux', submission_deadline_local: '2030-12-01T10:00' }]),
+    ]);
+    await q('SELECT app.notice_import_end($1, 1, 0, 0, NULL)', [run]);
+  });
+  noticeIdProbe = (await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM tender_notices WHERE portal_ref = '424242'`)))[0]!.id;
+  return noticeIdProbe;
+};
 const mpLine = async () => asOwner(`SELECT app.tender_line_save($1, NULL, '{"designation": "Probe", "quantity": 1}'::jsonb)::text AS id`, [await mpTender()]);
 const mpLot = async () =>
   asOwner(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [await mpTender(), JSON.stringify({ lot_no: ++mpLotNo, object: 'Lot' })]);
@@ -392,6 +416,15 @@ const BODIES: Record<string, () => Promise<object>> = {
     stepId: prod.s1,
     employeeId: prod.e1,
     kind: 'start',
+    deviceAt: new Date().toISOString(),
+  }),
+  // 0150 (shop floor)
+  'shopfloor.board': async () => ({}),
+  'steps.done': async () => ({
+    clientEventId: randomUUID(),
+    runId: run,
+    stepId: prod.s1,
+    employeeId: prod.e1,
     deviceAt: new Date().toISOString(),
   }),
   'steps.decide': async () => {
@@ -519,6 +552,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'bills.reject': async () => ({ billId: randomUUID() }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
+  // 0175: on -> no change (the pack stays on for the rest of the matrix)
+  'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
   'supplier_payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
@@ -760,6 +795,14 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company_qualifications.delete': async () => ({ qualificationId: await mpQual() }),
   'company_qualifications.request_check': async () => ({ qualificationId: await mpQual() }),
   'vault.expiring': async () => ({ withinDays: 30 }),
+  // Notices (0135)
+  'tender_notices.list': async () => ({ filters: ['travaux', 'not_followed'], search: { field: 'words', text: 'probe' } }),
+  'tender_notices.get': async () => ({ noticeId: await noticeOf() }),
+  'tender_notices.match_link': async () => ({
+    portalUrl: 'https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseDetailsConsultation&refConsultation=424242&orgAcronyme=probe',
+  }),
+  'tender_notices.status': async () => ({}),
+  'tenders.create_from_notice': async () => ({ clientEventId: randomUUID(), noticeId: await noticeOf() }),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
   'packagings.list': async () => ({}),
@@ -836,6 +879,45 @@ const BODIES: Record<string, () => Promise<object>> = {
   // Unknown connection -> not_found, past the guard (any member but the shop phone).
   'ai_connections.revoke_mine': async () => ({ deviceId: randomUUID() }),
   'ai_tool_calls.list': async () => ({ limit: 5 }),
+  // Boîte de réception (0115). Unknown item / page -> not_found, past the guard.
+  'inbox.list': async () => ({}),
+  'inbox.counts': async () => ({}),
+  'inbox.get': async () => ({ id: randomUUID() }),
+  'inbox.upload': async () => ({ clientEventId: randomUUID(), fileIds: [randomUUID()] }),
+  'inbox.reclassify': async () => ({ id: randomUUID(), class: 'other' }),
+  'inbox.create_draft': async () => ({ id: randomUUID() }),
+  'inbox.retry': async () => ({ id: randomUUID() }),
+  'inbox.reject': async () => ({ id: randomUUID() }),
+  'inbox.bin': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'inbox.restore': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'inbox.bin_list': async () => ({}),
+  // Marchés AI (0140 / 0141): unknown proposal -> not_found past the guard.
+  'ai_proposals.list': async () => ({ tenderId: await mpTender() }),
+  'ai_proposals.get': async () => ({ id: randomUUID() }),
+  'ai_proposals.accept_reading': async () => ({ clientEventId: randomUUID(), proposalId: randomUUID(), selection: {} }),
+  'ai_proposals.reject': async () => ({ proposalId: randomUUID() }),
+  'ai.budget': async () => ({}),
+  'ai.usage_summary': async () => ({}),
+  // CRM (0145). Writes on the owner's card: a role with crm.manage but not crm.view_all gets not_found
+  // past the guard (the row rule), which the matrix counts as allowed by the guard.
+  'opportunities.list': async () => ({ filters: ['open', 'mine'], groupBy: 'stage', search: { field: 'contact', text: 'probe' } }),
+  'opportunities.aggregate': async () => ({ filters: ['overdue'] }),
+  'opportunities.get': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.create': async () => ({ clientEventId: randomUUID(), name: 'Probe', contactName: 'Contact', expectedRevenueCentimes: 100_00, priority: 2 }),
+  'opportunities.update': async () => ({ opportunityId: await crmCard(), fields: { probabilityBp: 5000, city: 'Fès' } }),
+  'opportunities.set_stage': async () => ({ opportunityId: await crmCard(), stageId: (await crmStageIds())[1]!, afterId: null }),
+  'opportunities.mark_won': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.mark_lost': async () => ({ opportunityId: await crmCard(), lostReasonId: await crmReason(), note: 'probe' }),
+  'opportunities.reopen': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.archive': async () => ({ opportunityId: await crmCard(), archived: true }),
+  'opportunities.create_quote': async () => ({ clientEventId: randomUUID(), opportunityId: await crmCard() }),
+  'crm_stages.list': async () => ({}),
+  'crm_stages.save': async () => ({ id: (await crmStageIds())[0]!, name: 'Nouveau' }),
+  'crm_stages.reorder': async () => ({ stageIds: await crmStageIds() }),
+  'crm_lost_reasons.list': async () => ({}),
+  'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
+  'crm_tags.list': async () => ({}),
+  'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

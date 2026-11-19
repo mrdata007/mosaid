@@ -7,6 +7,8 @@ import {
   StepUpBody,
   WebEnrolAnswer,
   WebEnrolBody,
+  WebFaceLoginBody,
+  WebFacesAnswer,
   WebLoginAnswer,
   WebLoginBody,
   WebPinBody,
@@ -15,9 +17,10 @@ import {
 } from '@erp/contract';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
-import type { Transport } from '../api/transport';
+import { apiBase, type Transport } from '../api/transport';
 
 export type WebSession = z.output<typeof WebSessionAnswer>;
+export type FaceTile = z.output<typeof WebFacesAnswer>['faces'][number];
 
 /** Body checked before it leaves the browser (a malformed PIN is never sent). */
 function body<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
@@ -33,6 +36,15 @@ export interface AuthApi {
   login(pin: string): Promise<void>;
   logout(): Promise<void>;
   stepUp(pin: string): Promise<void>;
+  /** 0155 shared device: the faces of the people who may sign in here. */
+  faces(): Promise<FaceTile[]>;
+  /** 0155 shared device: the tapped person's own PIN. */
+  faceLogin(userId: string, pin: string): Promise<void>;
+}
+
+/** A tile's photo on the shared device (device cookie; an <img> loads it, never cached). */
+export function sharedFaceUrl(fileId: string): string {
+  return `${apiBase()}/v1/shared-faces/${encodeURIComponent(fileId)}`;
 }
 
 export function authApi(t: Transport): AuthApi {
@@ -56,6 +68,11 @@ export function authApi(t: Transport): AuthApi {
     stepUp: async (pin) => {
       const b = body(StepUpBody, { pin });
       await request(() => t.post('/v1/auth/step-up', b), OkAnswer, false);
+    },
+    faces: async () => (await request(() => t.get('/v1/web/shared/faces'), WebFacesAnswer, false)).faces,
+    faceLogin: async (userId, pin) => {
+      const b = body(WebFaceLoginBody, { userId, pin });
+      await request(() => t.post('/v1/web/shared/login', b), WebLoginAnswer, false);
     },
   };
 }

@@ -57,12 +57,16 @@ describe('connector_safe catalogue', () => {
         'sale_prices.view',
         'sales.manage',
         'sales.view',
+        // 0145: reading the pipeline
+        'crm.view',
+        'crm.view_all',
         'site_requests.draft',
         'sites.view',
         'sites.view_all',
         'stock.view_movements',
         'stock_value.view',
         'supplier_payments.view',
+        'tenders.view', // 0161 (MCP M2: the marches read tool)
         'vat.view',
       ].sort(),
     );

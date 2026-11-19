@@ -1,6 +1,6 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
-import { companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, type OpOutput } from '@erp/contract';
+import { companySetConstructionPack, CONSTRUCTION_PACK_CODES, companySetInvoiceNumberFormat, companySetInvoicingLive, companySetLockConfirmedOrders, devicesList, meCompany, mePermissions, planStatus, voiceStatus, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../api/transport';
 
 export const DEMO_COMPANY_ID = '00000000-0000-4000-8000-000000000001';
@@ -28,15 +28,23 @@ export function planFixtures(...plans: DemoPlan[]): FixtureEntry[] {
 }
 
 /**
- * me.company and its one setter (0059 "Verrouiller les ventes confirmées"), over one in-memory company:
- * company.set_lock_confirmed_orders changes what me.company answers next.
+ * me.company and its setters (0059 "Verrouiller les ventes confirmées", the owner switches, 0175 the construction
+ * pack), over one in-memory company: a setter changes what me.company answers next. With `permissions`, me.permissions
+ * is answered here too, without the pack's codes while the pack is off (as the server does).
  */
-export function companyServer(init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean; isOwner?: boolean } = {}): FixtureEntry[] {
-  const state = { lockConfirmedOrders: init.lockConfirmedOrders ?? false, invoicingLive: init.invoicingLive ?? false, format: '{kind_prefix}-{year}-{number:0000}' };
+export function companyServer(
+  init: { lockConfirmedOrders?: boolean; pricesIncludeVat?: boolean; invoicingLive?: boolean; isOwner?: boolean; constructionPack?: boolean; permissions?: string[] } = {},
+): FixtureEntry[] {
+  const state = {
+    lockConfirmedOrders: init.lockConfirmedOrders ?? false,
+    invoicingLive: init.invoicingLive ?? false,
+    format: '{kind_prefix}-{year}-{number:0000}',
+    constructionPack: init.constructionPack ?? true,
+  };
   const isOwner = init.isOwner ?? true;
   const fail = (status: number, code: string) => ({ status, body: { code } });
   return [
-    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: state.invoicingLive, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: state.format, isOwner })),
+    fixture(meCompany, () => ({ id: DEMO_COMPANY_ID, name: 'Atelier Démo', invoicingLive: state.invoicingLive, pricesIncludeVat: init.pricesIncludeVat ?? false, lockConfirmedOrders: state.lockConfirmedOrders, invoiceNumberFormat: state.format, isOwner, constructionPack: state.constructionPack })),
     fixture(companySetLockConfirmedOrders, (i) => {
       state.lockConfirmedOrders = i.on;
       return { ok: true as const };
@@ -50,6 +58,17 @@ export function companyServer(init: { lockConfirmedOrders?: boolean; pricesInclu
         return { status: 200, body: { data: { ok: true } } };
       },
     },
+    {
+      op: companySetConstructionPack,
+      answer: (raw) => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        state.constructionPack = (raw as { on: boolean }).on;
+        return { status: 200, body: { data: { on: state.constructionPack } } };
+      },
+    },
+    ...(init.permissions
+      ? [fixture(mePermissions, () => (state.constructionPack ? [...init.permissions!] : init.permissions!.filter((c) => !CONSTRUCTION_PACK_CODES.includes(c))))]
+      : []),
     {
       op: companySetInvoiceNumberFormat,
       answer: (raw) => {

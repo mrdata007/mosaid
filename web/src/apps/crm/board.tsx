@@ -1,0 +1,265 @@
+// CR-01 Mon pipeline: the shared drag board (views/kanban/DragBoard, built for the CRM and the tenders). Columns =
+// crm_stages.list; each column its own opportunities.list (groupBy stage, groupKey = the stage, position order) under
+// the search of the action (same filters, search text: the URL). Heads: the count, the expected revenue and the
+// activity bar from opportunities.aggregate byStage (red overdue / orange today / green planned; the sums are the
+// server's). A drop sends opportunities.set_stage { opportunityId, stageId, afterId }, then reads again the columns it
+// touched and the heads: positions are the server's, never computed here; a refusal (e.g. a lost card:
+// invalid_transition) puts the card back and says why. Quick create at the top of a column (name, contact / company,
+// expected revenue) -> opportunities.create with one clientEventId per box (events.ts). Read-only without crm.manage.
+// The column gear and "+ Étape" (crm_stages.save) only with crm.configure.
+import { crmStagesList, opportunitiesAggregate, opportunitiesCreate, opportunitiesList, opportunitiesSetStage } from '@erp/contract';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { opKey, useApiClient, useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { Money } from '../../i18n/Money';
+import { useAction } from '../../shell/ActionPage';
+import { useLabel, usePermissions } from '../../shell/context';
+import { parseMoney } from '../../views/form/parse';
+import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
+import { defineKanban } from '../../views/kanban/types';
+import { ActivityClock } from '../../views/list/ActivityClock';
+import { toListQuery } from '../../views/search/model';
+import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { ViewControlPanel } from '../../views/ViewControlPanel';
+import { grants } from '../permissions';
+import { StageDialog } from './config';
+import { withCrmEvent } from './events';
+import { activityBar, BASE, ck, columnInput } from './logic';
+import { OPP_SEARCH, PIPELINE_LIST, type OppRow } from './opportunities';
+import { Avatar, Refusal, Stars, TagChips } from './ui';
+
+function OppCard({ o }: { o: OppRow }) {
+  const label = useLabel();
+  const who = o.partnerName || o.customerName || o.contactName;
+  return (
+    <article className="o-crm-card" aria-label={o.name} data-state={o.state}>
+      {o.state === 'won' && (
+        <span className="o-crm-card__ribbon" data-tone="success">
+          {label(ck('ribbon.won'))}
+        </span>
+      )}
+      {o.state === 'lost' && (
+        <span className="o-crm-card__ribbon" data-tone="danger">
+          {label(ck('state.lost'))}
+        </span>
+      )}
+      <Link className="o-crm-card__title" to={`${BASE}/${o.id}`}>
+        {o.name}
+      </Link>
+      {o.expectedRevenueCentimes > 0 && (
+        <span className="o-crm-card__amount">
+          <Money centimes={o.expectedRevenueCentimes} />
+        </span>
+      )}
+      {who && <span className="o-crm-card__muted">{who}</span>}
+      <TagChips ids={o.tagIds} />
+      <div className="o-crm-card__bottom">
+        <Stars value={o.priority} />
+        <ActivityClock state={o.activityState} />
+        <span className="o-crm-card__end">{o.salespersonName && <Avatar name={o.salespersonName} />}</span>
+      </div>
+    </article>
+  );
+}
+
+function QuickCreate({ stageId, onDone, onClose }: { stageId: string; onDone: (stageId: string) => Promise<void>; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const [name, setName] = useState('');
+  const [contact, setContact] = useState('');
+  const [revenue, setRevenue] = useState('');
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  // one event per box: kept on a network failure, renewed after a success (events.ts)
+  const [eventKey, setEventKey] = useState(() => `crm.quick:${crypto.randomUUID()}`);
+  const add = async () => {
+    if (!name.trim() || busy) return;
+    const cents = revenue.trim() ? parseMoney(revenue) : 0;
+    if (cents === null) {
+      setBad(true);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await withCrmEvent(eventKey, (clientEventId) => client.callOp(opportunitiesCreate, { clientEventId, stageId, name: name.trim(), partnerName: contact.trim(), expectedRevenueCentimes: cents }));
+      setEventKey(`crm.quick:${crypto.randomUUID()}`);
+      setName('');
+      setContact('');
+      setRevenue('');
+      await onDone(stageId);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="o-crm-quick"
+      aria-label={label(ck('board.quickCreate'))}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void add();
+      }}
+    >
+      <label className="o-crm-quick__label">
+        {label(ck('fields.name'))}
+        <input className="o-field__input" autoFocus placeholder={label(ck('board.namePlaceholder'))} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="o-crm-quick__label">
+        {label(ck('fields.partnerName'))}
+        <input className="o-field__input" placeholder={label(ck('board.contactPlaceholder'))} value={contact} onChange={(e) => setContact(e.target.value)} />
+      </label>
+      <label className="o-crm-quick__label">
+        {label(ck('fields.revenue'))}
+        <input className="o-field__input" inputMode="decimal" placeholder={label(ck('board.revenuePlaceholder'))} aria-invalid={bad || undefined} value={revenue} onChange={(e) => (setRevenue(e.target.value), setBad(false))} />
+      </label>
+      {bad && (
+        <p className="o-field__error" role="alert">
+          {label('views:form.invalidAmount')}
+        </p>
+      )}
+      <div className="o-crm-quick__buttons">
+        <button type="submit" className="o-btn o-btn--primary" disabled={busy || !name.trim()}>
+          {label(ck('board.add'))}
+        </button>
+        <button type="button" className="o-btn o-btn--secondary" onClick={onClose}>
+          {label('views:dialog.cancel')}
+        </button>
+      </div>
+      <Refusal error={error} />
+    </form>
+  );
+}
+
+/** The column head's activity bar: the server's counts as widths (red / orange / green), the rest grey. */
+function ActivityBar({ s }: { s: { count: number; overdue: number; today: number; planned: number } }) {
+  const w = activityBar(s);
+  const text = i18n.t('board.activityBar', { ns: 'crm', overdue: s.overdue, today: s.today, planned: s.planned });
+  return (
+    <span className="o-crm-bar" role="img" aria-label={text} title={text}>
+      <span className="o-crm-bar__part" data-tone="overdue" style={{ inlineSize: `${w.overdue}%` }} />
+      <span className="o-crm-bar__part" data-tone="today" style={{ inlineSize: `${w.today}%` }} />
+      <span className="o-crm-bar__part" data-tone="planned" style={{ inlineSize: `${w.planned}%` }} />
+    </span>
+  );
+}
+
+function NewStageButton({ onClick }: { onClick: () => void }) {
+  const label = useLabel();
+  return (
+    <button type="button" className="o-btn o-btn--secondary o-crm-newstage" onClick={onClick}>
+      {label(ck('board.newStage'))}
+    </button>
+  );
+}
+
+export function PipelineBoard() {
+  const label = useLabel();
+  const a = useAction();
+  const granted = usePermissions();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [quick, setQuick] = useState<string | null>(null);
+  // the stage dialog of a column's gear, or 'new' ("+ Étape"); crm.configure only
+  const [stageEdit, setStageEdit] = useState<{ id: string; name: string; folded: boolean; isWon: boolean } | 'new' | null>(null);
+  const [refusal, setRefusal] = useState<unknown>(null);
+  const base = toListQuery(OPP_SEARCH, a.state, { sortFields: PIPELINE_LIST.sortFields, defaultSort: PIPELINE_LIST.defaultSort, pageSize: 80 });
+  const stages = useOp(crmStagesList, {});
+  const aggInput = { filters: base.filters as never, search: (base.search ?? null) as never, tagId: null };
+  const agg = useOp(opportunitiesAggregate, aggInput);
+  const columns = useQueries({
+    queries: (stages.data ?? []).map((s) => ({ queryKey: opKey(opportunitiesList, columnInput(base, s.id)), queryFn: () => client.callOp(opportunitiesList, columnInput(base, s.id)) })),
+  });
+  const canWrite = grants(granted, ['crm.manage']);
+  const canConfigure = grants(granted, ['crm.configure']);
+  const reread = async (stageIds: string[]) => {
+    await Promise.all([...new Set(stageIds)].map((sid) => queryClient.invalidateQueries({ queryKey: opKey(opportunitiesList, columnInput(base, sid)) })));
+    await queryClient.invalidateQueries({ queryKey: [opportunitiesAggregate.name] });
+  };
+  const move = async (m: Move): Promise<boolean> => {
+    setRefusal(null);
+    try {
+      await client.callOp(opportunitiesSetStage, { opportunityId: m.itemId, stageId: m.toColumn, afterId: m.afterItemId });
+      await reread([m.fromColumn, m.toColumn]);
+      return true;
+    } catch (e) {
+      setRefusal(e);
+      toast.warning(label(ck('board.moveRefused')));
+      await reread([m.fromColumn, m.toColumn]);
+      return false;
+    }
+  };
+
+  let body;
+  if (stages.isPending) body = <Loading rows={4} />;
+  else if (stages.isError) body = <ErrorState error={stages.error} onRetry={() => void stages.refetch()} />;
+  else if (stages.data.length === 0) body = <Empty help={label(ck('board.noStage'))} />;
+  else {
+    const failed = columns.find((c) => c.isError);
+    const pending = columns.some((c) => c.isPending);
+    const empty = !pending && columns.every((c) => (c.data?.rows.length ?? 0) === 0);
+    const cols: BoardColumn<OppRow>[] = stages.data.map((s, i) => {
+      const sum = agg.data?.byStage.find((x) => x.stageId === s.id);
+      return {
+        id: s.id,
+        folded: s.folded,
+        items: (columns[i]?.data?.rows ?? []) as OppRow[],
+        head: (
+          <header className="o-crm-col__head">
+            <div className="o-crm-col__line">
+              <span className="o-crm-col__title">{s.name}</span>
+              {canConfigure && (
+                <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'crm', stage: s.name })} title={label(ck('stages.edit'))} onClick={() => setStageEdit(s)}>
+                  {label(ck('board.gearGlyph'))}
+                </button>
+              )}
+              {canWrite && (
+                <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'crm', stage: s.name })} title={label(ck('board.quickCreate'))} onClick={() => setQuick(s.id)}>
+                  {label(ck('board.plusGlyph'))}
+                </button>
+              )}
+            </div>
+            <div className="o-crm-col__line">
+              {sum && <ActivityBar s={sum} />}
+              <span className="o-crm-col__sum">{sum && sum.expectedRevenueCentimes > 0 && <Money centimes={sum.expectedRevenueCentimes} />}</span>
+              <span className="o-crm-col__count" data-zero={(sum?.count ?? 0) === 0 || undefined}>
+                {sum?.count ?? 0}
+              </span>
+            </div>
+          </header>
+        ),
+        top: quick === s.id ? <QuickCreate stageId={s.id} onDone={(sid) => reread([sid])} onClose={() => setQuick(null)} /> : undefined,
+      };
+    });
+    body = (
+      <>
+        {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
+        <Refusal error={refusal} />
+        {empty && !failed && quick === null && <Empty title={label(ck('board.emptyTitle'))} help={label(ck('board.emptyHelp'))} />}
+        {pending ? <Loading rows={4} /> : <DragBoard columns={cols} idOf={(o) => o.id} card={(o) => <OppCard o={o} />} columnLabel={(id) => stages.data.find((s) => s.id === id)?.name ?? ''} canDrag={canWrite} onMove={move} after={canConfigure ? <NewStageButton onClick={() => setStageEdit('new')} /> : undefined} />}
+        {stageEdit && <StageDialog stage={stageEdit === 'new' ? null : stageEdit} onClose={() => setStageEdit(null)} />}
+      </>
+    );
+  }
+  return (
+    <>
+      <ViewControlPanel search={OPP_SEARCH} prefsKey={PIPELINE_LIST.key} showNew={canWrite} newPath={`${BASE}/new`} />
+      <div className="o-content o-crm-board-content">{body}</div>
+    </>
+  );
+}
+
+/** CR-01: the drag board instead of the generic cards (the kanban view draws `board`). */
+export const PIPELINE_KANBAN = defineKanban({
+  list: PIPELINE_LIST,
+  title: (r) => r.name,
+  amount: (r) => r.expectedRevenueCentimes,
+  subtitle: (r) => r.partnerName || r.contactName,
+  board: PipelineBoard,
+});

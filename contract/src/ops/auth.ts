@@ -61,12 +61,29 @@ export const WebLoginBody = z.strictObject({ pin: Pin });
 export const WebLoginAnswer = z.strictObject({ expiresInSeconds: z.number().int() });
 
 /** GET /v1/web/session — which screen to show; tells the holder of the cookies about himself only. */
-export const WebSessionState = z.enum(['no_device', 'needs_pin', 'signed_out', 'signed_in']);
+/** 0155: 'shared' = this browser is the company's shared shop / site device and nobody is signed in on it. */
+export const WebSessionState = z.enum(['no_device', 'needs_pin', 'signed_out', 'signed_in', 'shared']);
 export const WebSessionAnswer = z.strictObject({
   state: WebSessionState,
   displayName: z.string().optional(),
   faceFileId: z.uuid().optional(),
+  /** 0155: true when signed in on the shared device (the web goes back to the faces when nobody uses it). */
+  shared: z.boolean().optional(),
 });
+
+// ---- shared device: face tiles + the person's own PIN (0155) -----------------------------------
+// A picture to pick from, not face recognition. Only a browser enrolled as the company's shop device
+// gets the tiles; the photo is GET /v1/shared-faces/:fileId (device cookie, never cached).
+
+/** Session length of a face login on a shared device (seconds); the web also signs out after SHARED_IDLE_MS without use. */
+export const SHARED_SESSION_SECONDS = 30 * 60;
+export const SHARED_IDLE_MS = 2 * 60 * 1000;
+
+export const FaceTile = z.strictObject({ userId: z.uuid(), displayName: z.string(), faceFileId: z.uuid() });
+/** GET /v1/web/shared/faces */
+export const WebFacesAnswer = z.strictObject({ faces: z.array(FaceTile) });
+/** POST /v1/web/shared/login — device cookie (shared device) + the chosen person + his PIN -> session cookie. */
+export const WebFaceLoginBody = z.strictObject({ userId: z.uuid(), pin: Pin });
 
 // ---- operations (POST /v1/op/:name) --------------------------------------------------------
 

@@ -5,7 +5,9 @@ import {
   runsCreate,
   runsOpen,
   runsSetAbnormal,
+  shopfloorBoard,
   stepsDecide,
+  stepsDone,
   stepsRecord,
   usagesConfirm,
   usagesPropose,
@@ -14,7 +16,7 @@ import {
   usagesToConfirm,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, iso, ok, str, strArray, strOrNull } from '../rows.js';
+import { bool, idOf, int, iso, ok, str, strArray, strOrNull } from '../rows.js';
 
 export const PRODUCTION_ENTRIES = [
   registerOp(runsOpen, {
@@ -63,6 +65,40 @@ export const PRODUCTION_ENTRIES = [
     params: (i) => [i.clientEventId, i.runId, i.stepId, i.employeeId, i.kind, i.deviceAt],
     guard: { permission: 'production.draft' },
     map: idOf,
+  }),
+  // 0150: Terminé = the finish tap marked done (same replay rule as steps.record).
+  registerOp(stepsDone, {
+    sql: `SELECT app.finish_step_done($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::timestamptz)::text AS id`,
+    params: (i) => [i.clientEventId, i.runId, i.stepId, i.employeeId, i.deviceAt],
+    guard: { permission: 'production.draft' },
+    map: idOf,
+  }),
+  // 0150: the worker's screen in one read (no cost, no stock figure, no price).
+  registerOp(shopfloorBoard, {
+    sql: `SELECT run_id::text AS run_id, number, year, quantity::text AS quantity, created_at, product_id::text AS product_id,
+                 product_name, product_photo_path, steps
+            FROM app.shopfloor_board()`,
+    params: () => [],
+    guard: { permission: 'production.draft' },
+    map: (rows) =>
+      rows.map((r) => ({
+        runId: str(r.run_id),
+        number: int(r.number),
+        year: int(r.year),
+        quantity: str(r.quantity),
+        createdAt: iso(r.created_at),
+        productId: str(r.product_id),
+        productName: str(r.product_name),
+        productPhotoPath: str(r.product_photo_path),
+        steps: (r.steps as Record<string, unknown>[]).map((s) => ({
+          stepId: str(s.step_id),
+          position: int(s.position),
+          name: str(s.name),
+          photoPath: str(s.photo_path),
+          running: strArray(s.running),
+          done: bool(s.done),
+        })),
+      })),
   }),
   registerOp(stepsDecide, {
     sql: `SELECT app.decide_step_event($1::uuid, $2::boolean)`,

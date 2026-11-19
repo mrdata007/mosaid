@@ -218,7 +218,8 @@
       "employee": "Employé",
       "project_task": "Tâche",
       "tender": "Appel d'offres",
-      "guarantee": "Caution"
+      "guarantee": "Caution",
+      "opportunity": "Opportunité"
     }
   },
   "kanban": {

@@ -66,6 +66,8 @@ export interface MockOptions {
   drive?: DriveOptions;
   /** GW4 portfolio server options (today, the late-bill thresholds). */
   portfolio?: PortfolioOptions;
+  /** The sales server of the quote forms (default formServer()); e.g. the CRM writes its draft quotes into it. */
+  sales?: ReturnType<typeof salesServer>;
 }
 
 export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.drive)): FixtureEntry[] {
@@ -81,7 +83,7 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     quotesFixture(),
     aggregateFixture(),
     calendarFixture(),
-    ...withoutItems(formServer().entries),
+    ...withoutItems((opts.sales ?? formServer()).entries),
     ...productsServer().entries,
     ...ordersServer(undefined, orders),
     ...inv.entries,

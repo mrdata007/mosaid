@@ -67,7 +67,7 @@ export interface Wanted {
  * (a test keeps them equal). The web has no "is shop" flag, so a person holding only these may be such a device:
  * the ops guarded "every member but the shop phone" (projects.list, stock.reorder) are then never asked.
  */
-export const SHOP_SAFE_CODES: readonly string[] = ['stock.view_movements', 'production.draft', 'purchases.draft', 'expenses.draft', 'site_requests.draft', 'attendance.draft'];
+export const SHOP_SAFE_CODES: readonly string[] = ['stock.view_movements', 'production.draft', 'purchases.draft', 'expenses.draft', 'site_requests.draft', 'attendance.draft', 'inbox.submit'];
 
 /** Holds a code no shop phone can hold: an office member for sure. */
 export const isOfficeMember = (granted: ReadonlySet<string>): boolean => [...granted].some((c) => !SHOP_SAFE_CODES.includes(c));
