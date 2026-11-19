@@ -41,6 +41,7 @@ step "1. test env + keys"
 rm -rf "$LT"; mkdir -p "$LT"
 rnd() { node -e "console.log(require('crypto').randomBytes(32).toString('$1'))"; }
 cat > "$MOSAID_ENV_FILE" <<EOF
+SITE_DOMAIN=mosaid.localhost
 APP_DOMAIN=app.mosaid.localhost
 API_DOMAIN=api.mosaid.localhost
 MCP_DOMAIN=mcp.mosaid.localhost

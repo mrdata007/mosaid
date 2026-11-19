@@ -151,6 +151,7 @@ services:
     cpus: 1
     pids_limit: 200
     environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in the env file}
       APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in the env file}
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in the env file}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in the env file}
