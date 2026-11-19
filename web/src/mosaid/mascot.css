@@ -1,0 +1,155 @@
+/* The Mosaid mascot (Mascot.tsx). Brand colours only; the done badge is the "done" status (green + circle). */
+.mo-mascot {
+  --mo-mascot-body: var(--mo-indigo);
+  --mo-mascot-eye: #fff;
+  --mo-mascot-pupil: var(--mo-ink);
+  --mo-mascot-mark: var(--mo-indigo);
+
+  display: inline-block;
+  flex: none;
+  block-size: auto;
+  overflow: visible;
+}
+
+.mo-mascot[data-tone="onDark"] {
+  --mo-mascot-body: var(--mo-indigo-300);
+  --mo-mascot-mark: var(--mo-indigo-300);
+}
+
+.mo-mascot[data-tone="onBrand"] {
+  --mo-mascot-body: #fff;
+  --mo-mascot-eye: var(--mo-indigo);
+  --mo-mascot-pupil: var(--mo-ink);
+  --mo-mascot-mark: #fff;
+}
+
+.mo-mascot__body { fill: var(--mo-mascot-body); }
+.mo-mascot__white { fill: var(--mo-mascot-eye); }
+.mo-mascot__pupil { fill: var(--mo-mascot-pupil); }
+.mo-mascot__shine { fill: #fff; opacity: 0.9; }
+.mo-mascot[data-tone="onBrand"] .mo-mascot__shine { opacity: 0.5; }
+
+/* the pupils glide to where the new state looks */
+.mo-mascot__look { transition: transform 0.22s ease-out; }
+
+.mo-mascot__smile,
+.mo-mascot__lid {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.mo-mascot__smile { stroke: var(--mo-mascot-eye); }
+.mo-mascot__lid { stroke: var(--mo-mascot-body); }
+
+.mo-mascot__waves path {
+  fill: none;
+  stroke: var(--mo-mascot-mark);
+  stroke-width: 4;
+  stroke-linecap: round;
+  animation: mo-mascot-wave 1.4s infinite;
+}
+
+/* the outermost wave lights first when sound comes in, the innermost first when it goes out */
+.mo-mascot__waves path:nth-child(2) { animation-delay: 0.2s; }
+.mo-mascot__waves path:nth-child(3) { animation-delay: 0.4s; }
+
+/* speaking: the figure nods gently with the voice */
+.mo-mascot[data-s="speaking"] .mo-mascot__figure {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mo-mascot-talk 0.9s infinite ease-in-out;
+}
+
+.mo-mascot__dots circle {
+  fill: var(--mo-mascot-mark);
+  animation: mo-mascot-dot 1.2s infinite ease-in-out;
+}
+
+.mo-mascot__dots circle:nth-child(2) { animation-delay: 0.15s; }
+.mo-mascot__dots circle:nth-child(3) { animation-delay: 0.3s; }
+
+.mo-mascot__blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mo-mascot-blink 4.8s infinite;
+}
+
+.mo-mascot__badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mo-mascot-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.mo-mascot__badge--ok circle { fill: var(--mo-ok); }
+
+.mo-mascot__badge--ok path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mo-mascot__badge--ask circle { fill: var(--mo-indigo-100); }
+
+.mo-mascot__badge--ask text {
+  fill: var(--mo-indigo-press);
+  font-family: Outfit, system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* ---------- the message line ---------- */
+.mo-mascot-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding-block: 8px;
+  padding-inline: 12px 16px;
+  border-radius: 14px;
+  background: var(--mo-indigo-50);
+  color: var(--mo-ink);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.mo-mascot-line[data-s="done"] { background: var(--mo-ok-bg); }
+.mo-mascot-line__text { min-inline-size: 0; }
+
+@keyframes mo-mascot-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+@keyframes mo-mascot-wave {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes mo-mascot-talk {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.02, 0.97); }
+}
+
+@keyframes mo-mascot-dot {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-5px); }
+}
+
+@keyframes mo-mascot-pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-mascot__waves path,
+  .mo-mascot__dots circle,
+  .mo-mascot__blink,
+  .mo-mascot__badge,
+  .mo-mascot[data-s="speaking"] .mo-mascot__figure { animation: none; }
+
+  .mo-mascot__look { transition: none; }
+}
