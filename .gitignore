@@ -18,3 +18,4 @@ web/.diff/
 web/test-results/
 web/playwright-report/
 web/tsconfig.tsbuildinfo
+test-reports/

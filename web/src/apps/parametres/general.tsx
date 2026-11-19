@@ -4,11 +4,12 @@
 // and the AI assistants (connectors: switches come with the MCP web step, drawn disabled with a plain note). The
 // sidebar links to the app settings that already exist (Ventes V-20, Comptabilité C-60): no second copy of them.
 // Every other P-01 section (langues, discussion, intégrations …) has nothing behind it: not drawn.
-import { devicesList, meCompany, peopleList } from '@erp/contract';
+import { companySetConstructionPack, devicesList, meCompany, mePermissions, peopleList } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useOp } from '../../api/query';
+import { opKey, useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -111,6 +112,60 @@ function CompanySection({ canEdit }: { canEdit: boolean }) {
   );
 }
 
+/**
+ * Métiers (0175): the construction pack switch. Owner only (the database refuses anyone else) with the PIN asked
+ * by the client's step-up dialog. Off hides Chantiers, Pointage, the site stores and Marchés (me.permissions then
+ * leaves their codes out, so tiles and menus go); nothing is deleted. Others see the state, the box disabled.
+ */
+export function PackSection() {
+  const { t } = useTranslation('parametres');
+  const company = useOp(meCompany, {});
+  const set = useOpMutation(companySetConstructionPack);
+  const qc = useQueryClient();
+  if (company.isPending) return <Loading rows={1} />;
+  if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
+  const owner = company.data.isOwner;
+  const on = company.data.constructionPack;
+  const toggle = () =>
+    set.mutate(
+      { on: !on },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({ queryKey: opKey(meCompany, {}) });
+          void qc.invalidateQueries({ queryKey: opKey(mePermissions, {}) });
+        },
+      },
+    );
+  return (
+    <Section id="packs" title={t('general.packs')}>
+      <div className="o-settings__box">
+        <div className="o-settings__left">
+          <input
+            type="checkbox"
+            className="o-check o-settings__check"
+            id="pack-construction"
+            checked={on}
+            disabled={!owner || set.isPending}
+            onChange={toggle}
+          />
+        </div>
+        <div className="o-settings__right">
+          <label className="o-settings__title" htmlFor="pack-construction">
+            {t('general.constructionPack')}
+          </label>
+          <div className="o-settings__desc">{t('general.constructionPackHelp')}</div>
+          <div className="o-settings__desc o-settings__note">{t(owner ? 'general.constructionPackOffNote' : 'general.constructionPackOwner')}</div>
+          {set.isError && set.error.code !== 'pin_required' && (
+            <div className="o-field__error" role="alert">
+              {t('general.constructionPackError')}
+            </div>
+          )}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 /** AI assistants (connectors): the switches arrive with the MCP web step; drawn disabled, said plainly. */
 function ConnectorsSection() {
   const { t } = useTranslation('parametres');
@@ -187,6 +242,7 @@ export function GeneralSettingsPage() {
         <div className="o-settings__main">
           {manage && <UsersSection />}
           <CompanySection canEdit={companyEdit} />
+          <PackSection />
           <VoiceSection />
           {manage && <ConnectorsSection />}
         </div>

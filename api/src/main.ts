@@ -3,6 +3,9 @@ import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
 import { checkMasterKey } from './files/keycheck.js';
 import { devLogRecoverySender } from './auth/recovery.js';
+import { diskStore } from './files/store.js';
+import { FakeDocReader } from './inbox/reader.js';
+import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
 
 let config: Config;
@@ -26,8 +29,17 @@ try {
 // 0156: no SMS / e-mail provider yet. The dev server (loopback, insecure cookies only: config.ts) logs
 // the owner's recovery code; any other server answers 503 recovery_unavailable.
 const app = buildServer({ db, config, recoverySender: config.cookieSecure ? null : devLogRecoverySender() });
+// Inbox reader (0115): off unless INBOX_READER says otherwise; 'fake' is refused in production.
+const stopInbox =
+  config.inboxReader === 'fake'
+    ? startInboxWorker(
+        { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: new FakeDocReader(), log: app.log },
+        config.inboxPollMs ?? 5000,
+      )
+    : null;
 
 const stop = async () => {
+  if (stopInbox) await stopInbox();
   await app.close();
   await db.end();
   process.exit(0);

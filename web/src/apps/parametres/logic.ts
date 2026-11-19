@@ -158,6 +158,14 @@ export function rolesPage(all: readonly RoleRec[], query: ListQueryLike): LocalP
  * Roles a person may be given: the assignable ones (the server's list for the caller); a shop phone account takes
  * the draft-only roles, a person the others (the database's shop-phone guard, 0016).
  */
+/** The template role of the construction pack (0079): hidden while the pack is off (0175), never deleted. */
+export const PACK_ROLE_TEMPLATES: readonly string[] = ['chef_chantier'];
+
+/** Rows without the construction pack's template roles while the pack is off; all of them otherwise. */
+export function withoutPackRoles<T extends { templateKey: string | null }>(rows: readonly T[], packOn: boolean): T[] {
+  return packOn ? [...rows] : rows.filter((r) => r.templateKey === null || !PACK_ROLE_TEMPLATES.includes(r.templateKey));
+}
+
 export function roleChoices(roles: readonly AssignableRole[], shopAccount: boolean): AssignableRole[] {
   return roles.filter((r) => r.draftOnly === shopAccount);
 }

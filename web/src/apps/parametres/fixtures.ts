@@ -53,7 +53,7 @@ export function demoRoles(): Role[] {
   return [
     r(ROLE.owner, 'Propriétaire', [...ALL, 'sale_prices.view', 'stock.post'], { isOwner: true, templateKey: 'owner', members: 2 }),
     r(ROLE.admin, 'Administration', ['sales.view', 'sale_prices.view', 'partners.view', 'users.manage', 'employees.view'], { templateKey: 'admin' }),
-    r(ROLE.chef, 'Chef de chantier', ['sites.view', 'attendance.draft', 'employees.view', 'site_requests.draft'], { templateKey: 'site_chief', members: 2 }),
+    r(ROLE.chef, 'Chef de chantier', ['sites.view', 'attendance.draft', 'employees.view', 'site_requests.draft'], { templateKey: 'chef_chantier', members: 2 }),
     r(ROLE.magasin, 'Magasin', ['stock.view_movements', 'stock.post'], { members: 0 }),
     r(ROLE.atelier, "Téléphone d'atelier", ['production.draft', 'stock.view_movements'], { draftOnly: true, templateKey: 'shop' }),
     r(ROLE.ancien, 'Ancien rôle', ['partners.view'], { active: false, members: 0 }),
