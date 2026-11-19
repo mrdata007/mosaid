@@ -226,6 +226,7 @@ export function ReturnDialog({ rec, onClose }: { rec: Note; onClose: () => void 
           </label>
           <div className="o-field__value">
             <DateInput id={`${fid}-date`} value={head.returnDate} onChange={(v) => setHead({ ...head, returnDate: v })} invalid={false} />
+            {head.returnDate === null && <div className="o-br-hint">{label(k('dialog.today'))}</div>}
           </div>
         </div>
         <div className="o-field">
@@ -290,7 +291,7 @@ function NoteLineRow({ line, input, row, destinations, onChange }: { line: Note[
       <td data-num>{qtyInput(line.qty)}</td>
       <td data-num>
         {qtyInput(line.returnedQty)}
-        {drafts && <div className="o-br-drafts">{drafts}</div>}
+        {drafts && <div className="o-br-hint">{drafts}</div>}
       </td>
       <td data-num>
         <input className="o-field__input" inputMode="decimal" aria-label={`${label(k('lines.qty'))} ${row}`} value={input.qty} onChange={(e) => onChange({ qty: e.target.value })} />
@@ -469,8 +470,9 @@ export const RETOUR_FORM: FormDef<DeliveryReturn, ReturnDraft, ReturnLineDraft> 
     columns: [
       { id: 'product', labelKey: p('lines.product'), widget: 'many2one', get: (l) => ({ value: l.itemId, label: l.description }), useDisplay: (l) => useItemName(l.itemId) || l.description },
       { id: 'delivered', labelKey: k('lines.delivered'), widget: 'number', width: 90, get: (l) => qtyInput(l.delivered) },
-      { id: 'returned', labelKey: k('lines.returned'), widget: 'number', width: 120, get: (l) => qtyInput(l.returned) },
-      { id: 'qty', labelKey: k('lines.qty'), widget: 'number', width: 130, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
+      // the server's posted returns of the note line (a posted BR counts itself)
+      { id: 'returned', labelKey: k('lines.returnedPosted'), widget: 'number', width: 130, get: (l) => qtyInput(l.returned) },
+      { id: 'qty', labelKey: k('lines.qtyForm'), widget: 'number', width: 120, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
       { id: 'unit', labelKey: p('lines.unit'), widget: 'many2one', width: 90, get: (l) => ({ value: l.unitId, label: '' }), useDisplay: (l) => useUnitCode(l.unitId) },
       { id: 'returnTo', labelKey: k('lines.returnTo'), widget: 'selection', width: 120, get: (l) => l.returnTo, set: (l, v) => ({ ...l, returnTo: v === 'damaged' ? 'damaged' : 'stock' }), useOptions: useReturnToOptions },
     ],

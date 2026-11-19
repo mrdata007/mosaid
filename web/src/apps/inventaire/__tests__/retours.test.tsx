@@ -199,7 +199,7 @@ describe('screens', () => {
 
   it('a draft is edited in place: every note line, the quantity saved by delivery_returns.update', async () => {
     const { user, inv } = renderAt(`/a/inventaire/retours/${INV_RETURNS.draft}`);
-    const qty = await screen.findByRole('textbox', { name: 'Qté à retourner 1' });
+    const qty = await screen.findByRole('textbox', { name: 'Qté retournée 1' });
     await user.clear(qty);
     await user.type(qty, '4');
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));

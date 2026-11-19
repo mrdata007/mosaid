@@ -189,7 +189,9 @@
       "delivered": "Livré",
       "returned": "Déjà retourné",
       "qty": "Qté à retourner",
-      "returnTo": "Destination"
+      "returnTo": "Destination",
+      "returnedPosted": "Retourné (validé)",
+      "qtyForm": "Qté retournée"
     },
     "dialog": {
       "title": "Retourner des produits",
@@ -198,7 +200,8 @@
       "back": "Annuler",
       "noLine": "Indiquez au moins une quantité à retourner.",
       "badQty": "Quantité invalide : un nombre au-dessus de 0.",
-      "inDrafts": "{{qty}} déjà sur un retour en brouillon"
+      "inDrafts": "{{qty}} déjà sur un retour en brouillon",
+      "today": "Vide = aujourd'hui"
     },
     "created": "Bon de retour créé (brouillon)",
     "posted": "Retour validé : les produits sont revenus en stock",

@@ -146,8 +146,8 @@
   min-inline-size: 72px;
 }
 
-/* "2 déjà sur un retour en brouillon" under the returned quantity */
-.o-br-drafts {
+/* small grey help: "2 déjà sur un retour en brouillon", "Vide = aujourd'hui" */
+.o-br-hint {
   color: var(--o-color-muted);
   font-size: 12px;
   white-space: nowrap;
