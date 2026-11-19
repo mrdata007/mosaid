@@ -160,6 +160,8 @@ export const projectsAccept = defineOp({
     saleVatCentimes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
   }),
   output: Ok,
+  // Gemini M10a: sets the sale price and freezes the budget.
+  stepUp: true,
 });
 
 /** projects.close. Accepted -> closed (an open run -> 409 project_not_closable; draft too). */
@@ -595,6 +597,8 @@ export const timesheetsValidate = defineOp({
   name: 'timesheets.validate',
   input: z.strictObject({ lineIds: z.array(Id).min(1).max(200) }),
   output: z.strictObject({ validated: z.number().int() }),
+  // Gemini M10a: validated hours become labour cost.
+  stepUp: true,
 });
 
 export const PROJECTS_OPS = [

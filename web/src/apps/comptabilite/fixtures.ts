@@ -199,8 +199,8 @@ function bill(n: number, p: Partial<DemoBill> & Pick<DemoBill, 'status'>): DemoB
     fileCheck: null,
     lines:
       total === null
-        ? [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: null, vatCentimes: null, vatRateBp: 2000 }]
-        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total - (vat ?? 0), vatCentimes: vat, vatRateBp: 2000 }],
+        ? [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: null, vatCentimes: null, vatRateBp: 2000, unitId: null, receiptLineId: null, returnQty: null, projectId: null }]
+        : [{ position: 1, itemId: null, description: 'Planches de noyer', qty: '10.000', lineTotalCentimes: total - (vat ?? 0), vatCentimes: vat, vatRateBp: 2000, unitId: null, receiptLineId: null, returnQty: null, projectId: null }],
     ...p,
   };
 }
@@ -545,7 +545,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
             photoPath: i.fileId ? `file:${i.fileId}` : null,
             withoutFile: i.fileId === null,
             madeWithoutFile: i.fileId === null,
-            lines: i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null })),
+            lines: i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null, unitId: l.unitId ?? null, receiptLineId: l.receiptLineId ?? null, returnQty: l.returnQty === undefined ? null : String(l.returnQty), projectId: l.projectId ?? null })),
           });
           bills.set(b.id, b);
           return data({ id: b.id });
@@ -566,7 +566,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
           Object.assign(b, { supplierId: s.id, supplierName: s.name });
         }
         for (const key of ['supplierRef', 'invoiceDate', 'dueDate', 'totalCentimes', 'vatCentimes'] as const) if (h[key] !== undefined) Object.assign(b, { [key]: h[key] });
-        if (i.lines) b.lines = i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null }));
+        if (i.lines) b.lines = i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null, unitId: l.unitId ?? null, receiptLineId: l.receiptLineId ?? null, returnQty: l.returnQty === undefined ? null : String(l.returnQty), projectId: l.projectId ?? null }));
         const missing = b.totalCentimes === null || b.lines.length === 0;
         b.status = missing ? 'needs_check' : 'proposed';
         b.checkReason = missing ? 'Total ou lignes manquants' : null;

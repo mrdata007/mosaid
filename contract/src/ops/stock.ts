@@ -5,10 +5,18 @@ import { defineOp } from '../op.js';
 import { Id, IdAnswer, PositiveQty, Qty } from './common.js';
 
 const Reason = z.string().trim().min(1).max(500);
+const Centimes = z.number().int().min(0).max(1_000_000_000_000);
 
+/**
+ * Gemini H7 (0140, app.post_stock_movement_once): idempotent (same clientEventId + same content -> the
+ * first id; other content -> invalid_event) and PIN step-up like the other Inventaire writes. An opening
+ * or a receipt never carries a project (invalid_movement: a project is charged by a use, not by stock
+ * coming in); a manual adjustment in a site store -> invalid_movement (site_stock.count does that).
+ */
 export const stockPost = defineOp({
   name: 'stock.post',
   input: z.strictObject({
+    clientEventId: Id,
     itemId: Id,
     locationId: Id,
     batchId: Id.nullable().optional(),
@@ -16,11 +24,12 @@ export const stockPost = defineOp({
     /** In the item's base unit; an adjustment may be negative. */
     qtyBase: Qty,
     /** Total paid in centimes (opening / receipt), on the company's cost basis. */
-    totalValueCentimes: z.number().int().nullable().optional(),
-    vatCentimes: z.number().int().min(0).optional(),
+    totalValueCentimes: Centimes.nullable().optional(),
+    vatCentimes: Centimes.optional(),
     projectId: Id.nullable().optional(),
   }),
   output: IdAnswer,
+  stepUp: true,
 });
 
 // ---- Inventaire writes (0054: the existing functions wrapped for an idempotent clientEventId, as the
@@ -58,7 +67,6 @@ export const stockScrap = defineOp({
  * (app.revalue_item), only if the value is still expectedTotalValueCentimes (the one the user saw;
  * else 409 value_changed: reload and ask again). Quantity 0 or no change -> invalid_movement.
  */
-const Centimes = z.number().int().min(0).max(1_000_000_000_000);
 export const stockRevalue = defineOp({
   name: 'stock.revalue',
   input: z.strictObject({ clientEventId: Id, itemId: Id, expectedTotalValueCentimes: Centimes, newTotalValueCentimes: Centimes, reason: Reason }),

@@ -134,6 +134,7 @@ function receipt(n: number, p: DemoPo, status: DemoReceipt['status'], number: nu
     needsCheck: false,
     locationId: null,
     lines: qty.map((q, i) => ({
+      id: crypto.randomUUID(),
       position: i + 1,
       itemId: p.lines[i]!.itemId,
       description: null,
@@ -495,7 +496,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
               purchaseOrderId: i.purchaseOrderId,
               needsCheck: false,
               locationId: null,
-              lines: i.lines.map((l, n) => ({ position: n + 1, itemId: l.itemId, description: l.description, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber, expiryDate: l.expiryDate, lineTotalCentimes: null, vatCentimes: null, poLineId: l.poLineId, overQtyBase: dec(0), openDrafts: [] })),
+              lines: i.lines.map((l, n) => ({ id: crypto.randomUUID(), position: n + 1, itemId: l.itemId, description: l.description, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber, expiryDate: l.expiryDate, lineTotalCentimes: null, vatCentimes: null, poLineId: l.poLineId, overQtyBase: dec(0), openDrafts: [] })),
             };
             receipts.set(r.id, r);
             refresh();
@@ -513,7 +514,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
           const r = receipts.get(i.receiptId);
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
-          if (i.lines) r.lines = i.lines.map((l, n) => ({ position: n + 1, itemId: l.itemId, description: l.description, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber, expiryDate: l.expiryDate, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes, poLineId: l.poLineId, overQtyBase: dec(0), openDrafts: [] }));
+          if (i.lines) r.lines = i.lines.map((l, n) => ({ id: crypto.randomUUID(), position: n + 1, itemId: l.itemId, description: l.description, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber, expiryDate: l.expiryDate, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes, poLineId: l.poLineId, overQtyBase: dec(0), openDrafts: [] }));
           r.needsCheck = false;
           return data({ ok: true });
         });

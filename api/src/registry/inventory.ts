@@ -568,7 +568,13 @@ export const INVENTORY_ENTRIES = [
                                'proposedQtyBase', u.proposed_qty_base::text, 'qtyBase', u.qty_base::text, 'status', u.status,
                                'source', u.source, 'checkReason', u.check_reason, 'employeeId', u.employee_id, 'createdAt', u.created_at,
                                'decidedAt', u.decided_at, 'stockMovementId', u.stock_movement_id,
-                               'valueCentimes', (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = u.stock_movement_id))
+                               -- Gemini M8: a FEFO usage posts one movement per batch (stock_movement_id = the first),
+                               -- the value is all of them (the view's permission filter kept: hidden -> null).
+                               'valueCentimes', CASE WHEN u.stock_movement_id IS NOT NULL THEN
+                                 (SELECT sum(v.value_centimes)::bigint
+                                    FROM public.stock_movements sm
+                                    JOIN public.stock_movement_values v ON v.id = sm.id
+                                   WHERE sm.company_id = u.company_id AND sm.source_type = 'material_usage' AND sm.source_id = u.id) END)
                              ORDER BY u.created_at, u.id)
                         FROM public.material_usages u
                         JOIN public.items i ON i.company_id = u.company_id AND i.id = u.item_id

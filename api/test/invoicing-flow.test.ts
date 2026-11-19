@@ -157,7 +157,9 @@ describe('À facturer: order -> delivery note -> invoice', () => {
     const { id } = await data<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(),
       customerId: A.p.customer,
       salesOrderId: orderId,
-      lines: [{ itemId: A.cat.wood, qty: 1, unitPriceCentimes: 40000, vatRateBp: 2000 }],
+      // 0120 (H2): an item line on an order now takes its order line and counts in the ceiling (wood is
+      // 'delivery' here, nothing delivered -> over_invoiced), so this not-live check uses a service line.
+      lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 40000, vatRateBp: 2000 }],
     });
     expect(await data('invoices.get', ventes, { invoiceId: id })).toMatchObject({ salesOrderId: orderId, htCentimes: 40000 });
     expect(await op('invoices.post', ventes, { invoiceId: id, deliverLocationId: A.cat.warehouse })).toMatchObject({

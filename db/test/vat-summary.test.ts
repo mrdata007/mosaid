@@ -86,12 +86,38 @@ async function settled(c: UserCtx, year: number, month: number): Promise<[string
   return rows.map((r) => [r.side, Number(r.vat)]);
 }
 
-const payIn = (c: InvoicingCo, method: string, amount: number, on: string, doc: string, o: { register?: string; instrument?: object } = {}): Promise<string> =>
-  val<string>(
+
+/**
+ * 0130 (H5a): settled VAT counts an allocation from the day it was MADE, and a clearing from the day
+ * it was RECORDED, at the earliest. These fixtures stand for entries typed on the payment day (and
+ * status changes typed on their own day), so the allocations' created_at and the status history's
+ * changed_at are moved back to those days (admin, triggers off for this one update). Call again after
+ * a status change.
+ */
+async function typedOnPayDay(payment: string): Promise<void> {
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL session_replication_role = replica');
+    await q(
+      `UPDATE payment_allocations a SET created_at = (p.paid_on + time '12:00') AT TIME ZONE 'Africa/Casablanca'
+         FROM payments p WHERE p.id = a.payment_id AND a.payment_id = $1`,
+      [payment],
+    );
+    await q(
+      `UPDATE payment_status_history SET changed_at = (on_day + time '12:00') AT TIME ZONE 'Africa/Casablanca' WHERE payment_id = $1`,
+      [payment],
+    );
+  });
+}
+
+const payIn = async (c: InvoicingCo, method: string, amount: number, on: string, doc: string, o: { register?: string; instrument?: object } = {}): Promise<string> => {
+  const id = await val<string>(
     c.as('office'),
     `SELECT app.record_customer_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb)::text AS v`,
     [c.p.customer, method, amount, on, JSON.stringify(o.instrument ?? {}), o.register ?? null, JSON.stringify([{ document_id: doc, amount_centimes: amount }])],
   );
+  await typedOnPayDay(id);
+  return id;
+};
 
 describe('vat_summary (by document date)', () => {
   let c: InvoicingCo;
@@ -165,6 +191,7 @@ describe('vat_settled_summary (by the day money moved)', () => {
     expect(await settled(c.as('admin'), 2025, 4)).toEqual([['collected', 2500]]);
     expect(await settled(c.as('admin'), 2025, 5)).toEqual([]);
     await t.asUser(c.as('office'), (q) => q(`SELECT app.set_payment_status($1, 'cleared', '2025-05-03')`, [ch]));
+    await typedOnPayDay(ch);
     expect(await settled(c.as('admin'), 2025, 4)).toEqual([['collected', 2500]]);
     expect(await settled(c.as('admin'), 2025, 5)).toEqual([['collected', 2500]]);
   });
@@ -187,12 +214,11 @@ describe('vat_settled_summary (by the day money moved)', () => {
     await payIn(c, 'transfer', 10000, '2025-07-01', inv);
     await payIn(c, 'transfer', 10000, '2025-08-01', inv);
     const sinv = await supplierInvoice(c, 'F-9', '2025-06-02', 120000, 20000, 2000);
-    await t.asUser(c.as('admin'), (q) =>
-      q(`SELECT app.record_supplier_payment($1, 'transfer', 60000, '2025-07-15', '{}'::jsonb, NULL, $2::jsonb)`, [
-        c.p.supplier,
-        JSON.stringify([{ document_id: sinv, amount_centimes: 60000 }]),
-      ]),
-    );
+    const sp = await val<string>(c.as('admin'), `SELECT app.record_supplier_payment($1, 'transfer', 60000, '2025-07-15', '{}'::jsonb, NULL, $2::jsonb)::text AS v`, [
+      c.p.supplier,
+      JSON.stringify([{ document_id: sinv, amount_centimes: 60000 }]),
+    ]);
+    await typedOnPayDay(sp);
     const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
       crypto.randomUUID(),
     ]);

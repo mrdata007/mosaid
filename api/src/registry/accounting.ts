@@ -76,7 +76,10 @@ export const ACCOUNTING_ENTRIES = [
                                                          'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.overdue_days > 0), 0)::bigint))
                      FROM app.document_open('in', NULL, app.today()) o) END AS sales,
                  CASE WHEN me.bills THEN json_build_object(
-                   'toValidate', (SELECT json_build_object('count', count(*)::int, 'centimes', coalesce(sum(b.total_centimes), 0)::bigint)
+                   -- 0130 (H14): a credit note to validate counts negative.
+                   'toValidate', (SELECT json_build_object('count', count(*)::int,
+                                                           'centimes', coalesce(sum(CASE WHEN b.kind = 'credit_note' THEN -1 ELSE 1 END
+                                                                                    * b.total_centimes), 0)::bigint)
                                     FROM public.supplier_invoices b
                                    WHERE b.company_id = app.current_company_id() AND b.status IN ('proposed', 'needs_check')),
                    'unpaid', CASE WHEN me.bill_pay THEN bo.unpaid END,
@@ -133,7 +136,10 @@ export const ACCOUNTING_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
-                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', coalesce(sum(amount_centimes), 0)::bigint) FROM base) AS totals,
+                 -- 0130 (H14): bounced / cancelled payments are listed but not summed.
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL,
+                                           'ttcCentimes', coalesce(sum(amount_centimes) FILTER (WHERE status NOT IN ('bounced', 'cancelled')), 0)::bigint)
+                    FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'number', r.number, 'year', r.year, 'method', r.method, 'status', r.status,
                            'amountCentimes', r.amount_centimes, 'allocatedCentimes', r.allocated, 'paidOn', r.paid_on, 'dueDate', r.due_date,
@@ -143,7 +149,8 @@ export const ACCOUNTING_ENTRIES = [
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'partner' THEN b.partner_id::text WHEN 'status' THEN b.status ELSE b.method END AS key,
                                  CASE $2::text WHEN 'partner' THEN b.partner_name WHEN 'status' THEN b.status ELSE b.method END AS label,
-                                 count(*)::int AS n, sum(b.amount_centimes)::bigint AS amt
+                                 count(*)::int AS n,
+                                 coalesce(sum(b.amount_centimes) FILTER (WHERE b.status NOT IN ('bounced', 'cancelled')), 0)::bigint AS amt
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,
     params: listParams,
@@ -184,7 +191,10 @@ export const ACCOUNTING_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
-                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', coalesce(sum(amount_centimes), 0)::bigint) FROM base) AS totals,
+                 -- 0130 (H14): bounced / cancelled payments are listed but not summed.
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL,
+                                           'ttcCentimes', coalesce(sum(amount_centimes) FILTER (WHERE status NOT IN ('bounced', 'cancelled')), 0)::bigint)
+                    FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'number', r.number, 'year', r.year, 'method', r.method, 'status', r.status,
                            'amountCentimes', r.amount_centimes, 'allocatedCentimes', r.allocated, 'paidOn', r.paid_on, 'dueDate', r.due_date,
@@ -194,7 +204,8 @@ export const ACCOUNTING_ENTRIES = [
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'partner' THEN b.partner_id::text WHEN 'status' THEN b.status ELSE b.method END AS key,
                                  CASE $2::text WHEN 'partner' THEN b.partner_name WHEN 'status' THEN b.status ELSE b.method END AS label,
-                                 count(*)::int AS n, sum(b.amount_centimes)::bigint AS amt
+                                 count(*)::int AS n,
+                                 coalesce(sum(b.amount_centimes) FILTER (WHERE b.status NOT IN ('bounced', 'cancelled')), 0)::bigint AS amt
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,
     params: listParams,
@@ -317,10 +328,13 @@ export const ACCOUNTING_ENTRIES = [
           page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
-                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(total_centimes - vat_centimes), 0)::bigint,
-                                           'ttcCentimes', coalesce(sum(total_centimes), 0)::bigint,
+                 -- 0130 (H14): credit notes count negative, rejected / cancelled bills are listed but not summed,
+                 -- HT = total - VAT, an unknown VAT taken as 0 (the row is not dropped from HT while in TTC).
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(sg * (total_centimes - coalesce(vat_centimes, 0))), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(sg * total_centimes), 0)::bigint,
                                            'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
-                    FROM base) AS totals,
+                    FROM (SELECT b.*, CASE WHEN b.status IN ('rejected', 'cancelled') THEN 0
+                                           WHEN b.kind = 'credit_note' THEN -1 ELSE 1 END AS sg FROM base b) x) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year, 'supplierId', r.supplier_id,
                            'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
@@ -332,9 +346,13 @@ export const ACCOUNTING_ENTRIES = [
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'supplier' THEN b.supplier_id::text ELSE b.status END AS key,
                                  CASE $2::text WHEN 'supplier' THEN b.supplier_name ELSE b.status END AS label,
-                                 count(*)::int AS n, sum(b.total_centimes - b.vat_centimes)::bigint AS ht, sum(b.total_centimes)::bigint AS ttc,
+                                 count(*)::int AS n,
+                                 coalesce(sum(b.sg * (b.total_centimes - coalesce(b.vat_centimes, 0))), 0)::bigint AS ht,
+                                 coalesce(sum(b.sg * b.total_centimes), 0)::bigint AS ttc,
                                  coalesce(sum(b.open_c), 0)::bigint AS open
-                            FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
+                            FROM (SELECT y.*, CASE WHEN y.status IN ('rejected', 'cancelled') THEN 0
+                                                   WHEN y.kind = 'credit_note' THEN -1 ELSE 1 END AS sg FROM base y) b
+                           WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,
     params: listParams,
     guard: { permission: 'purchases.view' },
@@ -369,7 +387,9 @@ export const ACCOUNTING_ENTRIES = [
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'position', l.position, 'itemId', l.item_id, 'description', l.description, 'qty', l.qty::text,
-                                      'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp)
+                                      'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp,
+                                      'unitId', l.unit_id, 'receiptLineId', l.receipt_line_id, 'returnQty', l.return_qty::text,
+                                      'projectId', l.project_id)
                                     ORDER BY l.position)
                                FROM public.supplier_invoice_lines l WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))
                     FROM public.supplier_invoices b

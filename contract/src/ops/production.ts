@@ -43,6 +43,8 @@ export const runsClose = defineOp({
     outputBatchId: Id.nullable().optional(),
   }),
   output: Ok,
+  // Gemini M10a: closing a run posts the finished goods and their cost.
+  stepUp: true,
 });
 
 export const runsSetAbnormal = defineOp({
@@ -123,6 +125,8 @@ export const usagesConfirm = defineOp({
   name: 'usages.confirm',
   input: z.strictObject({ usageId: Id, qtyBase: Qty.nullable().optional() }),
   output: z.strictObject({ status: z.string() }),
+  // Gemini M10a: moves stock and charges the run.
+  stepUp: true,
 });
 
 export const usagesReject = defineOp({
@@ -135,6 +139,8 @@ export const usagesReverse = defineOp({
   name: 'usages.reverse',
   input: z.strictObject({ usageId: Id, reason: z.string().trim().min(1).max(500) }),
   output: Ok,
+  // Gemini M10a: moves stock back.
+  stepUp: true,
 });
 
 export const PRODUCTION_OPS = [

@@ -28,6 +28,9 @@ export const API_ONLY_CODES = [
   // me.permissions / me.company run). Both 403.
   'account_read_only',
   'account_blocked',
+  // Gemini H11: the database gave up on this request for a moment (deadlock 40P01 or serialization
+  // 40001 -> 409; statement timeout 57014 -> 503). Nothing was written: the same request can be sent again.
+  'busy',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

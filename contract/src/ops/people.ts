@@ -163,6 +163,8 @@ export const employeesSetWage = defineOp({
   name: 'employees.set_wage',
   input: z.strictObject({ employeeId: Id, hourlyCostCentimes: z.number().int().min(0).max(100_000_000) }),
   output: Ok,
+  // Gemini M10a: a wage change (the file header: every people change asks for the PIN).
+  stepUp: true,
 });
 
 export const PEOPLE_OPS = [

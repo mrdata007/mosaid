@@ -353,7 +353,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     steps: [{ name: 'S', photoPath: fileRef() }],
   }),
   'products.save_with_steps': async () => ({ clientEventId: randomUUID(), product: { name: 'Table', photoPath: fileRef() }, steps: [{ name: 'S', photoPath: fileRef() }] }),
-  'stock.post': async () => ({ itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 }),
+  'stock.post': async () => ({ clientEventId: randomUUID(), itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 }),
   'runs.open': async () => ({}),
   'runs.create': async () => ({ clientEventId: randomUUID(), productId: prod.product, quantity: 1 }),
   'runs.close': async () => ({ runId: await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]) }),

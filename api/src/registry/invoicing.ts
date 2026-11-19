@@ -187,10 +187,12 @@ export const INVOICING_ENTRIES = [
           page AS (SELECT r.* FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM base) AS total,
-                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(ht_centimes), 0)::bigint,
-                                           'ttcCentimes', coalesce(sum(ttc_centimes), 0)::bigint,
+                 -- 0130 (H14): credit notes count negative, cancelled documents are listed, not summed.
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', coalesce(sum(sg * ht_centimes), 0)::bigint,
+                                           'ttcCentimes', coalesce(sum(sg * ttc_centimes), 0)::bigint,
                                            'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
-                    FROM base) AS totals,
+                    FROM (SELECT b.*, CASE WHEN b.status = 'cancelled' THEN 0 WHEN b.kind = 'credit_note' THEN -1 ELSE 1 END AS sg
+                            FROM base b) x) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year,
                            'displayNumber', r.display_number, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
@@ -204,9 +206,12 @@ export const INVOICING_ENTRIES = [
                                   ORDER BY x.label, x.key)
                     FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
                                  CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
-                                 count(*)::int AS n, sum(b.ht_centimes)::bigint AS ht, sum(b.ttc_centimes)::bigint AS ttc,
+                                 count(*)::int AS n, coalesce(sum(b.sg * b.ht_centimes), 0)::bigint AS ht,
+                                 coalesce(sum(b.sg * b.ttc_centimes), 0)::bigint AS ttc,
                                  coalesce(sum(b.open_c), 0)::bigint AS open
-                            FROM base b WHERE $2::text IS NOT NULL
+                            FROM (SELECT y.*, CASE WHEN y.status = 'cancelled' THEN 0 WHEN y.kind = 'credit_note' THEN -1 ELSE 1 END AS sg
+                                    FROM base y) b
+                           WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
             FROM g`,
     params: (i) => [...listParams(i), i.groupKey !== null, i.groupKey?.value ?? null],

@@ -131,6 +131,7 @@ function receipt(n: number, s: { status: Receipt['status']; supplier: number | n
     needsCheck: s.needsCheck ?? false,
     locationId: locId(s.location ?? 1),
     lines: s.lines.map(([item, qty], i) => ({
+      id: crypto.randomUUID(),
       position: i + 1,
       itemId: invItemId(item),
       // the line's own text (a receipt typed on a phone keeps the item's name)
@@ -470,7 +471,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
         const sup = i.supplierId ? SUPPLIERS[[1, 2, 3].findIndex((n) => invSupplierId(n) === i.supplierId)] : undefined;
         r.supplierId = i.supplierId ?? null;
         r.supplierName = sup ?? null;
-        r.lines = (i.lines ?? []).map((l, k) => ({ position: k + 1, itemId: l.itemId, description: null, unitId: l.unitId ?? invUnitId(itemOf(l.itemId)?.unit ?? 1), qty: dec(l.qty), batchNumber: null, expiryDate: null, lineTotalCentimes: null, vatCentimes: null, poLineId: null, overQtyBase: null, openDrafts: [] }));
+        r.lines = (i.lines ?? []).map((l, k) => ({ id: crypto.randomUUID(), position: k + 1, itemId: l.itemId, description: null, unitId: l.unitId ?? invUnitId(itemOf(l.itemId)?.unit ?? 1), qty: dec(l.qty), batchNumber: null, expiryDate: null, lineTotalCentimes: null, vatCentimes: null, poLineId: null, overQtyBase: null, openDrafts: [] }));
         receipts.set(r.id, r);
         events.set(i.clientEventId, { content: '', answer: { id: r.id } });
         return data({ id: r.id });

@@ -351,12 +351,38 @@ async function postedInvoice(c: InvoicingCo, qty: number, date: string): Promise
   return id;
 }
 
-const payIn = (c: InvoicingCo, method: string, amount: number, on: string, doc: string, instrument: object = {}): Promise<string> =>
-  val<string>(
+
+/**
+ * 0130 (H5a): settled VAT counts an allocation from the day it was MADE, and a clearing from the day
+ * it was RECORDED, at the earliest. These fixtures stand for entries typed on the payment day (and
+ * status changes typed on their own day), so the allocations' created_at and the status history's
+ * changed_at are moved back to those days (admin, triggers off for this one update). Call again after
+ * a status change.
+ */
+async function typedOnPayDay(payment: string): Promise<void> {
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL session_replication_role = replica');
+    await q(
+      `UPDATE payment_allocations a SET created_at = (p.paid_on + time '12:00') AT TIME ZONE 'Africa/Casablanca'
+         FROM payments p WHERE p.id = a.payment_id AND a.payment_id = $1`,
+      [payment],
+    );
+    await q(
+      `UPDATE payment_status_history SET changed_at = (on_day + time '12:00') AT TIME ZONE 'Africa/Casablanca' WHERE payment_id = $1`,
+      [payment],
+    );
+  });
+}
+
+const payIn = async (c: InvoicingCo, method: string, amount: number, on: string, doc: string, instrument: object = {}): Promise<string> => {
+  const id = await val<string>(
     c.as('office'),
     `SELECT app.record_customer_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v`,
     [c.p.customer, method, amount, on, JSON.stringify(instrument), JSON.stringify([{ document_id: doc, amount_centimes: amount }])],
   );
+  await typedOnPayDay(id);
+  return id;
+};
 
 async function creditOneChair(c: InvoicingCo, inv: string, date: string): Promise<void> {
   const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1', [inv])))[0]!.id;
@@ -390,6 +416,7 @@ describe('a VAT month never changes after the fact [Verify accountant]', () => {
     const inv = await postedInvoice(c, 3, '2025-04-01');
     const ch = await payIn(c, 'cheque', 30000, '2025-04-02', inv, { number: 'CH-9' });
     await t.asUser(c.as('office'), (q) => q(`SELECT app.set_payment_status($1, 'cleared', '2025-04-10')`, [ch]));
+    await typedOnPayDay(ch);
     expect(await settled(c.as('finance'), 2025, 4)).toEqual([['collected', 5000]]);
     await t.asUser(c.as('office'), (q) => q(`SELECT app.set_payment_status($1, 'bounced', '2025-05-03')`, [ch]));
     expect(await settled(c.as('finance'), 2025, 4)).toEqual([['collected', 5000]]);
@@ -444,6 +471,7 @@ describe('a VAT month never changes after the fact [Verify accountant]', () => {
     const inv = await postedInvoice(c, 3, '2025-04-01');
     const ch = await payIn(c, 'cheque', 30000, '2025-04-02', inv, { number: 'CH-10' });
     await t.asUser(c.as('office'), (q) => q(`SELECT app.set_payment_status($1, 'cleared', '2025-04-10')`, [ch]));
+    await typedOnPayDay(ch);
     await t.asUser(c.as('office'), (q) => q(`SELECT app.set_payment_status($1, 'bounced', '2025-04-10')`, [ch]));
     expect(await settled(c.as('finance'), 2025, 4)).toEqual([]);
   });

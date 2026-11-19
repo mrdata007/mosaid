@@ -150,6 +150,17 @@ export const billsGet = defineOp({
         lineTotalCentimes: z.number().int().nullable(),
         vatCentimes: z.number().int().nullable(),
         vatRateBp: z.number().int().nullable(),
+        /** Unit of qty (null: none given). */
+        unitId: Id.nullable(),
+        /**
+         * 0130 (H3): the receipt line this line is matched to (null: none). bills.update must send it
+         * back: an edit that drops it while keeping an unmatched line of the same item -> invalid_event.
+         */
+        receiptLineId: Id.nullable(),
+        /** Credit note item line: quantity sent back to the supplier. */
+        returnQty: z.string().nullable(),
+        /** Line without an item: the project it is a cost of. */
+        projectId: Id.nullable(),
       }),
     ),
   }).nullable(),
@@ -180,7 +191,14 @@ export const vatSummary = defineOp({
   input: z.strictObject({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) }),
   output: z.strictObject({
     lines: z.array(
-      z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),
+      z.strictObject({
+        side: z.string(),
+        source: z.string(),
+        /** 0130 (H6): null when the rate was not given (a supplier bill line or an expense without one). */
+        vatRateBp: z.number().int().nullable(),
+        baseHtCentimes: z.number().int(),
+        vatCentimes: z.number().int(),
+      }),
     ),
     settled: z.array(z.strictObject({ side: z.string(), vatCentimes: z.number().int() })),
   }),

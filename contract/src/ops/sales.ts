@@ -14,7 +14,8 @@ export const SalesLineInput = z.strictObject({
   description: z.string().trim().min(1).max(300).optional(),
   unitId: Id.optional(),
   qty: Qty,
-  unitPriceCentimes: z.number().int().min(0),
+  /** Gemini H13: capped as the other prices (10 bn DH); the line total is capped in the database (invalid_amount). */
+  unitPriceCentimes: z.number().int().min(0).max(1_000_000_000_000),
   vatRateBp: z.number().int().min(0).max(10000),
 });
 /**

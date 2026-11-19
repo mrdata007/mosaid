@@ -148,7 +148,7 @@ describe('stock.transfer / stock.scrap', () => {
   it('a quantity too big for the ledger -> 400 invalid_input (contract bound), never a 500', async () => {
     const r = await op('stock.transfer', tok(L, 'owner'), { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, toLocationId: L.cat.vehicle, qtyBase: 1e20 });
     expect(code(r)).toEqual([400, 'invalid_input']);
-    const p = await op('stock.post', tok(L, 'owner'), { itemId: L.cat.wood, locationId: L.cat.warehouse, type: 'adjustment', qtyBase: -1e20 });
+    const p = await op('stock.post', tok(L, 'owner'), { clientEventId: randomUUID(), itemId: L.cat.wood, locationId: L.cat.warehouse, type: 'adjustment', qtyBase: -1e20 });
     expect(code(p)).toEqual([400, 'invalid_input']);
   });
 });
@@ -186,7 +186,7 @@ describe('stock.revalue / stock.reverse (stock.correct)', () => {
 
   it('reverse: a manual movement mirrored once; a transfer leg is refused; replay returns the reversal', async () => {
     const who = tok(L, 'owner');
-    const adj = (await op('stock.post', who, { itemId: L.cat.screw, locationId: L.cat.warehouse, type: 'opening', qtyBase: 5, totalValueCentimes: 500 })).body.data!.id as string;
+    const adj = (await op('stock.post', who, { clientEventId: randomUUID(), itemId: L.cat.screw, locationId: L.cat.warehouse, type: 'opening', qtyBase: 5, totalValueCentimes: 500 })).body.data!.id as string;
     const body = { clientEventId: randomUUID(), movementId: adj, reason: 'saisie en double' };
     const r = await op('stock.reverse', who, body);
     expect(r.status).toBe(200);

@@ -652,7 +652,11 @@ describe('the site wall on every stock write (Sonnet review)', () => {
     await setMembers(C.as('admin'), site, [{ user_id: C.co.userIds.production, role: 'magasinier' }]);
     await t.asUser(prod(), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, store, C.cat.warehouse]));
     await t.asUser(C.as('admin'), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, C.cat.warehouse, store]));
-    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store]));
+    // Gemini H7d (0140): a manual adjustment in a site store is refused; the site count does it.
+    await expect(
+      t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store])),
+    ).rejects.toThrow('invalid_movement');
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.site_stock_count_once($1, $2, $3, NULL, 5)`, [uuid(), site, C.cat.wood]));
     expect(await level(C.cat.wood, store)).toBe('5.000');
   });
 });

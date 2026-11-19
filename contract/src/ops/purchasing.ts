@@ -331,6 +331,8 @@ export const receiptsGet = defineOp({
     locationId: Id.nullable(),
     lines: z.array(
       z.strictObject({
+        /** 0130 (H3): the receipt line id, what a bill line names as receiptLineId. */
+        id: Id,
         position: z.number().int(),
         itemId: Id.nullable(),
         description: z.string().nullable(),

@@ -121,6 +121,12 @@ export interface BillLine {
   total: string;
   vatRateBp: string | null;
   vat: string;
+  /**
+   * What the screen does not edit but must send back on bills.update (0130 H3): the item, its unit, the
+   * receipt line a PO bill line is matched to, the returned quantity, the project. Dropping them turned a
+   * PO bill's item lines into text lines and lost the receipt link. New lines have none.
+   */
+  kept?: { itemId?: string; unitId?: string; receiptLineId?: string; returnQty?: number; projectId?: string };
 }
 
 export interface BillDraft {
@@ -154,6 +160,13 @@ export function billDraft(rec: Bill | null, seed: () => string = () => crypto.ra
       total: money(l.lineTotalCentimes),
       vatRateBp: l.vatRateBp === null ? null : String(l.vatRateBp),
       vat: money(l.vatCentimes),
+      kept: {
+        ...(l.itemId ? { itemId: l.itemId } : {}),
+        ...(l.unitId ? { unitId: l.unitId } : {}),
+        ...(l.receiptLineId ? { receiptLineId: l.receiptLineId } : {}),
+        ...(l.returnQty !== null && Number(l.returnQty) > 0 ? { returnQty: Number(l.returnQty) } : {}),
+        ...(l.projectId ? { projectId: l.projectId } : {}),
+      },
     })),
   };
 }
@@ -169,6 +182,7 @@ export function billLinesInput(lines: BillLine[]) {
       const total = parseMoney(l.total);
       const vat = parseMoney(l.vat);
       return {
+        ...(l.kept ?? {}),
         ...(l.description.trim() ? { description: l.description.trim() } : {}),
         ...(qty !== null && qty > 0 ? { qty } : {}),
         ...(total !== null ? { lineTotalCentimes: total } : {}),

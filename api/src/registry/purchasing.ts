@@ -348,7 +348,7 @@ export const PURCHASING_ENTRIES = [
                            'supplierId', r.supplier_id, 'supplierName', s.name, 'supplierRef', r.supplier_ref,
                            'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check, 'locationId', r.location_id,
                            'lines', coalesce((
-                             SELECT json_agg(json_build_object('position', l.position, 'itemId', l.item_id, 'description', l.description,
+                             SELECT json_agg(json_build_object('id', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description,
                                                                'unitId', l.unit_id, 'qty', l.qty::text, 'batchNumber', l.batch_number,
                                                                'expiryDate', l.expiry_date, 'lineTotalCentimes', l.line_total_centimes,
                                                                'vatCentimes', l.vat_centimes, 'poLineId', l.po_line_id,

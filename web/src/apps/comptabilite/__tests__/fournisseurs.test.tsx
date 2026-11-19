@@ -19,7 +19,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { billActions, billBanner, billLinesInput } from '../fournisseurs';
+import { billActions, billBanner, billDraft, billLinesInput } from '../fournisseurs';
 import { comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -75,6 +75,21 @@ describe('bill rules', () => {
       { description: 'Clous', qty: 2.5, lineTotalCentimes: 120_000, vatCentimes: 24_000, vatRateBp: 2000 },
     ]);
     expect(billLinesInput([{ key: 'a', description: 'Planches', qty: '', total: '', vatRateBp: null, vat: '' }])).toEqual([{ description: 'Planches' }]);
+  });
+
+  it("editing a bill keeps each line's item, unit, receipt line, return and project (0130 H3: a PO bill keeps its receipt link)", () => {
+    const rl = '00000000-0000-4000-8000-0000000000a1';
+    const item = '00000000-0000-4000-8000-0000000000a2';
+    const unit = '00000000-0000-4000-8000-0000000000a3';
+    const rec = {
+      ...demoBills()[0]!,
+      lines: [{ position: 1, itemId: item, description: 'Ciment', qty: '10.000', lineTotalCentimes: 100_000, vatCentimes: 20_000, vatRateBp: 2000, unitId: unit, receiptLineId: rl, returnQty: null, projectId: null }],
+    };
+    const d = billDraft(rec);
+    d.lines[0]!.total = '1 500,00';
+    expect(billLinesInput(d.lines)).toEqual([
+      { itemId: item, unitId: unit, receiptLineId: rl, description: 'Ciment', qty: 10, lineTotalCentimes: 150_000, vatCentimes: 20_000, vatRateBp: 2000 },
+    ]);
   });
 });
 

@@ -366,6 +366,8 @@ export const workersAccept = defineOp({
     dayRateCentimes: z.number().int().min(0).max(10_000_000).nullable().optional(),
   }),
   output: IdAnswer,
+  // Gemini M10a: makes an employee, may set a day rate.
+  stepUp: true,
 });
 
 /** attendance.approve. Refused with a reason; the ID photo goes to the Drive bin at once. Never by its proposer (owner: flagged). */
@@ -424,6 +426,8 @@ export const workersSave = defineOp({
     idDocumentId: Id.nullable().optional(),
   }),
   output: IdAnswer,
+  // Gemini M10a: may change a day rate or an identity.
+  stepUp: true,
 });
 
 const IdentityView = z.strictObject({

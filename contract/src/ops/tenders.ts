@@ -71,6 +71,8 @@ export const PortalUrl = z
   .max(500)
   .regex(/^https:\/\/(www\.)?marchespublics\.gov\.ma\/\S*$/);
 const Money = z.number().int().min(0).max(100_000_000_000_000);
+/** A price-line amount (Gemini H13): the cap of the other price inputs (contract money.ts). */
+const LineMoney = z.number().int().min(0).max(1_000_000_000_000);
 const Reference = z.string().trim().min(1).max(100);
 const Label = z.string().trim().min(1).max(300);
 const Reason = z.string().trim().min(1).max(500);
@@ -576,13 +578,14 @@ const TenderLineFields = z.strictObject({
   designation: ShortText(2000).optional(),
   unit: ShortText(30).nullable().optional(),
   quantity: z.number().finite().positive().max(99_999_999_999).nullable().optional(),
-  unitPriceCentimes: Money.nullable().optional(),
+  /** Gemini H13: at most 10 bn DH (1e12 centimes), as every other price; the line HT is capped in the database too. */
+  unitPriceCentimes: LineMoney.nullable().optional(),
   /** Active in the company's VAT list (400 invalid_rate). */
   vatRateBp: z.number().int().min(0).max(10_000).nullable().optional(),
   itemId: Id.nullable().optional(),
   productId: Id.nullable().optional(),
   /** costs.view (403 otherwise, nothing saved). */
-  estimatedCostCentimes: Money.nullable().optional(),
+  estimatedCostCentimes: LineMoney.nullable().optional(),
 });
 
 /**
@@ -704,24 +707,28 @@ export const guaranteesSave = defineOp({
     }),
   }),
   output: IdAnswer,
+  // Gemini M10a: every bank guarantee write asks for the PIN.
+  stepUp: true,
 });
 
 const GuaranteeDate = { guaranteeId: Id, on: IsoDate.nullable().default(null) };
 /** tenders.manage. active / a_liberer -> mainlevee_demandee (on: null = today; never in the future). */
-export const guaranteesRequestRelease = defineOp({ name: 'guarantees.request_release', input: z.strictObject(GuaranteeDate), output: Ok });
+export const guaranteesRequestRelease = defineOp({ name: 'guarantees.request_release', input: z.strictObject(GuaranteeDate), output: Ok, stepUp: true });
 /** tenders.manage. active / a_liberer / mainlevee_demandee -> liberee. */
-export const guaranteesMarkReleased = defineOp({ name: 'guarantees.mark_released', input: z.strictObject(GuaranteeDate), output: Ok });
+export const guaranteesMarkReleased = defineOp({ name: 'guarantees.mark_released', input: z.strictObject(GuaranteeDate), output: Ok, stepUp: true });
 /** tenders.manage. active / a_liberer / mainlevee_demandee -> saisie (called by the buyer). */
 export const guaranteesMarkCalled = defineOp({
   name: 'guarantees.mark_called',
   input: z.strictObject({ ...GuaranteeDate, note: z.string().trim().max(500).nullable().default(null) }),
   output: Ok,
+  stepUp: true,
 });
 /** tenders.manage. The Checker compares amount, bank and reference with the bank's paper (not while a_constituer). */
 export const guaranteesRequestCheck = defineOp({
   name: 'guarantees.request_check',
   input: z.strictObject({ guaranteeId: Id }),
   output: z.strictObject({ checkId: Id }),
+  stepUp: true,
 });
 
 // ---- company qualifications (C-11) and the vault -------------------------------------------------

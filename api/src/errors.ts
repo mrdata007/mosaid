@@ -87,5 +87,10 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode }
   if (sqlstate === '22P02') return { status: 400, code: 'invalid_input' };
   // numeric_value_out_of_range: a number too big for its column that passed the input schema.
   if (sqlstate === '22003') return { status: 400, code: 'invalid_input' };
+  // Gemini H11: deadlock_detected / serialization_failure: the transaction was rolled back, nothing
+  // written; the client may send the same request again (409 busy).
+  if (sqlstate === '40P01' || sqlstate === '40001') return { status: 409, code: 'busy' };
+  // query_canceled: the 15 s statement_timeout of runOp (or a cancel) -> 503 busy, also safe to retry.
+  if (sqlstate === '57014') return { status: 503, code: 'busy' };
   return null;
 }
