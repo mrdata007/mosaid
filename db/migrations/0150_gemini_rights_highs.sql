@@ -7,7 +7,7 @@
 --     So he cannot reset the PIN, unlock, make a phone code for, deactivate, move or revoke the phones
 --     of a peer admin, cannot create an admin, cannot give the admin role (list_assignable_roles
 --     follows). The owner manages admins. [Tightens the Claude-set limits of DECISIONS 2026-11-17
---     "like Google Admin"; not yet recorded in DECISIONS.md, waits for Ali.]
+--     "like Google Admin"; recorded in DECISIONS.md 2026-11-19.]
 -- H1b app.set_discount_limit: a non-owner sets a limit only on a person / role he covers, and never
 --     above his own limit (app.my_max_discount_bp). The owner is not capped.
 -- H3a app.save_employee: an identity change of a worker already checked (identity_rev > 0) opens a new

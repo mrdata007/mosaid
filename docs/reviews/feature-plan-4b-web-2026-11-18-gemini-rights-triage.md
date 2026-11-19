@@ -86,3 +86,16 @@ fixed through `_covers_role`), H5 (Drive functions: `set_access` fixed; the `Cha
 - `db/test/pointage-ops.test.ts:154` fails on the base commit too (Checker's level on the RH folder is
   `none` since 0101 moved the RH root to `employees.edit`, the 0105 test still expects read). Not
   touched here.
+
+## Calls decided (2026-11-19)
+
+Ali: "for all my calls, choose what's logical". Each "Your call" above is settled in DECISIONS.md
+(2026-11-19 row); none needs new code:
+
+- H1 peer admins: keep the 0150 rule (only the owner manages `users.manage` holders). An admin
+  creating a Checker-style account stays possible: it is what delegated user admin means.
+- H2 self-approval: kept for the pilot (2026-11-17 rule); revisit with a second Checker.
+- H5 Drive site folders: stay open (0079). M1: production sees site tasks / hours only as a site member.
+- M5 PIN on `checks.decide` / `attendance.sheet_validate`: no.
+- M8 activities: anyone who may edit the record may close them (kept as is).
+- H6 timesheets: own hours blocked (0150); hours logged for the crew may be approved by the logger.
