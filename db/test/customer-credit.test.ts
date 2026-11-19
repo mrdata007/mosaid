@@ -310,3 +310,56 @@ describe('rights and writes', () => {
     await setPct(80);
   });
 });
+
+// 0169 (QA finding 1): a posted bon de retour lowers "delivered not invoiced"; open orders use ordered - returned.
+describe('exposure net of bons de retour (G3 x G6, 0169)', () => {
+  async function deliverNote(cu: string, o: { id: string; lines: string[] }, qty: number): Promise<{ dn: string; dnl: string }> {
+    const dn = await val<string>(c.as('ventes'), 'SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS v', [
+      cu,
+      JSON.stringify([{ item_id: c.chair, qty, sales_order_line_id: o.lines[0] }]),
+      o.id,
+      c.cat.warehouse,
+    ]);
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.post_delivery_note($1)', [dn]));
+    const rows = await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM delivery_note_lines WHERE delivery_note_id = $1', [dn]));
+    return { dn, dnl: rows[0]!.id };
+  }
+  async function returnPosted(n: { dn: string; dnl: string }, qty: number): Promise<void> {
+    const br = await val<string>(c.as('ventes'), 'SELECT app.create_delivery_return($1, $2::jsonb, $3, NULL, NULL, NULL)::text AS v', [
+      n.dn,
+      JSON.stringify([{ delivery_note_line_id: n.dnl, qty }]),
+      'refus',
+    ]);
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.post_delivery_return($1)', [br]));
+  }
+  const setPolicy = (policy: 'order' | 'delivery') =>
+    val<string>(owner(), 'SELECT app.save_item($1::jsonb)::text AS v', [JSON.stringify({ id: c.chair, invoice_policy: policy })]);
+
+  it('10 x 400.00 delivered, BR of 3 posted -> 2 800.00; the 7 invoiced -> 2 800.00 in total (not 4 000.00)', async () => {
+    const R = await newCustomer('Client Retour Crédit');
+    const o = await order(R, [chairLine(10, 400 * DH)]);
+    const n = await deliverNote(R, o, 10);
+    expect(await exposure(R)).toMatchObject({ dni: 4_000 * DH, orders: 0, exposure: 4_000 * DH });
+    await returnPosted(n, 3);
+    expect(await exposure(R)).toMatchObject({ open: 0, dni: 2_800 * DH, orders: 0, exposure: 2_800 * DH });
+    const inv = await val<string>(c.as('ventes'), 'SELECT app.create_invoice_from_delivery_notes($1::uuid[])::text AS v', [[n.dn]]);
+    await approveInvoiceText(t, c, inv);
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_invoice($1, NULL)', [inv]));
+    expect(await exposure(R)).toMatchObject({ open: 2_800 * DH, dni: 0, orders: 0, exposure: 2_800 * DH });
+  });
+
+  it('partly delivered then partly returned: open = ordered - returned - (delivered - returned), both policies', async () => {
+    for (const policy of ['order', 'delivery'] as const) {
+      await setPolicy(policy);
+      const P = await newCustomer(`Client Retour Partiel ${policy}`);
+      const o = await order(P, [chairLine(10, 400 * DH)]);
+      const n = await deliverNote(P, o, 5);
+      await returnPosted(n, 2);
+      // delivered net 3 (1 200.00) + still to deliver 5 (2 000.00); the 2 returned count nowhere
+      expect(await exposure(P)).toMatchObject({ dni: 1_200 * DH, orders: 2_000 * DH, exposure: 3_200 * DH });
+      await t.asUser(owner(), (q) => q('SELECT app.close_sales_order($1)', [o.id]));
+      expect(await exposure(P)).toMatchObject({ dni: 1_200 * DH, orders: 0, exposure: 1_200 * DH });
+    }
+    await setPolicy('order');
+  });
+});

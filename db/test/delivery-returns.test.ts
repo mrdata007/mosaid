@@ -243,6 +243,34 @@ describe('refusals', () => {
     const dl = (await admin<{ id: string }>('SELECT id::text FROM delivery_note_lines WHERE delivery_note_id = $1', [draftDn]))[0]!.id;
     await expect(createBr(draftDn, [{ delivery_note_line_id: dl, qty: 1 }])).rejects.toThrow('invalid_transition');
   });
+
+  it('0169: an inactive location is refused (given, or the note\'s own); active again -> accepted', async () => {
+    const d = await deliver(null, 1);
+    const line = [{ delivery_note_line_id: d.dnl, qty: 1 }];
+    const old = (
+      await admin<{ id: string }>(
+        `INSERT INTO locations (company_id, kind, name, active) VALUES ($1, 'warehouse', 'Ancien dépôt', false) RETURNING id::text AS id`,
+        [c.co.companyId],
+      )
+    )[0]!.id;
+    await expect(createBr(d.dn, line, { location: old })).rejects.toThrow('invalid_event');
+    await admin('UPDATE locations SET active = true WHERE id = $1', [old]);
+    const br = await createBr(d.dn, line, { location: old });
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_return($1)', [br]));
+    // the note's own location archived since the delivery: refused unless an active one is given
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1, 38000, 'test', NULL)`, [c.chair, old]));
+    const dn = await val<string>(c.as('ventes'), 'SELECT app.create_delivery_note($1, $2::jsonb, NULL, NULL, $3)::text AS v', [
+      c.p.customer,
+      JSON.stringify([{ item_id: c.chair, qty: 1 }]),
+      old,
+    ]);
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.post_delivery_note($1)', [dn]));
+    const dnl = (await admin<{ id: string }>('SELECT id::text FROM delivery_note_lines WHERE delivery_note_id = $1', [dn]))[0]!.id;
+    await admin('UPDATE locations SET active = false WHERE id = $1', [old]);
+    await expect(createBr(dn, [{ delivery_note_line_id: dnl, qty: 1 }])).rejects.toThrow('invalid_event');
+    const br2 = await createBr(dn, [{ delivery_note_line_id: dnl, qty: 1 }], { location: c.cat.warehouse });
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_return($1)', [br2]));
+  });
 });
 
 describe('stock', () => {
