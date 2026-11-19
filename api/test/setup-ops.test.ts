@@ -330,6 +330,21 @@ const BODIES: Record<string, () => Promise<object>> = {
   'people.set_role': async () => ({ userId: await member(), roleId: A.roleIds.rep }),
   'people.reset_pin': async () => memberWithPhone(),
   'people.unlock': async () => memberWithPhone(),
+  // Admin ops (0106)
+  'people.rename': async () => ({ userId: await member(), displayName: `N ${uniq()}` }),
+  'people.set_face': async () => {
+    const f = randomUUID();
+    await asOwner(`SELECT app.register_file($1, 'face', 'image/jpeg', 10, $2)::text AS id`, [f, 'f'.repeat(64)]);
+    return { userId: await member(), facePhotoPath: `file:${f}` };
+  },
+  'enrolments.list': async () => ({}),
+  'enrolments.cancel': async () => ({
+    enrolmentId: await asOwner(`SELECT app.create_enrolment($1, false, 'p', encode(sha256(gen_random_uuid()::text::bytea), 'hex'))::text AS id`, [
+      await member(),
+    ]),
+  }),
+  'company.legal_get': async () => ({}),
+  'company.set_legal_details': async () => ({ city: `Ville ${uniq()}` }),
   'roles.list': async () => ({}),
   'roles.assignable': async () => ({}),
   'roles.create': async () => ({ name: `R ${uniq()}` }),

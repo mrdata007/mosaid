@@ -1,4 +1,6 @@
-// POST /v1/files?id=<uuid>&kind=<catalog|material|document|drive>  (body = the file bytes)
+// POST /v1/files?id=<uuid>&kind=<catalog|material|document|drive|face>  (body = the file bytes)
+// kind face (0106): a photo like the others, readable only by its person and staff-record roles
+// (files_select), served with no-store.
 // GET  /v1/files/:id
 // Upload: per-IP limit -> session check BEFORE the body is read (401: an unknown caller never makes
 // the server read 5 MB) -> size (413 too_large: at once when Content-Length says too much, else as
@@ -364,7 +366,11 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       .header('content-length', String(row.bytes))
       // Phones (Bearer): the bytes of an id never change, keep them a year. Browsers (cookie): an
       // office PC may be shared, so the browser must ask again each time (the cookie may be gone).
-      .header('cache-control', viaCookie ? 'private, no-cache' : 'private, max-age=31536000, immutable')
+      // A face (0106, personal data, readable by few) is never kept, on any device.
+      .header(
+        'cache-control',
+        row.kind === 'face' ? 'private, no-store' : viaCookie ? 'private, no-cache' : 'private, max-age=31536000, immutable',
+      )
       .header('vary', 'Cookie')
       .header('x-content-type-options', 'nosniff')
       // Browsers: only our own pages may embed or fetch it (the cookie makes a GET authenticated).

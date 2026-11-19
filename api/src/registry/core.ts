@@ -1,5 +1,7 @@
 // me.permissions, me.company, company settings (0059), plan.status (0060).
 import {
+  companyLegalGet,
+  companySetLegalDetails,
   companySetInvoiceNumberFormat,
   companySetInvoicingLive,
   companySetLockConfirmedOrders,
@@ -9,7 +11,7 @@ import {
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { registerOp } from '../op-registry.js';
-import { ok } from '../rows.js';
+import { jsonOf, ok } from '../rows.js';
 
 export const CORE_ENTRIES = [
   registerOp(mePermissions, {
@@ -58,6 +60,19 @@ export const CORE_ENTRIES = [
     params: (i) => [i.format],
     guard: 'owner',
     map: ok,
+  }),
+  // 0106: the legal details (P-21). company.edit; the shapes are checked again in the database.
+  registerOp(companyLegalGet, {
+    sql: `SELECT app.company_legal_get() AS v`,
+    params: () => [],
+    guard: { permission: 'company.edit' },
+    map: (rows) => rows[0]?.v as never,
+  }),
+  registerOp(companySetLegalDetails, {
+    sql: `SELECT app.company_set_legal_details($1::jsonb) AS rev`,
+    params: (i) => [jsonOf(i)],
+    guard: { permission: 'company.edit' },
+    map: (rows) => ({ legalRev: Number(rows[0]?.rev) }),
   }),
   // 0060: the caller's plan; dates for the owner only (the function returns null for others).
   registerOp(planStatus, {
