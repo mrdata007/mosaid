@@ -81,7 +81,7 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('attendance.approve', ['employees.view', 'sites.view_all']),
     ],
   },
-  { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage'])] },
+  { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage']), c('contracts.view'), c('contracts.manage', ['contracts.view']), c('contracts.post', ['contracts.manage'])] },
   { id: 'documents', codes: [c('drive.view'), c('drive.upload', ['drive.view']), c('drive.manage', ['drive.view'])] },
   {
     id: 'administration',

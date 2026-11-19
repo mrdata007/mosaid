@@ -2,8 +2,10 @@
 // screens load on first use (screens.ts, one lazy chunk). Live: Appels d'offres (M-MP-01 board with drag, M-MP-02
 // list, M-MP-10 form, create dialog, M-MP-11 lost dialog), Cautions (W10b: M-MP-40 list / board / form with "Argent
 // bloqué en banque"), Échéances (M-MP-03), Pièces à renouveler (vault.expiring, drive.view), Configuration (M-MP-90).
-// Replica build only (not built): Avis publiés (W10c, after MI1), Marchés, Décomptes, Paiements, Analyse (MP3a / b,
-// MP4). No Odoo reference: our own M- ids. Every right is the server's (tenders.view / manage / submit, costs.view).
+// MP3 (contracts and décomptes, contracts.view): Marchés (M-MP-20 list / board by status, M-MP-21 form), Décomptes
+// (list, M-MP-31 form), Paiements (M-MP-50), and the attachement form (M-MP-30, no menu: opened from its contract).
+// Replica build only (not built): Avis publiés (W10c, after MI1), Analyse (MP4). No Odoo reference: our own M- ids.
+// Every right is the server's (tenders.view / manage / submit, contracts.view / manage / post, costs.view).
 import type { PermissionCode } from '../permissions';
 import type { ActionDef, AppDef, LabelKey, MenuNode, ViewType } from '../registry';
 
@@ -20,10 +22,10 @@ export const MARCHES: AppDef = {
   needs: ['tenders.view'],
   menu: [
     head('ao-menu', [leaf('appels-offres'), leaf('avis', true)]),
-    leaf('contrats', true),
+    leaf('contrats'),
     leaf('cautions'),
-    leaf('decomptes', true),
-    leaf('paiements', true),
+    leaf('decomptes'),
+    leaf('paiements'),
     leaf('echeances'),
     leaf('pieces'),
     leaf('analyse', true),
@@ -38,9 +40,12 @@ export const MARCHES: AppDef = {
     pieces: act('pieces', ['drive.view']),
     configuration: act('configuration', ['tenders.manage']),
     avis: act('avis', []),
-    contrats: act('contrats', []),
-    decomptes: act('decomptes', []),
-    paiements: act('paiements', []),
+    // M-MP-20 list (default) · board by status
+    contrats: act('contrats', ['contracts.view'], ['list', 'kanban'], ['list', 'kanban']),
+    decomptes: act('decomptes', ['contracts.view'], ['list'], ['list']),
+    paiements: act('paiements', ['contracts.view']),
+    // M-MP-30: the attachement form, opened from its contract (no menu entry)
+    attachements: act('attachements', ['contracts.view']),
     analyse: act('analyse', []),
   },
 };

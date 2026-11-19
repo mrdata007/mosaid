@@ -18,6 +18,11 @@ export const NOTHING_WRITTEN: readonly string[] = [
   'invalid_input',
   'invalid_transition',
   'already_decided',
+  // MP3 (0130-0133): refused before any write
+  'terms_incomplete',
+  'cumulative_decrease',
+  'totals_mismatch',
+  'negative_instalment',
 ];
 
 /** One word for a failure: network (or a 5xx), the cancelled PIN, forbidden (403 but the self-approval), else the code. */
@@ -96,6 +101,10 @@ export const TENDER_CODES = [
   'not_found',
   'too_large',
   'closed_stage',
+  'terms_incomplete',
+  'cumulative_decrease',
+  'totals_mismatch',
+  'negative_instalment',
 ] as const;
 export type TenderCode = (typeof TENDER_CODES)[number] | 'other';
 
