@@ -83,6 +83,8 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
   },
   { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage'])] },
   { id: 'documents', codes: [c('drive.view'), c('drive.upload', ['drive.view']), c('drive.manage', ['drive.view'])] },
+  // 0115 Boîte de réception: inbox.submit is shop-safe (the shop phone sends papers)
+  { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view'])] },
   {
     id: 'administration',
     codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link')],
