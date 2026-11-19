@@ -135,7 +135,7 @@ describe('the CIN typed on the site', () => {
     expect(await cinSeenBy(C.as('admin'), p3)).toBeNull();
   });
 
-  it('visible only to whoever may see the RH folder: owner / admin / rh yes; checker (0101), chief, phone, achats, no-Drive office no', async () => {
+  it('visible only to whoever may see the RH folder: owner / admin / rh / checker yes; chief, phone, achats, no-Drive office no', async () => {
     expect(await cinSeenBy(C.as('owner'), prop)).toBe('BK123456');
     expect(await cinSeenBy(C.as('admin'), prop)).toBe('BK123456');
     // rh / checker hold attendance read? No: they do not list proposals at all (attendance codes).
