@@ -17,6 +17,8 @@ export const READ_OPS = new Set([
   'locations.list',
   'products.list',
   'runs.open',
+  // 0150 (shop floor)
+  'shopfloor.board',
   'usages.to_confirm',
   // 0102 (SP1)
   'transfers.get',

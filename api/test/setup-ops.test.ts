@@ -381,6 +381,15 @@ const BODIES: Record<string, () => Promise<object>> = {
     kind: 'start',
     deviceAt: new Date().toISOString(),
   }),
+  // 0150 (shop floor)
+  'shopfloor.board': async () => ({}),
+  'steps.done': async () => ({
+    clientEventId: randomUUID(),
+    runId: run,
+    stepId: prod.s1,
+    employeeId: prod.e1,
+    deviceAt: new Date().toISOString(),
+  }),
   'steps.decide': async () => {
     const id = await t
       .asUser({ userId: A.userIds.worker, companyId: A.companyId }, (q) =>

@@ -1,0 +1,515 @@
+/* Poste de travail (Mosaid only, no reference): the app's look (control panel, o-btn, tokens) with the worker's
+   simple screen (Ali: workers may not read well): big buttons (56px+) with an icon and a word, faces, photos,
+   phone width first. Sizes are local (our own baselines, gate 3); colours from the tokens. */
+.o-ps {
+  --o-ps-gap: 12px;
+  --o-ps-big: 56px;
+
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-ps .o-content {
+  padding: 16px;
+}
+
+.o-ps-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-inline-size: 960px;
+}
+
+.o-ps-h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.o-ps-h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.o-ps-muted {
+  margin: 0;
+  font-size: 16px;
+  color: var(--o-color-muted);
+}
+
+.o-ps-sub {
+  font-size: 15px;
+  color: var(--o-color-muted);
+}
+
+/* ---- big buttons ---- */
+
+.o-ps-big {
+  display: inline-flex;
+  flex: 1 1 0;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--o-ps-big);
+  min-inline-size: 120px;
+  padding-inline: 18px;
+  font-size: 18px;
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-ps-big[data-tone="done"] {
+  border-color: var(--o-color-badge-success);
+  background: var(--o-color-badge-success);
+  color: var(--o-color-badge-text);
+}
+
+.o-ps-big[aria-pressed="true"] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+  color: var(--o-color-text-strong);
+  box-shadow: inset 0 0 0 2px var(--o-color-action);
+}
+
+.o-ps-big[data-wide] {
+  inline-size: 100%;
+}
+
+.o-ps-big:disabled {
+  opacity: 0.55;
+}
+
+.o-ps-big__icon {
+  display: inline-flex;
+}
+
+.o-ps-big__icon svg {
+  inline-size: 22px;
+  block-size: 22px;
+}
+
+.o-ps-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.o-ps-topbar {
+  display: flex;
+}
+
+.o-ps-topbar .o-ps-big {
+  flex: none;
+}
+
+/* ---- notes ---- */
+
+.o-ps-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 16px;
+  background: var(--o-color-badge-info);
+  color: var(--o-color-badge-text);
+}
+
+.o-ps-note[data-tone="alert"] {
+  background: var(--o-color-badge-danger);
+}
+
+/* ---- faces and photos ---- */
+
+.o-ps-face {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--o-color-avatar-bg);
+  color: var(--o-color-on-primary);
+  font-size: 20px;
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-ps-face[data-size="sm"] { inline-size: 26px; block-size: 26px; font-size: 13px; }
+.o-ps-face[data-size="lg"] { inline-size: 88px; block-size: 88px; font-size: 38px; }
+
+.o-ps-face img,
+.o-ps-photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.o-ps-photo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 56px;
+  block-size: 56px;
+  overflow: hidden;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-page);
+  color: var(--o-color-placeholder-art);
+}
+
+.o-ps-photo[data-size="sm"] { inline-size: 40px; block-size: 40px; }
+.o-ps-photo[data-size="lg"] { inline-size: 76px; block-size: 76px; }
+
+.o-ps-photo__none {
+  inline-size: 60%;
+  block-size: 60%;
+}
+
+/* ---- 1. who ---- */
+
+.o-ps-who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-ps-gap);
+}
+
+.o-ps-faces,
+.o-ps-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--o-ps-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-ps-facecard,
+.o-ps-itemcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 150px;
+  padding: 16px 8px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 10px;
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-ps-facecard:hover,
+.o-ps-itemcard:hover,
+.o-ps-runcard:hover,
+.o-ps-job__what:hover {
+  background: var(--o-color-hover);
+}
+
+.o-ps-facecard__name,
+.o-ps-itemcard__name {
+  font-size: 17px;
+  font-weight: var(--o-font-weight-bold);
+  text-align: center;
+}
+
+/* ---- me ---- */
+
+.o-ps-me {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--o-color-separator);
+}
+
+.o-ps-me__name {
+  flex: 1;
+  font-size: 19px;
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.o-ps-me .o-ps-big {
+  flex: none;
+  min-inline-size: 0;
+}
+
+/* ---- 2. my work ---- */
+
+.o-ps-work,
+.o-ps-block,
+.o-ps-run,
+.o-ps-mat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-ps-gap);
+}
+
+.o-ps-work {
+  gap: 24px;
+}
+
+.o-ps-job {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-inline-start: 6px solid var(--o-color-action);
+  border-radius: 10px;
+  background: var(--o-color-surface);
+}
+
+.o-ps-job__what,
+.o-ps-runcard {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  inline-size: 100%;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-ps-job__photos {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.o-ps-job__text,
+.o-ps-runcard__text,
+.o-ps-runhead__text,
+.o-ps-chosen__text,
+.o-ps-step__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.o-ps-job__step {
+  font-size: 19px;
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.o-ps-job__product,
+.o-ps-runcard__name {
+  font-size: 17px;
+  color: var(--o-color-text-strong);
+}
+
+.o-ps-runcard__name {
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-ps-runs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--o-ps-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-ps-runcard {
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 10px;
+  background: var(--o-color-surface);
+}
+
+.o-ps-progress {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  color: var(--o-color-text);
+}
+
+.o-ps-progress__bar {
+  flex: 0 0 80px;
+  block-size: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--o-color-secondary-bg);
+}
+
+.o-ps-progress__bar > span {
+  display: block;
+  block-size: 100%;
+  background: var(--o-color-badge-success);
+}
+
+/* ---- 3. a run ---- */
+
+.o-ps-runhead,
+.o-ps-chosen {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.o-ps-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-ps-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-ps-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-inline-start: 6px solid var(--o-color-border);
+  border-radius: 10px;
+  background: var(--o-color-surface);
+}
+
+.o-ps-step[data-state="mine"],
+.o-ps-step[data-state="busy"] { border-inline-start-color: var(--o-color-badge-info); }
+.o-ps-step[data-state="done"] { border-inline-start-color: var(--o-color-badge-success); }
+
+.o-ps-step__what {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.o-ps-step__name {
+  font-size: 18px;
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.o-ps-state {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-text);
+  font-size: 14px;
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-ps-state[data-state="mine"],
+.o-ps-state[data-state="busy"] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-ps-state[data-state="done"] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+
+.o-ps-state__icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.o-ps-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-ps-on__who {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 14px;
+}
+
+/* ---- 4. material ---- */
+
+.o-ps-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.o-ps-search__icon {
+  position: absolute;
+  inset-inline-start: 12px;
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--o-color-muted);
+}
+
+.o-ps-search .o-field__input {
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-inline-start: 40px;
+  font-size: 17px;
+}
+
+.o-ps-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-inline-size: 420px;
+}
+
+.o-ps-pad__value {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: flex-end;
+  min-block-size: 64px;
+  padding: 8px 16px;
+  border: 2px solid var(--o-color-action);
+  border-radius: 10px;
+  background: var(--o-color-surface);
+  font-size: 36px;
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.o-ps-pad__unit {
+  font-size: 20px;
+  color: var(--o-color-muted);
+}
+
+.o-ps-pad__keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.o-ps-pad__key {
+  min-block-size: 60px;
+  font-size: 26px;
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-ps-pad__icon {
+  inline-size: 26px;
+  block-size: 26px;
+}
+
+/* Real product names are long and carry their sizes ("Tente structure 6 m × 3 m"): they wrap, never cut. */
+.o-ps-job__step,
+.o-ps-job__product,
+.o-ps-runcard__name,
+.o-ps-step__name,
+.o-ps-facecard__name,
+.o-ps-itemcard__name,
+.o-ps-h1,
+.o-ps-sub {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
