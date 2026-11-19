@@ -28,6 +28,8 @@ export const API_ONLY_CODES = [
   // me.permissions / me.company run). Both 403.
   'account_read_only',
   'account_blocked',
+  // 0155: a shared-device route (face tiles / photo) from a browser that is not the company's shared device
+  'no_device',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

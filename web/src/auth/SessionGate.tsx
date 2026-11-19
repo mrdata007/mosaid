@@ -3,6 +3,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { Transport } from '../api/transport';
 import { ApiProvider } from '../api/query';
+import { FacePickerPage } from './FacePickerPage';
 import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionErrorPage, SessionExpiredPage, SessionLoading } from './pages';
 import { SessionProvider, useSession } from './session';
 import { StepUpDialog } from './StepUpDialog';
@@ -20,6 +21,8 @@ function Gate({ children }: { children: ReactNode }) {
       return <ChoosePinPage />;
     case 'login':
       return <LoginPage />;
+    case 'shared':
+      return <FacePickerPage />;
     case 'expired':
       return <SessionExpiredPage />;
     case 'locked':
