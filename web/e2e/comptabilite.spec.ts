@@ -60,6 +60,8 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
       routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
       first: [failure(paymentsSetStatus, 401, 'pin_required')],
     });
+    // the fixture server's today is 2026-11-18 and the dialog proposes the page's today: pin the page clock
+    await page.clock.setFixedTime(new Date('2026-11-18T12:00:00Z'));
     await page.goto(`/a/comptabilite/paiements/${paymentId(10)}`);
     await page.getByRole('button', { name: 'Marquer comme encaissé' }).click();
     const dialog = page.getByRole('dialog', { name: 'Paiement encaissé' });
