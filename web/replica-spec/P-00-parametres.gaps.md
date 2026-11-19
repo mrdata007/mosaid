@@ -34,9 +34,20 @@ we do not have, (d) our icons.
   Bloqué / Archivé) instead of Se connecter · Langue · Dernière authentification · Confirmé. The form: role (people.
   set_role), Archiver / Réactiver (people.set_active), Réinitialiser le PIN / Débloquer on one of the person's active
   phones (people.reset_pin / people.unlock take a deviceId), tabs Appareils (revoke) and Droits d'accès (the role's
-  ticks, read only). Who may act on whom is the server's `manageable` (never an owner).
+  ticks, read only). Who may act on whom is the server's `manageable` (never an owner). Gear (0106): Corriger le nom
+  (people.rename; the shop phone's label too) and Changer le visage (upload kind `face`, then people.set_face; not on
+  a shop phone), both with the PIN again; other_company said in French.
 - **Appareils (Mosaid only):** devices.list with the kind (Téléphone / Navigateur / Téléphone d'atelier / Assistant IA
   (connecteur)); `kind` arrives with 0098: until then the page derives it from isShop. Révoquer asks the PIN again.
+- **Codes d'inscription (0106, Mosaid only):** a menu entry beside Appareils: enrolments.list (unused links: Pour,
+  Appareil, Créé par, Créé le, Expire le; never the code) and, on a link the caller may cancel (`manageable`), "Annuler
+  le lien" (enrolments.cancel, PIN again; used meanwhile -> read again). No client event id: the ops are replay-safe by
+  value (no clientEventId in the contract).
+- **Sociétés (P-21, 0106):** the legal block reads company.legal_get and writes company.set_legal_details (company.edit,
+  PIN again): Raison sociale, Forme juridique (the server's fixed list), Capital (DH, sent in centimes), ICE, IF, RC +
+  Ville du tribunal, Patente / TP, N° CNSS, Adresse, Ville, Téléphone, Email, Banque, RIB. The server's checks in
+  French under each field (ICE 15, IF 6-10, RC 1-10 with its city, TP 5-12, CNSS 7-10, RIB 24 digits, spaces ignored);
+  only changed keys are sent. Banner: a change goes to the Checker; waiting / refused said above the sheet.
 - **AI connector switches:** drawn disabled with "Bientôt disponible" (the MCP web step).
 - **Paramètres généraux:** only what Mosaid has (Utilisateurs, Appareils et rôles, Sociétés, Assistants IA). The
   sidebar links to the existing Ventes (V-20) and Comptabilité (C-60) settings pages: no second copy.
@@ -44,8 +55,7 @@ we do not have, (d) our icons.
 ## Stubs (replica build only)
 
 - P-01: Enregistrer / Ignorer and the search box (inert: nothing on this page is saved by them).
-- P-20 list: ⠿ handle, Partenaire, Branches columns. P-21 form: every legal field (Adresse, ICE, IF, RC, Patente,
-  CNSS, Téléphone, Email, Banque, RIB) and the Branches tab.
+- P-20 list: ⠿ handle, Partenaire, Branches columns. P-21 form: the Branches tab (the legal fields are live since 0106).
 
 ## Not drawn
 
@@ -55,9 +65,8 @@ we do not have, (d) our icons.
 
 ## Missing ops / fields
 
-- `company.legal_get` / `company.set_legal_details` over `company_legal_details` and `app.set_company_legal_details`
-  (0024, Checker 'company_legal' check): the P-21 legal fields and the ICE 15-digit check wait for them.
-- `people.rename` (no way to correct a person's name) and `people.set_face`.
-- A face file kind on the file route (the upload uses kind `catalog`).
 - `devices.list.kind` (0098, MCP branch) on this branch; the AI connector switches (MCP web step).
-- `enrolments.list` / `enrolments.cancel` (an unused code cannot be withdrawn before its 10 minutes).
+- Served by 0106 and wired (web-admin-0106): company.legal_get / set_legal_details, people.rename / set_face, file kind
+  `face`, enrolments.list / cancel. The P-21 gate numbers above predate it (legal fields were empty stubs): rerun.
+- Faces stored before 0106 stay kind `catalog` (nothing moved). Pointage's journalier face upload still sends `catalog`
+  (not this screen).

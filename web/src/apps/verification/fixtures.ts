@@ -200,6 +200,19 @@ export function verificationServer(opts: VerificationOptions = {}) {
     const own = c.detail.requestedBy === caller.id || c.detail.bill?.proposedBy === caller.id;
     const guarded = ['supplier_invoice', 'worker_identity', 'tender_bid', 'guarantee', 'company_qualification'].includes(c.detail.subjectType);
     if (guarded && own && !opts.isOwner) return fail(403, 'forbidden_role');
+    // 0103: expectedRev given and the subject's live revision differs -> 409 stale, nothing written
+    if (i.expectedRev !== undefined && i.expectedRev !== null) {
+      const s = c.detail.subjectId;
+      const live =
+        c.detail.subjectType === 'tender_bid'
+          ? mp.tenders.find((x) => x.id === s)?.bidRev
+          : c.detail.subjectType === 'guarantee'
+            ? mp.guarantees.find((x) => x.id === s)?.rev
+            : c.detail.subjectType === 'company_qualification'
+              ? mp.qualifications.find((x) => x.id === s)?.rev
+              : c.detail.subjectRev;
+      if (live !== undefined && live !== i.expectedRev) return fail(409, 'stale');
+    }
     c.detail = { ...c.detail, status: i.approve ? 'approved' : 'rejected', decidedBy: caller.id, decidedByName: caller.name, decidedAt: VERIF_NOW, selfApproved: own };
     c.note = i.note ?? null;
     if (c.detail.subjectType === 'tender_bid') (i.approve ? mp.approveBid : mp.rejectBid)(c.detail.subjectId);

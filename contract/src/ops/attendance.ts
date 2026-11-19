@@ -66,9 +66,13 @@ const IdRef = z.string().trim().min(4).max(30);
  * The CIN typed on the site (0105): loosely a Moroccan CIN, 1 or 2 letters then digits ('BK123456',
  * 'a 12345'); spaces, dashes, dots and slashes are dropped, letters upper-cased by the server.
  */
-export const CinRef = IdRef.refine((v) => /^[A-Z]{1,2}[0-9]{2,18}$/.test(v.toUpperCase().replace(/[\s\-./]/g, '')), {
-  message: 'CIN: 1 or 2 letters then digits',
-});
+export const CinRef = IdRef.refine(
+  (v) => {
+    const n = v.toUpperCase().replace(/[\s\-./]/g, '');
+    return n.length >= 4 && n.length <= 20 && /^[A-Z]{1,2}[0-9]+$/.test(n);
+  },
+  { message: 'CIN: 1 or 2 letters then digits, 4 to 20 characters' },
+);
 const Year = z.number().int().min(2000).max(2100);
 const Month = z.number().int().min(1).max(12);
 
@@ -387,7 +391,7 @@ export const workersAccept = defineOp({
   input: z.strictObject({
     proposalId: Id,
     displayName: z.string().trim().min(1).max(80).optional(),
-    idNumber: IdRef.optional(),
+    idNumber: CinRef.optional(),
     cnssNumber: IdRef.nullable().optional(),
     trade: Trade.optional(),
     workerKind: WorkerKind.optional(),
@@ -398,10 +402,31 @@ export const workersAccept = defineOp({
   output: IdAnswer,
 });
 
-/** attendance.approve. Refused with a reason; the ID photo goes to the Drive bin at once. Never by its proposer (owner: flagged). */
+/**
+ * attendance.approve. Refused with a reason; the ID photo goes to the Drive bin at once. Never by its
+ * proposer (owner: flagged). deleteIdNumber (Ali 2026-11-18, the office's choice; default false =
+ * keep): the CIN typed on the site is deleted FOREVER in the same step (needs employees.view and the
+ * RH folder, else 403 and nothing is refused). Tell the user it cannot be undone. clientEventId:
+ * replay-safe (same body -> ok again; other body -> invalid_event).
+ */
 export const workersReject = defineOp({
   name: 'workers.reject',
-  input: z.strictObject({ proposalId: Id, note: z.string().trim().min(1).max(1000) }),
+  input: z.strictObject({
+    proposalId: Id,
+    note: z.string().trim().min(1).max(1000),
+    deleteIdNumber: z.boolean().default(false),
+    clientEventId: Id.nullable().default(null),
+  }),
+  output: Ok,
+});
+
+/**
+ * attendance.approve + employees.view + the RH folder; never the proposer (owner may). Deletes FOREVER
+ * the CIN kept on a REFUSED proposal (not refused -> 409 invalid_transition). Nothing left -> ok.
+ */
+export const workersDeleteIdNumber = defineOp({
+  name: 'workers.delete_id_number',
+  input: z.strictObject({ proposalId: Id }),
   output: Ok,
 });
 
@@ -422,6 +447,13 @@ export const WorkerRow = z.strictObject({
   /** wages.view only, else null. */
   payBasis: PayBasis.nullable(),
   dayRateCentimes: z.number().int().nullable(),
+  /**
+   * 0106: the chantier of the worker's latest roll-call row (present or half day, not reversed), null
+   * when none or when the caller may not see that site. Optional: servers before 0106 do not send it.
+   */
+  siteId: Id.nullable().optional(),
+  siteName: z.string().nullable().optional(),
+  siteLastDay: IsoDate.nullable().optional(),
 });
 
 /** employees.view. Every employee with the "Chantier" group (E-10). */
@@ -503,6 +535,7 @@ export const ATTENDANCE_OPS = [
   workersProposals,
   workersAccept,
   workersReject,
+  workersDeleteIdNumber,
   workersList,
   workersSave,
   workersIdentityCheck,

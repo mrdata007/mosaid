@@ -1,7 +1,7 @@
 // The signed-in frame: the plan strip and the navbar on top, the routed page below, toasts, and a crash
 // guard per page. A blocked company (plan.status access = blocked) gets the lock page instead of the frame;
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
-import { ALL_OPS } from '@erp/contract';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useMatch, useRouteError } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
@@ -14,8 +14,13 @@ import './plan.css';
 
 function Frame() {
   const granted = usePermissions();
+  // data-ops: the contract is linked (smoke e2e). The full op list loads after the frame, not in the first load.
+  const [ops, setOps] = useState<number>();
+  useEffect(() => {
+    void import('./ops-count').then((m) => setOps(m.OPS_COUNT));
+  }, []);
   return (
-    <div id="app" className="o-webclient" data-ops={ALL_OPS.length} data-permissions={granted.size}>
+    <div id="app" className="o-webclient" data-ops={ops} data-permissions={granted.size}>
       <PlanStrip />
       <Navbar />
       <main className="o-action-manager">

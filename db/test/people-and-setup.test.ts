@@ -99,7 +99,7 @@ const sessionAlive = async (token: string) =>
 
 describe('0039 users.manage in the catalogue', () => {
   it('users.manage exists (no requires, not shop-safe), in the admin template only (owner implicit)', async () => {
-    expect(PERMISSIONS.find((p) => p.code === 'users.manage')).toEqual({ code: 'users.manage', requires: [], shopSafe: false });
+    expect(PERMISSIONS.find((p) => p.code === 'users.manage')).toEqual({ code: 'users.manage', requires: [], shopSafe: false, connectorSafe: false });
     for (const [role, codes] of Object.entries(TEMPLATE_ROLES)) {
       if (role === 'owner' || role === 'admin') expect([role, codes.includes('users.manage')]).toEqual([role, true]);
       else expect([role, codes.includes('users.manage')]).toEqual([role, false]);

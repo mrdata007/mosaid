@@ -1,18 +1,21 @@
 // Systray clock (catalogue G-03 "Activités", chatter design §9): the person's own planned activities per
 // record type (activities.my_summary): a red counter (late + today) and a 350-wide dropdown, one row per
 // record type with "N En retard · N Aujourd'hui · N Futur(e)(s)". The counts come from the database.
-import { activitiesMySummary } from '@erp/contract';
+// The op's definition loads with the first query (activity-op.ts): the chatter ops stay out of the first load.
+import type { activitiesMySummary } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
-import { useOp } from '../api/query';
+import { useLazyOp } from '../api/query';
 import { Dropdown } from '../views/Dropdown';
-import { ClockIcon } from '../views/icons';
+import { ClockIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { ErrorState, Loading } from '../views/states/states';
+
+const loadSummary = () => import('./activity-op').then((m) => m.activitiesMySummary);
 
 export function ActivityMenu() {
   const { t } = useTranslation('shell');
   const { t: tv } = useTranslation('views');
-  const q = useOp(activitiesMySummary, {});
+  const q = useLazyOp<typeof activitiesMySummary>('activities.my_summary', loadSummary, {});
   const rows = q.data ?? [];
   const due = rows.reduce((n, r) => n + r.overdue + r.today, 0);
   return (

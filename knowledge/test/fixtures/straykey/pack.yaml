@@ -1,0 +1,8 @@
+sector: btp
+version: "0.1.0"
+doc_types:
+  - code: cps
+    label_fr: CPS
+    looks_like: Cahier
+    fields:
+      - { key: price_revision, label_fr: Révision des prix (oui ou non, et formule), kind: text, required: false }

@@ -100,7 +100,8 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
   const withDrive = typeof files === 'function' ? { ...routes, 'POST /v1/files': drive.uploadRoute(files) } : routes;
   const transport = fixtureTransport(opts.ops ?? defaultOps(opts, drive), withDrive);
   const seen: SeenRequest[] = [];
-  await page.route('**/v1/**', async (route) => {
+  // only paths that START with /v1/ (like Caddy and the Vite proxy): /voice-pack/v1/... are static files
+  await page.route((url) => url.pathname.startsWith('/v1/'), async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     const url = new URL(req.url());

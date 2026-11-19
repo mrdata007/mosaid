@@ -3,8 +3,9 @@
 // list from the reads (rule 6), so tender_not_ready / check_required never arrive as a bare error. After the deadline
 // (the server's grey chip on an open bid) the dialog becomes "Dépôt déjà fait sur le portail ?" (rule 7, Verdict MP1
 // F5): the filing time as Casablanca wall-clock TEXT, a note of 10 to 500 characters and the portal receipt are all
-// required; the receipt goes into the tender's Drive folder first (drive_documents.create, its own event + file id;
-// not linked to the record: 0064 _drive_check_link refuses the type 'tender' — the folder is the tender's).
+// required; the receipt goes into the tender's Drive folder first (drive_documents.create, its own event + file id)
+// and is LINKED to the tender (MP1b, 0103 _drive_check_link takes 'tender'). On a filing in time the receipt is
+// optional (same upload, same link) when the person may upload.
 import { driveDocumentsCreate, tendersMarkLost, tendersMarkSubmitted } from '@erp/contract';
 import { useRef, useState } from 'react';
 import { useApiClient } from '../../api/query';
@@ -44,14 +45,14 @@ export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
     setBad(b);
     if (Object.keys(b).length > 0 || !ready) return;
     void w.run(async () => {
-      if (late && !receiptId.current && file) {
+      if (!receiptId.current && file && canUpload) {
         const folderId = rec.driveFolderId!;
         const out = await uploadThen(session.transport, uploadKey(`receipt:${rec.id}`, file), file, (fileId, eventId) =>
-          client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId, name: file.name.slice(0, 200) || 'recu.pdf', fileId, linked: null, docType: null, issuedOn: null, expiresOn: null }),
+          client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId, name: file.name.slice(0, 200) || 'recu.pdf', fileId, linked: { recordType: 'tender', recordId: rec.id }, docType: null, issuedOn: null, expiresOn: null }),
         );
         receiptId.current = out.id;
       }
-      await client.callOp(tendersMarkSubmitted, { tenderId: rec.id, submittedAtLocal: local === 'invalid' ? null : local, note: note.trim() || null, receiptDocumentId: late ? receiptId.current : null });
+      await client.callOp(tendersMarkSubmitted, { tenderId: rec.id, submittedAtLocal: local === 'invalid' ? null : local, note: note.trim() || null, receiptDocumentId: receiptId.current });
     }, onClose, mk('file.done'));
   };
 
@@ -87,12 +88,12 @@ export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
           {label(mk('file.noteRule'))}
         </p>
       )}
-      {late && (
+      {(late || canUpload) && (
         <>
-          <Row labelKey={mk('file.receipt')}>
+          <Row labelKey={mk(late ? 'file.receipt' : 'file.receiptOptional')}>
             {(id) => <input id={id} type="file" className="o-field__input" accept="application/pdf,image/*" aria-invalid={bad.file || undefined} disabled={!canUpload} onChange={(e) => (setFile(e.target.files?.[0] ?? null), (receiptId.current = null), setBad((x) => ({ ...x, file: undefined })))} />}
           </Row>
-          {!canUpload && <p className="o-mp-warn">{label(mk('file.noUpload'))}</p>}
+          {late && !canUpload && <p className="o-mp-warn">{label(mk('file.noUpload'))}</p>}
           {bad.file && (
             <p className="o-field__error" role="alert">
               {label(mk('file.receiptRequired'))}

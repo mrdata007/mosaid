@@ -2,8 +2,9 @@
 // deciding. tender_bid = the bid (tenders.get header, tender_requirements.list papers on the left, tender_lines.list
 // lines and the server's per-lot HT / TVA per rate / TTC on the right; never a cost: the Checker holds no costs.view
 // and no cost column is drawn). guarantee = the caution against the bank's paper (guarantees.get). company_qualification
-// = the certificate row (company_qualifications.list). The snapshot the server keeps is not sent: the revision asked
-// (checks.get subjectRev) is compared with the current one (bidRev / rev); a change blocks Approuver. Every figure and
+// = the certificate row (company_qualifications.list, with its rev since 0103). The snapshot the server keeps is not sent: the revision asked
+// (checks.get subjectRev) is compared with the current one (bidRev / rev); a change blocks Approuver, and the
+// decision carries it as expectedRev (0103: the server answers 409 stale if it moved meanwhile). Every figure and
 // time is the server's (amounts in centimes, Casablanca wall-clock text re-written only).
 import { companyQualificationsList, guaranteesGet, tenderLinesList, tenderRequirementsList, tendersGet, type OpOutput } from '@erp/contract';
 import type { ReactNode } from 'react';
@@ -285,11 +286,12 @@ function GuaranteeBody({ g, askedRev }: { g: Guarantee; askedRev: number }) {
 
 // ---- company_qualification -----------------------------------------------------------------------------
 
-function QualificationBody({ q }: { q: Qualification }) {
+function QualificationBody({ q, askedRev }: { q: Qualification; askedRev: number }) {
   const { t } = useTranslation('verification');
   const empty = t('partner.empty');
   return (
     <>
+      <Revision asked={askedRev} now={q.rev} />
       <p className="o-verif__muted">{t('marches.qualificationHelp')}</p>
       <div className="o-sheet__groups">
         <div className="o-sheet__group">
@@ -375,8 +377,8 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
   return {
     active: true,
     ready: Boolean(row),
-    changed: false,
+    changed: revisionChanged(c.subjectRev, row?.rev),
     title: row ? [row.sectorCode, row.class].filter(Boolean).join(' · ') : null,
-    body: state([qq], () => <QualificationBody q={row!} />, qq.data !== undefined && row === null, notFound),
+    body: state([qq], () => <QualificationBody q={row!} askedRev={c.subjectRev} />, qq.data !== undefined && row === null, notFound),
   };
 }

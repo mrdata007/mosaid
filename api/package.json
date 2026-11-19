@@ -13,13 +13,17 @@
     "seed-demo": "tsx src/cli/seed-demo.ts",
     "purge-events": "tsx src/cli/purge-events.ts",
     "purge-drive": "tsx src/cli/purge-drive.ts",
+    "purge-oauth": "tsx src/cli/purge-oauth.ts",
     "set-plan": "tsx src/cli/set-plan.ts",
+    "set-ai-switch": "tsx src/cli/set-ai-switch.ts",
     "drive-backup": "tsx src/cli/drive-backup.ts"
   },
   "dependencies": {
     "@erp/contract": "file:../contract",
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.2.2",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
     "fastify": "^5.12.8",
     "pdfkit": "^0.20.2",
     "pg": "^8.23.1",

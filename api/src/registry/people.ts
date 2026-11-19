@@ -7,7 +7,9 @@ import {
   peopleCreate,
   peopleCreateShop,
   peopleList,
+  peopleRename,
   peopleResetPin,
+  peopleSetFace,
   peopleSetActive,
   peopleSetRole,
   peopleUnlock,
@@ -88,6 +90,19 @@ export const PEOPLE_ENTRIES = [
     params: (i) => [i.userId, i.deviceId],
     guard: 'users_admin',
     map: (rows) => ({ wasLocked: bool(rows[0]?.was_locked) }),
+  }),
+  // 0106: name and face of a person (same limits as the other people.* ops).
+  registerOp(peopleRename, {
+    sql: `SELECT app.rename_member($1::uuid, $2::text)`,
+    params: (i) => [i.userId, i.displayName],
+    guard: 'users_admin',
+    map: ok,
+  }),
+  registerOp(peopleSetFace, {
+    sql: `SELECT app.set_member_face($1::uuid, $2::text)`,
+    params: (i) => [i.userId, i.facePhotoPath],
+    guard: 'users_admin',
+    map: ok,
   }),
   registerOp(rolesList, {
     sql: `SELECT id::text AS id, name, template_key, is_owner, draft_only, active, permissions, members FROM app.list_roles()`,

@@ -1,35 +1,32 @@
-// Stock du chantier (M-CW-10 tab, M-CW-30 phone page): the levels of the site store (stock.on_hand, kind 'site',
-// this store's rows only), and per row the two site writes behind the PIN (stock.post): Utilisé (site_stock.use: out
+// Stock du chantier (M-CW-10 tab, M-CW-30 phone page): the levels of the site store (stock.on_hand with the
+// store's exact locationId, 0104), and per row the two site writes behind the PIN (stock.post): Utilisé (site_stock.use: out
 // of the store at CMUP, cost of the project) and Compter (site_stock.count: one adjustment of counted - ledger, the
 // database computes it). In 'direct' mode a receipt into the store is used at once by the database: those rows are
-// listed (stock.moves, stock.view_movements) with the one-button cancel of verdict C1 ruling 2 — drawn as a stub
-// until the contract links a receipt to its 'site_direct' rows (gaps M-CW-00). No figure is computed here.
-import { locationsList, siteStockCount, siteStockUse, stockMoves, stockOnHand, type OpOutput } from '@erp/contract';
+// listed (stock.moves by locationId, stock.view_movements) with the one-button cancel of verdict C1 ruling 2:
+// site_stock.cancel_direct_receipt (0104, PIN) on the row's receiptId (stock.moves, read-only field). No figure is computed here.
+import { LIST_MAX, siteStockCancelDirectReceipt, siteStockCount, siteStockUse, stockMoves, stockOnHand, type OpOutput } from '@erp/contract';
 import { useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { Pager } from '../../views/Pager';
 import { parseQty } from '../../views/form/parse';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
-import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { Chantier } from './chantiers';
 import { withSiteEvent } from './events';
-import { canCancelDirect, ck, directRows, modeKey, storeRows } from './logic';
+import { canCancelDirect, ck, directRows, modeKey } from './logic';
 import { useWrite } from './panels';
 import { BigButton, Refusal, Row } from './ui';
 
 type Site = Pick<Chantier, 'projectId' | 'siteLocationId' | 'siteMode' | 'archived' | 'projectStatus'>;
 export type StoreRow = OpOutput<typeof stockOnHand>['rows'][number];
+type DirectRow = OpOutput<typeof stockMoves>['rows'][number];
 
-/** The store's name (locations.list), to search stock.on_hand / stock.moves by location. */
-function useStoreName(site: Site): { name: string | null; pending: boolean; error: unknown } {
-  const q = useOp(locationsList, {}, { enabled: site.siteLocationId !== null });
-  const name = q.data?.find((l) => l.id === site.siteLocationId)?.name ?? null;
-  return { name, pending: site.siteLocationId !== null && q.isPending, error: q.error };
-}
+/** One page of a list read by the store's exact id (stock.on_hand / stock.moves locationId, 0104); the pager shows only past 80 rows. */
+const byStore = (locationId: string, page: number) => ({ groupBy: null, search: null, offset: (page - 1) * LIST_MAX, limit: LIST_MAX, groupKey: null, locationId });
 
 const writable = (s: Site) => !s.archived && s.projectStatus !== 'closed' && s.projectStatus !== 'cancelled';
 
@@ -37,19 +34,14 @@ const writable = (s: Site) => !s.archived && s.projectStatus !== 'closed' && s.p
 export function StoreStock({ site, big = false }: { site: Site; big?: boolean }) {
   const label = useLabel();
   const granted = usePermissions();
-  const store = useStoreName(site);
-  const q = useOp(
-    stockOnHand,
-    { filters: ['site', 'in_stock'], groupBy: null, search: store.name ? { field: 'location', text: store.name } : null, sort: { field: 'item', dir: 'asc' }, offset: 0, limit: 80, groupKey: null },
-    { enabled: store.name !== null },
-  );
+  const [page, setPage] = useState(1);
+  const q = useOp(stockOnHand, { filters: ['in_stock'], sort: { field: 'item', dir: 'asc' }, ...byStore(site.siteLocationId ?? '', page) }, { enabled: site.siteLocationId !== null, keepPrevious: true });
   const [using, setUsing] = useState<StoreRow | null>(null);
   const [counting, setCounting] = useState<StoreRow | null>(null);
   if (site.siteLocationId === null) return <Empty title={label(ck('store.noStoreTitle'))} help={label(ck('store.noStoreHelp'))} />;
-  if (store.error) return <ErrorState error={store.error} />;
-  if (store.pending || (store.name !== null && q.isPending)) return <Loading rows={3} />;
+  if (q.isPending) return <Loading rows={3} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  const rows = storeRows(q.data?.rows ?? [], site.siteLocationId);
+  const rows = q.data.rows;
   const canPost = grants(granted, ['stock.post']) && writable(site);
   return (
     <>
@@ -108,6 +100,7 @@ export function StoreStock({ site, big = false }: { site: Site; big?: boolean })
           </tbody>
         </table>
       )}
+      {q.data.total > LIST_MAX && <Pager page={page} pageSize={LIST_MAX} total={q.data.total} onPage={setPage} />}
       {using && <UseDialog site={site} row={using} onClose={() => setUsing(null)} />}
       {counting && <CountDialog site={site} row={counting} onClose={() => setCounting(null)} />}
     </>
@@ -135,18 +128,14 @@ export function StorePanel({ rec }: { rec: Chantier }) {
 function DirectRows({ site }: { site: Site }) {
   const label = useLabel();
   const granted = usePermissions();
-  const store = useStoreName(site);
-  const q = useOp(
-    stockMoves,
-    { filters: ['production'], groupBy: null, search: store.name ? { field: 'location', text: store.name } : null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null },
-    { enabled: store.name !== null },
-  );
-  if (store.name === null || q.isPending) return null;
+  const [page, setPage] = useState(1);
+  const q = useOp(stockMoves, { filters: ['production'], sort: { field: 'date', dir: 'desc' }, ...byStore(site.siteLocationId ?? '', page) }, { enabled: site.siteLocationId !== null, keepPrevious: true });
+  const [cancelling, setCancelling] = useState<DirectRow | null>(null);
+  if (site.siteLocationId === null || q.isPending) return null;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  const rows = directRows(q.data.rows, site.siteLocationId);
-  // the one-button cancel (stock.reverse of the 'site_direct' row, then receipts.cancel): no link from the row to
-  // its receipt in the contract yet -> drawn in the replica build only (gaps M-CW-00)
-  const cancelStub = showStubs() && canCancelDirect(granted);
+  const rows = directRows(q.data.rows);
+  // the one-button cancel needs both rights and a row that traces back to a receipt (receiptId, null otherwise)
+  const mayCancel = canCancelDirect(granted) && writable(site);
   return (
     <section className="o-cw-direct" aria-label={label(ck('store.directTitle'))}>
       <h3 className="o-cw-h3">{label(ck('store.directTitle'))}</h3>
@@ -171,8 +160,8 @@ function DirectRows({ site }: { site: Site }) {
                   {formatQty(r.qtyBase.replace(/^-/, ''))} {r.unitCode}
                 </td>
                 <td className="o-cw-actions">
-                  {cancelStub && (
-                    <button type="button" className="o-btn o-btn--secondary" data-stub="" aria-disabled="true">
+                  {mayCancel && r.receiptId !== null && (
+                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setCancelling(r)} aria-label={`${label(ck('store.cancelDirect'))} ${r.itemName}`}>
                       {label(ck('store.cancelDirect'))}
                     </button>
                   )}
@@ -182,7 +171,49 @@ function DirectRows({ site }: { site: Site }) {
           </tbody>
         </table>
       )}
+      {q.data.total > LIST_MAX && <Pager page={page} pageSize={LIST_MAX} total={q.data.total} onPage={setPage} />}
+      {cancelling && <CancelDirectDialog row={cancelling} onClose={() => setCancelling(null)} />}
     </section>
+  );
+}
+
+/** Annuler la réception: confirm + required reason; the PIN is asked by the API client (stepUp); one clientEventId while the write is pending (events.ts). */
+function CancelDirectDialog({ row, onClose }: { row: DirectRow; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const [reason, setReason] = useState('');
+  const [missing, setMissing] = useState(false);
+  const [eventKey] = useState(() => `site.cancelDirect:${crypto.randomUUID()}`);
+  const submit = () => {
+    const text = reason.trim();
+    if (text === '' || row.receiptId === null) return setMissing(true);
+    const receiptId = row.receiptId;
+    void w.run(() => withSiteEvent(eventKey, (clientEventId) => client.callOp(siteStockCancelDirectReceipt, { clientEventId, receiptId, reason: text })), onClose);
+  };
+  return (
+    <Dialog
+      title={`${label(ck('store.cancelDirectTitle'))} ${row.itemName}`}
+      onClose={onClose}
+      buttons={[
+        { label: label(ck('store.cancelDirect')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(ck('store.cancelDirectKeep')), onClick: onClose },
+      ]}
+    >
+      <p className="o-cw-muted" dir="auto">
+        {label(ck('store.cancelDirectConfirm'))}
+      </p>
+      <Row labelKey={ck('store.cancelDirectReason')}>
+        {(id) => <textarea id={id} className="o-field__input o-field__textarea" value={reason} aria-invalid={missing || undefined} onChange={(e) => (setReason(e.target.value), setMissing(false))} />}
+      </Row>
+      {missing && (
+        <p className="o-field__error" role="alert">
+          {label(ck('store.cancelDirectReasonNeeded'))}
+        </p>
+      )}
+      <p className="o-cw-muted">{label(ck('store.pinHelp'))}</p>
+      <Refusal error={w.error} />
+    </Dialog>
   );
 }
 

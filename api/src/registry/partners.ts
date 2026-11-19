@@ -174,8 +174,9 @@ export const PARTNERS_ENTRIES = [
   }),
   registerOp(checksDecide, {
     // 0076: refuses a self-approval of a bill by anybody but the owner (forbidden_role).
-    sql: `SELECT app.decide_text_check($1, $2, $3) AS done`,
-    params: (i) => [i.checkId, i.approve, i.note],
+    // 0103: with expectedRev, refused 'stale' when the subject moved on (app.decide_text_check_at).
+    sql: `SELECT app.decide_text_check_at($1, $2, $3, $4) AS done`,
+    params: (i) => [i.checkId, i.approve, i.note, i.expectedRev ?? null],
     guard: { permission: 'text.check' },
     map: ok,
   }),

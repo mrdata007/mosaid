@@ -1,0 +1,654 @@
+{
+ "version": "v1",
+ "model": "eleven_v4",
+ "voice": "badr",
+ "voiceId": "pNCAEmZFNur1TpjR9TC0",
+ "lang": "fr",
+ "clips": {
+  "fr.n.0": {
+   "text": "zéro",
+   "file": "fr.n.0.mp3",
+   "chars": 4
+  },
+  "fr.n.1": {
+   "text": "un",
+   "file": "fr.n.1.mp3",
+   "chars": 2
+  },
+  "fr.n.2": {
+   "text": "deux",
+   "file": "fr.n.2.mp3",
+   "chars": 4
+  },
+  "fr.n.3": {
+   "text": "trois",
+   "file": "fr.n.3.mp3",
+   "chars": 5
+  },
+  "fr.n.4": {
+   "text": "quatre",
+   "file": "fr.n.4.mp3",
+   "chars": 6
+  },
+  "fr.n.5": {
+   "text": "cinq",
+   "file": "fr.n.5.mp3",
+   "chars": 4
+  },
+  "fr.n.6": {
+   "text": "six",
+   "file": "fr.n.6.mp3",
+   "chars": 3
+  },
+  "fr.n.7": {
+   "text": "sept",
+   "file": "fr.n.7.mp3",
+   "chars": 4
+  },
+  "fr.n.8": {
+   "text": "huit",
+   "file": "fr.n.8.mp3",
+   "chars": 4
+  },
+  "fr.n.9": {
+   "text": "neuf",
+   "file": "fr.n.9.mp3",
+   "chars": 4
+  },
+  "fr.n.10": {
+   "text": "dix",
+   "file": "fr.n.10.mp3",
+   "chars": 3
+  },
+  "fr.n.11": {
+   "text": "onze",
+   "file": "fr.n.11.mp3",
+   "chars": 4
+  },
+  "fr.n.12": {
+   "text": "douze",
+   "file": "fr.n.12.mp3",
+   "chars": 5
+  },
+  "fr.n.13": {
+   "text": "treize",
+   "file": "fr.n.13.mp3",
+   "chars": 6
+  },
+  "fr.n.14": {
+   "text": "quatorze",
+   "file": "fr.n.14.mp3",
+   "chars": 8
+  },
+  "fr.n.15": {
+   "text": "quinze",
+   "file": "fr.n.15.mp3",
+   "chars": 6
+  },
+  "fr.n.16": {
+   "text": "seize",
+   "file": "fr.n.16.mp3",
+   "chars": 5
+  },
+  "fr.n.17": {
+   "text": "dix-sept",
+   "file": "fr.n.17.mp3",
+   "chars": 8
+  },
+  "fr.n.18": {
+   "text": "dix-huit",
+   "file": "fr.n.18.mp3",
+   "chars": 8
+  },
+  "fr.n.19": {
+   "text": "dix-neuf",
+   "file": "fr.n.19.mp3",
+   "chars": 8
+  },
+  "fr.n.20": {
+   "text": "vingt",
+   "file": "fr.n.20.mp3",
+   "chars": 5
+  },
+  "fr.n.21": {
+   "text": "vingt et un",
+   "file": "fr.n.21.mp3",
+   "chars": 11
+  },
+  "fr.n.22": {
+   "text": "vingt-deux",
+   "file": "fr.n.22.mp3",
+   "chars": 10
+  },
+  "fr.n.23": {
+   "text": "vingt-trois",
+   "file": "fr.n.23.mp3",
+   "chars": 11
+  },
+  "fr.n.24": {
+   "text": "vingt-quatre",
+   "file": "fr.n.24.mp3",
+   "chars": 12
+  },
+  "fr.n.25": {
+   "text": "vingt-cinq",
+   "file": "fr.n.25.mp3",
+   "chars": 10
+  },
+  "fr.n.26": {
+   "text": "vingt-six",
+   "file": "fr.n.26.mp3",
+   "chars": 9
+  },
+  "fr.n.27": {
+   "text": "vingt-sept",
+   "file": "fr.n.27.mp3",
+   "chars": 10
+  },
+  "fr.n.28": {
+   "text": "vingt-huit",
+   "file": "fr.n.28.mp3",
+   "chars": 10
+  },
+  "fr.n.29": {
+   "text": "vingt-neuf",
+   "file": "fr.n.29.mp3",
+   "chars": 10
+  },
+  "fr.n.30": {
+   "text": "trente",
+   "file": "fr.n.30.mp3",
+   "chars": 6
+  },
+  "fr.n.31": {
+   "text": "trente et un",
+   "file": "fr.n.31.mp3",
+   "chars": 12
+  },
+  "fr.n.32": {
+   "text": "trente-deux",
+   "file": "fr.n.32.mp3",
+   "chars": 11
+  },
+  "fr.n.33": {
+   "text": "trente-trois",
+   "file": "fr.n.33.mp3",
+   "chars": 12
+  },
+  "fr.n.34": {
+   "text": "trente-quatre",
+   "file": "fr.n.34.mp3",
+   "chars": 13
+  },
+  "fr.n.35": {
+   "text": "trente-cinq",
+   "file": "fr.n.35.mp3",
+   "chars": 11
+  },
+  "fr.n.36": {
+   "text": "trente-six",
+   "file": "fr.n.36.mp3",
+   "chars": 10
+  },
+  "fr.n.37": {
+   "text": "trente-sept",
+   "file": "fr.n.37.mp3",
+   "chars": 11
+  },
+  "fr.n.38": {
+   "text": "trente-huit",
+   "file": "fr.n.38.mp3",
+   "chars": 11
+  },
+  "fr.n.39": {
+   "text": "trente-neuf",
+   "file": "fr.n.39.mp3",
+   "chars": 11
+  },
+  "fr.n.40": {
+   "text": "quarante",
+   "file": "fr.n.40.mp3",
+   "chars": 8
+  },
+  "fr.n.41": {
+   "text": "quarante et un",
+   "file": "fr.n.41.mp3",
+   "chars": 14
+  },
+  "fr.n.42": {
+   "text": "quarante-deux",
+   "file": "fr.n.42.mp3",
+   "chars": 13
+  },
+  "fr.n.43": {
+   "text": "quarante-trois",
+   "file": "fr.n.43.mp3",
+   "chars": 14
+  },
+  "fr.n.44": {
+   "text": "quarante-quatre",
+   "file": "fr.n.44.mp3",
+   "chars": 15
+  },
+  "fr.n.45": {
+   "text": "quarante-cinq",
+   "file": "fr.n.45.mp3",
+   "chars": 13
+  },
+  "fr.n.46": {
+   "text": "quarante-six",
+   "file": "fr.n.46.mp3",
+   "chars": 12
+  },
+  "fr.n.47": {
+   "text": "quarante-sept",
+   "file": "fr.n.47.mp3",
+   "chars": 13
+  },
+  "fr.n.48": {
+   "text": "quarante-huit",
+   "file": "fr.n.48.mp3",
+   "chars": 13
+  },
+  "fr.n.49": {
+   "text": "quarante-neuf",
+   "file": "fr.n.49.mp3",
+   "chars": 13
+  },
+  "fr.n.50": {
+   "text": "cinquante",
+   "file": "fr.n.50.mp3",
+   "chars": 9
+  },
+  "fr.n.51": {
+   "text": "cinquante et un",
+   "file": "fr.n.51.mp3",
+   "chars": 15
+  },
+  "fr.n.52": {
+   "text": "cinquante-deux",
+   "file": "fr.n.52.mp3",
+   "chars": 14
+  },
+  "fr.n.53": {
+   "text": "cinquante-trois",
+   "file": "fr.n.53.mp3",
+   "chars": 15
+  },
+  "fr.n.54": {
+   "text": "cinquante-quatre",
+   "file": "fr.n.54.mp3",
+   "chars": 16
+  },
+  "fr.n.55": {
+   "text": "cinquante-cinq",
+   "file": "fr.n.55.mp3",
+   "chars": 14
+  },
+  "fr.n.56": {
+   "text": "cinquante-six",
+   "file": "fr.n.56.mp3",
+   "chars": 13
+  },
+  "fr.n.57": {
+   "text": "cinquante-sept",
+   "file": "fr.n.57.mp3",
+   "chars": 14
+  },
+  "fr.n.58": {
+   "text": "cinquante-huit",
+   "file": "fr.n.58.mp3",
+   "chars": 14
+  },
+  "fr.n.59": {
+   "text": "cinquante-neuf",
+   "file": "fr.n.59.mp3",
+   "chars": 14
+  },
+  "fr.n.60": {
+   "text": "soixante",
+   "file": "fr.n.60.mp3",
+   "chars": 8
+  },
+  "fr.n.61": {
+   "text": "soixante et un",
+   "file": "fr.n.61.mp3",
+   "chars": 14
+  },
+  "fr.n.62": {
+   "text": "soixante-deux",
+   "file": "fr.n.62.mp3",
+   "chars": 13
+  },
+  "fr.n.63": {
+   "text": "soixante-trois",
+   "file": "fr.n.63.mp3",
+   "chars": 14
+  },
+  "fr.n.64": {
+   "text": "soixante-quatre",
+   "file": "fr.n.64.mp3",
+   "chars": 15
+  },
+  "fr.n.65": {
+   "text": "soixante-cinq",
+   "file": "fr.n.65.mp3",
+   "chars": 13
+  },
+  "fr.n.66": {
+   "text": "soixante-six",
+   "file": "fr.n.66.mp3",
+   "chars": 12
+  },
+  "fr.n.67": {
+   "text": "soixante-sept",
+   "file": "fr.n.67.mp3",
+   "chars": 13
+  },
+  "fr.n.68": {
+   "text": "soixante-huit",
+   "file": "fr.n.68.mp3",
+   "chars": 13
+  },
+  "fr.n.69": {
+   "text": "soixante-neuf",
+   "file": "fr.n.69.mp3",
+   "chars": 13
+  },
+  "fr.n.70": {
+   "text": "soixante-dix",
+   "file": "fr.n.70.mp3",
+   "chars": 12
+  },
+  "fr.n.71": {
+   "text": "soixante et onze",
+   "file": "fr.n.71.mp3",
+   "chars": 16
+  },
+  "fr.n.72": {
+   "text": "soixante-douze",
+   "file": "fr.n.72.mp3",
+   "chars": 14
+  },
+  "fr.n.73": {
+   "text": "soixante-treize",
+   "file": "fr.n.73.mp3",
+   "chars": 15
+  },
+  "fr.n.74": {
+   "text": "soixante-quatorze",
+   "file": "fr.n.74.mp3",
+   "chars": 17
+  },
+  "fr.n.75": {
+   "text": "soixante-quinze",
+   "file": "fr.n.75.mp3",
+   "chars": 15
+  },
+  "fr.n.76": {
+   "text": "soixante-seize",
+   "file": "fr.n.76.mp3",
+   "chars": 14
+  },
+  "fr.n.77": {
+   "text": "soixante-dix-sept",
+   "file": "fr.n.77.mp3",
+   "chars": 17
+  },
+  "fr.n.78": {
+   "text": "soixante-dix-huit",
+   "file": "fr.n.78.mp3",
+   "chars": 17
+  },
+  "fr.n.79": {
+   "text": "soixante-dix-neuf",
+   "file": "fr.n.79.mp3",
+   "chars": 17
+  },
+  "fr.n.80": {
+   "text": "quatre-vingts",
+   "file": "fr.n.80.mp3",
+   "chars": 13
+  },
+  "fr.n.81": {
+   "text": "quatre-vingt-un",
+   "file": "fr.n.81.mp3",
+   "chars": 15
+  },
+  "fr.n.82": {
+   "text": "quatre-vingt-deux",
+   "file": "fr.n.82.mp3",
+   "chars": 17
+  },
+  "fr.n.83": {
+   "text": "quatre-vingt-trois",
+   "file": "fr.n.83.mp3",
+   "chars": 18
+  },
+  "fr.n.84": {
+   "text": "quatre-vingt-quatre",
+   "file": "fr.n.84.mp3",
+   "chars": 19
+  },
+  "fr.n.85": {
+   "text": "quatre-vingt-cinq",
+   "file": "fr.n.85.mp3",
+   "chars": 17
+  },
+  "fr.n.86": {
+   "text": "quatre-vingt-six",
+   "file": "fr.n.86.mp3",
+   "chars": 16
+  },
+  "fr.n.87": {
+   "text": "quatre-vingt-sept",
+   "file": "fr.n.87.mp3",
+   "chars": 17
+  },
+  "fr.n.88": {
+   "text": "quatre-vingt-huit",
+   "file": "fr.n.88.mp3",
+   "chars": 17
+  },
+  "fr.n.89": {
+   "text": "quatre-vingt-neuf",
+   "file": "fr.n.89.mp3",
+   "chars": 17
+  },
+  "fr.n.90": {
+   "text": "quatre-vingt-dix",
+   "file": "fr.n.90.mp3",
+   "chars": 16
+  },
+  "fr.n.91": {
+   "text": "quatre-vingt-onze",
+   "file": "fr.n.91.mp3",
+   "chars": 17
+  },
+  "fr.n.92": {
+   "text": "quatre-vingt-douze",
+   "file": "fr.n.92.mp3",
+   "chars": 18
+  },
+  "fr.n.93": {
+   "text": "quatre-vingt-treize",
+   "file": "fr.n.93.mp3",
+   "chars": 19
+  },
+  "fr.n.94": {
+   "text": "quatre-vingt-quatorze",
+   "file": "fr.n.94.mp3",
+   "chars": 21
+  },
+  "fr.n.95": {
+   "text": "quatre-vingt-quinze",
+   "file": "fr.n.95.mp3",
+   "chars": 19
+  },
+  "fr.n.96": {
+   "text": "quatre-vingt-seize",
+   "file": "fr.n.96.mp3",
+   "chars": 18
+  },
+  "fr.n.97": {
+   "text": "quatre-vingt-dix-sept",
+   "file": "fr.n.97.mp3",
+   "chars": 21
+  },
+  "fr.n.98": {
+   "text": "quatre-vingt-dix-huit",
+   "file": "fr.n.98.mp3",
+   "chars": 21
+  },
+  "fr.n.99": {
+   "text": "quatre-vingt-dix-neuf",
+   "file": "fr.n.99.mp3",
+   "chars": 21
+  },
+  "fr.n.80x": {
+   "text": "quatre-vingt",
+   "file": "fr.n.80x.mp3",
+   "chars": 12
+  },
+  "fr.cent": {
+   "text": "cent",
+   "file": "fr.cent.mp3",
+   "chars": 4
+  },
+  "fr.cents": {
+   "text": "cents",
+   "file": "fr.cents.mp3",
+   "chars": 5
+  },
+  "fr.mille": {
+   "text": "mille",
+   "file": "fr.mille.mp3",
+   "chars": 5
+  },
+  "fr.million": {
+   "text": "million",
+   "file": "fr.million.mp3",
+   "chars": 7
+  },
+  "fr.millions": {
+   "text": "millions",
+   "file": "fr.millions.mp3",
+   "chars": 8
+  },
+  "fr.de": {
+   "text": "de",
+   "file": "fr.de.mp3",
+   "chars": 2
+  },
+  "fr.dirham": {
+   "text": "dirham",
+   "file": "fr.dirham.mp3",
+   "chars": 6
+  },
+  "fr.dirhams": {
+   "text": "dirhams",
+   "file": "fr.dirhams.mp3",
+   "chars": 7
+  },
+  "fr.et": {
+   "text": "et",
+   "file": "fr.et.mp3",
+   "chars": 2
+  },
+  "fr.centime": {
+   "text": "centime",
+   "file": "fr.centime.mp3",
+   "chars": 7
+  },
+  "fr.centimes": {
+   "text": "centimes",
+   "file": "fr.centimes.mp3",
+   "chars": 8
+  },
+  "fr.jour": {
+   "text": "jour",
+   "file": "fr.jour.mp3",
+   "chars": 4
+  },
+  "fr.jours": {
+   "text": "jours",
+   "file": "fr.jours.mp3",
+   "chars": 5
+  },
+  "fr.p.alert.customer_late.0": {
+   "text": "Le client",
+   "file": "fr.p.alert.customer_late.0.mp3",
+   "chars": 9
+  },
+  "fr.p.alert.customer_late.1": {
+   "text": "est en retard de paiement :",
+   "file": "fr.p.alert.customer_late.1.mp3",
+   "chars": 27
+  },
+  "fr.p.alert.customer_late.2": {
+   "text": ", depuis",
+   "file": "fr.p.alert.customer_late.2.mp3",
+   "chars": 8
+  },
+  "fr.p.alert.stock_low.0": {
+   "text": "Le stock de",
+   "file": "fr.p.alert.stock_low.0.mp3",
+   "chars": 11
+  },
+  "fr.p.alert.stock_low.1": {
+   "text": "est presque fini : il reste",
+   "file": "fr.p.alert.stock_low.1.mp3",
+   "chars": 27
+  },
+  "fr.p.alert.invoice_to_check.0": {
+   "text": "Une facture de",
+   "file": "fr.p.alert.invoice_to_check.0.mp3",
+   "chars": 14
+  },
+  "fr.p.alert.invoice_to_check.1": {
+   "text": "attend votre vérification.",
+   "file": "fr.p.alert.invoice_to_check.1.mp3",
+   "chars": 26
+  },
+  "fr.p.alert.cheque_due_tomorrow.0": {
+   "text": "Un chèque de",
+   "file": "fr.p.alert.cheque_due_tomorrow.0.mp3",
+   "chars": 12
+  },
+  "fr.p.alert.cheque_due_tomorrow.1": {
+   "text": "arrive à échéance demain.",
+   "file": "fr.p.alert.cheque_due_tomorrow.1.mp3",
+   "chars": 25
+  },
+  "fr.p.alert.project_losing.0": {
+   "text": "Le projet",
+   "file": "fr.p.alert.project_losing.0.mp3",
+   "chars": 9
+  },
+  "fr.p.alert.project_losing.1": {
+   "text": "perd de l'argent : moins",
+   "file": "fr.p.alert.project_losing.1.mp3",
+   "chars": 24
+  },
+  "fr.p.voice.sample.0": {
+   "text": "Je vais vous lire les chiffres et les alertes.",
+   "file": "fr.p.voice.sample.0.mp3",
+   "chars": 46
+  },
+  "fr.name.benali": {
+   "text": "Benali",
+   "file": "fr.name.benali.mp3",
+   "chars": 6
+  },
+  "fr.name.hetre": {
+   "text": "planches de hêtre",
+   "file": "fr.name.hetre.mp3",
+   "chars": 17
+  },
+  "fr.name.hotel_atlas": {
+   "text": "Hôtel Atlas",
+   "file": "fr.name.hotel_atlas.mp3",
+   "chars": 11
+  }
+ }
+}

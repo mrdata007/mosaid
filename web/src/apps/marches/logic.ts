@@ -99,6 +99,8 @@ export interface ReadyItem {
   n: number;
   /** Papers: some expire before the submission day (orange) rather than missing (red). */
   orange?: boolean;
+  /** Checks (MP1b checkRedo): an older revision was approved, this one was never asked ("vérification à refaire"). */
+  redo?: boolean;
 }
 
 /** One caution asked (the tender's, or a bid lot's) and the provisoire that holds it, if any. */
@@ -106,11 +108,11 @@ export interface CautionAsked {
   lotId: string | null;
   lotNo: number | null;
   centimes: number;
-  guarantee: { id: string; status: string; checkState: string } | null;
+  guarantee: { id: string; status: string; checkState: string; checkRedo?: boolean } | null;
 }
 
 /** The cautions the gate asks for (F4): the tender's when it has one, and each bid lot's. */
-export function cautionsAsked(t: Pick<Tender, 'cautionCentimes' | 'lots'>, provisoires: readonly { id: string; lotId: string | null; status: string; checkState: string }[]): CautionAsked[] {
+export function cautionsAsked(t: Pick<Tender, 'cautionCentimes' | 'lots'>, provisoires: readonly { id: string; lotId: string | null; status: string; checkState: string; checkRedo?: boolean }[]): CautionAsked[] {
   const live = (lotId: string | null) => provisoires.find((g) => g.lotId === lotId && g.status !== 'liberee' && g.status !== 'saisie') ?? null;
   const out: CautionAsked[] = [];
   if ((t.cautionCentimes ?? 0) > 0) out.push({ lotId: null, lotNo: null, centimes: t.cautionCentimes!, guarantee: live(null) });
@@ -141,15 +143,28 @@ export function readiness(t: Tender, lines: Lines | null, cautions: readonly Cau
   }
   if (cautions.length > 0) {
     const notActive = cautions.filter((c) => c.guarantee?.status !== 'active').length;
-    const notChecked = cautions.filter((c) => c.guarantee?.checkState !== 'approved').length;
+    const unchecked = cautions.filter((c) => c.guarantee?.checkState !== 'approved');
+    const notChecked = unchecked.length;
     items.push({ id: 'cautionActive', ok: notActive === 0, n: notActive });
-    items.push({ id: 'cautionChecked', ok: notChecked === 0, n: notChecked });
+    // "à refaire" only when every caution still to check had an older revision approved (else the plain sentence)
+    items.push({ id: 'cautionChecked', ok: notChecked === 0, n: notChecked, redo: notChecked > 0 && unchecked.every((c) => c.guarantee?.checkState === 'none' && c.guarantee.checkRedo === true) });
   }
-  items.push({ id: 'bidChecked', ok: t.checkState === 'approved', n: 0 });
+  items.push({ id: 'bidChecked', ok: t.checkState === 'approved', n: 0, redo: t.checkState === 'none' && t.checkRedo });
   return items;
 }
 
 export const allReady = (items: readonly ReadyItem[]) => items.every((i) => i.ok);
+
+/** The sentence key of a gate item: ok, "à refaire" (MP1b checkRedo) or not yet. */
+export const readyKey = (i: ReadyItem) => `ready.${i.id}.${i.ok ? 'ok' : i.redo ? 'redo' : 'ko'}`;
+
+/**
+ * The check's words (tenders.get / guarantees.get, 0103 checkRedo): state none splits into "vérification à refaire"
+ * (an older revision was approved, this one never asked) and "pas encore demandée"; the other states as they are.
+ */
+export function checkWordKey(r: { checkState: 'none' | 'waiting' | 'approved' | 'rejected'; checkRedo: boolean }): string {
+  return r.checkState === 'none' && r.checkRedo ? 'checkState.redo' : `checkState.${r.checkState}`;
+}
 
 // ---- buttons by right and stage (rule 6) ---------------------------------------------------------------
 

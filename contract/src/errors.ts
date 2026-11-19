@@ -44,11 +44,15 @@ export const DB_CODES = [
   'code_taken',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
+  // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
+  'connectors_off',
   'delivery_required',
   // 0089: a quote / order line under the proposed price by more than the writer's discount limit (400)
   'discount_over_limit',
   'document_linked',
   'draft_only_role',
+  // 0098: "Préparer des brouillons" ticked while the company's "Brouillons autorisés" switch is off (409)
+  'drafts_off',
   'duplicate_document',
   // 0080: workers.save / workers.accept, a CIN already used by another employee of the company (409)
   'duplicate_id_number',
@@ -103,6 +107,10 @@ export const DB_CODES = [
   'role_name_taken',
   'run_closed',
   'run_not_closable',
+  // 0103: checks.decide with expectedRev when the subject changed since the Checker's page read it (409)
+  'stale',
+  // 0104: site_stock.cancel_direct_receipt when the site store moved on that item after the receipt (409)
+  'stock_moved_after',
   // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
   'tender_not_ready',
   'totals_mismatch',

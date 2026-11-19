@@ -3,6 +3,8 @@
 // from the action's period op (quotes.calendar, <= 92 days a call; the year is four quarter calls). Toolbar:
 // ‹ › · Mois ▾ (Jour, Semaine, Mois, Année, Afficher les week-ends) · Aujourd'hui · title; sidebar with a
 // mini month. No Nouveau, no pager on this action (as the reference).
+// The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

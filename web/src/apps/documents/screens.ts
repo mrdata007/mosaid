@@ -1,6 +1,11 @@
 // The Documents screens, loaded on first use of the app (its own chunk). DO-01 / DO-02 and the configuration
 // lists are pages of their own (the workspace panel and the inspector are not generic views); M-DO-31 is a
 // generic list over drive_documents.list; DO-90 a settings page; DO-21 / 22 / 23 stub lists (replica only).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/documents';
+import '../../i18n/ns/compta';
+import '../../i18n/ns/ventes';
+import '../../i18n/ns/views';
 import { driveDocumentsList } from '@erp/contract';
 import { defineList, defineStubList, type ColumnDef, type RowOf } from '../../views/list/types';
 import type { SettingsDef } from '../../views/settings/types';

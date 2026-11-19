@@ -122,6 +122,20 @@ export const driveFoldersSetAccess = defineOp({
 
 // ---- documents ----------------------------------------------------------------------------------
 
+/**
+ * 0107: the state of the record a document is linked to (null = no link). 'cancelled' = the record
+ * was cancelled / rejected / refused: the screen shows "Annulé". 'missing' = the record is gone.
+ */
+export const DRIVE_LINKED_STATES = ['draft', 'active', 'cancelled', 'missing'] as const;
+export const DriveLinkedState = z.enum(DRIVE_LINKED_STATES);
+/**
+ * 0107: the record types whose documents MAY be deleted for good, and only when the record was cancelled
+ * from its draft, never posted / confirmed / numbered (the server's `deletable` on each document says so;
+ * Moroccan keeping of accounting papers). Sales orders are born confirmed: never. Payments, tenders,
+ * guarantees, contracts, décomptes: never.
+ */
+export const DRIVE_DELETABLE_WHEN_CANCELLED = ['purchase_order', 'invoice', 'delivery_note', 'receipt', 'supplier_invoice', 'expense'] as const;
+
 export const DriveDocument = z.strictObject({
   id: Id,
   folderId: Id,
@@ -136,6 +150,14 @@ export const DriveDocument = z.strictObject({
   ownerName: z.string().nullable(),
   linkedType: RecordType.nullable(),
   linkedId: Id.nullable(),
+  /** 0107: state of the linked record (null without a link). */
+  linkedRecordState: DriveLinkedState.nullable(),
+  /**
+   * 0107: the linked record was cancelled without ever being posted / confirmed (from its draft): a
+   * drive.manage holder may delete the document for good. False for a record posted then cancelled
+   * (kept: "Annulé", no delete).
+   */
+  deletable: z.boolean(),
   source: DriveSource,
   docType: z.string().nullable(),
   issuedOn: IsoDate.nullable(),
@@ -217,6 +239,19 @@ export const driveDocumentsUnlink = defineOp({ name: 'drive_documents.unlink', i
 export const driveDocumentsLock = defineOp({ name: 'drive_documents.lock', input: z.strictObject({ id: Id, locked: z.boolean() }), output: Ok });
 export const driveDocumentsTrash = defineOp({ name: 'drive_documents.trash', input: z.strictObject({ id: Id }), output: Ok });
 export const driveDocumentsRestore = defineOp({ name: 'drive_documents.restore', input: z.strictObject({ id: Id }), output: Ok });
+/**
+ * 0107, Ali: documents of a cancelled record are kept (never purged); only the company decides to
+ * delete one. drive.manage, fresh PIN, confirmPermanent must be true. Only a document whose
+ * `deletable` is true (record cancelled from its draft, never posted); else 409 document_linked.
+ * clientEventId (optional, money rule): the same id again answers ok, nothing done twice. Gone for good: versions, file, bytes (removed by the nightly purge). The Drive
+ * log keeps one line "supprimé définitivement" with who and when, nothing of the content.
+ */
+export const driveDocumentsDeletePermanently = defineOp({
+  name: 'drive_documents.delete_permanently',
+  input: z.strictObject({ id: Id, confirmPermanent: z.literal(true), clientEventId: Id.optional() }),
+  output: Ok,
+  stepUp: true,
+});
 
 // ---- versions -----------------------------------------------------------------------------------
 
@@ -373,6 +408,7 @@ export const DRIVE_OPS = [
   driveDocumentsLock,
   driveDocumentsTrash,
   driveDocumentsRestore,
+  driveDocumentsDeletePermanently,
   driveVersionsList,
   driveVersionsRestore,
   driveTagsList,

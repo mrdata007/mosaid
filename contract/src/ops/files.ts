@@ -8,7 +8,10 @@
 import { z } from 'zod';
 
 // 'drive' (0064): Drive documents, up to 25 MB, more types, encrypted at rest (ops/drive.ts).
-export const FILE_KINDS = ['catalog', 'material', 'document', 'drive'] as const;
+// 'face' (0106): a person's or a worker's face (images, 5 MB). Readable only by that person and by
+// employees.view / users.manage holders and the company's shop / site phone (its face picker); never a
+// member with catalogue rights only, never another company; served no-store.
+export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face'] as const;
 export const FileKind = z.enum(FILE_KINDS);
 export const FILE_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -48,7 +51,8 @@ export const CheckPhotoParams = z.strictObject({ checkId: z.uuid(), which: z.enu
 // expected date only (no prices, as Odoo's request for quotation), never the draft mark (a request is a
 // draft by nature), its BCF number once confirmed; printed in every state, as Odoo (review A3d: kept). Both: ANNULÉ when cancelled; the same content asked
 // again gives the same file id.
-export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq'] as const;
+/** 'tender' (MP1b): the bordereau des prix / détail estimatif of a tender (tenders.view). */
+export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';

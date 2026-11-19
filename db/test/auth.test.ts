@@ -146,7 +146,19 @@ describe('0038 auth: who can touch what', () => {
           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'auth' AND c.relkind = 'r' ORDER BY 1`),
     );
-    expect(rows.map((r) => r.name)).toEqual(['credentials', 'device_secrets', 'enrolments', 'events', 'sessions']);
+    // 0098: the AI connectors' OAuth tables.
+    expect(rows.map((r) => r.name)).toEqual([
+      'connector_tokens',
+      'connectors',
+      'credentials',
+      'device_secrets',
+      'enrolments',
+      'events',
+      'oauth_clients',
+      'oauth_codes',
+      'oauth_requests',
+      'sessions',
+    ]);
     for (const r of rows) expect(r, r.name).toMatchObject({ owner: 'app_owner', rls: true, policies: 0 });
   });
 });

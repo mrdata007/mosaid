@@ -61,7 +61,8 @@
   },
   "search": {
     "name": "Employé",
-    "trade": "Métier"
+    "trade": "Métier",
+    "site": "Chantier"
   },
   "fields": {
     "displayName": "Nom de l'employé",
@@ -85,7 +86,9 @@
     "salaire": "Salaire"
   },
   "form": {
-    "savedToChecker": "Enregistré. Le CIN / CNSS part au Vérificateur."
+    "savedToChecker": "Enregistré. Le CIN / CNSS part au Vérificateur.",
+    "siteFrom": "Selon le pointage du {{date}}.",
+    "noSite": "Pas de pointage sur un chantier que vous voyez."
   },
   "actions": {
     "print": "Imprimer",

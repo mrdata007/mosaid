@@ -1,16 +1,32 @@
 // Vite: static build. Asset paths are absolute ('/'): deep links like /a/ventes/devis/S1 must load
 // /assets/... (relative paths broke them). Capacitor serves the app from its own origin root, so '/' works there too.
 // Dev: /v1 goes to the local API, so the browser talks to one origin (plan W-D3).
-import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
+import { i18nLabels } from './tools/i18n-labels.mjs';
+
+// The voice phrase list lives in contract/ (shared with the pack tool); Vite only serves files inside web/
+// unless told otherwise. Allow that one folder, nothing else of the repo.
+export const SPEECH_FS_ALLOW = [
+  searchForWorkspaceRoot(process.cwd()),
+  fileURLToPath(new URL('../contract/src/speech', import.meta.url)),
+];
 
 // Same headers Caddy will send in production (plan W-D3); the e2e tests run under them.
 export const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
 };
+
+// The first-load app labels (tools/i18n-labels.mjs); the full app catalogues load with the app's screens.
+export const I18N_LABELS = i18nLabels(fileURLToPath(new URL('./src', import.meta.url)));
+
+// The contract's modules only declare schemas (no side effect): the build may drop the ops a chunk does not use,
+// so the first load holds only the shell's ops and each app's chunk its own (bundle budget, W10b-8).
+const contractSideEffects = (id: string) => !/[\\/]contract[\\/]src[\\/]/.test(id);
 
 const API_PROXY = { '/v1': { target: 'http://127.0.0.1:8080', changeOrigin: false } };
 
@@ -18,10 +34,10 @@ const API_PROXY = { '/v1': { target: 'http://127.0.0.1:8080', changeOrigin: fals
 export default defineConfig(({ mode }) => ({
   base: '/',
   define: mode === 'replica' ? { 'import.meta.env.VITE_REPLICA': JSON.stringify('1') } : {},
-  plugins: [react()],
-  server: { proxy: API_PROXY },
+  plugins: [react(), I18N_LABELS],
+  server: { proxy: API_PROXY, fs: { allow: SPEECH_FS_ALLOW } },
   // preview proxies too: npm run e2e:api runs the real API behind it (plain e2e answers /v1 itself).
   preview: { port: 4173, strictPort: true, headers: SECURITY_HEADERS, proxy: API_PROXY },
   // assetsInlineLimit 0: fonts and images stay files, so the CSP needs no data: font source.
-  build: { outDir: 'dist', sourcemap: false, emptyOutDir: true, assetsInlineLimit: 0 },
+  build: { outDir: 'dist', sourcemap: false, emptyOutDir: true, assetsInlineLimit: 0, rolldownOptions: { treeshake: { moduleSideEffects: contractSideEffects } } },
 }));

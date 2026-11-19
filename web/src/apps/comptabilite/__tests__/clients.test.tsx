@@ -6,7 +6,7 @@ import { mePermissions, paymentsAllocate, paymentsRecord, paymentsReleaseAllocat
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -142,6 +142,15 @@ describe('Factures clients (C-10)', () => {
 });
 
 describe('payments (C-15)', () => {
+  // The fixture server's "today" is 2026-11-18; pin the clock (Date only) so the dialog's Casablanca today matches it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('a recorded cheque: Marquer comme encaissé asks the date, a retry after a network failure sends the same event id', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(10)}`, { first: [failure(paymentsSetStatus, 503, 'internal')] });
     await user.click(await screen.findByRole('button', { name: 'Marquer comme encaissé' }));

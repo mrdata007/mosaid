@@ -1,0 +1,120 @@
+// The company's legal details (0106: company.legal_get / company.set_legal_details, PIN again): the draft of the
+// P-21 form, the same checks as the server (contract CompanyLegalInput: digits once the spaces are removed) said in
+// French, and the input holding only the keys that changed (absent = kept, null = cleared). A real change opens
+// the Checker's 'company_legal' check; the same values again change nothing on the server.
+import { type companyLegalGet, type companySetLegalDetails, type OpInput, type OpOutput } from '@erp/contract';
+import { parseMoney } from '../../views/form/parse';
+
+export type LegalInput = OpInput<typeof companySetLegalDetails>;
+export type CompanyLegal = OpOutput<typeof companyLegalGet>;
+
+export interface LegalDraft {
+  legalName: string;
+  legalForm: string;
+  capital: string;
+  ice: string;
+  taxId: string;
+  tradeRegister: string;
+  tradeRegisterCity: string;
+  professionalTax: string;
+  cnssNumber: string;
+  address: string;
+  city: string;
+  phone: string;
+  email: string;
+  bankName: string;
+  bankAccount: string;
+}
+
+export const LEGAL_KEYS = ['legalName', 'legalForm', 'capital', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'cnssNumber', 'address', 'city', 'phone', 'email', 'bankName', 'bankAccount'] as const satisfies readonly (keyof LegalDraft)[];
+
+/** Digit fields: [min, max] digits once the spaces are removed (server: ICE 15, IF 6-10, RC 1-10, TP 5-12, CNSS 7-10, RIB 24). */
+export const DIGITS = { ice: [15, 15], taxId: [6, 10], tradeRegister: [1, 10], professionalTax: [5, 12], cnssNumber: [7, 10], bankAccount: [24, 24] } as const;
+/** Text fields: the most characters the server takes. */
+export const MAX_TEXT = { legalName: 200, tradeRegisterCity: 60, address: 300, city: 80, bankName: 100 } as const;
+
+/** Centimes -> "100000" (whole dirhams) or "100000,50", for typing over. */
+export function capitalInput(centimes: number): string {
+  const units = Math.floor(centimes / 100);
+  const cents = centimes % 100;
+  return cents === 0 ? String(units) : `${units},${String(cents).padStart(2, '0')}`;
+}
+
+export function toLegalDraft(l: CompanyLegal | null): LegalDraft {
+  const s = (v: string | null | undefined) => v ?? '';
+  return {
+    legalName: s(l?.legalName),
+    legalForm: s(l?.legalForm),
+    // a capital typed before 0106 in another format is shown as stored (sent again only if changed)
+    capital: l?.capitalCentimes !== null && l?.capitalCentimes !== undefined ? capitalInput(l.capitalCentimes) : s(l?.capitalText),
+    ice: s(l?.ice),
+    taxId: s(l?.taxId),
+    tradeRegister: s(l?.tradeRegister),
+    tradeRegisterCity: s(l?.tradeRegisterCity),
+    professionalTax: s(l?.professionalTax),
+    cnssNumber: s(l?.cnssNumber),
+    address: s(l?.address),
+    city: s(l?.city),
+    phone: s(l?.phone),
+    email: s(l?.email),
+    bankName: s(l?.bankName),
+    bankAccount: s(l?.bankAccount),
+  };
+}
+
+export type LegalProblem =
+  | { key: 'digits'; min: number; max: number }
+  | { key: 'cityRequired' }
+  | { key: 'capital' }
+  | { key: 'phone' }
+  | { key: 'email' }
+  | { key: 'tooLong'; max: number };
+
+const noSpaces = (v: string) => v.replace(/\s/g, '');
+
+/** What is wrong with one field of the draft (the server's rule), or null. Empty = cleared, always fine. The legal form is a pick from the list. */
+export function legalProblem(d: LegalDraft, field: keyof LegalDraft): LegalProblem | null {
+  const v = d[field].trim();
+  if (field === 'tradeRegisterCity' && v === '' && d.tradeRegister.trim() !== '') return { key: 'cityRequired' };
+  if (v === '') return null;
+  if (field in DIGITS) {
+    const [min, max] = DIGITS[field as keyof typeof DIGITS];
+    return new RegExp(`^[0-9]{${min},${max}}$`).test(noSpaces(v)) && v.length <= 40 ? null : { key: 'digits', min, max };
+  }
+  if (field in MAX_TEXT) {
+    const max = MAX_TEXT[field as keyof typeof MAX_TEXT];
+    return v.length > max ? { key: 'tooLong', max } : null;
+  }
+  if (field === 'capital') return parseMoney(v) === null ? { key: 'capital' } : null;
+  if (field === 'phone') return v.length <= 30 && /^\+?[0-9]{9,15}$/.test(v.replace(/[\s.-]/g, '')) ? null : { key: 'phone' };
+  if (field === 'email') return v.length <= 120 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? null : { key: 'email' };
+  return null;
+}
+
+/** Every field with a problem. */
+export function legalProblems(d: LegalDraft): Partial<Record<keyof LegalDraft, LegalProblem>> {
+  const out: Partial<Record<keyof LegalDraft, LegalProblem>> = {};
+  for (const f of LEGAL_KEYS) {
+    const p = legalProblem(d, f);
+    if (p) out[f] = p;
+  }
+  return out;
+}
+
+/**
+ * company.set_legal_details input: only the keys whose typed value changed (spaces removed from the digit
+ * fields, as the server stores them); empty = null (cleared). Null when nothing changed.
+ */
+export function legalInput(d: LegalDraft, before: LegalDraft): LegalInput | null {
+  const out: Record<string, string | number | null> = {};
+  for (const f of LEGAL_KEYS) {
+    const now = d[f].trim();
+    if (now === before[f].trim()) continue;
+    if (f === 'capital') out.capitalCentimes = now === '' ? null : parseMoney(now);
+    else if (f in DIGITS) out[f] = now === '' ? null : noSpaces(now);
+    else out[f] = now === '' ? null : now;
+  }
+  // the server wants the court city with an RC: send the city along when only the RC changed
+  if ('tradeRegister' in out && out.tradeRegister !== null && !('tradeRegisterCity' in out)) out.tradeRegisterCity = d.tradeRegisterCity.trim() || null;
+  return Object.keys(out).length > 0 ? (out as LegalInput) : null;
+}

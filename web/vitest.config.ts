@@ -1,8 +1,10 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { I18N_LABELS, SPEECH_FS_ALLOW } from './vite.config';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), I18N_LABELS],
+  server: { fs: { allow: SPEECH_FS_ALLOW } },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
