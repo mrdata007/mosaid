@@ -18,6 +18,8 @@ export interface FilterDef {
   options?: FilterOption[];
   /** One option at a time: choosing one replaces the other (a period filter: the op takes one period). */
   single?: true;
+  /** Exclusive group: choosing this filter unticks the other filters of its group (the op takes one value for the group). */
+  exclusive?: true;
   /** No op filter behind it: drawn inert in the replica build only, never active. */
   stub?: true;
 }
@@ -67,6 +69,11 @@ export function activeFilters(def: SearchDef, s: SearchState): string[] {
 export function toggleFilter(def: SearchDef, s: SearchState, id: string): SearchState {
   const cur = activeFilters(def, s);
   if (cur.includes(id)) return { ...s, filters: cur.filter((f) => f !== id) };
+  const me = def.filters.find((f) => f.id === id);
+  if (me?.exclusive) {
+    const mates = new Set(def.filters.filter((f) => f.group === me.group).map((f) => f.id));
+    return { ...s, filters: [...cur.filter((f) => !mates.has(f)), id] };
+  }
   const [base, opt] = id.split(':');
   const single = opt !== undefined && def.filters.some((f) => f.id === base && f.single);
   return { ...s, filters: [...(single ? cur.filter((f) => !f.startsWith(`${base}:`)) : cur), id] };

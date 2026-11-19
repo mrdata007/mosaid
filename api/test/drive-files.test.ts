@@ -386,6 +386,49 @@ describe('ops flow', () => {
   });
 });
 
+describe('doc-type filter on drive_documents.list', () => {
+  it('docType / anyVaultType only narrow; a folder the caller cannot read stays hidden; the bin rule still holds', async () => {
+    const mk = async (token: string, name: string, docType: string | null, folderId = folder) => {
+      const file = randomUUID();
+      expect((await upload(token, file, PDF)).status).toBe(200);
+      const r = await op<{ id: string }>('drive_documents.create', token, { clientEventId: randomUUID(), folderId, name, fileId: file, docType });
+      expect(r.status, r.code).toBe(200);
+      return r.data.id;
+    };
+    const ids = async (token: string, extra: object) => {
+      const r = await op<{ rows: { id: string; docType: string | null }[] }>('drive_documents.list', token, { limit: 80, ...extra });
+      expect(r.status, r.code).toBe(200);
+      return r.data.rows;
+    };
+    const cnss = await mk(tok('ventes'), 'CNSS filtre.pdf', 'attestation_cnss');
+    const fisc = await mk(tok('ventes'), 'Fiscale filtre.pdf', 'attestation_fiscale');
+    const other = await mk(tok('ventes'), 'Autre filtre.pdf', 'facture_x');
+    const plain = await mk(tok('ventes'), 'Sans type filtre.pdf', null);
+    const only = await ids(tok('ventes'), { docType: 'attestation_cnss' });
+    expect(only.map((r) => r.id)).toContain(cnss);
+    expect(only.every((r) => r.docType === 'attestation_cnss')).toBe(true);
+    const vault = (await ids(tok('ventes'), { anyVaultType: true })).map((r) => r.id);
+    expect(vault).toEqual(expect.arrayContaining([cnss, fisc]));
+    expect(vault).not.toContain(other);
+    expect(vault).not.toContain(plain);
+    expect((await ids(tok('ventes'), { docType: 'attestation_cnss', anyVaultType: true })).map((r) => r.id)).toEqual(only.map((r) => r.id));
+    expect((await ids(tok('ventes'), { docType: 'facture_x', anyVaultType: true }))).toEqual([]);
+    expect((await ids(tok('ventes'), { docType: null })).map((r) => r.id)).toEqual(expect.arrayContaining([cnss, fisc, other, plain]));
+    expect((await op('drive_documents.list', tok('ventes'), { docType: 'Bad Type' })).status).toBe(400);
+    // A folder only rh may read: its typed paper never leaks through the filter.
+    const hr = (await op<{ id: string }>('drive_folders.save', tok('owner'), { clientEventId: randomUUID(), name: 'Papiers RH filtre' })).data.id;
+    expect((await op('drive_folders.set_access', tok('owner'), { folderId: hr, rules: [{ roleId: A.roleIds.rh, level: 'write' }] })).status).toBe(200);
+    const secret = await mk(tok('rh'), 'Statuts RH.pdf', 'attestation_cnss', hr);
+    expect((await ids(tok('rh'), { docType: 'attestation_cnss' })).map((r) => r.id)).toContain(secret);
+    expect((await ids(tok('ventes'), { docType: 'attestation_cnss' })).map((r) => r.id)).not.toContain(secret);
+    expect((await ids(tok('ventes'), { anyVaultType: true })).map((r) => r.id)).not.toContain(secret);
+    // Trashed papers leave the live list and show in the bin, still filtered.
+    expect((await op('drive_documents.trash', tok('admin'), { id: fisc })).status).toBe(200);
+    expect((await ids(tok('ventes'), { docType: 'attestation_fiscale' })).map((r) => r.id)).not.toContain(fisc);
+    expect((await ids(tok('ventes'), { docType: 'attestation_fiscale', filters: ['trashed'] })).map((r) => r.id)).toContain(fisc);
+  });
+});
+
 describe('verdict D1 / Sonnet fixes', () => {
   it('F1: the download name takes the stored type extension (.bat, .ps1, .hta, .html as text -> .txt; .docm as docx -> .docx)', async () => {
     const name = async (body: Buffer, docName: string) => {

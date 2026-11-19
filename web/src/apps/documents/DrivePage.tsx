@@ -5,7 +5,7 @@
 // Charger opens the system's file picker (no upload dialog in the reference); each file is sent as raw bytes
 // (POST /v1/files?id=<uuid>&kind=drive, 25 MB) then drive_documents.create with an event id; a failed file keeps
 // both ids and is offered again with "Réessayer". Cards never fetch a file (type icon only, gap V-DO-1).
-import { driveDocumentsAggregate, driveDocumentsCreate, driveDocumentsList, driveFoldersList, driveTagsList, driveUsage, type OpOutput } from '@erp/contract';
+import { driveDocumentsAggregate, driveDocumentsCreate, driveDocumentsList, driveFoldersList, driveTagsList, driveUsage, VAULT_DOC_TYPES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -36,6 +36,10 @@ const k = (s: string) => `documents:${s}` as LabelKey;
 export const PAGE_SIZE = 80;
 const OP_FILTERS = ['mine', 'locked', 'expiring', 'expired'] as const;
 
+/** Mosaid (M-DO-32): filter ids "doctype_<type>" (one vault paper type) and "doctype_vault" (any vault paper). */
+const DOCTYPE_PREFIX = 'doctype_';
+const VAULT_ANY = `${DOCTYPE_PREFIX}vault`;
+
 /** Catalogue DO-01 Filtres: Mes documents · Mes favoris · Mes activités | types | Bloqué · Demandé | activities. */
 export const DOCS_SEARCH: SearchDef = {
   filters: [
@@ -51,6 +55,9 @@ export const DOCS_SEARCH: SearchDef = {
     // Mosaid (M-DO-31): papers whose date runs out
     { id: 'expiring', labelKey: k('filters.expiring'), group: 4 },
     { id: 'expired', labelKey: k('filters.expired'), group: 4 },
+    // Mosaid (M-DO-32): the company papers by type (one choice at a time: the group is exclusive)
+    ...VAULT_DOC_TYPES.map((t) => ({ id: `${DOCTYPE_PREFIX}${t}`, labelKey: k(`filters.docTypes.${t}`), group: 6, exclusive: true as const })),
+    { id: VAULT_ANY, labelKey: k('filters.docTypes.vault'), group: 6, exclusive: true },
     { id: 'late_activities', labelKey: k('filters.lateActivities'), group: 5, stub: true },
     { id: 'today_activities', labelKey: k('filters.todayActivities'), group: 5, stub: true },
     { id: 'future_activities', labelKey: k('filters.futureActivities'), group: 5, stub: true },
@@ -69,6 +76,8 @@ export function listInput(state: ViewState, ws: Workspace, attached: Attached[])
   const chosen = activeFilters(DOCS_SEARCH, state).filter((f): f is (typeof OP_FILTERS)[number] => (OP_FILTERS as readonly string[]).includes(f));
   const search = state.search.find((s) => s.field === 'name');
   const sort = state.sort && ['name', 'created', 'updated', 'expires'].includes(state.sort.field) ? (state.sort as { field: 'name' | 'created' | 'updated' | 'expires'; dir: 'asc' | 'desc' }) : { field: 'updated' as const, dir: 'desc' as const };
+  const types = activeFilters(DOCS_SEARCH, state).filter((f) => f.startsWith(DOCTYPE_PREFIX));
+  const exact = types.find((f) => f !== VAULT_ANY);
   return {
     filters: [...chosen, ...attached, ...(ws.kind === 'trash' ? (['trashed'] as const) : [])],
     groupBy: null,
@@ -79,6 +88,8 @@ export function listInput(state: ViewState, ws: Workspace, attached: Attached[])
     folderId: ws.kind === 'folder' ? ws.id : null,
     tagIds: [],
     linked: null,
+    docType: exact ? exact.slice(DOCTYPE_PREFIX.length) : null,
+    anyVaultType: types.length > 0 && !exact,
     groupKey: null,
   };
 }

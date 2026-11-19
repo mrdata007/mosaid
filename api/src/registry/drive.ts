@@ -41,6 +41,7 @@ import {
   driveUsage,
   driveVersionsList,
   driveVersionsRestore,
+  VAULT_DOC_TYPES,
   z,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
@@ -127,7 +128,7 @@ export const DRIVE_ENTRIES = [
   // ---- documents --------------------------------------------------------------------------------
   // $1 filters, $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir, $7 offset,
   // $8 limit, $9 folderId, $10 tagIds (deduplicated), $11 linked type, $12 linked id, $13 / $14 open
-  // one group. Today = Casablanca calendar day.
+  // one group, $15 docType (null = all), $16 vault doc types (null = no vault filter). Today = Casablanca calendar day.
   registerOp(driveDocumentsList, {
     sql: `WITH g AS (SELECT app.require_permission('drive.view') AS ok),
           td AS (SELECT (now() AT TIME ZONE 'Africa/Casablanca')::date AS d),
@@ -157,6 +158,8 @@ export const DRIVE_ENTRIES = [
                AND (cardinality($10::uuid[]) = 0
                     OR (SELECT count(*) FROM public.drive_document_tags t WHERE t.document_id = d.id AND t.tag_id = ANY ($10::uuid[])) = cardinality($10::uuid[]))
                AND ($11::text IS NULL OR (d.linked_type::text = $11::text AND d.linked_id = $12::uuid))
+               AND ($15::text IS NULL OR d.doc_type = $15::text)
+               AND ($16::text[] IS NULL OR d.doc_type = ANY ($16::text[]))
                AND ($3::text IS NULL OR ($3::text = 'name' AND strpos(lower(d.name), lower($4::text)) > 0))
           ),
           keyed AS (
@@ -215,6 +218,8 @@ export const DRIVE_ENTRIES = [
       i.linked?.recordId ?? null,
       i.groupKey !== null,
       i.groupKey?.value ?? null,
+      i.docType,
+      i.anyVaultType ? [...VAULT_DOC_TYPES] : null,
     ],
     guard: { permission: 'drive.view' },
     map: pageOf,
