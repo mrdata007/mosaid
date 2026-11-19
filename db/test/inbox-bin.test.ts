@@ -25,7 +25,7 @@ const asAuth = <T extends Record<string, unknown>>(sql: string, params: unknown[
   });
 const fails = (p: Promise<unknown>, code: string) => expect(p).rejects.toThrow(new RegExp(`^${code}$`));
 
-async function page(who: UserCtx, content = randomUUID()): Promise<string> {
+async function page(who: UserCtx, content: string = randomUUID()): Promise<string> {
   const k = await val<string>(who, `SELECT key_id::text AS v FROM app.inbox_upload_key(gen_random_uuid(), $1)`, [`k1:${'A'.repeat(80)}`]);
   const id = randomUUID();
   await val(who, `SELECT app.register_inbox_file($1, 'image/jpeg', 1234, $2, $3::uuid)::text AS v`, [id, sha(content), k]);
