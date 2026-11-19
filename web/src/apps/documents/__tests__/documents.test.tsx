@@ -3,7 +3,7 @@
 // (RH for the ventes role, a folder with a rule), cards never fetch a file, upload -> tag -> move -> new version ->
 // restore a version -> bin -> restore, the 25 MB refusal before any byte, the same ids on "Réessayer", a
 // read-only company keeps download only, the meter equals drive.usage; Pièces de la société; the workspace form.
-import { driveDocumentsCreate, driveDocumentsGet, driveDocumentsLock, mePermissions } from '@erp/contract';
+import { driveDocumentsCreate, driveDocumentsDeletePermanently, driveDocumentsGet, driveDocumentsLock, mePermissions, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -24,8 +24,8 @@ import { DOCUMENTS, firstAction, visibleApps, visibleMenu } from '../../registry
 import { listInput } from '../DrivePage';
 import { espaceDraft, espaceWrites, type Espace } from '../espaces';
 import { resetPending } from '../events';
-import { driveServer, DOCS, FOLDERS, ROLES, TAGS, type DriveOptions } from '../fixtures';
-import { accessRules, canPreview, descendants, driveRefusalOf, folderPath, folderTree, formatBytes, parseWorkspace, recordPath, tooLarge, uploadBlock, usagePercent, type Folder } from '../logic';
+import { CANCELLED_DOCS, driveServer, DOCS, FOLDERS, ROLES, TAGS, type DriveOptions } from '../fixtures';
+import { accessRules, canDeleteForever, canPreview, descendants, driveRefusalOf, folderPath, folderTree, formatBytes, parseWorkspace, recordPath, tooLarge, uploadBlock, usagePercent, type Folder } from '../logic';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -40,6 +40,7 @@ function renderAt(path: string, opts: { permissions?: string[]; drive?: DriveOpt
   const drive = driveServer(opts.drive ?? (opts.permissions ? { permissions: opts.permissions, isOwner: false, roleId: ROLES.ventes } : {}));
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? OWNER), ...companyServer(), ...planFixtures(...(opts.plan ?? [])), ...drive.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
     'POST /v1/files': drive.uploadRoute(fileUploadRoute),
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -288,6 +289,75 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
     await user.click(await screen.findByRole('button', { name: 'Verrouiller' }));
     await waitFor(() => expect(router.state.location.search).not.toContain('doc='));
     expect(await screen.findByText(/plus visible pour vous/)).toBeInTheDocument();
+  });
+});
+
+describe('0107 documents of a cancelled record (Ali: kept, shown as cancelled, deleted only by choice)', () => {
+  it('helper: the server decides (deletable = cancelled from its draft, never posted)', () => {
+    expect(canDeleteForever({ deletable: true })).toBe(true);
+    expect(canDeleteForever({ deletable: false })).toBe(false);
+  });
+
+  it('the card and the inspector say "Annulé"; an open order shows no badge and no delete', async () => {
+    const { user } = renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}`, { drive: { withCancelled: true } });
+    const card = await screen.findByRole('button', { name: /Bon de commande annulé/ });
+    expect(within(card).getByText('Annulé')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: /Bon de commande en cours/ })).queryByText('Annulé')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Bon de commande en cours/ }));
+    await waitFor(() => expect(inspector()).toHaveAttribute('data-doc', CANCELLED_DOCS.openOrder));
+    expect(within(inspector()).queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull();
+    await user.click(card);
+    await waitFor(() => expect(inspector()).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledOrder));
+    expect(within(inspector()).getByText('Annulé')).toBeInTheDocument();
+    // A record posted / confirmed then cancelled (here an order, born confirmed): kept, no delete.
+    expect(within(inspector()).queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull();
+  });
+
+  it('Supprimer définitivement: the warning, then the PIN, then gone (confirmPermanent and the same event id sent)', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}&doc=${CANCELLED_DOCS.cancelledDraft}`, {
+      drive: { withCancelled: true },
+      first: [failure(driveDocumentsDeletePermanently, 401, 'pin_required')],
+    });
+    await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Supprimer définitivement' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer définitivement' });
+    expect(within(dialog).getByText('Supprimé pour toujours — impossible de le récupérer.')).toBeInTheDocument();
+    expect(calls(driveDocumentsDeletePermanently.name)).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer définitivement' }));
+    await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    await screen.findByText('Document supprimé définitivement');
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Facture brouillon annulée/ })).toBeNull());
+    const sent = calls(driveDocumentsDeletePermanently.name).map((c) => c.input as OpInput<typeof driveDocumentsDeletePermanently>);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ id: CANCELLED_DOCS.cancelledDraft, confirmPermanent: true });
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it('a retry after a network failure sends the same event; not_found on that retry counts as done', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}&doc=${CANCELLED_DOCS.cancelledDraft}`, {
+      drive: { withCancelled: true },
+      first: [failure(driveDocumentsDeletePermanently, 503, 'internal'), failure(driveDocumentsDeletePermanently, 404, 'not_found')],
+    });
+    await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Supprimer définitivement' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer définitivement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer définitivement' }));
+    await waitFor(() => expect(calls(driveDocumentsDeletePermanently.name)).toHaveLength(1));
+    // Outcome unknown (503): ask again; the same event id goes.
+    await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Supprimer définitivement' })));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer définitivement' })).getByRole('button', { name: 'Supprimer définitivement' }));
+    await screen.findByText('Document supprimé définitivement');
+    const sent = calls(driveDocumentsDeletePermanently.name).map((c) => c.input as OpInput<typeof driveDocumentsDeletePermanently>);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
+  });
+
+  it('without drive.manage (ventes): the badge, no delete button', async () => {
+    renderAt(`/a/documents/documents?ws=${FOLDERS.ventes}&doc=${CANCELLED_DOCS.cancelledOrder}`, {
+      permissions: VENTES,
+      drive: { permissions: VENTES, isOwner: false, roleId: ROLES.ventes, withCancelled: true },
+    });
+    await waitFor(() => expect(within(inspector()).getByText('Annulé')).toBeInTheDocument());
+    expect(within(inspector()).queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull();
   });
 });
 

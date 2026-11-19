@@ -3,7 +3,7 @@
 // bin -> restore, the download link (asked on click only, never to draw a card), the ventes role without RH and
 // without a folder whose rule leaves it out, Pièces de la société, Espaces de travail list and form.
 import { expect, test, type Page } from '@playwright/test';
-import { DOCS, FOLDERS, ROLES, TAGS } from '../src/apps/documents/fixtures';
+import { CANCELLED_DOCS, DOCS, FOLDERS, ROLES, TAGS } from '../src/apps/documents/fixtures';
 import { mockApi } from './mock-api';
 
 const OWNER = ['drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view', 'sales.view'];
@@ -113,6 +113,31 @@ test.describe('DO-01 / DO-02 Documents', () => {
     await expect(page).not.toHaveURL(/doc=/);
     await expect(inspector(page)).toContainText('Aucun document sélectionné');
     await expect(page.locator('.o-navbar').getByText('Configuration')).toHaveCount(0);
+  });
+});
+
+test.describe('0107 cancelled records (Ali: kept, shown, deleted only by choice)', () => {
+  test('"Annulé" on the card and in the inspector; Supprimer définitivement warns, then the document is gone', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: OWNER, drive: { withCancelled: true } });
+    await page.goto(`/a/documents/documents?ws=${FOLDERS.ventes}`);
+    const card = page.getByRole('button', { name: /Bon de commande annulé/ });
+    await expect(card.getByText('Annulé', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Bon de commande en cours/ }).getByText('Annulé', { exact: true })).toHaveCount(0);
+    await card.click();
+    await expect(inspector(page)).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledOrder);
+    await expect(inspector(page).getByText('Annulé', { exact: true })).toBeVisible();
+    // An order is born confirmed: kept, no delete. A draft invoice cancelled (never posted) may go.
+    await expect(inspector(page).getByRole('button', { name: 'Supprimer définitivement' })).toHaveCount(0);
+    const draft = page.getByRole('button', { name: /Facture brouillon annulée/ });
+    await draft.click();
+    await expect(inspector(page)).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledDraft);
+    await inspector(page).getByRole('button', { name: 'Supprimer définitivement' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Supprimer définitivement' });
+    await expect(dialog.getByText('Supprimé pour toujours — impossible de le récupérer.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Supprimer définitivement' }).click();
+    await expect(draft).toHaveCount(0);
+    const sent = seen.filter((r) => r.path === '/v1/op/drive_documents.delete_permanently');
+    expect(sent.map((r) => r.body)).toEqual([{ id: CANCELLED_DOCS.cancelledDraft, confirmPermanent: true, clientEventId: expect.any(String) }]);
   });
 });
 

@@ -30,7 +30,7 @@ import type { LabelKey, ViewType } from '../registry';
 import { uploadKey, uploadThen } from './events';
 import { FileIcon, FolderIcon } from './icons';
 import { InspectorSummary, Inspector, refusalKey, openFile } from './Inspector';
-import { canPreview, docName, driveRefusalOf, fileKind, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
+import { canPreview, docName, driveRefusalOf, fileKind, isCancelledLink, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
 export const PAGE_SIZE = 80;
@@ -376,6 +376,11 @@ function Cards({ rows, categories, selected, onSelect }: { rows: Row[]; categori
             </span>
             <span className="o-docs__card-foot">
               {r.locked && <LockIcon className="o-docs__card-lock" />}
+              {isCancelledLink(r) && (
+                <span className="o-docs__badge o-docs__badge--cancelled" data-state="cancelled">
+                  {label(k('inspector.cancelled'))}
+                </span>
+              )}
               {r.expiryState && (
                 <span className="o-docs__expiry-dot" data-state={r.expiryState} title={label(k(`expiry.${r.expiryState}`))}>
                   {label(k(`expiry.${r.expiryState}`))}

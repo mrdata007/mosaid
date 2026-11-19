@@ -511,6 +511,18 @@
   font-size: 12px;
 }
 
+.o-docs__badge--cancelled {
+  margin: 0;
+  background: var(--o-color-badge-danger);
+  color: var(--o-color-badge-text);
+  font-weight: 600;
+}
+
+.o-docs__warning {
+  font-weight: 600;
+  color: var(--o-color-text-danger);
+}
+
 .o-docs__badge svg {
   inline-size: 12px;
   block-size: 12px;

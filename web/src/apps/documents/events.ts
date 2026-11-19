@@ -29,6 +29,24 @@ export async function withEvent<T>(key: string, write: (eventId: string) => Prom
   }
 }
 
+/**
+ * 0107 drive_documents.delete_permanently with the money rule (same event id on "Réessayer"). If the first try
+ * did delete but its answer was lost, the retry finds nothing (the document is gone): a not_found on a RETRY of
+ * the same pending event counts as done.
+ */
+export async function withEventGoneIsDone(key: string, write: (eventId: string) => Promise<unknown>): Promise<void> {
+  const retry = pending.has(key);
+  try {
+    await withEvent(key, write);
+  } catch (err) {
+    if (retry && err instanceof ApiFailure && err.code === 'not_found') {
+      pending.delete(key);
+      return;
+    }
+    throw err;
+  }
+}
+
 /** The pending file id of one chosen file for one target (a folder or a document), made on first use. */
 const pendingFiles = new Map<string, string>();
 
