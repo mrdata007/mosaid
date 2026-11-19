@@ -74,7 +74,28 @@ describe('set-ai-switch', () => {
       companyId: id,
       sector: null,
       docSwitch: { docType: 'cheque', enabled: false, model: null, packVersion: null, docSector: null },
+      budgetMicroUsd: null,
     });
+  });
+});
+
+describe('set-ai-switch --budget-usd (0140)', () => {
+  it('parses USD to micro-USD, "default", refuses anything else', () => {
+    const id = randomUUID();
+    expect(parseSetAiSwitchArgs(['--company', id, '--budget-usd', '25']).budgetMicroUsd).toBe(25_000_000);
+    expect(parseSetAiSwitchArgs(['--company', id, '--budget-usd', '2.50']).budgetMicroUsd).toBe(2_500_000);
+    expect(parseSetAiSwitchArgs(['--company', id, '--budget-usd', 'default']).budgetMicroUsd).toBe('default');
+    for (const v of ['-1', '1e3', 'abc', '2.505', '']) {
+      expect(() => parseSetAiSwitchArgs(['--company', id, '--budget-usd', v]), v).toThrow('invalid_input');
+    }
+  });
+  it('sets and resets the monthly budget', async () => {
+    const id = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM companies LIMIT 1')))[0]!.id;
+    await setAiSwitch(t.db, parseSetAiSwitchArgs(['--company', id, '--budget-usd', '25']));
+    const row = () => t.asAdmin((q) => q<{ v: string }>('SELECT monthly_limit_micro_usd::text AS v FROM ai_budgets WHERE company_id = $1', [id]));
+    expect(await row()).toEqual([{ v: '25000000' }]);
+    await setAiSwitch(t.db, parseSetAiSwitchArgs(['--company', id, '--budget-usd', 'default']));
+    expect(await row()).toEqual([]);
   });
 });
 
