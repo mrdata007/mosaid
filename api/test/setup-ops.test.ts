@@ -174,6 +174,17 @@ const postedDn = async () => {
   await asOwner('SELECT app.post_delivery_note($1)::text AS id', [d]);
   return d;
 };
+// 0168: a posted note and its line; a draft bon de retour of 1 on it.
+const dnForReturn = async () => {
+  const dn = await postedDn();
+  const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM delivery_note_lines WHERE delivery_note_id = $1', [dn])))[0]!.id;
+  return { dn, line };
+};
+const draftBr = async () => {
+  const { dn, line } = await dnForReturn();
+  const id = await asOwner(`SELECT app.create_delivery_return($1, $2::jsonb, 'refus')::text AS id`, [dn, JSON.stringify([{ delivery_note_line_id: line, qty: 1 }])]);
+  return { id, line };
+};
 
 // Plan 4b W12a: chatter on an item (every member may see it; writes need chatter.post).
 const ITEM = () => ({ recordType: 'item', recordId: cat.wood });
@@ -779,6 +790,19 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customers.statement': async () => ({ customerId: customer, from: '2026-01-01', to: '2026-01-31' }),
   'bills.late_list': async () => ({}),
   'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
+  // Bon de retour (0168)
+  'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
+  'delivery_returns.get': async () => ({ deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.create': async () => {
+    const { dn, line } = await dnForReturn();
+    return { clientEventId: randomUUID(), deliveryNoteId: dn, reason: 'refus', lines: [{ deliveryNoteLineId: line, qty: 1 }] };
+  },
+  'delivery_returns.update': async () => {
+    const { id, line } = await draftBr();
+    return { deliveryReturnId: id, reason: 'erreur', lines: [{ deliveryNoteLineId: line, qty: 1, returnTo: 'damaged' }] };
+  },
+  'delivery_returns.post': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.cancel': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
   // Voice (0110)
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
@@ -1017,6 +1041,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'tenders.create': 'tenders',
     'price_lists.save': 'price_lists',
     'bank_deposits.save': 'bank_deposits',
+    'delivery_returns.create': 'delivery_returns',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

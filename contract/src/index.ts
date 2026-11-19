@@ -19,6 +19,7 @@ import { PLAN_OPS } from './ops/plan.js';
 import { PRODUCTION_OPS } from './ops/production.js';
 import { PROJECTS_OPS } from './ops/projects.js';
 import { PURCHASING_OPS } from './ops/purchasing.js';
+import { RETURNS_OPS } from './ops/returns.js';
 import { SALES_OPS } from './ops/sales.js';
 import { SITES_OPS } from './ops/sites.js';
 import { STOCK_OPS } from './ops/stock.js';
@@ -56,8 +57,9 @@ export * from './ops/attendance.js';
 export * from './ops/tenders.js';
 export * from './ops/wholesale.js';
 export * from './ops/portfolio.js';
+export * from './ops/returns.js';
 export * from './ops/voice.js';
 export * from './ops/connectors.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...VOICE_OPS, ...CONNECTORS_OPS];
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...VOICE_OPS, ...CONNECTORS_OPS];

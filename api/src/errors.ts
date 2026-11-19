@@ -51,6 +51,7 @@ const CONFLICT: readonly DbCode[] = [
   'project_not_closable',
   'proposal_pending',
   'quota_exceeded',
+  'return_invoiced',
   'reversal_not_possible',
   'role_in_use',
   'role_inactive',

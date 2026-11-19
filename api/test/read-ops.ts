@@ -32,6 +32,9 @@ export const READ_OPS = new Set([
   // Plan 4b S2 + aggregates
   'deliveries.list',
   'deliveries.get',
+  // 0168 bon de retour
+  'delivery_returns.list',
+  'delivery_returns.get',
   'invoices.list',
   'invoices.get',
   'quotes.aggregate',

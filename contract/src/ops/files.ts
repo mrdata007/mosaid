@@ -52,7 +52,8 @@ export const CheckPhotoParams = z.strictObject({ checkId: z.uuid(), which: z.enu
 // draft by nature), its BCF number once confirmed; printed in every state, as Odoo (review A3d: kept). Both: ANNULÉ when cancelled; the same content asked
 // again gives the same file id.
 /** 'tender' (MP1b): the bordereau des prix / détail estimatif of a tender (tenders.view). */
-export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender'] as const;
+/** 'delivery_return' (0168): the "Bon de retour" (delivery_returns.get: sales.view), quantities only, BR number once posted. */
+export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender', 'delivery_return'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';
