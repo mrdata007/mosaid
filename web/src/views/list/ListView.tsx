@@ -255,7 +255,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           onToggleOptional={toggleOptional}
           rows={rows}
           rowId={def.rowId}
-          groups={groupBy ? page.groups : null}
+          groups={groupBy ? (def.groupLabel ? page.groups.map((g) => ({ ...g, label: def.groupLabel!(groupBy, g.key, g.label) })) : page.groups) : null}
           GroupRows={GroupRows}
           totals={page.totals}
           expanded={expanded}

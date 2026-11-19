@@ -130,8 +130,35 @@
   color: var(--o-color-danger);
 }
 
+/* GW5 Retourner (M-I-60): the header fields side by side, the note's lines scroll sideways on a phone */
+.o-br-head {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.o-br-lines {
+  overflow-x: auto;
+  margin-block: 8px 12px;
+}
+
+.o-br-lines .o-field__input {
+  min-inline-size: 72px;
+}
+
+/* "2 déjà sur un retour en brouillon" under the returned quantity */
+.o-br-drafts {
+  color: var(--o-color-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 @media (width <= 767px) {
   .o-opcards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .o-br-head {
     grid-template-columns: minmax(0, 1fr);
   }
 }
