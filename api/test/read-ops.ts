@@ -187,6 +187,19 @@ export const READ_OPS = new Set([
   'tender_notices.get',
   'tender_notices.match_link',
   'tender_notices.status',
+  // 0180 (Marchés recommendations R1)
+  'marches_reco.profile_get',
+  'marches_reco.list',
+  'marches_reco.get',
+  'marches_reco.paper_alerts',
+  'marches_reco.capacity',
+  'marches_reco.digest',
+  'marches_reco.similar',
+  'marches_reco.alerts_list',
+  // 0181 (R3)
+  'marches_reco.history_list',
+  'marches_reco.patterns',
+  'marches_reco.price_position',
   // Wholesale (0088 / 0089)
   'items.packaging',
   'packagings.list',

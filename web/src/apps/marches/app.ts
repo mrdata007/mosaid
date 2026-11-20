@@ -5,13 +5,14 @@
 // MP3 (contracts and décomptes, contracts.view): Marchés (M-MP-20 list / board by status, M-MP-21 form), Décomptes
 // (list, M-MP-31 form), Paiements (M-MP-50), and the attachement form (M-MP-30, no menu: opened from its contract).
 // Dossier du marché (M-MP-22, 0185 contracts.dossier, no menu: the contract's smart button).
-// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Replica build only (not built): Analyse (MP4). No Odoo reference:
-// our own M- ids. Every right is the server's (tenders.view / manage / submit, contracts.view / manage / post, costs.view).
+// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Recommandés (M-MP-07 / 08, reco.tsx) and Analyse (M-MP-60, analyse.tsx;
+// plan 2026-11-19 marches-recommendations). No Odoo reference: our own M- ids. Every right is the server's (tenders.view / manage / submit, contracts.view / manage / post, costs.view).
 // Marchés AI (0140 / 0141): the review of an AI proposal (ia, opened from the tender's IA tab, not in the menu) and
 // Configuration › Coûts IA (ai.usage_summary, owner only: the menu needs ai_log.view, which no template role holds,
 // and the page itself shows nothing to anyone but the owner).
 import type { PermissionCode } from '../permissions';
 import type { ActionDef, AppDef, LabelKey, MenuNode, ViewType } from '../registry';
+import { AlertsBadge } from './alerts-badge';
 
 const m = (id: string): LabelKey => `marches:menu.${id}` as LabelKey;
 const leaf = (id: string, replicaOnly = false): MenuNode => ({ id, labelKey: m(id), action: id, ...(replicaOnly ? { replicaOnly: true as const } : {}) });
@@ -25,14 +26,14 @@ export const MARCHES: AppDef = {
   hue: 'teal',
   needs: ['tenders.view'],
   menu: [
-    head('ao-menu', [leaf('appels-offres'), leaf('avis')]),
+    head('ao-menu', [leaf('appels-offres'), { ...leaf('recommandes'), badge: AlertsBadge }, leaf('avis')]),
     leaf('contrats'),
     leaf('cautions'),
     leaf('decomptes'),
     leaf('paiements'),
     leaf('echeances'),
     leaf('pieces'),
-    leaf('analyse', true),
+    leaf('analyse'),
     head('config-menu', [{ id: 'configuration', labelKey: m('parametres'), action: 'configuration' }, leaf('couts-ia')]),
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
@@ -47,6 +48,8 @@ export const MARCHES: AppDef = {
     'couts-ia': act('couts-ia', ['ai_log.view']),
     ia: act('ia', []),
     avis: act('avis', [], ['kanban', 'list']),
+    // M-MP-07 Recommandés (marches_reco.list; the board above stays the opening screen); M-MP-08 its side panel (reco.tsx)
+    recommandes: act('recommandes', []),
     // M-MP-20 list (default) · board by status
     contrats: act('contrats', ['contracts.view'], ['list', 'kanban'], ['list', 'kanban']),
     decomptes: act('decomptes', ['contracts.view'], ['list'], ['list']),

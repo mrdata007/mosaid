@@ -63,6 +63,8 @@ export const CONSTRUCTION_PACK_PREFIXES: readonly string[] = Object.freeze([
   // public tender notices (0135) and the Marchés AI proposals (0140 / 0141: tasks tender_read / tender_go only)
   'tender_notices.',
   'ai_proposals.',
+  // Marchés recommendations (0180 …)
+  'marches_reco.',
 ]);
 
 /**

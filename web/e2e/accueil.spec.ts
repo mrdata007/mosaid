@@ -27,17 +27,20 @@ const ids = async (page: Page) => tiles(page).evaluateAll((els) => els.map((e) =
 const asked = (seen: SeenRequest[], op: string) => seen.some((r) => r.path === `/v1/op/${op}`);
 
 test.describe('M-AC-01 Accueil by right', () => {
-  test('owner: the eight tiles, first in the app grid, each figure from the server', async ({ page }) => {
+  test('owner: the nine tiles, first in the app grid, each figure from the server', async ({ page }) => {
     await open(page, '/', OWNER);
     const first = page.locator('.o-apps > li').first();
     await expect(first).toHaveText('Accueil');
     await first.getByRole('link').click();
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
-    await expect(tiles(page)).toHaveCount(8);
-    expect(await ids(page)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'purchases', 'stock', 'sites']);
+    await expect(tiles(page)).toHaveCount(9);
+    expect(await ids(page)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']);
     await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures');
     await expect(page.locator('[data-tile="owed"] [data-line="late"]')).toContainText('2 en retard');
     await expect(page.locator('[data-tile="tenders"] .o-accueil__chip')).toHaveText(["Aujourd'hui", 'J-3', 'J-12']);
+    // Marchés recommandés (marches_reco.digest): the week's picks with score and J-n
+    await expect(page.locator('[data-tile="reco"] .o-accueil__ref')).toHaveText(['92 / 100', '70 / 100', '64 / 100']);
+    await expect(page.locator('[data-tile="reco"]')).toContainText('2 papiers à renouveler');
     await settle(page);
     // the pointer off the tiles (it clicked the grid tile here): no hover shadow in the baseline
     await page.mouse.move(1, (page.viewportSize()?.height ?? 600) - 1);
@@ -75,6 +78,19 @@ test.describe('M-AC-01 Accueil by right', () => {
   });
 });
 
+test.describe('M-AC-03 Marchés recommandés tile', () => {
+  test('present with tenders.view and opens Recommandés; absent without (digest never asked)', async ({ page }) => {
+    const seen = await open(page, '/a/accueil/accueil', OWNER);
+    await page.locator('[data-tile="reco"] a').click();
+    await expect(page).toHaveURL(/\/a\/marches\/recommandes$/);
+    expect(asked(seen, 'marches_reco.digest')).toBe(true);
+    const without = await open(page, '/a/accueil/accueil', OWNER.filter((c) => c !== 'tenders.view'));
+    await expect(tiles(page).first()).toBeVisible();
+    expect(await ids(page)).not.toContain('reco');
+    expect(asked(without, 'marches_reco.digest')).toBe(false);
+  });
+});
+
 test.describe('M-AC-02 tiles open their list, start page', () => {
   test('On vous doit opens the unpaid customer invoices', async ({ page }) => {
     await open(page, '/a/accueil/accueil', OWNER);
@@ -87,6 +103,6 @@ test.describe('M-AC-02 tiles open their list, start page', () => {
     await page.getByRole('checkbox', { name: 'Ouvrir cette page à la connexion' }).check();
     await page.goto('/');
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
-    await expect(tiles(page)).toHaveCount(8);
+    await expect(tiles(page)).toHaveCount(9);
   });
 });

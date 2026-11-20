@@ -46,6 +46,8 @@ export interface MenuNode {
    * pilot build, e.g. Équipes commerciales (no sales team in the database; verdict V4 §7).
    */
   replicaOnly?: true;
+  /** A small count drawn after the entry's label (e.g. Marchés › Recommandés: new matches of the saved searches); null = nothing. */
+  badge?: ComponentType;
 }
 
 export interface ActionDef {

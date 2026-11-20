@@ -139,7 +139,7 @@ export function LostDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
     >
       <p className="o-mp-dialog__text">{label(mk('lost.body'))}</p>
       <Row labelKey={mk('lost.winner')}>{(id) => <input id={id} className="o-field__input" maxLength={200} value={winner} onChange={(e) => setWinner(e.target.value)} />}</Row>
-      <Row labelKey={mk('lost.amount')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={amount} onChange={(e) => (setAmount(e.target.value), setBad(false))} />}</Row>
+      <Row labelKey={mk('lost.amount')} hint={mk('lost.amountHint')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={amount} onChange={(e) => (setAmount(e.target.value), setBad(false))} />}</Row>
       <Row labelKey={mk('lost.rank')}>{(id) => <input id={id} className="o-field__input" inputMode="numeric" value={rank} onChange={(e) => (setRank(e.target.value), setBad(false))} />}</Row>
       <Row labelKey={mk('lost.reason')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}</Row>
       {bad && (

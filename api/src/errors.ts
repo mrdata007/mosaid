@@ -70,6 +70,7 @@ const CONFLICT: readonly DbCode[] = [
   'stale',
   'stock_moved_after',
   'tender_not_ready',
+  'too_many',
   'terms_incomplete',
   'value_changed',
   'worker_busy',

@@ -88,6 +88,8 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 | `attachement_save` (`app.attachement_save_once`), `decompte_create` (`app.decompte_create_once`) | 0132 (MP3) |
 | `decompte_invoice` (`app.create_invoice_from_decompte_once`; result = the draft invoice id) | 0133 (MP3) |
 | `tender_from_notice` (`app.tender_create_from_notice_once`; result = the tender followed, new or already there) | 0135 |
+| `tender_history_save` (`app.tender_history_save_once`; result = the old result id), `tender_history_import` (`app.tender_history_import_once`; result = the import batch id, the count = its rows) | 0181 |
+| `reco_alert_save` (`app.reco_alert_save_once`; result = the saved search id, personal) | 0182 |
 | `ai_tender_read` (`app.ai_tender_read_begin_once`), `ai_tender_go` (`app.ai_tender_go_begin_once`), `ai_tender_accept` (`app.ai_tender_accept_once`); result = the AI proposal id (a replay never calls the model again) | 0141 |
 | `opportunity_create` (`app.opportunity_create_once`), `opportunity_quote` (`app.opportunity_create_quote_once`; result = the quote id) | 0145 (CR1) |
 | `customer_credit` (`app.set_customer_credit_once`) | 0165 |

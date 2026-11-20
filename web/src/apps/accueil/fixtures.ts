@@ -1,10 +1,29 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, projectsList, purchaseOrdersKpis, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, marchesRecoDigest, projectsList, purchaseOrdersKpis, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
-import type { TenderRow } from './logic';
+import type { RecoDigest, TenderRow } from './logic';
+
+/** Marchés recommandés (marches_reco.digest): four picks this week (three shown), two papers, one busy week, cautions. */
+export const DIGEST: RecoDigest = {
+  hasProfile: true,
+  profileComplete: true,
+  picks: [
+    { noticeId: '00000000-0000-4000-8690-000000000011', object: 'Réfection de la voirie et des trottoirs du quartier Hay Riad', score: 92, tier: 'tres_bon', daysLeft: 13, deadlineChip: 'neutral' },
+    { noticeId: '00000000-0000-4000-8690-000000000012', object: 'Aménagement d’un espace vert et éclairage public', score: 70, tier: 'a_etudier', daysLeft: 16, deadlineChip: 'green' },
+    { noticeId: '00000000-0000-4000-8690-000000000013', object: 'Fourniture et pose de bordures et pavés', score: 64, tier: 'a_etudier', daysLeft: 4, deadlineChip: 'orange' },
+    { noticeId: '00000000-0000-4000-8690-000000000018', object: 'Assainissement liquide du centre', score: 58, tier: 'a_etudier', daysLeft: 20, deadlineChip: 'green' },
+  ],
+  morePicks: 0,
+  paperAlerts: 2,
+  busyWeeks: 1,
+  cautions: { blockedCentimes: 12_000_000, toSetUpCentimes: 1_500_000, ceilingCentimes: 20_000_000, headroomCentimes: 6_500_000 },
+  alertsNew: 2,
+};
+/** No profile yet: the tile says "Réglez votre profil de recherche". */
+export const DIGEST_NO_PROFILE: RecoDigest = { ...DIGEST, hasProfile: false, profileComplete: false, picks: [], paperAlerts: 0, busyWeeks: 0, alertsNew: 0 };
 
 /** "Today" of the fixtures (Casablanca morning). */
 export const ACCUEIL_NOW = '2026-11-18T09:00:00.000Z';
@@ -115,6 +134,7 @@ function waitingChecks(n: number): OpOutput<typeof checksWaitingAny> {
 export interface AccueilOptions {
   checks?: number;
   tenders?: TenderRow[];
+  digest?: RecoDigest;
   sites?: number;
   kpis?: OpOutput<typeof purchaseOrdersKpis>;
   lowStock?: number;
@@ -124,13 +144,14 @@ function lowStock(n: number): OpOutput<typeof stockReorder> {
   return Array.from({ length: n }, (_, i) => ({ itemId: id(9500 + i), code: `PRF-${100 + i}`, name: `Profilé aluminium ${i + 1}`, unitCode: 'm', qtyBase: '4.000', minQtyBase: '20.000' }));
 }
 
-/** The six ops of the page, answered for this set of rights (an op the person may not call is never asked). */
+/** The seven ops of the page (marches_reco.digest too), answered for this set of rights (an op the person may not call is never asked). */
 export function accueilServer(granted: readonly string[], o: AccueilOptions = {}): FixtureEntry[] {
   return [
     fixture(accountingDashboard, dashboardFor(granted)),
     fixture(checksWaitingAny, waitingChecks(o.checks ?? 3)),
     fixture(purchaseOrdersKpis, o.kpis ?? KPIS),
     fixture(tendersList, { rows: o.tenders ?? TENDERS, total: (o.tenders ?? TENDERS).length, groups: [], totals: null }),
+    fixture(marchesRecoDigest, o.digest ?? DIGEST),
     fixture(stockReorder, lowStock(o.lowStock ?? 2)),
     fixture(projectsList, { rows: [], total: o.sites ?? 4, groups: [], totals: null }),
   ];

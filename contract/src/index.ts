@@ -30,6 +30,7 @@ import { STOCK_OPS } from './ops/stock.js';
 import { CONTRACTS_OPS } from './ops/contracts.js';
 import { TENDERS_OPS } from './ops/tenders.js';
 import { NOTICES_OPS } from './ops/notices.js';
+import { RECO_OPS } from './ops/reco.js';
 import { WHOLESALE_OPS } from './ops/wholesale.js';
 import { PORTFOLIO_OPS } from './ops/portfolio.js';
 import { CREDIT_OPS } from './ops/credit.js';
@@ -66,6 +67,8 @@ export * from './ops/attendance.js';
 export * from './ops/tenders.js';
 export * from './ops/contracts.js';
 export * from './ops/notices.js';
+export * from './ops/reco.js';
+export * from './ops/reco-geo.js';
 export * from './ops/wholesale.js';
 export * from './ops/portfolio.js';
 export * from './ops/returns.js';
@@ -78,4 +81,4 @@ export * from './ops/inbox.js';
 export * from './ops/ai.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS];
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS];

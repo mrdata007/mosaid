@@ -107,6 +107,14 @@ export const AUDITED_TABLES = [
   'ai_doc_switches',
   // 0140: the company's monthly AI budget (set by us).
   'ai_budgets',
+  // 0180 (Marchés recommendations): the search profile (caution ceiling, size), its words, the marks on notices
+  'tender_reco_profiles',
+  'tender_reco_terms',
+  'tender_notice_marks',
+  // 0181: old results typed or pasted (amounts, result)
+  'tender_history_entries',
+  // 0182: saved searches (per person; tender_reco_visits is not audited: a visit cursor, no money)
+  'tender_reco_alerts',
   'ai_corrections',
   // 0168: bon de retour (every write: draft, lines, post, cancel)
   'delivery_returns',

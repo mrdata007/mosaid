@@ -1,0 +1,74 @@
+/* Marchés › Analyse (M-MP-60): sentences on top, one table per cut; the tabs reuse the Recommandés toolbar
+   (reco.css). Logical properties only. */
+
+.o-mp-analyse__content {
+  padding: 12px 16px 24px;
+}
+
+.o-mp-analyse__tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-inline-size: 1100px;
+}
+
+.o-mp-analyse__summary {
+  padding: 12px 16px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-surface);
+}
+
+.o-mp-analyse__total {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-analyse__sentences {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.o-mp-analyse__sentences li[data-median="above"] {
+  color: var(--o-mp-red);
+}
+
+.o-mp-analyse__sentences li[data-median="below"] {
+  color: var(--o-mp-green);
+}
+
+.o-mp-analyse__price-cut + .o-mp-analyse__price-cut {
+  margin-block-start: 10px;
+}
+
+.o-mp-analyse__cut-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-analyse__table td[data-few] {
+  font-style: italic;
+  color: var(--o-color-muted);
+}
+
+.o-mp-analyse__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-mp-analyse__bar .o-pager {
+  margin-inline-start: auto;
+}
+
+@media (width < 48em) {
+  .o-mp-analyse__content {
+    padding: 8px;
+  }
+}

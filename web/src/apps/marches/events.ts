@@ -28,6 +28,8 @@ export const NOTHING_WRITTEN: readonly string[] = [
   'ai_disabled',
   'ai_budget_exceeded',
   'ai_busy',
+  // marches_reco.alert_save past 20 alerts: refused before any write
+  'too_many',
 ];
 
 /** One word for a failure: network (or a 5xx), the cancelled PIN, forbidden (403 but the self-approval), else the code. */
@@ -116,6 +118,8 @@ export const TENDER_CODES = [
   'ai_disabled',
   'ai_budget_exceeded',
   'ai_busy',
+  // marches_reco.alert_save: 20 saved searches per person
+  'too_many',
 ] as const;
 export type TenderCode = (typeof TENDER_CODES)[number] | 'other';
 

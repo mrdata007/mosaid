@@ -16,6 +16,7 @@
     "cash": "Trésorerie",
     "check": "À vérifier",
     "tenders": "Marchés : prochaines dates",
+    "reco": "Marchés recommandés",
     "purchases": "Achats en attente",
     "stock": "Stock bas",
     "sites": "Chantiers en cours"
@@ -39,6 +40,19 @@
     "sites_other": "chantiers acceptés",
     "noDeadline": "Aucune date proche.",
     "today": "Aujourd'hui",
-    "daysLeft": "J-{{count}}"
+    "daysLeft": "J-{{count}}",
+    "papersToRenew_one": "{{count}} papier à renouveler",
+    "papersToRenew_other": "{{count}} papiers à renouveler",
+    "busyWeeks_one": "{{count}} semaine chargée",
+    "busyWeeks_other": "{{count}} semaines chargées",
+    "cautions": "Cautions bloquées / plafond",
+    "cautionsBlocked": "Cautions bloquées",
+    "setProfile": "Réglez votre profil de recherche",
+    "noPick": "Aucun avis recommandé cette semaine.",
+    "score": "{{score}} / 100",
+    "picks_one": "avis recommandé cette semaine",
+    "picks_other": "avis recommandés cette semaine",
+    "alertsNew_one": "{{count}} nouvel avis dans vos alertes",
+    "alertsNew_other": "{{count}} nouveaux avis dans vos alertes"
   }
 }

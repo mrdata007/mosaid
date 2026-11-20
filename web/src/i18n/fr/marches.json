@@ -17,7 +17,8 @@
     "parametres": "Qualifications et modèles",
     "couts-ia": "Coûts IA",
     "ia": "Proposition IA",
-    "dossier": "Dossier du marché"
+    "dossier": "Dossier du marché",
+    "recommandes": "Recommandés"
   },
   "stage": {
     "repere": "Repéré",
@@ -214,7 +215,8 @@
     "amount": "Montant retenu",
     "rank": "Notre rang",
     "reason": "Raison",
-    "invalid": "Vérifiez le montant (en DH) et le rang (un nombre de 1 à 1000)."
+    "invalid": "Vérifiez le montant (en DH) et le rang (un nombre de 1 à 1000).",
+    "amountHint": "Montant TTC"
   },
   "check": {
     "asked": "Vérification demandée."
@@ -456,7 +458,8 @@
     "ai_disabled": "L'IA n'est pas activée pour votre société.",
     "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
     "ai_busy": "Une tâche IA est déjà en cours sur cet appel d'offres. Attendez qu'elle se termine.",
-    "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes."
+    "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes.",
+    "too_many": "20 alertes au maximum — supprimez-en une."
   },
   "guaranteeForm": {
     "caution_bancaire": "Caution bancaire",
@@ -1122,7 +1125,8 @@
     "errors": {
       "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
       "deadline_passed": "La date limite de cet avis est passée : il ne peut plus être suivi."
-    }
+    },
+    "recoTab": "Recommandation"
   },
   "ai": {
     "read": "Lire le dossier (IA)",
@@ -1391,6 +1395,530 @@
       "decomptes": "Voir les décomptes du marché",
       "payments": "Voir les paiements du marché",
       "costs": "Voir le bilan du projet"
+    }
+  },
+  "reco": {
+    "title": "Recommandés pour vous",
+    "scopes": "Listes d’avis",
+    "scope": {
+      "pour_vous": "Pour vous",
+      "suivis": "Suivis",
+      "masques": "Masqués",
+      "ecartes": "Écartés"
+    },
+    "tier": {
+      "tres_bon": "Très bon",
+      "a_etudier": "À étudier",
+      "faible": "Faible"
+    },
+    "confidence": {
+      "elevee": "confiance élevée",
+      "moyenne": "confiance moyenne",
+      "faible": "confiance faible"
+    },
+    "score": "{{score}} / 100",
+    "scoreTitle": "Score {{score}} sur 100 — {{tier}}",
+    "notRanked": "Pas de score",
+    "status": {
+      "profil_incomplet": "Profil à compléter",
+      "ecarte_auto": "Écarté automatiquement",
+      "suivi": "Déjà suivi"
+    },
+    "state": {
+      "pour": "pour",
+      "contre": "contre",
+      "a_verifier": "à vérifier",
+      "inconnu": "inconnu"
+    },
+    "sign": {
+      "pour": "✓",
+      "contre": "✗",
+      "a_verifier": "?",
+      "inconnu": "·"
+    },
+    "chip": "{{sign}} {{name}}",
+    "criterion": {
+      "mots": "Métier",
+      "qualification": "Qualification",
+      "zone": "Zone",
+      "taille": "Taille",
+      "charge": "Charge de travail",
+      "caution": "Caution",
+      "papiers": "Papiers",
+      "historique": "Vos résultats",
+      "retours": "Vos retours"
+    },
+    "setAsideName": {
+      "avis_illisible": "Avis illisible",
+      "delai_trop_court": "Délai trop court",
+      "nature_hors_profil": "Hors de vos natures",
+      "mot_exclu": "Mot à éviter",
+      "hors_taille": "Hors de votre taille"
+    },
+    "reasons": "Raisons principales",
+    "buttons": {
+      "follow": "Suivre",
+      "following": "Suivi",
+      "unfollow": "Ne plus suivre",
+      "hide": "Masquer",
+      "unhide": "Afficher à nouveau",
+      "create": "Créer l’appel d’offres",
+      "openTender": "Ouvrir l’appel d’offres",
+      "portal": "Voir sur le portail",
+      "open": "Voir le détail de {{ref}}",
+      "back": "Retour à la liste"
+    },
+    "buttonsFor": "Actions sur {{ref}}",
+    "marked": {
+      "suivi": "Suivi depuis le {{at}}",
+      "masque": "Masqué le {{at}}"
+    },
+    "dismissReason": {
+      "hors_metier": "Pas mon métier",
+      "trop_loin": "Trop loin",
+      "trop_grand": "Trop grand",
+      "trop_petit": "Trop petit",
+      "delai_court": "Délai trop court",
+      "autre": "Autre"
+    },
+    "done": {
+      "suivi": "Avis suivi.",
+      "masque": "Avis masqué.",
+      "unmark": "C’est noté."
+    },
+    "empty": {
+      "pour_vous": "Aucun avis ne correspond à votre profil pour le moment.",
+      "suivis": "Vous ne suivez aucun avis. Appuyez sur « Suivre » pour garder un avis ici.",
+      "masques": "Aucun avis masqué.",
+      "ecartes": "Aucun avis écarté automatiquement.",
+      "filtered": "Aucun avis avec ces filtres.",
+      "help": "Le classement se fait sur votre profil de recherche : élargissez vos mots, vos zones ou votre taille habituelle."
+    },
+    "standing": "Indication calculée par Mosaid. La décision reste la vôtre.",
+    "watch": {
+      "title": "À surveiller",
+      "paper": "{{doc}} {{state}} — {{tenders}}",
+      "paperState": {
+        "expire": "expirée à la date limite",
+        "manquant": "manquante"
+      },
+      "certificate": "Certificat {{code}} expire le {{date}} — avant {{tenders}}",
+      "busyWeek_one": "Semaine du {{from}} au {{to}} : {{count}} date limite ({{tenders}})",
+      "busyWeek_other": "Semaine du {{from}} au {{to}} : {{count}} dates limites ({{tenders}})",
+      "tender": "{{ref}} ({{chip}})",
+      "cautions": "Cautions bloquées",
+      "cautionsLine": "{{blocked}} sur un plafond de {{ceiling}} TTC",
+      "cautionsNoCeiling": "{{blocked}} TTC — plafond non réglé dans votre profil",
+      "toSetUp": "dont {{amount}} à constituer",
+      "headroom": "Marge : {{amount}}",
+      "error": "Les alertes n’ont pas pu être chargées."
+    },
+    "setup": {
+      "title": "Réglez votre profil de recherche",
+      "help": "Mosaid classe les avis publiés pour votre entreprise. Quatre réglages, environ cinq minutes.",
+      "step1": "Vos natures",
+      "step1Hint": "Proposé : {{natures}}",
+      "step1None": "Travaux, fournitures ou services",
+      "step2": "Votre taille habituelle",
+      "step2Hint": "Proposé d’après vos appels d’offres : {{min}} à {{max}} TTC",
+      "step2None": "Estimation la plus petite et la plus grande que vous visez (TTC)",
+      "step3": "Vos métiers et vos zones",
+      "step3Hint": "Les mots de vos domaines, les mots à éviter, les régions où vous travaillez",
+      "step4": "Vos limites",
+      "step4Hint": "Plafond de vos cautions à la banque, jours de préparation, dates limites par semaine",
+      "start": "Régler mon profil",
+      "askManager": "Demandez à un responsable des marchés de régler le profil de recherche."
+    },
+    "panel": {
+      "title": "Pourquoi cet avis vous est recommandé",
+      "close": "Fermer",
+      "points": "{{points}} / {{max}}",
+      "ignored": "ignoré dans votre profil",
+      "important": "important : compte double",
+      "foot": "Score {{score}} / 100 · {{confidence}} · {{unknown}}",
+      "footNoScore": "Pas de score · {{status}} · {{unknown}}",
+      "unknown_one": "{{count}} critère inconnu",
+      "unknown_other": "{{count}} critères inconnus",
+      "setAside": "Écarté automatiquement",
+      "editProfile": "Modifier mon profil",
+      "noProfile": "Pas encore de profil de recherche : le score ne peut pas être calculé."
+    },
+    "unknown": {
+      "avis": "Non lu sur l’avis — à vérifier sur le portail",
+      "profil": "Pas réglé dans votre profil — à compléter",
+      "historique": "Pas assez de résultats ({{decided}} sur {{needed}})",
+      "retours": "Pas encore de retours sur des avis similaires"
+    },
+    "amountTtc": "{{amount}} TTC",
+    "range": {
+      "both": "{{min}} à {{max}}",
+      "min": "à partir de {{min}}",
+      "max": "jusqu’à {{max}}",
+      "none": "non réglée"
+    },
+    "band": {
+      "b0": "moins de 500 000 DH",
+      "b1": "500 000 à 2 M DH",
+      "b2": "2 M à 5 M DH",
+      "b3": "5 M à 20 M DH",
+      "b4": "plus de 20 M DH"
+    },
+    "segment": {
+      "nature_bande": "même nature, {{band}}",
+      "nature": "même nature",
+      "tout": "tous vos résultats"
+    },
+    "reason": {
+      "avis_illisible": "Le portail n’a pas pu être lu pour cet avis.",
+      "delai_trop_court_one": "Il reste {{count}} jour ({{deadline}}) : moins que vos {{min}} jours de préparation.",
+      "delai_trop_court_other": "Il reste {{count}} jours ({{deadline}}) : moins que vos {{min}} jours de préparation.",
+      "delai_passe": "La date limite est passée.",
+      "nature_hors_profil": "Nature « {{nature}} » : hors des natures de votre profil.",
+      "mot_exclu": "L’objet contient un mot à éviter : {{words}}.",
+      "hors_taille": "Estimation {{estimate}} — hors de votre taille habituelle ({{range}}).",
+      "mots_pour": "Mots de votre métier dans l’objet : {{words}} ({{families}}).",
+      "mots_contre": "Aucun mot de vos domaines dans l’objet.",
+      "qualification_secteur_et_code": "Secteur {{sector}} et qualification {{qualification}} trouvés dans l’avis.",
+      "qualification_secteur": "Secteur {{sector}} trouvé dans l’avis, pas la qualification.",
+      "qualification_aucun": "Aucune de vos qualifications n’est citée dans l’avis.",
+      "qualification_class": "Demandée : « {{asked}} » · la vôtre : classe {{ours}} — à vérifier.",
+      "certificat_expire_avant": "Votre certificat expire le {{date}}, avant la date limite : points divisés par deux.",
+      "zone_pour": "Lieu « {{place}} » dans vos zones ({{zones}}).",
+      "zone_contre": "Lieu « {{place}} » hors de vos zones.",
+      "taille_dans": "Estimation {{estimate}} — dans votre taille habituelle ({{range}}).",
+      "taille_proche": "Estimation {{estimate}} — proche de votre taille habituelle ({{range}}).",
+      "taille_loin": "Estimation {{estimate}} — loin de votre taille habituelle ({{range}}).",
+      "charge_zero": "Aucune autre date limite à 3 jours près.",
+      "charge_one": "{{count}} autre date limite à 3 jours près (votre maximum : {{max}} par semaine).",
+      "charge_other": "{{count}} autres dates limites à 3 jours près (votre maximum : {{max}} par semaine).",
+      "caution_pour": "Caution {{caution}} — reste {{headroom}} sous votre plafond de {{ceiling}} (bloquées {{blocked}}, à constituer {{toSetUp}}).",
+      "caution_contre": "Caution {{caution}} — dépasse votre marge de {{headroom}} (plafond {{ceiling}}, bloquées {{blocked}}, à constituer {{toSetUp}}).",
+      "papiers": "{{valid}} papiers sur {{total}} valides à la date limite.",
+      "papiers_missing": "Manquent : {{missing}}.",
+      "historique": "Vous avez gagné {{won}} sur {{decided}} ({{segment}}).",
+      "retours_liked_one": "Vous avez suivi un avis similaire ({{count}})",
+      "retours_liked_other": "Vous avez suivi des avis similaires ({{count}})",
+      "retours_hidden_one": "Vous avez masqué un avis similaire ({{count}})",
+      "retours_hidden_other": "Vous avez masqué des avis similaires ({{count}})",
+      "retours_example": "par exemple « {{example}} »",
+      "retours_reasons": "raison : {{reasons}}"
+    },
+    "profile": {
+      "title": "Profil de recherche",
+      "help": "Ce que Mosaid utilise pour classer les avis publiés. Montants TTC.",
+      "natures": "Natures",
+      "estMin": "Taille habituelle : minimum",
+      "estMax": "Taille habituelle : maximum",
+      "sizeHint": "Estimation TTC des marchés que vous visez",
+      "ceiling": "Plafond de vos cautions à la banque",
+      "minDays": "Jours minimum pour préparer",
+      "maxSameWeek": "Dates limites par semaine que vous pouvez tenir",
+      "domaines": "Domaines",
+      "domainesHelp": "Un domaine = un nom et ses mots (« Voirie : voirie, chaussée, route, trottoir »).",
+      "domaineLabel": "Nom du domaine",
+      "newDomaine": "Nouveau domaine",
+      "addDomaine": "Ajouter un domaine",
+      "removeDomaine": "Retirer le domaine {{name}}",
+      "exclusion": "Mots à éviter",
+      "exclusionLabel": "Mots à éviter",
+      "exclusionHelp": "Un avis dont l’objet contient un de ces mots est écarté.",
+      "zones": "Zones",
+      "zonesHelp": "Choisissez une région : ses préfectures et provinces s’ajoutent comme mots, modifiables.",
+      "zoneLabel": "Nom de la zone",
+      "region": "Région",
+      "pickRegion": "Choisir une région",
+      "addRegion": "Ajouter la région",
+      "ownZone": "Mes communes",
+      "addOwnZone": "Ajouter mes propres lieux",
+      "removeZone": "Retirer la zone {{name}}",
+      "addWord": "Ajouter des mots à {{name}} (séparés par des virgules)",
+      "add": "Ajouter",
+      "removeWord": "Retirer {{word}}",
+      "wordRefused": "Mot refusé (3 à 60 lettres) : {{words}}",
+      "importance": "Importance de chaque critère",
+      "weight": {
+        "0": "Ignorer",
+        "1": "Normal",
+        "2": "Important"
+      },
+      "qualifications": "Vos qualifications",
+      "qualificationsHelp": "Le critère « Qualification » lit vos certificats, plus bas sur cette page.",
+      "goQualifications": "Voir mes qualifications",
+      "save": "Enregistrer le profil",
+      "saved": "Profil enregistré.",
+      "stale": "Le profil a changé — rechargez.",
+      "reload": "Recharger",
+      "incomplete": "Profil incomplet : ajoutez des mots, des zones ou une taille pour que les avis soient classés.",
+      "readOnly": "Seul un responsable des marchés peut modifier ce profil.",
+      "suggested": "Valeurs proposées d’après votre entreprise : vérifiez puis enregistrez.",
+      "error": {
+        "natures": "Cochez au moins une nature.",
+        "estMin": "Montant minimum non compris.",
+        "estMax": "Montant maximum non compris.",
+        "range": "Le minimum dépasse le maximum.",
+        "ceiling": "Plafond non compris.",
+        "minDays": "Jours de préparation : entre 0 et 60.",
+        "maxSameWeek": "Dates limites par semaine : entre 1 et 20.",
+        "label": "Donnez un nom à chaque domaine et à chaque zone.",
+        "words": "Chaque domaine et chaque zone a besoin d’au moins un mot.",
+        "duplicate": "Deux domaines ou deux zones portent le même nom.",
+        "tooMany": "Trop de mots dans une liste (40 au plus)."
+      }
+    },
+    "sort": {
+      "label": "Trier par",
+      "pertinence": "Pertinence",
+      "date_limite": "Date limite",
+      "recent": "Plus récents"
+    },
+    "filters": {
+      "label": "Filtres",
+      "nouveaux": "Nouveaux",
+      "semaine": "Cette semaine",
+      "semaineTitle": "Date limite dans 7 jours ou moins"
+    },
+    "match": {
+      "tres_bon": "Très bon match",
+      "a_etudier": "Bon match",
+      "faible": "Match faible"
+    },
+    "matchLine": "{{match}} critères sur {{count}} correspondent",
+    "isNew": "Nouveau",
+    "estimate": "Estimation",
+    "caution": "Caution",
+    "place": "Lieu",
+    "deadline": "Date limite",
+    "qualification": "Qualification",
+    "buyer": "Acheteur",
+    "missing": "à vérifier sur le portail",
+    "count_one": "{{count}} avis",
+    "count_other": "{{count}} avis",
+    "hide": {
+      "title": "Masquer cet avis — pas intéressé ?",
+      "body": "L’avis passe sous « Masqués ». Dites pourquoi si vous voulez : Mosaid en tiendra compte pour les avis similaires.",
+      "reason": "Raison (facultatif)",
+      "none": "Sans raison",
+      "note": "Note (facultatif)",
+      "confirm": "Masquer"
+    },
+    "detail": {
+      "pick": "Choisissez un avis dans la liste pour voir le détail.",
+      "why": "Pourquoi cet avis vous est recommandé",
+      "similar": "Avis similaires",
+      "similarNone": "Aucun avis similaire ouvert.",
+      "shared": "Mots en commun : {{words}}",
+      "error": "Le détail n’a pas pu être chargé."
+    },
+    "completeness": {
+      "label": "Profil complété à {{pct}} %",
+      "next": "Prochaine étape : {{step}}",
+      "step": {
+        "natures": "cochez vos natures",
+        "taille": "donnez votre taille habituelle",
+        "domaines": "ajoutez les mots de vos métiers",
+        "zones": "choisissez vos zones",
+        "qualifications": "ajoutez vos qualifications",
+        "caution": "donnez le plafond de vos cautions",
+        "exclusions": "ajoutez des mots à éviter"
+      },
+      "edit": "Compléter mon profil"
+    },
+    "alerts": {
+      "title": "Mes alertes",
+      "help": "Une alerte garde une recherche : Mosaid compte les nouveaux avis qui y correspondent.",
+      "add": "Créer une alerte",
+      "edit": "Modifier l’alerte {{name}}",
+      "delete": "Supprimer l’alerte {{name}}",
+      "deleteTitle": "Supprimer cette alerte ?",
+      "deleteBody": "L’alerte « {{name}} » sera supprimée. Les avis ne changent pas.",
+      "open": "Ouvrir l’alerte {{name}}",
+      "newCount_one": "{{count}} nouveau",
+      "newCount_other": "{{count}} nouveaux",
+      "matchCount_one": "{{count}} avis",
+      "matchCount_other": "{{count}} avis",
+      "none": "Aucune alerte pour le moment.",
+      "dialogNew": "Nouvelle alerte",
+      "dialogEdit": "Modifier l’alerte",
+      "label": "Nom de l’alerte",
+      "words": "Mots (séparés par des virgules)",
+      "region": "Région",
+      "anyRegion": "Toutes les régions",
+      "natures": "Natures",
+      "min": "Estimation minimum (TTC)",
+      "max": "Estimation maximum (TTC)",
+      "save": "Enregistrer l’alerte",
+      "saved": "Alerte enregistrée.",
+      "deleted": "Alerte supprimée.",
+      "filtering": "Alerte : {{name}}",
+      "clear": "Voir tous les avis",
+      "error": {
+        "label": "Donnez un nom à l’alerte.",
+        "empty": "Choisissez au moins un critère : mots, région, nature ou taille.",
+        "words": "Mot refusé (3 à 60 lettres) : {{words}}",
+        "min": "Montant minimum non compris.",
+        "max": "Montant maximum non compris.",
+        "range": "Le minimum dépasse le maximum."
+      },
+      "badge_one": "{{count}} nouvel avis dans vos alertes",
+      "badge_other": "{{count}} nouveaux avis dans vos alertes"
+    }
+  },
+  "analyse": {
+    "tabs": {
+      "label": "Parties de l’analyse",
+      "resultats": "Gagné / perdu",
+      "prix": "Prix",
+      "anciens": "Anciens résultats"
+    },
+    "standing": "Chiffres calculés par Mosaid sur vos appels d’offres décidés et vos anciens résultats.",
+    "rate": {
+      "none": "Aucun résultat décidé pour le moment. Ajoutez vos anciens résultats pour commencer.",
+      "few": "trop peu pour un taux",
+      "pct": "{{pct}} %",
+      "sentence_one": "{{cut}} : {{count}} gagné sur {{decided}} ({{pct}} %)",
+      "sentence_other": "{{cut}} : {{count}} gagnés sur {{decided}} ({{pct}} %)",
+      "sentenceFew_one": "{{cut}} : {{count}} gagné sur {{decided}} — trop peu pour un taux",
+      "sentenceFew_other": "{{cut}} : {{count}} gagnés sur {{decided}} — trop peu pour un taux",
+      "total_one": "En tout : {{count}} gagné sur {{total}} décidés.",
+      "total_other": "En tout : {{count}} gagnés sur {{total}} décidés."
+    },
+    "cut": {
+      "natureBand": "Nature et taille",
+      "buyerType": "Type d’acheteur",
+      "family": "Métier",
+      "zone": "Zone",
+      "procedure": "Procédure"
+    },
+    "col": {
+      "key": "Groupe",
+      "decided": "Décidés",
+      "won": "Gagnés",
+      "lost": "Perdus",
+      "rate": "Taux",
+      "n": "Dossiers",
+      "median": "Écart médian",
+      "min": "Écart min.",
+      "max": "Écart max."
+    },
+    "key": {
+      "natureBand": "{{nature}}, {{band}}",
+      "bandUnknown": "estimation inconnue",
+      "buyerType": {
+        "etat": "État",
+        "collectivite": "Collectivité",
+        "etablissement_public": "Établissement public",
+        "autre": "Autre acheteur",
+        "inconnu": "Acheteur non précisé"
+      },
+      "autre": "Autre",
+      "procedureUnknown": "Procédure inconnue"
+    },
+    "dismiss": {
+      "title": "Pourquoi vous masquez des avis",
+      "none": "Aucun avis masqué pour le moment.",
+      "count": "{{reason}} : {{count}}"
+    },
+    "price": {
+      "above": "{{cut}} : votre prix est en médiane {{pct}} % au-dessus du moins-disant ({{n}} dossiers)",
+      "below": "{{cut}} : votre prix est en médiane {{pct}} % en dessous du moins-disant ({{n}} dossiers)",
+      "level": "{{cut}} : votre prix est en médiane au niveau du moins-disant ({{n}} dossiers)",
+      "few_one": "{{cut}} : {{count}} dossier — trop peu pour une médiane, voir la liste",
+      "few_other": "{{cut}} : {{count}} dossiers — trop peu pour une médiane, voir la liste",
+      "none": "Aucun marché perdu avec votre montant et celui de l’attributaire. Saisissez-les dans vos anciens résultats.",
+      "notComparable_one": "{{count}} dossier non comparable (base HT ou inconnue)",
+      "notComparable_other": "{{count}} dossiers non comparables (base HT ou inconnue)",
+      "estimate": "Par rapport à l’estimation (TTC) : votre prix {{ours}} %, l’attributaire {{winner}} %",
+      "rows": "Dossiers comparés",
+      "gap": "{{sign}}{{pct}} %",
+      "col": {
+        "date": "Décidé le",
+        "object": "Objet",
+        "ours": "Votre montant",
+        "winner": "Attributaire",
+        "gap": "Écart"
+      },
+      "basis": {
+        "ht": "HT",
+        "ttc": "TTC"
+      },
+      "ttc": "Montants TTC sauf mention HT."
+    },
+    "history": {
+      "add": "Nouveau",
+      "paste": "Coller depuis un tableur",
+      "empty": "Aucun ancien résultat. Ajoutez-les un par un ou collez-les depuis un tableur.",
+      "edit": "Modifier le résultat {{name}}",
+      "delete": "Supprimer le résultat {{name}}",
+      "deleteTitle": "Supprimer ce résultat ?",
+      "deleteBody": "Le résultat « {{name}} » sera supprimé.",
+      "deleted": "Résultat supprimé.",
+      "saved": "Résultat enregistré.",
+      "dialogNew": "Nouvel ancien résultat",
+      "dialogEdit": "Modifier l’ancien résultat",
+      "readOnly": "Seul un responsable des marchés peut ajouter ou modifier des résultats.",
+      "col": {
+        "date": "Décidé le",
+        "result": "Résultat",
+        "nature": "Nature",
+        "buyer": "Acheteur",
+        "object": "Objet",
+        "ours": "Votre montant",
+        "winner": "Attributaire",
+        "basis": "Base"
+      },
+      "result": {
+        "gagne": "Gagné",
+        "perdu": "Perdu"
+      },
+      "field": {
+        "decidedOn": "Date du résultat",
+        "result": "Résultat",
+        "nature": "Nature",
+        "procedure": "Procédure",
+        "reference": "Référence",
+        "buyerName": "Acheteur public",
+        "buyerType": "Type d’acheteur",
+        "place": "Lieu",
+        "object": "Objet",
+        "estimate": "Estimation (TTC)",
+        "ours": "Votre montant",
+        "winner": "Montant de l’attributaire",
+        "basis": "Base des montants",
+        "rank": "Votre rang",
+        "note": "Note",
+        "none": "—"
+      },
+      "error": {
+        "decidedOn": "Date du résultat : jj/mm/aaaa.",
+        "buyerName": "Donnez l’acheteur public.",
+        "object": "Donnez l’objet.",
+        "estimate": "Estimation : montant non compris.",
+        "ours": "Votre montant : montant non compris.",
+        "winner": "Montant de l’attributaire : montant non compris.",
+        "rank": "Rang : un nombre de 1 à 999 (1 ou vide pour un marché gagné)."
+      }
+    },
+    "paste": {
+      "title": "Coller des anciens résultats",
+      "help": "Copiez les lignes du tableur et collez-les ici, une par résultat, dans cet ordre : Date · Résultat (gagné / perdu) · Nature · Acheteur · Objet · Estimation · Votre montant · Montant de l’attributaire · Base (HT / TTC, TTC si vide). Une ligne de titres en premier est permise. Tout est ajouté, ou rien.",
+      "area": "Lignes collées",
+      "preview": "Aperçu",
+      "submit_one": "Ajouter {{count}} résultat",
+      "submit_other": "Ajouter {{count}} résultats",
+      "submitNone": "Ajouter",
+      "done": "Résultats ajoutés.",
+      "error": {
+        "date": "Ligne {{row}} : la date n’est pas une date (jj/mm/aaaa).",
+        "result": "Ligne {{row}} : le résultat doit être « gagné » ou « perdu ».",
+        "nature": "Ligne {{row}} : la nature doit être travaux, fournitures ou services.",
+        "buyer": "Ligne {{row}} : l’acheteur manque.",
+        "object": "Ligne {{row}} : l’objet manque.",
+        "amount": "Ligne {{row}} : un montant n’est pas compris.",
+        "basis": "Ligne {{row}} : la base doit être HT ou TTC.",
+        "tooMany": "Plus de 500 lignes : collez-les en plusieurs fois."
+      },
+      "more_one": "et {{count}} autre",
+      "more_other": "et {{count}} autres"
     }
   }
 }

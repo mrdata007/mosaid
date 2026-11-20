@@ -143,6 +143,8 @@ export const DB_CODES = [
   'stock_moved_after',
   // 0068: "Marquer déposé" (or a check request) while a paper, a price or a caution is missing
   'tender_not_ready',
+  // 0182: a 21st saved search (Marchés alerts are capped at 20 per person) (409)
+  'too_many',
   // 0130-0133: a contract term is empty (request a terms check, create / propose a décompte, invoice) (409)
   'terms_incomplete',
   // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
