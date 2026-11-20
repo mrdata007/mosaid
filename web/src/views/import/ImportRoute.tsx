@@ -53,7 +53,7 @@ export default function ImportRoute({ target }: { target: string }) {
   if (!canImport(granted, target)) body = <p className="o-import__note">{t('import.notAllowed')}</p>;
   else if (value === 'recent') body = <ImportHistory onOpen={(id) => open(id, false)} />;
   else if (isJobId(value))
-    body = <ImportScreen key={value} jobId={value} target={target} recordId={a.recordId} backTo={backTo} onNewJob={() => open('new', true)} onSwitchJob={(id) => open(id, true)} />;
+    body = <ImportScreen key={value} jobId={value} target={target} recordId={a.recordId} backTo={backTo} onNewJob={() => open('new', true)} />;
   else body = <Loading rows={4} />;
 
   return (

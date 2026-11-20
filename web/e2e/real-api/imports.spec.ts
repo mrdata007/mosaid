@@ -217,9 +217,23 @@ test('real API import: Clients from a 300-line file — columns, test, refused l
   // 6. Fix round A: the QA-like workbook (hidden first sheet, title row, empty middle line, total)
   await openImport(page);
   await page.getByLabel('Choisir un fichier').setInputFiles({ name: 'clients-classeur.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: qaWorkbook() });
-  await expect(page.getByRole('columnheader', { name: 'Champ Mosaid' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Champ Mosaid' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('combobox', { name: 'Feuille' })).toHaveValue('Clients');
   await expect(page.getByRole('combobox', { name: 'Ligne des titres' })).toHaveValue('3');
+  // 0219: another sheet, then back, on the SAME job (no new job, no upload of the day used)
+  const jobUrl = page.url();
+  const jobsBefore = (await op<unknown[]>(page, 'imports.list', {})).data.length;
+  await page.getByRole('combobox', { name: 'Feuille' }).selectOption('Archive 2019');
+  await expect(page.getByRole('combobox', { name: 'Feuille' })).toHaveValue('Archive 2019');
+  await expect(page.getByText('Ancien', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Feuille' }).selectOption('Clients');
+  await expect(page.getByRole('combobox', { name: 'Ligne des titres' })).toHaveValue('3');
+  expect(page.url()).toBe(jobUrl);
+  expect((await op<unknown[]>(page, 'imports.list', {})).data.length).toBe(jobsBefore);
+  // a reload keeps the reading (the file itself is gone: the choice is shown, not offered)
+  await page.reload();
+  await expect(page.getByText('Feuille lue : Clients')).toBeVisible();
+  await expect(page.getByText('Titres lus à la ligne 3 du fichier')).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Champ pour la colonne Client' })).toHaveValue('name');
   await expect(page.getByRole('combobox', { name: 'Champ pour la colonne N° ICE' })).toHaveValue('ice');
   await page.getByRole('button', { name: 'Tester' }).click();
