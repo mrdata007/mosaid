@@ -8,7 +8,9 @@
 //   quota_exceeded — all still before the body -> 5 MB (413 at once on Content-Length, else while
 //   reading) -> parseUpload (type from the bytes; refusals 400 { code }, 413 too_large, 429
 //   parser_busy) -> staged as the caller (imports.stage + stage_rows, one transaction) -> the bytes are
-//   dropped. Same id + same file again: the same job.
+//   dropped. Same id + same file again: the same job. `&repick=1` (0219, with sheet= / headerRow=): the same
+//   file read again on the caller's existing unrun job, every file check run again, then re-staged in place
+//   (imports.restage: same file hash, else 400 invalid_event; no new job, so no upload of the day used).
 // POST /v1/imports/:id/check  { fromRow }               one dry-run chunk (engine.checkChunk)
 // POST /v1/imports/:id/run    { fromRow, mappingHash }  one run chunk, fresh PIN (401 pin_required)
 // GET  /v1/imports/:id/report                           .xlsx of the refused lines only (cells as typed + reason)
@@ -196,7 +198,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
         // params say where (cell_too_long: line, column header, max), never a cell value
         return reply.code(fileErrorStatus(e.code)).send(e.params ? { code: e.code, params: e.params } : { code: e.code });
       }
-      const answer = await stageUpload(engine, token, { id: q.data.id, target: q.data.target, name: q.data.name }, bytes, sheet);
+      const answer = await stageUpload(engine, token, { id: q.data.id, target: q.data.target, name: q.data.name, repick: q.data.repick === '1' }, bytes, sheet);
       return { ...answer, sheets: sheet.sheets, headerRow: sheet.headerRow, headerChoices: sheet.headerChoices, hiddenColumns: sheet.hiddenColumns };
     });
   });

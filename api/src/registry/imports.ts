@@ -20,6 +20,7 @@ import {
   importsRefClaim,
   importsRefsFind,
   importsRefusedCells,
+  importsRestage,
   importsRows,
   importsSetMapping,
   importsStage,
@@ -178,6 +179,17 @@ export const IMPORTS_INTERNAL_ENTRIES = [
     map: (rows) => {
       const r = v(rows) as { id: string; created: boolean; staged: number | string };
       return { id: r.id, created: r.created, staged: Number(r.staged) };
+    },
+  }),
+  // 0219: the same file read again (another sheet / header line) on the caller's own unrun job, in place
+  // (no new job: no upload of the day used). The database checks author, company, file hash, status.
+  registerOp(importsRestage, {
+    sql: `SELECT app.import_job_restage($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, $7::jsonb, $8::integer, $9::integer) AS v`,
+    params: (i) => [i.id, i.target, i.sha256, i.format, i.sheetName, i.encoding, JSON.stringify(i.headers), i.rowCount, i.headerRow],
+    guard: IMPORT,
+    map: (rows) => {
+      const r = v(rows) as { id: string; restaged: boolean };
+      return { id: r.id, restaged: r.restaged === true };
     },
   }),
   registerOp(importsStageRows, {
