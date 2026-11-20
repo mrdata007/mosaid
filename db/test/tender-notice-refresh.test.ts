@@ -130,6 +130,21 @@ describe('0218: the follow copies the lots', () => {
     const tid = await follow(await noticeId('4003'));
     expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM tender_lots WHERE tender_id = $1', [tid]))[0]!.n).toBe(0);
   });
+
+  it('0237 (T07-001): a notice with 1001..2000-char qualification_text can be followed and updated up to 2000 chars', async () => {
+    const q1500 = 'Secteur A, classe 2 ; '.repeat(68) + 'fin!'; // 1500 chars
+    expect(q1500.length).toBe(1500);
+    await publish([notice('4009', { qualification_text: q1500 })]);
+    const tid = await follow(await noticeId('4009'));
+    const stored = (await admin<{ qualification_text: string }>('SELECT qualification_text FROM tenders WHERE id = $1', [tid]))[0]!.qualification_text;
+    expect(stored).toBe(q1500);
+    const q2000 = 'Q'.repeat(2000);
+    await t.asUser(as(A, 'owner'), (q) => q('SELECT app.tender_update($1, $2::jsonb)', [tid, JSON.stringify({ qualification_text: q2000 })]));
+    expect((await admin<{ qualification_text: string }>('SELECT qualification_text FROM tenders WHERE id = $1', [tid]))[0]!.qualification_text).toBe(q2000);
+    await expect(
+      t.asUser(as(A, 'owner'), (q) => q('SELECT app.tender_update($1, $2::jsonb)', [tid, JSON.stringify({ qualification_text: 'Q'.repeat(2001) })])),
+    ).rejects.toThrow(/invalid_event/);
+  });
 });
 
 describe('0218: refresh once, retry a lot page once', () => {

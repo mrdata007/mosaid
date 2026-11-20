@@ -256,7 +256,7 @@ const TenderFields = {
   questionsDeadline: LocalDateTime.nullable().optional(),
   offerValidityDays: z.number().int().min(1).max(3650).nullable().optional(),
   place: ShortText(200).nullable().optional(),
-  qualificationText: ShortText(1000).nullable().optional(),
+  qualificationText: ShortText(2000).nullable().optional(),
   responsibleUserId: Id.nullable().optional(),
   projectId: Id.nullable().optional(),
 };

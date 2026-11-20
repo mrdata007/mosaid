@@ -210,4 +210,46 @@ describe('tender_notices through the API', () => {
     });
     expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM tenders WHERE company_id = $1', [B.companyId]))[0]!.n).toBe(0);
   });
+
+  it('follow (T07-001): notice with 1500-char qualification_text succeeds and can be updated up to 2000 chars', async () => {
+    const q1500 = 'Secteur B, classe 3 ; '.repeat(68) + 'fin!';
+    expect(q1500.length).toBe(1500);
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_notice_importer');
+      const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;
+      await q('SELECT app.notice_import_publish($1, $2::jsonb)', [
+        run,
+        JSON.stringify([
+          {
+            org: 'cmsale',
+            ref: '5006',
+            procedure: 'aoo',
+            nature: 'travaux',
+            reference: '6/2030',
+            object: 'Multi-qualifications',
+            buyer_name: 'Commune de Salé',
+            place: 'Salé',
+            estimate_centimes: 80_000_000,
+            qualification_text: q1500,
+            submission_deadline_local: '2030-12-25T10:00',
+          },
+        ]),
+      ]);
+      await q('SELECT app.notice_import_end($1, 2, 0, 0, NULL)', [run]);
+    });
+    const list = await data<Page>('tender_notices.list', tok(A, 'ventes'), {});
+    const noticeRow = list.rows.find((r) => r.reference === '6/2030')!;
+    const followed = await data<{ id: string; created: boolean }>('tenders.create_from_notice', tok(A, 'ventes'), {
+      clientEventId: randomUUID(),
+      noticeId: noticeRow.id,
+    });
+    expect(followed.created).toBe(true);
+    const tender = await data<{ qualificationText: string | null }>('tenders.get', tok(A, 'ventes'), { tenderId: followed.id });
+    expect(tender.qualificationText).toBe(q1500);
+    const q1800 = 'K'.repeat(1800);
+    await data('tenders.update', tok(A, 'ventes'), { tenderId: followed.id, fields: { qualificationText: q1800 } });
+    const updated = await data<{ qualificationText: string | null }>('tenders.get', tok(A, 'ventes'), { tenderId: followed.id });
+    expect(updated.qualificationText).toBe(q1800);
+    expect((await op('tenders.update', tok(A, 'ventes'), { tenderId: followed.id, fields: { qualificationText: 'K'.repeat(2001) } })).status).toBe(400);
+  });
 });
