@@ -45,8 +45,25 @@ function notice(k: number, o: Partial<Notice>): Notice {
     parseStatus: 'ok',
     missingFields: [],
     followedTenderId: null,
+    publishedLocal: null,
+    noticeType: null,
+    activityDomains: null,
+    agrements: null,
+    meeting: null,
+    variant: null,
+    plansPriceCentimes: null,
+    withdrawalAddress: null,
+    submissionAddress: null,
+    openingPlace: null,
     ...o,
   };
+}
+/** A list row: the notice without the sheet-only details (0212). */
+const DETAIL_KEYS = ['publishedLocal', 'noticeType', 'activityDomains', 'agrements', 'meeting', 'variant', 'plansPriceCentimes', 'withdrawalAddress', 'submissionAddress', 'openingPlace'] as const;
+export function rowOf(n: Notice) {
+  const r: Record<string, unknown> = { ...n };
+  for (const k of DETAIL_KEYS) delete r[k];
+  return r;
 }
 const due = (local: string, daysLeft: number, deadlineChip: Notice['deadlineChip']) => ({ submissionDeadline: `${local}:00.000Z`, submissionDeadlineLocal: local, daysLeft, deadlineChip });
 
@@ -66,6 +83,16 @@ export function noticesServer(opts: NoticesOptions = {}) {
           qualificationText: 'Secteur A, classe 3',
           openingLocal: '2026-11-30T10:30',
           siteVisitLocal: '2026-11-24T09:00',
+          publishedLocal: '2026-11-04T09:15',
+          noticeType: 'Annonce de consultation',
+          activityDomains: 'Travaux / Voirie / Chaussées ; Travaux / Espaces verts',
+          agrements: null,
+          meeting: null,
+          variant: false,
+          plansPriceCentimes: 25_000,
+          withdrawalAddress: 'Service des marchés, Commune Démo',
+          submissionAddress: 'Dépôt électronique sur le portail des marchés publics',
+          openingPlace: 'Salle des réunions, Commune Démo',
           ...due('2026-11-30T10:00', 12, 'neutral'),
         }),
         notice(2, {
@@ -165,7 +192,7 @@ export function noticesServer(opts: NoticesOptions = {}) {
         }
         const inGroup = q.groupKey ? all.filter((n) => groupValue(n, by ?? '') === q.groupKey!.value) : all;
         const offset = q.offset ?? 0;
-        return ok({ rows: inGroup.slice(offset, offset + (q.limit ?? 80)), total: inGroup.length, groups, totals: null });
+        return ok({ rows: inGroup.slice(offset, offset + (q.limit ?? 80)).map(rowOf), total: inGroup.length, groups, totals: null });
       }),
     ),
     entry(tendersCreateFromNotice, (q: OpInput<typeof tendersCreateFromNotice>) => {

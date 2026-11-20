@@ -124,11 +124,34 @@ export const tenderNoticesList = defineOp({
   output: listPage(NoticeRow),
 });
 
-/** tenders.view. One notice (404 not_found when unknown). */
+/**
+ * One notice with the details of its page (0212): only on tender_notices.get (the sheet), not in the
+ * list. Plain text as imported; null = not on the page / not read (no "à vérifier" mark: these are
+ * extras). Never a contact person: the importer does not read one and the database refuses a text that
+ * still holds an e-mail or a phone number.
+ */
+export const NoticeDetail = NoticeRow.extend({
+  /** "Date de mise en ligne", Casablanca wall-clock. */
+  publishedLocal: z.string().nullable(),
+  noticeType: z.string().nullable(),
+  /** "Domaines d'activité", one per line in the page, joined with " ; ". */
+  activityDomains: z.string().nullable(),
+  agrements: z.string().nullable(),
+  /** "Réunion". */
+  meeting: z.string().nullable(),
+  /** "Variante": true = allowed, false = not, null = not said. */
+  variant: z.boolean().nullable(),
+  plansPriceCentimes: z.number().int().nullable(),
+  withdrawalAddress: z.string().nullable(),
+  submissionAddress: z.string().nullable(),
+  openingPlace: z.string().nullable(),
+});
+
+/** tenders.view. One notice with its details (404 not_found when unknown). */
 export const tenderNoticesGet = defineOp({
   name: 'tender_notices.get',
   input: z.strictObject({ noticeId: Id }),
-  output: NoticeRow,
+  output: NoticeDetail,
 });
 
 /**
