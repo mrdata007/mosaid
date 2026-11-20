@@ -21,6 +21,9 @@ const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'templat
   'tender_notices', 'notice_import_runs', 'moratory_rates', 'demo_requests']);
 // moratory_rates (0134): the national quarterly late-payment rate; RLS on, read by any signed-in
 // member, no app_user write (admin CLI only).
+// Schema staff (0205, Mosaid staff accounts / sessions / journal): not in `public`, so not listed
+// here; db/test/staff-core.test.ts checks every staff table (owner app_owner, RLS enabled + forced,
+// one policy TO app_owner, no privilege for PUBLIC / app_user / app_auth / app_staff).
 
 let t: TestDb;
 
