@@ -1,5 +1,5 @@
 // 0186 manual credit hold in the built app, on invented fixtures (the server's refusal imitated there only). Office
-// path: the customer form's gear "Bloquer le client" -> a reason -> the PIN; the quote shows the red strip and
+// path: the customer form's gear "Bloquer le client" (it reads "Débloquer le client" while on hold) -> a reason -> the PIN; the quote shows the red strip and
 // Confirmer is refused with the French sentence; Débloquer -> Confirmer confirms. Our own baselines: the red strip
 // only, at both sizes. Rep path (phone): his own held customer shows the badge and the strip, read-only; another
 // rep's held customer never shows.
@@ -70,6 +70,12 @@ test('Credit hold: put on hold (reason + PIN), Confirmer refused in French, lift
 
   // lift it from the customer form
   await page.goto(`/a/ventes/clients/${ATLAS.id}`);
+  await expect(page.getByTestId('credit-hold')).toBeVisible();
+  // the gear reads "Débloquer le client" while on hold (lead 2026-11-20)
+  await page.getByRole('button', { name: 'Actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Débloquer le client' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Bloquer le client', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.getByTestId('credit-hold').getByRole('button', { name: 'Débloquer' }).click();
   const lift = page.getByRole('dialog', { name: 'Débloquer le client' });
   await lift.getByLabel('Motif').fill('Règlement reçu');

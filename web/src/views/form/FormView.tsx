@@ -302,7 +302,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                             press(x);
                           }}
                         >
-                          {label(x.labelKey)}
+                          {x.labelAs && rec ? <x.labelAs rec={rec} /> : label(x.labelKey)}
                         </button>
                       ))
                     }
