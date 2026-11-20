@@ -133,8 +133,12 @@ export function registerAdminReadRoutes(app: FastifyInstance, deps: AdminReadDep
 
   app.get('/admin/v1/health', { config: readLimit }, async (req) => {
     const th = tokenHashOf(req);
-    const rows = await staffCall(pool, th, (c) => c.query<{ r: Record<string, unknown> }>('SELECT staff.health($1) AS r', [th]));
+    // staff.health (0206) + the demo requests still 'new' (0208 staff.demo_counts), one transaction
+    const rows = await staffCall(pool, th, (c) =>
+      c.query<{ r: Record<string, unknown>; d: Record<string, unknown> | null }>('SELECT staff.health($1) AS r, staff.demo_counts($1) AS d', [th]),
+    );
     const r = rows[0]?.r ?? {};
+    const demo = rows[0]?.d ?? {};
     const flags = (r.flags as Record<string, unknown> | null) ?? {};
     const jobs = (r.jobs as Record<string, unknown>[] | null) ?? [];
     const inbox = (r.inbox as Record<string, unknown> | null) ?? {};
@@ -154,6 +158,7 @@ export function registerAdminReadRoutes(app: FastifyInstance, deps: AdminReadDep
         lastOkAt: isoOrNull(j.lastOkAt),
       })),
       inbox: { failed: num(inbox.failed), stuckReading: num(inbox.stuckReading) },
+      demoRequestsNew: num(demo.new),
       noticeRuns: runs.map((n) => ({
         startedAt: iso(n.startedAt),
         endedAt: isoOrNull(n.endedAt),

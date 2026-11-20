@@ -10,8 +10,10 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
 import type { DbPool } from '../db.js';
+import { registerAdminAiRoutes } from './ai-routes.js';
 import { registerAdminAuthRoutes } from './auth-routes.js';
 import type { AdminConfig } from './config.js';
+import { registerAdminDemoRoutes } from './demo-routes.js';
 import { adminGuardPlugin, HEALTHZ } from './guard.js';
 import { registerAdminReadRoutes } from './read-routes.js';
 import { makeStaffHasher, type StaffHasher } from './secrets.js';
@@ -109,6 +111,8 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
     registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now });
     registerAdminReadRoutes(scope, { pool: deps.db, config });
     registerAdminWriteRoutes(scope, { pool: deps.db, config });
+    registerAdminDemoRoutes(scope, { pool: deps.db, config, now });
+    registerAdminAiRoutes(scope, { pool: deps.db, config });
   });
 
   return app;

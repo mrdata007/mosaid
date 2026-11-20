@@ -212,6 +212,8 @@ export const AdminHealthAnswer = z.strictObject({
     }),
   ),
   inbox: z.strictObject({ failed: z.number().int(), stuckReading: z.number().int() }),
+  /** Demo requests still 'new' (0208 staff.demo_counts). */
+  demoRequestsNew: z.number().int(),
   noticeRuns: z.array(
     z.strictObject({
       startedAt: z.string(),
@@ -263,3 +265,94 @@ export const AdminAiBudgetBody = AdminWriteBase.extend({ limitMicroUsd: z.number
 export const AdminStorageQuotaBody = AdminWriteBase.extend({ quotaBytes: z.number().int().min(0).max(1_099_511_627_776) });
 
 export const AdminWriteAnswer = z.strictObject({ data: z.record(z.string(), z.unknown()) });
+
+// ---------------------------------------------------------------------------------------------
+// Demo requests and AI usage — slice A6 (0208). Demo requests hold personal data of prospects (law
+// 09-08): the list is for staff (lecture and up), the CSV export is admin only and its journal row
+// holds the count, never a person. AI usage: numbers only (never a proposal id or a user id).
+// ---------------------------------------------------------------------------------------------
+
+export const DEMO_STATUSES = ['new', 'contacted', 'converted', 'rejected'] as const;
+export const DemoStatus = z.enum(DEMO_STATUSES);
+
+/** GET /admin/v1/demo-requests?status=&since=&page= (50 per page, newest first). */
+export const AdminDemoQuery = z.strictObject({
+  status: DemoStatus.optional(),
+  since: Day.optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export const AdminDemoRow = z.strictObject({
+  id: z.uuid(),
+  createdAt: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string(),
+  companySize: z.string(),
+  companyName: z.string(),
+  ice: z.string(),
+  jobRole: z.string().nullable(),
+  heardFrom: z.string().nullable(),
+  status: DemoStatus,
+  statusAt: z.string().nullable(),
+  statusByName: z.string().nullable(),
+  statusNote: z.string().nullable(),
+  companyId: z.uuid().nullable(),
+});
+export const AdminDemoCounts = z.strictObject({
+  new: z.number().int(),
+  contacted: z.number().int(),
+  converted: z.number().int(),
+  rejected: z.number().int(),
+});
+export const AdminDemoAnswer = z.strictObject({ rows: z.array(AdminDemoRow), total: z.number().int(), counts: AdminDemoCounts });
+
+/** POST /admin/v1/demo-requests/:id/status — exploitation, reason (the note shown in the list = the reason, 300 characters). */
+export const AdminDemoStatusBody = AdminWriteBase.extend({ status: DemoStatus });
+
+/** POST /admin/v1/demo-requests/export — admin, reason; answers text/csv (attachment). since = a Casablanca day or null (all). */
+export const AdminDemoExportBody = AdminWriteBase.extend({ since: Day.nullable().default(null) });
+
+const Month = z.string().regex(/^2\d{3}-(0[1-9]|1[0-2])$/);
+
+/** GET /admin/v1/ai/usage?month=YYYY-MM (Casablanca month; none = this month). */
+export const AdminAiUsageQuery = z.strictObject({ month: Month.optional() });
+
+export const AdminAiUsageRow = z.strictObject({
+  companyId: z.uuid(),
+  companyName: z.string(),
+  calls: z.number().int(),
+  okCalls: z.number().int(),
+  failedCalls: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  cacheWriteTokens: z.number().int(),
+  cacheReadTokens: z.number().int(),
+  costMicroUsd: z.number().int(),
+  limitMicroUsd: z.number().int(),
+  /** cost / limit x 100, one decimal; null when the limit is 0. */
+  pctUsed: z.number().nullable(),
+});
+export const AdminAiUsageAnswer = z.strictObject({ month: Month, rows: z.array(AdminAiUsageRow) });
+
+const AiUsageCounts = {
+  calls: z.number().int(),
+  okCalls: z.number().int(),
+  failedCalls: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  costMicroUsd: z.number().int(),
+};
+
+/** GET /admin/v1/ai/usage/:companyId?month= — per task + model, per day (+ task + model). */
+export const AdminAiUsageCompanyAnswer = z.strictObject({
+  month: Month,
+  companyId: z.uuid(),
+  companyName: z.string(),
+  limitMicroUsd: z.number().int(),
+  costMicroUsd: z.number().int(),
+  byTaskModel: z.array(
+    z.strictObject({ task: z.string(), model: z.string(), ...AiUsageCounts, cacheWriteTokens: z.number().int(), cacheReadTokens: z.number().int() }),
+  ),
+  byDay: z.array(z.strictObject({ day: Day, task: z.string(), model: z.string(), ...AiUsageCounts })),
+});
