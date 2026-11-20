@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { cleanText, parseDateTimeFr, parseListPage, parseNoticePage } from '../src/notices/parse.js';
+import { toJson } from '../src/notices/store.js';
 
 const FIX = new URL('./fixtures/notices/', import.meta.url);
 const page = (name: string) => readFile(new URL(name, FIX), 'utf8');
@@ -66,6 +67,21 @@ describe('the portal layout', () => {
     const n = parseNoticePage({ org: 'fic', ref: '777' }, html);
     expect(n.object).toBe('Fourniture de matériel suivant : lot unique, pièces de rechange');
     expect(n.parse_status).toBe('ok');
+  });
+
+  it('what the importer sends to the database (0212): the details, its missing list, never a contact', async () => {
+    const n = parseNoticePage({ org: 'fic', ref: '777' }, await page('detail-portal-layout.html'));
+    const j = toJson(n);
+    expect(j).toMatchObject({
+      published_local: '2030-11-04T09:15',
+      notice_type: 'Annonce de consultation',
+      activity_domains: 'Travaux / Gros œuvre / Bâtiment ; Travaux / Voirie / Chaussées',
+      variant: false,
+      plans_price_centimes: 25_000,
+      opening_place: "Salle de réunion fictive, Ville d'Essai",
+      missing: [],
+    });
+    expect(JSON.stringify(j)).not.toMatch(/FICTIF Prenom|PRENOM NOM|example\.invalid|0600000000/);
   });
 
   it('dates as the portal writes them, as Casablanca wall-clock', () => {

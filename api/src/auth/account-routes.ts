@@ -29,7 +29,7 @@ import {
   WebPasswordResetStartBody,
   type z,
 } from '@erp/contract';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
@@ -40,6 +40,9 @@ import { normalisePassword, type PasswordHasher } from './password.js';
 import { PASSWORD_IP_MAX_DEFAULT } from './password-routes.js';
 import { normaliseContact, type RecoverySender } from './recovery.js';
 import { newToken, sha256hex } from './session.js';
+
+/** Default of RESET_IP_MAX_PER_HOUR: password reset requests per IP and hour. */
+export const RESET_IP_MAX_PER_HOUR_DEFAULT = 6;
 
 export interface AccountDeps {
   pool: DbPool;
@@ -89,6 +92,13 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): 
   const pwPerIp = { rateLimit: { max: config.passwordIpMax ?? PASSWORD_IP_MAX_DEFAULT, timeWindow: 60_000 } };
   const startPerIp = { rateLimit: { max: config.enrolIpMax, timeWindow: 60_000 } };
   const authPerIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
+  // On top of the per-minute limit: a few reset requests per IP and hour, so one stranger cannot use up the
+  // company's daily code cap (auth._company_code_cap) by asking codes for its people one after the other.
+  const resetPerIpHour = app.createRateLimit({
+    max: config.resetIpMaxPerHour ?? RESET_IP_MAX_PER_HOUR_DEFAULT,
+    timeWindow: 3_600_000,
+    keyGenerator: (req: FastifyRequest) => `pwreset:${req.ip}`,
+  });
   const base = { httpOnly: true, secure: cookies.secure, sameSite: 'strict' as const, path: '/' };
 
   app.post('/v1/web/account/email', { config: authPerIp }, async (req) => {
@@ -148,6 +158,8 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): 
 
   app.post('/v1/web/password/reset/start', { config: startPerIp }, async (req, reply) => {
     if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
+    const hour = await resetPerIpHour(req);
+    if (!hour.isAllowed && hour.isExceeded) throw new ApiError(429, 'rate_limited');
     const b = parse(WebPasswordResetStartBody, req.body);
     const token = newToken();
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');

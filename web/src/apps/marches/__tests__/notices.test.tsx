@@ -170,6 +170,31 @@ describe('M-MP-06 notice sheet', () => {
     noRawKeys();
   });
 
+  it('the notice details (0212): only those the page gave, lists as lists, the plans price as money', async () => {
+    renderAt(`/a/marches/avis/${noticeId(1)}`);
+    const section = await screen.findByRole('region', { name: 'Détails de l’avis' });
+    const detail = (id: string) => section.querySelector(`[data-detail="${id}"] dd`);
+    expect(detail('published')!.textContent).toBe('04/11/2026 09:15');
+    expect(detail('noticeType')!.textContent).toBe('Annonce de consultation');
+    expect(within(detail('activityDomains') as HTMLElement).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Travaux / Voirie / Chaussées',
+      'Travaux / Espaces verts',
+    ]);
+    expect(detail('openingPlace')!.textContent).toBe('Salle des réunions, Commune Démo');
+    expect(detail('variant')!.textContent).toBe('Non autorisée');
+    expect(detail('plansPrice')!.textContent).toMatch(/250,00/);
+    // not on the page: not shown at all
+    expect(detail('agrements')).toBeNull();
+    expect(detail('meeting')).toBeNull();
+    noRawKeys();
+  });
+
+  it('a notice without details shows no details block', async () => {
+    renderAt(`/a/marches/avis/${noticeId(2)}`);
+    await screen.findByText('Lu sur le portail le 18/11/2026 03:14');
+    expect(screen.queryByRole('region', { name: 'Détails de l’avis' })).toBeNull();
+  });
+
   it('an unreadable page warns; the follow is refused in plain words (notice_unreadable)', async () => {
     const { user } = renderAt(`/a/marches/avis/${noticeId(4)}`);
     expect(await screen.findByText(/n’a pas pu être lue : vérifiez chaque information/)).toBeInTheDocument();

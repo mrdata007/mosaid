@@ -43,10 +43,10 @@ const sender = {
 const pins = makePinHasher(PEPPER, { cost: 1024 });
 const passwords = makePasswordHasher(PEPPER);
 
-function makeApp(withSender: boolean): FastifyInstance {
+function makeApp(withSender: boolean, over: Parameters<typeof testConfig>[0] = {}): FastifyInstance {
   return buildServer({
     db: pool,
-    config: testConfig({ logLevel: 'trace', pinPepper: PEPPER, passwordIpMax: 10_000, enrolIpMax: 10_000, authIpMax: 10_000 }),
+    config: testConfig({ logLevel: 'trace', pinPepper: PEPPER, passwordIpMax: 10_000, enrolIpMax: 10_000, authIpMax: 10_000, ...over }),
     pins,
     passwords,
     recoverySender: withSender ? sender : null,
@@ -332,6 +332,19 @@ describe('password reset by e-mail (POST /v1/web/password/reset/*)', () => {
       status: 503,
       body: { code: 'recovery_unavailable' },
     });
+  });
+
+  it('a few reset requests per IP and hour (RESET_IP_MAX_PER_HOUR), whatever the contact', async () => {
+    const tight = makeApp(true, { resetIpMaxPerHour: 2 });
+    await tight.ready();
+    try {
+      const b = () => new Browser(() => tight);
+      expect((await b().post('/v1/web/password/reset/start', { contact: 'un@exemple.ma' })).status).toBe(200);
+      expect((await b().post('/v1/web/password/reset/start', { contact: 'deux@exemple.ma' })).status).toBe(200);
+      expect(await b().post('/v1/web/password/reset/start', { contact: 'trois@exemple.ma' })).toMatchObject({ status: 429, body: { code: 'rate_limited' } });
+    } finally {
+      await tight.close();
+    }
   });
 
   it('the same answer for any contact; only a CONFIRMED e-mail gets a code, never a phone', async () => {

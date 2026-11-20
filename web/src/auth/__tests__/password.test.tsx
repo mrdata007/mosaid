@@ -82,7 +82,7 @@ describe('password login on the "no device" screen', () => {
   it('wrong password -> one plain sentence with the 5-try rule; the password field is emptied, the identifier kept', async () => {
     const { user } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/password/login': fail(401, 'invalid_login') });
     await signInWith(user, LOGIN, 'pas le bon mot');
-    expect(await screen.findByText('Identifiant ou mot de passe incorrect. Après 5 essais, attendez 15 minutes.')).toBeInTheDocument();
+    expect(await screen.findByText('Identifiant ou mot de passe incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).')).toBeInTheDocument();
     expect(screen.getByLabelText('Mot de passe')).toHaveValue('');
     expect(screen.getByLabelText('Identifiant')).toHaveValue(LOGIN);
   });
@@ -142,7 +142,7 @@ describe('first connection (needs_setup)', () => {
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
 
     // password: help, live counter, the two fields for the password manager
-    expect(await screen.findByText('12 caractères ou plus. Trois mots faciles pour vous, par exemple.')).toBeInTheDocument();
+    expect(await screen.findByText('12 caractères ou plus. Par exemple, trois mots faciles à retenir pour vous.')).toBeInTheDocument();
     const pw = screen.getByLabelText('Nouveau mot de passe');
     expect(pw).toHaveAttribute('autocomplete', 'new-password');
     expect(screen.getByLabelText(/Le même mot de passe/)).toHaveAttribute('autocomplete', 'new-password');
@@ -218,7 +218,7 @@ describe('first connection (needs_setup)', () => {
     await user.type(await screen.findByLabelText('E-mail'), 'pas-un-email');
     await user.type(screen.getByLabelText(/Le même e-mail/), 'pas-un-email');
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
-    expect(await screen.findByText(/Adresse e-mail non reconnue/)).toBeInTheDocument();
+    expect(await screen.findByText(/Adresse e-mail incorrecte/)).toBeInTheDocument();
   });
 
   it('set-up no longer allowed -> plain sentence and back to the login', async () => {
@@ -273,7 +273,7 @@ describe('focus after a refusal (QA)', () => {
     await user.type(await screen.findByLabelText('E-mail'), 'pas-un-email');
     await user.type(screen.getByLabelText(/Le même e-mail/), 'pas-un-email');
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
-    await screen.findByText(/Adresse e-mail non reconnue/);
+    await screen.findByText(/Adresse e-mail incorrecte/);
     expect(screen.getByLabelText('E-mail')).toHaveFocus();
     await user.clear(screen.getByLabelText('E-mail'));
     await user.type(screen.getByLabelText('E-mail'), EMAIL);

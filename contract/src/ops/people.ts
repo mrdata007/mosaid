@@ -32,6 +32,8 @@ export const peopleList = defineOp({
       hasPassword: z.boolean(),
       /** 0193: an access sheet not used yet: its end (ISO). Null otherwise. */
       invitedUntil: z.string().nullable(),
+      /** 0210: a password lock still running: whole minutes left (people.unlock_password ends it). Null otherwise. */
+      pwLockMinutesLeft: z.number().int().positive().nullable(),
     }),
   ),
 });
@@ -89,6 +91,19 @@ export const peopleUnlock = defineOp({
  */
 export const peopleUnlockNow = defineOp({
   name: 'people.unlock_now',
+  input: z.strictObject({ userId: Id }),
+  output: z.strictObject({ wasLocked: z.boolean() }),
+  stepUp: true,
+});
+
+/**
+ * 0210. End a running PASSWORD lock early ("Débloquer le mot de passe": wrong passwords on a new browser,
+ * a stranger's tries included). Password, PIN, devices and sessions are kept; the next lock is longer.
+ * Same limits as people.unlock + other_company (a person of two companies is Mosaid support's).
+ * Again = wasLocked false.
+ */
+export const peopleUnlockPassword = defineOp({
+  name: 'people.unlock_password',
   input: z.strictObject({ userId: Id }),
   output: z.strictObject({ wasLocked: z.boolean() }),
   stepUp: true,
@@ -334,6 +349,7 @@ export const PEOPLE_OPS = [
   peopleResetPin,
   peopleUnlock,
   peopleUnlockNow,
+  peopleUnlockPassword,
   noticesMine,
   noticesRead,
   noticesOwnerAdmins,

@@ -1122,6 +1122,21 @@
       "site_visit": "Visite des lieux",
       "opening": "Ouverture des plis"
     },
+    "details": {
+      "title": "Détails de l’avis",
+      "published": "Mis en ligne le",
+      "noticeType": "Type d’annonce",
+      "activityDomains": "Domaines d’activité",
+      "openingPlace": "Lieu d’ouverture des plis",
+      "withdrawalAddress": "Retrait du dossier",
+      "submissionAddress": "Dépôt des offres",
+      "plansPrice": "Prix des plans",
+      "agrements": "Agréments",
+      "meeting": "Réunion",
+      "variant": "Variante",
+      "variantYes": "Autorisée",
+      "variantNo": "Non autorisée"
+    },
     "errors": {
       "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
       "deadline_passed": "La date limite de cet avis est passée : il ne peut plus être suivi."

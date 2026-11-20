@@ -86,7 +86,7 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   await page.getByLabel('Le même e-mail, encore une fois').fill(EMAIL);
   await page.getByRole('button', { name: 'Continuer' }).click();
 
-  await expect(page.getByText('12 caractères ou plus. Trois mots faciles pour vous, par exemple.')).toBeVisible();
+  await expect(page.getByText('12 caractères ou plus. Par exemple, trois mots faciles à retenir pour vous.')).toBeVisible();
   // a refused password is said in plain French
   await page.getByLabel('Nouveau mot de passe').fill('motdepasse123');
   await page.getByLabel('Le même mot de passe, encore une fois').fill('motdepasse123');
@@ -128,7 +128,7 @@ test('wrong sheet: one plain sentence, the password field emptied, still on the 
   await mockApi(page, { routes: server.routes });
   await page.goto('/');
   await passwordLogin(page, LOGIN, 'K7QM-4HX2-9999');
-  await expect(page.getByText('Identifiant ou mot de passe incorrect. Après 5 essais, attendez 15 minutes.')).toBeVisible();
+  await expect(page.getByText('Identifiant ou mot de passe incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).')).toBeVisible();
   await expect(page.getByLabel('Mot de passe')).toHaveValue('');
   await expect(page.getByLabel('Identifiant')).toHaveValue(LOGIN);
   await expect(page.getByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeVisible();

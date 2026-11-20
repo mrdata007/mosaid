@@ -251,6 +251,25 @@ describe('Utilisateurs', () => {
     await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
   });
 
+  it('0210 a password lock: minutes left, "Débloquer le mot de passe" (confirm), PIN untouched', async () => {
+    const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true, pwLock: true } });
+    expect(await screen.findByText(/nouveau navigateur possible dans 9 minutes/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Débloquer le mot de passe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Débloquer le mot de passe de Karim Exemple' });
+    await user.click(within(dialog).getByRole('button', { name: /Confirmer|Débloquer|OK/ }));
+    await waitFor(() => expect(calls('people.unlock_password')).toHaveLength(1));
+    expect(calls('people.unlock_password')[0]!.input).toEqual({ userId: PERSON.karim });
+    expect(calls('people.unlock_now')).toHaveLength(0);
+    await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.karim)!.pwLockMinutesLeft).toBeNull());
+    expect(admin.state.people.find((p) => p.userId === PERSON.karim)!.hasPin).toBe(true);
+  });
+
+  it('no password lock: no "Débloquer le mot de passe"', async () => {
+    renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true } });
+    expect(await screen.findByRole('heading', { name: 'Karim Exemple' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Débloquer le mot de passe' })).toBeNull();
+  });
+
   it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
     const { calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.noPin}`, { admin: { fresh: true } });
     expect(await screen.findByRole('button', { name: 'Ajouter un appareil' })).toBeInTheDocument();
