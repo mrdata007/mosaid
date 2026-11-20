@@ -18,6 +18,7 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { KanbanView } from '../../../views/kanban/KanbanView';
 import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { CHANTIERS } from '../app';
@@ -39,7 +40,10 @@ type Role = keyof typeof ROLE_CODES;
 function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; server?: ChantiersOptions } = {}) {
   const codes = opts.server?.codes ?? ROLE_CODES[opts.role ?? 'owner'];
   const cw = chantiersServer({ codes, ...opts.server });
-  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...cw.entries], {
+  const own = [...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...cw.entries];
+  // S3: the project's chatter under the site form (ops this server does not answer itself)
+  const chatter = chatterServer().entries.filter((e) => !own.some((o) => o.op === e.op));
+  const transport = fixtureTransport([...own, ...chatter], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -271,6 +275,18 @@ describe('chantier form', () => {
     await user.click(screen.getByRole('tab', { name: 'Lots' }));
     const table = await screen.findByRole('table', { name: 'Lots' });
     expect(within(table).queryByRole('columnheader', { name: 'Montant prévu' })).toBeNull();
+  });
+
+  it("S3: the site form shows its project's chatter, only with projects.manage (the database's See code)", async () => {
+    const owner = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    expect(await screen.findByRole('region', { name: 'Discussion' })).toBeInTheDocument();
+    await waitFor(() => expect(owner.calls('chatter.summary').map((c) => c.input)).toContainEqual({ recordType: 'project', recordId: siteId(1) }));
+    cleanup();
+    const chef = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    expect(screen.queryByRole('region', { name: 'Discussion' })).toBeNull();
+    expect(chef.calls('chatter.summary')).toHaveLength(0);
   });
 
   it('the chief: read-only site fields, but he may type the progress of a lot', async () => {

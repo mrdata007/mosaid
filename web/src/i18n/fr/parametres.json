@@ -582,6 +582,27 @@
     "copyByHandNote": "La copie n'a pas marché. Imprimez la fiche, ou recopiez le mot de passe à la main avant de fermer : il ne sera plus affiché.",
     "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support Mosaid peut lui donner des identifiants."
   },
+  "activityTypes": {
+    "section": "Activités",
+    "title": "Types d'activités",
+    "help": "Les types proposés quand on planifie une activité (Discussion), avec leur délai par défaut.",
+    "name": "Nom",
+    "defaultDays": "Délai par défaut (jours)",
+    "state": "État",
+    "on": "Actif",
+    "off": "Désactivé",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "edit": "Modifier",
+    "editOne": "Modifier {{name}}",
+    "add": "Ajouter un type",
+    "addTitle": "Nouveau type d'activité",
+    "editTitle": "Modifier le type d'activité",
+    "active": "Actif (proposé à la planification)",
+    "save": "Enregistrer",
+    "daysBad": "Le délai est un nombre de jours, de 0 à 365.",
+    "empty": "Aucun type d'activité."
+  },
   "mail": {
     "section": "E-mails automatiques",
     "companyTitle": "E-mails automatiques de la société",

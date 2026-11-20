@@ -3,8 +3,9 @@
 // link + QR shown on screen), roles (ticks pull in what they require, a shop phone role takes draft codes only),
 // devices (kind, revoke with the PIN) and a new person.
 import { expect, test, type Page } from '@playwright/test';
-import { companySetConstructionPack, CONSTRUCTION_PACK_CODES, devicesList, meCompany, mePermissions } from '@erp/contract';
+import { activityTypesList, companySetConstructionPack, CONSTRUCTION_PACK_CODES, devicesList, meCompany, mePermissions } from '@erp/contract';
 import { failure, fixture } from '../src/api/transport';
+import { DEMO_ACTIVITY_TYPES } from '../src/apps/chatter-fixtures';
 import { companyServer, demoFixtures } from '../src/apps/fixtures';
 import { adminServer, DEVICE, ENROLMENT, GOOD_PIN, PERSON, ROLE, type AdminOptions } from '../src/apps/parametres/fixtures';
 import { drawnAvatarSvg } from '../src/apps/employes/fixtures';
@@ -16,7 +17,7 @@ async function open(page: Page, path: string, admin: AdminOptions = {}): Promise
   const s = adminServer(admin);
   // the demo company's me.company / devices.list give way to the admin server's (the owner flag, the devices)
   const demo = demoFixtures().filter((f) => f.op !== mePermissions && f.op !== devicesList && f.op !== meCompany);
-  const seen = await mockApi(page, { ops: [fixture(mePermissions, OWNER), ...companyServer({ isOwner: admin.owner ?? true }), ...demo, ...s.entries], routes: { ...signedIn, ...s.routes } });
+  const seen = await mockApi(page, { ops: [fixture(mePermissions, OWNER), ...companyServer({ isOwner: admin.owner ?? true }), ...demo, ...s.entries, fixture(activityTypesList, DEMO_ACTIVITY_TYPES)], routes: { ...signedIn, ...s.routes } });
   // faces: drawn avatars only (registered after mockApi: this route answers first)
   await page.route('**/v1/files/*', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: drawnAvatarSvg('Démo', 2) }));
   await page.goto(path);

@@ -163,6 +163,8 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
     return b ? { tone: b.tone, labelKey: k(b.key) } : null;
   },
   photo: (w) => photoUrl(w?.facePhotoPath),
+  // S3: notes and activities on the employee (chatter type 'employee': employees.view, as this form)
+  chatter: (w) => ({ recordType: 'employee', recordId: w.id }),
   titleField: { id: 'displayName', labelKey: k('fields.displayName'), widget: 'char', required: true, placeholderKey: k('fields.displayNamePlaceholder'), get: (d) => d.displayName, set: (d, v) => ({ ...d, displayName: String(v ?? '') }) },
   // E-10 gear: Imprimer | Archiver · Dupliquer · … — Archiver / Réactiver live (workers.save active)
   gear(w) {

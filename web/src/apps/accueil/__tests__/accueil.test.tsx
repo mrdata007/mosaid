@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -18,13 +18,13 @@ import { companyServer } from '../../fixtures';
 import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
-import { accueilServer, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
-import { cutObject, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
+import { accueilServer, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
+import { cutObject, dueActivities, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
-function renderAt(path: string, permissions: string[], first: FixtureEntry[] = []) {
-  const transport = fixtureTransport([...first, fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions)], {
+function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}) {
+  const transport = fixtureTransport([...first, fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, o)], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -36,7 +36,9 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
     </SessionGate>,
   );
   const asked = () => [...new Set(transport.calls.map((c) => c.name).filter((n) => ALL_OPS.includes(n)))].sort();
-  return { router, user: userEvent.setup(), asked };
+  const input = (name: string) => transport.calls.find((c) => c.name === name)?.input as Record<string, unknown> | undefined;
+  const inputs = (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>);
+  return { router, user: userEvent.setup(), asked, input, inputs };
 }
 
 async function tileIds(): Promise<string[]> {
@@ -61,9 +63,14 @@ describe('Accueil app', () => {
 
 describe('logic', () => {
   it('asks only the ops this person may call', () => {
-    expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, sites: true, photos: false });
-    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, sites: true, photos: false });
-    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, sites: true, photos: false });
+    const none = { attendance: false, requests: false, papers: false };
+    expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, sites: true, photos: false, activities: true, ...none, requests: true });
+    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, sites: true, photos: false, activities: true, ...none });
+    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, sites: true, photos: false, activities: true, ...none });
+    // S7: sheets to validate need both the list's code and the validating screen's; papers need drive.view
+    expect(wanted(new Set(['attendance.approve']))).toMatchObject({ attendance: false });
+    expect(wanted(new Set(['attendance.approve', 'attendance.draft']))).toMatchObject({ attendance: true });
+    expect(wanted(new Set(['drive.view']))).toMatchObject({ papers: true, activities: true });
     // 0198: the photos to take, for who may add them
     expect(wanted(new Set(['employees.view', 'employees.edit']))).toMatchObject({ photos: true });
     expect(wanted(new Set(['employees.view']))).toMatchObject({ photos: false });
@@ -76,7 +83,7 @@ describe('logic', () => {
     const shop = new Set(['stock.view_movements', 'production.draft', 'attendance.draft']);
     expect(isOfficeMember(shop)).toBe(false);
     expect(isOfficeMember(new Set())).toBe(false);
-    expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, sites: false, photos: false });
+    expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, sites: false, photos: false, activities: false, attendance: false, requests: false, papers: false });
     expect(wanted(new Set(['stock.view_movements', 'sales.view']))).toMatchObject({ stock: true, sites: true });
   });
 
@@ -101,6 +108,36 @@ describe('logic', () => {
     // 0198 photos to take: a reminder, only while there is one
     expect(homeTiles({ photos: 2 }, none)).toEqual([{ id: 'photos', big: { kind: 'count', n: 2 }, lines: [{ key: 'photos', count: 2 }], to: null }]);
     expect(homeTiles({ photos: 0 }, none)).toEqual([]);
+  });
+
+  it('S7 reminders: activities due (static tile), sheets, requests, papers; only while there is one, only when the list opens', () => {
+    expect(dueActivities([])).toEqual({ overdue: 0, today: 0 });
+    expect(dueActivities([{ overdue: 1, today: 2 }, { overdue: 2, today: 0 }])).toEqual({ overdue: 3, today: 2 });
+    const all = (id: string) => `/x/${id}`;
+    const tiles = homeTiles({ activities: { overdue: 3, today: 2 }, sheets: 4, requests: 2, papers: 1 }, all);
+    expect(tiles.map((x) => x.id)).toEqual(['activities', 'attendance', 'requests', 'papers']);
+    expect(tiles[0]).toEqual({ id: 'activities', big: { kind: 'count', n: 5 }, danger: true, lines: [{ key: 'activitiesOverdue', count: 3, danger: true }, { key: 'activitiesToday', count: 2 }], to: '/x/activities' });
+    expect(tiles[1]).toEqual({ id: 'attendance', big: { kind: 'count', n: 4 }, danger: false, lines: [{ key: 'sheets', count: 4 }], to: '/x/attendance' });
+    // papers: neutral while they only expire soon, red once one is expired
+    expect(tiles[3]).toMatchObject({ id: 'papers', danger: false, lines: [{ key: 'papersExpiring', count: 1 }] });
+    expect(homeTiles({ papers: 3, papersExpired: 1 }, all)[0]).toMatchObject({ id: 'papers', danger: true });
+    expect(homeTiles({ papers: 3, papersExpired: 0 }, all)[0]).toMatchObject({ id: 'papers', danger: false });
+    // sheets: at the list's cap the figure is "at least"
+    expect(homeTiles({ sheets: SHEETS_CAP }, all)[0]!.big).toEqual({ kind: 'count', n: 200, atLeast: true });
+    expect(homeTiles({ sheets: 199 }, all)[0]!.big).toEqual({ kind: 'count', n: 199 });
+    // nothing to do: no tile (never a 0)
+    expect(homeTiles({ activities: { overdue: 0, today: 0 }, sheets: 0, requests: 0, papers: 0 }, all)).toEqual([]);
+    // a list this person may not open: no dead tile (the activities tile has no list: static)
+    const closed = homeTiles({ activities: { overdue: 0, today: 1 }, sheets: 4, requests: 2, papers: 1 }, () => null);
+    expect(closed.map((x) => [x.id, x.to])).toEqual([['activities', null]]);
+    // the targets: the lists that show the same rows as the figure
+    expect(TARGETS.activities).toBeNull();
+    expect(targetUrl(APPS, new Set(['attendance.approve']), TARGETS.attendance)).toBe('/a/pointage/a-valider');
+    expect(targetUrl(APPS, new Set(['attendance.draft']), TARGETS.attendance)).toBeNull();
+    expect(targetUrl(APPS, new Set(['sites.view']), TARGETS.requests)).toBe('/a/chantiers/demandes?f=demande');
+    expect(targetUrl(APPS, new Set(['sales.view']), TARGETS.requests)).toBeNull();
+    expect(targetUrl(APPS, new Set(['drive.view']), TARGETS.papers)).toBe('/a/documents/pieces?f=expiring,expired');
+    expect(targetUrl(APPS, new Set(['sales.view']), TARGETS.papers)).toBeNull();
   });
 
   it('cash without a typed bank balance: no bank line', () => {
@@ -238,6 +275,47 @@ describe('Accueil page', () => {
     expect(tile('photos').querySelector('.o-accueil__big')?.textContent).toBe('3');
     expect(tile('photos').textContent).toContain('employés sans photo');
     expect(tile('photos').querySelector('a')?.getAttribute('href')).toBe('/a/employes/photo-manquante');
+  });
+
+  it('S7: activities due, sheets to validate, requests waiting and papers to renew, each from its op', async () => {
+    const granted = ['sites.view', 'attendance.approve', 'attendance.draft', 'drive.view'];
+    const { input } = renderAt('/a/accueil/accueil', granted, [], { activities: [{ recordType: 'quote', overdue: 1, today: 1, planned: 5 }], sheets: 3, requests: 2, papers: 4 });
+    expect(await tileIds()).toEqual(['activities', 'attendance', 'requests', 'papers', 'sites']);
+    const act = tile('activities');
+    expect(within(act).getByText('Mes activités')).toBeInTheDocument();
+    expect(act.querySelector('.o-accueil__big')?.textContent).toBe('2');
+    expect(act.textContent).toContain('1 en retard');
+    expect(act.textContent).toContain("1 pour aujourd'hui");
+    expect(act.querySelector('a')).toBeNull();
+    expect(tile('attendance').querySelector('a')?.getAttribute('href')).toBe('/a/pointage/a-valider');
+    expect(tile('attendance').textContent).toContain('feuilles signées en attente');
+    expect(tile('requests').querySelector('a')?.getAttribute('href')).toBe('/a/chantiers/demandes?f=demande');
+    expect(tile('requests').querySelector('.o-accueil__big')?.textContent).toBe('2');
+    expect(tile('papers').querySelector('a')?.getAttribute('href')).toBe('/a/documents/pieces?f=expiring,expired');
+    expect(tile('papers').textContent).toContain('pièces expirées ou bientôt');
+    expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).toBeNull();
+    // the counting calls ask exactly what the opened lists show
+    expect(input(attendanceList.name)).toMatchObject({ statuses: ['signe'], limit: 200 });
+    expect(input(siteRequestsList.name)).toMatchObject({ filters: ['demande'], limit: 1 });
+    expect(input(driveDocumentsList.name)).toMatchObject({ filters: ['expiring', 'expired'], limit: 1 });
+    expect(input(activitiesMySummary.name)).toEqual({});
+  });
+
+  it('S7: 200 sheets (the cap) read "200+"; an expired paper turns the tile red', async () => {
+    const { inputs } = renderAt('/a/accueil/accueil', ['attendance.approve', 'attendance.draft', 'drive.view'], [], { sheets: 200, papers: 5, papersExpired: 2 });
+    await tileIds();
+    expect(tile('attendance').querySelector('.o-accueil__big')?.textContent).toBe('200+');
+    expect(tile('papers').querySelector('.o-accueil__big')?.textContent).toBe('5');
+    expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).not.toBeNull();
+    expect(inputs(driveDocumentsList.name).map((i) => i.filters)).toEqual(expect.arrayContaining([['expiring', 'expired'], ['expired']]));
+  });
+
+  it('S7: a failed reminder count leaves its tile out with the Réessayer line', async () => {
+    renderAt('/a/accueil/accueil', ['sites.view', 'drive.view'], [failure(driveDocumentsList, 403, 'forbidden'), failure(driveDocumentsList, 403, 'forbidden')], { requests: 2, papers: 3 });
+    const ids = await tileIds();
+    expect(ids).toContain('requests');
+    expect(ids).not.toContain('papers');
+    expect(screen.getByRole('alert')).toHaveTextContent("Certains chiffres n'ont pas pu être chargés.");
   });
 
   it('shop-only account: no op asked, the empty state, never a Réessayer', async () => {

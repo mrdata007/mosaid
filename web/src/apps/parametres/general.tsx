@@ -17,6 +17,7 @@ import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading } from '../../views/states/states';
 import '../../views/settings/settings.css';
+import { ActivityTypesBox } from './activity-types';
 import { MailSection } from './notifications';
 import { RecoveryBox } from './recovery';
 import { VoiceSection } from './voice';
@@ -171,6 +172,18 @@ export function PackSection() {
   );
 }
 
+/** Types d'activités (company.edit, the code activity_types.save asks): the list, add, rename, switch off. */
+function ActivityTypesSection() {
+  const { t } = useTranslation('parametres');
+  return (
+    <Section id="activity-types" title={t('activityTypes.section')}>
+      <Box title={t('activityTypes.title')} desc={t('activityTypes.help')}>
+        <ActivityTypesBox />
+      </Box>
+    </Section>
+  );
+}
+
 /** AI assistants (connectors): the switches arrive with the MCP web step; drawn disabled, said plainly. */
 function ConnectorsSection() {
   const { t } = useTranslation('parametres');
@@ -248,6 +261,7 @@ export function GeneralSettingsPage() {
           {manage && <UsersSection />}
           <CompanySection canEdit={companyEdit} />
           <PackSection />
+          {companyEdit && <ActivityTypesSection />}
           <VoiceSection />
           {manage && <ConnectorsSection />}
         </div>

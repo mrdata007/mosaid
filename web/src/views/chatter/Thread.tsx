@@ -38,7 +38,8 @@ function Avatar({ name }: { name: string | null }) {
   );
 }
 
-function Message({ item, now, recordType }: { item: ThreadItem; now: Date; recordType: string }) {
+/** onDelete: drawn on the notes the caller may delete (author within 24 hours, or an owner: the database decides). */
+function Message({ item, now, recordType, onDelete }: { item: ThreadItem; now: Date; recordType: string; onDelete?: (item: ThreadItem) => void }) {
   const { t, i18n } = useTranslation('views');
   const value = useValueText(recordType);
   const field = item.labelKey && i18n.exists(`views:chatter.fields.${item.labelKey}`) ? t(`chatter.fields.${item.labelKey}` as 'chatter.fields.status') : (item.labelKey ?? '');
@@ -51,6 +52,11 @@ function Message({ item, now, recordType }: { item: ThreadItem; now: Date; recor
           <time className="o-chatter__when" dateTime={item.at}>
             {t('chatter.ago', { time: relativeTime(item.at, now) })}
           </time>
+          {onDelete && (
+            <button type="button" className="o-chatter__link o-chatter__msg-delete" onClick={() => onDelete(item)}>
+              {t('chatter.deleteNote')}
+            </button>
+          )}
         </div>
         {item.kind === 'tracking' ? (
           <ul className="o-chatter__tracking">
@@ -77,7 +83,7 @@ function Message({ item, now, recordType }: { item: ThreadItem; now: Date; recor
 }
 
 /** Items newest first (as the op gives them), cut into days. */
-export function Thread({ items, now, recordType }: { items: ThreadItem[]; now: Date; recordType: string }) {
+export function Thread({ items, now, recordType, canDelete, onDelete }: { items: ThreadItem[]; now: Date; recordType: string; canDelete?: (item: ThreadItem) => boolean; onDelete?: (item: ThreadItem) => void }) {
   return (
     <div className="o-chatter__thread">
       {items.map((item, i) => {
@@ -90,7 +96,7 @@ export function Thread({ items, now, recordType }: { items: ThreadItem[]; now: D
                 <span>{dayLabel(item.at)}</span>
               </div>
             )}
-            <Message item={item} now={now} recordType={recordType} />
+            <Message item={item} now={now} recordType={recordType} onDelete={onDelete && item.kind === 'note' && (canDelete?.(item) ?? false) ? onDelete : undefined} />
           </Fragment>
         );
       })}

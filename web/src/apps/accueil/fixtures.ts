@@ -1,7 +1,7 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
 import type { RecoDigest, TenderRow } from './logic';
@@ -140,13 +140,43 @@ export interface AccueilOptions {
   lowStock?: number;
   /** 0198: employees still on the silhouette. */
   photos?: number;
+  /** activities.my_summary rows (default: none planned). */
+  activities?: OpOutput<typeof activitiesMySummary>;
+  /** Signed sheets waiting (attendance.list rows; default 0). */
+  sheets?: number;
+  /** Requests still 'demande' (site_requests.list total; default 0). */
+  requests?: number;
+  /** Papers expiring or expired (drive_documents.list total; default 0). */
+  papers?: number;
+  /** Of those, expired (the 'expired' only total; default 0). */
+  papersExpired?: number;
+}
+
+function signedSheets(n: number): OpOutput<typeof attendanceList> {
+  return Array.from({ length: n }, (_, i) => ({
+    id: id(9600 + i),
+    projectId: id(9700),
+    projectName: 'Chantier Démo',
+    workDate: '2026-11-17',
+    status: 'signe' as const,
+    headCount: 8,
+    present: 7,
+    halfDay: 1,
+    pendingProposals: 0,
+    signedByName: 'Chef Démo',
+    signedAt: '2026-11-17T17:00:00.000Z',
+    signedAtLocal: '2026-11-17T18:00',
+    validatedAt: null,
+    rejectNote: null,
+    updatedAt: '2026-11-17T17:00:00.000Z',
+  }));
 }
 
 function lowStock(n: number): OpOutput<typeof stockReorder> {
   return Array.from({ length: n }, (_, i) => ({ itemId: id(9500 + i), code: `PRF-${100 + i}`, name: `Profilé aluminium ${i + 1}`, unitCode: 'm', qtyBase: '4.000', minQtyBase: '20.000' }));
 }
 
-/** The seven ops of the page (marches_reco.digest too), answered for this set of rights (an op the person may not call is never asked). */
+/** The ops of the page (marches_reco.digest too), answered for this set of rights (an op the person may not call is never asked). */
 export function accueilServer(granted: readonly string[], o: AccueilOptions = {}): FixtureEntry[] {
   return [
     fixture(accountingDashboard, dashboardFor(granted)),
@@ -157,5 +187,9 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
     fixture(stockReorder, lowStock(o.lowStock ?? 2)),
     fixture(projectsList, { rows: [], total: o.sites ?? 4, groups: [], totals: null }),
     fixture(employeesMissingPhoto, { count: o.photos ?? 3, rows: [] }),
+    fixture(activitiesMySummary, o.activities ?? []),
+    fixture(attendanceList, signedSheets(o.sheets ?? 0)),
+    fixture(siteRequestsList, { rows: [], total: o.requests ?? 0, groups: [], totals: null }),
+    fixture(driveDocumentsList, (i) => ({ rows: [], total: (i.filters ?? []).join() === 'expired' ? (o.papersExpired ?? 0) : (o.papers ?? 0), groups: [], totals: null })),
   ];
 }

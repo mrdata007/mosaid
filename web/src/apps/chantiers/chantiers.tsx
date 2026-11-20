@@ -380,6 +380,10 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
   smartButtons: chantierSmartButtons,
   actions: () => [],
   gear: chantierGear,
+  // S3: a chantier IS its project (same id): the project's notes and activities. The database reads a project's
+  // chatter with projects.manage (app.chatter_require), so without it no chatter is drawn (never a refused panel).
+  chatter: (r) => ({ recordType: 'project', recordId: r.projectId }),
+  chatterNeeds: ['projects.manage'],
   left: [
     { id: 'progress', labelKey: ck('fields.progress'), widget: 'char', get: (_d, r) => formatBp(r?.progress.physicalBp ?? null), readOnly: () => true } satisfies CF,
     text('address'),

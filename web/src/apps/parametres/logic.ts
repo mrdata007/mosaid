@@ -187,3 +187,32 @@ export function withoutPackRoles<T extends { templateKey: string | null }>(rows:
 export function roleChoices(roles: readonly AssignableRole[], shopAccount: boolean): AssignableRole[] {
   return roles.filter((r) => r.draftOnly === shopAccount);
 }
+
+// ---- Types d'activités (activity_types.save, audit S5) ---------------------------------------------------------
+
+/**
+ * The key of a new activity type (the op wants ^[a-z_]{1,40}$): the name without accents, lower case, every
+ * other sign an underscore; a key already taken gets _b, _c … (letters only). Never shown to anyone.
+ */
+export function activityTypeKey(name: string, taken: readonly string[]): string {
+  const base =
+    name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 36) || 'type';
+  if (!taken.includes(base)) return base;
+  for (let i = 1; i < 26 * 26; i++) {
+    const tail = i < 26 ? String.fromCharCode(97 + i) : String.fromCharCode(97 + Math.floor(i / 26)) + String.fromCharCode(97 + (i % 26));
+    const k = `${base}_${tail}`;
+    if (!taken.includes(k)) return k;
+  }
+  return base;
+}
+
+/** A new type goes after the others (sort steps of 10, as the seeded six; the op caps sort at 1000). */
+export function nextSort(types: readonly { sort: number }[]): number {
+  return Math.min(1000, types.reduce((m, x) => Math.max(m, x.sort), 0) + 10);
+}
