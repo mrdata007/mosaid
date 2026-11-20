@@ -1,7 +1,7 @@
 // T6 import target price_rules (plan 2026-11-19 §3 T6, D6, Q7): the rules of one price list through the
 // real routes and ops (price_list_rules.save / .delete, pricelists.manage). Invented data only.
 //   - create; the same file again -> "exists" (0 changes), a third time -> already_imported
-//   - another price -> the rule's price replaced (A -> B -> A -> B ends on B; never a stale key)
+//   - another price -> "updated" (test: will_update), the rule's price replaced (A -> B -> A -> B ends on B)
 //   - the op's own codes per line (table); duplicates in the file; dry run writes nothing
 //   - another company's list -> 404 not_found; its article codes -> introuvable
 //   - data.import without pricelists.manage -> every line forbidden_role, nothing written
@@ -165,12 +165,16 @@ describe('price rules import', () => {
     expect(await ruleRows()).toBe(before + 3);
   });
 
-  it('another price replaces the rule (same position); A -> B -> A -> B ends on B', async () => {
+  it('another price -> updated (will_update at the test); the rule replaced at the same position; A -> B -> A -> B ends on B', async () => {
     const owner = tok(A, 'owner');
     const wood = async () => (await rules()).filter((r) => r.itemId === catA.wood);
     const first = (await wood())[0]!;
     for (const [price, centimes] of [['50,00', 5000], ['45,50', 4550], ['50,00', 5000]] as const) {
-      expect((await importFile(owner, [`WOOD;piece;0;${price};;;`])).counts).toEqual({ created: 1 });
+      const job = await prepare(owner, csv([`WOOD;piece;0;${price};;;`]), { priceListId: listA });
+      expect((await checkAll(owner, job.id)).counts).toEqual({ ok: 1 });
+      const info = (await data<{ rows: { info: { code: string } | null }[] }>('imports.rows', owner, { jobId: job.id, limit: 10 })).rows[0]!.info;
+      expect(info?.code).toBe('will_update');
+      expect((await runAll(owner, job.id, job.hash)).counts).toEqual({ updated: 1 });
       const now = await wood();
       expect(now.length).toBe(1);
       expect(now[0]).toMatchObject({ fixedPriceCentimes: centimes, discountBp: null, position: first.position });

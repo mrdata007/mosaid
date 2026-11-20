@@ -10,9 +10,10 @@
 //   Valable du/au  plain days; from after to -> the op's invalid_date.
 // Upsert: a live rule of the list with the same article + unit + minimum + period is "the same rule":
 //   same price      -> existing() = that rule: "exists", untouched;
-//   another price   -> price_list_rules.delete of the old rule + price_list_rules.save of the new one
-//                      (same position), in the line's savepoint: the old rule stays for the document
-//                      lines that name it (0089: a rule is never removed), the list now gives the new price;
+//   another price   -> "updated" (outcome): price_list_rules.delete of the old rule + price_list_rules.save
+//                      of the new one (same position), in the line's savepoint: the old rule stays for the
+//                      document lines that name it (0089: a rule is never removed), the list now gives the
+//                      new price;
 //   none            -> price_list_rules.save.
 // Key (D6): the list, the rule's identity, the price AND the rule it replaces (none / its id). A
 // replacement makes a new rule id, so A -> B -> A -> B never meets an old key; the same file twice is
@@ -176,6 +177,11 @@ export const priceRulesTarget: ImportTarget<PriceRuleRecord, PriceRuleLookups, P
 
   existing(r) {
     return r.same?.samePrice ? r.same.id : null;
+  },
+
+  /** A rule of the list whose price changes: the line ends "updated" (the test shows will_update). */
+  outcome(r) {
+    return r.same ? 'updated' : 'created';
   },
 
   steps(r, l) {

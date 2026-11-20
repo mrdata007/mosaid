@@ -1,28 +1,32 @@
 // T4 "Factures impayées d'ouverture" (plan 2026-11-19 §3 T4, D5, D6; Ali Q3: an OPENING BALANCE, REVIEW
 // STOP: money). One target per side, same rules:
-//   customer_open_items -> customer_open_items.add (sales.post, PIN)
-//   supplier_open_items -> supplier_open_items.add (purchases.post, PIN)
+//   customer_open_items -> customer_open_items.add (sales.post, PIN), then invoices.get (sales.view, which
+//                          sales.post requires) to read back what was stored
+//   supplier_open_items -> supplier_open_items.add (purchases.post, PIN), then bills.get (purchases.view)
 // Never app.post_invoice: openings stay outside our numbering, the VAT summary and the sales / purchase
 // analysis (0199; api/test/opening-items.test.ts proves it op by op).
 //
 // All or nothing (meta.partial false): the engine runs the whole file in ONE transaction and any
 // refused line undoes it. Options typed on the screen: date de reprise* (cutoverDate) and total
 // attendu* (expectedTotalCentimes).
-//   Partner   by ICE first (15 digits; not found -> introuvable, never a fallback on the name), else the
-//             exact name (accents / case folded); none -> not_found_ref, several -> ambiguous_match.
+//   Partner   partners.index (partners.view): by ICE first (15 digits; not found -> introuvable, never a
+//             fallback on the name), else the exact name (accents / case folded); none -> not_found_ref,
+//             several -> ambiguous_match.
 //   Date      ≤ the date de reprise (invalid_date); ≤ today and the rest: the op's own codes.
 //   Échéance  optional; before the date -> the op's own code (invalid_date / invalid_event, as 0042).
 //   Montant   parseMoney (refuses "1,234"); ≤ 0 -> invalid_amount (the database's code).
-//   Supplier  the reference is stored "<n°> — <fournisseur>": two suppliers may print the same number
-//             and the database's opening reference is unique per company; supplierRef = the column
-//             "N° facture fournisseur", else the n°.
-// File: the same stored reference twice -> duplicate_in_file; the sum of the lines must equal the
-// typed total, else totals_mismatch (on the first line: the run stays refused). With all or nothing,
-// the stored sum is then the file's sum: each line's op stores exactly its amount or the file is undone.
-// Key (D6): the line's content (side, reference, partner, amount, dates) hashed — the same file again ->
-// already_imported; the same reference with another amount -> the op's duplicate_document (the
-// database's unique index is the second lock), so a changed line is never silently skipped. The op's
-// clientEventId is derived from the company and the key (a retried request is the same event).
+//   Supplier  prepare(): when two suppliers share a n° in the file, each of their references is stored
+//             "<n°> — <fournisseur>" (the database's opening reference is unique per company); otherwise
+//             the n° as is. supplierRef = the column "N° facture fournisseur", else the n°.
+// Totals (D5): fileChecks refuses a file whose sum differs from the typed total (totals_mismatch, at
+// the test). afterRun, inside the run's transaction, checks again: every line's stored amount (read
+// back by the line's second step) = its file amount, the stored sum = the file's sum = the typed total;
+// otherwise totals_mismatch and the whole file is rolled back.
+// Key (D6): the line's content (side, stored reference, partner, amount, dates, supplierRef) hashed.
+// Why not the reference alone: the same reference re-sent with another amount must not be skipped as
+// already_imported (the stored sum would then silently differ from the file); with the content key it
+// reaches the op, which refuses it (duplicate_document) and blocks the file. The same file again ->
+// every line already_imported. The op's clientEventId is derived from the company and the content.
 // existing(): none (no read exposes opening references; one typed by hand -> duplicate_document).
 import { createHash } from 'node:crypto';
 import {
@@ -38,18 +42,25 @@ import {
   type ImportRefEntity,
   type ImportTargetMeta,
 } from '@erp/contract';
-import type { FieldCells, ImportIssue, ImportTarget, LookupContext, ParsedLine } from './types.js';
+import type { FieldCells, ImportIssue, ImportLine, ImportTarget, LookupContext, ParsedLine } from './types.js';
 
 type Side = 'customer' | 'supplier';
 
 export interface OpenItemRecord {
   partnerId: string;
-  /** The reference stored (opening_ref): the n°, or "<n°> — <fournisseur>" on the supplier side. */
+  partnerName: string;
+  /** The n° as typed in the file. */
+  number: string;
+  /** The reference stored (opening_ref): the n°, or "<n°> — <fournisseur>" (prepare, supplier side). */
   reference: string;
   amountCentimes: number;
   date: string;
   dueDate: string | null;
+  /** Supplier side: the supplier's own number (column, else the n°). */
   supplierRef: string | null;
+  /** The whole file's sum and line count (the lines that parse; set by prepare). */
+  fileSumCentimes: number;
+  fileLines: number;
 }
 
 interface Partner {
@@ -72,7 +83,6 @@ export const OpenItemsImportOptions = z.strictObject({
 });
 export type OpenItemsImportOptions = z.infer<typeof OpenItemsImportOptions>;
 
-const PAGE = 80;
 const REFERENCE_MAX = 200;
 /** The supplier's n° keeps room for " — <name>" (the stored reference is ≤ 200). */
 const SUPPLIER_NO_MAX = 100;
@@ -99,11 +109,23 @@ export function madText(centimes: number): string {
 
 const text = (v: ImportCell | undefined): string | null => cellText(v ?? null);
 
-function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarget<OpenItemRecord, OpenItemLookups, OpenItemsImportOptions> {
+/**
+ * What each line's second step read back (stored amount), by record object, for afterRun in the same
+ * transaction. A WeakMap: nothing outlives the request's records.
+ */
+const storedAmounts = new WeakMap<OpenItemRecord, number>();
+
+/** The line's content (every value the op stores): the replay key and the clientEventId come from it. */
+function contentOf(side: Side, r: OpenItemRecord): string {
+  return [side, r.reference, r.partnerId, r.amountCentimes, r.date, r.dueDate ?? '', r.supplierRef ?? ''].join('\u0000');
+}
+const keyOf = (side: Side, r: OpenItemRecord): string => `oi:${createHash('sha256').update(contentOf(side, r)).digest('hex')}`;
+
+export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarget<OpenItemRecord, OpenItemLookups, OpenItemsImportOptions> {
   const label = (key: string): string => meta.fields.find((f) => f.key === key)?.labelFr ?? key;
   const refused = (code: string, params?: ImportIssue['params']): ParsedLine<OpenItemRecord> => ({ ok: false, issues: [params ? { code, params } : { code }] });
   const entity: ImportRefEntity = side === 'customer' ? 'customer_invoice' : 'supplier_bill';
-  const listOp = side === 'customer' ? 'customers.list' : 'suppliers.list';
+  const mismatch = (fileSum: number, expected: number): ImportIssue => ({ code: 'totals_mismatch', params: { fileTotal: madText(fileSum), expected: madText(expected) } });
 
   function partnerOf(cells: FieldCells, l: OpenItemLookups): Partner | ParsedLine<OpenItemRecord> {
     const iceCell = cells.ice ?? null;
@@ -133,19 +155,13 @@ function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarget<OpenI
       const byName = new Map<string, Partner[]>();
       // without partners.view no partner is visible: every line is "introuvable", nothing is written
       if (ctx.permissions.has('partners.view')) {
-        for (let offset = 0; ; offset += PAGE) {
-          const page = await ctx.read<{ rows: { id: string; name: string; ice: string | null }[]; total: number }>(listOp, {
-            offset,
-            limit: PAGE,
-            sort: { field: 'name', dir: 'asc' },
-          });
-          for (const r of page.rows) {
-            const p = { id: r.id, name: r.name };
-            if (r.ice) byIce.set(r.ice, [...(byIce.get(r.ice) ?? []), p]);
-            const k = fold(cellText(r.name) ?? '');
-            byName.set(k, [...(byName.get(k) ?? []), p]);
-          }
-          if (page.rows.length < PAGE || offset + PAGE >= page.total) break;
+        const rows = await ctx.read<{ id: string; name: string; folded: string; ice: string | null }[]>('partners.index', {
+          kind: side === 'customer' ? 'customers' : 'suppliers',
+        });
+        for (const r of rows) {
+          const p = { id: r.id, name: r.name };
+          if (r.ice) byIce.set(r.ice, [...(byIce.get(r.ice) ?? []), p]);
+          byName.set(r.folded, [...(byName.get(r.folded) ?? []), p]);
         }
       }
       return { companyId: ctx.companyId, byIce, byName };
@@ -179,16 +195,35 @@ function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarget<OpenI
       if (!amount.ok) return refused('invalid_value', { field: label('amount'), value: text(amountCell), reason: amount.reason });
       if (amount.centimes <= 0) return refused('invalid_amount');
 
-      let reference = no;
-      let supplierRef: string | null = null;
+      const record: OpenItemRecord = {
+        partnerId: partner.id,
+        partnerName: partner.name,
+        number: no,
+        reference: no,
+        amountCentimes: amount.centimes,
+        date: date.date,
+        dueDate,
+        supplierRef: side === 'supplier' ? (text(cells.supplierRef) ?? no) : null,
+        fileSumCentimes: amount.centimes,
+        fileLines: 1,
+      };
+      return { ok: true, record, key: keyOf(side, record) };
+    },
+
+    prepare(lines) {
+      // suppliers sharing a n° in this file (exact, as the database's unique opening reference compares)
+      const owners = new Map<string, Set<string>>();
       if (side === 'supplier') {
-        const room = REFERENCE_MAX - no.length - SEP.length;
-        reference = `${no}${SEP}${partner.name.slice(0, room)}`.trim();
-        supplierRef = text(cells.supplierRef) ?? no;
+        for (const l of lines) owners.set(l.record.number, (owners.get(l.record.number) ?? new Set()).add(l.record.partnerId));
       }
-      const record: OpenItemRecord = { partnerId: partner.id, reference, amountCentimes: amount.centimes, date: date.date, dueDate, supplierRef };
-      const content = [side, reference, partner.id, amount.centimes, date.date, dueDate ?? '', supplierRef ?? ''].join('\u0000');
-      return { ok: true, record, key: `oi:${createHash('sha256').update(content).digest('hex')}` };
+      const fileSumCentimes = lines.reduce((s, l) => s + l.record.amountCentimes, 0);
+      return lines.map((l): ImportLine<OpenItemRecord> => {
+        const shared = (owners.get(l.record.number)?.size ?? 0) > 1;
+        const room = REFERENCE_MAX - l.record.number.length - SEP.length;
+        const reference = shared ? `${l.record.number}${SEP}${l.record.partnerName.slice(0, room)}`.trim() : l.record.number;
+        const record: OpenItemRecord = { ...l.record, reference, fileSumCentimes, fileLines: lines.length };
+        return { line: l.line, record, key: keyOf(side, record) };
+      });
     },
 
     fileChecks(lines, options) {
@@ -203,7 +238,7 @@ function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarget<OpenI
       }
       const head = lines[0];
       if (head && sum !== options.expectedTotalCentimes && !out.some((o) => o.line === head.line)) {
-        out.push({ line: head.line, issue: { code: 'totals_mismatch', params: { fileTotal: madText(sum), expected: madText(options.expectedTotalCentimes) } } });
+        out.push({ line: head.line, issue: mismatch(sum, options.expectedTotalCentimes) });
       }
       return out;
     },
@@ -212,12 +247,45 @@ function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarget<OpenI
       return null;
     },
 
-    steps(r, l, _options) {
-      const clientEventId = uuidFromHash(`${l.companyId}\u0000${entity}\u0000${r.reference}\u0000${r.partnerId}\u0000${r.amountCentimes}\u0000${r.date}\u0000${r.dueDate ?? ''}\u0000${r.supplierRef ?? ''}`);
+    steps(r, l) {
+      const clientEventId = uuidFromHash(`${l.companyId}\u0000${entity}\u0000${contentOf(side, r)}`);
       const common = { clientEventId, reference: r.reference, amountCentimes: r.amountCentimes, date: r.date, dueDate: r.dueDate };
       return side === 'customer'
-        ? [{ op: 'customer_open_items.add', input: { ...common, customerId: r.partnerId } }]
-        : [{ op: 'supplier_open_items.add', input: { ...common, supplierId: r.partnerId, supplierRef: r.supplierRef } }];
+        ? [
+            { op: 'customer_open_items.add', input: { ...common, customerId: r.partnerId } },
+            { op: 'invoices.get', input: (prev: readonly unknown[]) => ({ invoiceId: (prev[0] as { id: string }).id }) },
+          ]
+        : [
+            { op: 'supplier_open_items.add', input: { ...common, supplierId: r.partnerId, supplierRef: r.supplierRef } },
+            { op: 'bills.get', input: (prev: readonly unknown[]) => ({ billId: (prev[0] as { id: string }).id }) },
+          ];
+    },
+
+    recordId(outputs, record) {
+      const id = (outputs[0] as { id?: unknown } | undefined)?.id;
+      const back = outputs[1] as { ttcCentimes?: unknown; totalCentimes?: unknown } | null | undefined;
+      const stored = side === 'customer' ? back?.ttcCentimes : back?.totalCentimes;
+      // what the database holds for this line (afterRun compares it with the file); unreadable -> NaN: refused
+      if (record) storedAmounts.set(record, typeof stored === 'number' ? stored : Number.NaN);
+      return typeof id === 'string' ? id : null;
+    },
+
+    async afterRun(_ctx, lines, options) {
+      const head = lines[0];
+      if (!head) return null;
+      const fileSum = head.record.fileSumCentimes;
+      if (fileSum !== options.expectedTotalCentimes) return mismatch(fileSum, options.expectedTotalCentimes);
+      let stored = 0;
+      for (const l of lines) {
+        // a line written now: what the database stored; a line imported by an earlier file: its key
+        // holds its amount, so the earlier import stored exactly this amount
+        const s = storedAmounts.get(l.record) ?? l.record.amountCentimes;
+        if (s !== l.record.amountCentimes) return mismatch(fileSum, options.expectedTotalCentimes);
+        stored += s;
+      }
+      // the whole file in this transaction (the run; a test of ≤ 100 lines): the stored sum is the file's
+      if (lines.length === head.record.fileLines && stored !== fileSum) return mismatch(fileSum, options.expectedTotalCentimes);
+      return null;
     },
   };
 }

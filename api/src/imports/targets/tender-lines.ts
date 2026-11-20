@@ -10,15 +10,13 @@
 // Options: another company's tender or an unknown one -> 404 not_found before any line (tenders.get);
 // another company's lot -> every line not_found (the op), nothing written.
 //
-// The engine runs one target step list per line, so each line is one tender_lines.import call of one
-// line (the op appends in file order; the same savepoint / transaction rules as a single call), then
-// tenders.get to name the tender as the line's record (import_refs entity tender_lines points at the
-// tender). Key (D6): tender + lot + the line's content, hashed: the same bordereau sent again to the
-// same tender -> every line already_imported, nothing appended. Two identical lines in one file are
-// refused (duplicate_in_file): an identical line would otherwise share its key.
-// LIMIT (reported to the lead): the plan's key is ONE key per file (tender:<id>|sha256(lines)) and ONE
-// call; the engine has no whole-file step yet, so a second, different bordereau that repeats a line of
-// an earlier one shows that line as already_imported at the check (visible, but not refused).
+// Whole-file mode (plan D5 / D6, engine round 3): fileSteps = ONE tender_lines.import call with every
+// line in file order (the op appends 1..500 lines, all or nothing); fileKey = tender:<id>|sha256(the
+// lot and the lines), claimed once in the same transaction; the file's record is the tender. The same
+// bordereau sent again to the same tender (and lot) -> every line already_imported ("déjà importé"),
+// nothing appended. Lines carry their own content hash as key, but only the file's key is ever
+// claimed: a different bordereau that repeats a line of an earlier one is a new file, imported whole.
+// Identical lines inside a file are allowed (a bordereau may repeat a section title).
 import { createHash } from 'node:crypto';
 import { cellText, parseMoney, TENDER_LINES_IMPORT_META, z, type ImportCell } from '@erp/contract';
 import { ApiError } from '../../errors.js';
@@ -119,31 +117,31 @@ export const tenderLinesTarget: ImportTarget<TenderLineRecord, TenderLineLookups
     return { ok: true, record, key: keyOf(l, record) };
   },
 
-  fileChecks(lines) {
-    const out: { line: number; issue: ImportIssue }[] = [];
-    const first = new Map<string, number>();
-    for (const l of lines) {
-      const seen = first.get(l.key);
-      if (seen === undefined) first.set(l.key, l.line);
-      else out.push({ line: l.line, issue: { code: 'duplicate_in_file', params: { field: label('designation'), firstLine: seen } } });
-    }
-    return out;
+  fileChecks() {
+    return [];
   },
 
   existing() {
     return null;
   },
 
-  steps(r, l) {
-    return [
-      { op: 'tender_lines.import', input: { tenderId: l.tenderId, lotId: l.lotId, lines: [importFields(r)] } },
-      { op: 'tenders.get', input: { tenderId: l.tenderId } },
-    ];
+  // whole-file mode: never called per line (fileSteps below)
+  steps() {
+    return [];
   },
 
-  recordId(outputs) {
-    const id = (outputs[1] as { id?: unknown } | null | undefined)?.id;
-    return typeof id === 'string' ? id : null;
+  fileSteps(lines, l) {
+    return [{ op: 'tender_lines.import', input: { tenderId: l.tenderId, lotId: l.lotId, lines: lines.map((x) => importFields(x.record)) } }];
+  },
+
+  fileKey(lines, options) {
+    const h = createHash('sha256').update(options.lotId ?? '');
+    for (const x of lines) h.update('\u0001').update(content(x.record));
+    return `tender:${options.tenderId}|${h.digest('hex')}`;
+  },
+
+  fileRecordId(_outputs, _lines, options) {
+    return options.tenderId;
   },
 };
 

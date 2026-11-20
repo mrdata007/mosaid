@@ -2,8 +2,10 @@
 // construction-pack.test.ts): a bordereau file into one tender (+ lot) through the real routes and
 // tender_lines.import (tenders.manage). All or nothing. Invented tenders and prices only.
 //   - sections and price lines appended in file order, in the lot; rates "20", "20 %", 0.2
-//   - the same bordereau again -> already imported, nothing appended
-//   - one bad line (the op's invalid_rate, a bad quantity) -> nothing written; identical lines refused
+//   - whole-file mode: ONE tender_lines.import call, key tender:<id>|sha256(lines)
+//   - the same bordereau again -> already imported ("déjà importé"), nothing appended; a different
+//     bordereau repeating a line -> imported whole; identical lines inside a file allowed
+//   - one bad line (a bad quantity; the op's invalid_rate on every line) -> nothing written
 //   - another company's tender -> 404 not_found; its lot -> not_found on the lines
 //   - data.import without tenders.manage -> forbidden_role
 //   - template -> parseUpload -> every field auto-mapped
@@ -137,6 +139,11 @@ describe('bordereau import', () => {
     const r = await run(owner, id, hash);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body).toMatchObject({ done: true, counts: { created: 4 } });
+    // one key for the whole file, pointing at the tender
+    const refs = await t.asAdmin((q) => q<{ external_ref: string; target_id: string }>(`SELECT external_ref, target_id::text FROM import_refs WHERE company_id = $1 AND entity = 'tender_lines'`, [C.co.companyId]));
+    expect(refs.length).toBe(1);
+    expect(refs[0]!.external_ref).toMatch(new RegExp(`^tender:${tender}\\|[0-9a-f]{64}$`));
+    expect(refs[0]!.target_id).toBe(tender);
     const list = await data<{ lines: { lotId: string | null; kind: string; priceNo: string | null; designation: string; unit: string | null; quantity: string | null; unitPriceCentimes: number | null; vatRateBp: number | null; htCentimes: number | null }[] }>(
       'tender_lines.list',
       owner,
@@ -156,31 +163,42 @@ describe('bordereau import', () => {
     expect(await lineCount()).toBe(4);
   });
 
-  it('one bad line -> the whole file blocked, nothing written; identical lines refused', async () => {
+  it('one unreadable line -> the whole file blocked, nothing written; the op refusing the file -> its code on every line', async () => {
     const owner = tok(C, 'owner');
     const before = await lineCount();
-    const file = csv([
-      '2.1;Béton de propreté;m3;10;900;20',
-      '2.2;Béton armé;m3;10;1500;7', // 7 % is not an active rate of the company (the op's code)
-      '2.3;Coffrage;m2;-4;50;20',
-      '2.4;Acier;kg;100;15;20',
-      '2.4;Acier;kg;100;15;20',
-      '2.5;;m2;1;1;20',
-    ]);
+    const file = csv(['2.1;Béton de propreté;m3;10;900;20', '2.3;Coffrage;m2;-4;50;20', '2.5;;m2;1;1;20', '2.6;Acier;kg;100;15;20']);
     const { id, hash } = await prepare(owner, file, { tenderId: tender, lotId: lot });
     await checkAll(owner, id);
-    expect((await rowsOf(owner, id)).map((x) => [x.line, x.code])).toEqual([
-      [2, null],
-      [3, 'invalid_rate'],
-      [4, 'invalid_value'],
-      [5, null],
-      [6, 'duplicate_in_file'],
-      [7, 'required_missing'],
+    expect((await rowsOf(owner, id)).map((x) => [x.line, x.status, x.code])).toEqual([
+      [2, 'ok', null],
+      [3, 'error', 'invalid_value'],
+      [4, 'error', 'required_missing'],
+      [5, 'ok', null],
     ]);
     const r = await run(owner, id, hash);
     expect([r.status, r.body.code]).toEqual([409, 'invalid_transition']);
     expect(await lineCount()).toBe(before);
     await op('imports.cancel', owner, { jobId: id });
+
+    // 7 % is not an active rate of the company: the ONE call is refused, its code on every line
+    const bad = await prepare(owner, csv(['2.1;Béton de propreté;m3;10;900;20', '2.2;Béton armé;m3;10;1500;7']), { tenderId: tender, lotId: lot });
+    await checkAll(owner, bad.id);
+    expect((await rowsOf(owner, bad.id)).map((x) => [x.line, x.code])).toEqual([
+      [2, 'invalid_rate'],
+      [3, 'invalid_rate'],
+    ]);
+    expect(await lineCount()).toBe(before);
+    await op('imports.cancel', owner, { jobId: bad.id });
+  });
+
+  it('a different bordereau repeating a line of an earlier one is imported whole; identical lines inside a file are kept', async () => {
+    const owner = tok(C, 'owner');
+    const before = await lineCount();
+    const file = csv([';TERRASSEMENTS;;;;', '1.1;Fouilles en pleine masse;m3;120;85,00;20', ';TERRASSEMENTS;;;;', '5.1;Tranchées;ml;40;60;20']);
+    const { id, hash } = await prepare(owner, file, { tenderId: tender, lotId: lot });
+    expect((await checkAll(owner, id)).counts).toEqual({ ok: 4 });
+    expect((await run(owner, id, hash)).body).toMatchObject({ done: true, counts: { created: 4 } });
+    expect(await lineCount()).toBe(before + 4);
   });
 
   it("another company's tender -> 404 not_found; its lot -> not_found on every line; nothing written", async () => {

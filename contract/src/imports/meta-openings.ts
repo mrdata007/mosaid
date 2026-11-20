@@ -22,7 +22,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       example: customer ? 'FA-2025-0142' : 'FF-2025-0077',
       help: customer
         ? "Numéro de l'ancien logiciel, unique dans la société."
-        : "Numéro de l'ancien logiciel ; enregistré « <n°> — <fournisseur> » (deux fournisseurs peuvent avoir le même numéro).",
+        : "Numéro de l'ancien logiciel ; enregistré « <n°> — <fournisseur> » quand deux fournisseurs du fichier ont le même numéro.",
     },
     {
       key: 'partner',

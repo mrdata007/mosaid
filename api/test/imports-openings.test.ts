@@ -18,7 +18,8 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
-import { madText, uuidFromHash } from '../src/imports/targets/open-items.js';
+import { customerOpenItemsTarget, madText, uuidFromHash, type OpenItemRecord } from '../src/imports/targets/open-items.js';
+import type { LookupContext } from '../src/imports/targets/types.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
@@ -143,6 +144,55 @@ describe('pure helpers', () => {
     expect(uuidFromHash('y')).not.toBe(a);
     expect(madText(1_250_000)).toBe('12 500,00');
     expect(madText(5)).toBe('0,05');
+  });
+});
+
+describe('afterRun: the stored sum, inside the run transaction', () => {
+  const target = customerOpenItemsTarget;
+  const ctx = {} as LookupContext;
+  const options = { cutoverDate: '2025-12-31', expectedTotalCentimes: 30_000 };
+  const rec = (amountCentimes: number, over: Partial<OpenItemRecord> = {}): OpenItemRecord => ({
+    partnerId: 'p',
+    partnerName: 'P',
+    number: 'N',
+    reference: 'N',
+    amountCentimes,
+    date: '2025-01-01',
+    dueDate: null,
+    supplierRef: null,
+    fileSumCentimes: 30_000,
+    fileLines: 2,
+    ...over,
+  });
+  const lines = (a: OpenItemRecord, b: OpenItemRecord) => [
+    { line: 2, record: a, key: 'k1' },
+    { line: 3, record: b, key: 'k2' },
+  ];
+  it('stored = file = typed -> no issue; a line imported earlier counts its own amount', async () => {
+    const a = rec(10_000);
+    const b = rec(20_000);
+    target.recordId!([{ id: 'x' }, { ttcCentimes: 10_000 }], a, options);
+    expect(await target.afterRun!(ctx, lines(a, b), options)).toBeNull();
+  });
+  it('a stored amount different from the file -> totals_mismatch (everything rolled back by the engine)', async () => {
+    const a = rec(10_000);
+    const b = rec(20_000);
+    target.recordId!([{ id: 'x' }, { ttcCentimes: 10_000 }], a, options);
+    target.recordId!([{ id: 'y' }, { ttcCentimes: 19_999 }], b, options);
+    expect(await target.afterRun!(ctx, lines(a, b), options)).toMatchObject({ code: 'totals_mismatch' });
+    const c = rec(10_000);
+    target.recordId!([{ id: 'z' }, null], c, options); // unreadable -> refused
+    expect(await target.afterRun!(ctx, lines(c, rec(20_000)), options)).toMatchObject({ code: 'totals_mismatch' });
+  });
+  it('the file sum different from the typed total -> totals_mismatch; lines missing from the whole file -> totals_mismatch', async () => {
+    expect(await target.afterRun!(ctx, lines(rec(10_000), rec(20_000)), { ...options, expectedTotalCentimes: 30_001 })).toMatchObject({
+      code: 'totals_mismatch',
+      params: { fileTotal: '300,00', expected: '300,01' },
+    });
+    // a test chunk holding part of the file: only its lines' stored amounts are compared
+    expect(await target.afterRun!(ctx, [{ line: 3, record: rec(20_000, { fileLines: 3 }), key: 'k' }], options)).toBeNull();
+    // the whole run with a line amount that does not add up to the file's sum
+    expect(await target.afterRun!(ctx, lines(rec(10_000), rec(10_000)), options)).toMatchObject({ code: 'totals_mismatch' });
   });
 });
 
@@ -299,17 +349,20 @@ describe('customer opening invoices', () => {
 });
 
 describe('supplier opening invoices', () => {
-  it('the same n° at two suppliers -> two openings "<n°> — <fournisseur>", supplierRef kept; a missing purchases.post -> forbidden_role', async () => {
+  it('the same n° at two suppliers in the file -> "<n°> — <fournisseur>", a n° of one supplier kept as is, supplierRef kept; a missing purchases.post -> forbidden_role', async () => {
     const achats = tok(L, 'achats');
     const before = await supOpenings(L);
     const file = csv(SUP_HEAD, [
       `F-100;Fournisseur 1;;${today};;1 000,00;`,
       `F-100;;000000000000004;${today};${today};500;FD-77`,
+      `F-101;Fournisseur 1;;${today};;10;`,
     ]);
-    const { id, hash } = await prepare(achats, 'supplier_open_items', file, { cutoverDate: today, expectedTotalCentimes: 150_000 });
-    expect((await checkAll(achats, id)).counts).toEqual({ ok: 2 });
-    expect((await post(`/v1/imports/${id}/run`, achats, { fromRow: 0, mappingHash: hash })).body).toMatchObject({ done: true, counts: { created: 2 } });
-    expect(await supOpenings(L)).toBe(before + 2);
+    const { id, hash } = await prepare(achats, 'supplier_open_items', file, { cutoverDate: today, expectedTotalCentimes: 151_000 });
+    expect((await checkAll(achats, id)).counts).toEqual({ ok: 3 });
+    expect((await post(`/v1/imports/${id}/run`, achats, { fromRow: 0, mappingHash: hash })).body).toMatchObject({ done: true, counts: { created: 3 } });
+    expect(await supOpenings(L)).toBe(before + 3);
+    // a n° only one supplier uses in the file is stored as is
+    expect(await count(`SELECT count(*)::int AS n FROM supplier_invoices WHERE company_id = $1 AND opening_ref = 'F-101' AND supplier_ref = 'F-101'`, [L.co.companyId])).toBe(1);
     const rows = await t.asAdmin((q) =>
       q<{ opening_ref: string; supplier_ref: string; supplier_id: string }>(
         `SELECT opening_ref, supplier_ref, supplier_id::text FROM supplier_invoices WHERE company_id = $1 AND opening_ref LIKE 'F-100%' ORDER BY opening_ref`,
@@ -329,7 +382,13 @@ describe('supplier opening invoices', () => {
     await checkAll(ventes, job.id);
     expect(await codes(ventes, job.id)).toEqual([[2, 'error', 'forbidden_role']]);
     await cancel(ventes, job.id);
-    expect(await supOpenings(L)).toBe(before + 2);
+    expect(await supOpenings(L)).toBe(before + 3);
+
+    // the same supplier twice with one n° -> duplicate in the file (no rename)
+    const dup = await prepare(achats, 'supplier_open_items', csv(SUP_HEAD, [`F-400;Fournisseur 1;;${today};;100;`, `F-400;Fournisseur 1;;${today};;100;`]), { cutoverDate: today, expectedTotalCentimes: 20_000 });
+    await checkAll(achats, dup.id);
+    expect(await codes(achats, dup.id)).toEqual([[2, 'ok', null], [3, 'error', 'duplicate_in_file']]);
+    await cancel(achats, dup.id);
   });
 
   it('due date before the date -> the op\'s invalid_event (as 0042 for suppliers)', async () => {
