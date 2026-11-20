@@ -476,6 +476,35 @@ describe('owner notice ops (notices.owner_admins, notices.owner_not_activated)',
   });
 });
 
+describe('REVIEW STOP 3 fixes', () => {
+  it('fix 2: the e-mail check start needs a fresh PIN (stale -> 401 pin_required, nothing sent); after the step-up it sends', async () => {
+    const a = await activate();
+    await staleStepUp(a.b);
+    sent.length = 0;
+    expect(await a.b.post('/v1/web/recovery/email/start')).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    expect(sent).toEqual([]);
+    expect((await a.b.post('/v1/auth/step-up', { pin: a.pin })).status).toBe(200);
+    expect((await a.b.post('/v1/web/recovery/email/start')).status).toBe(200);
+    expect(sent).toEqual([expect.objectContaining({ channel: 'email', to: a.email })]);
+    expect(await new Browser().post('/v1/web/recovery/email/start')).toMatchObject({ status: 401, body: { code: 'no_session' } });
+  });
+
+  it('fix 1: over the company cap (30 codes a day) a reset start answers the same and sends nothing', async () => {
+    const C = await seedCompany(t, 'Atelier Plafond');
+    const p = await person(C);
+    const a = await activate(p, C);
+    await confirmMail(a);
+    for (let i = 0; i < 29; i++) {
+      await sql(`INSERT INTO auth.events (company_id, user_id, kind) VALUES ($1, $2, 'recovery_email_code')`, [C.companyId, C.userIds.worker]);
+    }
+    sent.length = 0;
+    const r = await new Browser().post('/v1/web/password/reset/start', { contact: a.email });
+    expect([r.status, r.body]).toEqual([200, { ok: true }]);
+    await flush();
+    expect(sent).toEqual([]);
+  });
+});
+
 describe('secrets', () => {
   it('no password, temporary password or reset code in any log line or stored auth / client row', async () => {
     const all = logs.join('\n');

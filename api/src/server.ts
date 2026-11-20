@@ -157,6 +157,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       cookies,
       sender: deps.recoverySender ?? null,
       logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
+      sessions,
+      now,
     });
     // 0194 S4: own e-mail / password, password reset (same code sender: none -> 503 recovery_unavailable).
     registerAccountRoutes(scope, {

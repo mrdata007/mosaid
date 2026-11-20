@@ -538,9 +538,10 @@ describe('the access sheet: once, 7 days, must_setup, the set-up (T3, T4, T5)', 
     // Bad e-mail or a non-hash -> invalid_event.
     expect(await errOf(auth('SELECT * FROM auth.finish_setup($1, $2, $3)', [s, 'pas-un-email', pwHash()]))).toBe('invalid_event');
     expect(await errOf(auth('SELECT * FROM auth.finish_setup($1, $2, $3)', [s, 'nadia@exemple.ma', 'mot-de-passe-en-clair']))).toBe('invalid_event');
-    // Another person's address -> email_taken.
+    // Another person's CONFIRMED address -> email_taken (0194 STOP 3: an unconfirmed one becomes a claim,
+    // db/test/email-and-reset.test.ts).
     const other = await person(A);
-    await sql(`UPDATE auth.credentials SET email = 'pris@exemple.ma' WHERE user_id = $1`, [other.id]);
+    await sql(`UPDATE auth.credentials SET email = 'pris@exemple.ma', email_verified_at = now() WHERE user_id = $1`, [other.id]);
     expect(await errOf(auth('SELECT * FROM auth.finish_setup($1, $2, $3)', [s, 'Pris@Exemple.ma', pwHash()]))).toBe('email_taken');
     const mine = pwHash();
     const done = await auth<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.finish_setup($1, $2, $3)', [s, ' Nadia.Essai@Exemple.MA ', mine]);

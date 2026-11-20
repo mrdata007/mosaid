@@ -64,6 +64,19 @@ describe('Mon e-mail', () => {
     await waitFor(() => expect(calls('POST /v1/web/recovery/email/finish')).toEqual([{ name: 'POST /v1/web/recovery/email/finish', input: { code: '123456' } }]));
   });
 
+  it('STOP 3: the code start asks the PIN again when stale (step-up), then sends once more', async () => {
+    const { user, calls } = setup([account()], {
+      'POST /v1/web/password/reset/available': { status: 200, body: { available: true } },
+      'POST /v1/web/recovery/email/start': [fail(401, 'pin_required'), ok],
+      'POST /v1/auth/step-up': ok,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Recevoir un code' }));
+    await user.type(await screen.findByLabelText(/^Code PIN/), PIN);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByLabelText('Code reçu')).toBeInTheDocument();
+    expect(calls('POST /v1/web/recovery/email/start')).toHaveLength(2);
+  });
+
   it('a confirmed address: no confirmation box even when sending works', async () => {
     setup([account({ emailVerified: true })], { 'POST /v1/web/password/reset/available': { status: 200, body: { available: true } } });
     expect(await screen.findByText('nadia@exemple.test (confirmé)')).toBeInTheDocument();

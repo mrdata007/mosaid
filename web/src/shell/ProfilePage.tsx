@@ -11,20 +11,11 @@ import { ApiFailure } from '../api/errors';
 import { useOp } from '../api/query';
 import '../auth/auth.css';
 import { authErrorKey } from '../auth/messages';
-import { useSession, type SessionValue } from '../auth/session';
+import { useSession } from '../auth/session';
+import { withStepUp } from '../auth/step-up';
 import { WeakPasswordFailure } from '../auth/web-api';
 import '../views/settings/settings.css';
 import { ErrorState, Loading } from '../views/states/states';
-
-/** A call that needs a fresh PIN: on 401 pin_required, the step-up dialog, then once more. */
-export async function withStepUp<T>(s: Pick<SessionValue, 'requestStepUp'>, call: () => Promise<T>): Promise<T> {
-  try {
-    return await call();
-  } catch (e) {
-    if (e instanceof ApiFailure && e.status === 401 && e.code === 'pin_required' && (await s.requestStepUp())) return call();
-    throw e;
-  }
-}
 
 const isPinRequired = (e: unknown) => e instanceof ApiFailure && e.code === 'pin_required';
 
@@ -56,10 +47,10 @@ function ConfirmEmail({ address, onDone }: { address: string; onDone: () => void
     setBusy(true);
     setMsg(null);
     try {
-      await s.auth.emailCheckStart();
+      await withStepUp(s, () => s.auth.emailCheckStart());
       setSent(true);
     } catch (e) {
-      setMsg(e instanceof ApiFailure && e.code === 'invalid_code' ? t('profile.confirmBad') : t(authErrorKey(e)));
+      setMsg(e instanceof ApiFailure && e.code === 'invalid_code' ? t('profile.confirmBad') : isPinRequired(e) ? t('profile.pinNeeded') : t(authErrorKey(e)));
     } finally {
       setBusy(false);
     }

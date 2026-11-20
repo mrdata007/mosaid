@@ -346,6 +346,12 @@ GRANT EXECUTE ON FUNCTION app.owner_admins_notice() TO app_user;
 --    email_cleared, ...). Owners / admins: unchanged.
 -- 9. app.my_account(): the caller's own e-mail, whether confirmed, his open claim, whether he has a
 --    password of his own (op account.get).
+-- 10. REVIEW STOP 3 fixes: (1) a per-company cap on codes sent, 30 a day (owner recovery, password
+--    reset and e-mail checks together, auth._company_code_cap), on top of the per-person limits, so a
+--    stranger cannot flood a company's mailboxes; over it the API answers the same, nothing is sent.
+--    (3) auth.finish_setup: an unconfirmed holder elsewhere -> claim, not email_taken. (4) a right reset
+--    code is not counted as a wrong try. (5) auth.finish_email_check locks the two credential rows in
+--    user_id order (two crossed claims cannot deadlock). (6) app.set_recovery_email clears email_claim.
 --
 -- Restated functions (each from its latest CREATE OR REPLACE; body identical except the lines named):
 --   auth.start_email_check     from 0156: - the owner-only condition (any person, not a shop session);
@@ -358,6 +364,14 @@ GRANT EXECUTE ON FUNCTION app.owner_admins_notice() TO app_user;
 --                                         The path without a claim is unchanged.
 --   auth.finish_owner_recovery from 0194 (S3 part above): + OR rc.purpose <> 'owner_pin' in the first check.
 --   app.my_notices             from 0156: + OR n.subject_user_id = n.user_id (his own notices).
+--   auth.start_owner_recovery  from 0156 (STOP 3 fix 1): + the company's daily cap (auth._company_code_cap)
+--                                         in the limits; the 10-wrong sum counts a used PASSWORD request's
+--                                         attempts in full (a right reset code is never counted, fix 4).
+--   auth.finish_setup          from 0193 (STOP 3 fix 3): an address held UNCONFIRMED by another account
+--                                         no longer blocks the first login: it becomes this person's
+--                                         email_claim (his own row; email unchanged); held CONFIRMED
+--                                         elsewhere -> email_taken as before.
+--   app.set_recovery_email     from 0157 (STOP 3 fix 6): + email_claim = NULL when the address changes.
 --   auth.events kind CHECK     from 0193: + email_set, email_cleared, password_changed,
 --                                         password_reset_requested, password_reset.
 --   auth.account_notices kind CHECK from 0193: + email_cleared.
@@ -395,6 +409,18 @@ ALTER TABLE auth.account_notices ADD CONSTRAINT account_notices_kind_check
 -- ---------------------------------------------------------------------------------------------
 -- 6. Every person's own e-mail
 -- ---------------------------------------------------------------------------------------------
+
+-- STOP 3 fix 1: true when the company already had 30 codes sent in the last 24 h (owner recovery and
+-- password reset requests: one auth.recoveries row each; e-mail checks: one recovery_email_code event
+-- each). Then no more code of any kind for anyone of that company that day.
+CREATE FUNCTION auth._company_code_cap(p_company uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+    SELECT (SELECT count(*) FROM auth.recoveries r WHERE r.company_id = p_company AND r.created_at > now() - interval '1 day')
+         + (SELECT count(*) FROM auth.events e WHERE e.company_id = p_company AND e.kind = 'recovery_email_code'
+              AND e.at > now() - interval '1 day') >= 30
+  $$;
 
 -- The caller sets his own e-mail (the login identifier and, once confirmed, the reset address). Only
 -- his own row: no parameter names a person. 'recorded' = his e-mail now, unconfirmed; 'claim' = another
@@ -470,7 +496,8 @@ CREATE FUNCTION app.my_account()
      WHERE me.id IS NOT NULL
   $$;
 
--- 0156's body - the owner-only condition; + the code goes to the open claim when there is one.
+-- 0156's body - the owner-only condition; + the code goes to the open claim when there is one; + the
+-- company cap (STOP 3).
 CREATE OR REPLACE FUNCTION auth.start_email_check(p_token_hash text, p_code_hash text) RETURNS TABLE (destination text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
@@ -492,7 +519,8 @@ CREATE OR REPLACE FUNCTION auth.start_email_check(p_token_hash text, p_code_hash
       RETURN;
     END IF;
     IF (SELECT count(*) FROM auth.events e WHERE e.user_id = s.user_id AND e.kind = 'recovery_email_code'
-          AND e.at > now() - interval '1 hour') >= 3 THEN
+          AND e.at > now() - interval '1 hour') >= 3
+       OR auth._company_code_cap(s.company_id) THEN
       RETURN;
     END IF;
     UPDATE auth.credentials cr SET email_code_hash = p_code_hash, email_code_until = now() + interval '10 minutes', email_code_tries = 0
@@ -502,7 +530,8 @@ CREATE OR REPLACE FUNCTION auth.start_email_check(p_token_hash text, p_code_hash
   END
   $$;
 
--- 0157's body + a confirmed claim takes the address from the account holding it unconfirmed.
+-- 0157's body + a confirmed claim takes the address from the account holding it unconfirmed; both rows
+-- locked in user_id order first (STOP 3).
 CREATE OR REPLACE FUNCTION auth.finish_email_check(p_token_hash text, p_code_hash text) RETURNS boolean
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
@@ -512,11 +541,18 @@ CREATE OR REPLACE FUNCTION auth.finish_email_check(p_token_hash text, p_code_has
     c auth.credentials;
     o auth.credentials;
     m record;
+    v_other uuid;
   BEGIN
     SELECT * INTO s FROM auth.session_context(p_token_hash);
     IF NOT FOUND OR s.is_shop THEN
       RETURN false;
     END IF;
+    -- STOP 3: the caller's row and the claimed address's holder are locked together in user_id order
+    -- (two people claiming each other's address at once never deadlock).
+    SELECT o2.user_id INTO v_other
+      FROM auth.credentials c2 JOIN auth.credentials o2 ON o2.email = c2.email_claim AND o2.user_id <> c2.user_id
+     WHERE c2.user_id = s.user_id;
+    PERFORM 1 FROM auth.credentials cr WHERE cr.user_id IN (s.user_id, v_other) ORDER BY cr.user_id FOR UPDATE;
     SELECT * INTO c FROM auth.credentials cr WHERE cr.user_id = s.user_id FOR UPDATE;
     IF NOT FOUND OR c.email_code_hash IS NULL OR c.email_code_until <= now() OR c.email_code_tries >= 5 THEN
       RETURN false;
@@ -526,7 +562,11 @@ CREATE OR REPLACE FUNCTION auth.finish_email_check(p_token_hash text, p_code_has
       RETURN false;
     END IF;
     IF c.email_claim IS NOT NULL THEN
-      SELECT * INTO o FROM auth.credentials cr WHERE cr.email = c.email_claim AND cr.user_id <> s.user_id FOR UPDATE;
+      SELECT * INTO o FROM auth.credentials cr WHERE cr.email = c.email_claim AND cr.user_id <> s.user_id;
+      IF FOUND AND o.user_id IS DISTINCT FROM v_other THEN
+        -- The holder changed between the read and the locks (rare): refused this time, the claim stays.
+        RETURN false;
+      END IF;
       IF FOUND AND o.email_verified_at IS NOT NULL THEN
         -- Confirmed by its holder meanwhile: the claim ends.
         UPDATE auth.credentials cr SET email_claim = NULL, email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0
@@ -535,8 +575,12 @@ CREATE OR REPLACE FUNCTION auth.finish_email_check(p_token_hash text, p_code_has
       END IF;
       IF FOUND THEN
         -- Only cleared, never set: the unconfirmed copy goes; that person is asked for another address.
+        -- His open code stays when it is for a claim of his own (it is not for this address).
         UPDATE auth.credentials cr
-           SET email = NULL, email_verified_at = NULL, email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0
+           SET email = NULL, email_verified_at = NULL,
+               email_code_hash = CASE WHEN cr.email_claim IS NULL THEN NULL ELSE cr.email_code_hash END,
+               email_code_until = CASE WHEN cr.email_claim IS NULL THEN NULL ELSE cr.email_code_until END,
+               email_code_tries = CASE WHEN cr.email_claim IS NULL THEN 0 ELSE cr.email_code_tries END
          WHERE cr.user_id = o.user_id AND cr.email_verified_at IS NULL;
         FOR m IN SELECT mm.company_id FROM public.memberships mm WHERE mm.user_id = o.user_id AND mm.active LOOP
           PERFORM auth._event(m.company_id, o.user_id, NULL, 'email_cleared', s.user_id);
@@ -790,8 +834,9 @@ CREATE FUNCTION auth.start_password_reset(p_contact text, p_request_hash text, p
     PERFORM 1 FROM auth.credentials c WHERE c.user_id = p.user_id FOR UPDATE;
     IF (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = p.user_id AND r.created_at > now() - interval '1 hour') >= 3
        OR (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = p.user_id AND r.created_at > now() - interval '1 day') >= 6
-       OR (SELECT coalesce(sum(CASE WHEN r.used_at IS NULL THEN r.attempts ELSE r.attempts - 1 END), 0)
-             FROM auth.recoveries r WHERE r.user_id = p.user_id AND r.created_at > now() - interval '1 day') >= 10 THEN
+       OR (SELECT coalesce(sum(CASE WHEN r.used_at IS NULL OR r.purpose = 'password' THEN r.attempts ELSE r.attempts - 1 END), 0)
+             FROM auth.recoveries r WHERE r.user_id = p.user_id AND r.created_at > now() - interval '1 day') >= 10
+       OR auth._company_code_cap(p.company_id) THEN
       RETURN;
     END IF;
     INSERT INTO auth.recoveries (company_id, user_id, channel, request_hash, code_hash, expires_at, purpose)
@@ -802,8 +847,8 @@ CREATE FUNCTION auth.start_password_reset(p_contact text, p_request_hash text, p
   $$;
 
 -- Step 2. The browser holding the request types the code: counted first (5 tries, 10 minutes), then
--- compared. Right -> the request is checked, and the API gets what the password rules need (only the
--- holder of a right code ever sees it). No row = refused.
+-- compared. Right -> the request is checked (the count taken back: only wrong codes count), and the API
+-- gets what the password rules need (only the holder of a right code ever sees it). No row = refused.
 CREATE FUNCTION auth.check_password_reset(p_request_hash text, p_code_hash text)
   RETURNS TABLE (display_name text, phone_e164 text, email text, company_name text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -821,7 +866,8 @@ CREATE FUNCTION auth.check_password_reset(p_request_hash text, p_code_hash text)
     IF p_code_hash IS DISTINCT FROM rc.code_hash THEN
       RETURN;
     END IF;
-    UPDATE auth.recoveries r SET checked_at = now() WHERE r.id = rc.id;
+    -- A right code is not a wrong try (STOP 3): the count goes back; a retry after weak_password costs nothing.
+    UPDATE auth.recoveries r SET checked_at = now(), attempts = r.attempts - 1 WHERE r.id = rc.id;
     RETURN QUERY
       SELECT u.display_name, c.phone_e164, c.email, co.name
         FROM public.users u
@@ -871,10 +917,154 @@ CREATE FUNCTION auth.finish_password_reset(p_request_hash text, p_code_hash text
   END
   $$;
 
+
+-- ---------------------------------------------------------------------------------------------
+-- 9. REVIEW STOP 3 restatements
+-- ---------------------------------------------------------------------------------------------
+
+-- 0156's body + the company's daily cap; the 10-wrong sum counts a used password request in full (a
+-- right reset code is never counted).
+CREATE OR REPLACE FUNCTION auth.start_owner_recovery(p_contact text, p_request_hash text, p_code_hash text)
+  RETURNS TABLE (channel text, destination text)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    o record;
+  BEGIN
+    IF p_request_hash IS NULL OR p_request_hash !~ '^[0-9a-f]{64}$' OR p_code_hash IS NULL OR p_code_hash !~ '^[0-9a-f]{64}$' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    SELECT * INTO o FROM auth._owner_by_contact(p_contact);
+    IF NOT FOUND THEN
+      RETURN;
+    END IF;
+    PERFORM 1 FROM auth.credentials c WHERE c.user_id = o.user_id FOR UPDATE;
+    IF (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 hour') >= 3
+       OR (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 day') >= 6
+       OR (SELECT coalesce(sum(CASE WHEN r.used_at IS NULL OR r.purpose = 'password' THEN r.attempts ELSE r.attempts - 1 END), 0)
+             FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 day') >= 10
+       OR auth._company_code_cap(o.company_id) THEN
+      RETURN;
+    END IF;
+    INSERT INTO auth.recoveries (company_id, user_id, channel, request_hash, code_hash, expires_at)
+      VALUES (o.company_id, o.user_id, o.channel, p_request_hash, p_code_hash, now() + interval '10 minutes');
+    PERFORM auth._event(o.company_id, o.user_id, NULL, 'recovery_requested', NULL);
+    RETURN QUERY SELECT o.channel, o.destination;
+  END
+  $$;
+
+-- 0193's body + an address held UNCONFIRMED by another account becomes this person's claim (his own row,
+-- his e-mail unchanged until he confirms it by code) instead of email_taken; held CONFIRMED -> email_taken.
+CREATE OR REPLACE FUNCTION auth.finish_setup(p_secret_hash text, p_email text, p_pw_hash text)
+  RETURNS TABLE (needs_pin boolean)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    d record;
+    c auth.credentials;
+    v_email text := lower(btrim(p_email));
+    v_confirmed boolean;
+  BEGIN
+    SELECT x.user_id, x.company_id, x.device_id INTO d
+      FROM auth._personal_device(p_secret_hash) x
+      JOIN auth.device_secrets ds ON ds.device_id = x.device_id
+     WHERE ds.must_setup;
+    IF NOT FOUND THEN
+      RETURN;
+    END IF;
+    IF v_email IS NULL OR length(v_email) > 254 OR v_email !~ '^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$'
+       OR NOT auth._pw_hash_ok(p_pw_hash) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    -- Lock order as auth.set_pin: the credential first, then the device row.
+    SELECT * INTO c FROM auth.credentials cr WHERE cr.user_id = d.user_id FOR UPDATE;
+    PERFORM 1 FROM auth.device_secrets ds WHERE ds.device_id = d.device_id AND ds.must_setup FOR UPDATE;
+    IF NOT FOUND OR c.user_id IS NULL OR NOT c.pw_temporary THEN
+      RETURN;
+    END IF;
+    SELECT o.email_verified_at IS NOT NULL INTO v_confirmed FROM auth.credentials o WHERE o.email = v_email AND o.user_id <> d.user_id;
+    IF v_confirmed THEN
+      RAISE EXCEPTION 'email_taken';
+    END IF;
+    IF v_confirmed IS NOT NULL THEN
+      -- Held unconfirmed elsewhere: a claim on HIS row only; the other account is not touched.
+      UPDATE auth.credentials cr
+         SET email_claim = v_email, email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0,
+             pw_hash = p_pw_hash, pw_set_at = now(), pw_temporary = false, pw_expires_at = NULL,
+             pw_failed_count = 0, pw_locked_until = NULL, pw_lock_count = 0
+       WHERE cr.user_id = d.user_id;
+    ELSE
+    BEGIN
+      UPDATE auth.credentials cr
+         SET email = v_email,
+             email_verified_at = CASE WHEN cr.email IS NOT DISTINCT FROM v_email THEN cr.email_verified_at END,
+             email_code_hash = CASE WHEN cr.email IS NOT DISTINCT FROM v_email THEN cr.email_code_hash END,
+             email_code_until = CASE WHEN cr.email IS NOT DISTINCT FROM v_email THEN cr.email_code_until END,
+             email_code_tries = CASE WHEN cr.email IS NOT DISTINCT FROM v_email THEN cr.email_code_tries ELSE 0 END,
+             recovery_channel = CASE WHEN cr.email IS NOT DISTINCT FROM v_email THEN cr.recovery_channel ELSE 'sms' END,
+             email_claim = NULL,
+             pw_hash = p_pw_hash, pw_set_at = now(), pw_temporary = false, pw_expires_at = NULL,
+             pw_failed_count = 0, pw_locked_until = NULL, pw_lock_count = 0
+       WHERE cr.user_id = d.user_id;
+    EXCEPTION WHEN unique_violation THEN
+      RAISE EXCEPTION 'email_taken';
+    END;
+    END IF;
+    UPDATE auth.device_secrets ds SET must_setup = false WHERE ds.device_id = d.device_id;
+    PERFORM auth._event(d.company_id, d.user_id, d.device_id, 'password_set', NULL);
+    RETURN QUERY SELECT ds.may_set_pin AND coalesce(ds.may_set_pin_until > now(), false)
+                   FROM auth.device_secrets ds WHERE ds.device_id = d.device_id;
+  END
+  $$;
+
+-- 0157's body + a new address also drops an open claim.
+CREATE OR REPLACE FUNCTION app.set_recovery_email(p_email text) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_user uuid := app.current_user_id();
+    v_company uuid := app.current_company_id();
+    v_email text := nullif(lower(btrim(p_email)), '');
+  BEGIN
+    IF v_user IS NULL OR NOT app.is_owner() THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    IF v_email IS NOT NULL AND v_email !~ '^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF v_email IS NOT NULL AND EXISTS (SELECT 1 FROM auth.credentials c WHERE c.email = v_email AND c.user_id <> v_user) THEN
+      RAISE EXCEPTION 'email_taken';
+    END IF;
+    INSERT INTO auth.credentials (user_id) VALUES (v_user) ON CONFLICT (user_id) DO NOTHING;
+    BEGIN
+      -- Unverified now: e-mail can no longer be the route; SMS it is (CHECK ..._ready_check).
+      UPDATE auth.credentials c
+         SET email = v_email, email_verified_at = NULL, email_code_hash = NULL, email_code_until = NULL, email_code_tries = 0,
+             recovery_channel = 'sms', email_claim = NULL
+       WHERE c.user_id = v_user AND c.email IS DISTINCT FROM v_email;
+    EXCEPTION WHEN unique_violation THEN
+      RAISE EXCEPTION 'email_taken';
+    END;
+    IF FOUND THEN
+      PERFORM auth._event_by(v_company, v_user, NULL, 'recovery_email_set', NULL);
+      PERFORM auth._notify_admins(v_company, v_user, 'recovery_email_set', NULL);
+    END IF;
+  END
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- S4 ownership and grants
 -- ---------------------------------------------------------------------------------------------
 
+ALTER FUNCTION auth._company_code_cap(uuid) OWNER TO app_owner;
+ALTER FUNCTION auth.start_owner_recovery(text, text, text) OWNER TO app_owner;
+ALTER FUNCTION auth.finish_setup(text, text, text) OWNER TO app_owner;
+ALTER FUNCTION app.set_recovery_email(text) OWNER TO app_owner;
 ALTER FUNCTION app.set_my_email(text) OWNER TO app_owner;
 ALTER FUNCTION app.my_account() OWNER TO app_owner;
 ALTER FUNCTION auth.start_email_check(text, text) OWNER TO app_owner;
@@ -890,6 +1080,7 @@ ALTER FUNCTION auth.start_password_reset(text, text, text) OWNER TO app_owner;
 ALTER FUNCTION auth.check_password_reset(text, text) OWNER TO app_owner;
 ALTER FUNCTION auth.finish_password_reset(text, text, text) OWNER TO app_owner;
 
+REVOKE EXECUTE ON FUNCTION auth._company_code_cap(uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.set_my_email(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION app.my_account() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION auth._personal_session(text) FROM PUBLIC;

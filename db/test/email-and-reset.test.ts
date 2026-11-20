@@ -490,6 +490,129 @@ describe('password reset by a confirmed e-mail (T14)', () => {
   });
 });
 
+describe('REVIEW STOP 3 fixes', () => {
+  /** A sheet for p (as Mosaid staff), used by password login: the must_setup browser's secret. */
+  async function setupBrowser(p: Person): Promise<string> {
+    const h = pwHash();
+    await sql('SELECT * FROM app.admin_issue_credentials($1, $2, $3, 7)', [p.co.companyId, p.id, h]);
+    const b = await auth<{ usable: boolean }>('SELECT usable FROM auth.begin_password_login($1)', [p.phone]);
+    expect(b[0]?.usable).toBe(true);
+    const secret = rnd();
+    const f = await auth<{ next_step: string }>('SELECT next_step FROM auth.finish_password_login($1, true, $2, $3)', [p.phone, h, sha(secret)]);
+    expect(f[0]?.next_step).toBe('setup');
+    return secret;
+  }
+  const finishSetup = (secret: string, mail: string) =>
+    auth<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.finish_setup($1, $2, $3)', [sha(secret), mail, pwHash()]);
+
+  it('fix 1: 30 codes a day per company (recoveries + e-mail checks together); over it no code of any kind', async () => {
+    const C = await seedCompany(t, 'Atelier Plafond');
+    const o = await person(C, 'owner', 'Patron Plafond');
+    const mail = await confirmed(o); // 1 e-mail check code
+    const w = await person(C);
+    const ws = await signedIn(w);
+    await setMail(w, newMail('plafond'));
+    // 29 more codes of the company (e-mail check events of other people), reaching 30.
+    for (let i = 0; i < 29; i++) {
+      await sql(`INSERT INTO auth.events (company_id, user_id, kind) VALUES ($1, $2, 'recovery_email_code')`, [C.companyId, C.userIds.worker]);
+    }
+    expect(await resetStart(mail, rnd(), '111111')).toEqual([]);
+    expect(await ownerStart(o.phone, rnd(), '111111')).toEqual([]);
+    expect(await startCheck(ws.token, '222222')).toEqual([]);
+    // Another company is not affected.
+    const a = await person(A);
+    const am = await confirmed(a);
+    expect(await resetStart(am, rnd(), '111111')).toHaveLength(1);
+  });
+
+  it('fix 3: set-up with an address held UNCONFIRMED elsewhere -> a claim on his own row, set-up done; CONFIRMED elsewhere -> email_taken', async () => {
+    const holder = await person(A, 'worker', 'Occupant Setup');
+    const held = newMail('occupee');
+    await setMail(holder, held);
+    const p = await person(A, 'worker', 'Nouveau Setup');
+    const secret = await setupBrowser(p);
+    expect(await finishSetup(secret, held)).toEqual([{ needs_pin: false }]);
+    expect(await creds(p.id)).toMatchObject({ email: null, email_claim: held, pw_temporary: false });
+    // The holder's row is not touched (never an e-mail on another person's row).
+    expect(await creds(holder.id)).toMatchObject({ email: held, verified: false, email_claim: null });
+    const q = await person(A, 'worker', 'Second Setup');
+    const conf = await confirmed(await person(A));
+    const s2 = await setupBrowser(q);
+    expect(await errOf(finishSetup(s2, conf))).toMatch('email_taken');
+    expect(await creds(q.id)).toMatchObject({ email: null, email_claim: null, pw_temporary: true });
+    // A free address: his e-mail as before (claim cleared).
+    const free = newMail('libre');
+    expect(await finishSetup(s2, free)).toEqual([{ needs_pin: false }]);
+    expect(await creds(q.id)).toMatchObject({ email: free, email_claim: null });
+  });
+
+  it('fix 4: a right reset code is not a wrong try (retries after weak_password cost nothing)', async () => {
+    const p = await person(A);
+    const mail = await confirmed(p);
+    const req = rnd();
+    await resetStart(mail, req, '454545');
+    for (let i = 0; i < 4; i++) expect(await resetCheck(req, '000002')).toEqual([]);
+    for (let i = 0; i < 6; i++) expect(await resetCheck(req, '454545')).toHaveLength(1);
+    expect(await sql(`SELECT attempts FROM auth.recoveries WHERE request_hash = $1`, [sha(req)])).toEqual([{ attempts: 4 }]);
+    expect(await resetFinish(req, '454545', pwHash())).toBe(true);
+    // The used request counts its 4 wrong tries, not 3.
+    const wrong = await sql<{ n: number }>(
+      `SELECT sum(CASE WHEN used_at IS NULL OR purpose = 'password' THEN attempts ELSE attempts - 1 END)::int AS n FROM auth.recoveries WHERE user_id = $1`,
+      [p.id],
+    );
+    expect(wrong[0]!.n).toBe(4);
+  });
+
+  it('fix 6: the owner setting a new recovery address drops an open claim', async () => {
+    const o = await person(B, 'owner', 'Patron Claim');
+    const holder = await person(B);
+    const held = newMail('tenue');
+    await setMail(holder, held);
+    expect(await setMail(o, held)).toBe('claim');
+    await as(o.ctx, 'SELECT app.set_recovery_email($1)', [newMail('nouvelle')]);
+    expect((await creds(o.id)).email_claim).toBeNull();
+  });
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)('STOP 3 fix 5: two crossed claims confirmed at once (real Postgres)', () => {
+  it('no deadlock: both finish, each gets the address he claimed', async () => {
+    const a = await person(A);
+    const b = await person(A);
+    const ma = newMail('croise-a');
+    const mb = newMail('croise-b');
+    await setMail(a, ma);
+    await setMail(b, mb);
+    expect(await setMail(a, mb)).toBe('claim');
+    expect(await setMail(b, ma)).toBe('claim');
+    const sa = await signedIn(a);
+    const sb = await signedIn(b);
+    await startCheck(sa.token, '101010');
+    await startCheck(sb.token, '202020');
+    const c1 = await openPg(t.url as string);
+    const c2 = await openPg(t.url as string);
+    try {
+      for (const c of [c1, c2]) {
+        await c.exec('BEGIN');
+        await c.exec('SET LOCAL ROLE app_auth');
+      }
+      const run = async (c: Db, token: string, code: string) => {
+        try {
+          return (await c.query<{ ok: boolean }>('SELECT auth.finish_email_check($1, $2) AS ok', [sha(token), sha(`${token}:${code}`)]))[0]!.ok;
+        } finally {
+          await c.exec('COMMIT');
+        }
+      };
+      const got = await Promise.all([run(c1, sa.token, '101010'), run(c2, sb.token, '202020')]);
+      expect(got).toEqual([true, true]);
+    } finally {
+      await c1.close();
+      await c2.close();
+    }
+    expect(await creds(a.id)).toMatchObject({ email: mb, verified: true });
+    expect(await creds(b.id)).toMatchObject({ email: ma, verified: true });
+  });
+});
+
 // Real row locks: 20 parallel checks of one reset request make at most 5 counted comparisons.
 describe.skipIf(!process.env.TEST_DATABASE_URL)('20 parallel reset-code tries (real Postgres)', () => {
   const conns: Db[] = [];
