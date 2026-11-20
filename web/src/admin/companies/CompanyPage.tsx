@@ -1,7 +1,8 @@
 // One company (GET /admin/v1/companies/:id): plan and its history, sectors, construction pack, active users,
 // last activity day, storage, AI switches, budget and this month's spend; the owner and the set-up employee by
 // NAME with a masked phone. "Afficher" shows the full phone: role admin + a written reason, journaled (D5,
-// D1-bis: no code). Metadata only: never an invoice, a customer, an employee or a document.
+// D1-bis: no code). Metadata only: never an invoice, a customer, an employee or a document. The actions bar
+// (actions.tsx, slice A5) changes plan, pack, sectors, AI and quota, each with a written reason.
 import type { AdminCompanyAnswer, AdminRevealPhoneAnswer, z } from '@erp/contract';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,7 @@ import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
+import { CompanyActions } from './actions';
 import { StatusBadge, useSectorLabel } from './status';
 
 export type Company = z.output<typeof AdminCompanyAnswer>;
@@ -201,7 +203,8 @@ export function CompanyView({ company, actions }: { company: Company; actions?: 
   );
 }
 
-export function CompanyPage({ renderActions }: { renderActions?: (c: Company, reload: () => void) => ReactNode }) {
+/** The company page; the actions bar (A5) shows for roles exploitation and admin only. */
+export function CompanyPage() {
   const { t } = useTranslation('admin');
   const { id = '' } = useParams();
   const q = useAdminGet<Company>(`/companies/${encodeURIComponent(id)}`);
@@ -214,7 +217,7 @@ export function CompanyPage({ renderActions }: { renderActions?: (c: Company, re
         <ErrorState error={q.error} message={t(adminErrorKey(q.error))} onRetry={q.reload} />
       ) : q.data ? (
         <div aria-busy={q.loading || undefined}>
-          <CompanyView company={q.data} actions={renderActions?.(q.data, q.reload)} />
+          <CompanyView company={q.data} actions={<CompanyActions company={q.data} onDone={q.reload} />} />
         </div>
       ) : null}
     </AdminPage>

@@ -102,3 +102,9 @@
   background: var(--o-color-surface);
   color: var(--o-color-text);
 }
+
+.mo-adm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
