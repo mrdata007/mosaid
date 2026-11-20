@@ -35,13 +35,13 @@ export const MAIL_ENTRIES = [
   registerOp(mailPrefsGet, {
     sql: `SELECT app.mail_prefs_get() AS v`,
     params: () => [],
-    guard: 'member',
+    guard: 'member_no_shop',
     map: (rows) => value(rows),
   }),
   registerOp(mailPrefsSet, {
     sql: `SELECT app.mail_prefs_set($1::jsonb) AS done`,
     params: (i) => [JSON.stringify(i.fields)],
-    guard: 'member',
+    guard: 'member_no_shop',
     map: ok,
   }),
   registerOp(mailOutboxList, {

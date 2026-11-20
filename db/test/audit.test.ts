@@ -115,6 +115,9 @@ export const AUDITED_TABLES = [
   'tender_history_entries',
   // 0182: saved searches (per person; tender_reco_visits is not audited: a visit cursor, no money)
   'tender_reco_alerts',
+  // Automatic e-mails (0202): the company's switches and each person's own digests.
+  'mail_settings',
+  'mail_member_prefs',
   'ai_corrections',
   // 0168: bon de retour (every write: draft, lines, post, cancel)
   'delivery_returns',

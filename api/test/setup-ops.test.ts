@@ -1023,6 +1023,14 @@ const BODIES: Record<string, () => Promise<object>> = {
   'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
   'crm_tags.list': async () => ({}),
   'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
+  // Automatic e-mails (0201 / 0202): bodies every allowed role may send (a switch set to false needs no right).
+  'customers.set_mail': async () => ({ customerId: await newCustomer(), email: null, language: 'fr', optedOut: false }),
+  'customers.get_mail': async () => ({ customerId: customer }),
+  'mail.settings_get': async () => ({}),
+  'mail.settings_set': async () => ({ fields: { c1On: false } }),
+  'mail.prefs_get': async () => ({}),
+  'mail.prefs_set': async () => ({ fields: { marchesDigest: false } }),
+  'mail.outbox_list': async () => ({ limit: 10 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
