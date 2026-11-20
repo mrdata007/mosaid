@@ -165,7 +165,8 @@
     },
     "smart": {
       "order": "Bon de commande"
-    }
+    },
+    "project": "Projet"
   },
   "commandes": {
     "title": "Bons de commande",

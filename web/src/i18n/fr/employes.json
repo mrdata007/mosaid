@@ -136,5 +136,20 @@
       "badge": "Badge",
       "description": "Description"
     }
+  },
+  "wage": {
+    "action": "Coût horaire",
+    "title": "Coût horaire de {{name}}",
+    "help": "Le coût d'une heure de travail de cet employé, utilisé pour le coût des projets. La valeur actuelle n'est pas affichée : vous en saisissez une nouvelle.",
+    "field": "Coût horaire",
+    "suffix": "DH par heure",
+    "save": "Enregistrer",
+    "saved": "Coût horaire enregistré",
+    "required": "Saisissez un montant.",
+    "invalid": "Montant non valable (par exemple 85,50).",
+    "notFound": "Cet employé n'existe plus.",
+    "forbidden": "Vous n'avez pas le droit de modifier les salaires.",
+    "pin": "Code PIN non saisi : rien n'a été enregistré.",
+    "network": "Pas de réponse du serveur. Le montant est gardé : cliquez à nouveau sur Enregistrer."
   }
 }

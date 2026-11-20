@@ -30,6 +30,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseDateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
+import { PublicBuyers } from './buyers';
 import { addWords, CRITERIA, draftOf, profileInput, regionTerm, WEIGHTS, type ProfileDraft, type ProfileError, type TermDraft } from './reco-logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -623,7 +624,7 @@ function ProfileSection() {
   );
 }
 
-/** M-MP-90 Configuration: Profil de recherche (M-MP-91), qualifications, then paper templates. */
+/** M-MP-90 Configuration: Profil de recherche (M-MP-91), qualifications, public buyers (C1a), then paper templates. */
 export function ConfigurationPage() {
   const a = useAction();
   const label = useLabel();
@@ -634,6 +635,7 @@ export function ConfigurationPage() {
       <div className="o-content o-mp-config">
         <ProfileSection />
         <Qualifications canWrite={canWrite} />
+        <PublicBuyers />
         <Templates canWrite={canWrite} />
       </div>
     </div>

@@ -41,7 +41,8 @@
     "invalid_file": "Ce fichier n'est pas une photo (JPEG, PNG ou WebP).",
     "quota_exceeded": "Trop de photos envoyées aujourd'hui. Réessayez demain.",
     "invalid_input": "Une valeur n'est pas valable.",
-    "other": "Ça n'a pas marché. Rechargez la page et vérifiez."
+    "other": "Ça n'a pas marché. Rechargez la page et vérifiez.",
+    "already_reversed": "Cette journée a déjà été corrigée."
   },
   "roll": {
     "title": "Appel du jour",
@@ -224,5 +225,19 @@
     "total": "Total jours",
     "sites": "Chantiers",
     "gross": "Brut"
+  },
+  "correct": {
+    "action": "Corriger",
+    "one": "Corriger : {{name}}",
+    "column": "Correction",
+    "title": "Corriger la journée de {{name}}",
+    "help": "La feuille validée ne change pas : une ligne d'annulation et la journée corrigée sont ajoutées. Votre code PIN est demandé.",
+    "state": "Journée corrigée",
+    "cancelDay": "Annuler la journée (ne compte plus)",
+    "reason": "Motif de la correction",
+    "send": "Corriger",
+    "done": "Journée corrigée",
+    "chip": "Correction",
+    "reversed": "Corrigée"
   }
 }

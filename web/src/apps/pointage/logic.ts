@@ -2,7 +2,7 @@
 // office screens. The site chief taps each face (présent / demi-journée / absent, overtime minutes) and signs
 // with his PIN; the office validates. Mosaid COUNTS days: no amount is computed here (the gross comes from the
 // server, wages.view only).
-import type { attendanceSheetGet, attendanceSheetSave, OpInput, OpOutput } from '@erp/contract';
+import type { attendanceDayCorrect, attendanceSheetGet, attendanceSheetSave, OpInput, OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 
 export type SheetView = NonNullable<OpOutput<typeof attendanceSheetGet>>;
@@ -56,6 +56,40 @@ export const proposalKey = (id: string) => `p:${id}`;
 /** The rows that count now: the chief's roll call rows (a reversal / correction is the office's). */
 export function rollCallRows(days: readonly DayRow[]): DayRow[] {
   return days.filter((d) => d.entry === 'roll_call');
+}
+
+/** The rows of a sheet as the office reads them: the roll call and the office's corrections (never the reversal rows). */
+export function officeRows(days: readonly DayRow[]): DayRow[] {
+  return days.filter((d) => d.entry !== 'reversal');
+}
+
+// ---- a day corrected on a validated sheet (attendance.day_correct, attendance.approve + PIN) ----
+
+/** 'cancel' = the day no longer counts (a reversal only, state null). */
+export type CorrectState = DayState | 'cancel';
+export interface CorrectDraft {
+  state: CorrectState;
+  overtimeMinutes: number;
+  reason: string;
+}
+export type DayCorrectContent = Omit<OpInput<typeof attendanceDayCorrect>, 'clientEventId'>;
+
+/** A row the office may correct: not a reversal, not already corrected, not a worker still proposed or refused. */
+export function correctable(d: DayRow): boolean {
+  return d.entry !== 'reversal' && !d.reversed && d.proposalStatus !== 'propose' && d.proposalStatus !== 'refuse';
+}
+
+/** The dialog's start: the row as it is. */
+export function correctDraftOf(d: DayRow): CorrectDraft {
+  return { state: d.state, overtimeMinutes: d.overtimeMinutes, reason: '' };
+}
+
+/** attendance.day_correct without its event id, or 'reason' when the reason is missing (1 to 500 characters). */
+export function dayCorrectContent(dayId: string, d: CorrectDraft): DayCorrectContent | 'reason' {
+  const reason = d.reason.trim();
+  if (reason.length === 0 || reason.length > 500) return 'reason';
+  if (d.state === 'cancel') return { dayId, state: null, minutes: null, overtimeMinutes: null, reason };
+  return { dayId, state: d.state, minutes: null, overtimeMinutes: d.state === 'absent' ? 0 : Math.max(0, Math.min(1440, Math.round(d.overtimeMinutes))), reason };
 }
 
 /** The marks of the sheet as the server has it. */
@@ -165,6 +199,7 @@ export const REFUSALS = [
   'proposal_pending',
   'duplicate_id_number',
   'already_decided',
+  'already_reversed',
   'project_closed',
   'invalid_event',
   'too_large',
@@ -205,6 +240,7 @@ export const NOTHING_WRITTEN: readonly Refusal[] = [
   'proposal_pending',
   'duplicate_id_number',
   'project_closed',
+  'already_reversed',
   'too_large',
   'invalid_file',
   'quota_exceeded',
