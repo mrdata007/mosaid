@@ -12,15 +12,19 @@
 // Logs: job id, target, counts, codes. Never a cell value.
 import { createHash } from 'node:crypto';
 import {
+  cellText,
+  fold,
+  isPersonalHeader,
   maskCells,
   maskHeader,
+  type ImportCell,
   type ImportChunkAnswer,
   type ImportChunkState,
   type ImportJobHead,
   type ImportLineResult,
   type ImportUploadAnswer,
 } from '@erp/contract';
-import { ApiError } from '../errors.js';
+import { ApiError, mapDbError } from '../errors.js';
 import { runBatch, runOp, UndoLine, type BatchTx, type ExecDeps, type GateOp } from '../executor.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
@@ -66,6 +70,8 @@ const OPS = {
   rows: internal('imports.rows'),
   targets: internal('imports.targets'),
   permissions: internal('me.permissions'),
+  list: internal('imports.list'),
+  cancel: internal('imports.cancel'),
 } as const;
 const OWN: ReadonlySet<RegistryEntry> = new Set(Object.values(OPS));
 
@@ -83,10 +89,56 @@ export function targetOf(deps: EngineDeps, key: string): AnyImportTarget {
   return t;
 }
 
-/** Before the body: data.import, limits, plan full, pack (on the target). */
+/** A dry run left behind: the caller's own job that never started importing. */
+const UNRUN: ReadonlySet<string> = new Set(['uploaded', 'mapped', 'checking', 'checked']);
+/** An unrun job of another target older than this no longer holds a place in the open-jobs quota. */
+export const ABANDONED_AFTER_MS = 30 * 60_000;
+
+/**
+ * The caller's abandoned dry runs (BUG-11), ended so they stop holding the open-jobs quota: his own
+ * jobs that never started importing (uploaded / mapped / checking / checked), of the same target (a
+ * new file replaces the old test), or of any target once older than ABANDONED_AFTER_MS. Through
+ * imports.list and imports.cancel as the caller (nothing was imported by such a job; cancel drops
+ * its cells). The job `keep` (an upload retry on its own id) is never touched. Answers how many.
+ */
+export async function expireAbandoned(deps: EngineDeps, token: string, keep: string, target: string): Promise<number> {
+  const jobs = (await runOp(deps.exec, OPS.list, token, {})) as { id: string; target: string; status: string; mine: boolean; createdAt: string }[];
+  const now = deps.exec.now().getTime();
+  let n = 0;
+  for (const j of jobs) {
+    if (!j.mine || j.id === keep || !UNRUN.has(j.status)) continue;
+    if (j.target !== target && now - new Date(j.createdAt).getTime() < ABANDONED_AFTER_MS) continue;
+    await runOp(deps.exec, OPS.cancel, token, { jobId: j.id });
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Before the body: data.import, limits, plan full, pack (on the target). Open-jobs quota reached ->
+ * the caller's abandoned dry runs are ended (expireAbandoned) and the check made once more.
+ */
 export async function precheckUpload(deps: EngineDeps, token: string, id: string, target: string): Promise<void> {
   targetOf(deps, target);
-  await runOp(deps.exec, OPS.precheck, token, { id, target }, { requireFullPlan: true });
+  try {
+    await runOp(deps.exec, OPS.precheck, token, { id, target }, { requireFullPlan: true });
+  } catch (e) {
+    if ((e instanceof ApiError ? e.code : mapDbError(e)?.code) !== 'quota_exceeded') throw e;
+    const ended = await expireAbandoned(deps, token, id, target);
+    if (ended === 0) throw e;
+    deps.log({ jobId: id, target, ended }, 'import_abandoned_ended');
+    await runOp(deps.exec, OPS.precheck, token, { id, target }, { requireFullPlan: true });
+  }
+}
+
+/**
+ * The columns never stored (BUG-12): for a target with no personal field, a column whose header
+ * names a personal one ("CIN gérant") can never be imported, so its cells are dropped before
+ * staging. (A target with a personal field keeps them: the user may map the column by hand.)
+ */
+export function droppedColumns(target: AnyImportTarget, headers: readonly string[]): Set<number> {
+  if (target.meta.fields.some((f) => f.pii)) return new Set();
+  return new Set(headers.flatMap((h, i) => (isPersonalHeader(h) ? [i] : [])));
 }
 
 /** Stages a parsed file as job `id` (an upload retry with the same id and file answers the same job). */
@@ -121,8 +173,10 @@ export async function stageUpload(
         headerRow: sheet.headerRow,
       })) as { created: boolean; staged: number };
       if (r.created) {
-        for (let i = 0; i < sheet.rows.length; i += STAGE_SLICE) {
-          await tx.run(OPS.stageRows, { jobId: q.id, firstLine: i + 2, rows: sheet.rows.slice(i, i + STAGE_SLICE) });
+        const drop = droppedColumns(target, sheet.headers);
+        const kept = drop.size === 0 ? sheet.rows : sheet.rows.map((r) => r.map((c, i) => (drop.has(i) ? null : c)));
+        for (let i = 0; i < kept.length; i += STAGE_SLICE) {
+          await tx.run(OPS.stageRows, { jobId: q.id, firstLine: i + 2, rows: kept.slice(i, i + STAGE_SLICE) });
         }
       }
       return { created: r.created, permissions: await permissionsOf(tx) };
@@ -211,10 +265,69 @@ async function runSteps(tx: BatchTx, deps: EngineDeps, steps: readonly ImportSte
   return outputs;
 }
 
-/** Parses staged lines: a masked personal value is refused before the target sees it. */
+/** The code of a total / footer line: shown, never a record, never a refusal that blocks the file. */
+export const FOOTER = 'footer_skipped';
+const TOTAL_LABEL = /^(?:sous[\s-]*(?:total|totaux)|total(?:\s+g[eé]n[eé]ral)?|totaux|grand\s+total|montant\s+total)(?![\p{L}\d])/iu;
+const NUMERIC_KINDS: ReadonlySet<string> = new Set(['money', 'decimal', 'integer']);
+/** At most this many name-only lines at the end of a file are taken for a footer. */
+const TRAILING_MAX = 5;
+
+const filled = (c: ImportCell | undefined): boolean => c !== undefined && c !== null && cellText(c) !== null;
+
+/**
+ * The footer lines of a list of staged lines (BUG-4), by line -> the label shown:
+ *   - a line whose first filled cell (any column) is a total label ("TOTAL", "Total clients exportés",
+ *     "Sous-total") and whose other filled MAPPED cells are all amounts / numbers (or none);
+ *   - at the very end of the file (the list must hold its last line), a note under the table: the
+ *     lines where exactly one mapped column is filled, with text (at most TRAILING_MAX), set apart from
+ *     the data by an empty line (skipped too), the file mapping 2 columns or more. A name-only line
+ *     with no empty line before it is a real line (a customer with only a name), anywhere in the file.
+ */
+export function footerLines(meta: AnyImportTarget['meta'], head: Pick<ImportJobHead, 'mapping' | 'rowCount'>, rows: readonly Row[]): Map<number, string> {
+  const out = new Map<number, string>();
+  const mapped = Object.entries(head.mapping).filter((e): e is [string, number] => typeof e[1] === 'number');
+  const kind = new Map(meta.fields.map((f) => [f.key, f.kind]));
+  const label = (row: Row): string | null => {
+    const first = row.cells.find((c) => filled(c));
+    return first === undefined ? null : cellText(first);
+  };
+  for (const row of rows) {
+    const l = label(row);
+    if (l === null || !TOTAL_LABEL.test(fold(l))) continue;
+    const firstCol = row.cells.findIndex((c) => filled(c));
+    const others = mapped.filter(([, col]) => col !== firstCol && filled(row.cells[col]));
+    if (others.every(([key]) => NUMERIC_KINDS.has(kind.get(key) ?? ''))) out.set(row.line, l.slice(0, 80));
+  }
+  const last = rows[rows.length - 1];
+  if (mapped.length >= 2 && last && last.line === head.rowCount + 1) {
+    const count = (row: Row) => mapped.filter(([, col]) => filled(row.cells[col]));
+    const blank = (row: Row) => count(row).length === 0;
+    const weak = (row: Row) => {
+      const f = count(row);
+      return f.length === 1 && typeof row.cells[f[0]![1]] === 'string';
+    };
+    // the foot of the table, bottom up: notes, empty lines, total lines (at most 2 × TRAILING_MAX)
+    let i = rows.length - 1;
+    const tail: Row[] = [];
+    while (i >= 0 && tail.length < 2 * TRAILING_MAX && (out.has(rows[i]!.line) || weak(rows[i]!) || blank(rows[i]!))) tail.unshift(rows[i--]!);
+    // set apart from the data by an empty line, with a note after it, under a real line: from that
+    // empty line down, every line is the foot (name-only lines right under the data stay lines)
+    const gapAt = tail.findIndex(blank);
+    const real = i >= 0 && !weak(rows[i]!) && !blank(rows[i]!) && !out.has(rows[i]!.line);
+    if (real && gapAt >= 0 && tail.slice(gapAt).some((r) => !blank(r)) && tail.slice(gapAt).filter(weak).length <= TRAILING_MAX) {
+      for (const r of tail.slice(gapAt)) if (!out.has(r.line)) out.set(r.line, label(r) ?? '');
+    }
+  }
+  return out;
+}
+
+/** Parses staged lines: a masked personal value is refused before the target sees it; a footer is skipped. */
 function parseRows(target: AnyImportTarget, head: ImportJobHead, rows: readonly Row[], lookups: unknown, options: unknown): Parsed[] {
+  const footers = footerLines(target.meta, head, rows);
   return rows.map((row) => {
     const cells = fieldCells(head.mapping, row.cells);
+    const foot = footers.get(row.line);
+    if (foot !== undefined) return { row, cells, parsed: { ok: false, issues: [{ code: FOOTER, params: foot ? { value: foot } : {} }] } };
     const masked = maskedPersonalFields(target.meta, cells);
     if (masked.length > 0) {
       const field = target.meta.fields.find((f) => f.key === masked[0])?.labelFr ?? masked[0]!;
@@ -242,22 +355,91 @@ function prepared(target: AnyImportTarget, head: ImportJobHead, list: Parsed[], 
 const masks = (meta: AnyImportTarget['meta'], cells: FieldCells, list: readonly ImportIssue[] | undefined) =>
   (list ?? []).map((w) => ({ code: w.code, params: maskParams(meta, cells, w.params) }));
 
+/** A footer line's result: a remark in the test (it never blocks the file), "not imported" in the run. */
+function footerResult(meta: AnyImportTarget['meta'], p: Parsed, phase: 'check' | 'run', issue: ImportIssue): ImportLineResult {
+  return { line: p.row.line, status: phase === 'check' ? 'warning' : 'error', code: FOOTER, params: maskParams(meta, p.cells, issue.params) };
+}
+
+/** A refusal that counts: any error but a skipped footer line. */
+export const blocking = (r: Pick<ImportLineResult, 'status' | 'code'>): boolean => r.status === 'error' && r.code !== FOOTER;
+
+/** The value of a cell as a message shows it: text, at most 60 characters. */
+function shownValue(v: ImportCell | undefined): string | null {
+  const t = v === undefined ? null : cellText(v);
+  return t === null ? null : t.length > 60 ? `${t.slice(0, 57)}…` : t;
+}
+
+type ZodIssueLike = { code: string; path: readonly PropertyKey[]; origin?: string; maximum?: number | bigint; minimum?: number | bigint; input?: unknown };
+
+/** The French reason of a schema refusal (length / range), or null. */
+function schemaReason(issue: ZodIssueLike, value: unknown): string | null {
+  const n = (x: number | bigint | undefined) => (x === undefined ? '?' : String(x));
+  const isText = issue.origin === 'string' || typeof value === 'string';
+  if (issue.code === 'too_big') return isText ? `${typeof value === 'string' ? `${value.length} caractères, ` : ''}${n(issue.maximum)} au plus` : `${n(issue.maximum)} au plus`;
+  if (issue.code === 'too_small') {
+    if (isText) return Number(issue.minimum) <= 1 ? 'vide' : `${n(issue.minimum)} caractères au moins`;
+    return Number(issue.minimum) === 0 ? 'ne peut pas être négatif' : `${n(issue.minimum)} au moins`;
+  }
+  return null;
+}
+
+function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
+  let v = input;
+  for (const k of path) v = v !== null && typeof v === 'object' ? (v as Record<PropertyKey, unknown>)[k] : undefined;
+  return v;
+}
+
+/**
+ * BUG-8: the step inputs a line will send, checked against their ops' own schemas BEFORE running
+ * (the very check tx.run makes): a refusal that names one of the file's columns answers the op's
+ * own code (invalid_input) with { field, value, reason } — "Désignation : valeur refusée (…) — 300
+ * caractères, 120 au plus". Null when every static input passes or the column cannot be told (the
+ * op then answers its plain code as before).
+ */
+export function inputIssue(deps: Pick<EngineDeps, 'registry'>, target: AnyImportTarget, cells: FieldCells, steps: readonly ImportStep[]): ImportIssue | null {
+  const fields = new Map(target.meta.fields.map((f) => [f.key, f]));
+  for (const st of steps) {
+    if (typeof st.input === 'function') continue;
+    const entry = deps.registry.get(st.op);
+    if (!entry) continue;
+    const r = entry.op.input.safeParse(st.input);
+    if (r.success) continue;
+    const issue = r.error.issues[0] as ZodIssueLike | undefined;
+    if (!issue) return null;
+    for (const seg of [...issue.path].reverse()) {
+      if (typeof seg !== 'string') continue;
+      const key = target.inputFields?.[seg] ?? (fields.has(seg) ? seg : null);
+      const f = key ? fields.get(key) : undefined;
+      if (!f || !(key! in cells)) continue;
+      const reason = schemaReason(issue, valueAt(st.input, issue.path));
+      return { code: 'invalid_input', params: { field: f.labelFr, value: shownValue(cells[key!]), ...(reason ? { reason } : {}) } };
+    }
+    return null;
+  }
+  return null;
+}
+
 /** One line: parse -> file issue -> already imported -> already in the ERP -> its steps + its key, in a savepoint. */
 async function processLine(c: ChunkCtx, p: Parsed): Promise<ImportLineResult> {
   const { tx, target, phase } = c;
   const meta = target.meta;
   const { row, cells, parsed } = p;
   const refused = (issue: ImportIssue): ImportLineResult => ({ line: row.line, status: 'error', code: issue.code, params: maskParams(meta, cells, issue.params) });
+  if (!parsed.ok && parsed.issues[0]?.code === FOOTER) return footerResult(meta, p, phase, parsed.issues[0]);
   if (!parsed.ok) return refused(parsed.issues[0] ?? { code: 'invalid_value' });
   const fileIssue = c.fileIssues.get(row.line);
   if (fileIssue) return refused(fileIssue);
   const key = parsed.key;
   const warnings = masks(meta, cells, parsed.warnings);
   const first = warnings[0];
-  const notice = (status: 'already_imported' | 'exists', targetId: string | null): ImportLineResult =>
-    phase === 'check'
-      ? { line: row.line, status: 'warning', code: status, key, targetId, warnings }
-      : { line: row.line, status, key, targetId, warnings, code: first?.code ?? null, params: first?.params ?? null };
+  const notice = (status: 'already_imported' | 'exists', targetId: string | null): ImportLineResult => {
+    // "existe déjà : <nom>" when the target can tell what it found (same ICE, another name)
+    const raw = status === 'exists' && targetId && target.existingNote ? target.existingNote(parsed.record, c.lookups, targetId) : null;
+    const note = raw ? { code: raw.code, params: maskParams(meta, cells, raw.params) } : null;
+    return phase === 'check'
+      ? { line: row.line, status: 'warning', code: status, params: note?.params ?? null, key, targetId, warnings }
+      : { line: row.line, status, key, targetId, warnings, code: note?.code ?? first?.code ?? null, params: note ? note.params : (first?.params ?? null) };
+  };
 
   const known = c.refs.get(key);
   if (known) return notice('already_imported', known);
@@ -276,6 +458,8 @@ async function processLine(c: ChunkCtx, p: Parsed): Promise<ImportLineResult> {
   }
 
   const steps = target.steps(parsed.record, c.lookups, c.options);
+  const bad = inputIssue(c.deps, target, cells, steps);
+  if (bad) return refused(bad);
   const outcome = target.outcome ? target.outcome(parsed.record, c.lookups, c.options) : 'created';
   const a = await tx.attempt(async () => {
     const outputs = await runSteps(tx, c.deps, steps);
@@ -302,9 +486,12 @@ async function processWhole(c: ChunkCtx, list: Parsed[]): Promise<ImportLineResu
   const meta = target.meta;
   const lineResults = list.map((p): ImportLineResult | null => {
     const issue = !p.parsed.ok ? (p.parsed.issues[0] ?? { code: 'invalid_value' }) : c.fileIssues.get(p.row.line);
+    if (issue?.code === FOOTER) return footerResult(meta, p, phase, issue);
     return issue ? { line: p.row.line, status: 'error', code: issue.code, params: maskParams(meta, p.cells, issue.params) } : null;
   });
   const valid = list.filter((_, i) => lineResults[i] === null);
+  // footer lines are neither a record nor a refusal: the file is judged without them
+  const footers = lineResults.filter((r) => r?.code === FOOTER).length;
   const allLines = (status: 'ok' | 'created' | 'already_imported' | 'error' | 'warning', extra: Partial<ImportLineResult> = {}) =>
     list.map((p, i): ImportLineResult => {
       const own = lineResults[i];
@@ -313,7 +500,7 @@ async function processWhole(c: ChunkCtx, list: Parsed[]): Promise<ImportLineResu
       const s = status === 'ok' && warnings.length ? 'warning' : status;
       return { line: p.row.line, status: s, key: p.parsed.ok ? p.parsed.key : null, warnings, code: warnings[0]?.code ?? null, params: warnings[0]?.params ?? null, ...extra };
     });
-  if (valid.length < list.length || valid.length === 0) return allLines('ok');
+  if (valid.length + footers < list.length || valid.length === 0) return allLines('ok');
   if (!target.fileKey) throw new Error(`import target ${meta.key}: fileSteps without fileKey`);
   const lines = okLines(head, valid);
   const fileKey = target.fileKey(lines, c.options);
@@ -349,8 +536,13 @@ class FileRefused extends Error {
 
 /** afterRun's refusal on a chunk's results: the issue on the first line, every other line blocked. */
 function refusedByAfterRun(results: ImportLineResult[], issue: { code: string; params: Record<string, string | number | null> | null }): ImportLineResult[] {
+  const first = results.findIndex((r) => r.code !== FOOTER);
   return results.map((r, i): ImportLineResult =>
-    i === 0 ? { line: r.line, status: 'error', code: issue.code, params: issue.params, key: r.key ?? null } : r.status === 'error' ? r : { line: r.line, status: 'warning', code: 'blocked_by_other_line', key: r.key ?? null, warnings: r.warnings ?? null },
+    i === first
+      ? { line: r.line, status: 'error', code: issue.code, params: issue.params, key: r.key ?? null }
+      : r.status === 'error' || r.code === FOOTER
+        ? r
+        : { line: r.line, status: 'warning', code: 'blocked_by_other_line', key: r.key ?? null, warnings: r.warnings ?? null },
   );
 }
 
@@ -406,8 +598,8 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
     if (wholeFile) results = await processWhole(ctx, slice);
     else for (const p of slice) results.push(await processLine(ctx, p));
     // the last word, in the transaction of the chunk that ends the file
-    if (target.afterRun && fromRow + begin.rows.length === head.rowCount && !results.some((r) => r.status === 'error')) {
-      const done = new Set(results.filter((r) => r.status !== 'error').map((r) => r.line));
+    if (target.afterRun && fromRow + begin.rows.length === head.rowCount && !results.some(blocking)) {
+      const done = new Set(results.filter((r) => r.status !== 'error' && r.code !== FOOTER).map((r) => r.line));
       const issue = await target.afterRun(ctxL, okLines(head, slice.filter((p) => done.has(p.row.line))), options);
       if (issue) {
         const refusedResults = refusedByAfterRun(results, { code: issue.code, params: issue.params ? maskParams(target.meta, {}, issue.params) : null });
@@ -419,7 +611,7 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
       }
     }
     if (phase === 'run') {
-      if (!target.meta.partial && results.some((r) => r.status === 'error')) throw new FileRefused(results);
+      if (!target.meta.partial && results.some(blocking)) throw new FileRefused(results);
       let state = (await tx.run(OPS.save, { jobId, phase, fromRow, mappingHash: hash, results })) as ImportChunkState;
       if (state.nextRow === state.rowCount) state = (await tx.run(OPS.finish, { jobId })) as ImportChunkState;
       return { replay: null, results, fileIssues: null, state };
@@ -440,7 +632,11 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
       // all or nothing: nothing was written. The outcome is recorded as a check of the whole file, so
       // the job is checked with its errors and run stays refused until the file is fixed.
       const results = e.results.map((r): ImportLineResult =>
-        r.status === 'error' ? r : { line: r.line, status: 'warning', code: 'blocked_by_other_line', key: r.key ?? null, warnings: r.warnings ?? null },
+        r.code === FOOTER
+          ? { ...r, status: 'warning' }
+          : r.status === 'error'
+            ? r
+            : { line: r.line, status: 'warning', code: 'blocked_by_other_line', key: r.key ?? null, warnings: r.warnings ?? null },
       );
       state = (await runOp(deps.exec, OPS.save, token, { jobId, phase: 'check', fromRow: 0, mappingHash: hash, results, fileIssues: head.fileIssues })) as ImportChunkState;
     }
@@ -469,11 +665,18 @@ type ReportLine = {
   cells: Cell[] | null;
 };
 
-/** The refused and warned lines for the report file: headers, then each line's cells (masked), file line and every message. */
+/**
+ * The refused-lines file (BUG-3, BUG-12): ONLY the refused lines (a skipped footer line is not one),
+ * each with its cells as the author typed them, in the MAPPED columns of the file, file order — so he
+ * can fix them and send the file again (the route adds the reason column). Author only (imports.head /
+ * imports.rows answer not_found to anyone else). The cells are the stored ones, unmasked, while the job
+ * is open (imports.cells); once it has ended (run done, the cells kept for the refused lines until the
+ * 24 h purge) imports.rows is the only reader and it masks personal columns: those stay masked.
+ */
 export async function reportLines(deps: EngineDeps, token: string, jobId: string): Promise<{ target: AnyImportTarget; headers: string[]; fileName: string; lines: ReportLine[] }> {
-  // the report carries the MAPPED columns only (enough to fix and send again), in file order
   const head = (await runOp(deps.exec, OPS.head, token, { jobId })) as ImportJobHead;
   const target = targetOf(deps, head.target);
+  const open = !head.cellsPurged && !['done', 'cancelled', 'expired'].includes(head.status);
   return runBatch(
     deps.exec,
     token,
@@ -482,15 +685,17 @@ export async function reportLines(deps: EngineDeps, token: string, jobId: string
     async (tx) => {
       const lines: ReportLine[] = [];
       const columns = [...new Set(Object.values(head.mapping).filter((c): c is number => typeof c === 'number'))].sort((a, b) => a - b);
+      const raw = open ? new Map(((await tx.run(OPS.cells, { jobId })) as Row[]).map((r) => [r.line, r.cells])) : null;
       for (let offset = 0; offset < head.rowCount; offset += 200) {
-        const page = (await tx.run(OPS.rows, { jobId, onlyErrors: false, offset, limit: 200 })) as { rows: ReportLine[] };
-        // masked again with the target's own field list (imports.rows masks from the contract catalogue)
+        const page = (await tx.run(OPS.rows, { jobId, onlyErrors: true, offset, limit: 200 })) as { total: number; rows: ReportLine[] };
         for (const r of page.rows) {
-          if (r.status === 'error' || r.status === 'warning' || r.warnings.length > 0) {
-            const masked = r.cells === null ? null : maskCells(target.meta, head.mapping, r.cells, head.headers);
-            lines.push({ ...r, cells: masked === null ? null : columns.map((c) => masked[c] ?? null) });
-          }
+          if (r.status !== 'error' || r.code === FOOTER) continue;
+          // imports.rows gives the file's line; imports.cells the staged one. An ended job: imports.rows'
+          // cells, masked again with the target's own field list (imports.rows masks from the contract catalogue)
+          const own = raw ? (raw.get(r.line - head.headerRow + 1) ?? null) : r.cells === null ? null : maskCells(target.meta, head.mapping, r.cells, head.headers);
+          lines.push({ ...r, cells: own === null || own === undefined ? null : columns.map((c) => own[c] ?? null) });
         }
+        if (offset + 200 >= page.total) break;
       }
       return { target, headers: columns.map((c) => head.headers[c] ?? ''), fileName: head.fileName, lines };
     },

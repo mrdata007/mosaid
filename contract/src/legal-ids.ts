@@ -109,6 +109,27 @@ export function rcCityWarning(rc: string, city: string): string | null {
   return normalizeLegalId(rc) !== '' && city.trim() === '' ? 'RC sans ville du tribunal : ajoutez-la (ex. Casablanca).' : null;
 }
 
+/**
+ * An RC cell that also holds its court city, as old software exports it: "1001 Rabat",
+ * "123456 Casablanca", "RC 4567/Rabat", "4567 - Rabat", "RC 123456 - Tribunal de Casablanca".
+ * Answers the number (still to be judged by legalIdProblem) and the city (null when the cell has
+ * only a number), or null when the cell is not "number then city" (junk stays refused).
+ */
+export function splitTradeRegister(raw: string): { number: string; city: string | null } | null {
+  let s = raw.replace(/[  ]/g, ' ').trim();
+  // a leading "RC", "R.C.", "RC n°", "Registre de commerce :" label
+  s = s.replace(/^(?:r\.?\s?c\.?|registre\s+(?:de|du)\s+commerce)(?![a-z])\s*(?:(?:n\s?[°º]|no|num)\.?)?\s*[:#\-]?\s*/i, '');
+  const m = /^(\d(?:[\d.]|\s(?=\d))*)(.*)$/su.exec(s);
+  if (!m) return null;
+  const number = normalizeLegalId(m[1]!);
+  let rest = (m[2] ?? '').replace(/^[\s/\\\-–—,:;|]+/, '').replace(/[\s,.;]+$/, '');
+  if (rest === '') return { number, city: null };
+  // "Tribunal de Casablanca", "Tribunal de commerce de Fès", "TC Rabat"
+  rest = rest.replace(/^(?:tribunal(?:\s+de\s+commerce)?|t\.?\s?c\.?)\s+(?:(?:de|du)\s+|d['’]\s*)?/i, '').trim();
+  if (rest === '' || rest.length > RC_CITY_MAX || !/^\p{L}[\p{L}\p{M}\s'’-]*$/u.test(rest)) return null;
+  return { number, city: rest.replace(/\s+/g, ' ') };
+}
+
 /** The error or, failing that, the warning: one line under the field. */
 export function legalIdHint(kind: LegalIdKind, raw: string): string | null {
   return legalIdError(kind, raw) ?? legalIdWarning(kind, raw);

@@ -412,7 +412,8 @@ describe('personal data', () => {
     const report1 = await h.app.inject({ method: 'GET', url: `/v1/imports/${jobId}/report`, headers: bearer(owner) });
     expect(report1.statusCode).toBe(200);
     expect(report1.rawPayload.toString('utf8')).toContain('Perso Deux'); // the stored zip's XML is plain text
-    expect(holdsCin(report1.rawPayload.toString('utf8'))).toEqual([]);
+    // BUG-3: the author's refused lines as he typed them (his own file, author only): no accepted line
+    expect(report1.rawPayload.toString('utf8')).not.toContain('Perso Un');
     const end = await h.runAll(owner, jobId, hh);
     expect(end.counts).toMatchObject({ created: 2, error: 3 });
     const rows = await h.rowsOf(owner, jobId);

@@ -108,13 +108,13 @@ export const priceRulesTarget: ImportTarget<PriceRuleRecord, PriceRuleLookups, P
     const code = text(cells.itemCode);
     if (code === null) return refused('required_missing', { field: label('itemCode') });
     const item = l.items.get(codeKey(code));
-    if (!item) return refused('not_found_ref', { field: label('itemCode') });
+    if (!item) return refused('not_found_ref', { field: label('itemCode'), value: code });
 
     let unitId: string | null = null;
     const unitText = text(cells.unit);
     if (unitText !== null) {
       const id = l.units.get(fold(unitText));
-      if (!id) return refused('not_found_ref', { field: label('unit') });
+      if (!id) return refused('not_found_ref', { field: label('unit'), value: unitText, hint: 'créez cette unité dans Mosaid (ou importez d’abord les articles avec « Créer les unités manquantes »)' });
       unitId = id === item.baseUnitId ? null : id;
     }
 

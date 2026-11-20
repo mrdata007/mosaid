@@ -7,6 +7,7 @@ import {
   isCinShaped,
   isMasked,
   maskValue,
+  neverPersonalKeys,
   normPersonal,
   resolveColumns,
   type ImportCell,
@@ -81,6 +82,9 @@ export function maskParams(meta: ImportTargetMeta, cells: FieldCells, params: Im
     .map(String)
     .filter((s) => s.trim() !== '');
   const personalNorm = personal.map(normPersonal).filter((p) => p.length >= 4);
+  // a value of a document / article number column (an invoice n°) is shown as is, even CIN-shaped
+  const plainLabels = new Set(meta.fields.filter((f) => neverPersonalKeys(meta).has(f.key)).map((f) => f.labelFr));
+  const plainField = typeof params.field === 'string' && plainLabels.has(params.field);
   const out: Record<string, string | number | null> = {};
   for (const [k, v] of Object.entries(params)) {
     const s = v === null ? null : String(v);
@@ -88,11 +92,15 @@ export function maskParams(meta: ImportTargetMeta, cells: FieldCells, params: Im
       s !== null &&
       (personal.some((p) => s.includes(p)) ||
         personalNorm.some((p) => normPersonal(s).includes(p)) ||
-        ((k === 'value' || k === 'raw') && isCinShaped(s)));
-    out[k] = hit ? maskValue(s) : v;
+        ((k === 'value' || k === 'raw') && !plainField && isCinShaped(s)));
+    // a long cell never fills a stored message (params are capped in the database)
+    out[k] = hit ? maskValue(s) : s !== null && s.length > PARAM_MAX ? `${s.slice(0, PARAM_MAX - 1)}…` : v;
   }
   return out;
 }
+
+/** Longest text parameter kept in a line's message (a 10 000-character cell is cut). */
+export const PARAM_MAX = 200;
 
 /** A replay key from a personal value (CIN): never stored in clear (plan D6). */
 export function personalKey(companyId: string, prefix: string, value: string): string {
