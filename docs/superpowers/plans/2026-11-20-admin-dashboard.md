@@ -8,14 +8,14 @@ Depends on (last slice only): `docs/superpowers/plans/2026-11-20-credential-onbo
 
 1. Today you manage companies by typing commands on the server. This plan gives you a private web page instead: `admin.mosaid.ma`.
 2. It is a separate door from the customer app: its own address, its own small server program, its own database key. A customer account can never open it, and it can never open a customer's data.
-3. You log in with a long password **and** a 6-digit code from an authenticator app on your phone (free, no account, no SMS).
-4. Every change (lock a company, extend a trial, switch AI on) asks for a fresh 6-digit code and a written reason.
+3. You log in with your **e-mail and password** (12 characters minimum). Nothing else: no authenticator app, no code (Ali, 2026-11-20).
+4. Every change (lock a company, extend a trial, switch AI on) asks for a short written reason. Wrong passwords are slowed down and locked out; a lost password is reset with a command on the server.
 5. Everything staff do is written in a log that nobody can edit, and you can read it in the dashboard.
 6. Staff see numbers and settings only (plan, trial end, users count, storage, AI cost). Never invoices, people, documents.
 7. Screens: Companies, Demo requests, AI, System health, Journal (the log).
 8. "Create company" and "print login sheet" come last, because they use the password work another session is building now.
 9. Cost: 0 MAD. No new library, no outside account. One more small program on the same server (about 250 MB of memory).
-10. You will need to do three things by hand at deploy time (I will give exact commands): add the DNS name `admin`, run one database script, put 3 new secrets in the env file.
+10. You will need to do three things by hand at deploy time (I will give exact commands): add the DNS name `admin`, run one database script, put 2 new secrets in the env file.
 
 ## 2. What exists (read in the code)
 
@@ -40,7 +40,13 @@ Depends on (last slice only): `docs/superpowers/plans/2026-11-20-credential-onbo
 
 ## 3. Decisions (with what was rejected)
 
-### D1. Auth model — staff table, passphrase + authenticator code, no customer identity
+### D1-bis. CHANGE 2026-11-20 (Ali: "admin dashboard just a login with email and password that's it") — supersedes the TOTP / step-up parts of D1, D3, §4, §5, §8
+- Login = **e-mail + password** only. Password 12–128 characters (NFKC), scrypt `makePinHasher(STAFF_PEPPER)` (argon2id `password.ts` is not on main; the self-describing format allows a re-hash later). No TOTP, no `STAFF_TOTP_KEY`, no printed secret, no step-up on writes (no `step-up` route, no `step_up` argument in `staff._require`).
+- Kept: counted-before-compared lock-out with slow-down (5 wrong -> 15 min, doubling, **capped at 1 h** so a stranger who knows the e-mail cannot shut Ali out for a day; an open session is never ended by an anonymous lock), per-IP and per-e-mail rate limits, `__Host-mo_adm` cookie + CSRF guard, session **12 h idle**, 7 days maximum, one live session, forced password change after a server-made temporary password, immutable journal, **written reason on every write**, customer wall, optional IP allow-list (off by default).
+- Recovery: server command only (`npm run staff -- reset --email …` prints a temporary password). Staff: Ali alone (role `admin`).
+- Risk accepted by Ali: a stolen or guessed password alone opens the dashboard (no second factor). Limits: rate limits, lock-out, journal, no business data, no staff creation online, IP allow-list ready to switch on.
+
+### D1. Auth model — staff table, passphrase + authenticator code, no customer identity (superseded in part by D1-bis)
 - New table `staff.staff_users`. A staff member is **not** a row in `users`, has no membership, no company.
 - Login = one request with three things: login name, passphrase (14+ characters), 6-digit TOTP code (RFC 6238, 30 s, SHA-1, window ±1). Any failure answers the same `bad_credentials`.
 - Passphrase hash: `makePinHasher(STAFF_PEPPER)` (scrypt, node:crypto, on main today). The stored format names its algorithm, so a later move to the credential plan's argon2id `PasswordHasher` is a re-hash at next login. **Staff login does not depend on the credential branch.**
@@ -240,7 +246,11 @@ Deploy (A7): T29 `app.` / `api.` / `mcp.` hosts answer 404 for `/admin/v1/*`; T3
 ## 11. Costs
 0 MAD. No new dependency (TOTP, AES-GCM, scrypt = node:crypto). No outside account. Server: +1 container, about 256 MB. One DNS record `admin` (free with the domain). Let's Encrypt certificate: automatic, free.
 
-## 12. Questions for Ali (work starts on the defaults)
+## 12. Questions for Ali — answered 2026-11-20 (via the lead session)
+
+Answers: 1 `admin.mosaid.ma` yes · 2 open internet, IP allow-list as a setting (off) · 3 Ali alone · 4 **changed: e-mail + password only, no authenticator; lost password = server command** · 5 owner phone masked, shown with a reason (logged; no code) · 6 no customer-visible journal for now.
+
+Original questions:
 
 1. **Address.** `admin.mosaid.ma`? Default: yes. (A less guessable name adds little; the wall is the login.)
 2. **Who can reach the page.** (a) anyone on the internet, protected by passphrase + code [default]; (b) only from IP addresses you list (needs a fixed IP at the office); (c) only through a private tunnel (safest, more setup on each device). Default: (a), with (b) ready as a setting.
