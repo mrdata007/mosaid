@@ -96,9 +96,9 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
 
 ### Nouvelle entreprise et fiches d'accès / New company and access sheets (Mosaid staff)
 
-Commandes (dans le conteneur `migrate`, connexion admin ; elles ont besoin du **même** `PIN_PEPPER` que
-l'API et de `WEB_APP_URL` : dans un shell root, `set -a; . /etc/mosaid/mosaid.env; set +a`, puis
-`docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm -e PIN_PEPPER -e WEB_APP_URL migrate node_modules/.bin/tsx src/cli/<commande>.ts ...`) :
+Commandes (dans le conteneur `migrate`, connexion admin ; le service `migrate` reçoit le **même** `PIN_PEPPER`
+que l'API et `WEB_APP_URL` depuis le fichier des secrets :
+`docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm migrate node_modules/.bin/tsx src/cli/<commande>.ts ...`) :
 `create-company.ts --name "…" --owner "…" --owner-phone +212… --admin "…" --admin-phone +212… [--confirm]`,
 `issue-credentials.ts --company <id> --user <id> [--confirm]`, `issue-credentials.ts --sleeping`.
 

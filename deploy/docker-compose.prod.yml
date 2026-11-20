@@ -75,6 +75,10 @@ services:
       # Password through PGPASSWORD (node-postgres and libpq read it), never inside the URL.
       DATABASE_ADMIN_URL: postgres://erp_migrator@db:5432/erp
       PGPASSWORD: ${ERP_MIGRATOR_PASSWORD}
+      # create-company / issue-credentials run in this service and hash the access sheet: they must
+      # use the API's own pepper (a different one = a sheet that never logs in) and app address.
+      PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in the env file}
+      WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       HOME: /tmp
     tmpfs: [/tmp]
     read_only: true
