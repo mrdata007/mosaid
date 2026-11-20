@@ -29,6 +29,8 @@ import type pointage from './fr/pointage.json';
 import type crm from './fr/crm.json';
 import type inbox from './fr/inbox.json';
 import type poste from './fr/poste.json';
+// The admin dashboard's catalogue (its own entry, src/admin/i18n.ts): typed here only, never loaded by the app.
+import type admin from './fr/admin.json';
 
 /** The catalogues that load with their screens (one loader each in ns/): the views' and each app's. */
 type LazyCatalogues = {
@@ -53,7 +55,7 @@ type LazyCatalogues = {
   poste: typeof poste;
 };
 export type LazyNamespace = keyof LazyCatalogues;
-type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shell; plan: typeof plan } & LazyCatalogues;
+type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shell; plan: typeof plan; admin: typeof admin } & LazyCatalogues;
 
 export const defaultNS = 'common';
 /** The catalogue as typed for the keys (all of it); at run time an app's part is complete once its screens loaded. */

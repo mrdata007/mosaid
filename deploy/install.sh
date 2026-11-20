@@ -8,11 +8,14 @@
 #      already authorized for the login user), root by key only, sshd config checked before reload
 #   3. swap file (SWAP_SIZE, default 2G) when the server has none
 #   4. Docker Engine + compose plugin from Docker's own apt repository
-#   5. /etc/mosaid/mosaid.env (root, chmod 600) from deploy/mosaid.env.example; database passwords
-#      and PIN_PEPPER generated; STOPS and lists what Ali must fill when values are missing
-#   6. DNS check: app / api / mcp names must point to this server (else Let's Encrypt fails)
-#   7. systemd: mosaid.service (start at boot) + mosaid-backup.timer (nightly backup)
-#   8. build + roles (idempotent superuser step, deploy/roles.sql) + migrate + start + smoke test
+#   5. /etc/mosaid/mosaid.env (root, chmod 600) from deploy/mosaid.env.example; database passwords,
+#      PIN_PEPPER and STAFF_PEPPER generated; STOPS and lists what Ali must fill when values are missing
+#   6. DNS check: site / app / api / mcp / admin names must point to this server (else Let's Encrypt fails)
+#   7. systemd: mosaid.service (start at boot) + the timers (nightly backup, purges, health beat)
+#   7b. admin dashboard login erp_admin (deploy/admin-login.sql, as the db superuser) when it is missing:
+#      the migration 0205 stops without it (erp_migrator cannot create roles)
+#   8. build + roles (idempotent superuser step, deploy/roles.sql) + migrate + start + smoke test,
+#      then the admin dashboard's manual steps
 # Docs: docs/deploy/README.md. Nothing here creates an account or pays for anything.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -120,10 +123,18 @@ val() { grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2-; }
 fill() { # fill <NAME> <value>: only when the line exists and is empty
   if grep -qE "^$1=$" "$ENV_FILE"; then sed -i "s|^$1=$|$1=$2|" "$ENV_FILE"; echo "   $1 generated"; fi
 }
+# Names added after a server's env file was made (admin dashboard): an empty line, filled below or by Ali.
+for v in ADMIN_DOMAIN ERP_ADMIN_PASSWORD STAFF_PEPPER ADMIN_ALLOW_IPS; do
+  if ! grep -qE "^$v=" "$ENV_FILE"; then
+    # a file without a final newline would glue the name to the last value (QA STOP 4 S4-6)
+    [[ -s "$ENV_FILE" && -n "$(tail -c 1 "$ENV_FILE")" ]] && echo >> "$ENV_FILE"
+    echo "$v=" >> "$ENV_FILE"; echo "   $v added to the file"
+  fi
+done
 rnd() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
-for v in POSTGRES_PASSWORD ERP_MIGRATOR_PASSWORD ERP_API_PASSWORD PIN_PEPPER; do fill "$v" "$(rnd)"; done
+for v in POSTGRES_PASSWORD ERP_MIGRATOR_PASSWORD ERP_API_PASSWORD ERP_ADMIN_PASSWORD PIN_PEPPER STAFF_PEPPER; do fill "$v" "$(rnd)"; done
 missing=()
-for v in SITE_DOMAIN APP_DOMAIN API_DOMAIN MCP_DOMAIN ACME_EMAIL FILES_MASTER_KEY AGE_RECIPIENT BACKUP_REMOTE; do
+for v in SITE_DOMAIN APP_DOMAIN API_DOMAIN MCP_DOMAIN ADMIN_DOMAIN ACME_EMAIL FILES_MASTER_KEY AGE_RECIPIENT BACKUP_REMOTE; do
   [[ -n "$(val "$v")" ]] || missing+=("$v")
 done
 if [[ ${#missing[@]} -gt 0 ]]; then
@@ -136,7 +147,7 @@ echo "   all required values present (not printed)"
 
 say "6. DNS"
 ip="$(curl -fsS -4 -m 10 https://api.ipify.org || true)"
-for name in "$(val SITE_DOMAIN)" "www.$(val SITE_DOMAIN)" "$(val APP_DOMAIN)" "$(val API_DOMAIN)" "$(val MCP_DOMAIN)"; do
+for name in "$(val SITE_DOMAIN)" "www.$(val SITE_DOMAIN)" "$(val APP_DOMAIN)" "$(val API_DOMAIN)" "$(val MCP_DOMAIN)" "$(val ADMIN_DOMAIN)"; do
   got="$(dig +short A "$name" | tail -n 1)"
   if [[ -n "$ip" && "$got" == "$ip" ]]; then echo "   ok   $name -> $got"; else echo "   WARN $name -> ${got:-nothing} (this server: ${ip:-unknown}); HTTPS certificates will fail until it points here"; fi
 done
@@ -144,14 +155,20 @@ done
 say "7. systemd units"
 for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer \
          mosaid-purge-drive.service mosaid-purge-drive.timer mosaid-purge-demo-requests.service mosaid-purge-demo-requests.timer \
-         mosaid-mail.service mosaid-mail.timer \
+         mosaid-mail.service mosaid-mail.timer mosaid-health-beat.service mosaid-health-beat.timer \
          mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
 systemctl daemon-reload
-systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer >/dev/null
-systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer
+systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer >/dev/null
+systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer
+
+say "7b. admin dashboard database login (erp_admin), before the migrations"
+# deploy/admin-login.sql as the db superuser, only when erp_admin is missing (plan R3: without it the
+# migration 0205 stops with app_staff_missing; nothing is half-applied). A changed ERP_ADMIN_PASSWORD
+# later: sudo deploy/mosaid.sh admin-login --rotate
+MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" admin-login
 
 say "8. build + start + smoke test"
 # `up` first applies deploy/roles.sql as the database superuser (missing NOLOGIN roles), then migrates;
@@ -163,5 +180,14 @@ if ! MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" up; then
 fi
 systemctl start mosaid.service
 MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" smoke || echo "   smoke test failed: if DNS was not ready, wait and run: sudo deploy/mosaid.sh smoke"
+
+say "admin dashboard https://$(val ADMIN_DOMAIN): 3 steps by hand (docs/deploy/README.md, section Admin dashboard)"
+echo "   1. DNS: an A record \"admin\" pointing to this server (checked in step 6; HTTPS waits for it)."
+echo "   2. Database login erp_admin: made in step 7b (deploy/admin-login.sql as superuser)."
+echo "      By hand, if it failed: sudo deploy/mosaid.sh admin-login"
+echo "   3. Secrets: ERP_ADMIN_PASSWORD and STAFF_PEPPER are now in $ENV_FILE (generated, never printed);"
+echo "      keep a copy of STAFF_PEPPER with Ali. Then create Ali's staff account (temporary password shown ONCE):"
+echo "      sudo deploy/mosaid.sh staff create --email <e-mail> --name \"Ali\" --role admin"
+echo "   Optional IP allow-list: ADMIN_ALLOW_IPS=<addresses> in $ENV_FILE, then: sudo deploy/mosaid.sh restart"
 
 say "done. Next: run one backup now (sudo MOSAID_ENV_FILE=$ENV_FILE deploy/mosaid.sh backup) and the restore drill on a second machine (docs/deploy/README.md)."

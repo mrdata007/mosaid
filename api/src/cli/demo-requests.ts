@@ -8,23 +8,15 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
+import { toCsv, type DemoRow } from '../admin/core/csv.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
+
+// The CSV lives in admin/core/csv.ts (shared with the admin route); re-exported for existing callers.
+export { CSV_HEADER, csvCell, toCsv, type DemoRow } from '../admin/core/csv.js';
 
 export interface DemoListArgs {
   since: string | null;
   csv: string | null;
-}
-
-export interface DemoRow {
-  created_at: Date | string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  company_size: string;
-  company_name: string;
-  ice: string;
-  job_role: string | null;
-  heard_from: string | null;
 }
 
 /** Parses the command line; throws 'invalid_input' on anything wrong. */
@@ -53,24 +45,6 @@ export async function listDemoRequests(db: Db, since: string | null): Promise<De
     `SELECT * FROM app.admin_list_demo_requests(CASE WHEN $1::date IS NULL THEN NULL ELSE ($1::date)::timestamp AT TIME ZONE 'Africa/Casablanca' END)`,
     [since],
   );
-}
-
-export const CSV_HEADER = ['Reçue le', 'Prénom', 'Nom', 'Email', 'Taille', 'Entreprise', 'ICE', 'Rôle', 'Source'];
-
-/** One CSV cell: quoted, quotes doubled, and a leading = + - @ (or tab / CR) neutralised so a
- *  spreadsheet never runs it as a formula (CSV injection). */
-export function csvCell(v: unknown): string {
-  let s = v === null || v === undefined ? '' : v instanceof Date ? v.toISOString() : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-export function toCsv(rows: readonly DemoRow[]): string {
-  const lines = [CSV_HEADER.map(csvCell).join(';')];
-  for (const r of rows) {
-    lines.push([r.created_at, r.first_name, r.last_name, r.email, r.company_size, r.company_name, r.ice, r.job_role, r.heard_from].map(csvCell).join(';'));
-  }
-  return `﻿${lines.join('\r\n')}\r\n`;
 }
 
 const day = (d: Date | string) => new Date(d).toLocaleString('fr-MA', { timeZone: 'Africa/Casablanca', dateStyle: 'short', timeStyle: 'short' });

@@ -1,0 +1,471 @@
+// Admin dashboard (Mosaid staff back office, plan docs/superpowers/plans/2026-11-20-admin-dashboard.md).
+// Bodies and answers of the admin program's routes (/admin/v1/*, its own host and process). The
+// customer API never imports these routes. The session lives in an httpOnly cookie
+// (ADMIN_COOKIE); no body ever carries a token or a password hash. Login = e-mail + password only
+// (plan D1-bis, Ali 2026-11-20): no authenticator code, no step-up; every write takes a reason.
+import { z } from 'zod';
+import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
+import { PlanAccess, PlanState } from './ops/plan.js';
+
+/** Header every /admin/v1/* request sends (lower case, as Node sees it), value '1'. */
+export const ADMIN_HEADER = 'x-mosaid-admin';
+
+/** The staff session cookie: host-only, Secure, HttpOnly, SameSite=Strict. */
+export const ADMIN_COOKIE = '__Host-mo_adm';
+
+/** Staff session: 7 days at most (cookie lifetime), 12 hours idle (both checked by the database). */
+export const ADMIN_SESSION_SECONDS = 7 * 24 * 60 * 60;
+
+/** A new password: 12-128 characters after NFKC (D1-bis; the admin program checks it). */
+export const STAFF_PASSWORD_MIN = 12;
+export const STAFF_PASSWORD_MAX = 128;
+
+export const STAFF_ROLES = ['lecture', 'exploitation', 'admin'] as const;
+export const StaffRole = z.enum(STAFF_ROLES);
+
+/** Codes the admin program answers besides the generic ones (invalid_input, not_found, ...). */
+export const ADMIN_CODES = [
+  'already_converted',
+  'bad_credentials',
+  'bad_origin',
+  'busy',
+  'forbidden_ip',
+  'forbidden_role',
+  'invalid_event',
+  'invalid_input',
+  'invalid_phone',
+  'internal',
+  'no_session',
+  'not_found',
+  'other_company',
+  'password_change_required',
+  'phone_missing',
+  'phone_taken',
+  'rate_limited',
+  'same_phone',
+  'too_large',
+] as const;
+export type AdminCode = (typeof ADMIN_CODES)[number];
+
+/** Lower-case, trimmed; a simple shape (the database checks the same). */
+export const StaffEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .regex(/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+// Any typed password is compared (the 12-128 rule applies to a new one, after NFKC, in the program).
+const TypedPassword = z.string().min(1).max(512);
+/** A NUL byte (U+0000) is refused in every free text: Postgres cannot store it (22021). */
+export const noNul = (s: string): boolean => !s.includes('\u0000');
+
+/**
+ * Characters removed from both ends of a reason: whitespace (tabs, new lines, no-break and wide
+ * spaces...) AND invisible marks (zero-width space / joiners, word joiner, BOM, Mongolian vowel
+ * separator). The database strips the same set (staff._clean_reason, 0205), so both agree.
+ */
+export const REASON_EDGE_CLASS =
+  '\t\n\u000b\f\r \u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff';
+const REASON_EDGE_RE = new RegExp(`^[${REASON_EDGE_CLASS}]+|[${REASON_EDGE_CLASS}]+$`, 'gu');
+export const REASON_MIN = 10;
+export const REASON_MAX = 500;
+/** The reason as stored: edges cleaned. */
+export const cleanReason = (s: string): string => s.replace(REASON_EDGE_RE, '');
+/** Characters (code points, as Postgres length() counts them). */
+export const reasonLength = (s: string): number => [...cleanReason(s)].length;
+
+/** White space and invisible marks anywhere in a text (the database's staff._visible_length set, 0205). */
+const INVISIBLE_RE = new RegExp('[\u0009-\u000D\u0020\u0085\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0]', 'gu');
+const BIDI_RE = new RegExp('[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]', 'u');
+/** Visible characters (QA STOP 5 N5-1): a reason needs 10, a name at least one. */
+export const visibleLength = (s: string): number => [...s.replace(INVISIBLE_RE, '')].length;
+/** A name: one visible character at least, no direction mark or override (the database's staff._name_ok). */
+export const nameOk = (s: string): boolean => visibleLength(s) > 0 && !BIDI_RE.test(s);
+
+const Reason = z
+  .string()
+  .max(4 * REASON_MAX)
+  .refine(noNul)
+  .transform(cleanReason)
+  .refine((s) => {
+    const n = [...s].length;
+    return n >= REASON_MIN && n <= REASON_MAX && visibleLength(s) >= REASON_MIN;
+  });
+
+/** POST /admin/v1/login — e-mail + password; any failure answers bad_credentials. */
+export const AdminLoginBody = z.strictObject({ email: StaffEmail, password: TypedPassword });
+export const AdminLoginAnswer = z.strictObject({ mustChangePassword: z.boolean(), expiresInSeconds: z.number().int() });
+
+/** POST /admin/v1/password — the current password and a new one (forced after a temporary password). */
+export const AdminPasswordBody = z.strictObject({ current: TypedPassword, next: TypedPassword });
+
+/** GET /admin/v1/session */
+export const AdminSessionAnswer = z.strictObject({
+  staffId: z.uuid(),
+  email: z.string(),
+  displayName: z.string(),
+  role: StaffRole,
+  mustChangePassword: z.boolean(),
+  expiresAt: z.string(),
+  /** The program can make access sheets (PIN_PEPPER set, slice A8); the buttons show for admin only. */
+  onboarding: z.boolean(),
+});
+
+/** GET /admin/v1/audit?action=&staffId=&companyId=&since=&until=&page= */
+export const AdminAuditQuery = z.strictObject({
+  action: z.string().regex(/^[a-z_]+(\.[a-z_]+)*$/).max(60).optional(),
+  staffId: z.uuid().optional(),
+  companyId: z.uuid().optional(),
+  since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export const AdminAuditRow = z.strictObject({
+  id: z.string(),
+  at: z.string(),
+  actor: z.enum(['staff', 'cli']),
+  staffId: z.string().nullable(),
+  staffEmail: z.string().nullable(),
+  action: z.string(),
+  companyId: z.string().nullable(),
+  target: z.string().nullable(),
+  reason: z.string(),
+  before: z.unknown(),
+  after: z.unknown(),
+  clientEventId: z.string().nullable(),
+  ip: z.string().nullable(),
+  result: z.string(),
+});
+export const AdminAuditAnswer = z.strictObject({ rows: z.array(AdminAuditRow), total: z.number().int() });
+
+export const AdminStaffRow = z.strictObject({
+  id: z.uuid(),
+  email: z.string(),
+  displayName: z.string(),
+  role: StaffRole,
+  active: z.boolean(),
+  locked: z.boolean(),
+  mustChangePassword: z.boolean(),
+  createdAt: z.string(),
+  lastLoginAt: z.string().nullable(),
+});
+export const AdminStaffAnswer = z.strictObject({ rows: z.array(AdminStaffRow) });
+
+/** Every admin write carries a client event id (replay-safe) and a reason (10-500 characters). */
+export const AdminWriteBase = z.strictObject({ clientEventId: z.uuid(), reason: Reason });
+
+/** POST /admin/v1/staff/:id/disable — admin, reason. */
+export const AdminStaffDisableBody = AdminWriteBase;
+
+// ---------------------------------------------------------------------------------------------
+// Companies (read) and system health — slice A4 (0206). Metadata only (plan D5): never an invoice,
+// a customer, an employee, a document or an inbox note. Phones are masked; the full phone needs
+// POST /companies/:id/reveal-phone (admin, reason, journal).
+// ---------------------------------------------------------------------------------------------
+
+/** Company status from app._plan_access (no stored column): suspended = locked. */
+export const COMPANY_STATUSES = ['trial', 'read_only', 'blocked', 'active', 'locked'] as const;
+export const CompanyStatus = z.enum(COMPANY_STATUSES);
+
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** GET /admin/v1/companies?search=&status=&page= (50 per page, newest first). */
+export const AdminCompaniesQuery = z.strictObject({
+  search: z.string().trim().max(100).refine(noNul).optional(),
+  status: CompanyStatus.optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export const AdminCompanyRow = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  planState: PlanState,
+  access: PlanAccess,
+  status: CompanyStatus,
+  trialEndsOn: Day.nullable(),
+  sectors: z.array(z.string()),
+  constructionPack: z.boolean(),
+  createdAt: z.string(),
+  activeUsers: z.number().int(),
+  lastActivityDay: Day.nullable(),
+  bytesUsed: z.number().int(),
+  quotaBytes: z.number().int(),
+});
+export const AdminCompaniesAnswer = z.strictObject({ rows: z.array(AdminCompanyRow), total: z.number().int() });
+
+export const AdminPlanEvent = z.strictObject({
+  at: z.string(),
+  fromState: PlanState,
+  toState: PlanState,
+  trialEndsOn: Day.nullable(),
+  note: z.string().nullable(),
+});
+
+/** Owner, or set-up employee (template role "admin"): name and masked phone only. */
+export const AdminCompanyPerson = z.strictObject({
+  userId: z.uuid(),
+  kind: z.enum(['owner', 'setup']),
+  name: z.string(),
+  phoneMasked: z.string().nullable(),
+});
+
+export const AdminAiSwitch = z.strictObject({
+  docType: z.string(),
+  sector: z.string().nullable(),
+  enabled: z.boolean(),
+  model: z.string().nullable(),
+  packVersion: z.string().nullable(),
+  setAt: z.string().nullable(),
+});
+
+/** GET /admin/v1/companies/:id */
+export const AdminCompanyAnswer = AdminCompanyRow.extend({
+  planEvents: z.array(AdminPlanEvent),
+  people: z.array(AdminCompanyPerson),
+  aiSwitches: z.array(AdminAiSwitch),
+  aiBudget: z.strictObject({ limitMicroUsd: z.number().int(), monthSpentMicroUsd: z.number().int() }),
+});
+
+/** POST /admin/v1/companies/:id/reveal-phone — admin, reason. */
+export const AdminRevealPhoneBody = AdminWriteBase.extend({ userId: z.uuid() });
+export const AdminRevealPhoneAnswer = z.strictObject({ companyId: z.uuid(), userId: z.uuid(), phone: z.string().nullable() });
+
+/** Yes / no only (never a key or a value); null = the customer API has not reported since 0206. */
+const Flag = z.enum(['yes', 'no']).nullable();
+
+export const OPS_JOBS = ['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat'] as const;
+
+/** GET /admin/v1/health */
+export const AdminHealthAnswer = z.strictObject({
+  serverTime: z.string(),
+  lastMigration: z.string().nullable(),
+  databaseBytes: z.number().int(),
+  flags: z.strictObject({ sms: Flag, email: Flag, aiClient: Flag, inboxReader: Flag }),
+  flagsAt: z.string().nullable(),
+  jobs: z.array(
+    z.strictObject({
+      job: z.enum(OPS_JOBS),
+      /** unknown = never reported; late = older than twice its period (never a false green). */
+      state: z.enum(['ok', 'failed', 'late', 'unknown']),
+      at: z.string().nullable(),
+      ok: z.boolean().nullable(),
+      detail: z.string().nullable(),
+      lastOkAt: z.string().nullable(),
+    }),
+  ),
+  inbox: z.strictObject({ failed: z.number().int(), stuckReading: z.number().int() }),
+  /** Demo requests still 'new' (0208 staff.demo_counts). */
+  demoRequestsNew: z.number().int(),
+  noticeRuns: z.array(
+    z.strictObject({
+      startedAt: z.string(),
+      endedAt: z.string().nullable(),
+      requests: z.number().int(),
+      newNotices: z.number().int(),
+      knownNotices: z.number().int(),
+      unreadable: z.number().int(),
+      stoppedReason: z.string().nullable(),
+    }),
+  ),
+});
+
+// ---------------------------------------------------------------------------------------------
+// Company writes — slice A5 (0207). Each body = clientEventId + reason (AdminWriteBase) + the
+// change. Role exploitation; a plan move to or from 'locked' (suspend / lift), or leaving 'active', needs admin. The
+// answer is { data } with the database's result (company id + the value in force).
+// ---------------------------------------------------------------------------------------------
+
+export const ADMIN_PLAN_STATES = ['trial', 'active', 'locked'] as const;
+export const ADMIN_COMPANY_SECTORS = ['btp', 'amenagement', 'negoce', 'fabrication'] as const;
+export const ADMIN_PACK_SECTORS = ['commun', ...ADMIN_COMPANY_SECTORS] as const;
+
+/** POST /admin/v1/companies/:id/plan — trial (new end = today + trialDays, default 30) / active / locked. */
+export const AdminSetPlanBody = AdminWriteBase.extend({
+  state: z.enum(ADMIN_PLAN_STATES),
+  trialDays: z.number().int().min(1).max(365).nullable().default(null),
+});
+
+/** POST /admin/v1/companies/:id/pack — the construction pack on / off (off hides, never deletes). */
+export const AdminSetPackBody = AdminWriteBase.extend({ on: z.boolean() });
+
+/** POST /admin/v1/companies/:id/sector — adds one trade sector ('commun' is implicit). */
+export const AdminAddSectorBody = AdminWriteBase.extend({ sector: z.enum(ADMIN_COMPANY_SECTORS) });
+
+/** POST /admin/v1/companies/:id/ai-switch — one document type on / off (on needs a model and a pack version, given or kept). */
+export const AdminAiSwitchBody = AdminWriteBase.extend({
+  docType: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  enabled: z.boolean(),
+  model: z.string().trim().min(1).max(100).refine(noNul).nullable().default(null),
+  packVersion: z.string().trim().min(1).max(32).refine(noNul).nullable().default(null),
+  docSector: z.enum(ADMIN_PACK_SECTORS).nullable().default(null),
+});
+
+/** POST /admin/v1/companies/:id/ai-budget — monthly limit in micro-USD; null = back to the default (10 USD). */
+export const AdminAiBudgetBody = AdminWriteBase.extend({ limitMicroUsd: z.number().int().min(0).max(1_000_000_000_000).nullable() });
+
+/** POST /admin/v1/companies/:id/storage-quota — bytes (at most 1 TB). */
+export const AdminStorageQuotaBody = AdminWriteBase.extend({ quotaBytes: z.number().int().min(0).max(1_099_511_627_776) });
+
+export const AdminWriteAnswer = z.strictObject({ data: z.record(z.string(), z.unknown()) });
+
+// ---------------------------------------------------------------------------------------------
+// Demo requests and AI usage — slice A6 (0208). Demo requests hold personal data of prospects (law
+// 09-08): the list is for staff (lecture and up), the CSV export is admin only and its journal row
+// holds the count, never a person. AI usage: numbers only (never a proposal id or a user id).
+// ---------------------------------------------------------------------------------------------
+
+export const DEMO_STATUSES = ['new', 'contacted', 'converted', 'rejected'] as const;
+export const DemoStatus = z.enum(DEMO_STATUSES);
+
+/** GET /admin/v1/demo-requests?status=&since=&page= (50 per page, newest first). */
+export const AdminDemoQuery = z.strictObject({
+  status: DemoStatus.optional(),
+  since: Day.optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export const AdminDemoRow = z.strictObject({
+  id: z.uuid(),
+  createdAt: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string(),
+  companySize: z.string(),
+  companyName: z.string(),
+  ice: z.string(),
+  jobRole: z.string().nullable(),
+  heardFrom: z.string().nullable(),
+  status: DemoStatus,
+  statusAt: z.string().nullable(),
+  statusByName: z.string().nullable(),
+  statusNote: z.string().nullable(),
+  companyId: z.uuid().nullable(),
+});
+export const AdminDemoCounts = z.strictObject({
+  new: z.number().int(),
+  contacted: z.number().int(),
+  converted: z.number().int(),
+  rejected: z.number().int(),
+});
+export const AdminDemoAnswer = z.strictObject({ rows: z.array(AdminDemoRow), total: z.number().int(), counts: AdminDemoCounts });
+
+/** POST /admin/v1/demo-requests/:id/status — exploitation, reason (the note shown in the list = the reason, 300 characters). */
+export const AdminDemoStatusBody = AdminWriteBase.extend({ status: DemoStatus });
+
+/** POST /admin/v1/demo-requests/export — admin, reason; answers text/csv (attachment). since = a Casablanca day or null (all). */
+export const AdminDemoExportBody = AdminWriteBase.extend({ since: Day.nullable().default(null) });
+
+const Month = z.string().regex(/^2\d{3}-(0[1-9]|1[0-2])$/);
+
+/** GET /admin/v1/ai/usage?month=YYYY-MM (Casablanca month; none = this month). */
+export const AdminAiUsageQuery = z.strictObject({ month: Month.optional() });
+
+export const AdminAiUsageRow = z.strictObject({
+  companyId: z.uuid(),
+  companyName: z.string(),
+  calls: z.number().int(),
+  okCalls: z.number().int(),
+  failedCalls: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  cacheWriteTokens: z.number().int(),
+  cacheReadTokens: z.number().int(),
+  costMicroUsd: z.number().int(),
+  limitMicroUsd: z.number().int(),
+  /** cost / limit x 100, one decimal; null when the limit is 0. */
+  pctUsed: z.number().nullable(),
+});
+export const AdminAiUsageAnswer = z.strictObject({ month: Month, rows: z.array(AdminAiUsageRow) });
+
+const AiUsageCounts = {
+  calls: z.number().int(),
+  okCalls: z.number().int(),
+  failedCalls: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  costMicroUsd: z.number().int(),
+};
+
+/** GET /admin/v1/ai/usage/:companyId?month= — per task + model, per day (+ task + model). */
+export const AdminAiUsageCompanyAnswer = z.strictObject({
+  month: Month,
+  companyId: z.uuid(),
+  companyName: z.string(),
+  limitMicroUsd: z.number().int(),
+  costMicroUsd: z.number().int(),
+  byTaskModel: z.array(
+    z.strictObject({ task: z.string(), model: z.string(), ...AiUsageCounts, cacheWriteTokens: z.number().int(), cacheReadTokens: z.number().int() }),
+  ),
+  byDay: z.array(z.strictObject({ day: Day, task: z.string(), model: z.string(), ...AiUsageCounts })),
+});
+
+// ---------------------------------------------------------------------------------------------
+// Create a company, access sheets, convert a demo request — slice A8 (0209). Role admin. The answer
+// carries the access sheet (identifier, temporary password, its end) ONCE: a replay of the same
+// clientEventId answers sheet: null (the password is stored nowhere: "déjà créé — réimprimer une fiche").
+// The owner's seat sleeps (no password) until a sheet is made for him after a call-back on his known
+// number. Plan §7.
+// ---------------------------------------------------------------------------------------------
+
+/** Days an access sheet made by staff stays valid (the credential plan's TEMP_PASSWORD_DAYS). */
+export const ADMIN_SHEET_DAYS = TEMP_PASSWORD_DAYS;
+
+/** '06 12 34 56 78', '0612345678', '00212612345678', '+212 612-345-678' -> '+212612345678'; anything else unchanged. */
+export function adminPhone(raw: string): string {
+  const s = raw.trim().replace(/[\s.()-]/g, '');
+  if (/^0[5-7][0-9]{8}$/.test(s)) return `+212${s.slice(1)}`;
+  if (/^00[1-9][0-9]{7,14}$/.test(s)) return `+${s.slice(2)}`;
+  return s;
+}
+const AdminPhone = z.string().max(40).transform(adminPhone).pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/));
+// The database refuses a control character in a name (0194); refused here first.
+const NO_CONTROL = /^[^\u0000-\u001f\u007f]*$/;
+const PersonName = z.string().trim().min(1).max(80).regex(NO_CONTROL).refine(nameOk);
+const CompanyName = z.string().trim().min(1).max(120).regex(NO_CONTROL).refine(nameOk);
+export const AdminSeat = z.strictObject({ name: PersonName, phone: AdminPhone });
+
+/** POST /admin/v1/companies — the company, its owner (from the signed order, never the employee's number) and the set-up person. */
+export const AdminCreateCompanyBody = AdminWriteBase.extend({ companyName: CompanyName, owner: AdminSeat, admin: AdminSeat });
+/** POST /admin/v1/demo-requests/:id/convert — the same, and the request becomes converted (same transaction). */
+export const AdminConvertDemoBody = AdminCreateCompanyBody;
+/** POST /admin/v1/companies/:id/sheet — a new sheet for one person (the owner seat: after a call-back). */
+export const AdminIssueSheetBody = AdminWriteBase.extend({ userId: z.uuid() });
+
+export const AdminAccessSheet = z.strictObject({
+  /** The customer app's address (WEB_APP_URL). */
+  appUrl: z.string(),
+  /** The identifier: the person's phone number. */
+  login: z.string(),
+  temporaryPassword: z.string(),
+  expiresAt: z.string(),
+});
+export const AdminCreateCompanyAnswer = z.strictObject({
+  data: z.strictObject({
+    companyId: z.uuid(),
+    ownerUserId: z.uuid(),
+    adminUserId: z.uuid(),
+    trialEndsOn: Day.nullable(),
+    demoRequestId: z.uuid().nullable(),
+    /** null on a replay. */
+    sheet: AdminAccessSheet.nullable(),
+  }),
+});
+export const AdminIssueSheetAnswer = z.strictObject({
+  data: z.strictObject({ companyId: z.uuid(), userId: z.uuid(), sheet: AdminAccessSheet.nullable() }),
+});
+
+/** GET /admin/v1/owners-not-activated?days= (lecture): owners who never activated their seat, phone masked. */
+export const AdminSleepingOwnersQuery = z.strictObject({ days: z.coerce.number().int().min(0).max(365).default(30) });
+export const AdminSleepingOwnersAnswer = z.strictObject({
+  rows: z.array(
+    z.strictObject({
+      companyId: z.uuid(),
+      companyName: z.string(),
+      ownerUserId: z.uuid(),
+      ownerName: z.string(),
+      ownerPhoneMasked: z.string().nullable(),
+      memberSince: z.string(),
+    }),
+  ),
+});

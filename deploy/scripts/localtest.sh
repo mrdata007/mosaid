@@ -5,7 +5,8 @@
 #   1. generate a throw-away env file + test keys in deploy/.localtest/ (git-ignored)
 #   2. build the images, start the stack (migrations as erp_migrator, API as erp_api)
 #   2b. update path: the superuser "roles" step creates a new NOLOGIN role added after install
-#   3. smoke test through Caddy (login page, headers, /healthz)
+#   3. smoke test through Caddy (login page, headers, /healthz; admin dashboard T29-T31)
+#   3b. admin dashboard on admin.mosaid.localhost: staff account by the server command, login through Caddy
 #   4. demo company + one photo + one Drive file through the real API
 #   5. nightly backup job (encrypted dump + Drive copy -> fake box)
 #   6. restore drill into a separate project, incl. downloading the Drive file from the restored API
@@ -56,6 +57,9 @@ SITE_DOMAIN=mosaid.localhost
 APP_DOMAIN=app.mosaid.localhost
 API_DOMAIN=api.mosaid.localhost
 MCP_DOMAIN=mcp.mosaid.localhost
+ADMIN_DOMAIN=admin.mosaid.localhost
+ADMIN_ORIGIN=https://admin.mosaid.localhost:18443
+ADMIN_ALLOW_IPS=
 ACME_EMAIL=localtest@example.invalid
 WEB_ORIGINS=https://app.mosaid.localhost:$HTTPS_PORT
 HTTP_PORT=$HTTP_PORT
@@ -63,6 +67,8 @@ HTTPS_PORT=$HTTPS_PORT
 POSTGRES_PASSWORD=$(rnd base64url)
 ERP_MIGRATOR_PASSWORD=$(rnd base64url)
 ERP_API_PASSWORD=$(rnd base64url)
+ERP_ADMIN_PASSWORD=$(rnd base64url)
+STAFF_PEPPER=$(rnd base64url)
 PIN_PEPPER=$(rnd base64url)
 FILES_MASTER_KEY=$(rnd base64)
 FILES_MASTER_KEY_ID=lt1
@@ -82,6 +88,8 @@ docker run --rm "$OPS" age-keygen > "$LT/backup-key.txt" 2>/dev/null
 echo "AGE_RECIPIENT=$(grep -o 'age1[0-9a-z]*' "$LT/backup-key.txt" | head -n 1)" >> "$MOSAID_ENV_FILE"
 docker volume create "$MOSAID_FAKEBOX" >/dev/null
 docker run --rm -u 0 -v "$MOSAID_FAKEBOX":/remote "$OPS" chown 1000:1000 /remote
+# What install.sh step 7b does: the admin dashboard's login erp_admin, before the migration 0205.
+"$DEPLOY/mosaid.sh" admin-login
 "$DEPLOY/mosaid.sh" restart
 "$DEPLOY/mosaid.sh" ps
 
@@ -110,6 +118,21 @@ psql_su -c "REVOKE app_lt_future FROM erp_migrator; DROP ROLE app_lt_future" >/d
 
 step "3. smoke test through Caddy"
 SMOKE_RESOLVE=127.0.0.1 SMOKE_INSECURE=1 "$HERE/smoke.sh"
+
+step "3b. admin dashboard: staff account (server command) + login through Caddy"
+sheet="$("$DEPLOY/mosaid.sh" staff create --email localtest@example.invalid --name "Local test" --role admin)"
+echo "$sheet" | grep -v 'temporary password' || true
+tmp_pw="$(echo "$sheet" | sed -n 's/.*temporary password[^:]*: *//p' | tr -d '\r' | head -n 1)"
+[[ -n "$tmp_pw" ]] || { echo "  no temporary password printed"; exit 1; }
+A=https://admin.mosaid.localhost:18443
+login="$(curl -sS -k -m 20 --resolve admin.mosaid.localhost:18443:127.0.0.1 -D - -o /dev/null -w '%{http_code}' \
+  -H "origin: $A" -H 'x-mosaid-admin: 1' -H 'content-type: application/json' \
+  --data-binary @- "$A/admin/v1/login" <<<"{\"email\":\"localtest@example.invalid\",\"password\":\"$tmp_pw\"}")"
+if [[ "$login" == *"__Host-mo_adm="* && "${login: -3}" == 200 ]]; then
+  echo "  login through Caddy -> 200 + session cookie: ok"
+else
+  echo "  login through Caddy failed: $(echo "$login" | head -n 1)"; exit 1
+fi
 
 step "4. demo company + files through the API"
 seed="$("$DEPLOY/mosaid.sh" seed-demo)"

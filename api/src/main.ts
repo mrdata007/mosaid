@@ -11,6 +11,7 @@ import { ModelDocReader } from './inbox/model-reader.js';
 import { FakeDocReader } from './inbox/reader.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
+import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
 
 let config: Config;
 try {
@@ -55,6 +56,10 @@ const inboxReader =
       ? new ModelDocReader(realModelClient(config.anthropicApiKey))
       : null;
 console.log(`inbox_reader: ${inboxReader ? config.inboxReader : 'off'}`);
+// 0206: yes / no flags for the admin dashboard's health page (never a key or a value). Not awaited
+// before listening, and a failure only logs its kind: the customer API starts anyway. The inbox
+// flag is the reader actually running ('claude' without a key runs no reader -> 'off').
+void reportServerFlagsSafely(db, serverFlagsOf({ recovery: config.recovery, aiClient, inboxReader: inboxReader ? config.inboxReader : 'off' }), (m) => app.log.warn(m));
 const stopInbox = inboxReader
   ? startInboxWorker(
       { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: inboxReader, log: app.log },
