@@ -5,7 +5,7 @@
 // withheld on the invoices, holdbacks.list) are listed apart. Every figure, date and day count is the server's.
 import { holdbacksList, publicPaymentsList } from '@erp/contract';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -148,10 +148,12 @@ export function HoldbacksTable({ contractId }: { contractId: string | null }) {
   );
 }
 
-/** M-MP-50 Paiements: the clock list with its state filter, then the holdbacks. */
+/** M-MP-50 Paiements: the clock list with its state filter, then the holdbacks. ?contract=<id> (the Dossier's link) narrows both. */
 export function PaiementsPage() {
   const label = useLabel();
   const a = useAction();
+  const [params] = useSearchParams();
+  const contractId = params.get('contract');
   const title = label(a.action.titleKey);
   const [state, setState] = useState<State>('all');
   return (
@@ -173,9 +175,9 @@ export function PaiementsPage() {
       />
       <div className="o-content">
         <p className="o-mp-muted o-mp-pay__help">{label(mk('pay.help'))}</p>
-        <PaymentsTable contractId={null} state={state} />
+        <PaymentsTable contractId={contractId} state={state} />
         <h2 className="o-mp-h3">{label(mk('hb.title'))}</h2>
-        <HoldbacksTable contractId={null} />
+        <HoldbacksTable contractId={contractId} />
       </div>
     </div>
   );

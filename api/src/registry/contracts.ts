@@ -20,6 +20,7 @@ import {
   contractLinesList,
   contractsCreate,
   contractsCreateFromTender,
+  contractsDossier,
   contractsGet,
   contractsList,
   contractsRequestTermsCheck,
@@ -701,5 +702,12 @@ export const CONTRACTS_ENTRIES = [
     ],
     guard: { permission: 'contracts.manage' },
     map: ok,
+  }),
+  // ---- Dossier du marché (0185): every figure from app.contract_dossier (costs only for costs.view) ----
+  registerOp(contractsDossier, {
+    sql: `SELECT app.contract_dossier($1) AS dossier`,
+    params: (i) => [i.contractId],
+    guard: { permission: 'contracts.view' },
+    map: (rows) => col(rows, 'dossier') as never,
   }),
 ];

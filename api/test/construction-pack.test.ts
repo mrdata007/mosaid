@@ -127,6 +127,8 @@ describe('switching the pack', () => {
     expect(await call('contracts.list', owner, {})).toEqual(PACK_OFF);
     expect(await call('decomptes.list', owner, {})).toEqual(PACK_OFF);
     expect(await call('public_payments.list', owner, {})).toEqual(PACK_OFF);
+    // Dossier du marché (0185)
+    expect(await call('contracts.dossier', owner, { contractId: randomUUID() })).toEqual(PACK_OFF);
     expect(await call('decomptes.create_invoice', owner, { clientEventId: randomUUID(), decompteId: randomUUID(), invoiceDate: '2026-03-15' })).toEqual(PACK_OFF);
     expect(await call('vault.expiring', owner, {})).toEqual(PACK_OFF);
     expect(await call('workers.proposals', owner, {})).toEqual(PACK_OFF);

@@ -800,6 +800,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // with the code gets 404 / a business answer); contracts.create makes a real contract.
   'contracts.list': async () => ({ filters: ['en_cours', 'public', 'late'], groupBy: 'status', search: { field: 'number', text: 'm' } }),
   'contracts.get': async () => ({ contractId: randomUUID() }),
+  'contracts.dossier': async () => ({ contractId: randomUUID() }),
   'contracts.create_from_tender': async () => ({ clientEventId: randomUUID(), tenderId: randomUUID(), number: `M ${uniq()}`, approvalNotifiedOn: '2026-01-05', executionDays: 90 }),
   'contracts.create': async () => ({
     clientEventId: randomUUID(),
