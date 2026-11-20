@@ -452,12 +452,13 @@ describe('0156 owner recovery', () => {
     expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
     expect(transport.calls.map((c) => c.name)).toEqual([
       'GET /v1/web/session',
+      'POST /v1/web/recovery/channels',
       'POST /v1/web/recovery/start',
       'POST /v1/web/recovery/finish',
       'GET /v1/web/session',
     ]);
-    expect(transport.calls[1]!.input).toEqual({ contact: '06 12 34 56 78' });
-    expect(transport.calls[2]!.input).toEqual({ code: CODE6 });
+    expect(transport.calls[2]!.input).toEqual({ contact: '06 12 34 56 78' });
+    expect(transport.calls[3]!.input).toEqual({ code: CODE6 });
   });
 
   it('wrong code -> said so, field emptied; "Retour" goes back to the login', async () => {
@@ -476,6 +477,35 @@ describe('0156 owner recovery', () => {
     expect(screen.getByLabelText(/Code reçu/)).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Retour' }));
     expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+  });
+
+  it('e-mail only server: asks for the e-mail; a phone number gets "add and verify an e-mail" and is never sent', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': session('signed_out'),
+      'POST /v1/web/recovery/channels': { status: 200, body: { sms: false, email: true } },
+      'POST /v1/web/recovery/start': ok,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    expect(await screen.findByText(/La récupération se fait par e-mail uniquement\.$/)).toBeInTheDocument();
+    const field = await screen.findByLabelText('E-mail');
+    await user.type(field, '06 12 34 56 78');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte/)).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/recovery/start')).toHaveLength(0);
+    await user.clear(field);
+    await user.type(field, 'patron@example.test');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    // Same sentence for any e-mail (known or not), with the hint for an owner who has none verified.
+    expect(await screen.findByText(/Si cet e-mail est l'e-mail vérifié d'un propriétaire/)).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/recovery/start').map((c) => c.input)).toEqual([{ contact: 'patron@example.test' }]);
+  });
+
+  it('the server refuses a phone (409 recovery_email_only) -> the same plain sentence', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/recovery/start': fail(409, 'recovery_email_only') });
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.type(await screen.findByLabelText('Téléphone ou e-mail'), '+212612345678');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte/)).toBeInTheDocument();
   });
 
   it('server without a code sender -> a plain sentence', async () => {

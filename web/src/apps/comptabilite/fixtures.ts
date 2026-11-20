@@ -30,10 +30,12 @@ import {
   suppliersGet,
   suppliersList,
   suppliersUpdate,
+  vatRates,
+  vatSaveRate,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
-import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
+import { fixture, type Answer, type FixtureEntry, type RouteFixtures } from '../../api/transport';
 import { DEMO_CUSTOMERS } from '../ventes/fixtures';
 import type { DemoInvoice } from '../ventes/factures.fixtures';
 
@@ -668,4 +670,53 @@ export function comptaServer(opts: ComptaOptions = {}) {
   ];
 
   return { entries, payments, bills, suppliers, invoices, allocations };
+}
+
+export type DemoVatRate = OpOutput<typeof vatRates>[number];
+
+/** The five rates every company starts with (0217). */
+export function demoVatRates(): DemoVatRate[] {
+  return [
+    { rateBp: 2000, label: 'TVA 20 %', active: true },
+    { rateBp: 1400, label: 'TVA 14 %', active: true },
+    { rateBp: 1000, label: 'TVA 10 %', active: true },
+    { rateBp: 700, label: 'TVA 7 %', active: true },
+    { rateBp: 0, label: 'Exonéré (0 %)', active: true },
+  ];
+}
+
+/**
+ * Taxes (C-67): vat.rates over one in-memory list and vat.save_rate (company.edit, PIN: pin_required until the
+ * step-up route answered, then fresh). The rate is the key: a known rate gets its label / active, a new one is
+ * added. Refusals as the database: invalid_amount (outside 0..10000), invalid_event (label over 60 characters).
+ */
+export function taxesServer(opts: { rates?: DemoVatRate[]; fresh?: boolean; canEdit?: boolean } = {}) {
+  const state = { rates: opts.rates ?? demoVatRates(), fresh: opts.fresh ?? false, saved: 0 };
+  const fail = (status: number, code: string): Answer => ({ status, body: { code } });
+  const entries: FixtureEntry[] = [
+    { op: vatRates, answer: () => data(state.rates) },
+    {
+      op: vatSaveRate,
+      answer: (raw) => {
+        if (!state.fresh) return fail(401, 'pin_required');
+        if (opts.canEdit === false) return fail(403, 'forbidden_role');
+        const i = raw as OpInput<typeof vatSaveRate>;
+        if (i.rateBp < 0 || i.rateBp > 10000) return fail(400, 'invalid_amount');
+        if (i.label !== null && i.label.length > 60) return fail(400, 'invalid_event');
+        const label = i.label === null || i.label.trim() === '' ? null : i.label.trim();
+        const known = state.rates.find((r) => r.rateBp === i.rateBp);
+        if (known) Object.assign(known, { label, active: i.active });
+        else state.rates.push({ rateBp: i.rateBp, label, active: i.active });
+        state.saved += 1;
+        return data({ id: id('8030', i.rateBp + 1) });
+      },
+    },
+  ];
+  const routes: RouteFixtures = {
+    'POST /v1/auth/step-up': () => {
+      state.fresh = true;
+      return { status: 200, body: { ok: true } };
+    },
+  };
+  return { entries, routes, state };
 }

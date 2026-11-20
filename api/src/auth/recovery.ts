@@ -9,6 +9,12 @@
 // Only an owner can recover (auth.start_owner_recovery); the other owners and admins get a notice.
 // The code is sent by a RecoverySender. None configured -> 503 recovery_unavailable (production needs a
 // real SMS / e-mail provider, Ali's choice). The dev server on loopback logs the code (main.ts).
+// E-mail only (no SMS provider, Ali 2026-11-20): a contact that is not an e-mail is refused before any
+// lookup (409 recovery_email_only, the same for every phone number: nothing tells whether it is an
+// owner's). 0221: the database is told (4th argument): with no SMS a verified e-mail starts a recovery
+// even when the owner once chose SMS; a verified e-mail is everyone's default route.
+// recovery.set_channel 'sms' on such a server: 409 recovery_email_only (opRefusedByServer, server.ts).
+//   POST /v1/web/recovery/channels -> { sms, email } (no cookie): what the web may offer.
 import { randomInt } from 'node:crypto';
 import { RECOVERY_CODE_SECONDS, WebEmailCheckBody, WebRecoveryFinishBody, WebRecoveryStartBody } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -29,6 +35,25 @@ export interface RecoveryMessage {
 
 export interface RecoverySender {
   send(m: RecoveryMessage): Promise<void>;
+  /** The channels it can send on (httpRecoverySender sets it); absent = both. */
+  readonly channels?: ReadonlySet<'sms' | 'email'>;
+}
+
+/**
+ * An op this server refuses before its SQL because of what it can send (null = let it run). 0221:
+ * recovery.set_channel 'sms' with no SMS provider would leave the owner with no working route.
+ */
+export function opRefusedByServer(name: string, input: unknown, sender: RecoverySender | null): string | null {
+  if (name !== 'recovery.set_channel') return null;
+  const channel = (input as { channel?: unknown } | null)?.channel;
+  // Only an e-mail-only server: with no sender at all nothing is sent anyway (503 on the recovery routes).
+  return channel === 'sms' && sender !== null && !senderChannels(sender).sms ? 'recovery_email_only' : null;
+}
+
+/** Which channels this server can send codes on (none without a sender). */
+export function senderChannels(sender: RecoverySender | null): { sms: boolean; email: boolean } {
+  if (!sender) return { sms: false, email: false };
+  return { sms: sender.channels?.has('sms') ?? true, email: sender.channels?.has('email') ?? true };
 }
 
 /** Dev only (loopback server, insecure cookies): writes the code to stderr instead of sending it. */
@@ -96,22 +121,34 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
   const finishPerIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
   const base = { httpOnly: true, secure: cookies.secure, sameSite: 'strict' as const, path: '/' };
 
+  const channels = senderChannels(sender);
+
+  app.post('/v1/web/recovery/channels', { config: finishPerIp }, async () => channels);
+
   app.post('/v1/web/recovery/start', { config: startPerIp }, async (req, reply) => {
     if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
     const b = parseBody(WebRecoveryStartBody, req.body);
+    // No SMS provider: only an e-mail can start a recovery. Decided on the typed text alone, before any
+    // lookup, so the answer is the same for every phone number (known or not).
+    if (!channels.sms && !b.contact.includes('@')) return reply.code(409).send({ code: 'recovery_email_only' });
     const token = newToken();
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const contact = normaliseContact(b.contact);
     if (contact) {
       const rows = await authTx(pool, (c) =>
-        c.query<{ channel: 'sms' | 'email'; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3)', [
+        c.query<{ channel: 'sms' | 'email'; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3, $4)', [
           contact,
           sha256hex(token),
           codeHash(token, code),
+          // 0221: no SMS here -> a verified e-mail is the route whatever the stored choice.
+          channels.sms,
         ]),
       );
       const r = rows[0];
-      if (r) {
+      if (r && !channels[r.channel]) {
+        // Cannot happen with the check above (an e-mail only finds an e-mail route); never sends, never 500.
+        deps.logError(`recovery_channel_off:${r.channel}`);
+      } else if (r) {
         // Not awaited: the answer takes the same time for a known and an unknown contact. Wrapped so a
         // sender that throws at once never turns into a 500 that only known contacts would get.
         void Promise.resolve()
