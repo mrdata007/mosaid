@@ -1,0 +1,145 @@
+// Admin program configuration (plan D2/D3), read from the environment once at start and validated.
+// It refuses to start without its own secrets, and refuses a database URL that logs in as the
+// migration login (erp_migrator, BYPASSRLS) or the customer API's (erp_api): its login is erp_admin,
+// member of app_staff only (deploy/admin-login.sql). An error names variables, never values.
+import { BlockList, isIP } from 'node:net';
+import { z } from '@erp/contract';
+import { parseTotpKey } from './secrets.js';
+
+const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+/** Logins the admin program must never use (plan D3). */
+export const REFUSED_DB_USERS = ['erp_migrator', 'erp_api', 'postgres'] as const;
+
+const EnvSchema = z.object({
+  DATABASE_ADMIN_API_URL: z.string().min(1),
+  HOST: z.string().min(1).default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(0).max(65535).default(8081),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  // Behind Caddy the proxy address is trusted (client IP for the rate limit and the allow-list).
+  TRUST_PROXY: z.enum(['true', 'false']).default('false'),
+  // Mixed into every staff passphrase hash; never in the database, a log or git.
+  STAFF_PEPPER: z.string().min(32),
+  // 32 random bytes, base64: wraps each staff TOTP secret (AES-256-GCM).
+  STAFF_TOTP_KEY: z.string().min(1),
+  // The dashboard's exact origin, e.g. https://admin.mosaid.ma. Its host is the only Host accepted.
+  ADMIN_ORIGIN: z.string().min(1),
+  // Optional IP allow-list (comma-separated CIDR or addresses). Empty = off.
+  ADMIN_ALLOW_IPS: z.string().default(''),
+  // Login / step-up / password tries per IP and minute; other routes per IP and minute.
+  ADMIN_LOGIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(10),
+  ADMIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(100_000).default(300),
+  NODE_ENV: z.string().optional(),
+  // Read only to refuse it: the admin program must not run with the migration login's URL.
+  DATABASE_ADMIN_URL: z.string().optional(),
+  DATABASE_URL: z.string().optional(),
+});
+
+export interface AdminConfig {
+  databaseUrl: string;
+  host: string;
+  port: number;
+  dbPoolMax: number;
+  logLevel: (typeof LOG_LEVELS)[number];
+  trustProxy: boolean;
+  staffPepper: string;
+  totpKey: Buffer;
+  /** e.g. 'https://admin.mosaid.ma' */
+  adminOrigin: string;
+  /** Host header value accepted (host[:port] of adminOrigin). */
+  adminDomain: string;
+  /** null = no allow-list. */
+  allowIps: BlockList | null;
+  loginIpMax: number;
+  ipMax: number;
+}
+
+/** 'https://admin.example.ma' -> itself; http only on loopback outside production; anything else null. */
+function parseAdminOrigin(s: string, production: boolean): URL | null {
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if (u.origin !== s) return null;
+  if (u.protocol === 'https:') return u;
+  if (u.protocol === 'http:' && !production && LOOPBACK_HOSTS.has(u.hostname.replace(/^\[|\]$/g, ''))) return u;
+  return null;
+}
+
+/** 'a.b.c.d', 'a.b.c.d/n', IPv6 the same; null when any entry is bad. */
+export function parseAllowList(s: string): BlockList | null | 'bad' {
+  const items = s.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  if (items.length === 0) return null;
+  const list = new BlockList();
+  for (const it of items) {
+    const [addr, bits, extra] = it.split('/');
+    const kind = isIP(addr ?? '');
+    if (extra !== undefined || kind === 0) return 'bad';
+    const type = kind === 4 ? 'ipv4' : 'ipv6';
+    if (bits === undefined) {
+      list.addAddress(addr as string, type);
+      continue;
+    }
+    if (!/^\d{1,3}$/.test(bits) || Number(bits) > (kind === 4 ? 32 : 128)) return 'bad';
+    list.addSubnet(addr as string, Number(bits), type);
+  }
+  return list;
+}
+
+/** The login name inside a postgres URL, or null when the URL does not parse. */
+function dbUser(url: string): string | null {
+  try {
+    return decodeURIComponent(new URL(url).username);
+  } catch {
+    return null;
+  }
+}
+
+export function loadAdminConfig(env: Record<string, string | undefined>): AdminConfig {
+  const res = EnvSchema.safeParse(env);
+  if (!res.success) {
+    const names = [...new Set(res.error.issues.map((i) => String(i.path[0] ?? '?')))].sort();
+    throw new Error(`config_invalid: ${names.join(', ')}`);
+  }
+  const e = res.data;
+  const bad: string[] = [];
+  const user = dbUser(e.DATABASE_ADMIN_API_URL);
+  if (
+    user === null ||
+    user === '' ||
+    (REFUSED_DB_USERS as readonly string[]).includes(user) ||
+    e.DATABASE_ADMIN_API_URL === e.DATABASE_ADMIN_URL ||
+    e.DATABASE_ADMIN_API_URL === e.DATABASE_URL
+  ) {
+    bad.push('DATABASE_ADMIN_API_URL');
+  }
+  let totpKey: Buffer | null = null;
+  try {
+    totpKey = parseTotpKey(e.STAFF_TOTP_KEY);
+  } catch {
+    bad.push('STAFF_TOTP_KEY');
+  }
+  const origin = parseAdminOrigin(e.ADMIN_ORIGIN.trim(), e.NODE_ENV === 'production');
+  if (!origin) bad.push('ADMIN_ORIGIN');
+  const allow = parseAllowList(e.ADMIN_ALLOW_IPS);
+  if (allow === 'bad') bad.push('ADMIN_ALLOW_IPS');
+  if (bad.length > 0 || !origin || !totpKey || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
+  return {
+    databaseUrl: e.DATABASE_ADMIN_API_URL,
+    host: e.HOST,
+    port: e.PORT,
+    dbPoolMax: e.DB_POOL_MAX,
+    logLevel: e.LOG_LEVEL,
+    trustProxy: e.TRUST_PROXY === 'true',
+    staffPepper: e.STAFF_PEPPER,
+    totpKey,
+    adminOrigin: origin.origin,
+    adminDomain: origin.host,
+    allowIps: allow,
+    loginIpMax: e.ADMIN_LOGIN_IP_MAX_PER_MIN,
+    ipMax: e.ADMIN_IP_MAX_PER_MIN,
+  };
+}
