@@ -103,6 +103,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** false: a row opens nothing (no form screen for these records yet). Default true. */
   rowOpens?: boolean;
   /**
+   * A row opens this path instead of the action's own record (e.g. a stock move opens its receipt or transfer);
+   * null = this row opens nothing. Followed only when the person may open the target (apps/links.ts canOpenPath).
+   */
+  rowPath?: (row: RowOf<T>) => string | null;
+  /**
    * Hook: more op input beside the ListQuery, from the page address (e.g. A3d Réceptions of one order:
    * `?po=<id>` -> receipts.list purchaseOrderId). Called on every render of the list.
    */
