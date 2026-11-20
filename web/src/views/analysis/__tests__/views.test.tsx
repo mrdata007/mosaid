@@ -212,18 +212,36 @@ describe('activity view (W14)', () => {
     expect(screen.queryByText(/seules les 80 premières/)).toBeNull();
   });
 
-  it('more than 80 activities: said on screen (one page only, as calendar / pivot)', async () => {
+  it('B4: more than 80 activities: every page is read, so a quote activity past the first page still shows', async () => {
     const q = QUOTES.find((x) => x.displayNumber)!;
     const s = chatterServer({ recordLabel: (id) => (id === q.id ? q.displayNumber : null) });
     const call = DEMO_ACTIVITY_TYPES.find((t) => t.key === 'call')!;
-    const row = {
-      id: '00000000-0000-4000-8000-000000009002', recordType: 'quote' as const, recordId: q.id, recordLabel: q.displayNumber, activityTypeId: call.id, typeKey: 'call', typeName: call.name, typeIcon: null,
+    const act = (n: number, recordType: 'quote' | 'sales_order', recordId: string, label: string | null) => ({
+      id: `00000000-0000-4000-8000-${String(900000 + n).padStart(12, '0')}`, recordType, recordId, recordLabel: label, activityTypeId: call.id, typeKey: 'call', typeName: call.name, typeIcon: null,
       summary: 'Relancer', dueDate: '2026-11-10', dueState: 'overdue' as const,
-    };
+    });
+    // the first page: 80 activities on orders; the quote's activity comes on the second page
+    const others = Array.from({ length: 80 }, (_, i) => act(i, 'sales_order', `00000000-0000-4000-8000-${String(800000 + i).padStart(12, '0')}`, `BC ${i}`));
+    const page = (i: { offset: number }) => ({ rows: i.offset === 0 ? others : i.offset === 80 ? [act(99, 'quote', q.id, q.displayNumber)] : [], total: 81, groups: [], totals: null });
     const entries = s.entries.filter((e) => e.op !== activitiesMine);
-    renderView('/a/ventes/devis?view=activity', [...entries, fixture(activitiesMine, { rows: [row], total: 120, groups: [], totals: null } as never)]);
-    expect(await screen.findByText('Plus de 80 activités : seules les 80 premières sont affichées.')).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: new RegExp(q.displayNumber!) })).toBeInTheDocument();
+    const { calls } = renderView('/a/ventes/devis?view=activity', [...entries, fixture(activitiesMine, page as never)]);
+    expect(await screen.findByRole('row', { name: new RegExp(q.displayNumber!) })).toBeInTheDocument();
+    expect(calls('activities.mine').map((c) => c.offset)).toEqual([0, 80]);
+    expect(screen.queryByText(/seules les/)).toBeNull();
+  });
+
+  it('B4: past the cap (2000) the screen says the list is cut', async () => {
+    const q = QUOTES.find((x) => x.displayNumber)!;
+    const s = chatterServer({ recordLabel: (id) => (id === q.id ? q.displayNumber : null) });
+    const call = DEMO_ACTIVITY_TYPES.find((t) => t.key === 'call')!;
+    const page = (i: { offset: number }) => ({
+      rows: [{ id: `00000000-0000-4000-8000-${String(700000 + i.offset).padStart(12, '0')}`, recordType: 'quote' as const, recordId: q.id, recordLabel: q.displayNumber, activityTypeId: call.id, typeKey: 'call', typeName: call.name, typeIcon: null, summary: 'Relancer', dueDate: '2026-11-10', dueState: 'overdue' as const }],
+      total: 5000, groups: [], totals: null,
+    });
+    const entries = s.entries.filter((e) => e.op !== activitiesMine);
+    const { calls } = renderView('/a/ventes/devis?view=activity', [...entries, fixture(activitiesMine, page as never)]);
+    expect(await screen.findByText('Plus de 2000 activités : seules les 2000 premières sont affichées.')).toBeInTheDocument();
+    expect(calls('activities.mine')).toHaveLength(25);
   });
 
   it('my planned activity on a quote: one row (its number) with the due state in the type column; the row opens the quote', async () => {
