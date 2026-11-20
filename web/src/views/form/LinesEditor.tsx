@@ -27,7 +27,7 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
   const v = col.get(line);
   const name = `${label(col.labelKey)} ${rowLabel}`;
   const set = (x: unknown) => col.set && onChange(col.set(line, x));
-  const ro = !editable || !col.set;
+  const ro = !editable || !col.set || (col.readOnlyFor?.(line) ?? false);
 
   switch (col.widget) {
     case 'amount':

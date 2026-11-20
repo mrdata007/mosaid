@@ -1,0 +1,225 @@
+// N2 (REVIEW STOP: money): a free-form draft invoice ("Nouveau" on Factures clients, invoices.create) and the edit
+// of a DRAFT invoice from its form (invoices.update). What is sent, kept apart from the screens so it can be tested.
+// Nothing is computed here: quantities and prices are only parsed from what the person typed (views/form/parse.ts);
+// HT, VAT and TTC are the database's (read back with invoices.get). Both ops need sales.manage.
+//
+// Money-event rule (as comptabilite/money.tsx): one clientEventId per "Nouvelle facture" dialog, made when it opens.
+// The first click fixes the request body; after a lost answer (network, 5xx, a broken answer) "Réessayer" sends the
+// SAME id and the SAME body, so the database answers the same draft (0074 app.create_invoice_once: same id + same
+// content -> the same draft). Only a refusal certain to have written nothing (the database raised before or during
+// its write: the whole transaction, event row included, is rolled back; or the client refused the body before
+// sending it) unlocks the fields and makes a new id. invalid_event is never renewed: the same id may already carry
+// another content (the screen says to check the list first).
+//
+// invoices.update is not replay-guarded (the server's own words: sending the same content twice is harmless): no
+// event id. It sends a header key only when it changed (absent = unchanged) and the lines only when one changed, so
+// changing a date on an invoice made from delivery notes never sends lines (those are refused: document_linked).
+// Lines made from an order keep their salesOrderLineId (the database checks what is left to invoice: over_invoiced).
+import { invoicesCreate, type invoicesGet, type invoicesUpdate, type OpInput, type OpOutput } from '@erp/contract';
+import type { ApiClient } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
+import { parseMoney, parseQty } from '../../views/form/parse';
+
+type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
+export type NewInvoiceInput = Omit<OpInput<typeof invoicesCreate>, 'clientEventId'>;
+export type InvoiceLineInput = NewInvoiceInput['lines'][number];
+export type UpdateInput = OpInput<typeof invoicesUpdate>;
+
+/** The contract's bounds (contract/src/ops/sales.ts SalesLineInput, invoices.create / update). */
+export const MAX_LINES = 200;
+export const MAX_DESCRIPTION = 300;
+
+/** One line as typed (text only); parsed when the request is built. */
+export interface TypedLine {
+  itemId: string | null;
+  description: string;
+  qty: string;
+  unitId: string | null;
+  price: string;
+  vatRateBp: string | null;
+  /** From invoices.get: the order line this line invoices (kept as is; the server checks the ceiling). */
+  salesOrderLineId?: string | null;
+}
+
+/** Why a request is not built (said under the lines; nothing is sent). */
+export type LineProblem = 'noLines' | 'tooMany' | 'description' | 'qty' | 'price' | 'vat';
+export type NewInvoiceProblem = 'customer' | 'dates' | LineProblem;
+
+/** Quantities go to the database with 3 decimals (numeric(14,3)): what is sent is what is kept. */
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** One typed line -> the op's line, or why not. A blank description is left out only on an item line (the item's name is used). */
+export function lineInput(l: TypedLine): InvoiceLineInput | LineProblem {
+  const description = l.description.trim();
+  if (!l.itemId && !description) return 'description';
+  if (description.length > MAX_DESCRIPTION) return 'description';
+  const parsed = parseQty(l.qty);
+  if (parsed === null || parsed <= 0) return 'qty';
+  const qty = round3(parsed);
+  if (qty <= 0) return 'qty';
+  const price = parseMoney(l.price);
+  if (price === null) return 'price';
+  if (l.vatRateBp === null || !/^\d+$/.test(l.vatRateBp)) return 'vat';
+  const vatRateBp = Number(l.vatRateBp);
+  if (vatRateBp > 10000) return 'vat';
+  return {
+    ...(l.itemId ? { itemId: l.itemId } : {}),
+    ...(description ? { description } : {}),
+    ...(l.unitId ? { unitId: l.unitId } : {}),
+    qty,
+    unitPriceCentimes: price,
+    vatRateBp,
+    ...(l.salesOrderLineId ? { salesOrderLineId: l.salesOrderLineId } : {}),
+  };
+}
+
+/** Every line, in order, or the first problem. */
+export function linesInput(lines: readonly TypedLine[]): { lines: InvoiceLineInput[] } | { error: LineProblem } {
+  if (lines.length === 0) return { error: 'noLines' };
+  if (lines.length > MAX_LINES) return { error: 'tooMany' };
+  const out: InvoiceLineInput[] = [];
+  for (const l of lines) {
+    const r = lineInput(l);
+    if (typeof r === 'string') return { error: r };
+    out.push(r);
+  }
+  return { lines: out };
+}
+
+/** A due date before the invoice date (both ISO, so the text order is the date order); the database refuses it too (invalid_date). */
+export const datesInvalid = (invoiceDate: string | null, dueDate: string | null): boolean => invoiceDate !== null && dueDate !== null && dueDate < invoiceDate;
+
+/** The "Nouvelle facture" request: a draft with no order (salesOrderId null), or why it is not sent. */
+export function planNewInvoice(customerId: string | null, dates: { invoiceDate: string | null; dueDate: string | null }, lines: readonly TypedLine[]): { input: NewInvoiceInput } | { error: NewInvoiceProblem } {
+  if (!customerId) return { error: 'customer' };
+  const built = linesInput(lines.map((l) => ({ ...l, salesOrderLineId: null })));
+  if ('error' in built) return built;
+  if (datesInvalid(dates.invoiceDate, dates.dueDate)) return { error: 'dates' };
+  return { input: { customerId, lines: built.lines, invoiceDate: dates.invoiceDate, dueDate: dates.dueDate, salesOrderId: null } };
+}
+
+// ---- refusals of invoices.create ----------------------------------------------------------------
+
+/** The refusals the dialog says in plain French (catalogue ventes:newInvoice.refusal.*); anything else is 'other'. */
+export const CREATE_REFUSALS = [
+  'network',
+  'forbidden',
+  'not_found',
+  'partner_mismatch',
+  'invalid_date',
+  'invalid_quantity',
+  'invalid_amount',
+  'invalid_rate',
+  'price_required',
+  'invalid_input',
+  'invalid_event',
+  'other',
+] as const;
+export type CreateRefusal = (typeof CREATE_REFUSALS)[number];
+
+export function createRefusalOf(e: unknown): CreateRefusal {
+  if (!(e instanceof ApiFailure)) return 'other';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  if (e.status === 403) return 'forbidden';
+  // bad_answer (a 2xx with a broken body: it may have been written), unknown_code, anything else: 'other'
+  return (CREATE_REFUSALS as readonly string[]).includes(e.code) ? (e.code as CreateRefusal) : 'other';
+}
+
+/**
+ * Refusals certain to have written nothing: the client refused the body before sending it (invalid_input), the
+ * permission check (403), or the database raised (app.create_invoice: customer / item / unit not found, a due date
+ * before the invoice date, a quantity, price or rate refused) and rolled back the whole transaction, event row
+ * included. Only these make a new event id. Kept: network, 'other' (bad_answer, unknown codes) and invalid_event.
+ */
+export const CREATE_NOTHING_WRITTEN: readonly CreateRefusal[] = ['forbidden', 'not_found', 'partner_mismatch', 'invalid_date', 'invalid_quantity', 'invalid_amount', 'invalid_rate', 'price_required', 'invalid_input'];
+
+/** Asking again with the same id and body can help (and can never make a second draft). */
+export const createRetryable = (r: CreateRefusal): boolean => !CREATE_NOTHING_WRITTEN.includes(r) && r !== 'invalid_event';
+
+export type SendResult = { id: string } | { problem: NewInvoiceProblem } | { refusal: CreateRefusal };
+
+/**
+ * One "Nouvelle facture" dialog's write: its event id (made when the dialog opens) and the body fixed by the first
+ * send. A retry sends both again unchanged; a refusal that wrote nothing frees the body and makes a new id.
+ */
+export class NewInvoiceWrite {
+  private id: string;
+  private body: NewInvoiceInput | null = null;
+  constructor(private readonly make: () => string = () => crypto.randomUUID()) {
+    this.id = make();
+  }
+
+  get eventId(): string {
+    return this.id;
+  }
+
+  /** A body is fixed (sent once without a certain "nothing written"): the fields stay locked. */
+  get fixed(): boolean {
+    return this.body !== null;
+  }
+
+  /** Sends the fixed body, or builds it from `plan` when none is fixed yet (a problem sends nothing). */
+  async send(client: ApiClient, plan: () => { input: NewInvoiceInput } | { error: NewInvoiceProblem }): Promise<SendResult> {
+    if (!this.body) {
+      const p = plan();
+      if ('error' in p) return { problem: p.error };
+      this.body = p.input;
+    }
+    try {
+      const { id } = await client.callOp(invoicesCreate, { clientEventId: this.id, ...this.body });
+      return { id };
+    } catch (e) {
+      const refusal = createRefusalOf(e);
+      if (CREATE_NOTHING_WRITTEN.includes(refusal)) {
+        this.body = null;
+        this.id = this.make();
+      }
+      return { refusal };
+    }
+  }
+}
+
+// ---- invoices.update (the draft's form) --------------------------------------------------------------
+
+/** The form's draft of a draft invoice (header and typed lines). */
+export interface EditDraft {
+  invoiceDate: string | null;
+  dueDate: string | null;
+  lines: readonly TypedLine[];
+}
+
+/** The draft invoices.get gives (lines as the form shows them for typing; nothing rounded). */
+export function typedLinesOf(rec: Invoice, fmt: { qty: (decimal: string) => string; price: (centimes: number) => string }): TypedLine[] {
+  return rec.lines.map((l) => ({
+    itemId: l.itemId,
+    description: l.description,
+    qty: fmt.qty(l.qty),
+    unitId: l.unitId,
+    price: fmt.price(l.unitPriceCentimes),
+    vatRateBp: String(l.vatRateBp),
+    salesOrderLineId: l.salesOrderLineId,
+  }));
+}
+
+/**
+ * The invoices.update request: a header key only when it changed, the lines only when one of them changed (then
+ * every line, which replaces them all). `before` = the lines as invoices.get gave them (typedLinesOf).
+ */
+export function updateInput(rec: Invoice, draft: EditDraft, before: readonly TypedLine[]): { input: UpdateInput } | { error: LineProblem | 'dates' } {
+  if (datesInvalid(draft.invoiceDate, draft.dueDate)) return { error: 'dates' };
+  const now = linesInput(draft.lines);
+  if ('error' in now) return now;
+  const was = linesInput(before);
+  const changed = 'error' in was || JSON.stringify(was.lines) !== JSON.stringify(now.lines);
+  return {
+    input: {
+      invoiceId: rec.id,
+      ...(draft.invoiceDate !== rec.invoiceDate ? { invoiceDate: draft.invoiceDate } : {}),
+      ...(draft.dueDate !== rec.dueDate ? { dueDate: draft.dueDate } : {}),
+      ...(changed ? { lines: now.lines } : {}),
+    },
+  };
+}
+
+/** The draft form is editable: a draft invoice (not a credit note, not an opening balance). */
+export const editableInvoice = (rec: Pick<Invoice, 'kind' | 'status'> | null): boolean => rec !== null && rec.kind === 'invoice' && rec.status === 'draft';

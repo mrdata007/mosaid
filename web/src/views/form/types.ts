@@ -60,6 +60,8 @@ export interface LineColumn<L> {
   widget: 'many2one' | 'char' | 'number' | 'money' | 'selection' | 'amount';
   get: (line: L) => unknown;
   set?: (line: L, value: unknown) => L;
+  /** This cell is read-only on this line (e.g. the item of an invoice line made from an order line: the server keeps it). */
+  readOnlyFor?: (line: L) => boolean;
   width?: number;
   required?: boolean;
   useOptions?: () => Option[];
