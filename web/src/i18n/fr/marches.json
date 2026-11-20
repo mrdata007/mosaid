@@ -165,7 +165,10 @@
     "dh": "DH",
     "localPlaceholder": "jj/mm/aaaa hh:mm",
     "localHint": "Heure de Casablanca, comme sur l'avis.",
-    "localInvalid": "Saisissez la date et l'heure ainsi : 16/12/2026 10:00."
+    "localInvalid": "Saisissez la date et l'heure ainsi : 16/12/2026 10:00.",
+    "openingPlace": "Lieu d'ouverture des plis",
+    "agrements": "Agréments demandés",
+    "variant": "Variante autorisée"
   },
   "tabs": {
     "summary": "Résumé",
@@ -206,7 +209,13 @@
   },
   "won": {
     "title": "Marché gagné ?",
-    "body": "Tous les lots de notre offre passent en « gagné ». Le montant retenu est notre offre TTC."
+    "body": "Le montant retenu est notre offre TTC, sauf si vous écrivez le montant corrigé par la commission.",
+    "bodyLots": "Cochez les lots gagnés ; les autres lots de notre offre passent en « perdu ».",
+    "lots": "Lots gagnés",
+    "amount": "Montant corrigé par la commission (TTC)",
+    "amountHint": "Vide = notre offre TTC sur les lots gagnés.",
+    "noLot": "Cochez au moins un lot gagné (sinon, utilisez « Perdu »).",
+    "badAmount": "Montant refusé : écrivez un montant en DH, par exemple 1 250 000,00."
   },
   "lost": {
     "title": "Marché perdu",
@@ -312,7 +321,10 @@
     "no_": "Non",
     "add": "Ajouter un lot",
     "edit": "Modifier le lot",
-    "invalid": "Un numéro de 1 à 999 et un objet sont demandés ; les montants en DH."
+    "invalid": "Un numéro de 1 à 999 et un objet sont demandés ; les montants en DH.",
+    "result": "Résultat",
+    "result_gagne": "Gagné",
+    "result_perdu": "Perdu"
   },
   "papers": {
     "count": "Pièces prêtes : {{ready}} sur {{total}}",
@@ -338,7 +350,12 @@
     "search": "Chercher un document",
     "noDocument": "Aucun document de ce type dans Documents.",
     "add": "Ajouter une pièce",
-    "template": "Appliquer le modèle"
+    "template": "Appliquer le modèle",
+    "templateNone": "Aucune pièce ajoutée : le modèle est déjà appliqué (ou vide pour cette nature).",
+    "templateAdded_one": "{{count}} pièce ajoutée.",
+    "templateAdded_other": "{{count}} pièces ajoutées.",
+    "docType": "Type de pièce",
+    "docTypeHint": "Avec un type, la pièce de Documents est retrouvée toute seule."
   },
   "lines": {
     "htOnly": "Prix unitaires hors taxes. La TVA est calculée sur le total de chaque lot, par taux.",
@@ -401,7 +418,10 @@
     "reason": "Raison",
     "cancelReason": "Raison de l'annulation",
     "receipt": "Reçu du portail",
-    "openReceipt": "Ouvrir dans Documents"
+    "openReceipt": "Ouvrir dans Documents",
+    "notOpenedAt": "Les plis ne sont pas encore ouverts (ouverture le {{opening}}). Corrigez la date d'ouverture si elle a changé.",
+    "notOpened": "Les plis ne sont pas encore ouverts. Corrigez la date d'ouverture si elle a changé.",
+    "openingAhead": "Attention : l'ouverture des plis est prévue le {{opening}}. Le résultat ne peut être noté qu'après. Si la date a changé, corrigez-la d'abord (onglet « Dates et lieu »)."
   },
   "guarantees": {
     "tender": "Appel d'offres",
@@ -440,7 +460,7 @@
     "invalid_date": "Date refusée : une date limite doit être dans le futur, et l'heure du dépôt ne peut pas être après maintenant.",
     "invalid_rate": "Ce taux de TVA n'est pas dans la liste de la société.",
     "invalid_amount": "Montant refusé.",
-    "invalid_event": "Cette demande a peut-être déjà été enregistrée. Rechargez la page et vérifiez.",
+    "invalid_event": "Demande refusée : une information manque ou n'est pas valable. Vérifiez les champs (si vous aviez déjà envoyé, rechargez la page).",
     "no_estimate": "Pas d'historique de coût pour ce produit.",
     "not_found": "Introuvable (ou pas visible pour vous).",
     "too_large": "Fichier trop gros (25 Mo au plus).",
@@ -459,7 +479,11 @@
     "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
     "ai_busy": "Une tâche IA est déjà en cours sur cet appel d'offres. Attendez qu'elle se termine.",
     "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes.",
-    "too_many": "20 alertes au maximum — supprimez-en une."
+    "too_many": "20 alertes au maximum — supprimez-en une.",
+    "invalid_event_contract": "Demande refusée : choisissez le client acheteur (maître d'ouvrage) et vérifiez les champs.",
+    "invalid_date_issued": "La date d'émission ne peut pas être dans le futur.",
+    "buyer_decided": "Le marché est déjà créé : son client ne change plus ici.",
+    "buyer_not_found": "Ce client est introuvable ou archivé."
   },
   "guaranteeForm": {
     "caution_bancaire": "Caution bancaire",
@@ -717,7 +741,9 @@
     "submit": "Créer le marché",
     "body": "Le bordereau gagné de {{reference}} est recopié dans le marché ; le projet et la caution définitive à constituer sont préparés.",
     "termSetDefault": "Celui de la nature (par défaut)",
-    "termSetHint": "Les taux et délais du marché ; vous pourrez les corriger d'après le CPS."
+    "termSetHint": "Les taux et délais du marché ; vous pourrez les corriger d'après le CPS.",
+    "buyerFirst": "Choisissez d'abord le client acheteur (maître d'ouvrage) : l'avis dit « {{name}} ».",
+    "buyerRequired": "Choisissez le client acheteur."
   },
   "cTabs": {
     "conditions": "Conditions",
@@ -1945,5 +1971,26 @@
       "more_one": "et {{count}} autre",
       "more_other": "et {{count}} autres"
     }
+  },
+  "buyer": {
+    "noRight": "Vous ne pouvez pas voir les clients : demandez à un responsable de lier le client acheteur.",
+    "search": "Chercher un client",
+    "searchHint": "Nom du client",
+    "hint": "Le maître d'ouvrage avec qui le marché sera fait.",
+    "none": "— Aucun client lié —",
+    "public": "Acheteurs publics",
+    "others": "Autres clients",
+    "create": "Créer le client « {{name}} »",
+    "unlinked": "Aucun client lié",
+    "change": "Changer",
+    "link": "Lier",
+    "neededForContract": "Liez le client acheteur pour pouvoir créer le marché.",
+    "title": "Acheteur (client)",
+    "body": "Acheteur sur l'avis : {{name}}. Choisissez le client qui sera le maître d'ouvrage du marché.",
+    "saved": "Client acheteur enregistré."
+  },
+  "variant": {
+    "oui": "Oui",
+    "non": "Non"
   }
 }

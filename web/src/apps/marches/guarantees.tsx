@@ -146,7 +146,7 @@ export function guaranteeActions(r: Guarantee | null): FormAction<Guarantee>[] {
         primary: true,
         confirm: { titleKey: mk('gActivate.title'), bodyKey: mk('gActivate.body') },
         run: (c, rec) => saveGuarantee(c, rec.id, { status: 'active' }),
-        errorKeys: { invalid_event: mk('errors.activate_missing'), invalid_amount: mk('errors.invalid_amount_caution') },
+        errorKeys: { invalid_event: mk('errors.activate_missing'), invalid_amount: mk('errors.invalid_amount_caution'), invalid_date: mk('errors.invalid_date_issued') },
       }),
     );
   if (which.includes('requestCheck'))
@@ -195,7 +195,7 @@ export const GUARANTEE_FORM: FormDef<Guarantee, GuaranteeDraft> = {
     if (Object.keys(fields).length > 0) await saveGuarantee(client, r.id, fields as OpInput<typeof guaranteesSave>['fields']);
     return r.id;
   },
-  saveErrorKeys: { invalid_amount: mk('errors.invalid_amount_caution'), invalid_event: mk('errors.activate_missing'), already_decided: mk('errors.guarantee_decided') },
+  saveErrorKeys: { invalid_amount: mk('errors.invalid_amount_caution'), invalid_event: mk('errors.activate_missing'), already_decided: mk('errors.guarantee_decided'), invalid_date: mk('errors.invalid_date_issued') },
   canEdit: editable,
   status: (r) => r?.status ?? 'a_constituer',
   steps: (['a_constituer', 'active', 'a_liberer', 'mainlevee_demandee', 'liberee'] as const).map((s) => ({ id: s, labelKey: mk(`guaranteeStatus.${s}`) })),

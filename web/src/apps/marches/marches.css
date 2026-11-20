@@ -1053,3 +1053,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* fix round: the sheet's buyer customer line, the Gagné dialog's lots */
+.o-mp-buyer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 16px;
+}
+
+.o-mp-lots {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
