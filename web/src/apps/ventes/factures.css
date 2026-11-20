@@ -73,3 +73,28 @@
 .o-invoice-results__row:not([data-made]) [role="alert"] {
   color: var(--o-color-danger);
 }
+
+/* N1 "Créer une livraison": one row per item still to deliver (name, what is left, the quantity to send). */
+.o-delivery-lines {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-delivery-lines__row {
+  display: grid;
+  grid-template-columns: 1fr auto 7rem;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+
+.o-delivery-lines__left {
+  color: var(--o-color-muted);
+  white-space: nowrap;
+}
+
+.o-delivery-lines__qty {
+  text-align: end;
+}

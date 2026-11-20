@@ -9,7 +9,8 @@
 // PIN, and a refusal because the order already moved (invalid_transition) reloads it without an error box.
 // A locked order stays "Bon de commande" and shows the grey "Verrouillé" pill. "Clôturer" left the screen
 // (orders.close stays in the contract; it comes back with the delivery screens as "Solder le reliquat").
-// V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
+// N1: "Créer une livraison" (sales.manage) opens a dialog of what is left to deliver and makes a DRAFT delivery note
+// (stock moves only when it is validated in Inventaire). V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
 import { packagingCellOf } from './wholesale/lines';
 import { percentText } from './wholesale/pricing';
@@ -19,6 +20,8 @@ import { formatNumber2 } from '../../i18n/format';
 import type { FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { OrderInvoiceDialog } from './factures.dialog';
+import { CreateDeliveryDialog } from './livraison.dialog';
+import { canDeliver } from './livraison.logic';
 import { DELIVERY_PATH, INVOICE_PATH, listWith, NEEDS, QUOTE_PATH, recordPath } from './links';
 
 export type Order = NonNullable<OpOutput<typeof ordersGet>>;
@@ -165,7 +168,10 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     const preview = a('preview', { opens: 'preview' });
     if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview, a('toQuote', { stub: true })];
     const toInvoice = r.invoiceStatus === 'to_invoice';
+    // N1 (stock): a draft delivery note from what is left to deliver; stock moves only when the note is validated
+    const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
+      ...deliver,
       ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog }), a('proforma', { stub: true })] : []),
       a('email', { stub: true, opens: 'email' }),
       preview,

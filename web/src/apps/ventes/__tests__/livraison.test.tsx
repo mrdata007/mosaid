@@ -1,0 +1,138 @@
+// N1 (REVIEW STOP: stock): "Créer une livraison" on an open order. The plan (what is sent) is pure and tested alone;
+// the dialog is tested against the invented server: the quantities start at what is left, a draft note is asked with
+// the order lines named, one event id survives a lost answer, and nothing moves stock (no post is ever called).
+import { deliveriesCreate, deliveriesPost, mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
+import { demoOrder, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
+import { salesServer } from '../fixtures';
+import { canDeliver, deliverableLines, planDelivery, refusalOf } from '../livraison.logic';
+import { ApiFailure } from '../../../api/errors';
+
+const VIEWS: ViewRenderers = { form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null) };
+const NEW_NOTE = '00000000-0000-4000-8000-0000000fa001';
+
+describe('delivery plan (pure)', () => {
+  const open = demoOrder('open');
+  const [l1, l2] = open.lines;
+
+  it('only item lines of an open order with something left; quantities start at what is left', () => {
+    expect(deliverableLines(open).map((l) => [l.orderLineId, l.remaining])).toEqual([
+      [l1!.orderLineId, 2],
+      [l2!.orderLineId, 8],
+    ]);
+    expect(canDeliver(open)).toBe(true);
+    // delivered in full, cancelled, or a text line: nothing to deliver
+    expect(canDeliver(demoOrder('invoiced'))).toBe(false);
+    expect(canDeliver(demoOrder('cancelled'))).toBe(false);
+    expect(canDeliver({ ...open, lines: [{ ...l1!, itemId: null, deliveredQty: null, deliveredLineQty: null }] })).toBe(false);
+    // half delivered: the rest
+    expect(deliverableLines({ ...open, lines: [{ ...l2!, deliveredLineQty: '3.000' }] })[0]!.remaining).toBe(5);
+  });
+
+  it('names the order line and the unit of each line sent; a blank or 0 skips a line', () => {
+    const plan = planDelivery(open, { [l1!.orderLineId]: '1,5', [l2!.orderLineId]: '0' });
+    expect(plan).toEqual({
+      input: {
+        customerId: open.customerId,
+        salesOrderId: open.id,
+        projectId: null,
+        locationId: null,
+        lines: [expect.objectContaining({ itemId: l1!.itemId, unitId: l1!.unitId, qty: 1.5, salesOrderLineId: l1!.orderLineId })],
+      },
+    });
+  });
+
+  it('refuses nothing, not a number, a negative and more than what is left', () => {
+    expect(planDelivery(open, {})).toEqual({ error: 'nothing' });
+    expect(planDelivery(open, { [l1!.orderLineId]: '0' })).toEqual({ error: 'nothing' });
+    expect(planDelivery(open, { [l1!.orderLineId]: 'abc' })).toEqual({ error: 'invalid' });
+    expect(planDelivery(open, { [l1!.orderLineId]: '-1' })).toEqual({ error: 'invalid' });
+    expect(planDelivery(open, { [l1!.orderLineId]: '2,001' })).toEqual({ error: 'too_much' });
+    expect(planDelivery(open, { [l1!.orderLineId]: '2' })).toHaveProperty('input');
+  });
+
+  it('only a lost answer can be asked again', () => {
+    expect(refusalOf(new ApiFailure(0, 'network'))).toEqual({ refusal: 'network', retry: true });
+    expect(refusalOf(new ApiFailure(500, 'internal'))).toEqual({ refusal: 'network', retry: true });
+    expect(refusalOf(new ApiFailure(403, 'forbidden_role'))).toEqual({ refusal: 'forbidden', retry: false });
+    expect(refusalOf(new ApiFailure(400, 'invalid_event'))).toEqual({ refusal: 'changed', retry: false });
+  });
+});
+
+function renderOrder(id: string, permissions: string[], more: FixtureEntry[] = []) {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), ...more, ...companyServer(), ...ordersServer(), ...salesServer().entries, ...chatterServer().entries], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/commandes/${id}`] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { router, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>) };
+}
+
+describe('Créer une livraison (dialog)', () => {
+  it('needs sales.manage; not drawn on an order with nothing left to deliver', async () => {
+    renderOrder(FORM_ORDERS.open, ['sales.view']);
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    expect(screen.queryByRole('button', { name: 'Créer une livraison' })).toBeNull();
+  });
+
+  it('asks a draft note with the quantities left, the order lines named; never posts it', async () => {
+    const made = fixture(deliveriesCreate, { id: NEW_NOTE });
+    const { user, calls } = renderOrder(FORM_ORDERS.open, ['sales.view', 'sales.manage'], [made]);
+    await user.click(await screen.findByRole('button', { name: 'Créer une livraison' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une livraison' });
+    const boxes = within(dialog).getAllByRole('textbox');
+    expect(boxes.map((b) => (b as HTMLInputElement).value)).toEqual(['2', '8']);
+    await user.clear(boxes[1]!);
+    await user.type(boxes[1]!, '5');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
+    await waitFor(() => expect(calls(deliveriesCreate.name)).toHaveLength(1));
+    const sent = calls(deliveriesCreate.name)[0] as { salesOrderId: string; lines: { qty: number; salesOrderLineId: string }[]; clientEventId: string };
+    expect(sent.salesOrderId).toBe(FORM_ORDERS.open);
+    expect(sent.lines.map((l) => l.qty)).toEqual([2, 5]);
+    expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls(deliveriesPost.name)).toHaveLength(0);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Créer une livraison' })).toBeNull());
+  });
+
+  it('more than what is left is refused before anything is sent', async () => {
+    const { user, calls } = renderOrder(FORM_ORDERS.open, ['sales.view', 'sales.manage'], [fixture(deliveriesCreate, { id: NEW_NOTE })]);
+    await user.click(await screen.findByRole('button', { name: 'Créer une livraison' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une livraison' });
+    const box = within(dialog).getAllByRole('textbox')[0]!;
+    await user.clear(box);
+    await user.type(box, '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
+    await within(dialog).findByText('Une quantité dépasse ce qui reste à livrer.');
+    expect(calls(deliveriesCreate.name)).toHaveLength(0);
+  });
+
+  it('a lost answer: Réessayer sends the same request with the same event id', async () => {
+    const { user, calls } = renderOrder(FORM_ORDERS.open, ['sales.view', 'sales.manage'], [failure(deliveriesCreate, 500, 'internal')]);
+    await user.click(await screen.findByRole('button', { name: 'Créer une livraison' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer une livraison' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
+    await within(dialog).findByText(/Pas de réponse du serveur/);
+    await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(calls(deliveriesCreate.name)).toHaveLength(2));
+    const [a, b] = calls(deliveriesCreate.name);
+    expect(b).toEqual(a);
+  });
+});

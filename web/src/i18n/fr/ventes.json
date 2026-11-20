@@ -244,6 +244,7 @@
       "closed": "Clôturée"
     },
     "actions": {
+      "deliver": "Créer une livraison",
       "invoice": "Créer une facture",
       "proforma": "Envoyer la facture pro forma",
       "email": "Envoyer par e-mail",
@@ -617,6 +618,28 @@
       "title": "Aucune vente incitative à réaliser.",
       "p1": "Une commande fait l'objet d'une vente incitative lorsque les quantités livrées sont supérieures aux quantités commandées et lorsque la politique de facturation est basée sur les quantités commandées.",
       "p2": "Par exemple, si vous vendez des heures de services prépayées, Mosaid vous recommande de vendre des heures supplémentaires lorsque toutes les heures commandées ont été consommées."
+    }
+  },
+  "deliveryDialog": {
+    "title": "Créer une livraison",
+    "intro": "Choisissez ce qui part : un bon de livraison brouillon est créé. Le stock ne sort qu'à la validation du bon, dans Inventaire.",
+    "draftExists": "Un bon de livraison brouillon existe déjà pour cette commande : vérifiez-le avant d'en créer un autre.",
+    "qty": "Quantité à livrer :",
+    "left": "Reste",
+    "create": "Créer le bon de livraison",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "working": "Création en cours…",
+    "made": "Bon de livraison brouillon créé",
+    "refusal": {
+      "nothing": "Aucune quantité à livrer : tapez une quantité sur au moins une ligne.",
+      "invalid": "Une quantité n'est pas un nombre valide.",
+      "too_much": "Une quantité dépasse ce qui reste à livrer.",
+      "network": "Pas de réponse du serveur : réessayez (aucun bon ne sera fait en double).",
+      "changed": "La commande a changé entre-temps : fermez et recommencez.",
+      "forbidden": "Vous n'avez pas le droit de créer des bons de livraison.",
+      "notfound": "Cette commande n'est plus visible pour vous.",
+      "other": "Refusé par le serveur : rechargez la page et vérifiez."
     }
   },
   "invoiceDialog": {
