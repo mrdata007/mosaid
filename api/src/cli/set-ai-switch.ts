@@ -14,6 +14,7 @@
 // No app role can do this (Ali flips switches, not the company). Nothing is paid or sent.
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
+import { PRICED_MODELS } from '../ai/client.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
 export const COMPANY_SECTORS = ['btp', 'amenagement', 'negoce', 'fabrication'] as const;
@@ -77,7 +78,7 @@ export function parseSetAiSwitchArgs(argv: readonly string[]): SetAiSwitchArgs {
     if (!DOC_TYPE_RE.test(docType) || on === off) throw new Error('invalid_input');
     if (model !== null && (model.trim() === '' || model.length > 100)) throw new Error('invalid_input');
     // Marchés AI (0141): only a model the database can price (app._ai_price), else every run fails later.
-    if (docType.startsWith('marches_') && model !== null && !['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'].includes(model)) {
+    if (docType.startsWith('marches_') && model !== null && !(PRICED_MODELS as readonly string[]).includes(model)) {
       throw new Error('invalid_input');
     }
     if (packVersion !== null && (packVersion.trim() === '' || packVersion.length > 32)) throw new Error('invalid_input');
