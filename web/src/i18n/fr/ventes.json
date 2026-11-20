@@ -654,7 +654,7 @@
     "title": "Nouvelle facture",
     "intro": "Une facture brouillon est créée, sans numéro. Elle se confirme ensuite depuis la facture (Confirmer). Les montants sont calculés par le serveur.",
     "customer": "Client",
-    "search": "Nom du client (2 lettres au moins)",
+    "search": "Nom, 2 lettres min.",
     "loading": "Chargement…",
     "none": "Aucun client trouvé.",
     "failed": "La recherche n'a pas abouti : réessayez.",
@@ -681,7 +681,7 @@
       "remove": "Retirer la ligne"
     },
     "noItem": "Sans article",
-    "defaultUnit": "Unité de l'article",
+    "defaultUnit": "Unité de base",
     "addLine": "Ajouter une ligne",
     "remove": "Retirer",
     "create": "Créer la facture brouillon",
@@ -931,7 +931,9 @@
     },
     "priceDot": "Prix ambigu (« 12.500 ») : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
     "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
-    "savedRecheck": "Enregistré. Un libellé ou un taux de TVA a changé : le Vérificateur devra peut-être approuver la facture à nouveau (Confirmer proposera « Demander la vérification »)."
+    "savedRecheck": "Enregistré. Un libellé ou un taux de TVA a changé : le Vérificateur devra peut-être approuver la facture à nouveau (Confirmer proposera « Demander la vérification »).",
+    "descriptionKeptLines_one": "Ligne {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-le avant d'enregistrer.",
+    "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer."
   },
   "wholesale": {
     "line": {

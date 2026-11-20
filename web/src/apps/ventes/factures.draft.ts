@@ -254,8 +254,10 @@ export function updateInput(rec: Invoice, draft: EditDraft, before: readonly Typ
  * The saved lines' text changed (a description, a VAT rate, a line added or removed): 0031 app.update_invoice bumps
  * text_rev and supersedes a waiting check, so the Checker may have to approve the invoice again before Confirmer.
  */
-export function textChanged(before: readonly TypedLine[], after: readonly TypedLine[]): boolean {
-  const text = (ls: readonly TypedLine[]) => JSON.stringify(ls.map((l) => [l.description.trim(), l.vatRateBp]));
+export function textChanged(before: readonly TypedLine[], after: readonly TypedLine[], nameOf: (itemId: string) => string | undefined = () => undefined): boolean {
+  // an item line left without a description takes the item's name (the database): compared as that name when known
+  const shown = (l: TypedLine) => l.description.trim() || (l.itemId ? (nameOf(l.itemId)?.trim() ?? '') : '');
+  const text = (ls: readonly TypedLine[]) => JSON.stringify(ls.map((l) => [shown(l), l.vatRateBp]));
   return text(before) !== text(after);
 }
 

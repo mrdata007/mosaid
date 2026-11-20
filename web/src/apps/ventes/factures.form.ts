@@ -15,6 +15,7 @@
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
+import { createElement } from 'react';
 import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, itemsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -116,6 +117,13 @@ const shownPrice = (l: InvoiceLine) => {
   const c = parseMoney(l.price);
   return c === null ? l.price : formatNumber2(c / 100);
 };
+
+/** Under the lines: which lines kept a description typed for their old item (said to everyone, touch and keyboard too). */
+export function KeptDescriptionNote({ draft }: { draft: InvoiceDraft }) {
+  const rows = draft.lines.flatMap((l, i) => (l.descriptionKept ? [i + 1] : []));
+  if (rows.length === 0) return null;
+  return createElement('p', { className: 'o-new-invoice__note', role: 'note' }, i18n.t('factureForm.descriptionKeptLines', { ns: 'ventes', lines: rows.join(', '), count: rows.length }));
+}
 
 /** Field errors before invoices.update (nothing is sent while one is shown). */
 export function validateInvoice(d: InvoiceDraft, rec: Invoice | null): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> {
@@ -288,7 +296,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   save: saveInvoice,
   saveErrorKeys: SAVE_ERRORS,
   // 0031: a changed description or rate needs the Checker again (Confirmer then asks: check_required -> Demander la vérification)
-  savedKey: (d, rec) => (rec && textChanged(typedLinesOf(rec, TYPED), d.lines.map(typedOf)) ? k('savedRecheck') : null),
+  savedKey: (d, rec) => (rec && textChanged(typedLinesOf(rec, TYPED), d.lines.map(typedOf), (id) => itemNames.get(id)) ? k('savedRecheck') : null),
   // N2: a draft invoice only, with sales.manage (a posted / cancelled invoice and every credit note stay read-only)
   canEdit: editableInvoice,
   editNeeds: MANAGE,
@@ -365,6 +373,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     lineReadOnly: (l) => l.deliveryNoteLineId !== null,
     // and its rows are given: no line added or removed (the server keeps the note's lines)
     fixed: (d) => d.lines.some((l) => l.deliveryNoteLineId !== null),
+    // the kept-description warning as a visible line under the table too (the cell's mark is a hover title only)
+    extra: KeptDescriptionNote,
     // widths as measured (C-11-invoice-draft.metrics.json lines_th_widths); no Compte / Distribution analytique (no ledger)
     columns: [
       {

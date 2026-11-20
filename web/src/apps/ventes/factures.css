@@ -128,7 +128,7 @@
 
 .o-new-invoice__line {
   display: grid;
-  grid-template-columns: minmax(8rem, 1.2fr) minmax(8rem, 2fr) 5rem minmax(5rem, 0.7fr) 7rem minmax(6rem, 0.9fr) auto;
+  grid-template-columns: minmax(8rem, 1.2fr) minmax(8rem, 2fr) 5rem minmax(8rem, 1fr) 7rem minmax(6rem, 0.9fr) auto;
   align-items: center;
   gap: var(--mo-s-2);
 }

@@ -205,6 +205,18 @@ test.describe('gate 3: V5 screens', () => {
     await settle(page);
     const sideways = await dialog.evaluate((d) => [...d.querySelectorAll('*')].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'));
     expect(sideways).toBe(false);
+    // no clipped text in a field: the shown text (value, placeholder or chosen option) fits the box (a select keeps room for its arrow)
+    const clipped = await dialog.evaluate((d) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      return [...d.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')].flatMap((el) => {
+        const cs = getComputedStyle(el);
+        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const text = el instanceof HTMLSelectElement ? (el.selectedOptions[0]?.text ?? '') : el.value || el.placeholder;
+        const room = el.clientWidth - parseFloat(cs.paddingInlineStart) - parseFloat(cs.paddingInlineEnd) - (el instanceof HTMLSelectElement ? 20 : 0);
+        return el.scrollWidth > el.clientWidth + 1 || ctx.measureText(text).width > room + 1 ? [`${el.getAttribute('aria-label') ?? el.id}: ${text}`] : [];
+      });
+    });
+    expect(clipped).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(page).toHaveScreenshot('nouvelle-facture-dialog.png');
   });

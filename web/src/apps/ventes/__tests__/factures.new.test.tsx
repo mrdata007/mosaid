@@ -36,7 +36,7 @@ import {
   type TypedLine,
 } from '../factures.draft';
 import { demoInvoice, FORM_INVOICES, invoicingServer } from '../factures.fixtures';
-import { FACTURE_FORM, type InvoiceLine } from '../factures.form';
+import { FACTURE_FORM, KeptDescriptionNote, type InvoiceLine } from '../factures.form';
 import { DEMO_ITEMS, salesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -121,6 +121,23 @@ describe('item changed, text changed (pure)', () => {
     expect(textChanged(before, [line({ description: 'Pose' }), line({ description: 'Autre' })])).toBe(true);
     expect(textChanged(before, [line({ vatRateBp: '1400' }), line({ description: 'Autre' })])).toBe(true);
     expect(textChanged(before, [line()])).toBe(true);
+    // an item line emptied: the database writes the item's name again; no claim when that name is the old text
+    const itemLine = line({ itemId: ITEM, description: 'Table en noyer' });
+    const names = (id: string) => (id === ITEM ? 'Table en noyer' : undefined);
+    expect(textChanged([itemLine], [{ ...itemLine, description: '' }], names)).toBe(false);
+    expect(textChanged([itemLine], [{ ...itemLine, description: '' }])).toBe(true);
+    expect(textChanged([line({ itemId: ITEM, description: 'Table sur mesure' })], [{ ...itemLine, description: '' }], names)).toBe(true);
+  });
+
+  it('the form says a kept description in a visible line under the table, naming the lines', () => {
+    expect(FACTURE_FORM.lines!.extra).toBe(KeptDescriptionNote);
+    const l = (n: number, kept: boolean): InvoiceLine => ({ key: `k${n}`, item: null, description: 'x', qty: '1', unitId: null, price: '1', vatRateBp: '2000', ht: null, salesOrderLineId: null, deliveryNoteLineId: null, descriptionKept: kept });
+    const draft = { customer: null, invoiceDate: null, dueDate: null, lines: [l(1, false), l(2, true), l(3, true)] };
+    const { unmount } = render(<KeptDescriptionNote draft={draft} />);
+    expect(screen.getByRole('note')).toHaveTextContent("Lignes 2, 3 : l'article a changé mais le libellé tapé est resté.");
+    unmount();
+    const { container } = render(<KeptDescriptionNote draft={{ ...draft, lines: [l(1, false)] }} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('the form: picking another item on a line clears the old name, keeps a typed description with its mark', () => {
@@ -445,6 +462,18 @@ describe('editing a draft invoice (invoices.update)', () => {
     await user.click(save());
     await waitFor(() => expect(calls(invoicesUpdate.name)).toHaveLength(1));
     expect(await screen.findByText(/le Vérificateur devra peut-être approuver la facture à nouveau/)).toBeInTheDocument();
+  });
+
+  it("an item line's description emptied (the item's name comes back): saved without the Checker line", async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+    await screen.findByText('Table en noyer', { selector: 'td[data-col="product"] span' });
+    const description = screen.getByRole('textbox', { name: 'Libellé 1' });
+    expect(description).toHaveValue('Table en noyer');
+    await user.clear(description);
+    await user.click(save());
+    await waitFor(() => expect(calls(invoicesUpdate.name)).toHaveLength(1));
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    expect(screen.queryByText(/le Vérificateur devra peut-être/)).toBeNull();
   });
 
   it('a draft made from delivery notes: no line added or removed, its lines read-only; a date still saves without lines', async () => {
