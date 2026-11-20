@@ -196,9 +196,9 @@ describe('the worker', () => {
         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'intake' OR (n.nspname = 'app' AND (p.proname LIKE '%inbox%' OR p.proname = '_norm_partner_name'))`);
     const intake = rows.filter((r) => r.sig.startsWith('intake.'));
-    expect(intake.length).toBe(5);
+    expect(intake.length).toBe(9); // 0115: 5; 0200: read_reserve, read_usage, job_not_read, _read_dead
     expect(intake.filter((r) => r.app_user || r.pub)).toEqual([]);
-    expect(intake.filter((r) => !r.app_auth).map((r) => r.sig)).toEqual(['intake._as_sender(inbox_items)']);
+    expect(intake.filter((r) => !r.app_auth).map((r) => r.sig).sort()).toEqual(['intake._as_sender(inbox_items)', 'intake._read_dead(uuid)']);
     expect(rows.filter((r) => r.sig.startsWith('app.') && r.app_auth)).toEqual([]);
   });
 
