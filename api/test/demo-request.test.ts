@@ -280,3 +280,27 @@ describe('admin command demo-requests (staff only)', () => {
     expect(csv).toContain('"001234567000089"');
   });
 });
+
+describe('nightly purge command purge-demo-requests (0192)', () => {
+  it('parses [--dry-run] only', async () => {
+    const { parsePurgeDemoArgs } = await import('../src/cli/purge-demo-requests.js');
+    expect(parsePurgeDemoArgs([])).toEqual({ dryRun: false });
+    expect(parsePurgeDemoArgs(['--dry-run'])).toEqual({ dryRun: true });
+    expect(() => parsePurgeDemoArgs(['--all'])).toThrow('invalid_input');
+  });
+
+  it('removes requests older than 12 months as the admin login, keeps younger ones', async () => {
+    const { purgeDemoRequests } = await import('../src/cli/purge-demo-requests.js');
+    const oldF = form();
+    const newF = form();
+    await post(oldF);
+    await post(newF);
+    await t.asAdmin((q) => q(`UPDATE public.demo_requests SET created_at = now() - interval '13 months' WHERE email = $1`, [oldF.email]));
+    await t.asAdmin((q) => q(`UPDATE public.demo_requests SET created_at = now() - interval '11 months' WHERE email = $1`, [newF.email]));
+    expect(await purgeDemoRequests(t.db, { dryRun: true })).toBeGreaterThanOrEqual(1);
+    expect(await rows(oldF.email!)).toBe(1);
+    expect(await purgeDemoRequests(t.db, { dryRun: false })).toBeGreaterThanOrEqual(1);
+    expect(await rows(oldF.email!)).toBe(0);
+    expect(await rows(newF.email!)).toBe(1);
+  });
+});

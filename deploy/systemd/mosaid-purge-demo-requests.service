@@ -1,0 +1,15 @@
+# Nightly purge of the public site's demo requests older than 12 months (0192, Ali 2026-11-20,
+# law 09-08): app.purge_demo_requests as erp_migrator. Prints a count only.
+# Started by mosaid-purge-demo-requests.timer. Dry run by hand: deploy/mosaid.sh purge-demo-requests --dry-run
+[Unit]
+Description=Mosaid nightly purge of demo requests older than 12 months
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh purge-demo-requests
+TimeoutStartSec=15min
