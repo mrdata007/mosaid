@@ -6,9 +6,9 @@
 // every company), a per-call text (this company's examples / facts), the user's instruction, and
 // PDFs. No tool, no web access: the model can only answer text.
 
-/** What a request may carry as a document: PDFs (Marchés, inbox) and page photos (inbox). */
-export type ModelDocumentMime = 'application/pdf' | 'image/jpeg' | 'image/png';
-export const MODEL_DOCUMENT_MIMES: readonly ModelDocumentMime[] = ['application/pdf', 'image/jpeg', 'image/png'];
+/** What a request may carry as a document: PDFs (Marchés, inbox) and page photos (inbox: jpeg / png / webp, 0115). */
+export type ModelDocumentMime = 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp';
+export const MODEL_DOCUMENT_MIMES: readonly ModelDocumentMime[] = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 export interface ModelDocument {
   /** The caller checks the bytes match (Marchés: the begin function and a %PDF- check; inbox: its own). */

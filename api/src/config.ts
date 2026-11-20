@@ -40,9 +40,10 @@ const EnvSchema = z.object({
   FILES_MASTER_KEY: z.string().optional(),
   FILES_MASTER_KEY_ID: z.string().optional(),
   // Boîte de réception (0115): who reads uploaded papers. 'off' (default): items wait as 'received'.
-  // 'fake': a test reader with no network and no cost (dev / demo only; refused in production). A
-  // real reader (Claude API) comes after the S0 gate test and Ali's spend OK.
-  INBOX_READER: z.enum(['off', 'fake']).default('off'),
+  // 'fake': a test reader with no network and no cost (dev / demo only; refused in production).
+  // 'claude' (0200): Claude Opus reads every page, a PAID call per item counted against each company's
+  // monthly AI budget (0140); needs ANTHROPIC_API_KEY. Production default stays off: on = Ali's call.
+  INBOX_READER: z.enum(['off', 'fake', 'claude']).default('off'),
   INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
   // Browser login (Plan 4b W-D3). Comma-separated origins allowed to send cookie-authenticated
   // requests (e.g. https://app.mosaid.ma). Empty = no browser may use the cookie routes.
@@ -184,7 +185,7 @@ export interface Config {
   /** Marchés AI: Claude API key (ANTHROPIC_API_KEY); null or absent = no model client. */
   anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
-  inboxReader?: 'off' | 'fake';
+  inboxReader?: 'off' | 'fake' | 'claude';
   inboxPollMs?: number;
   /** Origins of the public site allowed to post a demo request; absent = ['https://mosaid.ma']. */
   publicSiteOrigins?: readonly string[];
@@ -292,6 +293,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // https only in production (the 303 of a no-JS post goes there); http on loopback for a local test.
   if (publicSiteOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) bad.push('PUBLIC_SITE_ORIGINS');
   if (e.INBOX_READER === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('INBOX_READER');
+  // A paid reader without a key could never read: refused at start (the variable is named, never the key).
+  if (e.INBOX_READER === 'claude' && !e.ANTHROPIC_API_KEY?.trim()) bad.push('INBOX_READER');
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);

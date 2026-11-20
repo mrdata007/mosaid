@@ -7,6 +7,7 @@ import { assertPasswordHashingWorks } from './auth/password.js';
 import { devLogRecoverySender } from './auth/recovery.js';
 import { httpRecoverySender } from './auth/recovery-http.js';
 import { diskStore } from './files/store.js';
+import { ModelDocReader } from './inbox/model-reader.js';
 import { FakeDocReader } from './inbox/reader.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
@@ -44,14 +45,22 @@ console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
 // loopback logs the code, any other server answers 503 recovery_unavailable.
 const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email: null }, undefined, config.cookieSecure ? null : devLogRecoverySender());
 const app = buildServer({ db, config, aiClient, recoverySender });
-// Inbox reader (0115): off unless INBOX_READER says otherwise; 'fake' is refused in production.
-const stopInbox =
+// Inbox reader (0115 / 0200): off unless INBOX_READER says otherwise ('off': no worker at all, so no
+// model call); 'fake' is refused in production; 'claude' (paid, per-company budget) needs the key
+// (config.ts). The log says which reader, never the key.
+const inboxReader =
   config.inboxReader === 'fake'
-    ? startInboxWorker(
-        { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: new FakeDocReader(), log: app.log },
-        config.inboxPollMs ?? 5000,
-      )
-    : null;
+    ? new FakeDocReader()
+    : config.inboxReader === 'claude' && config.anthropicApiKey
+      ? new ModelDocReader(realModelClient(config.anthropicApiKey))
+      : null;
+console.log(`inbox_reader: ${inboxReader ? config.inboxReader : 'off'}`);
+const stopInbox = inboxReader
+  ? startInboxWorker(
+      { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: inboxReader, log: app.log },
+      config.inboxPollMs ?? 5000,
+    )
+  : null;
 
 const stop = async () => {
   if (stopInbox) await stopInbox();
