@@ -202,6 +202,13 @@ export function CustomerHoldNotice({ rec }: { rec: { id: string } }) {
   );
 }
 
+/** The gear item's words: "Débloquer le client" while on hold, else "Bloquer le client" (lead 2026-11-20). */
+export function CustomerHoldLabel({ rec }: { rec: { id: string } }) {
+  const label = useLabel();
+  const q = useCreditHold(rec.id);
+  return <>{label(q.data?.onHold ? k('liftTitle') : k('hold'))}</>;
+}
+
 /** Gear "Bloquer le client" (credit.manage): Bloquer, or Débloquer when the customer is already on hold. */
 export function CustomerHoldAction({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
   const q = useCreditHold(rec.id);

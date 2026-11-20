@@ -12,7 +12,7 @@ import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../v
 import { termsNote } from './wholesale/credit';
 import { CustomerMailPanel } from './CustomerMailPanel';
 import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
-import { CustomerHoldAction, CustomerHoldNotice } from './wholesale/CreditHold';
+import { CustomerHoldAction, CustomerHoldLabel, CustomerHoldNotice } from './wholesale/CreditHold';
 import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
@@ -146,8 +146,8 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     const archive: FormAction<Customer> = r.active
       ? { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: false } }) }
       : { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: true } }) };
-    // 0186: Bloquer le client (manual credit hold: reason, then the PIN); credit.manage only
-    const hold: FormAction<Customer> = { id: 'creditHold', labelKey: 'ventes:credit.hold.hold', needs: ['credit.manage'], dialog: CustomerHoldAction };
+    // 0186: Bloquer le client, or Débloquer le client while on hold (reason, then the PIN); credit.manage only
+    const hold: FormAction<Customer> = { id: 'creditHold', labelKey: 'ventes:credit.hold.hold', labelAs: CustomerHoldLabel, needs: ['credit.manage'], dialog: CustomerHoldAction };
     return [archive, hold, stub('duplicate'), stub('delete')];
   },
   topRadio: { id: 'kind', labelKey: 'ventes:clientForm.kind', widget: 'selection', get: (d) => d.kind, set: (d, v) => ({ ...d, kind: v === 'individual' ? 'individual' : 'company' }), useOptions: kindOptions },

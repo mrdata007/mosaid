@@ -169,7 +169,7 @@ describe('credit hold on screen (fixtures)', () => {
     expect(within(strip).queryByRole('button', { name: 'Débloquer' })).toBeNull();
   });
 
-  it('Bloquer le client: the reason is required, then the PIN; the retry carries the same event id; Débloquer lifts it', async () => {
+  it('Bloquer le client: the reason is required, then the PIN; the retry carries the same event id; the gear then reads Débloquer le client; Débloquer lifts it', async () => {
     const { user, calls, credit } = renderAt(`/a/ventes/clients/${ATLAS}`, { first: [failure(customersSetCreditHold, 401, 'pin_required')] });
     await screen.findByRole('heading', { level: 1 }, { timeout: 15_000 });
     expect(screen.queryByTestId('credit-hold')).toBeNull();
@@ -189,6 +189,11 @@ describe('credit hold on screen (fixtures)', () => {
     expect(sent).toHaveLength(2);
     expect(sent[1]).toEqual({ clientEventId: sent[0]!.clientEventId, customerId: ATLAS, onHold: true, reason: 'Chèque impayé' });
     expect(credit.holds.has(ATLAS)).toBe(true);
+    // lead 2026-11-20: while on hold the gear item reads "Débloquer le client" and opens the lift dialog
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Bloquer le client' })).toBeNull();
+    await user.click(await screen.findByRole('menuitem', { name: 'Débloquer le client' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Débloquer le client' })).getByRole('button', { name: 'Annuler' }));
     // lift
     await user.click(within(strip).getByRole('button', { name: 'Débloquer' }));
     const lift = await screen.findByRole('dialog', { name: 'Débloquer le client' });
@@ -199,6 +204,8 @@ describe('credit hold on screen (fixtures)', () => {
     const last = calls('customers.set_credit_hold').at(-1)!.input as OpInput<typeof customersSetCreditHold>;
     expect(last).toMatchObject({ onHold: false, reason: 'Règlement reçu' });
     expect(last.clientEventId).not.toBe(sent[0]!.clientEventId);
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Bloquer le client' })).toBeInTheDocument();
   });
 
   it('a cancelled PIN writes nothing and says so', async () => {
