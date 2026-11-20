@@ -23,6 +23,8 @@ export const READ_OPS = new Set([
   // 0102 (SP1)
   'transfers.get',
   'files.get',
+  // 0198
+  'files.face_placeholder',
   // Plan 4b S1
   'customers.list',
   'checks.waiting',

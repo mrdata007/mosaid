@@ -38,7 +38,7 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
 import { DriveSniffer } from './drive-sniff.js';
 import { sniffMime } from './sniff.js';
-import { ensureSilhouette, isSilhouetteRow } from './silhouette.js';
+import { ensureSilhouette, isSilhouetteRow, SILHOUETTE_MIME, SILHOUETTE_PNG } from './silhouette.js';
 import type { FileStore } from './store.js';
 
 export interface FileDeps {
@@ -113,7 +113,9 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const inboxKeyEntry = INTERNAL_REGISTRY.get('files.inbox_key');
   const registerInboxEntry = INTERNAL_REGISTRY.get('files.register_inbox');
   const openInboxEntry = INTERNAL_REGISTRY.get('files.open_inbox');
+  const placeholderEntry = INTERNAL_REGISTRY.get('files.face_placeholder');
   if (
+    !placeholderEntry ||
     !registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !checkPhotoEntry || !usageEntry ||
     !inboxKeyEntry || !registerInboxEntry || !openInboxEntry
   ) {
@@ -387,7 +389,13 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       if (!got.keyId || !got.wrappedKey) throw new ApiError(500, 'internal');
       return sendDecrypted(req, reply, got, got.fileId, { keyId: got.keyId, wrappedKey: got.wrappedKey, name: got.name });
     }
-    const stream = await deps.files.get(got.companyId, got.fileId);
+    let stream = await deps.files.get(got.companyId, got.fileId);
+    // 0198: the company's silhouette (an imported employee's face) has no uploaded bytes: write them once.
+    if (!stream && got.mime === SILHOUETTE_MIME && got.bytes === SILHOUETTE_PNG.length
+        && (await runOp(exec, placeholderEntry, token, { id: got.fileId }, { allowWriteWhenReadOnly: true })) === true) {
+      await ensureSilhouette(deps.files, got.companyId, got.fileId);
+      stream = await deps.files.get(got.companyId, got.fileId);
+    }
     if (!stream) return reply.code(404).send({ code: 'not_found' });
     return reply
       .header('content-type', got.mime)

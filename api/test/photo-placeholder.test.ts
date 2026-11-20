@@ -153,3 +153,47 @@ describe('workers.save with PHOTO_PLACEHOLDER_FACE', () => {
     expect(await data<Missing>('employees.missing_photo', tok(A, 'rh'))).toEqual({ count: 0, rows: [] });
   });
 });
+
+describe("the Checker's photo route (/v1/check-photos/:checkId/face)", () => {
+  it('serves the silhouette of an imported employee with a CIN, bytes written on first read; other company 404', async () => {
+    // company B: no silhouette bytes on disk yet (nobody read it through /v1/files)
+    const id = (await data<{ id: string }>('workers.save', tok(B, 'rh'), { id: null, displayName: 'Importé CIN', idNumber: 'AB123456', facePhotoPath: PHOTO_PLACEHOLDER_FACE })).id;
+    const face = (await data<Worker[]>('workers.list', tok(B, 'rh'))).find((w) => w.id === id)!.facePhotoPath.slice(5);
+    expect(existsSync(join(dir, B.companyId, face))).toBe(false);
+    const check = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`SELECT id::text FROM text_checks WHERE company_id = $1 AND subject_type = 'worker_identity' AND subject_id = $2 AND status = 'waiting'`, [B.companyId, id]),
+      )
+    )[0]!.id;
+    const get = (token: string) => app.inject({ method: 'GET', url: `/v1/check-photos/${check}/face`, headers: bearer(token) });
+    expect((await get(tok(A, 'checker'))).statusCode).toBe(404);
+    const res = await get(tok(B, 'checker'));
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.rawPayload.equals(SILHOUETTE_PNG)).toBe(true);
+    expect(existsSync(join(dir, B.companyId, face))).toBe(true);
+    expect((await get(tok(B, 'checker'))).rawPayload.equals(SILHOUETTE_PNG)).toBe(true);
+  });
+
+  it('a real face whose bytes are missing stays a 404 (only the silhouette is written)', async () => {
+    const real = randomUUID();
+    await t.asAdmin((q) =>
+      q(`INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by) VALUES ($1, $2, 'face', 'image/png', $3, $4, $5)`, [
+        real,
+        B.companyId,
+        SILHOUETTE_PNG.length,
+        'c'.repeat(64),
+        B.userIds.rh,
+      ]),
+    );
+    const id = (await data<{ id: string }>('workers.save', tok(B, 'rh'), { id: null, displayName: 'Visage Perdu', idNumber: 'CD654321', facePhotoPath: `file:${real}` })).id;
+    const check = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`SELECT id::text FROM text_checks WHERE company_id = $1 AND subject_type = 'worker_identity' AND subject_id = $2 AND status = 'waiting'`, [B.companyId, id]),
+      )
+    )[0]!.id;
+    expect((await app.inject({ method: 'GET', url: `/v1/check-photos/${check}/face`, headers: bearer(tok(B, 'checker')) })).statusCode).toBe(404);
+    expect(existsSync(join(dir, B.companyId, real))).toBe(false);
+  });
+});
