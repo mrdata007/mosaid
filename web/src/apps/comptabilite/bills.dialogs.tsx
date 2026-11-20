@@ -3,17 +3,18 @@
 // same bytes is the same file), then bills.attach_file. A bill's file is set ONCE: another file afterwards is
 // refused (already_decided); a file already used by another document is refused (file_in_use). The Checker
 // rule is unchanged by the file: a bill made without a file still needs its approval.
-import { billsAttachFile, FILE_MAX_BYTES, FileUploadAnswer } from '@erp/contract';
+import { billsAttachFile, billsConfirm, FILE_MAX_BYTES, FileUploadAnswer, locationsList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { request } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
-import { useApiClient } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
+import { RefusalLine, useMoneyWrite } from './money';
 
 const k = (s: string) => `compta:attach.${s}` as LabelKey;
 
@@ -95,6 +96,59 @@ export function AttachFileDialog({ rec, onClose }: { rec: { id: string }; onClos
           </p>
         )}
       </div>
+    </Dialog>
+  );
+}
+
+// ---- "Confirmer" on a bill that brings items (audit N7, REVIEW STOP: stock) ------------------------------------------
+// bills.confirm takes the goods into the store named here (receiveLocationId; null = the default depot, as before).
+// The event id is the money rule's (money.tsx): kept after a network failure, renewed after a refusal that wrote nothing,
+// so another store may be chosen after a refusal. The PIN is asked by the API client.
+
+const c = (s: string) => `compta:bills.confirmStore.${s}` as LabelKey;
+const DEFAULT_STORE = '';
+
+/** The receiving place as bills.confirm takes it: the default depot (nothing chosen) is null. */
+export const receiveLocationOf = (choice: string): string | null => (choice === DEFAULT_STORE ? null : choice);
+
+export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useMoneyWrite();
+  const ids = useId();
+  const locations = useOp(locationsList, {});
+  const stores = (locations.data ?? []).filter((l) => l.active && l.kind !== 'damaged');
+  const [choice, setChoice] = useState(DEFAULT_STORE);
+  const submit = () =>
+    void w.run((clientEventId) => client.callOp(billsConfirm, { clientEventId, billId: rec.id, receiveLocationId: receiveLocationOf(choice) }), onClose, 'compta:bills.confirmed' as LabelKey);
+  return (
+    <Dialog
+      title={label(c('title'))}
+      onClose={onClose}
+      centered
+      buttons={[
+        { label: label(w.retryable ? ('compta:money.retry' as LabelKey) : c('confirm')), primary: true, disabled: w.busy || w.blocked, onClick: submit },
+        { label: label('compta:money.cancel' as LabelKey), onClick: onClose },
+      ]}
+    >
+      <p className="o-dialog__text">{label(c('body'))}</p>
+      <div className="o-field">
+        <label className="o-field__label" htmlFor={`${ids}-s`}>
+          {label(c('store'))}
+        </label>
+        <div className="o-field__value">
+          <select id={`${ids}-s`} className="o-field__input" value={choice} disabled={w.busy} onChange={(e) => setChoice(e.target.value)}>
+            <option value={DEFAULT_STORE}>{label(c('default'))}</option>
+            {stores.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {w.busy && <p role="status">{label('compta:money.working' as LabelKey)}</p>}
+      <RefusalLine refusal={w.refusal} />
     </Dialog>
   );
 }

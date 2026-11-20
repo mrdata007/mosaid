@@ -34,7 +34,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
-import { AttachFileDialog } from './bills.dialogs';
+import { AttachFileDialog, ConfirmBillDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
@@ -314,6 +314,12 @@ const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
 
+/**
+ * N7: a bill that brings items asks where the stock goes (the dialog); one without items confirms at once, as before.
+ * The PIN is asked either way.
+ */
+export const confirmBillWithStoreAction = a('confirm', { primary: true, needs: ['purchases.post'], dialog: ConfirmBillDialog });
+
 /** The buttons of a bill by its state (C-21: Confirmer · Annuler on a draft). */
 export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (!r) return [];
@@ -321,7 +327,7 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (open) {
     // a bill made without a file needs the Checker for its current content (also after a file is attached)
     const ask = r.madeWithoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
-    return [...(r.status === 'proposed' ? [confirmBillAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
+    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
   }
   if (r.status === 'confirmed') {
     const owed = r.kind !== 'credit_note' && r.openCentimes !== null && r.openCentimes > 0;

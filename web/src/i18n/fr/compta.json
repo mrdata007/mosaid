@@ -305,6 +305,13 @@
       "pay": "Enregistrer un paiement",
       "release": "Annuler le lettrage"
     },
+    "confirmStore": {
+      "title": "Confirmer la facture",
+      "body": "Cette facture apporte des articles : choisissez où le stock entre. Le stock n'entre qu'à la confirmation.",
+      "store": "Emplacement de réception",
+      "default": "Dépôt par défaut",
+      "confirm": "Confirmer"
+    },
     "checkRequired": {
       "title": "Vérification nécessaire",
       "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle qu'elle est avant qu'on la confirme."
@@ -426,6 +433,9 @@
     },
     "refusal": {
       "network": "Pas de réponse du serveur. Réessayez : rien ne sera enregistré deux fois.",
+      "check_required": "Cette facture doit d'abord être vérifiée par le Vérificateur : demandez la vérification sur la facture.",
+      "empty_document": "Cette facture n'a aucune ligne : rien à confirmer.",
+      "batch_required": "Un article de cette facture suit des lots : le lot doit être indiqué avant de recevoir le stock.",
       "pin": "Code PIN non saisi : rien n'a été enregistré.",
       "forbidden": "Vous n'avez pas le droit de faire cela.",
       "over_allocated": "Montant trop élevé : il dépasse ce qui reste à payer ou ce qui reste du paiement.",

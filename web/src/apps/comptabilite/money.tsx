@@ -69,6 +69,9 @@ export const REFUSALS = [
   'not_found',
   'invalid_amount',
   'invalid_input',
+  'check_required',
+  'empty_document',
+  'batch_required',
   'other',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
@@ -90,7 +93,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
