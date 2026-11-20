@@ -57,11 +57,8 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
 
-<div class="announce">
-  <a href="demo.html" data-demo>برنامج التجربة المبكرة مفتوح لمقاولات البناء والورشات وتجّار الجملة. سجّلوا مقاولتكم <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-</div>
-
 <header class="nav" id="nav">
+  <div class="announce"><div><a href="demo.html" data-demo>برنامج التجربة المبكرة مفتوح<span class="hide-s"> لمقاولات البناء والورشات وتجّار الجملة</span>. سجّلوا مقاولتكم <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
   <div class="nav__row">
     <a class="nav__box nav__logo" href="ar.html" aria-label="Mosaid، الصفحة الرئيسية"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
     <nav class="nav__box nav__links" aria-label="القائمة الرئيسية">
@@ -130,6 +127,7 @@
 <main id="main">
   <!-- 1. Hero -->
   <section class="hero" aria-labelledby="hero-title">
+    <div class="hero__tex" aria-hidden="true"></div>
     <div class="wrap hero__inner">
       <span class="badge"><img src="img/mosaid_symbol_color.svg" alt="" width="22" height="22">صُمّم في المغرب، للمقاولات المغربية</span>
       <h1 class="hero__h1" id="hero-title"><span class="hero__kicker">نظام التسيير الذي يتكلّم</span> <span class="hero__title">لغةَ مهنتك</span></h1>
@@ -139,7 +137,7 @@
 
     <div class="hero__stage">
       <div class="hero__bg" aria-hidden="true"></div>
-      <figure class="shot" aria-label="لمحة عن الصفحة الرئيسية لـ Mosaid ببيانات للعرض فقط">
+      <figure class="shot" aria-label="لمحة عن الصفحة الرئيسية لـ Mosaid ببيانات للعرض فقط"><div class="shot__rail" aria-hidden="true"><img src="img/mosaid_symbol_color.svg" alt="" width="32" height="32"></div><div class="shot__body"><p class="shot__title" aria-hidden="true">مرحبًا، إليك ملخّص يومك.</p>
         <div class="ask"><span class="ask__dot" aria-hidden="true"></span>اسأل Mosaid عن رقم أو وثيقة أو مسودة…<svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg></div>
         <div class="chips" aria-hidden="true"><span>من لم يسدّد ما عليه بعد؟</span><span>كم بقي من الإسمنت؟</span><span>حضّر عرض أثمان</span><span>فواتير تنتظر المصادقة</span></div>
         <div class="demo-tag"><span>الرئيسية · شركة مثال ش.م.م</span><span>بيانات للعرض فقط</span></div>
@@ -157,7 +155,7 @@
           <div class="list"><h4>في انتظار المصادقة</h4><div class="row"><span>فاتورة مورّد · قرأها الذكاء الاصطناعي</span><span class="pill pill--draft">مسودة</span></div><div class="row"><span>وصل تسليم · صورة من واتساب</span><span class="pill pill--draft">مسودة</span></div></div>
           <div class="list"><h4>الصفقات العمومية</h4><div class="row"><span>إيداع العروض · الحصة 2</span><span class="pill">بعد 6 أيام</span></div><div class="row"><span>شهادة الوضعية الجبائية</span><span class="pill">تنتهي بعد 21 يوماً</span></div></div>
           <div class="list"><h4>الضريبة على القيمة المضافة</h4><div class="row"><span>ملخّص الشهر جاهز</span><span class="pill">للمراجعة</span></div><div class="row"><span>وثائق ناقصة</span><span class="pill">2</span></div></div>
-        </div>
+        </div></div>
       </figure>
     </div>
 
@@ -194,8 +192,8 @@
   <!-- 2. Trades -->
   <section class="sec tone-lilac" aria-labelledby="t-metiers">
     <div class="wrap">
-      <h2 class="h2 reveal" id="t-metiers">لمن يبني، ويصنع،<br>ويوزّع.</h2>
-      <ul class="sectors reveal" role="list" style="list-style:none;padding:0">
+      <h2 class="h2" id="t-metiers">لمن يبني، ويصنع،<br>ويوزّع.</h2>
+      <ul class="sectors" role="list" style="list-style:none;padding:0">
         <li class="sector"><svg class="icon" aria-hidden="true"><use href="#i-helmet"/></svg>البناء</li>
         <li class="sector"><svg class="icon" aria-hidden="true"><use href="#i-ruler"/></svg>التهيئة</li>
         <li class="sector"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>التصنيع</li>
@@ -207,32 +205,32 @@
         <li class="sector"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg>تجّار الجملة</li>
         <li class="sector"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg>الموزّعون</li>
       </ul>
-      <p class="wide-pill reveal">بالعربية والفرنسية على الشاشة، وبالدارجة حين يُقرأ لك بصوت مسموع</p>
+      <p class="wide-pill rot" data-rotate><span class="is-on">بالعربية والفرنسية على الشاشة، وبالدارجة حين يُقرأ لك بصوت مسموع</span><span>لا يُعتمد أيّ إجراء دون رمزك المكوّن من 6 أرقام</span><span>صورة تُرسلها عبر واتساب تتحوّل إلى مسودّة</span></p>
     </div>
   </section>
 
   <!-- 3. Features 2 x 2 -->
   <section class="sec tone-warm" id="fonctions" aria-labelledby="t-fonctions">
     <div class="wrap">
-      <h2 class="h2 center reveal" id="t-fonctions">ما يقوم به Mosaid<br>نيابةً عنك.</h2>
+      <h2 class="h2 center" id="t-fonctions">ما يقوم به Mosaid<br>نيابةً عنك.</h2>
       <div class="feats">
-        <article class="feat reveal">
+        <article class="feat">
           <div class="feat__text"><h3>محاسبة مغربية، بالدرهم</h3><p>فواتيرك ومصاريفك تُغذّي ملخّص الضريبة على القيمة المضافة كل شهر. المبالغ مضبوطة إلى السنتيم، والأرقام الرسمية يحسبها الخادم مباشرة.</p><a class="link-arrow" href="demo.html" data-demo>اعرف المزيد <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
           <div class="feat__pic" aria-hidden="true"><div class="mini"><div class="mini__title">الضريبة على القيمة المضافة · الشهر الجاري</div>
             <div class="row"><span>الضريبة المستحقة</span><b><bdi dir="ltr">48&nbsp;120</bdi> درهم</b></div><div class="row"><span>الضريبة القابلة للخصم</span><b><bdi dir="ltr">31&nbsp;460</bdi> درهم</b></div><div class="row"><span>المبلغ الواجب أداؤه</span><b><bdi dir="ltr">16&nbsp;660</bdi> درهم</b></div><div class="row"><span>عمليات بلا وثيقة إثبات</span><span class="pill">2</span></div></div></div>
         </article>
-        <article class="feat reveal">
+        <article class="feat">
           <div class="feat__text"><h3>الصفقات العمومية، من الملف إلى آخر كشف</h3><p>يقرأ الذكاء الاصطناعي الإعلان ونظام الاستشارة ودفتر الشروط الخاصة وجدول الأثمان، فيضع الآجال في التقويم، ويُعدّ لائحة الوثائق ومبلغ الضمان، ويقترح الأثمان انطلاقاً من تكاليفك.</p><a class="link-arrow" href="demo.html" data-demo>اعرف المزيد <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
           <div class="feat__pic" aria-hidden="true"><div class="mini"><div class="mini__title">طلب عروض · الحصة 2</div>
             <div class="cal"><b>ن</b><b>ث</b><b>ر</b><b>خ</b><b>ج</b><b>س</b><b>ح</b><i>3</i><i>4</i><i class="soft">5</i><i class="soft">6</i><i>7</i><i>8</i><i>9</i><i>10</i><i class="on">11</i><i>12</i><i>13</i><i class="soft">14</i><i>15</i><i>16</i></div>
             <div class="row"><span>الضمان المؤقت</span><span class="pill">جاهز</span></div><div class="row"><span>شهادة الضمان الاجتماعي</span><span class="pill pill--draft">للإرفاق</span></div></div></div>
         </article>
-        <article class="feat reveal">
+        <article class="feat">
           <div class="feat__text"><h3>مشتريات ومخزون دون إعادة إدخال البيانات</h3><p>طلب الشراء والطلبية والاستلام مرتبطة ببعضها. عدّة مستودعات، وشاحنة تُحسب مستودعاً، مع الدُّفعات وتواريخ انتهاء الصلاحية والوحدات (كرتونة = 12 علبة).</p><a class="link-arrow" href="demo.html" data-demo>اعرف المزيد <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
           <div class="feat__pic" aria-hidden="true"><div class="mini"><div class="mini__title">المخزون · المستودع الرئيسي</div>
             <div class="row"><span>إسمنت CPJ 45 · كيس</span><b>320</b></div><div class="row"><span>حديد HA 12 · قضيب</span><b><bdi dir="ltr">1&nbsp;150</bdi></b></div><div class="row"><span>بلاط 60×60 · متر مربع</span><b>86</b></div><div class="row"><span>غراء البلاط · كرتونة من 12</span><span class="pill pill--draft">يجب طلبه</span></div></div></div>
         </article>
-        <article class="feat reveal">
+        <article class="feat">
           <div class="feat__text"><h3>تابع أوراشك يوماً بيوم</h3><p>يختار رئيس الورش صور العمال الحاضرين ويوقّع برمزه. المواد مسجّلة لكل ورش، مع كشوف الأشغال والاقتطاع الضامن.</p><a class="link-arrow" href="demo.html" data-demo>اعرف المزيد <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
           <div class="feat__pic" aria-hidden="true"><div class="mini"><div class="mini__title">الحضور · هذا الصباح</div>
             <div class="faces"><i></i><i></i><i></i><i class="off"></i><i></i><i></i><i></i><i class="off"></i><i></i><i></i></div>
@@ -245,66 +243,60 @@
   <!-- 4. Said / سعيد (dark) -->
   <section class="ai" id="assistant" aria-labelledby="t-ai">
     <div class="wrap">
-      <div class="center reveal"><h2 class="h2" id="t-ai">سعيد <bdi lang="fr">(Said)</bdi>، مساعد Mosaid</h2><p class="lead">يقرأ، ويُحضّر، ويتحقّق. والقرار الأخير لك.</p></div>
+      <div class="center"><h2 class="h2" id="t-ai">سعيد <bdi lang="fr">(Said)</bdi>، مساعد Mosaid</h2><p class="lead">يقرأ، ويُحضّر، ويتحقّق. والقرار الأخير لك.</p></div>
       <div class="ai__grid">
         <div class="tabs" data-tabs>
           <div class="tab is-active">
-            <button class="tab__btn" type="button" aria-expanded="true" aria-controls="tb-1"><span class="tag">القراءة</span><span class="tab__title">أرسل الصورة، وهو يتولّى قراءتها.</span></button>
-            <div class="tab__body" id="tb-1"><div><p>فاتورة أو وصل تسليم أو طلبية زبون: أرسلها عبر واتساب أو ارفعها مباشرة. ما قرأه الذكاء الاصطناعي يظهر بجانب الوثيقة الأصلية في صندوق الوارد.</p><a class="link-arrow" href="demo.html" data-demo>اكتشف صندوق الوارد <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+            <button class="tab__btn" type="button" aria-expanded="true" aria-controls="tb-1"><span class="tag">السؤال</span><span class="tab__title">اسأل بلغتك، ببساطة.</span></button>
+            <div class="tab__body" id="tb-1"><div><p>من أكثر من يدين لي؟ أيّ الكفالات ما زالت محجوزة لدى البنك؟ يجيبك سعيد من أرقام شركتك، بالعربية أو الفرنسية، أو بالدارجة بصوت مسموع.</p><a class="link-arrow" href="demo.html" data-demo>شاهد عرضاً تجريبياً <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
             <span class="tab__bar" aria-hidden="true"></span>
           </div>
           <div class="tab">
-            <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-2"><span class="tag">التحضير</span><span class="tab__title">مسودات جاهزة، بلا مفاجآت.</span></button>
-            <div class="tab__body" id="tb-2"><div><p>فاتورة مورّد، عرض أثمان، طلب شراء: كل شيء يصلك على شكل مسودة. لا يُسجَّل أي قيد، ولا تتحرّك أي سلعة، قبل أن يؤكّد ذلك شخص من فريقك.</p><a class="link-arrow" href="demo.html" data-demo>شاهد مثالاً <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+            <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-2"><span class="tag">القراءة</span><span class="tab__title">أرسل الصورة، وهو يتولّى قراءتها.</span></button>
+            <div class="tab__body" id="tb-2"><div><p>فاتورة أو وصل تسليم أو طلبية زبون: أرسلها عبر واتساب أو ارفعها مباشرة. ما قرأه الذكاء الاصطناعي يظهر بجانب الوثيقة الأصلية في صندوق الوارد.</p><a class="link-arrow" href="demo.html" data-demo>اكتشف صندوق الوارد <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
             <span class="tab__bar" aria-hidden="true"></span>
           </div>
           <div class="tab">
-            <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-3"><span class="tag">المصادقة</span><span class="tab__title">رمزك هو توقيعك.</span></button>
-            <div class="tab__body" id="tb-3"><div><p>الأداءات وحركات المخزون والمصادقات كلها تتطلّب رمزك السري المكوّن من 6 أرقام. ويُسجَّل لكل عملية من قام بها ووقت إنجازها.</p><a class="link-arrow" href="#securite">كيف نحمي معطياتك <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+            <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-3"><span class="tag">التحضير</span><span class="tab__title">مسودات جاهزة، بلا مفاجآت.</span></button>
+            <div class="tab__body" id="tb-3"><div><p>فاتورة مورّد، عرض أثمان، طلب شراء: كل شيء يصلك على شكل مسودة. لا يُسجَّل أي قيد، ولا تتحرّك أي سلعة، قبل أن يؤكّد ذلك شخص من فريقك.</p><a class="link-arrow" href="demo.html" data-demo>شاهد مثالاً <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
             <span class="tab__bar" aria-hidden="true"></span>
           </div>
           <div class="tab">
-            <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-4"><span class="tag">الاستماع</span><span class="tab__title">يجيبك بالدارجة.</span></button>
-            <div class="tab__body" id="tb-4"><div><p>زرّ مكبّر الصوت في شاشات صاحب المقاولة يقرأ الأرقام بصوت مسموع. ولكل حالة لون وشكل خاص بها، فلا حاجة إلى قراءة كل شيء.</p><a class="link-arrow" href="demo.html" data-demo>استمع إليه في العرض <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+            <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-4"><span class="tag">المصادقة</span><span class="tab__title">رمزك هو توقيعك.</span></button>
+            <div class="tab__body" id="tb-4"><div><p>الأداءات وحركات المخزون والمصادقات كلها تتطلّب رمزك السري المكوّن من 6 أرقام. ويُسجَّل لكل عملية من قام بها ووقت إنجازها.</p><a class="link-arrow" href="#securite">كيف نحمي معطياتك <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
             <span class="tab__bar" aria-hidden="true"></span>
           </div>
         </div>
-        <div class="ai__panel" aria-hidden="true">
-          <div class="scene is-active">
-            <div class="card"><div class="card__top"><b>صورة واردة · واتساب</b><small>09:42</small></div><div class="paper" style="margin-top:10px"></div></div>
-            <div class="card"><div class="card__top"><span>المورّد</span><b>شركة مواد مثال</b></div><div class="card__top" style="margin-top:6px"><span>المبلغ مع احتساب الرسوم</span><span class="card__num"><bdi dir="ltr">18&nbsp;540,00</bdi> درهم</span></div><div class="card__top" style="margin-top:6px"><span>الضريبة على القيمة المضافة 20%</span><b><bdi dir="ltr">3&nbsp;090,00</bdi> درهم</b></div></div>
-          </div>
-          <div class="scene">
-            <div class="card"><div class="card__top"><b>فاتورة مورّد</b><span class="pill pill--draft">مسودة</span></div><small>أُعدّت من الصورة الواردة على الساعة 09:42</small></div>
-            <div class="card"><div class="card__top"><b>عرض أثمان · زبون مثال</b><span class="pill pill--draft">مسودة</span></div><small>12 سطراً مأخوذة من جدول الأثمان</small></div>
-            <div class="card"><div class="card__top"><b>طلب شراء · إسمنت</b><span class="pill pill--draft">مسودة</span></div><small>المخزون نزل تحت الحدّ الأدنى</small></div>
-          </div>
-          <div class="scene">
-            <div class="card" style="text-align:center"><svg class="icon" style="width:32px;height:32px;margin:6px auto;color:var(--indigo)" aria-hidden="true"><use href="#i-lock"/></svg><b>تأكيد أداء <bdi dir="ltr">18&nbsp;540,00</bdi> درهم</b><div class="pin" dir="ltr"><i></i><i></i><i></i><i></i><i class="empty"></i><i class="empty"></i></div><small>رمز من 6 أرقام</small></div>
-            <div class="card"><div class="card__top"><small>صادق عليه</small><b>المسيّر · 09:51</b></div></div>
-          </div>
-          <div class="scene">
-            <div class="card" style="text-align:center;padding:26px 16px"><span class="speak"><svg class="icon" aria-hidden="true"><use href="#i-speaker"/></svg></span>
-              <div class="wave"><i style="height:30%"></i><i style="height:70%"></i><i style="height:45%"></i><i style="height:90%"></i><i style="height:55%"></i><i style="height:75%"></i><i style="height:35%"></i><i style="height:60%"></i><i style="height:25%"></i></div>
-              <p style="margin-top:12px"><b>«الكليان باقي عليهم <bdi dir="ltr">236&nbsp;400</bdi> درهم»</b></p><small>تُقرأ بصوت مسموع، بالدارجة</small></div>
-          </div>
-        </div>
-      </div>
-      <!-- Ask Said: example questions drift up behind the prompt bar (decorative; the bar opens the demo form) -->
-      <div class="asksaid reveal" data-asksaid>
+        <div class="ai__panel">
+          <!-- Ask Said: example questions drift up behind the prompt bar (decorative; the bar opens the demo form) -->
+          <div class="scene scene--ask is-active"><div class="asksaid" data-asksaid>
         <ul class="sr-only" aria-label="أمثلة على أسئلة لسعيد:"><li>ما المدفوعات المقرّرة هذا الأسبوع؟</li><li>مَن أكبر المدينين لي الآن؟</li><li>ما الكفالات البنكية التي لم يُفرَج عنها بعد؟</li><li>أيّ طلبات العروض تنتهي آجالها قبل الجمعة؟</li><li>كم رصيد الخزينة اليوم؟</li><li>كم هامش ربحي في الصفقة <bdi dir="ltr">M-2026-014</bdi>؟</li><li>ما الأصناف التي نزلت تحت الحدّ الأدنى للمخزون؟</li><li>ما فواتير المورّدين التي تنتظر مصادقتي؟</li></ul>
         <div class="asksaid__drift" aria-hidden="true"><div class="asksaid__track"><ul><li>ما المدفوعات المقرّرة هذا الأسبوع؟</li><li>مَن أكبر المدينين لي الآن؟</li><li>ما الكفالات البنكية التي لم يُفرَج عنها بعد؟</li><li>أيّ طلبات العروض تنتهي آجالها قبل الجمعة؟</li><li>كم رصيد الخزينة اليوم؟</li><li>كم هامش ربحي في الصفقة <bdi dir="ltr">M-2026-014</bdi>؟</li><li>ما الأصناف التي نزلت تحت الحدّ الأدنى للمخزون؟</li><li>ما فواتير المورّدين التي تنتظر مصادقتي؟</li></ul><ul><li>ما المدفوعات المقرّرة هذا الأسبوع؟</li><li>مَن أكبر المدينين لي الآن؟</li><li>ما الكفالات البنكية التي لم يُفرَج عنها بعد؟</li><li>أيّ طلبات العروض تنتهي آجالها قبل الجمعة؟</li><li>كم رصيد الخزينة اليوم؟</li><li>كم هامش ربحي في الصفقة <bdi dir="ltr">M-2026-014</bdi>؟</li><li>ما الأصناف التي نزلت تحت الحدّ الأدنى للمخزون؟</li><li>ما فواتير المورّدين التي تنتظر مصادقتي؟</li></ul></div></div>
         <span class="asksaid__blur asksaid__blur--top" aria-hidden="true"></span><span class="asksaid__blur asksaid__blur--bottom" aria-hidden="true"></span>
         <a class="asksaid__bar" href="demo.html" data-demo><svg class="icon asksaid__spark" aria-hidden="true"><use href="#i-spark"/></svg><span class="asksaid__label">اسأل سعيد عن أي شيء</span><span class="asksaid__tools" aria-hidden="true"><span class="asksaid__tool asksaid__tool--clip" title="إرفاق ملف"><svg class="icon"><use href="#i-clip"/></svg></span><span class="asksaid__tool" title="تحدّث"><svg class="icon"><use href="#i-mic"/></svg></span></span></a>
+          </div></div>
+          <div class="scene" aria-hidden="true">
+            <div class="card"><div class="card__top"><b>صورة واردة · واتساب</b><small>09:42</small></div><div class="paper" style="margin-top:10px"></div></div>
+            <div class="card"><div class="card__top"><span>المورّد</span><b>شركة مواد مثال</b></div><div class="card__top" style="margin-top:6px"><span>المبلغ مع احتساب الرسوم</span><span class="card__num"><bdi dir="ltr">18&nbsp;540,00</bdi> درهم</span></div><div class="card__top" style="margin-top:6px"><span>الضريبة على القيمة المضافة 20%</span><b><bdi dir="ltr">3&nbsp;090,00</bdi> درهم</b></div></div>
+          </div>
+          <div class="scene" aria-hidden="true">
+            <div class="card"><div class="card__top"><b>فاتورة مورّد</b><span class="pill pill--draft">مسودة</span></div><small>أُعدّت من الصورة الواردة على الساعة 09:42</small></div>
+            <div class="card"><div class="card__top"><b>عرض أثمان · زبون مثال</b><span class="pill pill--draft">مسودة</span></div><small>12 سطراً مأخوذة من جدول الأثمان</small></div>
+            <div class="card"><div class="card__top"><b>طلب شراء · إسمنت</b><span class="pill pill--draft">مسودة</span></div><small>المخزون نزل تحت الحدّ الأدنى</small></div>
+          </div>
+          <div class="scene" aria-hidden="true">
+            <div class="card" style="text-align:center"><svg class="icon" style="width:32px;height:32px;margin:6px auto;color:var(--indigo)" aria-hidden="true"><use href="#i-lock"/></svg><b>تأكيد أداء <bdi dir="ltr">18&nbsp;540,00</bdi> درهم</b><div class="pin" dir="ltr"><i></i><i></i><i></i><i></i><i class="empty"></i><i class="empty"></i></div><small>رمز من 6 أرقام</small></div>
+            <div class="card"><div class="card__top"><small>صادق عليه</small><b>المسيّر · 09:51</b></div></div>
+          </div>
+        </div>
       </div>
-      <p class="asksaid__note reveal">تطرح سؤالك، فيأتيك الجواب من أرقام شركتك.</p>
-      <div class="ai__cta reveal"><a class="btn btn--light btn--lg" href="demo.html" data-demo>اكتشف سعيد</a></div>
+      <div class="ai__cta"><a class="btn btn--light btn--lg" href="demo.html" data-demo>اكتشف سعيد</a></div>
     </div>
   </section>
 
   <!-- 5. Connectors -->
   <section class="sec tone-glow" id="connecteurs" aria-labelledby="t-conn">
-    <div class="wrap center reveal">
+    <div class="wrap center">
       <h2 class="h2" id="t-conn">أرقام مقاولتك داخل Claude وChatGPT،<br>ووثائقك تصل عبر واتساب.</h2>
       <p class="lead">تضع رابطاً واحداً في مساعدك مرة واحدة، ثم تسأله بكلامك المعتاد: «من لم يسدّد ما عليه بعد؟». الصلاحيات هي نفسها التي في التطبيق، والذكاء الاصطناعي يُحضّر المسودات ولا يؤدّي أي مبلغ.</p>
     </div>
@@ -350,16 +342,16 @@
   <section class="facts" id="securite" aria-labelledby="t-facts">
     <h2 class="sr-only" id="t-facts">التزاماتنا</h2>
     <div class="wrap">
-      <div class="fact reveal"><b>الرمز</b><span>لا تتمّ أي مصادقة دون رمزك السري المكوّن من 6 أرقام</span></div>
-      <div class="fact reveal"><b>درهم</b><span>كل الحسابات بالدرهم، وفق الضريبة المغربية، وبدقة السنتيم</span></div>
-      <div class="fact reveal"><b lang="fr" dir="ltr">FR</b><span>العربية والفرنسية على الشاشة، والدارجة حين يُقرأ لك بصوت مسموع</span></div>
+      <div class="fact"><b dir="ltr">6</b><span>أرقام في رمز المصادقة، ولا شيء يمرّ دونه</span></div>
+      <div class="fact"><b dir="ltr">2</b><span>لغتان على الشاشة، والدارجة بصوت مسموع</span></div>
+      <div class="fact"><b dir="ltr">0,01</b><span>درهم دقّةً، مع الضريبة المغربية</span></div>
     </div>
   </section>
 
   <!-- 7. Trades slider -->
   <section class="sec tone-lilac" id="metiers" aria-labelledby="t-slider">
     <div class="wrap">
-      <div class="head-row reveal"><h2 class="h2" id="t-slider">أداة واحدة لثلاث مهن.</h2>
+      <div class="head-row"><h2 class="h2" id="t-slider">أداة واحدة لثلاث مهن.</h2>
         <div class="arrows" data-for="slider-metiers"><button type="button" data-dir="-1" aria-label="السابق"><svg class="icon arrow-flip" aria-hidden="true"><use href="#i-left"/></svg></button><button type="button" data-dir="1" aria-label="التالي"><svg class="icon arrow-flip" aria-hidden="true"><use href="#i-right"/></svg></button></div></div>
       <div class="slider" id="slider-metiers">
         <article class="slide story" aria-roledescription="شريحة" aria-label="1 من 3">
@@ -381,14 +373,14 @@
           <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>طلبية · زبون مثال</b><div class="row"><span>الائتمان المستعمل</span><b>104%</b></div><div class="row"><span>شيكات لم تُصرف بعد</span><b><bdi dir="ltr">22&nbsp;000</bdi> درهم</b></div><div class="row"><span>الحالة</span><span class="pill">موقوفة · الرمز مطلوب</span></div></div></div>
         </article>
       </div>
-      <div class="more reveal"><a class="btn btn--dark btn--lg" href="demo.html" data-demo>حدّثنا عن مهنتك</a></div>
+      <div class="more"><a class="btn btn--dark btn--lg" href="demo.html" data-demo>حدّثنا عن مهنتك</a></div>
     </div>
   </section>
 
   <!-- 8. Who built it + strengths slider (no auto-advance) -->
   <section class="sec apps tone-sand" id="apps" aria-labelledby="t-apps">
     <div class="wrap">
-      <div class="head-row reveal"><h2 class="h2 built" id="t-apps">صمّمه محاسبون وماليّون ومقاولون عاشوا يوميات الورشات والأوراش والصفقات العمومية.</h2>
+      <div class="head-row"><h2 class="h2 built" id="t-apps">صمّمه محاسبون وماليّون ومقاولون عاشوا يوميات الورشات والأوراش والصفقات العمومية.</h2>
         <div class="arrows" data-for="slider-apps"><button type="button" data-dir="-1" aria-label="السابق" aria-controls="slider-apps"><svg class="icon arrow-flip" aria-hidden="true"><use href="#i-left"/></svg></button><button type="button" data-dir="1" aria-label="التالي" aria-controls="slider-apps"><svg class="icon arrow-flip" aria-hidden="true"><use href="#i-right"/></svg></button></div></div>
       <div class="slider" id="slider-apps">
         <a class="slide app" href="#fonctions"><span class="app__art t1" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg><h3>الصفقات العمومية</h3><p>من الإعلان إلى الكشف الحسابي النهائي <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
@@ -397,6 +389,10 @@
         <a class="slide app" href="#metiers"><span class="app__art t4" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><h3>التصنيع ومراكز العمل</h3><p>مراحل الإنتاج وعدّ القطع في مركز العمل <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
         <a class="slide app" href="#assistant"><span class="app__art t5" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><h3>صندوق الوارد عبر واتساب</h3><p>صورة تُرسلها تتحوّل إلى مسودة <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
         <a class="slide app" href="#assistant"><span class="app__art t6" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><h3>سعيد، المساعد</h3><p>يقرأ ويُحضّر، والمصادقة لك <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="#fonctions"><span class="app__art t7" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg><h3>المشتريات</h3><p>طلبات وأوامر شراء واستلام <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="#apps"><span class="app__art t8" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg><h3>المبيعات والتحصيل</h3><p>عروض أسعار وفواتير وشيكات وكمبيالات <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="#fonctions"><span class="app__art t9" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-face"/></svg><h3>تسجيل الحضور</h3><p>الحضور بالتعرّف على الوجه، موقّعاً بالرمز <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="#connecteurs"><span class="app__art t10" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><h3>الربط مع Claude وChatGPT</h3><p>أرقامك داخل مساعدك الذكي <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
       </div>
     </div>
   </section>
@@ -404,7 +400,6 @@
   <!-- 9. Closing call to action -->
   <section class="end" aria-labelledby="t-final">
     <div class="wrap">
-      <img class="giant" src="img/mosaid_horizontal_color.svg" alt="" width="1184" height="342" loading="lazy">
       <div class="final">
         <h2 id="t-final">مقاولتك، كما يجب أن تُسيَّر</h2>
         <p>Mosaid، نظام التسيير بالذكاء الاصطناعي للمقاولات الصغيرة والمتوسطة المغربية.</p>
@@ -422,6 +417,7 @@
       <div><h3>الذكاء الاصطناعي</h3><ul><li><a href="#assistant">صندوق الوارد</a></li><li><a href="#assistant">سعيد</a></li><li><a href="#connecteurs">الربط مع Claude</a></li><li><a href="#connecteurs">الربط مع ChatGPT</a></li><li><a href="#assistant">صوت بالدارجة</a></li></ul></div>
       <div><h3>الولوج</h3><ul><li><a href="demo.html" data-demo>اطلب عرضاً تجريبياً</a></li><li><a href="https://app.mosaid.ma/">تسجيل الدخول</a></li><li><a href="#securite">الأمان</a></li></ul></div>
       <div><h3>الشركة</h3><ul><li><a href="demo.html" data-demo>اتصل بنا</a></li><li><a href="legal.html#mentions" hreflang="fr">الإشعار القانوني</a></li><li><a href="legal.html#confidentialite" hreflang="fr">سياسة الخصوصية</a></li></ul></div>
+      <div><h3>اللغة</h3><ul><li><a href="./" lang="fr" hreflang="fr">Français</a></li><li><a href="ar.html" aria-current="page" lang="ar">العربية</a></li></ul></div>
     </div>
     <div class="foot__base">
       <img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="300" height="87" loading="lazy">
@@ -429,7 +425,6 @@
         <nav aria-label="روابط قانونية"><a href="legal.html#mentions" hreflang="fr">الإشعار القانوني</a><a href="legal.html#confidentialite" hreflang="fr">الخصوصية</a><a href="legal.html#cookies" hreflang="fr">ملفات تعريف الارتباط</a></nav>
         <span>© 2026 Mosaid. لا يستعمل هذا الموقع ملفات تعريف الارتباط ولا أي أداة لقياس الزيارات.</span>
       </div>
-      <div class="foot__lang" aria-label="اللغة"><a href="./" lang="fr" hreflang="fr">FR</a><a href="ar.html" aria-current="page" lang="ar">العربية</a></div>
     </div>
   </div>
 </footer>
