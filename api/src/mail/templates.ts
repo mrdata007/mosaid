@@ -189,6 +189,8 @@ export interface I1Input {
   overdue: { customer: string; openCentimes: string; maxDays: number }[];
   noEmailOwing: number;
   optedOutOwing: { count: number; openCentimes: string };
+  /** Customers who got the 3 reminders and still owe (no 4th is sent). */
+  maxReached: number;
   sentYesterday: Record<string, number>;
   failed: number;
   unknown: number;
@@ -203,6 +205,7 @@ export function renderI1(i: I1Input): Rendered {
   const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (i.noEmailOwing > 0) attention.push(`- ${s(i.noEmailOwing, 'client qui doit', 'clients qui doivent')} de l'argent ${i.noEmailOwing === 1 ? 'est' : 'sont'} sans e-mail : aucun rappel ne part.`);
   if (i.optedOutOwing.count > 0) attention.push(`- ${s(i.optedOutOwing.count, 'client a refusé', 'clients ont refusé')} les e-mails et ${i.optedOutOwing.count === 1 ? 'doit' : 'doivent'} ${formatMad(i.optedOutOwing.openCentimes)} : à relancer vous-même.`);
+  if (i.maxReached > 0) attention.push(`- ${s(i.maxReached, 'client a', 'clients ont')} déjà reçu 3 rappels sans payer : plus de rappel automatique, à relancer vous-même.`);
   if (i.failed > 0) attention.push(`- ${s(i.failed, 'e-mail en échec', 'e-mails en échec')}.`);
   if (i.unknown > 0) attention.push(`- ${s(i.unknown, 'e-mail au résultat inconnu', 'e-mails au résultat inconnu')} (délai dépassé) : vérifiez avant de renvoyer.`);
   if (i.capped) attention.push(`- Le plafond d'envois du jour est atteint : ${s(i.queued, 'e-mail attend', 'e-mails attendent')} le prochain envoi.`);

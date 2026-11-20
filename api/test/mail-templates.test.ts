@@ -72,8 +72,9 @@ describe('the other e-mails', () => {
   it('I1 owner summary counts what needs a person', () => {
     const r = renderI1({
       company: 'BTP Atlas SARL', day: '2026-11-17', overdue: [{ customer: 'Client Inventé', openCentimes: '123450', maxDays: 46 }],
-      noEmailOwing: 2, optedOutOwing: { count: 1, openCentimes: '9900' }, sentYesterday: { c1_reminder: 3 }, failed: 1, unknown: 0, queued: 4, capped: true, unsubUrl,
+      noEmailOwing: 2, optedOutOwing: { count: 1, openCentimes: '9900' }, maxReached: 1, sentYesterday: { c1_reminder: 3 }, failed: 1, unknown: 0, queued: 4, capped: true, unsubUrl,
     });
+    expect(r.text).toContain('déjà reçu 3 rappels sans payer');
     expect(r.text).toContain('Client Inventé');
     expect(r.text).toMatch(/2 clients? .*sans e-mail/);
     expect(r.text).toContain('99,00 MAD');

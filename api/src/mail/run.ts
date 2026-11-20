@@ -242,7 +242,7 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
       if (owners.length === 0) continue;
       const data = (await call<{ v: Omit<I1Input, 'company' | 'day' | 'capped' | 'unsubUrl'> }>(db, 'SELECT app.mail_i1_data($1, $2::date) AS v', [company, day.iso]))[0]!.v;
       const somethingToSay =
-        data.overdue.length > 0 || data.failed > 0 || data.unknown > 0 || data.queued > 0 || capped || Object.values(data.sentYesterday).some((x) => x > 0);
+        data.overdue.length > 0 || data.failed > 0 || data.unknown > 0 || data.queued > 0 || data.maxReached > 0 || capped || Object.values(data.sentYesterday).some((x) => x > 0);
       if (!somethingToSay) continue;
       for (const o of owners) {
         await deliver(kind, 'member', o.user_id, day.iso, o.address, () =>

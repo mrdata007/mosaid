@@ -270,6 +270,7 @@ CREATE FUNCTION app.mail_i1_data(p_company uuid, p_as_of date) RETURNS jsonb
       'noEmailOwing', (SELECT count(*) FROM oc WHERE email IS NULL),
       'optedOutOwing', jsonb_build_object('count', (SELECT count(*) FROM oc WHERE email_optout_at IS NOT NULL),
                                           'openCentimes', (SELECT coalesce(sum(open), 0) FROM oc WHERE email_optout_at IS NOT NULL)::text),
+      'maxReached', (SELECT count(DISTINCT recipient_id) FROM x WHERE kind = 'c1_reminder' AND status = 'skipped_max' AND updated_at > now() - interval '7 days'),
       'sentYesterday', coalesce((SELECT jsonb_object_agg(kind, n) FROM (SELECT kind, count(*) AS n FROM x
                                   WHERE status = 'sent' AND app._casablanca_day(sent_at) = p_as_of - 1 GROUP BY kind) s), '{}'::jsonb),
       'failed', (SELECT count(*) FROM x WHERE status = 'failed' AND attempts >= 3 AND updated_at > now() - interval '30 days'),

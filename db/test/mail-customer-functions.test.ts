@@ -95,6 +95,10 @@ describe('C1 payment reminders (app.mail_c1_due)', () => {
     expect((await c1(L.co.companyId))[0]!.level).toBe(4);
     await sent(3, 'W-d');
     expect(await c1(L.co.companyId)).toHaveLength(0);
+    // A customer recorded at max reached shows up in the owner summary.
+    await admin(`INSERT INTO mail_outbox (company_id, kind, recipient_kind, recipient_id, period_key, status) VALUES ($1, 'c1_reminder', 'customer', $2, 'W-e', 'skipped_max')`, [L.co.companyId, L.p.customer]);
+    const i1 = (await asMailer<{ v: Record<string, unknown> }>('SELECT app.mail_i1_data($1, $2::date) AS v', [L.co.companyId, today]))[0]!.v;
+    expect(i1.maxReached).toBe(1);
     await admin(`DELETE FROM mail_outbox WHERE company_id = $1`, [L.co.companyId]);
   });
 
