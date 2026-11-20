@@ -157,7 +157,9 @@ export const TenderCalendarKind = z.enum(['submission_deadline', 'opening', 'sit
 
 /**
  * tenders.view. Échéances (M-MP-03) between two Casablanca days, both included: the records' own dates
- * (deadline, opening, site visit, questions; a guarantee's expected release while not released).
+ * (deadline, opening, site visit, questions; a guarantee's expected release while not released). Tender dates
+ * only while the tender is open (repere / etude / preparation), plus the opening of a filed one: no-go, cancelled,
+ * won and lost tenders drop out (their cautions' releases stay).
  * day = the Casablanca day; at / local = the instant and its Casablanca wall-clock (null for a date-only event).
  */
 export const tendersCalendar = defineOp({
@@ -240,6 +242,14 @@ export const tendersGet = defineOp({
     canManage: z.boolean(),
     canSubmit: z.boolean(),
     canSeeCosts: z.boolean(),
+    /** 0214: the buyer customer's name (null when no customer is linked). */
+    buyerCustomerName: z.string().nullable(),
+    /** 0214: the contract made from this tender (null until "Créer le marché"); once there, the buyer link is fixed. */
+    contractId: Id.nullable(),
+    /** 0215: lieu d'ouverture des plis (apart from the execution place), agréments, variante (from the notice or typed). */
+    openingPlace: z.string().nullable(),
+    agrements: z.string().nullable(),
+    variant: z.boolean().nullable(),
   }).nullable(),
 });
 
@@ -256,9 +266,13 @@ const TenderFields = {
   questionsDeadline: LocalDateTime.nullable().optional(),
   offerValidityDays: z.number().int().min(1).max(3650).nullable().optional(),
   place: ShortText(200).nullable().optional(),
-  qualificationText: ShortText(1000).nullable().optional(),
+  qualificationText: ShortText(2000).nullable().optional(),
   responsibleUserId: Id.nullable().optional(),
   projectId: Id.nullable().optional(),
+  /** 0215. After filing, openingAt and openingPlace may still change (a postponed opening). */
+  openingPlace: ShortText(500).nullable().optional(),
+  agrements: ShortText(1000).nullable().optional(),
+  variant: z.boolean().nullable().optional(),
 };
 
 /**
@@ -356,7 +370,8 @@ export const tendersMarkSubmitted = defineOp({
 
 /**
  * tenders.manage. Filed -> won. lotIds null = every bid lot (the other bid lots are lost); winning
- * amount null = our TTC on the won lots. "Créer le marché" comes with the contracts (MP3a).
+ * amount null = our TTC on the won lots. "Créer le marché" comes with the contracts (MP3a). 0215: refused
+ * (400 invalid_date) while the opening date is in the future; tenders.mark_lost too.
  */
 export const tendersMarkWon = defineOp({
   name: 'tenders.mark_won',
@@ -392,6 +407,17 @@ export const tendersCancel = defineOp({
 export const publicBuyersSet = defineOp({
   name: 'public_buyers.set',
   input: z.strictObject({ customerId: Id, isPublicBuyer: z.boolean(), buyerType: BuyerType.nullable().default(null) }),
+  output: Ok,
+});
+
+/**
+ * tenders.manage (0214). The buyer customer of a tender (the maître d'ouvrage the contract is made with), at any
+ * stage until a contract exists for the tender (then 409 already_decided). The customer is marked a public buyer.
+ * Not a bid change (no new revision). null unlinks. Unknown or inactive customer -> 404 not_found.
+ */
+export const tendersSetBuyer = defineOp({
+  name: 'tenders.set_buyer',
+  input: z.strictObject({ tenderId: Id, customerId: Id.nullable() }),
   output: Ok,
 });
 
@@ -843,6 +869,7 @@ export const TENDERS_OPS = [
   tendersMarkWon,
   tendersMarkLost,
   tendersCancel,
+  tendersSetBuyer,
   publicBuyersSet,
   publicBuyersList,
   tenderLotsSave,

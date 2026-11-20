@@ -143,6 +143,10 @@ export const CheckSubjectType = z.enum([
   'tender_bid',
   'guarantee',
   'company_qualification',
+  // 0130 (MP3): the contract's terms against the CPS, and the buyer's approved décompte. Missing here, a
+  // single waiting one turned checks.waiting into a 500 (the whole list blank).
+  'contract_terms',
+  'decompte_approved',
 ]);
 
 /** text.check. The Checker's to-do list, oldest first. */

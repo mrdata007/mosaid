@@ -34,6 +34,7 @@ import {
   tendersAggregate,
   tendersCalendar,
   tendersCancel,
+  tendersSetBuyer,
   tendersCreate,
   tendersDecideGo,
   tendersGet,
@@ -187,7 +188,11 @@ export const TENDERS_ENTRIES = [
                            'stage', t.stage, 'day', e.day, 'at', e.ts, 'local', app.casablanca_local(e.ts))
                            ORDER BY e.day, e.ts NULLS LAST, e.kind, e.tid)
                     FROM e JOIN public.tenders t ON t.company_id = app.current_company_id() AND t.id = e.tid
-                   WHERE e.day >= $1::date AND e.day <= least($2::date, $1::date + 92)) AS list`,
+                   WHERE e.day >= $1::date AND e.day <= least($2::date, $1::date + 92)
+                     -- a dead tender's own dates are gone from the calendar (no-go / cancelled, won, lost); its
+                     -- cautions' releases stay. A filed one keeps its opening (deadline and visit are past by then).
+                     AND (e.kind = 'guarantee_release' OR t.stage IN ('repere', 'etude', 'preparation')
+                          OR (t.stage = 'depose' AND e.kind = 'opening'))) AS list`,
     params: (i) => [i.from, i.to],
     guard: { permission: 'tenders.view' },
     map: (rows) => arr(rows, 'list'),
@@ -239,7 +244,11 @@ export const TENDERS_ENTRIES = [
                     'documentCount', (SELECT count(*)::int FROM public.drive_documents d
                                        WHERE d.company_id = t.company_id AND d.linked_type = 'tender' AND d.linked_id = t.id AND d.trashed_at IS NULL),
                     'canManage', app.has_permission('tenders.manage'), 'canSubmit', app.has_permission('tenders.submit'),
-                    'canSeeCosts', app.has_permission('costs.view'))
+                    'canSeeCosts', app.has_permission('costs.view'),
+                    -- 0214 / 0215
+                    'buyerCustomerName', (SELECT cu.name FROM public.customers cu WHERE cu.company_id = t.company_id AND cu.id = t.buyer_customer_id),
+                    'contractId', (SELECT k.id FROM public.contracts k WHERE k.company_id = t.company_id AND k.tender_id = t.id ORDER BY k.created_at LIMIT 1),
+                    'openingPlace', t.opening_place, 'agrements', t.agrements, 'variant', t.variant)
                     FROM t) AS tender`,
     params: (i) => [i.tenderId],
     guard: { permission: 'tenders.view' },
@@ -300,6 +309,12 @@ export const TENDERS_ENTRIES = [
   registerOp(tendersCancel, {
     sql: `SELECT app.tender_cancel($1, $2)`,
     params: (i) => [i.tenderId, i.reason],
+    guard: { permission: 'tenders.manage' },
+    map: ok,
+  }),
+  registerOp(tendersSetBuyer, {
+    sql: `SELECT app.tender_set_buyer($1, $2)`,
+    params: (i) => [i.tenderId, i.customerId],
     guard: { permission: 'tenders.manage' },
     map: ok,
   }),

@@ -142,6 +142,8 @@ describe('switching the pack', () => {
     expect(await call('site_requests.list', owner, {})).toEqual(PACK_OFF);
     expect(await call('attendance.my_sites', tok(C, 'chef_chantier'), {})).toEqual(PACK_OFF);
     expect(await call('tenders.list', owner, {})).toEqual(PACK_OFF);
+    // Real-tenders fixes (0214): the buyer link
+    expect(await call('tenders.set_buyer', owner, { tenderId: randomUUID(), customerId: null })).toEqual(PACK_OFF);
     // Marchés MP3 (0176): contracts, décomptes, payments, the invoice from a décompte
     expect(await call('contracts.list', owner, {})).toEqual(PACK_OFF);
     expect(await call('decomptes.list', owner, {})).toEqual(PACK_OFF);
