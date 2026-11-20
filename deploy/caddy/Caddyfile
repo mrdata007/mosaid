@@ -1,4 +1,6 @@
-# Mosaid front door (A11). Three sites, names from the environment (deploy/docker-compose.prod.yml):
+# Mosaid front door (A11). Four sites, names from the environment (deploy/docker-compose.prod.yml):
+#   SITE_DOMAIN mosaid.ma      the public site (landing/: marketing page, /bot/ page of the notice
+#                              reader); www.<SITE_DOMAIN> sends visitors to it
 #   APP_DOMAIN  app.mosaid.ma  the web app (static files) + /v1 and /healthz forwarded to the API,
 #                              so the browser talks to ONE origin (plan W-D3; WEB_ORIGINS = this site)
 #   API_DOMAIN  api.mosaid.ma  the API for the phone app (VITE_API_BASE of the phone build)
@@ -24,6 +26,30 @@
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
+}
+
+# The public site: plain static files, no API. Its own CSP: the pages carry inline style attributes and
+# one inline script (hash below = landing/index.html `document.documentElement.classList.add('js')`;
+# change the hash if that line changes). The demo form opens the visitor's mail app (form-action mailto:).
+{$SITE_DOMAIN} {
+	header {
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; font-src 'self'; form-action 'self' mailto:; frame-ancestors 'none'; base-uri 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	encode zstd gzip
+	root * /srv/site
+	@html path / *.html */
+	header @html Cache-Control "no-cache"
+	@files not path / *.html */
+	header @files Cache-Control "public, max-age=86400"
+	file_server
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
 }
 
 {$APP_DOMAIN} {

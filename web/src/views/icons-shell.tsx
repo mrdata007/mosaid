@@ -94,6 +94,16 @@ export function ClockIcon({ className }: P) {
   );
 }
 
+/** Bell (0156: the systray notices of the owner and the admins). */
+export function BellIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1 1H3z" />
+      <path {...stroke} d="M6.5 14a1.5 1.5 0 0 0 3 0" />
+    </svg>
+  );
+}
+
 /** Padlock (the order's "Verrouillé" pill, the lock page). */
 export function LockIcon({ className }: P) {
   return (

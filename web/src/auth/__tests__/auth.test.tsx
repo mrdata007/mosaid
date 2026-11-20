@@ -226,7 +226,7 @@ describe('login', () => {
       if (i < 4) await screen.findByText('Code PIN incorrect.');
     }
     expect(await screen.findByRole('heading', { name: "Trop d'essais" })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Demandez à votre administrateur');
+    expect(screen.getByRole('alert')).toHaveTextContent('Réessayez dans 15 minutes');
   });
 
   it('new_pin_required -> choose a new PIN', async () => {
@@ -429,5 +429,60 @@ describe('shared device', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('0156 owner recovery', () => {
+  const CODE6 = '640218';
+
+  it('login -> "Propriétaire : code oublié" -> contact -> code -> choose a new PIN', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('signed_out', 'Samir'), session('needs_pin')],
+      'POST /v1/web/recovery/start': ok,
+      'POST /v1/web/recovery/finish': { status: 200, body: { needsPin: true } },
+    });
+    await screen.findByRole('heading', { name: 'Connexion' });
+    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await screen.findByRole('heading', { name: 'Récupérer le compte du propriétaire' });
+    await user.type(screen.getByLabelText('Téléphone ou e-mail'), '06 12 34 56 78');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/Si ce contact est celui d'un propriétaire/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Code reçu/), CODE6);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+    expect(transport.calls.map((c) => c.name)).toEqual([
+      'GET /v1/web/session',
+      'POST /v1/web/recovery/start',
+      'POST /v1/web/recovery/finish',
+      'GET /v1/web/session',
+    ]);
+    expect(transport.calls[1]!.input).toEqual({ contact: '06 12 34 56 78' });
+    expect(transport.calls[2]!.input).toEqual({ code: CODE6 });
+  });
+
+  it('wrong code -> said so, field emptied; "Retour" goes back to the login', async () => {
+    const { user } = setup({
+      'GET /v1/web/session': session('no_device'),
+      'POST /v1/web/recovery/start': ok,
+      'POST /v1/web/recovery/finish': fail(401, 'invalid_code'),
+    });
+    await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" });
+    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.type(await screen.findByLabelText('Téléphone ou e-mail'), 'patron@example.test');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    await user.type(await screen.findByLabelText(/Code reçu/), CODE6);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText(/Code faux ou expiré/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Code reçu/)).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Retour' }));
+    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+  });
+
+  it('server without a code sender -> a plain sentence', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/recovery/start': fail(503, 'recovery_unavailable') });
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.type(await screen.findByLabelText('Téléphone ou e-mail'), '+212612345678');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/pas encore en service/)).toBeInTheDocument();
   });
 });

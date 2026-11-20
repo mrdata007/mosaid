@@ -16,6 +16,12 @@
   padding: 16px;
 }
 
+/* a table runs edge to edge like every list (it keeps the 16 px text gutter itself); banners and notes
+   around it keep the page padding */
+.o-pt .o-content > .o-list__scroll {
+  margin-inline: -16px;
+}
+
 .o-pt-pick {
   display: flex;
   flex-wrap: wrap;
@@ -554,6 +560,10 @@
 @media (max-width: 767px) {
   .o-pt .o-content {
     padding: 10px;
+  }
+
+  .o-pt .o-content > .o-list__scroll {
+    margin-inline: -10px;
   }
 
   .o-pt-grid {

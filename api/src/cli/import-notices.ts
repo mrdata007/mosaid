@@ -5,7 +5,7 @@
 // Environment:
 //   DATABASE_NOTICE_URL   the erp_notice_importer login (deploy/bootstrap.sql): it can call the five
 //                         import functions of 0135 and read / write nothing else.
-//   NOTICE_BOT_INFO_URL   the public page named in the user agent (who we are, how to reach us).
+//   NOTICE_BOT_INFO_URL   optional: the public page named in the user agent (default https://mosaid.ma/bot/).
 //   NOTICE_RAW_DIR        optional: where raw pages are kept 30 days.
 //   NOTICE_LIST_PATH      optional: the list path on the portal, '{page}' = page number (MI0).
 //   NOTICE_MIN_INTERVAL_MS / NOTICE_MAX_REQUESTS / NOTICE_MAX_LIST_PAGES   optional, may only be slower /
@@ -13,7 +13,7 @@
 // --resume: a person looked after three refused nights; run once even though the import is halted.
 // Exit code 0 when the night ran or stopped politely (alerts on stderr); 1 on a configuration error.
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_LIST_PATH, checkPortalPath, limitsFromEnv, userAgent } from '../notices/config.js';
+import { BOT_INFO_URL, DEFAULT_LIST_PATH, checkPortalPath, limitsFromEnv, userAgent } from '../notices/config.js';
 import { PoliteFetcher, realClock, type FetchFn } from '../notices/fetcher.js';
 import { runImport } from '../notices/importer.js';
 import { dbNoticeStore } from '../notices/store.js';
@@ -24,7 +24,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let listPath: string;
   let limits;
   try {
-    agent = userAgent(process.env.NOTICE_BOT_INFO_URL);
+    agent = userAgent(process.env.NOTICE_BOT_INFO_URL || BOT_INFO_URL);
     listPath = checkPortalPath(process.env.NOTICE_LIST_PATH || DEFAULT_LIST_PATH);
     limits = limitsFromEnv(process.env);
   } catch (err) {

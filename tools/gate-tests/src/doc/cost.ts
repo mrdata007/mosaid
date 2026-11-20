@@ -10,14 +10,27 @@ export interface Price {
   long?: { over: number; in: number; out: number };
 }
 
+/**
+ * Mistral: docs.mistral.ai/inference/pricing, read 2026-11-19 (Small 4 $0.15 / $0.60, Large 4 $0.70 / $2.10 per M),
+ * times 1.1 because G-doc calls the EU endpoint (regional inference is billed at 1.1x list price).
+ * Medium 3.5 is left out: deprecated 2026-10-31 and no longer in the price table.
+ */
+export const MISTRAL_EU_FACTOR = 1.1;
+
 export const PRICES: Record<string, Price> = {
   'claude-haiku-5-5': { in: 0.1, out: 0.5, long: { over: 100_000, in: 0.5, out: 2.5 } },
   'claude-sonnet-5-5': { in: 2, out: 10 },
   'claude-opus-5-5': { in: 4, out: 20 },
+  'mistral-small-2603': { in: 0.15 * MISTRAL_EU_FACTOR, out: 0.6 * MISTRAL_EU_FACTOR },
+  'mistral-large-4-0': { in: 0.7 * MISTRAL_EU_FACTOR, out: 2.1 * MISTRAL_EU_FACTOR },
 };
 
 /** Cheapest first; G-doc stops at the first model that passes. */
 export const LADDER = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
+export const MISTRAL_LADDER = ['mistral-small-2603', 'mistral-large-4-0'] as const;
+
+export type Provider = 'anthropic' | 'mistral';
+export const providerOf = (model: string): Provider => (model.startsWith('mistral-') ? 'mistral' : 'anthropic');
 
 /** Vision limits for Claude 4.7+ models (high-resolution tier): long edge and visual tokens per image. */
 export const MAX_LONG_EDGE = 2576;
@@ -47,6 +60,17 @@ export function callCostUSD(model: string, inTok: number, outTok: number): numbe
 const tokensFor = (w: number, h: number): number => Math.ceil(w / PATCH) * Math.ceil(h / PATCH);
 
 /**
+ * Mistral does not publish its image token count. Upper bound for the estimate: 16 px patches plus one
+ * break token per row at the size sent. The budget guard uses the real count the API returns.
+ */
+const MISTRAL_PATCH = 16;
+export function mistralPageTokens(width: number, height: number): number {
+  const t = targetSize(width, height);
+  const rows = Math.ceil(t.height / MISTRAL_PATCH);
+  return rows * (Math.ceil(t.width / MISTRAL_PATCH) + 1);
+}
+
+/**
  * Size an image is sent at: never upscaled, long edge <= 2576 px, <= 4784 visual tokens.
  * Sending at this size means the API does not resize again, so the token count below is what is billed.
  */
@@ -74,9 +98,10 @@ export interface DocEstimate {
 }
 
 /** Estimated tokens for one document call (all pages sent + prompt). */
-export function estimateDoc(pages: { width: number; height: number }[]): DocEstimate {
+export function estimateDoc(pages: { width: number; height: number }[], model = 'claude'): DocEstimate {
+  const perPage = providerOf(model) === 'mistral' ? mistralPageTokens : pageTokens;
   return {
-    inputTokens: EST_PROMPT_TOKENS_PER_DOC + pages.reduce((s, p) => s + pageTokens(p.width, p.height), 0),
+    inputTokens: EST_PROMPT_TOKENS_PER_DOC + pages.reduce((s, p) => s + perPage(p.width, p.height), 0),
     outputTokens: EST_OUTPUT_TOKENS_PER_DOC,
   };
 }
@@ -101,7 +126,7 @@ export function estimateModel(model: string, docs: { pages: { width: number; hei
   let usd = 0;
   let pages = 0;
   for (const d of docs) {
-    const e = estimateDoc(d.pages);
+    const e = estimateDoc(d.pages, model);
     inputTokens += e.inputTokens;
     outputTokens += e.outputTokens;
     usd += callCostUSD(model, e.inputTokens, e.outputTokens);

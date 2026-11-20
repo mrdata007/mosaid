@@ -17,9 +17,11 @@
     "set-plan": "tsx src/cli/set-plan.ts",
     "set-ai-switch": "tsx src/cli/set-ai-switch.ts",
     "drive-backup": "tsx src/cli/drive-backup.ts",
-    "import-notices": "tsx src/cli/import-notices.ts"
+    "import-notices": "tsx src/cli/import-notices.ts",
+    "probe-notices": "tsx src/cli/probe-notices.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.9.0",
     "@erp/contract": "file:../contract",
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.2.2",

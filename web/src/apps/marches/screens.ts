@@ -7,9 +7,12 @@ import type { AppScreens } from '../registry';
 import { AiCostsPage } from './ai-costs';
 import { AiProposalPage } from './ai-review';
 import { ConfigurationPage } from './config';
+import { CONTRACT_FORM, CONTRACTS_KANBAN, CONTRACTS_LIST } from './contracts';
+import { ATTACHEMENT_FORM, DECOMPTE_FORM, DECOMPTES_LIST } from './decomptes';
 import { GUARANTEE_FORM, GUARANTEES_KANBAN, GUARANTEES_LIST } from './guarantees';
 import { NOTICE_FORM, NOTICES_KANBAN, NOTICES_LIST } from './notices';
 import { EcheancesPage, PiecesPage } from './pages';
+import { PaiementsPage } from './payments';
 import { TENDER_FORM, TENDERS_KANBAN, TENDERS_LIST } from './tenders';
 import './marches.css';
 import './notices.css';
@@ -21,6 +24,10 @@ export const SCREENS: AppScreens = {
   echeances: { page: EcheancesPage },
   pieces: { page: PiecesPage },
   configuration: { page: ConfigurationPage },
+  contrats: { list: CONTRACTS_LIST, kanban: CONTRACTS_KANBAN, form: CONTRACT_FORM },
+  decomptes: { list: DECOMPTES_LIST, form: DECOMPTE_FORM },
+  paiements: { page: PaiementsPage },
+  attachements: { form: ATTACHEMENT_FORM },
   'couts-ia': { page: AiCostsPage },
   ia: { page: AiProposalPage },
 };

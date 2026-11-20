@@ -107,6 +107,8 @@ services:
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       # MCP plan (M4): empty = no MCP / OAuth route. Read by the API once the MCP slice is merged.
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
+      # Marchés AI: Claude API key. Empty = the AI routes answer 503 ai_unavailable (no paid call).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - files:/data/files
@@ -151,6 +153,7 @@ services:
     cpus: 1
     pids_limit: 200
     environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in the env file}
       APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in the env file}
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in the env file}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in the env file}

@@ -26,6 +26,8 @@ export const peopleList = defineOp({
       phoneTail: z.string().nullable(),
       /** The caller may act on this person. */
       manageable: z.boolean(),
+      /** 0156: a timed lock still running: whole minutes left (people.unlock_now ends it). Null otherwise. */
+      lockMinutesLeft: z.number().int().positive().nullable(),
     }),
   ),
 });
@@ -74,6 +76,64 @@ export const peopleUnlock = defineOp({
   name: 'people.unlock',
   input: z.strictObject({ userId: Id, deviceId: Id }),
   output: z.strictObject({ wasLocked: z.boolean() }),
+  stepUp: true,
+});
+
+/**
+ * 0156. End a running TIMED lock early (a worker after 5 wrong PINs); the PIN is kept. Same limits as
+ * people.unlock. A lock until unlocked (owner, admin) is people.unlock. Again = wasLocked false.
+ */
+export const peopleUnlockNow = defineOp({
+  name: 'people.unlock_now',
+  input: z.strictObject({ userId: Id }),
+  output: z.strictObject({ wasLocked: z.boolean() }),
+  stepUp: true,
+});
+
+// ---- 0156: notices for the owner and the admins (each lock-out, an owner's recovery) ----------------
+
+export const NoticeKind = z.enum(['member_locked', 'owner_recovered', 'recovery_email_set']);
+/** The caller's own last 30 notices (60 days), newest first. Only owners and admins ever have any. */
+export const noticesMine = defineOp({
+  name: 'notices.mine',
+  input: z.strictObject({}),
+  output: z.array(
+    z.strictObject({
+      id: Id,
+      kind: NoticeKind,
+      subjectUserId: Id,
+      subjectName: z.string(),
+      /** member_locked: minutes of a timed lock; null = locked until unlocked. */
+      lockMinutes: z.number().int().positive().nullable(),
+      createdAt: z.string(),
+      read: z.boolean(),
+    }),
+  ),
+});
+/** Marks the caller's own notices read (all of them when ids is absent). Again = nothing more. */
+export const noticesRead = defineOp({
+  name: 'notices.read',
+  input: z.strictObject({ ids: z.array(Id).max(100).optional() }),
+  output: z.strictObject({ count: z.number().int() }),
+});
+
+// ---- 0156: the owner's recovery contacts (his own) ---------------------------------------------------
+
+/** The owner's own recovery contacts: the phone (last 4 digits) and the e-mail (used only once verified). Owner only (403 forbidden_role). */
+export const recoveryGet = defineOp({
+  name: 'recovery.get',
+  input: z.strictObject({}),
+  output: z.strictObject({ phoneTail: z.string().nullable(), email: z.string().nullable(), emailVerified: z.boolean() }),
+});
+export const RecoveryEmail = z.string().trim().toLowerCase().max(254).regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
+/**
+ * The owner sets (or clears: null) the e-mail his recovery code may go to. 409 email_taken. A new e-mail is
+ * used only after POST /v1/web/recovery/email/start + /finish (a code sent to it, typed back).
+ */
+export const recoverySetEmail = defineOp({
+  name: 'recovery.set_email',
+  input: z.strictObject({ email: RecoveryEmail.nullable() }),
+  output: Ok,
   stepUp: true,
 });
 
@@ -195,6 +255,11 @@ export const PEOPLE_OPS = [
   peopleSetRole,
   peopleResetPin,
   peopleUnlock,
+  peopleUnlockNow,
+  noticesMine,
+  noticesRead,
+  recoveryGet,
+  recoverySetEmail,
   peopleRename,
   peopleSetFace,
   rolesList,

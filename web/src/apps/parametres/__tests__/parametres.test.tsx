@@ -231,6 +231,20 @@ describe('Utilisateurs', () => {
     await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
   });
 
+  it('0156 a timed lock: minutes left, "Débloquer maintenant" (confirm, PIN kept: no phone to choose)', async () => {
+    const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.locked}`, { admin: { fresh: true, timedLock: true } });
+    expect(await screen.findByText(/il pourra réessayer dans 12 minutes/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Débloquer' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Débloquer maintenant' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Débloquer Youssef Bloqué maintenant' });
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: /Confirmer|Débloquer|OK/ }));
+    await waitFor(() => expect(calls('people.unlock_now')).toHaveLength(1));
+    expect(calls('people.unlock_now')[0]!.input).toEqual({ userId: PERSON.locked });
+    expect(calls('people.unlock')).toHaveLength(0);
+    await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
+  });
+
   it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
     const { calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.noPin}`, { admin: { fresh: true } });
     expect(await screen.findByRole('button', { name: 'Ajouter un appareil' })).toBeInTheDocument();
