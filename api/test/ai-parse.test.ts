@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGoAdvice } from '../src/ai/go-advice.js';
 import { countPdfPages, estimateUsage } from '../src/ai/routes.js';
+import { IMAGE_MAX_TOKENS } from '../src/ai/client.js';
 import { deflateSync } from 'node:zlib';
 import { date, decimal, parseTenderReading, suspiciousText, time, validityDays } from '../src/ai/tender-read.js';
 
@@ -78,6 +79,11 @@ describe('QA fixes', () => {
     expect(countPdfPages(Buffer.from('<< /Type /Pages >> << /Type /Page >> << /Type/Page >>'))).toBe(2);
     const u = estimateUsage({ system: 'a'.repeat(300), cacheable: '', perCall: '', instruction: '', documents: [{ data: Buffer.alloc(3000) }], maxOutputTokens: 16000 });
     expect(u).toEqual({ inputTokens: 1100, outputTokens: 16000, cacheWriteTokens: 0, cacheReadTokens: 0 });
+    // An image counts at most its visual-token ceiling, not its bytes (a 900 kB PNG page was ~300k tokens).
+    const img = (data: Buffer, mime: string) => estimateUsage({ system: '', cacheable: '', perCall: '', instruction: 'a'.repeat(300), documents: [{ data, mime }], maxOutputTokens: 4000 }).inputTokens;
+    expect(img(Buffer.alloc(900_000), 'image/png')).toBe(100 + IMAGE_MAX_TOKENS);
+    expect(img(Buffer.alloc(3000), 'image/jpeg')).toBe(1100);
+    expect(img(Buffer.alloc(900_000), 'application/pdf')).toBe(300_100);
   });
 });
 

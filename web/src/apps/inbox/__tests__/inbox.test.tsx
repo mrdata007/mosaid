@@ -3,7 +3,7 @@
 // a sender with inbox.submit only ("Mes envois", no amounts, no action button), the office (buttons), the upload
 // (POST /v1/files then inbox.upload, in order, one clientEventId kept across "Réessayer"), the item form and its
 // writes (create draft with a supplier, reclassify, retry, reject with confirmation), not_ready in French.
-import { inboxBin, inboxBinList, inboxGet, inboxList, inboxReclassify, inboxRestore, inboxUpload, mePermissions } from '@erp/contract';
+import { INBOX_REASONS, inboxBin, inboxBinList, inboxGet, inboxList, inboxReclassify, inboxRestore, inboxUpload, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -13,6 +13,7 @@ import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
+import frInbox from '../../../i18n/fr/inbox.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
@@ -93,6 +94,9 @@ describe('rules', () => {
     expect(stepOf('rejected')).toBeNull();
     expect(reasonKey('low_confidence')).toBe('low_confidence');
     expect(reasonKey('brand_new_code')).toBe('unknown');
+    // Every reason code the server may send has a French label (0200 added the paid reader's).
+    expect(reasonKey('apply_failed')).toBe('apply_failed');
+    for (const c of INBOX_REASONS) expect((frInbox.reason as Record<string, string>)[c], c).toBeTruthy();
     expect(fileProblem({ type: 'image/gif', size: 10 })).toBe('invalid_file');
     expect(fileProblem({ type: 'application/pdf', size: 5 * 1024 * 1024 + 1 })).toBe('too_large');
     expect(fileProblem({ type: 'image/webp', size: 10 })).toBeNull();

@@ -4,6 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import { anthropicModelClient, buildRequest, type MessagesApi } from '../src/ai/anthropic.js';
+import { IMAGE_MAX_TOKENS } from '../src/ai/client.js';
 import {
   buildReaderRequest,
   ModelDocReader,
@@ -195,8 +196,15 @@ describe('ModelDocReader', () => {
     expect(before.code).toBe('model_timeout');
     expect(before.usage.inputTokens).toBeGreaterThan(0);
     expect(before.usage.outputTokens).toBe(READER_MAX_OUTPUT_TOKENS);
+    // A large image counts at its visual-token ceiling, not its bytes (was ~250k tokens for one PNG page).
+    const bigImg = fake(hang(() => bigImg.calls[0]?.opts.signal));
+    const oneImage = await readError(reader(bigImg.api, 20).read([{ ...img, bytes: Buffer.concat([img.bytes, Buffer.alloc(READER_MAX_BYTES - img.bytes.length)]) }]));
+    expect(oneImage.usage.inputTokens).toBeGreaterThan(IMAGE_MAX_TOKENS);
+    expect(oneImage.usage.inputTokens).toBeLessThan(IMAGE_MAX_TOKENS + 5_000);
+    // A large PDF (counted by bytes) is still capped at the worst case 0200 reserved.
     const big = fake(hang(() => big.calls[0]?.opts.signal));
-    const capped = await readError(reader(big.api, 20).read([{ ...img, bytes: Buffer.alloc(READER_MAX_BYTES) }]));
+    const pdf = pdfOf(1);
+    const capped = await readError(reader(big.api, 20).read([{ ...pdf, bytes: Buffer.concat([pdf.bytes, Buffer.alloc(READER_MAX_BYTES - pdf.bytes.length)]) }]));
     expect(capped.usage.inputTokens).toBe(READER_WORST_INPUT_TOKENS);
   });
 

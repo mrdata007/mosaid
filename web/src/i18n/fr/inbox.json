@@ -79,6 +79,14 @@
     "sender_no_right": "L'expéditeur n'a pas le droit pour ce type de document.",
     "too_many_attempts": "Lecture abandonnée après plusieurs essais : relancez-la.",
     "read_failed": "La lecture a échoué : relancez-la.",
+    "draft_failed": "Le brouillon n'a pas pu être créé : réessayez.",
+    "ai_budget": "Budget IA du mois atteint : document non lu, à saisir à la main.",
+    "too_many_pages": "Trop de pages pour une lecture automatique : à saisir à la main.",
+    "too_large": "Fichier trop lourd pour une lecture automatique : à saisir à la main.",
+    "pdf_unreadable": "PDF impossible à ouvrir (protégé ou abîmé) : demandez une photo ou un autre PDF.",
+    "model_refused": "La lecture automatique a refusé ce document : à saisir à la main.",
+    "bad_answer": "La lecture automatique n'a rien donné d'utilisable : à saisir à la main.",
+    "apply_failed": "Document lu, mais le résultat n'a pas pu être enregistré : à saisir à la main.",
     "unknown": "À vérifier ({{code}})."
   },
   "upload": {
