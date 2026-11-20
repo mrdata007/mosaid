@@ -344,7 +344,7 @@ export const COMPTABILITE: AppDef = {
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
     // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
     parametres: compta('compta:menu.parametres', ['sales.view']),
-    // C-67 on vat.rates (read only: vat.save_rate is missing)
+    // C-67 on vat.rates: company.edit adds a rate and renames / (de)activates one (vat.save_rate, PIN); read only for the rest
     taxes: compta('compta:menu.taxes', ['sales.view'], ['list'], ['list']),
   },
 };

@@ -38,6 +38,11 @@ export interface ReaderBilling {
 
 export interface DocReader {
   readonly billing?: ReaderBilling;
+  /**
+   * 0219: a paid reader read by the worker when this one fails with a provider error, a timeout, a
+   * refusal or an unusable answer (Opus behind Gemini). Its call gets its own budget reservation.
+   */
+  readonly backup?: DocReader;
   read(pages: readonly ReaderPage[], note: string | null): Promise<ReaderResult>;
 }
 

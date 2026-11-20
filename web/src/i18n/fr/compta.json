@@ -509,7 +509,33 @@
       "rate": "Taux",
       "active": "Active",
       "yes": "Oui",
-      "no": "Non"
+      "no": "Non",
+      "actions": {
+        "edit": "Modifier"
+      },
+      "dialog": {
+        "newTitle": "Nouveau taux de TVA",
+        "editTitle": "Modifier le taux {{rate}}",
+        "rate": "Taux (%)",
+        "rateHelp": "Par exemple 20 ou 5,5.",
+        "label": "Nom (facultatif)",
+        "save": "Enregistrer",
+        "exists": "Le taux {{rate}} existe déjà : enregistrer changera seulement son nom et le rendra actif.",
+        "oneOnly": "Choisissez un seul taux à la fois.",
+        "gone": "Ce taux n'est plus dans la liste. Rechargez la page.",
+        "confirmTitle": "Désactiver ce taux ?",
+        "confirmText": "Le taux {{rate}} reste sur les devis et factures déjà faits, mais il ne pourra plus être choisi sur de nouvelles lignes.",
+        "confirm": "Désactiver"
+      },
+      "refusal": {
+        "rate": "Taux non valide : tapez un nombre de 0 à 100, avec 2 chiffres au plus après la virgule (par exemple 5,5).",
+        "label": "Nom refusé : 60 caractères au plus, sans caractère spécial invisible.",
+        "amount": "Taux refusé : il doit être entre 0 et 100 %.",
+        "forbidden": "Vous n'avez pas le droit de changer les taxes.",
+        "pin": "Code PIN non saisi : rien n'a été changé.",
+        "network": "Pas de réponse du serveur. Rechargez la page pour vérifier, puis réessayez.",
+        "other": "Rien n'a été changé. Rechargez la page et réessayez."
+      }
     }
   },
   "portefeuille": {

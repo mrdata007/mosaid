@@ -10,7 +10,7 @@ import type { DbConn, DbPool } from '../src/db.js';
 import { adminRouteTable } from '../src/admin/server.js';
 import { mapStaffError, staffTx } from '../src/admin/tx.js';
 import { reportServerFlags, reportServerFlagsSafely, serverFlagsOf } from '../src/server-flags.js';
-import { poolFor } from './helpers.js';
+import { lastMigrationName, poolFor } from './helpers.js';
 import { adminApp, call, login, newStaff, type AdminApp, type Staff } from './admin-helpers.js';
 
 const CANARY = 'CANARY-7Q';
@@ -203,7 +203,7 @@ describe('T24: health shows yes / no flags only, never a value', () => {
     expect(h.body.flags).toEqual({ sms: 'yes', email: 'no', aiClient: 'yes', inboxReader: 'yes' });
     for (const s of SECRETS) expect(h.raw).not.toContain(s);
     for (const v of Object.values(h.body.flags as Record<string, string>)) expect(['yes', 'no']).toContain(v);
-    expect(h.body.lastMigration).toBe('0212_tender_notice_details');
+    expect(h.body.lastMigration).toBe(lastMigrationName());
     expect((h.body.jobs as { job: string }[]).map((j) => j.job)).toEqual(['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat']);
   });
 
