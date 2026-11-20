@@ -6,7 +6,7 @@
 // (checks.get subjectRev) is compared with the current one (bidRev / rev); a change blocks Approuver, and the
 // decision carries it as expectedRev (0103: the server answers 409 stale if it moved meanwhile). Every figure and
 // time is the server's (amounts in centimes, Casablanca wall-clock text re-written only).
-import { companyQualificationsList, guaranteesGet, tenderLinesList, tenderRequirementsList, tendersGet, type OpOutput } from '@erp/contract';
+import { companyQualificationsList, contractsGet, decomptesGet, guaranteesGet, tenderLinesList, tenderRequirementsList, tendersGet, type OpOutput } from '@erp/contract';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -14,9 +14,10 @@ import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape } from '../../mosaid/Shape';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
-import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { bpText, decompteNoKey, partyKey, perMilleText, qtyText } from '../marches/contract-logic';
 import { localText, rateText } from '../marches/logic';
 import { mt } from '../marches/ui';
+import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { revisionChanged, subjectOf, type CheckDetail } from './logic';
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -25,9 +26,11 @@ type Lines = OpOutput<typeof tenderLinesList>;
 type Papers = OpOutput<typeof tenderRequirementsList>;
 type Guarantee = NonNullable<OpOutput<typeof guaranteesGet>>;
 type Qualification = OpOutput<typeof companyQualificationsList>[number];
+type Contract = NonNullable<OpOutput<typeof contractsGet>>;
+type Decompte = NonNullable<OpOutput<typeof decomptesGet>>;
 
 export interface MarchesSubject {
-  /** One of the three Marchés subjects. */
+  /** One of the five Marchés subjects. */
   active: boolean;
   /** Everything the Checker must see is loaded (Approuver waits for it). */
   ready: boolean;
@@ -327,6 +330,232 @@ function QualificationBody({ q, askedRev }: { q: Qualification; askedRev: number
   );
 }
 
+// ---- contract_terms ------------------------------------------------------------------------------------
+
+function ContractTermsBody({ c, askedRev }: { c: Contract; askedRev: number }) {
+  const { t } = useTranslation('verification');
+  const empty = t('partner.empty');
+  const boolText = (b: boolean | null) => (b === null ? empty : t(b ? 'marches.yes' : 'marches.no'));
+  const terms = c.terms;
+  return (
+    <>
+      <Revision asked={askedRev} now={c.termsRev} />
+      <p className="o-verif__muted">{t('marches.contractTermsHelp')}</p>
+      <div className="o-sheet__groups">
+        <div className="o-sheet__group">
+          <Fact label={mt('contract.number')}>{c.number}</Fact>
+          <Fact label={mt(partyKey(c.clientKind))}>{c.customerName}</Fact>
+          <Fact label={mt('fields.object')}>{c.object}</Fact>
+          <Fact label={mt('contract.approvalNotifiedOn')}>
+            <span dir="ltr">{formatDateValue(c.approvalNotifiedOn)}</span>
+          </Fact>
+          <Fact label={mt('contract.executionDays')}>{mt('cDeadline.days', { count: c.executionDays })}</Fact>
+          <Fact label={mt('contract.initialTtc')}>
+            <Money centimes={c.amounts.initialTtcCentimes} />
+          </Fact>
+        </div>
+        <div className="o-sheet__group">
+          <Fact label={mt('contract.termSet')}>{orEmpty(terms.termSet ? mt(`termSet.${terms.termSet}`) : null, empty)}</Fact>
+          <Fact label={mt('terms.cautionDefinitiveBp')}>
+            {orEmpty(
+              terms.cautionDefinitiveBp !== null
+                ? [bpText(terms.cautionDefinitiveBp), terms.cautionDefinitiveDays !== null ? mt('cDeadline.days', { count: terms.cautionDefinitiveDays }) : null].filter(Boolean).join(' · ')
+                : null,
+              empty,
+            )}
+          </Fact>
+          <Fact label={mt('terms.retenueBp')}>
+            {orEmpty(
+              terms.retenueBp !== null
+                ? [bpText(terms.retenueBp), terms.retenueCapBp !== null ? `${mt('terms.retenueCapBp')} : ${bpText(terms.retenueCapBp)}` : null, terms.retenueBasis ? mt(`retenueBasis.${terms.retenueBasis}`) : null]
+                    .filter(Boolean)
+                    .join(' · ')
+                : null,
+              empty,
+            )}
+          </Fact>
+          <Fact label={mt('terms.retenueReplacedByCaution')}>{boolText(terms.retenueReplacedByCaution)}</Fact>
+          <Fact label={mt('terms.penaltyPerDay')}>
+            {orEmpty(
+              terms.penaltyPerDayMillionths !== null
+                ? [perMilleText(terms.penaltyPerDayMillionths), terms.penaltyCapBp !== null ? `${mt('terms.penaltyCapBp')} : ${bpText(terms.penaltyCapBp)}` : null].filter(Boolean).join(' · ')
+                : null,
+              empty,
+            )}
+          </Fact>
+          <Fact label={mt('terms.paymentDays')}>{orEmpty(terms.paymentDays !== null ? mt('cDeadline.days', { count: terms.paymentDays }) : null, empty)}</Fact>
+          <Fact label={mt('terms.guaranteeMonths')}>{orEmpty(terms.guaranteeMonths !== null ? `${terms.guaranteeMonths} ${mt('terms.months')}` : null, empty)}</Fact>
+          <Fact label={mt('terms.revisable')}>
+            {boolText(terms.revisable)}
+            {terms.revisionFormula && <div className="o-verif__muted">{terms.revisionFormula}</div>}
+          </Fact>
+          {terms.advanceTerms && <Fact label={mt('terms.advanceTerms')}>{terms.advanceTerms}</Fact>}
+          <Fact label={mt('terms.paymentDecree')}>{boolText(terms.paymentDecree)}</Fact>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ---- decompte_approved ---------------------------------------------------------------------------------
+
+const DECOMPTE_TOTAL_ROWS = [
+  { key: 'worksHt', always: true },
+  { key: 'revisionHt', always: false },
+  { key: 'ht', always: true },
+  { key: 'vat', always: true },
+  { key: 'ttc', always: true },
+  { key: 'retenue', always: true },
+  { key: 'penalty', always: false },
+  { key: 'advance', always: false },
+  { key: 'withholding', always: false },
+  { key: 'other', always: false },
+  { key: 'net', always: true, strong: true },
+] as const;
+
+function DecompteBody({ d, askedRev }: { d: Decompte; askedRev: number }) {
+  const { t } = useTranslation('verification');
+  const empty = t('partner.empty');
+  const party = mt(partyKey(d.clientKind));
+  const totalRows = DECOMPTE_TOTAL_ROWS.filter(
+    (r) =>
+      r.always ||
+      d.ours.cumulative[r.key] !== 0 ||
+      d.ours.period[r.key] !== 0 ||
+      (d.buyer?.cumulative[r.key] ?? 0) !== 0 ||
+      (d.buyer?.period[r.key] ?? 0) !== 0,
+  );
+  return (
+    <>
+      <Revision asked={askedRev} now={d.rev} />
+      <p className="o-verif__muted">{t(d.clientKind === 'private' ? 'marches.decompteHelpPrivate' : 'marches.decompteHelp')}</p>
+      <div className="o-sheet__groups">
+        <div className="o-sheet__group">
+          <Fact label={mt('dSmart.contract')}>{d.contractNumber}</Fact>
+          <Fact label={mt('dec.kind')}>{mt(`decompteKind.${d.kind}`)}</Fact>
+          <Fact label={mt('dec.periodTo')}>
+            <span dir="ltr">{formatDateValue(d.periodTo)}</span>
+          </Fact>
+        </div>
+        <div className="o-sheet__group">
+          <Fact label={mt('decompte.approvedOn')}>{orEmpty(d.buyerApprovedOn && <span dir="ltr">{formatDateValue(d.buyerApprovedOn)}</span>, empty)}</Fact>
+          <Fact label={mt('decompte.buyerNet')}>
+            {orEmpty(d.buyerNetCumCentimes !== null && <Money centimes={d.buyerNetCumCentimes} />, empty)}
+            {d.buyerNetMatches === false && (
+              <div className="o-field__hint o-verif__asked">
+                <Shape s="warn" />
+                {t('marches.buyerNetMismatch')}
+              </div>
+            )}
+          </Fact>
+          <Fact label={t('marches.buyerPaper')}>
+            {d.buyerDocumentId ? (
+              <Link to={`/a/documents/documents?doc=${d.buyerDocumentId}`}>{t('marches.openPaper')}</Link>
+            ) : (
+              <span className="o-verif__file">
+                <Shape s="warn" />
+                {t('marches.noPaper')}
+              </span>
+            )}
+          </Fact>
+        </div>
+      </div>
+      {d.lines.length > 0 && (
+        <table className="o-list o-verif__lines" aria-label={mt('decompte.linesTitle')}>
+          <caption className="o-verif__caption">{mt('decompte.linesTitle')}</caption>
+          <thead>
+            <tr>
+              <th className="o-list__head">{mt('lines.priceNo')}</th>
+              <th className="o-list__head">{mt('lines.designation')}</th>
+              <th className="o-list__head">{mt('lines.unit')}</th>
+              <th className="o-list__head" data-num="">
+                {mt('lines.unitPrice')}
+              </th>
+              <th className="o-list__head" data-num="">
+                {mt('decompte.ours')}
+              </th>
+              <th className="o-list__head" data-num="">
+                {party}
+              </th>
+              <th className="o-list__head" data-num="">
+                {mt('lines.totalHt')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.lines.map((l) => (
+              <tr key={l.priceLineId} className="o-list__row" data-changed={l.gap || undefined}>
+                <td className="o-list__cell">{l.priceNo}</td>
+                <td className="o-list__cell">{l.designation}</td>
+                <td className="o-list__cell">{l.unit}</td>
+                <td className="o-list__cell" data-num="">
+                  <Money centimes={l.unitPriceCentimes} />
+                </td>
+                <td className="o-list__cell" data-num="">
+                  {qtyText(l.qtyCumOurs)}
+                </td>
+                <td className="o-list__cell" data-num="">
+                  {l.qtyCumBuyer === null ? qtyText(l.qtyCumOurs) : qtyText(l.qtyCumBuyer)}
+                  {l.gap && (
+                    <span className="o-verif__differs">
+                      <Shape s="warn" />
+                      {mt('decompte.gap')}
+                    </span>
+                  )}
+                </td>
+                <td className="o-list__cell" data-num="">
+                  <Money centimes={l.htBuyer ?? l.htOurs} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <table className="o-list o-verif__lines" aria-label={mt('decompte.totalsTitle')}>
+        <caption className="o-verif__caption">{mt('decompte.totalsTitle')}</caption>
+        <thead>
+          <tr>
+            <th className="o-list__head" />
+            <th className="o-list__head" data-num="">
+              {t('marches.colWithScope', { who: mt('decompte.ours'), scope: mt('decompte.cumulative') })}
+            </th>
+            {d.buyer && (
+              <>
+                <th className="o-list__head" data-num="">
+                  {t('marches.colWithScope', { who: party, scope: mt('decompte.cumulative') })}
+                </th>
+                <th className="o-list__head" data-num="">
+                  {t('marches.colWithScope', { who: party, scope: mt('decompte.period') })}
+                </th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {totalRows.map((r) => (
+            <tr key={r.key} className="o-verif__foot" data-strong={('strong' in r && r.strong) || undefined}>
+              <td className="o-list__cell">{mt(`totals.${r.key}`)}</td>
+              <td className="o-list__cell" data-num="">
+                <Money centimes={d.ours.cumulative[r.key]} />
+              </td>
+              {d.buyer && (
+                <>
+                  <td className="o-list__cell" data-num="">
+                    <Money centimes={d.buyer.cumulative[r.key]} />
+                  </td>
+                  <td className="o-list__cell" data-num="">
+                    <Money centimes={d.buyer.period[r.key]} />
+                  </td>
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
 // ---- the hook used by CheckReview ----------------------------------------------------------------------
 
 type Q<T> = { isPending: boolean; isError: boolean; error: unknown; data: T | undefined; refetch: () => unknown };
@@ -350,8 +579,12 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
   const pq = useOp(tenderRequirementsList, { tenderId: id }, { enabled: isTender });
   const gq = useOp(guaranteesGet, { guaranteeId: id }, { enabled: s === 'guarantee' });
   const qq = useOp(companyQualificationsList, {}, { enabled: s === 'company_qualification' });
+  const kq = useOp(contractsGet, { contractId: id }, { enabled: s === 'contract_terms' });
+  const dq = useOp(decomptesGet, { decompteId: id }, { enabled: s === 'decompte_approved' });
   const notFound = t('review.notFound');
-  if (!c || (s !== 'tender_bid' && s !== 'guarantee' && s !== 'company_qualification')) return { active: false, ready: false, changed: false, title: null, body: null };
+  if (!c || (s !== 'tender_bid' && s !== 'guarantee' && s !== 'company_qualification' && s !== 'contract_terms' && s !== 'decompte_approved')) {
+    return { active: false, ready: false, changed: false, title: null, body: null };
+  }
   if (s === 'tender_bid') {
     const tender = tq.data ?? null;
     const ready = Boolean(tender && lq.data && pq.data);
@@ -371,6 +604,26 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
       changed: revisionChanged(c.subjectRev, g?.rev),
       title: g ? [g.tenderReference, g.bank].filter(Boolean).join(' — ') || null : null,
       body: state([gq], () => <GuaranteeBody g={g!} askedRev={c.subjectRev} />, gq.data === null, notFound),
+    };
+  }
+  if (s === 'contract_terms') {
+    const k = kq.data ?? null;
+    return {
+      active: true,
+      ready: Boolean(k),
+      changed: revisionChanged(c.subjectRev, k?.termsRev),
+      title: k ? `${k.number} — ${k.customerName}` : null,
+      body: state([kq], () => <ContractTermsBody c={k!} askedRev={c.subjectRev} />, kq.data === null, notFound),
+    };
+  }
+  if (s === 'decompte_approved') {
+    const d = dq.data ?? null;
+    return {
+      active: true,
+      ready: Boolean(d),
+      changed: revisionChanged(c.subjectRev, d?.rev),
+      title: d ? `${d.contractNumber} — ${mt(decompteNoKey(d.clientKind), { no: d.number })}` : null,
+      body: state([dq], () => <DecompteBody d={d!} askedRev={c.subjectRev} />, dq.data === null, notFound),
     };
   }
   const row = qq.data?.find((x) => x.id === c.subjectId) ?? null;

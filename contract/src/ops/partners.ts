@@ -132,6 +132,8 @@ export const customersUpdate = defineOp({
  * 'worker_identity' = a worker's name / CIN / CNSS against his ID photo. 0068:
  * 'tender_bid' = a bid revision (tenders.get / tender_lines.list, never a cost), 'guarantee' = a caution
  * against the bank's paper (guarantees.get), 'company_qualification' = a qualification certificate row.
+ * 0130 / 0132: 'contract_terms' = a contract's terms against the CPS (contracts.get), 'decompte_approved'
+ * = an approved décompte's buyer figures against the buyer's paper (decomptes.get).
  */
 export const CheckSubjectType = z.enum([
   'company_legal',
@@ -143,6 +145,8 @@ export const CheckSubjectType = z.enum([
   'tender_bid',
   'guarantee',
   'company_qualification',
+  'contract_terms',
+  'decompte_approved',
 ]);
 
 /** text.check. The Checker's to-do list, oldest first. */

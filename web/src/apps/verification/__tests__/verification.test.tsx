@@ -109,7 +109,11 @@ describe('logic', () => {
     expect(subjectOf('tender_bid')).toBe('tender_bid');
     expect(subjectOf('guarantee')).toBe('guarantee');
     expect(subjectOf('company_qualification')).toBe('company_qualification');
+    expect(subjectOf('contract_terms')).toBe('contract_terms');
+    expect(subjectOf('decompte_approved')).toBe('decompte_approved');
     expect(decidable('tender_bid')).toBe(true);
+    expect(decidable('contract_terms')).toBe(true);
+    expect(decidable('decompte_approved')).toBe(true);
     expect(subjectOf('future_subject')).toBe('unknown');
     expect(subjectOf('worker_identity')).toBe('worker_identity');
   });
@@ -346,6 +350,8 @@ describe('review and decide', () => {
     expect(subjectPath('invoice', 'i1')).toBe('/a/comptabilite/factures/i1');
     expect(subjectPath('tender_bid', 't1')).toBe('/a/marches/appels-offres/t1');
     expect(subjectPath('guarantee', 'g1')).toBe('/a/marches/cautions/g1');
+    expect(subjectPath('contract_terms', 'k1')).toBe('/a/marches/contrats/k1');
+    expect(subjectPath('decompte_approved', 'd1')).toBe('/a/marches/decomptes/d1');
     expect(subjectPath('worker_identity', 'e1')).toBe('/a/employes/employes/e1');
     expect(subjectPath('company_legal', 'x')).toBeNull();
     expect(subjectPath('company_qualification', 'x')).toBeNull();
@@ -474,6 +480,61 @@ describe('review and decide', () => {
     v.marches.qualifications[0]!.rev = 3;
     expect(await screen.findByText('Demandé sur la version 1 ; la version actuelle est la 3.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+  });
+
+  it('contract terms (T08-001): shows contract identity, amounts and CPS terms; approve with expectedRev', async () => {
+    const { user, calls, v } = renderAt(at(CK.contractTerms), {
+      permissions: [...CHECKER, 'contracts.view', 'tenders.view'],
+      server: { includeContracts: true },
+    });
+    expect(await screen.findByRole('heading', { name: /M-001/ })).toBeInTheDocument();
+    expect(screen.getByText('Travaux — CCAG-T 2016')).toBeInTheDocument();
+    expect(screen.getByText(/Version 1 de la demande/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', expect.stringMatching(/^\/a\/marches\/contrats\/.+/));
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.contractTerms, approve: true, note: null, expectedRev: 1 });
+    expect(await screen.findByText('Approuvée')).toBeInTheDocument();
+    expect(v.contracts.contracts[0]!.termsCheckRev).toBe(1);
+  });
+
+  it('contract terms changed since asked: said, Approuver disabled, Refuser possible', async () => {
+    const { v } = renderAt(at(CK.contractTerms), {
+      permissions: [...CHECKER, 'contracts.view'],
+      server: { includeContracts: true },
+    });
+    v.contracts.contracts[0]!.termsRev = 2;
+    expect(await screen.findByText('Demandé sur la version 1 ; la version actuelle est la 2.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
+  });
+
+  it('decompte approved (T08-001): shows lines, ours vs buyer totals and buyer net; approve with expectedRev', async () => {
+    const { user, calls, v } = renderAt(at(CK.decompte), {
+      permissions: [...CHECKER, 'contracts.view', 'tenders.view'],
+      server: { includeContracts: true },
+    });
+    expect(await screen.findByRole('heading', { name: /M-001 — Décompte n° 2/ })).toBeInTheDocument();
+    expect(screen.getByText('Terrassement')).toBeInTheDocument();
+    expect(screen.getByText('Béton')).toBeInTheDocument();
+    expect(screen.getByText(/Version 1 de la demande/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', expect.stringMatching(/^\/a\/marches\/decomptes\/.+/));
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.decompte, approve: true, note: null, expectedRev: 1 });
+    expect(await screen.findByText('Approuvée')).toBeInTheDocument();
+    expect(v.contracts.decomptes.find((d) => d.number === 2)!.checkRev).toBe(1);
+  });
+
+  it('decompte changed since asked: said, Approuver disabled, Refuser possible', async () => {
+    const { v } = renderAt(at(CK.decompte), {
+      permissions: [...CHECKER, 'contracts.view'],
+      server: { includeContracts: true },
+    });
+    v.contracts.decomptes.find((d) => d.number === 2)!.rev = 2;
+    expect(await screen.findByText('Demandé sur la version 1 ; la version actuelle est la 2.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
   });
 
   it('company legal details: no read op yet, nothing to decide', async () => {

@@ -56,6 +56,8 @@
     "tender_bid": "Offre d'un appel d'offres",
     "guarantee": "Caution bancaire",
     "company_qualification": "Certificat de qualification",
+    "contract_terms": "Conditions du marché",
+    "decompte_approved": "Décompte approuvé",
     "unknown": "Type non pris en charge"
   },
   "status": {
@@ -184,6 +186,14 @@
     "certificate": "Certificat",
     "openPaper": "Ouvrir dans Documents",
     "noPaper": "Aucun papier joint dans Mosaid.",
-    "qualificationHelp": "Comparez cette ligne avec le certificat de qualification et de classification."
+    "qualificationHelp": "Comparez cette ligne avec le certificat de qualification et de classification.",
+    "contractTermsHelp": "Comparez les conditions du marché avec le cahier des prescriptions spéciales (CPS).",
+    "decompteHelp": "Comparez les chiffres enregistrés avec le décompte approuvé par le maître d'ouvrage.",
+    "decompteHelpPrivate": "Comparez les chiffres enregistrés avec la situation approuvée par le client.",
+    "buyerPaper": "Décompte approuvé (scan)",
+    "yes": "Oui",
+    "no": "Non",
+    "colWithScope": "{{who}} ({{scope}})",
+    "buyerNetMismatch": "Le net approuvé saisi ne correspond pas au net calculé."
   }
 }

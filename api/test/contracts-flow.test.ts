@@ -155,8 +155,11 @@ describe('the run path through the API (worked example M-001)', () => {
     L = await priceLines(K);
   });
 
-  it('terms check: ventes asks, the checker approves', async () => {
+  it('terms check: ventes asks, the checker sees it in checks.waiting & checks.get, then approves', async () => {
     const { checkId } = await data<{ checkId: string }>('contracts.request_terms_check', ventes(), { contractId: K });
+    const waiting = await data<Row[]>('checks.waiting', checker());
+    expect(waiting).toEqual(expect.arrayContaining([expect.objectContaining({ id: checkId, subjectType: 'contract_terms', subjectId: K })]));
+    expect(await data<Row>('checks.get', checker(), { checkId })).toMatchObject({ id: checkId, subjectType: 'contract_terms', subjectId: K, status: 'waiting' });
     await approve(checkId);
     expect((await data<Row>('contracts.get', ventes(), { contractId: K })).termsCheckState).toBe('approved');
   });
@@ -247,6 +250,9 @@ describe('the run path through the API (worked example M-001)', () => {
   it('create_invoice: no check -> check_required; stale PIN -> 401; ventes (no contracts.post) -> 403', async () => {
     expect(await op('decomptes.create_invoice', admin(), { clientEventId: randomUUID(), decompteId: D1, invoiceDate: '2026-03-15' })).toEqual(refused('check_required'));
     const { checkId } = await data<{ checkId: string }>('decomptes.request_check', ventes(), { decompteId: D1 });
+    const waiting = await data<Row[]>('checks.waiting', checker());
+    expect(waiting).toEqual(expect.arrayContaining([expect.objectContaining({ id: checkId, subjectType: 'decompte_approved', subjectId: D1 })]));
+    expect(await data<Row>('checks.get', checker(), { checkId })).toMatchObject({ id: checkId, subjectType: 'decompte_approved', subjectId: D1, status: 'waiting' });
     await approve(checkId);
     expect((await data<Row>('decomptes.get', admin(), { decompteId: D1 })).canPost).toBe(true);
     expect(await op('decomptes.create_invoice', tok(A, 'admin', false), { clientEventId: randomUUID(), decompteId: D1, invoiceDate: '2026-03-15' })).toEqual(

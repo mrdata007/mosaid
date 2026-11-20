@@ -30,6 +30,8 @@ let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
 let site = '';
 let tenderCheck = '';
+let contractTermsCheck = '';
+let decompteCheck = '';
 
 const PACK_CODES = ['attendance.approve', 'attendance.draft', 'site_requests.draft', 'sites.manage', 'sites.view', 'sites.view_all', 'tenders.manage', 'tenders.submit', 'tenders.view', 'contracts.view', 'contracts.manage', 'contracts.post'];
 
@@ -170,12 +172,20 @@ describe('switching the pack', () => {
         )
       )[0]!.id;
     tenderCheck = await check('tender_bid');
+    contractTermsCheck = await check('contract_terms');
+    decompteCheck = await check('decompte_approved');
     const customerCheck = await check('customer');
     const waitingIds = async () => (await data<{ id: string }[]>('checks.waiting', tok(C, 'checker'))).map((w) => w.id);
     expect(await waitingIds()).toContain(customerCheck);
     expect(await waitingIds()).not.toContain(tenderCheck);
+    expect(await waitingIds()).not.toContain(contractTermsCheck);
+    expect(await waitingIds()).not.toContain(decompteCheck);
     expect(await call('checks.get', tok(C, 'checker'), { checkId: tenderCheck })).toEqual(PACK_OFF);
     expect(await call('checks.decide', tok(C, 'checker'), { checkId: tenderCheck, approve: true, note: null })).toEqual(PACK_OFF);
+    expect(await call('checks.get', tok(C, 'checker'), { checkId: contractTermsCheck })).toEqual(PACK_OFF);
+    expect(await call('checks.decide', tok(C, 'checker'), { checkId: contractTermsCheck, approve: true, note: null })).toEqual(PACK_OFF);
+    expect(await call('checks.get', tok(C, 'checker'), { checkId: decompteCheck })).toEqual(PACK_OFF);
+    expect(await call('checks.decide', tok(C, 'checker'), { checkId: decompteCheck, approve: true, note: null })).toEqual(PACK_OFF);
     expect((await call('checks.get', tok(C, 'checker'), { checkId: customerCheck })).status).toBe(200);
     // no text.check: still the op's own refusal, not pack_off
     expect((await call('checks.get', tok(C, 'ventes'), { checkId: tenderCheck })).body).toEqual({ code: 'forbidden_role' });
@@ -235,8 +245,13 @@ describe('switching the pack', () => {
     expect(g.lots.map((l) => l.name)).toEqual(['Gros œuvre', 'Peinture']);
     expect(g.siteLocationId).toEqual(expect.any(String));
     expect(await data<string[]>('me.permissions', owner)).toEqual(expect.arrayContaining(PACK_CODES));
-    expect((await data<{ id: string }[]>('checks.waiting', tok(C, 'checker'))).map((w) => w.id)).toContain(tenderCheck);
+    const ids = (await data<{ id: string }[]>('checks.waiting', tok(C, 'checker'))).map((w) => w.id);
+    expect(ids).toContain(tenderCheck);
+    expect(ids).toContain(contractTermsCheck);
+    expect(ids).toContain(decompteCheck);
     expect((await call('checks.get', tok(C, 'checker'), { checkId: tenderCheck })).status).toBe(200);
+    expect((await call('checks.get', tok(C, 'checker'), { checkId: contractTermsCheck })).status).toBe(200);
+    expect((await call('checks.get', tok(C, 'checker'), { checkId: decompteCheck })).status).toBe(200);
   });
 });
 

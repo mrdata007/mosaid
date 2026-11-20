@@ -5,9 +5,10 @@
 // (or proposed the bill) -> 403 forbidden_role unless the owner (then flagged selfApproved; 0076, 0080, 0100 F3). A
 // Marchés decision is passed to the Marchés server (the bid / caution approved there too). Times are fixed around
 // VERIF_NOW so the ages and baselines do not move.
-import { checksDecide, companyQualificationsList, customersGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
+import { checksDecide, companyQualificationsList, contractsGet, customersGet, decomptesGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
+import { CONTRACT_CODES, contractsServer, type ContractsServer } from '../marches/contract-fixtures';
 import { lotId, marchesServer, qualificationId, ROLE_CODES, tenderId, type MarchesServer } from '../marches/fixtures';
 import { checksGetAny, checksWaitingAny, type CheckDetail, type WaitingRow } from './logic';
 
@@ -30,6 +31,8 @@ export const CK = {
   guarantee: id(11),
   qualification: id(12),
   unknown: id(13),
+  contractTerms: id(14),
+  decompte: id(15),
 } as const;
 
 export const PEOPLE = {
@@ -135,8 +138,12 @@ export interface VerificationOptions {
   isOwner?: boolean;
   /** Only these checks are waiting (default: all of them but CK.decided). */
   only?: string[];
+  /** Include MP3 checks (contract_terms and decompte_approved) in the default waiting list. */
+  includeContracts?: boolean;
   /** The Marchés server the tender / caution / qualification reads come from (default: a new one, Checker rights). */
   marches?: MarchesServer;
+  /** The MP3 contracts server the contract / décompte reads come from (default: a new one, Checker rights). */
+  contracts?: ContractsServer;
 }
 
 interface CheckState {
@@ -147,6 +154,7 @@ interface CheckState {
 
 export function verificationServer(opts: VerificationOptions = {}) {
   const mp = opts.marches ?? marchesServer({ codes: ROLE_CODES.checker });
+  const cs = opts.contracts ?? contractsServer(mp, { codes: [...CONTRACT_CODES.checker] });
   const caution = mp.guarantees.find((g) => g.lotId === lotId(1))!;
   const base = (n: string, subjectType: string, subjectId: string, by: { id: string; name: string }, daysAgo: number, hour?: number): CheckDetail => ({
     id: n,
@@ -176,7 +184,17 @@ export function verificationServer(opts: VerificationOptions = {}) {
   put(base(CK.tender, 'tender_bid', SUBJECT.tender, PEOPLE.hassan, 0, 7));
   put({ ...base(CK.guarantee, 'guarantee', caution.id, PEOPLE.me, 0, 6), subjectRev: caution.rev });
   put(base(CK.qualification, 'company_qualification', qualificationId(1), PEOPLE.karim, 1, 8));
-  // a subject this version does not know (a later app)
+  // MP3 (0130 / 0132): contract terms and approved décompte (opt-in so existing 12-row baselines stay unchanged)
+  if (opts.includeContracts || opts.only?.includes(CK.contractTerms) || opts.only?.includes(CK.decompte)) {
+    const k1 = cs.contracts[0]!;
+    const d2 = cs.decomptes.find((x) => x.contractId === k1.id && x.number === 2)!;
+    k1.termsCheckRev = null;
+    k1.termsCheckWaiting = true;
+    d2.checkRev = null;
+    d2.checkWaiting = true;
+    put({ ...base(CK.contractTerms, 'contract_terms', k1.id, PEOPLE.hassan, 0, 4), subjectRev: k1.termsRev });
+    put({ ...base(CK.decompte, 'decompte_approved', d2.id, PEOPLE.karim, 0, 3), subjectRev: d2.rev });
+  }
   put(base(CK.unknown, 'future_subject', id(210), PEOPLE.hassan, 0, 5));
   put(base(CK.company, 'company_legal', SUBJECT.company, PEOPLE.hassan, 10));
   put({ ...base(CK.decided, 'customer', SUBJECT.customer, PEOPLE.karim, 12), status: 'approved', decidedBy: PEOPLE.me.id, decidedByName: PEOPLE.me.name, decidedAt: at(11) });
@@ -198,7 +216,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     if (!c) return fail(404, 'not_found');
     if (c.detail.status !== 'waiting') return fail(409, 'already_decided');
     const own = c.detail.requestedBy === caller.id || c.detail.bill?.proposedBy === caller.id;
-    const guarded = ['supplier_invoice', 'worker_identity', 'tender_bid', 'guarantee', 'company_qualification'].includes(c.detail.subjectType);
+    const guarded = ['supplier_invoice', 'worker_identity', 'tender_bid', 'guarantee', 'company_qualification', 'contract_terms', 'decompte_approved'].includes(c.detail.subjectType);
     if (guarded && own && !opts.isOwner) return fail(403, 'forbidden_role');
     // 0103: expectedRev given and the subject's live revision differs -> 409 stale, nothing written
     if (i.expectedRev !== undefined && i.expectedRev !== null) {
@@ -210,13 +228,19 @@ export function verificationServer(opts: VerificationOptions = {}) {
             ? mp.guarantees.find((x) => x.id === s)?.rev
             : c.detail.subjectType === 'company_qualification'
               ? mp.qualifications.find((x) => x.id === s)?.rev
-              : c.detail.subjectRev;
+              : c.detail.subjectType === 'contract_terms'
+                ? cs.contracts.find((x) => x.id === s)?.termsRev
+                : c.detail.subjectType === 'decompte_approved'
+                  ? cs.decomptes.find((x) => x.id === s)?.rev
+                  : c.detail.subjectRev;
       if (live !== undefined && live !== i.expectedRev) return fail(409, 'stale');
     }
     c.detail = { ...c.detail, status: i.approve ? 'approved' : 'rejected', decidedBy: caller.id, decidedByName: caller.name, decidedAt: VERIF_NOW, selfApproved: own };
     c.note = i.note ?? null;
     if (c.detail.subjectType === 'tender_bid') (i.approve ? mp.approveBid : mp.rejectBid)(c.detail.subjectId);
     if (c.detail.subjectType === 'guarantee' && i.approve) mp.approveCaution(c.detail.subjectId);
+    if (c.detail.subjectType === 'contract_terms' && i.approve) cs.approveTerms(c.detail.subjectId);
+    if (c.detail.subjectType === 'decompte_approved' && i.approve) cs.approveDecompte(c.detail.subjectId);
     return ok({ ok: true });
   };
 
@@ -264,8 +288,10 @@ export function verificationServer(opts: VerificationOptions = {}) {
   };
 
   const MARCHES_READS = [tendersGet.name, tenderLinesList.name, tenderRequirementsList.name, guaranteesGet.name, companyQualificationsList.name];
+  const CONTRACT_READS = [contractsGet.name, decomptesGet.name];
   const entries: FixtureEntry[] = [
     ...mp.entries.filter((e) => MARCHES_READS.includes(e.op.name)),
+    ...cs.entries.filter((e) => CONTRACT_READS.includes(e.op.name)),
     fixture(checksWaitingAny, () => waiting()),
     fixture(checksGetAny, (i) => checks.get(i.checkId)?.detail ?? null),
     { op: checksDecide, answer: decide },
@@ -307,5 +333,5 @@ export function verificationServer(opts: VerificationOptions = {}) {
         : null,
     ),
   ];
-  return { entries, checks, marches: mp, notes: (k: string) => checks.get(k)?.note ?? null };
+  return { entries, checks, marches: mp, contracts: cs, notes: (k: string) => checks.get(k)?.note ?? null };
 }
