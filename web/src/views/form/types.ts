@@ -322,6 +322,8 @@ export interface FormDef<R, D, L = unknown> {
   totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
+  /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */
+  chatterNeeds?: readonly PermissionCode[];
   /** The customer's view of the document (Aperçu) and the e-mail preview (V9). */
   preview?: PreviewDef<R>;
 }

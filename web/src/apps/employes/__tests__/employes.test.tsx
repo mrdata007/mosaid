@@ -15,6 +15,7 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { KanbanView } from '../../../views/kanban/KanbanView';
 import { ListView } from '../../../views/list/ListView';
+import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { EMPLOYES } from '../app';
@@ -31,7 +32,10 @@ const RH = ['employees.view', 'employees.edit', 'wages.view', 'wages.edit'];
 
 function renderAt(path: string, permissions: string[] = RH) {
   const w = workersServer({ permissions });
-  const transport = fixtureTransport([fixture(mePermissions, permissions), ...companyServer(), ...w.entries], {
+  const own = [fixture(mePermissions, permissions), ...companyServer(), ...w.entries];
+  // S3: the chatter under the employee form (ops this server does not answer itself)
+  const chatter = chatterServer().entries.filter((e) => !own.some((o) => o.op === e.op));
+  const transport = fixtureTransport([...own, ...chatter], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
     'POST /v1/files': (b) => ({ status: 200, body: { id: new URLSearchParams((b as { query: string }).query).get('id'), mime: 'image/png', bytes: 3 } }),
   });
@@ -134,6 +138,13 @@ describe('Employés screens', () => {
     expect(siteHint({ siteName: null, siteLastDay: null })).toBe('Pas de pointage sur un chantier que vous voyez.');
     // a server before 0106 sends no site keys at all
     expect(siteHint({})).toBe('Pas de pointage sur un chantier que vous voyez.');
+  });
+
+  it('S3: the employee form has its chatter (record type employee, the employee id)', async () => {
+    const { calls } = renderAt(`/a/employes/employes/${workerId(1)}`);
+    expect(await screen.findByRole('heading', { name: 'Brahim Démo' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Discussion' })).toBeInTheDocument();
+    await waitFor(() => expect(calls('chatter.summary').map((c) => c.input)).toContainEqual({ recordType: 'employee', recordId: workerId(1) }));
   });
 
   it('employees.view only: no Salaire tab, nothing editable, the server sent no wage', async () => {
