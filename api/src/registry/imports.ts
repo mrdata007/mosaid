@@ -1,7 +1,8 @@
 // Excel / CSV imports (0195, plan 2026-11-19 §5). Every statement needs data.import (the database
 // checks it). Reads are fixed SELECTs under row security: a job for its author and the owner, its lines
 // (they hold the file's cells) for the author only, a construction-pack target's job hidden while the
-// pack is off (policy: app.import_job_visible). Writes and the engine's steps are one app.import_* call
+// pack is off (policy: app.import_job_visible). No cell of a job older than 24 h ever leaves, whether
+// the hourly purge has run or not. Writes and the engine's steps are one app.import_* call
 // each. Personal columns are masked here (maskCells, from the target's field list) before any cell
 // leaves the API. The records themselves are made by the targets' own ops, never here.
 import {
@@ -80,8 +81,10 @@ export const IMPORTS_ENTRIES = [
                     'format', j.format, 'sheetName', j.sheet_name, 'encoding', j.encoding, 'headers', j.headers,
                     'mapping', j.mapping, 'options', j.options, 'mappingHash', j.mapping_hash, 'fileIssues', j.file_issues,
                     'sample', coalesce((SELECT json_agg(r.cells ORDER BY r.line) FROM public.import_job_rows r
-                                         WHERE r.job_id = j.id AND r.line <= 6 AND r.cells IS NOT NULL), '[]'::json),
-                    'cellsPurged', j.cells_purged_at IS NOT NULL, 'headerRow', j.header_row)
+                                         WHERE r.job_id = j.id AND r.line <= 6 AND r.cells IS NOT NULL
+                                           -- the 24 h promise holds even before the hourly purge has run
+                                           AND j.created_at >= now() - interval '24 hours'), '[]'::json),
+                    'cellsPurged', j.cells_purged_at IS NOT NULL OR j.created_at < now() - interval '24 hours', 'headerRow', j.header_row)
                     FROM public.import_jobs j WHERE j.company_id = app.current_company_id() AND j.id = $1::uuid) AS job,
                  g.ok IS NULL AS checked
             FROM g`,
@@ -96,13 +99,14 @@ export const IMPORTS_ENTRIES = [
   // The author's result lines, paged; onlyErrors = status error.
   registerOp(importsRows, {
     sql: `WITH g AS (SELECT app.require_permission('data.import') AS ok),
-          j AS (SELECT x.id, x.target, x.mapping, x.header_row FROM public.import_jobs x
+          j AS (SELECT x.id, x.target, x.mapping, x.header_row, x.created_at >= now() - interval '24 hours' AS fresh FROM public.import_jobs x
                  WHERE x.company_id = app.current_company_id() AND x.id = $1::uuid AND x.created_by = app.current_user_id()),
           r AS (SELECT y.* FROM public.import_job_rows y JOIN j ON j.id = y.job_id
                  WHERE NOT $2::boolean OR y.status = 'error')
           SELECT (SELECT json_build_object('target', j.target, 'mapping', j.mapping) FROM j) AS job,
                  (SELECT count(*)::int FROM r) AS total,
-                 (SELECT json_agg(json_build_object('line', p.line + (SELECT j.header_row FROM j) - 1, 'status', p.status, 'code', p.code, 'params', p.params, 'cells', p.cells)
+                 (SELECT json_agg(json_build_object('line', p.line + (SELECT j.header_row FROM j) - 1, 'status', p.status, 'code', p.code, 'params', p.params,
+                                                  'cells', CASE WHEN (SELECT j.fresh FROM j) THEN p.cells END)
                                   ORDER BY p.line)
                     FROM (SELECT r.* FROM r ORDER BY r.line OFFSET $3::int LIMIT $4::int) p) AS list,
                  g.ok IS NULL AS checked

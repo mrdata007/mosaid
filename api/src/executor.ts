@@ -195,7 +195,7 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
 }
 
 /** One line's outcome inside a batch: its value, or the code the screen would have shown (or an UndoLine code). */
-export type Attempt<T> = { ok: true; value: T } | { ok: false; status: number; code: ApiErrorCode | string };
+export type Attempt<T> = { ok: true; value: T } | { ok: false; status: number; code: ApiErrorCode | string; sqlstate?: string };
 
 /**
  * Thrown inside tx.attempt to undo the line on purpose (its replay key was already taken by another
@@ -221,7 +221,9 @@ export interface BatchTx {
   /**
    * Runs `work` inside a SAVEPOINT: on an error the savepoint is rolled back (this line's writes are
    * undone, its neighbours' kept) and the error mapped by mapDbError to the same { status, code } the
-   * screen would get. An error mapDbError does not know is a bug: re-thrown, the whole batch rolls back.
+   * screen would get. An unnamed SQLSTATE of class 22 / 23 -> invalid_value (+ sqlstate). pin_required is
+   * re-thrown (the whole request answers 401). Any other error mapDbError does not know is a bug:
+   * re-thrown, the whole batch rolls back.
    */
   attempt<T>(work: () => Promise<T>): Promise<Attempt<T>>;
 }
@@ -229,6 +231,11 @@ export interface BatchTx {
 export interface BatchOptions extends RunOpOptions {
   /** false = dry run: the same steps, the transaction ends with ROLLBACK. */
   commit: boolean;
+  /**
+   * The entries tx.run may run in this batch (the engine's own bookkeeping ops and the public ops its
+   * targets name). Anything else is a bug: refused before its SQL (500), the batch rolls back.
+   */
+  allowEntry: (entry: RegistryEntry) => boolean;
 }
 
 /**
@@ -253,6 +260,7 @@ export async function runBatch<T>(
       const tx: BatchTx = {
         session,
         async run(entry, input) {
+          if (!opts.allowEntry(entry)) throw new Error(`batch_entry_refused:${entry.op.name}`);
           const parsed = entry.op.input.safeParse(input);
           if (!parsed.success) throw new ApiError(400, 'invalid_input');
           checkCaller(session, entry.op, deps.now());
@@ -275,9 +283,16 @@ export async function runBatch<T>(
             await conn.query(`ROLLBACK TO SAVEPOINT ${name}`);
             await conn.query(`RELEASE SAVEPOINT ${name}`);
             if (err instanceof UndoLine) return { ok: false, status: 409, code: err.code };
+            // A PIN that expired mid-batch is the request's answer (401), never one line's.
+            if (err instanceof ApiError && err.code === 'pin_required') throw err;
             const mapped = mapDbError(err);
-            if (!mapped) throw err;
-            return { ok: false, status: mapped.status, code: mapped.code };
+            if (mapped) return { ok: false, status: mapped.status, code: mapped.code };
+            // A data exception (class 22) or an integrity violation (class 23) the error table does not
+            // name is this line's bad value, not a broken batch: invalid_value, with the SQLSTATE for the
+            // log (never the message: it may quote the value).
+            const sqlstate = typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : '';
+            if (/^2[23][0-9A-Z]{3}$/.test(sqlstate)) return { ok: false, status: 400, code: 'invalid_value', sqlstate };
+            throw err;
           }
         },
       };

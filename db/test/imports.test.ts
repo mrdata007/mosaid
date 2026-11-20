@@ -291,6 +291,26 @@ describe('import_refs (source file)', () => {
 });
 
 describe('purge', () => {
+  it('a done job keeps the cells of its refused lines (refused-lines file) until 24 h; the others go at the end', async () => {
+    const C = await seedCompany(t, 'Import Fictif Garde');
+    const c = as(C, 'owner');
+    const { id, hash } = await mappedJob(c);
+    await save(c, id, 'check', 0, hash, ['ok', 'error', 'ok'], []);
+    await t.asUser(c, async (q) => {
+      await q('SELECT app.import_chunk_begin($1, $2, $3, $4, $5, $6)', [id, 'customers', 'run', 0, 3, hash]);
+      await q('SELECT app.import_chunk_save($1, $2, $3, $4, $5::jsonb)', [id, 'run', 0, hash, results(0, ['created', 'error', 'already_imported'])]);
+      await q('SELECT app.import_job_finish($1)', [id]);
+    });
+    const live = async () =>
+      (await t.asAdmin((q) => q<{ line: number }>('SELECT line FROM import_job_rows WHERE job_id = $1 AND cells IS NOT NULL ORDER BY line', [id]))).map((r) => r.line);
+    expect(await live()).toEqual([3]);
+    await t.asAdmin((q) => q('SELECT app.import_purge(90)'));
+    expect(await live()).toEqual([3]);
+    await t.asAdmin((q) => q(`UPDATE import_jobs SET created_at = now() - interval '25 hours' WHERE id = $1`, [id]));
+    await t.asAdmin((q) => q('SELECT app.import_purge(90)'));
+    expect(await live()).toEqual([]);
+  });
+
   it('cells of ended and old jobs, expired, old jobs deleted; only the admin login may run it', async () => {
     const C = await seedCompany(t, 'Import Fictif Purge');
     const c = as(C, 'owner');

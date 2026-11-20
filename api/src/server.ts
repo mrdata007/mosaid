@@ -75,6 +75,16 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ...(deps.logStream ? { stream: deps.logStream } : {}),
       // Bodies are never logged by Fastify; headers that carry a session are masked anyway.
       redact: ['req.headers.authorization', 'req.headers.cookie'],
+      // A request line's URL never carries a user's file name (imports: ?name=…): masked.
+      serializers: {
+        req: (req: { method?: string; url?: string; hostname?: string; ip?: string; socket?: { remotePort?: number } }) => ({
+          method: req.method,
+          url: typeof req.url === 'string' ? req.url.replace(/([?&]name=)[^&]*/g, '$1[masqué]') : req.url,
+          hostname: req.hostname,
+          remoteAddress: req.ip,
+          remotePort: req.socket?.remotePort,
+        }),
+      },
     },
     trustProxy: config.trustProxy,
     bodyLimit: 64 * 1024,

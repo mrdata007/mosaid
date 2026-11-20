@@ -129,6 +129,7 @@ beforeAll(async () => {
     importTargets: new Map([
       ['test_partners', testTarget('test_partners', { existing })],
       ['tender_lines', testTarget('tender_lines', { pack: true })],
+      ['test_block', testTarget('test_block', { partial: false })],
     ]),
   });
   await app.ready();
@@ -140,9 +141,8 @@ afterAll(async () => {
 });
 
 describe('targets and contract', () => {
-  it('every registered target has its contract meta; S1 registers none; no import op is an AI tool', () => {
+  it('every registered target has its contract meta; no import op is an AI tool', () => {
     for (const [key, target] of IMPORT_TARGETS) expect(IMPORT_TARGET_METAS[key], key).toBe(target.meta);
-    expect(IMPORT_TARGETS.size).toBe(0);
     expect(Object.values(TOOL_OPS).flat().filter((o) => o.startsWith('imports.'))).toEqual([]);
   });
 });
@@ -279,7 +279,27 @@ describe('check (dry run) and run', () => {
     const end = await runAll(owner, jobId, hash);
     expect(end).toMatchObject({ status: 'done', done: true, counts: { created: 3, error: 4 } });
     expect(await customersNamed(A.companyId, 'Atlas%')).toBe(before + 3);
-    expect(await liveCells(jobId)).toBe(0);
+    // QA decision: created lines' cells deleted at the end; the 4 refused lines keep theirs (refused-lines file)
+    const kept = await t.asAdmin((q) =>
+      q<{ status: string; has: boolean }>('SELECT status, cells IS NOT NULL AS has FROM import_job_rows WHERE job_id = $1 ORDER BY line', [jobId]),
+    );
+    expect(kept.map((k) => [k.status, k.has])).toEqual([
+      ['created', false],
+      ['created', false],
+      ['error', true],
+      ['created', false],
+      ['error', true],
+      ['error', true],
+      ['error', true],
+    ]);
+    // the refused-lines file after Importer: the original columns of the refused lines, + Ligne, Erreur; CIN masked
+    const rep = await app.inject({ method: 'GET', url: `/v1/imports/${jobId}/report`, headers: bearer(owner) });
+    expect(rep.statusCode).toBe(200);
+    const xml = rep.rawPayload.toString('utf8');
+    for (const v of ['Atlas Mauvais ICE', '00123456700009', 'Atlas Double', 'Atlas CIN', 'Ligne', 'Erreur']) expect(xml, v).toContain(v);
+    expect(xml).not.toContain('Atlas Un<');
+    expect(xml).not.toContain('Atlas Trois');
+    expect(xml).not.toContain(CIN);
     const replay = await post(`/v1/imports/${jobId}/run`, owner, { fromRow: 0, mappingHash: hash });
     expect(replay.body).toMatchObject({ replay: true, status: 'done', counts: { created: 3, error: 4 } });
     expect(await customersNamed(A.companyId, 'Atlas%')).toBe(before + 3);
@@ -305,6 +325,43 @@ describe('check (dry run) and run', () => {
     expect(await customersNamed(A.companyId, 'Atlas%')).toBe(before);
     const rows = await rowsOf(owner, id);
     expect(rows.rows.find((r) => r.line === 9)).toMatchObject({ status: 'exists' });
+  });
+
+  it('all or nothing: a clean check, then a line refused at run -> nothing written, back to checked with the error + blocked_by_other_line', async () => {
+    const owner = tok(A, 'owner');
+    const id = randomUUID();
+    expect((await upload(owner, id, csv(['Bloc Un;001234567000389;', 'Bloc Deux;001234567000390;']), 'test_block')).status).toBe(200);
+    const h = await mapJob(owner, id);
+    expect((await checkAll(owner, id)).counts).toEqual({ ok: 2 });
+    // between the test and the import, someone types the second customer by hand
+    expect((await op('customers.create', owner, { name: 'Bloc Main', legal: { ice: '001234567000390' } })).status).toBe(200);
+    const form = await op('customers.create', owner, { name: 'Bloc Encore', legal: { ice: '001234567000390' } });
+    expect(form.status).toBe(409);
+    const before = await counts();
+    const r = await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: h });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ status: 'checked', done: false, counts: { error: 1, warning: 1 } });
+    expect(await counts()).toEqual(before);
+    expect(await customersNamed(A.companyId, 'Bloc Un')).toBe(0);
+    expect((await rowsOf(owner, id)).rows.map((x) => [x.line, x.status, x.code])).toEqual([
+      [2, 'warning', 'blocked_by_other_line'],
+      [3, 'error', form.body.code],
+    ]);
+    // run stays refused until the file is fixed
+    expect((await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: h })).body.code).toBe('invalid_transition');
+    await op('imports.cancel', owner, { jobId: id });
+  });
+
+  it('24 h: a job older than 24 h shows no cell, even before the hourly purge ran', async () => {
+    const owner = tok(A, 'owner');
+    const id = randomUUID();
+    expect((await upload(owner, id, csv(['Vingt Quatre;;']))).status).toBe(200);
+    await t.asAdmin((q) => q(`UPDATE import_jobs SET created_at = now() - interval '25 hours' WHERE id = $1`, [id]));
+    expect(await liveCells(id)).toBe(1); // still stored: the purge has not run
+    expect((await op('imports.get', owner, { jobId: id })).body.data).toMatchObject({ sample: [], cellsPurged: true, status: 'expired' });
+    expect((await rowsOf(owner, id)).rows.map((r) => r.cells)).toEqual([null]);
+    const rep = await app.inject({ method: 'GET', url: `/v1/imports/${id}/report`, headers: bearer(owner) });
+    expect(rep.rawPayload.toString('utf8')).not.toContain('Vingt Quatre');
   });
 
   it('run refused unless checked: before a check, or after the mapping changed -> 409', async () => {
@@ -363,7 +420,8 @@ describe('roles, other company, pack', () => {
     expect((await op('imports.get', adm, { jobId: id })).body.data).toMatchObject({ id, sample: [['Olivier Un', null, null]] });
     expect((await op('imports.list', tok(A, 'ventes'))).body).toEqual({ code: 'forbidden_role' });
     expect((await op('imports.targets', tok(A, 'ventes'))).body).toEqual({ code: 'forbidden_role' });
-    expect((await op('imports.targets', adm)).body).toEqual({ data: [] });
+    const offered = (await op('imports.targets', adm)).body.data as { key: string }[];
+    for (const m of offered) expect(IMPORT_TARGET_METAS[m.key], m.key).toBeDefined();
     await op('imports.cancel', adm, { jobId: id });
   });
 
@@ -444,6 +502,9 @@ describe('downloads, logs, purge', () => {
     const all = logs.join('\n');
     expect(all).toContain('import_chunk');
     for (const v of [CIN, 'Atlas Un', '001234567000089', 'Client Un', 'Rapport']) expect(all, v).not.toContain(v);
+    // the file name of the upload URL (?name=clients.csv) is masked in the request lines
+    expect(all).toContain('/v1/imports?');
+    expect(all).not.toContain('clients.csv');
   });
 
   it('purge-imports: cells of jobs older than 24 h deleted, expired', async () => {

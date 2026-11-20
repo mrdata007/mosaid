@@ -33,8 +33,11 @@
 --                       line is done; COMMIT.
 --    A chunk sent twice is a replay (from_row below next_row): nothing is done again, the stored
 --    counts are answered. run needs status checked with the SAME mapping_hash (stale otherwise).
--- 6. Cells are deleted when the job ends (done / cancelled) and at the latest 24 h after the upload
---    (app.import_purge, admin login only: npm run purge-imports); the job and its result lines (line,
+-- 6. Cells: a cancelled job's at once; a done job's lines that made or found their record (created /
+--    updated / exists / already_imported) at once, its refused and warned lines' kept so the
+--    refused-lines file after the import still has the original columns; everything at the latest 24 h
+--    after the upload (app.import_purge, admin login only: npm run purge-imports, run hourly). Reads
+--    never show the cells of a job older than 24 h, purged or not. The job and its result lines (line,
 --    status, code, masked params) are kept 90 days.
 --
 -- Error codes: forbidden_role, not_found, invalid_event, invalid_transition, quota_exceeded, stale,
@@ -576,7 +579,9 @@ CREATE FUNCTION app.import_chunk_save(p_job uuid, p_phase text, p_from integer, 
   END
   $$;
 
--- The run's last chunk: importing with every line done -> done; the cells are deleted now.
+-- The run's last chunk: importing with every line done -> done. The cells of the lines that made or
+-- found their record are deleted now; refused / warned lines keep theirs (the refused-lines file)
+-- until the 24 h purge.
 CREATE FUNCTION app.import_job_finish(p_job uuid) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -589,9 +594,9 @@ CREATE FUNCTION app.import_job_finish(p_job uuid) RETURNS jsonb
     IF v.status <> 'importing' OR v.next_row <> v.row_count THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
-    UPDATE public.import_job_rows r SET cells = NULL WHERE r.job_id = v.id;
-    UPDATE public.import_jobs j SET status = 'done', finished_at = now(), cells_purged_at = now(), updated_at = now()
-     WHERE j.id = v.id;
+    UPDATE public.import_job_rows r SET cells = NULL
+     WHERE r.job_id = v.id AND r.status IN ('created', 'updated', 'exists', 'already_imported');
+    UPDATE public.import_jobs j SET status = 'done', finished_at = now(), updated_at = now() WHERE j.id = v.id;
     RETURN jsonb_build_object('replay', false, 'status', 'done', 'nextRow', v.next_row, 'rowCount', v.row_count, 'counts', v.counts);
   END
   $$;
@@ -677,8 +682,9 @@ CREATE FUNCTION app.import_targets_context() RETURNS jsonb
   END
   $$;
 
--- Admin login only (erp_migrator, BYPASSRLS; npm run purge-imports): cells of ended jobs and of jobs
--- older than 24 h deleted, open jobs older than 24 h -> expired, jobs (and their lines) older than
+-- Admin login only (erp_migrator, BYPASSRLS; npm run purge-imports, hourly): cells of cancelled /
+-- expired jobs and of every job older than 24 h deleted (a done job keeps its refused lines' cells
+-- until then), open jobs older than 24 h -> expired, jobs (and their lines) older than
 -- p_keep_days (>= 30) deleted. Every company. Answers {cellsPurged, expired, deleted}.
 CREATE FUNCTION app.import_purge(p_keep_days integer DEFAULT 90) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE
@@ -698,9 +704,9 @@ CREATE FUNCTION app.import_purge(p_keep_days integer DEFAULT 90) RETURNS jsonb
     UPDATE public.import_job_rows r SET cells = NULL
       FROM public.import_jobs j
      WHERE j.company_id = r.company_id AND j.id = r.job_id AND r.cells IS NOT NULL
-       AND (j.status IN ('done', 'cancelled', 'expired') OR j.created_at < now() - interval '24 hours');
+       AND (j.status IN ('cancelled', 'expired') OR j.created_at < now() - interval '24 hours');
     UPDATE public.import_jobs j SET cells_purged_at = now()
-     WHERE j.cells_purged_at IS NULL AND (j.status IN ('done', 'cancelled', 'expired') OR j.created_at < now() - interval '24 hours');
+     WHERE j.cells_purged_at IS NULL AND (j.status IN ('cancelled', 'expired') OR j.created_at < now() - interval '24 hours');
     GET DIAGNOSTICS v_cells = ROW_COUNT;
     DELETE FROM public.import_jobs j WHERE j.created_at < now() - make_interval(days => p_keep_days);
     GET DIAGNOSTICS v_deleted = ROW_COUNT;

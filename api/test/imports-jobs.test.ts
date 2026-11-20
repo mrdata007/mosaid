@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   CONSTRUCTION_PACK_IMPORT_TARGETS,
+  defineOp,
+  z,
   importLineMessage,
   importMessage,
   isConstructionPackCall,
@@ -16,7 +18,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
-import { runBatch, runOp, UndoLine, type ExecDeps, type SessionResolver } from '../src/executor.js';
+import { runBatch, runOp, UndoLine, type BatchOptions, type ExecDeps, type SessionResolver } from '../src/executor.js';
+import { registerOp, type RegistryEntry } from '../src/op-registry.js';
 import { checkMapping, chunkSize, cleanFileName, fieldCells, fileLine, maskParams, maskedPersonalFields, personalKey, suggestMapping } from '../src/imports/jobs.js';
 import { fileErrorStatus } from '../src/imports/routes.js';
 import { REGISTRY } from '../src/registry/index.js';
@@ -128,6 +131,13 @@ describe('runBatch (executor)', () => {
     return c ? { userId: c.userId, companyId: c.companyId, deviceId: c.deviceId, isShop: c.isShop, pinVerifiedAt: c.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 600_000)) } : null;
   };
   const create = REGISTRY.get('customers.create')!;
+  const packSwitch = REGISTRY.get('company.set_construction_pack')!;
+  // probes: a data exception (22012) and an unknown function (42883), as a line's step would raise them
+  const probeOp = (name: string) => defineOp({ name, input: z.strictObject({}), output: z.unknown() });
+  const divByZero = registerOp(probeOp('probe.div_zero'), { sql: `SELECT 1 / (SELECT 0) AS v`, params: () => [], guard: 'member' });
+  const noFunction = registerOp(probeOp('probe.no_function'), { sql: `SELECT app.no_such_function_probe() AS v`, params: () => [], guard: 'member' });
+  const allowed = new Set<RegistryEntry>([create, packSwitch, divByZero, noFunction]);
+  const opts = (commit: boolean): BatchOptions => ({ commit, allowEntry: (e) => allowed.has(e) });
   const count = async () => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM customers WHERE company_id = $1 AND name LIKE 'Lot %'`, [A.companyId])))[0]!.n;
 
   beforeAll(async () => {
@@ -146,13 +156,14 @@ describe('runBatch (executor)', () => {
   });
 
   const GATE = { name: 'imports.run', stepUp: true, shop: false };
+  const CHECK = { name: 'imports.check', stepUp: false, shop: false };
 
   it('the same entry as runOp: no session 401, shop 403, stale PIN 401 — before any step', async () => {
     const work = async () => 'ran';
-    await expect(runBatch(deps, 'nobody', GATE, { target: 'x' }, work, { commit: true })).rejects.toThrow('no_session');
-    await expect(runBatch(deps, 'shop', GATE, { target: 'x' }, work, { commit: true })).rejects.toThrow('forbidden_role');
-    await expect(runBatch(deps, 'stale', GATE, { target: 'x' }, work, { commit: true })).rejects.toThrow('pin_required');
-    await expect(runBatch(deps, 'owner', GATE, { target: 'tender_lines' }, work, { commit: true })).resolves.toBe('ran');
+    await expect(runBatch(deps, 'nobody', GATE, { target: 'x' }, work, opts(true))).rejects.toThrow('no_session');
+    await expect(runBatch(deps, 'shop', GATE, { target: 'x' }, work, opts(true))).rejects.toThrow('forbidden_role');
+    await expect(runBatch(deps, 'stale', GATE, { target: 'x' }, work, opts(true))).rejects.toThrow('pin_required');
+    await expect(runBatch(deps, 'owner', GATE, { target: 'tender_lines' }, work, opts(true))).resolves.toBe('ran');
     await expect(runOp(deps, create, 'shop', { name: 'Lot shop', legal: {} })).rejects.toThrow('forbidden_role');
   });
 
@@ -174,7 +185,7 @@ describe('runBatch (executor)', () => {
           await tx.attempt(() => tx.run(create, { name: `Lot ${commit} 3`, legal: {}, extra: 1 })),
           await tx.attempt(() => tx.run(create, { name: `Lot ${commit} 4`, legal: {} })),
         ],
-        { commit },
+        opts(commit),
       );
     const dry = await lines(false);
     expect(dry.map((a) => (a.ok ? 'ok' : a.code))).toEqual(['ok', 'already_imported', 'invalid_input', 'invalid_input', 'ok']);
@@ -184,18 +195,52 @@ describe('runBatch (executor)', () => {
   });
 
   it('every step is refused by its own permission in the database (forbidden_role), the batch goes on', async () => {
-    const out = await runBatch(deps, 'worker', { name: 'imports.check', stepUp: false, shop: false }, {}, async (tx) => tx.attempt(() => tx.run(create, { name: 'Lot worker', legal: {} })), {
-      commit: true,
-    });
+    const out = await runBatch(deps, 'worker', CHECK, {}, async (tx) => tx.attempt(() => tx.run(create, { name: 'Lot worker', legal: {} })), opts(true));
     expect(out).toEqual({ ok: false, status: 403, code: 'forbidden_role' });
   });
 
-  it('a step op flagged stepUp needs the fresh PIN inside a batch too', async () => {
-    const stepUpOp = REGISTRY.get('company.set_construction_pack')!;
-    expect(stepUpOp.op.stepUp).toBe(true);
-    const out = await runBatch(deps, 'stale', { name: 'imports.check', stepUp: false, shop: false }, {}, async (tx) => tx.attempt(() => tx.run(stepUpOp, { on: true })), {
-      commit: false,
-    });
-    expect(out).toEqual({ ok: false, status: 401, code: 'pin_required' });
+  it('an unnamed SQLSTATE of class 22 / 23 -> the line is invalid_value (sqlstate kept for the log); the next line still runs', async () => {
+    const before = await count();
+    const out = await runBatch(
+      deps,
+      'owner',
+      CHECK,
+      {},
+      async (tx) => [await tx.attempt(() => tx.run(divByZero, {})), await tx.attempt(() => tx.run(create, { name: 'Lot après 22', legal: {} }))],
+      opts(true),
+    );
+    expect(out[0]).toEqual({ ok: false, status: 400, code: 'invalid_value', sqlstate: '22012' });
+    expect(out[1]!.ok).toBe(true);
+    expect(await count()).toBe(before + 1);
+  });
+
+  it('any other unknown error aborts the whole batch (nothing kept)', async () => {
+    const before = await count();
+    await expect(
+      runBatch(
+        deps,
+        'owner',
+        CHECK,
+        {},
+        async (tx) => {
+          await tx.attempt(() => tx.run(create, { name: 'Lot avant 42', legal: {} }));
+          return tx.attempt(() => tx.run(noFunction, {}));
+        },
+        opts(true),
+      ),
+    ).rejects.toMatchObject({ code: '42883' });
+    expect(await count()).toBe(before);
+  });
+
+  it('a step flagged stepUp without a fresh PIN aborts the batch with 401 pin_required (never a line error)', async () => {
+    expect(packSwitch.op.stepUp).toBe(true);
+    await expect(runBatch(deps, 'stale', CHECK, {}, async (tx) => tx.attempt(() => tx.run(packSwitch, { on: true })), opts(false))).rejects.toThrow('pin_required');
+  });
+
+  it('tx.run refuses an entry the batch did not allow, before its SQL', async () => {
+    const other = REGISTRY.get('customers.update')!;
+    await expect(runBatch(deps, 'owner', CHECK, {}, async (tx) => tx.attempt(() => tx.run(other, { customerId: randomUUID(), fields: {} })), opts(false))).rejects.toThrow(
+      'batch_entry_refused:customers.update',
+    );
   });
 });

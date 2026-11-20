@@ -1,8 +1,10 @@
 // `npm run purge-imports -- [--days 90]`
-// Excel / CSV imports (0195): deletes the staged cells of every ended job and of every job older than
-// 24 h, marks open jobs older than 24 h expired, and deletes jobs (with their result lines) older than
+// Excel / CSV imports (0195): deletes the staged cells of cancelled / expired jobs and of every job
+// older than 24 h, marks open jobs older than 24 h expired, and deletes jobs (with their result lines) older than
 // N days, in every company (app.import_purge; at least 30 days). Run as the migration login
-// (DATABASE_ADMIN_URL, erp_migrator: BYPASSRLS), e.g. hourly from cron. Prints counts only, never a
+// (DATABASE_ADMIN_URL, erp_migrator: BYPASSRLS). Deploy: run it HOURLY (cron or a timer) so staged
+// cells never outlive 24 h by much (the reads already hide them after 24 h). A done job keeps the cells
+// of its refused / warned lines (the refused-lines file) until this purge. Prints counts only, never a
 // value. Nothing is scheduled by this repository.
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';

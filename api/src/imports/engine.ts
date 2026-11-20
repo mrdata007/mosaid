@@ -63,8 +63,18 @@ const OPS = {
   claim: internal('imports.ref_claim'),
   refs: internal('imports.refs_find'),
   rows: internal('imports.rows'),
+  targets: internal('imports.targets'),
   permissions: internal('me.permissions'),
 } as const;
+const OWN: ReadonlySet<RegistryEntry> = new Set(Object.values(OPS));
+
+/**
+ * What tx.run may run in an import batch: the engine's own entries above, and the server registry's
+ * public ops (the very entry objects) that are not imports.* — what targets name in steps / lookups.
+ */
+export function batchAllow(deps: EngineDeps): (entry: RegistryEntry) => boolean {
+  return (e) => OWN.has(e) || (!e.op.name.startsWith('imports.') && deps.registry.get(e.op.name) === e);
+}
 
 export function targetOf(deps: EngineDeps, key: string): AnyImportTarget {
   const t = deps.targets.get(key);
@@ -114,7 +124,7 @@ export async function stageUpload(
       }
       return r.created;
     },
-    { commit: true, requireFullPlan: true },
+    { commit: true, requireFullPlan: true, allowEntry: batchAllow(deps) },
   );
   const { suggested, missing, unused } = suggestMapping(target.meta, sheet.headers);
   deps.log({ jobId: q.id, target: q.target, format: sheet.format, rows: sheet.rows.length, columns: sheet.headers.length, created }, 'import_uploaded');
@@ -239,7 +249,10 @@ async function processLine(c: ChunkCtx, row: { line: number; cells: (string | nu
     await claim(id);
     return id;
   });
-  if (!a.ok) return a.code === 'already_imported' ? notice('already_imported', null) : refused({ code: a.code });
+  if (!a.ok) {
+    if (a.sqlstate) c.deps.log({ jobId: c.head.id, line: row.line, sqlstate: a.sqlstate }, 'import_line_data_error');
+    return a.code === 'already_imported' ? notice('already_imported', null) : refused({ code: a.code });
+  }
   const warn = warning ? { code: warning.code, params: maskParams(meta, cells, warning.params) } : { code: null, params: null };
   return phase === 'check'
     ? { line: row.line, status: warning ? 'warning' : 'ok', key, ...warn }
@@ -299,11 +312,11 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
 
   let state: ImportChunkState;
   if (phase === 'check') {
-    const out = await runBatch(deps.exec, token, gate, { target: head.target }, work, { commit: false, requireFullPlan: true });
+    const out = await runBatch(deps.exec, token, gate, { target: head.target }, work, { commit: false, requireFullPlan: true, allowEntry: batchAllow(deps) });
     state = out.replay ?? ((await runOp(deps.exec, OPS.save, token, { jobId, phase, fromRow, mappingHash: hash, results: out.results, fileIssues: out.fileIssues })) as ImportChunkState);
   } else {
     try {
-      const out = await runBatch(deps.exec, token, gate, { target: head.target }, work, { commit: true, requireFullPlan: true });
+      const out = await runBatch(deps.exec, token, gate, { target: head.target }, work, { commit: true, requireFullPlan: true, allowEntry: batchAllow(deps) });
       state = out.replay ?? out.state!;
     } catch (e) {
       if (!(e instanceof FileRefused)) throw e;
@@ -354,6 +367,6 @@ export async function reportLines(
       }
       return { target, headers: head.headers, fileName: head.fileName, lines };
     },
-    { commit: false },
+    { commit: false, allowEntry: batchAllow(deps) },
   );
 }

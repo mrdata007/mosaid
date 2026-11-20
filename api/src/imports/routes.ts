@@ -32,7 +32,7 @@ import { inTransaction, runBatch, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { REGISTRY } from '../registry/index.js';
-import { checkChunk, IMPORT_GATES, precheckUpload, reportLines, runChunk, stageUpload, targetOf, type EngineDeps } from './engine.js';
+import { batchAllow, checkChunk, IMPORT_GATES, precheckUpload, reportLines, runChunk, stageUpload, targetOf, type EngineDeps } from './engine.js';
 import { ImportFileError, parseUpload } from './parse.js';
 import type { AnyImportTarget } from './targets/types.js';
 import { writeXlsx, type WriteCell } from './xlsx-write.js';
@@ -214,7 +214,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
           const permissions = new Set((await tx.run(permissionsEntry, {})) as string[]);
           return visibleTargets([target.meta], permissions, true)[0];
         },
-        { commit: false },
+        { commit: false, allowEntry: batchAllow(engine) },
       );
       if (!meta) throw new ApiError(403, 'forbidden_role');
       const textColumns = meta.fields.flatMap((f, i) => (f.pii || ['ice', 'phone', 'code', 'text'].includes(f.kind) ? [i] : []));
