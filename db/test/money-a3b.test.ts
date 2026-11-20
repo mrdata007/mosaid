@@ -162,6 +162,40 @@ describe('app.text_check_get (the Checker reads the bill only here)', () => {
     expect(n).toBe(0);
     expect(await val<boolean>(c.as('checker'), `SELECT app.has_permission('purchases.view') AS v`)).toBe(false);
   });
+
+  it('T15-003: editing a bill after request_check refuses approving the stale check (stale)', async () => {
+    const bill = await propose(c.as('achats'), 'STALE-1');
+    const chk = await requestCheck(bill, c.as('achats'));
+    await t.asUser(c.as('achats'), (q) =>
+      q('SELECT app.update_supplier_invoice($1, $2::jsonb, NULL)', [bill, JSON.stringify({ supplier_ref: 'STALE-1b' })]),
+    );
+    expect(await checkGet(chk)).toMatchObject({ status: 'waiting', subjectRev: 1, bill: { supplierRef: 'STALE-1b', contentChanged: true } });
+
+    // Stale approval refused whether expectedRev is provided or omitted, and even on direct decide_text_check
+    await expect(
+      t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check_at($1, true, NULL, 1)', [chk])),
+    ).rejects.toThrow('stale');
+    await expect(
+      t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check_at($1, true, NULL, NULL)', [chk])),
+    ).rejects.toThrow('stale');
+    await expect(
+      t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check($1, true, NULL)', [chk])),
+    ).rejects.toThrow('stale');
+    // Rejecting with stale expectedRev is also refused
+    await expect(
+      t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check_at($1, false, $2, 1)', [chk, 'Modifié'])),
+    ).rejects.toThrow('stale');
+    expect(await checkGet(chk)).toMatchObject({ status: 'waiting' });
+
+    // Rejecting without expectedRev (UI Reject button when contentChanged = true) still works
+    await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check_at($1, false, $2, NULL)', [chk, 'Modifié']));
+    expect(await checkGet(chk)).toMatchObject({ status: 'rejected' });
+
+    // A fresh check on the edited bill can be approved with its current rev
+    const chk2 = await requestCheck(bill, c.as('achats'));
+    await t.asUser(c.as('checker'), (q) => q('SELECT app.decide_text_check_at($1, true, NULL, 2)', [chk2]));
+    expect(await checkGet(chk2)).toMatchObject({ status: 'approved' });
+  });
 });
 
 describe('app.update_invoice_draft: the order is the ceiling', () => {
