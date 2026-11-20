@@ -175,7 +175,8 @@ describe('vendor bills screens', () => {
 
   it('a Checker (text.check, no purchases.view) has no Fournisseurs menu and cannot open a bill here', async () => {
     const { router } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`, { permissions: ['sales.view', 'text.check'] });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
+    expect(router.state.location.pathname).not.toBe('/');
   });
 });
 
