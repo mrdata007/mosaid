@@ -328,6 +328,9 @@ describe('0156 owner recovery', () => {
 
   it('e-mail code works the same (case of the address does not matter to the API, stored lower-case)', async () => {
     const o = await lockedOwner(A);
+    // 0157: e-mail is used only when the owner chose it.
+    expect(await start(o.email, rnd(), '000777')).toEqual([]);
+    await sql(`UPDATE auth.credentials SET recovery_channel = 'email' WHERE user_id = $1`, [o.id]);
     const req = rnd();
     expect(await start(o.email, req, '000777')).toEqual([{ channel: 'email', destination: o.email }]);
     expect(await finish(req, '000777', rnd())).toHaveLength(1);
@@ -428,6 +431,7 @@ describe('0156 owner recovery', () => {
     expect(sent).toEqual([{ destination: 'neuf.b@example.test' }]);
     expect(await asAuth((q) => q<{ ok: boolean }>('SELECT auth.finish_email_check($1, $2) AS ok', [sha(tok), sha('wrong')]))).toEqual([{ ok: false }]);
     expect(await asAuth((q) => q<{ ok: boolean }>('SELECT auth.finish_email_check($1, $2) AS ok', [sha(tok), sha('c1')]))).toEqual([{ ok: true }]);
+    await sql(`UPDATE auth.credentials SET recovery_channel = 'email' WHERE user_id = $1`, [o]);
     expect(await start('neuf.b@example.test', rnd(), '123456')).toHaveLength(1);
   });
 

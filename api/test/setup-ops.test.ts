@@ -385,6 +385,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'notices.read': async () => ({}),
   'recovery.get': async () => ({}),
   'recovery.set_email': async () => ({ email: `r-${uniq()}@example.test` }),
+  'recovery.set_channel': async () => ({ channel: 'sms' }),
   // Admin ops (0106)
   'people.rename': async () => ({ userId: await member(), displayName: `N ${uniq()}` }),
   'people.set_face': async () => {
