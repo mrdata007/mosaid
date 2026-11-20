@@ -6,7 +6,7 @@
 // the user turn the PDFs, this company's part and the instruction. No tool, no web access, no
 // fallback to another model (a model the database has no price for could not be counted).
 import Anthropic from '@anthropic-ai/sdk';
-import { ModelCallError, NO_USAGE, type ModelAnswer, type ModelClient, type ModelRequest } from './client.js';
+import { MODEL_DOCUMENT_MIMES, ModelCallError, NO_USAGE, type ModelAnswer, type ModelClient, type ModelRequest } from './client.js';
 
 /** The part of the SDK client used here (tests pass a fake). */
 export type MessagesApi = Pick<Anthropic, 'messages'>;
@@ -20,17 +20,20 @@ const API_BASE_URL = 'https://api.anthropic.com';
 export function buildRequest(req: ModelRequest): Anthropic.MessageStreamParams {
   const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: req.system }];
   if (req.cacheable !== '') system.push({ type: 'text', text: req.cacheable, cache_control: { type: 'ephemeral' } });
-  const content: Anthropic.ContentBlockParam[] = req.documents.map((d) => ({
-    type: 'document' as const,
-    source: { type: 'base64' as const, media_type: d.mime, data: d.data.toString('base64') },
-    title: d.title || 'document',
-  }));
+  const content: Anthropic.ContentBlockParam[] = req.documents.flatMap((d): Anthropic.ContentBlockParam[] =>
+    d.mime === 'application/pdf'
+      ? [{ type: 'document', source: { type: 'base64', media_type: d.mime, data: d.data.toString('base64') }, title: d.title || 'document' }]
+      : [
+          { type: 'text', text: `Document : ${d.title || 'document'}` },
+          { type: 'image', source: { type: 'base64', media_type: d.mime, data: d.data.toString('base64') } },
+        ],
+  );
   if (req.perCall !== '') content.push({ type: 'text', text: req.perCall });
   content.push({ type: 'text', text: req.instruction });
   return {
     model: req.model,
     max_tokens: req.maxOutputTokens,
-    output_config: { effort: 'medium' },
+    output_config: req.jsonSchema ? { effort: 'medium', format: { type: 'json_schema', schema: req.jsonSchema } } : { effort: 'medium' },
     system,
     messages: [{ role: 'user', content }],
   };
@@ -39,6 +42,9 @@ export function buildRequest(req: ModelRequest): Anthropic.MessageStreamParams {
 export function anthropicModelClient(api: MessagesApi): ModelClient {
   return {
     async complete(req: ModelRequest, signal: AbortSignal): Promise<ModelAnswer> {
+      // Only the document types the interface allows (a caller outside TypeScript's checks): refused
+      // before any call, so nothing is billed.
+      if (req.documents.some((d) => !MODEL_DOCUMENT_MIMES.includes(d.mime))) throw new ModelCallError('model_error', NO_USAGE);
       let message: Anthropic.Message;
       // Set once the provider has started the answer (message_start): from then on the call is billed.
       let started: Anthropic.Usage | null = null;

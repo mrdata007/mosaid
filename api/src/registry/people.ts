@@ -18,6 +18,7 @@ import {
   noticesRead,
   recoveryGet,
   recoverySetEmail,
+  recoverySetChannel,
   rolesAssignable,
   rolesCreate,
   rolesList,
@@ -113,7 +114,7 @@ export const PEOPLE_ENTRIES = [
     map: (rows) =>
       rows.map((r) => ({
         id: str(r.id),
-        kind: str(r.kind) as 'member_locked' | 'owner_recovered' | 'recovery_email_set',
+        kind: str(r.kind) as 'member_locked' | 'owner_recovered' | 'recovery_email_set' | 'recovery_channel_set',
         subjectUserId: str(r.subject_user_id),
         subjectName: str(r.subject_name),
         lockMinutes: r.lock_minutes == null ? null : int(r.lock_minutes),
@@ -129,14 +130,21 @@ export const PEOPLE_ENTRIES = [
   }),
   // 0156: the owner's own recovery contacts.
   registerOp(recoveryGet, {
-    sql: `SELECT phone_tail, email, email_verified FROM app.my_recovery()`,
+    sql: `SELECT phone_tail, email, email_verified, channel FROM app.my_recovery()`,
     params: () => [],
     guard: 'owner',
-    map: (rows) => ({ phoneTail: strOrNull(rows[0]?.phone_tail), email: strOrNull(rows[0]?.email), emailVerified: bool(rows[0]?.email_verified) }),
+    map: (rows) => ({ phoneTail: strOrNull(rows[0]?.phone_tail), email: strOrNull(rows[0]?.email), emailVerified: bool(rows[0]?.email_verified), channel: rows[0]?.channel === 'email' ? ('email' as const) : ('sms' as const) }),
   }),
   registerOp(recoverySetEmail, {
     sql: `SELECT app.set_recovery_email($1::text)`,
     params: (i) => [i.email],
+    guard: 'owner',
+    map: ok,
+  }),
+  // 0157: the owner picks SMS or e-mail for his recovery code.
+  registerOp(recoverySetChannel, {
+    sql: `SELECT app.set_recovery_channel($1::text)`,
+    params: (i) => [i.channel],
     guard: 'owner',
     map: ok,
   }),

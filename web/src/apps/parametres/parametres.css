@@ -144,3 +144,13 @@
   flex: 1 1 16rem;
   min-inline-size: 0;
 }
+
+/* 0157: SMS or e-mail for the owner's recovery code; the SMS warning on its own line */
+.mo-admin__recovery-channel {
+  margin-block-start: var(--mo-s-3);
+}
+
+.mo-admin__warn {
+  display: block;
+  color: var(--mo-text-2);
+}

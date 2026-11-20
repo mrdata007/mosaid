@@ -76,6 +76,10 @@ export const DB_CODES = [
   'duplicate_id_number',
   // 0156: recovery.set_email, the address is another person's (409)
   'email_taken',
+  // 0157: recovery.set_channel 'email' before the e-mail is verified (409)
+  'email_unverified',
+  // 0157: recovery.set_channel 'sms' for an account with no phone (409)
+  'phone_missing',
   'duplicate_partner',
   // 0089: a price-list rule / customer price that already exists for the same key (409)
   'duplicate_rule',

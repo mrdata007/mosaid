@@ -92,7 +92,7 @@ export const peopleUnlockNow = defineOp({
 
 // ---- 0156: notices for the owner and the admins (each lock-out, an owner's recovery) ----------------
 
-export const NoticeKind = z.enum(['member_locked', 'owner_recovered', 'recovery_email_set']);
+export const NoticeKind = z.enum(['member_locked', 'owner_recovered', 'recovery_email_set', 'recovery_channel_set']);
 /** The caller's own last 30 notices (60 days), newest first. Only owners and admins ever have any. */
 export const noticesMine = defineOp({
   name: 'notices.mine',
@@ -123,9 +123,24 @@ export const noticesRead = defineOp({
 export const recoveryGet = defineOp({
   name: 'recovery.get',
   input: z.strictObject({}),
-  output: z.strictObject({ phoneTail: z.string().nullable(), email: z.string().nullable(), emailVerified: z.boolean() }),
+  output: z.strictObject({ phoneTail: z.string().nullable(), email: z.string().nullable(), emailVerified: z.boolean(), channel: z.enum(['sms', 'email']) }),
 });
-export const RecoveryEmail = z.string().trim().toLowerCase().max(254).regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
+/**
+ * 0157. Where the recovery code goes: 'sms' (the account's phone) or 'email' (a verified e-mail only:
+ * 409 email_unverified). PIN again. A change is a notice to the other owners and admins.
+ */
+export const recoverySetChannel = defineOp({
+  name: 'recovery.set_channel',
+  input: z.strictObject({ channel: z.enum(['sms', 'email']) }),
+  output: Ok,
+  stepUp: true,
+});
+export const RecoveryEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .regex(/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/);
 /**
  * The owner sets (or clears: null) the e-mail his recovery code may go to. 409 email_taken. A new e-mail is
  * used only after POST /v1/web/recovery/email/start + /finish (a code sent to it, typed back).
@@ -260,6 +275,7 @@ export const PEOPLE_OPS = [
   noticesRead,
   recoveryGet,
   recoverySetEmail,
+  recoverySetChannel,
   peopleRename,
   peopleSetFace,
   rolesList,

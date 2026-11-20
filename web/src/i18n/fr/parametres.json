@@ -12,7 +12,7 @@
   "recovery": {
     "section": "Récupération du compte",
     "title": "Code de récupération du propriétaire",
-    "help": "Si vous oubliez votre code PIN ou si votre compte est bloqué, un code à 6 chiffres est envoyé à votre téléphone (…{{tail}}) ou à cet e-mail.",
+    "help": "Si vous oubliez votre code PIN ou si votre compte est bloqué, un code à 6 chiffres est envoyé par SMS à votre téléphone (…{{tail}}) ou à votre e-mail, selon votre choix ci-dessous.",
     "helpNoPhone": "Si vous oubliez votre code PIN ou si votre compte est bloqué, un code à 6 chiffres est envoyé à cet e-mail.",
     "email": "E-mail de récupération",
     "save": "Enregistrer",
@@ -25,7 +25,13 @@
     "checkCode": "Code reçu par e-mail",
     "checkConfirm": "Vérifier",
     "checkBad": "Code faux ou expiré.",
-    "checkUnavailable": "L'envoi de codes n'est pas encore en service."
+    "checkUnavailable": "L'envoi de codes n'est pas encore en service.",
+    "channel": "Envoyer le code de récupération par",
+    "channelSms": "SMS au téléphone …{{tail}}",
+    "channelSmsNoPhone": "SMS (aucun téléphone enregistré)",
+    "channelEmail": "E-mail",
+    "channelEmailFirst": "Enregistrez et vérifiez d'abord votre e-mail.",
+    "smsWarning": "L'e-mail est plus sûr que le SMS."
   },
   "general": {
     "title": "Paramètres",
