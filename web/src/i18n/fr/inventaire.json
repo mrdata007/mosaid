@@ -50,6 +50,25 @@
     "toCheck_one": "{{count}} à vérifier",
     "toCheck_other": "{{count}} à vérifier"
   },
+  "reorder": {
+    "title": "Commander une fois",
+    "intro": "Choisissez le fournisseur et les quantités à acheter : une demande de prix s'ouvre, déjà remplie. Vous tapez les prix puis vous l'enregistrez.",
+    "supplier": "Fournisseur",
+    "search": "Tapez au moins 2 lettres du nom…",
+    "loading": "Chargement…",
+    "none": "Aucun fournisseur trouvé.",
+    "failed": "La recherche n'a pas abouti. Réessayez.",
+    "change": "Changer",
+    "qty": "Quantité à acheter :",
+    "open": "Ouvrir la demande de prix",
+    "cancel": "Annuler",
+    "refusal": {
+      "supplier": "Choisissez d'abord le fournisseur.",
+      "nothing": "Aucune quantité à acheter : tapez une quantité sur au moins une ligne.",
+      "invalid": "Une quantité n'est pas valable.",
+      "forbidden": "Vous n'avez pas le droit de préparer une demande de prix."
+    }
+  },
   "picking": {
     "status": {
       "draft": "Brouillon",

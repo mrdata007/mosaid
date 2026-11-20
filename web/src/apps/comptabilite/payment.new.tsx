@@ -5,24 +5,20 @@
 // the allocations in the same call, so the payment and its allocations are one write (one event id, PIN asked by the
 // API client, money.tsx rules). Nothing is computed here: the amounts are typed; the sum is only checked against the
 // payment so a typing mistake is said before the PIN (the database refuses over_allocated again).
-import { customersList, paymentsRecord, suppliersList, supplierPaymentsRecord } from '@erp/contract';
+import { paymentsRecord, supplierPaymentsRecord } from '@erp/contract';
 import { useId, useState } from 'react';
-import { useApiClient, useOp } from '../../api/query';
+import { useApiClient } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
+import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
 import { PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
 
 const SP = ' ';
 const k = (s: string) => `compta:money.${s}` as LabelKey;
-
-export interface Partner {
-  id: string;
-  name: string;
-}
 
 export type AllocationCheck = { allocations: { documentId: string; amountCentimes: number }[] } | { error: 'allocation' | 'allocTooMuch' };
 
@@ -59,17 +55,6 @@ export function newPaymentInput(direction: Direction, partnerId: string, f: Paym
   return direction === 'in' ? { ...base, customerId: partnerId } : { ...base, supplierId: partnerId };
 }
 
-/** The partner search: a few matches of what was typed (2 characters at least). */
-function usePartnerSearch(direction: Direction, text: string) {
-  const t = text.trim().slice(0, 100);
-  const on = t.length >= 2;
-  const common = { filters: ['active' as const], groupBy: null, offset: 0, limit: 8, groupKey: null, sort: { field: 'name' as const, dir: 'asc' as const } };
-  const customers = useOp(customersList, { ...common, search: { field: 'name', text: t } }, { enabled: on && direction === 'in' });
-  const suppliers = useOp(suppliersList, { ...common, search: { field: 'name', text: t } }, { enabled: on && direction === 'out' });
-  const q = direction === 'in' ? customers : suppliers;
-  return { on, pending: on && q.isPending, error: q.error, rows: on ? (q.data?.rows ?? []).map((r): Partner => ({ id: r.id, name: r.name })) : [] };
-}
-
 export function NewPaymentDialog({ direction, onClose }: { direction: Direction; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
@@ -77,7 +62,6 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const ids = useId();
   const [text, setText] = useState('');
   const [partner, setPartner] = useState<Partner | null>(null);
-  const search = usePartnerSearch(direction, text);
   const f = usePaymentFields('');
   const open = useOpenDocuments(direction, partner?.id ?? '', partner?.name ?? '', partner !== null);
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -131,7 +115,13 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
             </button>
           </p>
         ) : (
-          <PartnerPicker direction={direction} text={text} onText={setText} search={search} onPick={setPartner} ids={ids} />
+          <PartnerPicker
+            side={direction === 'in' ? 'customer' : 'supplier'}
+            text={text}
+            onText={setText}
+            onPick={setPartner}
+            labels={{ field: label(k(direction === 'in' ? 'new.customer' : 'new.supplier')), placeholder: label(k('new.search')), loading: label(k('loading')), none: label(k('new.none')), failed: label(k('refusal.other')) }}
+          />
         )}
         {partner && (
           <>
@@ -170,32 +160,6 @@ function DocRow({ doc, value, disabled, onChange, amountLabel }: { doc: OpenDocu
       <span className="o-money__doc-date">{doc.date ? formatDateValue(doc.date) : ''}</span>
       <Money centimes={doc.openCentimes} />
       <input className="o-field__input" inputMode="decimal" aria-label={`${amountLabel} ${doc.number}`} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  );
-}
-
-function PartnerPicker({ direction, text, onText, search, onPick, ids }: { direction: Direction; text: string; onText: (v: string) => void; search: ReturnType<typeof usePartnerSearch>; onPick: (p: Partner) => void; ids: string }) {
-  const label = useLabel();
-  return (
-    <div className="o-field">
-      <label className="o-field__label" htmlFor={`${ids}-p`}>
-        {label(k(direction === 'in' ? 'new.customer' : 'new.supplier'))}
-      </label>
-      <div className="o-field__value">
-        <input id={`${ids}-p`} className="o-field__input" type="search" value={text} placeholder={label(k('new.search'))} onChange={(e) => onText(e.target.value)} />
-        {search.pending && <p role="status">{label(k('loading'))}</p>}
-        {search.error && <RefusalLine refusal="other" />}
-        {search.on && !search.pending && !search.error && search.rows.length === 0 && <p className="o-dialog__text">{label(k('new.none'))}</p>}
-        <ul className="o-money__partners">
-          {search.rows.map((p) => (
-            <li key={p.id}>
-              <button type="button" className="o-link" onClick={() => onPick(p)}>
-                {p.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }

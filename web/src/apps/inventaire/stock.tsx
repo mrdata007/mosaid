@@ -17,6 +17,7 @@ import type { FormDef, SmartButton } from '../../views/form/types';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, useProduct, type Product, type ProductDraft } from '../ventes/produits.form';
+import { ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 
 const k = (s: string) => `inventaire:stock.${s}` as LabelKey;
@@ -219,7 +220,8 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   sortFields: ['name', 'qty'],
   defaultSort: { field: 'name', dir: 'asc' },
   pageSize: 80,
-  selectionActions: [{ id: 'orderOnce', labelKey: k('actions.orderOnce'), stub: true }],
+  // N5: opens a new Demande de prix already filled in (reassort.dialog.tsx); the buyer types the prices and saves
+  selectionActions: [{ id: 'orderOnce', labelKey: k('actions.orderOnce'), stub: false, dialog: ReorderOrderDialog, needs: ['purchases.manage'] }],
   actionMenu: [],
   noCreate: true,
   createStub: true,

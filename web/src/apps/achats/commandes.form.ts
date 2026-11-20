@@ -108,6 +108,43 @@ export function poLinesInput(lines: PoLineDraft[]) {
   });
 }
 
+/** What the reorder list sends to a new order in the URL (`prefill`): the supplier and one line per item to buy. */
+export interface PoPrefill {
+  supplier: { id: string; name: string };
+  lines: { itemId: string; name: string; unitId: string; qty: string }[];
+}
+
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+
+/** The prefill of a new order from the URL, or null when it is not what the reorder list writes (never trusted: every field is checked). */
+export function parsePoPrefill(raw: string | null): PoPrefill | null {
+  if (!raw || raw.length > 20_000) return null;
+  try {
+    const v = JSON.parse(raw) as { supplier?: { id?: unknown; name?: unknown }; lines?: unknown };
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!v.supplier || !isText(v.supplier.id, 40) || !uuid.test(v.supplier.id) || !isText(v.supplier.name, 200) || !Array.isArray(v.lines) || v.lines.length === 0 || v.lines.length > 50) return null;
+    const lines: PoPrefill['lines'] = [];
+    for (const l of v.lines as Record<string, unknown>[]) {
+      if (!isText(l.itemId, 40) || !uuid.test(l.itemId) || !isText(l.unitId, 40) || !uuid.test(l.unitId) || !isText(l.name, 200) || !isText(l.qty, 20)) return null;
+      const q = parseQty(l.qty);
+      if (q === null || q <= 0) return null;
+      lines.push({ itemId: l.itemId, name: l.name, unitId: l.unitId, qty: l.qty });
+    }
+    return { supplier: { id: v.supplier.id, name: v.supplier.name }, lines };
+  } catch {
+    return null;
+  }
+}
+
+/** A new order started from the reorder list: the supplier and the items with the quantities to buy; the prices are typed by the buyer. */
+export function poFromPrefill(base: PoDraft, p: PoPrefill): PoDraft {
+  return {
+    ...base,
+    supplier: { value: p.supplier.id, label: p.supplier.name },
+    lines: p.lines.map((l) => ({ key: newKey(), item: { value: l.itemId, label: l.name }, qty: l.qty, unitId: l.unitId, price: '', vatRateBp: DEFAULT_RATE, typed: null, savedHt: null, received: null, billed: null })),
+  };
+}
+
 export function validatePo(d: PoDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> {
   const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
   if (!d.supplier) e.supplier = 'required';
@@ -274,6 +311,10 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   titleStar: true,
   title: (r) => (r ? poNumber(r) : null),
   toDraft: (r) => poDraft(r),
+  prefill: (search, base) => {
+    const p = parsePoPrefill(search.get('prefill'));
+    return p ? poFromPrefill(base, p) : null;
+  },
   validate: (d) => validatePo(d),
   save: savePo,
   saveErrorKeys: { invalid_transition: k('errors.notDraft'), invalid_event: k('errors.invalid_event'), invalid_rate: k('errors.invalid_rate'), invalid_amount: k('errors.invalid_amount') },

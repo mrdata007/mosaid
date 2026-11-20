@@ -253,6 +253,12 @@ export interface FormDef<R, D, L = unknown> {
   recordId: (rec: R) => string;
   title: (rec: R | null) => string | null;
   toDraft: (rec: R | null) => D;
+  /**
+   * A NEW record may start from the URL (`/new?prefill=...`): e.g. a purchase order prepared from the reorder list. Returns
+   * the draft to start from (typed by the person, saved with the usual Enregistrer) or null to start empty. Never read for
+   * an existing record.
+   */
+  prefill?: (search: URLSearchParams, base: D) => D | null;
   /** Field errors before saving: field id -> message key (views:form.*). */
   validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;

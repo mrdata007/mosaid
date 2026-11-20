@@ -37,9 +37,9 @@ import { chatterServer } from '../../chatter-fixtures';
 import { comptaServer } from '../../comptabilite/fixtures';
 import { companyServer } from '../../fixtures';
 import { ACHATS, firstAction, visibleApps, visibleMenu } from '../../registry';
-import { salesServer } from '../../ventes/fixtures';
+import { DEMO_ITEMS, DEMO_UNITS, salesServer } from '../../ventes/fixtures';
 import { productsServer } from '../../ventes/produits.fixtures';
-import { lineDescription, PO_FORM, poActions, poDraft, poLinesInput, poSmartButtons, poStep, validatePo, type PoLineDraft, type PurchaseOrder } from '../commandes.form';
+import { lineDescription, parsePoPrefill, PO_FORM, poActions, poDraft, poFromPrefill, poLinesInput, poSmartButtons, poStep, validatePo, type PoLineDraft, type PurchaseOrder } from '../commandes.form';
 import { withEvent } from '../events';
 import { billFromOrderInput } from '../facture';
 import { achatsServer, FORM_POS } from '../fixtures';
@@ -339,6 +339,34 @@ describe('screens', () => {
     await waitFor(() => expect(calls(purchaseOrdersCreate.name)).toHaveLength(1));
     const sent = calls(purchaseOrdersCreate.name)[0]!.input as OpInput<typeof purchaseOrdersCreate>;
     expect(sent.lines).toEqual([expect.objectContaining({ qty: 3, unitPriceCentimes: 60_000, vatRateBp: 2000 })]);
+  });
+
+  it('N5: a new request opened from the reorder list is filled in; the buyer types the prices; Enregistrer sends the items and quantities', async () => {
+    const supplier = { id: '00000000-0000-4000-8000-0000000fc001', name: 'Cuivrerie Fès' };
+    const lines = [{ itemId: DEMO_ITEMS[0]!.id, name: DEMO_ITEMS[0]!.name, unitId: DEMO_UNITS[0]!.id, qty: '12,5' }];
+    const { user, calls } = renderAt(`/a/achats/demandes/new?${new URLSearchParams({ prefill: JSON.stringify({ supplier, lines }) }).toString()}`);
+    expect(await screen.findByRole('textbox', { name: 'Quantité 1' })).toHaveValue('12,5');
+    expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('');
+    // a price is still missing: nothing is saved
+    await user.click(screen.getAllByRole('button', { name: /^Enregistrer/ })[0]!);
+    expect(calls(purchaseOrdersCreate.name)).toHaveLength(0);
+    await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '450');
+    await user.click(screen.getAllByRole('button', { name: /^Enregistrer/ })[0]!);
+    await waitFor(() => expect(calls(purchaseOrdersCreate.name)).toHaveLength(1));
+    const sent = calls(purchaseOrdersCreate.name)[0]!.input as OpInput<typeof purchaseOrdersCreate>;
+    expect(sent.supplierId).toBe(supplier.id);
+    expect(sent.lines).toEqual([expect.objectContaining({ itemId: lines[0]!.itemId, unitId: lines[0]!.unitId, qty: 12.5, unitPriceCentimes: 45_000, vatRateBp: 2000 })]);
+  });
+
+  it('N5: the prefill of the URL is never trusted: anything that is not what the reorder list writes starts an empty request', () => {
+    const id = '00000000-0000-4000-8000-0000000fc001';
+    const ok = { supplier: { id, name: 'F' }, lines: [{ itemId: id, name: 'A', unitId: id, qty: '2' }] };
+    expect(parsePoPrefill(JSON.stringify(ok))).toEqual(ok);
+    for (const bad of [null, '', 'not json', '{}', JSON.stringify({ ...ok, lines: [] }), JSON.stringify({ ...ok, supplier: { id: 'x', name: 'F' } }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], qty: '-1' }] }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], qty: 'abc' }] }), JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], unitId: 5 }] })]) expect(parsePoPrefill(bad)).toBeNull();
+    const d = poFromPrefill(poDraft(null), ok);
+    expect(d.supplier).toEqual({ value: id, label: 'F' });
+    expect(d.lines).toHaveLength(1);
+    expect(d.lines[0]).toMatchObject({ qty: '2', price: '', vatRateBp: '2000', typed: null });
   });
 
   it('Créer une facture: bills.propose with the order, then the bill opens in Comptabilité', async () => {

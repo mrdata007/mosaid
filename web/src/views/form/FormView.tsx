@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
+import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -67,11 +67,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const navigate = useNavigate();
   const location = useLocation();
   const base = useMemo(() => def.toDraft(rec), [def, rec]);
-  const [draft, setDraft] = useState<unknown>(null); // null = untouched
+  const [search] = useSearchParams();
+  // null = untouched; a new record may start from the URL (def.prefill): then it is a draft not yet saved
+  const [draft, setDraft] = useState<unknown>(() => (isNew && def.prefill ? def.prefill(search, def.toDraft(null)) : null));
   const current = draft ?? base;
   const dirty = draft !== null;
   // the leave guard reads this at navigation time (state updates land a render later)
-  const dirtyRef = useRef(false);
+  const dirtyRef = useRef(draft !== null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);

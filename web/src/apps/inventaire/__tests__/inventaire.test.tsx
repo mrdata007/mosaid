@@ -3,7 +3,8 @@
 // internal transfers and scraps (stock.transfer / stock.scrap: one event per screen, renewed only after a refusal
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
-import { deliveriesGet, deliveriesPost, invoicesCreateFromDeliveries, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { checkReorder, missingQty, reorderUrl } from '../reassort.dialog';
+import { deliveriesGet, deliveriesPost, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -381,5 +382,57 @@ describe('fixtures', () => {
     const kept = onlyMissing(inv.entries, [fixture(mePermissions, [])]);
     expect(kept).toHaveLength(inv.entries.length);
     expect(onlyMissing(inv.entries, inv.entries)).toEqual([]);
+  });
+});
+
+/** One item under its minimum (the default fixtures have none). */
+const LOW = fixture(stockReorder, [{ itemId: invItemId(1), code: 'IT-0101', name: 'Carreau 60x60 gris', unitCode: 'm²', qtyBase: '4.000', minQtyBase: '50.000' }]);
+// a fixture entry answers once, in order: the list, the dialog and their refetches each take one
+const SUPPLIER_NAMES = ['Céramique du Souss'];
+const LOWS = [LOW, LOW, LOW, LOW, LOW, LOW];
+
+describe('Réassort › Commander une fois (N5)', () => {
+  it('pure: what is missing, the typed quantities in the item base unit, blank or 0 skipped, the URL carries the supplier and lines', () => {
+    expect(missingQty({ qtyBase: '4.000', minQtyBase: '10.000' })).toBe(6);
+    expect(missingQty({ qtyBase: '12.000', minQtyBase: '10.000' })).toBe(0);
+    const rows = [
+      { itemId: 'i1', code: 'A', name: 'Un', unitCode: 'u', qtyBase: '4.000', minQtyBase: '10.000' },
+      { itemId: 'i2', code: 'B', name: 'Deux', unitCode: 'u', qtyBase: '0.000', minQtyBase: '5.000' },
+    ];
+    const units = new Map([['i1', 'u1'], ['i2', 'u2']]);
+    expect(checkReorder(rows, units, { i1: '6', i2: '' })).toEqual({ lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+    expect(checkReorder(rows, units, { i1: '0', i2: '0' })).toEqual({ error: 'nothing' });
+    expect(checkReorder(rows, units, { i1: 'x' })).toEqual({ error: 'invalid' });
+    expect(checkReorder(rows, new Map(), { i1: '1' })).toEqual({ error: 'invalid' });
+    const url = reorderUrl({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+    expect(url.startsWith('/a/achats/demandes/new?prefill=')).toBe(true);
+    expect(JSON.parse(new URL(url, 'http://x').searchParams.get('prefill')!)).toEqual({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+  });
+
+  it('a selection opens the dialog: the missing quantity is proposed, a supplier is needed, then the filled-in request opens (nothing is written)', async () => {
+    const { user, router, calls } = renderAt('/a/inventaire/reassort', { first: LOWS });
+    const rows = await screen.findAllByRole('row');
+    const row = rows.find((r) => r.classList.contains('o-list__row'))!;
+    await user.click(within(row).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Commander une fois' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Commander une fois' });
+    const qty = await within(dialog).findByRole('textbox', { name: /Quantité à acheter/ });
+    expect(qty).not.toHaveValue('');
+    await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la demande de prix' }));
+    await within(dialog).findByText("Choisissez d'abord le fournisseur.");
+    await user.type(within(dialog).getByRole('searchbox'), SUPPLIER_NAMES[0]!.slice(0, 3));
+    await user.click(await within(dialog).findByRole('button', { name: SUPPLIER_NAMES[0]! }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la demande de prix' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/achats/demandes/new'));
+    expect(JSON.parse(new URLSearchParams(router.state.location.search).get('prefill')!).lines).toHaveLength(1);
+    expect(calls('purchase_orders.create')).toHaveLength(0);
+  });
+
+  it('no Commander une fois without purchases.manage', async () => {
+    renderAt('/a/inventaire/reassort', { permissions: STOREKEEPER.filter((c) => c !== 'purchases.manage'), first: LOWS });
+    const rows = await screen.findAllByRole('row');
+    const row = rows.find((r) => r.classList.contains('o-list__row'))!;
+    await userEvent.setup().click(within(row).getByRole('checkbox'));
+    expect(screen.queryByRole('button', { name: 'Commander une fois' })).toBeNull();
   });
 });
