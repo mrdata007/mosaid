@@ -346,9 +346,10 @@ GRANT EXECUTE ON FUNCTION app.owner_admins_notice() TO app_user;
 --    email_cleared, ...). Owners / admins: unchanged.
 -- 9. app.my_account(): the caller's own e-mail, whether confirmed, his open claim, whether he has a
 --    password of his own (op account.get).
--- 10. REVIEW STOP 3 fixes: (1) a per-company cap on codes sent, 30 a day (owner recovery, password
---    reset and e-mail checks together, auth._company_code_cap), on top of the per-person limits, so a
---    stranger cannot flood a company's mailboxes; over it the API answers the same, nothing is sent.
+-- 10. REVIEW STOP 3 fixes: (1) a per-company cap on codes sent, 30 a day (password reset and e-mail
+--    checks together, auth._company_code_cap; owner recovery is neither counted nor capped), on top of
+--    the per-person limits, so a stranger cannot flood a company's mailboxes; over it the API answers the
+--    same, nothing is sent.
 --    (3) auth.finish_setup: an unconfirmed holder elsewhere -> claim, not email_taken. (4) a right reset
 --    code is not counted as a wrong try. (5) auth.finish_email_check locks the two credential rows in
 --    user_id order (two crossed claims cannot deadlock). (6) app.set_recovery_email clears email_claim.
@@ -364,9 +365,9 @@ GRANT EXECUTE ON FUNCTION app.owner_admins_notice() TO app_user;
 --                                         The path without a claim is unchanged.
 --   auth.finish_owner_recovery from 0194 (S3 part above): + OR rc.purpose <> 'owner_pin' in the first check.
 --   app.my_notices             from 0156: + OR n.subject_user_id = n.user_id (his own notices).
---   auth.start_owner_recovery  from 0156 (STOP 3 fix 1): + the company's daily cap (auth._company_code_cap)
---                                         in the limits; the 10-wrong sum counts a used PASSWORD request's
---                                         attempts in full (a right reset code is never counted, fix 4).
+--   auth.start_owner_recovery  from 0156 (STOP 3 fix 4): the 10-wrong sum counts a used PASSWORD request's
+--                                         attempts in full (a right reset code is never counted). Not under
+--                                         the company cap (an owner's recovery is never blocked by others).
 --   auth.finish_setup          from 0193 (STOP 3 fix 3): an address held UNCONFIRMED by another account
 --                                         no longer blocks the first login: it becomes this person's
 --                                         email_claim (his own row; email unchanged); held CONFIRMED
@@ -410,14 +411,16 @@ ALTER TABLE auth.account_notices ADD CONSTRAINT account_notices_kind_check
 -- 6. Every person's own e-mail
 -- ---------------------------------------------------------------------------------------------
 
--- STOP 3 fix 1: true when the company already had 30 codes sent in the last 24 h (owner recovery and
--- password reset requests: one auth.recoveries row each; e-mail checks: one recovery_email_code event
--- each). Then no more code of any kind for anyone of that company that day.
+-- STOP 3 fix 1: true when the company already had 30 codes sent in the last 24 h (password reset
+-- requests: one auth.recoveries row each; e-mail checks: one recovery_email_code event each). Then no
+-- more reset or e-mail check code for anyone of that company that day. Owner recovery (owner_pin) is
+-- neither counted nor capped: a stranger must never block the owner's own way back.
 CREATE FUNCTION auth._company_code_cap(p_company uuid) RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
   AS $$
-    SELECT (SELECT count(*) FROM auth.recoveries r WHERE r.company_id = p_company AND r.created_at > now() - interval '1 day')
+    SELECT (SELECT count(*) FROM auth.recoveries r WHERE r.company_id = p_company AND r.purpose = 'password'
+              AND r.created_at > now() - interval '1 day')
          + (SELECT count(*) FROM auth.events e WHERE e.company_id = p_company AND e.kind = 'recovery_email_code'
               AND e.at > now() - interval '1 day') >= 30
   $$;
@@ -922,8 +925,8 @@ CREATE FUNCTION auth.finish_password_reset(p_request_hash text, p_code_hash text
 -- 9. REVIEW STOP 3 restatements
 -- ---------------------------------------------------------------------------------------------
 
--- 0156's body + the company's daily cap; the 10-wrong sum counts a used password request in full (a
--- right reset code is never counted).
+-- 0156's body; the 10-wrong sum counts a used password request in full (a right reset code is never
+-- counted). NOT the company cap: strangers must never be able to block the owner's own recovery.
 CREATE OR REPLACE FUNCTION auth.start_owner_recovery(p_contact text, p_request_hash text, p_code_hash text)
   RETURNS TABLE (channel text, destination text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -944,8 +947,7 @@ CREATE OR REPLACE FUNCTION auth.start_owner_recovery(p_contact text, p_request_h
     IF (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 hour') >= 3
        OR (SELECT count(*) FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 day') >= 6
        OR (SELECT coalesce(sum(CASE WHEN r.used_at IS NULL OR r.purpose = 'password' THEN r.attempts ELSE r.attempts - 1 END), 0)
-             FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 day') >= 10
-       OR auth._company_code_cap(o.company_id) THEN
+             FROM auth.recoveries r WHERE r.user_id = o.user_id AND r.created_at > now() - interval '1 day') >= 10 THEN
       RETURN;
     END IF;
     INSERT INTO auth.recoveries (company_id, user_id, channel, request_hash, code_hash, expires_at)

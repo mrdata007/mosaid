@@ -489,7 +489,7 @@ describe('REVIEW STOP 3 fixes', () => {
     expect(await new Browser().post('/v1/web/recovery/email/start')).toMatchObject({ status: 401, body: { code: 'no_session' } });
   });
 
-  it('fix 1: over the company cap (30 codes a day) a reset start answers the same and sends nothing', async () => {
+  it('fix 1: over the company cap (30 codes a day) reset / e-mail check send nothing; the owner recovery still sends', async () => {
     const C = await seedCompany(t, 'Atelier Plafond');
     const p = await person(C);
     const a = await activate(p, C);
@@ -500,8 +500,15 @@ describe('REVIEW STOP 3 fixes', () => {
     sent.length = 0;
     const r = await new Browser().post('/v1/web/password/reset/start', { contact: a.email });
     expect([r.status, r.body]).toEqual([200, { ok: true }]);
+    expect((await a.b.post('/v1/web/recovery/email/start')).status).toBe(409); // e-mail check refused too
     await flush();
     expect(sent).toEqual([]);
+    // The owner's recovery is never blocked by the company cap.
+    const o = await activate(await person(C, 'owner'), C);
+    const before = sent.length;
+    expect((await new Browser().post('/v1/web/recovery/start', { contact: o.p.phone })).body).toEqual({ ok: true });
+    await flush();
+    expect(sent.slice(before)).toEqual([expect.objectContaining({ channel: 'sms', to: o.p.phone })]);
   });
 });
 

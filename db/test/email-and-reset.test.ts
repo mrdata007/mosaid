@@ -505,7 +505,7 @@ describe('REVIEW STOP 3 fixes', () => {
   const finishSetup = (secret: string, mail: string) =>
     auth<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.finish_setup($1, $2, $3)', [sha(secret), mail, pwHash()]);
 
-  it('fix 1: 30 codes a day per company (recoveries + e-mail checks together); over it no code of any kind', async () => {
+  it('fix 1: 30 codes a day per company (resets + e-mail checks); over it no reset / check code, owner recovery still works', async () => {
     const C = await seedCompany(t, 'Atelier Plafond');
     const o = await person(C, 'owner', 'Patron Plafond');
     const mail = await confirmed(o); // 1 e-mail check code
@@ -517,8 +517,10 @@ describe('REVIEW STOP 3 fixes', () => {
       await sql(`INSERT INTO auth.events (company_id, user_id, kind) VALUES ($1, $2, 'recovery_email_code')`, [C.companyId, C.userIds.worker]);
     }
     expect(await resetStart(mail, rnd(), '111111')).toEqual([]);
-    expect(await ownerStart(o.phone, rnd(), '111111')).toEqual([]);
     expect(await startCheck(ws.token, '222222')).toEqual([]);
+    // Owner recovery is never blocked by the cap (nor counted in it).
+    expect(await ownerStart(o.phone, rnd(), '111111')).toHaveLength(1);
+    expect(await resetStart(mail, rnd(), '111111')).toEqual([]);
     // Another company is not affected.
     const a = await person(A);
     const am = await confirmed(a);
