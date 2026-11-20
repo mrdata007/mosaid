@@ -246,6 +246,36 @@ Bold = below the mark. Mistral spent **$0.65 in total** ($0.034 + $0.040 + $0.57
 - Mistral takes at most **8 images per call**, so rows 36 and 37 were sent 8 pages (Claude got 15 and 20). Large 4 refuses `temperature 0` unless `top_p` is 1 (fixed in the tool). Two first tries were refused at no cost.
 - Option A (Sonnet first, Opus on hard pages) **not run**: waits for Ali's OK.
 
+### S0c: option A, Sonnet first and Opus when unsure (run 2026-11-20, Ali's OK, cap $3)
+
+**The rule, fixed before the run and not tuned on the 56 labels** (`tools/gate-tests/src/doc/cascade.ts`): Sonnet reads every document and also returns the printed title, total HT, TVA and its own confidence. The document goes to Opus, whose answer then replaces Sonnet's, when any of these holds:
+- confidence is not "high";
+- the type is "other";
+- the printed title names another type;
+- a BC, BL, facture or devis has no number or no date;
+- a facture, devis, règlement or reçu has no total TTC;
+- HT + TVA is more than 0.05 DH away from TTC;
+- the ICE is not 15 digits or fails the python-stdnum ICE check (the number mod 97 must be 0; all 25 labelled ICEs pass it, so the check itself is right).
+
+Because nothing was tuned, the 56 documents score the rule fairly; no held-out split was needed.
+
+Run: `npm --prefix tools/gate-tests run g-doc -- --cascade --confirm-spend --max-usd 3`.
+- **Step 1:** Sonnet on all 56 cost **$1.31**. The rule flagged **25/56 (45 %)**: low confidence 22, missing total 3, VAT mismatch 2, missing date 2, type "other" 1.
+- **Step 2 was not run:** Opus on those 25 was estimated at $2.17, and $1.31 + $2.17 passes the $3 cap. The tool stopped, as agreed. **Spent: $1.31.**
+
+Stand-in for step 2, no extra spend: Opus already read the same 25 documents in the S0 run (same scoring), so its saved per-document scores fill in for them.
+
+| Reader | Result | Cost per document | Sent to Opus | Type | TTC exact | ICE exact | Date | Number |
+|---|---|---|---|---|---|---|---|---|
+| Opus alone (S0) | **PASS** | **$0.045** | 100 % | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+| Sonnet alone (step 1, cascade prompt) | FAIL | $0.023 | 0 % | **92.9 %** | **93.6 %** | 96.0 % | 94.5 % | 92.0 % |
+| Sonnet -> Opus (step 1 real + S0 Opus scores on the 25) | PASS (stand-in) | $0.051 | 45 % | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+
+- On the 31 documents the rule left with Sonnet, Sonnet was right on every field (31/31 type, 28/28 TTC, 20/20 ICE, 31/31 date, 30/30 number). The rule picks well.
+- **It does not save money:** Sonnet reads everything ($0.023) and Opus still re-reads 45 % of the documents, the long and hard ones. That comes to about $0.051 per document, against $0.045 for Opus alone. Accuracy is the same.
+- Option A would only pay if far fewer documents were flagged. Most flags come from Sonnet's own confidence (22/25), and dropping that signal would mean tuning the rule on these 56. The "real" Opus step was not run, so the PASS above is a stand-in, not a measured result.
+- **Recommendation: Opus alone as the production reader.** It is cheaper and simpler, with the same accuracy.
+
 **CNDP (law 09-08):** Mistral AI (France) would be a data processor, like Anthropic (USA). Sending the pages to either one is a **transfer of personal data abroad** (names, phone numbers and signatures on supplier papers, even with bank numbers masked), so the CNDP file must list it. The EU is not automatically "adequate": add Mistral to the lawyer's CNDP brief next to Anthropic and Meta. Production would use the EU endpoint only, with Mistral's DPA (legal.mistral.ai) and zero data retention to be checked. Not needed while Opus is the reader; this test sent only the redacted set, with Ali's OK.
 
 ## Order of work
