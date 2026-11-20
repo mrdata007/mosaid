@@ -2,6 +2,8 @@
 import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
 import { realModelClient } from './ai/anthropic.js';
+import { routedModelClient } from './ai/client.js';
+import { realGeminiClient } from './ai/gemini.js';
 import { checkMasterKey } from './files/keycheck.js';
 import { devLogRecoverySender } from './auth/recovery.js';
 import { diskStore } from './files/store.js';
@@ -27,9 +29,12 @@ try {
   await db.end();
   process.exit(1);
 }
-// Marchés AI: a real (paid) model client only when the key is set; the log says on / off, never the key.
-const aiClient = config.anthropicApiKey ? realModelClient(config.anthropicApiKey) : null;
-console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
+// AI: one real (paid) client per provider whose key is set; the switch's model picks the provider.
+// The log says on / off per provider, never a key.
+const anthropic = config.anthropicApiKey ? realModelClient(config.anthropicApiKey) : undefined;
+const gemini = config.geminiApiKey ? realGeminiClient(config.geminiApiKey) : undefined;
+const aiClient = anthropic || gemini ? routedModelClient({ anthropic, gemini }) : null;
+console.log(`marches_ai_model_client: anthropic ${anthropic ? 'on' : 'off'}, gemini ${gemini ? 'on' : 'off'}`);
 // 0156: no SMS / e-mail provider yet. The dev server (loopback, insecure cookies only: config.ts) logs
 // the owner's recovery code; any other server answers 503 recovery_unavailable.
 const app = buildServer({ db, config, aiClient, recoverySender: config.cookieSecure ? null : devLogRecoverySender() });

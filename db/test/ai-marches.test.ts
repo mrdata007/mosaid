@@ -181,6 +181,20 @@ describe('finish and cost', () => {
     await fails(admin(`SELECT app._ai_cost_micro('gpt-x', 1, 1, 0, 0)`), 'invalid_input');
   });
 
+  it('0189 Gemini 4 Neon: 3 / 15 / cache read 0.15 at any size; worst case counts output 3 x the cap; Claude unchanged', async () => {
+    // 200 000 x 3 + 1000 x 15 + 8000 x 0.15 = 600 000 + 15 000 + 1 200
+    const g = await admin<{ v: string }>(`SELECT app._ai_cost_micro('gemini-4-neon', 200000, 1000, 0, 8000)::text AS v`);
+    expect(g[0]!.v).toBe('616200');
+    const w = await admin<{ r: string; g: string; hr: string; hg: string }>(
+      `SELECT app._ai_worst_case('tender_read', 'gemini-4-neon')::text AS r, app._ai_worst_case('tender_go', 'gemini-4-neon')::text AS g,
+              app._ai_worst_case('tender_read', 'claude-haiku-5-5')::text AS hr, app._ai_worst_case('tender_go', 'claude-haiku-5-5')::text AS hg`,
+    );
+    // read: 400 000 x 3 + 48 000 x 15 = 1 920 000; advice: 20 000 x 3 + 12 000 x 15 = 240 000.
+    // Haiku as before: 400 000 x 0.50 + 16 000 x 2.50 = 240 000; 20 000 x 0.10 + 4 000 x 0.50 = 4 000.
+    expect(w[0]).toEqual({ r: '1920000', g: '240000', hr: '240000', hg: '4000' });
+    await fails(admin(`SELECT app._ai_cost_micro('gemini-4-carbon', 1, 1, 0, 0)`), 'invalid_input');
+  });
+
   it('budget: flags for everyone, amounts for the owner only; worst case over the limit -> ai_budget_exceeded', async () => {
     const st = (ctx: UserCtx) =>
       t.asUser(ctx, (q) =>

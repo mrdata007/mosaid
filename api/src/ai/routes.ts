@@ -27,7 +27,7 @@ import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { loadPacksFor, packVersionString } from '../../../knowledge/src/load.js';
-import { NO_USAGE, ModelCallError, type ModelAnswer, type ModelClient, type ModelDocument, type ModelUsage } from './client.js';
+import { NO_USAGE, ModelCallError, PRICED_MODELS as PRICED, estimateUsage, type ModelAnswer, type ModelClient, type ModelDocument, type ModelUsage } from './client.js';
 import { buildGoPrompt, GO_MAX_OUTPUT_TOKENS, parseGoAdvice } from './go-advice.js';
 import { buildTenderReadPrompt, parseTenderReading, READ_MAX_OUTPUT_TOKENS } from './tender-read.js';
 
@@ -90,15 +90,8 @@ export function countPdfPages(data: Buffer): number {
   return pages;
 }
 
-/**
- * A call that timed out (or died) without telling its tokens may still be billed: count it at a
- * cautious estimate (input ~ text + PDF bytes / 3, output = the cap), never at zero (QA fix).
- */
-export function estimateUsage(req: { system: string; cacheable: string; perCall: string; instruction: string; documents: { data: Buffer }[]; maxOutputTokens: number }): ModelUsage {
-  const text = req.system.length + req.cacheable.length + req.perCall.length + req.instruction.length;
-  const bytes = req.documents.reduce((n, d) => n + d.data.length, 0);
-  return { inputTokens: Math.min(1_000_000, Math.ceil(text / 3 + bytes / 3)), outputTokens: req.maxOutputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 };
-}
+// The timeout estimate lives in client.ts (shared by every provider); kept exported here for callers.
+export { estimateUsage };
 
 interface BeginAnswer {
   proposalId: string;
@@ -111,8 +104,8 @@ interface BeginAnswer {
   facts?: Record<string, unknown>;
 }
 
-/** Models whose price the database knows (0140 app._ai_price). Another name from the provider is logged as the switch's model. */
-const PRICED_MODELS = new Set(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+/** Models whose price the database knows (0189 app._ai_price). Another name from the provider is logged as the switch's model. */
+const PRICED_MODELS = new Set<string>(PRICED);
 const priced = (answered: string | null, asked: string): string => (answered !== null && PRICED_MODELS.has(answered) ? answered : asked);
 
 export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
