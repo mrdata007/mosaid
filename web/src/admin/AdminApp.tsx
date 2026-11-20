@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router';
 import { ErrorState, Loading, ToastProvider } from '../views/states/states';
 import { AuditPage } from './audit/AuditPage';
+import { CompaniesPage } from './companies/CompaniesPage';
+import { CompanyPage } from './companies/CompanyPage';
+import { HealthPage } from './health/HealthPage';
 import { ChangePasswordPage, LoginPage } from './LoginPage';
 import { useAdminSession } from './session';
 import { AdminShell, PlaceholderPage } from './Shell';
@@ -24,10 +27,11 @@ export function AdminRoutes() {
   const { t } = useTranslation('admin');
   return (
     <Routes>
-      <Route path="/entreprises" element={<PlaceholderPage title={t('menu.companies')} />} />
+      <Route path="/entreprises" element={<CompaniesPage />} />
+      <Route path="/entreprises/:id" element={<CompanyPage />} />
       <Route path="/demandes" element={<PlaceholderPage title={t('menu.demo')} />} />
       <Route path="/ia" element={<PlaceholderPage title={t('menu.ai')} />} />
-      <Route path="/sante" element={<PlaceholderPage title={t('menu.health')} />} />
+      <Route path="/sante" element={<HealthPage />} />
       <Route path="/journal" element={<AuditPage />} />
       <Route path="/equipe" element={<StaffPage />} />
       <Route path="*" element={<Navigate to="/entreprises" replace />} />

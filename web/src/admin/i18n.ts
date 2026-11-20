@@ -16,6 +16,8 @@ void adminI18n.use(initReactI18next).init({
   fallbackLng: 'fr',
   ns: Object.keys(adminResources.fr),
   defaultNS: 'admin',
+  // the reused parts (states: Loading, Empty, ErrorState) ask their keys without a namespace
+  fallbackNS: 'common',
   resources: adminResources,
   initAsync: false,
   interpolation: { escapeValue: false }, // React escapes already

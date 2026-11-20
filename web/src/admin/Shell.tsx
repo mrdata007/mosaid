@@ -3,10 +3,10 @@
 // no customer session, router or API code is imported here.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import { ControlPanel } from '../views/ControlPanel';
 import { Dropdown } from '../views/Dropdown';
-import { MenuIcon, MosaidMark } from '../views/icons-shell';
+import { ChevronIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { Empty } from '../views/states/states';
 import { useAdminSession } from './session';
 
@@ -99,18 +99,37 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** One screen: breadcrumb (the menu's name) + optional end part (pager) + content. */
-export function AdminPage({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
+/** One screen: breadcrumb (the menu's name, or parent / record) + optional middle / end parts + content. */
+export function AdminPage({
+  title,
+  parent,
+  middle,
+  end,
+  children,
+}: {
+  title: string;
+  parent?: { label: string; to: string };
+  middle?: ReactNode;
+  end?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <>
       <ControlPanel
         start={
           <ol className="o-breadcrumbs">
+            {parent && (
+              <li className="o-breadcrumbs__item">
+                <Link to={parent.to}>{parent.label}</Link>
+              </li>
+            )}
             <li className="o-breadcrumbs__item" aria-current="page">
+              {parent && <ChevronIcon className="o-breadcrumbs__sep" />}
               {title}
             </li>
           </ol>
         }
+        middle={middle}
         end={end}
       />
       <div className="o-content">{children}</div>

@@ -123,7 +123,7 @@ describe('admin login', () => {
     await typeLogin(user);
     expect(await screen.findByRole('link', { name: 'Journal' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Équipe' })).toBeInTheDocument();
-    expect(screen.getByText('Bientôt disponible')).toBeInTheDocument();
+    expect(await screen.findByRole('searchbox', { name: 'Rechercher une entreprise…' })).toBeInTheDocument();
 
     const login = calls.find((c) => c.method === 'POST' && c.path === '/login');
     expect(login?.body).toEqual({ email: EMAIL, password: PASS });

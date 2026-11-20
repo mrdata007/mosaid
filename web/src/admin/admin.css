@@ -48,3 +48,57 @@
   margin: 0;
   color: var(--o-color-muted);
 }
+
+.mo-adm-click {
+  cursor: pointer;
+}
+
+.mo-adm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-2);
+  margin: 0;
+}
+
+.mo-adm-select {
+  block-size: var(--o-btn-h);
+  padding-inline: var(--mo-s-2);
+  font: inherit;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.mo-adm-section {
+  margin-block-start: var(--mo-s-4);
+}
+
+.mo-adm-h2 {
+  margin: 0 0 var(--mo-s-2);
+  padding-block-end: var(--mo-s-1);
+  font-size: var(--o-font-size);
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+}
+
+.mo-adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  max-inline-size: var(--o-sheet-max);
+  margin: 0 auto var(--mo-s-3);
+}
+
+.mo-adm-input {
+  inline-size: 100%;
+  block-size: var(--o-btn-h);
+  padding-inline: var(--mo-s-2);
+  font: inherit;
+  border: var(--o-hairline) solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}

@@ -11,6 +11,7 @@ import '../styles/brand-map.css';
 import '../styles/base.css';
 import '../shell/shell.css';
 import '../views/list/list.css';
+import '../views/form/form.css';
 import './admin.css';
 import { AdminApp } from './AdminApp';
 import { adminI18n } from './i18n';
