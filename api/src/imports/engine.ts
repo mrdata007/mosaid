@@ -274,7 +274,16 @@ export const BLANK = 'blank_line';
 /** Lines that are neither a record nor a refusal. */
 export const SKIPPED: ReadonlySet<string> = new Set([FOOTER, BLANK]);
 const skipped = (code: string | null | undefined): boolean => code !== null && code !== undefined && SKIPPED.has(code);
-const TOTAL_LABEL = /^(?:sous[\s-]*(?:total|totaux)|total(?:\s+g[eé]n[eé]ral)?|totaux|grand\s+total|montant\s+total)(?![\p{L}\d])/iu;
+/**
+ * S2-1: a PURE total label, read on the folded text (no accents, lower case): "total" / "totaux" /
+ * "sous-total" / "grand total" / "montant total", then only generic words ("général", "HT", "TTC",
+ * "clients", "articles", "exportés", "de la page"...), an optional ":" and an optional number.
+ * "TOTAL QUARTZ 5W30", "Total Energies 20L", "Total Maroc" are names (a product, a company): kept.
+ * When in doubt the line is kept: a stray total line shows up, a dropped real line is lost silently.
+ */
+const TOTAL_WORD = String.raw`(?:sous[\s-]*(?:total|totaux)|totaux|total|grand\s+total|montant\s+total)`;
+const TOTAL_GENERIC = String.raw`(?:generale?s?|ht|ttc|tva|net|brut|clients?|fournisseurs?|articles?|produits?|exportee?s?|lignes?|stocks?|quantites?|montants?|valeurs?|factures?|impayee?s?|soldes?|page|feuille|fiches?|des|du|de|la|le|les)`;
+const TOTAL_LABEL = new RegExp(String.raw`^${TOTAL_WORD}(?:[\s-]+${TOTAL_GENERIC})*\s*(?::\s*)?(?:\(?\s*\d[\d\s.,]*(?:\s*${TOTAL_GENERIC})?\s*\)?)?\s*[.:]?$`, 'u');
 const NUMERIC_KINDS: ReadonlySet<string> = new Set(['money', 'decimal', 'integer']);
 /** At most this many name-only lines at the end of a file are taken for a footer. */
 const TRAILING_MAX = 5;
@@ -284,6 +293,7 @@ const filled = (c: ImportCell | undefined): boolean => c !== undefined && c !== 
 /**
  * The footer lines of a list of staged lines (BUG-4), by line -> the label shown:
  *   - a line whose first filled MAPPED cell is a total label ("TOTAL", "Total clients exportés",
+ *     a PURE one, TOTAL_LABEL: "Total Maroc" / "TOTAL QUARTZ 5W30" are kept; a filled code / ICE beside it keeps it too,
  *     "Sous-total") and whose other filled mapped cells are all amounts / numbers (or none). Mapped
  *     columns only: the others' cells are dropped at the first test (0196), the run must read the same;
  *   - at the very end of the file (the list must hold its last line), a note under the table: the

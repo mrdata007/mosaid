@@ -3,11 +3,12 @@
 //   BUG-3  the refused-lines file: only the refused lines, their cells as typed (mapped columns, file
 //          order) + one reason column; re-sent, it maps itself again
 //   BUG-4  footer lines ("TOTAL", "Sous-total", "Total clients exportés" under an empty line) skipped
+//   S2-1   "TOTAL QUARTZ 5W30", "Total Energies 20L", "Total Maroc" are lines, not footers
 //   BUG-8  "valeur refusée" names the column, with the value and the limit
 //   BUG-11 an abandoned test no longer blocks the open-jobs quota
 //   BUG-12 a personal column no field of the target can take is never stored
 import { randomUUID } from 'node:crypto';
-import { CUSTOMERS_IMPORT_META, importMessage } from '@erp/contract';
+import { CUSTOMERS_IMPORT_META, STOCK_OPENING_IMPORT_META, importMessage } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ABANDONED_AFTER_MS, footerLines, inputIssue } from '../src/imports/engine.js';
 import { suggestMapping } from '../src/imports/jobs.js';
@@ -122,6 +123,46 @@ describe('BUG-4: total and footer lines are skipped, never created', () => {
     expect([...footerLines(meta, { ...head, rowCount: 3 }, rows.slice(0, 2).concat([{ line: 4, cells: ['Autre Seul', null, null] }]))]).toEqual([]);
     // a chunk that does not end the file: no tail rule
     expect([...footerLines(meta, { ...head, rowCount: 100 }, rows.slice(5))]).toEqual([[9, 'Total clients exportés']]);
+  });
+
+  it('S2-1: a product or a company whose name starts with "Total" is a line, never a footer', () => {
+    // stock opening: item + quantity
+    const stockHead = { mapping: { item: 0, qty: 1 }, rowCount: 6 };
+    const stock = [
+      { line: 2, cells: ['Huile Castrol', 10] },
+      { line: 3, cells: ['TOTAL QUARTZ 5W30', 12] },
+      { line: 4, cells: ['Total Energies 20L', 4] },
+      { line: 5, cells: ['Totalgaz bouteille', 7] },
+      { line: 6, cells: ['TOTAL', 33] },
+    ];
+    expect([...footerLines(STOCK_OPENING_IMPORT_META, stockHead, stock)]).toEqual([[6, 'TOTAL']]);
+    // customers: name + payment terms
+    const custHead = { mapping: { name: 0, paymentTermsDays: 1 }, rowCount: 3 };
+    const cust = [
+      { line: 2, cells: ['Atlas', 30] },
+      { line: 3, cells: ['Total Maroc', 30] },
+    ];
+    expect([...footerLines(CUSTOMERS_IMPORT_META, custHead, cust)]).toEqual([]);
+  });
+
+  it('S2-1: pure total labels (generic words, ":" and a number allowed) are footers; anything else is kept', () => {
+    const head = { mapping: { item: 0, qty: 1 }, rowCount: 100 };
+    const labels = ['Total', 'TOTAL', 'Sous-total', 'sous total', 'Total général', 'Totaux', 'Grand total', 'Total HT', 'Total TTC :', 'Total articles', 'Total clients exportés', 'Total fournisseurs', 'Total : 12', 'Total (3 lignes)', 'Montant total'];
+    const pure = labels.map((l, i) => ({ line: i + 2, cells: [l, 5] }));
+    expect([...footerLines(STOCK_OPENING_IMPORT_META, head, pure)].map(([, l]) => l)).toEqual(labels);
+    const names = ['Total Energies', 'TOTAL QUARTZ 5W30', 'Total Maroc', 'Total 20L', 'Totalgaz', 'Total HT Atlas', 'Sous-total peinture blanche'];
+    const kept = names.map((l, i) => ({ line: i + 2, cells: [l, 5] }));
+    expect([...footerLines(STOCK_OPENING_IMPORT_META, head, kept)]).toEqual([]);
+  });
+
+  it('S2-1: a total label beside a filled identifier (code, ICE) is a line', () => {
+    const head = { mapping: { name: 0, ice: 1, taxId: 2 }, rowCount: 100 };
+    const rows = [
+      { line: 2, cells: ['Total', '001234567000289', null] },
+      { line: 3, cells: ['TOTAL', null, '12345678'] },
+      { line: 4, cells: ['TOTAL', null, null] },
+    ];
+    expect([...footerLines(CUSTOMERS_IMPORT_META, head, rows)]).toEqual([[4, 'TOTAL']]);
   });
 
   it('through the API: the test marks them, the run creates nothing for them, the refused-lines file leaves them out', async () => {
