@@ -2,7 +2,7 @@
 // existing list (Stock bas: the reorder list). Only the ops this person may call are asked (logic.wanted); a null section or a figure not asked
 // has no tile (never a 0). Loading: one skeleton; a failed figure: its tile is left out and one line offers
 // Réessayer; no tile at all: the empty state. "Ouvrir cette page à la connexion" = a browser screen preference.
-import { accountingDashboard, marchesRecoDigest, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -11,7 +11,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, StackIcon, StarIcon, TruckIcon } from '../../views/icons';
+import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, PersonIcon, StackIcon, StarIcon, TruckIcon } from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { checksWaitingAny } from '../verification/logic';
@@ -28,6 +28,7 @@ const ICONS: Record<TileIcon, (p: { className?: string }) => ReactNode> = {
   truck: TruckIcon,
   layers: LayersIcon,
   building: BuildingIcon,
+  person: PersonIcon,
 };
 
 /** Tenders still being prepared (repère … préparation), soonest deadline first (the server's sort). */
@@ -199,7 +200,8 @@ export function AccueilPage() {
   const reco = useOp(marchesRecoDigest, {}, { enabled: w.tenders });
   const stock = useOp(stockReorder, {}, { enabled: w.stock });
   const sites = useOp(projectsList, SITES_INPUT, { enabled: w.sites });
-  const asked = [w.dashboard && dash, w.checks && checks, w.kpis && kpis, w.tenders && tenders, w.stock && stock, w.sites && sites].filter((q) => q !== false);
+  const photos = useOp(employeesMissingPhoto, {}, { enabled: w.photos });
+  const asked = [w.dashboard && dash, w.checks && checks, w.kpis && kpis, w.tenders && tenders, w.stock && stock, w.sites && sites, w.photos && photos].filter((q) => q !== false);
 
   const body = () => {
     if (asked.some((q) => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4} />;
@@ -213,6 +215,7 @@ export function AccueilPage() {
       reco: w.tenders ? reco.data : undefined,
       lowStock: w.stock ? stock.data?.length : undefined,
       sites: w.sites ? sites.data?.total : undefined,
+      photos: w.photos ? photos.data?.count : undefined,
     };
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const retry = () => failed.forEach((q) => void q.refetch());

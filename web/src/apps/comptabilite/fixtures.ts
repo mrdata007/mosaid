@@ -156,6 +156,9 @@ export function demoSuppliers(): DemoSupplier[] {
     legalName: i === 0 ? 'Bois du Moyen Atlas SARL' : null,
     ice: i === 0 ? '001234567000089' : null,
     taxId: null,
+    tradeRegister: null,
+    tradeRegisterCity: null,
+    professionalTax: null,
     address: null,
     city: ['Azrou', 'Casablanca', 'Fès', 'Agadir', 'Azilal'][i]!,
     phone: i < 2 ? `0522 00 00 0${i}` : null,
@@ -647,7 +650,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof suppliersCreate>;
         const sid = supplierId(100 + ++seq);
         const l = i.legal ?? {};
-        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0 });
+        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0 });
         return data({ id: sid });
       },
     },
@@ -658,7 +661,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const s = suppliers.get(i.supplierId);
         if (!s) return fail(404, 'not_found');
         Object.assign(s, i.fields);
-        if (['legalName', 'ice', 'taxId', 'address', 'city', 'isCompany'].some((k) => k in i.fields)) s.checkStatus = 'waiting';
+        if (['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city', 'isCompany'].some((k) => k in i.fields)) s.checkStatus = 'waiting';
         return data({ ok: true });
       },
     },

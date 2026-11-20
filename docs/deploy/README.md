@@ -90,8 +90,29 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
    `done, all steps ok`.
 7. **Exercice de restauration** sur une deuxième machine (partie 5). Exigé avant le premier vrai
    papier dans le Drive.
-8. Créer la première entreprise : `docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm migrate node_modules/.bin/tsx src/cli/create-company.ts ...`
-   (lien d'inscription affiché, 10 minutes).
+8. Créer la première entreprise : voir « Nouvelle entreprise » ci-dessous (deux personnes, fiche d'accès
+   de l'admin). L'ancien chemin reste : `... create-company.ts --link --name ... --owner ... --phone ...`
+   (lien d'inscription du propriétaire affiché, 10 minutes).
+
+### Nouvelle entreprise et fiches d'accès / New company and access sheets (Mosaid staff)
+
+Commandes (dans le conteneur `migrate`, connexion admin ; le service `migrate` reçoit le **même** `PIN_PEPPER`
+que l'API et `WEB_APP_URL` depuis le fichier des secrets :
+`docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm migrate node_modules/.bin/tsx src/cli/<commande>.ts ...`) :
+`create-company.ts --name "…" --owner "…" --owner-phone +212… --admin "…" --admin-phone +212… [--confirm]`,
+`issue-credentials.ts --company <id> --user <id> [--confirm]`, `issue-credentials.ts --sleeping`.
+
+**Procédure.** Le numéro du **propriétaire** vient du papier signé (bon de commande / demande de démo),
+jamais de l'employé qui installe ; on le confirme par un appel avant de lancer la commande. Sans
+`--confirm`, la commande ne fait que réafficher les deux personnes et leurs numéros : les relire, puis
+relancer avec `--confirm`. L'employé reçoit un compte **admin** et la seule fiche d'accès imprimée ; le
+siège du propriétaire dort (ni appareil, ni mot de passe). La fiche s'affiche une fois : la remettre en
+main propre ou la lire au téléphone ; si elle part par message, jamais dans un groupe, et la personne
+confirme qu'elle l'a activée (elle ne marche qu'une fois, 7 jours). **Fiche du propriétaire** : seulement
+quand il la demande, après l'avoir **rappelé sur son numéro connu** (celui du papier signé), et remise à
+lui seul, jamais par l'employé : `issue-credentials --company <id> --user <id du propriétaire> --confirm --confirm-phone-tail <4 derniers chiffres du numéro rappelé>`.
+À sa première connexion il voit qui a un rôle admin et depuis quand. `issue-credentials --sleeping`
+liste les propriétaires qui n'ont pas activé leur compte après 30 jours (rappel, rien n'est retiré).
 
 ---
 
@@ -194,6 +215,13 @@ CIN d'un ouvrier parti, les envois jamais rattachés ; jamais un papier comptabl
   Before the first real ID photo: prune the backup copy of every file the purge removed (e.g. a
   manifest diff + `rclone delete`, or `rclone sync` of the Drive copy), and keep old database dumps
   only as long as the keeping periods allow.
+
+**Purge des imports / imports purge** (0195) : **à mettre en place avant la mise en service des
+imports** — toutes les heures, `npm run purge-imports` (api, connexion de migration
+`DATABASE_ADMIN_URL`). Efface les cellules des fichiers importés au plus tard 24 h après l'envoi
+(les écrans les cachent déjà après 24 h), expire les imports ouverts, supprime les imports de plus de
+90 jours. *Go-live needs an hourly timer for `purge-imports`; the repository schedules nothing (no
+unit file yet).*
 
 **Exercice de restauration / restore drill** (`deploy/scripts/restore-drill.sh`, exigé par le
 Verdict D1 : base + fichiers, sur une deuxième machine) :

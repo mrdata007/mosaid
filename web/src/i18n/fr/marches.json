@@ -1329,8 +1329,7 @@
       "billedSub": "{{pct}} du marché",
       "paid": "Encaissé",
       "outstanding": "Reste à encaisser :",
-      "blocked": "Argent bloqué",
-      "margin": "Marge à ce jour"
+      "blocked": "Argent bloqué"
     },
     "amount": {
       "title": "Montant",
@@ -1342,9 +1341,14 @@
     },
     "billing": {
       "title": "Facturation et encaissements",
+      "workDone": "Travaux réalisés HT (attachements + révision des prix)",
+      "workDoneRevision": "dont révision des prix",
+      "noAttachement": "Aucun attachement saisi",
       "billedHt": "Facturé HT (factures validées)",
       "billedTtc": "Facturé TTC (factures validées)",
       "draft": "Factures en brouillon (TTC, non comptées)",
+      "workNotBilled": "Travaux réalisés non facturés (HT)",
+      "billedAhead": "Facturé en avance (HT)",
       "paid": "Encaissé",
       "outstanding": "Reste à encaisser (net des retenues)"
     },
@@ -1353,7 +1357,7 @@
       "retenue": "Retenue de garantie retenue",
       "cautions": "Cautions en banque",
       "total": "Total bloqué",
-      "releaseOn": "libération prévue le {{date}}"
+      "releaseOn": " — libération prévue le {{date}}"
     },
     "cautionKind": {
       "provisoire": "Caution provisoire",
@@ -1369,11 +1373,13 @@
       "supplierBills": "Factures fournisseurs",
       "subcontracting": "Sous-traitance",
       "total": "Total des coûts",
-      "billedHt": "Facturé HT",
-      "marginToday": "Marge à ce jour",
+      "baseWorkDone": "Travaux réalisés HT",
+      "baseBilled": "Facturé HT",
+      "marginWorkDone": "Marge sur travaux réalisés",
+      "marginBilled": "Marge sur facturé (aucun attachement saisi)",
       "contractHt": "Montant du marché HT",
       "plannedCost": "Coût prévu (budget du projet)",
-      "expectedMargin": "Marge prévue",
+      "expectedMargin": "Marge prévue en fin de marché",
       "noBudget": "Pas de budget sur le projet : la marge prévue n'est pas calculée.",
       "basis": {
         "ht": "Coûts comptés hors TVA.",
@@ -1395,7 +1401,11 @@
       "decomptes": "Voir les décomptes du marché",
       "payments": "Voir les paiements du marché",
       "costs": "Voir le bilan du projet"
-    }
+    },
+    "none": "—",
+    "bpParen": "({{pct}})",
+    "customerObject": "{{customer}} — {{object}}",
+    "sep": " · "
   },
   "reco": {
     "title": "Recommandés pour vous",

@@ -10,7 +10,7 @@
 //   - Mosaid staff (admin dashboard, 0207 staff.set_construction_pack_once) turns it off: the same
 //     pack_off for the customer, the rows still there; on again: as they were
 import { randomUUID } from 'node:crypto';
-import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
+import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_IMPORT_TARGETS, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -19,6 +19,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
+import { testTarget } from './fixtures/import-test-target.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 import { adminApp, call as adminCall, login as staffLogin, newStaff } from './admin-helpers.js';
 
@@ -59,7 +60,17 @@ beforeAll(async () => {
   C = await seedInvoicing(t, 'Atelier Fès');
   Z = await seedInvoicing(t, 'BTP Oujda');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  // 0195: the pack's import targets, as test-only targets (S1 registers no real one yet)
+  app = buildServer({
+    db: pool,
+    config: testConfig(),
+    sessions,
+    importTargets: new Map([
+      ['tender_lines', testTarget('tender_lines', { pack: true })],
+      ['site_opening_stock', testTarget('site_opening_stock', { pack: true })],
+      ['customers', testTarget('customers')],
+    ]),
+  });
   await app.ready();
 });
 afterAll(async () => {
@@ -83,6 +94,14 @@ describe('the pack op list', () => {
     expect(isConstructionPackCall('chatter.thread', { recordType: 'guarantee', recordId: randomUUID() })).toBe(true);
     expect(isConstructionPackCall('chatter.thread', { recordType: 'invoice', recordId: randomUUID() })).toBe(false);
     expect(isConstructionPackCall('quotes.list', { recordType: 'tender' })).toBe(false);
+    // imports (0195): an imports.* call naming a pack target
+    for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target }), target).toBe(true);
+    expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target: 'customers' })).toBe(false);
+  });
+
+  it('the contract import target list = the database one (app.import_pack_targets)', async () => {
+    const r = await t.asAdmin((q) => q<{ v: string[] }>('SELECT app.import_pack_targets() AS v'));
+    expect([...r[0]!.v].sort()).toEqual([...CONSTRUCTION_PACK_IMPORT_TARGETS].sort());
   });
 
   it('the contract code list = the database one', async () => {
@@ -178,6 +197,36 @@ describe('switching the pack', () => {
     expect(await data<string[]>('me.permissions', tok(Z, 'owner'))).toEqual(expect.arrayContaining(PACK_CODES));
   });
 
+  it('imports (0195): pack targets -> pack_off on upload, template, check, run, report; a pack job hidden; other targets unchanged', async () => {
+    const owner = tok(C, 'owner');
+    // pack on again for the set-up, off for the checks
+    expect(await data('company.set_construction_pack', owner, { on: true })).toEqual({ on: true });
+    const file = Buffer.from('Nom;ICE;CIN\r\nLigne Un;;\r\n', 'utf8');
+    const up = (target: string, id = randomUUID()) =>
+      app.inject({ method: 'POST', url: `/v1/imports?id=${id}&target=${target}`, headers: { ...bearer(owner), 'content-type': 'text/csv' }, payload: file });
+    const jobId = randomUUID();
+    expect((await up('tender_lines', jobId)).statusCode).toBe(200);
+    const hash = (await data<{ mappingHash: string }>('imports.set_mapping', owner, { jobId, mapping: { name: 0 }, options: {} })).mappingHash;
+    expect(await data('company.set_construction_pack', owner, { on: false })).toEqual({ on: false });
+    const codeOf = (r: { statusCode: number; json: () => unknown }) => [r.statusCode, (r.json() as { code?: string }).code];
+    for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect([target, codeOf(await up(target))]).toEqual([target, [403, 'pack_off']]);
+    expect(codeOf(await app.inject({ method: 'GET', url: '/v1/imports/templates/site_opening_stock', headers: bearer(owner) }))).toEqual([403, 'pack_off']);
+    expect(codeOf(await app.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } }))).toEqual([403, 'pack_off']);
+    expect(codeOf(await app.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } }))).toEqual([403, 'pack_off']);
+    expect(codeOf(await app.inject({ method: 'GET', url: `/v1/imports/${jobId}/report`, headers: bearer(owner) }))).toEqual([403, 'pack_off']);
+    expect((await data<{ id: string }[]>('imports.list', owner)).map((j) => j.id)).not.toContain(jobId);
+    expect((await call('imports.get', owner, { jobId })).status).toBe(404);
+    // a general target is unchanged
+    const other = randomUUID();
+    expect((await up('customers', other)).statusCode).toBe(200);
+    await data('imports.cancel', owner, { jobId: other });
+    // back on: the job is there again as it was
+    expect(await data('company.set_construction_pack', owner, { on: true })).toEqual({ on: true });
+    expect(await data<{ id: string; status: string }>('imports.get', owner, { jobId })).toMatchObject({ id: jobId, status: 'mapped' });
+    await data('imports.cancel', owner, { jobId });
+    expect(await data('company.set_construction_pack', owner, { on: false })).toEqual({ on: false });
+  });
+
   it('on again: the chantier, its lots and its store as they were', async () => {
     const owner = tok(C, 'owner');
     expect(await data('company.set_construction_pack', owner, { on: true })).toEqual({ on: true });
@@ -237,5 +286,102 @@ describe('checker subjects', () => {
     const sql = REGISTRY.get('checks.waiting')!.sql;
     const listed = [...(/subject_type NOT IN \(([^)]*)\)/.exec(sql)?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
     expect(listed.sort()).toEqual([...CONSTRUCTION_PACK_CHECK_SUBJECTS].sort());
+  });
+});
+
+describe('the real bordereau import target (T7, tender_lines)', () => {
+  it('pack off: pack_off on upload, template, check, run, and on the op; hidden from imports.targets; a general target unchanged; on again: the run works', async () => {
+    const { IMPORT_TARGETS } = await import('../src/imports/targets/index.js');
+    const real = buildServer({ db: pool, config: testConfig(), sessions, importTargets: IMPORT_TARGETS });
+    await real.ready();
+    try {
+      const owner = tok(Z, 'owner');
+      const call2 = async (name: string, payload: object = {}) => {
+        const res = await real.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(owner), payload });
+        return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string } };
+      };
+      const tender = (await call2('tenders.create', { clientEventId: randomUUID(), reference: 'AO 77/2031', buyerName: 'Commune Test', object: 'Pistes rurales', nature: 'travaux' })).body
+        .data as { id: string };
+      const file = Buffer.from('N° prix;Désignation;Unité;Quantité;Prix unitaire HT;TVA %\r\n1;Décapage;m2;100;12;20\r\n', 'utf8');
+      const up = (id = randomUUID()) =>
+        real.inject({ method: 'POST', url: `/v1/imports?id=${id}&target=tender_lines`, headers: { ...bearer(owner), 'content-type': 'text/csv' }, payload: file });
+      const codeOf = (r: { statusCode: number; json: () => unknown }) => [r.statusCode, (r.json() as { code?: string }).code];
+      const jobId = randomUUID();
+      expect((await up(jobId)).statusCode).toBe(200);
+      const mapping = { priceNo: 0, designation: 1, unit: 2, quantity: 3, unitPrice: 4, vatRate: 5 };
+      const hash = ((await call2('imports.set_mapping', { jobId, mapping, options: { tenderId: tender.id } })).body.data as { mappingHash: string }).mappingHash;
+      const check = await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } });
+      expect(check.statusCode).toBe(200);
+      expect((await call2('company.set_construction_pack', { on: false })).body.data).toEqual({ on: false });
+      try {
+        expect(codeOf(await up())).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'GET', url: '/v1/imports/templates/tender_lines', headers: bearer(owner) }))).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } }))).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } }))).toEqual([403, 'pack_off']);
+        expect(await call2('tender_lines.import', { tenderId: tender.id, lines: [{ designation: 'X' }] })).toEqual(PACK_OFF);
+        const targets = (await call2('imports.targets')).body.data as { key: string }[];
+        expect(targets.map((x) => x.key)).not.toContain('tender_lines');
+        expect(targets.map((x) => x.key)).toContain('customer_open_items');
+        expect((await real.inject({ method: 'GET', url: '/v1/imports/templates/customer_open_items', headers: bearer(owner) })).statusCode).toBe(200);
+      } finally {
+        expect((await call2('company.set_construction_pack', { on: true })).body.data).toEqual({ on: true });
+      }
+      const run = await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } });
+      expect([run.statusCode, (run.json() as { counts: unknown }).counts]).toEqual([200, { created: 1 }]);
+    } finally {
+      await real.close();
+    }
+  });
+});
+
+describe("the real site opening stock import target (T3b, site_opening_stock)", () => {
+  it('pack off: pack_off on upload, template, check, run; absent from imports.targets and imports.list; stock_opening unchanged; on again: the run works', async () => {
+    const { IMPORT_TARGETS } = await import('../src/imports/targets/index.js');
+    const real = buildServer({ db: pool, config: testConfig(), sessions, importTargets: IMPORT_TARGETS });
+    await real.ready();
+    try {
+      const owner = tok(Z, 'owner');
+      const call2 = async (name: string, payload: object = {}) => {
+        const res = await real.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(owner), payload });
+        return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string } };
+      };
+      expect((await call2('company.set_construction_pack', { on: true })).body.data).toEqual({ on: true });
+      const projectId = ((await call2('chantiers.create', { clientEventId: randomUUID(), name: 'Pack Stock Suivi', siteMode: 'suivi', lots: [] })).body.data as { id: string }).id;
+      const store = ((await call2('chantiers.get', { projectId })).body.data as { siteLocationId: string }).siteLocationId;
+      const file = Buffer.from('Chantier;Code article;Quantité;Coût unitaire\r\nPack Stock Suivi;WOOD;4;2,50\r\n', 'utf8');
+      const up = (target = 'site_opening_stock', id = randomUUID()) =>
+        real.inject({ method: 'POST', url: `/v1/imports?id=${id}&target=${target}`, headers: { ...bearer(owner), 'content-type': 'text/csv' }, payload: file });
+      const codeOf = (r: { statusCode: number; json: () => unknown }) => [r.statusCode, (r.json() as { code?: string }).code];
+      const jobId = randomUUID();
+      expect((await up('site_opening_stock', jobId)).statusCode).toBe(200);
+      const hash = ((await call2('imports.set_mapping', { jobId, mapping: { site: 0, item: 1, qty: 2, unitCost: 3 }, options: {} })).body.data as { mappingHash: string }).mappingHash;
+      const check = await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } });
+      expect([check.statusCode, (check.json() as { counts: unknown }).counts]).toEqual([200, { ok: 1 }]);
+      expect((await call2('company.set_construction_pack', { on: false })).body.data).toEqual({ on: false });
+      try {
+        expect(codeOf(await up())).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'GET', url: '/v1/imports/templates/site_opening_stock', headers: bearer(owner) }))).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } }))).toEqual([403, 'pack_off']);
+        expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } }))).toEqual([403, 'pack_off']);
+        const targets = (await call2('imports.targets')).body.data as { key: string }[];
+        expect(targets.map((x) => x.key)).not.toContain('site_opening_stock');
+        expect(targets.map((x) => x.key)).toContain('stock_opening');
+        expect(((await call2('imports.list')).body.data as { id: string }[]).map((j) => j.id)).not.toContain(jobId);
+        expect((await call2('imports.get', { jobId })).status).toBe(404);
+        // the general opening stock target is unchanged
+        expect((await real.inject({ method: 'GET', url: '/v1/imports/templates/stock_opening', headers: bearer(owner) })).statusCode).toBe(200);
+        const general = randomUUID();
+        expect((await up('stock_opening', general)).statusCode).toBe(200);
+        await call2('imports.cancel', { jobId: general });
+      } finally {
+        expect((await call2('company.set_construction_pack', { on: true })).body.data).toEqual({ on: true });
+      }
+      const run = await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } });
+      expect([run.statusCode, (run.json() as { counts: unknown }).counts]).toEqual([200, { created: 1 }]);
+      const level = await t.asAdmin((q) => q<{ q: string }>('SELECT qty_base::text AS q FROM stock_levels WHERE location_id = $1', [store]));
+      expect(level.map((l) => Number(l.q))).toEqual([4]);
+    } finally {
+      await real.close();
+    }
   });
 });

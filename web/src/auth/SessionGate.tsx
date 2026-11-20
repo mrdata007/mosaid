@@ -4,10 +4,12 @@ import type { ReactNode } from 'react';
 import type { Transport } from '../api/transport';
 import { ApiProvider } from '../api/query';
 import { FacePickerPage } from './FacePickerPage';
+import { PasswordResetPage } from './PasswordResetPage';
 import { RecoveryPage } from './RecoveryPage';
 import { ConsentNoDevicePage, isConsentPath } from '../connect/ConsentNoDevice';
 import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionErrorPage, SessionExpiredPage, SessionLoading } from './pages';
 import { SessionProvider, useSession } from './session';
+import { SetupPage } from './SetupPage';
 import { StepUpDialog } from './StepUpDialog';
 
 function Gate({ children }: { children: ReactNode }) {
@@ -20,6 +22,8 @@ function Gate({ children }: { children: ReactNode }) {
     case 'no_device':
       // MCP plan §3.1: a browser that is not enrolled cannot link an assistant (no "ask for a link" here)
       return isConsentPath(window.location.pathname) ? <ConsentNoDevicePage /> : <NoDevicePage />;
+    case 'setup':
+      return <SetupPage />;
     case 'choose_pin':
       return <ChoosePinPage />;
     case 'login':
@@ -34,6 +38,8 @@ function Gate({ children }: { children: ReactNode }) {
       return <SessionErrorPage />;
     case 'recover':
       return <RecoveryPage />;
+    case 'reset':
+      return <PasswordResetPage />;
     case 'signed_in':
       return (
         <ApiProvider client={s.client}>

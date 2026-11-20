@@ -1,5 +1,5 @@
 // DocReader: turns the pages of an inbox item into an InboxReading (class + printed fields + lines).
-// One interface so the reader can change (Claude API after the S0 gate test, a self-hosted model
+// One interface so the reader can change (Claude Opus today: model-reader.ts; a self-hosted model
 // later) without touching the worker. The reader gets bytes and a note; it is given no tool and its
 // answer can only fill fields (the database checks every field again).
 //
@@ -20,10 +20,24 @@ export interface ReaderResult {
   model: string;
   inputTokens: number;
   outputTokens: number;
+  /** Cache tokens (none today: the reader sends no cached part). */
+  cacheWriteTokens?: number;
+  cacheReadTokens?: number;
   costMicroUsd: number;
 }
 
+/**
+ * A paid reader (0200): the worker checks the pages with `check` (a code = the item is not read, no
+ * call), reserves the budget for `model` before the call, and records the tokens after it, also for a
+ * failed call. A reader without it (the fake) costs nothing and skips both.
+ */
+export interface ReaderBilling {
+  model: string;
+  check(pages: readonly ReaderPage[]): string | null;
+}
+
 export interface DocReader {
+  readonly billing?: ReaderBilling;
   read(pages: readonly ReaderPage[], note: string | null): Promise<ReaderResult>;
 }
 

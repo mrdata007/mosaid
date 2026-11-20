@@ -251,6 +251,9 @@ export function verificationServer(opts: VerificationOptions = {}) {
     legalName: 'Riad Essaouira SARL',
     ice: '001234567000089',
     taxId: '40211876',
+    tradeRegister: '4567',
+    tradeRegisterCity: 'Essaouira',
+    professionalTax: '50123456',
     address: '12 rue du Port',
     city: 'Essaouira',
     phone: '+212 524 000 000',
@@ -270,7 +273,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     fixture(customersGet, (i) => (i.customerId === SUBJECT.customer ? { ...partner, salesCount: 2, invoiceCount: 1, checkStatus: 'waiting' as const } : null)),
     fixture(suppliersGet, (i) =>
       i.supplierId === SUBJECT.supplier
-        ? { ...partner, id: SUBJECT.supplier, name: 'Ciments Oriental', legalName: 'Ciments Oriental SA', ice: '00987654300001', taxId: null, address: null, city: 'Oujda', checkStatus: 'waiting' as const, purchaseOrderCount: null, billCount: null }
+        ? { ...partner, id: SUBJECT.supplier, name: 'Ciments Oriental', legalName: 'Ciments Oriental SA', ice: '00987654300001', taxId: null, tradeRegister: null, tradeRegisterCity: null, professionalTax: null, address: null, city: 'Oujda', checkStatus: 'waiting' as const, purchaseOrderCount: null, billCount: null }
         : null,
     ),
     fixture(invoicesGet, (i) =>

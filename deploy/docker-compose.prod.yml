@@ -75,6 +75,10 @@ services:
       # Password through PGPASSWORD (node-postgres and libpq read it), never inside the URL.
       DATABASE_ADMIN_URL: postgres://erp_migrator@db:5432/erp
       PGPASSWORD: ${ERP_MIGRATOR_PASSWORD}
+      # create-company / issue-credentials run in this service and hash the access sheet: they must
+      # use the API's own pepper (a different one = a sheet that never logs in) and app address.
+      PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in the env file}
+      WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       HOME: /tmp
     tmpfs: [/tmp]
     read_only: true
@@ -98,6 +102,8 @@ services:
       HOME: /tmp
       DATABASE_URL: postgres://erp_api:${ERP_API_PASSWORD}@db:5432/erp
       PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in the env file}
+      # 0193: libuv threads for argon2 + scrypt + file I/O (also set in deploy/api.Dockerfile).
+      UV_THREADPOOL_SIZE: "16"
       FILES_DIR: /data/files
       FILES_MASTER_KEY: ${FILES_MASTER_KEY:?set FILES_MASTER_KEY in the env file (Ali keeps two copies)}
       FILES_MASTER_KEY_ID: ${FILES_MASTER_KEY_ID:-k1}
@@ -122,6 +128,9 @@ services:
       RECOVERY_EMAIL_AUTH: ${RECOVERY_EMAIL_AUTH:-}
       RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
+      # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
+      MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - files:/data/files
@@ -212,6 +221,17 @@ services:
       BACKUP_KEEP_REMOTE_DAYS: ${BACKUP_KEEP_REMOTE_DAYS:-30}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
+      # Automatic e-mails (deploy/mosaid.sh send-notifications, design 2026-11-20). Empty = the job only
+      # previews. DATABASE_MAILER_URL: the erp_mailer login of deploy/mailer-login.sql.
+      DATABASE_MAILER_URL: ${DATABASE_MAILER_URL:-}
+      MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
+      MAIL_PUBLIC_URL: ${MAIL_PUBLIC_URL:-}
+      RECOVERY_EMAIL_URL: ${RECOVERY_EMAIL_URL:-}
+      RECOVERY_EMAIL_KEY: ${RECOVERY_EMAIL_KEY:-}
+      RECOVERY_EMAIL_AUTH: ${RECOVERY_EMAIL_AUTH:-}
+      RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
+      RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}
       # Dead-man: alert when the last good backup is older than this (check-backup.sh), and an
       # optional outside heartbeat pinged after each good backup (healthchecks.io-style URL).
       BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-26}

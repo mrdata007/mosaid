@@ -10,7 +10,8 @@ import { createClient } from '../../api/client';
 import { ApiProvider, createQueryClient } from '../../api/query';
 import { fixture, fixtureTransport } from '../../api/transport';
 import '../../i18n';
-import { NoticeMenu } from '../NoticeMenu';
+import { i18n } from '../../i18n';
+import { NoticeMenu, noticeText } from '../NoticeMenu';
 
 const KARIM = '00000000-0000-4000-8000-000000000101';
 const SAMIR = '00000000-0000-4000-8000-000000000102';
@@ -60,5 +61,20 @@ describe('NoticeMenu (0156)', () => {
     expect(calls('notices.read')[0]!.input).toEqual({});
     await user.click(screen.getByText('Karim Exemple est bloqué 15 minutes (5 codes PIN faux)'));
     expect(router.state.location.pathname).toBe(`/a/parametres/utilisateurs/${KARIM}`);
+  });
+});
+
+describe('noticeText (0193)', () => {
+  const t = i18n.getFixedT('fr', 'shell');
+  const n = (kind: Parameters<typeof noticeText>[1]['kind'], lockMinutes: number | null = null) => noticeText(t, { kind, subjectName: 'Karim Exemple', lockMinutes });
+  it('the four new kinds in plain French, the old ones unchanged', () => {
+    expect(n('account_activated')).toBe("Karim Exemple a activé son compte (fiche d'accès)");
+    expect(n('new_browser')).toBe('Nouveau navigateur pour Karim Exemple (mot de passe et code PIN)');
+    expect(n('password_locked', 15)).toBe('Karim Exemple est bloqué 15 minutes (5 mots de passe faux)');
+    expect(n('password_locked', 1)).toBe('Karim Exemple est bloqué 1 minute (5 mots de passe faux)');
+    expect(n('password_locked')).toBe("Karim Exemple est bloqué jusqu'au déblocage (mots de passe faux)");
+    expect(n('password_changed')).toBe('Karim Exemple a changé son mot de passe');
+    expect(n('member_locked', 15)).toBe('Karim Exemple est bloqué 15 minutes (5 codes PIN faux)');
+    expect(n('owner_recovered')).toBe('Karim Exemple a récupéré son compte avec un code');
   });
 });

@@ -33,6 +33,14 @@ export const INBOX_REASONS = [
   'too_many_attempts',
   'read_failed',
   'draft_failed',
+  // 0200: the paid reader's not_read reasons.
+  'ai_budget',
+  'too_many_pages',
+  'too_large',
+  'pdf_unreadable',
+  'model_refused',
+  'bad_answer',
+  'apply_failed',
 ] as const;
 /** Pages per item. */
 export const INBOX_MAX_PAGES = 10;

@@ -325,12 +325,13 @@ describe('review and decide', () => {
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
   });
 
-  it('customer: legal fields now, ICE 15 digits, RC not in Mosaid; approve', async () => {
+  it('customer: legal fields now, ICE 15 digits, RC with its city and patente (0197); approve', async () => {
     const { user, calls } = renderAt(at(CK.customer));
     expect(await screen.findByText('Riad Essaouira SARL')).toBeInTheDocument();
     expect(screen.getByText('001234567000089')).toBeInTheDocument();
     expect(screen.getByText('15 chiffres')).toBeInTheDocument();
-    expect(screen.getByText('Pas encore enregistré dans Mosaid')).toBeInTheDocument();
+    expect(screen.getByText('4567 Essaouira')).toBeInTheDocument();
+    expect(screen.getByText('50123456')).toBeInTheDocument();
     expect(screen.getByText('40211876')).toBeInTheDocument();
     expect(screen.getByText('12 rue du Port')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));

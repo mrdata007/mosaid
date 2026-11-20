@@ -45,6 +45,7 @@ export const CLIENTS_LIST = defineList({
   selectionActions: [],
   actionMenu: [],
   createStub: false,
+  importTarget: 'customers',
 });
 
 export const CLIENTS_KANBAN = defineKanban({

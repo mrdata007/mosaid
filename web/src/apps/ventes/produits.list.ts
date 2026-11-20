@@ -68,6 +68,7 @@ export const PRODUITS_LIST = defineList({
   selectionActions: [],
   actionMenu: [],
   createStub: true,
+  importTarget: 'items',
 });
 
 export const PRODUITS_KANBAN = defineKanban({

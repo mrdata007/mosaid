@@ -345,6 +345,8 @@ export const MATRIX: readonly Probe[] = [
   { code: 'crm.view_all', deny: 'zero_rows', kind: 'rows', run: (q, f) => q('SELECT id FROM opportunities WHERE id = $1', [f.opp]) },
   { code: 'crm.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_tag_save(NULL, 'Probe', 0)`) },
   { code: 'crm.configure', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.crm_lost_reason_save(NULL, 'Probe', true)`) },
+  // 0195: the pre-upload check (a new job id: limits only)
+  { code: 'data.import', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.import_upload_check(gen_random_uuid(), 'customers')`) },
 ];
 
 let t: TestDb;

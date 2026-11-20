@@ -8,9 +8,13 @@
 // per-op read / write flag to keep right. 'full' -> as before.
 // SET LOCAL and set_config(..., true) end with the transaction, so nothing reaches the next request
 // on the same connection. No SQL text, table or column name ever comes from the client.
+// The entry sequence (session -> shop refusal -> PIN -> role + context -> plan gate -> pack gate) is
+// written ONCE, in enterAsCaller(); runOp and runBatch (the import engine, plan 2026-11-19 D4) both use
+// it, and every step of a batch passes the same per-op checks (checkCaller, plan / pack gates) as a
+// single runOp would. Do not copy any of it.
 import type { DbConn, DbPool } from './db.js';
-import { CHECK_BY_ID_OPS, CONSTRUCTION_PACK_CHECK_SUBJECTS, isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed } from '@erp/contract';
-import { ApiError } from './errors.js';
+import { CHECK_BY_ID_OPS, CONSTRUCTION_PACK_CHECK_SUBJECTS, isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed, type ApiErrorCode } from '@erp/contract';
+import { ApiError, mapDbError } from './errors.js';
 import type { RegistryEntry } from './op-registry.js';
 
 export interface Session {
@@ -37,8 +41,11 @@ export interface ExecDeps {
   now: () => Date;
 }
 
-/** One transaction on one connection; rolls back on any error and never leaks the role. */
-export async function inTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
+/**
+ * One transaction on one connection; rolls back on any error and never leaks the role. `commit: false`
+ * ends a successful run with ROLLBACK too (the import's dry run: the same work, nothing kept).
+ */
+export async function inTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>, opts: { commit?: boolean } = {}): Promise<T> {
   const conn = await pool.connect();
   let broken = false;
   try {
@@ -46,7 +53,7 @@ export async function inTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promi
     try {
       await conn.query(`SET LOCAL statement_timeout = '15s'`);
       const out = await fn(conn);
-      await conn.query('COMMIT');
+      await conn.query(opts.commit === false ? 'ROLLBACK' : 'COMMIT');
       return out;
     } catch (err) {
       try {
@@ -82,6 +89,11 @@ export interface RunOpOptions {
    * an owner must always be able to print his invoices.
    */
   allowWriteWhenReadOnly?: boolean;
+  /**
+   * The company's plan must be 'full': read-only -> 403 account_read_only, blocked -> 403
+   * account_blocked, before anything runs (imports: refused at upload, plan D3).
+   */
+  requireFullPlan?: boolean;
 }
 
 /**
@@ -92,6 +104,7 @@ export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOpt
   const r = await conn.query<{ access: string }>('SELECT access FROM app.plan_status()');
   const access = r[0]?.access;
   if (access === 'full') return 'full';
+  if (opts.requireFullPlan) throw new ApiError(403, access === 'read_only' ? 'account_read_only' : 'account_blocked');
   if (access === 'read_only') {
     // Writes stay possible only for PLAN_READ_ONLY_WRITE_ALLOW (devices.revoke; people.set_active
     // with active = false, checked on the validated input) and the PDF route's own file
@@ -125,22 +138,166 @@ export async function applyPackGate(conn: DbConn, opName: string, input: unknown
   if (s[0] && CONSTRUCTION_PACK_CHECK_SUBJECTS.includes(s[0].subject_type)) throw new ApiError(403, 'pack_off');
 }
 
-/** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
-export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown, opts: RunOpOptions = {}): Promise<unknown> {
-  const rows = await inTransaction(deps.pool, async (conn) => {
-    const session = await deps.sessions(conn, token);
-    if (!session) throw new ApiError(401, 'no_session');
-    // A shared shop phone runs only the ops meant for it (0041 review); the database's draft-only
-    // role stays the second lock.
-    if (session.isShop && !entry.op.shop) throw new ApiError(403, 'forbidden_role');
-    if (entry.op.stepUp && !stepUpFresh(session, deps.now())) throw new ApiError(401, 'pin_required');
-    await setUserContext(conn, session);
-    await applyPlanGate(conn, entry.op.name, opts, input);
-    await applyPackGate(conn, entry.op.name, input);
-    return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
-  });
+/** What the entry gates need to know of an op: a registry entry's OpDef, or a batch's own name. */
+export interface GateOp {
+  readonly name: string;
+  readonly stepUp: boolean;
+  readonly shop: boolean;
+}
+
+/**
+ * The caller checks that need no query: a shared shop phone runs only the ops meant for it (0041
+ * review; the database's draft-only role stays the second lock); a step-up op needs a PIN check in the
+ * last 5 minutes. For runOp, runBatch's entry, and every step of a batch.
+ */
+export function checkCaller(session: Session, op: GateOp, now: Date): void {
+  if (session.isShop && !op.shop) throw new ApiError(403, 'forbidden_role');
+  if (op.stepUp && !stepUpFresh(session, now)) throw new ApiError(401, 'pin_required');
+}
+
+/**
+ * THE entry sequence, inside the request's transaction: session (401 no_session) -> shop refusal and
+ * PIN (checkCaller) -> SET LOCAL ROLE app_user + context -> plan gate -> pack gate. Returns the session
+ * and the plan access applied.
+ */
+export async function enterAsCaller(
+  conn: DbConn,
+  deps: ExecDeps,
+  token: string,
+  op: GateOp,
+  input: unknown,
+  opts: RunOpOptions = {},
+): Promise<{ session: Session; access: PlanAccess }> {
+  const session = await deps.sessions(conn, token);
+  if (!session) throw new ApiError(401, 'no_session');
+  checkCaller(session, op, deps.now());
+  await setUserContext(conn, session);
+  const access = await applyPlanGate(conn, op.name, opts, input);
+  await applyPackGate(conn, op.name, input);
+  return { session, access };
+}
+
+/** An entry's rows -> its contract output (map, then the output schema; a mismatch is a bug). */
+function outputOf(entry: RegistryEntry, rows: Record<string, unknown>[]): unknown {
   const mapped = entry.map ? entry.map(rows) : rows;
   const out = entry.op.output.safeParse(mapped);
   if (!out.success) throw new Error(`output_mismatch:${entry.op.name}`);
   return out.data;
+}
+
+/** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */
+export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string, input: unknown, opts: RunOpOptions = {}): Promise<unknown> {
+  const rows = await inTransaction(deps.pool, async (conn) => {
+    await enterAsCaller(conn, deps, token, entry.op, input, opts);
+    return conn.query<Record<string, unknown>>(entry.sql, entry.params(input as never));
+  });
+  return outputOf(entry, rows);
+}
+
+/** One line's outcome inside a batch: its value, or the code the screen would have shown (or an UndoLine code). */
+export type Attempt<T> = { ok: true; value: T } | { ok: false; status: number; code: ApiErrorCode | string; sqlstate?: string };
+
+/**
+ * Thrown inside tx.attempt to undo the line on purpose (its replay key was already taken by another
+ * import): the savepoint is rolled back and the attempt answers { ok: false, status: 409, code }.
+ */
+export class UndoLine extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = 'UndoLine';
+  }
+}
+
+/** The batch's transaction, as the caller. */
+export interface BatchTx {
+  readonly session: Session;
+  /**
+   * Runs one registry entry (public or internal) in this transaction exactly as runOp would: the input
+   * validated by THAT op's own schema (400 invalid_input), the same caller checks (shop, PIN), the plan
+   * gate (when the plan is not full) and the pack gate for THAT op name, its own fixed SQL, its own
+   * output check.
+   */
+  run(entry: RegistryEntry, input: unknown): Promise<unknown>;
+  /**
+   * Runs `work` inside a SAVEPOINT: on an error the savepoint is rolled back (this line's writes are
+   * undone, its neighbours' kept) and the error mapped by mapDbError to the same { status, code } the
+   * screen would get. An unnamed SQLSTATE of class 22 / 23 -> invalid_value (+ sqlstate). pin_required is
+   * re-thrown (the whole request answers 401). Any other error mapDbError does not know is a bug:
+   * re-thrown, the whole batch rolls back.
+   */
+  attempt<T>(work: () => Promise<T>): Promise<Attempt<T>>;
+}
+
+export interface BatchOptions extends RunOpOptions {
+  /** false = dry run: the same steps, the transaction ends with ROLLBACK. */
+  commit: boolean;
+  /**
+   * The entries tx.run may run in this batch (the engine's own bookkeeping ops and the public ops its
+   * targets name). Anything else is a bug: refused before its SQL (500), the batch rolls back.
+   */
+  allowEntry: (entry: RegistryEntry) => boolean;
+}
+
+/**
+ * Runs `fn` in ONE transaction entered as the caller (enterAsCaller with the batch's own name, e.g.
+ * imports.run, and its input, e.g. { target }: shop / PIN / plan / pack decided on that). The import
+ * engine (api/src/imports/engine.ts) drives it: its chunk ops, each line's steps inside tx.attempt, each
+ * step through tx.run. Returns what `fn` returns, committed or rolled back per `opts.commit`.
+ */
+export async function runBatch<T>(
+  deps: ExecDeps,
+  token: string,
+  batch: GateOp,
+  batchInput: unknown,
+  fn: (tx: BatchTx) => Promise<T>,
+  opts: BatchOptions,
+): Promise<T> {
+  return inTransaction(
+    deps.pool,
+    async (conn) => {
+      const { session, access } = await enterAsCaller(conn, deps, token, batch, batchInput, opts);
+      let savepoints = 0;
+      const tx: BatchTx = {
+        session,
+        async run(entry, input) {
+          if (!opts.allowEntry(entry)) throw new Error(`batch_entry_refused:${entry.op.name}`);
+          const parsed = entry.op.input.safeParse(input);
+          if (!parsed.success) throw new ApiError(400, 'invalid_input');
+          checkCaller(session, entry.op, deps.now());
+          // A full plan stays full for this transaction; otherwise the step's own name decides (a
+          // read-only plan already made the whole transaction READ ONLY at entry).
+          if (access !== 'full') await applyPlanGate(conn, entry.op.name, opts, parsed.data);
+          await applyPackGate(conn, entry.op.name, parsed.data);
+          const rows = await conn.query<Record<string, unknown>>(entry.sql, entry.params(parsed.data as never));
+          return outputOf(entry, rows);
+        },
+        async attempt(work) {
+          // a fixed name from a counter: never client text
+          const name = `line_${++savepoints}`;
+          await conn.query(`SAVEPOINT ${name}`);
+          try {
+            const value = await work();
+            await conn.query(`RELEASE SAVEPOINT ${name}`);
+            return { ok: true, value };
+          } catch (err) {
+            await conn.query(`ROLLBACK TO SAVEPOINT ${name}`);
+            await conn.query(`RELEASE SAVEPOINT ${name}`);
+            if (err instanceof UndoLine) return { ok: false, status: 409, code: err.code };
+            // A PIN that expired mid-batch is the request's answer (401), never one line's.
+            if (err instanceof ApiError && err.code === 'pin_required') throw err;
+            const mapped = mapDbError(err);
+            if (mapped) return { ok: false, status: mapped.status, code: mapped.code };
+            // A data exception (class 22) or an integrity violation (class 23) the error table does not
+            // name is this line's bad value, not a broken batch: invalid_value, with the SQLSTATE for the
+            // log (never the message: it may quote the value).
+            const sqlstate = typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : '';
+            if (/^2[23][0-9A-Z]{3}$/.test(sqlstate)) return { ok: false, status: 400, code: 'invalid_value', sqlstate };
+            throw err;
+          }
+        },
+      };
+      return fn(tx);
+    },
+    { commit: opts.commit },
+  );
 }

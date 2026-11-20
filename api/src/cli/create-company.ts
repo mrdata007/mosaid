@@ -1,12 +1,23 @@
-// `npm run create-company -- --name "Atelier X" --owner "Ali" --phone +2126XXXXXXXX`
-// Run by us on the server, as the migration login (DATABASE_ADMIN_URL). Creates the company with its
-// template roles (app.create_template_roles), the first owner (with his phone number), and prints
-// the owner's first enrolment code (10 minutes, single use) as the QR text payload and nothing else.
-// The owner's phone scans it, makes its secret and chooses a PIN (POST /v1/auth/enrol, /pin).
+// Run by Mosaid staff on the server, as the migration login (DATABASE_ADMIN_URL). Two ways:
+//
+// Default (credential onboarding, plan 2026-11-20 §6, 0194) -- two people:
+//   npm run create-company -- --name "Atelier X" --owner "Nom du propriétaire" --owner-phone +2126XXXXXXXX //                              --admin "Nom de l'employé" --admin-phone +2126YYYYYYYY [--confirm]
+//   The OWNER number comes from the signed order / demo request and is confirmed by a call, never the
+//   employee's. Without --confirm it only prints both people back and creates nothing. With --confirm:
+//   the company (30-day trial, template roles), the owner's seat (owner role, his phone, NO device, NO
+//   password: it sleeps until he asks for his own sheet -> issue-credentials after a call-back) and the
+//   set-up person as ADMIN; prints only the ADMIN's access sheet (shown once). Needs PIN_PEPPER (the
+//   server's) and WEB_APP_URL.
+//
+// --link (the old path): npm run create-company -- --link --name "Atelier X" --owner "Ali" --phone +2126XXXXXXXX
+//   Creates the company and the owner, prints the owner's first enrolment code (10 minutes, single use)
+//   as the QR text payload and as a link; the owner's phone / browser makes its secret and chooses a PIN.
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
+import { assertPasswordHashingWorks, makePasswordHasher, type PasswordHasher } from '../auth/password.js';
 import { sha256hex } from '../auth/session.js';
+import { createCompanyWithSeats, sheetLines } from './onboarding.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
 const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
@@ -89,28 +100,116 @@ export async function createCompany(
   return { companyId, ownerId, code, trialEndsOn };
 }
 
-function arg(name: string): string {
-  const i = process.argv.indexOf(`--${name}`);
-  const v = i >= 0 ? process.argv[i + 1] : undefined;
-  if (!v) {
-    console.error(`missing --${name}`);
-    process.exit(1);
-  }
-  return v;
+// ---- the command line -------------------------------------------------------------------------------
+
+export interface CliDeps {
+  /** Opens the admin database (only once something is to be written). */
+  openDb: () => Promise<Db>;
+  /** The password hasher with the server's PIN_PEPPER (only for the two-people path). */
+  hasher: () => Promise<PasswordHasher>;
+  /** WEB_APP_URL. */
+  appUrl: string;
+  out: (line: string) => void;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const db = await openAdminDb(requireEnv('DATABASE_ADMIN_URL'));
+/** `--x value` from argv, or undefined (a value starting with -- is not a value). */
+export function argOf(argv: readonly string[], name: string): string | undefined {
+  const i = argv.indexOf(`--${name}`);
+  const v = i >= 0 ? argv[i + 1] : undefined;
+  return v === undefined || v.startsWith('--') ? undefined : v;
+}
+
+const USAGE = [
+  'usage: create-company --name "Atelier X" --owner "Nom" --owner-phone +212... --admin "Nom" --admin-phone +212... [--confirm]',
+  '   or: create-company --link --name "Atelier X" --owner "Nom" --phone +212...',
+];
+
+/**
+ * The create-company command. Returns the exit code: 0 done, 1 refused / wrong arguments,
+ * 2 nothing done because --confirm is missing.
+ */
+export async function runCreateCompany(argv: readonly string[], deps: CliDeps): Promise<number> {
+  const { out } = deps;
+  const fail = (why: string) => {
+    out(`refused: ${why}`);
+    for (const l of USAGE) out(l);
+    return 1;
+  };
+  const name = argOf(argv, 'name');
+  const owner = argOf(argv, 'owner');
+  if (!name?.trim() || !owner?.trim()) return fail('missing --name or --owner');
+
+  if (argv.includes('--link')) {
+    const phone = argOf(argv, 'phone');
+    if (!phone) return fail('missing --phone');
+    const db = await deps.openDb();
+    try {
+      const r = await createCompany(db, { name, ownerName: owner, ownerPhone: phone });
+      out(`company ${r.companyId}`);
+      out(`owner   ${r.ownerId}`);
+      out(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
+      out('enrolment code (10 minutes, single use; show as QR):');
+      out(`erp-enrol:${r.code}`);
+      out('or, on a computer, open once (same code, same 10 minutes):');
+      out(enrolLink(r.code, deps.appUrl));
+      return 0;
+    } catch (e) {
+      return fail((e as Error).message);
+    } finally {
+      await db.close();
+    }
+  }
+
+  const ownerPhone = argOf(argv, 'owner-phone');
+  const admin = argOf(argv, 'admin');
+  const adminPhone = argOf(argv, 'admin-phone');
+  if (argv.includes('--phone')) return fail('--phone is for --link; use --owner-phone and --admin-phone');
+  if (!ownerPhone || !admin?.trim() || !adminPhone) return fail('missing --owner-phone, --admin or --admin-phone');
+  if (!PHONE_RE.test(ownerPhone) || !PHONE_RE.test(adminPhone)) return fail('invalid_phone (+ then 8 to 15 digits, e.g. +2126XXXXXXXX)');
+  if (ownerPhone === adminPhone) return fail('same_phone (the owner number comes from the signed order, never the employee\'s)');
+
+  out(`company : ${name.trim()}`);
+  out(`OWNER   : ${owner.trim()}  ${ownerPhone}   <- from the signed order, confirmed by a call; no access sheet now`);
+  out(`ADMIN   : ${admin.trim()}  ${adminPhone}   <- the set-up person; gets the access sheet below`);
+  if (!argv.includes('--confirm')) {
+    out('Nothing created. Check both numbers, then run again with --confirm.');
+    return 2;
+  }
+
+  const hasher = await deps.hasher();
+  const db = await deps.openDb();
   try {
-    const r = await createCompany(db, { name: arg('name'), ownerName: arg('owner'), ownerPhone: arg('phone') });
-    console.log(`company ${r.companyId}`);
-    console.log(`owner   ${r.ownerId}`);
-    console.log(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
-    console.log('enrolment code (10 minutes, single use; show as QR):');
-    console.log(`erp-enrol:${r.code}`);
-    console.log('or, on a computer, open once (same code, same 10 minutes):');
-    console.log(enrolLink(r.code));
+    const r = await createCompanyWithSeats(db, hasher, {
+      company: name,
+      owner: { name: owner, phone: ownerPhone },
+      admin: { name: admin, phone: adminPhone },
+    });
+    out(`company ${r.companyId}`);
+    out(`owner   ${r.ownerUserId} (seat asleep: no device, no password)`);
+    out(`admin   ${r.adminUserId}`);
+    out(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
+    out('');
+    for (const l of sheetLines(r.sheet, deps.appUrl)) out(l);
+    out('');
+    out('Shown once. Hand it over in person or read it on a call; never in a group message.');
+    out('The owner gets his own sheet later only: call him back on his number, then npm run issue-credentials.');
+    return 0;
+  } catch (e) {
+    return fail((e as Error).message);
   } finally {
     await db.close();
   }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const code = await runCreateCompany(process.argv.slice(2), {
+    openDb: () => openAdminDb(requireEnv('DATABASE_ADMIN_URL')),
+    hasher: async () => {
+      await assertPasswordHashingWorks();
+      return makePasswordHasher(requireEnv('PIN_PEPPER'));
+    },
+    appUrl: process.env.WEB_APP_URL ?? 'https://app.mosaid.ma',
+    out: (l) => console.log(l),
+  });
+  process.exit(code);
 }

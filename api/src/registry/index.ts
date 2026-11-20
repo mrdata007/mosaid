@@ -17,10 +17,12 @@ import { CRM_ENTRIES } from './crm.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { DRIVE_ENTRIES, DRIVE_INTERNAL_ENTRIES } from './drive.js';
 import { FILES_INTERNAL_ENTRIES } from './files.js';
+import { IMPORTS_ENTRIES, IMPORTS_INTERNAL_ENTRIES } from './imports.js';
 import { INBOX_ENTRIES, INBOX_INTERNAL_ENTRIES } from './inbox.js';
 import { INVENTORY_ENTRIES } from './inventory.js';
 import { INVOICING_ENTRIES } from './invoicing.js';
 import { MONEY_ENTRIES } from './money.js';
+import { OPENING_ITEMS_ENTRIES } from './opening-items.js';
 import { PARTNERS_ENTRIES } from './partners.js';
 import { PEOPLE_ENTRIES } from './people.js';
 import { PRODUCTION_ENTRIES } from './production.js';
@@ -38,6 +40,7 @@ import { PORTFOLIO_ENTRIES } from './portfolio.js';
 import { CREDIT_ENTRIES } from './credit.js';
 import { REPS_ENTRIES } from './reps.js';
 import { VOICE_ENTRIES } from './voice.js';
+import { MAIL_ENTRIES } from './mail.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -56,6 +59,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CHATTER_ENTRIES,
   ...ACCOUNTING_ENTRIES,
   ...MONEY_ENTRIES,
+  ...OPENING_ITEMS_ENTRIES,
   ...PURCHASING_ENTRIES,
   ...INVENTORY_ENTRIES,
   ...DRIVE_ENTRIES,
@@ -72,10 +76,12 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CREDIT_ENTRIES,
   ...REPS_ENTRIES,
   ...VOICE_ENTRIES,
+  ...MAIL_ENTRIES,
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
   ...AI_ENTRIES,
   ...CRM_ENTRIES,
+  ...IMPORTS_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
@@ -87,4 +93,5 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...CONNECTORS_INTERNAL_ENTRIES,
   ...INBOX_INTERNAL_ENTRIES,
   ...AI_INTERNAL_ENTRIES,
+  ...IMPORTS_INTERNAL_ENTRIES,
 ]);

@@ -15,7 +15,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction } from '../executor.js';
+import { inTransaction, stepUpFresh, type SessionResolver } from '../executor.js';
 import { cookieValue, type WebCookies } from '../http.js';
 import { newToken, sha256hex } from './session.js';
 import { DEVICE_COOKIE_SECONDS } from './web-routes.js';
@@ -83,6 +83,9 @@ export interface RecoveryDeps {
   sender: RecoverySender | null;
   /** Where a failed sending is reported (never the code). */
   logError: (msg: string) => void;
+  /** 0194 STOP 3: the e-mail check start needs a fresh PIN (step-up), now that every person may use it. */
+  sessions: SessionResolver;
+  now: () => Date;
 }
 
 export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps): void {
@@ -147,11 +150,18 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
   });
 
   // The signed-in owner proves his new recovery e-mail: a code sent to it, typed back. Until then the
-  // e-mail is not used for recovery (a mistyped address never becomes a way in).
+  // e-mail is not used for recovery (a mistyped address never becomes a way in). 0194: any person (his
+  // login e-mail, or an address he claimed from an unconfirmed holder; the database picks where it goes).
   app.post('/v1/web/recovery/email/start', { config: startPerIp }, async (req, reply) => {
     if (!sender) return reply.code(503).send({ code: 'recovery_unavailable' });
     const token = cookieValue(req, cookies.session);
     if (!token) return reply.code(401).send({ code: 'no_session' });
+    // 0194 STOP 3: a fresh PIN first (a code is mailed; the company's daily cap is in the database).
+    const fresh = await inTransaction(pool, async (conn) => {
+      const s = await deps.sessions(conn, token);
+      return s ? (stepUpFresh(s, deps.now()) ? 'ok' : 'pin_required') : 'no_session';
+    });
+    if (fresh !== 'ok') return reply.code(401).send({ code: fresh });
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const rows = await authTx(pool, (c) =>
       c.query<{ destination: string }>('SELECT destination FROM auth.start_email_check($1, $2)', [sha256hex(token), sha256hex(`${token}:${code}`)]),

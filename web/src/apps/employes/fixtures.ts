@@ -79,6 +79,8 @@ export function workersServer(opts: WorkersOptions = {}) {
         Object.assign(w, fields);
         if ('idNumber' in i || 'cnssNumber' in i) w.identityStatus = 'waiting';
         if ('cnssNumber' in i) w.cnssState = i.cnssNumber ? 'immatricule' : 'a_immatriculer';
+        // 0198: a real face replaces the silhouette ("photo à prendre" gone)
+        if ('facePhotoPath' in i) w.photoMissing = false;
         return ok({ id: w.id });
       },
     },

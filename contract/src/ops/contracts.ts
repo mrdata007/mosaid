@@ -906,6 +906,8 @@ export const paymentClocksSave = defineOp({
 });
 
 /** One dated thing to watch on the dossier. refId: the décompte (payment_due, retenue_release), the guarantee (caution_*), null (works_end). */
+/** The base of the margin today (0188): work done from the attachements, or billed when none is entered yet. */
+export const DossierMarginBase = z.enum(['work_done', 'billed']);
 export const DossierEventKind = z.enum(['works_end', 'payment_due', 'retenue_release', 'caution_setup', 'caution_release']);
 
 /**
@@ -916,8 +918,9 @@ export const DossierEventKind = z.enum(['works_end', 'payment_due', 'retenue_rel
  * blocked: retenue de garantie held (posted, not released) + cautions at the bank (active / à libérer /
  * mainlevée demandée) of the contract or its tender. costs: null unless the caller holds costs.view;
  * labour + materials + subcontracting + supplierBills = total (the project's actual costs, company cost
- * basis); marginToday = billed HT - total; expectedMargin = current HT - planned cost (null without budget
+ * basis); marginToday = work done HT (else billed HT) - total; expectedMargin = current HT - planned cost (null without budget
  * lines). events: at most 20, oldest first; late = before today (Casablanca).
+ * 0188 (Ali 2026-11-20): work done (attachements) and the margin on it; marginBase says which base is used.
  */
 export const contractsDossier = defineOp({
   name: 'contracts.dossier',
@@ -954,6 +957,16 @@ export const contractsDossier = defineOp({
       paidCentimes: Centimes,
       outstandingCentimes: Centimes,
       invoiceCount: z.number().int(),
+      /** 0188: attachements of the contract (any status). */
+      attachementCount: z.number().int(),
+      /** Work done HT: cumulative attachement quantities x contract prices (rounded per line) + the price revision; null without an attachement. */
+      workDoneHtCentimes: Centimes.nullable(),
+      /** Of which the price revision HT (latest décompte's cumulative, as the décompte reads it); null without an attachement. */
+      workDoneRevisionHtCentimes: Centimes.nullable(),
+      /** max(work done - billed HT, 0), "Travaux réalisés non facturés"; null without an attachement. */
+      workNotBilledHtCentimes: Centimes.nullable(),
+      /** max(billed HT - work done, 0), "Facturé en avance"; null without an attachement. */
+      billedAheadHtCentimes: Centimes.nullable(),
     }),
     blocked: z.strictObject({
       retenueHeldCentimes: Centimes,
@@ -980,7 +993,11 @@ export const contractsDossier = defineOp({
         subcontractingCentimes: Centimes,
         supplierBillsCentimes: Centimes,
         totalCentimes: Centimes,
-        billedHtCentimes: Centimes,
+        /** 0188: 'work_done' (an attachement exists) or 'billed' (fallback: none entered yet). */
+        marginBase: DossierMarginBase,
+        /** Work done HT, else billed HT. */
+        marginBaseHtCentimes: Centimes,
+        /** marginBaseHt - total costs. */
         marginTodayCentimes: Centimes,
         marginTodayBp: z.number().int().nullable(),
         contractHtCentimes: Centimes,

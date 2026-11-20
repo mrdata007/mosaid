@@ -144,11 +144,11 @@
     "ice": "ICE",
     "rc": "RC",
     "taxId": "IF",
+    "professionalTax": "Patente",
     "address": "Adresse",
     "city": "Ville",
     "phone": "Téléphone",
     "empty": "Non renseigné",
-    "rcMissing": "Pas encore enregistré dans Mosaid",
     "iceOk": "15 chiffres",
     "iceBad": "L'ICE doit avoir 15 chiffres.",
     "iceMissing": "ICE non renseigné."

@@ -61,9 +61,12 @@ describe('Accueil app', () => {
 
 describe('logic', () => {
   it('asks only the ops this person may call', () => {
-    expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, sites: true });
-    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, sites: true });
-    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, sites: true });
+    expect(wanted(new Set(OWNER))).toEqual({ dashboard: true, checks: true, kpis: true, tenders: true, stock: true, sites: true, photos: false });
+    expect(wanted(new Set(VENTES_ONLY))).toEqual({ dashboard: true, checks: false, kpis: false, tenders: false, stock: false, sites: true, photos: false });
+    expect(wanted(new Set(CHECKER_ONLY))).toEqual({ dashboard: false, checks: true, kpis: false, tenders: false, stock: false, sites: true, photos: false });
+    // 0198: the photos to take, for who may add them
+    expect(wanted(new Set(['employees.view', 'employees.edit']))).toMatchObject({ photos: true });
+    expect(wanted(new Set(['employees.view']))).toMatchObject({ photos: false });
   });
 
   it('shop phone / site device (only shop-safe codes): projects.list and stock.reorder never asked', () => {
@@ -73,7 +76,7 @@ describe('logic', () => {
     const shop = new Set(['stock.view_movements', 'production.draft', 'attendance.draft']);
     expect(isOfficeMember(shop)).toBe(false);
     expect(isOfficeMember(new Set())).toBe(false);
-    expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, sites: false });
+    expect(wanted(shop)).toEqual({ dashboard: false, checks: false, kpis: false, tenders: false, stock: false, sites: false, photos: false });
     expect(wanted(new Set(['stock.view_movements', 'sales.view']))).toMatchObject({ stock: true, sites: true });
   });
 
@@ -95,6 +98,9 @@ describe('logic', () => {
     // low stock: the reorder list's length, red when something is below its minimum
     expect(homeTiles({ lowStock: 2 }, none)).toEqual([{ id: 'stock', big: { kind: 'count', n: 2 }, danger: true, lines: [{ key: 'lowStock', count: 2 }], to: null }]);
     expect(homeTiles({ lowStock: 0 }, none)[0]).toMatchObject({ big: { kind: 'count', n: 0 }, danger: false });
+    // 0198 photos to take: a reminder, only while there is one
+    expect(homeTiles({ photos: 2 }, none)).toEqual([{ id: 'photos', big: { kind: 'count', n: 2 }, lines: [{ key: 'photos', count: 2 }], to: null }]);
+    expect(homeTiles({ photos: 0 }, none)).toEqual([]);
   });
 
   it('cash without a typed bank balance: no bank line', () => {
@@ -213,6 +219,14 @@ describe('Accueil page', () => {
     expect(await tileIds()).toEqual(['check', 'sites']);
     expect(asked()).toEqual([checksWaitingAny.name, projectsList.name].sort());
     expect(tile('check').querySelector('a')?.getAttribute('href')).toBe('/a/verification/attente');
+  });
+
+  it('employees.edit: the photos to take, opening Employés › Photo manquante', async () => {
+    renderAt('/a/accueil/accueil', ['employees.view', 'employees.edit']);
+    expect(await tileIds()).toEqual(['sites', 'photos']);
+    expect(tile('photos').querySelector('.o-accueil__big')?.textContent).toBe('3');
+    expect(tile('photos').textContent).toContain('employés sans photo');
+    expect(tile('photos').querySelector('a')?.getAttribute('href')).toBe('/a/employes/photo-manquante');
   });
 
   it('shop-only account: no op asked, the empty state, never a Réessayer', async () => {

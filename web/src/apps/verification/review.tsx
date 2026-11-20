@@ -304,10 +304,10 @@ function PartnerFields({ p }: { p: Partner }) {
             {t(ice === 'ok' ? 'partner.iceOk' : ice === 'bad' ? 'partner.iceBad' : 'partner.iceMissing')}
           </div>
         </Field>
-        <Field label={t('partner.rc')}>
-          <span className="o-verif__muted">{t('partner.rcMissing')}</span>
-        </Field>
+        {/* 0197: RC (with its court city) and patente on the partner */}
+        <Compared label={t('partner.rc')} now={p.tradeRegister === null ? null : [p.tradeRegister, p.tradeRegisterCity].filter(Boolean).join(' ')} />
         <Compared label={t('partner.taxId')} now={p.taxId} />
+        <Compared label={t('partner.professionalTax')} now={p.professionalTax} />
       </div>
       <div className="o-sheet__group">
         <Compared label={t('partner.address')} now={p.address} />

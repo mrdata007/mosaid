@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
 import { PermissionsProvider, usePermissions } from './context';
 import { Navbar } from './Navbar';
+import { OwnerNotices } from './OwnerNotices';
 import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
 import './shell.css';
@@ -24,6 +25,10 @@ function Frame() {
       <PlanStrip />
       <Navbar />
       <main className="o-action-manager">
+        {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
+        <ErrorBoundary fallback={() => null}>
+          <OwnerNotices />
+        </ErrorBoundary>
         <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
           <Outlet />
         </ErrorBoundary>

@@ -11,6 +11,18 @@ export const API_ONLY_CODES = [
   'internal',
   'rate_limited',
   'too_large',
+  // Excel / CSV import (plan 2026-11-19 D3): a file refused before any line is read (= contract
+  // imports/cells.ts IMPORT_FILE_ERRORS, too_large above; a web test keeps the two lists together)
+  'old_xls',
+  'unsupported_type',
+  'unsafe_file',
+  'too_many_rows',
+  'too_many_columns',
+  'cell_too_long',
+  'parse_timeout',
+  'parser_busy',
+  'empty_file',
+  'bad_encoding',
   // login (Task 3)
   'invalid_code',
   'invalid_login',
@@ -37,6 +49,16 @@ export const API_ONLY_CODES = [
   'recovery_unavailable',
   // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
   'pack_off',
+  // 0193: password login refused on a browser that is the company's shared device (403, nothing counted)
+  'shared_device',
+  // 0193: the first-login set-up from a browser that has no open set-up right (401)
+  'setup_not_allowed',
+  // 0193: a new password that breaks a rule (400; the answer adds { reason }, PASSWORD_PROBLEMS)
+  'weak_password',
+  // 0193: too many password hashes waiting on this server right now (503; try again)
+  'busy',
+  // 0194: POST /v1/web/account/password, the current password is wrong (403; counted, 5 -> locked)
+  'wrong_password',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -98,7 +120,11 @@ export const DB_CODES = [
   'instrument_unavailable',
   'invalid_amount',
   'invalid_date',
+  // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
+  'credit_hold',
   'invalid_event',
+  // 0201 automatic e-mails: a customer's e-mail or language that is not acceptable.
+  'invalid_input',
   'invalid_ice',
   'invalid_movement',
   'invalid_quantity',
@@ -157,6 +183,8 @@ export const DB_CODES = [
   'unknown_permission',
   // 0080: a worker counted more than one full day on one date across sites (409)
   'worker_busy',
+  // 0195: another import of the same company and target is running a chunk right now (409)
+  'import_busy',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

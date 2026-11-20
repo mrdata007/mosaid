@@ -219,3 +219,41 @@
 .mo-auth__input[aria-invalid="true"] {
   border-color: var(--mo-danger);
 }
+
+/* 0193: password login and first connection (identifier, password, e-mail; counter and help under a field) */
+.mo-auth__form {
+  margin-block-end: var(--mo-s-4);
+}
+
+.mo-auth__step {
+  margin: 0 0 var(--mo-s-2);
+  font-size: var(--mo-text-lg);
+  font-weight: var(--mo-weight-medium);
+  color: var(--o-color-text-strong);
+  text-align: center;
+}
+
+.mo-auth__hint {
+  margin: 0;
+  font-size: var(--mo-text-sm);
+  color: var(--o-color-muted);
+}
+
+.mo-auth__hint--center {
+  margin-block-end: var(--mo-s-3);
+  text-align: center;
+}
+
+.mo-auth__hint[data-ok="true"] {
+  color: var(--mo-ok);
+}
+
+.mo-auth__hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+}

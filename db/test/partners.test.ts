@@ -72,7 +72,10 @@ describe('customers: create, ICE, duplicates', () => {
     const cs = await checks('customer', cafe);
     expect(cs.length).toBe(1);
     expect(cs[0]).toMatchObject({ rev: 1, status: 'waiting', requested_by: A.userIds.office, decided_by: null });
-    expect(Object.keys(cs[0]!.snapshot).sort()).toEqual(['address', 'city', 'ice', 'is_company', 'legal_name', 'tax_id']);
+    // 0197: + trade_register (RC), its court city, professional_tax (patente)
+    expect(Object.keys(cs[0]!.snapshot).sort()).toEqual(
+      ['address', 'city', 'ice', 'is_company', 'legal_name', 'professional_tax', 'tax_id', 'trade_register', 'trade_register_city'],
+    );
     expect(cs[0]!.snapshot).toMatchObject({ legal_name: 'Café Atlas SARL', ice: '001234567000089', is_company: true });
     expect(await status(as(A, 'office'), 'customer', cafe)).toBe('waiting');
   });
@@ -182,7 +185,7 @@ describe('suppliers', () => {
     ).rejects.toThrow('duplicate_partner');
     // A customer and a supplier may share an ICE (the same firm both buys and sells).
     await createCustomer(as(A, 'office'), 'Bois du Nord', 'test/s.jpg', { ice: '002345678000012' });
-    await t.asUser(as(A, 'admin'), (q) => q(`SELECT app.update_supplier($1, '{"tax_id":"IF-1"}')`, [s]));
+    await t.asUser(as(A, 'admin'), (q) => q(`SELECT app.update_supplier($1, '{"tax_id":"1234567"}')`, [s]) /* 0197: IF digits only */);
     expect(await rev('suppliers', s)).toBe(2);
     expect(await status(as(A, 'admin'), 'supplier', s)).toBe('waiting');
     expect((await t.asUser(as(A, 'worker'), (q) => q('SELECT id FROM suppliers'))).length).toBe(0);

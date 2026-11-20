@@ -382,6 +382,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 0156
   'people.unlock_now': async () => ({ userId: await member() }),
   'notices.mine': async () => ({}),
+  'notices.owner_admins': async () => ({}),
+  'notices.owner_not_activated': async () => ({}),
+  'account.get': async () => ({}),
   'notices.read': async () => ({}),
   'recovery.get': async () => ({}),
   'recovery.set_email': async () => ({ email: `r-${uniq()}@example.test` }),
@@ -411,6 +414,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'employees.list': async () => ({}),
   'employees.save': async () => ({ displayName: 'E', facePhotoPath: fileRef() }),
   'employees.set_wage': async () => ({ employeeId: prod.e2, hourlyCostCentimes: 5000 }),
+  'employees.missing_photo': async () => ({}),
   'units.list': async () => ({}),
   'units.save': async () => ({ code: `u-${uniq()}` }),
   'items.list': async () => ({}),
@@ -566,6 +570,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'credit_notes.create': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }),
   'bills.confirm': async () => ({ clientEventId: randomUUID(), billId: randomUUID() }),
   'credit_notes.post': async () => ({ clientEventId: randomUUID(), creditNoteId: randomUUID() }),
+  'customer_open_items.add': async () => ({ clientEventId: randomUUID(), customerId: customer, reference: `OUV-${uniq()}`, amountCentimes: 1000, date: '2026-01-15' }),
+  'supplier_open_items.add': async () => ({ clientEventId: randomUUID(), supplierId: supplier, reference: `OUVF-${uniq()}`, amountCentimes: 1000, date: '2026-01-15' }),
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
@@ -953,6 +959,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customers.credit_check': async () => ({ customerId: customer, extraCentimes: 100 }),
   'customers.credit_colour': async () => ({ customerId: customer }),
   'customers.set_credit': async () => ({ clientEventId: randomUUID(), customerId: customer, creditLimitCentimes: null, maxOverdueDays: null }),
+  'customers.credit_hold': async () => ({ customerId: customer }),
+  'rep.credit_holds': async () => ({}),
+  'customers.set_credit_hold': async () => ({ clientEventId: randomUUID(), customerId: customer, onHold: false, reason: 'Test' }),
   'company.set_credit_warn_pct': async () => ({ pct: 80 }),
   // Wholesale G4 (0166). Rep writes on an unknown customer / quote: not_found past the guard.
   'customers.set_salesperson': async () => ({ customerId: customer, userId: null }),
@@ -1020,6 +1029,22 @@ const BODIES: Record<string, () => Promise<object>> = {
   'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
   'crm_tags.list': async () => ({}),
   'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
+  // Imports (0195): data.import. An unknown job -> not_found past the guard.
+  'imports.targets': async () => ({}),
+  'imports.list': async () => ({}),
+  'imports.get': async () => ({ jobId: randomUUID() }),
+  'imports.rows': async () => ({ jobId: randomUUID() }),
+  'imports.set_mapping': async () => ({ jobId: randomUUID(), mapping: { name: 0 }, options: {} }),
+  'imports.cancel': async () => ({ jobId: randomUUID() }),
+  'partners.index': async () => ({ kind: 'customers' }),
+  // Automatic e-mails (0201 / 0202): bodies every allowed role may send (a switch set to false needs no right).
+  'customers.set_mail': async () => ({ customerId: await newCustomer(), email: null, language: 'fr', optedOut: false }),
+  'customers.get_mail': async () => ({ customerId: customer }),
+  'mail.settings_get': async () => ({}),
+  'mail.settings_set': async () => ({ fields: { c1On: false } }),
+  'mail.prefs_get': async () => ({}),
+  'mail.prefs_set': async () => ({ fields: { marchesDigest: false } }),
+  'mail.outbox_list': async () => ({ limit: 10 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

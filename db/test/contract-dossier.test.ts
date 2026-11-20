@@ -1,4 +1,5 @@
-// 0185 "Dossier du marché": app.contract_dossier(contract) -> jsonb, one read of every figure.
+// 0185 "Dossier du marché": app.contract_dossier(contract) -> jsonb, one read of every figure; 0188: the margin
+// on work done (attachements), the fallback on billed when no attachement exists.
 //
 // Worked example (company A, cost basis HT, made-up test data):
 //   contract M-D1 (fixture lines): initial HT 29 000 000 / VAT 5 800 000 / TTC 34 800 000; avenant
@@ -11,8 +12,8 @@
 //   costs: labour E2 4 000/h: 600 min = 40 000 + 7 min = 466.67 -> 467 = 40 467; materials 3 wood used
 //   from the site store at CMUP 1 000 = 3 000; bills (HT basis): sous-traitance 600 000 TTC ->
 //   500 000 HT (kind subcontracting), location grue 120 000 TTC -> 100 000 HT (other).
-//   total = 40 467 + 3 000 + 500 000 + 100 000 = 643 467; marginToday = 8 000 000 - 643 467 = 7 356 533
-//   = 9 195.67 -> 9 196 bp;
+//   total = 40 467 + 3 000 + 500 000 + 100 000 = 643 467. No attachement yet -> base 'billed':
+//   marginToday = 8 000 000 - 643 467 = 7 356 533 = 9 195.67 -> 9 196 bp;
 //   budget lines 25 000 000 -> expectedMargin 30 000 000 - 25 000 000 = 5 000 000 = 1 667 bp.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
@@ -164,6 +165,11 @@ describe('worked example (to the centime)', () => {
       paidCentimes: 5_000_000,
       outstandingCentimes: 3_640_000,
       invoiceCount: 1,
+      attachementCount: 0,
+      workDoneHtCentimes: null,
+      workDoneRevisionHtCentimes: null,
+      workNotBilledHtCentimes: null,
+      billedAheadHtCentimes: null,
     });
   });
 
@@ -175,7 +181,7 @@ describe('worked example (to the centime)', () => {
     ]);
   });
 
-  it('costs: labour 40 467 + materials + sous-traitance 500 000 + bills 100 000 = total = project_actuals; margins', async () => {
+  it('costs: labour 40 467 + materials + sous-traitance 500 000 + bills 100 000 = total = project_actuals; no attachement -> margin on billed', async () => {
     expect(materials).toBe(3_000);
     const d = await dossier(A.as('owner'));
     const total = 643_467;
@@ -186,7 +192,8 @@ describe('worked example (to the centime)', () => {
       subcontractingCentimes: 500_000,
       supplierBillsCentimes: 100_000,
       totalCentimes: total,
-      billedHtCentimes: 8_000_000,
+      marginBase: 'billed',
+      marginBaseHtCentimes: 8_000_000,
       marginTodayCentimes: 7_356_533,
       marginTodayBp: 9196,
       contractHtCentimes: 30_000_000,
@@ -266,5 +273,113 @@ describe('rights and walls', () => {
   it("another company's contract -> not_found; an unknown id -> not_found", async () => {
     await expect(dossier(B.as('owner'))).rejects.toThrow('not_found');
     await expect(dossier(A.as('owner'), uuid())).rejects.toThrow('not_found');
+  });
+});
+
+// 0188 (Ali 2026-11-20): margin on work done. Runs last: K keeps its costs 643 467 and billed HT 8 000 000
+// (D1 posted; D2's invoice is a draft).
+describe('0188 margin on work done', () => {
+  const attach = (contract: string, from: string, to: string, lines: object[]) =>
+    A.val<string>(A.as('ventes'), 'SELECT app.attachement_save_once($1, $2, NULL, $3::jsonb)::text AS v', [
+      uuid(),
+      contract,
+      JSON.stringify({ period_from: from, period_to: to, lines }),
+    ]);
+
+  it('work ahead of billing: A1 (L1 400, L2 50, filed) + A2 (L1 200, L2 30, brouillon) = L1 600 x 50,00 + L2 80 x 1 200,00 = 12 600 000 HT; not billed 4 600 000; margin 12 600 000 - 643 467 = 11 956 533 = 9 489 bp', async () => {
+    const L = await priceLines(t, K);
+    const a1 = await attach(K, '2026-02-01', '2026-02-28', [{ price_line_id: L.l1, qty_period: 400 }, { price_line_id: L.l2, qty_period: 50 }]);
+    await A.call(A.as('ventes'), 'SELECT app.attachement_file($1, $2::date)', [a1, '2026-03-01']);
+    await attach(K, '2026-03-01', '2026-03-31', [{ price_line_id: L.l1, qty_period: 200 }, { price_line_id: L.l2, qty_period: 30 }]);
+    const d = await dossier(A.as('owner'));
+    expect(d.billing).toMatchObject({
+      billedHtCentimes: 8_000_000,
+      attachementCount: 2,
+      workDoneHtCentimes: 12_600_000,
+      workDoneRevisionHtCentimes: 0,
+      workNotBilledHtCentimes: 4_600_000,
+      billedAheadHtCentimes: 0,
+    });
+    expect(d.costs).toMatchObject({
+      totalCentimes: 643_467,
+      marginBase: 'work_done',
+      marginBaseHtCentimes: 12_600_000,
+      marginTodayCentimes: 11_956_533,
+      marginTodayBp: 9489,
+      expectedMarginCentimes: 5_000_000,
+      expectedMarginBp: 1667,
+    });
+  });
+
+  it('work done is not a cost: ventes sees it, costs stay null; no contracts.view -> forbidden_role', async () => {
+    const d = await dossier(A.as('ventes'));
+    expect(d.billing).toMatchObject({ workDoneHtCentimes: 12_600_000, workNotBilledHtCentimes: 4_600_000 });
+    expect(d.costs).toBeNull();
+    await expect(dossier(A.as('magasin'))).rejects.toThrow('forbidden_role');
+  });
+
+  it('billing ahead of work: M-D3 billed 8 000 000 HT (D1 posted), attachement L1 100 x 50,00 = 500 000 -> ahead 7 500 000, not billed 0; margin on work done 500 000 - 0 = 500 000 = 10 000 bp', async () => {
+    const K3 = await createContract(t, A, { number: 'M-D3' });
+    const L = await priceLines(t, K3);
+    await approveTerms(t, A, K3);
+    const d1 = await runDecompte(t, A, K3, { [L.l1]: 400, [L.l2]: 50 });
+    await approveInvoiceText(t, A, d1.invoice!);
+    await postInvoice(t, A.as('office'), d1.invoice!);
+    await attach(K3, '2026-02-01', '2026-02-28', [{ price_line_id: L.l1, qty_period: 100 }]);
+    const d = await dossier(A.as('owner'), K3);
+    expect(d.billing).toMatchObject({ billedHtCentimes: 8_000_000, attachementCount: 1, workDoneHtCentimes: 500_000, workNotBilledHtCentimes: 0, billedAheadHtCentimes: 7_500_000 });
+    expect(d.costs).toMatchObject({ totalCentimes: 0, marginBase: 'work_done', marginBaseHtCentimes: 500_000, marginTodayCentimes: 500_000, marginTodayBp: 10000, plannedCostCentimes: null, expectedMarginCentimes: null });
+  });
+
+  it('an attachement whose lines are all 0 still counts as entered: work done 0, margin on work done = - costs, bp null', async () => {
+    const K4 = await createContract(t, A, { number: 'M-D4' });
+    await attach(K4, '2026-02-01', '2026-02-28', []);
+    const d = await dossier(A.as('owner'), K4);
+    expect(d.billing).toMatchObject({ attachementCount: 1, workDoneHtCentimes: 0, workNotBilledHtCentimes: 0, billedAheadHtCentimes: 0 });
+    expect(d.costs).toMatchObject({ marginBase: 'work_done', marginBaseHtCentimes: 0, marginTodayCentimes: 0, marginTodayBp: null });
+  });
+
+  it('revision included (Ali 2026-11-20): M-D5 attachement L1 400 + L2 50 = 8 000 000, décompte with revision 100 000 invoiced and posted -> billed 8 100 000 = work done 8 000 000 + 100 000; not billed 0, ahead 0', async () => {
+    const K5 = await createContract(t, A, { number: 'M-D5' });
+    const L = await priceLines(t, K5);
+    await approveTerms(t, A, K5);
+    await attach(K5, '2026-02-01', '2026-02-28', [{ price_line_id: L.l1, qty_period: 400 }, { price_line_id: L.l2, qty_period: 50 }]);
+    // before any décompte: no revision yet
+    expect((await dossier(A.as('owner'), K5)).billing).toMatchObject({ workDoneHtCentimes: 8_000_000, workDoneRevisionHtCentimes: 0 });
+    // a draft décompte with the revision already counts it on the work side (typed work counts before invoicing)
+    const d1 = await runDecompte(t, A, K5, { [L.l1]: 400, [L.l2]: 50 }, { adjustments: [{ code: 'revision_prix', amount_cum_ours: 100_000 }] });
+    await approveInvoiceText(t, A, d1.invoice!);
+    await postInvoice(t, A.as('office'), d1.invoice!);
+    const d = await dossier(A.as('owner'), K5);
+    expect(d.billing).toMatchObject({
+      billedHtCentimes: 8_100_000,
+      workDoneHtCentimes: 8_100_000,
+      workDoneRevisionHtCentimes: 100_000,
+      workNotBilledHtCentimes: 0,
+      billedAheadHtCentimes: 0,
+    });
+    expect(d.costs).toMatchObject({ marginBase: 'work_done', marginBaseHtCentimes: 8_100_000, marginTodayCentimes: 8_100_000 });
+  });
+
+  it('revision on a draft décompte (not invoiced): counted on the work side, not billed', async () => {
+    const K6 = await createContract(t, A, { number: 'M-D6' });
+    const L = await priceLines(t, K6);
+    await approveTerms(t, A, K6);
+    await attach(K6, '2026-02-01', '2026-02-28', [{ price_line_id: L.l1, qty_period: 100 }]);
+    const dd = await A.val<string>(A.as('ventes'), 'SELECT app.decompte_create($1, $2::jsonb)::text AS v', [K6, JSON.stringify({ period_to: '2026-02-28' })]);
+    await A.call(A.as('ventes'), 'SELECT app.decompte_save($1, $2::jsonb)', [dd, JSON.stringify({ adjustments: [{ code: 'revision_prix', amount_cum_ours: 20_000 }] })]);
+    expect((await dossier(A.as('owner'), K6)).billing).toMatchObject({ billedHtCentimes: 0, workDoneHtCentimes: 520_000, workDoneRevisionHtCentimes: 20_000, workNotBilledHtCentimes: 520_000 });
+  });
+
+  it("another company's attachements never count (company wall)", async () => {
+    const KB = await createContract(t, B, { number: 'M-B1' });
+    const LB = await priceLines(t, KB);
+    await B.val<string>(B.as('ventes'), 'SELECT app.attachement_save_once($1, $2, NULL, $3::jsonb)::text AS v', [
+      uuid(),
+      KB,
+      JSON.stringify({ period_from: '2026-02-01', period_to: '2026-02-28', lines: [{ price_line_id: LB.l1, qty_period: 999 }] }),
+    ]);
+    expect((await dossier(A.as('owner'))).billing.workDoneHtCentimes).toBe(12_600_000);
+    await expect(dossier(A.as('owner'), KB)).rejects.toThrow('not_found');
   });
 });

@@ -14,6 +14,9 @@ ARG PG_IMAGE=postgres:16.16@sha256:dd2bf3ce2dc83a81674cf7f217fcfd8a5009a4b325dda
 # ---- api -------------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS api
 ENV NODE_ENV=production
+# 0193: argon2 (passwords, up to 4 at once), scrypt (PINs) and file I/O share libuv's thread pool
+# (default 4 threads): 16 keeps PIN logins and files moving while 4 password hashes run.
+ENV UV_THREADPOOL_SIZE=16
 WORKDIR /srv
 COPY contract/package.json contract/package-lock.json contract/
 RUN cd contract && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force

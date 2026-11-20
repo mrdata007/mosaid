@@ -66,7 +66,7 @@ describe('ListQuery (quotes.list)', () => {
 
   it('only the posting ops ask for a fresh PIN', () => {
     const sales = ALL_OPS.filter((o) => /^(quotes|orders|invoices|customers|checks|vat|deliveries)\./.test(o.name));
-    expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['customers.set_credit', 'deliveries.cancel', 'deliveries.post', 'invoices.post']); // 0165: the credit limit (PIN)
+    expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['customers.set_credit', 'customers.set_credit_hold', 'deliveries.cancel', 'deliveries.post', 'invoices.post']); // 0165: the credit limit; 0186: the credit hold (PIN)
     expect(sales.some((o) => o.shop)).toBe(false);
   });
 });
@@ -77,6 +77,7 @@ describe('verdict V4 Brief A', () => {
     const base = {
       id: '00000000-0000-4000-8000-000000000001', name: 'A', photoPath: PHOTO_PLACEHOLDER_WEB, legalName: null, ice: null, taxId: null,
       address: null, city: null, phone: null, isCompany: false, paymentTermsDays: null, active: true,
+      tradeRegister: null, tradeRegisterCity: null, professionalTax: null,
     };
     expect(row.safeParse({ ...base, activityState: 'none', salesCount: null, invoiceCount: null }).success).toBe(true);
     expect(row.safeParse({ ...base, activityState: 'none', salesCount: 2 }).success).toBe(false);

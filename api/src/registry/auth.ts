@@ -73,11 +73,32 @@ export const enrolmentsCreate = defineOp({
   stepUp: true,
 });
 
+/**
+ * Internal only (0193): an access sheet. POST /v1/auth/credentials makes the temporary password and
+ * passes only its argon2id hash here (never the password). Owner or users.manage within its limits.
+ */
+export const peopleIssueCredentials = defineOp({
+  name: 'people.issue_credentials',
+  input: z.strictObject({
+    userId: z.uuid(),
+    pwHash: z.string().regex(/^argon2id\$[0-9]{5}\$[0-9]{1,2}\$1\$[0-9a-f]{32}\$[0-9a-f]{64}$/),
+    days: z.number().int().min(1).max(7),
+  }),
+  output: z.strictObject({ login: z.string(), expiresAt: z.string() }),
+  stepUp: true,
+});
+
 export const AUTH_INTERNAL_ENTRIES = [
   registerOp(enrolmentsCreate, {
     sql: `SELECT app.create_enrolment($1::uuid, $2::boolean, $3::text, $4::text)::text AS id`,
     params: (i) => [i.forUserId, i.isShop, i.label, i.codeHash],
     guard: 'users_admin',
     map: (rows) => String(rows[0]?.id),
+  }),
+  registerOp(peopleIssueCredentials, {
+    sql: `SELECT * FROM app.issue_credentials($1::uuid, $2::text, $3::integer)`,
+    params: (i) => [i.userId, i.pwHash, i.days],
+    guard: 'users_admin',
+    map: (rows) => ({ login: String(rows[0]?.phone_e164), expiresAt: iso(rows[0]?.expires_at) ?? '' }),
   }),
 ];

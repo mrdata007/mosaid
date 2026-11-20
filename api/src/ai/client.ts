@@ -6,9 +6,9 @@
 // every company), a per-call text (this company's examples / facts), the user's instruction, and
 // PDFs. No tool, no web access: the model can only answer text.
 
-/** What a request may carry as a document: PDFs (Marchés, inbox) and page photos (inbox). */
-export type ModelDocumentMime = 'application/pdf' | 'image/jpeg' | 'image/png';
-export const MODEL_DOCUMENT_MIMES: readonly ModelDocumentMime[] = ['application/pdf', 'image/jpeg', 'image/png'];
+/** What a request may carry as a document: PDFs (Marchés, inbox) and page photos (inbox: jpeg / png / webp, 0115). */
+export type ModelDocumentMime = 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp';
+export const MODEL_DOCUMENT_MIMES: readonly ModelDocumentMime[] = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 export interface ModelDocument {
   /** The caller checks the bytes match (Marchés: the begin function and a %PDF- check; inbox: its own). */
@@ -73,11 +73,18 @@ export const NO_USAGE: ModelUsage = { inputTokens: 0, outputTokens: 0, cacheWrit
 export const PRICED_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
 
 /**
- * A call that timed out (or died) without telling its tokens may still be billed: count it at a
- * cautious estimate (input ~ text + document bytes / 3, output = the cap), never at zero (QA fix).
+ * Most visual tokens one image can cost (Claude resizes to a long edge <= 2576 px, <= 4784 tokens;
+ * the G-doc gate measured it). Counting an image by its bytes put one PNG page at ~250k tokens.
  */
-export function estimateUsage(req: { system: string; cacheable: string; perCall: string; instruction: string; documents: { data: Buffer }[]; maxOutputTokens: number }): ModelUsage {
+export const IMAGE_MAX_TOKENS = 4_784;
+
+/**
+ * A call that timed out (or died) without telling its tokens may still be billed: count it at a
+ * cautious estimate, never at zero (QA fix): text / 3, an image at its ceiling (IMAGE_MAX_TOKENS), a
+ * PDF at its bytes / 3 (pages unknown here: cautious); output = the cap.
+ */
+export function estimateUsage(req: { system: string; cacheable: string; perCall: string; instruction: string; documents: { data: Buffer; mime?: string }[]; maxOutputTokens: number }): ModelUsage {
   const text = req.system.length + req.cacheable.length + req.perCall.length + req.instruction.length;
-  const bytes = req.documents.reduce((n, d) => n + d.data.length, 0);
-  return { inputTokens: Math.min(1_000_000, Math.ceil(text / 3 + bytes / 3)), outputTokens: req.maxOutputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 };
+  const docs = req.documents.reduce((n, d) => n + (d.mime?.startsWith('image/') ? Math.min(IMAGE_MAX_TOKENS, Math.ceil(d.data.length / 3)) : d.data.length / 3), 0);
+  return { inputTokens: Math.min(1_000_000, Math.ceil(text / 3 + docs)), outputTokens: req.maxOutputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 };
 }

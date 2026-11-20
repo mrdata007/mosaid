@@ -63,15 +63,15 @@ export function demoRoles(): Role[] {
 export function demoPeople(): Person[] {
   const p = (userId: string, displayName: string, roleId: string, extra: Partial<Person> = {}): Person => {
     const role = demoRoles().find((x) => x.id === roleId)!;
-    return { userId, displayName, facePhotoPath: `file:${userId.replace('-8000-', '-9000-')}`, isShopAccount: false, roleId, roleName: role.name, isOwner: role.isOwner, active: true, hasPin: true, locked: false, phoneTail: userId.slice(-2), manageable: true, lockMinutesLeft: null, ...extra };
+    return { userId, displayName, facePhotoPath: `file:${userId.replace('-8000-', '-9000-')}`, isShopAccount: false, roleId, roleName: role.name, isOwner: role.isOwner, active: true, hasPin: true, locked: false, phoneTail: userId.slice(-2), manageable: true, lockMinutesLeft: null, hasPassword: false, invitedUntil: null, ...extra };
   };
   return [
     p(PERSON.owner, 'Samir Démo', ROLE.owner, { manageable: false }),
     p(PERSON.otherOwner, 'Leila Démo', ROLE.owner, { manageable: false }),
-    p(PERSON.karim, 'Karim Exemple', ROLE.chef),
+    p(PERSON.karim, 'Karim Exemple', ROLE.chef, { hasPassword: true }),
     p(PERSON.nadia, 'Nadia Fictive', ROLE.admin),
     p(PERSON.locked, 'Youssef Bloqué', ROLE.chef, { locked: true }),
-    p(PERSON.noPin, 'Hind Nouvelle', ROLE.magasin, { hasPin: false }),
+    p(PERSON.noPin, 'Hind Nouvelle', ROLE.magasin, { hasPin: false, invitedUntil: '2026-11-25T10:00:00Z' }),
     p(PERSON.shop, 'Atelier principal', ROLE.atelier, { isShopAccount: true, facePhotoPath: null, hasPin: false, phoneTail: null }),
     p(PERSON.archived, 'Omar Parti', ROLE.magasin, { active: false }),
   ];
@@ -153,7 +153,7 @@ const fail = (status: number, code: string): Answer => ({ status, body: { code }
 /** The whole admin server: op fixtures and the two routes (enrolments, step-up). */
 export function adminServer(opts: AdminOptions = {}) {
   const owner = opts.owner ?? true;
-  const state = { roles: demoRoles(), people: demoPeople(), devices: demoDevices(), enrolments: demoEnrolments(), legal: demoLegal(), fresh: opts.fresh ?? false, codes: [] as string[], made: 0 };
+  const state = { roles: demoRoles(), people: demoPeople(), devices: demoDevices(), enrolments: demoEnrolments(), legal: demoLegal(), fresh: opts.fresh ?? false, codes: [] as string[], sheets: [] as string[], made: 0 };
   if (opts.timedLock) Object.assign(state.people.find((p) => p.userId === PERSON.locked)!, { lockMinutesLeft: 12 });
   const role = (id: string) => state.roles.find((r) => r.id === id);
   const person = (id: string) => state.people.find((p) => p.userId === id);
@@ -226,7 +226,7 @@ export function adminServer(opts: AdminOptions = {}) {
       if (String(i.phone).endsWith('99')) return fail(409, 'phone_taken');
       state.made += 1;
       const userId = uid(100 + state.made);
-      state.people.push({ userId, displayName: String(i.displayName), facePhotoPath: String(i.facePhotoPath), isShopAccount: false, roleId: r.id, roleName: r.name, isOwner: r.isOwner, active: true, hasPin: false, locked: false, phoneTail: String(i.phone).slice(-2), manageable: true, lockMinutesLeft: null });
+      state.people.push({ userId, displayName: String(i.displayName), facePhotoPath: String(i.facePhotoPath), isShopAccount: false, roleId: r.id, roleName: r.name, isOwner: r.isOwner, active: true, hasPin: false, locked: false, phoneTail: String(i.phone).slice(-2), manageable: true, lockMinutesLeft: null, hasPassword: false, invitedUntil: null });
       return ok({ id: userId });
     }),
     guarded(peopleCreateShop, (i) => {
@@ -234,7 +234,7 @@ export function adminServer(opts: AdminOptions = {}) {
       if (!r || !r.draftOnly) return fail(409, 'draft_only_role');
       state.made += 1;
       const userId = uid(100 + state.made);
-      state.people.push({ userId, displayName: String(i.label), facePhotoPath: null, isShopAccount: true, roleId: r.id, roleName: r.name, isOwner: false, active: true, hasPin: false, locked: false, phoneTail: null, manageable: true, lockMinutesLeft: null });
+      state.people.push({ userId, displayName: String(i.label), facePhotoPath: null, isShopAccount: true, roleId: r.id, roleName: r.name, isOwner: false, active: true, hasPin: false, locked: false, phoneTail: null, manageable: true, lockMinutesLeft: null, hasPassword: false, invitedUntil: null });
       return ok({ id: userId });
     }),
     guarded(
@@ -343,6 +343,19 @@ export function adminServer(opts: AdminOptions = {}) {
       const code = `Enrol${String(state.made).padStart(6, '0')}`.padEnd(43, 'x');
       state.codes.push(code);
       return { status: 200, body: { enrolmentId: uid(300 + state.made), code, expiresInSeconds: 600 } };
+    },
+    // 0193 an access sheet: a new one-time password each time (invented, Crockford letters), 7 days
+    'POST /v1/auth/credentials': (body) => {
+      if (!state.fresh) return fail(401, 'pin_required');
+      const p = manageable((body as { userId?: string } | undefined)?.userId);
+      if (!p || p.isOwner) return fail(403, 'forbidden_role');
+      if (p.isShopAccount) return fail(400, 'invalid_event');
+      state.made += 1;
+      const n = String(state.made).padStart(4, '0');
+      const expiresAt = '2026-11-25T10:00:00Z';
+      p.invitedUntil = expiresAt;
+      state.sheets.push(`K7QM-4HX2-${n}`);
+      return { status: 200, body: { login: `+21261234${String(p.phoneTail ?? '00').padStart(4, '0')}`, temporaryPassword: `K7QM-4HX2-${n}`, expiresAt } };
     },
   };
   return { entries, routes, state };

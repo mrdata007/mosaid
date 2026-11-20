@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useOp, useOpMutation } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { withStepUp } from '../../auth/step-up';
 import { ErrorState, Loading } from '../../views/states/states';
 
 /** Verify the saved (unverified) e-mail: send a code, type it back. */
@@ -26,7 +27,8 @@ function EmailCheck({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await s.auth.emailCheckStart();
+      // 0194 STOP 3: the code start asks the PIN again when it is older than 5 minutes
+      await withStepUp(s, () => s.auth.emailCheckStart());
       setSent(true);
     } catch (e) {
       setError(why(e));
