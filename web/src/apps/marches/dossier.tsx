@@ -2,6 +2,9 @@
 // "Dossier" smart button (/a/marches/dossier?contract=<id>, no menu entry). Amount (initial + approved avenants),
 // billed / paid / still to collect, money blocked (retenue held, cautions at the bank), costs and margin (only when
 // the server sends them: costs.view), the next dates, and links into the source lists narrowed to this contract.
+// 0188 (Ali 2026-11-20): work done from the attachements, "Travaux réalisés non facturés" or "Facturé en avance"
+// (whichever the server sends above 0), and the margin today on work done, or on billed with a clear label when no
+// attachement is entered yet (the server's marginBase decides the words, the page never picks a figure itself).
 // Every figure, percentage and "late" flag is the server's; the page only formats them (rule 2).
 import { contractsDossier, type OpOutput } from '@erp/contract';
 import type { ReactNode } from 'react';
@@ -27,6 +30,20 @@ export function eventLink(e: DossierEvent, contractId: string): string {
   if (e.refId === null) return `${C_BASE}/${contractId}`;
   if (e.kind === 'caution_setup' || e.kind === 'caution_release') return `/a/marches/cautions/${e.refId}`;
   return `/a/marches/decomptes/${e.refId}`;
+}
+
+/** Words for the base of the margin today (the server's marginBase). */
+export function marginWords(base: 'work_done' | 'billed'): { baseKey: string; marginKey: string } {
+  return base === 'work_done'
+    ? { baseKey: 'dossier.costs.baseWorkDone', marginKey: 'dossier.costs.marginWorkDone' }
+    : { baseKey: 'dossier.costs.baseBilled', marginKey: 'dossier.costs.marginBilled' };
+}
+
+/** Which work-vs-billing line to show: billed ahead when the server says so, else work not billed; none without an attachement. */
+export function workLine(b: Dossier['billing']): { key: string; centimes: number } | null {
+  if (b.workDoneHtCentimes === null || b.workNotBilledHtCentimes === null || b.billedAheadHtCentimes === null) return null;
+  if (b.billedAheadHtCentimes > 0) return { key: 'dossier.billing.billedAhead', centimes: b.billedAheadHtCentimes };
+  return { key: 'dossier.billing.workNotBilled', centimes: b.workNotBilledHtCentimes };
 }
 
 /** The source lists narrowed to the contract (and its project for the costs). */
@@ -90,6 +107,8 @@ function DossierBody({ d }: { d: Dossier }) {
   const links = dossierLinks(d);
   const pick = (ids: string[]) => links.filter((l) => ids.includes(l.id));
   const k = d.contract;
+  const work = workLine(d.billing);
+  const mw = d.costs ? marginWords(d.costs.marginBase) : null;
   return (
     <div className="o-mp-dossier">
       <header className="o-mp-dossier__head">
@@ -111,7 +130,7 @@ function DossierBody({ d }: { d: Dossier }) {
         <Card id="paid" title={label(mk('dossier.cards.paid'))} value={<Money centimes={d.billing.paidCentimes} />} sub={<>{label(mk('dossier.cards.outstanding'))} <Money centimes={d.billing.outstandingCentimes} /></>} />
         <Card id="blocked" title={label(mk('dossier.cards.blocked'))} value={<Money centimes={d.blocked.totalCentimes} />} />
         {d.costs && (
-          <Card id="margin" title={label(mk('dossier.cards.margin'))} value={<Money centimes={d.costs.marginTodayCentimes} />} sub={d.costs.marginTodayBp === null ? undefined : bpText(d.costs.marginTodayBp)} />
+          <Card id="margin" title={label(mk(mw!.marginKey))} value={<Money centimes={d.costs.marginTodayCentimes} />} sub={d.costs.marginTodayBp === null ? undefined : bpText(d.costs.marginTodayBp)} />
         )}
       </div>
 
@@ -141,9 +160,23 @@ function DossierBody({ d }: { d: Dossier }) {
         <Section titleKey="dossier.billing.title" links={pick(['decomptes', 'payments'])}>
           <table className="o-mp-table o-mp-dossier__table">
             <tbody>
+              {d.billing.workDoneHtCentimes !== null ? (
+                <Line labelKey="dossier.billing.workDone" testId="dossier-work-done">
+                  <Money centimes={d.billing.workDoneHtCentimes} />
+                </Line>
+              ) : (
+                <Line labelKey="dossier.billing.workDone" testId="dossier-work-done">
+                  <span className="o-mp-muted">{label(mk('dossier.billing.noAttachement'))}</span>
+                </Line>
+              )}
               <Line labelKey="dossier.billing.billedHt">
                 <Money centimes={d.billing.billedHtCentimes} />
               </Line>
+              {work && (
+                <Line labelKey={work.key} strong testId="dossier-work-line">
+                  <Money centimes={work.centimes} />
+                </Line>
+              )}
               <Line labelKey="dossier.billing.billedTtc">
                 <Money centimes={d.billing.billedTtcCentimes} />
               </Line>
@@ -208,10 +241,10 @@ function DossierBody({ d }: { d: Dossier }) {
                 <Line labelKey="dossier.costs.total" strong>
                   <Money centimes={d.costs.totalCentimes} />
                 </Line>
-                <Line labelKey="dossier.costs.billedHt">
-                  <Money centimes={d.costs.billedHtCentimes} />
+                <Line labelKey={mw!.baseKey} testId="dossier-margin-base">
+                  <Money centimes={d.costs.marginBaseHtCentimes} />
                 </Line>
-                <Line labelKey="dossier.costs.marginToday" strong testId="dossier-margin-today">
+                <Line labelKey={mw!.marginKey} strong testId="dossier-margin-today">
                   <Money centimes={d.costs.marginTodayCentimes} /> {d.costs.marginTodayBp !== null && <span className="o-mp-muted">({bpText(d.costs.marginTodayBp)})</span>}
                 </Line>
                 <Line labelKey="dossier.costs.contractHt">

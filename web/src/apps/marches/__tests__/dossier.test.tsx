@@ -22,7 +22,7 @@ import { companyServer } from '../../fixtures';
 import { APPS, visibleMenu } from '../../registry';
 import { MARCHES } from '../app';
 import { CONTRACT_CODES, contractId, contractsServer, decompteId, DOSSIER_GUARANTEE as GUARANTEE, DOSSIER_PROJECT as PROJECT, dossierAnswer } from '../contract-fixtures';
-import { dossierLinks, eventLink } from '../dossier';
+import { dossierLinks, eventLink, marginWords, workLine } from '../dossier';
 import { marchesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -74,6 +74,17 @@ describe('rules (pure)', () => {
   });
 });
 
+describe('0188 margin base (pure)', () => {
+  it('the words follow the server base; the work line follows the server figures', () => {
+    expect(marginWords('work_done')).toEqual({ baseKey: 'dossier.costs.baseWorkDone', marginKey: 'dossier.costs.marginWorkDone' });
+    expect(marginWords('billed')).toEqual({ baseKey: 'dossier.costs.baseBilled', marginKey: 'dossier.costs.marginBilled' });
+    const b = dossierAnswer().billing;
+    expect(workLine(b)).toEqual({ key: 'dossier.billing.workNotBilled', centimes: 4_600_000 });
+    expect(workLine({ ...b, workNotBilledHtCentimes: 0, billedAheadHtCentimes: 7_500_000 })).toEqual({ key: 'dossier.billing.billedAhead', centimes: 7_500_000 });
+    expect(workLine({ ...b, attachementCount: 0, workDoneHtCentimes: null, workNotBilledHtCentimes: null, billedAheadHtCentimes: null })).toBeNull();
+  });
+});
+
 describe('the page', () => {
   it('owner: the server figures as sent, costs and margins, the dates with links, the narrowed lists', { timeout: 60_000 }, async () => {
     const { calls } = renderAt(`/a/marches/dossier?contract=${K}`, [fixture(contractsDossier, dossierAnswer())]);
@@ -84,12 +95,22 @@ describe('the page', () => {
     expect(flat(screen.getByTestId('dossier-paid').textContent)).toBe(money(5_000_000));
     expect(flat(screen.getByTestId('dossier-blocked').textContent)).toBe(money(1_830_000));
     expect(flat(screen.getByTestId('dossier-outstanding').textContent)).toBe(money(3_640_000));
-    expect(flat(screen.getByTestId('dossier-margin-today').textContent)).toContain(money(7_356_533));
-    expect(flat(screen.getByTestId('dossier-margin-today').textContent)).toContain('91,96 %');
+    // 0188: margin on work done (the server's base), work not billed
+    expect(flat(screen.getByTestId('dossier-work-done').textContent)).toBe(money(12_600_000));
+    expect(flat(screen.getByTestId('dossier-work-line').textContent)).toBe(money(4_600_000));
+    expect(screen.getByRole('row', { name: /Travaux réalisés non facturés/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Facturé en avance/)).toBeNull();
+    expect(flat(screen.getByTestId('dossier-margin-base').textContent)).toBe(money(12_600_000));
+    expect(screen.getByRole('row', { name: /Marge sur travaux réalisés/ })).toBeInTheDocument();
+    expect(flat(screen.getByTestId('dossier-margin-today').textContent)).toContain(money(11_956_533));
+    expect(flat(screen.getByTestId('dossier-margin-today').textContent)).toContain('94,89 %');
+    // expected margin at the end comes after the margin today
+    const rows = Array.from(screen.getByTestId('dossier-costs').querySelectorAll('tr')).map((r) => r.textContent ?? '');
+    expect(rows.findIndex((r) => r.includes('Marge prévue en fin de marché'))).toBeGreaterThan(rows.findIndex((r) => r.includes('Marge sur travaux réalisés')));
     expect(flat(screen.getByTestId('dossier-expected-margin').textContent)).toContain(money(5_000_000));
     expect(screen.getByText('26,67 % du marché')).toBeInTheDocument();
     const costs = screen.getByTestId('dossier-costs');
-    for (const c of [40_467, 3_000, 100_000, 500_000, 643_467, 25_000_000]) expect(flat(costs.textContent)).toContain(money(c));
+    for (const c of [40_467, 3_000, 100_000, 500_000, 643_467, 25_000_000, 5_000_000]) expect(flat(costs.textContent)).toContain(money(c));
     expect(screen.getByText('Coûts comptés hors TVA.')).toBeInTheDocument();
     // dates
     const events = screen.getByRole('list', { name: 'Prochaines échéances' });
@@ -117,6 +138,34 @@ describe('the page', () => {
     expect(screen.queryByTestId('dossier-margin')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Voir le bilan du projet' })).toBeNull();
     expect(screen.queryByText(/Marge/)).toBeNull();
+  });
+
+  it('0188 billing ahead of work: "Facturé en avance" instead of not billed', { timeout: 60_000 }, async () => {
+    const d = dossierAnswer();
+    renderAt(`/a/marches/dossier?contract=${K}`, [
+      fixture(contractsDossier, { ...d, billing: { ...d.billing, attachementCount: 1, workDoneHtCentimes: 500_000, workNotBilledHtCentimes: 0, billedAheadHtCentimes: 7_500_000 } }),
+    ]);
+    const line = await screen.findByTestId('dossier-work-line', undefined, { timeout: 15_000 });
+    expect(flat(line.textContent)).toBe(money(7_500_000));
+    expect(screen.getByRole('row', { name: /Facturé en avance/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Travaux réalisés non facturés/)).toBeNull();
+  });
+
+  it('0188 no attachement: margin on billed, labelled so; work done says none entered', { timeout: 60_000 }, async () => {
+    const d = dossierAnswer();
+    renderAt(`/a/marches/dossier?contract=${K}`, [
+      fixture(contractsDossier, {
+        ...d,
+        billing: { ...d.billing, attachementCount: 0, workDoneHtCentimes: null, workNotBilledHtCentimes: null, billedAheadHtCentimes: null },
+        costs: { ...d.costs!, marginBase: 'billed', marginBaseHtCentimes: 8_000_000, marginTodayCentimes: 7_356_533, marginTodayBp: 9196 },
+      }),
+    ]);
+    expect(flat((await screen.findByTestId('dossier-work-done', undefined, { timeout: 15_000 })).textContent)).toBe('Aucun attachement saisi');
+    expect(screen.queryByTestId('dossier-work-line')).toBeNull();
+    expect(screen.getByRole('row', { name: /Marge sur facturé \(aucun attachement saisi\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Marge sur facturé (aucun attachement saisi)' })).toBeInTheDocument();
+    expect(flat(screen.getByTestId('dossier-margin-base').textContent)).toBe(money(8_000_000));
+    expect(flat(screen.getByTestId('dossier-margin-today').textContent)).toContain('91,96 %');
   });
 
   it('a contract of another company: the server refusal is shown (not_found)', { timeout: 60_000 }, async () => {

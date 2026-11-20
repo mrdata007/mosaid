@@ -170,7 +170,7 @@ test.describe('M-MP-22 Dossier du marché', () => {
     expect(ops(seen, 'contracts.dossier').length).toBeGreaterThan(0);
     await expect(page.getByTestId('dossier-amount')).toContainText(/360\s?000,00/);
     await expect(page.getByTestId('dossier-outstanding')).toContainText(/36\s?400,00/);
-    await expect(page.getByTestId('dossier-margin-today')).toContainText('91,96 %');
+    await expect(page.getByTestId('dossier-margin-today')).toContainText('94,89 %');
     await expect(page.getByRole('list', { name: 'Prochaines échéances' }).getByText('En retard')).toHaveCount(2);
     // no sideways scroll on a phone
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
