@@ -309,6 +309,17 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q) => q(`SELECT app.save_price_list('{"name": "Probe"}'::jsonb)`),
   },
+  // Wholesale G3 (0165): the credit limit of an unknown customer (the permission check comes first).
+  {
+    code: 'credit.manage',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.set_customer_credit(gen_random_uuid(), 1, NULL);
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
+  // Wholesale G4 (0166): the rep's customer list.
+  { code: 'sales.own', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.rep_customers()') },
   // AI connectors (0098): the consent functions need a live OAuth request and a personal device too
   // (db/test/ai-connectors-rights, api/test/mcp-oauth), so the probe is the guard they start with.
   { code: 'connectors.link', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('connectors.link')`) },

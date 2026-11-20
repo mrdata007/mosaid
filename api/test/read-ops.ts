@@ -37,6 +37,9 @@ export const READ_OPS = new Set([
   // Plan 4b S2 + aggregates
   'deliveries.list',
   'deliveries.get',
+  // 0168 bon de retour
+  'delivery_returns.list',
+  'delivery_returns.get',
   'invoices.list',
   'invoices.get',
   'quotes.aggregate',
@@ -195,6 +198,23 @@ export const READ_OPS = new Set([
   'customer_prices.list',
   'prices.for_line',
   'discount_limits.list',
+  // Wholesale G5 (0167)
+  'instruments.list',
+  'bank_deposits.list',
+  'bank_deposits.get',
+  'customers.statement',
+  'bills.late_list',
+  // Wholesale G3 (0165)
+  'customers.exposure',
+  'customers.credit_check',
+  'customers.credit_colour',
+  // Wholesale G4 (0166)
+  'delivery_zones.list',
+  'rep_scopes.list',
+  'rep.customers',
+  'rep.quotes',
+  'rep.orders',
+  'rep.quote_get',
   // Voice (0110)
   'voice.status',
   // AI connectors (0098)

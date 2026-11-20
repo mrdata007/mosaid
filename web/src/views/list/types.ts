@@ -114,6 +114,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * A-01: the purchase KPI header; never on pivot / graph / calendar / activity).
    */
   banner?: ComponentType;
+  /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
+  groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
 }
 
 /** A page cut in the web from a small whole set (ListViewDef.source 'local'). */

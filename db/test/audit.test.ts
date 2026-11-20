@@ -90,6 +90,12 @@ export const AUDITED_TABLES = [
   'price_list_rules',
   'customer_item_prices',
   'discount_limits',
+  // 0167: bank deposit slips and their lines (money: which cheques / LCN went to the bank, the total)
+  'bank_deposits',
+  'bank_deposit_lines',
+  // Wholesale G4 (0166): delivery zones, the reps' customer scope
+  'delivery_zones',
+  'rep_scopes',
   // 0101: the keeping periods of personal photos and the bin (who changed them, when)
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
@@ -102,6 +108,9 @@ export const AUDITED_TABLES = [
   // 0140: the company's monthly AI budget (set by us).
   'ai_budgets',
   'ai_corrections',
+  // 0168: bon de retour (every write: draft, lines, post, cancel)
+  'delivery_returns',
+  'delivery_return_lines',
   // Marchés contracts and décomptes (0130-0134): every table (money, deadlines, the buyer's figures)
   'contract_term_sets',
   'contracts',

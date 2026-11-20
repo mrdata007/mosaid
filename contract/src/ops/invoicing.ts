@@ -46,14 +46,22 @@ export const deliveriesGet = defineOp({
     locationId: Id,
     lines: z.array(
       z.strictObject({
+        /** The note line id (0168: a bon de retour names it). */
+        id: Id,
         position: z.number().int(),
         itemId: Id,
         description: z.string(),
         unitId: Id,
         qty: Decimal,
         salesOrderLineId: Id.nullable(),
+        /** 0168: taken back by POSTED bons de retour, in the line unit ("0.000" when none). */
+        returnedQty: Decimal,
+        /** 0168: on DRAFT bons de retour (not counted anywhere yet), in the line unit. */
+        draftReturnQty: Decimal,
       }),
     ),
+    /** 0168: the bons de retour of this note (drafts, posted, cancelled), oldest first. */
+    returns: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted', 'cancelled']), returnDate: IsoDate })),
   }).nullable(),
 });
 

@@ -174,6 +174,17 @@ const postedDn = async () => {
   await asOwner('SELECT app.post_delivery_note($1)::text AS id', [d]);
   return d;
 };
+// 0168: a posted note and its line; a draft bon de retour of 1 on it.
+const dnForReturn = async () => {
+  const dn = await postedDn();
+  const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM delivery_note_lines WHERE delivery_note_id = $1', [dn])))[0]!.id;
+  return { dn, line };
+};
+const draftBr = async () => {
+  const { dn, line } = await dnForReturn();
+  const id = await asOwner(`SELECT app.create_delivery_return($1, $2::jsonb, 'refus')::text AS id`, [dn, JSON.stringify([{ delivery_note_line_id: line, qty: 1 }])]);
+  return { id, line };
+};
 
 // Plan 4b W12a: chatter on an item (every member may see it; writes need chatter.post).
 const ITEM = () => ({ recordType: 'item', recordId: cat.wood });
@@ -327,6 +338,8 @@ const newRule = async () =>
   asOwner('SELECT app.save_price_list_rule($1::jsonb)::text AS id', [
     JSON.stringify({ price_list_id: await newPriceList(), item_id: cat.wood, fixed_price_centimes: 100 }),
   ]);
+// Wholesale G5 (0167): a fresh draft deposit slip (cancel probes need a draft each time).
+const newSlip = () => asOwner('SELECT app.save_bank_deposit($1::jsonb)::text AS id', ['{}']);
 const newCustomerPrice = async () =>
   asOwner('SELECT app.save_customer_price($1::jsonb)::text AS id', [JSON.stringify({ customer_id: await newCustomer(), item_id: cat.wood, price_centimes: 100 })]);
 
@@ -863,6 +876,50 @@ const BODIES: Record<string, () => Promise<object>> = {
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
+  // Wholesale G5 (0167)
+  'instruments.list': async () => ({}),
+  'bank_deposits.list': async () => ({}),
+  'bank_deposits.get': async () => ({ id: await newSlip() }),
+  'bank_deposits.save': async () => ({ note: 'Probe' }),
+  'bank_deposits.cancel': async () => ({ id: await newSlip() }),
+  // Unknown slip -> not_found, past the permission check.
+  'bank_deposits.done': async () => ({ clientEventId: randomUUID(), id: randomUUID(), depositedOn: '2026-01-15' }),
+  'customers.statement': async () => ({ customerId: customer, from: '2026-01-01', to: '2026-01-31' }),
+  'bills.late_list': async () => ({}),
+  'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
+  // Bon de retour (0168)
+  'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
+  'delivery_returns.get': async () => ({ deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.create': async () => {
+    const { dn, line } = await dnForReturn();
+    return { clientEventId: randomUUID(), deliveryNoteId: dn, reason: 'refus', lines: [{ deliveryNoteLineId: line, qty: 1 }] };
+  },
+  'delivery_returns.update': async () => {
+    const { id, line } = await draftBr();
+    return { deliveryReturnId: id, reason: 'erreur', lines: [{ deliveryNoteLineId: line, qty: 1, returnTo: 'damaged' }] };
+  },
+  'delivery_returns.post': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.cancel': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
+  // Wholesale G3 (0165)
+  'customers.exposure': async () => ({ customerId: customer }),
+  'customers.credit_check': async () => ({ customerId: customer, extraCentimes: 100 }),
+  'customers.credit_colour': async () => ({ customerId: customer }),
+  'customers.set_credit': async () => ({ clientEventId: randomUUID(), customerId: customer, creditLimitCentimes: null, maxOverdueDays: null }),
+  'company.set_credit_warn_pct': async () => ({ pct: 80 }),
+  // Wholesale G4 (0166). Rep writes on an unknown customer / quote: not_found past the guard.
+  'customers.set_salesperson': async () => ({ customerId: customer, userId: null }),
+  'customers.set_visit': async () => ({ customerId: customer, zoneId: null, visitNote: null }),
+  'delivery_zones.list': async () => ({}),
+  'delivery_zones.save': async () => ({ name: `Zone ${uniq()}` }),
+  'rep_scopes.list': async () => ({}),
+  'rep_scopes.set': async () => ({ userId: A.userIds.rep, scope: 'own' }),
+  'rep.customers': async () => ({}),
+  'rep.quotes': async () => ({}),
+  'rep.orders': async () => ({}),
+  'rep.quote_get': async () => ({ quoteId: randomUUID() }),
+  'rep.quote_create': async () => ({ clientEventId: randomUUID(), customerId: randomUUID(), lines: [] }),
+  'rep.quote_update': async () => ({ clientEventId: randomUUID(), quoteId: randomUUID(), lines: [] }),
+  'rep.quote_submit': async () => ({ clientEventId: randomUUID(), quoteId: randomUUID() }),
   // Voice (0110)
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
@@ -1139,6 +1196,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'site_requests.draft': 'site_requests',
     'tenders.create': 'tenders',
     'price_lists.save': 'price_lists',
+    'bank_deposits.save': 'bank_deposits',
+    'delivery_returns.create': 'delivery_returns',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

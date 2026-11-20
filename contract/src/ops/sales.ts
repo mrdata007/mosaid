@@ -34,6 +34,15 @@ const Lines = z.array(QuoteLineInput).min(1).max(200);
 
 export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
 
+/**
+ * 0166 (GW3): the document's salesperson (Vendeur) and his name. Always sent by the API; optional only so
+ * older fixtures still parse.
+ */
+const Salesperson = {
+  salespersonUserId: Id.nullable().optional(),
+  salespersonName: z.string().nullable().optional(),
+};
+
 export const QuoteRow = z.strictObject({
   id: Id,
   number: z.number().int().nullable(),
@@ -112,6 +121,10 @@ export const quotesGet = defineOp({
     orderDisplayNumber: z.string().nullable(),
     cancelledAt: Timestamp.nullable(),
     lines: z.array(QuoteLine),
+    ...Salesperson,
+    /** 0166: who wrote it ('rep' = drafted on the rep's phone) and when the rep submitted it to the office. */
+    source: z.enum(['office', 'rep']).optional(),
+    submittedAt: Timestamp.nullable().optional(),
   }).nullable(),
 });
 
@@ -201,6 +214,7 @@ export const ordersGet = defineOp({
   output: OrderRow.extend({
     /** 0059: locked beside the status (badge "Verrouillé"); cancel / close refused while true. */
     locked: z.boolean(),
+    ...Salesperson,
     quoteDisplayNumber: z.string().nullable(),
     projectId: Id.nullable(),
     createdAt: Timestamp,

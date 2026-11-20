@@ -9,7 +9,9 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
-import { CustomerPricesPanel } from './wholesale/CustomerPricesPanel';
+import { termsNote } from './wholesale/credit';
+import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
+import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
@@ -152,7 +154,15 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     char('taxId', 'ventes:clientForm.taxId'),
     char('legalName', 'ventes:clientForm.legalName'),
   ],
-  right: [char('phone', 'ventes:clientForm.phone'), char('paymentTermsDays', 'ventes:clientForm.paymentTerms')],
-  // GW2 (V-45): tab Ventes & Achats = the customer's price list + its own prices (sale_prices.view; saved customers)
-  tabs: [{ id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, needs: ['sale_prices.view'], panel: CustomerPricesPanel }],
+  right: [
+    char('phone', 'ventes:clientForm.phone'),
+    // GW2c: terms over 120 days -> a note sending the person to the accountant (no rule of law in the code)
+    { ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'), useHint: (d) => termsNote(d.paymentTermsDays), hintStyle: 'note' },
+  ],
+  // GW2 (V-45) + GW3: tab Ventes & Achats = Vendeur, Zone, Note de visite, then the customer's price list and
+  // prices (sale_prices.view); GW2c: tab Comptabilité = the credit limits and the credit card (payments.view)
+  tabs: [
+    { id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, panel: CustomerSalesPanel },
+    { id: 'accounting', labelKey: 'ventes:credit.tab', when: (r) => r !== null, needs: ['payments.view'], panel: CustomerCreditPanel },
+  ],
 };

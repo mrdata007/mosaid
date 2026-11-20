@@ -234,13 +234,18 @@ describe('sensitive columns', () => {
     // tender_price_lines, guarantees (0068) — tenders.view. price_list_rules,
     // customer_item_prices (0089) — sale_prices.view. tender_notices (0135) — tenders.view.
     // opportunities (0145, expected revenue) — crm.view (+ own cards unless crm.view_all).
+    // customers.credit_limit_centimes (0165) — partners.view (a setting on the customer card; the exposure
+    // figures are payments.view, read through app.customer_exposure). bank_deposits, bank_deposit_lines (0167) — payments.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
+      'bank_deposit_lines',
+      'bank_deposits',
       'cash_movements',
       'contract_amendments',
       'contract_price_lines',
       'contracts',
       'customer_item_prices',
+      'customers',
       'decompte_adjustments',
       'decomptes',
       'expenses',

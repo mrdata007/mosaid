@@ -373,6 +373,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             {banner.text ?? label(banner.labelKey)}
           </p>
         )}
+        {rec !== null && def.notice && <def.notice rec={rec} />}
         <div className="o-sheet">
           {ribbon && (
             <div className="o-ribbon" data-tone={ribbon.tone}>

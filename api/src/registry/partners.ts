@@ -120,7 +120,13 @@ export const PARTNERS_ENTRIES = [
                              SELECT count(*)::int FROM public.invoices i
                               WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind = 'invoice' AND i.status = 'posted') END,
                            -- 0024 definer (partners.view): text_checks itself is readable with text.check only.
-                           'checkStatus', app.text_check_status('customer', c.id))
+                           'checkStatus', app.text_check_status('customer', c.id),
+                           -- 0166 (GW3): rep, zone, visit note
+                           'salespersonUserId', c.salesperson_user_id,
+                           'salespersonName', (SELECT u.display_name FROM public.users u WHERE u.id = c.salesperson_user_id),
+                           'zoneId', c.zone_id,
+                           'zoneName', (SELECT z.name FROM public.delivery_zones z WHERE z.company_id = c.company_id AND z.id = c.zone_id),
+                           'visitNote', c.visit_note)
                     FROM c) AS customer
             FROM g`,
     params: (i) => [i.customerId],

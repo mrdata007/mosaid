@@ -32,7 +32,11 @@ import { A_FACTURER_CALENDAR, A_FACTURER_GRAPH, A_FACTURER_KANBAN, A_FACTURER_LI
 import { FACTURE_FORM } from './factures.form';
 import { FACTURES_LIST } from './factures.list';
 import { PRODUITS_KANBAN, PRODUITS_LIST, VARIANTES_KANBAN, VARIANTES_LIST } from './produits.list';
+import { CreditSettingsPage } from './wholesale/CreditSettings';
 import { DiscountLimitsPage } from './wholesale/DiscountLimits';
+import { MesClientsPage } from './wholesale/MesClients';
+import { RepScopesPage } from './wholesale/RepScopes';
+import { ZonesPage } from './wholesale/ZonesPage';
 import { CODES_BARRES_LIST, CONDITIONNEMENTS_LIST } from './wholesale/packaging.lists';
 import { LISTE_PRIX_FORM, LISTES_PRIX_LIST } from './wholesale/pricelists';
 
@@ -62,4 +66,9 @@ export const SCREENS: AppScreens = {
   'limites-remise': { page: DiscountLimitsPage },
   conditionnements: { list: CONDITIONNEMENTS_LIST },
   'codes-barres': { list: CODES_BARRES_LIST },
+  // wholesale GW2c / GW3
+  'alerte-credit': { page: CreditSettingsPage },
+  'portee-vendeurs': { page: RepScopesPage },
+  'zones-livraison': { page: ZonesPage },
+  'mes-clients': { page: MesClientsPage },
 };
