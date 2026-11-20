@@ -224,6 +224,7 @@ export const contractsCreateFromTender = defineOp({
     approvalNotifiedOn: IsoDate,
     executionDays: z.number().int().min(1).max(36_500),
     termSet: ContractTermSetKey.nullable().default(null),
+    customerId: Id.nullable().optional(),
   }),
   output: IdAnswer,
 });

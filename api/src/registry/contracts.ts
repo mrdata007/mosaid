@@ -189,7 +189,15 @@ export const CONTRACTS_ENTRIES = [
       [
         i.clientEventId,
         i.tenderId,
-        JSON.stringify(compact({ number: i.number, approvalNotifiedOn: i.approvalNotifiedOn, executionDays: i.executionDays, termSet: i.termSet })),
+        JSON.stringify(
+          compact({
+            number: i.number,
+            approvalNotifiedOn: i.approvalNotifiedOn,
+            executionDays: i.executionDays,
+            termSet: i.termSet,
+            customerId: i.customerId ?? null,
+          }),
+        ),
       ],
     guard: { permission: 'contracts.manage' },
     map: idOf,

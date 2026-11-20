@@ -716,6 +716,13 @@
     "title": "Créer le marché",
     "submit": "Créer le marché",
     "body": "Le bordereau gagné de {{reference}} est recopié dans le marché ; le projet et la caution définitive à constituer sont préparés.",
+    "customer": "Client (maître d'ouvrage)",
+    "customerHint": "Acheteur indiqué sur l'avis : {{buyer}} — choisissez la fiche client correspondante.",
+    "customerSearch": "Tapez au moins 2 lettres du nom…",
+    "customerLoading": "Recherche…",
+    "customerNone": "Aucun client trouvé.",
+    "customerFailed": "Impossible de chercher les clients.",
+    "customerChange": "Changer",
     "termSetDefault": "Celui de la nature (par défaut)",
     "termSetHint": "Les taux et délais du marché ; vous pourrez les corriger d'après le CPS."
   },

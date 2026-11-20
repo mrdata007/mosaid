@@ -28,10 +28,12 @@ import { AmendmentsPanel, AttachementsPanel, ContractDecomptesPanel, ContractGua
 import { CONTRACT_EXTRA_STEPS, CONTRACT_STATUSES, CONTRACT_STEPS, contractButtons, parseDays, partyKey, perMilleText, bpText, TERM_SETS, termsChanges, termsDraft, termsErrors, type Contract, type ContractStatus, type TermsDraft } from './contract-logic';
 import { withTenderEvent } from './events';
 import type { Tender } from './logic';
+import { PartnerPicker, type Partner } from '../partner-pick';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
 type CRow = RowOf<typeof contractsList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
+const SP = ' ';
 export const C_BASE = '/a/marches/contrats';
 export const STATUS_TONE: Record<ContractStatus, BadgeTone> = { notifie: 'info', en_cours: 'primary', ajourne: 'warning', recu_provisoire: 'success', recu_definitif: 'success', solde: 'neutral', resilie: 'danger' };
 export const contractStatusKey = (s: string) => mk(`contractStatus.${s}`);
@@ -187,8 +189,11 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
   const client = useApiClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const needsCustomer = rec.buyerCustomerId === null;
   const [f, setF] = useState({ number: '', notified: '', days: '', termSet: '' });
-  const [bad, setBad] = useState<Partial<Record<'number' | 'notified' | 'days', true>>>({});
+  const [customer, setCustomer] = useState<Partner | null>(null);
+  const [customerText, setCustomerText] = useState('');
+  const [bad, setBad] = useState<Partial<Record<'number' | 'notified' | 'days' | 'customer', true>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const sending = useRef(false);
@@ -201,13 +206,21 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
     if (!f.number.trim()) b.number = true;
     if (notified === null || notified === 'invalid') b.notified = true;
     if (days === null || days === 'invalid' || days < 1) b.days = true;
+    if (needsCustomer && !customer) b.customer = true;
     setBad(b);
     if (Object.keys(b).length > 0 || sending.current) return;
     sending.current = true;
     setBusy(true);
     setError(null);
     try {
-      const content = { tenderId: rec.id, number: f.number.trim(), approvalNotifiedOn: notified as string, executionDays: days as number, termSet: (f.termSet || null) as OpInput<typeof contractsCreateFromTender>['termSet'] };
+      const content = {
+        tenderId: rec.id,
+        number: f.number.trim(),
+        approvalNotifiedOn: notified as string,
+        executionDays: days as number,
+        termSet: (f.termSet || null) as OpInput<typeof contractsCreateFromTender>['termSet'],
+        ...(needsCustomer && customer ? { customerId: customer.id } : {}),
+      };
       const { id } = await withTenderEvent(eventKey, (clientEventId) => client.callOp(contractsCreateFromTender, { clientEventId, ...content }));
       await queryClient.invalidateQueries();
       onClose();
@@ -235,6 +248,40 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
       ]}
     >
       <p className="o-mp-dialog__text o-mp-muted">{mt('createContract.body', { reference: rec.reference })}</p>
+      {needsCustomer && (
+        <>
+          {rec.buyerName && <p className="o-mp-dialog__text o-mp-muted">{mt('createContract.customerHint', { buyer: rec.buyerName })}</p>}
+          {customer ? (
+            <p className="o-dialog__text">
+              <strong>{label(mk('createContract.customer'))}</strong>
+              {SP}
+              {customer.name}
+              {SP}
+              <button type="button" className="o-link" disabled={busy} onClick={() => setCustomer(null)}>
+                {label(mk('createContract.customerChange'))}
+              </button>
+            </p>
+          ) : (
+            <PartnerPicker
+              side="customer"
+              text={customerText}
+              onText={setCustomerText}
+              onPick={(p) => {
+                setCustomer(p);
+                setBad((b) => ({ ...b, customer: undefined }));
+              }}
+              labels={{
+                field: label(mk('createContract.customer')),
+                placeholder: label(mk('createContract.customerSearch')),
+                loading: label(mk('createContract.customerLoading')),
+                none: label(mk('createContract.customerNone')),
+                failed: label(mk('createContract.customerFailed')),
+              }}
+            />
+          )}
+          {err('customer', 'views:form.required')}
+        </>
+      )}
       <Row labelKey={mk('contract.number')}>{(id) => <input id={id} className="o-field__input" maxLength={60} aria-invalid={bad.number || undefined} value={f.number} onChange={(e) => set('number')(e.target.value)} />}</Row>
       {err('number', 'views:form.required')}
       <Row labelKey={mk('contract.approvalNotifiedOn')} hint={mk('dates.hint')}>

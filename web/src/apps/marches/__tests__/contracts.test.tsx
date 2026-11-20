@@ -3,7 +3,7 @@
 // contract's words ("Situation n°", "Client", no payment clock), "Créer le marché" on a won tender, "Créer la
 // facture" with the PIN (the same clientEventId after the step-up), the payments list (interest, or "Taux du
 // trimestre manquant"), and no money computed in the page (an answer whose net is not ttc - retenue shows as given).
-import { decomptesCreateInvoice, decomptesGet, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
+import { customersList, decomptesCreateInvoice, decomptesGet, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -187,6 +187,65 @@ describe('M-MP-20 / 21 contracts', () => {
     expect(flat(document.body.textContent)).toContain(money(34_800_000));
     // the prepared definitive caution: 3 % rounded up to the dirham
     expect(mp.guarantees.at(-1)).toMatchObject({ kind: 'definitive', amountCentimes: 1_044_000, status: 'a_constituer' });
+  });
+
+  it('"Créer le marché" on a notice-born won tender (buyerCustomerId null): asks to pick a customer and sends customerId', async () => {
+    const pickedId = '00000000-0000-4000-8000-000000000777';
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp, { withWonTender: true });
+    const won = mp.tenders.find((t) => t.id === WON_TENDER_ID)!;
+    won.buyerCustomerId = null;
+    won.buyerName = 'Commune Fictive Agadir';
+    const customerFixture = fixture(customersList, () => ({
+      rows: [
+        {
+          id: pickedId,
+          name: 'Commune Fictive Agadir',
+          photoPath: '',
+          legalName: null,
+          ice: null,
+          taxId: null,
+          tradeRegister: null,
+          tradeRegisterCity: null,
+          professionalTax: null,
+          address: null,
+          city: 'Agadir',
+          phone: null,
+          isCompany: true,
+          paymentTermsDays: null,
+          active: true,
+          activityState: 'none' as const,
+          salesCount: null,
+          invoiceCount: null,
+        },
+      ],
+      total: 1,
+      groups: [],
+      totals: null,
+    }));
+    const { user, router, calls } = renderAt(`/a/marches/appels-offres/${WON_TENDER_ID}`, { mp, cs, first: [customerFixture] });
+    await user.click(await screen.findByRole('button', { name: 'Créer le marché' }, { timeout: 15_000 }));
+    const d = await screen.findByRole('dialog', { name: 'Créer le marché' });
+    await user.type(within(d).getByLabelText('N° du marché'), 'M-NB-2026/01');
+    await user.type(within(d).getByLabelText('Approbation notifiée le'), '05/01/2026');
+    await user.type(within(d).getByLabelText("Délai d'exécution"), '60');
+    // Submitting without picking a customer is blocked client-side.
+    await user.click(within(d).getByRole('button', { name: 'Créer le marché' }));
+    expect(calls('contracts.create_from_tender')).toHaveLength(0);
+    // Search & pick the customer, then submit.
+    await user.type(within(d).getByLabelText("Client (maître d'ouvrage)"), 'Commune');
+    await user.click(await within(d).findByRole('button', { name: 'Commune Fictive Agadir' }));
+    await user.click(within(d).getByRole('button', { name: 'Créer le marché' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/marches\/contrats\/[0-9a-f-]{36}$/));
+    expect(calls('contracts.create_from_tender')[0]!.input).toEqual({
+      clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      tenderId: WON_TENDER_ID,
+      number: 'M-NB-2026/01',
+      approvalNotifiedOn: '2026-01-05',
+      executionDays: 60,
+      termSet: null,
+      customerId: pickedId,
+    });
   });
 
   it('without contracts.manage there is no "Créer le marché"', async () => {

@@ -445,6 +445,113 @@ describe('the run path through the API (worked example M-001)', () => {
       await op('contracts.create_from_tender', ventes(), { clientEventId: randomUUID(), tenderId: tender, number: 'M-T1', approvalNotifiedOn: '2026-01-05', executionDays: 60 }),
     ).toEqual(refused('invalid_transition'));
   });
+
+  it('contracts.create_from_tender: notice-born won tender (buyerCustomerId null) accepts customerId, backfills tender, rejects other company customer, and existing buyerCustomerId works without customerId', async () => {
+    // 1. Notice-born tender (buyerCustomerId is null)
+    const nbTender = (
+      await data<{ id: string }>('tenders.create', ventes(), {
+        clientEventId: randomUUID(),
+        reference: 'AO-NB-1/2026',
+        buyerName: 'Commune Fictive Agadir',
+        object: 'Voirie urbaine',
+        nature: 'travaux',
+      })
+    ).id;
+    await data('tender_lines.save', ventes(), {
+      tenderId: nbTender,
+      fields: { kind: 'prix', priceNo: '1', designation: 'Terrassement', unit: 'm3', quantity: 100, unitPriceCentimes: 5000, vatRateBp: 2000 },
+    });
+    await t.asAdmin(async (q) => {
+      await q(
+        `UPDATE public.tenders SET stage = 'gagne', submitted_at = now(), submitted_by = $2, submitted_rev = bid_rev, result_at = now(),
+                go_decision = 'go', go_decided_by = $2, go_decided_at = now() WHERE id = $1`,
+        [nbTender, A.userIds.owner],
+      );
+    });
+    // Create a customer in company B to test cross-company rejection.
+    const bCustomer = (
+      await data<{ id: string }>('customers.create', tok(B, 'owner'), {
+        name: 'Client B',
+      })
+    ).id;
+    // Without customerId -> 400 invalid_event
+    expect(
+      await op('contracts.create_from_tender', ventes(), {
+        clientEventId: randomUUID(),
+        tenderId: nbTender,
+        number: 'M-NB-NO',
+        approvalNotifiedOn: '2026-01-05',
+        executionDays: 60,
+      }),
+    ).toEqual(refused('invalid_event', 400));
+    // Other company's customerId -> 404 not_found
+    expect(
+      await op('contracts.create_from_tender', ventes(), {
+        clientEventId: randomUUID(),
+        tenderId: nbTender,
+        number: 'M-NB-OTHER',
+        approvalNotifiedOn: '2026-01-05',
+        executionDays: 60,
+        customerId: bCustomer,
+      }),
+    ).toEqual(refused('not_found', 404));
+    // Own company's customerId -> 200 and backfills tender.buyerCustomerId
+    const nbContract = (
+      await data<{ id: string }>('contracts.create_from_tender', ventes(), {
+        clientEventId: randomUUID(),
+        tenderId: nbTender,
+        number: 'M-NB-OK',
+        approvalNotifiedOn: '2026-01-05',
+        executionDays: 60,
+        customerId: c.p.customer,
+      })
+    ).id;
+    expect(await data<Row>('contracts.get', ventes(), { contractId: nbContract })).toMatchObject({
+      number: 'M-NB-OK',
+      customerId: c.p.customer,
+      tenderId: nbTender,
+    });
+    expect(await data<Row>('tenders.get', ventes(), { tenderId: nbTender })).toMatchObject({
+      buyerCustomerId: c.p.customer,
+    });
+
+    // 2. Tender with buyerCustomerId already set still works without passing customerId
+    const linkedTender = (
+      await data<{ id: string }>('tenders.create', ventes(), {
+        clientEventId: randomUUID(),
+        reference: 'AO-LINKED-1/2026',
+        buyerName: 'Commune',
+        buyerCustomerId: c.p.customer,
+        object: 'Mur',
+        nature: 'travaux',
+      })
+    ).id;
+    await data('tender_lines.save', ventes(), {
+      tenderId: linkedTender,
+      fields: { kind: 'prix', priceNo: '1', designation: 'Béton', unit: 'm3', quantity: 10, unitPriceCentimes: 10000, vatRateBp: 2000 },
+    });
+    await t.asAdmin(async (q) => {
+      await q(
+        `UPDATE public.tenders SET stage = 'gagne', submitted_at = now(), submitted_by = $2, submitted_rev = bid_rev, result_at = now(),
+                go_decision = 'go', go_decided_by = $2, go_decided_at = now() WHERE id = $1`,
+        [linkedTender, A.userIds.owner],
+      );
+    });
+    const linkedContract = (
+      await data<{ id: string }>('contracts.create_from_tender', ventes(), {
+        clientEventId: randomUUID(),
+        tenderId: linkedTender,
+        number: 'M-LINKED-OK',
+        approvalNotifiedOn: '2026-01-05',
+        executionDays: 60,
+      })
+    ).id;
+    expect(await data<Row>('contracts.get', ventes(), { contractId: linkedContract })).toMatchObject({
+      number: 'M-LINKED-OK',
+      customerId: c.p.customer,
+      tenderId: linkedTender,
+    });
+  });
 });
 
 describe("the buyer's figures differ from ours", () => {

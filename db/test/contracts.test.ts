@@ -308,6 +308,48 @@ describe('guarantees and receptions', () => {
       A.call(A.as('ventes'), 'SELECT app.contract_create_from_tender_once($1, $2, $3::jsonb)', [crypto.randomUUID(), T, JSON.stringify({ number: 'X', execution_days: 9 })]),
     ).rejects.toThrow('invalid_transition');
   });
+
+  it('won tender with NULL buyer_customer_id (notice-born): requires customer_id, rejects other company customer, backfills tender.buyer_customer_id', async () => {
+    const ventes = A.as('ventes');
+    const T = await A.val<string>(ventes, 'SELECT app.tender_create_once($1, $2::jsonb)::text AS v', [
+      crypto.randomUUID(),
+      JSON.stringify({ reference: 'AO-NOTICE-1', buyer_name: 'Commune Avis', object: 'Voirie', nature: 'travaux' }),
+    ]);
+    for (const l of M001_LINES) await A.call(ventes, 'SELECT app.tender_line_save($1, NULL, $2::jsonb)', [T, JSON.stringify(l)]);
+    await admin(
+      `UPDATE tenders SET stage = 'gagne', submitted_at = now(), submitted_by = $2, submitted_rev = bid_rev, result_at = now(), go_decision = 'go',
+              go_decided_by = $2, go_decided_at = now() WHERE id = $1`,
+      [T, A.co.userIds.owner],
+    );
+    // Without customer_id -> invalid_event.
+    await expect(
+      A.call(ventes, 'SELECT app.contract_create_from_tender_once($1, $2, $3::jsonb)', [
+        crypto.randomUUID(),
+        T,
+        JSON.stringify({ number: 'M-NB-NO-CUST', execution_days: 60, approval_notified_on: '2026-01-05' }),
+      ]),
+    ).rejects.toThrow('invalid_event');
+    // Another company's customer -> not_found.
+    await expect(
+      A.call(ventes, 'SELECT app.contract_create_from_tender_once($1, $2, $3::jsonb)', [
+        crypto.randomUUID(),
+        T,
+        JSON.stringify({ number: 'M-NB-OTHER', execution_days: 60, approval_notified_on: '2026-01-05', customer_id: B.p.customer }),
+      ]),
+    ).rejects.toThrow('not_found');
+    // Own company's customer -> succeeds and backfills tenders.buyer_customer_id.
+    const K = await A.val<string>(ventes, 'SELECT app.contract_create_from_tender_once($1, $2, $3::jsonb)::text AS v', [
+      crypto.randomUUID(),
+      T,
+      JSON.stringify({ number: 'M-NB-1', execution_days: 60, approval_notified_on: '2026-01-05', customer_id: A.p.customer }),
+    ]);
+    const row = (await admin<{ c: string; tb: string | null }>(
+      'SELECT k.customer_id::text AS c, t.buyer_customer_id::text AS tb FROM contracts k JOIN tenders t ON t.id = k.tender_id WHERE k.id = $1',
+      [K],
+    ))[0]!;
+    expect(row.c).toBe(A.p.customer);
+    expect(row.tb).toBe(A.p.customer);
+  });
 });
 
 describe('rights per role', () => {
