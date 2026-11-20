@@ -1,8 +1,9 @@
-// "Imports récents" (plan §6): the caller's recent jobs of this target (the owner sees everyone's), newest first,
-// with "Reprendre" on an open job of his own, "Voir" on the others, and "Annuler" (imports.cancel: lines already
-// imported stay). Dates are the server's text (createdAtText, already Moroccan time).
+// "Imports récents" (plan §6): the caller's recent jobs of every target (the owner sees everyone's; BUG-11: an
+// open test of another kind is listed too, so it can be found and cancelled), newest first, with what was
+// imported, "Reprendre" on an open job of his own, "Voir" on the others, and "Annuler" (imports.cancel: lines
+// already imported stay). Dates are the server's text (createdAtText, already Moroccan time).
 import '../../i18n/ns/views';
-import { importsCancel, importsList, type OpOutput } from '@erp/contract';
+import { IMPORT_TARGET_METAS, importsCancel, importsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,13 +26,19 @@ export function countsText(job: Pick<Job, 'status' | 'counts'>): string {
     .join(' · ');
 }
 
-export function ImportHistory({ target, onOpen }: { target: string; onOpen: (jobId: string) => void }) {
+/** "Clients", "Factures clients impayées d'ouverture"…: the target's French name (its key if unknown). */
+export function targetLabel(key: string): string {
+  const metas = IMPORT_TARGET_METAS as Readonly<Record<string, { labelFr: string } | undefined>>;
+  return Object.prototype.hasOwnProperty.call(metas, key) ? (metas[key]?.labelFr ?? key) : key;
+}
+
+export function ImportHistory({ onOpen }: { onOpen: (jobId: string) => void }) {
   const { t } = useTranslation('views');
   const q = useOp(importsList, {});
   const [cancelling, setCancelling] = useState<Job | null>(null);
   if (q.isPending) return <Loading rows={4} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  const jobs = q.data.filter((j) => j.target === target);
+  const jobs = q.data;
   if (jobs.length === 0) return <Empty help={t('import.history.empty')} />;
   return (
     <div className="o-import">
@@ -39,6 +46,7 @@ export function ImportHistory({ target, onOpen }: { target: string; onOpen: (job
         <table className="o-list o-import__table">
           <thead>
             <tr>
+              <th scope="col">{tk('history.target')}</th>
               <th scope="col">{tk('history.file')}</th>
               <th scope="col">{tk('history.date')}</th>
               <th scope="col">{tk('history.state')}</th>
@@ -54,6 +62,7 @@ export function ImportHistory({ target, onOpen }: { target: string; onOpen: (job
               const open = isOpen(j.status);
               return (
                 <tr key={j.id} className="o-list__row" data-status={j.status}>
+                  <td>{targetLabel(j.target)}</td>
                   <td>{j.fileName}</td>
                   <td>{j.createdAtText}</td>
                   <td>{tk(`history.jobStatus.${j.status}`)}</td>

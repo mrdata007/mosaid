@@ -37,20 +37,32 @@ import {
   problemKey,
   progressPercent,
   progressText,
+  recallUpload,
   recordOptionKey,
+  refusalSentence,
+  rememberUpload,
   reportUrl,
+  resultCodes,
+  runSkippedCount,
   sendChunk,
+  shownCells,
+  shownCounts,
   stepOfStatus,
   suggestMapping,
+  tallyLines,
   templateUrl,
+  unimportedReason,
   uploadFile,
   type Cell,
   type ChunkAnswer,
   type ColumnChoice,
+  type FileInfo,
   type LoopEnd,
   type OptionField,
   type Phase,
+  type Reparse,
   type Step,
+  type Tally,
   type TargetMeta,
 } from './logic';
 import '../form/form.css';
@@ -80,9 +92,18 @@ interface JobState {
   counts: Record<string, number>;
   mappingHash: string | null;
   cellsPurged: boolean;
+  /** The sheet read (xlsx) and the file's header line, as the server stored them. */
+  sheetName: string | null;
+  headerRow: number;
 }
 
-const EMPTY_JOB: JobState = { status: null, fileName: '', headers: [], sample: [], rowCount: 0, nextRow: 0, counts: {}, mappingHash: null, cellsPurged: false };
+const EMPTY_JOB: JobState = { status: null, fileName: '', headers: [], sample: [], rowCount: 0, nextRow: 0, counts: {}, mappingHash: null, cellsPurged: false, sheetName: null, headerRow: 1 };
+
+/** What the result lines say beyond the counts (BUG-10): lines that write nothing, read once a phase ends. */
+interface Tallies {
+  check: Tally;
+  runSkipped: number;
+}
 
 export interface ImportScreenProps {
   jobId: string;
@@ -93,6 +114,8 @@ export interface ImportScreenProps {
   backTo: string;
   /** A fresh job (another file): the route makes a new id. */
   onNewJob: () => void;
+  /** The same file read again (another sheet / header line) went to job `id`: the route opens it. */
+  onSwitchJob: (id: string) => void;
 }
 
 /** Loads the targets and the job (404 = not uploaded yet), then the steps. */
@@ -130,7 +153,7 @@ function initialOptions(meta: TargetMeta, job: Job | null, recordId: string | un
   return base;
 }
 
-function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScreenProps & { meta: TargetMeta; job: Job | null }) {
+function ImportSteps({ jobId, recordId, backTo, onNewJob, onSwitchJob, meta, job }: ImportScreenProps & { meta: TargetMeta; job: Job | null }) {
   const { t } = useTranslation('views');
   const client = useApiClient();
   const session = useSession();
@@ -147,9 +170,15 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
           counts: job.counts,
           mappingHash: job.mappingHash,
           cellsPurged: job.cellsPurged,
+          sheetName: job.sheetName,
+          headerRow: job.headerRow,
         }
       : EMPTY_JOB,
   );
+  // the file and what the server found in it, while this tab still has it (another sheet / header line)
+  const [fileInfo, setFileInfo] = useState<FileInfo | null>(() => recallUpload(jobId)?.info ?? null);
+  const [problemText, setProblemText] = useState<string | null>(null);
+  const [tallies, setTallies] = useState<Tallies | null>(null);
   const [step, setStep] = useState<Step | 'closed'>(() => (job?.cellsPurged && job.status !== 'done' ? 'closed' : stepOfStatus(job?.status ?? null)));
   const [choices, setChoices] = useState<ColumnChoice>(() => {
     if (!job) return [];
@@ -171,10 +200,12 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
     acting.current = true;
     setBusy(true);
     setProblem(null);
+    setProblemText(null);
     try {
       await fn();
     } catch (e) {
       setProblem(problemKey(e));
+      setProblemText(refusalSentence(e));
     } finally {
       acting.current = false;
       setBusy(false);
@@ -224,16 +255,51 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
   async function upload(file: File) {
     await lock(async () => {
       const a = await uploadFile(client, session.transport, { id: jobId, target: meta.key, file });
-      setState({ ...EMPTY_JOB, status: 'uploaded', fileName: file.name, headers: a.headers, sample: a.sample, rowCount: a.rowCount });
+      rememberUpload(jobId, file, a);
+      setFileInfo(recallUpload(jobId)?.info ?? null);
+      setState({ ...EMPTY_JOB, status: 'uploaded', fileName: file.name, headers: a.headers, sample: a.sample, rowCount: a.rowCount, sheetName: a.sheetName, headerRow: a.headerRow });
       setChoices(choicesFromMapping(meta, a.headers.length, a.suggested));
       setStep('columns');
     });
   }
 
+  /**
+   * The same file read again: another sheet (its header found anew) or another header line (same sheet). A
+   * new job (the server keeps one reading per job); the old one is cancelled once the new one is in.
+   */
+  async function reparse(r: Reparse) {
+    const kept = recallUpload(jobId);
+    if (!kept) return;
+    await lock(async () => {
+      const id = crypto.randomUUID();
+      const a = await uploadFile(client, session.transport, { id, target: meta.key, file: kept.file, ...r });
+      rememberUpload(id, kept.file, a);
+      await client.callOp(importsCancel, { jobId }).catch(() => undefined);
+      onSwitchJob(id);
+    });
+  }
+
+  // BUG-10: once a test (or the import) is over, the lines that write nothing are counted from the result lines
+  const phaseOver = !running && (state.status === 'checked' || state.status === 'done');
+  useEffect(() => {
+    if (!phaseOver) return;
+    let live = true;
+    resultCodes(client, jobId).then(
+      (rows) => live && setTallies({ check: state.status === 'checked' ? tallyLines(rows) : (tallies?.check ?? {}), runSkipped: runSkippedCount(rows) }),
+      () => live && setTallies({ check: {}, runSkipped: 0 }),
+    );
+    return () => {
+      live = false;
+    };
+    // on the end of each phase only (counts change with it)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [phaseOver, state.status, jobId]);
+
   async function test() {
     await lock(async () => {
       const out = await client.callOp(importsSetMapping, { jobId, mapping: mappingFromChoices(meta, choices), options: optionsToSend(meta.key, options) });
       setState((s) => ({ ...s, mappingHash: out.mappingHash, status: 'mapped', nextRow: 0, counts: {} }));
+      setTallies(null);
       setRefused(false);
       setStep('test');
       settle(await loop('check', 0, null));
@@ -290,6 +356,9 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
     body = (
       <ColumnsStep
         meta={meta}
+        busy={busy}
+        source={{ sheetName: state.sheetName, headerRow: state.headerRow, info: fileInfo }}
+        onReparse={(r) => void reparse(r)}
         headers={state.headers}
         sample={state.sample}
         choices={choices}
@@ -308,12 +377,15 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
         state={state}
         running={running}
         refused={refused}
+        tallies={tallies}
       />
     );
 
   const errorCount = countOf(state.counts, 'error');
   const reportable = errorCount + countOf(state.counts, 'warning') > 0;
-  const importable = importableCount(state.counts, state.rowCount, meta.partial);
+  const importable = importableCount(state.counts, state.rowCount, meta.partial, tallies?.check);
+  // the count on the button is the server's lines minus those that write nothing: wait for it
+  const counting = state.status === 'checked' && tallies === null;
 
   let buttons: ReactNode = null;
   if (running)
@@ -341,8 +413,8 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
             {tk('resumeTest')}
           </button>
         ) : (
-          <button type="button" className="o-btn o-btn--primary" disabled={busy || state.status !== 'checked' || importable === 0} onClick={(e) => once(e, () => void runImport(0))}>
-            {meta.partial ? tk('importValid', { count: importable }) : tk('importAll', { count: state.rowCount })}
+          <button type="button" className="o-btn o-btn--primary" disabled={busy || counting || state.status !== 'checked' || importable === 0} onClick={(e) => once(e, () => void runImport(0))}>
+            {meta.partial ? tk('importValid', { count: importable }) : tk('importAll', { count: importableCount({}, state.rowCount, true, tallies?.check) })}
           </button>
         )}
         <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => setStep('columns')}>
@@ -394,7 +466,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScr
       </h2>
       {problem && (
         <p className="o-import__problem" role="alert">
-          {tk(`errors.${problem}`)}
+          {problemText ?? tk(`errors.${problem}`)}
         </p>
       )}
       {paused === 'pin_cancelled' && (
@@ -479,8 +551,78 @@ function FileStep({ meta, busy, onFile }: { meta: TargetMeta; busy: boolean; onF
 
 // ---- Colonnes ----------------------------------------------------------------------------------------------
 
+interface Source {
+  sheetName: string | null;
+  headerRow: number;
+  /** Null after a reload: the file is no longer in the tab, nothing can be read again. */
+  info: FileInfo | null;
+}
+
+/**
+ * Where the columns come from (BUG-1 / BUG-2): the sheet read and the header line, each one a choice while the
+ * tab still has the file (choosing reads the file again), and the hidden columns left out.
+ */
+function SourceBlock({ source, busy, onReparse }: { source: Source; busy: boolean; onReparse: (r: Reparse) => void }) {
+  const sheetId = useId();
+  const rowId = useId();
+  const { info, sheetName, headerRow } = source;
+  const sheets = info?.sheets ?? [];
+  const choices = info?.headerChoices ?? [];
+  const sheetLabel = (s: { name: string; hidden: boolean; empty: boolean }) => (s.hidden ? tk('columns.sheetHidden', { name: s.name }) : s.empty ? tk('columns.sheetEmpty', { name: s.name }) : s.name);
+  if (!sheetName && headerRow <= 1 && choices.length <= 1 && (info?.hiddenColumns.length ?? 0) === 0) return null;
+  return (
+    <div className="o-import__source">
+      {sheetName &&
+        (sheets.length > 1 ? (
+          <div className="o-field o-import__option">
+            <label className="o-field__label" htmlFor={sheetId}>
+              {tk('columns.sheet')}
+            </label>
+            <div className="o-field__value">
+              <select id={sheetId} className="o-import__select" value={sheetName} disabled={busy} onChange={(e) => onReparse({ sheet: e.target.value })}>
+                {sheets.map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {sheetLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : (
+          <p className="o-import__note">{tk('columns.sheetIs', { name: sheetName })}</p>
+        ))}
+      {choices.length > 1 ? (
+        <div className="o-field o-import__option">
+          <label className="o-field__label" htmlFor={rowId}>
+            {tk('columns.headerRow')}
+          </label>
+          <div className="o-field__value">
+            <select id={rowId} className="o-import__select" value={headerRow} disabled={busy} onChange={(e) => onReparse({ ...(sheetName ? { sheet: sheetName } : {}), headerRow: Number(e.target.value) })}>
+              {choices.map((c) => (
+                <option key={c.row} value={c.row}>
+                  {tk('columns.headerChoice', { row: c.row, text: c.text })}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      ) : (
+        headerRow > 1 && <p className="o-import__note">{tk('columns.headerRowIs', { row: headerRow })}</p>
+      )}
+      {(info?.hiddenColumns ?? []).map((h) => (
+        <p key={h} className="o-import__note" role="status">
+          {lineMessage('hidden_column_ignored', { column: h })}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function ColumnsStep({
   meta,
+  busy,
+  source,
+  onReparse,
   headers,
   sample,
   choices,
@@ -490,6 +632,9 @@ function ColumnsStep({
   missing,
 }: {
   meta: TargetMeta;
+  busy: boolean;
+  source: Source;
+  onReparse: (r: Reparse) => void;
   headers: string[];
   sample: Cell[][];
   choices: ColumnChoice;
@@ -501,6 +646,7 @@ function ColumnsStep({
   const optionFields = (IMPORT_OPTIONS[meta.key] ?? []).filter((o) => o.kind !== 'record');
   return (
     <div className="o-import__columns">
+      <SourceBlock source={source} busy={busy} onReparse={onReparse} />
       {missing.length > 0 && (
         <p className="o-import__missing" role="alert">
           {tk('columns.missing', { fields: missing.join(', ') })}
@@ -517,8 +663,9 @@ function ColumnsStep({
           </thead>
           <tbody>
             {headers.map((h, i) => {
-              const values = columnSample(sample, i, { yes: tk('columns.yes'), no: tk('columns.no') });
+              const values = columnSample(sample, i, { yes: tk('columns.yes'), no: tk('columns.no'), formula: tk('columns.formula') });
               const name = h.trim() || tk('columns.noHeader', { n: i + 1 });
+              const why = unimportedReason(meta, h, choices[i] ?? '');
               return (
                 <tr key={i} className="o-list__row" data-mapped={choices[i] ? true : undefined}>
                   <th scope="row" className="o-import__header">
@@ -534,6 +681,7 @@ function ColumnsStep({
                         </option>
                       ))}
                     </select>
+                    {why && <span className="o-import__more o-import__muted">{tk(`columns.${why}`)}</span>}
                   </td>
                 </tr>
               );
@@ -652,16 +800,37 @@ function LocationSelect({ id, site, value, onChange }: { id: string; site: boole
 
 // ---- Test / Import -----------------------------------------------------------------------------------------
 
-function ProgressStep({ jobId, meta, phase, state, running, refused }: { jobId: string; meta: TargetMeta; phase: Phase; state: JobState; running: Phase | null; refused: boolean }) {
+function ProgressStep({
+  jobId,
+  meta,
+  phase,
+  state,
+  running,
+  refused,
+  tallies,
+}: {
+  jobId: string;
+  meta: TargetMeta;
+  phase: Phase;
+  state: JobState;
+  running: Phase | null;
+  refused: boolean;
+  tallies: Tallies | null;
+}) {
   const done = phase === 'run' && state.status === 'done';
   const pct = progressPercent(state.nextRow, state.rowCount);
-  const counts = state.counts;
-  const keys = phase === 'run' && (done || state.status === 'importing') ? ['created', 'updated', 'exists', 'already_imported', 'error'] : ['ok', 'warning', 'error'];
+  const runCounts = phase === 'run' && (done || state.status === 'importing');
+  // empty lines are skipped without a word: never counted as "Prêtes" nor "Refusées" (footers neither, in the import)
+  const counts = shownCounts(state.counts, runCounts ? 'run' : 'check', tallies?.check, tallies?.runSkipped ?? 0);
+  const keys = runCounts ? ['created', 'updated', 'exists', 'already_imported', 'error'] : ['ok', 'warning', 'error'];
+  // BUG-8: at 100 % the test is over, not "en cours"
+  const testOver = !running && phase === 'check' && state.status === 'checked';
+  const label = running === 'run' || phase === 'run' ? 'progress.import' : testOver ? 'progress.testDone' : 'progress.test';
   return (
     <div className="o-import__progress-step">
       {(running || !done) && (
         <div className="o-import__progress">
-          <span className="o-import__progress-label">{tk(running === 'run' || phase === 'run' ? 'progress.import' : 'progress.test')}</span>
+          <span className="o-import__progress-label">{tk(label)}</span>
           <div className="o-import__bar-track" role="progressbar" aria-valuemin={0} aria-valuemax={state.rowCount} aria-valuenow={state.nextRow} aria-valuetext={progressText(state.nextRow, state.rowCount)}>
             <div className="o-import__bar-fill" style={{ inlineSize: `${pct}%` }} />
           </div>
@@ -758,7 +927,7 @@ export function ResultLines({ jobId, purged }: { jobId: string; purged: boolean 
               </tr>
             </thead>
             <tbody>
-              {q.data.rows.map((r) => (
+              {q.data.rows.filter((r) => r.code !== 'blank_line').map((r) => (
                 <tr key={r.line} className="o-list__row" data-status={r.status ?? undefined}>
                   <td>{r.line}</td>
                   <td>
@@ -769,7 +938,7 @@ export function ResultLines({ jobId, purged }: { jobId: string; purged: boolean 
                   <td>
                     <LineMessages code={r.code} params={r.params} warnings={r.warnings} info={r.info} />
                   </td>
-                  {!purged && <td className="o-import__muted">{(r.cells ?? []).filter((c) => c !== null && c !== '').slice(0, 4).join(' · ')}</td>}
+                  {!purged && <td className="o-import__muted">{shownCells(r.cells).slice(0, 4).join(' · ')}</td>}
                 </tr>
               ))}
             </tbody>

@@ -394,7 +394,17 @@
       "missing": "Colonnes obligatoires sans correspondance : {{fields}}",
       "fieldsList": "Champs de Mosaid",
       "yes": "oui",
-      "no": "non"
+      "no": "non",
+      "sheet": "Feuille",
+      "sheetHidden": "{{name}} (masquée)",
+      "sheetEmpty": "{{name}} (vide)",
+      "sheetIs": "Feuille lue : {{name}}",
+      "headerRow": "Ligne des titres",
+      "headerChoice": "Ligne {{row}} : {{text}}",
+      "headerRowIs": "Titres lus à la ligne {{row}} du fichier",
+      "formula": "formule sans valeur",
+      "notKept": "non importée : Mosaid ne garde pas cette information",
+      "personal": "non importée : donnée personnelle"
     },
     "options": {
       "title": "Options",
@@ -435,7 +445,8 @@
     },
     "progress": {
       "test": "Test en cours (rien n'est enregistré)",
-      "import": "Import en cours"
+      "import": "Import en cours",
+      "testDone": "Test terminé (rien n'est enregistré)"
     },
     "counts": {
       "ok": "Prêtes",
@@ -473,6 +484,7 @@
     },
     "history": {
       "empty": "Aucun import récent.",
+      "target": "Données",
       "file": "Fichier",
       "date": "Date",
       "state": "État",
@@ -504,6 +516,7 @@
       "generic": "L'opération a échoué. Réessayez.",
       "network": "Pas de réponse du serveur. Vérifiez la connexion puis réessayez : rien n'est fait deux fois.",
       "import_busy": "Un autre import du même type est en cours dans la société. Réessayez dans un instant.",
+      "import_column_pruned": "Cette colonne n'a pas été gardée après le test : renvoyez le fichier pour l'utiliser.",
       "quota_exceeded": "Limite atteinte : 20 fichiers par jour et 3 imports ouverts au plus. Terminez ou annulez un import (Imports récents).",
       "forbidden_role": "Vous n'avez pas le droit d'importer ici.",
       "pack_off": "Le module Chantiers et Marchés est désactivé.",

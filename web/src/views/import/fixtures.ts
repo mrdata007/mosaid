@@ -39,6 +39,12 @@ export interface ImportServerOptions {
   /** Check / run answers in turn before the real ones (e.g. no_session, forbidden_role). */
   checkFirst?: readonly Answer[];
   runFirst?: readonly Answer[];
+  /** The workbook's sheets the upload answers (default one sheet "Feuil1"). */
+  sheets?: { name: string; hidden: boolean; empty: boolean }[];
+  /** Hidden columns the upload says it left out. */
+  hiddenColumns?: string[];
+  /** Codes of some lines at the check (line -> [status, code]): empty lines, footers, records already in Mosaid. */
+  checkCodes?: Readonly<Record<number, readonly [string, string]>>;
 }
 
 type RowState = { line: number; status: string | null; code: string | null; params: Record<string, string | number | null> | null };
@@ -75,6 +81,8 @@ export function importServer(opts: ImportServerOptions = {}) {
 
   function checkLine(i: number): RowState {
     const line = i + 2;
+    const coded = opts.checkCodes?.[line];
+    if (coded) return { line, status: coded[0], code: coded[1], params: null };
     return errors.has(line) ? { line, status: 'error', code: 'invalid_ice', params: null } : { line, status: 'ok', code: null, params: null };
   }
   function runLine(i: number): RowState {
@@ -177,6 +185,13 @@ export function importServer(opts: ImportServerOptions = {}) {
         suggested: { name: 0, ice: 1, city: 2 },
         missing: [],
         unused: ['Remarque'],
+        sheets: opts.sheets ?? [{ name: 'Feuil1', hidden: false, empty: false }],
+        headerRow: 1,
+        headerChoices: [
+          { row: 1, text: 'Raison sociale · ICE · Ville · Remarque' },
+          { row: 2, text: 'Client 1 · 100000000000000 · Rabat' },
+        ],
+        hiddenColumns: opts.hiddenColumns ?? [],
       });
     },
     [`POST /v1/imports/${jobId}/check`]: (body) => {
