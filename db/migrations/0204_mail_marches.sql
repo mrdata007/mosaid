@@ -16,6 +16,7 @@
 --    followed tenders (stage repere / etude / preparation) whose deadline falls in the ISO week of as_of.
 -- 4. app.mail_set_m1_cursor(company, user, at): the person's last Marchés digest time.
 -- 5. app.mail_purge(dry_run): outbox rows older than 12 months (deleted unless dry run); the count.
+-- 6. app.mail_queued(company, kind): rows held back by the daily cap (the catch-up of the next days).
 -- EXECUTE: app_mailer only.
 
 CREATE FUNCTION app._mail_act_as_member(p_company uuid, p_user uuid) RETURNS boolean
@@ -147,6 +148,17 @@ CREATE FUNCTION app.mail_set_m1_cursor(p_company uuid, p_user uuid, p_at timesta
     UPDATE public.mail_member_prefs SET last_m1_at = p_at WHERE company_id = p_company AND user_id = p_user
   $$;
 
+-- The cap catch-up: e-mails held back by the daily cap stay 'queued'; on the following days of the same
+-- period the job sends them (and only them) for the weekly / monthly kinds.
+CREATE FUNCTION app.mail_queued(p_company uuid, p_kind text) RETURNS TABLE (recipient_id uuid, period_key text)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT x.recipient_id, x.period_key FROM public.mail_outbox x
+     WHERE x.company_id = p_company AND x.kind = p_kind AND x.status = 'queued'
+     ORDER BY x.created_at, x.id
+  $$;
+
 CREATE FUNCTION app.mail_purge(p_dry_run boolean) RETURNS integer
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -170,8 +182,9 @@ ALTER FUNCTION app.mail_m1_data(uuid, uuid, timestamptz, integer) OWNER TO app_o
 ALTER FUNCTION app.mail_m2_data(uuid, uuid, date) OWNER TO app_owner;
 ALTER FUNCTION app.mail_set_m1_cursor(uuid, uuid, timestamptz) OWNER TO app_owner;
 ALTER FUNCTION app.mail_purge(boolean) OWNER TO app_owner;
+ALTER FUNCTION app.mail_queued(uuid, text) OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION app._mail_act_as_member(uuid, uuid), app.mail_members(uuid), app.mail_m1_data(uuid, uuid, timestamptz, integer),
-  app.mail_m2_data(uuid, uuid, date), app.mail_set_m1_cursor(uuid, uuid, timestamptz), app.mail_purge(boolean) FROM PUBLIC;
+  app.mail_m2_data(uuid, uuid, date), app.mail_set_m1_cursor(uuid, uuid, timestamptz), app.mail_purge(boolean), app.mail_queued(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.mail_members(uuid), app.mail_m1_data(uuid, uuid, timestamptz, integer), app.mail_m2_data(uuid, uuid, date),
-  app.mail_set_m1_cursor(uuid, uuid, timestamptz), app.mail_purge(boolean) TO app_mailer;
+  app.mail_set_m1_cursor(uuid, uuid, timestamptz), app.mail_purge(boolean), app.mail_queued(uuid, text) TO app_mailer;

@@ -133,6 +133,23 @@ describe('M2 deadlines this week (app.mail_m2_data)', () => {
   });
 });
 
+describe('queued e-mails (app.mail_queued: the cap catch-up)', () => {
+  it("lists one company's queued rows of one kind, nothing else", async () => {
+    await admin(
+      `INSERT INTO mail_outbox (company_id, kind, recipient_kind, recipient_id, period_key, status)
+       VALUES ($1, 'c1_reminder', 'customer', gen_random_uuid(), '2026-W47', 'queued'),
+              ($1, 'c1_reminder', 'customer', gen_random_uuid(), '2026-W47', 'sent'),
+              ($1, 'c2_quote', 'customer', gen_random_uuid(), 'q:d7', 'queued'),
+              ($2, 'c1_reminder', 'customer', gen_random_uuid(), '2026-W47', 'queued')`,
+      [A.companyId, B.companyId],
+    );
+    const rows = await asMailer<{ period_key: string }>('SELECT * FROM app.mail_queued($1, $2)', [A.companyId, 'c1_reminder']);
+    expect(rows.map((r) => r.period_key)).toEqual(['2026-W47']);
+    await expect(t.asUser(ctx(A, 'owner'), (q) => q('SELECT * FROM app.mail_queued($1, $2)', [A.companyId, 'c1_reminder']))).rejects.toThrow(/permission denied/);
+    await admin(`DELETE FROM mail_outbox WHERE period_key IN ('2026-W47', 'q:d7')`);
+  });
+});
+
 describe('outbox purge and privileges', () => {
   it('rows older than 12 months go; newer stay; dry run counts only', async () => {
     await admin(
