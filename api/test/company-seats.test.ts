@@ -144,6 +144,18 @@ describe('create-company with two people (T11)', () => {
   it("the admin's sheet logs in: password -> set-up -> PIN -> session", async () => {
     adminBrowser = await activate(made.sheet.login, made.sheet.temporaryPassword, 'sanaa.essai');
     expect((await adminBrowser.post('/v1/op/notices.mine', {})).status).toBe(200);
+    // T24-001: a brand-new company has the 5 Moroccan VAT rates active out of the box.
+    const vat = await adminBrowser.post('/v1/op/vat.rates', {});
+    expect(vat.status).toBe(200);
+    expect(vat.body).toEqual({
+      data: [
+        { rateBp: 0, label: 'Exonéré 0 %', active: true },
+        { rateBp: 700, label: 'TVA 7 %', active: true },
+        { rateBp: 1000, label: 'TVA 10 %', active: true },
+        { rateBp: 1400, label: 'TVA 14 %', active: true },
+        { rateBp: 2000, label: 'TVA 20 %', active: true },
+      ],
+    });
   });
 
   it('the admin cannot make anyone owner, cannot issue a sheet for the owner, cannot edit roles', async () => {
@@ -294,13 +306,25 @@ describe('the create-company command', () => {
     await activate(a, valueOf(d.lines, 'Mot de passe provisoire')!, 'employe.confirme');
   });
 
-  it('--link keeps the old path: owner only, 10-minute enrolment code and link', async () => {
+  it('--link keeps the old path: owner only, 10-minute enrolment code and link, and default Moroccan VAT rates (T24-001)', async () => {
     const d = cli();
     expect(await runCreateCompany(['--link', '--name', 'Atelier Lien', '--owner', 'Patron Lien', '--phone', newPhone()], d)).toBe(0);
     const text = d.lines.join('\n');
     expect(text).toMatch(/^erp-enrol:[A-Za-z0-9_-]{43}$/m);
     expect(text).toMatch(/^https:\/\/app\.test\.ma\/enrol#c=/m);
     expect(text).not.toMatch(/Mot de passe provisoire/);
+    const companyId = text.match(/^company ([0-9a-f-]{36})$/m)![1]!;
+    const rates = await sql<{ rate_bp: number; label: string; active: boolean }>(
+      `SELECT rate_bp, label, active FROM vat_rates WHERE company_id = $1 ORDER BY rate_bp DESC`,
+      [companyId],
+    );
+    expect(rates).toEqual([
+      { rate_bp: 2000, label: 'TVA 20 %', active: true },
+      { rate_bp: 1400, label: 'TVA 14 %', active: true },
+      { rate_bp: 1000, label: 'TVA 10 %', active: true },
+      { rate_bp: 700, label: 'TVA 7 %', active: true },
+      { rate_bp: 0, label: 'Exonéré 0 %', active: true },
+    ]);
   });
 
   it('issue-credentials --sleeping lists owners asleep 30 days or more', async () => {

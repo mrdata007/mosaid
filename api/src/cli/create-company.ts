@@ -89,6 +89,7 @@ export async function createCompany(
     const companyId = c[0]!.id;
     const trialEndsOn = c[0]!.e;
     await db.query('SELECT app.create_template_roles($1)', [companyId]);
+    await db.query('SELECT app.seed_default_vat_rates($1)', [companyId]);
     const role = await db.query<{ id: string }>('SELECT id::text AS id FROM company_roles WHERE company_id = $1 AND is_owner', [companyId]);
     const u = await db.query<{ id: string }>('INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id', [o.ownerName.trim()]);
     const ownerId = u[0]!.id;

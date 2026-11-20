@@ -181,6 +181,18 @@ describe('T32 create a company with its two seats', () => {
         expect(txt).not.toContain(secret);
       }
     }
+    // T24-001 / T23-002: brand-new companies created via staff onboarding have the 5 Moroccan VAT rates active.
+    const vatRates = await t.db.query<{ rate_bp: number; label: string; active: boolean }>(
+      `SELECT rate_bp, label, active FROM public.vat_rates WHERE company_id = $1 ORDER BY rate_bp DESC`,
+      [r.companyId],
+    );
+    expect(vatRates).toEqual([
+      { rate_bp: 2000, label: 'TVA 20 %', active: true },
+      { rate_bp: 1400, label: 'TVA 14 %', active: true },
+      { rate_bp: 1000, label: 'TVA 10 %', active: true },
+      { rate_bp: 700, label: 'TVA 7 %', active: true },
+      { rate_bp: 0, label: 'Exonéré 0 %', active: true },
+    ]);
   });
 
   it('T34 replay: same event + same content (a NEW hash, as a retry makes) -> the first ids, replay true, no identifier, nothing more made', async () => {

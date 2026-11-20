@@ -144,7 +144,7 @@ describe('app.admin_create_company_with_seats (T11)', () => {
     expect(mid - before).toBeLessThanOrEqual(1);
   });
 
-  it('granted to nobody: app_user and app_auth refused; admin_owners_not_activated too', async () => {
+  it('granted to nobody: app_user and app_auth refused; admin_owners_not_activated and seed_default_vat_rates too', async () => {
     const owner: UserCtx = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
     const args = ['X', 'Y', newPhone(), 'Z', newPhone(), pwHash(), 7];
     expect(await errOf(as(owner, 'SELECT * FROM app.admin_create_company_with_seats($1, $2, $3, $4, $5, $6, $7)', args))).toMatch(/permission denied/);
@@ -152,6 +152,31 @@ describe('app.admin_create_company_with_seats (T11)', () => {
     expect(await errOf(as(owner, 'SELECT * FROM app.admin_owners_not_activated(30)'))).toMatch(/permission denied/);
     expect(await errOf(auth('SELECT * FROM app.admin_owners_not_activated(30)'))).toMatch(/permission denied/);
     expect(await errOf(as(owner, 'SELECT app._seat_activated($1, $2)', [A.companyId, A.userIds.owner]))).toMatch(/permission denied/);
+    expect(await errOf(as(owner, 'SELECT app.seed_default_vat_rates($1)', [A.companyId]))).toMatch(/permission denied/);
+    expect(await errOf(auth('SELECT app.seed_default_vat_rates($1)', [A.companyId]))).toMatch(/permission denied/);
+  });
+
+  it('seeds the 5 Moroccan VAT rates active on new companies and seed_default_vat_rates is idempotent (T24-001)', async () => {
+    const m = await create({ name: 'Atelier TVA Defaut' });
+    const rates = await sql<{ rate_bp: number; label: string; active: boolean }>(
+      `SELECT rate_bp, label, active FROM vat_rates WHERE company_id = $1 ORDER BY rate_bp DESC`,
+      [m.company_id],
+    );
+    expect(rates).toEqual([
+      { rate_bp: 2000, label: 'TVA 20 %', active: true },
+      { rate_bp: 1400, label: 'TVA 14 %', active: true },
+      { rate_bp: 1000, label: 'TVA 10 %', active: true },
+      { rate_bp: 700, label: 'TVA 7 %', active: true },
+      { rate_bp: 0, label: 'Exonéré 0 %', active: true },
+    ]);
+    // Customising a rate and re-running seed_default_vat_rates does not overwrite or fail.
+    await sql(`UPDATE vat_rates SET label = 'TVA personnalisée', active = false WHERE company_id = $1 AND rate_bp = 700`, [m.company_id]);
+    await sql(`SELECT app.seed_default_vat_rates($1)`, [m.company_id]);
+    const after = await sql<{ rate_bp: number; label: string; active: boolean }>(
+      `SELECT rate_bp, label, active FROM vat_rates WHERE company_id = $1 AND rate_bp = 700`,
+      [m.company_id],
+    );
+    expect(after).toEqual([{ rate_bp: 700, label: 'TVA personnalisée', active: false }]);
   });
 });
 
