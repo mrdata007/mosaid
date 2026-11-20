@@ -2,11 +2,13 @@
 // invoices in Comptabilité C-10). invoices.list: number (FA-… once posted, "Brouillon" before), client, dates,
 // totals from the server, the payment pill (null without payments.view: nothing drawn, never "Non payées"),
 // the status pill. The full C-10 screen (optional columns, kanban, Comptabilité menus) is the W3 step.
+// N2: "Nouveau" (sales.manage) opens the "Nouvelle facture" dialog (factures.new.tsx): a free-form draft.
 import { invoicesList } from '@erp/contract';
 import { i18n } from '../../i18n';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
+import { NewInvoiceDialog } from './factures.new';
 
 const f = (s: string) => `ventes:factures.${s}` as LabelKey;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
@@ -66,5 +68,6 @@ export const FACTURES_LIST = defineList({
   selectionActions: [],
   actionMenu: [],
   createStub: false,
-  noCreate: true,
+  createDialog: NewInvoiceDialog,
+  createNeeds: ['sales.manage'],
 });
