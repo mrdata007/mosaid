@@ -15,15 +15,28 @@ import {
   WebPinBody,
   WebRecoveryFinishBody,
   WebRecoveryStartBody,
+  WebPasswordLoginAnswer,
+  WebPasswordLoginBody,
   WebSessionAnswer,
+  WebSetupAnswer,
+  WebSetupBody,
+  WeakPasswordAnswer,
+  type PasswordProblem,
   z,
 } from '@erp/contract';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
-import { apiBase, type Transport } from '../api/transport';
+import { apiBase, type Answer, type Transport } from '../api/transport';
 
 export type WebSession = z.output<typeof WebSessionAnswer>;
 export type FaceTile = z.output<typeof WebFacesAnswer>['faces'][number];
+
+/** 0193: 400 weak_password from POST /v1/web/setup, with the rule the new password broke. */
+export class WeakPasswordFailure extends ApiFailure {
+  constructor(readonly reason: z.output<typeof PasswordProblem>) {
+    super(400, 'weak_password');
+  }
+}
 
 /** Body checked before it leaves the browser (a malformed PIN is never sent). */
 function body<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
@@ -50,6 +63,10 @@ export interface AuthApi {
   /** 0156 signed-in owner: a code to his new recovery e-mail, then the code typed back (verifies it). */
   emailCheckStart(): Promise<void>;
   emailCheckFinish(code: string): Promise<void>;
+  /** 0193: identifier + password -> this browser becomes the person's device; then 'setup' (access sheet) or 'pin'. */
+  passwordLogin(login: string, password: string): Promise<{ next: 'setup' | 'pin' }>;
+  /** 0193 first connection (browser of an access sheet): e-mail + own password. WeakPasswordFailure on a refused password. */
+  setup(email: string, password: string): Promise<{ needsPin: boolean }>;
 }
 
 /** A tile's photo on the shared device (device cookie; an <img> loads it, never cached). */
@@ -98,6 +115,22 @@ export function authApi(t: Transport): AuthApi {
     emailCheckFinish: async (code) => {
       const b = body(WebEmailCheckBody, { code });
       await request(() => t.post('/v1/web/recovery/email/finish', b), OkAnswer, false);
+    },
+    passwordLogin: (login, password) => {
+      const b = body(WebPasswordLoginBody, { login, password });
+      return request(() => t.post('/v1/web/password/login', b), WebPasswordLoginAnswer, false);
+    },
+    setup: async (email, password) => {
+      const b = body(WebSetupBody, { email, password });
+      const last: { answer?: Answer } = {};
+      try {
+        return await request(async () => (last.answer = await t.post('/v1/web/setup', b)), WebSetupAnswer, false);
+      } catch (e) {
+        // the broken rule travels beside the code (contract WeakPasswordAnswer); anything else stays as it is
+        const weak = last.answer?.status === 400 ? WeakPasswordAnswer.safeParse(last.answer.body) : null;
+        if (weak?.success) throw new WeakPasswordFailure(weak.data.reason);
+        throw e;
+      }
     },
   };
 }

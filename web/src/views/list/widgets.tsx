@@ -47,7 +47,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
       return b ? (
         <span className="o-badge" data-tone={b.tone} data-s={b.s}>
           <Shape s={b.s} />
-          {label(b.labelKey)}
+          {b.text ?? label(b.labelKey)}
         </span>
       ) : null;
     }

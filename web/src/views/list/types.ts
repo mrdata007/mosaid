@@ -25,7 +25,8 @@ export interface ColumnDef<Row> {
   /** The value shown (text / date ISO string / centimes / avatar name). */
   value: (row: Row) => string | number | null;
   /** Badge: the reference pill's fill (tone) + label; s = the Mosaid status shape (layer off until Block 4). */
-  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey } | null;
+  /** `text` (already translated, e.g. with a date) replaces the label of `labelKey` when given. */
+  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string } | null;
   /** Sort field of the op when the header is clicked. */
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */

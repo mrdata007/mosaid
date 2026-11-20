@@ -28,10 +28,10 @@ export const peopleList = defineOp({
       manageable: z.boolean(),
       /** 0156: a timed lock still running: whole minutes left (people.unlock_now ends it). Null otherwise. */
       lockMinutesLeft: z.number().int().positive().nullable(),
-      /** 0193: has a password of his own (set-up done). Optional until the web fixtures carry it (S2). */
-      hasPassword: z.boolean().optional(),
-      /** 0193: an access sheet not used yet: its end (ISO). Null otherwise. Optional as hasPassword. */
-      invitedUntil: z.string().nullable().optional(),
+      /** 0193: has a password of his own (set-up done). */
+      hasPassword: z.boolean(),
+      /** 0193: an access sheet not used yet: its end (ISO). Null otherwise. */
+      invitedUntil: z.string().nullable(),
     }),
   ),
 });

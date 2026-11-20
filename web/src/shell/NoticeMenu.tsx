@@ -1,10 +1,12 @@
 // Systray bell (0156): the owner's and the admins' notices — a person locked out after 5 wrong PINs (for
-// how long, or until unlocked), an owner who recovered his account by a code. Drawn only when the caller
+// how long, or until unlocked), an owner who recovered his account by a code; 0193: an access sheet used
+// (account activated), a new browser confirmed by its first PIN, a password lock, a password changed. Drawn only when the caller
 // has notices (a worker never has any). Opening the menu marks them read; a row opens the person.
 // Times: relative, from the server's instant (chatter/time.ts, Casablanca).
 import type { noticesMine, OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useApiClient, useLazyOp } from '../api/query';
@@ -16,6 +18,29 @@ const loadOps = () => import('./notice-op');
 const loadMine = () => loadOps().then((m) => m.noticesMine);
 
 type Notice = OpOutput<typeof noticesMine>[number];
+
+/** The sentence of a notice (French first). 0193: an access sheet used, a new browser, a password lock, a password changed. */
+export function noticeText(t: TFunction<'shell'>, n: Pick<Notice, 'kind' | 'subjectName' | 'lockMinutes'>): string {
+  const name = n.subjectName;
+  switch (n.kind) {
+    case 'owner_recovered':
+      return t('notices.recovered', { name });
+    case 'recovery_email_set':
+      return t('notices.emailSet', { name });
+    case 'recovery_channel_set':
+      return t('notices.channelSet', { name });
+    case 'account_activated':
+      return t('notices.activated', { name });
+    case 'new_browser':
+      return t('notices.newBrowser', { name });
+    case 'password_changed':
+      return t('notices.passwordChanged', { name });
+    case 'password_locked':
+      return n.lockMinutes === null ? t('notices.passwordLockedUntilUnlocked', { name }) : t('notices.passwordLockedFor', { name, count: n.lockMinutes });
+    case 'member_locked':
+      return n.lockMinutes === null ? t('notices.lockedUntilUnlocked', { name }) : t('notices.lockedFor', { name, count: n.lockMinutes });
+  }
+}
 
 function MarkRead({ unread }: { unread: number }) {
   const client = useApiClient();
@@ -68,15 +93,7 @@ export function NoticeMenu() {
               <BellIcon className="o-activity-menu__icon" />
               <div>
                 <div className="o-activity-menu__title">
-                  {n.kind === 'owner_recovered'
-                    ? t('notices.recovered', { name: n.subjectName })
-                    : n.kind === 'recovery_email_set'
-                      ? t('notices.emailSet', { name: n.subjectName })
-                      : n.kind === 'recovery_channel_set'
-                        ? t('notices.channelSet', { name: n.subjectName })
-                    : n.lockMinutes === null
-                      ? t('notices.lockedUntilUnlocked', { name: n.subjectName })
-                      : t('notices.lockedFor', { name: n.subjectName, count: n.lockMinutes })}
+                  {noticeText(t, n)}
                 </div>
                 <div className="o-activity-menu__counts">{relativeTime(n.createdAt, now)}</div>
               </div>

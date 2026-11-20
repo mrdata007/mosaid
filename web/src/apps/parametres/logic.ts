@@ -43,6 +43,24 @@ export function personState(p: Pick<Person, 'active' | 'locked' | 'hasPin' | 'is
   return 'active';
 }
 
+/**
+ * 0193 the password access: an access sheet not used yet (Invité, until its end), a password of his own (Actif),
+ * or none (signs in with a device link only). A shop account never has one.
+ */
+export function accessState(p: Pick<Person, 'isShopAccount' | 'hasPassword' | 'invitedUntil'>): 'invited' | 'active' | null {
+  if (p.isShopAccount) return null;
+  if (p.invitedUntil !== null) return 'invited';
+  return p.hasPassword ? 'active' : null;
+}
+
+/**
+ * "Générer des identifiants" is offered on an active person the caller may manage, never on an owner (his sheet
+ * comes from Mosaid after a call-back) nor a shop account (no password). The server refuses the rest anyway.
+ */
+export function canIssueCredentials(p: Pick<Person, 'manageable' | 'active' | 'isOwner' | 'isShopAccount'>): boolean {
+  return p.manageable && p.active && !p.isOwner && !p.isShopAccount;
+}
+
 /** "•• •• •• 78" from the last digits the server lets us see (never the whole number). */
 export function maskedPhone(tail: string | null): string {
   return tail ? `•• •• •• ${tail}` : '';

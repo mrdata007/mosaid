@@ -62,7 +62,8 @@ export const WebLoginAnswer = z.strictObject({ expiresInSeconds: z.number().int(
 
 /** GET /v1/web/session — which screen to show; tells the holder of the cookies about himself only. */
 /** 0155: 'shared' = this browser is the company's shared shop / site device and nobody is signed in on it. */
-export const WebSessionState = z.enum(['no_device', 'needs_pin', 'signed_out', 'signed_in', 'shared']);
+/** 0193: 'needs_setup' = the browser an access sheet made; e-mail + own password to choose before the PIN. */
+export const WebSessionState = z.enum(['no_device', 'needs_pin', 'signed_out', 'signed_in', 'shared', 'needs_setup']);
 export const WebSessionAnswer = z.strictObject({
   state: WebSessionState,
   displayName: z.string().optional(),
@@ -140,13 +141,10 @@ export const WeakPasswordAnswer = z.strictObject({ code: z.literal('weak_passwor
 /** POST /v1/auth/credentials — owner / users.manage, step-up; the password is in this answer only. */
 export const IssueCredentialsBody = z.strictObject({ userId: z.uuid() });
 export const IssueCredentialsAnswer = z.strictObject({ login: z.string(), temporaryPassword: TemporaryPassword, expiresAt: z.string() });
-/**
- * GET /v1/web/session states with 0193's needs_setup (the browser of an access sheet, set-up not done).
- * Kept apart from WebSessionState until the web (slice S2) handles it: a web bundle that does not know
- * it fails its parse and shows the error view (fail safe).
- */
-export const WebSessionStateWithSetup = z.enum([...WebSessionState.options, 'needs_setup']);
-export const WebSessionAnswerWithSetup = WebSessionAnswer.extend({ state: WebSessionStateWithSetup });
+/** @deprecated 0193 S2: needs_setup is in WebSessionState now; these names stay for the API's import. */
+export const WebSessionStateWithSetup = WebSessionState;
+/** @deprecated see WebSessionStateWithSetup. */
+export const WebSessionAnswerWithSetup = WebSessionAnswer;
 
 // ---- operations (POST /v1/op/:name) --------------------------------------------------------
 

@@ -26,7 +26,13 @@
     "lockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (5 codes PIN faux)",
     "recovered": "{{name}} a récupéré son compte avec un code",
     "emailSet": "{{name}} a changé son e-mail de récupération",
-    "channelSet": "{{name}} a changé l'envoi de son code de récupération (SMS / e-mail)"
+    "channelSet": "{{name}} a changé l'envoi de son code de récupération (SMS / e-mail)",
+    "activated": "{{name}} a activé son compte (fiche d'accès)",
+    "newBrowser": "Nouveau navigateur pour {{name}} (mot de passe et code PIN)",
+    "passwordLockedFor_one": "{{name}} est bloqué {{count}} minute (5 mots de passe faux)",
+    "passwordLockedFor_other": "{{name}} est bloqué {{count}} minutes (5 mots de passe faux)",
+    "passwordLockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (mots de passe faux)",
+    "passwordChanged": "{{name}} a changé son mot de passe"
   },
   "sections": "Menus de l'application",
   "catalogueApps": {

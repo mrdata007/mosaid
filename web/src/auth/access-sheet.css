@@ -1,0 +1,59 @@
+/* 0193 "Fiche d'accès": the sheet in its dialog, and alone on paper when printed. */
+.mo-sheet {
+  padding: var(--mo-s-4);
+  border: 1px dashed var(--o-color-border-strong);
+  border-radius: var(--mo-r-lg);
+  background: var(--o-color-surface);
+}
+
+.mo-sheet__head {
+  margin: 0 0 var(--mo-s-3);
+  font-weight: var(--mo-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
+.mo-sheet__lines {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--mo-s-2) var(--mo-s-4);
+  margin: 0 0 var(--mo-s-3);
+}
+
+.mo-sheet__lines dt {
+  color: var(--o-color-muted);
+}
+
+.mo-sheet__lines dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--o-color-text-strong);
+}
+
+.mo-sheet__password {
+  font-family: var(--mo-font-mono, ui-monospace, monospace);
+  font-size: var(--mo-text-lg);
+  font-weight: var(--mo-weight-bold);
+  letter-spacing: 0.08em;
+}
+
+.mo-sheet__warn {
+  margin-block-start: var(--mo-s-3);
+  font-weight: var(--mo-weight-medium);
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .mo-sheet,
+  .mo-sheet * {
+    visibility: visible;
+  }
+
+  .mo-sheet {
+    position: fixed;
+    inset: 0 0 auto;
+    border: 1px solid #000000;
+  }
+}

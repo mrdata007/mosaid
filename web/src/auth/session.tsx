@@ -9,7 +9,7 @@ import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi } from './web-api';
 
-export type SessionView = 'loading' | 'enrol' | 'no_device' | 'choose_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover';
+export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover';
 
 /** Wrong PINs in a row before the database locks the person (0038: locks at 5). */
 export const MAX_TRIES = 5;
@@ -45,7 +45,8 @@ export function useSession(): SessionValue {
   return v;
 }
 
-const VIEW_OF_STATE = { no_device: 'no_device', needs_pin: 'choose_pin', signed_out: 'login', signed_in: 'signed_in', shared: 'shared' } as const;
+// 0193: needs_setup = the browser of an access sheet: e-mail + own password first (SetupPage), then the PIN.
+const VIEW_OF_STATE = { no_device: 'no_device', needs_setup: 'setup', needs_pin: 'choose_pin', signed_out: 'login', signed_in: 'signed_in', shared: 'shared' } as const;
 
 export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
   // The link's code is read once, at the first render, then wiped from the address bar (effect below).

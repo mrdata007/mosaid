@@ -1,0 +1,202 @@
+// 0193 first connection (session state needs_setup: the browser an access sheet made). Nothing in the app opens
+// before it: step 1 the e-mail typed twice, step 2 the person's own password typed twice (POST /v1/web/setup),
+// then the existing PIN screens (choose the PIN if he has none, else type his PIN). The database enforces the
+// order; this page only walks it. Rules shown in plain French: 12 characters or more, a live counter, no
+// strength meter; the server's weak_password reason is said in words. Values live in this component only.
+import { PASSWORD_MAX, PASSWORD_MIN, SetupEmail, type PasswordProblem, type z } from '@erp/contract';
+import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../api/errors';
+import { AuthCard, AuthError } from './AuthCard';
+import { authErrorKey } from './messages';
+import { useSession } from './session';
+import { WeakPasswordFailure } from './web-api';
+
+type Problem = z.output<typeof PasswordProblem>;
+
+/** Characters as the server counts them (NFKC, one per code point). */
+export function passwordLength(value: string): number {
+  return [...value.normalize('NFKC')].length;
+}
+
+export function SetupPage() {
+  const { t } = useTranslation('auth');
+  const s = useSession();
+  const [step, setStep] = useState<'email' | 'password'>('email');
+  const [email, setEmail] = useState('');
+  const [emailAgain, setEmailAgain] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [dead, setDead] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ids = { email: useId(), emailAgain: useId(), password: useId(), again: useId(), counter: useId() };
+
+  function nextStep(e: FormEvent) {
+    e.preventDefault();
+    const a = SetupEmail.safeParse(email);
+    if (!a.success) return setError(t('setup.badEmail'));
+    if (a.data !== SetupEmail.safeParse(emailAgain).data) {
+      setEmailAgain('');
+      return setError(t('setup.emailMismatch'));
+    }
+    setError(null);
+    setStep('password');
+  }
+
+  const length = passwordLength(password);
+  const lengthOk = length >= PASSWORD_MIN && length <= PASSWORD_MAX;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !lengthOk || again.length === 0) return;
+    if (password !== again) {
+      setAgain('');
+      setError(t('setup.passwordMismatch'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await s.auth.setup(email, password);
+      setPassword('');
+      setAgain('');
+      // a person with no PIN chooses it now; someone who had one types it (the login screen)
+      if (r.needsPin) s.go('choose_pin');
+      else await s.refresh();
+    } catch (err) {
+      setAgain('');
+      if (err instanceof WeakPasswordFailure) setError(t(`setup.weak.${err.reason satisfies Problem}`));
+      else if (err instanceof ApiFailure && err.code === 'email_taken') {
+        setStep('email');
+        setError(t('setup.emailTaken'));
+      } else if (err instanceof ApiFailure && err.code === 'invalid_input') {
+        setStep('email');
+        setError(t('setup.badEmail'));
+      } else if (err instanceof ApiFailure && err.code === 'setup_not_allowed') {
+        setPassword('');
+        setDead(true);
+        setError(t('setup.notAllowed'));
+      } else setError(t(authErrorKey(err)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (dead) {
+    return (
+      <AuthCard title={t('setup.title')}>
+        <AuthError text={error} />
+        <button className="mo-auth__submit" type="button" onClick={() => void s.refresh()}>
+          {t('setup.restart')}
+        </button>
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard title={t('setup.title')}>
+      <p className="mo-auth__hello">{s.displayName ? t('login.hello', { name: s.displayName }) : t('login.helloNoName')}</p>
+      {step === 'email' ? (
+        <form onSubmit={nextStep} noValidate>
+          <h2 className="mo-auth__step">{t('setup.emailStep')}</h2>
+          <p className="mo-auth__help">{t('setup.emailHelp')}</p>
+          <div className="mo-auth__field">
+            <label htmlFor={ids.email}>{t('setup.email')}</label>
+            <input
+              id={ids.email}
+              className="mo-auth__input"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={error !== null}
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the first field of the only form on the card
+              autoFocus
+            />
+          </div>
+          <div className="mo-auth__field">
+            <label htmlFor={ids.emailAgain}>{t('setup.emailAgain')}</label>
+            <input
+              id={ids.emailAgain}
+              className="mo-auth__input"
+              type="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              value={emailAgain}
+              onChange={(e) => setEmailAgain(e.target.value)}
+              aria-invalid={error !== null}
+            />
+          </div>
+          <AuthError text={error} />
+          <button className="mo-auth__submit" type="submit" disabled={email.trim() === '' || emailAgain.trim() === ''}>
+            {t('setup.next')}
+          </button>
+        </form>
+      ) : (
+        <form onSubmit={save} noValidate>
+          <h2 className="mo-auth__step">{t('setup.passwordStep')}</h2>
+          <p className="mo-auth__help">{t('setup.passwordHelp')}</p>
+          {/* hidden username so the browser's password manager files the new password under the right account */}
+          <input type="text" className="mo-auth__hidden" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" />
+          <div className="mo-auth__field">
+            <label htmlFor={ids.password}>{t('setup.password')}</label>
+            <input
+              id={ids.password}
+              className="mo-auth__input"
+              type="password"
+              autoComplete="new-password"
+              maxLength={512}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={error !== null}
+              aria-describedby={ids.counter}
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the first field of the step
+              autoFocus
+            />
+            <p id={ids.counter} className="mo-auth__hint" data-ok={lengthOk ? 'true' : undefined} aria-live="polite">
+              {t('setup.counter', { count: length, min: PASSWORD_MIN })}
+            </p>
+          </div>
+          <div className="mo-auth__field">
+            <label htmlFor={ids.again}>{t('setup.passwordAgain')}</label>
+            <input
+              id={ids.again}
+              className="mo-auth__input"
+              type="password"
+              autoComplete="new-password"
+              maxLength={512}
+              value={again}
+              onChange={(e) => setAgain(e.target.value)}
+              aria-invalid={error !== null}
+            />
+          </div>
+          <AuthError text={error} />
+          <div className="mo-dialog__actions">
+            <button className="mo-auth__submit" type="submit" disabled={busy || !lengthOk || again.length === 0}>
+              {t('setup.save')}
+            </button>
+            <button
+              className="mo-auth__secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setPassword('');
+                setAgain('');
+                setError(null);
+                setStep('email');
+              }}
+            >
+              {t('setup.back')}
+            </button>
+          </div>
+        </form>
+      )}
+    </AuthCard>
+  );
+}
