@@ -25,4 +25,4 @@ export const IMPORT_TARGETS: ReadonlyMap<string, AnyImportTarget> = new Map<stri
   ['tender_lines', tenderLinesTarget],
 ]);
 
-export type { AnyImportTarget, FieldCells, ImportIssue, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';
+export type { AnyImportTarget, FieldCells, ImportIssue, ImportLine, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';

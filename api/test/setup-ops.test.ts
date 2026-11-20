@@ -871,6 +871,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'imports.rows': async () => ({ jobId: randomUUID() }),
   'imports.set_mapping': async () => ({ jobId: randomUUID(), mapping: { name: 0 }, options: {} }),
   'imports.cancel': async () => ({ jobId: randomUUID() }),
+  'partners.index': async () => ({ kind: 'customers' }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

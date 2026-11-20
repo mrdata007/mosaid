@@ -121,6 +121,10 @@ CREATE TABLE public.import_job_rows (
   status     text CHECK (status IS NULL OR status IN ('ok', 'warning', 'error', 'created', 'updated', 'exists', 'already_imported')),
   code       text CHECK (code IS NULL OR code ~ '^[a-z][a-z0-9_]{0,59}$'),
   params     jsonb CHECK (params IS NULL OR jsonb_typeof(params) = 'object'),
+  -- every warning of the line ([{code, params}], masked), not only the first (code / params)
+  warnings   jsonb CHECK (warnings IS NULL OR (jsonb_typeof(warnings) = 'array' AND jsonb_array_length(warnings) BETWEEN 1 AND 20)),
+  -- one note on an ok / created / updated line ({code, params}: a total the server computed, will_update)
+  info       jsonb CHECK (info IS NULL OR (jsonb_typeof(info) = 'object' AND octet_length(info::text) <= 2048)),
   target_id  uuid,
   PRIMARY KEY (job_id, line),
   FOREIGN KEY (company_id, job_id) REFERENCES public.import_jobs (company_id, id) ON DELETE CASCADE
@@ -332,7 +336,7 @@ CREATE FUNCTION app.import_job_set_mapping(p_job uuid, p_mapping jsonb, p_option
     IF v.mapping_hash = v_hash THEN
       RETURN v_hash;
     END IF;
-    UPDATE public.import_job_rows r SET row_key = NULL, status = NULL, code = NULL, params = NULL, target_id = NULL
+    UPDATE public.import_job_rows r SET row_key = NULL, status = NULL, code = NULL, params = NULL, warnings = NULL, info = NULL, target_id = NULL
      WHERE r.job_id = v.id AND r.status IS NOT NULL;
     UPDATE public.import_jobs j
        SET mapping = p_mapping, options = p_options, mapping_hash = v_hash, status = 'mapped', next_row = 0,
@@ -499,7 +503,7 @@ CREATE FUNCTION app.import_chunk_begin(p_job uuid, p_target text, p_phase text, 
   END
   $$;
 
--- Records a chunk's outcome. p_results = [{line, status, code?, params?, key?, targetId?}], lines
+-- Records a chunk's outcome. p_results = [{line, status, code?, params?, warnings?, info?, key?, targetId?}], lines
 -- p_from + 2 .. p_from + n + 1 exactly, statuses of the phase (check: ok / warning / error; run:
 -- created / updated / exists / already_imported / error). check: from 0 clears earlier results and
 -- stores p_file_issues; from below next_row -> replay (nothing written); the last chunk -> checked.
@@ -543,7 +547,7 @@ CREATE FUNCTION app.import_chunk_save(p_job uuid, p_phase text, p_from integer, 
         RAISE EXCEPTION 'stale';
       END IF;
       IF p_from = 0 THEN
-        UPDATE public.import_job_rows r SET row_key = NULL, status = NULL, code = NULL, params = NULL, target_id = NULL
+        UPDATE public.import_job_rows r SET row_key = NULL, status = NULL, code = NULL, params = NULL, warnings = NULL, info = NULL, target_id = NULL
          WHERE r.job_id = v.id AND r.status IS NOT NULL;
         UPDATE public.import_jobs j SET file_issues = coalesce(p_file_issues, '[]'::jsonb) WHERE j.id = v.id;
       END IF;
@@ -562,12 +566,23 @@ CREATE FUNCTION app.import_chunk_save(p_job uuid, p_phase text, p_from integer, 
                       OR (x ? 'params' AND jsonb_typeof(x -> 'params') NOT IN ('object', 'null'))
                       OR octet_length(coalesce(x -> 'params', 'null'::jsonb)::text) > 4096
                       OR length(x ->> 'key') > 200
+                      OR (x ? 'info' AND jsonb_typeof(x -> 'info') NOT IN ('object', 'null'))
+                      OR (jsonb_typeof(x -> 'info') = 'object' AND (octet_length((x -> 'info')::text) > 2048
+                          OR coalesce(x -> 'info' ->> 'code', '') !~ '^[a-z][a-z0-9_]{0,59}$'))
+                      OR (x ? 'warnings' AND jsonb_typeof(x -> 'warnings') NOT IN ('array', 'null'))
+                      OR (jsonb_typeof(x -> 'warnings') = 'array' AND (jsonb_array_length(x -> 'warnings') > 20
+                          OR octet_length((x -> 'warnings')::text) > 8192
+                          OR EXISTS (SELECT 1 FROM jsonb_array_elements(x -> 'warnings') w
+                                      WHERE jsonb_typeof(w) <> 'object' OR coalesce(w ->> 'code', '') !~ '^[a-z][a-z0-9_]{0,59}$'
+                                         OR (w ? 'params' AND jsonb_typeof(w -> 'params') NOT IN ('object', 'null')))))
                       OR (x ? 'targetId' AND jsonb_typeof(x -> 'targetId') NOT IN ('string', 'null'))) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     UPDATE public.import_job_rows r
        SET status = x ->> 'status', code = x ->> 'code',
            params = CASE WHEN jsonb_typeof(x -> 'params') = 'object' THEN x -> 'params' END,
+           warnings = CASE WHEN jsonb_typeof(x -> 'warnings') = 'array' AND jsonb_array_length(x -> 'warnings') > 0 THEN x -> 'warnings' END,
+           info = CASE WHEN jsonb_typeof(x -> 'info') = 'object' THEN x -> 'info' END,
            row_key = nullif(btrim(x ->> 'key'), ''), target_id = (x ->> 'targetId')::uuid
       FROM jsonb_array_elements(p_results) AS e (x)
      WHERE r.job_id = v.id AND r.line = (x ->> 'line')::int;

@@ -204,5 +204,6 @@ export const READ_OPS = new Set([
   'imports.list',
   'imports.get',
   'imports.rows',
+  'partners.index',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

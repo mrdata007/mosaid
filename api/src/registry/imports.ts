@@ -23,7 +23,9 @@ import {
   importsStage,
   importsStageRows,
   importsTargets,
+  fold,
   maskCells,
+  partnersIndex,
   visibleTargets,
   type ImportCell,
 } from '@erp/contract';
@@ -34,7 +36,7 @@ import { ok } from '../rows.js';
 const IMPORT = { permission: 'data.import' } as const;
 const v = (rows: Record<string, unknown>[]): never => (rows[0]?.v ?? null) as never;
 type Mapping = Record<string, number | null>;
-const mask = (target: string, mapping: Mapping, cells: ImportCell[]): ImportCell[] => maskCells(IMPORT_TARGET_METAS[target], mapping, cells);
+const mask = (target: string, mapping: Mapping, cells: ImportCell[], headers: string[]): ImportCell[] => maskCells(IMPORT_TARGET_METAS[target], mapping, cells, headers);
 
 export const IMPORTS_ENTRIES = [
   registerOp(importsTargets, {
@@ -91,21 +93,22 @@ export const IMPORTS_ENTRIES = [
     params: (i) => [i.jobId],
     guard: IMPORT,
     map: (rows) => {
-      const job = rows[0]?.job as ({ target: string; mapping: Mapping; sample: ImportCell[][] } & Record<string, unknown>) | null | undefined;
+      const job = rows[0]?.job as ({ target: string; mapping: Mapping; headers: string[]; sample: ImportCell[][] } & Record<string, unknown>) | null | undefined;
       if (!job) throw new ApiError(404, 'not_found');
-      return { ...job, sample: job.sample.map((c) => mask(job.target, job.mapping, c)) } as never;
+      return { ...job, sample: job.sample.map((c) => mask(job.target, job.mapping, c, job.headers)) } as never;
     },
   }),
   // The author's result lines, paged; onlyErrors = status error.
   registerOp(importsRows, {
     sql: `WITH g AS (SELECT app.require_permission('data.import') AS ok),
-          j AS (SELECT x.id, x.target, x.mapping, x.header_row, x.created_at >= now() - interval '24 hours' AS fresh FROM public.import_jobs x
+          j AS (SELECT x.id, x.target, x.mapping, x.headers, x.header_row, x.created_at >= now() - interval '24 hours' AS fresh FROM public.import_jobs x
                  WHERE x.company_id = app.current_company_id() AND x.id = $1::uuid AND x.created_by = app.current_user_id()),
           r AS (SELECT y.* FROM public.import_job_rows y JOIN j ON j.id = y.job_id
                  WHERE NOT $2::boolean OR y.status = 'error')
-          SELECT (SELECT json_build_object('target', j.target, 'mapping', j.mapping) FROM j) AS job,
+          SELECT (SELECT json_build_object('target', j.target, 'mapping', j.mapping, 'headers', j.headers) FROM j) AS job,
                  (SELECT count(*)::int FROM r) AS total,
                  (SELECT json_agg(json_build_object('line', p.line + (SELECT j.header_row FROM j) - 1, 'status', p.status, 'code', p.code, 'params', p.params,
+                                                  'warnings', coalesce(p.warnings, '[]'::jsonb), 'info', p.info,
                                                   'cells', CASE WHEN (SELECT j.fresh FROM j) THEN p.cells END)
                                   ORDER BY p.line)
                     FROM (SELECT r.* FROM r ORDER BY r.line OFFSET $3::int LIMIT $4::int) p) AS list,
@@ -114,12 +117,12 @@ export const IMPORTS_ENTRIES = [
     params: (i) => [i.jobId, i.onlyErrors, i.offset, i.limit],
     guard: IMPORT,
     map: (rows) => {
-      const job = rows[0]?.job as { target: string; mapping: Mapping } | null | undefined;
+      const job = rows[0]?.job as { target: string; mapping: Mapping; headers: string[] } | null | undefined;
       if (!job) throw new ApiError(404, 'not_found');
       const list = (Array.isArray(rows[0]?.list) ? rows[0]!.list : []) as { cells: ImportCell[] | null }[];
       return {
         total: Number(rows[0]?.total ?? 0),
-        rows: list.map((l) => ({ ...l, cells: l.cells === null ? null : mask(job.target, job.mapping, l.cells) })),
+        rows: list.map((l) => ({ ...l, cells: l.cells === null ? null : mask(job.target, job.mapping, l.cells, job.headers) })),
       } as never;
     },
   }),
@@ -134,6 +137,27 @@ export const IMPORTS_ENTRIES = [
     params: (i) => [i.jobId],
     guard: IMPORT,
     map: ok,
+  }),
+  // The import targets' partner lookups (T1, T4): every customer or supplier of the company, one light
+  // statement under row security (partners.view). The folded name is the import's own fold (here, not
+  // in SQL: one rule).
+  registerOp(partnersIndex, {
+    sql: `SELECT coalesce(json_agg(json_build_object('id', p.id, 'name', p.name, 'ice', p.ice, 'active', p.active) ORDER BY p.name, p.id)
+                   FILTER (WHERE p.id IS NOT NULL), '[]'::json) AS list,
+                 bool_and(g.ok IS NULL) AS checked
+            FROM (SELECT app.require_permission('partners.view') AS ok) g
+            LEFT JOIN (SELECT c.id, c.name, c.ice, c.active FROM public.customers c
+                        WHERE $1::text = 'customers' AND c.company_id = app.current_company_id()
+                       UNION ALL
+                       SELECT s.id, s.name, s.ice, s.active FROM public.suppliers s
+                        WHERE $1::text = 'suppliers' AND s.company_id = app.current_company_id()) p ON true`,
+    params: (i) => [i.kind],
+    guard: { permission: 'partners.view' },
+    map: (rows) =>
+      ((Array.isArray(rows[0]?.list) ? rows[0]!.list : []) as { id: string; name: string; ice: string | null; active: boolean }[]).map((r) => ({
+        ...r,
+        folded: fold(r.name),
+      })) as never,
   }),
 ];
 

@@ -22,6 +22,9 @@ export const MappingHash = z.string().regex(/^[0-9a-f]{64}$/);
 /** A file entity of import_refs (0195). */
 export const ImportRefEntity = z.enum(['customer', 'supplier', 'product', 'customer_invoice', 'supplier_bill', 'employee', 'stock_opening', 'price_rule', 'tender_lines']);
 export type ImportRefEntity = z.infer<typeof ImportRefEntity>;
+/** One warning of a line (all are kept, plan round 3): code + masked params. */
+export const ImportWarning = z.strictObject({ code: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/), params: ImportParams.nullable().optional() });
+export type ImportWarning = z.infer<typeof ImportWarning>;
 /** A whole-file issue found by the first check chunk (line = staged line, 2 = first under the header). */
 export const ImportFileIssue = z.strictObject({ line: z.number().int().min(2), code: z.string(), params: ImportParams.optional() });
 
@@ -106,6 +109,10 @@ export const importsRows = defineOp({
         status: ImportRowStatus.nullable(),
         code: z.string().nullable(),
         params: ImportParams.nullable(),
+        /** Every warning of the line (code / params above = the first one, or the error). */
+        warnings: z.array(ImportWarning),
+        /** A note on an ok / created / updated line (a computed total, will_update). */
+        info: ImportWarning.nullable(),
         cells: z.array(ImportCellValue).nullable(),
       }),
     ),
@@ -122,7 +129,18 @@ export const importsSetMapping = defineOp({
 /** Stops a job (author or owner); lines already imported stay; cells deleted. */
 export const importsCancel = defineOp({ name: 'imports.cancel', input: z.strictObject({ jobId: Id }), output: Ok });
 
-export const IMPORTS_OPS = [importsTargets, importsList, importsGet, importsRows, importsSetMapping, importsCancel] as const;
+/**
+ * partners.view. Every customer (kind customers) or supplier (kind suppliers) of the company, active or
+ * not, in one light read: id, name, the name folded as the import folds it (contract `fold`), ICE.
+ * For the import targets' lookups (T1 partners, T4 opening invoices): no paging, no list filters.
+ */
+export const partnersIndex = defineOp({
+  name: 'partners.index',
+  input: z.strictObject({ kind: z.enum(['customers', 'suppliers']) }),
+  output: z.array(z.strictObject({ id: Id, name: z.string(), folded: z.string(), ice: z.string().nullable(), active: z.boolean() })),
+});
+
+export const IMPORTS_OPS = [importsTargets, importsList, importsGet, importsRows, importsSetMapping, importsCancel, partnersIndex] as const;
 
 // ---- internal (api/src/imports only) --------------------------------------------------------------
 
@@ -202,6 +220,8 @@ export const ImportLineResult = z.strictObject({
   status: ImportRowStatus,
   code: z.string().nullable().optional(),
   params: ImportParams.nullable().optional(),
+  warnings: z.array(ImportWarning).max(20).nullable().optional(),
+  info: ImportWarning.nullable().optional(),
   key: z.string().max(200).nullable().optional(),
   targetId: Id.nullable().optional(),
 });

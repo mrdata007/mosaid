@@ -4,8 +4,10 @@
 import { createHash } from 'node:crypto';
 import {
   IMPORT_CHUNK_ROWS,
+  isCinShaped,
   isMasked,
   maskValue,
+  normPersonal,
   resolveColumns,
   type ImportCell,
   type ImportMessageParams,
@@ -16,11 +18,19 @@ import type { FieldCells } from './targets/types.js';
 
 type Mapping = Readonly<Record<string, number | null>>;
 
-/** Columns guessed from the headers (aliases + the French label), required fields still missing, headers used by no field. */
-export function suggestMapping(meta: ImportTargetMeta, headers: readonly string[]): { suggested: Record<string, number>; missing: string[]; unused: string[] } {
+/**
+ * Columns guessed from the headers (aliases + the French label), required fields still missing, headers
+ * used by no field. A field whose `needs` the caller lacks (wage columns) is never suggested.
+ */
+export function suggestMapping(
+  meta: ImportTargetMeta,
+  headers: readonly string[],
+  permissions?: ReadonlySet<string>,
+): { suggested: Record<string, number>; missing: string[]; unused: string[] } {
+  const offered = meta.fields.filter((f) => !permissions || (f.needs ?? []).every((c) => permissions.has(c)));
   const r = resolveColumns(
     headers,
-    meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases], required: f.required ?? false })),
+    offered.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases], required: f.required ?? false })),
   );
   return { suggested: { ...r.index }, missing: r.missing, unused: r.unused };
 }
@@ -58,8 +68,9 @@ export function maskedPersonalFields(meta: ImportTargetMeta, cells: FieldCells):
 
 /**
  * Message parameters with every personal value of the line masked (a target should never put one
- * there; this is the second lock). A parameter equal to, or containing, a personal value is replaced
- * by its masked form.
+ * there; this is the second lock). A parameter equal to, or containing, a personal value (also in its
+ * normal form: upper case, no spaces / dashes / dots) is replaced by its masked form; a parameter
+ * named value / raw that is CIN-shaped is masked whatever its column (last line of defence).
  */
 export function maskParams(meta: ImportTargetMeta, cells: FieldCells, params: ImportMessageParams | undefined): Record<string, string | number | null> | null {
   if (!params) return null;
@@ -69,10 +80,16 @@ export function maskParams(meta: ImportTargetMeta, cells: FieldCells, params: Im
     .filter((v): v is string | number => typeof v === 'string' || typeof v === 'number')
     .map(String)
     .filter((s) => s.trim() !== '');
+  const personalNorm = personal.map(normPersonal).filter((p) => p.length >= 4);
   const out: Record<string, string | number | null> = {};
   for (const [k, v] of Object.entries(params)) {
     const s = v === null ? null : String(v);
-    out[k] = s !== null && personal.some((p) => s.includes(p)) ? maskValue(s) : v;
+    const hit =
+      s !== null &&
+      (personal.some((p) => s.includes(p)) ||
+        personalNorm.some((p) => normPersonal(s).includes(p)) ||
+        ((k === 'value' || k === 'raw') && isCinShaped(s)));
+    out[k] = hit ? maskValue(s) : v;
   }
   return out;
 }

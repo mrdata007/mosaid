@@ -55,14 +55,33 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   invalid_quantity: () => 'quantité invalide',
   invalid_rate: () => 'taux de TVA invalide',
   already_decided: () => 'déjà décidé (solde d’ouverture global existant)',
-  totals_mismatch: () => 'le total du fichier ne correspond pas au total attendu',
+  totals_mismatch: (p) =>
+    `le total du fichier ne correspond pas au total attendu${p.fileTotal !== undefined && p.expected !== undefined ? ` (fichier : ${p.fileTotal}, attendu : ${p.expected})` : ''}`,
   pin_required: () => 'code PIN à confirmer',
   pack_off: () => 'module Chantiers et Marchés désactivé',
   account_read_only: () => 'compte en lecture seule',
   account_blocked: () => 'compte bloqué',
   project_closed: () => 'projet clôturé',
   batch_required: () => 'article suivi par lot : non importé dans cette version',
+  // T1 / T5 warnings and refusals (params field / reason are already French)
+  ice_padded: (p) => `${label(p.field)} : zéros de tête remis${p.value ? ` (${p.value})` : ''}, vérifiez`,
+  phone_padded: (p) => `${label(p.field)} : le 0 du début a été remis${p.value ? ` (${p.value})` : ''}`,
+  legal_id_unusual: (p) => `${label(p.field)} inhabituel${p.reason ? ` : ${p.reason}` : ''} (importé quand même, vérifiez)`,
+  rc_city_missing: (p) => `${label(p.field)} manquante${p.reason ? ` : ${p.reason}` : ''}`,
+  add_matricule: (p) => `deux personnes portent ce nom : ajoutez un matricule (ligne ${p.firstLine ?? '?'})`,
+  // info notes on ok lines (round 3)
+  will_update: () => 'sera mis à jour (valeur différente de celle enregistrée)',
+  updated: () => 'mis à jour',
+  stock_value: (p) => `valeur du stock : ${p.total ?? '?'}${p.formula ? ` (${p.formula})` : ''}`,
+  // T3: an opening already recorded for this article and depot with another quantity
+  opening_qty_differs: (p) =>
+    `un stock d'ouverture existe déjà pour cet article et ce dépôt${p.qty !== undefined && p.qty !== null ? ` (quantité ${p.qty})` : ''} : corrigez par un comptage`,
 };
+
+/** True when `code` has its own sentence (not the generic one). */
+export function hasImportMessage(code: string): boolean {
+  return Object.prototype.hasOwnProperty.call(SENTENCES, code);
+}
 
 function label(field: string | number | null | undefined): string {
   return field === undefined || field === null || field === '' ? 'Valeur' : String(field);

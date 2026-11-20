@@ -1,9 +1,17 @@
 // S1 imports: the pure helpers (mapping, masking, keys, messages, file errors, pack rule) and the
 // executor's runBatch (one entry for runOp and runBatch; savepoint per line; dry run rolls back).
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CONSTRUCTION_PACK_IMPORT_TARGETS,
   defineOp,
+  hasImportMessage,
+  IMPORT_ENGINE_CODES,
+  isCinShaped,
+  isPersonalHeader,
+  maskHeader,
   z,
   importLineMessage,
   importMessage,
@@ -72,19 +80,77 @@ describe('mapping', () => {
 
 describe('personal values', () => {
   it('masked in cells, params and refused when sent back masked; keys hashed with the company', () => {
-    expect(maskValue('BK123456')).toBe('BK••••56');
+    expect(maskValue('BK123456')).toBe('••••••56');
     expect(maskValue('AB1')).toBe('•••');
     expect(maskValue(null)).toBeNull();
-    expect(isMasked('BK••••56')).toBe(true);
-    expect(maskCells(META, { name: 0, cin: 1 }, ['Ali', 'BK123456', 'x'])).toEqual(['Ali', 'BK••••56', 'x']);
-    expect(maskCells(undefined, { cin: 1 }, ['Ali', 'BK123456'])).toEqual(['Ali', 'BK123456']);
+    expect(isMasked('••••••56')).toBe(true);
+    expect(maskCells(META, { name: 0, cin: 1 }, ['Ali', 'BK123456', 'x'])).toEqual(['Ali', '••••••56', 'x']);
     const cells = { name: 'Ali', cin: 'BK123456' };
-    expect(maskParams(META, cells, { field: 'CIN', value: 'BK123456', other: 'contient BK123456' })).toEqual({ field: 'CIN', value: 'BK••••56', other: maskValue('contient BK123456') });
-    expect(maskedPersonalFields(META, { name: 'Ali', cin: 'BK••••56' })).toEqual(['cin']);
+    expect(maskParams(META, cells, { field: 'CIN', value: 'BK123456', other: 'contient BK123456' })).toEqual({ field: 'CIN', value: '••••••56', other: maskValue('contient BK123456') });
+    expect(maskedPersonalFields(META, { name: 'Ali', cin: '••••••56' })).toEqual(['cin']);
     const k1 = personalKey('co-a', 'cin', 'BK123456');
     expect(k1).toMatch(/^cin:[0-9a-f]{64}$/);
     expect(k1).not.toContain('BK123456');
     expect(personalKey('co-b', 'cin', 'BK123456')).not.toBe(k1);
+  });
+
+  it('CIN-shaped values masked in EVERY column; an unmapped column with a personal header masked; others shown', () => {
+    expect(isCinShaped('BK123456')).toBe(true);
+    expect(isCinShaped('bk 123-456')).toBe(true);
+    expect(isCinShaped('IT-0001')).toBe(false);
+    expect(isCinShaped('ABC12345')).toBe(false);
+    expect(isCinShaped(123456)).toBe(false);
+    // mapped non-personal column (name) holding a CIN, unmapped column holding a CIN, unmapped "CNSS" column
+    expect(maskCells(META, { name: 0 }, ['MX556677', 'Fès', 'PI334455', '123456789'], ['Nom', 'Ville', 'Autre', 'N° CNSS'])).toEqual([
+      '••••••77',
+      'Fès',
+      '••••••55',
+      '•••••••89',
+    ]);
+    // without headers (no personal header rule), and a mapped column is never masked by its header
+    expect(maskCells(META, { name: 3 }, ['x', 'y', 'z', 'Ali'], ['CIN', 'b', 'c', 'CIN'])).toEqual(['•', 'y', 'z', 'Ali']);
+    expect(maskCells(undefined, {}, ['Ali', 'BK123456'])).toEqual(['Ali', '••••••56']);
+  });
+
+  it('personal headers: any pii label / alias of any target, or the hints (CIN, CNSS, Arabic)', () => {
+    for (const h of ['CIN', 'CIN conjoint', 'N° CNSS', 'Carte nationale', "Pièce d'identité", 'رقم البطاقة الوطنية', 'carte nationale du père']) {
+      expect([h, isPersonalHeader(h, [META])]).toEqual([h, true]);
+    }
+    for (const h of ['Nom', 'Ville', 'Cinéma', 'Vaccin', 'Code']) expect([h, isPersonalHeader(h, [META])]).toEqual([h, false]);
+    expect(maskHeader('HD990011')).toBe('••••••11');
+    expect(maskHeader('Nom')).toBe('Nom');
+  });
+
+  it('maskParams: the normal form of a personal value (spaces, dashes, case) and any CIN-shaped value / raw', () => {
+    const cells = { name: 'Ali', cin: 'bk 123-456' };
+    expect(maskParams(META, cells, { other: 'BK123456' })).toEqual({ other: '••••••56' });
+    expect(maskParams(META, { name: 'Ali' }, { value: 'MY889900', raw: 'AB 12345', field: 'Date' })).toEqual({ value: '••••••00', raw: '••••••45', field: 'Date' });
+    expect(maskParams(META, { name: 'Ali' }, { value: 'IT-0001' })).toEqual({ value: 'IT-0001' });
+  });
+
+  it('suggestMapping never suggests a field whose needs the caller lacks', () => {
+    const headers = ['Nom', 'Taux journalier'];
+    expect(suggestMapping(META, headers, new Set(['employees.edit'])).suggested).toEqual({ name: 0 });
+    expect(suggestMapping(META, headers, new Set(['employees.edit', 'wages.edit'])).suggested).toEqual({ name: 0, rate: 1 });
+    expect(suggestMapping(META, headers).suggested).toEqual({ name: 0, rate: 1 });
+  });
+});
+
+describe('message catalogue', () => {
+  it('every code a registered target can emit (code literals in its source) and every engine code has its own French sentence', () => {
+    const dir = fileURLToPath(new URL('../src/imports/targets/', import.meta.url));
+    const codes = new Set<string>([...IMPORT_ENGINE_CODES, 'will_update']);
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.ts') && x !== 'types.ts' && x !== 'index.ts')) {
+      for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/code: '([a-z][a-z0-9_]*)'/g)) codes.add(m[1]!);
+    }
+    expect(codes.size).toBeGreaterThan(15);
+    expect([...codes].filter((c) => !hasImportMessage(c)).sort()).toEqual([]);
+  });
+
+  it('the T1 / T5 sentences', () => {
+    expect(importMessage('add_matricule', { field: 'Nom', firstLine: 4 })).toBe('deux personnes portent ce nom : ajoutez un matricule (ligne 4)');
+    expect(importMessage('legal_id_unusual', { field: 'RC', reason: 'plus de 10 chiffres' })).toBe('RC inhabituel : plus de 10 chiffres (importé quand même, vérifiez)');
+    expect(importMessage('opening_qty_differs', { qty: 12.5 })).toContain('quantité 12.5');
   });
 });
 

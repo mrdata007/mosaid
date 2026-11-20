@@ -19,15 +19,31 @@ export interface ImportIssue {
 /** A line's cells by FIELD key (mapped fields only; a field with no column is absent). */
 export type FieldCells = Readonly<Record<string, ImportCell>>;
 
-/** parseRow's answer: the record and its replay key (plan D6), or why the line is refused. */
+/**
+ * parseRow's answer: the record and its replay key (plan D6), or why the line is refused.
+ * warnings: every one is kept and shown. info: one note for an ok line, shown in the test table and
+ * the result (e.g. a total the server computed: { code: 'stock_value', params: { total: '1 250,00 MAD' } }).
+ */
 export type ParsedLine<R> =
-  | { ok: true; record: R; key: string; warnings?: readonly ImportIssue[] }
+  | { ok: true; record: R; key: string; warnings?: readonly ImportIssue[]; info?: ImportIssue }
   | { ok: false; issues: readonly ImportIssue[] };
 
-/** One write, by op name (a public registry op; never an imports.* op), with that op's input. */
+/** A parsed line of the file (line = the file's line, as fileChecks gets it). */
+export interface ImportLine<R> {
+  line: number;
+  record: R;
+  key: string;
+}
+
+/**
+ * One write, by op name (a public registry op; never an imports.* op). `input` is the op's input, or a
+ * function of the outputs of the SAME line's (or file's) earlier steps, in order — e.g. workers.save,
+ * then employees.set_wage with (prev) => ({ employeeId: (prev[0] as { id: string }).id, … }). Either
+ * way the input is validated by the op's own schema when it runs.
+ */
 export interface ImportStep {
   op: string;
-  input: unknown;
+  input: unknown | ((prev: readonly unknown[]) => unknown);
 }
 
 /** READ ops run as the caller, inside the chunk's transaction (units.list, items.list, …). */
@@ -46,18 +62,53 @@ export interface ImportTarget<R = unknown, L = unknown, O = unknown> {
   readonly entity: ImportRefEntity;
   /** The options the screen sends with the mapping (default depot, price list, control total…). */
   readonly options: z.ZodType<O>;
-  /** Everything parseRow / existing / steps need from the database, read once per chunk. */
+  /** Everything parseRow / existing / steps need from the database, read once per chunk (again after beforeLines wrote). */
   lookups(ctx: LookupContext, options: O): Promise<L>;
   /** One line -> its record and key, or its issues. Pure. */
   parseRow(cells: FieldCells, lookups: L, options: O): ParsedLine<R>;
   /** Whole-file rules over the lines that parsed (same ICE twice, same code twice…). Pure. */
-  fileChecks(lines: readonly { line: number; record: R; key: string }[], options: O): readonly { line: number; issue: ImportIssue }[];
+  fileChecks(lines: readonly ImportLine<R>[], options: O): readonly { line: number; issue: ImportIssue }[];
   /** The record already in the ERP (typed by hand, from Odoo): its id -> "exists", linked, never changed. */
   existing(record: R, lookups: L): string | null;
   /** The writes of one new record, in order. */
   steps(record: R, lookups: L, options: O): readonly ImportStep[];
-  /** The new record's id from the steps' outputs (default: the first output's `id`). */
-  recordId?(outputs: readonly unknown[]): string | null;
+  /**
+   * How the line ends when its steps succeed: 'created' (default) or 'updated' (T6: an existing rule
+   * whose price changed). In the test such a line is ok with info { code: 'will_update' }.
+   */
+  outcome?(record: R, lookups: L, options: O): 'created' | 'updated';
+  /** The new record's id from the steps' outputs (default: the first output's `id`); record / options given too. */
+  recordId?(outputs: readonly unknown[], record?: R, options?: O): string | null;
+
+  // ---- optional whole-file hooks (round 3) -------------------------------------------------------
+  /**
+   * Rewrites the parsed records knowing the whole file, before fileChecks and steps (T4: a supplier
+   * reference becomes "<n°> — <fournisseur>" only when two suppliers share a number). Pure; same lines
+   * in, same lines out (record and key may change). With it, every chunk reads the whole file.
+   */
+  prepare?(lines: readonly ImportLine<R>[], lookups: L, options: O): readonly ImportLine<R>[];
+  /**
+   * Writes needed ONCE before the chunk's lines (T2: create each missing unit), run first in every
+   * check (dry run) and run transaction; must be idempotent (return nothing once lookups show the
+   * thing exists). A refused one fails the whole request with its code. Lookups are read again after.
+   */
+  beforeLines?(lines: readonly ImportLine<R>[], lookups: L, options: O): readonly ImportStep[];
+  /**
+   * Whole-file mode, all-or-nothing targets only (meta.partial false; T7): no per-line steps — these
+   * steps run once for the whole file, inside one savepoint, then fileKey is claimed once (taken ->
+   * every line already_imported). A refusal puts its code on every line.
+   */
+  fileSteps?(lines: readonly ImportLine<R>[], lookups: L, options: O): readonly ImportStep[];
+  /** The whole file's replay key (T7: tender:<id>|sha256(lines)). Required with fileSteps. */
+  fileKey?(lines: readonly ImportLine<R>[], options: O): string;
+  /** The record the file became (default: the first output's `id`). */
+  fileRecordId?(outputs: readonly unknown[], lines: readonly ImportLine<R>[], options: O): string | null;
+  /**
+   * Last word, in the transaction of the chunk that ends the file (the whole file for an all-or-nothing
+   * target), after its lines, in the dry run too: an issue -> everything of that transaction rolled
+   * back, the issue on the first line, the others blocked_by_other_line (T4: totals_mismatch).
+   */
+  afterRun?(ctx: LookupContext, lines: readonly ImportLine<R>[], options: O): Promise<ImportIssue | null>;
 }
 
 /** A registered target of any record / lookups / options type. */

@@ -91,6 +91,17 @@ function sendXlsx(reply: FastifyReply, name: string, bytes: Buffer) {
     .send(bytes);
 }
 
+/** Every message of a line, the error (or first warning) first, then the other warnings: "a ; b". */
+export function lineMessages(l: { code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }): string {
+  const out: string[] = [];
+  if (l.code) out.push(importMessage(l.code, l.params ?? {}));
+  l.warnings.forEach((w, i) => {
+    if (i === 0 && w.code === l.code) return;
+    out.push(importMessage(w.code, w.params ?? {}));
+  });
+  return out.join(' ; ');
+}
+
 /** The headers every answer of the import scopes carries (downloads included). */
 async function guardHeaders(_req: FastifyRequest, reply: FastifyReply, payload: unknown) {
   reply.header('content-security-policy', "sandbox; default-src 'none'");
@@ -191,7 +202,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       const width = r.headers.length;
       const rows: WriteCell[][] = [
         [...r.headers, 'Ligne', 'Erreur'],
-        ...r.lines.map((l) => [...Array.from({ length: width }, (_, i) => l.cells?.[i] ?? null), l.line, l.code ? importMessage(l.code, l.params ?? {}) : '']),
+        ...r.lines.map((l) => [...Array.from({ length: width }, (_, i) => l.cells?.[i] ?? null), l.line, lineMessages(l)]),
       ];
       const base = r.fileName.replace(/\.[A-Za-z0-9]{1,5}$/, '');
       return sendXlsx(reply, `lignes-refusees-${base}.xlsx`, writeXlsx([{ name: 'Lignes refusées', rows, textColumns: Array.from({ length: width }, (_, i) => i) }]));

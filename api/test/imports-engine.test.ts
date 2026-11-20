@@ -154,7 +154,7 @@ describe('upload', () => {
     const r = await upload(tok(A, 'owner'), id, body);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ id, target: 'test_partners', format: 'csv', headers: ['Nom', 'ICE', 'CIN'], rowCount: 2, suggested: MAPPING, missing: [] });
-    expect(r.body.sample[0]).toEqual(['Client Un', '001234567000089', 'ZK••••77']);
+    expect(r.body.sample[0]).toEqual(['Client Un', '001234567000089', '••••••77']);
     expect(JSON.stringify(r.body)).not.toContain(CIN);
     const again = await upload(tok(A, 'owner'), id, body);
     expect(again.status).toBe(200);
@@ -257,7 +257,7 @@ describe('check (dry run) and run', () => {
     // the personal value: masked in the stored message params (cells shown by imports.rows are masked
     // from the contract's field list, which a test-only target has not: covered in imports-jobs.test.ts)
     expect(JSON.stringify(rows.rows.map((r) => r.params))).not.toContain(CIN);
-    expect(rows.rows[6]!.params).toEqual({ field: 'CIN', value: 'AX••••••77' });
+    expect(rows.rows[6]!.params).toEqual({ field: 'CIN', value: '••••••••77' });
     const stored = await t.asAdmin((q) => q<{ p: string }>("SELECT coalesce(params::text, '') AS p FROM import_job_rows WHERE job_id = $1", [jobId]));
     expect(stored.map((x) => x.p).join(' ')).not.toContain(CIN);
     // a chunk sent twice: the same answer, nothing written
