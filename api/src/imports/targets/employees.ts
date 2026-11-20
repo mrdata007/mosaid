@@ -14,7 +14,8 @@
 //               an issue's params (the engine masks params too: second lock)
 //   N° CNSS     personal, as typed (the op checks it)
 //   Date d'embauche, Base de paie (wages.edit), Taux journalier (wages.edit, MAD -> centimes)
-// Key: mat:<matricule>, else cin:<sha256>, else name:<folded name>. In the file: the same key twice ->
+// Key: mat:<matricule> (hashed with personalKey when it looks like a CIN: many firms use the CIN as
+// matricule), else cin:<sha256>, else name:<folded name>. In the file: the same key twice ->
 // duplicate_in_file; the same name twice with neither matricule nor CIN -> add_matricule ("ajoutez
 // un matricule"). In the ERP: same CIN -> exists; a line with only a name and exactly one person of
 // that name -> exists; several -> ambiguous_match.
@@ -61,6 +62,14 @@ const text = (v: ImportCell | undefined): string | null => (v === undefined ? nu
 /** A CIN as the server stores it: spaces, dots, dashes, slashes dropped, letters upper-cased. */
 export const normCin = (s: string): string => s.replace(/[\s.\-/  ]/g, '').toUpperCase();
 const CIN_OK = /^[A-Z0-9]{4,20}$/;
+/** A CIN-shaped value (1-2 letters, 5-8 digits, after spaces / dashes): many firms use the CIN as matricule. */
+const CIN_SHAPE = /^[A-Za-z]{1,2}\d{5,8}$/;
+
+/** The replay key of a matricule: in clear, unless it looks like a CIN (then hashed, never stored in clear). */
+export function matriculeKey(companyId: string, matricule: string): string {
+  const m = matricule.replace(/[\s\-  ]/g, '').toUpperCase();
+  return CIN_SHAPE.test(m) ? personalKey(companyId, 'mat', m) : `mat:${matricule.replace(/\s+/g, '').toUpperCase()}`;
+}
 
 const KIND_WORDS: Readonly<Record<string, Kind>> = {
   permanent: 'permanent',
@@ -109,7 +118,7 @@ function parseRow(cells: FieldCells, lookups: EmployeeLookups, options: Employee
   const kindText = text(cells.workerKind);
   if (kindText !== null) {
     const k = KIND_WORDS[foldName(kindText)];
-    if (!k) return refuse({ code: 'invalid_value', params: { field: L('workerKind'), value: kindText, reason: 'permanent, journalier ou tâcheron' } });
+    if (!k) return refuse({ code: 'invalid_value', params: { field: L('workerKind'), reason: 'permanent, journalier ou tâcheron' } });
     workerKind = k;
   }
 
@@ -126,7 +135,7 @@ function parseRow(cells: FieldCells, lookups: EmployeeLookups, options: Employee
   let hiredOn: string | null = null;
   if (text(cells.hiredOn) !== null) {
     const d = parseDate(cells.hiredOn ?? null);
-    if (!d.ok) return refuse({ code: 'invalid_value', params: { field: L('hiredOn'), value: text(cells.hiredOn), reason: 'JJ/MM/AAAA ou AAAA-MM-JJ' } });
+    if (!d.ok) return refuse({ code: 'invalid_value', params: { field: L('hiredOn'), reason: 'JJ/MM/AAAA ou AAAA-MM-JJ' } });
     hiredOn = d.date;
   }
 
@@ -134,14 +143,14 @@ function parseRow(cells: FieldCells, lookups: EmployeeLookups, options: Employee
   const basisText = text(cells.payBasis);
   if (basisText !== null) {
     const b = BASIS_WORDS[foldName(basisText)];
-    if (!b) return refuse({ code: 'invalid_value', params: { field: L('payBasis'), value: basisText, reason: 'mois, jour, heure ou tâche' } });
+    if (!b) return refuse({ code: 'invalid_value', params: { field: L('payBasis'), reason: 'mois, jour, heure ou tâche' } });
     payBasis = b;
   }
 
   let dayRateCentimes: number | null = null;
   if (text(cells.dayRateCentimes) !== null) {
     const m = parseMoney(cells.dayRateCentimes ?? null);
-    if (!m.ok) return refuse({ code: 'invalid_value', params: { field: L('dayRateCentimes'), value: text(cells.dayRateCentimes), reason: m.reason } });
+    if (!m.ok) return refuse({ code: 'invalid_value', params: { field: L('dayRateCentimes'), reason: m.reason } });
     dayRateCentimes = m.centimes;
   }
 
@@ -150,7 +159,7 @@ function parseRow(cells: FieldCells, lookups: EmployeeLookups, options: Employee
     const same = lookups.byName.get(folded) ?? [];
     if (same.length > 1) return refuse({ code: 'ambiguous_match', params: { count: same.length } });
   }
-  const key = matricule !== null ? `mat:${matricule}` : idNumber !== null ? personalKey(lookups.companyId, 'cin', idNumber) : `name:${folded}`;
+  const key = matricule !== null ? matriculeKey(lookups.companyId, matricule) : idNumber !== null ? personalKey(lookups.companyId, 'cin', idNumber) : `name:${folded}`;
   return {
     ok: true,
     record: { displayName, matricule, workerKind, trade: text(cells.trade), idNumber, cnssNumber, hiredOn, payBasis, dayRateCentimes },

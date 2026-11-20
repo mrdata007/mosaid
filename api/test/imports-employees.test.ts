@@ -63,6 +63,34 @@ describe('pure line rules', () => {
     expect(parse({ displayName: 'X', hiredOn: '31/02/2025' })).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: "Date d'embauche" } }] });
   });
 
+  it('a refused value is never echoed in the message (type, date, pay basis, day rate): field + reason only', () => {
+    const bad: Record<string, ImportCell>[] = [
+      { displayName: 'X', workerKind: 'stagiaire QK123456' },
+      { displayName: 'X', hiredOn: 'QK123456' },
+      { displayName: 'X', payBasis: 'QK123456' },
+      { displayName: 'X', dayRateCentimes: 'QK123456' },
+    ];
+    for (const cells of bad) {
+      const r = parse(cells);
+      if (r.ok) throw new Error('accepted');
+      const params = r.issues[0]!.params!;
+      expect(Object.keys(params).sort()).toEqual(['field', 'reason']);
+      expect(JSON.stringify(params)).not.toContain('QK123456');
+    }
+  });
+
+  it('a CIN-shaped matricule is a hashed key, never in clear; an ordinary matricule stays mat:<value>', () => {
+    for (const mat of ['QK123456', 'qk-123 456', 'B12345']) {
+      const r = parse({ displayName: 'X', matricule: mat });
+      if (!r.ok) throw new Error('parse');
+      expect(r.key, mat).toMatch(/^mat:[0-9a-f]{64}$/);
+      expect(r.key).not.toContain(mat.replace(/[\s-]/g, '').toUpperCase());
+    }
+    expect(parse({ displayName: 'X', matricule: 'qk 123456' })).toMatchObject({ key: (parse({ displayName: 'Y', matricule: 'QK123456' }) as { key: string }).key });
+    expect(parse({ displayName: 'X', matricule: 'E-0042' })).toMatchObject({ key: 'mat:E-0042' });
+    expect(parse({ displayName: 'X', matricule: '12345' })).toMatchObject({ key: 'mat:12345' });
+  });
+
   it('a refused CIN never puts its value in the message', () => {
     const r = parse({ displayName: 'X', idNumber: 'QK12€34' });
     expect(r).toEqual({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'CIN', reason: '4 à 20 lettres ou chiffres' } }] });
@@ -298,11 +326,14 @@ describe('personal data', () => {
   const BAD = 'PX55€4433'; // refused (not letters / digits)
   const DUP = 'PX667788'; // twice in the file (two matricules)
   const LONG = 'PX990011'; // on a line the op refuses (name too long)
+  // a matricule that is a CIN (many firms do that): shown as typed (not a personal column) but its
+  // replay key is hashed, never stored in clear
+  const MAT = 'PM778899';
   const ALL = [GOOD, BAD, DUP, LONG, 'px-554-433'];
   const file = csvFile(['Nom', 'Matricule', 'CIN'], [
     ['Perso Un', '', 'px-554-433'],
     ['Perso Deux', '', BAD],
-    ['Perso Trois', 'P3', DUP],
+    ['Perso Trois', MAT, DUP],
     ['Perso Quatre', 'P4', DUP],
     ['N'.repeat(81), '', LONG],
   ]);
@@ -335,6 +366,9 @@ describe('personal data', () => {
     const refs = await h.t.asAdmin((q) => q<{ r: string }>(`SELECT external_ref AS r FROM import_refs WHERE company_id = $1`, [h.A.companyId]));
     expect(holdsCin(refs.map((x) => x.r).join(' '))).toEqual([]);
     expect(refs.some((x) => /^cin:[0-9a-f]{64}$/.test(x.r))).toBe(true);
+    expect(refs.map((x) => x.r).join(' ')).not.toContain(MAT);
+    expect(stored.map((x) => x.s).join(' ')).not.toContain(MAT);
+    expect(refs.some((x) => /^mat:[0-9a-f]{64}$/.test(x.r))).toBe(true);
     const job = await h.t.asAdmin((q) => q<{ s: string }>(`SELECT row_to_json(j)::text AS s FROM import_jobs j WHERE id = $1`, [jobId]));
     expect(holdsCin(job[0]!.s)).toEqual([]);
     expect(holdsCin(h.logs.join('\n'))).toEqual([]);
