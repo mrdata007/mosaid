@@ -13,6 +13,9 @@ export interface DocRow {
   costUSD: number;
   /** Failure code only (refusal, parse_failed, api_error, image_error); no API text. */
   error?: string;
+  /** Option A only: sent to the second model, and the rule's reason codes (no document content). */
+  escalated?: boolean;
+  reasons?: string[];
 }
 
 export type Verdict = 'PASS' | 'FAIL' | 'INCOMPLETE';
@@ -29,7 +32,16 @@ export interface ModelResult {
   outputTokens: number;
   costUSD: number;
   pagesSent: number;
+  /** Option A only: documents sent to the second model, and how often each rule code fired. */
+  escalated?: number;
+  reasonCounts?: Record<string, number>;
+  /** false when this result's cost is already inside another result (option A step 1 inside the combined reader). */
+  costCounted?: boolean;
 }
+
+/** What a run really spent: each call once. */
+export const totalSpent = (results: ModelResult[]): number =>
+  results.filter((r) => r.costCounted !== false).reduce((s, r) => s + r.costUSD, 0);
 
 /**
  * PASS / FAIL only when every document got a real answer from the model and the run was not cut.
@@ -69,6 +81,14 @@ export function renderModel(m: ModelResult): string {
     `Documents read: ${m.docs.length}, pages sent: ${m.pagesSent}`,
     `Tokens: ${m.inputTokens.toLocaleString('en-US')} in + ${m.outputTokens.toLocaleString('en-US')} out`,
     `Cost: ${formatUSD(m.costUSD)} total, ${formatUSD(perDoc)} per document, ${formatUSD(perPage)} per page`,
+    ...(m.escalated === undefined
+      ? []
+      : [
+          `Sent to the second model: ${m.escalated}/${m.docs.length} (${Object.entries(m.reasonCounts ?? {})
+            .map(([k, v]) => `${k} ${v}`)
+            .join(', ') || 'none'})`,
+          `Escalated rows: ${m.docs.filter((d) => d.escalated).map((d) => `${d.row} (${(d.reasons ?? []).join('+')})`).join(', ') || 'none'}`,
+        ]),
     '',
     '### Scores, all rows (decides PASS / FAIL)',
     '',
@@ -99,13 +119,14 @@ export function renderComparison(earlier: ModelResult[], current: ModelResult[])
       const below = r !== null && r < PASS_MARKS[f];
       return below ? `**${pct(r)}**` : pct(r);
     });
-    return `| ${m.model} | ${when} | ${m.verdict} | ${formatUSD(perDoc)} | ${rates.join(' | ')} |`;
+    const sent = m.escalated === undefined ? '-' : `${m.escalated}/${m.docs.length} (${pct(m.docs.length === 0 ? null : m.escalated / m.docs.length)})`;
+    return `| ${m.model} | ${when} | ${m.verdict} | ${formatUSD(perDoc)} | ${rates.join(' | ')} | ${sent} |`;
   };
   return [
     '## Side by side',
     '',
-    `| Model | Run | Result | Cost per document | ${FIELDS.map((f) => `${FIELD_NAMES[f]} (>= ${pct(PASS_MARKS[f])})`).join(' | ')} |`,
-    `|---|---|---|---|${FIELDS.map(() => '---').join('|')}|`,
+    `| Model | Run | Result | Cost per document | ${FIELDS.map((f) => `${FIELD_NAMES[f]} (>= ${pct(PASS_MARKS[f])})`).join(' | ')} | Sent to Opus |`,
+    `|---|---|---|---|${FIELDS.map(() => '---').join('|')}|---|`,
     ...earlier.map((m) => line(m, 'earlier')),
     ...current.map((m) => line(m, 'this run')),
     '',
@@ -115,7 +136,7 @@ export function renderComparison(earlier: ModelResult[], current: ModelResult[])
 }
 
 export function renderReport(results: ModelResult[], winner: string | null, stopReason: string, earlier: ModelResult[] = []): string {
-  const total = results.reduce((s, r) => s + r.costUSD, 0);
+  const total = totalSpent(results);
   return [
     '# G-doc: document reading gate test',
     '',
