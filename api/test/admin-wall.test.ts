@@ -164,6 +164,55 @@ describe('T9: cross-host and cross-site requests are refused before any database
   });
 });
 
+describe('QA STOP 1 F1: the X-Mosaid-Admin header cannot be skipped by spelling the path differently', () => {
+  const { 'x-mosaid-admin': _x, ...noHeader } = H();
+  it.each([
+    '/%61dmin/v1/session',
+    '/admin/v1/%73ession',
+    '//admin/v1/session',
+    '/admin//v1/session',
+    '/admin/v1/session.',
+    '/admin/v1/healthz.',
+    '/admin/v1/healthz/',
+    '/admin/v1/%68ealthz',
+    '/admin/v1/healthz?x=1',
+    '/ADMIN/v1/session',
+    '/v1/op/quotes.list',
+  ])('%s without the header -> 403 bad_origin, no database call', async (url) => {
+    const before = dbCalls;
+    const r = await call(A.app, 'GET', url, { headers: noHeader });
+    expect([r.status, r.body]).toEqual([403, { code: 'bad_origin' }]);
+    expect(dbCalls).toBe(before);
+  });
+
+  it('with the header, an encoded path reaches the same route as the plain one (no bypass, no new door)', async () => {
+    expect((await call(A.app, 'GET', '/%61dmin/v1/session')).body).toEqual({ code: 'no_session' });
+  });
+});
+
+describe('QA STOP 1 F2: X-Forwarded-For is believed only from the configured proxy', () => {
+  const allow = () => parseAllowList('10.0.0.0/8') as Exclude<ReturnType<typeof parseAllowList>, 'bad' | null>;
+  const at = async (over: Parameters<typeof adminApp>[1], remoteAddress: string, xff: string) => {
+    const B = await adminApp(pool, over);
+    try {
+      return (await B.app.inject({ method: 'GET', url: '/admin/v1/session', remoteAddress, headers: H({ 'x-forwarded-for': xff }) })).statusCode;
+    } finally {
+      await B.app.close();
+    }
+  };
+
+  it('no proxy configured (default): a spoofed X-Forwarded-For does not pass the allow-list', async () => {
+    expect(await at({ allowIps: allow() }, '9.9.9.9', '10.1.1.1')).toBe(403);
+  });
+
+  it('proxy configured: its X-Forwarded-For is used; the same header from anyone else is not', async () => {
+    const over = { allowIps: allow(), trustProxy: ['172.18.0.0/16'] };
+    expect(await at(over, '172.18.0.5', '10.1.1.1')).toBe(401); // past the guard
+    expect(await at(over, '172.18.0.5', '9.9.9.9')).toBe(403);
+    expect(await at(over, '9.9.9.9', '10.1.1.1')).toBe(403);
+  });
+});
+
 describe('T14: IP allow-list', () => {
   it('set -> other IPs 403 forbidden_ip; listed ones (IPv4, IPv4-mapped, IPv6) pass the guard', async () => {
     const allow = parseAllowList('10.1.0.0/16, 2001:db8::/32, 192.0.2.7');
@@ -176,6 +225,11 @@ describe('T14: IP allow-list', () => {
         expect([ip, r.statusCode, r.json()]).toEqual([ip, 403, { code: 'forbidden_ip' }]);
       }
       expect((await at('10.2.0.1', '/admin/v1/healthz')).statusCode).toBe(403);
+      // F4: the container health check from loopback still answers (that exact path only)
+      const hz = await B.app.inject({ method: 'GET', url: '/admin/v1/healthz', remoteAddress: '127.0.0.1', headers: { host: 'localhost:8081' } });
+      expect(hz.statusCode).toBe(200);
+      expect((await B.app.inject({ method: 'GET', url: '/admin/v1/healthz', remoteAddress: '::1', headers: { host: 'localhost:8081' } })).statusCode).toBe(200);
+      expect((await at('127.0.0.1', '/admin/v1/healthz?x=1')).statusCode).toBe(403);
       for (const ip of ['10.1.2.3', '::ffff:10.1.9.9', '2001:db8::5', '192.0.2.7']) {
         const r = await at(ip);
         expect([ip, r.statusCode]).toEqual([ip, 401]); // past the guard: no session
@@ -223,7 +277,10 @@ describe('admin config', () => {
 
   it('a complete environment loads; Host = the origin host', () => {
     const c = loadAdminConfig(good);
-    expect(c).toMatchObject({ adminOrigin: 'https://admin.mosaid.ma', adminDomain: 'admin.mosaid.ma', port: 8081, allowIps: null });
+    expect(c).toMatchObject({ adminOrigin: 'https://admin.mosaid.ma', adminDomain: 'admin.mosaid.ma', port: 8081, allowIps: null, host: '127.0.0.1', trustProxy: false });
+    // F2: TRUST_PROXY is not read; only ADMIN_TRUSTED_PROXY addresses are believed
+    expect(loadAdminConfig({ ...good, TRUST_PROXY: 'true' }).trustProxy).toBe(false);
+    expect(loadAdminConfig({ ...good, ADMIN_TRUSTED_PROXY: '172.18.0.0/16, 10.0.0.2' }).trustProxy).toEqual(['172.18.0.0/16', '10.0.0.2']);
     expect(loadAdminConfig({ ...good, ADMIN_ORIGIN: 'http://localhost:5174' }).adminDomain).toBe('localhost:5174');
   });
 
@@ -242,6 +299,7 @@ describe('admin config', () => {
     ['the superuser', { DATABASE_ADMIN_API_URL: 'postgres://postgres:pw@db:5432/erp' }, 'DATABASE_ADMIN_API_URL'],
     ['the same URL as DATABASE_ADMIN_URL', { DATABASE_ADMIN_URL: 'postgres://erp_admin:pw@db:5432/erp' }, 'DATABASE_ADMIN_API_URL'],
     ['a bad allow-list', { ADMIN_ALLOW_IPS: '10.0.0.0/40' }, 'ADMIN_ALLOW_IPS'],
+    ['a bad trusted proxy', { ADMIN_TRUSTED_PROXY: 'caddy' }, 'ADMIN_TRUSTED_PROXY'],
   ])('refuses %s, naming the variable only', (_n, over, name) => {
     const env = { ...good, ...over } as Record<string, string | undefined>;
     let msg = '';

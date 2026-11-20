@@ -13,12 +13,16 @@ export const REFUSED_DB_USERS = ['erp_migrator', 'erp_api', 'postgres'] as const
 
 const EnvSchema = z.object({
   DATABASE_ADMIN_API_URL: z.string().min(1),
-  HOST: z.string().min(1).default('0.0.0.0'),
+  // Loopback by default (QA STOP 1 F2): compose sets the internal address explicitly. Port 8081 is
+  // never published; only Caddy's admin site reaches it.
+  HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(0).max(65535).default(8081),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  // Behind Caddy the proxy address is trusted (client IP for the rate limit and the allow-list).
-  TRUST_PROXY: z.enum(['true', 'false']).default('false'),
+  // The proxy (Caddy) addresses whose X-Forwarded-For is believed, comma-separated address / CIDR
+  // (e.g. 172.18.0.0/16). Empty (default) = X-Forwarded-For is ignored: req.ip is the socket address.
+  // The client IP feeds the rate limits, the allow-list and the IP written to sessions / journal.
+  ADMIN_TRUSTED_PROXY: z.string().default(''),
   // Mixed into every staff passphrase hash; never in the database, a log or git.
   STAFF_PEPPER: z.string().min(32),
   // 32 random bytes, base64: wraps each staff TOTP secret (AES-256-GCM).
@@ -42,7 +46,8 @@ export interface AdminConfig {
   port: number;
   dbPoolMax: number;
   logLevel: (typeof LOG_LEVELS)[number];
-  trustProxy: boolean;
+  /** Fastify trustProxy: false, or the proxy addresses / CIDRs whose X-Forwarded-For is believed. */
+  trustProxy: boolean | string[];
   staffPepper: string;
   totpKey: Buffer;
   /** e.g. 'https://admin.mosaid.ma' */
@@ -126,6 +131,8 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
   if (!origin) bad.push('ADMIN_ORIGIN');
   const allow = parseAllowList(e.ADMIN_ALLOW_IPS);
   if (allow === 'bad') bad.push('ADMIN_ALLOW_IPS');
+  const proxies = e.ADMIN_TRUSTED_PROXY.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  if (proxies.length > 0 && parseAllowList(proxies.join(',')) === 'bad') bad.push('ADMIN_TRUSTED_PROXY');
   if (bad.length > 0 || !origin || !totpKey || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_ADMIN_API_URL,
@@ -133,7 +140,7 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     port: e.PORT,
     dbPoolMax: e.DB_POOL_MAX,
     logLevel: e.LOG_LEVEL,
-    trustProxy: e.TRUST_PROXY === 'true',
+    trustProxy: proxies.length > 0 ? proxies : false,
     staffPepper: e.STAFF_PEPPER,
     totpKey,
     adminOrigin: origin.origin,

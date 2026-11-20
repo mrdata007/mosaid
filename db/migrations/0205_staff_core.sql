@@ -18,7 +18,7 @@
 --
 -- Every staff.* function except begin_login / finish_login takes the session token hash first and
 -- starts with staff._require(token_hash, min_role, step_up, allow_temporary_password):
---   - no_session: unknown, revoked, expired (8 h), idle (> 30 min), staff disabled or locked;
+--   - no_session: unknown, revoked, expired (8 h), idle (> 30 min), staff disabled;
 --   - password_change_required: first login (temporary passphrase), except session / logout /
 --     step-up / change_password;
 --   - forbidden_role: lecture < exploitation < admin;
@@ -27,14 +27,20 @@
 -- A refused call (forbidden_role / step_up_required) rolls its own transaction back; the admin
 -- program then records it in a second transaction with staff.note_refused (auth_events 'refused').
 --
--- Lock (D1): counted BEFORE compared, under a row lock (begin_login / begin_step_up). More than 5
--- counted tries without a success -> locked 15 minutes, doubling at each new lock up to 24 hours;
--- a locked staff member's sessions end at once. A success resets the counter and the doubling.
+-- Lock (D1): counted BEFORE compared, under a row lock. Two counters:
+--   - login (begin_login / finish_login, staff_users.failed_count): more than 5 counted tries without
+--     a success -> no new login for 15 minutes, doubling at each new lock up to 24 hours. Anybody who
+--     knows a login can cause this lock, so it does NOT end a session already open (QA STOP 1 F3);
+--   - step-up (begin_step_up / finish_step_up, sessions.step_up_tries): inside a session; more than 5
+--     counted tries without a success -> the account is locked the same way AND all its sessions end.
+-- A success resets its counter (a login success also resets the doubling).
 -- A TOTP time-step is accepted once (totp_last_step), for login and step-up alike.
 --
 -- Journal (D6): staff.audit_log, one row per action, written by staff._audit in the same
--- transaction as the change (no row = no change); UPDATE / DELETE / TRUNCATE refused for every role,
--- the owner included. staff.admin_events: replay-safe writes (same client event id + same content
+-- transaction as the change (no row = no change); a trigger refuses UPDATE / DELETE / TRUNCATE for
+-- every role. Limit (as for any PostgreSQL table): a superuser, or the table owner, can still
+-- disable the trigger or set session_replication_role = replica; the admin program's login can do
+-- neither. staff.admin_events: replay-safe writes (same client event id + same content
 -- -> the first result; other content -> invalid_event), as public.client_events (0047).
 
 -- ---------------------------------------------------------------------------------------------
@@ -91,6 +97,8 @@ CREATE TABLE staff.sessions (
   expires_at     timestamptz NOT NULL,
   step_up_at     timestamptz,
   step_up_single boolean NOT NULL DEFAULT false,
+  -- step-up tries counted in this session since its last success (lock: see the header)
+  step_up_tries  integer NOT NULL DEFAULT 0 CHECK (step_up_tries >= 0),
   revoked_at     timestamptz,
   ip             text CHECK (length(ip) <= 64)
 );
@@ -149,7 +157,8 @@ BEGIN
   END LOOP;
 END $$;
 
--- Append-only journal: every role, the owner included.
+-- Append-only journal: the trigger fires for every role (a superuser or the owner could still
+-- disable it; the admin program's login cannot).
 CREATE FUNCTION staff.tg_audit_immutable() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = staff, pg_temp
@@ -195,8 +204,9 @@ CREATE FUNCTION staff._auth_event(p_staff uuid, p_login text, p_kind text, p_det
     VALUES (p_staff, left(p_login, 64), p_kind, left(p_detail, 60), left(p_ip, 64))
   $$;
 
--- Locks a staff member now: 15 minutes x 2^(previous locks), at most 24 hours; ends his sessions.
-CREATE FUNCTION staff._lock(p_staff uuid, p_ip text) RETURNS void
+-- Locks a staff member's login now: 15 minutes x 2^(previous locks), at most 24 hours. Ends his
+-- sessions only when asked (a step-up lock; never a lock caused by anonymous login failures).
+CREATE FUNCTION staff._lock(p_staff uuid, p_ip text, p_end_sessions boolean) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
@@ -208,8 +218,10 @@ CREATE FUNCTION staff._lock(p_staff uuid, p_ip text) RETURNS void
        SET locked_until = now() + least(interval '15 minutes' * power(2, least(n, 10)), interval '24 hours'),
            lock_count = n + 1
      WHERE u.id = p_staff;
-    UPDATE staff.sessions s SET revoked_at = now() WHERE s.staff_id = p_staff AND s.revoked_at IS NULL;
-    PERFORM staff._auth_event(p_staff, NULL, 'locked', NULL, p_ip);
+    IF p_end_sessions THEN
+      UPDATE staff.sessions s SET revoked_at = now() WHERE s.staff_id = p_staff AND s.revoked_at IS NULL;
+    END IF;
+    PERFORM staff._auth_event(p_staff, NULL, 'locked', CASE WHEN p_end_sessions THEN 'step_up' ELSE 'login' END, p_ip);
   END
   $$;
 
@@ -234,38 +246,51 @@ CREATE FUNCTION staff._count_try(p_staff uuid, p_ip text) RETURNS boolean
     u.failed_count := u.failed_count + 1;
     UPDATE staff.staff_users x SET failed_count = u.failed_count, locked_until = u.locked_until WHERE x.id = p_staff;
     IF u.failed_count > 5 THEN
-      PERFORM staff._lock(p_staff, p_ip);
+      PERFORM staff._lock(p_staff, p_ip, false);
       RETURN true;
     END IF;
     RETURN false;
   END
   $$;
 
--- The result of a comparison (row already locked by the caller). Success counts only with a counted
--- try, no lock, and a TOTP step newer than the last one used and close to the database clock.
--- Failure locks once 5 tries are counted. Returns true for an accepted success (and records the step).
+-- A TOTP step the program matched: close to the database clock (+-2 steps) and newer than the last
+-- one used. true -> recorded as the last used step (a step works once, login and step-up alike).
+CREATE FUNCTION staff._take_step(p_staff uuid, p_step bigint) RETURNS boolean
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    now_step bigint := floor(extract(epoch FROM clock_timestamp()) / 30)::bigint;
+    last bigint;
+  BEGIN
+    SELECT u.totp_last_step INTO last FROM staff.staff_users u WHERE u.id = p_staff;
+    IF p_step IS NULL OR abs(p_step - now_step) > 2 OR p_step <= coalesce(last, -1) THEN
+      RETURN false;
+    END IF;
+    UPDATE staff.staff_users u SET totp_last_step = p_step, totp_confirmed_at = coalesce(u.totp_confirmed_at, now()) WHERE u.id = p_staff;
+    RETURN true;
+  END
+  $$;
+
+-- The result of a login comparison (row already locked by the caller). Success counts only with a
+-- counted try, no lock, and a usable TOTP step. Failure locks the login once 5 tries are counted
+-- (sessions already open stay). Returns true for an accepted success.
 CREATE FUNCTION staff._finish_try(p_staff uuid, p_ok boolean, p_step bigint, p_ip text) RETURNS boolean
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
     u staff.staff_users;
-    now_step bigint := floor(extract(epoch FROM clock_timestamp()) / 30)::bigint;
     locked boolean;
   BEGIN
     SELECT * INTO u FROM staff.staff_users x WHERE x.id = p_staff;
     locked := u.locked_until IS NOT NULL AND u.locked_until > now();
-    IF p_ok IS TRUE AND NOT locked AND u.failed_count >= 1
-       AND p_step IS NOT NULL AND abs(p_step - now_step) <= 2
-       AND p_step > coalesce(u.totp_last_step, -1) THEN
-      UPDATE staff.staff_users x
-         SET failed_count = 0, lock_count = 0, locked_until = NULL, totp_last_step = p_step,
-             totp_confirmed_at = coalesce(x.totp_confirmed_at, now())
-       WHERE x.id = p_staff;
+    IF p_ok IS TRUE AND NOT locked AND u.failed_count >= 1 AND staff._take_step(p_staff, p_step) THEN
+      UPDATE staff.staff_users x SET failed_count = 0, lock_count = 0, locked_until = NULL WHERE x.id = p_staff;
       RETURN true;
     END IF;
     IF NOT locked AND u.failed_count >= 5 THEN
-      PERFORM staff._lock(p_staff, p_ip);
+      PERFORM staff._lock(p_staff, p_ip, false);
     END IF;
     RETURN false;
   END
@@ -288,7 +313,8 @@ CREATE FUNCTION staff._require(p_token_hash text, p_min_role text, p_step text, 
       RAISE EXCEPTION 'no_session';
     END IF;
     SELECT * INTO u FROM staff.staff_users x WHERE x.id = s.staff_id;
-    IF NOT u.active OR (u.locked_until IS NOT NULL AND u.locked_until > now()) THEN
+    -- A login lock does not end an open session (F3); a step-up lock revokes the sessions itself.
+    IF NOT u.active THEN
       RAISE EXCEPTION 'no_session';
     END IF;
     UPDATE staff.sessions x SET last_seen_at = now() WHERE x.token_hash = p_token_hash;
@@ -460,8 +486,10 @@ CREATE FUNCTION staff.logout(p_token_hash text) RETURNS void
   END
   $$;
 
--- Step-up, step 1: count the try, hand back the encrypted TOTP secret (and the passphrase hash, for
--- the password change, which checks both). state 'locked': this try locked the account (sessions ended).
+-- Step-up, step 1: count the try on the session (committed before the program compares), hand back
+-- the encrypted TOTP secret (and the passphrase hash, for the password change, which checks both).
+-- More than 5 counted tries without a success -> the account is locked and its sessions end; state
+-- 'locked', nothing returned to compare.
 CREATE FUNCTION staff.begin_step_up(p_token_hash text)
   RETURNS TABLE (login text, totp_enc text, totp_last_step bigint, pw_hash text, pw_salt text, state text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -471,10 +499,13 @@ CREATE FUNCTION staff.begin_step_up(p_token_hash text)
   DECLARE
     v uuid := staff._require(p_token_hash, 'lecture', 'none', true);
     u staff.staff_users;
+    n integer;
     v_ip text := nullif(current_setting('staff.ip', true), '');
   BEGIN
     SELECT * INTO u FROM staff.staff_users x WHERE x.id = v FOR UPDATE;
-    IF staff._count_try(v, v_ip) THEN
+    UPDATE staff.sessions s SET step_up_tries = s.step_up_tries + 1 WHERE s.token_hash = p_token_hash RETURNING s.step_up_tries INTO n;
+    IF n > 5 THEN
+      PERFORM staff._lock(v, v_ip, true);
       PERFORM staff._auth_event(v, NULL, 'step_up_failed', 'locked', v_ip);
       RETURN QUERY SELECT u.login, NULL::text, NULL::bigint, NULL::text, NULL::text, 'locked'::text;
       RETURN;
@@ -483,7 +514,9 @@ CREATE FUNCTION staff.begin_step_up(p_token_hash text)
   END
   $$;
 
--- Step-up, step 2. single = typed for one high action (consumed by it, valid 60 s).
+-- Step-up, step 2. Success needs a counted try in this session and a usable TOTP step; it resets the
+-- session's counter. single = typed for one high action (consumed by it, valid 60 s). Failure at 5
+-- counted tries locks the account and ends its sessions.
 CREATE FUNCTION staff.finish_step_up(p_token_hash text, p_ok boolean, p_totp_step bigint, p_single boolean) RETURNS boolean
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -491,15 +524,21 @@ CREATE FUNCTION staff.finish_step_up(p_token_hash text, p_ok boolean, p_totp_ste
   DECLARE
     v uuid := staff._require(p_token_hash, 'lecture', 'none', true);
     v_ip text := nullif(current_setting('staff.ip', true), '');
+    n integer;
   BEGIN
     PERFORM 1 FROM staff.staff_users x WHERE x.id = v FOR UPDATE;
-    IF NOT staff._finish_try(v, p_ok, p_totp_step, v_ip) THEN
-      PERFORM staff._auth_event(v, NULL, 'step_up_failed', NULL, v_ip);
-      RETURN false;
+    SELECT s.step_up_tries INTO n FROM staff.sessions s WHERE s.token_hash = p_token_hash;
+    IF p_ok IS TRUE AND n >= 1 AND staff._take_step(v, p_totp_step) THEN
+      UPDATE staff.sessions s SET step_up_at = now(), step_up_single = coalesce(p_single, false), step_up_tries = 0
+       WHERE s.token_hash = p_token_hash;
+      PERFORM staff._auth_event(v, NULL, 'step_up_ok', CASE WHEN p_single THEN 'single' END, v_ip);
+      RETURN true;
     END IF;
-    UPDATE staff.sessions s SET step_up_at = now(), step_up_single = coalesce(p_single, false) WHERE s.token_hash = p_token_hash;
-    PERFORM staff._auth_event(v, NULL, 'step_up_ok', CASE WHEN p_single THEN 'single' END, v_ip);
-    RETURN true;
+    PERFORM staff._auth_event(v, NULL, 'step_up_failed', NULL, v_ip);
+    IF n >= 5 THEN
+      PERFORM staff._lock(v, v_ip, true);
+    END IF;
+    RETURN false;
   END
   $$;
 
@@ -523,7 +562,7 @@ CREATE FUNCTION staff.change_password(p_token_hash text, p_pw_hash text, p_pw_sa
   $$;
 
 -- A call refused by the database (forbidden_role / step_up_required) rolled back its own
--- transaction; the program records it here, in a new one.
+-- transaction; the program records it here, in a new one. p_what: one of those two codes only.
 CREATE FUNCTION staff.note_refused(p_token_hash text, p_what text) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -531,7 +570,8 @@ CREATE FUNCTION staff.note_refused(p_token_hash text, p_what text) RETURNS void
   DECLARE
     v uuid := staff._require(p_token_hash, 'lecture', 'none', true);
   BEGIN
-    IF p_what IS NULL OR p_what !~ '^[a-z_.:]{1,60}$' THEN
+    -- Only the two refusals the database itself raises (QA STOP 1 F5): nothing else is written here.
+    IF p_what IS NULL OR p_what NOT IN ('forbidden_role', 'step_up_required') THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     PERFORM staff._auth_event(v, NULL, 'refused', p_what, nullif(current_setting('staff.ip', true), ''));
@@ -644,7 +684,8 @@ CREATE FUNCTION staff.create_staff(p_login text, p_display_name text, p_role tex
   $$;
 
 -- Lost phone / forgotten passphrase: a new temporary passphrase and a new TOTP secret; the counter,
--- the lock and the sessions are cleared; the account is active again.
+-- the lock and the sessions are cleared. `active` is kept: a disabled account stays disabled until
+-- an explicit staff.enable_staff (QA STOP 1 F7).
 CREATE FUNCTION staff.reset_staff(p_login text, p_pw_hash text, p_pw_salt text, p_totp_enc text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -654,7 +695,7 @@ CREATE FUNCTION staff.reset_staff(p_login text, p_pw_hash text, p_pw_salt text, 
   BEGIN
     UPDATE staff.staff_users u
        SET pw_hash = p_pw_hash, pw_salt = p_pw_salt, pw_temporary = true, pw_set_at = now(), totp_enc = p_totp_enc,
-           totp_confirmed_at = NULL, totp_last_step = NULL, failed_count = 0, locked_until = NULL, lock_count = 0, active = true
+           totp_confirmed_at = NULL, totp_last_step = NULL, failed_count = 0, locked_until = NULL, lock_count = 0
      WHERE u.login = lower(btrim(p_login))
      RETURNING u.id INTO v;
     IF v IS NULL THEN
@@ -692,6 +733,25 @@ CREATE FUNCTION staff.audit_cli(p_action text, p_company uuid, p_target text, p_
   SET search_path = staff, pg_temp
   AS $$
     SELECT staff._audit('cli', NULL, p_action, p_company, p_target, p_reason, p_before, p_after, NULL)
+  $$;
+
+-- Re-enables a disabled account (npm run staff -- enable). Journal row through staff.audit_cli.
+CREATE FUNCTION staff.enable_staff(p_login text, p_reason text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid;
+    was boolean;
+  BEGIN
+    SELECT u.id, u.active INTO v, was FROM staff.staff_users u WHERE u.login = lower(btrim(p_login)) FOR UPDATE;
+    IF v IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    UPDATE staff.staff_users u SET active = true WHERE u.id = v;
+    PERFORM staff.audit_cli('staff.enable', NULL, v::text, p_reason, jsonb_build_object('active', was), jsonb_build_object('active', true));
+    RETURN v;
+  END
   $$;
 
 -- ---------------------------------------------------------------------------------------------

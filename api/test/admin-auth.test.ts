@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
-import { parseStaffArgs, resetStaff, disableStaff, secretsSheet, createStaff } from '../src/cli/staff.js';
+import { parseStaffArgs, resetStaff, disableStaff, enableStaff, secretsSheet, createStaff } from '../src/cli/staff.js';
 import { makeStaffHasher } from '../src/admin/secrets.js';
 import type { DbPool } from '../src/db.js';
 import { poolFor } from './helpers.js';
@@ -266,11 +266,13 @@ describe('staff CLI (A1)', () => {
     expect(parseStaffArgs(['create', '--login', 'Ali', '--name', 'Ali M', '--role', 'admin'])).toEqual({ cmd: 'create', login: 'ali', name: 'Ali M', role: 'admin' });
     expect(parseStaffArgs(['reset', '--login', 'ali'])).toEqual({ cmd: 'reset', login: 'ali' });
     expect(parseStaffArgs(['disable', '--login', 'ali', '--reason', 'départ de la société'])).toEqual({ cmd: 'disable', login: 'ali', reason: 'départ de la société' });
+    expect(parseStaffArgs(['enable', '--login', 'ali', '--reason', 'retour dans la société'])).toEqual({ cmd: 'enable', login: 'ali', reason: 'retour dans la société' });
     for (const bad of [
       ['create', '--login', 'ali', '--name', 'A', '--role', 'root'],
       ['create', '--login', 'a', '--name', 'A', '--role', 'admin'],
       ['create', '--login', 'ali', '--role', 'admin'],
       ['disable', '--login', 'ali', '--reason', 'court'],
+      ['enable', '--login', 'ali'],
       ['drop', '--login', 'ali'],
       [],
     ]) {
@@ -308,6 +310,15 @@ describe('staff CLI (A1)', () => {
     await disableStaff(t.db, 'cli2', 'fin du test de la commande');
     await clearStep(t, 'cli2');
     expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: 'cli2', password: s2.passphrase, code: codeOf(s2) } })).status).toBe(401);
+    // F7: a reset keeps it disabled; only enable opens it again
+    const r3 = await resetStaff(t.db, deps, 'cli2');
+    keep(r3.passphrase);
+    keep(r3.totpSecret);
+    const s3: Staff = { id: r3.id, login: 'cli2', passphrase: r3.passphrase, secret: base32Decode(r3.totpSecret), secretB32: r3.totpSecret };
+    await clearStep(t, 'cli2');
+    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: 'cli2', password: s3.passphrase, code: codeOf(s3) } })).status).toBe(401);
+    await enableStaff(t.db, 'cli2', 'retour après la réinitialisation');
+    await kept(s3, await login(A.app, t, s3));
   });
 });
 

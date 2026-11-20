@@ -1,6 +1,7 @@
 // `npm run staff -- create --login <login> --name "<name>" --role lecture|exploitation|admin`
 // `npm run staff -- reset --login <login>`       (lost phone / forgotten passphrase)
 // `npm run staff -- disable --login <login> --reason "<10-500 characters>"`
+// `npm run staff -- enable --login <login> --reason "<10-500 characters>"`  (reset never re-enables)
 // Run by us on the server, as the migration login (DATABASE_ADMIN_URL), with the admin program's
 // STAFF_PEPPER and STAFF_TOTP_KEY in the environment. Staff are created and reset ONLY here (plan
 // D1): the dashboard can list and disable staff, never create one.
@@ -20,7 +21,7 @@ export type StaffRoleArg = (typeof STAFF_ROLES)[number];
 export type StaffArgs =
   | { cmd: 'create'; login: string; name: string; role: StaffRoleArg }
   | { cmd: 'reset'; login: string }
-  | { cmd: 'disable'; login: string; reason: string };
+  | { cmd: 'disable' | 'enable'; login: string; reason: string };
 
 const LOGIN_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/;
 
@@ -41,7 +42,7 @@ export function parseStaffArgs(argv: readonly string[]): StaffArgs {
     return { cmd, login, name, role: role as StaffRoleArg };
   }
   if (cmd === 'reset') return { cmd, login };
-  if (cmd === 'disable') {
+  if (cmd === 'disable' || cmd === 'enable') {
     const reason = get('reason')?.trim();
     if (!reason || reason.length < 10 || reason.length > 500) throw new Error('invalid_input');
     return { cmd, login, reason };
@@ -90,6 +91,12 @@ export async function disableStaff(db: Db, login: string, reason: string): Promi
   return r[0]!.id;
 }
 
+/** Re-enables a disabled account (a reset keeps it disabled); journal row through staff.audit_cli. */
+export async function enableStaff(db: Db, login: string, reason: string): Promise<string> {
+  const r = await db.query<{ id: string }>('SELECT staff.enable_staff($1, $2)::text AS id', [login, reason]);
+  return r[0]!.id;
+}
+
 /** What the operator sees after create / reset. The only place the two secrets are ever written. */
 export function secretsSheet(s: StaffSecrets): string {
   return [
@@ -109,7 +116,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(
       'usage: staff create --login <login> --name "<name>" --role lecture|exploitation|admin\n' +
         '       staff reset --login <login>\n' +
-        '       staff disable --login <login> --reason "<10-500 characters>"',
+        '       staff disable --login <login> --reason "<10-500 characters>"\n' +
+        '       staff enable --login <login> --reason "<10-500 characters>"',
     );
     process.exit(1);
   }
@@ -118,6 +126,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (args.cmd === 'disable') {
       const id = await disableStaff(db, args.login, args.reason);
       console.log(`staff ${args.login} (${id}): disabled, sessions ended`);
+    } else if (args.cmd === 'enable') {
+      const id = await enableStaff(db, args.login, args.reason);
+      console.log(`staff ${args.login} (${id}): enabled`);
     } else {
       let deps: StaffCliDeps;
       try {

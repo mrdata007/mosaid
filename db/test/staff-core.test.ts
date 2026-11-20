@@ -165,6 +165,7 @@ describe('T1/T2: the role wall (catalog)', () => {
       `SELECT staff.create_staff('x1', 'X', 'admin', 'h', 's', 'e')`,
       `SELECT staff.reset_staff('x1', 'h', 's', 'e')`,
       `SELECT staff.disable_staff('x1', 'raison suffisante')`,
+      `SELECT staff.enable_staff('x1', 'raison suffisante')`,
       `SELECT staff.audit_cli('a.b', NULL, NULL, 'raison suffisante', NULL, NULL)`,
       `SELECT staff._audit('cli', NULL, 'a.b', NULL, NULL, 'raison suffisante', NULL, NULL, NULL)`,
       `SELECT staff._require('${'0'.repeat(64)}', 'lecture', 'none')`,
@@ -268,7 +269,13 @@ describe('T4: role and first-login gates', () => {
     await asStaff((q) => q(`SELECT staff.note_refused($1, 'forbidden_role')`, [th]));
     const ev = await t.db.query<{ kind: string; detail: string }>(`SELECT kind, detail FROM staff.auth_events WHERE staff_id = $1 AND kind = 'refused'`, [lect]);
     expect(ev).toEqual([{ kind: 'refused', detail: 'forbidden_role' }]);
-    expect(await codeOf(asStaff((q) => q(`SELECT staff.note_refused($1, 'Robert''); DROP')`, [th])))).toBe('invalid_input');
+    // F5: only the two codes the database raises; anything else is refused and writes nothing
+    for (const what of ['forged_admin_event', 'login_ok', 'Robert\'); DROP', '', 'step_up_required2']) {
+      expect(await codeOf(asStaff((q) => q('SELECT staff.note_refused($1, $2)', [th, what])))).toBe('invalid_input');
+    }
+    await asStaff((q) => q(`SELECT staff.note_refused($1, 'step_up_required')`, [th]));
+    const all = await t.db.query<{ detail: string }>(`SELECT detail FROM staff.auth_events WHERE staff_id = $1 AND kind = 'refused' ORDER BY id`, [lect]);
+    expect(all.map((r) => r.detail)).toEqual(['forbidden_role', 'step_up_required']);
   });
 
   it('temporary passphrase: only session / logout / step-up / change_password answer until it is changed', async () => {
@@ -366,7 +373,7 @@ describe('T6: TOTP step once, lock, unknown login', () => {
     expect(await tryLogin(s + 10)).toHaveLength(0);
   });
 
-  it('5 failures lock (15 min, sessions ended); the 6th try compares nothing; doubling; success resets', async () => {
+  it('5 login failures lock new logins (15 min); the 6th try compares nothing; doubling; success resets', async () => {
     const id = await createStaff('t6lock', 'admin');
     const th = await login('t6lock');
     const fail = () =>
@@ -383,7 +390,10 @@ describe('T6: TOTP step once, lock, unknown login', () => {
       [id],
     );
     expect(u[0]).toEqual({ mins: 15, lock_count: 1 });
-    expect(await codeOf(asStaff((q) => q('SELECT * FROM staff.session($1)', [th])))).toBe('no_session');
+    // F3: anybody knowing the login can cause this lock, so the session already open stays
+    expect(await codeOf(asStaff((q) => q('SELECT * FROM staff.session($1)', [th])))).toBe('ok');
+    const ev = await t.db.query<{ detail: string }>(`SELECT detail FROM staff.auth_events WHERE staff_id = $1 AND kind = 'locked'`, [id]);
+    expect(ev).toEqual([{ detail: 'login' }]);
     // even a right answer while locked opens nothing
     await clearStep('t6lock');
     const ok = await asStaff(async (q) => {
@@ -420,9 +430,33 @@ describe('T6: TOTP step once, lock, unknown login', () => {
     expect(hashes).toBe(5);
   });
 
-  it('step-up failures count toward the same lock', async () => {
+  it('F3: an anonymous login lock leaves the open session usable, step-up included', async () => {
+    const id = await createStaff('t6anon', 'admin');
+    const th = await login('t6anon');
+    for (let i = 0; i < 6; i++) {
+      await asStaff(async (q) => {
+        await q('SELECT * FROM staff.begin_login($1, NULL)', ['t6anon']);
+        await q('SELECT * FROM staff.finish_login($1, false, NULL, $2, NULL)', ['t6anon', tokenHash()]);
+      });
+    }
+    const u = await t.db.query<{ locked: boolean }>(`SELECT locked_until > now() AS locked FROM staff.staff_users WHERE id = $1`, [id]);
+    expect(u[0]!.locked).toBe(true);
+    expect(await stepUp('t6anon', th, true)).toBe(true);
+    const v = await createStaff('t6anonv', 'lecture');
+    expect(await codeOf(disable(th, v))).toBe('ok');
+  });
+
+  it('step-up: counted on the session before compared; 5 failures lock the account and end its sessions', async () => {
     const id = await createStaff('t6su', 'admin');
     const th = await login('t6su');
+    const other = await asStaff((q) => q<{ state: string }>('SELECT state FROM staff.begin_step_up($1)', [th]));
+    expect(other[0]!.state).toBe('ok');
+    const tries = await t.db.query<{ n: number }>('SELECT step_up_tries AS n FROM staff.sessions WHERE token_hash = $1', [th]);
+    expect(tries[0]!.n).toBe(1);
+    // a forged finish with no counted try left does not count as a success
+    await t.db.query('UPDATE staff.sessions SET step_up_tries = 0 WHERE token_hash = $1', [th]);
+    await clearStep('t6su');
+    expect((await asStaff((q) => q<{ ok: boolean }>('SELECT staff.finish_step_up($1, true, $2, true) AS ok', [th, step()])))[0]!.ok).toBe(false);
     for (let i = 0; i < 5; i++) {
       await asStaff(async (q) => {
         await q('SELECT * FROM staff.begin_step_up($1)', [th]);
@@ -432,6 +466,8 @@ describe('T6: TOTP step once, lock, unknown login', () => {
     const u = await t.db.query<{ locked: boolean }>(`SELECT locked_until > now() AS locked FROM staff.staff_users WHERE id = $1`, [id]);
     expect(u[0]!.locked).toBe(true);
     expect(await codeOf(asStaff((q) => q('SELECT * FROM staff.session($1)', [th])))).toBe('no_session');
+    const ev = await t.db.query<{ detail: string }>(`SELECT detail FROM staff.auth_events WHERE staff_id = $1 AND kind = 'locked'`, [id]);
+    expect(ev).toEqual([{ detail: 'step_up' }]);
   });
 
   it('unknown or disabled login: no row (the program does dummy work), a login_failed event with the login tried', async () => {
@@ -536,13 +572,29 @@ describe('writes: replay, reason, journal', () => {
     expect(await codeOf(t.db.query(`SELECT staff.reset_staff('personne', $1, $2, $3)`, [fakeHash(), hex(16), fakeTotp()]))).toBe('not_found');
   });
 
+  it('F7: reset keeps a disabled account disabled; enable_staff re-enables it with a cli journal row', async () => {
+    const id = await createStaff('wgone', 'lecture');
+    await t.db.query(`SELECT staff.disable_staff('wgone', 'départ de la société')`);
+    await t.db.query(`SELECT staff.reset_staff('wgone', $1, $2, $3)`, [fakeHash(), hex(16), fakeTotp()]);
+    const a = await t.db.query<{ active: boolean }>('SELECT active FROM staff.staff_users WHERE id = $1', [id]);
+    expect(a[0]!.active).toBe(false);
+    expect(await codeOf(t.db.query(`SELECT staff.enable_staff('wgone', 'court')`))).toBe('invalid_input');
+    await t.db.query(`SELECT staff.enable_staff('WGone', 'retour du collaborateur')`);
+    const b = await t.db.query<{ active: boolean }>('SELECT active FROM staff.staff_users WHERE id = $1', [id]);
+    expect(b[0]!.active).toBe(true);
+    const j = await t.db.query(`SELECT actor, target, reason, before, after FROM staff.audit_log WHERE action = 'staff.enable'`);
+    expect(j).toEqual([{ actor: 'cli', target: id, reason: 'retour du collaborateur', before: { active: false }, after: { active: true } }]);
+    expect(await codeOf(t.db.query(`SELECT staff.enable_staff('personne', 'retour du collaborateur')`))).toBe('not_found');
+  });
+
   it('the database refuses a TOTP secret that is not in the encrypted format', async () => {
     expect(await codeOf(t.db.query(`SELECT staff.create_staff('wplain', 'X', 'admin', $1, $2, 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP')`, [fakeHash(), hex(16)]))).toMatch(/check constraint/);
   });
 });
 
 describe('T16: the journal is append-only for every role', () => {
-  it('UPDATE / DELETE / TRUNCATE refused for the superuser and for the owner (app_owner)', async () => {
+  // F8: the trigger fires for every role; a superuser or the owner could still DISABLE it (any table's limit).
+  it('UPDATE / DELETE / TRUNCATE refused for the superuser and for the owner (app_owner) while the trigger is on', async () => {
     expect(await codeOf(t.db.query(`UPDATE staff.audit_log SET reason = 'changé après coup'`))).toBe('immutable_row');
     expect(await codeOf(t.db.query(`DELETE FROM staff.audit_log`))).toBe('immutable_row');
     expect(await codeOf(t.db.query(`TRUNCATE staff.audit_log`))).toMatch(/immutable_row|cannot truncate/);
