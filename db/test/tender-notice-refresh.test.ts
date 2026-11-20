@@ -115,6 +115,17 @@ describe('0218: the follow copies the lots', () => {
     expect(g).toEqual([{ lot: false }]);
   });
 
+  it("only some lots show a caution: the notice's own caution is kept, never lost", async () => {
+    await publish([notice('4008', { caution_centimes: 10_000_000, lots: [lot(1, { caution_centimes: 4_000_000 }), lot(2, { caution_centimes: null })] })]);
+    const tid = await follow(await noticeId('4008'));
+    expect((await admin<{ c: number }>('SELECT caution_centimes AS c FROM tenders WHERE id = $1', [tid]))[0]!.c).toBe(10_000_000);
+    const g = await admin<{ lot: boolean; amount_centimes: number }>(
+      `SELECT lot_id IS NOT NULL AS lot, amount_centimes FROM guarantees WHERE tender_id = $1 AND kind = 'provisoire' AND lot_id IS NULL`,
+      [tid],
+    );
+    expect(g).toEqual([{ lot: false, amount_centimes: 10_000_000 }]);
+  });
+
   it('a notice without lots: no lot, as before', async () => {
     const tid = await follow(await noticeId('4003'));
     expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM tender_lots WHERE tender_id = $1', [tid]))[0]!.n).toBe(0);
@@ -184,6 +195,10 @@ describe('0218: refresh once, retry a lot page once', () => {
   it('bad items are refused; unknown notices skipped', async () => {
     await expect(refresh([{ org: 'cmref', ref: '4001', what: 'everything' }])).rejects.toThrow(/invalid_event/);
     await expect(refresh([{ org: 'x y', ref: '4001', what: 'lots' }])).rejects.toThrow(/invalid_event/);
+    // missing what / org / ref: refused, never a NULL that slips through
+    await expect(refresh([{ org: 'cmref', ref: '4001' }])).rejects.toThrow(/invalid_event/);
+    await expect(refresh([{ ref: '4001', what: 'lots' }])).rejects.toThrow(/invalid_event/);
+    await expect(refresh([{ org: 'cmref', what: 'lots' }])).rejects.toThrow(/invalid_event/);
     expect(await refresh([{ org: 'cmref', ref: '999999', what: 'details' }])).toBe(0);
   });
 });

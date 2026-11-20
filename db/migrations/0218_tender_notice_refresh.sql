@@ -79,8 +79,13 @@ CREATE OR REPLACE FUNCTION app.tender_create_from_notice_once(p_event uuid, p_no
       RAISE EXCEPTION 'invalid_event';
     END IF;
     -- 0218: when the lots carry the cautions, they are the provisional guarantees (one per lot); the
-    -- notice-level caution (often their sum) is not copied, so nothing is counted twice.
-    v_lot_caution := EXISTS (SELECT 1 FROM public.tender_notice_lots l WHERE l.notice_id = p_notice AND l.caution_centimes IS NOT NULL);
+    -- notice-level caution is not copied, so nothing is counted twice. "Carry" = the notice's caution is
+    -- their sum, or every lot has a caution above 0; otherwise the notice's own caution is kept (a stated
+    -- total is never lost because one lot happens to show a figure).
+    v_lot_caution := n.caution_from_lots
+                     OR (EXISTS (SELECT 1 FROM public.tender_notice_lots l WHERE l.notice_id = p_notice)
+                         AND NOT EXISTS (SELECT 1 FROM public.tender_notice_lots l
+                                          WHERE l.notice_id = p_notice AND coalesce(l.caution_centimes, 0) = 0));
     f := jsonb_strip_nulls(jsonb_build_object(
       'reference', n.reference, 'buyer_name', n.buyer_name, 'object', n.object, 'nature', coalesce(n.nature, p_nature),
       'procedure', n.procedure, 'portal_url', n.official_url, 'estimate_centimes', n.estimate_centimes,
@@ -323,8 +328,9 @@ CREATE FUNCTION app.notice_import_refresh(p_run uuid, p_items jsonb) RETURNS jso
       RAISE EXCEPTION 'invalid_event';
     END IF;
     FOR e IN SELECT x FROM jsonb_array_elements(p_items) x LOOP
-      IF jsonb_typeof(e) IS DISTINCT FROM 'object' OR (e ->> 'org') !~ '^[A-Za-z0-9_-]{1,40}$' OR (e ->> 'ref') !~ '^[0-9]{1,20}$'
-         OR (e ->> 'what') NOT IN ('details', 'lots') THEN
+      -- (IS NOT TRUE: a missing org / ref / what is refused too, never a NULL that slips through)
+      IF jsonb_typeof(e) IS DISTINCT FROM 'object' OR ((e ->> 'org') ~ '^[A-Za-z0-9_-]{1,40}$') IS NOT TRUE
+         OR ((e ->> 'ref') ~ '^[0-9]{1,20}$') IS NOT TRUE OR ((e ->> 'what') IN ('details', 'lots')) IS NOT TRUE THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
       SELECT * INTO r FROM public.tender_notices x WHERE x.portal_org = e ->> 'org' AND x.portal_ref = e ->> 'ref' FOR UPDATE;
