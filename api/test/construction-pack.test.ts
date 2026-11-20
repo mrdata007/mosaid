@@ -97,6 +97,9 @@ describe('the pack op list', () => {
     // imports (0195): an imports.* call naming a pack target
     for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target }), target).toBe(true);
     expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target: 'customers' })).toBe(false);
+    // 0222: the re-pick (imports.restage) names its target too
+    for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect(isConstructionPackCall('imports.restage', { id: randomUUID(), target }), target).toBe(true);
+    expect(isConstructionPackCall('imports.restage', { id: randomUUID(), target: 'customers' })).toBe(false);
   });
 
   it('the contract import target list = the database one (app.import_pack_targets)', async () => {
@@ -315,6 +318,10 @@ describe('the real bordereau import target (T7, tender_lines)', () => {
       expect((await call2('company.set_construction_pack', { on: false })).body.data).toEqual({ on: false });
       try {
         expect(codeOf(await up())).toEqual([403, 'pack_off']);
+        // 0222: a re-pick (same file, same job) while off: pack_off too
+        expect(
+          codeOf(await real.inject({ method: 'POST', url: `/v1/imports?id=${jobId}&target=tender_lines&repick=1&headerRow=1`, headers: { ...bearer(owner), 'content-type': 'text/csv' }, payload: file })),
+        ).toEqual([403, 'pack_off']);
         expect(codeOf(await real.inject({ method: 'GET', url: '/v1/imports/templates/tender_lines', headers: bearer(owner) }))).toEqual([403, 'pack_off']);
         expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } }))).toEqual([403, 'pack_off']);
         expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } }))).toEqual([403, 'pack_off']);

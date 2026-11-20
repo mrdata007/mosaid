@@ -65,6 +65,7 @@ import {
   type Step,
   type Tally,
   type TargetMeta,
+  type UploadAnswer,
 } from './logic';
 import '../form/form.css';
 import '../list/list.css';
@@ -115,8 +116,6 @@ export interface ImportScreenProps {
   backTo: string;
   /** A fresh job (another file): the route makes a new id. */
   onNewJob: () => void;
-  /** The same file read again (another sheet / header line) went to job `id`: the route opens it. */
-  onSwitchJob: (id: string) => void;
 }
 
 /** Loads the targets and the job (404 = not uploaded yet), then the steps. */
@@ -154,7 +153,7 @@ function initialOptions(meta: TargetMeta, job: Job | null, recordId: string | un
   return base;
 }
 
-function ImportSteps({ jobId, recordId, backTo, onNewJob, onSwitchJob, meta, job }: ImportScreenProps & { meta: TargetMeta; job: Job | null }) {
+function ImportSteps({ jobId, recordId, backTo, onNewJob, meta, job }: ImportScreenProps & { meta: TargetMeta; job: Job | null }) {
   const { t } = useTranslation('views');
   const client = useApiClient();
   const session = useSession();
@@ -253,30 +252,33 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onSwitchJob, meta, job
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** The file as the server read it: back to the columns, the suggested ones chosen. */
+  function uploaded(file: File, a: UploadAnswer) {
+    rememberUpload(jobId, file, a);
+    setFileInfo(recallUpload(jobId)?.info ?? null);
+    setState({ ...EMPTY_JOB, status: 'uploaded', fileName: file.name, headers: a.headers, sample: a.sample, rowCount: a.rowCount, sheetName: a.sheetName, headerRow: a.headerRow });
+    setChoices(choicesFromMapping(meta, a.headers.length, a.suggested));
+    setTallies(null);
+    setRefused(false);
+    setPaused(null);
+    setStep('columns');
+  }
+
   async function upload(file: File) {
-    await lock(async () => {
-      const a = await uploadFile(client, session.transport, { id: jobId, target: meta.key, file });
-      rememberUpload(jobId, file, a);
-      setFileInfo(recallUpload(jobId)?.info ?? null);
-      setState({ ...EMPTY_JOB, status: 'uploaded', fileName: file.name, headers: a.headers, sample: a.sample, rowCount: a.rowCount, sheetName: a.sheetName, headerRow: a.headerRow });
-      setChoices(choicesFromMapping(meta, a.headers.length, a.suggested));
-      setStep('columns');
-    });
+    await lock(async () => uploaded(file, await uploadFile(client, session.transport, { id: jobId, target: meta.key, file })));
   }
 
   /**
-   * The same file read again: another sheet (its header found anew) or another header line (same sheet). A
-   * new job (the server keeps one reading per job); the old one is cancelled once the new one is in.
+   * The same file read again: another sheet (its header found anew) or another header line (same sheet), on
+   * this same job (0219 `repick`): the server re-reads and re-stages it in place, so none of the 20 uploads of
+   * the day is used. The choice is stored on the job: a reload shows it (imports.get).
    */
   async function reparse(r: Reparse) {
     const kept = recallUpload(jobId);
     if (!kept) return;
     await lock(async () => {
-      const id = crypto.randomUUID();
-      const a = await uploadFile(client, session.transport, { id, target: meta.key, file: kept.file, ...r });
-      rememberUpload(id, kept.file, a);
-      await client.callOp(importsCancel, { jobId }).catch(() => undefined);
-      onSwitchJob(id);
+      uploaded(kept.file, await uploadFile(client, session.transport, { id: jobId, target: meta.key, file: kept.file, repick: true, ...r }));
+      void queryClient.invalidateQueries({ queryKey: [importsGet.name] });
     });
   }
 
