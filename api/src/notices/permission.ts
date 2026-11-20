@@ -20,6 +20,11 @@ export interface RobotsOverride {
   scope: typeof OVERRIDE_SCOPE;
   /** Where the written proof is (or will be) kept. */
   proof: string;
+  /**
+   * When set: who allowed the list's page-turning form, and when ("next page" / "50 per page" only, see
+   * pager.ts). Absent = list pages by GET only.
+   */
+  pager_form?: string;
 }
 
 const text = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
@@ -40,11 +45,18 @@ export function parseOverride(raw: string): RobotsOverride {
     !/^\d{4}-\d{2}-\d{2}$/.test(o.date) ||
     Number.isNaN(Date.parse(`${o.date}T00:00:00Z`)) ||
     o.scope !== OVERRIDE_SCOPE ||
-    !text(o.proof, 500)
+    !text(o.proof, 500) ||
+    (o.pager_form !== undefined && !text(o.pager_form, 300))
   ) {
     throw new Error('config_invalid: NOTICE_ROBOTS_OVERRIDE (needs granted_by, date YYYY-MM-DD, scope "public tender notices", proof)');
   }
-  return { granted_by: o.granted_by as string, date: o.date, scope: OVERRIDE_SCOPE, proof: o.proof as string };
+  return {
+    granted_by: o.granted_by as string,
+    date: o.date,
+    scope: OVERRIDE_SCOPE,
+    proof: o.proof as string,
+    ...(o.pager_form !== undefined ? { pager_form: o.pager_form as string } : {}),
+  };
 }
 
 /** NOTICE_ROBOTS_OVERRIDE unset or empty -> null (robots.txt obeyed, as before). */
@@ -61,7 +73,7 @@ export function overrideFromEnv(env: Record<string, string | undefined>, read: (
 }
 
 export function describeOverride(o: RobotsOverride): string {
-  return `robots.txt override ON: granted by ${o.granted_by} on ${o.date}, scope "${o.scope}", proof: ${o.proof}`;
+  return `robots.txt override ON: granted by ${o.granted_by} on ${o.date}, scope "${o.scope}", proof: ${o.proof}` + (o.pager_form ? `; pager form: ${o.pager_form}` : '; pager form: not allowed');
 }
 
 const pageParam = (pathOrUrl: string): { path: string; page: string | null } | null => {
