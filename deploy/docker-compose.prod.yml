@@ -122,6 +122,9 @@ services:
       RECOVERY_EMAIL_AUTH: ${RECOVERY_EMAIL_AUTH:-}
       RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
+      # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
+      MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - files:/data/files

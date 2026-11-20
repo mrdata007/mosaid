@@ -52,7 +52,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const db = await openAdminDb(requireEnv('DATABASE_MAILER_URL'));
   try {
-    const s = await runNotifications({ db, mailer, publicUrl, secret: (process.env.MAIL_UNSUBSCRIBE_SECRET ?? '').trim() }, args);
+    const s = await runNotifications(
+      {
+        db,
+        mailer,
+        publicUrl,
+        secret: (process.env.MAIL_UNSUBSCRIBE_SECRET ?? '').trim(),
+        onError: (company, code) => console.error(`send-notifications: company ${company} stopped: ${code}`),
+      },
+      args,
+    );
     console.log(JSON.stringify(s));
     if (!s.live) console.error('send-notifications: preview only (no provider, secret or public URL, or --dry-run)');
     process.exitCode = s.failed + s.unknown + s.errors > 0 ? 2 : 0;

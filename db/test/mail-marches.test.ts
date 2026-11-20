@@ -140,13 +140,18 @@ describe('queued e-mails (app.mail_queued: the cap catch-up)', () => {
        VALUES ($1, 'c1_reminder', 'customer', gen_random_uuid(), '2026-W47', 'queued'),
               ($1, 'c1_reminder', 'customer', gen_random_uuid(), '2026-W47', 'sent'),
               ($1, 'c2_quote', 'customer', gen_random_uuid(), 'q:d7', 'queued'),
+              ($1, 'c1_reminder', 'customer', gen_random_uuid(), '2026-W47-retry', 'failed'),
               ($2, 'c1_reminder', 'customer', gen_random_uuid(), '2026-W47', 'queued')`,
       [A.companyId, B.companyId],
     );
+    await admin(`UPDATE mail_outbox SET attempts = 1 WHERE period_key = '2026-W47-retry'`);
     const rows = await asMailer<{ period_key: string }>('SELECT * FROM app.mail_queued($1, $2)', [A.companyId, 'c1_reminder']);
-    expect(rows.map((r) => r.period_key)).toEqual(['2026-W47']);
+    // QA 3: a failed row with attempts left is retried inside its period too.
+    expect(rows.map((r) => r.period_key).sort()).toEqual(['2026-W47', '2026-W47-retry']);
+    await admin(`UPDATE mail_outbox SET attempts = 3 WHERE period_key = '2026-W47-retry'`);
+    expect((await asMailer<{ period_key: string }>('SELECT * FROM app.mail_queued($1, $2)', [A.companyId, 'c1_reminder'])).map((r) => r.period_key)).toEqual(['2026-W47']);
     await expect(t.asUser(ctx(A, 'owner'), (q) => q('SELECT * FROM app.mail_queued($1, $2)', [A.companyId, 'c1_reminder']))).rejects.toThrow(/permission denied/);
-    await admin(`DELETE FROM mail_outbox WHERE period_key IN ('2026-W47', 'q:d7')`);
+    await admin(`DELETE FROM mail_outbox WHERE period_key IN ('2026-W47', 'q:d7', '2026-W47-retry')`);
   });
 });
 

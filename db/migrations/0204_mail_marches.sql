@@ -16,7 +16,8 @@
 --    followed tenders (stage repere / etude / preparation) whose deadline falls in the ISO week of as_of.
 -- 4. app.mail_set_m1_cursor(company, user, at): the person's last Marchés digest time.
 -- 5. app.mail_purge(dry_run): outbox rows older than 12 months (deleted unless dry run); the count.
--- 6. app.mail_queued(company, kind): rows held back by the daily cap (the catch-up of the next days).
+-- 6. app.mail_queued(company, kind): rows to send again on the next days of their period: held back by
+--    the daily cap, or refused by the provider with attempts left (QA 3).
 -- EXECUTE: app_mailer only.
 
 CREATE FUNCTION app._mail_act_as_member(p_company uuid, p_user uuid) RETURNS boolean
@@ -155,7 +156,8 @@ CREATE FUNCTION app.mail_queued(p_company uuid, p_kind text) RETURNS TABLE (reci
   SET search_path = app, public, pg_temp
   AS $$
     SELECT x.recipient_id, x.period_key FROM public.mail_outbox x
-     WHERE x.company_id = p_company AND x.kind = p_kind AND x.status = 'queued'
+     WHERE x.company_id = p_company AND x.kind = p_kind
+       AND (x.status = 'queued' OR (x.status = 'failed' AND x.attempts < 3))
      ORDER BY x.created_at, x.id
   $$;
 

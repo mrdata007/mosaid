@@ -27,7 +27,8 @@
 -- 6. app.mail_i1_data(company, as_of): the owner summary's figures (top 10 overdue customers, customers
 --    owing with no e-mail, opted out and owing, sent yesterday by kind, failed / unknown / queued).
 --    app.mail_owners(company): owners with a VERIFIED e-mail (auth.credentials) and the summary on.
--- 7. app.mail_claim(company, kind, recipient_kind, recipient, period_key, status): takes the outbox row
+-- 7. app.mail_claim(company, kind, recipient_kind, recipient, period_key, status): re-checks at the last
+--    moment (master switch on; a member's own switch; a reminder's customer still owes), then takes the outbox row
 --    (status sending | queued | preview | skipped_max). A new row is made; an existing row is taken back
 --    only when queued, preview, or failed with fewer than 3 attempts (a preview only over a preview: a
 --    dry run never hides a real failure). Anything else -> NULL. A customer with no e-mail or opted out
@@ -273,7 +274,7 @@ CREATE FUNCTION app.mail_i1_data(p_company uuid, p_as_of date) RETURNS jsonb
       'maxReached', (SELECT count(DISTINCT recipient_id) FROM x WHERE kind = 'c1_reminder' AND status = 'skipped_max' AND updated_at > now() - interval '7 days'),
       'sentYesterday', coalesce((SELECT jsonb_object_agg(kind, n) FROM (SELECT kind, count(*) AS n FROM x
                                   WHERE status = 'sent' AND app._casablanca_day(sent_at) = p_as_of - 1 GROUP BY kind) s), '{}'::jsonb),
-      'failed', (SELECT count(*) FROM x WHERE status = 'failed' AND attempts >= 3 AND updated_at > now() - interval '30 days'),
+      'failed', (SELECT count(*) FROM x WHERE status = 'failed' AND updated_at > now() - interval '7 days'),
       'unknown', (SELECT count(*) FROM x WHERE status = 'unknown' AND updated_at > now() - interval '30 days'),
       'queued', (SELECT count(*) FROM x WHERE status = 'queued'))
       INTO v;
@@ -307,10 +308,15 @@ CREATE FUNCTION app.mail_claim(p_company uuid, p_kind text, p_recipient_kind tex
   AS $$
   DECLARE
     v_id uuid;
+    v_owes boolean;
   BEGIN
     IF p_status NOT IN ('sending', 'queued', 'preview', 'skipped_max') OR p_recipient_kind NOT IN ('customer', 'member')
        OR p_company IS NULL OR p_recipient IS NULL OR p_period_key IS NULL THEN
       RAISE EXCEPTION 'invalid_input';
+    END IF;
+    -- The company switched off since the run began: nothing (QA 4).
+    IF NOT EXISTS (SELECT 1 FROM public.mail_settings s WHERE s.company_id = p_company AND s.master_on) THEN
+      RETURN NULL;
     END IF;
     IF p_recipient_kind = 'customer' AND NOT EXISTS (
          SELECT 1 FROM public.customers c
@@ -322,11 +328,30 @@ CREATE FUNCTION app.mail_claim(p_company uuid, p_kind text, p_recipient_kind tex
         WHERE public.mail_outbox.status IN ('queued', 'preview', 'failed');
       RETURN NULL;
     END IF;
+    -- A member: still active, a verified e-mail, and THEIR switch for this e-mail still on (QA 4).
     IF p_recipient_kind = 'member' AND NOT EXISTS (
-         SELECT 1 FROM public.memberships m JOIN auth.credentials cr ON cr.user_id = m.user_id
+         SELECT 1 FROM public.memberships m
+           JOIN auth.credentials cr ON cr.user_id = m.user_id
+           JOIN public.mail_member_prefs pr ON pr.company_id = m.company_id AND pr.user_id = m.user_id
           WHERE m.company_id = p_company AND m.user_id = p_recipient AND m.active
-            AND cr.email IS NOT NULL AND cr.email_verified_at IS NOT NULL) THEN
+            AND cr.email IS NOT NULL AND cr.email_verified_at IS NOT NULL
+            AND CASE WHEN p_kind = 'i1_owner' THEN pr.owner_summary ELSE pr.marches_digest END) THEN
       RETURN NULL;
+    END IF;
+    -- A payment reminder: the customer must still owe an overdue amount NOW (QA 2). Read with
+    -- app.document_open as the owner, on the customer's own posted documents only; no row is written.
+    IF p_kind = 'c1_reminder' AND p_recipient_kind = 'customer' AND p_status <> 'skipped_max' THEN
+      PERFORM app._mail_act_as_owner(p_company);
+      SELECT EXISTS (
+        SELECT 1 FROM app.document_open('in',
+                        ARRAY(SELECT i.id FROM public.invoices i WHERE i.company_id = p_company AND i.customer_id = p_recipient),
+                        app._casablanca_day(now())) d
+         WHERE d.open_centimes > 0 AND d.overdue_days > 0)
+        INTO v_owes;
+      PERFORM app._mail_act_end();
+      IF NOT v_owes THEN
+        RETURN NULL;
+      END IF;
     END IF;
     INSERT INTO public.mail_outbox AS x (company_id, kind, recipient_kind, recipient_id, period_key, status, attempts)
     VALUES (p_company, p_kind, p_recipient_kind, p_recipient, p_period_key, p_status, CASE WHEN p_status = 'sending' THEN 1 ELSE 0 END)

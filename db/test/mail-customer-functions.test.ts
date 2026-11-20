@@ -218,6 +218,26 @@ describe('claim, finish, unsubscribe', () => {
     expect(await rowOf('P6')).toEqual([{ status: 'failed', attempts: 1 }]);
   });
 
+  it('the owner summary counts every recent failure, not only those out of attempts (QA 3)', async () => {
+    const i1 = (await asMailer<{ v: Record<string, unknown> }>('SELECT app.mail_i1_data($1, $2::date) AS v', [L.co.companyId, today]))[0]!.v;
+    expect(i1.failed).toBe(2); // P2 (3 attempts) and P6 (1 attempt)
+  });
+
+  it('a member whose own switch is off, or a company switched off, gets no claim (QA 4)', async () => {
+    const owner = L.co.userIds.owner;
+    const member = (status: string, period: string, kind: string) => claim(status, period, kind, owner, 'member');
+    await admin(`UPDATE mail_member_prefs SET owner_summary = false, marches_digest = false WHERE company_id = $1 AND user_id = $2`, [L.co.companyId, owner]);
+    expect(await member('sending', 'PM1', 'i1_owner')).toBeNull();
+    expect(await member('sending', 'PM2', 'm1_new')).toBeNull();
+    await admin(`UPDATE mail_member_prefs SET owner_summary = true WHERE company_id = $1 AND user_id = $2`, [L.co.companyId, owner]);
+    expect(await member('sending', 'PM1', 'i1_owner')).not.toBeNull();
+    expect(await member('sending', 'PM2', 'm1_new')).toBeNull();
+    await admin(`UPDATE mail_settings SET master_on = false WHERE company_id = $1`, [L.co.companyId]);
+    expect(await claim('sending', 'PM3')).toBeNull();
+    await admin(`UPDATE mail_settings SET master_on = true WHERE company_id = $1`, [L.co.companyId]);
+    expect(await claim('sending', 'PM3')).not.toBeNull();
+  });
+
   it('a customer who opted out after the due list was read: skipped_optout, no claim', async () => {
     await setCustomer('client@exemple.ma', true);
     expect(await claim('sending', 'P7')).toBeNull();
@@ -237,6 +257,27 @@ describe('claim, finish, unsubscribe', () => {
     await unsub(L.co.companyId, L.p.customer);
     expect(await opt()).not.toBeNull();
     await setCustomer('client@exemple.ma');
+  });
+
+  it('a customer who paid everything after the due list was read: no reminder claim; a quote follow-up still goes (QA 2)', async () => {
+    const open = await t.asUser(L.as('owner'), (q) =>
+      q<{ document_id: string; open_centimes: string }>(`SELECT document_id::text, open_centimes::text FROM app.document_open('in', $1::uuid[], $2::date) WHERE open_centimes > 0`, [inv, today]),
+    );
+    const total = open.reduce((s, o) => s + Number(o.open_centimes), 0);
+    await t.asUser(L.as('admin'), (q) =>
+      q(`SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)`, [
+        L.p.customer,
+        total,
+        today,
+        JSON.stringify(open.map((o) => ({ document_id: o.document_id, amount_centimes: Number(o.open_centimes) }))),
+      ]),
+    );
+    expect(await claim('sending', 'PAID')).toBeNull();
+    expect(await rowOf('PAID')).toEqual([]);
+    expect(await claim('sending', 'q:d7', 'c2_quote')).not.toBeNull();
+    // The owner context is cleared after the check.
+    const ctx = await asMailer<{ u: string; c: string }>(`SELECT app.mail_claim($1, 'c1_reminder', 'customer', $2, 'PAID2', 'sending') AS x, current_setting('app.user_id', true) AS u, current_setting('app.company_id', true) AS c`, [L.co.companyId, L.p.customer]);
+    expect([ctx[0]!.u ?? '', ctx[0]!.c ?? '']).toEqual(['', '']);
   });
 
   it('nobody but the job may call these (an owner session cannot)', async () => {

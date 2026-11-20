@@ -195,6 +195,38 @@ describe('runNotifications', () => {
     expect(to(m.sent, X.client)).toHaveLength(0);
   });
 
+  it('a refused reminder is retried on the next days of its week, 3 attempts in all (QA 3)', async () => {
+    const G = await company({ i1: false });
+    let calls = 0;
+    const refusing: Mailer = {
+      live: true,
+      async send(x) {
+        if (x.to === G.client) calls += 1;
+        throw new Error('mail_send_status:503');
+      },
+    };
+    for (let d = 0; d < 4; d += 1) await runNotifications(deps(refusing, noon(shift(monday, d))), { dryRun: false });
+    expect(calls).toBe(3);
+    expect(await outbox(G.id)).toEqual([{ kind: 'c1_reminder', status: 'failed', attempts: 3 }]);
+  });
+
+  it("a company that stops on an error is named by its id and an error code only; the others go on (QA 5)", async () => {
+    const E = await company({ i1: false });
+    const ok = await company({ i1: false });
+    // No usable owner. The database guards the last owner (last_owner), so this test setup skips the
+    // triggers for one statement (test superuser only).
+    await t.asAdmin(async (q: Q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2`, [E.id, E.L.co.userIds.owner]);
+    });
+    const seen: [string, string][] = [];
+    const m = recordingMailer();
+    const s = await runNotifications({ ...deps(m, noon(monday)), onError: (company, code) => seen.push([company, code]) }, { dryRun: false });
+    expect(seen).toEqual([[E.id, 'not_found']]);
+    expect(s.errors).toBe(1);
+    expect(to(m.sent, ok.client)).toHaveLength(1);
+  });
+
   it('the day is the Casablanca day (Sunday 23:30 UTC in June 2026 = Monday)', async () => {
     const s = await runNotifications(deps(recordingMailer(false), new Date('2026-06-14T23:30:00Z')), { dryRun: true });
     expect(s.day).toBe('2026-06-15');

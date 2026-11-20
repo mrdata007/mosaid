@@ -26,6 +26,16 @@ export interface RunDeps {
   secret: string;
   /** The run's moment (tests); default now. */
   at?: Date;
+  /** A company's run stopped: its id (a uuid, not personal data) and an error code only (QA 5). */
+  onError?: (companyId: string, code: string) => void;
+}
+
+/** A short code for a failure: the database's error code word, the SQLSTATE, or 'error'. Never a message text. */
+export function errorCode(err: unknown): string {
+  const e = err as { message?: unknown; code?: unknown };
+  if (typeof e.message === 'string' && /^[a-z_]{1,40}$/.test(e.message)) return e.message;
+  if (typeof e.code === 'string' && /^[0-9A-Z]{5}$/.test(e.code)) return `sqlstate_${e.code}`;
+  return 'error';
 }
 
 export interface RunSummary {
@@ -101,8 +111,9 @@ export async function runNotifications(deps: RunDeps, opts: { dryRun: boolean })
     s.companies += 1;
     try {
       await runCompany(deps, co, day, at, live, s);
-    } catch {
+    } catch (err) {
       s.errors += 1;
+      deps.onError?.(co.company_id, errorCode(err));
     }
   }
   if (!opts.dryRun) await call(db, 'SELECT app.mail_purge(false)');
