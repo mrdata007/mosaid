@@ -102,6 +102,21 @@ export const AUDITED_TABLES = [
   // 0140: the company's monthly AI budget (set by us).
   'ai_budgets',
   'ai_corrections',
+  // Marchés contracts and décomptes (0130-0134): every table (money, deadlines, the buyer's figures)
+  'contract_term_sets',
+  'contracts',
+  'contract_price_lines',
+  'service_orders',
+  'contract_amendments',
+  'contract_receptions',
+  'attachements',
+  'attachement_lines',
+  'decomptes',
+  'decompte_lines',
+  'decompte_adjustments',
+  'invoice_holdbacks',
+  'payment_clocks',
+  'payment_clock_suspensions',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

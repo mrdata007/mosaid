@@ -7,6 +7,7 @@ import { Dropdown } from '../views/Dropdown';
 import { ChatIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { ActivityMenu } from './ActivityMenu';
+import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './HomeGrid';
@@ -150,6 +151,8 @@ export function Navbar() {
         <CheckerBadge />
         {/* live since W12: the person's own planned activities */}
         <ActivityMenu />
+        {/* 0156: lock-outs and owner recoveries, for the owner and the admins */}
+        <NoticeMenu />
         <UserMenu />
       </div>
     </header>

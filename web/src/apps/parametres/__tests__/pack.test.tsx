@@ -49,6 +49,14 @@ function renderAt(path: string, opts: { owner?: boolean; pack?: boolean; first?:
 }
 
 const tile = (name: string) => screen.queryByRole('link', { name });
+/**
+ * The home grid itself (section "Applications"). The router renders a navigation in a transition, so right after
+ * router.navigate('/') the previous page can still be on screen: wait for the grid, then look for tiles inside it
+ * (asserting "no Chantiers tile" against the old settings page would pass for the wrong reason, and a later click
+ * could hit that old page's checkbox just before the grid replaces it).
+ */
+const homeGrid = () => screen.findByRole('region', { name: 'Applications' }, { timeout: 8000 });
+const gridTile = (grid: HTMLElement, name: string) => within(grid).queryByRole('link', { name });
 
 describe('tiles', () => {
   it('the pack codes show Chantiers, Pointage and Marchés; without them the three are hidden, the rest unchanged', () => {
@@ -81,18 +89,21 @@ describe('Paramètres généraux › Pack construction', () => {
     expect(calls('company.set_construction_pack').map((c) => c.input)).toEqual([{ on: false }, { on: false }]);
 
     await router.navigate('/');
-    await waitFor(() => expect(tile('Chantiers')).toBeNull(), { timeout: 8000 });
-    expect(tile('Pointage')).toBeNull();
-    expect(tile('Marchés publics')).toBeNull();
-    expect(tile('Paramètres')).toBeInTheDocument();
+    const offGrid = await homeGrid();
+    expect(gridTile(offGrid, 'Paramètres')).toBeInTheDocument();
+    expect(gridTile(offGrid, 'Chantiers')).toBeNull();
+    expect(gridTile(offGrid, 'Pointage')).toBeNull();
+    expect(gridTile(offGrid, 'Marchés publics')).toBeNull();
 
     await router.navigate('/a/parametres/general');
     await user.click(await screen.findByRole('checkbox', { name: 'Pack construction' }, { timeout: 8000 }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Pack construction' })).toBeChecked(), { timeout: 8000 });
     expect(calls('company.set_construction_pack').map((c) => c.input)).toEqual([{ on: false }, { on: false }, { on: true }]);
     await router.navigate('/');
-    expect(await screen.findByRole('link', { name: 'Chantiers' }, { timeout: 8000 })).toBeInTheDocument();
-    expect(tile('Marchés publics')).toBeInTheDocument();
+    const onGrid = await homeGrid();
+    expect(gridTile(onGrid, 'Chantiers')).toBeInTheDocument();
+    expect(gridTile(onGrid, 'Pointage')).toBeInTheDocument();
+    expect(gridTile(onGrid, 'Marchés publics')).toBeInTheDocument();
   });
 
   it('not the owner: the state is shown, the box disabled, with the owner note', async () => {

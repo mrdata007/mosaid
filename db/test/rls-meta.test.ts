@@ -18,7 +18,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // demo_requests (0190): requests from the public site, people with no company yet; RLS forced,
 // owner policy only, no app_user / app_auth privilege (written and read by definer functions).
 const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields',
-  'tender_notices', 'notice_import_runs', 'demo_requests']);
+  'tender_notices', 'notice_import_runs', 'moratory_rates', 'demo_requests']);
+// moratory_rates (0134): the national quarterly late-payment rate; RLS on, read by any signed-in
+// member, no app_user write (admin CLI only).
 
 let t: TestDb;
 
