@@ -118,10 +118,14 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.begin_login(text,text)',
         'staff.begin_step_up(text)',
         'staff.change_password(text,text,text)',
+        'staff.companies_list(text,text,text,integer)',
+        'staff.company_get(text,uuid)',
         'staff.finish_login(text,boolean,bigint,text,text)',
         'staff.finish_step_up(text,boolean,bigint,boolean)',
+        'staff.health(text)',
         'staff.logout(text)',
         'staff.note_refused(text,text)',
+        'staff.reveal_phone_once(text,uuid,uuid,uuid,text)',
         'staff.session(text)',
         'staff.staff_disable_once(text,uuid,uuid,text)',
         'staff.staff_list(text)',
@@ -154,7 +158,8 @@ describe('T1/T2: the role wall (catalog)', () => {
              (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies,
              (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid AND p.polroles <> ARRAY['app_owner'::regrole]::oid[]) AS bad_policies
         FROM pg_class c WHERE c.relnamespace = 'staff'::regnamespace AND c.relkind = 'r' ORDER BY 1`);
-    expect(rows.map((r) => r.name)).toEqual(['admin_events', 'audit_log', 'auth_events', 'sessions', 'staff_users']);
+    // 0206: ops_heartbeats, server_flags
+    expect(rows.map((r) => r.name)).toEqual(['admin_events', 'audit_log', 'auth_events', 'ops_heartbeats', 'server_flags', 'sessions', 'staff_users']);
     expect(rows.every((r) => r.owner === 'app_owner' && r.rls && r.forced && r.policies === 1 && r.bad_policies === 0)).toBe(true);
   });
 
@@ -210,7 +215,8 @@ describe('T3: no session, no answer', () => {
         FROM pg_proc p WHERE p.pronamespace = 'staff'::regnamespace AND has_function_privilege('app_staff', p.oid, 'EXECUTE')
          AND p.proname NOT IN ('begin_login', 'finish_login') ORDER BY 1`);
     fns = rows.map((r) => ({ name: r.name, args: r.args.split(',').map((a) => a.trim().split(' ').slice(-1)[0]!) }));
-    expect(fns.length).toBe(9);
+    // 0205: 9; 0206: + companies_list, company_get, reveal_phone_once, health
+    expect(fns.length).toBe(13);
     await createStaff('t3admin', 'admin');
     admin = 't3admin';
   });
