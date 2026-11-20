@@ -563,7 +563,7 @@
     "until": "Valable jusqu'au {{date}}",
     "once": "À usage unique : vous choisirez votre mot de passe à la première connexion.",
     "shownOnce": "Ce mot de passe ne sera plus affiché. Imprimez ou copiez la fiche maintenant.",
-    "handOver": "Remettez-la en main propre ou lisez-la au téléphone. Jamais dans un groupe de messages.",
+    "handOver": "Remettez-la en main propre ou lisez-la au téléphone. Jamais dans une discussion de groupe.",
     "print": "Imprimer",
     "copy": "Copier",
     "copied": "Fiche copiée",
