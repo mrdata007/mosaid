@@ -105,6 +105,89 @@ describe('the sender', () => {
     });
   });
 
+  it('Twilio preset (SMS): form body, HTTP Basic of "Sid:Token", To / From / Body URL-encoded', async () => {
+    const sms = providerFromEnv(
+      'RECOVERY_SMS',
+      {
+        RECOVERY_SMS_URL: 'https://api.twilio.com/2010-04-01/Accounts/ACfake000/Messages.json',
+        RECOVERY_SMS_KEY: 'ACfake000:fake-token',
+        RECOVERY_SMS_AUTH: 'Authorization: Basic {{key64}}',
+        RECOVERY_SMS_FORMAT: 'form',
+        RECOVERY_SMS_FROM: '+15005550006',
+        RECOVERY_SMS_BODY: 'To={{to}}&From={{from}}&Body={{text}}',
+      },
+      false,
+    )!;
+    const calls: { url: string; headers: Record<string, string>; body: string }[] = [];
+    const fetcher: Fetcher = (url, init) => (calls.push({ url, headers: init.headers, body: init.body }), Promise.resolve({ ok: true, status: 201 }));
+    await httpRecoverySender({ sms, email: null }, fetcher)!.send({ channel: 'sms', to: '+212600112233', code: '048213' });
+    expect(calls[0]!.url).toBe('https://api.twilio.com/2010-04-01/Accounts/ACfake000/Messages.json');
+    expect(calls[0]!.headers).toEqual({
+      'content-type': 'application/x-www-form-urlencoded',
+      Authorization: `Basic ${Buffer.from('ACfake000:fake-token').toString('base64')}`,
+    });
+    const form = new URLSearchParams(calls[0]!.body);
+    expect(form.get('To')).toBe('+212600112233');
+    expect(form.get('From')).toBe('+15005550006');
+    expect(form.get('Body')).toContain('048213');
+    expect([...form.keys()]).toEqual(['To', 'From', 'Body']);
+  });
+
+  it('Brevo preset (e-mail): api-key header, sender / to / subject / textContent JSON', async () => {
+    const email = providerFromEnv(
+      'RECOVERY_EMAIL',
+      {
+        RECOVERY_EMAIL_URL: 'https://api.brevo.com/v3/smtp/email',
+        RECOVERY_EMAIL_KEY: 'xkeysib-fake',
+        RECOVERY_EMAIL_AUTH: 'api-key: {{key}}',
+        RECOVERY_EMAIL_FROM: 'no-reply@example.test',
+        RECOVERY_EMAIL_BODY: '{"sender":{"name":"Mosaid","email":"{{from}}"},"to":[{"email":"{{to}}"}],"subject":"{{subject}}","textContent":"{{text}}"}',
+      },
+      false,
+    )!;
+    const s = stub(201);
+    await httpRecoverySender({ sms: null, email }, s.fetcher)!.send({ channel: 'email', to: 'patron@example.test', code: '771100' });
+    expect(s.calls[0]!.url).toBe('https://api.brevo.com/v3/smtp/email');
+    expect(s.calls[0]!.headers).toEqual({ 'content-type': 'application/json', 'api-key': 'xkeysib-fake' });
+    expect(s.calls[0]!.body).toEqual({
+      sender: { name: 'Mosaid', email: 'no-reply@example.test' },
+      to: [{ email: 'patron@example.test' }],
+      subject: 'Mosaid : code de récupération',
+      textContent: expect.stringContaining('771100'),
+    });
+  });
+
+  it('form values are URL-encoded: an & or = in a value cannot add a field; a bad format or form template is refused', () => {
+    const out = fill('To={{to}}&Body={{text}}', { to: '+2126&From=evil', text: 'a b=c', subject: '', from: '', key: '' }, 'form');
+    expect([...new URLSearchParams(out).entries()]).toEqual([
+      ['To', '+2126&From=evil'],
+      ['Body', 'a b=c'],
+    ]);
+    expect(() => providerFromEnv('RECOVERY_SMS', { RECOVERY_SMS_URL: 'https://s.example.test', RECOVERY_SMS_KEY: 'k', RECOVERY_SMS_FORMAT: 'xml' }, false)).toThrow('RECOVERY_SMS_FORMAT');
+    expect(() =>
+      providerFromEnv('RECOVERY_SMS', { RECOVERY_SMS_URL: 'https://s.example.test', RECOVERY_SMS_KEY: 'k', RECOVERY_SMS_FORMAT: 'form', RECOVERY_SMS_BODY: '{"to":"{{to}}","text":"{{text}}"}' }, false),
+    ).toThrow('RECOVERY_SMS_BODY');
+  });
+
+  it('the presets load through the config (both channels on)', () => {
+    const c = loadConfig({
+      ...BASE,
+      RECOVERY_SMS_URL: 'https://api.twilio.com/2010-04-01/Accounts/ACfake000/Messages.json',
+      RECOVERY_SMS_KEY: 'ACfake000:fake-token',
+      RECOVERY_SMS_AUTH: 'Authorization: Basic {{key64}}',
+      RECOVERY_SMS_FORMAT: 'form',
+      RECOVERY_SMS_FROM: '+15005550006',
+      RECOVERY_SMS_BODY: 'To={{to}}&From={{from}}&Body={{text}}',
+      RECOVERY_EMAIL_URL: 'https://api.brevo.com/v3/smtp/email',
+      RECOVERY_EMAIL_KEY: 'xkeysib-fake',
+      RECOVERY_EMAIL_AUTH: 'api-key: {{key}}',
+      RECOVERY_EMAIL_FROM: 'no-reply@example.test',
+      RECOVERY_EMAIL_BODY: '{"sender":{"name":"Mosaid","email":"{{from}}"},"to":[{"email":"{{to}}"}],"subject":"{{subject}}","textContent":"{{text}}"}',
+    });
+    expect(c.recovery?.sms).toMatchObject({ format: 'form', from: '+15005550006' });
+    expect(c.recovery?.email).toMatchObject({ format: 'json', authHeader: 'api-key' });
+  });
+
   it('values are JSON-escaped: a quote in a value cannot add a field', () => {
     const out = fill('{"to":"{{to}}","text":"{{text}}"}', { to: 'x","admin":"true', text: 'a\nb', subject: '', from: '', key: '' });
     expect(JSON.parse(out)).toEqual({ to: 'x","admin":"true', text: 'a\nb' });

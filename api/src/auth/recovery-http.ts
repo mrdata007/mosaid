@@ -9,9 +9,13 @@
 //   RECOVERY_EMAIL_URL / _KEY / _AUTH  same for e-mail
 //   RECOVERY_EMAIL_BODY  default {"to":"{{to}}","subject":"{{subject}}","text":"{{text}}"}
 //   RECOVERY_EMAIL_FROM  sender address, as {{from}} in the template (optional)
-// Placeholders: {{to}} {{text}} {{subject}} {{from}} {{key}}; each value is JSON-escaped where it
-// goes, so a value can never break the JSON or add a field. The template is checked at start (it
-// must give valid JSON). 2xx = sent; anything else, or 10 s without an answer, is a failure (the
+//   RECOVERY_SMS_FROM    sender number / name, as {{from}} (optional)
+//   RECOVERY_*_FORMAT    json (default) or form (application/x-www-form-urlencoded, e.g. Twilio)
+// Placeholders: {{to}} {{text}} {{subject}} {{from}} {{key}} in the body; each value is JSON-escaped
+// (json) or URL-encoded (form) where it goes, so a value can never break the body or add a field.
+// In the header line: {{key}} (the key as is) or {{key64}} (base64 of the key: HTTP Basic with a key
+// written "user:password", e.g. Twilio's "AccountSid:AuthToken"). The template is checked at start.
+// Presets for Twilio (SMS) and Brevo (e-mail): deploy/mosaid.env.example. 2xx = sent; anything else, or 10 s without an answer, is a failure (the
 // route logs recovery_send_failed:<channel>; the code, the address and the key are never logged).
 import type { RecoveryMessage, RecoverySender } from './recovery.js';
 
@@ -25,6 +29,7 @@ export interface ProviderConfig {
   authValue: string;
   body: string;
   from: string;
+  format: 'json' | 'form';
 }
 
 export interface RecoveryProviders {
@@ -42,9 +47,14 @@ export const recoveryText = (code: string) =>
 
 const PLACEHOLDER = /\{\{(to|text|subject|from|key)\}\}/g;
 
-/** The template with every placeholder replaced by its JSON-escaped value. */
-export function fill(template: string, v: Record<'to' | 'text' | 'subject' | 'from' | 'key', string>): string {
-  return template.replace(PLACEHOLDER, (_m, name: keyof typeof v) => JSON.stringify(v[name]).slice(1, -1));
+/** The template with every placeholder replaced by its JSON-escaped (json) or URL-encoded (form) value. */
+export function fill(template: string, v: Record<'to' | 'text' | 'subject' | 'from' | 'key', string>, format: 'json' | 'form' = 'json'): string {
+  return template.replace(PLACEHOLDER, (_m, name: keyof typeof v) => (format === 'form' ? encodeURIComponent(v[name]) : JSON.stringify(v[name]).slice(1, -1)));
+}
+
+/** The header value: {{key}} as is, {{key64}} base64 of the key (HTTP Basic). */
+export function authHeaderValue(template: string, key: string): string {
+  return template.replaceAll('{{key64}}', Buffer.from(key, 'utf8').toString('base64')).replaceAll('{{key}}', key);
 }
 
 /**
@@ -75,16 +85,24 @@ export function providerFromEnv(
   if (!/^[A-Za-z0-9-]{1,64}$/.test(authHeader)) throw new Error(`${prefix}_AUTH`);
   const authValue = auth.slice(colon + 1).trim();
   if (CTRL.test(auth)) throw new Error(`${prefix}_AUTH`);
+  const formatRaw = (e[`${prefix}_FORMAT`] ?? '').trim() || 'json';
+  if (formatRaw !== 'json' && formatRaw !== 'form') throw new Error(`${prefix}_FORMAT`);
+  const format: 'json' | 'form' = formatRaw;
   const body = (e[`${prefix}_BODY`] ?? '').trim() || (prefix === 'RECOVERY_SMS' ? DEFAULT_SMS_BODY : DEFAULT_EMAIL_BODY);
-  try {
-    JSON.parse(fill(body, { to: 'x', text: 'x"\\\n', subject: 'x', from: 'x', key: 'x' }));
-  } catch {
+  if (format === 'json') {
+    try {
+      JSON.parse(fill(body, { to: 'x', text: 'x"\\\n', subject: 'x', from: 'x', key: 'x' }));
+    } catch {
+      throw new Error(`${prefix}_BODY`);
+    }
+  } else if (!/^[A-Za-z0-9_.\-[\]]+=[^&=\s]*(&[A-Za-z0-9_.\-[\]]+=[^&=\s]*)*$/.test(body)) {
+    // name=value&name=value, values only placeholders or plain text without spaces
     throw new Error(`${prefix}_BODY`);
   }
   if (!body.includes('{{to}}') || !body.includes('{{text}}')) throw new Error(`${prefix}_BODY`);
   const from = (e[`${prefix}_FROM`] ?? '').trim();
   if (CTRL.test(from)) throw new Error(`${prefix}_FROM`);
-  return { url, key, authHeader, authValue, body, from };
+  return { url, key, authHeader, authValue, body, from, format };
 }
 
 export type Fetcher = (
@@ -122,9 +140,12 @@ export function httpRecoverySender(
       const v = { to: m.to, text: recoveryText(m.code), subject: RECOVERY_SUBJECT, from: c.from, key: c.key };
       const res = await fetcher(c.url, {
         method: 'POST',
-        // The header gets the raw key (a header is not JSON); the body gets JSON-escaped values.
-        headers: { 'content-type': 'application/json', [c.authHeader]: c.authValue.replaceAll('{{key}}', c.key) },
-        body: fill(c.body, v),
+        // The header gets the raw key (or its base64); the body gets JSON-escaped / URL-encoded values.
+        headers: {
+          'content-type': c.format === 'form' ? 'application/x-www-form-urlencoded' : 'application/json',
+          [c.authHeader]: authHeaderValue(c.authValue, c.key),
+        },
+        body: fill(c.body, v, c.format),
         signal: AbortSignal.timeout(10_000),
       });
       // The answer is never read (it may echo the message): released at once.
