@@ -1,6 +1,6 @@
 // REVIEW STOP 5 (personal data) fixes, turned from the QA probe (qa-imports-pii.test.ts, holes H1-H5)
 // into assertions, with the real employees target (T5). Invented numbers only.
-//   H1 an unmapped personal column: masked on screen (rows, sample); never in the report (mapped columns only)
+//   H1 an unmapped personal column: masked in the sample, pruned from the stored cells once tested (0196); never in the report
 //   H2 the upload preview: an unrecognised personal header / CIN-shaped value masked
 //   H3 a CIN-shaped value in a non-personal column: masked in params, rows and report
 //   H4 a CIN-shaped header cell masked before it is stored
@@ -37,7 +37,8 @@ describe('personal data (STOP 5 fixes)', () => {
     await h.runAll(owner, id, hash);
     const rows = await h.rowsOf(owner, id);
     expect(has(JSON.stringify(rows), 'SP112200')).toBe(false);
-    expect(rows.rows.find((r) => r.status === 'error')!.cells).toEqual(['N'.repeat(81), 'M2', '••••••00']);
+    // 0196: the unmapped column is not stored at all once the test starts (it was masked before)
+    expect(rows.rows.find((r) => r.status === 'error')!.cells).toEqual(['N'.repeat(81), 'M2', null]);
     const rep = await h.app.inject({ method: 'GET', url: `/v1/imports/${id}/report`, headers: bearer(owner) });
     const xml = rep.rawPayload.toString('utf8');
     expect(has(xml, 'SP112200')).toBe(false);

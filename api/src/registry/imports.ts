@@ -18,6 +18,7 @@ import {
   importsPrecheck,
   importsRefClaim,
   importsRefsFind,
+  importsRefusedCells,
   importsRows,
   importsSetMapping,
   importsStage,
@@ -192,6 +193,14 @@ export const IMPORTS_INTERNAL_ENTRIES = [
   }),
   registerOp(importsCells, {
     sql: `SELECT app.import_job_cells($1::uuid) AS v`,
+    params: (i) => [i.jobId],
+    guard: IMPORT,
+    map: v,
+  }),
+  // The refused-lines file after a run (0196, BUG-12): the author's error lines, cells NOT masked (the
+  // database answers the author only, mapped columns only, while the cells live). Never public.
+  registerOp(importsRefusedCells, {
+    sql: `SELECT app.import_job_refused_cells($1::uuid) AS v`,
     params: (i) => [i.jobId],
     guard: IMPORT,
     map: v,

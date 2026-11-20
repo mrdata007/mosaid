@@ -193,6 +193,13 @@ export const importsHead = defineOp({ name: 'imports.head', input: z.strictObjec
 export const ImportLine = z.strictObject({ line: z.number().int(), cells: z.array(ImportCellValue) });
 export const importsCells = defineOp({ name: 'imports.cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
 
+/**
+ * The author's refused lines (status error) with their cells as stored, NOT masked, mapped columns only
+ * (`line` = the staged line, like imports.cells), while the cells live (24 h; else []). Only for the
+ * refused-lines file after a run (0196): the author fixes and sends them again. Anyone else: not_found.
+ */
+export const importsRefusedCells = defineOp({ name: 'imports.refused_cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
+
 export const ImportChunkState = z.strictObject({
   replay: z.boolean(),
   status: ImportJobStatus,
