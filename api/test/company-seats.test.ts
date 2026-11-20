@@ -190,8 +190,19 @@ describe('create-company with two people (T11)', () => {
     expect(dry.lines.join('\n')).not.toMatch(/Mot de passe provisoire/);
     expect((await sql<{ pw: string | null }>('SELECT pw_hash AS pw FROM auth.credentials WHERE user_id = $1', [made.ownerUserId]))[0]!.pw).toBeNull();
 
+    // Owner seat: --confirm alone is not enough; the last 4 digits of the called-back number must match.
+    const noTail = cli();
+    expect(await runIssueCredentials([...args, '--confirm'], noTail)).toBe(1);
+    expect(noTail.lines.find((l) => l.startsWith('refused:'))).toMatch(/--confirm-phone-tail/);
+    const wrongTail = cli();
+    const wrong = String((Number(ownerPhone.slice(-4)) + 1) % 10_000).padStart(4, '0');
+    expect(await runIssueCredentials([...args, '--confirm', '--confirm-phone-tail', wrong], wrongTail)).toBe(1);
+    expect(wrongTail.lines.find((l) => l.startsWith('refused:'))).toMatch(/does not match/);
+    expect(await runIssueCredentials([...args, '--confirm', '--confirm-phone-tail', '12a4'], cli())).toBe(1);
+    expect((await sql<{ pw: string | null }>('SELECT pw_hash AS pw FROM auth.credentials WHERE user_id = $1', [made.ownerUserId]))[0]!.pw).toBeNull();
+
     const real = cli();
-    expect(await runIssueCredentials([...args, '--confirm'], real)).toBe(0);
+    expect(await runIssueCredentials([...args, '--confirm', '--confirm-phone-tail', ownerPhone.slice(-4)], real)).toBe(0);
     const login = valueOf(real.lines, 'Identifiant')!;
     const temp = valueOf(real.lines, 'Mot de passe provisoire')!;
     expect(login).toBe(ownerPhone);
@@ -206,6 +217,12 @@ describe('create-company with two people (T11)', () => {
     expect(n).toEqual([{ user_id: made.adminUserId, display_name: 'Sanaa Employee' }]);
     // The owner, now awake, may give a sheet himself (his PIN is fresh).
     expect((await owner.post('/v1/auth/credentials', { userId: made.adminUserId })).status).toBe(200);
+  });
+
+  it('issue-credentials on a non-owner seat needs no phone tail', async () => {
+    const d = cli();
+    expect(await runIssueCredentials(['--company', made.companyId, '--user', made.adminUserId, '--confirm'], d)).toBe(0);
+    expect(valueOf(d.lines, 'Identifiant')).toBe(adminPhone);
   });
 
   it('issueStaffSheet: a new sheet kills the previous one; wrong company -> not_found', async () => {

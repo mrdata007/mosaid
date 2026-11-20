@@ -5,7 +5,7 @@
 // placeholders in the API's format; no password reaches the database. Invented data only.
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Db } from '../src/db.js';
+import { openPg, type Db } from '../src/db.js';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
@@ -136,6 +136,10 @@ describe('app.admin_create_company_with_seats (T11)', () => {
     expect(await errOf(create({ hash: 'en-clair-123456' }))).toBe('invalid_event');
     expect(await errOf(create({ days: 8 }))).toBe('invalid_event');
     expect(await errOf(create({ days: 0 }))).toBe('invalid_event');
+    // Control characters (a newline, a tab) in any name (REVIEW STOP 2).
+    expect(await errOf(create({ name: 'Menuiserie\nFausse ligne' }))).toBe('invalid_event');
+    expect(await errOf(create({ owner: 'Proprietaire\nEssai' }))).toBe('invalid_event');
+    expect(await errOf(create({ admin: 'Employe\tEssai' }))).toBe('invalid_event');
     expect(await companies()).toBe(mid);
     expect(mid - before).toBeLessThanOrEqual(1);
   });
@@ -216,5 +220,62 @@ describe("the owner's first-connection notice: who holds an admin role, and sinc
       await q(`UPDATE auth.events SET at = now() - interval '31 days' WHERE user_id = $1 AND kind = 'account_activated'`, [m.owner_user_id]);
     });
     expect(await notice(owner)).toEqual([]);
+  });
+});
+
+describe('owner recovery never wakes a sleeping seat (REVIEW STOP 2)', () => {
+  const startRec = (contact: string, req = sha(rnd()), code = sha(rnd())) =>
+    auth<{ channel: string }>('SELECT channel FROM auth.start_owner_recovery($1, $2, $3)', [contact, req, code]);
+
+  it('sleeping seat: start answers as for an unknown contact (no row, nothing stored); finish refuses it too', async () => {
+    const m = await create({ name: 'Atelier Recuperation' });
+    const ownerPhone = (await sql<{ p: string }>('SELECT phone_e164 AS p FROM auth.credentials WHERE user_id = $1', [m.owner_user_id]))[0]!.p;
+    expect(await startRec(ownerPhone)).toEqual([]);
+    expect(await startRec('+212600000001')).toEqual([]); // unknown: the same answer
+    expect(await sql('SELECT 1 FROM auth.recoveries WHERE user_id = $1', [m.owner_user_id])).toEqual([]);
+    expect(await sql(`SELECT 1 FROM auth.events WHERE user_id = $1 AND kind = 'recovery_requested'`, [m.owner_user_id])).toEqual([]);
+    // A recovery row made for such a seat (e.g. before 0194): its right code opens nothing.
+    const req = sha(rnd());
+    const code = sha(rnd());
+    await sql(
+      `INSERT INTO auth.recoveries (company_id, user_id, channel, request_hash, code_hash, expires_at) VALUES ($1, $2, 'sms', $3, $4, now() + interval '10 minutes')`,
+      [m.company_id, m.owner_user_id, req, code],
+    );
+    expect(await auth('SELECT * FROM auth.finish_owner_recovery($1, $2, $3)', [req, code, sha(rnd())])).toEqual([]);
+    expect((await sql<{ n: number }>('SELECT count(*)::int AS n FROM enrolled_devices WHERE user_id = $1', [m.owner_user_id]))[0]!.n).toBe(0);
+    expect(await sql<{ a: boolean }>('SELECT app._seat_activated($1, $2) AS a', [m.company_id, m.owner_user_id])).toEqual([{ a: false }]);
+  });
+
+  it('once the owner has activated (a PIN), recovery works as before: code, then a device', async () => {
+    const m = await create({ name: 'Atelier Reveille' });
+    const ownerPhone = (await sql<{ p: string }>('SELECT phone_e164 AS p FROM auth.credentials WHERE user_id = $1', [m.owner_user_id]))[0]!.p;
+    await sql(`UPDATE auth.credentials SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now() WHERE user_id = $1`, [m.owner_user_id]);
+    const req = sha(rnd());
+    const code = sha(rnd());
+    expect(await startRec(ownerPhone, req, code)).toEqual([{ channel: 'sms' }]);
+    const f = await auth<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.finish_owner_recovery($1, $2, $3)', [req, code, sha(rnd())]);
+    expect(f).toEqual([{ needs_pin: true }]);
+  });
+});
+
+describe('two creations at once with the same number (real Postgres)', () => {
+  it.skipIf(!process.env.TEST_DATABASE_URL)('one company, the other phone_taken; nothing half-made', async () => {
+    const p = newPhone();
+    const a = await openPg(t.url!);
+    const b = await openPg(t.url!);
+    try {
+      const run = (d: Db, n: string) =>
+        d.query(CREATE, [`Course ${n}`, 'Proprietaire Course', p, 'Employe Course', newPhone(), pwHash(), 7]).then(
+          () => 'ok',
+          (e: Error) => e.message,
+        );
+      const res = await Promise.all([run(a, '1'), run(b, '2')]);
+      expect(res.sort()).toEqual(['ok', 'phone_taken']);
+      expect((await sql<{ n: number }>(`SELECT count(*)::int AS n FROM companies WHERE name LIKE 'Course %'`))[0]!.n).toBe(1);
+      expect((await sql<{ n: number }>('SELECT count(*)::int AS n FROM auth.credentials WHERE phone_e164 = $1', [p]))[0]!.n).toBe(1);
+    } finally {
+      await a.close();
+      await b.close();
+    }
   });
 });

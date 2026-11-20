@@ -110,7 +110,7 @@ siège du propriétaire dort (ni appareil, ni mot de passe). La fiche s'affiche 
 main propre ou la lire au téléphone ; si elle part par message, jamais dans un groupe, et la personne
 confirme qu'elle l'a activée (elle ne marche qu'une fois, 7 jours). **Fiche du propriétaire** : seulement
 quand il la demande, après l'avoir **rappelé sur son numéro connu** (celui du papier signé), et remise à
-lui seul, jamais par l'employé : `issue-credentials --company <id> --user <id du propriétaire> --confirm`.
+lui seul, jamais par l'employé : `issue-credentials --company <id> --user <id du propriétaire> --confirm --confirm-phone-tail <4 derniers chiffres du numéro rappelé>`.
 À sa première connexion il voit qui a un rôle admin et depuis quand. `issue-credentials --sleeping`
 liste les propriétaires qui n'ont pas activé leur compte après 30 jours (rappel, rien n'est retiré).
 

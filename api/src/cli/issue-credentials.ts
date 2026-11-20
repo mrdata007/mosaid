@@ -1,4 +1,5 @@
 // `npm run issue-credentials -- --company <uuid> --user <uuid> [--confirm]`
+// `npm run issue-credentials -- --company <uuid> --user <owner uuid> --confirm --confirm-phone-tail NNNN`
 // `npm run issue-credentials -- --sleeping [--days 30]`
 // Mosaid staff only, on the server as the admin (migration) login, DATABASE_ADMIN_URL, like reset-owner.
 // Makes a new access sheet (identifier + single-use temporary password, 7 days) for any person of the
@@ -6,7 +7,9 @@
 // stops working.
 // OWNER SHEETS ONLY AFTER A CALL-BACK ON THE OWNER'S KNOWN NUMBER (the one from the signed order),
 // never on the word of an employee, never to another number. Hand the sheet to the owner himself.
-// Without --confirm it prints the person and his number back and does nothing.
+// Without --confirm it prints the person and his number back and does nothing. For an OWNER seat,
+// --confirm also needs --confirm-phone-tail NNNN: the last 4 digits of the number you called back,
+// which must match his known number (a typed-in id of the wrong person is caught).
 // --sleeping lists the owners who have not activated their seat N days (default 30) after joining
 // (app.admin_owners_not_activated, 0194): "le propriétaire n'a pas encore activé son compte".
 // Needs PIN_PEPPER (the server's: the sheet is hashed with it) and WEB_APP_URL.
@@ -19,7 +22,7 @@ import { openAdminDb, requireEnv } from './pg-db.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE = [
-  'usage: issue-credentials --company <uuid> --user <uuid> [--confirm]',
+  'usage: issue-credentials --company <uuid> --user <uuid> [--confirm] [--confirm-phone-tail NNNN (owner seat)]',
   '   or: issue-credentials --sleeping [--days 30]',
 ];
 
@@ -93,10 +96,16 @@ export async function runIssueCredentials(argv: readonly string[], deps: CliDeps
     out(`person  : ${who.name}  ${who.phone}  (${who.is_owner ? 'OWNER' : who.role})`);
     if (who.is_owner) {
       out('OWNER SEAT: only after calling the owner back on this number (from the signed order) and only for him.');
+      out('           --confirm also needs --confirm-phone-tail with the last 4 digits of the number you called.');
     }
     if (!argv.includes('--confirm')) {
       out('Nothing issued. Check the person and the number, then run again with --confirm.');
       return 2;
+    }
+    if (who.is_owner) {
+      const tail = argOf(argv, 'confirm-phone-tail');
+      if (!tail || !/^\d{4}$/.test(tail)) return fail('owner seat: add --confirm-phone-tail NNNN (last 4 digits of the number you called back)');
+      if (!who.phone.endsWith(tail)) return fail("owner seat: --confirm-phone-tail does not match the owner's known number; nothing issued");
     }
     const hasher = await deps.hasher();
     const sheet = await issueStaffSheet(db, hasher, { companyId, userId });
