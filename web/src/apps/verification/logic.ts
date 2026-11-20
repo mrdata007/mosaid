@@ -16,6 +16,7 @@
 // invalid_event (no "Réessayer"; reload and look again).
 import { checksGet, checksWaiting, defineOp, z, type OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
+import { recordPath } from '../record-links';
 
 /** checks.waiting with subjectType open (any text). */
 export const checksWaitingAny = defineOp({
@@ -41,6 +42,20 @@ export type Subject = KnownSubject | 'unknown';
 
 export function subjectOf(type: string): Subject {
   return (KNOWN_SUBJECTS as readonly string[]).includes(type) ? (type as KnownSubject) : 'unknown';
+}
+
+/**
+ * Where the record behind a check opens (pure, L11): the bill, customer, supplier or invoice (documents recordPath),
+ * the tender or the caution (Marchés), the worker's employee card; null for a subject with no record screen
+ * (company_legal, company_qualification, unknown). The page draws it only when the person may open it.
+ */
+export function subjectPath(type: string, id: string): string | null {
+  const s = subjectOf(type);
+  if (s === 'supplier_invoice' || s === 'customer' || s === 'supplier' || s === 'invoice') return recordPath(s, id);
+  if (s === 'tender_bid') return `/a/marches/appels-offres/${encodeURIComponent(id)}`;
+  if (s === 'guarantee') return `/a/marches/cautions/${encodeURIComponent(id)}`;
+  if (s === 'worker_identity') return `/a/employes/employes/${encodeURIComponent(id)}`;
+  return null;
 }
 
 /** Subjects whose content this screen can read, so the Checker may decide them (company_legal: no read op yet). */

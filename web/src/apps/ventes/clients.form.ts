@@ -14,6 +14,8 @@ import { CustomerMailPanel } from './CustomerMailPanel';
 import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
 import { CustomerHoldAction, CustomerHoldLabel, CustomerHoldNotice } from './wholesale/CreditHold';
 import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
+import { CustomerPricesPanel } from './wholesale/CustomerPricesPanel';
+import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH, PROJECT_LIST_PATH, QUOTE_PATH } from './links';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
@@ -106,11 +108,19 @@ export function checkBanner(r: Customer): { tone: 'warning' | 'danger'; labelKey
   return null;
 }
 
-/** "Ventes N" / "Factures N" (K-10), from the server's counts; null (no sales.view) = not drawn. Inert until their screens exist. */
+/**
+ * "Ventes N" / "Factures N" (K-10), from the server's counts; null (no sales.view) = not drawn. L7: each opens
+ * its list on this customer (q=customer:<name>: the lists' customer search, a "contains" on the server), and
+ * "Devis" / "Projets" (no count in customers.get: the label alone) open the quotes (every quote, not only
+ * "Mes devis") and the projects (projects.list searches a customer too).
+ */
 export function customerSmartButtons(r: Customer): SmartButton[] {
+  const sales = r.salesCount !== null;
   return [
-    ...(r.salesCount !== null ? [{ id: 'sales', labelKey: 'ventes:clientForm.smart.sales' as const, count: r.salesCount, icon: 'sales' as const, inert: true }] : []),
-    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, inert: true }] : []),
+    ...(sales ? [{ id: 'quotes', labelKey: 'ventes:clientForm.smart.quotes' as const, count: null, icon: 'document' as const, fit: true, to: listWith(QUOTE_PATH, 'customer', r.name, true), needs: NEEDS.sales }] : []),
+    ...(sales ? [{ id: 'sales', labelKey: 'ventes:clientForm.smart.sales' as const, count: r.salesCount, icon: 'sales' as const, to: listWith(ORDER_PATH, 'customer', r.name), needs: NEEDS.sales }] : []),
+    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, to: listWith(INVOICE_PATH, 'customer', r.name), needs: NEEDS.sales }] : []),
+    { id: 'projects', labelKey: 'ventes:clientForm.smart.projects', count: null, icon: 'document', fit: true, to: listWith(PROJECT_LIST_PATH, 'customer', r.name), needs: NEEDS.projects },
   ];
 }
 const text = (s: string): string | null => (s.trim() === '' ? null : s.trim());

@@ -24,6 +24,11 @@ const VoiceStatusBase = z.strictObject({
   listening: z.boolean(),
   /** The caller agreed that their voice is sent (and has not withdrawn). */
   consented: z.boolean(),
+  /**
+   * Slice 6: the server can make new name clips (its ElevenLabs key is set). false: the web hides the
+   * speaker on screens (spec §6.5); the pack itself still plays from the Voix card.
+   */
+  available: z.boolean(),
 });
 
 /**
@@ -58,3 +63,32 @@ export const voiceSetLanguage = defineOp({
 });
 
 export const VOICE_OPS = [voiceStatus, companySetVoice, voiceSetLanguage] as const;
+
+// ---------------------------------------------------------------------------------------------
+// Slice 6: one name spoken at run time (POST /v1/voice/name, spec §5, §6.4). Server and web
+// normalise the same way, so the server's stored clip and the web's cached one share one key.
+// ---------------------------------------------------------------------------------------------
+
+/** The longest name the server will speak, in characters (code points) after normalisation. */
+export const VOICE_NAME_MAX_CHARS = 60;
+
+/** NFC, trimmed, every run of white space made one plain space. */
+export const normaliseVoiceName = (text: string): string => text.normalize('NFC').trim().replace(/\s+/g, ' ');
+
+// Line breaks (any kind) and control characters: a name never holds one.
+const BREAK_OR_CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+const DIGITS_ONLY = /^[\p{Nd} ]+$/u;
+
+/** The normalised name, or null when it may not be spoken: empty, > 60 characters, a line break, digits only. */
+export function parseVoiceName(text: string): string | null {
+  const trimmed = text.normalize('NFC').trim();
+  if (BREAK_OR_CONTROL.test(trimmed)) return null;
+  // invisible format characters (zero-width, bidi marks) would make endless paid 'different' names (review fix)
+  if (/\p{Cf}/u.test(trimmed) || !/\p{L}/u.test(trimmed)) return null;
+  const name = normaliseVoiceName(trimmed);
+  if (name === '' || [...name].length > VOICE_NAME_MAX_CHARS || DIGITS_ONLY.test(name)) return null;
+  return name;
+}
+
+/** Body of POST /v1/voice/name. The text is checked with parseVoiceName after this (400 invalid_input). */
+export const VoiceNameBody = z.strictObject({ text: z.string().max(1000), lang: VoiceLanguage });

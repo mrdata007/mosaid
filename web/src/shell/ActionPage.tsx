@@ -176,12 +176,27 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const found = findAction(apps, params.app ?? '', params.action ?? '');
-  if (!found || !grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <Navigate to="/" replace />;
+  if (!found) return <Navigate to="/" replace />;
+  // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
+  if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
       <Suspense fallback={<Loading rows={6} />}>
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
     </ErrorBoundary>
+  );
+}
+
+/** A screen that needs a right this person does not hold: a plain sentence and the way home. */
+function NoAccess() {
+  const { t } = useTranslation('shell');
+  return (
+    <div className="o-content" data-no-access="">
+      <Empty title={t('noAccess.title')} help={t('noAccess.help')} />
+      <p className="o-state">
+        <Link to="/">{t('backHome')}</Link>
+      </p>
+    </div>
   );
 }

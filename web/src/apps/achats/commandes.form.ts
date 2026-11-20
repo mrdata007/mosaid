@@ -29,6 +29,7 @@ import { MoneyEvent, refusalOf } from '../comptabilite/money';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
 import { useUnitOptions, useVatOptions } from '../ventes/devis.form';
+import { BILL_PATH, listWith, NEEDS, recordPath } from '../ventes/links';
 import type { LabelKey } from '../registry';
 import { BILLING_STATUS, poNumber, RECEIPT_STATUS } from './commandes.list';
 import { CreateBillDialog, SupplierRefDialog } from './facture';
@@ -105,6 +106,44 @@ export function poLinesInput(lines: PoLineDraft[]) {
     const base = { itemId: l.item!.value, unitId: l.unitId!, qty: parseQty(l.qty)! };
     return l.typed ? { ...base, ...l.typed } : { ...base, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
   });
+}
+
+/** What the reorder list hands to a new order (navigation state `{ prefill }`): the supplier and one line per item to buy. */
+export interface PoPrefill {
+  supplier: { id: string; name: string };
+  lines: { itemId: string; name: string; unitId: string; qty: string }[];
+}
+
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+
+/** The prefill of a new order from the navigation state, or null when it is not what the reorder list writes (every field is checked). */
+export function parsePoPrefill(state: unknown): PoPrefill | null {
+  const raw = state && typeof state === 'object' ? (state as { prefill?: unknown }).prefill : null;
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 20_000) return null;
+  try {
+    const v = JSON.parse(raw) as { supplier?: { id?: unknown; name?: unknown }; lines?: unknown };
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!v.supplier || !isText(v.supplier.id, 40) || !uuid.test(v.supplier.id) || !isText(v.supplier.name, 200) || !Array.isArray(v.lines) || v.lines.length === 0 || v.lines.length > 50) return null;
+    const lines: PoPrefill['lines'] = [];
+    for (const l of v.lines as Record<string, unknown>[]) {
+      if (!isText(l.itemId, 40) || !uuid.test(l.itemId) || !isText(l.unitId, 40) || !uuid.test(l.unitId) || !isText(l.name, 200) || !isText(l.qty, 20)) return null;
+      const q = parseQty(l.qty);
+      if (q === null || q <= 0) return null;
+      lines.push({ itemId: l.itemId, name: l.name, unitId: l.unitId, qty: l.qty });
+    }
+    return { supplier: { id: v.supplier.id, name: v.supplier.name }, lines };
+  } catch {
+    return null;
+  }
+}
+
+/** A new order started from the reorder list: the supplier and the items with the quantities to buy; the prices are typed by the buyer. */
+export function poFromPrefill(base: PoDraft, p: PoPrefill): PoDraft {
+  return {
+    ...base,
+    supplier: { value: p.supplier.id, label: p.supplier.name },
+    lines: p.lines.map((l) => ({ key: newKey(), item: { value: l.itemId, label: l.name }, qty: l.qty, unitId: l.unitId, price: '', vatRateBp: DEFAULT_RATE, typed: null, savedHt: null, received: null, billed: null })),
+  };
 }
 
 export function validatePo(d: PoDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> {
@@ -240,7 +279,11 @@ export function poSmartButtons(r: PurchaseOrder): SmartButton[] {
   const target = only ? `/a/achats/receptions/${only.id}` : r.receipts.length > 1 ? `/a/achats/receptions?po=${encodeURIComponent(r.id)}` : null;
   const out: SmartButton[] = [];
   if (r.status !== 'draft' || r.receipts.length > 0) out.push({ id: 'receipts', labelKey: k('smart.receipts'), count: live.length, icon: 'truck', ...(target ? { to: target } : { inert: true }) });
-  if (r.bills.length > 0) out.push({ id: 'bills', labelKey: k('smart.bills'), count: r.bills.length, icon: 'invoice', fit: true, to: `/a/comptabilite/factures-fournisseurs/${r.bills[0]!.id}` });
+  // L4: one bill opens it; several open the supplier's bills (bills.list cannot filter on an order)
+  if (r.bills.length > 0) {
+    const to = r.bills.length === 1 ? recordPath(BILL_PATH, r.bills[0]!.id) : listWith(BILL_PATH, 'supplier', r.supplierName);
+    out.push({ id: 'bills', labelKey: k('smart.bills'), count: r.bills.length, icon: 'invoice', fit: true, to, needs: NEEDS.purchases });
+  }
   return out;
 }
 
@@ -269,6 +312,10 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   titleStar: true,
   title: (r) => (r ? poNumber(r) : null),
   toDraft: (r) => poDraft(r),
+  prefill: (state, base) => {
+    const p = parsePoPrefill(state);
+    return p ? poFromPrefill(base, p) : null;
+  },
   validate: (d) => validatePo(d),
   save: savePo,
   saveErrorKeys: { invalid_transition: k('errors.notDraft'), invalid_event: k('errors.invalid_event'), invalid_rate: k('errors.invalid_rate'), invalid_amount: k('errors.invalid_amount') },
@@ -304,6 +351,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       widget: 'many2one',
       required: true,
       placeholderKey: k('fields.supplierPlaceholder'),
+      opens: 'supplier',
       get: (d) => d.supplier,
       set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }),
       // purchase_orders.update has no supplier: it is chosen once

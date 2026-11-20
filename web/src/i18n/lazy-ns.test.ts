@@ -21,7 +21,8 @@ const rel = (f: string) => relative(SRC, f).replace(/\\/g, '/');
 /** First-load files allowed to read a lazy catalogue (the keys they read are in EXTRA_KEYS). */
 const EAGER_USERS: Record<string, string[]> = { 'shell/ActivityMenu.tsx': ['views'] };
 /** Shared lazy views reading a lazy catalogue behind i18n.exists (a fallback when not loaded). */
-const VIEW_USERS: Record<string, string[]> = { 'views/chatter/Thread.tsx': ['ventes'] };
+// apps/documents/RecordDocuments.tsx (the chatter paperclip) loads documents and compta (money.tsx, via events.ts) with its first imports.
+const VIEW_USERS: Record<string, string[]> = { 'views/chatter/Thread.tsx': ['ventes'], 'apps/documents/RecordDocuments.tsx': ['documents'], 'apps/comptabilite/money.tsx': ['compta'] };
 
 const code = new Map<string, string>();
 function read(f: string): string {

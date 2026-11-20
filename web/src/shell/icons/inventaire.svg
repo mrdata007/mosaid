@@ -1,1 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Inventaire"><rect x="5" y="25" width="17" height="17" rx="2.5" fill="#E4D7FC" stroke="#7C3AED"/><rect x="26" y="25" width="17" height="17" rx="2.5" fill="#E4D7FC" stroke="#7C3AED"/><rect x="15.500" y="5" width="17" height="17" rx="2.5" fill="#fff" stroke="#7C3AED"/><path d="M24 5v6.500M13.500 25v6M34.500 25v6" stroke="#7C3AED"/></svg>
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="48" height="48">
+  <title>Stacked inventory boxes on a shelf</title>
+  <g stroke="#3B2BF5" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
+    <g id="shelf-feet" fill="#D9D5FD">
+      <path d="M147 869H251V948C251 970 233 988 211 988H187C165 988 147 970 147 948Z" />
+      <path d="M773 869H877V948C877 970 859 988 837 988H813C791 988 773 970 773 948Z" />
+    </g>
+    <g id="upper-box">
+      <rect x="258" y="65" width="508" height="325" rx="65" fill="#D9D5FD" />
+      <path d="M442 65H582V192Q582 206 569 199L512 174L455 199Q442 206 442 192Z" fill="#FFFFFF" />
+      <rect x="561" y="249" width="149" height="81" rx="26" fill="#FFFFFF" stroke="none" />
+    </g>
+    <g id="lower-box">
+      <rect x="158" y="391" width="708" height="407" rx="72" fill="#D9D5FD" />
+      <path d="M427 391H597V544Q597 561 581 553L512 523L443 553Q427 561 427 544Z" fill="#FFFFFF" />
+      <rect x="595" y="631" width="205" height="100" rx="30" fill="#FFFFFF" stroke="none" />
+    </g>
+    <rect id="shelf" x="44" y="797" width="936" height="82" rx="41" fill="#FFFFFF" />
+  </g>
+</svg>

@@ -20,7 +20,8 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import { titleNumber } from './display-number';
-import type { FormAction, FormDef, Many2OneSource, Option } from '../../views/form/types';
+import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
+import { NEEDS, ORDER_PATH, recordPath } from './links';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
 import { lineMoney, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
@@ -179,10 +180,16 @@ const typed = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => edited(l, 
 /** A new item (picked or scanned): its own unit and a fresh proposal. */
 const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null): LineDraft => edited(l, { item, unitId, typed: false, pricedKey: null, proposal: null, priceRuleId: null });
 
+/** L3: the sales order the quote became (quotes.get orderId), by its BC number. */
+export function quoteSmartButtons(r: Quote): SmartButton[] {
+  return r.orderId ? [{ id: 'order', labelKey: 'ventes:devisForm.smart.order', count: null, icon: 'sales', fit: true, to: recordPath(ORDER_PATH, r.orderId), needs: NEEDS.sales }] : [];
+}
+
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   key: 'ventes.devis.form',
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
   notice: QuoteCreditAlert,
+  smartButtons: quoteSmartButtons,
   useRecord(id) {
     const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
@@ -293,6 +300,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       widget: 'many2one',
       required: true,
       placeholderKey: 'ventes:devisForm.customerPlaceholder',
+      opens: 'customer',
       get: (d) => d.customer,
       set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }),
       // the database keeps the customer of a saved quote (quotes.update has no customer)

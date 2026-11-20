@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsPropose, mePermissions } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, locationsList, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -20,6 +20,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { billActions, billBanner, billLinesInput } from '../fournisseurs';
+import { receiveLocationOf } from '../bills.dialogs';
 import { comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -85,7 +86,7 @@ describe('vendor bills screens', () => {
     expect(within(sans).getByText('Sans pièce')).toBeInTheDocument();
     expect(within(screen.getByText('F-222').closest('tr')!).queryByText('Sans pièce')).toBeNull();
     const partial = screen.getByText('2026/0003').closest('tr')!;
-    expect(within(partial).getByText('Partiellement réglé')).toBeInTheDocument();
+    expect(within(partial).getByText('Partiellement réglée')).toBeInTheDocument();
   });
 
   it('Créer manuellement: a bill without a file (fileId null); a double save sends one event id', async () => {
@@ -175,7 +176,8 @@ describe('vendor bills screens', () => {
 
   it('a Checker (text.check, no purchases.view) has no Fournisseurs menu and cannot open a bill here', async () => {
     const { router } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`, { permissions: ['sales.view', 'text.check'] });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
+    expect(router.state.location.pathname).not.toBe('/');
   });
 });
 
@@ -186,5 +188,56 @@ describe('suppliers (C-18)', () => {
     expect(await screen.findByText(/en attente|vérif/i)).toBeInTheDocument();
     expect(calls('suppliers.get')).toHaveLength(1);
     expect(screen.queryByText('Tissage Azilal')).toBeNull();
+  });
+});
+
+describe('Confirmer a bill that brings items: where the stock goes (N7)', () => {
+  const STORE = '00000000-0000-4000-8000-0000000fe001';
+  const base = demoBills().find((b) => b.id === FORM_BILLS.selfApproved)!;
+  const withItems = { ...base, lines: base.lines.map((l, i) => (i === 0 ? { ...l, itemId: '00000000-0000-4000-8000-0000000fe002' } : l)) };
+  const places = [
+    { id: '00000000-0000-4000-8000-0000000fe010', kind: 'warehouse' as const, name: 'Dépôt principal', photoPath: null, isDefault: true, active: true },
+    { id: STORE, kind: 'site' as const, name: 'Chantier Villa Anfa', photoPath: null, isDefault: false, active: true },
+  ];
+
+  it('a bill with an item line opens a dialog; one without items confirms at once', () => {
+    const plain = billActions({ ...base, lines: base.lines.map((l) => ({ ...l, itemId: null })) } as never).find((x) => x.id === 'confirm')!;
+    expect(plain.run).toBeDefined();
+    expect(plain.dialog).toBeUndefined();
+    const asking = billActions(withItems as never).find((x) => x.id === 'confirm')!;
+    expect(asking.dialog).toBeDefined();
+    expect(asking.run).toBeUndefined();
+    expect(receiveLocationOf('')).toBeNull();
+    expect(receiveLocationOf(STORE)).toBe(STORE);
+  });
+
+  it('the chosen store is sent as receiveLocationId, with one event id; the default depot is null', async () => {
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, withItems as never));
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [...first, fixture(locationsList, places), fixture(locationsList, places), fixture(locationsList, places)] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Emplacement de réception' }), 'Chantier Villa Anfa');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
+    expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ billId: FORM_BILLS.selfApproved, receiveLocationId: STORE, clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  });
+
+  it('left on the default depot, the request is as before (receiveLocationId null)', async () => {
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, withItems as never));
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [...first, fixture(locationsList, places), fixture(locationsList, places), fixture(locationsList, places)] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
+    expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ receiveLocationId: null });
+  });
+
+  it('check_required inside the dialog is said in words (nothing written)', async () => {
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, withItems as never));
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [failure(billsConfirm, 409, 'check_required'), ...first, fixture(locationsList, places), fixture(locationsList, places)] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
   });
 });

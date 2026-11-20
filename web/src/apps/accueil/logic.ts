@@ -91,11 +91,16 @@ export const SHOP_SAFE_CODES: readonly string[] = ['stock.view_movements', 'prod
 /** Holds a code no shop phone can hold: an office member for sure. */
 export const isOfficeMember = (granted: ReadonlySet<string>): boolean => [...granted].some((c) => !SHOP_SAFE_CODES.includes(c));
 
+/** The codes that open the Comptabilité home (registry: tableau-de-bord anyOf), the cash tile's target. */
+export const DASHBOARD_CODES: readonly string[] = ['payments.view', 'purchases.view', 'cash.view'];
+
 export function wanted(granted: ReadonlySet<string>): Wanted {
   const office = isOfficeMember(granted);
   return {
-    // every member but the shop phone; its sections come back null without their right (compta home rule)
-    dashboard: ['payments.view', 'purchases.view', 'cash.view', 'supplier_payments.view'].some((c) => granted.has(c)),
+    // every member but the shop phone; its sections come back null without their right (compta home rule).
+    // B5: the codes of the Comptabilité home (registry anyOf); supplier_payments.view alone fills no section
+    // (the bills need purchases.view), so it does not ask it on its own.
+    dashboard: DASHBOARD_CODES.some((c) => granted.has(c)),
     checks: granted.has('text.check'),
     kpis: granted.has('purchases.view'),
     tenders: granted.has('tenders.view'),
@@ -183,14 +188,16 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
       to: to('owe'),
     });
   }
-  if (d?.cash) {
+  // B5: the cash tile only for someone who can open its target (no dead tile)
+  const cashTo = d?.cash ? to('cash') : null;
+  if (d?.cash && cashTo) {
     const c = d.cash;
     tiles.push({
       id: 'cash',
       big: { kind: 'money', centimes: c.cashCentimes },
       // the last bank balance typed; none typed = no line, never 0
       lines: [{ key: 'cashRegisters' }, ...(c.bankCentimes !== null ? [{ key: 'bank' as const, centimes: c.bankCentimes, date: c.bankAsOf ?? '' }] : [])],
-      to: to('cash'),
+      to: cashTo,
     });
   }
   if (s.checks !== undefined) tiles.push({ id: 'check', big: { kind: 'count', n: s.checks }, lines: [{ key: 'checks', count: s.checks }], to: to('check') });

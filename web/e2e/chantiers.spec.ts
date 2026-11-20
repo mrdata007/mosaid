@@ -139,6 +139,8 @@ test.describe('M-CW-20 / M-CW-21 the office answers a request', () => {
     await page.getByRole('button', { name: 'Transférer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Transférer du dépôt au chantier' });
     await dialog.getByRole('combobox', { name: 'Article Treillis soudé' }).selectOption({ label: 'Fer à béton HA12' });
+    // B2: a free-text line (no item, no unit) has no unit to trust: the office types the quantity
+    await dialog.getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }).fill('5');
     await dialog.getByRole('button', { name: 'Transférer' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider', exact: true }).click();

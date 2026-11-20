@@ -13,7 +13,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
-import { grants } from '../../apps/permissions';
+import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
@@ -67,11 +67,12 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const navigate = useNavigate();
   const location = useLocation();
   const base = useMemo(() => def.toDraft(rec), [def, rec]);
-  const [draft, setDraft] = useState<unknown>(null); // null = untouched
+  // null = untouched; a new record may start from what the screen before handed over (def.prefill): then it is a draft not yet saved
+  const [draft, setDraft] = useState<unknown>(() => (isNew && def.prefill ? def.prefill(location.state, def.toDraft(null)) : null));
   const current = draft ?? base;
   const dirty = draft !== null;
   // the leave guard reads this at navigation time (state updates land a render later)
-  const dirtyRef = useRef(false);
+  const dirtyRef = useRef(draft !== null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -240,8 +241,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const go = (i: number) => pagerIds && a.openRecordFrom(pagerIds[(i + pagerIds.length) % pagerIds.length]!, pagerIds);
   const parent = a.crumbs[0];
   const seen = (x: { stub?: boolean | undefined }) => !x.stub || showStubs();
-  const smart = rec && def.smartButtons ? def.smartButtons(rec).filter(seen) : [];
-  const more = rec && def.smartMore ? def.smartMore(rec).filter(seen) : [];
+  // a link to a screen the person may not open is drawn without it
+  const smart = rec && def.smartButtons ? def.smartButtons(rec).filter(seen).map((b) => linkAllowed(b, granted)) : [];
+  const more = rec && def.smartMore ? def.smartMore(rec).filter(seen).map((b) => linkAllowed(b, granted)) : [];
   // a field the person may not see (e.g. Coût without costs.view) is not drawn; stubs only in the replica build
   const shownField = (f: FieldDef<unknown, unknown>) => seen(f) && grants(granted, f.needs ?? []) && !(f.hidden?.(rec) ?? false);
   const tabs = def.tabs.filter((x) => seen(x) && grants(granted, x.needs ?? []) && (x.when?.(rec) ?? true));
@@ -568,7 +570,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
 /** The radio row above a partner's name (K-10 / K-11: Particulier / Société); read-only shows the chosen one. */
 function TopRadio({ def, draft, rec, editable, onChange }: { def: NonNullable<AnyForm['topRadio']>; draft: unknown; rec: unknown; editable: boolean; onChange: (d: unknown) => void }) {
   const label = useLabel();
-  const options = def.useOptions?.() ?? [];
+  const options = def.useOptions?.(draft) ?? [];
   const value = def.get(draft, rec);
   const ro = !editable || !def.set || (def.readOnly?.(rec) ?? false);
   return (

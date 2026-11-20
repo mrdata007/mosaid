@@ -127,7 +127,7 @@
     "timesheetsHelp": "Encodez des feuilles de temps sur les tâches",
     "billable": "Facturable",
     "billableHelp": "Facturez votre temps et matériel à vos clients",
-    "alias": "Créez des tâches en envoyant un email à",
+    "alias": "Créez des tâches en envoyant un e-mail à",
     "aliasPlaceholder": "par ex. cuisine-villa @ par ex. domain.com"
   },
   "fields": {
@@ -175,7 +175,8 @@
     "orders": "Commandes",
     "invoices": "Factures",
     "documents": "Documents",
-    "collaborators": "Collaborateurs"
+    "collaborators": "Collaborateurs",
+    "site": "Chantier"
   },
   "actions": {
     "accept": "Accepter",
@@ -232,7 +233,7 @@
     "invalid_transition": "Ce changement n'est plus possible : la page est à jour.",
     "other": "Une erreur est survenue. Réessayez.",
     "future": "La date ne peut pas être dans le futur.",
-    "hours": "Tapez les heures en h:mm (par ex. 1:30), entre 0:01 et 24:00."
+    "hours": "Saisissez les heures en h:mm (par ex. 1:30), entre 0:01 et 24:00."
   },
   "validate": {
     "title": "Valider les feuilles de temps",

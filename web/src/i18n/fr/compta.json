@@ -131,7 +131,7 @@
       "dueDate": "Date d'échéance",
       "activity": "Activités",
       "ht": "Hors taxes",
-      "vat": "Taxe",
+      "vat": "TVA",
       "total": "Total",
       "open": "Montant dû",
       "payment": "Paiement",
@@ -143,10 +143,10 @@
       "cancelled": "Annulé"
     },
     "paymentState": {
-      "not_paid": "Non payées",
-      "partial": "Partiellement réglé",
+      "not_paid": "Non payée",
+      "partial": "Partiellement réglée",
       "in_payment": "En paiement",
-      "paid": "Payé"
+      "paid": "Payée"
     },
     "filters": {
       "mine": "Mes factures",
@@ -197,7 +197,7 @@
       "cancelled": "Annulé"
     },
     "actions": {
-      "allocate": "Allouer",
+      "allocate": "Affecter",
       "deposited": "Marquer comme déposé",
       "cleared": "Marquer comme encaissé",
       "bounced": "Marquer comme rejeté",
@@ -205,12 +205,16 @@
     },
     "smart": {
       "document": "Facture",
-      "documents": "Factures"
+      "documents": "Factures",
+      "customer": "Client",
+      "supplier": "Fournisseur",
+      "bill": "Facture fournisseur",
+      "bills": "Factures fournisseurs"
     },
     "fields": {
       "type": "Type de paiement",
       "amount": "Montant",
-      "allocated": "Montant alloué",
+      "allocated": "Montant affecté",
       "date": "Date",
       "memo": "Mémo",
       "instrument": "Numéro",
@@ -246,7 +250,7 @@
       "dueDate": "Date d'échéance",
       "reference": "Référence",
       "file": "Pièce",
-      "vat": "Taxe",
+      "vat": "TVA",
       "total": "Total",
       "open": "Montant dû",
       "payment": "Paiement",
@@ -305,6 +309,15 @@
       "pay": "Enregistrer un paiement",
       "release": "Annuler le lettrage"
     },
+    "confirmStore": {
+      "title": "Confirmer la facture",
+      "body": "Cette facture apporte des articles : choisissez où le stock entre. Le stock n'entre qu'à la confirmation.",
+      "store": "Emplacement de réception",
+      "storesFailed": "La liste des emplacements n'a pas pu être lue : seul le dépôt par défaut est proposé.",
+      "changed": "Cette facture a changé entre-temps (déjà confirmée ou refusée) : fermez et rechargez la page.",
+      "default": "Dépôt par défaut",
+      "confirm": "Confirmer"
+    },
     "checkRequired": {
       "title": "Vérification nécessaire",
       "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle qu'elle est avant qu'on la confirme."
@@ -318,7 +331,8 @@
       "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
       "invalid_event": "La facture a changé : rechargez la page puis confirmez.",
       "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer.",
-      "maybeSaved": "Cette facture a peut-être déjà été enregistrée — vérifiez la liste des factures fournisseurs avant de recommencer."
+      "maybeSaved": "Cette facture a peut-être déjà été enregistrée — vérifiez la liste des factures fournisseurs avant de recommencer.",
+      "linesLocked": "Les lignes de cette facture viennent d'une commande ou d'une réception : elles ne peuvent pas être modifiées ici, sinon leur lien avec la réception serait perdu. Annulez vos changements de lignes (l'en-tête peut être enregistré), ou rejetez la facture et recréez-la depuis la commande."
     },
     "banner": {
       "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
@@ -332,13 +346,15 @@
     },
     "smart": {
       "purchases": "Achats",
-      "bills": "Factures"
+      "bills": "Factures",
+      "payment": "Paiement",
+      "payments": "Paiements"
     }
   },
   "money": {
     "done": "Fait.",
     "recorded": "Paiement enregistré.",
-    "allocated": "Paiement alloué.",
+    "allocated": "Paiement affecté.",
     "released": "Lettrage annulé : le document est de nouveau dû.",
     "retry": "Réessayer",
     "cancel": "Annuler",
@@ -391,12 +407,27 @@
         "confirm": "Annuler le paiement"
       }
     },
+    "new": {
+      "title": "Nouveau paiement",
+      "customer": "Client",
+      "supplier": "Fournisseur",
+      "search": "Tapez au moins 2 lettres du nom…",
+      "none": "Aucun partenaire trouvé.",
+      "change": "Changer",
+      "allocations": "Répartition sur les factures ouvertes",
+      "advanceHint": "Tapez un montant sur une ou plusieurs factures. Ce qui n'est pas réparti reste libre (une avance) : vous l'affecterez plus tard avec « Affecter » sur le paiement.",
+      "invalid": {
+        "partner": "Choisissez d'abord le partenaire.",
+        "allocation": "Un montant réparti n'est pas valable (par exemple 1 250,00).",
+        "allocTooMuch": "Les montants répartis dépassent le paiement."
+      }
+    },
     "allocate": {
-      "title": "Allouer le paiement",
-      "free": "Reste à allouer :",
+      "title": "Affecter le paiement",
+      "free": "Reste à affecter :",
       "document": "Facture ouverte",
-      "amount": "Montant à allouer",
-      "confirm": "Allouer",
+      "amount": "Montant à affecter",
+      "confirm": "Affecter",
       "noneIn": "Aucune facture ouverte pour ce client.",
       "noneOut": "Aucune facture ouverte pour ce fournisseur."
     },
@@ -408,6 +439,9 @@
     },
     "refusal": {
       "network": "Pas de réponse du serveur. Réessayez : rien ne sera enregistré deux fois.",
+      "check_required": "Cette facture doit d'abord être vérifiée par le Vérificateur : demandez la vérification sur la facture.",
+      "empty_document": "Cette facture n'a aucune ligne : rien à confirmer.",
+      "batch_required": "Un article de cette facture suit des lots : le lot doit être indiqué avant de recevoir le stock.",
       "pin": "Code PIN non saisi : rien n'a été enregistré.",
       "forbidden": "Vous n'avez pas le droit de faire cela.",
       "over_allocated": "Montant trop élevé : il dépasse ce qui reste à payer ou ce qui reste du paiement.",
@@ -472,7 +506,7 @@
     },
     "taxes": {
       "name": "Nom de la taxe",
-      "rate": "Montant",
+      "rate": "Taux",
       "active": "Active",
       "yes": "Oui",
       "no": "Non"

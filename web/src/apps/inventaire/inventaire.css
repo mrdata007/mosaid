@@ -162,3 +162,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* N5 Réassort › Commander une fois: one row per item (name, quantity to buy, unit). */
+.o-reorder-lines {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-reorder-lines__row {
+  display: grid;
+  grid-template-columns: 1fr 7rem 4rem;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+
+.o-reorder-lines__qty {
+  text-align: end;
+}

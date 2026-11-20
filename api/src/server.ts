@@ -31,6 +31,9 @@ import { inTransaction, runOp, type SessionResolver } from './executor.js';
 import { sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
+import { speechFromConfig, type SpeechProvider } from './voice/provider.js';
+import { registerVoiceRoutes, withVoiceAvailable } from './voice/routes.js';
+import { diskVoiceClips, type VoiceClipStore } from './voice/store.js';
 import { registerMcpRoute } from './mcp/route.js';
 import type { ToolDeps } from './mcp/tools.js';
 import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
@@ -56,6 +59,13 @@ export interface ServerDeps {
   logStream?: Writable;
   /** Where file bytes live. Default: a disk store at config.filesDir. */
   files?: FileStore;
+  /**
+   * Speech engine for names (voice slice 6). Default: from config.elevenLabsApiKey (none without a
+   * key; the fake under NODE_ENV=test). null: voice off. Tests pass the fake.
+   */
+  speech?: SpeechProvider | null;
+  /** Where name clips live. Default: <config.filesDir>/voice/. */
+  voiceClips?: VoiceClipStore;
   /** AI connectors: how a CIMD document is fetched. Default: https with the limits of oauth/clients.ts. Tests: a fake. */
   cimdFetch?: CimdFetcher;
   /** AI connectors: the AI log writer (tests make it fail). Default: the database. */
@@ -72,7 +82,9 @@ export interface ServerDeps {
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const { config } = deps;
-  const registry = deps.registry ?? REGISTRY;
+  const speech = deps.speech === undefined ? speechFromConfig(config.elevenLabsApiKey ?? null) : deps.speech;
+  // voice.status tells the web whether new names can be spoken (spec §6.5: no key -> speaker hidden).
+  const registry = withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null);
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
@@ -221,6 +233,19 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // 0155: the shared device's face photos (device cookie, no session: outside the file routes' scope).
   void app.register(async (scope) => {
     registerSharedFaceRoutes(scope, { pool: deps.db, files, cookies, readIpMax: config.opIpMax });
+  });
+
+  // Names spoken at run time (voice slice 6): own scope, JSON body of 4 KB at most.
+  void app.register(async (scope) => {
+    registerVoiceRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      ipMax: config.filesIpMax,
+      speech,
+      clips: deps.voiceClips ?? diskVoiceClips(config.filesDir),
+    });
   });
 
   // PDFs of sales documents (Plan 4b V9): POST makes the file, GET /v1/files/:id serves it.

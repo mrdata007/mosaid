@@ -4,7 +4,7 @@
 // projects.manage), the Bilan = projects.sheet, close refused while hours wait (decision 13) and allowed after
 // validation, "À valider" (flags, tick several -> timesheets.validate), the task's timesheet tab (log h:mm, no
 // future day, lock on validated lines) and the journal's next page.
-import { mePermissions, projectsClose, projectsJournal, projectsSheet, tasksCreate, tasksList, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
+import { chantiersGet, mePermissions, projectsClose, projectsJournal, projectsSheet, tasksCreate, tasksList, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -26,9 +26,10 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { PROJET } from '../app';
-import { bilanRows } from '../bilan';
+import { bilanRows, costLinePath, journalPath } from '../bilan';
+import { chantiersServer, siteId, OWNER_CODES as SITE_OWNER_CODES } from '../../chantiers/fixtures';
 import { ProjectEvent, withProjectEvent } from '../events';
-import { lineId, projId, projetsServer, ROLE_CODES, stageId, taskId, type ProjetsOptions } from '../fixtures';
+import { costId, lineId, projId, projetsServer, ROLE_CODES, stageId, taskId, type ProjetsOptions } from '../fixtures';
 import { formatMinutes, lifecycleButtons, lineErrors, nextBefore, parseHours, toValidatePath } from '../logic';
 
 const VIEWS: ViewRenderers = {
@@ -40,8 +41,8 @@ const VIEWS: ViewRenderers = {
 
 type Role = keyof typeof ROLE_CODES;
 
-function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; server?: ProjetsOptions } = {}) {
-  const codes = ROLE_CODES[opts.role ?? 'owner'];
+function renderAt(path: string, opts: { role?: Role; codes?: readonly string[]; first?: FixtureEntry[]; server?: ProjetsOptions } = {}) {
+  const codes = opts.codes ?? ROLE_CODES[opts.role ?? 'owner'];
   const pj = projetsServer({ codes, ...opts.server });
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...pj.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
@@ -311,5 +312,66 @@ describe('timesheets', () => {
     const tr = validated.closest('tr')!;
     expect(within(tr).getByRole('img', { name: 'Validé' })).toBeInTheDocument();
     expect(within(tr).queryByRole('button')).toBeNull();
+  });
+});
+
+describe('L8 / L9 links from a project', () => {
+  /** chantiers.get of the Chantiers fixture's first site, answered for project 1 (a chantier IS a project). */
+  const siteOfProject1 = (): FixtureEntry => {
+    const cw = chantiersServer({ codes: [...SITE_OWNER_CODES] });
+    const get = cw.entries.find((e) => e.op.name === chantiersGet.name)!;
+    const site = (get.answer({ projectId: siteId(1) }).body as { data: Record<string, unknown> }).data;
+    return fixture(chantiersGet, (q) => (q.projectId === projId(1) ? ({ ...site, projectId: projId(1) } as never) : null));
+  };
+
+  it('L9 pure: journal rows and cost lines map to their record; the project itself and unknown types open nothing', () => {
+    expect(journalPath({ recordType: 'quote', recordId: 'q1' }, 'p1')).toBe('/a/ventes/devis/q1');
+    expect(journalPath({ recordType: 'invoice', recordId: 'i1' }, 'p1')).toBe('/a/comptabilite/factures/i1');
+    expect(journalPath({ recordType: 'project', recordId: 'p1' }, 'p1')).toBeNull();
+    expect(journalPath({ recordType: 'drive_document_x', recordId: 'd1' }, 'p1')).toBeNull();
+    expect(costLinePath({ source: 'supplier_invoice_line', docId: 'b1' })).toBe('/a/comptabilite/factures-fournisseurs/b1');
+  });
+
+  it('L9 Journal: a quote / invoice row opens it; the bill row stays text without purchases.view; the project rows stay text', async () => {
+    const { user } = renderAt(`/a/projet/projets/${projId(1)}`);
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await user.click(screen.getByRole('tab', { name: 'Journal' }));
+    const list = await screen.findByRole('list', { name: 'Journal' });
+    await within(list).findByText('Transport panneaux', { exact: false });
+    expect(within(list).getByRole('link', { name: /D2026\/0012/ })).toHaveAttribute('href', `/a/ventes/devis/${costId(21)}`);
+    expect(within(list).getByRole('link', { name: /F2026\/0040/ })).toHaveAttribute('href', `/a/comptabilite/factures/${costId(22)}`);
+    expect(within(list).queryByRole('link', { name: /Transport panneaux/ })).toBeNull();
+    expect(within(list).queryByRole('link', { name: /Cuisine villa Anfa/ })).toBeNull();
+  });
+
+  it('L9 Bilan: a bill cost line opens the bill only with purchases.view', async () => {
+    const owner = renderAt(`/a/projet/projets/${projId(1)}`);
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await owner.user.click(screen.getByRole('tab', { name: 'Bilan' }));
+    await screen.findByText('Transport panneaux');
+    expect(screen.queryByRole('link', { name: 'Transport panneaux' })).toBeNull();
+    owner.router.dispose();
+    document.body.innerHTML = '';
+    const buyer = renderAt(`/a/projet/projets/${projId(1)}`, { codes: [...ROLE_CODES.owner, 'purchases.view'] });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await buyer.user.click(screen.getByRole('tab', { name: 'Bilan' }));
+    expect(await screen.findByRole('link', { name: 'Transport panneaux' })).toHaveAttribute('href', `/a/comptabilite/factures-fournisseurs/${costId(11)}`);
+  });
+
+  it('L8: a project that is a chantier links to it with sites.view; without it chantiers.get is never asked', async () => {
+    const site = renderAt(`/a/projet/projets/${projId(1)}`, { codes: [...ROLE_CODES.owner, 'sites.view'], first: [siteOfProject1()] });
+    expect(await screen.findByRole('link', { name: /^Chantier/ })).toHaveAttribute('href', `/a/chantiers/chantiers/${projId(1)}`);
+    site.router.dispose();
+    document.body.innerHTML = '';
+    const plain = renderAt(`/a/projet/projets/${projId(2)}`, { codes: [...ROLE_CODES.owner, 'sites.view'], first: [siteOfProject1()] });
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() => expect(plain.calls(chantiersGet.name)).toHaveLength(1));
+    expect(screen.queryByRole('link', { name: /^Chantier/ })).toBeNull();
+    plain.router.dispose();
+    document.body.innerHTML = '';
+    const none = renderAt(`/a/projet/projets/${projId(1)}`, { first: [siteOfProject1()] });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    expect(none.calls(chantiersGet.name)).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: /^Chantier/ })).toBeNull();
   });
 });

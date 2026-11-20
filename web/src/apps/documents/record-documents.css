@@ -1,0 +1,94 @@
+/* The documents of one record, under the chatter's top bar (opened by the paperclip). Logical properties only. */
+.o-recdocs {
+  display: grid;
+  gap: 8px;
+  margin-inline: var(--o-chatter-pad-inline);
+  margin-block-end: 8px;
+  padding: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 4px;
+  background: var(--o-color-surface);
+}
+
+.o-recdocs__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.o-recdocs__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-recdocs__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-recdocs__icon {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+}
+
+.o-recdocs__name {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.o-recdocs__meta,
+.o-recdocs__hint,
+.o-recdocs__more,
+.o-recdocs__empty {
+  margin: 0;
+  color: var(--o-color-muted);
+  font-size: 0.875rem;
+}
+
+.o-recdocs__tag {
+  padding-inline: 6px;
+  border-radius: 8px;
+  background: var(--o-color-surface-2);
+  font-size: 0.75rem;
+}
+
+.o-recdocs__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-recdocs__folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.o-recdocs__pick[aria-disabled='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* the real input stays in the page (keyboard, tests, screen readers); the label is the visible button */
+.o-recdocs__file {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.o-recdocs__refusal {
+  margin: 0;
+  color: var(--o-color-danger);
+}

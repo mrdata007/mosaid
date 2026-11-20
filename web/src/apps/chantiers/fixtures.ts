@@ -31,6 +31,7 @@ import {
   stockMoves,
   stockOnHand,
   suppliersList,
+  transfersGet,
   unitsList,
   vatRates,
   type OpInput,
@@ -396,6 +397,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
     if (a.status === 200) events.set(eventId, { content, answer: (a.body as { data: unknown }).data });
     return a;
   }
+  const transfers: { id: string; itemId: string; qtyBase: number; fromLocationId: string; toLocationId: string }[] = [];
   const guard = (code: string): Answer | null => (has(code) ? null : fail(403, 'forbidden_role'));
   /** The site row rule + open project: unknown or not visible -> not_found; closed / archived -> project_closed. */
   function openSite(pid: string): Site | Answer {
@@ -419,6 +421,14 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
   const entry = (op: { name: string }, run: (input: never) => Answer): FixtureEntry => ({ op: op as never, answer: call(op.name, run) });
 
   const entries: FixtureEntry[] = [
+    // the transfers made by site_requests.to_transfer, read back one by one (stock.view_movements)
+    fixture(transfersGet, (q) => {
+      const t = transfers.find((x) => x.id === q.transferId);
+      if (!t) return null;
+      const it = ITEMS.find((x) => itemId(x.n) === t.itemId)!;
+      const loc = (lid: string) => locations.find((x) => x.id === lid)!.name;
+      return { id: t.id, occurredAt: now(), toDamaged: false, itemId: t.itemId, itemCode: it.code, itemName: it.name, unitCode: unitCode(it.unit), fromLocationId: t.fromLocationId, fromLocationName: loc(t.fromLocationId), toLocationId: t.toLocationId, toLocationName: loc(t.toLocationId), batchId: null, batchNumber: null, qtyBase: t.qtyBase.toFixed(3), reason: null };
+    }),
     fixture(employeesFaces, () => EMPLOYEES),
     fixture(membersPick, (q) => MEMBERS.filter((m) => !q.q || contains(m.displayName, q.q))),
     fixture(unitsList, () => UNITS),
@@ -610,7 +620,9 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
         for (const l of i.lines) {
           addLevel(i.fromLocationId, l.itemId, -l.qtyBase);
           addLevel(s.siteLocationId!, l.itemId, l.qtyBase);
-          r.transferIds.push(id('8081', n++));
+          const tid = id('8081', n++);
+          r.transferIds.push(tid);
+          transfers.push({ id: tid, itemId: l.itemId, qtyBase: l.qtyBase, fromLocationId: i.fromLocationId, toLocationId: s.siteLocationId! });
         }
         r.status = 'transfere';
         r.decidedAt = now();

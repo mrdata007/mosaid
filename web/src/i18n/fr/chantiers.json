@@ -208,7 +208,15 @@
     "sent": "Demande envoyée",
     "empty": "Écrivez ce qu'il faut, choisissez un article ou prenez une photo.",
     "tabs": {
-      "lines": "Articles"
+      "lines": "Articles",
+      "transfers": "Transferts"
+    },
+    "transfer": {
+      "item": "Article",
+      "route": "Trajet",
+      "routeValue": "{{from}} → {{to}}",
+      "open": "Ouvrir le transfert",
+      "gone": "Transfert introuvable"
     },
     "line": {
       "what": "Quoi ?",
@@ -253,13 +261,14 @@
     "price": "Prix unitaire",
     "vat": "TVA",
     "vatRate": "{{rate}} %",
-    "invalid": "Chaque ligne a besoin d'un article, d'une unité, d'une quantité et d'un prix ; et un fournisseur."
+    "invalid": "Chaque ligne requiert un article, une unité, une quantité, un prix et un fournisseur."
   },
   "transfer": {
     "title": "Transférer du dépôt au chantier",
     "submit": "Transférer",
     "from": "Depuis",
     "qty": "Quantité (unité de base)",
+    "unitHelp": "Tapez la quantité dans l'unité de stock de l'article, affichée à côté. Si le chantier a demandé dans une autre unité, la case reste vide.",
     "help": "Votre code PIN sera demandé."
   },
   "refuse": {
@@ -294,6 +303,6 @@
     "stock_moved_after": "Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible.",
     "already_decided": "Cette réception est déjà annulée. Rechargez la page.",
     "document_linked": "Cette réception est liée à une facture fournisseur confirmée : annulation impossible.",
-    "other": "Ça n'a pas marché. Réessayez."
+    "other": "Cela n'a pas fonctionné. Réessayez."
   }
 }

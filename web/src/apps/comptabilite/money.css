@@ -28,3 +28,9 @@
 .o-money__refusal {
   color: var(--o-color-danger);
 }
+
+.o-money__partners {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

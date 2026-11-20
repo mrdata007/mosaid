@@ -2,8 +2,8 @@
 // (deliveries.list / get, sales.view). States: draft "Brouillon", posted "Fait" (stock out), cancelled "Annulé".
 // Writes: Valider = deliveries.post, Annuler = deliveries.cancel with a reason (sales.post, PIN). Neither takes a
 // clientEventId: the state stops a replay (a second post answers already_decided: the screen reloads and shows
-// the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub:
-// deliveries.create has no clientEventId (a double click makes two drafts; gaps I-00). A note's lines are read
+// the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub
+// (a note is made from its order: Ventes › Commandes › Créer une livraison). A note's lines are read
 // only (no deliveries.update op). Columns without data in deliveries.list (De, Vers, Document d'origine) are stubs.
 // GW5: Fait = Retourner (sales.manage) opens the bon de retour dialog (retours.tsx); the lines show "Retourné" (the
 // server's posted returns) and the smart button "Retours" leads to the note's bons de retour. A note with a posted
@@ -22,6 +22,7 @@ import { defineList } from '../../views/list/types';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { DeliveryHoldNotice } from '../ventes/wholesale/CreditHold';
+import { DeliveryInvoiceDialog } from '../ventes/factures.dialog';
 import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
 import { noteReturnsButton, ReturnDialog } from './retours';
@@ -80,7 +81,7 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'print', labelKey: p('actions.print'), stub: true },
   ],
   actionMenu: [],
-  // deliveries.create has no clientEventId yet (gaps): Nouveau drawn in the replica build only
+  // a note is made from its order (Créer une livraison): Nouveau drawn in the replica build only
   createStub: true,
 });
 
@@ -163,11 +164,13 @@ const printAction = da('print', { pdf: 'delivery_note' });
 /** GW5: the bon de retour dialog (a draft BR; Valider with the PIN is on the BR form). */
 export const returnDeliveryAction = da('return', { needs: ['sales.manage'], dialog: ReturnDialog });
 
-/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Imprimer (BL PDF) · Retourner · Annuler; Annulé = none. */
+/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Créer une facture (when not invoiced yet) · Imprimer (BL PDF) · Retourner · Annuler; Annulé = none. */
 export function deliveryActions(r: Delivery | null): FormAction<Delivery>[] {
   if (!r) return [];
   if (r.status === 'draft') return [validateDeliveryAction, da('printLabels', { stub: true }), cancelAction];
-  if (r.status === 'posted') return [da('printLabels', { stub: true }), printAction, returnDeliveryAction, cancelAction];
+  // N2: a posted note not yet on a live invoice is invoiced from here (the draft opens; posting stays in Comptabilité)
+  const invoice: FormAction<Delivery>[] = r.toInvoice ? [{ id: 'invoice', labelKey: 'ventes:commandeForm.actions.invoice' as LabelKey, primary: true, needs: ['sales.manage'], dialog: DeliveryInvoiceDialog }] : [];
+  if (r.status === 'posted') return [...invoice, da('printLabels', { stub: true }), printAction, returnDeliveryAction, cancelAction];
   return [da('printLabels', { stub: true })];
 }
 
@@ -226,7 +229,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   actions: (r) => deliveryActions(r),
   gear: (r) => (r ? [da('duplicate', { stub: true }), da('unreserve', { stub: true }), da('scrap', { stub: true })] : []),
   left: [
-    { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
+    { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', opens: 'customer', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
     { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t('menu.livraisons', { ns: 'inventaire' }), readOnly: ro } satisfies DF,
     { id: 'location', labelKey: k('fields.location'), widget: 'selection', get: (_d, r) => r?.locationId ?? null, useOptions: useLocationOptions, readOnly: ro } satisfies DF,
   ],

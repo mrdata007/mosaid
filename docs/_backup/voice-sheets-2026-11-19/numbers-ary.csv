@@ -1,0 +1,155 @@
+﻿kind;value;digits;words;clips;statut
+amount;0;0 DH;صفر درهم;ary.n.0 ary.dirham;à vérifier
+amount;1;0,01 DH;واحد سنتيم;ary.n.1 ary.santim;à vérifier
+amount;50;0,50 DH;خمسين سنتيم;ary.n.50 ary.santim;à vérifier
+amount;100;1 DH;درهم واحد;ary.dirham ary.n.1;à vérifier
+amount;150;1,50 DH;درهم واحد وخمسين سنتيم;ary.dirham ary.n.1 ary.and.n.50 ary.santim;à vérifier
+amount;205;2,05 DH;جوج دراهم وخمسة سنتيم;ary.n.2 ary.darahim ary.and.n.5 ary.santim;à vérifier
+amount;9950;99,50 DH;تسعة وتسعين درهم وخمسين سنتيم;ary.n.99 ary.dirham ary.and.n.50 ary.santim;à vérifier
+amount;45000;450 DH;ربعمية وخمسين درهم;ary.h.4 ary.and.n.50 ary.dirham;à vérifier
+amount;125000;1 250 DH;ألف ومتين وخمسين درهم;ary.alf ary.and.h.2 ary.and.n.50 ary.dirham;à vérifier
+amount;1240000;12 400 DH;تناش ألف وربعمية درهم;ary.n.12 ary.alf ary.and.h.4 ary.dirham;à vérifier
+amount;18200000;182 000 DH;مية وتنين وتمانين ألف درهم;ary.h.1 ary.and.n.82 ary.alf ary.dirham;à vérifier
+amount;350000000;3 500 000 DH;تلاتة مليون وخمسمية ألف درهم;ary.n.3 ary.million ary.and.h.5 ary.alf ary.dirham;à vérifier
+amount;7500;75 DH;خمسة وسبعين درهم;ary.n.75 ary.dirham;à vérifier
+amount;280000;2 800 DH;ألفين وتمنمية درهم;ary.alfayn ary.and.h.8 ary.dirham;à vérifier
+amount;4500000;45 000 DH;خمسة وربعين ألف درهم;ary.n.45 ary.alf ary.dirham;à vérifier
+amount;65000000;650 000 DH;ستمية وخمسين ألف درهم;ary.h.6 ary.and.n.50 ary.alf ary.dirham;à vérifier
+amount;860000;8 600 DH;تمنية آلاف وستمية درهم;ary.n.8 ary.alaf ary.and.h.6 ary.dirham;à vérifier
+amount;1800000;18 000 DH;تمنطاش ألف درهم;ary.n.18 ary.alf ary.dirham;à vérifier
+amount;100;1 DH;درهم واحد;ary.dirham ary.n.1;à vérifier
+amount;200;2 DH;جوج دراهم;ary.n.2 ary.darahim;à vérifier
+amount;500;5 DH;خمسة دراهم;ary.n.5 ary.darahim;à vérifier
+amount;1000;10 DH;عشرة دراهم;ary.n.10 ary.darahim;à vérifier
+amount;1100;11 DH;حداش درهم;ary.n.11 ary.dirham;à vérifier
+amount;10000;100 DH;مية درهم;ary.h.1 ary.dirham;à vérifier
+amount;100000;1 000 DH;ألف درهم;ary.alf ary.dirham;à vérifier
+amount;100000000;1 000 000 DH;مليون درهم;ary.million ary.dirham;à vérifier
+integer;0;0;صفر;ary.n.0;à vérifier
+integer;1;1;واحد;ary.n.1;à vérifier
+integer;2;2;جوج;ary.n.2;à vérifier
+integer;3;3;تلاتة;ary.n.3;à vérifier
+integer;4;4;ربعة;ary.n.4;à vérifier
+integer;5;5;خمسة;ary.n.5;à vérifier
+integer;6;6;ستة;ary.n.6;à vérifier
+integer;7;7;سبعة;ary.n.7;à vérifier
+integer;8;8;تمنية;ary.n.8;à vérifier
+integer;9;9;تسعة;ary.n.9;à vérifier
+integer;10;10;عشرة;ary.n.10;à vérifier
+integer;11;11;حداش;ary.n.11;à vérifier
+integer;12;12;تناش;ary.n.12;à vérifier
+integer;13;13;تلطاش;ary.n.13;à vérifier
+integer;14;14;ربعطاش;ary.n.14;à vérifier
+integer;15;15;خمسطاش;ary.n.15;à vérifier
+integer;16;16;سطاش;ary.n.16;à vérifier
+integer;17;17;سبعطاش;ary.n.17;à vérifier
+integer;18;18;تمنطاش;ary.n.18;à vérifier
+integer;19;19;تسعطاش;ary.n.19;à vérifier
+integer;20;20;عشرين;ary.n.20;à vérifier
+integer;21;21;واحد وعشرين;ary.n.21;à vérifier
+integer;22;22;تنين وعشرين;ary.n.22;à vérifier
+integer;23;23;تلاتة وعشرين;ary.n.23;à vérifier
+integer;24;24;ربعة وعشرين;ary.n.24;à vérifier
+integer;25;25;خمسة وعشرين;ary.n.25;à vérifier
+integer;26;26;ستة وعشرين;ary.n.26;à vérifier
+integer;27;27;سبعة وعشرين;ary.n.27;à vérifier
+integer;28;28;تمنية وعشرين;ary.n.28;à vérifier
+integer;29;29;تسعة وعشرين;ary.n.29;à vérifier
+integer;30;30;تلاتين;ary.n.30;à vérifier
+integer;40;40;ربعين;ary.n.40;à vérifier
+integer;50;50;خمسين;ary.n.50;à vérifier
+integer;60;60;ستين;ary.n.60;à vérifier
+integer;70;70;سبعين;ary.n.70;à vérifier
+integer;80;80;تمانين;ary.n.80;à vérifier
+integer;90;90;تسعين;ary.n.90;à vérifier
+integer;100;100;مية;ary.h.1;à vérifier
+integer;99;99;تسعة وتسعين;ary.n.99;à vérifier
+integer;101;101;مية وواحد;ary.h.1 ary.and.n.1;à vérifier
+integer;102;102;مية وجوج;ary.h.1 ary.and.n.2;à vérifier
+integer;103;103;مية وتلاتة;ary.h.1 ary.and.n.3;à vérifier
+integer;104;104;مية وربعة;ary.h.1 ary.and.n.4;à vérifier
+integer;105;105;مية وخمسة;ary.h.1 ary.and.n.5;à vérifier
+integer;106;106;مية وستة;ary.h.1 ary.and.n.6;à vérifier
+integer;107;107;مية وسبعة;ary.h.1 ary.and.n.7;à vérifier
+integer;108;108;مية وتمنية;ary.h.1 ary.and.n.8;à vérifier
+integer;109;109;مية وتسعة;ary.h.1 ary.and.n.9;à vérifier
+integer;110;110;مية وعشرة;ary.h.1 ary.and.n.10;à vérifier
+integer;111;111;مية وحداش;ary.h.1 ary.and.n.11;à vérifier
+integer;112;112;مية وتناش;ary.h.1 ary.and.n.12;à vérifier
+integer;113;113;مية وتلطاش;ary.h.1 ary.and.n.13;à vérifier
+integer;114;114;مية وربعطاش;ary.h.1 ary.and.n.14;à vérifier
+integer;115;115;مية وخمسطاش;ary.h.1 ary.and.n.15;à vérifier
+integer;116;116;مية وسطاش;ary.h.1 ary.and.n.16;à vérifier
+integer;117;117;مية وسبعطاش;ary.h.1 ary.and.n.17;à vérifier
+integer;118;118;مية وتمنطاش;ary.h.1 ary.and.n.18;à vérifier
+integer;119;119;مية وتسعطاش;ary.h.1 ary.and.n.19;à vérifier
+integer;120;120;مية وعشرين;ary.h.1 ary.and.n.20;à vérifier
+integer;200;200;متين;ary.h.2;à vérifier
+integer;300;300;تلتمية;ary.h.3;à vérifier
+integer;400;400;ربعمية;ary.h.4;à vérifier
+integer;500;500;خمسمية;ary.h.5;à vérifier
+integer;600;600;ستمية;ary.h.6;à vérifier
+integer;700;700;سبعمية;ary.h.7;à vérifier
+integer;800;800;تمنمية;ary.h.8;à vérifier
+integer;900;900;تسعمية;ary.h.9;à vérifier
+integer;1000;1 000;ألف;ary.alf;à vérifier
+integer;1001;1 001;ألف وواحد;ary.alf ary.and.n.1;à vérifier
+integer;1002;1 002;ألف وجوج;ary.alf ary.and.n.2;à vérifier
+integer;1003;1 003;ألف وتلاتة;ary.alf ary.and.n.3;à vérifier
+integer;1004;1 004;ألف وربعة;ary.alf ary.and.n.4;à vérifier
+integer;1005;1 005;ألف وخمسة;ary.alf ary.and.n.5;à vérifier
+integer;1006;1 006;ألف وستة;ary.alf ary.and.n.6;à vérifier
+integer;1007;1 007;ألف وسبعة;ary.alf ary.and.n.7;à vérifier
+integer;1008;1 008;ألف وتمنية;ary.alf ary.and.n.8;à vérifier
+integer;1009;1 009;ألف وتسعة;ary.alf ary.and.n.9;à vérifier
+integer;1010;1 010;ألف وعشرة;ary.alf ary.and.n.10;à vérifier
+integer;1011;1 011;ألف وحداش;ary.alf ary.and.n.11;à vérifier
+integer;1012;1 012;ألف وتناش;ary.alf ary.and.n.12;à vérifier
+integer;2000;2 000;ألفين;ary.alfayn;à vérifier
+integer;2001;2 001;ألفين وواحد;ary.alfayn ary.and.n.1;à vérifier
+integer;2002;2 002;ألفين وجوج;ary.alfayn ary.and.n.2;à vérifier
+integer;2003;2 003;ألفين وتلاتة;ary.alfayn ary.and.n.3;à vérifier
+integer;2004;2 004;ألفين وربعة;ary.alfayn ary.and.n.4;à vérifier
+integer;2005;2 005;ألفين وخمسة;ary.alfayn ary.and.n.5;à vérifier
+integer;2006;2 006;ألفين وستة;ary.alfayn ary.and.n.6;à vérifier
+integer;2007;2 007;ألفين وسبعة;ary.alfayn ary.and.n.7;à vérifier
+integer;2008;2 008;ألفين وتمنية;ary.alfayn ary.and.n.8;à vérifier
+integer;2009;2 009;ألفين وتسعة;ary.alfayn ary.and.n.9;à vérifier
+integer;2010;2 010;ألفين وعشرة;ary.alfayn ary.and.n.10;à vérifier
+integer;2011;2 011;ألفين وحداش;ary.alfayn ary.and.n.11;à vérifier
+integer;3000;3 000;تلاتة آلاف;ary.n.3 ary.alaf;à vérifier
+integer;10000;10 000;عشرة آلاف;ary.n.10 ary.alaf;à vérifier
+integer;11000;11 000;حداش ألف;ary.n.11 ary.alf;à vérifier
+integer;12400;12 400;تناش ألف وربعمية;ary.n.12 ary.alf ary.and.h.4;à vérifier
+integer;100000;100 000;مية ألف;ary.h.1 ary.alf;à vérifier
+integer;100001;100 001;مية ألف وواحد;ary.h.1 ary.alf ary.and.n.1;à vérifier
+integer;100002;100 002;مية ألف وجوج;ary.h.1 ary.alf ary.and.n.2;à vérifier
+integer;100003;100 003;مية ألف وتلاتة;ary.h.1 ary.alf ary.and.n.3;à vérifier
+integer;100004;100 004;مية ألف وربعة;ary.h.1 ary.alf ary.and.n.4;à vérifier
+integer;100005;100 005;مية ألف وخمسة;ary.h.1 ary.alf ary.and.n.5;à vérifier
+integer;182000;182 000;مية وتنين وتمانين ألف;ary.h.1 ary.and.n.82 ary.alf;à vérifier
+integer;999999;999 999;تسعمية وتسعة وتسعين ألف وتسعمية وتسعة وتسعين;ary.h.9 ary.and.n.99 ary.alf ary.and.h.9 ary.and.n.99;à vérifier
+integer;1000000;1 000 000;مليون;ary.million;à vérifier
+integer;1001000;1 001 000;مليون وألف;ary.million ary.and.alf;à vérifier
+integer;1000050;1 000 050;مليون وخمسين;ary.million ary.and.n.50;à vérifier
+integer;2000000;2 000 000;جوج مليون;ary.n.2 ary.million;à vérifier
+integer;2000050;2 000 050;جوج مليون وخمسين;ary.n.2 ary.million ary.and.n.50;à vérifier
+integer;3500000;3 500 000;تلاتة مليون وخمسمية ألف;ary.n.3 ary.million ary.and.h.5 ary.alf;à vérifier
+integer;10000000;10 000 000;عشرة مليون;ary.n.10 ary.million;à vérifier
+integer;999999999;999 999 999;تسعمية وتسعة وتسعين مليون وتسعمية وتسعة وتسعين ألف وتسعمية وتسعة وتسعين;ary.h.9 ary.and.n.99 ary.million ary.and.h.9 ary.and.n.99 ary.alf ary.and.h.9 ary.and.n.99;à vérifier
+days;1;1 j;يوم واحد;ary.youm ary.n.1;à vérifier
+days;2;2 j;يومين;ary.youmayn;à vérifier
+days;3;3 j;تلاتة أيام;ary.n.3 ary.yamat;à vérifier
+days;4;4 j;ربعة أيام;ary.n.4 ary.yamat;à vérifier
+days;5;5 j;خمسة أيام;ary.n.5 ary.yamat;à vérifier
+days;6;6 j;ستة أيام;ary.n.6 ary.yamat;à vérifier
+days;7;7 j;سبعة أيام;ary.n.7 ary.yamat;à vérifier
+days;8;8 j;تمنية أيام;ary.n.8 ary.yamat;à vérifier
+days;9;9 j;تسعة أيام;ary.n.9 ary.yamat;à vérifier
+days;10;10 j;عشرة أيام;ary.n.10 ary.yamat;à vérifier
+days;11;11 j;حداش يوم;ary.n.11 ary.youm;à vérifier
+days;12;12 j;تناش يوم;ary.n.12 ary.youm;à vérifier
+days;30;30 j;تلاتين يوم;ary.n.30 ary.youm;à vérifier
+days;31;31 j;واحد وتلاتين يوم;ary.n.31 ary.youm;à vérifier
+days;60;60 j;ستين يوم;ary.n.60 ary.youm;à vérifier
+days;90;90 j;تسعين يوم;ary.n.90 ary.youm;à vérifier

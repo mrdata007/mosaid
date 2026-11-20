@@ -2,16 +2,20 @@
 // costs.view (the form does not draw the tab otherwise, so nothing is fetched); every figure is projects.sheet's,
 // formatted, never added up here (rule 2). The "other" cost lines (projects.cost_lines) carry their kind, set line
 // by line with projects.assign_run (decision 7). The Journal (projects.manage) pages with `before` = the last item
-// (rule 7); an amount is shown only when the server sends one.
+// (rule 7); an amount is shown only when the server sends one. L9: a cost line and a journal row open their source
+// record when the web has a screen for it (documents/logic.ts recordPath) and the person may open it; else plain text.
 import { CostKind, projectsCostLines, projectsJournal, projectsSetCostKind, projectsSheet, z, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { recordPath } from '../documents/logic';
+import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { formatBp, formatMinutes, isFrozen, nextBefore } from './logic';
 import type { Project } from './projects';
@@ -32,6 +36,30 @@ export function bilanRows(s: Sheet): { id: string; planned: number | null; actua
     { id: 'other', planned: s.planned.otherCentimes, actual: s.actual.otherCentimes },
     { id: 'total', planned: s.planned.totalCentimes, actual: s.actual.totalCostCentimes },
   ];
+}
+
+/** Where a journal row's record opens (pure): null for the project itself and for a type the web has no screen for. */
+export function journalPath(it: { recordType: string; recordId: string }, projectId: string): string | null {
+  if (it.recordType === 'project' && it.recordId === projectId) return null;
+  return recordPath(it.recordType, it.recordId);
+}
+
+/** Where a cost line's document opens (pure): the supplier bill, or the expense once the web has its screen. */
+export function costLinePath(l: { source: string; docId: string }): string | null {
+  return recordPath(l.source === 'supplier_invoice_line' ? 'supplier_invoice' : l.source, l.docId);
+}
+
+/** The text, as a link when its target opens for this person. */
+function Opens({ to, children }: { to: string | null; children: ReactNode }) {
+  const open = useOpenable();
+  const path = open(to);
+  return path ? (
+    <Link className="o-link" to={path}>
+      {children}
+    </Link>
+  ) : (
+    <>{children}</>
+  );
 }
 
 function Amount({ c }: { c: number | null }) {
@@ -162,7 +190,9 @@ function CostLines({ rec, lines }: { rec: Project; lines: OpOutput<typeof projec
           {lines.map((l) => (
             <tr key={`${l.source}:${l.id}`}>
               <td dir="ltr">{l.docDate ? formatDateValue(l.docDate) : ''}</td>
-              <td>{l.label ?? label(pk(`sources.${l.source}`))}</td>
+              <td>
+                <Opens to={costLinePath(l)}>{l.label ?? label(pk(`sources.${l.source}`))}</Opens>
+              </td>
               <td>
                 {canSet ? (
                   <select className="o-field__input" aria-label={label(pk('columns.kind'))} value={l.kindSet ? l.kind : ''} disabled={busy === l.id} onChange={(e) => void set(l, (e.target.value || null) as Kind | null)}>
@@ -201,7 +231,7 @@ function JournalPage({ projectId, before, last, onMore }: { projectId: string; b
   return (
     <>
       {items.map((it) => (
-        <JournalRow key={it.itemId} it={it} />
+        <JournalRow key={it.itemId} it={it} projectId={projectId} />
       ))}
       {last && items.length === PAGE && next && (
         <li className="o-pj-journal__more">
@@ -214,7 +244,7 @@ function JournalPage({ projectId, before, last, onMore }: { projectId: string; b
   );
 }
 
-function JournalRow({ it }: { it: JournalItem }) {
+function JournalRow({ it, projectId }: { it: JournalItem; projectId: string }) {
   const label = useLabel();
   const when = new Intl.DateTimeFormat('fr-MA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Casablanca' }).format(new Date(it.at));
   return (
@@ -223,8 +253,10 @@ function JournalRow({ it }: { it: JournalItem }) {
         {when}
       </span>
       <span className="o-pj-journal__what">
-        <strong>{label(pk(`journal.${it.kind}`))}</strong>
-        {it.label && <span> {it.label}</span>}
+        <Opens to={journalPath(it, projectId)}>
+          <strong>{label(pk(`journal.${it.kind}`))}</strong>
+          {it.label && <span> {it.label}</span>}
+        </Opens>
         {it.body && <span className="o-pj-journal__body">{it.body}</span>}
       </span>
       {it.amountCentimes !== null && (

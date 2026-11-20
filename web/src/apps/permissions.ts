@@ -85,3 +85,13 @@ export type PermissionCode = (typeof PERMISSION_CODES)[number];
 export function grants(granted: ReadonlySet<string>, needs: readonly PermissionCode[]): boolean {
   return needs.every((n) => granted.has(n));
 }
+
+/**
+ * A link (e.g. a smart button's `to`) to a screen the person may not open: drawn without its link (inert),
+ * never a click that lands on a refused page. `needs` = the target action's rights.
+ */
+export function linkAllowed<T extends { to?: string; needs?: readonly PermissionCode[]; inert?: boolean }>(b: T, granted: ReadonlySet<string>): T {
+  if (!b.to || grants(granted, b.needs ?? [])) return b;
+  const { to: _to, ...rest } = b;
+  return { ...rest, inert: true } as T;
+}

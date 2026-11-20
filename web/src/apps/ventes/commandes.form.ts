@@ -9,7 +9,8 @@
 // PIN, and a refusal because the order already moved (invalid_transition) reloads it without an error box.
 // A locked order stays "Bon de commande" and shows the grey "Verrouillé" pill. "Clôturer" left the screen
 // (orders.close stays in the contract; it comes back with the delivery screens as "Solder le reliquat").
-// V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
+// N1: "Créer une livraison" (sales.manage) opens a dialog of what is left to deliver and makes a DRAFT delivery note
+// (stock moves only when it is validated in Inventaire). V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
 import { OrderCreditAlert } from './wholesale/CreditAlert';
 import { packagingCellOf } from './wholesale/lines';
@@ -17,9 +18,12 @@ import { percentText } from './wholesale/pricing';
 import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
-import type { FormAction, FormDef, Option } from '../../views/form/types';
+import type { FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
-import { INVOICE_PATH, OrderInvoiceDialog } from './factures.dialog';
+import { OrderInvoiceDialog } from './factures.dialog';
+import { CreateDeliveryDialog } from './livraison.dialog';
+import { canDeliver } from './livraison.logic';
+import { DELIVERY_PATH, INVOICE_PATH, listWith, NEEDS, QUOTE_PATH, recordPath } from './links';
 
 export type Order = NonNullable<OpOutput<typeof ordersGet>>;
 
@@ -104,6 +108,26 @@ export const unlockAction: FormAction<Order> = a('unlock', {
   run: (c, r) => c.callOp(ordersUnlock, { orderId: r.id }),
 });
 
+/**
+ * V-03 / V-03-invoiced: "Livraison N" and "Factures N" once there is one, and the quote it came from (L2 / L3 /
+ * L4). One record opens it; several open their list on the order's customer (deliveries.list and invoices.list
+ * cannot filter on an order: the customer's list holds them all). Delivery notes are Inventaire's screen: no
+ * link without its rights.
+ */
+export function orderSmartButtons(r: Order): SmartButton[] {
+  const out: SmartButton[] = [];
+  if (r.quoteId) out.push({ id: 'quote', labelKey: 'ventes:commandeForm.smart.quote', count: null, icon: 'document', fit: true, to: recordPath(QUOTE_PATH, r.quoteId), needs: NEEDS.sales });
+  if (r.deliveries.length > 0) {
+    const to = r.deliveries.length === 1 ? recordPath(DELIVERY_PATH, r.deliveries[0]!.id) : listWith(DELIVERY_PATH, 'customer', r.customerName);
+    out.push({ id: 'deliveries', labelKey: 'ventes:commandeForm.smart.deliveries', count: r.deliveries.length, icon: 'truck', to, needs: NEEDS.deliveries });
+  }
+  if (r.invoices.length > 0) {
+    const to = r.invoices.length === 1 ? recordPath(INVOICE_PATH, r.invoices[0]!.id) : listWith(INVOICE_PATH, 'customer', r.customerName);
+    out.push({ id: 'invoices', labelKey: 'ventes:commandeForm.smart.invoices', count: r.invoices.length, icon: 'invoice', to, needs: NEEDS.sales });
+  }
+  return out;
+}
+
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
   usesCompany: true,
@@ -147,7 +171,10 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     const preview = a('preview', { opens: 'preview' });
     if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview, a('toQuote', { stub: true })];
     const toInvoice = r.invoiceStatus === 'to_invoice';
+    // N1 (stock): a draft delivery note from what is left to deliver; stock moves only when the note is validated
+    const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
+      ...deliver,
       ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog }), a('proforma', { stub: true })] : []),
       a('email', { stub: true, opens: 'email' }),
       preview,
@@ -161,22 +188,13 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     // V9: Imprimer = the server's order PDF ("Bon de commande"; ANNULÉ on a cancelled order)
     return [{ id: 'print', labelKey: 'ventes:commandeForm.gear.print', pdf: 'order' }, stub('duplicate'), stub('delete'), stub('share')];
   },
-  // V-03 / V-03-invoiced: "Livraison N" and "Factures N", shown once there is one. No screen to open yet
-  // (delivery notes: Inventaire; invoices: V5), so they are drawn without a target.
-  smartButtons(r) {
-    return [
-      ...(r.deliveries.length > 0 ? [{ id: 'deliveries', labelKey: 'ventes:commandeForm.smart.deliveries' as const, count: r.deliveries.length, icon: 'truck' as const, inert: true }] : []),
-      // V5: one invoice opens it; several stay inert until the invoice list can filter on an order
-      ...(r.invoices.length > 0
-        ? [{ id: 'invoices', labelKey: 'ventes:commandeForm.smart.invoices' as const, count: r.invoices.length, icon: 'invoice' as const, ...(r.invoices.length === 1 ? { to: `${INVOICE_PATH}/${encodeURIComponent(r.invoices[0]!.id)}` } : { inert: true }) }]
-        : []),
-    ];
-  },
+  smartButtons: orderSmartButtons,
   left: [
     {
       id: 'customer',
       labelKey: 'ventes:commandeForm.customer',
       widget: 'many2one',
+      opens: 'customer',
       get: (d) => d.customer,
       readOnly: () => true,
       useHint: (d) => useCustomerBlock(d.customer),

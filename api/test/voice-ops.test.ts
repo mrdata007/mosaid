@@ -64,7 +64,8 @@ afterAll(async () => {
 
 describe('voice.status', () => {
   it('defaults for every role and the shop phone; spend and cap for the owner only', async () => {
-    const base = { voice: 'badr', language: 'ary', packVersion: 'v1', names: true, listening: false, consented: false };
+    // available: false, this server has no ElevenLabs key (slice 6; voice-name.test.ts covers true)
+    const base = { voice: 'badr', language: 'ary', packVersion: 'v1', names: true, listening: false, consented: false, available: false };
     expect(await op('voice.status', tok(A, 'owner'))).toEqual({ status: 200, body: { data: { ...base, spentMicroUsd: 0, capMicroUsd: VOICE_MONTHLY_CAP_MICRO_USD } } });
     for (const r of ROLES.filter((x) => x !== 'owner')) expect(await op('voice.status', tok(A, r)), r).toEqual({ status: 200, body: { data: base } });
     expect(await op('voice.status', SHOP)).toEqual({ status: 200, body: { data: base } });

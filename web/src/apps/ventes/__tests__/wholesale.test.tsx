@@ -248,14 +248,14 @@ describe('screens', () => {
     expect(await screen.findByText(/90,00/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ajouter une ligne' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer & Fermer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer & fermer' }));
     expect(within(dialog).getByText('Un prix fixe doit nommer un produit.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('combobox', { name: 'Produit' }), 'Table');
     await user.click(await within(dialog).findByRole('option', { name: TABLE.name }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Prix fixe' }), '80');
     await user.clear(within(dialog).getByLabelText('Quantité minimum'));
     await user.type(within(dialog).getByLabelText('Quantité minimum'), '50');
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer & Fermer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer & fermer' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('price_list_rules.save')[0]!.input).toMatchObject({ priceListId: LIST_ID, itemId: TABLE.id, minQty: 50, fixedPriceCentimes: 8000, discountBp: null });
     expect(await screen.findAllByText(/80,00/)).not.toHaveLength(0);
@@ -282,7 +282,7 @@ describe('screens', () => {
 
   it('customer form: tab Ventes & Achats shows the list and the customer prices; set the list', async () => {
     const { user, calls } = renderAt(`/a/ventes/clients/${DEMO_CUSTOMERS[1]!.id}`, ADMIN);
-    await user.click(await screen.findByRole('tab', { name: 'Ventes & Achats' }));
+    await user.click(await screen.findByRole('tab', { name: 'Ventes & achats' }));
     expect(await screen.findByText('Chaise paillée')).toBeInTheDocument();
     expect(screen.getByText(/60,00/)).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Liste de prix'), 'Revendeurs');

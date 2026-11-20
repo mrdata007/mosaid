@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
 import type { PermissionCode } from '../../apps/permissions';
+import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
 
@@ -28,10 +29,15 @@ export interface FieldDef<D, R> {
   required?: boolean;
   readOnly?: (rec: R | null) => boolean;
   placeholderKey?: LabelKey;
-  /** selection / tags */
-  useOptions?: () => Option[];
+  /** selection / tags (the draft lets the choices depend on what is typed: e.g. the batches of the chosen item) */
+  useOptions?: (draft: D) => Option[];
   /** many2one */
   source?: Many2OneSource;
+  /**
+   * many2one: what its value opens (audit L1), a record kind of the central map (apps/record-links.ts) or the path
+   * itself. Drawn as a link (read-only) or an arrow after the picker (editable), only when the person may open it.
+   */
+  opens?: RecordKind | ((value: Option, rec: R | null) => string | null);
   /** Drawn to match the reference, inert, replica build only (the database has no such field yet). */
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
@@ -42,6 +48,8 @@ export interface FieldDef<D, R> {
   suffix?: (draft: D, rec: R | null) => string | null;
   /** Permissions the field needs (me.permissions); without them it is not drawn (e.g. Coût without costs.view). */
   needs?: readonly PermissionCode[];
+  /** Hook: not drawn at all while the typed draft says so (e.g. the batch of an item that has none). Hooks allowed. */
+  useHidden?: (draft: D, rec: R | null) => boolean;
   /** Not drawn at all for this record (e.g. "Montant dû" when the server sends null: nothing, never 0). */
   hidden?: (rec: R | null) => boolean;
 }
@@ -196,6 +204,8 @@ export interface SmartButton {
   label2Key?: LabelKey;
   /** Opens this path (in the app), e.g. "Factures 1" -> the invoice. */
   to?: string;
+  /** The rights `to` needs (its action's and app's); without them the button is drawn inert (apps/permissions linkAllowed). */
+  needs?: readonly PermissionCode[];
   /** As wide as its label (e.g. C-11 "Bons de commande 1", 154 wide), never wrapped. */
   fit?: boolean;
 }
@@ -256,8 +266,15 @@ export interface FormDef<R, D, L = unknown> {
   recordId: (rec: R) => string;
   title: (rec: R | null) => string | null;
   toDraft: (rec: R | null) => D;
+  /**
+   * A NEW record may start from what the previous screen handed over in the navigation state (`navigate(path, { state })`,
+   * never from the URL: nobody can craft a link that fills a form): e.g. a purchase order prepared from the reorder list. Returns
+   * the draft to start from (typed by the person, saved with the usual Enregistrer) or null to start empty. Never read for
+   * an existing record.
+   */
+  prefill?: (state: unknown, base: D) => D | null;
   /** Field errors before saving: field id -> message key (views:form.*). */
-  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'>;
+  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
   saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;

@@ -6,7 +6,8 @@ import '../../i18n/ns/documents';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
-import { driveDocumentsList } from '@erp/contract';
+import { driveDocumentsList, driveRetention, driveSetRetention, meCompany } from '@erp/contract';
+import { useOp } from '../../api/query';
 import { defineList, defineStubList, type ColumnDef, type RowOf } from '../../views/list/types';
 import type { SettingsDef } from '../../views/settings/types';
 import type { AppScreens, LabelKey } from '../registry';
@@ -69,7 +70,21 @@ export const ACTIONS_LIST = defineStubList({ key: 'documents.actions', columns: 
 export const PARTAGES_LIST = defineStubList({ key: 'documents.partages', columns: [stubCol('workspace', { width: 180 }), stubCol('name', { width: 180 }), stubCol('shareType', { width: 150 }), stubCol('allows', { width: 150 }), stubCol('createdBy', { width: 150 }), stubCol('created', { width: 150 }), stubCol('status', { grow: true })], search: noSearch, sortFields: [], defaultSort: { field: 'created', dir: 'desc' }, noCreate: true });
 export const MODELES_LIST = defineStubList({ key: 'documents.modeles', columns: [stubCol('name', { width: 300 }), stubCol('createdBy', { width: 250 }), stubCol('created', { width: 250 }), stubCol('file', { grow: true })], search: noSearch, sortFields: [], defaultSort: { field: 'name', dir: 'asc' }, noCreate: true });
 
-/** DO-90 Paramètres › Documents: "Délai de suppression" shown read only (30 days, the bin only hides today); the rest stubs. */
+/**
+ * DO-90 Paramètres › Documents: "Délai de suppression" = the bin's keeping period from drive.retention (audit B3:
+ * no fixed 30), changed with drive.set_retention (owner only, PIN: the client asks it on pin_required); the rest stubs.
+ */
+/** The page's own refusal (nothing sent): the typed number is not a whole number of days in the server's bounds. */
+export const RETENTION_RANGE = 'retention_range';
+
+/** "45" -> 45; anything else than a whole number from 7 to 3650 (drive.set_retention bounds) -> null. */
+export function binDaysOf(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d{1,4}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 7 && n <= 3650 ? n : null;
+}
+
 export const DOCS_PARAMETRES: SettingsDef = {
   key: 'documents.parametres',
   sidebar: [
@@ -81,7 +96,7 @@ export const DOCS_PARAMETRES: SettingsDef = {
       id: 'centralisation',
       labelKey: k('parametres.section'),
       boxes: [
-        { id: 'retention', labelKey: k('parametres.retention'), descKey: k('parametres.retentionDesc'), checkbox: false, text: 'retention' },
+        { id: 'retention', labelKey: k('parametres.retention'), descKey: k('parametres.retentionDesc'), checkbox: false, input: 'binDays', ownerOnly: true },
         { id: 'sheets', labelKey: k('parametres.sheets'), descKey: k('parametres.sheetsDesc'), checkbox: false },
         { id: 'sign', labelKey: k('parametres.sign'), descKey: k('parametres.signDesc'), checkbox: false, linkKey: k('parametres.signLink') },
         { id: 'hr', labelKey: k('parametres.hr'), descKey: k('parametres.hrDesc') },
@@ -93,9 +108,34 @@ export const DOCS_PARAMETRES: SettingsDef = {
   ],
   live: {
     needs: ['drive.manage'],
-    // the bin keeps documents; nothing purges them before the accountant's keeping period is known (Verdict D1 §8)
-    useValues: () => ({ data: {}, texts: { retention: '30' }, isPending: false, error: null, refetch: () => undefined }),
-    save: async () => undefined,
+    useValues() {
+      const r = useOp(driveRetention, {});
+      const me = useOp(meCompany, {});
+      return {
+        data: {},
+        strings: r.data ? { binDays: String(r.data.binDays) } : undefined,
+        isOwner: me.data?.isOwner ?? false,
+        isPending: r.isPending || me.isPending,
+        error: r.error ?? me.error,
+        refetch: () => {
+          void r.refetch();
+          void me.refetch();
+        },
+      };
+    },
+    async save(client, _changed, changedStrings) {
+      if (changedStrings.binDays === undefined) return;
+      const binDays = binDaysOf(changedStrings.binDays);
+      if (binDays === null) throw new Error(RETENTION_RANGE);
+      await client.callOp(driveSetRetention, { binDays });
+    },
+    errorKeys: {
+      [RETENTION_RANGE]: k('parametres.errors.range'),
+      invalid_event: k('parametres.errors.range'),
+      invalid_input: k('parametres.errors.range'),
+      forbidden_role: k('parametres.errors.forbidden_role'),
+      pin_required: k('parametres.errors.pin_required'),
+    },
   },
 };
 

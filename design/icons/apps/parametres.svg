@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Paramètres"><path d="M42.74 20.88L42.74 27.12L37.58 27.42L36.02 31.18L39.46 35.05L35.05 39.46L31.18 36.02L27.42 37.58L27.12 42.74L20.88 42.74L20.58 37.58L16.82 36.02L12.95 39.46L8.54 35.05L11.98 31.18L10.42 27.42L5.26 27.12L5.26 20.88L10.42 20.58L11.98 16.82L8.54 12.95L12.95 8.54L16.82 11.98L20.58 10.42L20.88 5.26L27.12 5.26L27.42 10.42L31.18 11.98L35.05 8.54L39.46 12.95L36.02 16.82L37.58 20.58Z" fill="#DDE2EA" stroke="#475569"/><circle cx="24" cy="24" r="5.500" fill="#fff" stroke="#475569"/></svg>
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="48" height="48">
+  <title>Settings gear with slider</title>
+  <g stroke="#3B2BF5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M478 55 H546 C578 55 605 80 609 112 L619 184 L686 216 L753 165 C778 146 802 148 825 170 L879 226 C899 247 899 274 882 295 L823 364 L847 422 L922 431 C952 435 976 458 976 488 V548 C976 578 953 602 923 605 L846 611 L819 668 L882 740 C903 764 905 790 883 814 L839 858 C816 881 791 882 766 864 L689 814 L619 845 L609 912 C605 947 580 974 547 974 H478 C444 974 419 950 414 917 L404 847 L337 817 L261 865 C235 883 210 883 188 862 L144 818 C121 797 119 771 140 747 L206 670 L181 612 L104 604 C74 601 50 578 50 548 V488 C50 457 74 433 105 429 L178 421 L200 364 L143 295 C125 273 125 247 145 225 L199 170 C221 148 246 147 271 165 L338 216 L405 184 L414 112 C418 80 445 55 478 55 Z" fill="#D9D5FD" stroke-width="43" />
+    <circle cx="512" cy="510" r="168" fill="#FFFFFF" stroke-width="43" />
+    <g id="slider">
+      <rect x="214" y="688" width="596" height="197" rx="98.5" fill="#FFFFFF" stroke-width="33" />
+      <path d="M294 787 H731" fill="none" stroke="#D9D5FD" stroke-width="43" />
+      <circle cx="583" cy="788" r="59" fill="#FFFFFF" stroke-width="26" />
+    </g>
+  </g>
+</svg>

@@ -10,15 +10,17 @@ import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityC
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape, type Status } from '../../mosaid/Shape';
 import { Dialog } from '../../views/dialog/Dialog';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { useOpenable } from '../links';
 import { photoUrl } from '../ventes/produits.values';
 import { useMarchesSubject } from './tender';
-import { checksGetAny, decidable, decideRefusalOf, iceState, reasonError, rememberDecided, subjectOf, type CheckDetail, type DecideRefusal, type WaitingRow } from './logic';
+import { checksGetAny, decidable, decideRefusalOf, iceState, reasonError, rememberDecided, subjectOf, subjectPath, type CheckDetail, type DecideRefusal, type WaitingRow } from './logic';
 
 type Identity = NonNullable<OpOutput<typeof workersIdentityCheck>>;
 type Partner = NonNullable<OpOutput<typeof customersGet>> | NonNullable<OpOutput<typeof suppliersGet>>;
@@ -396,6 +398,9 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   // Marchés subjects: the revision this page shows goes with the decision (0103 expectedRev -> stale)
   const decide = useDecide(checkId, mp.active && q.data ? q.data.subjectRev : undefined);
   const [rejecting, setRejecting] = useState(false);
+  // L11: the record behind the check, only when this person may open it (the Checker holds no purchases.view)
+  const open = useOpenable();
+  const recordTo = q.data ? open(subjectPath(q.data.subjectType, q.data.subjectId)) : null;
 
   if (q.isPending) return <Loading rows={6} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -468,6 +473,11 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         <p className="o-verif__meta">
           <span>{t('review.requested', { name: c.requestedByName ?? '', date: formatDateValue(c.requestedAt) })}</span>
           {c.decidedAt && <span>{t('review.decided', { name: c.decidedByName ?? '', date: formatDateValue(c.decidedAt) })}</span>}
+          {recordTo && (
+            <Link className="o-link" to={recordTo}>
+              {t('review.openRecord')}
+            </Link>
+          )}
         </p>
         {body}
       </div>
