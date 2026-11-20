@@ -134,3 +134,62 @@ describe('0193 access sheets', () => {
     expect(await screen.findByText("Vous ne pouvez pas générer d'identifiants pour cette personne.")).toBeInTheDocument();
   });
 });
+
+describe('0193 access sheet: QA fixes', () => {
+  const SHEET_ANSWER = { status: 200, body: { login: '+212612340012', temporaryPassword: 'K7QM-4HX2-0042', expiresAt: '2026-11-25T10:00:00Z' } };
+
+  it('a blocked clipboard is not a success: a warning, and a note stays in the dialog', async () => {
+    const { user } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true } });
+    await user.click(await screen.findByRole('button', { name: 'Générer des identifiants' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Générer la fiche' }));
+    const sheet = await screen.findByRole('dialog', { name: "Fiche d'accès" });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('blocked')) }, configurable: true });
+    await user.click(within(sheet).getByRole('button', { name: 'Copier' }));
+    expect(await within(sheet).findByText(/La copie n'a pas marché/)).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText('Fiche copiée')).toBeNull();
+  });
+
+  it('refused after a good PIN: back to the first step with the reason; Réessayer sends again without the PIN', async () => {
+    const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, {
+      routes: { 'POST /v1/auth/credentials': [{ status: 401, body: { code: 'pin_required' } }, { status: 503, body: { code: 'busy' } }, SHEET_ANSWER] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Générer des identifiants' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Générer la fiche' }));
+    await user.type(await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));
+    const retry = await screen.findByRole('button', { name: 'Réessayer' });
+    const ask = screen.getByRole('dialog', { name: 'Générer des identifiants' });
+    expect(within(ask).queryByLabelText('Code PIN (6 chiffres)')).toBeNull();
+    await waitFor(() => expect(ask.contains(document.activeElement)).toBe(true));
+    await user.click(retry);
+    expect(await screen.findByRole('dialog', { name: "Fiche d'accès" })).toBeInTheDocument();
+    expect(calls('POST /v1/auth/credentials')).toHaveLength(3);
+    expect(calls('POST /v1/auth/step-up')).toHaveLength(1);
+  });
+
+  it('refused (403) after a good PIN: the plain sentence on the first step', async () => {
+    const { user } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, {
+      routes: { 'POST /v1/auth/credentials': [{ status: 401, body: { code: 'pin_required' } }, { status: 403, body: { code: 'forbidden_role' } }] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Générer des identifiants' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Générer la fiche' }));
+    await user.type(await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText("Vous ne pouvez pas générer d'identifiants pour cette personne.")).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Générer des identifiants' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Code PIN (6 chiffres)')).toBeNull();
+  });
+
+  it('a wrong PIN: said, the field emptied and focused', async () => {
+    const { user } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
+    await user.click(await screen.findByRole('button', { name: 'Générer des identifiants' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Générer la fiche' }));
+    const field = await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)');
+    await user.type(field, '111222');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));
+    expect(await within(screen.getByRole('dialog')).findByText('Code PIN incorrect.')).toBeInTheDocument();
+    const again = within(screen.getByRole('dialog')).getByLabelText('Code PIN (6 chiffres)');
+    expect(again).toHaveValue('');
+    expect(again).toHaveFocus();
+  });
+});

@@ -1,6 +1,6 @@
 // 0193 password login (the "no device" screen) and the first connection (needs_setup): e-mail twice, own
 // password twice, then the existing PIN screens. Invented people and passwords only.
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
@@ -249,5 +249,68 @@ describe('passwordLength', () => {
     expect(passwordLength('ﬁ')).toBe(2); // NFKC "fi"
     expect(passwordLength('😀😀')).toBe(2);
     expect(passwordLength('مرحبا بكم')).toBe(9);
+  });
+});
+
+describe('focus after a refusal (QA)', () => {
+  it('wrong password -> the emptied password field has the focus', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/password/login': fail(401, 'invalid_login') });
+    await signInWith(user, LOGIN, 'pas le bon mot');
+    await screen.findByText(/Identifiant ou mot de passe incorrect/);
+    expect(screen.getByLabelText('Mot de passe')).toHaveFocus();
+  });
+
+  it('invalid_input -> "mal saisi" (not the 5-try sentence), the identifier has the focus', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/password/login': fail(400, 'invalid_input') });
+    await signInWith(user, LOGIN, SHEET);
+    expect(await screen.findByText('Identifiant ou mot de passe mal saisi. Vérifiez puis réessayez.')).toBeInTheDocument();
+    expect(screen.queryByText(/Après 5 essais/)).toBeNull();
+    expect(screen.getByLabelText('Identifiant')).toHaveFocus();
+  });
+
+  it('set-up: bad e-mail -> first; e-mail mismatch -> second; password mismatch -> second; weak -> first password', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('needs_setup'), 'POST /v1/web/setup': fail(400, 'weak_password', { reason: 'common' }) });
+    await user.type(await screen.findByLabelText('E-mail'), 'pas-un-email');
+    await user.type(screen.getByLabelText(/Le même e-mail/), 'pas-un-email');
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    await screen.findByText(/Adresse e-mail non reconnue/);
+    expect(screen.getByLabelText('E-mail')).toHaveFocus();
+    await user.clear(screen.getByLabelText('E-mail'));
+    await user.type(screen.getByLabelText('E-mail'), EMAIL);
+    await user.clear(screen.getByLabelText(/Le même e-mail/));
+    await user.type(screen.getByLabelText(/Le même e-mail/), 'autre@exemple.test');
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    await screen.findByText('Les deux adresses ne sont pas les mêmes.');
+    expect(screen.getByLabelText(/Le même e-mail/)).toHaveFocus();
+    await user.type(screen.getByLabelText(/Le même e-mail/), EMAIL);
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    await user.type(await screen.findByLabelText('Nouveau mot de passe'), OWN);
+    await user.type(screen.getByLabelText(/Le même mot de passe/), `${OWN}!`);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    await screen.findByText('Les deux mots de passe ne sont pas les mêmes.');
+    expect(screen.getByLabelText(/Le même mot de passe/)).toHaveFocus();
+    await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    await screen.findByText('Ce mot de passe est trop connu. Choisissez-en un autre.');
+    expect(screen.getByLabelText('Nouveau mot de passe')).toHaveFocus();
+  });
+
+  it('set-up: e-mail taken -> back to step 1 with the focus on the e-mail; set-up dead -> the restart button', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('needs_setup'), 'POST /v1/web/setup': [fail(409, 'email_taken'), fail(401, 'setup_not_allowed')] });
+    await user.type(await screen.findByLabelText('E-mail'), EMAIL);
+    await user.type(screen.getByLabelText(/Le même e-mail/), EMAIL);
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    await user.type(await screen.findByLabelText('Nouveau mot de passe'), OWN);
+    await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    await screen.findByText("Cette adresse est déjà celle d'un autre compte. Tapez la vôtre.");
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    // the password typed before is kept; only its copy is emptied
+    expect(await screen.findByLabelText('Nouveau mot de passe')).toHaveValue(OWN);
+    await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
+    const restart = await screen.findByRole('button', { name: 'Revenir à la connexion' });
+    await waitFor(() => expect(restart).toHaveFocus());
   });
 });

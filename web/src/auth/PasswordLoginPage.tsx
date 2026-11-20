@@ -3,7 +3,7 @@
 // password does not open a session: this browser becomes the person's device, then the session says what comes
 // next (needs_setup -> SetupPage, signed_out -> the PIN). The password lives in this component's state only while
 // it is typed (cleared after every try); the browser's password manager may keep it (autocomplete).
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoginIdentifier } from '@erp/contract';
 import { ApiFailure } from '../api/errors';
@@ -14,7 +14,7 @@ import { useSession } from './session';
 /** The sentence of a refused password login (the server's code; anything else: the shared auth messages). */
 const PASSWORD_ERRORS: Record<string, string> = {
   invalid_login: 'password.invalid',
-  invalid_input: 'password.invalid',
+  invalid_input: 'password.malformed',
   shared_device: 'password.sharedDevice',
   too_many: 'password.tooMany',
   pin_not_allowed: 'password.noPin',
@@ -34,6 +34,8 @@ export function PasswordLoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const loginRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const ready = LoginIdentifier.safeParse(login).success && password.length > 0;
 
   async function submit(e: FormEvent) {
@@ -48,6 +50,8 @@ export function PasswordLoginForm() {
     } catch (err) {
       const key = passwordLoginError(err);
       setError(key ? t(key as 'password.invalid') : t(authErrorKey(err)));
+      // never leave the focus on the (disabled) button: the identifier if it was refused as typed, else the emptied password
+      (err instanceof ApiFailure && err.code === 'invalid_input' ? loginRef : passwordRef).current?.focus();
     } finally {
       setPassword('');
       setBusy(false);
@@ -60,6 +64,7 @@ export function PasswordLoginForm() {
         <label htmlFor={loginId}>{t('password.login')}</label>
         <input
           id={loginId}
+          ref={loginRef}
           className="mo-auth__input"
           type="text"
           inputMode="email"
@@ -80,6 +85,7 @@ export function PasswordLoginForm() {
         <label htmlFor={passwordId}>{t('password.password')}</label>
         <input
           id={passwordId}
+          ref={passwordRef}
           className="mo-auth__input"
           type="password"
           autoComplete="current-password"

@@ -45,7 +45,9 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [pinError, setPinError] = useState<string | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
   const sending = useRef(false);
+  const pinRef = useRef<HTMLInputElement>(null);
   const address = window.location.origin;
 
   async function issue() {
@@ -62,7 +64,12 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
     } catch (e) {
       // the server asks the admin's PIN again (step-up): ask it here, then make the sheet
       if (e instanceof ApiFailure && e.status === 401 && e.code === 'pin_required') setStep({ kind: 'pin' });
-      else setFailure(e);
+      else {
+        // refused or no network (even after a good PIN): back to the first step, the reason said there; "Réessayer"
+        // sends again without the PIN while it is still fresh (the server asks it again otherwise)
+        setFailure(e);
+        setStep({ kind: 'ask' });
+      }
     }
   }
 
@@ -87,11 +94,21 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
       } catch (e) {
         setPinError(tAuth(authErrorKey(e)));
         setPin('');
+        // the emptied PIN field takes the focus again (never left on the body)
+        pinRef.current?.focus();
         return;
       }
       setPin('');
       await issue();
     });
+
+  /** The refusal in plain French (the generic sentence of ErrorState otherwise, e.g. no network). */
+  const failureText = (e: unknown): string | undefined => {
+    if (!(e instanceof ApiFailure)) return undefined;
+    if (e.code === 'other_company') return t('accessSheet.otherCompany');
+    if (e.status === 403 || e.code === 'not_found' || e.code === 'invalid_event') return t('accessSheet.forbidden');
+    return undefined;
+  };
 
   // closing forgets the sheet (the state goes with the component)
   const close = () => {
@@ -110,9 +127,12 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
+      setCopyFailed(false);
       toast.success(t('accessSheet.copied'));
     } catch {
-      toast.success(t('accessSheet.copyByHand'));
+      // not a success: the admin must copy it by hand before closing (the note stays in the dialog)
+      setCopyFailed(true);
+      toast.warning(t('accessSheet.copyByHand'));
     }
   }
 
@@ -120,6 +140,7 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
     const { sheet } = step;
     return (
       <Dialog
+        key="done"
         title={t('accessSheet.title')}
         onClose={close}
         buttons={[
@@ -146,6 +167,11 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
         <p className="o-settings__desc mo-sheet__warn" role="note">
           {t('accessSheet.shownOnce')}
         </p>
+        {copyFailed && (
+          <p className="o-field__error" role="alert">
+            {t('accessSheet.copyByHandNote')}
+          </p>
+        )}
         <p className="o-settings__desc">{t('accessSheet.handOver')}</p>
       </Dialog>
     );
@@ -154,6 +180,7 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
   if (step.kind === 'pin') {
     return (
       <Dialog
+        key="pin"
         title={t('accessSheet.generate')}
         onClose={close}
         buttons={[
@@ -162,29 +189,30 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
         ]}
       >
         <p>{t('accessSheet.pinHelp')}</p>
-        <PinField label={tAuth('pin.label')} value={pin} onChange={setPin} invalid={pinError !== null} autoFocus />
+        <PinField label={tAuth('pin.label')} value={pin} onChange={setPin} invalid={pinError !== null} inputRef={pinRef} autoFocus />
         {pinError && (
           <p className="o-field__error" role="alert">
             {pinError}
           </p>
         )}
-        {failure !== null && <ErrorState error={failure} />}
       </Dialog>
     );
   }
 
   return (
+    // a key per step: each step is a new dialog, which puts the focus inside it again (Dialog focuses on mount)
     <Dialog
+      key="ask"
       title={t('accessSheet.generate')}
       onClose={close}
       buttons={[
-        { label: t(failure instanceof ApiFailure && failure.code === 'network' ? 'accessSheet.retry' : 'accessSheet.create'), primary: true, disabled: busy, onClick: () => void run(issue) },
+        { label: t(failure !== null ? 'accessSheet.retry' : 'accessSheet.create'), primary: true, disabled: busy, onClick: () => void run(issue) },
         { label: t('accessSheet.cancel'), onClick: close },
       ]}
     >
       <p>{t('accessSheet.help', { name: rec.displayName })}</p>
       <p className="o-settings__desc">{t('accessSheet.replaces')}</p>
-      {failure !== null && <ErrorState error={failure} message={failure instanceof ApiFailure && (failure.status === 403 || failure.code === 'other_company') ? t('accessSheet.forbidden') : undefined} />}
+      {failure !== null && <ErrorState error={failure} message={failureText(failure)} />}
     </Dialog>
   );
 }

@@ -566,8 +566,10 @@
     "print": "Imprimer",
     "copy": "Copier",
     "copied": "Fiche copiée",
-    "copyByHand": "Copie impossible : recopiez la fiche à la main",
+    "copyByHand": "Copie impossible : recopiez la fiche à la main avant de fermer",
     "close": "Fermer",
-    "forbidden": "Vous ne pouvez pas générer d'identifiants pour cette personne."
+    "forbidden": "Vous ne pouvez pas générer d'identifiants pour cette personne.",
+    "copyByHandNote": "La copie n'a pas marché. Imprimez la fiche, ou recopiez le mot de passe à la main avant de fermer : il ne sera plus affiché.",
+    "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support Mosaid peut lui donner des identifiants."
   }
 }

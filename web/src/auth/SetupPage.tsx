@@ -4,7 +4,7 @@
 // order; this page only walks it. Rules shown in plain French: 12 characters or more, a live counter, no
 // strength meter; the server's weak_password reason is said in words. Values live in this component only.
 import { PASSWORD_MAX, PASSWORD_MIN, SetupEmail, type PasswordProblem, type z } from '@erp/contract';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
@@ -13,6 +13,8 @@ import { useSession } from './session';
 import { WeakPasswordFailure } from './web-api';
 
 type Problem = z.output<typeof PasswordProblem>;
+/** Where the focus goes after a refusal: the first bad or emptied field (never left on the body). */
+type Field = 'email' | 'emailAgain' | 'password' | 'again' | 'restart';
 
 /** Characters as the server counts them (NFKC, one per code point). */
 export function passwordLength(value: string): number {
@@ -31,14 +33,32 @@ export function SetupPage() {
   const [dead, setDead] = useState(false);
   const [busy, setBusy] = useState(false);
   const ids = { email: useId(), emailAgain: useId(), password: useId(), again: useId(), counter: useId() };
+  const emailRef = useRef<HTMLInputElement>(null);
+  const emailAgainRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const againRef = useRef<HTMLInputElement>(null);
+  const restartRef = useRef<HTMLButtonElement>(null);
+  // a new object each time, so the same field is focused again after a second refusal
+  const [focusTo, setFocusTo] = useState<{ field: Field } | null>(null);
+
+  useEffect(() => {
+    if (!focusTo) return;
+    const refs = { email: emailRef, emailAgain: emailAgainRef, password: passwordRef, again: againRef, restart: restartRef };
+    refs[focusTo.field].current?.focus();
+  }, [focusTo]);
+
+  const refuse = (text: string, field: Field) => {
+    setError(text);
+    setFocusTo({ field });
+  };
 
   function nextStep(e: FormEvent) {
     e.preventDefault();
     const a = SetupEmail.safeParse(email);
-    if (!a.success) return setError(t('setup.badEmail'));
+    if (!a.success) return refuse(t('setup.badEmail'), 'email');
     if (a.data !== SetupEmail.safeParse(emailAgain).data) {
       setEmailAgain('');
-      return setError(t('setup.emailMismatch'));
+      return refuse(t('setup.emailMismatch'), 'emailAgain');
     }
     setError(null);
     setStep('password');
@@ -52,7 +72,7 @@ export function SetupPage() {
     if (busy || !lengthOk || again.length === 0) return;
     if (password !== again) {
       setAgain('');
-      setError(t('setup.passwordMismatch'));
+      refuse(t('setup.passwordMismatch'), 'again');
       return;
     }
     setBusy(true);
@@ -66,18 +86,18 @@ export function SetupPage() {
       else await s.refresh();
     } catch (err) {
       setAgain('');
-      if (err instanceof WeakPasswordFailure) setError(t(`setup.weak.${err.reason satisfies Problem}`));
+      if (err instanceof WeakPasswordFailure) refuse(t(`setup.weak.${err.reason satisfies Problem}`), 'password');
       else if (err instanceof ApiFailure && err.code === 'email_taken') {
         setStep('email');
-        setError(t('setup.emailTaken'));
+        refuse(t('setup.emailTaken'), 'email');
       } else if (err instanceof ApiFailure && err.code === 'invalid_input') {
         setStep('email');
-        setError(t('setup.badEmail'));
+        refuse(t('setup.badEmail'), 'email');
       } else if (err instanceof ApiFailure && err.code === 'setup_not_allowed') {
         setPassword('');
         setDead(true);
-        setError(t('setup.notAllowed'));
-      } else setError(t(authErrorKey(err)));
+        refuse(t('setup.notAllowed'), 'restart');
+      } else refuse(t(authErrorKey(err)), 'again');
     } finally {
       setBusy(false);
     }
@@ -87,7 +107,7 @@ export function SetupPage() {
     return (
       <AuthCard title={t('setup.title')}>
         <AuthError text={error} />
-        <button className="mo-auth__submit" type="button" onClick={() => void s.refresh()}>
+        <button ref={restartRef} className="mo-auth__submit" type="button" onClick={() => void s.refresh()}>
           {t('setup.restart')}
         </button>
       </AuthCard>
@@ -105,6 +125,7 @@ export function SetupPage() {
             <label htmlFor={ids.email}>{t('setup.email')}</label>
             <input
               id={ids.email}
+              ref={emailRef}
               className="mo-auth__input"
               type="email"
               autoComplete="email"
@@ -122,6 +143,7 @@ export function SetupPage() {
             <label htmlFor={ids.emailAgain}>{t('setup.emailAgain')}</label>
             <input
               id={ids.emailAgain}
+              ref={emailAgainRef}
               className="mo-auth__input"
               type="email"
               autoComplete="off"
@@ -148,6 +170,7 @@ export function SetupPage() {
             <label htmlFor={ids.password}>{t('setup.password')}</label>
             <input
               id={ids.password}
+              ref={passwordRef}
               className="mo-auth__input"
               type="password"
               autoComplete="new-password"
@@ -167,6 +190,7 @@ export function SetupPage() {
             <label htmlFor={ids.again}>{t('setup.passwordAgain')}</label>
             <input
               id={ids.again}
+              ref={againRef}
               className="mo-auth__input"
               type="password"
               autoComplete="new-password"
