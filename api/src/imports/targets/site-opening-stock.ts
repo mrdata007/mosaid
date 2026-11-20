@@ -25,6 +25,7 @@ import {
   readOpenings,
   readQtyValue,
   cellString,
+  stockValueInfo,
   type ItemIndex,
   type Opening,
   type OpeningRecord,
@@ -130,6 +131,7 @@ export const siteOpeningStockTarget: ImportTarget<OpeningRecord, SiteOpeningLook
       ok: true,
       record: { itemId: item.item.id, locationId: site.siteLocationId, qty: qv.qty, milli: qv.milli, totalCentimes: qv.totalCentimes },
       key,
+      info: stockValueInfo(qv),
       ...(warnings.length ? { warnings } : {}),
     };
   },

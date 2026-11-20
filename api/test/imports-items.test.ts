@@ -55,7 +55,6 @@ afterAll(async () => {
 
 const NO_LOOKUPS = (): ItemsLookups => ({
   units: new Map([['piece', [{ id: '00000000-0000-4000-8000-000000000001', code: 'piece' }]]]),
-  created: new Map(),
   byCode: new Map([['WOOD', '00000000-0000-4000-8000-0000000000aa']]),
   byFoldCode: new Map([['wood', ['00000000-0000-4000-8000-0000000000aa']]]),
   byName: new Map([['vis', ['00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b2']]]),
@@ -97,23 +96,33 @@ describe('pure line rules', () => {
     expect(parse({ name: 'Vis', unit: 'piece' })).toEqual({ ok: false, issues: [{ code: 'ambiguous_match', params: { count: 2 } }] });
   });
 
-  it('unknown unit: introuvable, or (option) units.save then items.save with the new id, remembered for the next lines', () => {
+  it('unknown unit: introuvable, or (option) beforeLines asks one units.save per missing code (folded), nothing once it exists', () => {
     expect(parse({ name: 'Sable', unit: 'm3' })).toEqual({ ok: false, issues: [{ code: 'not_found_ref', params: { field: 'Unité', value: 'm3' } }] });
     const l = NO_LOOKUPS();
-    const p = parse({ name: 'Sable', unit: 'm3' }, { createMissingUnits: true }, l);
-    expect(p).toMatchObject({ ok: true, record: { unitId: null, newUnit: 'm3' } });
-    if (!p.ok) throw new Error('parsed');
-    const steps = itemsTarget.steps(p.record, l, { createMissingUnits: true });
-    expect(steps.map((s) => s.op)).toEqual(['units.save', 'items.save']);
-    expect(steps[0]!.input).toEqual({ code: 'm3' });
+    const opt = { createMissingUnits: true };
+    const lines = [
+      { name: 'Sable', unit: 'm3' },
+      { name: 'Gravier', unit: 'M3' },
+      { name: 'Planche', unit: 'piece' },
+      { name: 'Carton', unit: 'carton' },
+    ].flatMap((c, i) => {
+      const p = parse(c, opt, l);
+      return p.ok ? [{ line: i + 2, record: p.record, key: p.key }] : [];
+    });
+    expect(lines.map((x) => x.record.newUnit)).toEqual(['m3', 'M3', null, 'carton']);
+    expect(itemsTarget.beforeLines!(lines, l, opt)).toEqual([
+      { op: 'units.save', input: { code: 'm3' } },
+      { op: 'units.save', input: { code: 'carton' } },
+    ]);
+    // lookups read again: the units exist -> plain items.save, beforeLines asks nothing
     const unitId = '00000000-0000-4000-8000-0000000000cc';
-    expect((steps[1]!.input as (o: unknown[]) => unknown)([{ id: unitId }])).toEqual({ name: 'Sable', baseUnitId: unitId });
-    expect(itemsTarget.recordId!([{ id: unitId }, { id: '00000000-0000-4000-8000-0000000000dd' }])).toBe('00000000-0000-4000-8000-0000000000dd');
-    // the next line with that unit: found, one plain items.save
-    const next = parse({ name: 'Gravier', unit: 'M3' }, { createMissingUnits: true }, l);
-    expect(next).toMatchObject({ ok: true, record: { unitId, newUnit: null } });
-    if (!next.ok) throw new Error('parsed');
-    expect(itemsTarget.steps(next.record, l, {}).map((s) => s.op)).toEqual(['items.save']);
+    l.units.set('m3', [{ id: unitId, code: 'm3' }]);
+    l.units.set('carton', [{ id: '00000000-0000-4000-8000-0000000000ce', code: 'carton' }]);
+    const again = lines.map((x) => parse({ name: x.record.name, unit: x.record.newUnit ?? 'piece' }, opt, l));
+    expect(again[1]).toMatchObject({ ok: true, record: { unitId, newUnit: null } });
+    const recs = again.flatMap((p, i) => (p.ok ? [{ line: i + 2, record: p.record, key: p.key }] : []));
+    expect(itemsTarget.beforeLines!(recs, l, opt)).toEqual([]);
+    expect(itemsTarget.steps(recs[1]!.record, l, opt)).toEqual([{ op: 'items.save', input: { name: 'Gravier', baseUnitId: unitId } }]);
   });
 
   it('file: the same code (folded) or the same barcode twice -> the second refused; existing code -> its id', () => {
@@ -300,11 +309,9 @@ describe('template', () => {
   });
 });
 
-// "Créer les unités manquantes" through the API needs the engine to evaluate a step input given as a
-// function of the line's earlier outputs (items.save needs the id units.save just made). Reported to
-// the S1 engine owner; enable this test with that change.
-describe.skip('create missing units (needs engine: step input as a function of earlier outputs)', () => {
-  it('one unit made for the first line, reused by the next; dry run writes nothing', async () => {
+// 'Créer les unités manquantes' through the API: beforeLines (engine round 3) makes each missing unit once.
+describe('create missing units', () => {
+  it('two lines needing the same new unit (m3 / M3): one unit made, both created; dry run writes nothing; the next file needs none', async () => {
     const owner = h.tok(h.A, 'owner');
     const id = randomUUID();
     const file = csvFile(['Code', 'Désignation', 'Unité'], [['M3-1', 'Sable fin', 'm3'], ['M3-2', 'Gravier', 'M3']]);
@@ -314,6 +321,16 @@ describe.skip('create missing units (needs engine: step input as a function of e
     expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 2 });
     expect(await counts()).toEqual(before);
     expect((await h.runAll(owner, id, hh)).counts).toEqual({ created: 2 });
-    expect(await h.count(`SELECT count(*)::int AS n FROM units WHERE company_id = $1 AND code = 'm3'`, [h.A.companyId])).toBe(1);
+    expect(await h.count(`SELECT count(*)::int AS n FROM units WHERE company_id = $1 AND lower(code) = 'm3'`, [h.A.companyId])).toBe(1);
+    const unit = await h.t.asAdmin((q) => q<{ n: number }>(`SELECT count(DISTINCT i.base_unit_id)::int AS n FROM items i JOIN units u ON u.id = i.base_unit_id WHERE i.company_id = $1 AND i.code IN ('M3-1', 'M3-2') AND u.code = 'm3'`, [h.A.companyId]));
+    expect(unit[0]!.n).toBe(1);
+    // without the option, a still-unknown unit is introuvable and nothing is made
+    const id2 = randomUUID();
+    expect((await h.upload(owner, id2, csvFile(['Code', 'Désignation', 'Unité'], [['KG-1', 'Clous', 'kg']]), 'items')).status).toBe(200);
+    await h.mapJob(owner, id2, { code: 0, name: 1, unit: 2 });
+    const b2 = await counts();
+    expect((await h.checkAll(owner, id2)).counts).toEqual({ error: 1 });
+    expect(await counts()).toEqual(b2);
+    await h.op('imports.cancel', owner, { jobId: id2 });
   });
 });

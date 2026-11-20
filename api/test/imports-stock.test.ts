@@ -167,6 +167,11 @@ describe("T3 stock d'ouverture", () => {
     ]);
     expect(rows.rows.find((r) => r.line === 6)!.params).toEqual({ field: 'Code article', value: 'BONLY' });
     expect(rows.rows.find((r) => r.line === 7)!.params).toEqual({ field: 'Dépôt', value: 'Entrepôt Sud B' });
+    // the value the server computed, as an info note on the ok lines
+    const info = (line: number) => (rows.rows.find((r) => r.line === line) as unknown as { info: unknown }).info;
+    expect(info(2)).toEqual({ code: 'stock_value', params: { total: '50,00 MAD', formula: '10 × 5,00' } });
+    expect(info(3)).toEqual({ code: 'stock_value', params: { total: '250,00 MAD' } });
+    expect(info(13)).toEqual({ code: 'stock_value', params: { total: '3,00 MAD', formula: '1,5 × 2,00' } });
   });
 
   it('run: one opening per article and depot, value = unit cost × quantity (or the total); no project', async () => {
@@ -187,8 +192,15 @@ describe("T3 stock d'ouverture", () => {
     expect((await h.upload(owner, id, csvFile(HEADER, again), 'stock_opening')).status).toBe(200);
     const hh = await h.mapJob(owner, id, MAPPING);
     await h.checkAll(owner, id);
+    type W = { line: number; status: string; code: string | null; warnings: { code: string; params: unknown }[] };
+    const checked = (await h.rowsOf(owner, id)).rows as unknown as W[];
+    // another quantity than the opening already imported: shown, 'corrigez par un comptage'
+    expect(checked.find((r) => r.line === 2)).toMatchObject({ status: 'warning', code: 'already_imported', warnings: [{ code: 'opening_qty_differs', params: { qty: 10 } }] });
+    expect(checked.find((r) => r.line === 3)!.warnings).toEqual([]);
     const before = await counts();
     expect((await h.runAll(owner, id, hh)).counts).toEqual({ already_imported: 3, created: 1, error: 10 });
+    const ran = (await h.rowsOf(owner, id)).rows as unknown as W[];
+    expect(ran.find((r) => r.line === 2)).toMatchObject({ status: 'already_imported', warnings: [{ code: 'opening_qty_differs', params: { qty: 10 } }] });
     expect((await counts()).movements).toBe(before.movements + 1);
     expect(await openingOf(catA.wood, catA.warehouse)).toEqual([{ qty: '10.000', value: '5000', project: null }]);
   });
@@ -200,7 +212,7 @@ describe("T3 stock d'ouverture", () => {
     expect((await h.upload(owner, id, csvFile(HEADER, [['P-1', 'Dépôt', '9', '1', '']]), 'stock_opening')).status).toBe(200);
     const hh = await h.mapJob(owner, id, MAPPING);
     expect((await h.checkAll(owner, id)).counts).toEqual({ warning: 1 });
-    expect((await h.rowsOf(owner, id)).rows[0]).toMatchObject({ status: 'warning', code: 'exists' });
+    expect((await h.rowsOf(owner, id)).rows[0]).toMatchObject({ status: 'warning', code: 'exists', warnings: [{ code: 'opening_qty_differs', params: { qty: 7 } }] });
     expect((await h.runAll(owner, id, hh)).counts).toEqual({ exists: 1 });
     expect(await openingOf(P['P-1']!, catA.warehouse)).toEqual([{ qty: '7.000', value: '700', project: null }]);
   });
@@ -263,6 +275,7 @@ describe("T3b stock d'ouverture chantier", () => {
       [6, 'error', 'duplicate_in_file'],
       [7, 'error', 'not_found_ref'],
     ]);
+    expect(((await h.rowsOf(owner, id)).rows[0] as unknown as { info: unknown }).info).toEqual({ code: 'stock_value', params: { total: '36,00 MAD', formula: '12 × 3,00' } });
     expect((await h.runAll(owner, id, hh)).counts).toEqual({ created: 1, error: 5 });
     expect(await openingOf(catA.wood, site.anfa.store)).toEqual([{ qty: '12.000', value: '3600', project: null }]);
     expect(await materials(site.anfa.projectId)).toBe(mat);

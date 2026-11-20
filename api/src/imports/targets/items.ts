@@ -18,10 +18,10 @@
 // Dry run by rollback writes nothing: the IT-nnnn code is max(code) + 1 under an advisory lock (no
 // sequence), so a rolled-back line leaves no gap.
 //
-// Unit creation needs the new unit's id in items.save: that step's input is a FUNCTION of the line's
-// earlier step outputs, evaluated just before it runs. NEEDS the engine to call it (S1 engine, reported);
-// until then such a line is refused invalid_input by the op's schema and nothing is written. The new unit
-// is remembered for the next lines of the same chunk (lookups.created), so it is created once.
+// Unit creation (option ticked): beforeLines() gives one units.save per missing unit code of the chunk's
+// lines (folded: 'm3' and 'M3' are one unit), before any line; the engine reads the lookups again, so
+// every line then finds its unit and runs a plain items.save. Idempotent: once the unit exists the line
+// parses with its id and beforeLines asks nothing. In the dry run the units are rolled back with the rest.
 import { fold, ITEMS_IMPORT_META, parseBool, parseMoney, z, type ImportCell } from '@erp/contract';
 import { cellString, parseQty } from './stock-opening.js';
 import type { ImportIssue, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';
@@ -42,8 +42,6 @@ export interface ItemRecord {
 
 export interface ItemsLookups {
   units: Map<string, { id: string; code: string }[]>;
-  /** Units created by an earlier line of this chunk (folded code -> id). */
-  created: Map<string, string>;
   byCode: Map<string, string>;
   byFoldCode: Map<string, string[]>;
   byName: Map<string, string[]>;
@@ -96,9 +94,7 @@ function findUnit(l: ItemsLookups, code: string): { id: string } | { ambiguous: 
   const exact = all.find((u) => u.code === code);
   if (exact) return { id: exact.id };
   if (all.length > 1) return { ambiguous: all.length };
-  if (all[0]) return { id: all[0].id };
-  const made = l.created.get(k);
-  return made ? { id: made } : null;
+  return all[0] ? { id: all[0].id } : null;
 }
 
 function existingId(l: ItemsLookups, r: Pick<ItemRecord, 'code' | 'name'>): string | null {
@@ -132,7 +128,7 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     if (ctx.permissions.has('sales.view') && ctx.permissions.has('sale_prices.view')) {
       rates = new Map((await ctx.read<{ rateBp: number; active: boolean }[]>('vat.rates', {})).map((r) => [r.rateBp, r.active]));
     }
-    return { units, created: new Map(), byCode, byFoldCode, byName, rates };
+    return { units, byCode, byFoldCode, byName, rates };
   },
 
   parseRow(cells, lookups, options): ParsedLine<ItemRecord> {
@@ -217,7 +213,13 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
 
   existing: (record, lookups) => existingId(lookups, record),
 
-  steps(record, lookups): readonly ImportStep[] {
+  beforeLines(lines) {
+    const codes = new Map<string, string>();
+    for (const l of lines) if (l.record.newUnit !== null && !codes.has(fold(l.record.newUnit))) codes.set(fold(l.record.newUnit), l.record.newUnit);
+    return [...codes.values()].map((code) => ({ op: 'units.save', input: { code } }));
+  },
+
+  steps(record): readonly ImportStep[] {
     const base: Record<string, unknown> = { name: record.name };
     if (record.code !== null) base.code = record.code;
     if (record.minQty !== null) base.minQtyBase = record.minQty;
@@ -229,17 +231,10 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     }
     if (record.barcode !== null) base.barcodes = [{ code: record.barcode }];
     if (record.unitId !== null || record.newUnit === null) return [{ op: 'items.save', input: { ...base, baseUnitId: record.unitId } }];
-    const unitCode = record.newUnit;
+    // not reached after beforeLines (the unit exists, lookups read again); kept as a chained fallback
     return [
-      { op: 'units.save', input: { code: unitCode } },
-      {
-        op: 'items.save',
-        input: (outputs: readonly unknown[]) => {
-          const id = (outputs[0] as { id?: unknown } | undefined)?.id;
-          if (typeof id === 'string') lookups.created.set(fold(unitCode), id);
-          return { ...base, baseUnitId: id };
-        },
-      },
+      { op: 'units.save', input: { code: record.newUnit } },
+      { op: 'items.save', input: (prev: readonly unknown[]) => ({ ...base, baseUnitId: (prev[0] as { id?: unknown } | undefined)?.id }) },
     ];
   },
 

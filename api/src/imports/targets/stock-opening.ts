@@ -131,8 +131,25 @@ export function findItem(index: ItemIndex, cell: ImportCell | undefined, field: 
   return { ok: true, item };
 }
 
+/** '7 440,00 MAD' (centimes, French grouping; plain spaces). */
+export function formatMad(centimes: number): string {
+  const neg = centimes < 0;
+  const abs = Math.abs(centimes);
+  const int = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${neg ? '-' : ''}${int},${String(abs % 100).padStart(2, '0')} MAD`;
+}
+/** A quantity as typed in French ('1,5'). */
+const formatQty = (qty: number): string => String(qty).replace('.', ',');
+
+/** The info note of an ok line: the value the server computed (with its formula from a unit cost). */
+export function stockValueInfo(qv: { qty: number; totalCentimes: number; unitCentimes: number | null }): ImportIssue {
+  const params: Record<string, string> = { total: formatMad(qv.totalCentimes) };
+  if (qv.unitCentimes !== null) params.formula = `${formatQty(qv.qty)} × ${formatMad(qv.unitCentimes).replace(' MAD', '')}`;
+  return { code: 'stock_value', params };
+}
+
 /** Quantity + value of a line: the quantity's thousandths and the total value in centimes, or why not. */
-export function readQtyValue(cells: Readonly<Record<string, ImportCell>>): { ok: true; qty: number; milli: bigint; totalCentimes: number } | { ok: false; issue: ImportIssue } {
+export function readQtyValue(cells: Readonly<Record<string, ImportCell>>): { ok: true; qty: number; milli: bigint; totalCentimes: number; unitCentimes: number | null } | { ok: false; issue: ImportIssue } {
   const fQty = 'Quantité';
   if (cellString(cells.qty) === null) return { ok: false, issue: { code: 'required_missing', params: { field: fQty } } };
   const q = parseQty(cells.qty);
@@ -164,7 +181,7 @@ export function readQtyValue(cells: Readonly<Record<string, ImportCell>>): { ok:
       }
     }
   }
-  return { ok: true, qty: q.qty, milli: q.milli, totalCentimes: total! };
+  return { ok: true, qty: q.qty, milli: q.milli, totalCentimes: total!, unitCentimes: unit };
 }
 
 // ---- openings already in the ledger --------------------------------------------------------------
@@ -293,6 +310,7 @@ export const stockOpeningTarget: ImportTarget<OpeningRecord, StockOpeningLookups
       ok: true,
       record: { itemId: item.item.id, locationId: loc.id, qty: qv.qty, milli: qv.milli, totalCentimes: qv.totalCentimes },
       key,
+      info: stockValueInfo(qv),
       ...(warnings.length ? { warnings } : {}),
     };
   },
