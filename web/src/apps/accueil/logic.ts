@@ -10,15 +10,19 @@ export type TenderRow = OpOutput<typeof tendersList>['rows'][number];
 /** Marchés recommandés (plan 2026-11-19 marches-recommendations §3.5): the tile's one call. */
 export type RecoDigest = OpOutput<typeof marchesRecoDigest>;
 
-export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'tenders' | 'reco' | 'purchases' | 'stock' | 'sites' | 'photos';
-export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites', 'photos'];
+export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'activities' | 'attendance' | 'requests' | 'papers' | 'tenders' | 'reco' | 'purchases' | 'stock' | 'sites' | 'photos';
+export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'activities', 'attendance', 'requests', 'papers', 'tenders', 'reco', 'purchases', 'stock', 'sites', 'photos'];
 
-export type TileIcon = 'invoice' | 'bill' | 'cash' | 'check' | 'clock' | 'star' | 'truck' | 'layers' | 'building' | 'person';
+export type TileIcon = 'invoice' | 'bill' | 'cash' | 'check' | 'clock' | 'star' | 'truck' | 'layers' | 'building' | 'person' | 'paperclip';
 export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
   owed: 'invoice',
   owe: 'bill',
   cash: 'cash',
   check: 'check',
+  activities: 'clock',
+  attendance: 'person',
+  requests: 'truck',
+  papers: 'paperclip',
   tenders: 'clock',
   reco: 'star',
   purchases: 'truck',
@@ -29,7 +33,28 @@ export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
 
 /** One small line under the big figure; the page words it (accueil:line.<key>). */
 export interface TileLine {
-  key: 'invoices' | 'bills' | 'late' | 'cashRegisters' | 'bank' | 'checks' | 'orders' | 'lowStock' | 'sites' | 'photos' | 'papersToRenew' | 'busyWeeks' | 'cautions' | 'cautionsBlocked' | 'setProfile' | 'alertsNew';
+  key:
+    | 'invoices'
+    | 'bills'
+    | 'late'
+    | 'cashRegisters'
+    | 'bank'
+    | 'checks'
+    | 'orders'
+    | 'lowStock'
+    | 'sites'
+    | 'photos'
+    | 'papersToRenew'
+    | 'busyWeeks'
+    | 'cautions'
+    | 'cautionsBlocked'
+    | 'setProfile'
+    | 'alertsNew'
+    | 'activitiesOverdue'
+    | 'activitiesToday'
+    | 'sheets'
+    | 'requests'
+    | 'papersExpiring';
   count?: number;
   centimes?: number;
   date?: string;
@@ -79,6 +104,14 @@ export interface Wanted {
   sites: boolean;
   /** 0198 employees.missing_photo: employees.edit (who may add the photo). */
   photos: boolean;
+  /** activities.my_summary: every member but the shop phone (guard member_no_shop). */
+  activities: boolean;
+  /** attendance.list (guard attendance.draft) for the sheets to validate (Pointage › À valider: attendance.approve). */
+  attendance: boolean;
+  /** site_requests.list: every member; the tile for who may open Chantiers › Demandes (sites.view). */
+  requests: boolean;
+  /** drive_documents.list (drive.view): papers expiring within 30 days or expired. */
+  papers: boolean;
 }
 
 /**
@@ -109,7 +142,16 @@ export function wanted(granted: ReadonlySet<string>): Wanted {
     // projects.list: every member but the shop phone
     sites: office,
     photos: granted.has('employees.edit'),
+    activities: office,
+    attendance: granted.has('attendance.approve') && granted.has('attendance.draft'),
+    requests: granted.has('sites.view'),
+    papers: granted.has('drive.view'),
   };
+}
+
+/** The caller's activities due now (activities.my_summary, one row per record type): overdue and today, summed. */
+export function dueActivities(rows: readonly { overdue: number; today: number }[]): { overdue: number; today: number } {
+  return rows.reduce((a, r) => ({ overdue: a.overdue + r.overdue, today: a.today + r.today }), { overdue: 0, today: 0 });
 }
 
 /** What came back; undefined = not asked, still loading or failed (then no tile). */
@@ -125,6 +167,14 @@ export interface Sources {
   sites?: number;
   /** Active employees still on the silhouette (employees.missing_photo count). */
   photos?: number;
+  /** My activities overdue / due today (activities.my_summary, summed). */
+  activities?: { overdue: number; today: number };
+  /** Signed roll-call sheets waiting for validation (attendance.list statuses signe). */
+  sheets?: number;
+  /** Material requests still waiting for an answer (site_requests.list 'demande' total). */
+  requests?: number;
+  /** Papers expiring within 30 days or expired (drive_documents.list total). */
+  papers?: number;
 }
 
 interface Target {
@@ -134,11 +184,18 @@ interface Target {
 }
 
 /** The list each tile opens (the filter that shows the same documents as the figure). */
-export const TARGETS: Readonly<Record<TileId, Target>> = {
+export const TARGETS: Readonly<Record<TileId, Target | null>> = {
   owed: { app: 'comptabilite', action: 'factures', query: 'f=unpaid' },
   owe: { app: 'comptabilite', action: 'factures-fournisseurs', query: 'f=unpaid' },
   cash: { app: 'comptabilite', action: 'tableau-de-bord' },
   check: { app: 'verification', action: 'attente' },
+  // no screen lists every activity of the person: the systray clock opens them (static tile)
+  activities: null,
+  // Pointage › À valider opens on the signed sheets
+  attendance: { app: 'pointage', action: 'a-valider' },
+  requests: { app: 'chantiers', action: 'demandes', query: 'f=demande' },
+  // Documents › Pièces de la société, on "Expire bientôt" or "Expiré"
+  papers: { app: 'documents', action: 'pieces', query: 'f=expiring,expired' },
   // Marchés › Échéances (M-MP-03): the tenders' dates
   tenders: { app: 'marches', action: 'echeances' },
   // Marchés › Recommandés (M-MP-07)
@@ -150,7 +207,8 @@ export const TARGETS: Readonly<Record<TileId, Target>> = {
   photos: { app: 'employes', action: 'photo-manquante' },
 };
 
-export function targetUrl(apps: readonly AppDef[], granted: ReadonlySet<string>, t: Target): string | null {
+export function targetUrl(apps: readonly AppDef[], granted: ReadonlySet<string>, t: Target | null): string | null {
+  if (!t) return null;
   const found = findAction(apps, t.app, t.action);
   // the app's own right too (e.g. Marchés needs tenders.view, its actions need nothing more)
   if (!found || !grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return null;
@@ -201,6 +259,25 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
     });
   }
   if (s.checks !== undefined) tiles.push({ id: 'check', big: { kind: 'count', n: s.checks }, lines: [{ key: 'checks', count: s.checks }], to: to('check') });
+  // the four reminders below: a tile only while there is something to do (never a 0)
+  const due = s.activities;
+  if (due && due.overdue + due.today > 0)
+    tiles.push({
+      id: 'activities',
+      big: { kind: 'count', n: due.overdue + due.today },
+      danger: due.overdue > 0,
+      lines: [...(due.overdue > 0 ? [{ key: 'activitiesOverdue' as const, count: due.overdue, danger: true }] : []), ...(due.today > 0 ? [{ key: 'activitiesToday' as const, count: due.today }] : [])],
+      to: to('activities'),
+    });
+  for (const [id, n, key] of [
+    ['attendance', s.sheets, 'sheets'],
+    ['requests', s.requests, 'requests'],
+    ['papers', s.papers, 'papersExpiring'],
+  ] as const) {
+    // the tile opens a list: only for who may open it (no dead tile)
+    const target = n !== undefined && n > 0 ? to(id) : null;
+    if (target) tiles.push({ id, big: { kind: 'count', n: n! }, danger: id === 'papers', lines: [{ key, count: n! }], to: target });
+  }
   if (s.tenders !== undefined) tiles.push({ id: 'tenders', big: null, lines: [], deadlines: nextDeadlines(s.tenders), to: to('tenders') });
   if (s.reco !== undefined) tiles.push(recoTile(s.reco, to('reco')));
   if (s.kpis) {

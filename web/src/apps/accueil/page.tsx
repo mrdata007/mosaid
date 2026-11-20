@@ -2,7 +2,7 @@
 // existing list (Stock bas: the reorder list). Only the ops this person may call are asked (logic.wanted); a null section or a figure not asked
 // has no tile (never a 0). Loading: one skeleton; a failed figure: its tile is left out and one line offers
 // Réessayer; no tile at all: the empty state. "Ouvrir cette page à la connexion" = a browser screen preference.
-import { accountingDashboard, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -11,11 +11,11 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, PersonIcon, StackIcon, StarIcon, TruckIcon } from '../../views/icons';
+import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, PaperclipIcon, PersonIcon, StackIcon, StarIcon, TruckIcon } from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { checksWaitingAny } from '../verification/logic';
-import { homeTiles, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Pick, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
+import { dueActivities, homeTiles, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Pick, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
 import './accueil.css';
 
 const ICONS: Record<TileIcon, (p: { className?: string }) => ReactNode> = {
@@ -29,6 +29,7 @@ const ICONS: Record<TileIcon, (p: { className?: string }) => ReactNode> = {
   layers: LayersIcon,
   building: BuildingIcon,
   person: PersonIcon,
+  paperclip: PaperclipIcon,
 };
 
 /** Tenders still being prepared (repère … préparation), soonest deadline first (the server's sort). */
@@ -43,6 +44,12 @@ const TENDERS_INPUT = {
 };
 /** Jobs accepted (en cours): the list's total only. */
 const SITES_INPUT = { filters: ['accepted'] as 'accepted'[], groupBy: null, search: null, sort: { field: 'created' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, tagId: null };
+/** Signed sheets waiting for validation: the same call as Pointage › À valider (one cache). At most 200 come back. */
+const SHEETS_INPUT = { projectId: null, statuses: ['signe' as const], from: null, to: null, limit: 200 };
+/** Material requests still 'demande': the list's total only. */
+const REQUESTS_INPUT = { filters: ['demande'] as 'demande'[], groupBy: null, search: null, sort: { field: 'date' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, projectId: null };
+/** Papers expiring within 30 days or expired (Pièces de la société, same filters): the total only. */
+const PAPERS_INPUT = { filters: ['expiring', 'expired'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expires' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null };
 
 function Line({ line }: { line: TileLine }) {
   const { t } = useTranslation('accueil');
@@ -201,7 +208,23 @@ export function AccueilPage() {
   const stock = useOp(stockReorder, {}, { enabled: w.stock });
   const sites = useOp(projectsList, SITES_INPUT, { enabled: w.sites });
   const photos = useOp(employeesMissingPhoto, {}, { enabled: w.photos });
-  const asked = [w.dashboard && dash, w.checks && checks, w.kpis && kpis, w.tenders && tenders, w.stock && stock, w.sites && sites, w.photos && photos].filter((q) => q !== false);
+  const activities = useOp(activitiesMySummary, {}, { enabled: w.activities });
+  const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: w.attendance });
+  const requests = useOp(siteRequestsList, REQUESTS_INPUT, { enabled: w.requests });
+  const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: w.papers });
+  const asked = [
+    w.dashboard && dash,
+    w.checks && checks,
+    w.kpis && kpis,
+    w.tenders && tenders,
+    w.stock && stock,
+    w.sites && sites,
+    w.photos && photos,
+    w.activities && activities,
+    w.attendance && sheets,
+    w.requests && requests,
+    w.papers && papers,
+  ].filter((q) => q !== false);
 
   const body = () => {
     if (asked.some((q) => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4} />;
@@ -216,6 +239,10 @@ export function AccueilPage() {
       lowStock: w.stock ? stock.data?.length : undefined,
       sites: w.sites ? sites.data?.total : undefined,
       photos: w.photos ? photos.data?.count : undefined,
+      activities: w.activities && activities.data ? dueActivities(activities.data) : undefined,
+      sheets: w.attendance ? sheets.data?.length : undefined,
+      requests: w.requests ? requests.data?.total : undefined,
+      papers: w.papers ? papers.data?.total : undefined,
     };
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const retry = () => failed.forEach((q) => void q.refetch());
