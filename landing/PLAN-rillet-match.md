@@ -1,6 +1,6 @@
 # Plan: match rillet.com page by page, pixel by pixel (mosaid.ma)
 
-Status: **PLAN ONLY, waiting for Ali's approval.** Nothing in `landing/` has been changed for this plan.
+Status: **Approved by Ali 2026-11-20 with the recommended answers** (Mosaid hues in Rillet's colour roles, flat backgrounds, Archivo, our own content in the slots we cannot fill, form + legal pages only for now). **Home page built (FR + AR)**: see "After the build" at the end.
 Written 2026-11-20 on `claude/landing-rillet-plan` (from main da85f35). Asked by Ali, relayed by the lead:
 "the landing page is still not rillet page by page and pixel by pixel… make a plan first".
 
@@ -211,3 +211,37 @@ Estimated total: about 2–3 working days of agent time for the home page (FR + 
 3. **Font:** download Archivo (free, OFL) to replace Outfit? It is a new download, so it needs your OK.
 4. **Slots we cannot fill like Rillet:** trades instead of customer logos, our badge instead of a 5-star rating, trade cards instead of testimonials, true figures instead of customer counts. Is that OK?
 5. **Other pages:** only the form and legal pages for launch, module pages after?
+
+## After the build (2026-11-20, home page FR + AR)
+
+| # | Section | Desktop before → after | Phone before → after |
+|---|---|---|---|
+| 0 | Hero | 58 → **69** (height −2 %) | 58 → **68** (+8 %) |
+| 1 | Trades | 47 → **84** (+1 %) | 65 → **83** (−1 %) |
+| 2 | Features | 59 → **67** (+6 %) | 58 → **67** (+8 %) |
+| 3 | Said | 41 → **47** (+10 %) | 54 → **59** (+7 %) |
+| 4 | Connectors | 48 → **70** (+4 %) | 73 → **71** (+11 %) |
+| 5 | Numbers | 27 → **34** (0 %) | 71 → **56** (+11 %) |
+| 6 | Stories | 30 → **49** (−2 %) | 54 → **58** (−7 %) |
+| 7 | "Conçu par…" slider | 58 → **62** (+13 %) | 59 → **63** (+12 %) |
+| 8 | Closing + footer | 27 → **49** (−20 %) | 55 → **59** (−44 %) |
+| | **Average** | **44 → 59** | **61 → 65** |
+
+**Heights now within ±10 % except where the content differs:**
+- the "Conçu par…" heading (4 lines vs their 2);
+- the footer (our real links are about a third of theirs).
+
+**Why some scores stay low (content, not layout):**
+- Said: the reference was captured on another tab; its tabs auto-advance.
+- Numbers: different figures and words.
+- Stories: their photo against our drawing.
+- Footer: link count.
+
+The score only counts outlines, so different words and pictures cap it.
+
+**Checks:**
+- `check.mjs` 25/25 FR + AR.
+- `contrast.mjs` 0 failures, FR / AR × desktop / phone (after lightening the inactive tab tags).
+- Lighthouse phone: FR 97–99, AR 98; accessibility, best practices and SEO 100; CLS 0 (FR) and 0.004 (AR, Arabic font swap) after preloading Archivo.
+
+**Not done yet:** other pages (module pages after launch); restyling `demo.html` and `legal.html` to the reference's form layout (they already use the new font and colours).

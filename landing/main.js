@@ -16,8 +16,23 @@
 
   // --- Sticky nav shadow
   const nav = $('#nav');
-  const onScroll = () => nav.classList.toggle('is-stuck', scrollY > 8);
-  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  // Hero scroll effects (values 0..1 read by styles.css): the text fades out by ~450 px, our texture
+  // fades in behind the picture, the bottom strip fades out as the end of the hero comes into view.
+  const hero = $('.hero'), root = document.documentElement.style;
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  let ticking = false;
+  const paint = () => {
+    ticking = false;
+    const y = scrollY;
+    nav.classList.toggle('is-stuck', y > 8);
+    if (!hero || reduce) return;
+    root.setProperty('--hero-text', clamp01(1 - (y - 40) / 410).toFixed(3));
+    root.setProperty('--hero-tex', clamp01((y - 150) / 300).toFixed(3));
+    const end = hero.offsetTop + hero.offsetHeight - y - innerHeight;
+    root.setProperty('--strip', clamp01(end / 220).toFixed(3));
+  };
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(paint); } };
+  addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); paint();
 
   // --- Mega menus: hover on desktop, click and keyboard everywhere
   const items = $$('.nav__item').filter((li) => $('.mega', li));
@@ -85,6 +100,19 @@
     if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; upd(); }).observe(ask);
     upd();
   }
+
+  // --- Rotating line under the trades (3 true statements, one every 3.5 s; still for reduced motion)
+  $$('[data-rotate]').forEach((r) => {
+    const items = $$('span', r); let i = 0;
+    if (reduce || items.length < 2) return;
+    setInterval(() => {
+      if (document.hidden) return;
+      const cur = items[i]; i = (i + 1) % items.length; const nxt = items[i];
+      cur.classList.remove('is-on'); cur.classList.add('is-out');
+      nxt.classList.remove('is-out'); nxt.classList.add('is-on');
+      setTimeout(() => cur.classList.remove('is-out'), 320);
+    }, 3500);
+  });
 
   // --- Sliders with previous / next buttons
   $$('.arrows').forEach((a) => {
