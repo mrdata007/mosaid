@@ -22,7 +22,7 @@ import { ListView } from '../../../views/list/ListView';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { PARAMETRES } from '../app';
-import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, tickable, toggleCode, withRequired } from '../catalogue';
+import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode, withRequired } from '../catalogue';
 import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, uid, type AdminOptions } from '../fixtures';
 import { deviceKind, enrolLink, filterDevices, filterPeople, maskedPhone, normalizePhone, personState, pinDevicesOf, roleChoices, type Device } from '../logic';
 import { chooseVersion, dataCodewords, qrMatrix } from '../qr';
@@ -95,6 +95,12 @@ describe('permission catalogue', () => {
     expect(tickable('stock.post', false)).toBe(true);
     expect(shopViolations(['production.draft', 'sales.view'], true)).toEqual(['sales.view']);
     expect(shopViolations(['sales.view'], false)).toEqual([]);
+    // 0170: site rights + price rights -> a warning (never a block); sites.view_all or no site code -> none
+    expect(sitePriceMix(['sites.view', 'purchase_prices.view', 'purchases.view'])).toEqual(['purchase_prices.view']);
+    expect(sitePriceMix(['attendance.draft', 'sale_prices.view', 'purchase_prices.view'])).toEqual(['purchase_prices.view', 'sale_prices.view']);
+    expect(sitePriceMix(['sites.view', 'sites.view_all', 'purchase_prices.view'])).toEqual([]);
+    expect(sitePriceMix(['purchase_prices.view', 'sale_prices.view'])).toEqual([]);
+    expect(sitePriceMix(['sites.view', 'stock.view_movements'])).toEqual([]);
   });
 });
 
@@ -374,6 +380,15 @@ describe('Rôles', () => {
     await waitFor(() => expect(calls('roles.set_permissions')).toHaveLength(2));
     expect(calls('roles.set_permissions')[1]!.input).toEqual({ roleId: ROLE.magasin, codes: ['employees.view', 'stock.post', 'stock.view_movements', 'wages.edit', 'wages.view'] });
     expect(await screen.findByText('Droits enregistrés')).toBeInTheDocument();
+  });
+
+  it('0170: site rights + a price right -> a warning (save still allowed); no warning on a role without site rights', async () => {
+    const { user } = renderAt(`/a/parametres/roles/${ROLE.chef}`);
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    expect(screen.queryByText(/droits de chantier et droits de prix/)).toBeNull();
+    await user.click(await screen.findByRole('checkbox', { name: /Voir les prix d'achat/ }));
+    expect(await screen.findByText(/droits de chantier et droits de prix ensemble.*Voir les prix d'achat/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enregistrer les droits' })).toBeEnabled();
   });
 
   it('a shop phone role: only the shop-safe codes can be ticked', async () => {

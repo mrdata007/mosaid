@@ -212,6 +212,7 @@
     "site": "Chantier"
   },
   "stock": {
+    "siteScoped": "Totaux de vos chantiers et du dépôt seulement : les stocks des autres chantiers ne sont pas comptés.",
     "columns": {
       "product": "Produit",
       "unitCost": "Coût unitaire",

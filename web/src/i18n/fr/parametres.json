@@ -333,6 +333,7 @@
       "saved": "Droits enregistrés",
       "shopHint": "Brouillons seulement : les autres droits sont grisés.",
       "shopBad": "Un téléphone d'atelier ne peut pas avoir : {{codes}}.",
+      "sitePrices": "Attention : droits de chantier et droits de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (par exemple les réceptions du dépôt).",
       "later": "arrive avec les assistants IA",
       "refused": {
         "forbidden_role": "Seul le propriétaire modifie les rôles.",
