@@ -13,18 +13,19 @@
 //               server). Never in a key in clear (personalKey: sha256 salted with the company), never in
 //               an issue's params (the engine masks params too: second lock)
 //   N° CNSS     personal, as typed (the op checks it)
-//   Date d'embauche, Base de paie (wages.edit), Taux journalier (wages.edit, MAD -> centimes)
+//   Date d'embauche, Base de paie (wages.edit), Taux journalier (wages.edit, MAD -> centimes),
+//   Coût horaire (wages.edit, see below)
 // Key: mat:<matricule> (hashed with personalKey when it looks like a CIN: many firms use the CIN as
 // matricule), else cin:<sha256>, else name:<folded name>. In the file: the same key twice ->
 // duplicate_in_file; the same name twice with neither matricule nor CIN -> add_matricule ("ajoutez
 // un matricule"). In the ERP: same CIN -> exists; a line with only a name and exactly one person of
 // that name -> exists; several -> ambiguous_match.
-// Not imported (yet): "Coût horaire" (employees.set_wage) needs the new employee's id as its input,
-// and a step's input is fixed before the line runs (engine change asked of the lead).
+// Coût horaire (wages.edit, MAD -> centimes): a second step employees.set_wage, chained on the new
+// employee's id (workers.save's output), in the same savepoint: refused -> the whole line undone.
 import { cellText, EMPLOYEES_IMPORT_META, parseDate, parseMoney, WorkerKind, z, type ImportCell } from '@erp/contract';
 import { personalKey } from '../jobs.js';
 import { foldName } from './partners.js';
-import type { FieldCells, ImportIssue, ImportTarget, LookupContext, ParsedLine } from './types.js';
+import type { FieldCells, ImportIssue, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';
 
 /** 0198: the silhouette on create (contract PHOTO_PLACEHOLDER_FACE). */
 export const SILHOUETTE = 'placeholder:face';
@@ -42,6 +43,7 @@ export interface EmployeeRecord {
   hiredOn: string | null;
   payBasis: Basis | null;
   dayRateCentimes: number | null;
+  hourlyCostCentimes: number | null;
 }
 
 export interface EmployeeLookups {
@@ -154,6 +156,13 @@ function parseRow(cells: FieldCells, lookups: EmployeeLookups, options: Employee
     dayRateCentimes = m.centimes;
   }
 
+  let hourlyCostCentimes: number | null = null;
+  if (text(cells.hourlyCostCentimes) !== null) {
+    const m = parseMoney(cells.hourlyCostCentimes ?? null);
+    if (!m.ok) return refuse({ code: 'invalid_value', params: { field: L('hourlyCostCentimes'), reason: m.reason } });
+    hourlyCostCentimes = m.centimes;
+  }
+
   const folded = foldName(displayName);
   if (matricule === null && idNumber === null) {
     const same = lookups.byName.get(folded) ?? [];
@@ -162,7 +171,7 @@ function parseRow(cells: FieldCells, lookups: EmployeeLookups, options: Employee
   const key = matricule !== null ? matriculeKey(lookups.companyId, matricule) : idNumber !== null ? personalKey(lookups.companyId, 'cin', idNumber) : `name:${folded}`;
   return {
     ok: true,
-    record: { displayName, matricule, workerKind, trade: text(cells.trade), idNumber, cnssNumber, hiredOn, payBasis, dayRateCentimes },
+    record: { displayName, matricule, workerKind, trade: text(cells.trade), idNumber, cnssNumber, hiredOn, payBasis, dayRateCentimes, hourlyCostCentimes },
     key,
   };
 }
@@ -227,6 +236,11 @@ export const employeesTarget: ImportTarget<EmployeeRecord, EmployeeLookups, Empl
     for (const k of ['trade', 'idNumber', 'cnssNumber', 'hiredOn', 'payBasis', 'dayRateCentimes'] as const) {
       if (record[k] !== null) input[k] = record[k];
     }
-    return [{ op: 'workers.save', input }];
+    const steps: ImportStep[] = [{ op: 'workers.save', input }];
+    const hourly = record.hourlyCostCentimes;
+    if (hourly !== null) {
+      steps.push({ op: 'employees.set_wage', input: (prev: readonly unknown[]) => ({ employeeId: (prev[0] as { id: string }).id, hourlyCostCentimes: hourly }) });
+    }
+    return steps;
   },
 };

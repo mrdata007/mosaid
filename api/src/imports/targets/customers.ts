@@ -5,6 +5,6 @@ import { partnerTarget } from './partners.js';
 export const customersTarget = partnerTarget({
   meta: CUSTOMERS_IMPORT_META,
   entity: 'customer',
-  listOp: 'customers.list',
+  indexKind: 'customers',
   createOp: 'customers.create',
 });

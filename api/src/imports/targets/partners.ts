@@ -1,6 +1,6 @@
 // T1 "Clients" / "Fournisseurs" (plan 2026-11-19 §3 T1, D6; 0197 legal ids): one rule set for both,
 // customers.ts and suppliers.ts only name the table's ops. Pure except lookups(), which reads the
-// caller's list op (customers.list / suppliers.list, partners.view) page by page.
+// caller's partners.index (partners.view), one light read of the table.
 //
 // A line -> customers.create / suppliers.create { name, legal } (partners.edit; the database opens the
 // Checker check, as the form; no photoPath: the web placeholder, as the form).
@@ -59,8 +59,6 @@ export interface PartnerLookups {
 
 type PartnerOptions = Record<string, never>;
 
-const PAGE = 80;
-
 /** A name as compared: accents off, lower case, inner spaces collapsed. */
 export const foldName = (s: string): string => fold(s).replace(/\s+/g, ' ');
 
@@ -103,7 +101,8 @@ function parseInteger(v: ImportCell | undefined): number | null | 'bad' {
 export function partnerTarget(cfg: {
   meta: ImportTargetMeta;
   entity: 'customer' | 'supplier';
-  listOp: 'customers.list' | 'suppliers.list';
+  /** partners.index kind (partners.view: every partner of the table, active or not, one light read). */
+  indexKind: 'customers' | 'suppliers';
   createOp: 'customers.create' | 'suppliers.create';
 }): ImportTarget<PartnerRecord, PartnerLookups, PartnerOptions> {
   const { meta } = cfg;
@@ -208,18 +207,12 @@ export function partnerTarget(cfg: {
       // without partners.view the caller sees no partner: every line goes to the op, which refuses it
       // with the form's own code (forbidden_role)
       if (!ctx.permissions.has('partners.view')) return { byIce, byName };
-      for (let offset = 0; ; offset += PAGE) {
-        const page = await ctx.read<{ rows: { id: string; name: string; ice: string | null }[]; total: number }>(cfg.listOp, {
-          offset,
-          limit: PAGE,
-          sort: { field: 'name', dir: 'asc' },
-        });
-        for (const r of page.rows) {
-          if (r.ice) byIce.set(r.ice, r.id);
-          const k = foldName(r.name);
-          byName.set(k, [...(byName.get(k) ?? []), r.id]);
-        }
-        if (page.rows.length < PAGE || offset + PAGE >= page.total) break;
+      const rows = await ctx.read<{ id: string; name: string; folded: string; ice: string | null; active: boolean }[]>('partners.index', { kind: cfg.indexKind });
+      for (const r of rows) {
+        if (r.ice) byIce.set(r.ice, r.id);
+        // folded again our way (inner spaces collapsed too), as the line's key
+        const k = foldName(r.name);
+        byName.set(k, [...(byName.get(k) ?? []), r.id]);
       }
       return { byIce, byName };
     },

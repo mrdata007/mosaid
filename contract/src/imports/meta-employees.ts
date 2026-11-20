@@ -90,5 +90,15 @@ export const EMPLOYEES_IMPORT_META: ImportTargetMeta = {
       help: 'En dirhams.',
       needs: ['wages.edit'],
     },
+    {
+      key: 'hourlyCostCentimes',
+      labelFr: 'Coût horaire',
+      labelAr: 'التكلفة بالساعة',
+      aliases: ['Taux horaire', 'Coût de l’heure', "Coût de l'heure", 'Coût heure', 'Salaire horaire'],
+      kind: 'money',
+      example: '18,75',
+      help: 'En dirhams, par heure (coût de revient).',
+      needs: ['wages.edit'],
+    },
   ],
 };

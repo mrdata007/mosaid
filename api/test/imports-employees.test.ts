@@ -118,6 +118,15 @@ describe('pure line rules', () => {
     expect(parse({ displayName: 'Ali', matricule: 'M9' }, two)).toMatchObject({ ok: true });
   });
 
+  it('steps: Coût horaire -> employees.set_wage chained on workers.save output', () => {
+    const p = parse({ displayName: 'Karim', hourlyCostCentimes: '18,75' });
+    if (!p.ok) throw new Error('parse');
+    const steps = employeesTarget.steps(p.record, LOOKUPS, {});
+    expect(steps.map((x) => x.op)).toEqual(['workers.save', 'employees.set_wage']);
+    const input = steps[1]!.input as (prev: readonly unknown[]) => unknown;
+    expect(input([{ id: 'e1' }])).toEqual({ employeeId: 'e1', hourlyCostCentimes: 1875 });
+  });
+
   it('steps: workers.save with the silhouette, only the columns given', () => {
     const p = parse({ displayName: 'Karim', idNumber: 'AB123456', trade: 'Maçon' });
     if (!p.ok) throw new Error('parse');
@@ -263,7 +272,8 @@ describe('employees through the API', () => {
     const id = randomUUID();
     const up = await h.upload(rh, id, file, 'employees', 'paie.csv');
     expect(up.status).toBe(200);
-    expect(up.body.suggested).toEqual({ displayName: 0, payBasis: 1, dayRateCentimes: 2 });
+    // the pay columns are not offered to him: not even suggested
+    expect(up.body.suggested).toEqual({ displayName: 0 });
     const before = await counts();
     const m = await h.op('imports.set_mapping', rh, { jobId: id, mapping: { displayName: 0, payBasis: 1, dayRateCentimes: 2 }, options: {} });
     if (m.status === 200) {
@@ -283,6 +293,57 @@ describe('employees through the API', () => {
     expect((await h.runAll(owner, id2, hh)).counts).toMatchObject({ created: 1 });
     const list = (await h.op('workers.list', owner)).body.data as { displayName: string; payBasis: string | null; dayRateCentimes: number | null }[];
     expect(list.find((w) => w.displayName === 'Paie Un')).toMatchObject({ payBasis: 'jour', dayRateCentimes: 18000 });
+  });
+
+  it('Coût horaire: employees.set_wage chained on the new employee; dry run writes nothing; refused set_wage undoes the line; replay -> 0', async () => {
+    const owner = h.tok(h.A, 'owner');
+    const file = csvFile(['Nom', 'Coût horaire'], [
+      ['Horaire Un', '18,75'],
+      ['Horaire Trop', '2000000'], // over employees.set_wage's bound: the whole line undone (no employee left)
+    ]);
+    const id = randomUUID();
+    const up = await h.upload(owner, id, file, 'employees', 'horaire.csv');
+    expect(up.body.suggested).toEqual({ displayName: 0, hourlyCostCentimes: 1 });
+    const hh = await h.mapJob(owner, id, up.body.suggested);
+    const before = await counts();
+    await h.checkAll(owner, id);
+    expect(await counts()).toEqual(before);
+    const form = await h.op('employees.set_wage', owner, { employeeId: randomUUID(), hourlyCostCentimes: 200_000_000 });
+    expect((await h.rowsOf(owner, id)).rows.map((r) => [r.status, r.code])).toEqual([
+      ['ok', null],
+      ['error', form.body.code],
+    ]);
+    expect((await h.runAll(owner, id, hh)).counts).toMatchObject({ created: 1, error: 1 });
+    const cost = await h.t.asAdmin((q) =>
+      q<{ display_name: string; c: number }>(`SELECT display_name, hourly_cost_centimes::int AS c FROM employees WHERE company_id = $1 AND display_name LIKE 'Horaire%'`, [h.A.companyId]),
+    );
+    expect(cost).toEqual([{ display_name: 'Horaire Un', c: 1875 }]);
+    const id2 = randomUUID();
+    expect((await h.upload(owner, id2, file, 'employees', 'horaire2.csv')).status).toBe(200);
+    const h2 = await h.mapJob(owner, id2, up.body.suggested);
+    await h.checkAll(owner, id2);
+    const end = await h.runAll(owner, id2, h2);
+    expect(end.counts.created ?? 0).toBe(0);
+    expect(end.counts).toMatchObject({ already_imported: 1, error: 1 });
+  });
+
+  it('Coût horaire without wages.edit: not suggested; forced -> 403 forbidden_role, nothing written', async () => {
+    await setPermission(h, h.A, 'rh', 'data.import', true);
+    await setPermission(h, h.A, 'rh', 'wages.edit', false);
+    const rh = h.tok(h.A, 'rh');
+    const id = randomUUID();
+    const up = await h.upload(rh, id, csvFile(['Nom', 'Coût horaire'], [['Horaire Rh', '20']]), 'employees', 'rh.csv');
+    expect(up.body.suggested).toEqual({ displayName: 0 });
+    const before = await counts();
+    const m = await h.op('imports.set_mapping', rh, { jobId: id, mapping: { displayName: 0, hourlyCostCentimes: 1 }, options: {} });
+    if (m.status === 200) {
+      const c = await h.post(`/v1/imports/${id}/check`, rh, { fromRow: 0 });
+      expect([c.status, c.body.code]).toEqual([403, 'forbidden_role']);
+    } else {
+      expect([m.status, m.body.code]).toEqual([403, 'forbidden_role']);
+    }
+    expect(await counts()).toEqual(before);
+    await h.op('imports.cancel', rh, { jobId: id });
   });
 
   it('data.import without employees.edit -> every line forbidden_role, nothing written', async () => {

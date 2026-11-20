@@ -5,6 +5,6 @@ import { partnerTarget } from './partners.js';
 export const suppliersTarget = partnerTarget({
   meta: SUPPLIERS_IMPORT_META,
   entity: 'supplier',
-  listOp: 'suppliers.list',
+  indexKind: 'suppliers',
   createOp: 'suppliers.create',
 });

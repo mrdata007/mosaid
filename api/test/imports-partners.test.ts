@@ -254,12 +254,15 @@ describe('customers through the API', () => {
   it('xlsx number cells: ICE and phone padded back, the line imported with its warning', async () => {
     const owner = h.tok(h.A, 'owner');
     const id = randomUUID();
-    const file = writeXlsx([{ name: 'Clients', rows: [['Nom', 'ICE', 'Téléphone'], ['Chiffres Un', 2345678000011, 612000111]] }]);
+    const file = writeXlsx([{ name: 'Clients', rows: [['Nom', 'ICE', 'Téléphone', 'IF'], ['Chiffres Un', 2345678000011, 612000111, '123456']] }]);
     const up = await h.upload(owner, id, file, 'customers', 'nombres.xlsx');
     expect(up.status, JSON.stringify(up.body)).toBe(200);
-    const hh = await h.mapJob(owner, id, { name: 0, ice: 1, phone: 2 });
+    const hh = await h.mapJob(owner, id, { name: 0, ice: 1, phone: 2, taxId: 3 });
     await h.checkAll(owner, id);
-    expect((await h.rowsOf(owner, id)).rows.map((r) => [r.status, r.code])).toEqual([['warning', 'ice_padded']]);
+    const checked = (await h.rowsOf(owner, id)).rows as { status: string; code: string | null; warnings?: { code: string }[] }[];
+    expect(checked.map((r) => [r.status, r.code])).toEqual([['warning', 'ice_padded']]);
+    // every warning of the line is kept: ICE padded, phone padded, IF of unusual length
+    expect(checked[0]!.warnings?.map((w) => w.code)).toEqual(['ice_padded', 'legal_id_unusual', 'phone_padded']);
     expect((await h.runAll(owner, id, hh)).counts).toMatchObject({ created: 1 });
     const c = await h.t.asAdmin((q) => q<{ ice: string; phone: string }>(`SELECT ice, phone FROM customers WHERE company_id = $1 AND name = 'Chiffres Un'`, [h.A.companyId]));
     expect(c[0]).toEqual({ ice: '002345678000011', phone: '0612000111' });
