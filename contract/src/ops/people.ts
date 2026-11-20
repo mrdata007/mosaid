@@ -28,6 +28,10 @@ export const peopleList = defineOp({
       manageable: z.boolean(),
       /** 0156: a timed lock still running: whole minutes left (people.unlock_now ends it). Null otherwise. */
       lockMinutesLeft: z.number().int().positive().nullable(),
+      /** 0193: has a password of his own (set-up done). */
+      hasPassword: z.boolean(),
+      /** 0193: an access sheet not used yet: its end (ISO). Null otherwise. */
+      invitedUntil: z.string().nullable(),
     }),
   ),
 });
@@ -92,7 +96,21 @@ export const peopleUnlockNow = defineOp({
 
 // ---- 0156: notices for the owner and the admins (each lock-out, an owner's recovery) ----------------
 
-export const NoticeKind = z.enum(['member_locked', 'owner_recovered', 'recovery_email_set', 'recovery_channel_set']);
+// 0193: + account_activated (an access sheet used), new_browser (a browser confirmed by its first PIN),
+// password_locked (lockMinutes set), password_changed (S4).
+// 0194 S4: + email_cleared (the person's own: another account confirmed the address he had typed; he is
+// asked for another one). Since 0194 a person also sees the notices about himself.
+export const NoticeKind = z.enum([
+  'member_locked',
+  'owner_recovered',
+  'recovery_email_set',
+  'recovery_channel_set',
+  'account_activated',
+  'new_browser',
+  'password_locked',
+  'password_changed',
+  'email_cleared',
+]);
 /** The caller's own last 30 notices (60 days), newest first. Only owners and admins ever have any. */
 export const noticesMine = defineOp({
   name: 'notices.mine',
@@ -103,7 +121,7 @@ export const noticesMine = defineOp({
       kind: NoticeKind,
       subjectUserId: Id,
       subjectName: z.string(),
-      /** member_locked: minutes of a timed lock; null = locked until unlocked. */
+      /** member_locked / password_locked: minutes of a timed lock; null = locked until unlocked. */
       lockMinutes: z.number().int().positive().nullable(),
       createdAt: z.string(),
       read: z.boolean(),
@@ -115,6 +133,37 @@ export const noticesRead = defineOp({
   name: 'notices.read',
   input: z.strictObject({ ids: z.array(Id).max(100).optional() }),
   output: z.strictObject({ count: z.number().int() }),
+});
+/**
+ * 0194 (plan §6): for an OWNER within 30 days of activating his seat (first access sheet used): who else holds
+ * an admin role in his company (owner or users.manage) and since when. Anyone else: empty.
+ */
+export const noticesOwnerAdmins = defineOp({
+  name: 'notices.owner_admins',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ userId: Id, displayName: z.string(), roleName: z.string(), isOwner: z.boolean(), since: z.string() })),
+});
+/**
+ * 0194 (plan §6): for the owner / admins of the company: its owners who have not activated their seat 30 days or
+ * more after they joined ("le propriétaire n'a pas encore activé son compte"). Anyone else: empty.
+ */
+export const noticesOwnerNotActivated = defineOp({
+  name: 'notices.owner_not_activated',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ ownerUserId: Id, ownerName: z.string(), memberSince: z.string() })),
+});
+
+// ---- 0194 S4: the caller's own account -------------------------------------------------------------
+
+/**
+ * His own e-mail (null = none), whether it is confirmed, an address he claimed that another account holds
+ * unconfirmed (it becomes his once he confirms it by code), and whether he has a password of his own.
+ * Changes: POST /v1/web/account/email, /v1/web/account/password (routes, not ops: PIN again, no plan gate).
+ */
+export const accountGet = defineOp({
+  name: 'account.get',
+  input: z.strictObject({}),
+  output: z.strictObject({ email: z.string().nullable(), emailVerified: z.boolean(), emailClaim: z.string().nullable(), hasPassword: z.boolean() }),
 });
 
 // ---- 0156: the owner's recovery contacts (his own) ---------------------------------------------------
@@ -287,6 +336,9 @@ export const PEOPLE_OPS = [
   peopleUnlockNow,
   noticesMine,
   noticesRead,
+  noticesOwnerAdmins,
+  noticesOwnerNotActivated,
+  accountGet,
   recoveryGet,
   recoverySetEmail,
   recoverySetChannel,

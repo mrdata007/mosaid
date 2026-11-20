@@ -382,6 +382,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 0156
   'people.unlock_now': async () => ({ userId: await member() }),
   'notices.mine': async () => ({}),
+  'notices.owner_admins': async () => ({}),
+  'notices.owner_not_activated': async () => ({}),
+  'account.get': async () => ({}),
   'notices.read': async () => ({}),
   'recovery.get': async () => ({}),
   'recovery.set_email': async () => ({ email: `r-${uniq()}@example.test` }),

@@ -3,6 +3,7 @@ import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
 import { realModelClient } from './ai/anthropic.js';
 import { checkMasterKey } from './files/keycheck.js';
+import { assertPasswordHashingWorks } from './auth/password.js';
 import { devLogRecoverySender } from './auth/recovery.js';
 import { httpRecoverySender } from './auth/recovery-http.js';
 import { diskStore } from './files/store.js';
@@ -15,6 +16,14 @@ try {
   config = loadConfig(process.env);
 } catch (e) {
   // The message names variables only (config.ts), never values.
+  console.error((e as Error).message);
+  process.exit(1);
+}
+
+// 0193: passwords are argon2id (node:crypto, Node >= 24.7). A Node without a working argon2 never serves.
+try {
+  await assertPasswordHashingWorks();
+} catch (e) {
   console.error((e as Error).message);
   process.exit(1);
 }

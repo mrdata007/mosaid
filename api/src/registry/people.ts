@@ -17,6 +17,10 @@ import {
   peopleUnlockNow,
   noticesMine,
   noticesRead,
+  noticesOwnerAdmins,
+  noticesOwnerNotActivated,
+  accountGet,
+  NoticeKind,
   recoveryGet,
   recoverySetEmail,
   recoverySetChannel,
@@ -26,6 +30,7 @@ import {
   rolesRename,
   rolesSetActive,
   rolesSetPermissions,
+  type z,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { bool, idOf, int, iso, jsonOf, ok, str, strArray, strOrNull } from '../rows.js';
@@ -42,7 +47,7 @@ const roleRow = (r: Record<string, unknown>) => ({
 export const PEOPLE_ENTRIES = [
   registerOp(peopleList, {
     sql: `SELECT user_id::text AS user_id, display_name, face_photo_path, is_shop_account, role_id::text AS role_id, role_name,
-                 is_owner, active, has_pin, locked, phone_tail, manageable, lock_minutes_left
+                 is_owner, active, has_pin, locked, phone_tail, manageable, lock_minutes_left, has_password, invited_until
             FROM app.list_members()`,
     params: () => [],
     guard: 'users_admin',
@@ -61,6 +66,8 @@ export const PEOPLE_ENTRIES = [
         phoneTail: strOrNull(r.phone_tail),
         manageable: bool(r.manageable),
         lockMinutesLeft: r.lock_minutes_left == null ? null : int(r.lock_minutes_left),
+        hasPassword: bool(r.has_password),
+        invitedUntil: r.invited_until == null ? null : iso(r.invited_until),
       })),
   }),
   registerOp(peopleCreate, {
@@ -115,7 +122,7 @@ export const PEOPLE_ENTRIES = [
     map: (rows) =>
       rows.map((r) => ({
         id: str(r.id),
-        kind: str(r.kind) as 'member_locked' | 'owner_recovered' | 'recovery_email_set' | 'recovery_channel_set',
+        kind: str(r.kind) as z.output<typeof NoticeKind>,
         subjectUserId: str(r.subject_user_id),
         subjectName: str(r.subject_name),
         lockMinutes: r.lock_minutes == null ? null : int(r.lock_minutes),
@@ -128,6 +135,33 @@ export const PEOPLE_ENTRIES = [
     params: (i) => [i.ids ?? null],
     guard: 'member_no_shop',
     map: (rows) => ({ count: int(rows[0]?.n) }),
+  }),
+  // 0194: the owner's first-connection notice (the other admins, since when) and the sleeping-owner
+  // reminder; the database answers nothing to anyone else.
+  registerOp(noticesOwnerAdmins, {
+    sql: `SELECT user_id::text AS user_id, display_name, role_name, is_owner, since FROM app.owner_admins_notice()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) =>
+      rows.map((r) => ({ userId: str(r.user_id), displayName: str(r.display_name), roleName: str(r.role_name), isOwner: bool(r.is_owner), since: iso(r.since) })),
+  }),
+  registerOp(noticesOwnerNotActivated, {
+    sql: `SELECT owner_user_id::text AS owner_user_id, owner_name, member_since FROM app.owner_not_activated()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) => rows.map((r) => ({ ownerUserId: str(r.owner_user_id), ownerName: str(r.owner_name), memberSince: iso(r.member_since) })),
+  }),
+  // 0194: the caller's own account (e-mail, claim, password).
+  registerOp(accountGet, {
+    sql: `SELECT email, email_verified, email_claim, has_password FROM app.my_account()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) => ({
+      email: strOrNull(rows[0]?.email),
+      emailVerified: bool(rows[0]?.email_verified),
+      emailClaim: strOrNull(rows[0]?.email_claim),
+      hasPassword: bool(rows[0]?.has_password),
+    }),
   }),
   // 0156: the owner's own recovery contacts.
   registerOp(recoveryGet, {

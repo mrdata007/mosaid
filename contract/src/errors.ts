@@ -49,6 +49,16 @@ export const API_ONLY_CODES = [
   'recovery_unavailable',
   // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
   'pack_off',
+  // 0193: password login refused on a browser that is the company's shared device (403, nothing counted)
+  'shared_device',
+  // 0193: the first-login set-up from a browser that has no open set-up right (401)
+  'setup_not_allowed',
+  // 0193: a new password that breaks a rule (400; the answer adds { reason }, PASSWORD_PROBLEMS)
+  'weak_password',
+  // 0193: too many password hashes waiting on this server right now (503; try again)
+  'busy',
+  // 0194: POST /v1/web/account/password, the current password is wrong (403; counted, 5 -> locked)
+  'wrong_password',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

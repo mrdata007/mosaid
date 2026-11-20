@@ -101,6 +101,10 @@ function UserMenu() {
       {(close) => (
         <>
           {s.displayName && <div className="o-menu__header">{s.displayName}</div>}
+          {/* 0194: own e-mail and password */}
+          <Link role="menuitem" className="o-menu__item" to="/profil" onClick={close}>
+            {t('profile')}
+          </Link>
           <button
             type="button"
             role="menuitem"
