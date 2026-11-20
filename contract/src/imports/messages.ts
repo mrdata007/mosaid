@@ -79,6 +79,9 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   footer_skipped: (p) => `ligne ignorée : ligne de total ou de bas de tableau${p.value ? ` (« ${p.value} »)` : ''}, pas une fiche`,
   formula_no_value: (p) =>
     `${p.field ? `${label(p.field)} : ` : p.column ? `colonne ${p.column} : ` : ''}la cellule contient une formule sans valeur enregistrée — ouvrez le fichier dans Excel, enregistrez-le, puis envoyez-le à nouveau`,
+  // for the file reader (parse.ts): where the too-long cell is ({line}, {column} = its header or letter, {max})
+  cell_too_long: (p) =>
+    `cellule trop longue${p.line ? ` ligne ${p.line}` : ''}${p.column ? `, colonne « ${p.column} »` : ''}${p.max ? ` (${p.max} caractères au plus)` : ''}`,
   hidden_column_ignored: (p) => `colonne masquée${p.column ? ` « ${p.column} »` : ''} ignorée (affichez-la dans Excel pour l'importer)`,
   // the same codes as the screens (a selection; any other code falls back to the generic sentence)
   forbidden_role: () => "vous n'avez pas le droit de créer cet élément",

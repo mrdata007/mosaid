@@ -50,6 +50,7 @@ describe('import messages', () => {
     );
     expect(importMessage('formula_no_value', { column: 'B' })).toMatch(/^colonne B : la cellule contient une formule sans valeur enregistrée/);
     expect(importMessage('hidden_column_ignored', { column: 'Notes internes' })).toBe("colonne masquée « Notes internes » ignorée (affichez-la dans Excel pour l'importer)");
+    expect(importMessage('cell_too_long', { line: 82, column: 'Adresse', max: 2000 })).toBe('cellule trop longue ligne 82, colonne « Adresse » (2000 caractères au plus)');
     expect(importMessage('footer_skipped', { value: 'Total clients exportés' })).toBe('ligne ignorée : ligne de total ou de bas de tableau (« Total clients exportés »), pas une fiche');
   });
 });
