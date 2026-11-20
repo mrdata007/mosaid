@@ -2,7 +2,7 @@
 .o-m2o-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(var(--o-icon) / 4);
 }
 
 .o-m2o-row > .o-m2o {
@@ -15,8 +15,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: calc(var(--o-icon) * 1.25);
+  block-size: calc(var(--o-icon) * 1.25);
   color: var(--o-color-action);
 }
 

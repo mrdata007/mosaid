@@ -53,7 +53,7 @@ export function ActivityMenu() {
               </div>
             </div>
             <Suspense fallback={null}>
-              <ActivityRecords recordType={r.recordType} onOpen={() => close(false)} />
+              <ActivityRecords recordType={r.recordType} onOpen={close} />
             </Suspense>
             </div>
           ))}
