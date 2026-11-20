@@ -201,7 +201,11 @@
     },
     "smart": {
       "document": "Facture",
-      "documents": "Factures"
+      "documents": "Factures",
+      "customer": "Client",
+      "supplier": "Fournisseur",
+      "bill": "Facture fournisseur",
+      "bills": "Factures fournisseurs"
     },
     "fields": {
       "type": "Type de paiement",
@@ -314,7 +318,8 @@
       "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
       "invalid_event": "La facture a changé : rechargez la page puis confirmez.",
       "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer.",
-      "maybeSaved": "Cette facture a peut-être déjà été enregistrée — vérifiez la liste des factures fournisseurs avant de recommencer."
+      "maybeSaved": "Cette facture a peut-être déjà été enregistrée — vérifiez la liste des factures fournisseurs avant de recommencer.",
+      "linesLocked": "Les lignes de cette facture viennent d'une commande ou d'une réception : elles ne peuvent pas être modifiées ici, sinon leur lien avec la réception serait perdu. Annulez vos changements de lignes (l'en-tête peut être enregistré), ou rejetez la facture et recréez-la depuis la commande."
     },
     "banner": {
       "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
@@ -328,7 +333,9 @@
     },
     "smart": {
       "purchases": "Achats",
-      "bills": "Factures"
+      "bills": "Factures",
+      "payment": "Paiement",
+      "payments": "Paiements"
     }
   },
   "money": {

@@ -29,6 +29,7 @@ import { MoneyEvent, refusalOf } from '../comptabilite/money';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
 import { useUnitOptions, useVatOptions } from '../ventes/devis.form';
+import { BILL_PATH, listWith, NEEDS, recordPath } from '../ventes/links';
 import type { LabelKey } from '../registry';
 import { BILLING_STATUS, poNumber, RECEIPT_STATUS } from './commandes.list';
 import { CreateBillDialog, SupplierRefDialog } from './facture';
@@ -240,7 +241,11 @@ export function poSmartButtons(r: PurchaseOrder): SmartButton[] {
   const target = only ? `/a/achats/receptions/${only.id}` : r.receipts.length > 1 ? `/a/achats/receptions?po=${encodeURIComponent(r.id)}` : null;
   const out: SmartButton[] = [];
   if (r.status !== 'draft' || r.receipts.length > 0) out.push({ id: 'receipts', labelKey: k('smart.receipts'), count: live.length, icon: 'truck', ...(target ? { to: target } : { inert: true }) });
-  if (r.bills.length > 0) out.push({ id: 'bills', labelKey: k('smart.bills'), count: r.bills.length, icon: 'invoice', fit: true, to: `/a/comptabilite/factures-fournisseurs/${r.bills[0]!.id}` });
+  // L4: one bill opens it; several open the supplier's bills (bills.list cannot filter on an order)
+  if (r.bills.length > 0) {
+    const to = r.bills.length === 1 ? recordPath(BILL_PATH, r.bills[0]!.id) : listWith(BILL_PATH, 'supplier', r.supplierName);
+    out.push({ id: 'bills', labelKey: k('smart.bills'), count: r.bills.length, icon: 'invoice', fit: true, to, needs: NEEDS.purchases });
+  }
   return out;
 }
 
