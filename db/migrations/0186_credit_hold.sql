@@ -27,7 +27,8 @@ ALTER TABLE public.customers
 -- 1. Write (credit.manage, PIN in the contract)
 -- ---------------------------------------------------------------------------------------------
 
--- p_on true = put on hold, false = lift. Same state again -> nothing changes (no audit row), the id back.
+-- p_on true = put on hold, false = lift. Same state with a new reason -> the reason (and since / by) is updated,
+-- audited; same state and same reason -> nothing changes, the id back.
 CREATE FUNCTION app.set_customer_credit_hold(p_customer uuid, p_on boolean, p_reason text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -48,7 +49,8 @@ CREATE FUNCTION app.set_customer_credit_hold(p_customer uuid, p_on boolean, p_re
     END IF;
     UPDATE public.customers c
        SET credit_hold = p_on, credit_hold_reason = v_reason, credit_hold_at = now(), credit_hold_by = app.current_user_id()
-     WHERE c.company_id = v_company AND c.id = p_customer AND c.credit_hold IS DISTINCT FROM p_on;
+     WHERE c.company_id = v_company AND c.id = p_customer
+       AND (c.credit_hold, c.credit_hold_reason) IS DISTINCT FROM (p_on, v_reason);
     RETURN p_customer;
   END
   $$;
@@ -87,10 +89,15 @@ CREATE FUNCTION app._credit_hold_refuse(p_company uuid, p_customer uuid) RETURNS
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  DECLARE
+    v_hold boolean;
   BEGIN
-    IF EXISTS (SELECT 1 FROM public.customers c
-                WHERE c.company_id = p_company AND c.id = p_customer AND c.credit_hold
-                FOR SHARE) THEN
+    -- FOR SHARE on the row whether held or not (QA 2026-11-20): a hold being set meanwhile waits for this
+    -- confirm / post, or this one waits for the hold and sees it.
+    SELECT c.credit_hold INTO v_hold FROM public.customers c
+     WHERE c.company_id = p_company AND c.id = p_customer
+       FOR SHARE;
+    IF v_hold THEN
       RAISE EXCEPTION 'credit_hold';
     END IF;
   END

@@ -165,4 +165,14 @@ describe('0186 credit hold', () => {
     await expect(readHold(FREE, c.as('rep'))).rejects.toThrow(/forbidden_role/);
     await expect(t.asUser(owner(), (q) => q('UPDATE customers SET credit_hold = false WHERE id = $1', [K]))).rejects.toThrow();
   });
+
+  it('on hold again with a new reason: the reason is updated (QA 2026-11-20); same reason -> no new audit row', async () => {
+    await setHold(K, true, 'Deuxième chèque impayé');
+    expect((await readHold(K)).reason).toBe('Deuxième chèque impayé');
+    const n = () =>
+      t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'customers' AND row_id = $1`, [K])).then((r) => r[0]!.n);
+    const before = await n();
+    await setHold(K, true, 'Deuxième chèque impayé');
+    expect(await n()).toBe(before);
+  });
 });
