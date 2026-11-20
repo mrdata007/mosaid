@@ -77,6 +77,7 @@ export const EMPLOYES_LIST = defineLocalList({
   createStub: false,
   createNeeds: ['employees.edit'],
   newPath: '/a/employes/nouveau',
+  importTarget: 'employees',
 });
 
 /**

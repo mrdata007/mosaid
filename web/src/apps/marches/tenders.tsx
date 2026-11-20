@@ -30,6 +30,7 @@ import { grants } from '../permissions';
 import { AiPanel } from './ai';
 import { withTenderEvent } from './events';
 import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, type Stage, type Tender } from './logic';
+import { importActions } from '../../views/import/ImportGear';
 import { FileDialog, LostDialog } from './dialogs';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
 import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
@@ -583,6 +584,8 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
   },
   smartButtons: tenderSmartButtons,
   actions: (r) => tenderActions(r),
+  // Excel import of the bordereau des prix (plan T7: tender_lines.import, pack)
+  gear: (r) => (r && r.canManage && !isReadOnly(r.stage) ? importActions<Tender>('tender_lines') : []),
   left: [
     char('buyerName', 'fields.buyer', { required: true, readOnly: locked }),
     char('object', 'fields.object', { required: true, readOnly: locked, widget: 'text' }),

@@ -20,6 +20,8 @@ import { toListQuery, type SearchState } from '../search/model';
 import { SearchBar } from '../search/SearchBar';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewSwitcher } from '../ViewSwitcher';
+import { canImport } from '../import/access';
+import { ImportGear } from '../import/ImportGear';
 import { ListTable, type ListGroupData } from './ListTable';
 import type { ListViewDef, SelectionAction } from './types';
 
@@ -304,10 +306,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
               )
             )}
             <Breadcrumbs crumbs={a.crumbs} />
-            {showStubs() && (
-              <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
-                <GearIcon />
-              </button>
+            {canImport(granted, def.importTarget) ? (
+              <ImportGear target={def.importTarget} />
+            ) : (
+              showStubs() && (
+                <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
+                  <GearIcon />
+                </button>
+              )
             )}
           </>
         }

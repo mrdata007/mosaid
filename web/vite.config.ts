@@ -28,7 +28,8 @@ export const I18N_LABELS = i18nLabels(fileURLToPath(new URL('./src', import.meta
 // so the first load holds only the shell's ops and each app's chunk its own (bundle budget, W10b-8).
 const contractSideEffects = (id: string) => !/[\\/]contract[\\/]src[\\/]/.test(id);
 
-const API_PROXY = { '/v1': { target: 'http://127.0.0.1:8080', changeOrigin: false } };
+// MOSAID_API_PROXY: another API address (an e2e run on its own ports); default the local API.
+const API_PROXY = { '/v1': { target: process.env.MOSAID_API_PROXY ?? 'http://127.0.0.1:8080', changeOrigin: false } };
 
 // --mode replica: stubs shown (VITE_REPLICA=1) for the replica gates; never the pilot build.
 export default defineConfig(({ mode }) => ({

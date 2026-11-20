@@ -14,9 +14,11 @@ import { parseMasterKey } from '../../../api/src/files/crypto.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
-const PORT = 8080;
-const ORIGIN = 'http://localhost:4173';
-const STATE_FILE = join(tmpdir(), 'mosaid-real-api-e2e.json');
+// Ports, origin and state file can be moved (E2E_*: a second worktree runs its e2e on its own ports at once).
+const PORT = Number(process.env.E2E_API_PORT ?? 8080);
+const CONTROL_PORT = Number(process.env.E2E_CONTROL_PORT ?? 8081);
+const ORIGIN = process.env.E2E_WEB_ORIGIN ?? 'http://localhost:4173';
+const STATE_FILE = process.env.E2E_STATE_FILE ?? join(tmpdir(), 'mosaid-real-api-e2e.json');
 
 const t = await createTestDb();
 const company = await seedCompany(t, 'Atelier Démo E2E');
@@ -68,7 +70,7 @@ createServer((req, res) => {
     return;
   }
   res.end(String(shiftMs));
-}).listen(8081, '127.0.0.1');
+}).listen(CONTROL_PORT, '127.0.0.1');
 
 const app = buildServer({
   now,
@@ -141,5 +143,8 @@ const marchesCodes = {
   checker: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.checker, isShop: false, label: 'e2e marches checker' }),
 };
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes }));
+// Excel import (plan 2026-11-19 S3): the owner (data.import, partners.edit) imports a customers file
+const importsCode = await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e imports owner' });
+
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, importsCode }));
 console.log(`real API ready on ${PORT}`);

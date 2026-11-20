@@ -98,6 +98,8 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     actionMenu: [],
     // invoices are made from an order or delivery notes (Ventes V5); "Nouveau" / "Charger": no free-form create op
     createStub: true,
+    // opening unpaid invoices (Excel import, plan T4)
+    ...(kind === 'invoices' ? { importTarget: 'customer_open_items' as const } : {}),
   });
 }
 

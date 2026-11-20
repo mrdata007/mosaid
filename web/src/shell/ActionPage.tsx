@@ -1,11 +1,12 @@
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
-import { createContext, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { grants } from '../apps/permissions';
 import { findAction, grantsAction, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
+import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
@@ -96,10 +97,22 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
+// Excel / CSV import screens (?import=..., views/import/route.ts): their own chunk, loaded on first use
+const ImportRoute = lazy(loadImportRoute);
+
 function ActionBody() {
   const { t } = useTranslation('shell');
   const a = useAction();
   const { views } = useShellConfig();
+  const [params] = useSearchParams();
+  const importTarget = importTargetOf(params, a.recordId, a.action.list?.importTarget);
+  if (importTarget) {
+    return (
+      <Suspense fallback={<Loading rows={6} />}>
+        <ImportRoute target={importTarget} />
+      </Suspense>
+    );
+  }
   if (a.recordId && a.sub === 'preview') {
     if (views.preview && a.action.form?.preview) return <>{views.preview({ app: a.app, actionId: a.actionId, action: a.action, recordId: a.recordId })}</>;
   } else if (a.recordId) {

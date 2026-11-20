@@ -7,6 +7,7 @@ import { useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
 import type { FieldDef, FormAction, FormDef } from '../../../views/form/types';
 import { defineLocalList, localPage, type ColumnDef } from '../../../views/list/types';
+import { importActions } from '../../../views/import/ImportGear';
 import type { SearchDef } from '../../../views/search/model';
 import { PriceRulesPanel } from './PriceRulesPanel';
 
@@ -144,7 +145,8 @@ export const LISTE_PRIX_FORM: FormDef<PriceList, PriceListDraft> = {
     const archive: FormAction<PriceList> = r.active
       ? { id: 'archive', labelKey: 'ventes:wholesale.pricelists.archive', needs: MANAGE, run: (c, x) => c.callOp(priceListsArchive, { id: x.id }) }
       : { id: 'unarchive', labelKey: 'ventes:wholesale.pricelists.unarchive', needs: MANAGE, run: (c, x) => c.callOp(priceListsSave, { id: x.id, active: true }) };
-    return [archive];
+    // Excel import of the list's prices (plan T6: price_list_rules.save, an upsert)
+    return [archive, ...(r.active ? importActions<PriceList>('price_rules') : [])];
   },
   // V-42: the title placeholder "par ex. Revendeurs"
   titleField: { id: 'name', labelKey: k('fields.name'), widget: 'char', required: true, placeholderKey: k('fields.namePlaceholder'), get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) },

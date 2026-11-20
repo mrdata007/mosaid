@@ -1,0 +1,338 @@
+// Excel / CSV import screen (plan 2026-11-19 §6, D5, D8): the pure part. Column suggestions (the API's own
+// header matching, contract resolveColumns), the required-field block, the target options the screen asks,
+// the chunk loop of the test and of the import (PIN asked mid-way, network retried on the same fromRow: a
+// chunk sent twice is a replay on the server), and the job's step from its status (resume after a reload).
+// Nothing here computes an amount or converts a date: the server sends display strings.
+import {
+  IMPORT_FILE_ERRORS,
+  ImportChunkAnswer,
+  ImportUploadAnswer,
+  importMessage,
+  resolveColumns,
+  type ImportFileErrorCode,
+  type ImportJobStatus,
+  type ImportMapping,
+  type z,
+} from '@erp/contract';
+import { request } from '../../api/client';
+import { ApiFailure } from '../../api/errors';
+import type { Answer, Transport } from '../../api/transport';
+
+/** One target as imports.targets answers it (fields already cut to the caller's rights). */
+export interface TargetMeta {
+  key: string;
+  labelFr: string;
+  pack: boolean;
+  maxRows: number;
+  partial: boolean;
+  needs: readonly string[];
+  fields: readonly FieldMeta[];
+}
+export interface FieldMeta {
+  key: string;
+  labelFr: string;
+  labelAr?: string | undefined;
+  aliases: readonly string[];
+  required?: boolean | undefined;
+  kind: string;
+  pii?: boolean | undefined;
+  example: string;
+  help?: string | undefined;
+  needs?: readonly string[] | undefined;
+}
+
+export type Cell = string | number | boolean | null;
+/** column index -> field key ('' = not imported). The screen's own shape; the API's is field -> column. */
+export type ColumnChoice = string[];
+
+// ---- columns ------------------------------------------------------------------------------------------
+
+/** Field -> column guessed from the headers, exactly as the API does it (labels, Arabic label, aliases). */
+export function suggestMapping(meta: TargetMeta, headers: readonly string[]): Record<string, number> {
+  const r = resolveColumns(
+    headers,
+    meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases], required: f.required ?? false })),
+  );
+  return { ...r.index };
+}
+
+/** API mapping (field -> column) -> one choice per file column. Unknown fields and columns out of range are dropped. */
+export function choicesFromMapping(meta: TargetMeta, headerCount: number, mapping: Readonly<Record<string, number | null>>): ColumnChoice {
+  const out: ColumnChoice = Array.from({ length: headerCount }, () => '');
+  const known = new Set(meta.fields.map((f) => f.key));
+  for (const [key, col] of Object.entries(mapping)) {
+    if (!known.has(key) || typeof col !== 'number' || col < 0 || col >= headerCount || out[col] !== '') continue;
+    out[col] = key;
+  }
+  return out;
+}
+
+/** One choice per column -> the API mapping (mapped fields only, keys in the target's order: one hash per meaning). */
+export function mappingFromChoices(meta: TargetMeta, choices: ColumnChoice): ImportMapping {
+  const out: ImportMapping = {};
+  for (const f of meta.fields) {
+    const col = choices.indexOf(f.key);
+    if (col >= 0) out[f.key] = col;
+  }
+  return out;
+}
+
+/** A field goes to one column only: choosing it on a column takes it off the column that had it. */
+export function chooseField(choices: ColumnChoice, column: number, field: string): ColumnChoice {
+  return choices.map((c, i) => (i === column ? field : field !== '' && c === field ? '' : c));
+}
+
+/** Required fields with no column (the "Tester" button stays locked while one is left). */
+export function missingRequired(meta: TargetMeta, choices: ColumnChoice): FieldMeta[] {
+  return meta.fields.filter((f) => f.required && !choices.includes(f.key));
+}
+
+/** The first values of one column (sample = first 5 lines). */
+export function columnSample(sample: readonly (readonly Cell[])[], column: number): string[] {
+  return sample.map((row) => row[column]).filter((v): v is string | number | boolean => v !== null && v !== undefined && v !== '').map((v) => (typeof v === 'boolean' ? (v ? 'oui' : 'non') : String(v)));
+}
+
+// ---- target options --------------------------------------------------------------------------------------
+
+/**
+ * The options a target reads with the mapping (ImportTarget.options on the server). imports.targets does not
+ * describe them yet, so the screen knows them by target key; a target with none shows no option block.
+ * 'record': filled from the page the import was opened on (the price list, the tender), never typed.
+ */
+export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record';
+export interface OptionField {
+  key: string;
+  kind: OptionKind;
+  required?: boolean;
+}
+
+export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = {
+  items: [{ key: 'createMissingUnits', kind: 'boolean' }],
+  stock_opening: [{ key: 'defaultLocationId', kind: 'location' }],
+  customer_open_items: [
+    { key: 'cutoverDate', kind: 'date', required: true },
+    { key: 'expectedTotalCentimes', kind: 'money', required: true },
+  ],
+  supplier_open_items: [
+    { key: 'cutoverDate', kind: 'date', required: true },
+    { key: 'expectedTotalCentimes', kind: 'money', required: true },
+  ],
+  employees: [{ key: 'workerKind', kind: 'workerKind' }],
+  price_rules: [{ key: 'priceListId', kind: 'record', required: true }],
+  tender_lines: [{ key: 'tenderId', kind: 'record', required: true }],
+};
+
+/** The options as sent: the target's own keys only, empty values left out (the server's schemas are strict). */
+export function optionsToSend(target: string, options: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const o of IMPORT_OPTIONS[target] ?? []) {
+    const v = options[o.key];
+    if (v !== undefined && v !== null && v !== '') out[o.key] = v;
+  }
+  return out;
+}
+
+/** The record option of a target opened from a record page (price list, tender), else null. */
+export function recordOptionKey(target: string): string | null {
+  return (IMPORT_OPTIONS[target] ?? []).find((o) => o.kind === 'record')?.key ?? null;
+}
+
+/** Required options still empty (a typed total of 0 is a value; an empty field is not). */
+export function missingOptions(target: string, options: Readonly<Record<string, unknown>>): OptionField[] {
+  return (IMPORT_OPTIONS[target] ?? []).filter((o) => o.required && (options[o.key] === undefined || options[o.key] === null || options[o.key] === ''));
+}
+
+// ---- job state -------------------------------------------------------------------------------------------
+
+export type Step = 'file' | 'columns' | 'test' | 'import';
+
+/** Where a job (re)opens: after a reload or from "Imports récents". */
+export function stepOfStatus(status: ImportJobStatus | null): Step | 'closed' {
+  switch (status) {
+    case null:
+      return 'file';
+    case 'uploaded':
+    case 'mapped':
+      return 'columns';
+    case 'checking':
+    case 'checked':
+      return 'test';
+    case 'importing':
+    case 'done':
+      return 'import';
+    default:
+      return 'closed';
+  }
+}
+
+/** A job "Reprendre" may continue (not done, not cancelled, not expired). */
+export function isOpen(status: ImportJobStatus): boolean {
+  return status !== 'done' && status !== 'cancelled' && status !== 'expired';
+}
+
+/** "4 812": a count of lines (never an amount), thousands apart by a plain space (fr-MA in ICU would put a dot). */
+export const formatCount = (n: number): string => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/** "1 300 / 4 812". */
+export function progressText(done: number, total: number): string {
+  return `${formatCount(done)} / ${formatCount(total)}`;
+}
+
+/** Whole percent for the bar (0 when the file is empty). */
+export function progressPercent(done: number, total: number): number {
+  return total <= 0 ? 0 : Math.min(100, Math.floor((done * 100) / total));
+}
+
+/** The French sentence of one result line (the catalogue the report file uses too). */
+export function lineMessage(code: string | null, params: Readonly<Record<string, string | number | null>> | null): string {
+  return code ? importMessage(code, params ?? {}) : '';
+}
+
+/** Count of one status ('ok', 'error', 'created'...), 0 when absent. */
+export const countOf = (counts: Readonly<Record<string, number>>, status: string): number => counts[status] ?? 0;
+
+/** Lines the import will write: in a partial target every line not refused; all or nothing: all or none. */
+export function importableCount(counts: Readonly<Record<string, number>>, rowCount: number, partial: boolean): number {
+  const errors = countOf(counts, 'error');
+  if (!partial) return errors > 0 ? 0 : rowCount;
+  return Math.max(0, rowCount - errors);
+}
+
+// ---- routes ----------------------------------------------------------------------------------------------
+
+/** A file refused before any line was read (contract IMPORT_FILE_ERRORS): too large, macros, old .xls... */
+export class FileRefusal extends Error {
+  constructor(readonly code: ImportFileErrorCode) {
+    super(code);
+    this.name = 'FileRefusal';
+  }
+}
+
+const isFileCode = (c: unknown): c is ImportFileErrorCode => typeof c === 'string' && (IMPORT_FILE_ERRORS as readonly string[]).includes(c);
+
+/** POST /v1/imports?id=&target=&name= with the file's bytes; the same id + the same file = the same job. */
+export async function uploadFile(transport: Transport, q: { id: string; target: string; file: File }): Promise<z.output<typeof ImportUploadAnswer>> {
+  const upload = transport.upload?.bind(transport);
+  if (!upload) throw new ApiFailure(0, 'network');
+  const path = `/v1/imports?id=${encodeURIComponent(q.id)}&target=${encodeURIComponent(q.target)}&name=${encodeURIComponent(q.file.name.slice(0, 200))}`;
+  let answer: Answer | null = null;
+  const out = await request(
+    async () => {
+      answer = await upload(path, q.file);
+      return answer;
+    },
+    ImportUploadAnswer,
+    false,
+  ).catch((e: unknown) => {
+    // the file codes are not API error codes: read them from the answer itself
+    const body = (answer as Answer | null)?.body as { code?: unknown } | null | undefined;
+    if (answer && isFileCode(body?.code)) throw new FileRefusal(body.code);
+    throw e;
+  });
+  return out;
+}
+
+export type Phase = 'check' | 'run';
+export type ChunkAnswer = z.output<typeof ImportChunkAnswer>;
+
+/** One chunk: POST /v1/imports/:id/check { fromRow } or /run { fromRow, mappingHash } (fresh PIN). */
+export function sendChunk(transport: Transport, jobId: string, phase: Phase, fromRow: number, mappingHash: string | null): Promise<ChunkAnswer> {
+  const body = phase === 'check' ? { fromRow } : { fromRow, mappingHash };
+  return request(() => transport.post(`/v1/imports/${encodeURIComponent(jobId)}/${phase}`, body), ImportChunkAnswer, false);
+}
+
+export const templateUrl = (target: string) => `/v1/imports/templates/${encodeURIComponent(target)}`;
+export const reportUrl = (jobId: string) => `/v1/imports/${encodeURIComponent(jobId)}/report`;
+
+/** Saves a server file (template, refused lines) through a link: GET with the session cookie, no tab. */
+export function downloadUrl(url: string): void {
+  const a = document.createElement('a');
+  a.href = url;
+  a.rel = 'noopener';
+  a.download = '';
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+// ---- the chunk loop --------------------------------------------------------------------------------------
+
+export type LoopEnd =
+  /** every line went through (check: checked; run: done). */
+  | { kind: 'done'; last: ChunkAnswer }
+  /** the person stopped it, or closed the PIN dialog: resumes from `nextRow`. */
+  | { kind: 'paused'; nextRow: number; last: ChunkAnswer | null; reason: 'pin_cancelled' | 'stopped' }
+  /** all or nothing: a line was refused, nothing was written; the job is back to checked with its errors. */
+  | { kind: 'refused'; last: ChunkAnswer }
+  /** a refusal or a network failure that retrying did not cure: resumes from `nextRow`. */
+  | { kind: 'failed'; nextRow: number; last: ChunkAnswer | null; error: unknown };
+
+export interface LoopOptions {
+  phase: Phase;
+  fromRow: number;
+  send: (fromRow: number) => Promise<ChunkAnswer>;
+  onChunk: (a: ChunkAnswer) => void;
+  /** The step-up dialog (session.requestStepUp): true once the PIN was accepted. */
+  askPin: () => Promise<boolean>;
+  /** Checked between chunks ("Arrêter"). */
+  stopped?: () => boolean;
+  /** Network, 5xx and import_busy are sent again on the same fromRow, this many times. */
+  retries?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const RETRYABLE = new Set(['network', 'import_busy', 'internal', 'unavailable']);
+export function isRetryable(e: unknown): boolean {
+  return e instanceof ApiFailure && (RETRYABLE.has(e.code) || e.status >= 500);
+}
+export const isPinRequired = (e: unknown) => e instanceof ApiFailure && e.status === 401 && e.code === 'pin_required';
+
+/**
+ * Sends chunk after chunk from `fromRow` until the server says done. A lost answer is harmless: the same
+ * fromRow is sent again and the server answers the stored state (replay). pin_required (every run chunk
+ * is a PIN call; the 5 minutes may pass mid-way) asks the PIN and sends the same chunk again.
+ */
+export async function chunkLoop(o: LoopOptions): Promise<LoopEnd> {
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const retries = o.retries ?? 3;
+  let from = o.fromRow;
+  let last: ChunkAnswer | null = null;
+  let tries = 0;
+  for (;;) {
+    if (o.stopped?.()) return { kind: 'paused', nextRow: from, last, reason: 'stopped' };
+    let a: ChunkAnswer;
+    try {
+      a = await o.send(from);
+    } catch (e) {
+      if (isPinRequired(e)) {
+        if (!(await o.askPin())) return { kind: 'paused', nextRow: from, last, reason: 'pin_cancelled' };
+        continue;
+      }
+      if (isRetryable(e) && tries < retries) {
+        tries += 1;
+        await sleep(500 * 2 ** (tries - 1));
+        continue;
+      }
+      return { kind: 'failed', nextRow: from, last, error: e };
+    }
+    tries = 0;
+    last = a;
+    o.onChunk(a);
+    if (a.done) return { kind: 'done', last: a };
+    // all or nothing refused: the server recorded the outcome as a check, status back to checked
+    if (o.phase === 'run' && a.status !== 'importing') return { kind: 'refused', last: a };
+    if (o.phase === 'check' && a.status !== 'checking') return { kind: 'failed', nextRow: a.nextRow, last: a, error: new ApiFailure(409, 'invalid_transition') };
+    // never loop on the same place
+    if (a.nextRow <= from && !a.replay) return { kind: 'failed', nextRow: a.nextRow, last: a, error: new ApiFailure(409, 'invalid_transition') };
+    from = a.nextRow;
+  }
+}
+
+/** The French key of a failure on this screen (views:import.errors.*). */
+export function problemKey(e: unknown): string {
+  if (e instanceof FileRefusal) return `file.${e.code}`;
+  if (!(e instanceof ApiFailure)) return 'generic';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  const known = ['import_busy', 'quota_exceeded', 'forbidden_role', 'pack_off', 'account_read_only', 'account_blocked', 'stale', 'invalid_transition', 'not_found', 'too_large', 'invalid_input', 'totals_mismatch'];
+  return known.includes(e.code) ? e.code : 'generic';
+}
