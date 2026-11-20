@@ -235,7 +235,10 @@
 }
 
 .mo-activity-types__check {
+  display: flex;
   grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--mo-s-3);
 }
 
 @media (width < 40em) {
