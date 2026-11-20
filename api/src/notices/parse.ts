@@ -292,7 +292,7 @@ interface Block {
  * - "Xxx" then ":" (or "*" then ":") -> a label;
  * - a known label alone on its line ("<th>Objet</th>") -> a label.
  */
-function labelAt(lines: string[], i: number): { label: string; inline: string; span: number } | null {
+function labelAt(lines: string[], i: number, pageLabels: Set<string> | null): { label: string; inline: string; span: number } | null {
   const line = lines[i]!;
   const colon = line.indexOf(':');
   if (colon > 0) {
@@ -305,7 +305,9 @@ function labelAt(lines: string[], i: number): { label: string; inline: string; s
     const shouted = letters.length > 3 && letters.replace(/[^\p{Lu}]/gu, '').length / letters.length > 0.6;
     if (n.length >= 2 && n.length <= 80 && !/\d/.test(n) && !shouted) {
       const k = knownLabel(n);
-      if (rest === '') return { label: n, inline: '', span: 1 };
+      // "Xxx :" alone: a label when we know the wording, or when the page itself marks it as a label
+      // (its label cells); a value line ending with ":" ("Fourniture de matériel suivant :") is not one.
+      if (rest === '' && (k === n || pageLabels === null || pageLabels.has(n))) return { label: n, inline: '', span: 1 };
       if (k && (n === k || /^[^a-z]*$/.test(n.slice(k.length)) || n.slice(k.length).startsWith(' ('))) return { label: n, inline: rest, span: 1 };
     }
   }
@@ -319,6 +321,12 @@ function labelAt(lines: string[], i: number): { label: string; inline: string; s
 
 /** The page cut into label blocks, up to (never including) the contact block. */
 export function noticeBlocks(html: string): Block[] {
+  // The portal puts every label in a cell of class "intitule…": those texts are the page's labels.
+  const cells = [...html.matchAll(/<div\b[^>]*class\s*=\s*["'][^"']*\bintitule[^"']*["'][^>]*>([\s\S]{0,600}?)<\/div>/gi)];
+  const pageLabels =
+    cells.length > 0
+      ? new Set(cells.map((m) => norm(decodeEntities(m[1]!.replace(/<[^>]*>/g, ' ')).replace(/\*/g, '')).replace(/\s*:\s*$/, '').trim()))
+      : null;
   const all = htmlToLines(html);
   const from = all.findIndex((l) => norm(l) === 'details de la consultation');
   const lines = from >= 0 ? all.slice(from + 1) : all;
@@ -332,7 +340,7 @@ export function noticeBlocks(html: string): Block[] {
       i++;
       continue;
     }
-    const lab = labelAt(lines, i);
+    const lab = labelAt(lines, i, pageLabels);
     if (lab) {
       cur = { label: lab.label, lines: lab.inline ? [lab.inline] : [] };
       blocks.push(cur);

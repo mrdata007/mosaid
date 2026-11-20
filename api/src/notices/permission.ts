@@ -92,6 +92,13 @@ const NOTICE_PAGES = [pageParam(DEFAULT_LIST_PATH.replace('{page}', '1')), pageP
   (p): p is { path: string; page: string } => p !== null && p.page !== null,
 );
 
+/** The pinned list page (the only page the page-turning form may be sent to). */
+export function isListPage(path: string): boolean {
+  const p = pageParam(path);
+  const l = NOTICE_PAGES[0];
+  return p !== null && l !== undefined && p.path === l.path && p.page === l.page;
+}
+
 /**
  * The pages the override may open: the configured list path and the notice detail page, and only when
  * their script and `page=` value are the pinned ones above. Anything else (tender files, login, search

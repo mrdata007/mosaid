@@ -58,6 +58,16 @@ describe('the portal layout', () => {
     expect(JSON.stringify(n)).not.toMatch(/FICTIF Prenom|PRENOM NOM|example\.invalid|0600000000|05-00-0000|\(\+212\)/);
   });
 
+  it('a value line ending with ":" stays in its value (only the page\'s label cells are labels)', async () => {
+    const html = (await page('detail-portal-layout.html')).replace(
+      /TRAVAUX FICTIFS DE CONSTRUCTION DU CENTRE D'ESSAI :<br\/>LOT UNIQUE – GROS ŒUVRE &amp; VOIRIE/,
+      'Fourniture de matériel suivant :<br/>lot unique, pièces de rechange',
+    );
+    const n = parseNoticePage({ org: 'fic', ref: '777' }, html);
+    expect(n.object).toBe('Fourniture de matériel suivant : lot unique, pièces de rechange');
+    expect(n.parse_status).toBe('ok');
+  });
+
   it('dates as the portal writes them, as Casablanca wall-clock', () => {
     expect(parseDateTimeFr('Mar 09 Fév 2027 10:30')).toBe('2027-02-09T10:30');
     expect(parseDateTimeFr('Lun 16 Nov 2026 15:49')).toBe('2026-11-16T15:49');

@@ -5,6 +5,7 @@
 // followed; 403 / 429 / a captcha page stop the night. Never a browser disguise, never a retry from
 // another address. Node's built-in fetch, injected so the tests run on a fake portal and a fake clock.
 import { PORTAL_HOST, PORTAL_ORIGIN, inWindow, type ImportLimits } from './config.js';
+import { isListPage } from './permission.js';
 import { robotsAllows, type Robots } from './robots.js';
 
 export type FetchFn = (
@@ -126,7 +127,9 @@ export class PoliteFetcher {
     this.last = this.clock.now().getTime();
     try {
       const headers: Record<string, string> = { 'User-Agent': this.agent, Accept: 'text/html,text/plain;q=0.9', 'Accept-Language': 'fr' };
-      if (this.cookies.size > 0) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+      // The session cookie only matters to the page-turning form: kept and sent only when it is allowed.
+      const cookies = this.override?.pagerForm === true;
+      if (cookies && this.cookies.size > 0) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
       if (form !== undefined) headers['Content-Type'] = 'application/x-www-form-urlencoded';
       const res = await this.fetchFn(u.toString(), {
         method: form === undefined ? 'GET' : 'POST',
@@ -135,7 +138,7 @@ export class PoliteFetcher {
         ...(form === undefined ? {} : { body: form }),
         signal: AbortSignal.timeout(this.limits.requestTimeoutMs),
       });
-      this.keepCookies(res.headers);
+      if (cookies && res.status === 200) this.keepCookies(res.headers);
       const len = Number(res.headers.get('content-length') ?? '0');
       if (len > this.limits.maxPageBytes) return { status: -1, location: null, body: null };
       const buf = await res.arrayBuffer();
@@ -174,7 +177,8 @@ export class PoliteFetcher {
     const u = portalUrl(path);
     if (!u) return { kind: 'stop', reason: 'off_host_redirect' };
     const p = u.pathname + u.search;
-    if (!this.override?.covers(p) || !this.override.pagerForm || !allowedTarget(form)) return { kind: 'disallowed' };
+    // Only to the list page itself (never the notice page, even though the override covers it).
+    if (!this.override?.covers(p) || !this.override.pagerForm || !isListPage(p) || !allowedTarget(form)) return { kind: 'disallowed' };
     this.overridden++;
     this.override.log(`page-turning form sent to ${p} (TGR permission override, pager form allowed)`);
     const r = await this.raw(u, form);

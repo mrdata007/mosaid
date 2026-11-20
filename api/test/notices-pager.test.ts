@@ -174,6 +174,20 @@ describe('the fetcher sends the form only when allowed', () => {
     expect(p.calls).toHaveLength(2);
   });
 
+  it('the session cookie is kept and sent only when the pager form is allowed; the form never goes to a notice page', async () => {
+    for (const pagerForm of [false, true]) {
+      const clock = new FakeClock(casablancaAt(1));
+      const p = fakePortal(clock, '');
+      const f = new PoliteFetcher(p.fn, clock, limits, AGENT, { covers: noticePages(LIST), log: () => {}, pagerForm });
+      f.setRobots(parseRobots('User-agent: *\nAllow: /\n'));
+      await f.get(LIST.replace('{page}', '1'));
+      await f.get(noticeDetailPath('o1', '900001'));
+      expect(p.calls[1]!.cookie).toBe(pagerForm ? 'PHPSESSID=abc123' : null);
+      if (pagerForm) expect(await f.postPager(noticeDetailPath('o1', '900001'), nextPageBody(f0), isPagerClick)).toEqual({ kind: 'disallowed' });
+      expect(p.calls).toHaveLength(2);
+    }
+  });
+
   it('a refusal on the form stops', async () => {
     const clock = new FakeClock(casablancaAt(1));
     const p = fakePortal(clock, '', { [`POST ${NEXT}`]: { status: 429 } });
