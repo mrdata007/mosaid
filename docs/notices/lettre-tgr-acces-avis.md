@@ -52,6 +52,26 @@ Veuillez agréer, Monsieur le Trésorier Général, l'expression de notre haute 
 
 ---
 
+## E-mail d'accompagnement
+
+Pièce jointe : `lettre-tgr-acces-avis.pdf`, remplie, signée, cachetée puis scannée.
+Le PDF est produit à partir de `lettre-tgr-acces-avis.html` avec Edge (« Imprimer → PDF »).
+
+**Objet :** Demande d'accès aux avis d'appels d'offres du portail marchespublics.gov.ma — Mosaid
+
+> Monsieur,
+>
+> Vous trouverez ci-joint une lettre de la société Mosaid. Elle est adressée à Monsieur le Trésorier Général du Royaume.
+>
+> Nous souhaitons proposer à nos clients PME les avis d'appels d'offres publiés sur le Portail marocain des marchés publics, en renvoyant toujours vers le portail. Notre programme de lecture a été refusé à sa première visite. Nous avons donc arrêté, et nous vous demandons soit un accès officiel aux avis (export, flux ou API), soit l'autorisation de les lire dans des limites strictes. Ces limites sont décrites dans la lettre.
+>
+> Merci de bien vouloir transmettre cette demande au service concerné. Nous restons joignables à contact@mosaid.ma.
+>
+> Cordialement,
+> [Nom et prénom]
+> [Fonction], Mosaid
+> [Téléphone]
+
 ## Notes pour Ali (ne pas envoyer)
 
 - **La date du refus est réelle :** une seule demande le 20/11/2026 vers 11 h 55 UTC (12 h 55 heure du Maroc). Elle a été refusée, et rien d'autre n'a été envoyé.
