@@ -282,7 +282,8 @@ describe('V5 screens', () => {
     // no op behind it: not drawn in the pilot build
     expect(within(dlg).queryByRole('button', { name: 'Extourner et créer une facture' })).toBeNull();
     await user.dblClick(within(dlg).getByRole('button', { name: 'Extourner' }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
+    // L14: the credit note opens under Comptabilité › Notes de crédit (not the invoices-only list)
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/avoirs\/0{8}-0000-4000-8002-/));
     const sent = calls('credit_notes.create').map((c) => c.input as { clientEventId: string });
     expect(new Set(sent.map((c) => c.clientEventId)).size).toBe(1);
     const inv = demoInvoice('posted', demoOrder('invoiced'));

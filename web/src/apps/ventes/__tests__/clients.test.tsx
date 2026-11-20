@@ -94,8 +94,9 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(name).toHaveValue(FIRST.name);
     expect(calls('customers.get')[0]!.input).toEqual({ customerId: FIRST.id });
     expect(calls('customers.list')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: new RegExp(`Ventes\\s*${FIRST.salesCount}`) })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: new RegExp(`Factures\\s*${FIRST.invoiceCount}`) })).toBeInTheDocument();
+    // L7: the counts open the customer's orders / invoices (links, no longer inert)
+    expect(screen.getByRole('link', { name: new RegExp(`Ventes\\s*${FIRST.salesCount}`) }).getAttribute('href')).toMatch(/^\/a\/ventes\/commandes\?q=customer/);
+    expect(screen.getByRole('link', { name: new RegExp(`Factures\\s*${FIRST.invoiceCount}`) }).getAttribute('href')).toMatch(/^\/a\/ventes\/factures\?q=customer/);
     // approved: no Checker line
     expect(document.querySelector('.o-form-banner')).toBeNull();
     expect(screen.getByRole('radio', { name: 'Société' })).toBeChecked();
@@ -175,10 +176,13 @@ describe('customer helpers', () => {
   });
 
   it('smart buttons: hidden on null counts (no sales.view), shown with 0', () => {
-    expect(customerSmartButtons({ ...FIRST_REC, salesCount: null, invoiceCount: null })).toEqual([]);
+    // the projects button has no count (customers.get has none) and needs no sales right
+    expect(customerSmartButtons({ ...FIRST_REC, salesCount: null, invoiceCount: null }).map((b) => b.id)).toEqual(['projects']);
     expect(customerSmartButtons({ ...FIRST_REC, salesCount: 0, invoiceCount: 2 }).map((b) => [b.id, b.count])).toEqual([
+      ['quotes', null],
       ['sales', 0],
       ['invoices', 2],
+      ['projects', null],
     ]);
   });
 });

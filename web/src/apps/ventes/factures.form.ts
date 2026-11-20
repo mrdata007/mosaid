@@ -15,7 +15,8 @@ import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoic
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
-import type { FormAction, FormDef, Option } from '../../views/form/types';
+import type { FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
+import { NEEDS, ORDER_PATH, PAYMENT_PATH, paymentsButton, recordPath } from './links';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
@@ -162,6 +163,14 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
   return rows;
 }
 
+/** C-11: "Bons de commande 1" when the invoice comes from an order; L6: the payments that pay it (payments.view). */
+export function invoiceSmartButtons(r: Invoice): SmartButton[] {
+  return [
+    ...(r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document' as const, fit: true, to: recordPath(ORDER_PATH, r.salesOrderId), needs: NEEDS.sales }] : []),
+    ...paymentsButton(r.payments, { base: PAYMENT_PATH, partner: r.customerName, needs: NEEDS.payments, oneKey: k('smart.payment'), manyKey: k('smart.payments') }),
+  ];
+}
+
 export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   key: 'ventes.factures.form',
   usesCompany: true,
@@ -210,10 +219,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
     return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...release, stub('duplicate'), stub('delete'), stub('share')];
   },
-  smartButtons(r) {
-    // C-11: "Bons de commande 1" when the invoice comes from an order
-    return r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document', fit: true, to: `/a/ventes/commandes/${encodeURIComponent(r.salesOrderId)}` }] : [];
-  },
+  smartButtons: invoiceSmartButtons,
   left: [
     { id: 'customer', labelKey: k('customer'), widget: 'many2one', get: (d) => d.customer, readOnly: () => true, useHint: (d) => useCustomerBlock(d.customer) },
     { id: 'deliveryAddress', labelKey: k('deliveryAddress'), widget: 'many2one', get: () => null, stub: true },

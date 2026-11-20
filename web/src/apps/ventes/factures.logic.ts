@@ -33,7 +33,7 @@ export interface InvoiceResult {
   label: string;
   invoiceId?: string;
   refusal?: Refusal;
-  /** 'over': where the order's invoices are (its one live invoice, else the order and its Factures button). */
+  /** 'over': where the order's invoices are (its one live invoice, several: the customer's invoices, else the order). */
   link?: string;
   /** Asking again can help (no answer, server error); the same event id is reused. */
   retry: boolean;
@@ -88,10 +88,15 @@ export function refusalOf(e: unknown): { refusal: Refusal; retry: boolean } {
   return { refusal: 'other', retry: false };
 }
 
-/** Where the order's invoices are: its one live invoice, else the order (its "Factures N" button). */
+/**
+ * Where the order's invoices are: its one live invoice; several = the invoices list on the order's customer
+ * (L4: invoices.list cannot filter on an order; the customer's list holds them all); none live = the order.
+ */
 export function invoicesLink(order: Order): string {
   const live = order.invoices.filter((x) => x.kind === 'invoice' && x.status !== 'cancelled');
-  return live.length === 1 ? `${INVOICE_PATH}/${encodeURIComponent(live[0]!.id)}` : `${ORDER_PATH}/${encodeURIComponent(order.id)}`;
+  if (live.length === 1) return `${INVOICE_PATH}/${encodeURIComponent(live[0]!.id)}`;
+  if (live.length > 1) return `${INVOICE_PATH}?${new URLSearchParams({ q: `customer:${order.customerName}` }).toString()}`;
+  return `${ORDER_PATH}/${encodeURIComponent(order.id)}`;
 }
 
 /** One invoice line per order line still to invoice, copied from orders.get (nothing computed). */

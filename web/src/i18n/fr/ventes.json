@@ -158,6 +158,9 @@
     },
     "preview": {
       "doc": "Devis"
+    },
+    "smart": {
+      "order": "Bon de commande"
     }
   },
   "commandes": {
@@ -252,7 +255,8 @@
     },
     "smart": {
       "deliveries": "Livraison",
-      "invoices": "Factures"
+      "invoices": "Factures",
+      "quote": "Devis"
     },
     "gear": {
       "print": "Imprimer",
@@ -389,7 +393,9 @@
     },
     "smart": {
       "sales": "Ventes",
-      "invoices": "Factures"
+      "invoices": "Factures",
+      "quotes": "Devis",
+      "projects": "Projets"
     }
   },
   "produits": {
@@ -761,7 +767,9 @@
       "share": "Partager"
     },
     "smart": {
-      "orders": "Bons de commande"
+      "orders": "Bons de commande",
+      "payments": "Paiements",
+      "payment": "Paiement"
     },
     "cancelConfirm": {
       "title": "Annuler la facture brouillon de {{customer}} ?",
