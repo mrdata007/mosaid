@@ -106,7 +106,7 @@ export const CONSTRUCTION_PACK_CHECK_SUBJECTS: readonly string[] = Object.freeze
 /** Ops that name a Checker check by `checkId` (the gate reads its subject type when the pack is off). */
 export const CHECK_BY_ID_OPS: readonly string[] = Object.freeze(['checks.get', 'checks.decide']);
 
-/** Chatter record types of the pack: a chatter.* call naming one is refused too while the pack is off. */
+/** Record types of the pack: any call naming one (`recordType` or `linked.recordType`) is refused while the pack is off. */
 export const CONSTRUCTION_PACK_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee']);
 
 /**
@@ -117,11 +117,12 @@ export const CONSTRUCTION_PACK_RECORD_TYPES: readonly string[] = Object.freeze([
 export const CONSTRUCTION_PACK_IMPORT_TARGETS: readonly string[] = Object.freeze(['tender_lines', 'site_opening_stock']);
 
 /**
- * The gate's rule for one call (input already validated): a pack op, a chatter.* op whose input names a
- * pack record type (recordType 'tender' | 'guarantee'), or an imports.* op whose input names a pack import
- * target (`target`). Chatter calls by message / activity id alone are not caught (the id comes from a
- * thread read, which the gate refuses); imports.* calls by job id alone are not caught either (the
- * database hides a pack job while the pack is off: not_found).
+ * The gate's rule for one call (input already validated): a pack op, an imports.* op whose input names a
+ * pack import target (`target`), or any op whose input carries a pack record type (`recordType` or
+ * `linked.recordType` in `CONSTRUCTION_PACK_RECORD_TYPES`, covering chatter.*, notes.post, activities.*,
+ * followers.*, drive.record_documents, drive_documents.link / create / list). Chatter calls by message /
+ * activity id alone are not caught (the id comes from a thread read, which the gate refuses); imports.*
+ * calls by job id alone are not caught either (the database hides a pack job while the pack is off: not_found).
  */
 export function isConstructionPackCall(opName: string, input: unknown): boolean {
   if (isConstructionPackOp(opName)) return true;
@@ -130,9 +131,13 @@ export function isConstructionPackCall(opName: string, input: unknown): boolean 
     const target = (input as { target?: unknown }).target;
     return typeof target === 'string' && CONSTRUCTION_PACK_IMPORT_TARGETS.includes(target);
   }
-  if (!opName.startsWith('chatter.')) return false;
-  const t = (input as { recordType?: unknown }).recordType;
-  return typeof t === 'string' && CONSTRUCTION_PACK_RECORD_TYPES.includes(t);
+  const obj = input as { recordType?: unknown; linked?: unknown };
+  if (typeof obj.recordType === 'string' && CONSTRUCTION_PACK_RECORD_TYPES.includes(obj.recordType)) return true;
+  if (typeof obj.linked === 'object' && obj.linked !== null) {
+    const lt = (obj.linked as { recordType?: unknown }).recordType;
+    if (typeof lt === 'string' && CONSTRUCTION_PACK_RECORD_TYPES.includes(lt)) return true;
+  }
+  return false;
 }
 
 /**
