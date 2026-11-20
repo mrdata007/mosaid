@@ -10,6 +10,7 @@
   "partial": "Certains chiffres n'ont pas pu être chargés.",
   "retry": "Réessayer",
   "startHere": "Ouvrir cette page à la connexion",
+  "atLeast": "{{count}}+",
   "tile": {
     "owed": "On vous doit",
     "owe": "Vous devez",

@@ -19,7 +19,7 @@ import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
 import { accueilServer, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
-import { cutObject, dueActivities, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
+import { cutObject, dueActivities, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
@@ -37,7 +37,8 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
   );
   const asked = () => [...new Set(transport.calls.map((c) => c.name).filter((n) => ALL_OPS.includes(n)))].sort();
   const input = (name: string) => transport.calls.find((c) => c.name === name)?.input as Record<string, unknown> | undefined;
-  return { router, user: userEvent.setup(), asked, input };
+  const inputs = (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>);
+  return { router, user: userEvent.setup(), asked, input, inputs };
 }
 
 async function tileIds(): Promise<string[]> {
@@ -117,7 +118,13 @@ describe('logic', () => {
     expect(tiles.map((x) => x.id)).toEqual(['activities', 'attendance', 'requests', 'papers']);
     expect(tiles[0]).toEqual({ id: 'activities', big: { kind: 'count', n: 5 }, danger: true, lines: [{ key: 'activitiesOverdue', count: 3, danger: true }, { key: 'activitiesToday', count: 2 }], to: '/x/activities' });
     expect(tiles[1]).toEqual({ id: 'attendance', big: { kind: 'count', n: 4 }, danger: false, lines: [{ key: 'sheets', count: 4 }], to: '/x/attendance' });
-    expect(tiles[3]).toMatchObject({ id: 'papers', danger: true, lines: [{ key: 'papersExpiring', count: 1 }] });
+    // papers: neutral while they only expire soon, red once one is expired
+    expect(tiles[3]).toMatchObject({ id: 'papers', danger: false, lines: [{ key: 'papersExpiring', count: 1 }] });
+    expect(homeTiles({ papers: 3, papersExpired: 1 }, all)[0]).toMatchObject({ id: 'papers', danger: true });
+    expect(homeTiles({ papers: 3, papersExpired: 0 }, all)[0]).toMatchObject({ id: 'papers', danger: false });
+    // sheets: at the list's cap the figure is "at least"
+    expect(homeTiles({ sheets: SHEETS_CAP }, all)[0]!.big).toEqual({ kind: 'count', n: 200, atLeast: true });
+    expect(homeTiles({ sheets: 199 }, all)[0]!.big).toEqual({ kind: 'count', n: 199 });
     // nothing to do: no tile (never a 0)
     expect(homeTiles({ activities: { overdue: 0, today: 0 }, sheets: 0, requests: 0, papers: 0 }, all)).toEqual([]);
     // a list this person may not open: no dead tile (the activities tile has no list: static)
@@ -286,6 +293,7 @@ describe('Accueil page', () => {
     expect(tile('requests').querySelector('.o-accueil__big')?.textContent).toBe('2');
     expect(tile('papers').querySelector('a')?.getAttribute('href')).toBe('/a/documents/pieces?f=expiring,expired');
     expect(tile('papers').textContent).toContain('pièces expirées ou bientôt');
+    expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).toBeNull();
     // the counting calls ask exactly what the opened lists show
     expect(input(attendanceList.name)).toMatchObject({ statuses: ['signe'], limit: 200 });
     expect(input(siteRequestsList.name)).toMatchObject({ filters: ['demande'], limit: 1 });
@@ -293,8 +301,17 @@ describe('Accueil page', () => {
     expect(input(activitiesMySummary.name)).toEqual({});
   });
 
+  it('S7: 200 sheets (the cap) read "200+"; an expired paper turns the tile red', async () => {
+    const { inputs } = renderAt('/a/accueil/accueil', ['attendance.approve', 'attendance.draft', 'drive.view'], [], { sheets: 200, papers: 5, papersExpired: 2 });
+    await tileIds();
+    expect(tile('attendance').querySelector('.o-accueil__big')?.textContent).toBe('200+');
+    expect(tile('papers').querySelector('.o-accueil__big')?.textContent).toBe('5');
+    expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).not.toBeNull();
+    expect(inputs(driveDocumentsList.name).map((i) => i.filters)).toEqual(expect.arrayContaining([['expiring', 'expired'], ['expired']]));
+  });
+
   it('S7: a failed reminder count leaves its tile out with the Réessayer line', async () => {
-    renderAt('/a/accueil/accueil', ['sites.view', 'drive.view'], [failure(driveDocumentsList, 403, 'forbidden')], { requests: 2, papers: 3 });
+    renderAt('/a/accueil/accueil', ['sites.view', 'drive.view'], [failure(driveDocumentsList, 403, 'forbidden'), failure(driveDocumentsList, 403, 'forbidden')], { requests: 2, papers: 3 });
     const ids = await tileIds();
     expect(ids).toContain('requests');
     expect(ids).not.toContain('papers');

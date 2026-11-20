@@ -61,17 +61,17 @@ function TypeDialog({ type, all, onClose }: { type: ActivityType | null; all: re
         { label: tv('dialog.cancel'), onClick: onClose },
       ]}
     >
-      <div className="o-activity-form__group">
-        <label className="o-activity-form__label" htmlFor={`${id}-name`}>
+      <div className="mo-activity-types__form">
+        <label className="mo-activity-types__label" htmlFor={`${id}-name`}>
           {t('activityTypes.name')}
         </label>
-        <input id={`${id}-name`} className="o-activity-form__input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="o-activity-form__label" htmlFor={`${id}-days`}>
+        <input id={`${id}-name`} className="mo-activity-types__input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="mo-activity-types__label" htmlFor={`${id}-days`}>
           {t('activityTypes.defaultDays')}
         </label>
-        <input id={`${id}-days`} className="o-activity-form__input" inputMode="numeric" value={days} aria-invalid={!daysOk} onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} />
+        <input id={`${id}-days`} className="mo-activity-types__input" inputMode="numeric" value={days} aria-invalid={!daysOk} onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))} />
         {type && (
-          <label className="o-settings__desc">
+          <label className="o-settings__desc mo-activity-types__check">
             <input type="checkbox" className="o-check" checked={active} onChange={(e) => setActive(e.target.checked)} /> {t('activityTypes.active')}
           </label>
         )}
@@ -99,7 +99,7 @@ export function ActivityTypesBox() {
       {rows.length === 0 ? (
         <div className="o-settings__desc">{t('activityTypes.empty')}</div>
       ) : (
-        <table className="o-list__table mo-activity-types" aria-label={t('activityTypes.title')}>
+        <table className="mo-activity-types" aria-label={t('activityTypes.title')}>
           <thead>
             <tr>
               <th scope="col">{t('activityTypes.name')}</th>
@@ -113,9 +113,9 @@ export function ActivityTypesBox() {
               <tr key={x.id} data-active={x.active || undefined}>
                 <td>{x.name}</td>
                 <td>{t('activityTypes.days', { count: x.defaultDays })}</td>
-                <td>{t(x.active ? 'activityTypes.on' : 'activityTypes.off')}</td>
+                <td className={x.active ? undefined : 'mo-activity-types__off'}>{t(x.active ? 'activityTypes.on' : 'activityTypes.off')}</td>
                 <td>
-                  <button type="button" className="o-btn o-btn--link" aria-label={t('activityTypes.editOne', { name: x.name })} onClick={() => setEditing(x)}>
+                  <button type="button" className="mo-activity-types__edit" aria-label={t('activityTypes.editOne', { name: x.name })} onClick={() => setEditing(x)}>
                     {t('activityTypes.edit')}
                   </button>
                 </td>

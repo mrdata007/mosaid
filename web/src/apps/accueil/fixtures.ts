@@ -148,6 +148,8 @@ export interface AccueilOptions {
   requests?: number;
   /** Papers expiring or expired (drive_documents.list total; default 0). */
   papers?: number;
+  /** Of those, expired (the 'expired' only total; default 0). */
+  papersExpired?: number;
 }
 
 function signedSheets(n: number): OpOutput<typeof attendanceList> {
@@ -188,6 +190,6 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
     fixture(activitiesMySummary, o.activities ?? []),
     fixture(attendanceList, signedSheets(o.sheets ?? 0)),
     fixture(siteRequestsList, { rows: [], total: o.requests ?? 0, groups: [], totals: null }),
-    fixture(driveDocumentsList, { rows: [], total: o.papers ?? 0, groups: [], totals: null }),
+    fixture(driveDocumentsList, (i) => ({ rows: [], total: (i.filters ?? []).join() === 'expired' ? (o.papersExpired ?? 0) : (o.papers ?? 0), groups: [], totals: null })),
   ];
 }

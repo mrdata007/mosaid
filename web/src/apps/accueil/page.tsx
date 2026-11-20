@@ -15,7 +15,7 @@ import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon,
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { checksWaitingAny } from '../verification/logic';
-import { dueActivities, homeTiles, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Pick, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
+import { dueActivities, homeTiles, SHEETS_CAP, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Pick, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
 import './accueil.css';
 
 const ICONS: Record<TileIcon, (p: { className?: string }) => ReactNode> = {
@@ -45,11 +45,13 @@ const TENDERS_INPUT = {
 /** Jobs accepted (en cours): the list's total only. */
 const SITES_INPUT = { filters: ['accepted'] as 'accepted'[], groupBy: null, search: null, sort: { field: 'created' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, tagId: null };
 /** Signed sheets waiting for validation: the same call as Pointage › À valider (one cache). At most 200 come back. */
-const SHEETS_INPUT = { projectId: null, statuses: ['signe' as const], from: null, to: null, limit: 200 };
+const SHEETS_INPUT = { projectId: null, statuses: ['signe' as const], from: null, to: null, limit: SHEETS_CAP };
 /** Material requests still 'demande': the list's total only. */
 const REQUESTS_INPUT = { filters: ['demande'] as 'demande'[], groupBy: null, search: null, sort: { field: 'date' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, projectId: null };
 /** Papers expiring within 30 days or expired (Pièces de la société, same filters): the total only. */
 const PAPERS_INPUT = { filters: ['expiring', 'expired'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expires' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false };
+/** The same papers, already expired only: the tile's red. */
+const EXPIRED_INPUT = { ...PAPERS_INPUT, filters: ['expired'] as ('expiring' | 'expired')[] };
 
 function Line({ line }: { line: TileLine }) {
   const { t } = useTranslation('accueil');
@@ -129,7 +131,7 @@ function TileView({ tile }: { tile: Tile }) {
       </span>
       {tile.big && (
         <span className="o-accueil__big" data-danger={tile.danger || undefined}>
-          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.n}
+          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : tile.big.n}
         </span>
       )}
       {tile.deadlines &&
@@ -212,6 +214,8 @@ export function AccueilPage() {
   const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: w.attendance });
   const requests = useOp(siteRequestsList, REQUESTS_INPUT, { enabled: w.requests });
   const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: w.papers });
+  // red only when one is already expired (its own total); "expiring" alone stays neutral
+  const expired = useOp(driveDocumentsList, EXPIRED_INPUT, { enabled: w.papers });
   const asked = [
     w.dashboard && dash,
     w.checks && checks,
@@ -224,6 +228,7 @@ export function AccueilPage() {
     w.attendance && sheets,
     w.requests && requests,
     w.papers && papers,
+    w.papers && expired,
   ].filter((q) => q !== false);
 
   const body = () => {
@@ -243,6 +248,7 @@ export function AccueilPage() {
       sheets: w.attendance ? sheets.data?.length : undefined,
       requests: w.requests ? requests.data?.total : undefined,
       papers: w.papers ? papers.data?.total : undefined,
+      papersExpired: w.papers ? expired.data?.total : undefined,
     };
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const retry = () => failed.forEach((q) => void q.refetch());

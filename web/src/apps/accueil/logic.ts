@@ -83,7 +83,7 @@ export interface Deadline {
 export interface Tile {
   id: TileId;
   /** The big figure: an amount or a count (null: the tile is a short list, e.g. the tender dates). */
-  big: { kind: 'money'; centimes: number } | { kind: 'count'; n: number } | null;
+  big: { kind: 'money'; centimes: number } | { kind: 'count'; n: number; atLeast?: boolean } | null;
   /** The big figure in red (something is late). */
   danger?: boolean;
   lines: TileLine[];
@@ -149,6 +149,9 @@ export function wanted(granted: ReadonlySet<string>): Wanted {
   };
 }
 
+/** attendance.list answers at most this many sheets (its limit): a count at the cap is "at least". */
+export const SHEETS_CAP = 200;
+
 /** The caller's activities due now (activities.my_summary, one row per record type): overdue and today, summed. */
 export function dueActivities(rows: readonly { overdue: number; today: number }[]): { overdue: number; today: number } {
   return rows.reduce((a, r) => ({ overdue: a.overdue + r.overdue, today: a.today + r.today }), { overdue: 0, today: 0 });
@@ -175,6 +178,8 @@ export interface Sources {
   requests?: number;
   /** Papers expiring within 30 days or expired (drive_documents.list total). */
   papers?: number;
+  /** Of those, the papers already expired (drive_documents.list 'expired' total): the tile is red only then. */
+  papersExpired?: number;
 }
 
 interface Target {
@@ -269,14 +274,16 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
       lines: [...(due.overdue > 0 ? [{ key: 'activitiesOverdue' as const, count: due.overdue, danger: true }] : []), ...(due.today > 0 ? [{ key: 'activitiesToday' as const, count: due.today }] : [])],
       to: to('activities'),
     });
-  for (const [id, n, key] of [
-    ['attendance', s.sheets, 'sheets'],
-    ['requests', s.requests, 'requests'],
-    ['papers', s.papers, 'papersExpiring'],
+  for (const [id, n, key, danger] of [
+    ['attendance', s.sheets, 'sheets', false],
+    ['requests', s.requests, 'requests', false],
+    ['papers', s.papers, 'papersExpiring', (s.papersExpired ?? 0) > 0],
   ] as const) {
     // the tile opens a list: only for who may open it (no dead tile)
     const target = n !== undefined && n > 0 ? to(id) : null;
-    if (target) tiles.push({ id, big: { kind: 'count', n: n! }, danger: id === 'papers', lines: [{ key, count: n! }], to: target });
+    // the sheets read stop at the list's cap: then the figure says "200+", never a false exact number
+    const big = id === 'attendance' && n! >= SHEETS_CAP ? { kind: 'count' as const, n: n!, atLeast: true } : { kind: 'count' as const, n: n! };
+    if (target) tiles.push({ id, big, danger, lines: [{ key, count: n! }], to: target });
   }
   if (s.tenders !== undefined) tiles.push({ id: 'tenders', big: null, lines: [], deadlines: nextDeadlines(s.tenders), to: to('tenders') });
   if (s.reco !== undefined) tiles.push(recoTile(s.reco, to('reco')));
