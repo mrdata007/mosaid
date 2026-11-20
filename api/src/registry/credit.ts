@@ -1,6 +1,6 @@
 // Wholesale G3 (0165): customer credit, warn only. Reads are the app.* definer functions (they check
 // payments.view / sales.view themselves); writes are one app.* call each (credit.manage, PIN in the contract).
-import { companySetCreditWarnPct, customersCreditCheck, customersCreditColour, customersCreditHold, customersExposure, customersSetCredit, customersSetCreditHold } from '@erp/contract';
+import { companySetCreditWarnPct, customersCreditCheck, customersCreditColour, customersCreditHold, customersExposure, customersSetCredit, customersSetCreditHold, repCreditHolds } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, ok, str } from '../rows.js';
 
@@ -97,5 +97,11 @@ export const CREDIT_ENTRIES = [
     params: (i) => [i.clientEventId, i.customerId, i.onHold, i.reason],
     guard: { permission: 'credit.manage' },
     map: idOf,
+  }),
+  registerOp(repCreditHolds, {
+    sql: `SELECT h.customer_id::text AS customer_id, h.reason, h.since FROM app.rep_credit_holds() h`,
+    params: () => [],
+    guard: { permission: 'sales.own' },
+    map: (rows) => rows.map((r) => ({ customerId: str(r.customer_id), reason: strOrNull(r.reason), since: strOrNull(r.since) })),
   }),
 ];

@@ -222,6 +222,7 @@ export const READ_OPS = new Set([
   'customers.credit_check',
   'customers.credit_colour',
   'customers.credit_hold',
+  'rep.credit_holds',
   // Wholesale G4 (0166)
   'delivery_zones.list',
   'rep_scopes.list',

@@ -15,6 +15,8 @@
 --    the confirm / post (no race past a fresh hold).
 -- 3. Reads: app.customer_credit_hold(customer) -> on hold, reason, since (Casablanca text), by (name).
 --    sales.view or payments.view; a rep with sales.own only for a customer of his scope (app._rep_customer_ok).
+--    app.rep_credit_holds() (sales.own; Ali 2026-11-20 "yes"): the held customers of the rep's scope only (status +
+--    reason + since), read-only, one call for Mes clients / Ma commande. Another rep's customer never shows.
 -- 4. Replay-safe wrapper app.set_customer_credit_hold_once (client_events kind 'customer_credit_hold').
 
 ALTER TABLE public.customers
@@ -175,3 +177,22 @@ CREATE FUNCTION app.customer_credit_hold(p_customer uuid)
 ALTER FUNCTION app.customer_credit_hold(uuid) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.customer_credit_hold(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.customer_credit_hold(uuid) TO app_user;
+
+-- The rep's view (sales.own): held customers of his scope only. Scope 'all' -> every held customer of the company.
+CREATE FUNCTION app.rep_credit_holds()
+  RETURNS TABLE (customer_id uuid, reason text, since text)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app.require_permission('sales.own');
+    RETURN QUERY
+      SELECT c.id, c.credit_hold_reason, app.casablanca_local(c.credit_hold_at)
+        FROM public.customers c
+       WHERE c.company_id = app.current_company_id() AND c.credit_hold AND app._rep_customer_ok(c.id)
+       ORDER BY c.name;
+  END
+  $$;
+ALTER FUNCTION app.rep_credit_holds() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.rep_credit_holds() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.rep_credit_holds() TO app_user;

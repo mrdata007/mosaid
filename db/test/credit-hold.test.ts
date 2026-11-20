@@ -175,4 +175,35 @@ describe('0186 credit hold', () => {
     await setHold(K, true, 'Deuxième chèque impayé');
     expect(await n()).toBe(before);
   });
+
+  it('Ali 2026-11-20: a rep sees the hold of his own customers only (rep_credit_holds), never another rep, cannot set or lift', async () => {
+    const b = await t.asAdmin(async (q) => {
+      const u = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Rep B Blocage') RETURNING id::text AS id`))[0]!.id;
+      await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [c.co.companyId, u, c.co.roleIds.rep]);
+      return u;
+    });
+    const repA = c.as('rep');
+    const repB: UserCtx = { userId: b, companyId: c.co.companyId };
+    const KB = await newCustomer('Client du rep B bloqué');
+    await t.asUser(owner(), (q) => q('SELECT app.set_customer_salesperson($1, $2)', [KB, b]));
+    await setHold(KB, true, 'Effet LCN rejeté');
+    // K (rep A's, on hold since the test above) and KB (rep B's, on hold)
+    const holds = (who: UserCtx) =>
+      t.asUser(who, (q) => q<{ customer_id: string; reason: string; since: string }>('SELECT customer_id::text, reason, since FROM app.rep_credit_holds()'));
+    const a = await holds(repA);
+    expect(a.map((r) => r.customer_id)).toEqual([K]);
+    expect(a[0]!.reason).toBe('Deuxième chèque impayé');
+    expect(a[0]!.since).toBeTruthy();
+    expect((await holds(repB)).map((r) => [r.customer_id, r.reason])).toEqual([[KB, 'Effet LCN rejeté']]);
+    // the single read: own yes, other rep's no
+    await expect(readHold(KB, repA)).rejects.toThrow(/forbidden_role/);
+    expect((await readHold(KB, repB)).on_hold).toBe(true);
+    // cannot set or lift, own customer or not
+    await expect(setHold(K, false, 'Le rep lève', repA)).rejects.toThrow(/forbidden_role/);
+    await expect(setHold(KB, false, 'Le rep lève', repB)).rejects.toThrow(/forbidden_role/);
+    await expect(setHold(FREE, true, 'Le rep bloque', repA)).rejects.toThrow(/forbidden_role/);
+    // a role without sales.own cannot call the rep list; another company sees nothing of ours
+    await expect(holds(c.as('worker'))).rejects.toThrow(/forbidden_role/);
+    expect(await holds(other.as('rep'))).toEqual([]);
+  });
 });

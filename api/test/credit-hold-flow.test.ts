@@ -118,4 +118,16 @@ describe('0186 credit hold through the API', () => {
     const { id: q } = await data<{ id: string }>('quotes.create', tok(L, 'ventes'), { customerId: K, lines: [chair(1)] });
     expect((await data<{ orderId: string }>('quotes.confirm', tok(L, 'ventes'), { quoteId: q })).orderId).toBeTruthy();
   });
+
+  it('Ali 2026-11-20: the rep reads rep.credit_holds for his own customer; the single read works for his own customer', async () => {
+    await t.asUser(L.as('owner'), (q) => q('SELECT app.set_customer_salesperson($1, $2)', [K, L.co.userIds.rep]));
+    expect(await data('rep.credit_holds', tok(L, 'rep'))).toEqual([]);
+    await data('customers.set_credit_hold', tok(L, 'finance'), { clientEventId: randomUUID(), customerId: K, onHold: true, reason: 'Traite impayée' });
+    const list = await data<{ customerId: string; reason: string; since: string }[]>('rep.credit_holds', tok(L, 'rep'));
+    expect(list.map((r) => [r.customerId, r.reason])).toEqual([[K, 'Traite impayée']]);
+    // his own customer: the single read is allowed too (the database checks the rep's scope)
+    expect((await data<{ onHold: boolean; reason: string }>('customers.credit_hold', tok(L, 'rep'), { customerId: K }))).toMatchObject({ onHold: true, reason: 'Traite impayée' });
+    expect((await call('rep.credit_holds', tok(L, 'ventes'))).status).toBe(403);
+    expect(await data('rep.credit_holds', tok(B, 'rep'))).toEqual([]);
+  });
 });
