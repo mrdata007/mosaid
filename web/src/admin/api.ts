@@ -1,19 +1,19 @@
 // The admin dashboard's HTTP client (plan §5, D2). Every call goes to /admin/v1/* on the same origin with the
 // header X-Mosaid-Admin: 1 (the guard refuses any call without it), the staff cookie (credentials
 // same-origin; the browser keeps it, no script can read it) and JSON. A refusal is `{ code }` -> AdminFailure.
-// write(): every admin write carries a clientEventId (uuid, replay-safe) and a reason; on step_up_required it
-// asks for a code (normal: 5 minutes, single: this action only) and retries ONCE with the same clientEventId
-// and the same body, so the server can never apply it twice.
+// write(): every admin write carries a clientEventId (uuid, replay-safe) and a reason (plan D1-bis: no code,
+// no step-up). A replay of the same write (same clientEventId and body) gets the first answer.
 import type { AdminCode } from '@erp/contract';
 
 export const ADMIN_BASE = '/admin/v1';
 
-/** Codes made in the browser: no answer, an answer that is not JSON, a code we do not know, a cancelled code. */
-export type AdminFailureCode = AdminCode | 'network' | 'bad_answer' | 'unknown_code' | 'step_up_cancelled';
+/** Codes made in the browser: no answer, an answer that is not JSON, a code we do not know. */
+export type AdminFailureCode = AdminCode | 'network' | 'bad_answer' | 'unknown_code';
 
 const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'bad_credentials',
   'bad_origin',
+  'busy',
   'forbidden_ip',
   'forbidden_role',
   'invalid_event',
@@ -23,7 +23,6 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'not_found',
   'password_change_required',
   'rate_limited',
-  'step_up_required',
   'too_large',
 ]);
 
@@ -45,11 +44,9 @@ export function failureOf(status: number, body: unknown): AdminFailure {
 }
 
 export interface AdminApiHooks {
-  /** Opens the code dialog; true = a step-up was accepted (retry), false = cancelled. */
-  stepUp(single: boolean): Promise<boolean>;
   /** The session is gone (expired, idle, ended by another login): back to the login page. */
   onNoSession(): void;
-  /** The server wants the forced passphrase change first. */
+  /** The server wants the forced password change first. */
   onPasswordChangeRequired(): void;
   /** Any answer from the server (the idle clock restarts). */
   onActivity?(): void;
@@ -63,15 +60,13 @@ export interface AdminApiOptions {
 export interface WriteOptions {
   /** 10 to 500 characters, written to the journal. */
   reason: string;
-  /** A high action (lock, export, staff disable...): the code is typed for this action only. */
-  single?: boolean;
 }
 
 export interface AdminApi {
   get<T>(path: string, query?: Record<string, string | number | undefined>): Promise<T>;
-  /** A plain POST (login, logout, step-up, password): no clientEventId, no step-up retry. */
+  /** A plain POST (login, logout, password): no clientEventId. */
   post<T>(path: string, body?: unknown): Promise<T>;
-  /** An admin write: clientEventId + reason added, step-up asked and retried once if needed. */
+  /** An admin write: clientEventId + reason added. */
   write<T>(path: string, body: Record<string, unknown>, opts: WriteOptions): Promise<T>;
 }
 
@@ -127,16 +122,8 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
     post<T>(path: string, body?: unknown) {
       return request<T>('POST', path, body ?? {});
     },
-    async write<T>(path: string, body: Record<string, unknown>, o: WriteOptions) {
-      const full = { ...body, clientEventId: newId(), reason: o.reason.trim() };
-      try {
-        return await request<T>('POST', path, full);
-      } catch (e) {
-        if (!(e instanceof AdminFailure) || e.code !== 'step_up_required') throw e;
-      }
-      if (!(await hooks.stepUp(o.single === true))) throw new AdminFailure(0, 'step_up_cancelled');
-      // once, with the same clientEventId and body
-      return request<T>('POST', path, full);
+    write<T>(path: string, body: Record<string, unknown>, o: WriteOptions) {
+      return request<T>('POST', path, { ...body, clientEventId: newId(), reason: o.reason.trim() });
     },
   };
 }
@@ -149,7 +136,7 @@ export function adminErrorKey(e: unknown):
   | 'error.forbidden_role'
   | 'error.forbidden_ip'
   | 'error.bad_origin'
-  | 'error.step_up_cancelled'
+  | 'error.busy'
   | 'error.invalid_input'
   | 'error.invalid_event'
   | 'error.not_found'
@@ -162,7 +149,7 @@ export function adminErrorKey(e: unknown):
     case 'forbidden_role':
     case 'forbidden_ip':
     case 'bad_origin':
-    case 'step_up_cancelled':
+    case 'busy':
     case 'invalid_input':
     case 'invalid_event':
     case 'not_found':

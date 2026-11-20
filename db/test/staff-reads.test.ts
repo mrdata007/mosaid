@@ -9,11 +9,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 let t: TestDb;
 
 const hex = (n: number) => randomBytes(n).toString('hex');
-const b64u = (n: number) => randomBytes(n).toString('base64url');
 const fakeHash = () => `scrypt$1024$8$1$${hex(32)}`;
-const fakeTotp = () => `v1.${b64u(12)}.${b64u(20)}.${b64u(16)}`;
 const tokenHash = () => createHash('sha256').update(randomBytes(32)).digest('hex');
-const step = () => Math.floor(Date.now() / 30_000);
+const mail = (name: string) => `${name.replace(/_/g, '-')}@mosaid.test`;
 
 const asStaff = <T>(fn: (q: Db['query']) => Promise<T>) =>
   t.asAdmin(async (q) => {
@@ -31,29 +29,17 @@ const codeOf = async (p: Promise<unknown>): Promise<string> => {
 };
 
 async function createStaff(login: string, role: 'lecture' | 'exploitation' | 'admin'): Promise<void> {
-  const r = await t.db.query<{ id: string }>('SELECT staff.create_staff($1, $2, $3, $4, $5, $6) AS id', [login, `Nom ${login}`, role, fakeHash(), hex(16), fakeTotp()]);
+  const r = await t.db.query<{ id: string }>('SELECT staff.create_staff($1, $2, $3, $4, $5) AS id', [mail(login), `Nom ${login}`, role, fakeHash(), hex(16)]);
   await t.db.query('UPDATE staff.staff_users SET pw_temporary = false WHERE id = $1', [r[0]!.id]);
 }
 
-const clearStep = (login: string) => t.db.query('UPDATE staff.staff_users SET totp_last_step = NULL WHERE login = $1', [login]);
-
 async function login(name: string): Promise<string> {
-  await clearStep(name);
   const th = tokenHash();
   await asStaff(async (q) => {
-    await q('SELECT state FROM staff.begin_login($1, $2)', [name, '10.0.0.1']);
-    return q('SELECT * FROM staff.finish_login($1, true, $2, $3, $4)', [name, step(), th, '10.0.0.1']);
+    await q('SELECT state FROM staff.begin_login($1, $2)', [mail(name), '10.0.0.1']);
+    return q('SELECT * FROM staff.finish_login($1, true, $2, $3)', [mail(name), th, '10.0.0.1']);
   });
   return th;
-}
-
-async function stepUp(name: string, th: string, single: boolean): Promise<void> {
-  await clearStep(name);
-  const ok = await asStaff(async (q) => {
-    await q('SELECT state FROM staff.begin_step_up($1)', [th]);
-    return q<{ ok: boolean }>('SELECT staff.finish_step_up($1, true, $2, $3) AS ok', [th, step(), single]);
-  });
-  expect(ok[0]?.ok).toBe(true);
 }
 
 const NEW_STAFF_FNS = ['companies_list', 'company_get', 'reveal_phone_once', 'health'];
@@ -117,7 +103,7 @@ describe('wall: grants, definer, _require first', () => {
     );
     expect(rows).toHaveLength(4);
     for (const r of rows) {
-      expect(r.src, r.fn).toMatch(/^\s*(#variable_conflict use_column\s+)?DECLARE\s+v uuid := staff\._require\(p_token_hash, '(lecture|exploitation|admin)', '(none|normal|high)'\);/);
+      expect(r.src, r.fn).toMatch(/^\s*(#variable_conflict use_column\s+)?DECLARE\s+v uuid := staff\._require\(p_token_hash, '(lecture|exploitation|admin)'\);/);
     }
   });
 
@@ -275,24 +261,20 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
       [event],
     );
 
-  it('reveal needs a single step-up (login and a normal step-up are not enough)', async () => {
-    expect(await codeOf(reveal(adm, randomUUID(), ownerId))).toBe('step_up_required');
-    await stepUp('r_adm', adm, false);
-    expect(await codeOf(reveal(adm, randomUUID(), ownerId))).toBe('step_up_required');
+  it('reveal needs role admin (D1-bis: no step-up, a reason)', async () => {
+    expect(await codeOf(reveal(lect, randomUUID(), ownerId))).toBe('forbidden_role');
+    expect(await codeOf(reveal(expl, randomUUID(), ownerId))).toBe('forbidden_role');
   });
 
   it('reason missing / short -> invalid_input, nothing written; not a listed person -> not_found', async () => {
     const e1 = randomUUID();
-    await stepUp('r_adm', adm, true);
     expect(await codeOf(reveal(adm, e1, ownerId, 'court'))).toBe('invalid_input');
     expect(await auditRows(e1)).toHaveLength(0);
-    await stepUp('r_adm', adm, true);
     expect(await codeOf(reveal(adm, randomUUID(), co.userIds.magasin))).toBe('not_found');
   });
 
-  it('reveal: full phone, one journal row without the phone; the single step-up is consumed; replay same answer, one row', async () => {
+  it('reveal: full phone, one journal row without the phone; replay same answer, one row', async () => {
     const event = randomUUID();
-    await stepUp('r_adm', adm, true);
     const first = (await reveal(adm, event, ownerId))[0]!.r;
     expect(first).toEqual({ companyId: co.companyId, userId: ownerId, phone: '+212612345612' });
     const rows = await auditRows(event);
@@ -301,14 +283,10 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
     expect(JSON.stringify(rows[0])).not.toContain('612345612');
     const ev = await t.db.query<{ result: unknown }>('SELECT result FROM staff.admin_events WHERE client_event_id = $1', [event]);
     expect(JSON.stringify(ev[0]!.result)).not.toContain('612345612');
-    // consumed
-    expect(await codeOf(reveal(adm, randomUUID(), ownerId))).toBe('step_up_required');
-    // replay (with its own step-up): the same answer, still one journal row
-    await stepUp('r_adm', adm, true);
+    // replay: the same answer, still one journal row
     expect((await reveal(adm, event, ownerId))[0]!.r).toEqual(first);
     expect(await auditRows(event)).toHaveLength(1);
     // same event, other content -> invalid_event
-    await stepUp('r_adm', adm, true);
     expect(await codeOf(reveal(adm, event, adminId))).toBe('invalid_event');
   });
 });

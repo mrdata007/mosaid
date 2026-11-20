@@ -1,5 +1,5 @@
 // Équipe (plan D1): the staff list (GET /admin/v1/staff). Staff are created and reset by the server CLI only;
-// here an admin can disable one (reason + a code typed for this action). Role lecture sees no write button,
+// here an admin can disable one (with a written reason). Role lecture sees no write button,
 // exploitation neither (the server answers forbidden_role: disabling staff is an admin action).
 import type { AdminStaffAnswer, z } from '@erp/contract';
 import { useState } from 'react';
@@ -27,7 +27,7 @@ export function StaffPage() {
     setDisabling(null);
     setFailure(null);
     try {
-      await s.api.write(`/staff/${encodeURIComponent(row.id)}/disable`, {}, { reason, single: true });
+      await s.api.write(`/staff/${encodeURIComponent(row.id)}/disable`, {}, { reason });
       toast.success(t('staff.disabledToast', { name: row.displayName }));
       q.reload();
     } catch (e) {
@@ -57,7 +57,7 @@ export function StaffPage() {
           <table className="o-list">
             <thead>
               <tr>
-                <th>{t('staff.login')}</th>
+                <th>{t('staff.email')}</th>
                 <th className="mo-adm-grow">{t('staff.name')}</th>
                 <th>{t('staff.role')}</th>
                 <th>{t('staff.state')}</th>
@@ -68,7 +68,7 @@ export function StaffPage() {
             <tbody>
               {q.data.rows.map((r) => (
                 <tr key={r.id} className="mo-adm-row">
-                  <td data-strong>{r.login}</td>
+                  <td data-strong>{r.email}</td>
                   <td>{r.id === s.session?.staffId ? t('staff.you', { name: r.displayName }) : r.displayName}</td>
                   <td>{t(`role.${r.role}`)}</td>
                   <td>

@@ -111,7 +111,7 @@ describe('T8: customer credentials open nothing on the admin program', () => {
 });
 
 describe('T9: cross-host and cross-site requests are refused before any database call', () => {
-  const body = { login: 'mur', password: 'x', code: '123456' };
+  const body = { email: 'mur@mosaid.test', password: 'x' };
   const refused = async (headers: Record<string, string>, method: 'GET' | 'POST' = 'POST', url = '/admin/v1/login') => {
     const before = dbCalls;
     const r = await call(A.app, method, url, { headers, ...(method === 'POST' ? { body } : {}) });
@@ -262,7 +262,7 @@ describe('headers and limits', () => {
   });
 
   it('body over 16 KB -> 413 too_large', async () => {
-    const r = await call(A.app, 'POST', '/admin/v1/login', { body: { login: 'mur', password: 'x'.repeat(17 * 1024), code: '123456' } });
+    const r = await call(A.app, 'POST', '/admin/v1/login', { body: { email: 'mur@mosaid.test', password: 'x'.repeat(17 * 1024) } });
     expect(r).toMatchObject({ status: 413, body: { code: 'too_large' } });
   });
 });
@@ -271,13 +271,13 @@ describe('admin config', () => {
   const good = {
     DATABASE_ADMIN_API_URL: 'postgres://erp_admin:pw@db:5432/erp',
     STAFF_PEPPER: 'p'.repeat(40),
-    STAFF_TOTP_KEY: randomBytes(32).toString('base64'),
     ADMIN_ORIGIN: 'https://admin.mosaid.ma',
   };
 
   it('a complete environment loads; Host = the origin host', () => {
     const c = loadAdminConfig(good);
-    expect(c).toMatchObject({ adminOrigin: 'https://admin.mosaid.ma', adminDomain: 'admin.mosaid.ma', port: 8081, allowIps: null, host: '127.0.0.1', trustProxy: false });
+    expect(c).toMatchObject({ adminOrigin: 'https://admin.mosaid.ma', adminDomain: 'admin.mosaid.ma', port: 8081, allowIps: null, host: '127.0.0.1', trustProxy: false, loginIpMax: 10, loginEmailMax: 5 });
+    expect(c).not.toHaveProperty('totpKey');
     // F2: TRUST_PROXY is not read; only ADMIN_TRUSTED_PROXY addresses are believed
     expect(loadAdminConfig({ ...good, TRUST_PROXY: 'true' }).trustProxy).toBe(false);
     expect(loadAdminConfig({ ...good, ADMIN_TRUSTED_PROXY: '172.18.0.0/16, 10.0.0.2' }).trustProxy).toEqual(['172.18.0.0/16', '10.0.0.2']);
@@ -288,8 +288,6 @@ describe('admin config', () => {
     ['no database URL', { DATABASE_ADMIN_API_URL: undefined }, 'DATABASE_ADMIN_API_URL'],
     ['no pepper', { STAFF_PEPPER: undefined }, 'STAFF_PEPPER'],
     ['short pepper', { STAFF_PEPPER: 'short' }, 'STAFF_PEPPER'],
-    ['no TOTP key', { STAFF_TOTP_KEY: undefined }, 'STAFF_TOTP_KEY'],
-    ['16-byte TOTP key', { STAFF_TOTP_KEY: randomBytes(16).toString('base64') }, 'STAFF_TOTP_KEY'],
     ['no origin', { ADMIN_ORIGIN: undefined }, 'ADMIN_ORIGIN'],
     ['http origin off loopback', { ADMIN_ORIGIN: 'http://admin.mosaid.ma' }, 'ADMIN_ORIGIN'],
     ['origin with a path', { ADMIN_ORIGIN: 'https://admin.mosaid.ma/x' }, 'ADMIN_ORIGIN'],

@@ -1,6 +1,6 @@
 // Companies (read), phone reveal and system health (plan §5, slice A4, migration 0206).
 // Every route calls one staff.* function with the session token hash; the database checks the
-// session, the role and the step-up (staff._require) and returns fixed metadata columns only (D5).
+// session and the role (staff._require) and returns fixed metadata columns only (D5).
 // Answers go through the contract schemas (strict): a column the database would add is refused,
 // never passed on.
 import {
@@ -70,7 +70,7 @@ function companyCore(c: Record<string, unknown>) {
 export function registerAdminReadRoutes(app: FastifyInstance, deps: AdminReadDeps): void {
   const { pool, config } = deps;
   const readLimit = { rateLimit: { max: config.ipMax, timeWindow: 60_000 } };
-  // A reveal is a high write: same per-IP budget as login / step-up.
+  // A reveal shows a person's phone: same per-IP budget as login (plus admin role and a reason).
   const writeLimit = { rateLimit: { max: config.loginIpMax, timeWindow: 60_000 } };
 
   app.get('/admin/v1/companies', { config: readLimit }, async (req) => {

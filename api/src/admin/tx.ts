@@ -19,7 +19,6 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   no_session: { status: 401, code: 'no_session' },
   password_change_required: { status: 403, code: 'password_change_required' },
   forbidden_role: { status: 403, code: 'forbidden_role' },
-  step_up_required: { status: 403, code: 'step_up_required' },
   invalid_input: { status: 400, code: 'invalid_input' },
   invalid_event: { status: 400, code: 'invalid_event' },
   not_found: { status: 404, code: 'not_found' },
@@ -33,7 +32,7 @@ export function mapStaffError(err: unknown): { status: number; code: AdminCode }
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(STAFF_DB_CODES, message)) return STAFF_DB_CODES[message] ?? null;
   if (sqlstate === '22P02' || sqlstate === '22003' || sqlstate === '22007' || sqlstate === '22008') return { status: 400, code: 'invalid_input' };
-  // Two transactions on the same rows (a login racing a step-up): retried once by staffTx; a second
+  // Two transactions on the same rows (two logins of the same staff member at once): retried once by staffTx; a second
   // conflict answers a clean, retryable 503 (QA STOP 1 leftover), never a 500.
   if (RETRYABLE.has(sqlstate)) return { status: 503, code: 'busy' };
   return null;
@@ -64,10 +63,10 @@ export async function staffTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>)
   }
 }
 
-const RECORDED = new Set(['forbidden_role', 'step_up_required']);
+const RECORDED = new Set(['forbidden_role']);
 
 /**
- * staffTx for a call made with a session. A refusal by the database (wrong role, no step-up) rolls
+ * staffTx for a call made with a session. A refusal by the database (wrong role) rolls
  * its transaction back; it is then recorded in a second one (staff.note_refused -> auth_events
  * 'refused') and the refusal is thrown on.
  */

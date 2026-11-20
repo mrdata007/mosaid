@@ -4,7 +4,6 @@
 // member of app_staff only (deploy/admin-login.sql). An error names variables, never values.
 import { BlockList, isIP } from 'node:net';
 import { z } from '@erp/contract';
-import { parseTotpKey } from './secrets.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -23,16 +22,16 @@ const EnvSchema = z.object({
   // (e.g. 172.18.0.0/16). Empty (default) = X-Forwarded-For is ignored: req.ip is the socket address.
   // The client IP feeds the rate limits, the allow-list and the IP written to sessions / journal.
   ADMIN_TRUSTED_PROXY: z.string().default(''),
-  // Mixed into every staff passphrase hash; never in the database, a log or git.
+  // Mixed into every staff password hash; never in the database, a log or git.
   STAFF_PEPPER: z.string().min(32),
-  // 32 random bytes, base64: wraps each staff TOTP secret (AES-256-GCM).
-  STAFF_TOTP_KEY: z.string().min(1),
   // The dashboard's exact origin, e.g. https://admin.mosaid.ma. Its host is the only Host accepted.
   ADMIN_ORIGIN: z.string().min(1),
   // Optional IP allow-list (comma-separated CIDR or addresses). Empty = off.
   ADMIN_ALLOW_IPS: z.string().default(''),
-  // Login / step-up / password tries per IP and minute; other routes per IP and minute.
+  // Login / password tries per IP and minute, and login tries per e-mail and minute (whatever the
+  // IP); other routes per IP and minute. The database lock-out (5 wrong -> 15 min) comes on top.
   ADMIN_LOGIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(10),
+  ADMIN_LOGIN_EMAIL_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(5),
   ADMIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(100_000).default(300),
   NODE_ENV: z.string().optional(),
   // Read only to refuse it: the admin program must not run with the migration login's URL.
@@ -49,7 +48,6 @@ export interface AdminConfig {
   /** Fastify trustProxy: false, or the proxy addresses / CIDRs whose X-Forwarded-For is believed. */
   trustProxy: boolean | string[];
   staffPepper: string;
-  totpKey: Buffer;
   /** e.g. 'https://admin.mosaid.ma' */
   adminOrigin: string;
   /** Host header value accepted (host[:port] of adminOrigin). */
@@ -57,6 +55,8 @@ export interface AdminConfig {
   /** null = no allow-list. */
   allowIps: BlockList | null;
   loginIpMax: number;
+  /** Login tries per (normalised, hashed) e-mail and minute. */
+  loginEmailMax: number;
   ipMax: number;
 }
 
@@ -121,19 +121,13 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
   ) {
     bad.push('DATABASE_ADMIN_API_URL');
   }
-  let totpKey: Buffer | null = null;
-  try {
-    totpKey = parseTotpKey(e.STAFF_TOTP_KEY);
-  } catch {
-    bad.push('STAFF_TOTP_KEY');
-  }
   const origin = parseAdminOrigin(e.ADMIN_ORIGIN.trim(), e.NODE_ENV === 'production');
   if (!origin) bad.push('ADMIN_ORIGIN');
   const allow = parseAllowList(e.ADMIN_ALLOW_IPS);
   if (allow === 'bad') bad.push('ADMIN_ALLOW_IPS');
   const proxies = e.ADMIN_TRUSTED_PROXY.split(',').map((x) => x.trim()).filter((x) => x !== '');
   if (proxies.length > 0 && parseAllowList(proxies.join(',')) === 'bad') bad.push('ADMIN_TRUSTED_PROXY');
-  if (bad.length > 0 || !origin || !totpKey || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
+  if (bad.length > 0 || !origin || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_ADMIN_API_URL,
     host: e.HOST,
@@ -142,11 +136,11 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     logLevel: e.LOG_LEVEL,
     trustProxy: proxies.length > 0 ? proxies : false,
     staffPepper: e.STAFF_PEPPER,
-    totpKey,
     adminOrigin: origin.origin,
     adminDomain: origin.host,
     allowIps: allow,
     loginIpMax: e.ADMIN_LOGIN_IP_MAX_PER_MIN,
+    loginEmailMax: e.ADMIN_LOGIN_EMAIL_MAX_PER_MIN,
     ipMax: e.ADMIN_IP_MAX_PER_MIN,
   };
 }

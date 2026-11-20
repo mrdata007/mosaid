@@ -1,5 +1,6 @@
-// Admin dashboard web entry (plan slice A3): login, forced passphrase change, step-up retry with the same
-// clientEventId, role lecture sees no write button, logout, lost session -> login. The server is a fake fetch.
+// Admin dashboard web entry (plan slice A3, D1-bis): login with e-mail + password, forced password change
+// (12-128 characters), a write = a reason only (no code, no step-up), role lecture sees no write button,
+// logout, lost session -> login. The server is a fake fetch.
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
@@ -24,26 +25,25 @@ interface Call {
 const ME = '00000000-0000-4000-8000-000000000001';
 const OTHER = '00000000-0000-4000-8000-000000000002';
 const PASS = 'correct horse battery staple';
-const CODE = '123456';
+const EMAIL = 'ali@mosaid.ma';
 
 const session = (role: 'lecture' | 'exploitation' | 'admin', mustChangePassword = false): Answer => ({
   status: 200,
   body: {
     staffId: ME,
-    login: 'ali',
+    email: EMAIL,
     displayName: 'Ali',
     role,
     mustChangePassword,
-    stepUpFresh: false,
-    expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString(),
+    expiresAt: new Date(Date.now() + 7 * 24 * 3600_000).toISOString(),
   },
 });
 const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 const OK: Answer = { status: 200, body: { ok: true } };
 
-const staffRow = (id: string, login: string, displayName: string) => ({
+const staffRow = (id: string, email: string, displayName: string) => ({
   id,
-  login,
+  email,
   displayName,
   role: 'exploitation',
   active: true,
@@ -52,7 +52,7 @@ const staffRow = (id: string, login: string, displayName: string) => ({
   createdAt: '2026-11-01T10:00:00.000Z',
   lastLoginAt: null,
 });
-const STAFF: Answer = { status: 200, body: { rows: [staffRow(ME, 'ali', 'Ali'), staffRow(OTHER, 'samir', 'Samir')] } };
+const STAFF: Answer = { status: 200, body: { rows: [staffRow(ME, EMAIL, 'Ali'), staffRow(OTHER, 'samir@mosaid.ma', 'Samir')] } };
 
 /** A fake server: per "METHOD /path" a queue of answers (the last one repeats). */
 function fakeServer(routes: Record<string, Handler[]>) {
@@ -95,9 +95,8 @@ function setup(routes: Record<string, Handler[]>, path = '/entreprises') {
 }
 
 async function typeLogin(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText('Identifiant'), 'ali');
-  await user.type(screen.getByLabelText('Phrase secrète'), PASS);
-  await user.type(screen.getByLabelText(/application d'authentification/), CODE);
+  await user.type(await screen.findByLabelText('Adresse e-mail'), EMAIL);
+  await user.type(screen.getByLabelText('Mot de passe'), PASS);
   await user.click(screen.getByRole('button', { name: 'Se connecter' }));
 }
 
@@ -114,18 +113,20 @@ afterEach(() => {
 });
 
 describe('admin login', () => {
-  it('ok: login + passphrase + code in one request, then the shell; every call carries the admin header and the cookie', async () => {
+  it('ok: e-mail + password in one request (no code field), then the shell; every call carries the admin header and the cookie', async () => {
     const { user, calls } = setup({
       'GET /session': [fail(401, 'no_session'), session('admin')],
-      'POST /login': [{ status: 200, body: { mustChangePassword: false, expiresInSeconds: 28800 } }],
+      'POST /login': [{ status: 200, body: { mustChangePassword: false, expiresInSeconds: 604800 } }],
     });
+    expect(await screen.findByLabelText('Adresse e-mail')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/code/i)).toBeNull();
     await typeLogin(user);
     expect(await screen.findByRole('link', { name: 'Journal' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Équipe' })).toBeInTheDocument();
     expect(screen.getByText('Bientôt disponible')).toBeInTheDocument();
 
     const login = calls.find((c) => c.method === 'POST' && c.path === '/login');
-    expect(login?.body).toEqual({ login: 'ali', password: PASS, code: CODE });
+    expect(login?.body).toEqual({ email: EMAIL, password: PASS });
     for (const c of calls) {
       expect(c.headers['X-Mosaid-Admin']).toBe('1');
       expect(c.credentials).toBe('same-origin');
@@ -133,52 +134,62 @@ describe('admin login', () => {
     expect(login?.headers['Content-Type']).toBe('application/json');
   });
 
-  it('bad_credentials: one sentence, passphrase and code cleared, still on the login page', async () => {
-    const { user } = setup({ 'GET /session': [fail(401, 'no_session')], 'POST /login': [fail(401, 'bad_credentials')] });
+  it('bad_credentials: one sentence, password cleared, still on the login page; rate_limited and busy said in plain words', async () => {
+    const { user } = setup({ 'GET /session': [fail(401, 'no_session')], 'POST /login': [fail(401, 'bad_credentials'), fail(429, 'rate_limited'), fail(503, 'busy')] });
     await typeLogin(user);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Identifiant, phrase secrète ou code incorrect.');
-    expect(screen.getByLabelText('Phrase secrète')).toHaveValue('');
-    expect(screen.getByLabelText(/application d'authentification/)).toHaveValue('');
-    expect(screen.getByLabelText('Identifiant')).toHaveValue('ali');
+    expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou mot de passe incorrect.');
+    expect(screen.getByLabelText('Mot de passe')).toHaveValue('');
+    expect(screen.getByLabelText('Adresse e-mail')).toHaveValue(EMAIL);
+    await user.type(screen.getByLabelText('Mot de passe'), PASS);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByText(/Trop d'essais/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Mot de passe'), PASS);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByText(/Le serveur est occupé/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Journal' })).toBeNull();
   });
 
-  it('forced passphrase change at first login, then the shell', async () => {
-    const NEXT = 'a much longer new passphrase';
+  it('forced password change after a temporary password: 12 to 128 characters, then the shell', async () => {
+    const NEXT = 'douze-car-ok';
     const { user, calls } = setup({
       'GET /session': [fail(401, 'no_session'), session('admin', true), session('admin')],
-      'POST /login': [{ status: 200, body: { mustChangePassword: true, expiresInSeconds: 28800 } }],
+      'POST /login': [{ status: 200, body: { mustChangePassword: true, expiresInSeconds: 604800 } }],
       'POST /password': [OK],
     });
     await typeLogin(user);
-    expect(await screen.findByText('Choisissez une nouvelle phrase secrète')).toBeInTheDocument();
+    expect(await screen.findByText('Choisissez un nouveau mot de passe')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Journal' })).toBeNull();
+    expect(screen.queryByLabelText(/code/i)).toBeNull();
 
-    await user.type(screen.getByLabelText('Phrase secrète actuelle'), PASS);
-    await user.type(screen.getByLabelText('Nouvelle phrase secrète'), 'too short');
-    await user.type(screen.getByLabelText('Nouvelle phrase secrète, encore une fois'), 'too short');
-    await user.type(screen.getByLabelText(/application d'authentification/), CODE);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('au moins 14 caractères');
+    const typeNew = async (v: string) => {
+      await user.clear(screen.getByLabelText('Nouveau mot de passe'));
+      await user.clear(screen.getByLabelText('Nouveau mot de passe, encore une fois'));
+      await user.type(screen.getByLabelText('Nouveau mot de passe'), v);
+      await user.type(screen.getByLabelText('Nouveau mot de passe, encore une fois'), v);
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    };
+    await user.type(screen.getByLabelText('Mot de passe actuel'), PASS);
+    await typeNew('onze-car-ok');
+    expect(await screen.findByRole('alert')).toHaveTextContent('au moins 12 caractères');
+    await typeNew('x'.repeat(129));
+    expect(await screen.findByRole('alert')).toHaveTextContent('au plus 128 caractères');
+    await typeNew(PASS);
+    expect(await screen.findByRole('alert')).toHaveTextContent("différent de l'actuel");
     expect(calls.some((c) => c.path === '/password')).toBe(false);
 
-    await user.clear(screen.getByLabelText('Nouvelle phrase secrète'));
-    await user.clear(screen.getByLabelText('Nouvelle phrase secrète, encore une fois'));
-    await user.type(screen.getByLabelText('Nouvelle phrase secrète'), NEXT);
-    await user.type(screen.getByLabelText('Nouvelle phrase secrète, encore une fois'), NEXT);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await typeNew(NEXT);
     expect(await screen.findByRole('link', { name: 'Journal' })).toBeInTheDocument();
-    expect(calls.find((c) => c.path === '/password')?.body).toEqual({ current: PASS, next: NEXT, code: CODE });
+    expect(calls.find((c) => c.path === '/password')?.body).toEqual({ current: PASS, next: NEXT });
   });
 
-  it('a session the server ended (idle, 8 h, another login) -> back to the login page, said so', async () => {
+  it('a session the server ended (idle 12 h, 7 days, another login) -> back to the login page, said so', async () => {
     const { user } = setup({ 'GET /session': [session('admin')], 'GET /audit': [fail(401, 'no_session')] }, '/equipe');
     await user.click(await screen.findByRole('link', { name: 'Journal' }));
     expect(await screen.findByText('Votre session a expiré. Reconnectez-vous.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Se connecter' })).toBeInTheDocument();
   });
 
-  it('30 minutes without a call -> logout sent, back to the login page', async () => {
+  it('the idle time without a call -> logout sent, back to the login page', async () => {
     const server = fakeServer({ 'GET /session': [session('admin')], 'POST /logout': [OK] });
     render(
       <I18nextProvider i18n={adminI18n}>
@@ -207,14 +218,14 @@ describe('admin shell', () => {
 
   it('role lecture: no write button, "Lecture seule" in the navbar', async () => {
     setup({ 'GET /session': [session('lecture')], 'GET /staff': [STAFF] }, '/equipe');
-    expect(await screen.findByText('samir')).toBeInTheDocument();
+    expect(await screen.findByText('samir@mosaid.ma')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Désactiver' })).toBeNull();
     expect(screen.getByText('Lecture seule')).toBeInTheDocument();
   });
 
   it('role admin: the write button is there (not on its own row); no "Lecture seule"', async () => {
     setup({ 'GET /session': [session('admin')], 'GET /staff': [STAFF] }, '/equipe');
-    expect(await screen.findByText('samir')).toBeInTheDocument();
+    expect(await screen.findByText('samir@mosaid.ma')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Désactiver' })).toHaveLength(1);
     expect(screen.queryByText('Lecture seule')).toBeNull();
   });
@@ -225,7 +236,7 @@ describe('admin shell', () => {
       at: '2026-11-20T10:00:00.000Z',
       actor: 'staff',
       staffId: ME,
-      staffLogin: 'ali',
+      staffEmail: EMAIL,
       action: 'staff.disable',
       companyId: null,
       target: OTHER,
@@ -244,14 +255,13 @@ describe('admin shell', () => {
 });
 
 describe('admin writes', () => {
-  it('step_up_required -> code dialog (single) -> retried ONCE with the same clientEventId and reason', async () => {
+  it('reason dialog only (no code): one write with a clientEventId and the reason, then the toast', async () => {
     const REASON = 'Samir a quitté Mosaid';
     const { user, calls } = setup(
       {
         'GET /session': [session('admin')],
         'GET /staff': [STAFF],
-        [`POST /staff/${OTHER}/disable`]: [fail(403, 'step_up_required'), { status: 200, body: { data: { ok: true } } }],
-        'POST /step-up': [OK],
+        [`POST /staff/${OTHER}/disable`]: [{ status: 200, body: { data: { ok: true } } }],
       },
       '/equipe',
     );
@@ -263,58 +273,49 @@ describe('admin writes', () => {
     await user.type(within(dialog).getByLabelText('Motif (noté au journal)'), ' — ' + REASON);
     await user.click(confirm);
 
-    const step = await screen.findByRole('dialog', { name: 'Code pour cette action' });
-    await user.type(within(step).getByLabelText('Code (6 chiffres)'), CODE);
-    await user.click(within(step).getByRole('button', { name: 'Valider' }));
-
     expect(await screen.findByText('Samir est désactivé.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
     const writes = calls.filter((c) => c.path === `/staff/${OTHER}/disable`);
-    expect(writes).toHaveLength(2);
-    expect(writes[0]?.body).toEqual(writes[1]?.body);
+    expect(writes).toHaveLength(1);
     expect(writes[0]?.body).toEqual({ clientEventId: '00000000-0000-4000-8000-000000000001', reason: `court — ${REASON}` });
-    expect(calls.find((c) => c.path === '/step-up')?.body).toEqual({ code: CODE, single: true });
-    // the step-up comes between the two tries
-    const order = calls.map((c) => c.path).filter((p) => p !== '/session' && p !== '/staff');
-    expect(order).toEqual([`/staff/${OTHER}/disable`, '/step-up', `/staff/${OTHER}/disable`]);
+    expect(calls.some((c) => c.path === '/step-up')).toBe(false);
   });
 
-  it('a wrong code keeps the dialog open; cancel -> nothing retried, said in plain words', async () => {
+  it('a refused write is said in plain words and not sent again', async () => {
     const { user, calls } = setup(
       {
         'GET /session': [session('admin')],
         'GET /staff': [STAFF],
-        [`POST /staff/${OTHER}/disable`]: [fail(403, 'step_up_required')],
-        'POST /step-up': [fail(401, 'bad_credentials')],
+        [`POST /staff/${OTHER}/disable`]: [fail(403, 'forbidden_role')],
       },
       '/equipe',
     );
     await user.click(await screen.findByRole('button', { name: 'Désactiver' }));
     await user.type(screen.getByLabelText('Motif (noté au journal)'), 'Départ de la personne');
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
-    const step = await screen.findByRole('dialog', { name: 'Code pour cette action' });
-    await user.type(within(step).getByLabelText('Code (6 chiffres)'), CODE);
-    await user.click(within(step).getByRole('button', { name: 'Valider' }));
-    expect(await within(step).findByRole('alert')).toHaveTextContent('Code incorrect');
-    await user.click(within(step).getByRole('button', { name: 'Annuler' }));
-    expect(await screen.findByText("Code annulé. Rien n'a été modifié.")).toBeInTheDocument();
+    expect(await screen.findByText('Votre rôle ne permet pas cette action.')).toBeInTheDocument();
     expect(calls.filter((c) => c.path === `/staff/${OTHER}/disable`)).toHaveLength(1);
   });
 });
 
 describe('admin api client', () => {
-  const hooks = () => ({ stepUp: vi.fn(async () => true), onNoSession: vi.fn(), onPasswordChangeRequired: vi.fn() });
+  const hooks = () => ({ onNoSession: vi.fn(), onPasswordChangeRequired: vi.fn() });
 
-  it('normal step-up for a normal write; a second step_up_required is not retried again', async () => {
-    const server = fakeServer({ 'POST /x': [fail(403, 'step_up_required')] });
+  it('a write is one request: body + clientEventId + trimmed reason; a refusal is thrown, never retried', async () => {
+    const server = fakeServer({ 'POST /x': [fail(400, 'invalid_event')] });
     const h = hooks();
     const api = createAdminApi(h, { fetch: server.fetch, newId });
     const err = await api.write('/x', { a: 1 }, { reason: '  Une raison assez longue  ' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AdminFailure);
-    expect((err as AdminFailure).code).toBe('step_up_required');
-    expect(h.stepUp).toHaveBeenCalledTimes(1);
-    expect(h.stepUp).toHaveBeenCalledWith(false);
-    expect(server.calls).toHaveLength(2);
+    expect((err as AdminFailure).code).toBe('invalid_event');
+    expect(server.calls).toHaveLength(1);
     expect(server.calls[0]?.body).toEqual({ a: 1, clientEventId: '00000000-0000-4000-8000-000000000001', reason: 'Une raison assez longue' });
+  });
+
+  it('busy (503) is a known code; step_up_required no longer is', async () => {
+    const api = createAdminApi(hooks(), { fetch: fakeServer({ 'GET /a': [fail(503, 'busy')], 'GET /b': [fail(403, 'step_up_required')] }).fetch });
+    await expect(api.get('/a')).rejects.toMatchObject({ status: 503, code: 'busy' });
+    await expect(api.get('/b')).rejects.toMatchObject({ status: 403, code: 'unknown_code' });
   });
 
   it('maps { code } answers, a network failure and an unknown code', async () => {

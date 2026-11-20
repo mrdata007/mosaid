@@ -4,32 +4,22 @@
   "login": {
     "title": "Administration Mosaid",
     "help": "Réservé à l'équipe Mosaid.",
-    "login": "Identifiant",
-    "password": "Phrase secrète",
-    "code": "Code de l'application d'authentification (6 chiffres)",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
     "submit": "Se connecter",
     "expired": "Votre session a expiré. Reconnectez-vous."
   },
   "change": {
-    "title": "Choisissez une nouvelle phrase secrète",
-    "help": "Première connexion : remplacez la phrase secrète temporaire. Au moins {{min}} caractères.",
-    "current": "Phrase secrète actuelle",
-    "next": "Nouvelle phrase secrète",
-    "again": "Nouvelle phrase secrète, encore une fois",
-    "code": "Code de l'application d'authentification (6 chiffres)",
+    "title": "Choisissez un nouveau mot de passe",
+    "help": "Remplacez le mot de passe temporaire. Entre {{min}} et {{max}} caractères.",
+    "current": "Mot de passe actuel",
+    "next": "Nouveau mot de passe",
+    "again": "Nouveau mot de passe, encore une fois",
     "submit": "Enregistrer",
-    "tooShort": "La nouvelle phrase secrète doit faire au moins {{min}} caractères.",
-    "mismatch": "Les deux nouvelles phrases secrètes ne sont pas identiques.",
-    "same": "La nouvelle phrase secrète doit être différente de l'actuelle."
-  },
-  "stepUp": {
-    "title": "Confirmez avec votre code",
-    "help": "Tapez le code de votre application d'authentification. Il autorise vos modifications pendant 5 minutes.",
-    "singleTitle": "Code pour cette action",
-    "singleHelp": "Cette action est sensible : tapez un nouveau code. Il ne vaut que pour cette action.",
-    "code": "Code (6 chiffres)",
-    "confirm": "Valider",
-    "cancel": "Annuler"
+    "tooShort": "Le nouveau mot de passe doit faire au moins {{min}} caractères.",
+    "tooLong": "Le nouveau mot de passe doit faire au plus {{max}} caractères.",
+    "mismatch": "Les deux nouveaux mots de passe ne sont pas identiques.",
+    "same": "Le nouveau mot de passe doit être différent de l'actuel."
   },
   "reason": {
     "title": "Motif de la modification",
@@ -74,7 +64,6 @@
   },
   "staff": {
     "empty": "Aucun membre de l'équipe.",
-    "login": "Identifiant",
     "name": "Nom",
     "role": "Rôle",
     "state": "État",
@@ -83,21 +72,21 @@
     "active": "Actif",
     "disabled": "Désactivé",
     "locked": "Bloqué",
-    "mustChange": "Doit changer sa phrase secrète",
+    "mustChange": "Doit changer son mot de passe",
     "disable": "Désactiver",
     "disableTitle": "Désactiver {{name}}",
     "disabledToast": "{{name}} est désactivé.",
-    "you": "{{name}} (vous)"
+    "you": "{{name}} (vous)",
+    "email": "E-mail"
   },
   "error": {
-    "bad_credentials": "Identifiant, phrase secrète ou code incorrect.",
-    "bad_code": "Code incorrect. Attendez le code suivant puis réessayez.",
+    "bad_credentials": "E-mail ou mot de passe incorrect.",
     "rate_limited": "Trop d'essais. Attendez une minute puis réessayez.",
     "network": "Pas de connexion au serveur. Vérifiez internet puis réessayez.",
     "forbidden_role": "Votre rôle ne permet pas cette action.",
     "forbidden_ip": "Cette adresse n'est pas autorisée.",
     "bad_origin": "Requête refusée par le serveur.",
-    "step_up_cancelled": "Code annulé. Rien n'a été modifié.",
+    "busy": "Le serveur est occupé. Réessayez dans un instant.",
     "invalid_input": "Une valeur n'est pas valide.",
     "invalid_event": "Cette action a déjà été envoyée avec d'autres valeurs. Rechargez puis recommencez.",
     "not_found": "Introuvable.",

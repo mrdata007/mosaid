@@ -1,7 +1,8 @@
 // Admin dashboard (Mosaid staff back office, plan docs/superpowers/plans/2026-11-20-admin-dashboard.md).
 // Bodies and answers of the admin program's routes (/admin/v1/*, its own host and process). The
 // customer API never imports these routes. The session lives in an httpOnly cookie
-// (ADMIN_COOKIE); no body ever carries a token, a passphrase hash or a TOTP secret.
+// (ADMIN_COOKIE); no body ever carries a token or a password hash. Login = e-mail + password only
+// (plan D1-bis, Ali 2026-11-20): no authenticator code, no step-up; every write takes a reason.
 import { z } from 'zod';
 import { PlanAccess, PlanState } from './ops/plan.js';
 
@@ -11,11 +12,12 @@ export const ADMIN_HEADER = 'x-mosaid-admin';
 /** The staff session cookie: host-only, Secure, HttpOnly, SameSite=Strict. */
 export const ADMIN_COOKIE = '__Host-mo_adm';
 
-/** Staff session: 8 hours at most, 30 minutes idle (checked by the database). */
-export const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
+/** Staff session: 7 days at most (cookie lifetime), 12 hours idle (both checked by the database). */
+export const ADMIN_SESSION_SECONDS = 7 * 24 * 60 * 60;
 
-/** A new passphrase: at least 14 characters (D1). */
-export const STAFF_PASSPHRASE_MIN = 14;
+/** A new password: 12-128 characters after NFKC (D1-bis; the admin program checks it). */
+export const STAFF_PASSWORD_MIN = 12;
+export const STAFF_PASSWORD_MAX = 128;
 
 export const STAFF_ROLES = ['lecture', 'exploitation', 'admin'] as const;
 export const StaffRole = z.enum(STAFF_ROLES);
@@ -34,37 +36,35 @@ export const ADMIN_CODES = [
   'not_found',
   'password_change_required',
   'rate_limited',
-  'step_up_required',
   'too_large',
 ] as const;
 export type AdminCode = (typeof ADMIN_CODES)[number];
 
-const TotpCode = z.string().regex(/^[0-9]{6}$/);
-const StaffLogin = z.string().trim().min(2).max(32).regex(/^[A-Za-z0-9][A-Za-z0-9._-]+$/);
-// Any typed passphrase is compared (the length rule applies only to a new one).
-const TypedPassphrase = z.string().min(1).max(256);
+/** Lower-case, trimmed; a simple shape (the database checks the same). */
+export const StaffEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .regex(/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+// Any typed password is compared (the 12-128 rule applies to a new one, after NFKC, in the program).
+const TypedPassword = z.string().min(1).max(512);
 const Reason = z.string().trim().min(10).max(500);
 
-/** POST /admin/v1/login — one request, three things; any failure answers bad_credentials. */
-export const AdminLoginBody = z.strictObject({ login: StaffLogin, password: TypedPassphrase, code: TotpCode });
+/** POST /admin/v1/login — e-mail + password; any failure answers bad_credentials. */
+export const AdminLoginBody = z.strictObject({ email: StaffEmail, password: TypedPassword });
 export const AdminLoginAnswer = z.strictObject({ mustChangePassword: z.boolean(), expiresInSeconds: z.number().int() });
 
-/** POST /admin/v1/step-up — single: typed for one high action (60 s, used once). */
-export const AdminStepUpBody = z.strictObject({ code: TotpCode, single: z.boolean().optional() });
-
-/** POST /admin/v1/password — forced at first login. */
-export const AdminPasswordBody = z
-  .strictObject({ current: TypedPassphrase, next: z.string().min(STAFF_PASSPHRASE_MIN).max(256), code: TotpCode })
-  .refine((b) => b.next !== b.current);
+/** POST /admin/v1/password — the current password and a new one (forced after a temporary password). */
+export const AdminPasswordBody = z.strictObject({ current: TypedPassword, next: TypedPassword });
 
 /** GET /admin/v1/session */
 export const AdminSessionAnswer = z.strictObject({
   staffId: z.uuid(),
-  login: z.string(),
+  email: z.string(),
   displayName: z.string(),
   role: StaffRole,
   mustChangePassword: z.boolean(),
-  stepUpFresh: z.boolean(),
   expiresAt: z.string(),
 });
 
@@ -83,7 +83,7 @@ export const AdminAuditRow = z.strictObject({
   at: z.string(),
   actor: z.enum(['staff', 'cli']),
   staffId: z.string().nullable(),
-  staffLogin: z.string().nullable(),
+  staffEmail: z.string().nullable(),
   action: z.string(),
   companyId: z.string().nullable(),
   target: z.string().nullable(),
@@ -98,7 +98,7 @@ export const AdminAuditAnswer = z.strictObject({ rows: z.array(AdminAuditRow), t
 
 export const AdminStaffRow = z.strictObject({
   id: z.uuid(),
-  login: z.string(),
+  email: z.string(),
   displayName: z.string(),
   role: StaffRole,
   active: z.boolean(),
@@ -112,13 +112,13 @@ export const AdminStaffAnswer = z.strictObject({ rows: z.array(AdminStaffRow) })
 /** Every admin write carries a client event id (replay-safe) and a reason (10-500 characters). */
 export const AdminWriteBase = z.strictObject({ clientEventId: z.uuid(), reason: Reason });
 
-/** POST /admin/v1/staff/:id/disable — admin, single step-up. */
+/** POST /admin/v1/staff/:id/disable — admin, reason. */
 export const AdminStaffDisableBody = AdminWriteBase;
 
 // ---------------------------------------------------------------------------------------------
 // Companies (read) and system health — slice A4 (0206). Metadata only (plan D5): never an invoice,
 // a customer, an employee, a document or an inbox note. Phones are masked; the full phone needs
-// POST /companies/:id/reveal-phone (admin, single step-up, reason, journal).
+// POST /companies/:id/reveal-phone (admin, reason, journal).
 // ---------------------------------------------------------------------------------------------
 
 /** Company status from app._plan_access (no stored column): suspended = locked. */
@@ -184,7 +184,7 @@ export const AdminCompanyAnswer = AdminCompanyRow.extend({
   aiBudget: z.strictObject({ limitMicroUsd: z.number().int(), monthSpentMicroUsd: z.number().int() }),
 });
 
-/** POST /admin/v1/companies/:id/reveal-phone — admin, single step-up, reason. */
+/** POST /admin/v1/companies/:id/reveal-phone — admin, reason. */
 export const AdminRevealPhoneBody = AdminWriteBase.extend({ userId: z.uuid() });
 export const AdminRevealPhoneAnswer = z.strictObject({ companyId: z.uuid(), userId: z.uuid(), phone: z.string().nullable() });
 

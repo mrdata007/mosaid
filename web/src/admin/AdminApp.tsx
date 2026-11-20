@@ -1,5 +1,5 @@
-// The admin dashboard (plan D4): the session decides the screen (login, forced passphrase change, shell);
-// the shell holds the six menus. The step-up dialog sits above everything (opened by api.write()).
+// The admin dashboard (plan D4): the session decides the screen (login, forced password change, shell);
+// the shell holds the six menus. Writes ask a reason only (D1-bis: no code, no step-up).
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router';
@@ -9,7 +9,6 @@ import { ChangePasswordPage, LoginPage } from './LoginPage';
 import { useAdminSession } from './session';
 import { AdminShell, PlaceholderPage } from './Shell';
 import { StaffPage } from './staff/StaffPage';
-import { StepUp } from './StepUp';
 
 function Gate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
@@ -45,7 +44,6 @@ export function AdminApp() {
           <AdminRoutes />
         </AdminShell>
       </Gate>
-      <StepUp />
     </ToastProvider>
   );
 }

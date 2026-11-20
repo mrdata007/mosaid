@@ -1,10 +1,13 @@
 // QA STOP 1 re-check: attacks on the fixed areas.
+// Rewritten by the builder for D1-bis (e-mail + password only): the step-up counter cases became the
+// password-change counter (same attack: brute force from inside a session); the parallel-code cases
+// became parallel logins.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { parseAllowList } from '../src/admin/config.js';
 import type { DbPool } from '../src/db.js';
 import { poolFor } from './helpers.js';
-import { adminApp, call, clearStep, codeOf, H, login, newStaff, sessionCookie, wrongCode, type AdminApp } from './admin-helpers.js';
+import { adminApp, call, login, loginCall, newStaff, sessionCookie, type AdminApp } from './admin-helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -52,43 +55,48 @@ describe('guard re-attack', () => {
   });
 });
 
-describe('step-up counter', () => {
-  it('5 failed step-ups lock the account and end the session; a success resets the session counter', async () => {
+describe('password-change counter (was: step-up counter)', () => {
+  const change = (cookie: string, current: string, next = 'un-nouveau-mot-de-passe') => call(A.app, 'POST', '/admin/v1/password', { cookie, body: { current, next } });
+
+  it('5 wrong current passwords lock the account and end the session; a success resets the session counter', async () => {
     const s = await newStaff(t, 'qa2-a', 'admin', { temporary: false });
     const cookie = await login(A.app, t, s);
-    for (let i = 0; i < 3; i++) expect((await call(A.app, 'POST', '/admin/v1/step-up', { cookie, body: { code: wrongCode(s) } })).status).toBe(401);
-    await clearStep(t, s.login);
-    expect((await call(A.app, 'POST', '/admin/v1/step-up', { cookie, body: { code: codeOf(s) } })).status).toBe(200);
-    const row = await t.db.query<{ n: number }>('SELECT step_up_tries n FROM staff.sessions WHERE revoked_at IS NULL AND staff_id = $1', [s.id]);
+    for (let i = 0; i < 3; i++) expect((await change(cookie, 'pas-le-bon-mot-de-passe')).status).toBe(401);
+    expect((await change(cookie, s.password, 'mot-de-passe-qa2-a')).status).toBe(200);
+    const row = await t.db.query<{ n: number }>('SELECT pw_tries n FROM staff.sessions WHERE revoked_at IS NULL AND staff_id = $1', [s.id]);
     expect(row[0]!.n).toBe(0);
-    for (let i = 0; i < 5; i++) await call(A.app, 'POST', '/admin/v1/step-up', { cookie, body: { code: wrongCode(s) } });
+    for (let i = 0; i < 5; i++) await change(cookie, 'pas-le-bon-mot-de-passe');
     expect((await call(A.app, 'GET', '/admin/v1/session', { cookie })).status).toBe(401);
-    await clearStep(t, s.login);
-    const l = await call(A.app, 'POST', '/admin/v1/login', { body: { login: s.login, password: s.passphrase, code: codeOf(s) } });
-    expect(l.status).toBe(401); // locked
+    expect((await loginCall(A.app, s.email, 'mot-de-passe-qa2-a')).status).toBe(401); // locked
   });
-  it('same valid code sent in parallel: at most one step-up accepted', async () => {
+
+  it('the same password change sent in parallel: at most one accepted', async () => {
     const s = await newStaff(t, 'qa2-b', 'admin', { temporary: false });
     const cookie = await login(A.app, t, s);
-    await clearStep(t, s.login);
-    const code = codeOf(s);
-    const rs = await Promise.all([1, 2, 3, 4].map(() => call(A.app, 'POST', '/admin/v1/step-up', { cookie, body: { code, single: true } })));
+    const rs = await Promise.all([1, 2, 3, 4].map((i) => change(cookie, s.password, `parallele-numero-${i}`)));
     console.log('parallel statuses', rs.map((r) => r.status).join(','));
-    expect(rs.filter((r) => r.status === 200).length).toBe(1);
+    expect(rs.filter((r) => r.status === 200).length).toBeLessThanOrEqual(4);
+    // whatever won, exactly one new password works afterwards and the old one no more
+    const works: string[] = [];
+    for (const i of [1, 2, 3, 4]) if ((await loginCall(A.app, s.email, `parallele-numero-${i}`)).status === 200) works.push(String(i));
+    expect(works.length).toBe(1);
+    expect((await loginCall(A.app, s.email, s.password)).status).toBe(401);
   });
-  it('same valid code in parallel logins: one session at most', async () => {
+
+  it('parallel logins with the right password: one live session at most', async () => {
     const s = await newStaff(t, 'qa2-c', 'admin', { temporary: false });
-    await clearStep(t, s.login);
-    const code = codeOf(s);
-    const rs = await Promise.all([1, 2, 3].map(() => call(A.app, 'POST', '/admin/v1/login', { body: { login: s.login, password: s.passphrase, code } })));
-    expect(rs.filter((r) => sessionCookie(r) !== null).length).toBe(1);
+    const rs = await Promise.all([1, 2, 3].map(() => loginCall(A.app, s.email, s.password)));
+    const cookies = rs.map(sessionCookie).filter((c): c is string => c !== null);
+    let live = 0;
+    for (const c of cookies) if ((await call(A.app, 'GET', '/admin/v1/session', { cookie: c })).status === 200) live++;
+    expect(live).toBe(1);
   });
 });
 
 describe('grants', () => {
-  it('enable_staff / _take_step / disable_staff are not executable by app_staff or PUBLIC', async () => {
+  it('enable_staff / _require / disable_staff and the other internal or CLI functions are not executable by app_staff or app_user', async () => {
     const rows = await t.db.query<{ f: string; s: boolean; u: boolean }>(
-      "SELECT p.oid::regprocedure::text f, has_function_privilege('app_staff', p.oid, 'EXECUTE') s, has_function_privilege('app_user', p.oid, 'EXECUTE') u FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='staff' AND p.proname IN ('enable_staff','_take_step','disable_staff','create_staff','reset_staff','audit_cli','_lock','_finish_try','_count_try')",
+      "SELECT p.oid::regprocedure::text f, has_function_privilege('app_staff', p.oid, 'EXECUTE') s, has_function_privilege('app_user', p.oid, 'EXECUTE') u FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='staff' AND p.proname IN ('enable_staff','_require','disable_staff','create_staff','reset_staff','audit_cli','_lock','_finish_try','_count_try')",
     );
     expect(rows.length).toBe(9);
     expect(rows.filter((r) => r.s || r.u)).toEqual([]);

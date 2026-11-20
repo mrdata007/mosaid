@@ -11,7 +11,7 @@ import { adminRouteTable } from '../src/admin/server.js';
 import { mapStaffError, staffTx } from '../src/admin/tx.js';
 import { reportServerFlags, reportServerFlagsSafely, serverFlagsOf } from '../src/server-flags.js';
 import { poolFor } from './helpers.js';
-import { adminApp, call, login, newStaff, stepUp, type AdminApp, type Staff } from './admin-helpers.js';
+import { adminApp, call, login, newStaff, type AdminApp, type Staff } from './admin-helpers.js';
 
 const CANARY = 'CANARY-7Q';
 
@@ -119,7 +119,6 @@ describe('T17: canary — no GET answer carries business data', () => {
   });
 
   it('the reveal answer carries no marker either', async () => {
-    await stepUp(A.app, t, adm, admCookie, true);
     const r = await call(A.app, 'POST', `/admin/v1/companies/${co.companyId}/reveal-phone`, {
       cookie: admCookie,
       body: { clientEventId: randomUUID(), reason: 'contrôle canari du test', userId: co.userIds.owner },
@@ -129,7 +128,7 @@ describe('T17: canary — no GET answer carries business data', () => {
   });
 });
 
-describe('T18: phone masked; reveal = admin + single step-up + reason, journal, replay', () => {
+describe('T18: phone masked; reveal = admin + reason (D1-bis: no step-up), journal, replay', () => {
   const body = (event: string, reason = 'rappel du gérant avant la fiche') => ({ clientEventId: event, reason, userId: co.userIds.owner });
   const reveal = (cookie: string, b: object) => call(A.app, 'POST', `/admin/v1/companies/${co.companyId}/reveal-phone`, { cookie, body: b });
 
@@ -139,33 +138,28 @@ describe('T18: phone masked; reveal = admin + single step-up + reason, journal, 
     expect(r.raw).not.toContain('612345612');
   });
 
-  it('no session -> 401; lecture -> 403 forbidden_role; admin without a single step-up -> 403 step_up_required; short reason -> 400', async () => {
+  it('no session -> 401; lecture -> 403 forbidden_role; short or missing reason -> 400', async () => {
     expect((await reveal('', body(randomUUID()))).body).toEqual({ code: 'no_session' });
     const l = await reveal(lectCookie, body(randomUUID()));
     expect([l.status, l.body.code]).toEqual([403, 'forbidden_role']);
-    await stepUp(A.app, t, adm, admCookie, false);
-    const n = await reveal(admCookie, body(randomUUID()));
-    expect([n.status, n.body.code]).toEqual([403, 'step_up_required']);
+    const nr = await reveal(admCookie, { clientEventId: randomUUID(), userId: co.userIds.owner });
+    expect([nr.status, nr.body.code]).toEqual([400, 'invalid_input']);
     const s = await reveal(admCookie, body(randomUUID(), 'court'));
     expect([s.status, s.body.code]).toEqual([400, 'invalid_input']);
     const bad = await call(A.app, 'POST', '/admin/v1/companies/not-a-uuid/reveal-phone', { cookie: admCookie, body: body(randomUUID()) });
     expect(bad.status).toBe(404);
   });
 
-  it('admin + single step-up + reason: the phone; one journal row (no phone in it); replay: same answer, still one row', async () => {
+  it('admin + reason: the phone; one journal row (no phone in it); replay: same answer, still one row', async () => {
     const event = randomUUID();
-    await stepUp(A.app, t, adm, admCookie, true);
     const r = await reveal(admCookie, body(event));
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ companyId: co.companyId, userId: co.userIds.owner, phone: '+212612345612' });
     const audit = await call(A.app, 'GET', `/admin/v1/audit?companyId=${co.companyId}&action=company.reveal_phone`, { cookie: lectCookie });
-    const mine = (audit.body.rows as { clientEventId: string; reason: string; staffLogin: string }[]).filter((x) => x.clientEventId === event);
+    const mine = (audit.body.rows as { clientEventId: string; reason: string; staffEmail: string }[]).filter((x) => x.clientEventId === event);
     expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ reason: 'rappel du gérant avant la fiche', staffLogin: 'reads_adm' });
+    expect(mine[0]).toMatchObject({ reason: 'rappel du gérant avant la fiche', staffEmail: 'reads-adm@mosaid.test' });
     expect(audit.raw).not.toContain('612345612');
-    // the step-up was consumed
-    expect((await reveal(admCookie, body(randomUUID()))).body.code).toBe('step_up_required');
-    await stepUp(A.app, t, adm, admCookie, true);
     const again = await reveal(admCookie, body(event));
     expect(again.body).toEqual(r.body);
     const n = await t.db.query<{ n: number }>('SELECT count(*)::int AS n FROM staff.audit_log WHERE client_event_id = $1', [event]);

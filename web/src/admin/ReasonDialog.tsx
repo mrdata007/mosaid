@@ -1,5 +1,5 @@
 // The reason every admin write carries (plan D6: 10 to 500 characters, written to the journal). Asked before
-// the write is sent; the write then asks for the code if the server wants one (StepUp).
+// the write is sent; it is the only confirmation (D1-bis: no code, no step-up).
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../views/dialog/Dialog';

@@ -20,7 +20,7 @@
 --
 -- Who:
 --   app_staff: companies_list, company_get, reveal_phone_once, health (each starts with
---              staff._require: session, idle, role, step-up).
+--              staff._require: session, idle, role).
 --   app_auth:  auth.report_server_flags (the customer API, once at start: yes / no only).
 --   migration login only (granted to nobody): staff.record_heartbeat (deploy/mosaid.sh).
 
@@ -108,7 +108,7 @@ CREATE FUNCTION staff._company_people(p_company uuid)
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 3. Companies (EXECUTE: app_staff; role lecture, no step-up)
+-- 3. Companies (EXECUTE: app_staff; role lecture)
 -- ---------------------------------------------------------------------------------------------
 
 -- search: part of the name (case-insensitive, 0-100 characters); status: one of the five above or
@@ -122,7 +122,7 @@ CREATE FUNCTION staff.companies_list(p_token_hash text, p_search text, p_status 
   AS $$
   #variable_conflict use_column
   DECLARE
-    v uuid := staff._require(p_token_hash, 'lecture', 'none');
+    v uuid := staff._require(p_token_hash, 'lecture');
     pg integer := coalesce(p_page, 1);
     q text := nullif(btrim(coalesce(p_search, '')), '');
     today date := app._casablanca_day(now());
@@ -161,7 +161,7 @@ CREATE FUNCTION staff.company_get(p_token_hash text, p_company uuid) RETURNS jso
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
-    v uuid := staff._require(p_token_hash, 'lecture', 'none');
+    v uuid := staff._require(p_token_hash, 'lecture');
     c public.companies;
     today date := app._casablanca_day(now());
   BEGIN
@@ -201,16 +201,16 @@ CREATE FUNCTION staff.company_get(p_token_hash text, p_company uuid) RETURNS jso
   END
   $$;
 
--- The full phone of the owner / set-up employee shown on the company page (D5): admin, a step-up
--- typed for this action (single, consumed), a reason; one journal row (the phone itself is never in
--- the journal nor in admin_events). Replay (same event, same content): the same answer, read again,
--- no second journal row; the replay needs its own single step-up (staff._require comes first).
+-- The full phone of the owner / set-up employee shown on the company page (D5): role admin and a
+-- written reason (D1-bis: no step-up); one journal row (the phone itself is never in the journal nor
+-- in admin_events). Replay (same event, same content): the same answer, read again, no second
+-- journal row.
 CREATE FUNCTION staff.reveal_phone_once(p_token_hash text, p_event uuid, p_company uuid, p_user uuid, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
-    v uuid := staff._require(p_token_hash, 'admin', 'high');
+    v uuid := staff._require(p_token_hash, 'admin');
     h text := staff._sha256(jsonb_build_object('company', p_company, 'user', p_user, 'reason', p_reason)::text);
     r jsonb;
     ph text;
@@ -253,7 +253,7 @@ CREATE FUNCTION staff.health(p_token_hash text) RETURNS jsonb
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
-    v uuid := staff._require(p_token_hash, 'lecture', 'none');
+    v uuid := staff._require(p_token_hash, 'lecture');
   BEGIN
     RETURN jsonb_build_object(
       'serverTime', now(),

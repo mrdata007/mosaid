@@ -45,7 +45,7 @@ export function AuditPage() {
               {q.data.rows.map((r) => (
                 <tr key={r.id} className="mo-adm-row">
                   <td>{formatDateTime(r.at)}</td>
-                  <td>{r.actor === 'cli' ? t('audit.cli') : (r.staffLogin ?? '')}</td>
+                  <td>{r.actor === 'cli' ? t('audit.cli') : (r.staffEmail ?? '')}</td>
                   <td data-strong>{r.action}</td>
                   <td>{r.companyId ?? ''}</td>
                   <td>{r.target ?? ''}</td>

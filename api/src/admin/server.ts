@@ -22,7 +22,7 @@ export interface AdminServerDeps {
   config: AdminConfig;
   /** Passphrase hashing. Default: scrypt with STAFF_PEPPER. */
   hasher?: StaffHasher;
-  /** Clock for TOTP codes. Default: the system clock. */
+  /** Clock (kept for later routes). Default: the system clock. */
   now?: () => Date;
   /** Where log lines go (tests capture them). Default: stdout. */
   logStream?: Writable;

@@ -1,27 +1,13 @@
-// Admin program: staff login, session, step-up, password, journal, staff CLI (plan T4–T6, T10–T13, T15).
-// Real database (PGlite, migrated), real admin server through inject(), staff made by the CLI functions.
+// Admin program: staff login (e-mail + password, D1-bis), session, password change, lock-out, rate
+// limits, journal, staff CLI (plan T4, T6, T10–T13, T15). Real database (PGlite, migrated), real
+// admin server through inject(), staff made by the CLI functions.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
-import { parseStaffArgs, resetStaff, disableStaff, enableStaff, secretsSheet, createStaff } from '../src/cli/staff.js';
-import { makeStaffHasher } from '../src/admin/secrets.js';
+import { createStaff, disableStaff, enableStaff, parseStaffArgs, resetStaff, secretSheet } from '../src/cli/staff.js';
 import type { DbPool } from '../src/db.js';
 import { poolFor } from './helpers.js';
-import {
-  adminApp,
-  call,
-  clearStep,
-  codeOf,
-  login,
-  newStaff,
-  sessionCookie,
-  STAFF_PEPPER,
-  stepUp,
-  TOTP_KEY,
-  wrongCode,
-  type AdminApp,
-  type Staff,
-} from './admin-helpers.js';
+import { adminApp, call, login, loginCall, newStaff, sessionCookie, staffEmail, testHasher, type AdminApp, type Staff } from './admin-helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -30,7 +16,7 @@ let admin: Staff;
 let lecteur: Staff;
 let fresh: Staff;
 
-/** Every secret-ish string seen in this file; none may appear in a log line (T15). */
+/** Every secret-ish string seen in this file; none may appear in a log line or in the journal (T15). */
 const secrets: string[] = [];
 const keep = <T extends string>(s: T): T => {
   secrets.push(s);
@@ -44,10 +30,7 @@ beforeAll(async () => {
   admin = await newStaff(t, 'ali', 'admin', { temporary: false });
   lecteur = await newStaff(t, 'lea', 'lecture', { temporary: false });
   fresh = await newStaff(t, 'nouveau', 'admin');
-  for (const s of [admin, lecteur, fresh]) {
-    keep(s.passphrase);
-    keep(s.secretB32);
-  }
+  for (const s of [admin, lecteur, fresh]) keep(s.password);
 });
 
 afterAll(async () => {
@@ -62,35 +45,44 @@ const kept = async (s: Staff, c?: string) => {
   return cookie;
 };
 
+const lockStaff = async (s: Staff, app = A.app) => {
+  for (let i = 0; i < 5; i++) expect((await loginCall(app, s.email, 'mauvais-mot-de-passe')).status).toBe(401);
+};
+
 describe('login (T10, T11, T6)', () => {
-  it('T10: the session cookie is __Host-mo_adm, HttpOnly, Secure, SameSite=Strict, Path=/, no Domain, 8 h; never in the body', async () => {
-    await clearStep(t, admin.login);
-    const r = await call(A.app, 'POST', '/admin/v1/login', { body: { login: admin.login, password: admin.passphrase, code: keep(codeOf(admin)) } });
+  it('T10: the session cookie is __Host-mo_adm, HttpOnly, Secure, SameSite=Strict, Path=/, no Domain, 7 days; never in the body', async () => {
+    const r = await loginCall(A.app, admin.email, admin.password);
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ mustChangePassword: false, expiresInSeconds: 8 * 3600 });
+    expect(r.body).toEqual({ mustChangePassword: false, expiresInSeconds: 7 * 24 * 3600 });
     const sc = String(r.headers['set-cookie']);
-    expect(sc).toMatch(/^__Host-mo_adm=[A-Za-z0-9_-]{43}; Max-Age=28800; Path=\/; HttpOnly; Secure; SameSite=Strict$/);
+    expect(sc).toMatch(/^__Host-mo_adm=[A-Za-z0-9_-]{43}; Max-Age=604800; Path=\/; HttpOnly; Secure; SameSite=Strict$/);
     expect(sc).not.toMatch(/domain/i);
-    const token = sessionCookie(r)!.split('=')[1]!;
-    keep(token);
+    const token = keep(sessionCookie(r)!.split('=')[1]!);
     expect(r.raw).not.toContain(token);
     const s = await call(A.app, 'GET', '/admin/v1/session', { cookie: sessionCookie(r)! });
     expect(s.status).toBe(200);
-    expect(s.body).toMatchObject({ login: 'ali', role: 'admin', mustChangePassword: false, stepUpFresh: true });
+    expect(s.body).toMatchObject({ email: 'ali@mosaid.test', role: 'admin', mustChangePassword: false });
+    expect(Object.keys(s.body).sort()).toEqual(['displayName', 'email', 'expiresAt', 'mustChangePassword', 'role', 'staffId']);
     expect(s.raw).not.toContain(token);
   });
 
-  it('T11: wrong login / wrong passphrase / wrong code -> identical answers, each with exactly one scrypt run', async () => {
-    const tries = [
-      { login: 'personne', password: admin.passphrase, code: codeOf(admin) },
-      { login: admin.login, password: 'not-the-passphrase-0000', code: codeOf(admin) },
-      { login: admin.login, password: admin.passphrase, code: wrongCode(admin) },
+  it('the e-mail is matched whatever its case and spaces', async () => {
+    expect((await loginCall(A.app, '  ALI@Mosaid.Test ', admin.password)).status).toBe(200);
+  });
+
+  it('T11: unknown e-mail / wrong password / locked account -> identical answers, each with exactly one scrypt run', async () => {
+    const locked = await newStaff(t, 'verrou', 'admin', { temporary: false });
+    keep(locked.password);
+    await lockStaff(locked);
+    const tries: [string, string][] = [
+      ['personne@mosaid.test', admin.password],
+      [admin.email, 'pas-le-bon-mot-de-passe'],
+      [locked.email, locked.password],
     ];
     const answers: unknown[] = [];
-    for (const b of tries) {
-      await clearStep(t, admin.login);
+    for (const [email, password] of tries) {
       const before = A.hasher.verifies + A.hasher.dummies;
-      const r = await call(A.app, 'POST', '/admin/v1/login', { body: b });
+      const r = await loginCall(A.app, email, password);
       expect(A.hasher.verifies + A.hasher.dummies - before).toBe(1);
       const { date: _d, 'x-request-id': _x, ...headers } = r.headers;
       answers.push({ status: r.status, raw: r.raw, headers: Object.keys(headers).sort(), cookie: headers['set-cookie'] ?? null });
@@ -102,31 +94,35 @@ describe('login (T10, T11, T6)', () => {
     await login(A.app, t, admin);
   });
 
-  it('T6: unknown login costs the same hash work (dummy), and the same code works once', async () => {
-    const d = A.hasher.dummies;
-    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: 'inconnu', password: 'x', code: '000000' } })).status).toBe(401);
-    expect(A.hasher.dummies).toBe(d + 1);
-    await clearStep(t, lecteur.login);
-    const code = codeOf(lecteur);
-    const first = await call(A.app, 'POST', '/admin/v1/login', { body: { login: lecteur.login, password: lecteur.passphrase, code } });
-    expect(first.status).toBe(200);
-    keep(sessionCookie(first)!.split('=')[1]!);
-    const again = await call(A.app, 'POST', '/admin/v1/login', { body: { login: lecteur.login, password: lecteur.passphrase, code } });
-    expect(again).toMatchObject({ status: 401, body: { code: 'bad_credentials' } });
-  });
-
-  it('T6: 5 failures lock; the right answers then fail too (no comparison: dummy work)', async () => {
+  it('T6: 5 wrong passwords lock (15 min, capped 1 h); the right password then fails with dummy work only', async () => {
     const s = await newStaff(t, 'bloque', 'lecture', { temporary: false });
-    keep(s.passphrase);
-    for (let i = 0; i < 5; i++) {
-      expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: s.login, password: 'mauvaise-phrase-0000', code: codeOf(s) } })).status).toBe(401);
-    }
-    await clearStep(t, s.login);
+    keep(s.password);
+    await lockStaff(s);
     const v = A.hasher.verifies;
     const d = A.hasher.dummies;
-    const r = await call(A.app, 'POST', '/admin/v1/login', { body: { login: s.login, password: s.passphrase, code: codeOf(s) } });
-    expect(r).toMatchObject({ status: 401, body: { code: 'bad_credentials' } });
+    expect(await loginCall(A.app, s.email, s.password)).toMatchObject({ status: 401, body: { code: 'bad_credentials' } });
     expect([A.hasher.verifies - v, A.hasher.dummies - d]).toEqual([0, 1]);
+    const u = await t.db.query<{ mins: number }>('SELECT round(extract(epoch FROM locked_until - now()) / 60)::int AS mins FROM staff.staff_users WHERE id = $1', [s.id]);
+    expect(u[0]!.mins).toBe(15);
+    // doubling, capped at 1 h
+    for (const want of [30, 60, 60]) {
+      await t.db.query(`UPDATE staff.staff_users SET locked_until = now() - interval '1 second' WHERE id = $1`, [s.id]);
+      await lockStaff(s);
+      const w = await t.db.query<{ mins: number }>('SELECT round(extract(epoch FROM locked_until - now()) / 60)::int AS mins FROM staff.staff_users WHERE id = $1', [s.id]);
+      expect(w[0]!.mins).toBe(want);
+    }
+  });
+
+  it('an anonymous lock leaves an open session usable (reads and writes)', async () => {
+    const s = await newStaff(t, 'ouvert', 'admin', { temporary: false });
+    keep(s.password);
+    const c = await kept(s);
+    await lockStaff(s);
+    expect((await loginCall(A.app, s.email, s.password)).status).toBe(401);
+    expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c })).status).toBe(200);
+    const victim = await newStaff(t, 'cible', 'lecture', { temporary: false });
+    const w = await call(A.app, 'POST', `/admin/v1/staff/${victim.id}/disable`, { cookie: c, body: { clientEventId: randomUUID(), reason: 'fin de mission du collaborateur' } });
+    expect(w.status).toBe(200);
   });
 
   it('T12: a new login ends the previous session', async () => {
@@ -136,122 +132,160 @@ describe('login (T10, T11, T6)', () => {
     expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c2 })).status).toBe(200);
   });
 
-  it('logout ends the session and clears the cookie; idle 30 min -> no_session', async () => {
+  it('logout ends the session and clears the cookie; idle 12 h -> no_session; 7 days -> no_session', async () => {
     const c = await kept(lecteur);
     const out = await call(A.app, 'POST', '/admin/v1/logout', { cookie: c });
     expect(out.status).toBe(200);
     expect(String(out.headers['set-cookie'])).toMatch(/^__Host-mo_adm=; Max-Age=0; Path=\/; Expires=[^;]+; HttpOnly; Secure; SameSite=Strict$/);
     expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c })).status).toBe(401);
+    const live = `UPDATE staff.sessions SET %s WHERE revoked_at IS NULL AND staff_id = $1`;
     const c2 = await kept(lecteur);
-    await t.db.query(`UPDATE staff.sessions SET last_seen_at = now() - interval '31 minutes' WHERE revoked_at IS NULL AND staff_id = $1`, [lecteur.id]);
+    await t.db.query(live.replace('%s', `last_seen_at = now() - interval '11 hours 59 minutes'`), [lecteur.id]);
+    expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c2 })).status).toBe(200);
+    await t.db.query(live.replace('%s', `last_seen_at = now() - interval '12 hours 1 second'`), [lecteur.id]);
     expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c2 })).body).toEqual({ code: 'no_session' });
+    const c3 = await kept(lecteur);
+    await t.db.query(live.replace('%s', `expires_at = now() - interval '1 second'`), [lecteur.id]);
+    expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c3 })).body).toEqual({ code: 'no_session' });
     expect((await call(A.app, 'GET', '/admin/v1/session')).body).toEqual({ code: 'no_session' });
   });
 
-  it('a malformed body -> 400 invalid_input (no try counted)', async () => {
-    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: admin.login, password: 'x', code: '12345' } })).body).toEqual({ code: 'invalid_input' });
-    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: admin.login, password: 'x', code: '123456', extra: 1 } })).body).toEqual({ code: 'invalid_input' });
+  it('a malformed body -> 400 invalid_input; there is no step-up route any more', async () => {
+    for (const body of [{ email: 'sans-arobase', password: 'x' }, { email: admin.email }, { email: admin.email, password: 'x', code: '123456' }, { login: 'ali', password: 'x' }]) {
+      expect((await call(A.app, 'POST', '/admin/v1/login', { body })).body).toEqual({ code: 'invalid_input' });
+    }
+    expect((await call(A.app, 'POST', '/admin/v1/step-up', { body: { code: '123456' } })).status).toBe(404);
   });
 });
 
-describe('T13: first login forces a new passphrase', () => {
+describe('rate limits: per IP and per e-mail', () => {
+  it('per IP: the (n+1)th login try in a minute -> 429 rate_limited', async () => {
+    const B = await adminApp(pool, { loginIpMax: 3 });
+    try {
+      for (let i = 0; i < 3; i++) expect((await loginCall(B.app, `x${i}@mosaid.test`, 'mauvais-mot', { remoteAddress: '10.7.0.1' })).status).toBe(401);
+      expect(await loginCall(B.app, 'x9@mosaid.test', 'mauvais-mot', { remoteAddress: '10.7.0.1' })).toMatchObject({ status: 429, body: { code: 'rate_limited' } });
+      expect((await loginCall(B.app, 'x9@mosaid.test', 'mauvais-mot', { remoteAddress: '10.7.0.2' })).status).toBe(401);
+    } finally {
+      await B.app.close();
+    }
+  });
+
+  it('per e-mail, whatever the IP (and whatever the case): 429; another e-mail still answers', async () => {
+    const B = await adminApp(pool, { loginEmailMax: 3 });
+    try {
+      const target = await newStaff(t, 'visee', 'admin', { temporary: false });
+      keep(target.password);
+      for (let i = 0; i < 3; i++) expect((await loginCall(B.app, i === 1 ? target.email.toUpperCase() : target.email, 'mauvais-mot', { remoteAddress: `10.8.0.${i + 1}` })).status).toBe(401);
+      const before = B.hasher.verifies + B.hasher.dummies;
+      expect(await loginCall(B.app, target.email, target.password, { remoteAddress: '10.8.0.9' })).toMatchObject({ status: 429, body: { code: 'rate_limited' } });
+      expect(B.hasher.verifies + B.hasher.dummies).toBe(before); // refused before any database call or hash
+      expect((await loginCall(B.app, 'autre@mosaid.test', 'mauvais-mot', { remoteAddress: '10.8.0.9' })).status).toBe(401);
+    } finally {
+      await B.app.close();
+    }
+  });
+});
+
+describe('T13: forced change after a temporary password; 12-128 characters (NFKC)', () => {
   let c = '';
-  const next = keep('une-phrase-tres-longue-2026');
+  let current = '';
 
   it('login says so; nothing else answers until it is done', async () => {
-    await clearStep(t, fresh.login);
-    const r = await call(A.app, 'POST', '/admin/v1/login', { body: { login: fresh.login, password: fresh.passphrase, code: keep(codeOf(fresh)) } });
-    expect(r.body).toEqual({ mustChangePassword: true, expiresInSeconds: 28800 });
+    const r = await loginCall(A.app, fresh.email, fresh.password);
+    expect(r.body).toEqual({ mustChangePassword: true, expiresInSeconds: 604800 });
     c = await kept(fresh, sessionCookie(r)!);
+    current = fresh.password;
     expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c })).body).toMatchObject({ mustChangePassword: true });
-    expect(await call(A.app, 'GET', '/admin/v1/staff', { cookie: c })).toMatchObject({ status: 403, body: { code: 'password_change_required' } });
-    expect(await call(A.app, 'GET', '/admin/v1/audit', { cookie: c })).toMatchObject({ status: 403, body: { code: 'password_change_required' } });
+    for (const url of ['/admin/v1/staff', '/admin/v1/audit', '/admin/v1/companies', '/admin/v1/health']) {
+      expect(await call(A.app, 'GET', url, { cookie: c })).toMatchObject({ status: 403, body: { code: 'password_change_required' } });
+    }
   });
 
-  it('wrong current passphrase or wrong code -> bad_credentials; too short / same -> invalid_input', async () => {
-    await clearStep(t, fresh.login);
-    expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current: 'pas-la-bonne-phrase', next, code: codeOf(fresh) } })).body).toEqual({ code: 'bad_credentials' });
-    await clearStep(t, fresh.login);
-    expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current: fresh.passphrase, next, code: wrongCode(fresh) } })).body).toEqual({ code: 'bad_credentials' });
-    expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current: fresh.passphrase, next: 'court', code: codeOf(fresh) } })).body).toEqual({ code: 'invalid_input' });
-    expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current: fresh.passphrase, next: fresh.passphrase, code: codeOf(fresh) } })).body).toEqual({ code: 'invalid_input' });
+  it('length after NFKC: 11 / 129 -> invalid_input, the same as the current one -> invalid_input; nothing counted', async () => {
+    for (const next of ['a'.repeat(11), 'b'.repeat(129), current]) {
+      expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current, next } })).body).toEqual({ code: 'invalid_input' });
+    }
+    const tries = await t.db.query<{ n: number }>('SELECT pw_tries AS n FROM staff.sessions WHERE revoked_at IS NULL AND staff_id = $1', [fresh.id]);
+    expect(tries[0]!.n).toBe(0);
   });
 
-  it('right current + code -> changed; the dashboard answers; the new passphrase logs in, the old one no more', async () => {
-    await clearStep(t, fresh.login);
-    const r = await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current: fresh.passphrase, next, code: keep(codeOf(fresh)) } });
-    expect(r).toMatchObject({ status: 200, body: { ok: true } });
+  it('wrong current password -> bad_credentials; 12 characters exactly -> changed; the dashboard answers', async () => {
+    expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current: 'pas-le-bon-mot-de-passe', next: 'x'.repeat(12) } })).body).toEqual({ code: 'bad_credentials' });
+    const twelve = keep('douze-car-ok');
+    expect(twelve).toHaveLength(12);
+    expect(await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current, next: twelve } })).toMatchObject({ status: 200, body: { ok: true } });
+    current = twelve;
     expect((await call(A.app, 'GET', '/admin/v1/staff', { cookie: c })).status).toBe(200);
-    await kept(fresh, await login(A.app, t, fresh, next));
-    await clearStep(t, fresh.login);
-    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: fresh.login, password: fresh.passphrase, code: codeOf(fresh) } })).status).toBe(401);
-    const row = await t.db.query<{ pw_hash: string }>('SELECT pw_hash FROM staff.staff_users WHERE login = $1', [fresh.login]);
+  });
+
+  it('128 characters exactly -> changed; the old password no longer logs in', async () => {
+    const long = keep('L'.repeat(120) + '-2026-ok');
+    expect(long).toHaveLength(128);
+    expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current, next: long } })).status).toBe(200);
+    expect((await loginCall(A.app, fresh.email, current)).status).toBe(401);
+    c = await kept(fresh, await login(A.app, t, fresh, long));
+    current = long;
+  });
+
+  it('NFKC: a password typed in full-width letters is the same password', async () => {
+    const wide = keep('ｍｏｔ－ｄｅ－ｐａｓｓｅ－２０２６');
+    expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current, next: wide } })).status).toBe(200);
+    c = await kept(fresh, await login(A.app, t, fresh, keep('mot-de-passe-2026')));
+    current = 'mot-de-passe-2026';
+    const row = await t.db.query<{ pw_hash: string }>('SELECT pw_hash FROM staff.staff_users WHERE id = $1', [fresh.id]);
     expect(row[0]!.pw_hash).toMatch(/^scrypt\$/);
-    expect(row[0]!.pw_hash).not.toContain(next);
+  });
+
+  it('5 wrong current passwords lock the account and end the session', async () => {
+    for (let i = 0; i < 5; i++) {
+      expect((await call(A.app, 'POST', '/admin/v1/password', { cookie: c, body: { current: 'faux-mot-de-passe', next: 'nouveau-mot-de-passe' } })).body).toEqual({ code: 'bad_credentials' });
+    }
+    expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c })).body).toEqual({ code: 'no_session' });
+    expect((await loginCall(A.app, fresh.email, current)).status).toBe(401);
   });
 });
 
-describe('step-up, role, journal through HTTP (T4, T5)', () => {
+describe('role, reason, journal through HTTP (T4)', () => {
   let c = '';
   let target: Staff;
   beforeAll(async () => {
     c = await kept(admin);
     target = await newStaff(t, 'partant', 'lecture', { temporary: false });
   });
-  const disable = (id: string, ev: string, reason = 'fin de mission du collaborateur') =>
-    call(A.app, 'POST', `/admin/v1/staff/${id}/disable`, { cookie: c, body: { clientEventId: ev, reason } });
+  const disable = (id: string, ev: string, reason = 'fin de mission du collaborateur', cookie = c) =>
+    call(A.app, 'POST', `/admin/v1/staff/${id}/disable`, { cookie, body: { clientEventId: ev, reason } });
 
-  it('T5: a high write without a single step-up -> 403 step_up_required, recorded as refused', async () => {
-    const before = await t.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM staff.auth_events WHERE staff_id = $1 AND kind = 'refused'`, [admin.id]);
-    expect(await disable(target.id, randomUUID())).toMatchObject({ status: 403, body: { code: 'step_up_required' } });
-    expect((await stepUp(A.app, t, admin, c, false)).status).toBe(200);
-    expect(await disable(target.id, randomUUID())).toMatchObject({ status: 403, body: { code: 'step_up_required' } });
-    const after = await t.db.query<{ n: number; detail: string }>(`SELECT count(*)::int AS n FROM staff.auth_events WHERE staff_id = $1 AND kind = 'refused' AND detail = 'step_up_required'`, [admin.id]);
-    expect(after[0]!.n).toBe(before[0]!.n + 2);
-  });
-
-  it('wrong step-up code -> 401 bad_credentials, nothing opened', async () => {
-    await clearStep(t, admin.login);
-    expect(await call(A.app, 'POST', '/admin/v1/step-up', { cookie: c, body: { code: wrongCode(admin), single: true } })).toMatchObject({ status: 401, body: { code: 'bad_credentials' } });
-    expect(await disable(target.id, randomUUID())).toMatchObject({ status: 403, body: { code: 'step_up_required' } });
-  });
-
-  it('T5: a single step-up opens one high write and is used up by it; replay gives the same answer', async () => {
+  it('admin + reason: done at once (no step-up); replay gives the same answer; other content -> invalid_event', async () => {
     const ev = randomUUID();
-    const other = await newStaff(t, 'autre', 'lecture', { temporary: false });
-    expect((await stepUp(A.app, t, admin, c, true)).status).toBe(200);
     const r = await disable(target.id, ev);
     expect(r).toMatchObject({ status: 200, body: { data: { staffId: target.id, active: false } } });
-    expect(await disable(other.id, randomUUID())).toMatchObject({ status: 403, body: { code: 'step_up_required' } });
-    expect((await stepUp(A.app, t, admin, c, true)).status).toBe(200);
     expect((await disable(target.id, ev)).body).toEqual(r.body);
-    expect((await stepUp(A.app, t, admin, c, true)).status).toBe(200);
-    // a refused write rolls back, so it does not use the step-up up
     expect(await disable(target.id, ev, 'une autre raison bien longue')).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
-    expect((await disable(other.id, randomUUID())).status).toBe(200);
     const n = await t.db.query<{ n: number }>('SELECT count(*)::int AS n FROM staff.audit_log WHERE client_event_id = $1', [ev]);
     expect(n[0]!.n).toBe(1);
   });
 
-  it('reason < 10 characters or no clientEventId -> 400 invalid_input (before any database call)', async () => {
+  it('reason < 10 characters or no clientEventId -> 400 invalid_input', async () => {
     expect((await disable(target.id, randomUUID(), 'court')).body).toEqual({ code: 'invalid_input' });
     expect((await call(A.app, 'POST', `/admin/v1/staff/${target.id}/disable`, { cookie: c, body: { reason: 'une raison assez longue' } })).body).toEqual({ code: 'invalid_input' });
   });
 
-  it('T4: role lecture -> 403 forbidden_role on an admin write, recorded as refused; it can read the journal and the staff list', async () => {
+  it('role lecture -> 403 forbidden_role on an admin write, recorded as refused; it can read the journal and the staff list', async () => {
     const lc = await kept(lecteur);
-    expect((await stepUp(A.app, t, lecteur, lc, true)).status).toBe(200);
-    const r = await call(A.app, 'POST', `/admin/v1/staff/${admin.id}/disable`, { cookie: lc, body: { clientEventId: randomUUID(), reason: 'tentative non autorisée' } });
+    const r = await disable(admin.id, randomUUID(), 'tentative non autorisée', lc);
     expect(r).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     const ev = await t.db.query(`SELECT 1 FROM staff.auth_events WHERE staff_id = $1 AND kind = 'refused' AND detail = 'forbidden_role'`, [lecteur.id]);
     expect(ev).toHaveLength(1);
     const audit = await call(A.app, 'GET', '/admin/v1/audit?action=staff.disable', { cookie: lc });
     expect(audit.status).toBe(200);
-    expect((audit.body.rows as { action: string; reason: string; staffLogin: string }[])[0]).toMatchObject({ action: 'staff.disable', reason: 'fin de mission du collaborateur', staffLogin: 'ali' });
+    expect((audit.body.rows as { action: string; reason: string; staffEmail: string }[]).find((x) => x.reason === 'fin de mission du collaborateur')).toMatchObject({
+      action: 'staff.disable',
+      staffEmail: 'ali@mosaid.test',
+    });
     const list = await call(A.app, 'GET', '/admin/v1/staff', { cookie: lc });
     expect(list.status).toBe(200);
-    expect(list.raw).not.toMatch(/scrypt|v1\./);
-    expect((list.body.rows as { login: string; active: boolean }[]).find((x) => x.login === 'partant')?.active).toBe(false);
+    expect(list.raw).not.toMatch(/scrypt/);
+    expect((list.body.rows as { email: string; active: boolean }[]).find((x) => x.email === 'partant@mosaid.test')?.active).toBe(false);
   });
 
   it('audit query: bad values -> invalid_input', async () => {
@@ -261,77 +295,70 @@ describe('step-up, role, journal through HTTP (T4, T5)', () => {
   });
 });
 
-describe('staff CLI (A1)', () => {
-  it('parses create / reset / disable; refuses anything else', () => {
-    expect(parseStaffArgs(['create', '--login', 'Ali', '--name', 'Ali M', '--role', 'admin'])).toEqual({ cmd: 'create', login: 'ali', name: 'Ali M', role: 'admin' });
-    expect(parseStaffArgs(['reset', '--login', 'ali'])).toEqual({ cmd: 'reset', login: 'ali' });
-    expect(parseStaffArgs(['disable', '--login', 'ali', '--reason', 'départ de la société'])).toEqual({ cmd: 'disable', login: 'ali', reason: 'départ de la société' });
-    expect(parseStaffArgs(['enable', '--login', 'ali', '--reason', 'retour dans la société'])).toEqual({ cmd: 'enable', login: 'ali', reason: 'retour dans la société' });
+describe('staff CLI', () => {
+  it('parses create / reset / disable / enable with --email; refuses anything else', () => {
+    expect(parseStaffArgs(['create', '--email', ' Ali@Mosaid.MA ', '--name', 'Ali M', '--role', 'admin'])).toEqual({ cmd: 'create', email: 'ali@mosaid.ma', name: 'Ali M', role: 'admin' });
+    expect(parseStaffArgs(['reset', '--email', 'ali@mosaid.ma'])).toEqual({ cmd: 'reset', email: 'ali@mosaid.ma' });
+    expect(parseStaffArgs(['disable', '--email', 'ali@mosaid.ma', '--reason', 'départ de la société'])).toEqual({ cmd: 'disable', email: 'ali@mosaid.ma', reason: 'départ de la société' });
+    expect(parseStaffArgs(['enable', '--email', 'ali@mosaid.ma', '--reason', 'retour dans la société'])).toEqual({ cmd: 'enable', email: 'ali@mosaid.ma', reason: 'retour dans la société' });
     for (const bad of [
-      ['create', '--login', 'ali', '--name', 'A', '--role', 'root'],
-      ['create', '--login', 'a', '--name', 'A', '--role', 'admin'],
-      ['create', '--login', 'ali', '--role', 'admin'],
-      ['disable', '--login', 'ali', '--reason', 'court'],
-      ['enable', '--login', 'ali'],
-      ['drop', '--login', 'ali'],
+      ['create', '--email', 'ali@mosaid.ma', '--name', 'A', '--role', 'root'],
+      ['create', '--email', 'ali', '--name', 'A', '--role', 'admin'],
+      ['create', '--login', 'ali', '--name', 'A', '--role', 'admin'],
+      ['create', '--email', 'ali@mosaid.ma', '--role', 'admin'],
+      ['disable', '--email', 'ali@mosaid.ma', '--reason', 'court'],
+      ['enable', '--email', 'ali@mosaid.ma'],
+      ['drop', '--email', 'ali@mosaid.ma'],
       [],
     ]) {
       expect(() => parseStaffArgs(bad)).toThrow('invalid_input');
     }
   });
 
-  it('create: prints the two secrets once; the database holds neither in clear', async () => {
-    const deps = { hasher: makeStaffHasher(STAFF_PEPPER, { cost: 1024 }), totpKey: TOTP_KEY };
-    const s = await createStaff(t.db, deps, { login: 'cli1', name: 'Cli Un', role: 'exploitation' });
-    keep(s.passphrase);
-    keep(s.totpSecret);
-    const sheet = secretsSheet(s);
-    expect(sheet).toContain(s.passphrase);
-    expect(sheet.replace(/ /g, '')).toContain(s.totpSecret);
-    const row = await t.db.query<Record<string, unknown>>('SELECT * FROM staff.staff_users WHERE login = $1', ['cli1']);
-    const dump = JSON.stringify(row);
-    expect(dump).not.toContain(s.passphrase);
-    expect(dump).not.toContain(s.totpSecret);
+  it('create: prints the temporary password once; the database holds only its hash', async () => {
+    const s = await createStaff(t.db, testHasher(), { email: 'cli1@mosaid.test', name: 'Cli Un', role: 'exploitation' });
+    keep(s.temporaryPassword);
+    expect(s.temporaryPassword.length).toBeGreaterThanOrEqual(12);
+    expect(secretSheet(s)).toContain(s.temporaryPassword);
+    const row = await t.db.query<Record<string, unknown>>('SELECT * FROM staff.staff_users WHERE email = $1', ['cli1@mosaid.test']);
+    expect(JSON.stringify(row)).not.toContain(s.temporaryPassword);
     expect(row[0]).toMatchObject({ role: 'exploitation', pw_temporary: true });
   });
 
-  it('reset: new secrets work, old ones no more; disable: no login', async () => {
-    const deps = { hasher: makeStaffHasher(STAFF_PEPPER, { cost: 1024 }), totpKey: TOTP_KEY };
+  it('reset: the new temporary password works, the old one no more; disable / reset keep it shut; enable opens it', async () => {
     const s = await newStaff(t, 'cli2', 'lecture');
-    keep(s.passphrase);
-    const r = await resetStaff(t.db, deps, 'cli2');
-    keep(r.passphrase);
-    keep(r.totpSecret);
-    const { base32Decode } = await import('../src/admin/totp.js');
-    const s2: Staff = { id: r.id, login: 'cli2', passphrase: r.passphrase, secret: base32Decode(r.totpSecret), secretB32: r.totpSecret };
-    await clearStep(t, 'cli2');
-    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: 'cli2', password: s.passphrase, code: codeOf(s) } })).status).toBe(401);
-    await kept(s2, await login(A.app, t, s2));
-    await disableStaff(t.db, 'cli2', 'fin du test de la commande');
-    await clearStep(t, 'cli2');
-    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: 'cli2', password: s2.passphrase, code: codeOf(s2) } })).status).toBe(401);
-    // F7: a reset keeps it disabled; only enable opens it again
-    const r3 = await resetStaff(t.db, deps, 'cli2');
-    keep(r3.passphrase);
-    keep(r3.totpSecret);
-    const s3: Staff = { id: r3.id, login: 'cli2', passphrase: r3.passphrase, secret: base32Decode(r3.totpSecret), secretB32: r3.totpSecret };
-    await clearStep(t, 'cli2');
-    expect((await call(A.app, 'POST', '/admin/v1/login', { body: { login: 'cli2', password: s3.passphrase, code: codeOf(s3) } })).status).toBe(401);
-    await enableStaff(t.db, 'cli2', 'retour après la réinitialisation');
-    await kept(s3, await login(A.app, t, s3));
+    keep(s.password);
+    const r = await resetStaff(t.db, testHasher(), staffEmail('cli2'));
+    keep(r.temporaryPassword);
+    expect((await loginCall(A.app, s.email, s.password)).status).toBe(401);
+    await kept(s, await login(A.app, t, s, r.temporaryPassword));
+    await disableStaff(t.db, s.email, 'fin du test de la commande');
+    expect((await loginCall(A.app, s.email, r.temporaryPassword)).status).toBe(401);
+    const r3 = await resetStaff(t.db, testHasher(), s.email);
+    keep(r3.temporaryPassword);
+    expect((await loginCall(A.app, s.email, r3.temporaryPassword)).status).toBe(401);
+    await enableStaff(t.db, s.email, 'retour après la réinitialisation');
+    await kept(s, await login(A.app, t, s, r3.temporaryPassword));
   });
 });
 
-describe('T15: no secret in any log line', () => {
-  it('the captured trace log holds no passphrase, code, token or TOTP secret, and no encrypted secret either', async () => {
+describe('T15: no password, token or hash in any log line or in the journal', () => {
+  it('the captured trace log holds none of them', async () => {
     expect(A.logs.length).toBeGreaterThan(20);
     const all = A.logs.join('\n');
     expect(all).toContain('/admin/v1/login'); // the log is really capturing requests
-    const enc = await t.db.query<{ totp_enc: string; pw_hash: string }>('SELECT totp_enc, pw_hash FROM staff.staff_users');
-    // A 6-digit code is looked for as a whole number (log lines hold timestamps full of digits).
-    const found = (s: string) => (/^[0-9]{6}$/.test(s) ? new RegExp(`(?<![0-9])${s}(?![0-9])`).test(all) : all.includes(s));
-    const leaks = [...secrets, ...enc.flatMap((r) => [r.totp_enc, r.pw_hash.slice(-64)])].filter((s) => s.length >= 6 && found(s));
+    const hashes = await t.db.query<{ pw_hash: string }>('SELECT pw_hash FROM staff.staff_users');
+    const leaks = [...secrets, ...hashes.map((r) => r.pw_hash.slice(-64))].filter((s) => s.length >= 8 && all.includes(s));
     expect(leaks).toEqual([]);
     expect(all).not.toMatch(/__Host-mo_adm=[A-Za-z0-9_-]{43}/);
+  });
+
+  it('the journal, the auth events and the replay table hold none of them', async () => {
+    const dump = JSON.stringify(
+      await t.db.query(`SELECT (SELECT json_agg(a) FROM staff.audit_log a) AS audit, (SELECT json_agg(e) FROM staff.auth_events e) AS events, (SELECT json_agg(x) FROM staff.admin_events x) AS replay`),
+    );
+    expect(dump.length).toBeGreaterThan(1000);
+    const hashes = await t.db.query<{ pw_hash: string }>('SELECT pw_hash FROM staff.staff_users');
+    expect([...secrets, ...hashes.map((r) => r.pw_hash)].filter((s) => s.length >= 8 && dump.includes(s))).toEqual([]);
   });
 });

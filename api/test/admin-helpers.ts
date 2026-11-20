@@ -1,18 +1,15 @@
 // Helpers for the admin program tests: config, a server with a counting hasher and captured logs,
-// staff made by the real CLI functions, TOTP codes, cookie handling.
-import { randomBytes } from 'node:crypto';
+// staff made by the real CLI functions (e-mail + temporary password, D1-bis), cookie handling.
 import { Writable } from 'node:stream';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import type { TestDb } from '../../db/src/testing.js';
 import type { AdminConfig } from '../src/admin/config.js';
 import { makeStaffHasher, type StaffHasher } from '../src/admin/secrets.js';
 import { buildAdminServer } from '../src/admin/server.js';
-import { base32Decode, totpAt } from '../src/admin/totp.js';
 import { createStaff, type StaffRoleArg } from '../src/cli/staff.js';
 import type { DbPool } from '../src/db.js';
 
 export const STAFF_PEPPER = 'staff-test-pepper-' + 's'.repeat(32);
-export const TOTP_KEY = randomBytes(32);
 export const ADMIN_ORIGIN = 'https://admin.test.ma';
 export const ADMIN_DOMAIN = 'admin.test.ma';
 
@@ -25,11 +22,11 @@ export function adminTestConfig(over: Partial<AdminConfig> = {}): AdminConfig {
     logLevel: 'silent',
     trustProxy: false,
     staffPepper: STAFF_PEPPER,
-    totpKey: TOTP_KEY,
     adminOrigin: ADMIN_ORIGIN,
     adminDomain: ADMIN_DOMAIN,
     allowIps: null,
     loginIpMax: 10_000,
+    loginEmailMax: 10_000,
     ipMax: 10_000,
     ...over,
   };
@@ -58,7 +55,8 @@ export function countingStaffHasher(inner: StaffHasher): CountingHasher {
 }
 
 /** Low scrypt cost to keep tests fast. */
-export const fastHasher = () => countingStaffHasher(makeStaffHasher(STAFF_PEPPER, { cost: 1024 }));
+export const testHasher = () => makeStaffHasher(STAFF_PEPPER, { cost: 1024 });
+export const fastHasher = () => countingStaffHasher(testHasher());
 
 export interface AdminApp {
   app: FastifyInstance;
@@ -95,32 +93,17 @@ export const H = (extra: Record<string, string> = {}): Record<string, string> =>
 
 export interface Staff {
   id: string;
-  login: string;
-  passphrase: string;
-  secret: Buffer;
-  /** Base32 as printed by the CLI. */
-  secretB32: string;
+  email: string;
+  password: string;
 }
 
-/** A staff member made by the CLI function (temporary passphrase unless `temporary: false`). */
-export async function newStaff(t: TestDb, login: string, role: StaffRoleArg, o: { temporary?: boolean } = {}): Promise<Staff> {
-  const s = await createStaff(t.db, { hasher: makeStaffHasher(STAFF_PEPPER, { cost: 1024 }), totpKey: TOTP_KEY }, { login, name: `Staff ${login}`, role });
+export const staffEmail = (name: string) => `${name.replace(/_/g, '-')}@mosaid.test`;
+
+/** A staff member made by the CLI function (temporary password unless `temporary: false`). */
+export async function newStaff(t: TestDb, name: string, role: StaffRoleArg, o: { temporary?: boolean } = {}): Promise<Staff> {
+  const s = await createStaff(t.db, testHasher(), { email: staffEmail(name), name: `Staff ${name}`, role });
   if (o.temporary === false) await t.db.query('UPDATE staff.staff_users SET pw_temporary = false WHERE id = $1', [s.id]);
-  return { id: s.id, login, passphrase: s.passphrase, secret: base32Decode(s.totpSecret), secretB32: s.totpSecret };
-}
-
-/** Each code is accepted once per step: tests clear the last used step before typing a new one. */
-export const clearStep = (t: TestDb, login: string) => t.db.query('UPDATE staff.staff_users SET totp_last_step = NULL WHERE login = $1', [login]);
-
-export const codeOf = (s: Staff) => totpAt(s.secret, Date.now());
-
-/** A code that is NOT valid now (none of the three accepted steps). */
-export function wrongCode(s: Staff): string {
-  const ok = new Set([-30_000, 0, 30_000].map((d) => totpAt(s.secret, Date.now() + d)));
-  for (let i = 0; ; i++) {
-    const c = String((123456 + i * 7919) % 1_000_000).padStart(6, '0');
-    if (!ok.has(c)) return c;
-  }
+  return { id: s.id, email: s.email, password: s.temporaryPassword };
 }
 
 export interface Res {
@@ -130,10 +113,10 @@ export interface Res {
   raw: string;
 }
 
-export async function call(app: FastifyInstance, method: 'GET' | 'POST', url: string, o: { body?: object; cookie?: string; headers?: Record<string, string> } = {}): Promise<Res> {
+export async function call(app: FastifyInstance, method: 'GET' | 'POST', url: string, o: { body?: object; cookie?: string; headers?: Record<string, string>; remoteAddress?: string } = {}): Promise<Res> {
   const headers: Record<string, string> = { ...(o.headers ?? H()) };
   if (o.cookie) headers.cookie = o.cookie;
-  const opts: InjectOptions = { method, url, headers, ...(o.body ? { payload: o.body } : {}) };
+  const opts: InjectOptions = { method, url, headers, ...(o.body ? { payload: o.body } : {}), ...(o.remoteAddress ? { remoteAddress: o.remoteAddress } : {}) };
   const res = await app.inject(opts);
   let body: Record<string, unknown> = {};
   try {
@@ -155,16 +138,13 @@ export function sessionCookie(r: Res): string | null {
   return null;
 }
 
+export const loginCall = (app: FastifyInstance, email: string, password: string, o: { remoteAddress?: string } = {}) =>
+  call(app, 'POST', '/admin/v1/login', { body: { email, password }, ...o });
+
 /** Logs in through HTTP; returns the cookie pair. */
-export async function login(app: FastifyInstance, t: TestDb, s: Staff, passphrase = s.passphrase): Promise<string> {
-  await clearStep(t, s.login);
-  const r = await call(app, 'POST', '/admin/v1/login', { body: { login: s.login, password: passphrase, code: codeOf(s) } });
+export async function login(app: FastifyInstance, _t: TestDb, s: Staff, password = s.password): Promise<string> {
+  const r = await loginCall(app, s.email, password);
   const c = sessionCookie(r);
   if (r.status !== 200 || !c) throw new Error(`login ${r.status} ${JSON.stringify(r.body)}`);
   return c;
-}
-
-export async function stepUp(app: FastifyInstance, t: TestDb, s: Staff, cookie: string, single: boolean): Promise<Res> {
-  await clearStep(t, s.login);
-  return call(app, 'POST', '/admin/v1/step-up', { cookie, body: { code: codeOf(s), single } });
 }
