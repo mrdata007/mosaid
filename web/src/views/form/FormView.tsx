@@ -551,7 +551,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
 /** The radio row above a partner's name (K-10 / K-11: Particulier / Société); read-only shows the chosen one. */
 function TopRadio({ def, draft, rec, editable, onChange }: { def: NonNullable<AnyForm['topRadio']>; draft: unknown; rec: unknown; editable: boolean; onChange: (d: unknown) => void }) {
   const label = useLabel();
-  const options = def.useOptions?.() ?? [];
+  const options = def.useOptions?.(draft) ?? [];
   const value = def.get(draft, rec);
   const ro = !editable || !def.set || (def.readOnly?.(rec) ?? false);
   return (

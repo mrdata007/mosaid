@@ -188,7 +188,8 @@
     },
     "fields": {
       "from": "Emplacement d'origine",
-      "to": "Emplacement de destination"
+      "to": "Emplacement de destination",
+      "batch": "Lot"
     }
   },
   "scrap": {

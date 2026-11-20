@@ -38,16 +38,18 @@ export function FieldRow<D, R>({
   const readOnly = !editable || !def.set || (def.readOnly?.(rec) ?? false) || def.stub === true;
   const set = (v: unknown) => def.set && onChange(def.set(draft, v));
   const hint = def.useHint?.(draft, rec);
+  const gone = def.useHidden?.(draft, rec) ?? false;
   const suffix = def.suffix?.(draft, rec) ?? null;
   const name = label(def.labelKey);
 
+  if (gone) return null;
   return (
     <div className="o-field" data-field={def.id} data-readonly={readOnly || undefined} data-stub={def.stub || undefined}>
       <label className="o-field__label" htmlFor={id}>
         {name}
       </label>
       <div className="o-field__value">
-        <Widget def={def} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
+        <Widget def={def} draft={draft} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
         {suffix && <span className="o-field__suffix">{suffix}</span>}
         {hint && <div className={def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'}>{hint}</div>}
         {error && (
@@ -62,6 +64,7 @@ export function FieldRow<D, R>({
 
 function Widget<D, R>({
   def,
+  draft,
   rec,
   id,
   name,
@@ -73,6 +76,7 @@ function Widget<D, R>({
   focusOnArrival,
 }: {
   def: FieldDef<D, R>;
+  draft: D;
   rec: R | null;
   id: string;
   name: string;
@@ -86,7 +90,7 @@ function Widget<D, R>({
 }) {
   const label = useLabel();
   const { t } = useTranslation('views');
-  const options = def.useOptions?.() ?? [];
+  const options = def.useOptions?.(draft) ?? [];
   const placeholder = def.placeholderKey ? label(def.placeholderKey) : undefined;
   const common = { id, 'aria-invalid': invalid || undefined, 'aria-required': def.required || undefined };
 

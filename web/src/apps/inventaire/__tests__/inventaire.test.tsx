@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderUrl } from '../reassort.dialog';
-import { deliveriesGet, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { batchesSuggest, deliveriesGet, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -30,7 +30,7 @@ import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServe
 import { overviewCards } from '../overview';
 import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
 import { movePath, stockSmartButtons, type StockProduct } from '../stock';
-import { moveDraft, saveMove, validateMove } from '../transferts';
+import { batchLabel, moveDraft, saveMove, validateMove } from '../transferts';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -474,5 +474,35 @@ describe('Réception: store, batch and expiry (N6)', () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('combobox', { name: /Emplacement/ })).toBeNull();
+  });
+});
+
+describe('Transfert: the batch taken (N6)', () => {
+  const lot = { batchId: '00000000-0000-4000-8000-0000000fd001', batchNumber: 'LOT-7', expiryDate: '2027-12-31', qtyBase: '40.000' };
+
+  it('batchLabel: number, expiry and what the batch holds', () => {
+    expect(batchLabel(lot)).toBe('LOT-7 · exp. 31/12/2027 · 40');
+    expect(batchLabel({ ...lot, expiryDate: null })).toBe('LOT-7 · 40');
+  });
+
+  it('the move sends the chosen batch id (null when none is chosen)', async () => {
+    const { client, calls } = clientOn();
+    const d = { ...moveDraft(() => 'seed-b1'), item: { value: invItemId(1), label: 'Carreau' }, from: locId(1), to: locId(2), qty: '5', batch: lot.batchId };
+    await saveMove(client, d, false);
+    expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lot.batchId });
+    await saveMove(client, { ...d, seed: 'seed-b2', batch: null }, false);
+    expect(calls(stockTransfer.name)[1]!.input).toMatchObject({ batchId: null });
+  });
+
+  it('the Lot field appears once item, place and quantity are typed, and only when the item has batches here', async () => {
+    const { user, calls } = renderAt('/a/inventaire/interne/new', { first: [fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot])] });
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    expect(screen.queryByRole('combobox', { name: 'Lot' })).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '5');
+    const select = await screen.findByRole('combobox', { name: 'Lot' });
+    await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
+    expect(calls(batchesSuggest.name).at(-1)!.input).toMatchObject({ itemId: invItemId(1), locationId: locId(1), qtyBase: 5 });
   });
 });
