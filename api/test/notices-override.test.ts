@@ -353,4 +353,16 @@ describe('the probe with the override', () => {
     expect(outside.report.stopped).toBe('window_ended');
     expect(outside.calls).toHaveLength(0);
   });
+
+  it('on with anyHour (--now): runs at midday, same pace and cap', async () => {
+    const clock = new FakeClock(casablancaAt(12));
+    const p = fakePortal(portal(ROBOTS_403, await fixture('detail-ok.html')), clock);
+    const report = await runProbe({
+      fetchFn: p.fn, clock, agent: AGENT, infoUrl: BOT_INFO_URL, listPath: LIST, outDir: await mkdtemp(join(tmpdir(), 'mi0n-')),
+      checkBotPage: async () => true, maxNotices: 25, maxListPages: 3, override: OVERRIDE, anyHour: true,
+    });
+    expect(report.stopped).toBeNull();
+    expect(p.calls).toHaveLength(1 + 3 + 25);
+    for (let i = 1; i < p.calls.length; i++) expect(p.calls[i]!.at - p.calls[i - 1]!.at).toBeGreaterThanOrEqual(10_000);
+  });
 });

@@ -87,6 +87,8 @@ export interface ProbeDeps {
   maxListPages?: number;
   /** The recorded TGR permission; absent = robots.txt obeyed as before. */
   override?: RobotsOverride | null;
+  /** Under the override: run outside the night window too (Ali asked for a daytime test, 2026-11-20). */
+  anyHour?: boolean;
   log?: (line: string) => void;
 }
 
@@ -162,7 +164,7 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
 
   // Under the override: the night window, and room for the list pages and notices asked for.
   const limits: ImportLimits = override
-    ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices }
+    ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices, ...(d.anyHour ? { windowStartHour: 0, windowEndHour: 24 } : {}) }
     : PROBE_LIMITS;
   const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath), log } : null);
   const stopOf = (reason: string, robotsCase: ProbeStop): ProbeStop =>
