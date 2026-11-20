@@ -695,6 +695,9 @@ export function marchesServer(opts: MarchesOptions = {}) {
     }),
     entry(guaranteesList, (q: OpInput<typeof guaranteesList>) => {
       let rows = gs.filter((g) => !q.tenderId || g.tenderId === q.tenderId);
+      // search: tender reference or bank (contains, any case), as the server
+      const text = q.search?.text.toLocaleLowerCase('fr') ?? '';
+      if (text) rows = rows.filter((g) => (q.search!.field === 'bank' ? (g.bank ?? '') : (gRow(g).tenderReference ?? '')).toLocaleLowerCase('fr').includes(text));
       const f = q.filters ?? [];
       if (f.length) rows = rows.filter((g) => (f.includes('to_set_up') && g.status === 'a_constituer') || (f.includes('active') && g.status === 'active') || (f.includes('to_release') && ['a_liberer', 'mainlevee_demandee'].includes(g.status)) || (f.includes('released') && g.status === 'liberee') || (f.includes('called') && g.status === 'saisie'));
       return ok({ rows: rows.map(gRow), total: rows.length, groups: [], totals: { count: rows.length, htCentimes: null, ttcCentimes: rows.reduce((s, g) => s + g.amountCentimes, 0) } });

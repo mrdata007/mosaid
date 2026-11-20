@@ -27,6 +27,7 @@ import { MARCHES } from '../app';
 import { TenderEvent, withTenderEvent } from '../events';
 import { guaranteeId, lotId, marchesServer, ROLE_CODES, tenderId, type MarchesOptions, type MarchesServer } from '../fixtures';
 import { allReady, byDay, cautionsAsked, checkWordKey, chipWords, deadlinePassed, dropRefusal, guaranteeButtons, guaranteeFields, importFields, localText, monthRange, noteOk, parseLocalText, parseMonth, parsePasted, parsePercentBp, parseWhole, readiness, readyKey, shiftMonth, tenderButtons, vaultTone, type Guarantee } from '../logic';
+import { tenderCautionsPath } from '../tenders';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -271,6 +272,21 @@ describe('M-MP-10 form', () => {
     expect(text).toContain(`Total TTC${flat(formatMoney(8501))}`);
     expect(within(table).getByRole('columnheader', { name: 'Coût estimé' })).toBeInTheDocument();
     noRawKeys();
+  });
+
+  it('L11: the Caution button opens the cautions of this tender only (search facet on its reference)', async () => {
+    const { user, router, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
+    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    expect(tenderCautionsPath('AO 14/2026')).toBe('/a/marches/cautions?q=tender%3AAO%2014%2F2026');
+    const button = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.startsWith('/a/marches/cautions?'));
+    expect(button).toHaveAttribute('href', tenderCautionsPath('AO 14/2026'));
+    await user.click(button!);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/marches/cautions'));
+    expect(new URLSearchParams(router.state.location.search).getAll('q')).toEqual(['tender:AO 14/2026']);
+    await waitFor(() => expect(calls('guarantees.list').some((c) => (c.input as { search: { field: string; text: string } | null }).search?.text === 'AO 14/2026')).toBe(true));
+    const rows = await screen.findAllByRole('row', { name: /AO 14\/2026/ });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(screen.queryByRole('row', { name: /AO 09\/2026|AO 21\/2026/ })).toBeNull();
   });
 
   it('ventes: no Go, no Marquer déposé, no cost column, no estimate request; can ask the check', async () => {
