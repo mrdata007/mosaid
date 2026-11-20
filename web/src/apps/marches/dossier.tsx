@@ -100,7 +100,9 @@ function Section({ titleKey, children, links }: { titleKey: string; children: Re
   );
 }
 
-const M = ({ c }: { c: number | null }) => (c === null ? <span className="o-mp-muted">—</span> : <Money centimes={c} />);
+const M = ({ c }: { c: number | null }) => (c === null ? <span className="o-mp-muted">{mt('dossier.none')}</span> : <Money centimes={c} />);
+/** "(94,89 %)" next to a margin, from the server's bp. */
+const Bp = ({ bp }: { bp: number | null }) => (bp === null ? null : <span className="o-mp-muted">{mt('dossier.bpParen', { pct: bpText(bp) })}</span>);
 
 function DossierBody({ d }: { d: Dossier }) {
   const label = useLabel();
@@ -120,7 +122,7 @@ function DossierBody({ d }: { d: Dossier }) {
           </span>
         )}
         <p className="o-mp-dossier__object" dir="auto">
-          {k.customerName} — {k.object}
+          {mt('dossier.customerObject', { customer: k.customerName, object: k.object })}
         </p>
       </header>
 
@@ -218,9 +220,10 @@ function DossierBody({ d }: { d: Dossier }) {
             <ul className="o-mp-dossier__list">
               {d.blocked.cautions.map((g) => (
                 <li key={g.id}>
-                  <Link to={`/a/marches/cautions/${g.id}`}>{mt(`dossier.cautionKind.${g.kind}`)}</Link> <span className="o-mp-muted">{[g.bank, g.reference].filter(Boolean).join(' · ')}</span>{' '}
+                  <Link to={`/a/marches/cautions/${g.id}`}>{mt(`dossier.cautionKind.${g.kind}`)}</Link>
+                  <span className="o-mp-muted">{[g.bank, g.reference].filter(Boolean).join(mt('dossier.sep'))}</span>
                   <Money centimes={g.amountCentimes} />
-                  {g.expectedReleaseOn && <span className="o-mp-muted"> — {mt('dossier.blocked.releaseOn', { date: dateText(g.expectedReleaseOn) })}</span>}
+                  {g.expectedReleaseOn && <span className="o-mp-muted">{mt('dossier.blocked.releaseOn', { date: dateText(g.expectedReleaseOn) })}</span>}
                 </li>
               ))}
             </ul>
@@ -250,7 +253,7 @@ function DossierBody({ d }: { d: Dossier }) {
                   <Money centimes={d.costs.marginBaseHtCentimes} />
                 </Line>
                 <Line labelKey={mw!.marginKey} strong testId="dossier-margin-today">
-                  <Money centimes={d.costs.marginTodayCentimes} /> {d.costs.marginTodayBp !== null && <span className="o-mp-muted">({bpText(d.costs.marginTodayBp)})</span>}
+                  <Money centimes={d.costs.marginTodayCentimes} /> <Bp bp={d.costs.marginTodayBp} />
                 </Line>
                 <Line labelKey="dossier.costs.contractHt">
                   <Money centimes={d.costs.contractHtCentimes} />
@@ -259,7 +262,7 @@ function DossierBody({ d }: { d: Dossier }) {
                   <M c={d.costs.plannedCostCentimes} />
                 </Line>
                 <Line labelKey="dossier.costs.expectedMargin" strong testId="dossier-expected-margin">
-                  <M c={d.costs.expectedMarginCentimes} /> {d.costs.expectedMarginBp !== null && <span className="o-mp-muted">({bpText(d.costs.expectedMarginBp)})</span>}
+                  <M c={d.costs.expectedMarginCentimes} /> <Bp bp={d.costs.expectedMarginBp} />
                 </Line>
               </tbody>
             </table>
@@ -276,12 +279,7 @@ function DossierBody({ d }: { d: Dossier }) {
               {d.events.map((e) => (
                 <li key={`${e.kind}-${e.refId ?? ''}-${e.on}`} data-kind={e.kind} data-late={e.late || undefined}>
                   <span dir="ltr">{dateText(e.on)}</span> <Link to={eventLink(e, k.id)}>{mt(`dossier.events.${e.kind}`, { no: e.decompteNumber ?? '' })}</Link>
-                  {e.amountCentimes !== null && (
-                    <>
-                      {' '}
-                      <Money centimes={e.amountCentimes} />
-                    </>
-                  )}
+                  {e.amountCentimes !== null && <Money centimes={e.amountCentimes} />}
                   {e.late && (
                     <span className="o-mp-chip" data-tone="red">
                       {label(mk('dossier.events.late'))}

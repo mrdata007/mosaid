@@ -315,8 +315,6 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
   const compute = (d: D, side: 'ours' | 'buyer'): Cum => {
     const c = contractOf(d.contractId);
     const t = c.terms;
-    const prevD = previousOf(d);
-    const prev = prevD ? compute(prevD, 'buyer') : empty();
     const htByRate = new Map<number, number>();
     for (const l of prixLines(c.id)) {
       const rate = l.vatRateBp ?? 0;

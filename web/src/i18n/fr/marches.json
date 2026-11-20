@@ -1357,7 +1357,7 @@
       "retenue": "Retenue de garantie retenue",
       "cautions": "Cautions en banque",
       "total": "Total bloqué",
-      "releaseOn": "libération prévue le {{date}}"
+      "releaseOn": " — libération prévue le {{date}}"
     },
     "cautionKind": {
       "provisoire": "Caution provisoire",
@@ -1401,7 +1401,11 @@
       "decomptes": "Voir les décomptes du marché",
       "payments": "Voir les paiements du marché",
       "costs": "Voir le bilan du projet"
-    }
+    },
+    "none": "—",
+    "bpParen": "({{pct}})",
+    "customerObject": "{{customer}} — {{object}}",
+    "sep": " · "
   },
   "reco": {
     "title": "Recommandés pour vous",
