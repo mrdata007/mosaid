@@ -84,7 +84,7 @@ describe('logic', () => {
     const d = dashboardFor(['purchases.view']);
     expect(d.bills?.unpaid).toBeNull();
     expect(homeTiles({ dashboard: d }, none)).toEqual([]);
-    const owner = homeTiles({ dashboard: dashboardFor(OWNER), checks: 0, kpis: KPIS, tenders: TENDERS, sites: 4 }, none);
+    const owner = homeTiles({ dashboard: dashboardFor(OWNER), checks: 0, kpis: KPIS, tenders: TENDERS, sites: 4 }, (id) => (id === 'cash' ? '/a/comptabilite/tableau-de-bord' : null));
     expect(owner.map((t) => t.id)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'purchases', 'sites']);
     // the server's own figures, untouched
     expect(owner[0]).toMatchObject({ big: { kind: 'money', centimes: 4_517_550 }, lines: [{ key: 'invoices', count: 7 }, { key: 'late', count: 2, centimes: 960_000, danger: true }] });
@@ -98,8 +98,19 @@ describe('logic', () => {
   });
 
   it('cash without a typed bank balance: no bank line', () => {
-    const [t] = homeTiles({ dashboard: { sales: null, bills: null, cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } } }, () => null);
+    const [t] = homeTiles({ dashboard: { sales: null, bills: null, cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } } }, () => '/a/comptabilite/tableau-de-bord');
     expect(t!.lines).toEqual([{ key: 'cashRegisters' }]);
+  });
+
+  it('B5: the cash tile only shows when its target opens for this person; the dashboard is asked by the codes that open it', () => {
+    const cash = { sales: null, bills: null, cash: { cashCentimes: 5, bankCentimes: null, bankAsOf: null } };
+    expect(homeTiles({ dashboard: cash }, () => null)).toEqual([]);
+    const granted = new Set(['cash.view']);
+    const tiles = homeTiles({ dashboard: cash }, (id) => targetUrl(APPS, granted, TARGETS[id]));
+    expect(tiles.map((x) => [x.id, x.to])).toEqual([['cash', '/a/comptabilite/tableau-de-bord']]);
+    // supplier payments alone: no section of the dashboard is filled, the dashboard (and its tile) is not asked
+    expect(wanted(new Set(['supplier_payments.view'])).dashboard).toBe(false);
+    expect(targetUrl(APPS, new Set(['supplier_payments.view']), TARGETS.cash)).toBeNull();
   });
 
   it('next tender dates: to come only, soonest first, three at most', () => {
