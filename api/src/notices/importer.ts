@@ -128,6 +128,16 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     if (stopped === null) {
       const lr = await readNoticeList(fetcher, deps.listPath, { maxRequests: limits.maxListPages, wanted: Infinity, pager: !!deps.override?.pager_form });
       keys = lr.keys;
+      deps.log(
+        `notice import: list ${lr.keys.length} notices on ${lr.pages.length} page(s), ended: ${lr.ended}` +
+          (lr.at ? ` (page ${lr.at.page ?? '?'} of ${lr.at.pages ?? '?'})` : ''),
+      );
+      // keep the last list page for repair (raw pages folder only)
+      if (deps.rawDir && lr.pages.length > 0) {
+        const dir = join(deps.rawDir, today);
+        await mkdir(dir, { recursive: true });
+        await writeFile(join(dir, `list-last-${lr.pages.length}.html`), lr.pages[lr.pages.length - 1]!, 'utf8');
+      }
       if (lr.firstPage === 'disallowed') stopped = 'robots_disallowed';
       else if (lr.firstPage === 'error') stopped = 'error';
       else if (lr.stop) stopped = lr.stop;

@@ -390,7 +390,7 @@ describe('a night of import (fake portal, PGlite, importer role)', () => {
     expect(await lastRun()).toMatchObject({ requests: 6, new_notices: 3, known_notices: 0, stopped_reason: null });
     const day = (await readdir(rawDir)).filter((d) => /^\d{4}-/.test(d));
     expect(day).toHaveLength(1);
-    expect((await readdir(join(rawDir, day[0]!))).sort()).toEqual(['cms_900101.html', 'dpetr_900102.html', 'onee_900103.html']);
+    expect((await readdir(join(rawDir, day[0]!))).sort()).toEqual(['cms_900101.html', 'dpetr_900102.html', 'list-last-2.html', 'onee_900103.html']); // + the last list page (repair)
   });
 
   it('each notice read once: the next night asks no detail page again', async () => {
