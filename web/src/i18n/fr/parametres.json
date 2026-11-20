@@ -35,7 +35,10 @@
     "channelSmsNoPhone": "SMS (aucun téléphone enregistré)",
     "channelEmail": "E-mail",
     "channelEmailFirst": "Enregistrez et vérifiez d'abord votre e-mail.",
-    "smsWarning": "L'e-mail est plus sûr que le SMS."
+    "smsWarning": "L'e-mail est plus sûr que le SMS.",
+    "channelSmsOff": "SMS (pas disponible pour le moment)",
+    "emailNeeded": "Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte : la récupération se fait par e-mail uniquement.",
+    "emailPending": "Votre e-mail n'est pas encore vérifié : tant qu'il ne l'est pas, aucun code de récupération ne peut être envoyé. Vérifiez-le ci-dessus."
   },
   "general": {
     "title": "Paramètres",

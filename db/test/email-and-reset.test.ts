@@ -118,6 +118,9 @@ async function confirmed(p: Person, mail = newMail()): Promise<string> {
   return mail;
 }
 
+/** The owner explicitly chose SMS (0221: a verified e-mail is otherwise his route). */
+const smsChosen = (p: { id: string }) => sql(`UPDATE auth.credentials SET recovery_channel = 'sms' WHERE user_id = $1`, [p.id]);
+
 // ---- password reset helpers (the API's order) -------------------------------------------------
 const resetStart = (contact: string, req: string, code: string) =>
   auth<{ destination: string }>('SELECT destination FROM auth.start_password_reset($1, $2, $3)', [contact, sha(req), sha(`${req}:${code}`)]);
@@ -160,7 +163,8 @@ describe('every person sets his own e-mail (app.set_my_email)', () => {
     expect(await startCheck(s.token, '111222')).toEqual([{ destination: mail }]);
     expect(await finishCheck(s.token, '999999')).toBe(false);
     expect(await finishCheck(s.token, '111222')).toBe(true);
-    expect(await creds(w.id)).toMatchObject({ email: mail, verified: true, recovery_channel: 'sms' });
+    // 0221: a newly verified e-mail is the recovery route.
+    expect(await creds(w.id)).toMatchObject({ email: mail, verified: true, recovery_channel: 'email' });
     // Confirmed already: no more code.
     expect(await startCheck(s.token, '111333')).toEqual([]);
   });
@@ -419,6 +423,7 @@ describe('password reset by a confirmed e-mail (T14)', () => {
   it('limits are SHARED with owner recovery: 3 an hour, 6 a day, none after 10 wrong in a day', async () => {
     const o = await person(B, 'owner', 'Patron Partage');
     const mail = await confirmed(o);
+    await smsChosen(o); // 0221: a verified e-mail is the default route; this owner chose SMS
     // 3 owner-recovery codes this hour -> no reset code.
     for (let i = 0; i < 3; i++) expect(await ownerStart(o.phone, rnd(), '123456')).toHaveLength(1);
     expect(await resetStart(mail, rnd(), '123456')).toEqual([]);
@@ -446,6 +451,7 @@ describe('password reset by a confirmed e-mail (T14)', () => {
   it('purposes never cross: a reset code never finishes an owner recovery, an owner code never a reset', async () => {
     const o = await person(B, 'owner', 'Patron Croise');
     const mail = await confirmed(o);
+    await smsChosen(o); // 0221: a verified e-mail is the default route; this owner chose SMS
     const req = rnd();
     await resetStart(mail, req, '414141');
     const viaOwner = await auth('SELECT device_id FROM auth.finish_owner_recovery($1, $2, $3)', [sha(req), sha(`${req}:414141`), sha(rnd())]);
@@ -509,6 +515,7 @@ describe('REVIEW STOP 3 fixes', () => {
     const C = await seedCompany(t, 'Atelier Plafond');
     const o = await person(C, 'owner', 'Patron Plafond');
     const mail = await confirmed(o); // 1 e-mail check code
+    await smsChosen(o); // 0221: a verified e-mail is the default route; this owner chose SMS
     const w = await person(C);
     const ws = await signedIn(w);
     await setMail(w, newMail('plafond'));

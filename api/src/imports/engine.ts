@@ -62,6 +62,7 @@ function internal(name: string): RegistryEntry {
 const OPS = {
   precheck: internal('imports.precheck'),
   stage: internal('imports.stage'),
+  restage: internal('imports.restage'),
   stageRows: internal('imports.stage_rows'),
   head: internal('imports.head'),
   cells: internal('imports.cells'),
@@ -146,11 +147,15 @@ export function droppedColumns(target: AnyImportTarget, headers: readonly string
   return new Set(headers.flatMap((h, i) => (isPersonalHeader(h) ? [i] : [])));
 }
 
-/** Stages a parsed file as job `id` (an upload retry with the same id and file answers the same job). */
+/**
+ * Stages a parsed file as job `id` (an upload retry with the same id and file answers the same job).
+ * `repick` (0222): the same file read again (another sheet / header line) on the caller's existing unrun
+ * job: re-staged in place through imports.restage (same file hash, else invalid_event), no new job.
+ */
 export async function stageUpload(
   deps: EngineDeps,
   token: string,
-  q: { id: string; target: string; name?: string | undefined },
+  q: { id: string; target: string; name?: string | undefined; repick?: boolean | undefined },
   bytes: Buffer,
   sheet: ParsedSheet,
 ): Promise<ImportUploadAnswer> {
@@ -165,10 +170,9 @@ export async function stageUpload(
     IMPORT_GATES.stage,
     { target: q.target },
     async (tx) => {
-      const r = (await tx.run(OPS.stage, {
+      const reading = {
         id: q.id,
         target: q.target,
-        fileName: cleanFileName(q.name, sheet.format),
         sha256,
         format: sheet.format,
         sheetName: sheet.sheetName,
@@ -176,7 +180,10 @@ export async function stageUpload(
         headers,
         rowCount: sheet.rows.length,
         headerRow: sheet.headerRow,
-      })) as { created: boolean; staged: number };
+      };
+      const r = q.repick
+        ? { created: ((await tx.run(OPS.restage, reading)) as { restaged: boolean }).restaged }
+        : ((await tx.run(OPS.stage, { ...reading, fileName: cleanFileName(q.name, sheet.format) })) as { created: boolean; staged: number });
       if (r.created) {
         const drop = droppedColumns(target, sheet.headers);
         const kept = drop.size === 0 ? sheet.rows : sheet.rows.map((r) => r.map((c, i) => (drop.has(i) ? null : c)));
@@ -189,7 +196,7 @@ export async function stageUpload(
     { commit: true, requireFullPlan: true, allowEntry: batchAllow(deps) },
   );
   const { suggested, missing, unused } = suggestMapping(target.meta, headers, permissions);
-  deps.log({ jobId: q.id, target: q.target, format: sheet.format, rows: sheet.rows.length, columns: sheet.headers.length, created }, 'import_uploaded');
+  deps.log({ jobId: q.id, target: q.target, format: sheet.format, rows: sheet.rows.length, columns: sheet.headers.length, created, repick: q.repick === true }, 'import_uploaded');
   return {
     id: q.id,
     target: q.target,

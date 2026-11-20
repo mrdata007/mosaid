@@ -415,6 +415,8 @@ describe('password reset by e-mail (POST /v1/web/password/reset/*)', () => {
   it('limits shared with owner recovery: 3 owner-recovery codes this hour -> no reset code', async () => {
     const o = await activate(await person(B, 'owner'), B);
     await confirmMail(o);
+    // 0221: the confirmed e-mail became his route; this owner chose SMS (the test server has SMS).
+    await sql(`UPDATE auth.credentials SET recovery_channel = 'sms' WHERE user_id = $1`, [o.p.id]);
     sent.length = 0;
     for (let i = 0; i < 3; i++) await new Browser().post('/v1/web/recovery/start', { contact: o.p.phone });
     await flush();

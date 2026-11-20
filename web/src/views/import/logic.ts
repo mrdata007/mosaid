@@ -333,15 +333,17 @@ export interface Reparse {
 }
 
 /**
- * POST /v1/imports?id=&target=&name=[&sheet=&headerRow=] with the file's bytes; the same id + the same file =
- * the same job (another sheet or header line = a new job id). Sent through the client (no_session -> the
+ * POST /v1/imports?id=&target=&name=[&repick=1][&sheet=&headerRow=] with the file's bytes; the same id + the same
+ * file = the same job. `repick` (0222): the same file read again (another sheet / header line) on this same job,
+ * in place: no new job, so none of the 20 uploads of the day is used. Sent through the client (no_session -> the
  * login, account refusals -> the shell); a file refusal comes back as FileRefusal (its own French sentence,
  * and where when the server says).
  */
-export async function uploadFile(client: ApiClient, transport: Transport, q: { id: string; target: string; file: File } & Reparse): Promise<UploadAnswer> {
+export async function uploadFile(client: ApiClient, transport: Transport, q: { id: string; target: string; file: File; repick?: boolean } & Reparse): Promise<UploadAnswer> {
   const upload = transport.upload?.bind(transport);
   if (!upload) throw new ApiFailure(0, 'network');
   let path = `/v1/imports?id=${encodeURIComponent(q.id)}&target=${encodeURIComponent(q.target)}&name=${encodeURIComponent(q.file.name.slice(0, 200))}`;
+  if (q.repick) path += '&repick=1';
   if (q.sheet) path += `&sheet=${encodeURIComponent(q.sheet)}`;
   if (q.headerRow) path += `&headerRow=${q.headerRow}`;
   let params: Record<string, string | number> | null = null;
