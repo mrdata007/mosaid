@@ -31,12 +31,13 @@ async function data<T>(name: string, token: string, payload: object = {}): Promi
   if (r.status !== 200) throw new Error(`${name} ${r.status} ${JSON.stringify(r.body)}`);
   return r.body.data as T;
 }
-/** The old readOpenings, through stock.moves pages: pair -> first id, summed quantity. */
-async function openingsByPaging(token: string): Promise<Map<string, { id: string; qty: number }>> {
+/** The old readOpenings, through stock.moves pages (articles whose code holds `text`): pair -> first id, summed quantity. */
+async function openingsByPaging(token: string, text: string): Promise<Map<string, { id: string; qty: number }>> {
   const out = new Map<string, { id: string; qty: number }>();
   for (let page = 0; ; page++) {
     const r = await data<{ rows: { id: string; type: string; itemId: string; locationId: string | null; qtyBase: string }[]; total: number }>('stock.moves', token, {
       filters: ['receipts', 'incoming'],
+      search: { field: 'item', text },
       offset: page * 80,
       limit: 80,
     });
@@ -118,14 +119,13 @@ describe('BUG-9: opening-stock dry run once stock exists', () => {
     const owner = h.tok(h.A, 'owner');
     const item = (await h.t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM items WHERE company_id = $1 AND code = 'PERF-0001'`, [h.A.companyId])))[0]!.id;
     const second = await data<{ id: string }>('stock.post', owner, { itemId: item, locationId: cat.warehouse, type: 'opening', qtyBase: 2, totalValueCentimes: 400 });
-    let t0 = performance.now();
     const rows = await data<Opening[]>('stock.openings', owner);
-    const grouped = Math.round(performance.now() - t0);
-    t0 = performance.now();
-    const paged = await openingsByPaging(owner);
-    console.log(`[BUG-9] one read of the openings: stock.openings ${grouped} ms, stock.moves paging ${Math.round(performance.now() - t0)} ms`);
     expect(rows).toHaveLength(2 * N);
-    expect(asMap(rows)).toEqual(paged);
+    // the paging on PERF-000x only (the whole ledger takes minutes that way: the bug itself)
+    const ids = new Set((await h.t.asAdmin((q) => q<{ id: string }>(`SELECT id::text AS id FROM items WHERE company_id = $1 AND code LIKE 'PERF-000%'`, [h.A.companyId]))).map((r) => r.id));
+    const paged = await openingsByPaging(owner, 'PERF-000');
+    expect(paged.size).toBe(2 * 9);
+    expect(asMap(rows.filter((r) => ids.has(r.itemId)))).toEqual(paged);
     expect(rows.find((r) => r.itemId === item && r.locationId === cat.warehouse)).toEqual({ itemId: item, locationId: cat.warehouse, id: second.id, qtyBase: '7.000' });
   }, 600_000);
 
