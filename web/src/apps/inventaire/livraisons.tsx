@@ -21,6 +21,7 @@ import { defineKanban } from '../../views/kanban/types';
 import { defineList } from '../../views/list/types';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
+import { DeliveryHoldNotice } from '../ventes/wholesale/CreditHold';
 import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
 import { noteReturnsButton, ReturnDialog } from './retours';
@@ -197,6 +198,8 @@ const ro = () => true;
 export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   key: 'inventaire.delivery.form',
   createStub: true,
+  // 0186: a draft note of a customer on manual credit hold: the red strip (Valider is refused, 409 credit_hold)
+  notice: DeliveryHoldNotice,
   editNeeds: ['sales.manage'],
   useRecord(rid) {
     const q = useOp(deliveriesGet, { deliveryNoteId: rid ?? NO_ID }, { enabled: rid !== null });
