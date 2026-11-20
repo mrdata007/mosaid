@@ -1,6 +1,9 @@
 // 0157: the owner picks SMS or e-mail for his recovery code. Only the chosen channel's contact starts a
-// recovery; e-mail only once verified; a new / cleared e-mail puts the choice back on SMS; each change
-// is a notice to the other owners and admins. Placeholder contacts only.
+// recovery; e-mail only once verified; each change is a notice to the other owners and admins.
+// 0221: a verified e-mail is the default route (back-fill + a newly verified e-mail); a new e-mail keeps
+// the choice (an e-mail route waits for the check: none meanwhile); a server with no SMS
+// (start_owner_recovery's 4th argument false) takes a verified e-mail whatever the choice, never a phone.
+// Placeholder contacts only.
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
@@ -22,6 +25,14 @@ const ctx = (role: Role): UserCtx => ({ userId: A.userIds[role], companyId: A.co
 const as = <T = Record<string, unknown>>(role: Role, text: string, params: unknown[] = []) => t.asUser(ctx(role), (q) => q<T>(text, params));
 const start = (contact: string) =>
   asAuth((q) => q<{ channel: string; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3)', [contact, sha(rnd()), sha(rnd())]));
+/** 0221: the API's call, with the server's SMS flag. */
+const start4 = (contact: string, smsOn: boolean) =>
+  asAuth((q) =>
+    q<{ channel: string; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3, $4)', [contact, sha(rnd()), sha(rnd()), smsOn]),
+  );
+/** The tests below start more codes than the hourly cap (3) allows. */
+const freshCap = () => sql('DELETE FROM auth.recoveries WHERE user_id = $1', [A.userIds.owner]);
+const channelOf = async () => (await as<{ channel: string; email_verified: boolean }>('owner', 'SELECT channel, email_verified FROM app.my_recovery()'))[0];
 
 const PHONE = '+212600778899';
 const MAIL = 'patron.canal@example.test';
@@ -36,12 +47,43 @@ afterAll(async () => {
 });
 
 describe('0157 recovery channel', () => {
-  it('default SMS: the phone starts a recovery; the e-mail (even verified) does not', async () => {
+  it('no e-mail yet: SMS; 0221: once verified, the e-mail is the route and the phone no longer is', async () => {
+    expect(await channelOf()).toMatchObject({ channel: 'sms' });
     await as('owner', 'SELECT app.set_recovery_email($1)', [MAIL]);
-    await sql('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [A.userIds.owner]);
-    expect(await as<{ channel: string }>('owner', 'SELECT channel FROM app.my_recovery()')).toEqual([{ channel: 'sms' }]);
+    // Not verified: still SMS (the phone works), the e-mail is no route.
+    expect(await channelOf()).toEqual({ channel: 'sms', email_verified: false });
     expect(await start(PHONE)).toEqual([{ channel: 'sms', destination: PHONE }]);
     expect(await start(MAIL)).toEqual([]);
+    await sql('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [A.userIds.owner]);
+    expect(await channelOf()).toEqual({ channel: 'email', email_verified: true });
+    expect(await start(MAIL)).toEqual([{ channel: 'email', destination: MAIL }]);
+    expect(await start(PHONE)).toEqual([]);
+  });
+
+  it('SMS chosen explicitly on a server with SMS: the phone, not the e-mail', async () => {
+    await freshCap();
+    await as('owner', `SELECT app.set_recovery_channel('sms')`);
+    expect(await channelOf()).toMatchObject({ channel: 'sms' });
+    expect(await start4(PHONE, true)).toEqual([{ channel: 'sms', destination: PHONE }]);
+    expect(await start4(MAIL, true)).toEqual([]);
+    // The 3-argument form is the SMS-on case.
+    expect(await start(PHONE)).toHaveLength(1);
+  });
+
+  it('server with no SMS: the verified e-mail works even with SMS chosen; a phone never does (same empty answer)', async () => {
+    await freshCap();
+    expect(await channelOf()).toMatchObject({ channel: 'sms' });
+    expect(await start4(PHONE, false)).toEqual([]);
+    expect(await start4('+212699999999', false)).toEqual([]);
+    expect(await start4(MAIL, false)).toEqual([{ channel: 'email', destination: MAIL }]);
+    expect(await start4('nobody@example.test', false)).toEqual([]);
+    // Junk flag: refused.
+    await expect(asAuth((q) => q('SELECT * FROM auth.start_owner_recovery($1, $2, $3, NULL)', [MAIL, sha(rnd()), sha(rnd())]))).rejects.toThrow('invalid_event');
+    // Limits unchanged: 3 an hour (one used just above).
+    expect(await start4(MAIL, false)).toHaveLength(1);
+    expect(await start4(MAIL, false)).toHaveLength(1);
+    expect(await start4(MAIL, false)).toEqual([]);
+    await freshCap();
   });
 
   it('e-mail chosen: only the e-mail starts it; the phone no longer does; admins are told', async () => {
@@ -62,15 +104,37 @@ describe('0157 recovery channel', () => {
     expect(await count()).toBe(before);
   });
 
-  it('a new e-mail puts the choice back on SMS (never a dead route); e-mail needs a verified address', async () => {
+  it('0221: a new e-mail keeps the e-mail choice: no route until it is verified, then it is the route', async () => {
+    await freshCap();
+    expect(await channelOf()).toMatchObject({ channel: 'email' });
     await as('owner', 'SELECT app.set_recovery_email($1)', ['autre.canal@example.test']);
-    expect(await as<{ channel: string; email_verified: boolean }>('owner', 'SELECT channel, email_verified FROM app.my_recovery()')).toEqual([
-      { channel: 'sms', email_verified: false },
-    ]);
+    expect(await channelOf()).toEqual({ channel: 'email', email_verified: false });
+    // No route meanwhile, on any server: not the phone, not the old address, not the new one.
+    expect(await start(PHONE)).toEqual([]);
+    expect(await start(MAIL)).toEqual([]);
+    expect(await start('autre.canal@example.test')).toEqual([]);
+    expect(await start4('autre.canal@example.test', false)).toEqual([]);
     await expect(as('owner', `SELECT app.set_recovery_channel('email')`)).rejects.toThrow('email_unverified');
+    await sql('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [A.userIds.owner]);
+    expect(await channelOf()).toEqual({ channel: 'email', email_verified: true });
+    expect(await start('autre.canal@example.test')).toHaveLength(1);
+  });
+
+  it('0221: SMS chosen + a new e-mail: SMS stays (the phone still works); verified -> e-mail again; cleared -> SMS', async () => {
+    await freshCap();
+    await as('owner', `SELECT app.set_recovery_channel('sms')`);
+    await as('owner', 'SELECT app.set_recovery_email($1)', ['troisieme.canal@example.test']);
+    expect(await channelOf()).toEqual({ channel: 'sms', email_verified: false });
     expect(await start(PHONE)).toHaveLength(1);
-    // The table refuses e-mail without a verified address, whatever the path.
-    await expect(sql(`UPDATE auth.credentials SET recovery_channel = 'email' WHERE user_id = $1`, [A.userIds.owner])).rejects.toThrow();
+    await sql('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [A.userIds.owner]);
+    expect(await channelOf()).toMatchObject({ channel: 'email' });
+    await as('owner', 'SELECT app.set_recovery_email(NULL)');
+    expect(await channelOf()).toEqual({ channel: 'sms', email_verified: false });
+    // (No start here: this seeded seat counts as activated only through its e-mail, 0194.)
+    // Back to the verified MAIL for the tests below.
+    await as('owner', 'SELECT app.set_recovery_email($1)', [MAIL]);
+    await sql('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [A.userIds.owner]);
+    await freshCap();
   });
 
   it('an owner with no phone: a verified e-mail becomes his route at once; a display-name address is refused', async () => {

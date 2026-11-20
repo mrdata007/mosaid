@@ -14,7 +14,7 @@ import { dbSessions } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
-import { registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
+import { opRefusedByServer, registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
@@ -169,6 +169,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       if (!token) return reply.code(401).send({ code: 'no_session' });
       const input = entry.op.input.safeParse(req.body ?? {});
       if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
+      // 0221: what this server cannot send refuses the op before its SQL (no SMS: no SMS route).
+      const refused = opRefusedByServer(entry.op.name, input.data, deps.recoverySender ?? null);
+      if (refused) return reply.code(409).send({ code: refused });
       const data = await runOp({ pool: deps.db, sessions, now }, entry, token, input.data);
       return { data };
     });
