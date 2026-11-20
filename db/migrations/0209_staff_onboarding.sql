@@ -66,6 +66,10 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
        OR jsonb_typeof(p_admin->'name') IS DISTINCT FROM 'string' OR jsonb_typeof(p_admin->'phone') IS DISTINCT FROM 'string' THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
+    -- QA STOP 5 N5-1: no invisible company or person name, no direction override in a name
+    IF NOT (staff._name_ok(p_name) AND staff._name_ok(p_owner->>'name') AND staff._name_ok(p_admin->>'name')) THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
     IF p_demo_request IS NOT NULL THEN
       SELECT d.status, d.company_id INTO d_status, d_company FROM public.demo_requests d WHERE d.id = p_demo_request FOR UPDATE;
       IF NOT FOUND THEN

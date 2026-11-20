@@ -28,6 +28,8 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   phone_taken: { status: 409, code: 'phone_taken' },
   phone_missing: { status: 409, code: 'phone_missing' },
   already_converted: { status: 409, code: 'already_converted' },
+  // QA STOP 5 S5-2: a person who belongs to another company too (0193 app._refuse_other_company)
+  other_company: { status: 409, code: 'other_company' },
 });
 
 /**

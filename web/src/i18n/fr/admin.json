@@ -92,9 +92,10 @@
     "not_found": "Introuvable.",
     "invalid_phone": "Un numéro n'est pas valide (format +212…).",
     "same_phone": "Le propriétaire et la personne qui installe ne peuvent pas avoir le même numéro.",
-    "phone_taken": "Ce numéro est déjà utilisé par un compte Mosaid.",
+    "phone_taken": "Ce numéro est déjà utilisé par un compte Mosaid. Si c’est votre essai précédent, ouvrez l’entreprise et faites « Nouvelle fiche ».",
     "phone_missing": "Cette personne n'a pas de numéro : impossible de faire une fiche.",
-    "already_converted": "Cette demande a déjà donné une entreprise.",
+    "already_converted": "Cette demande a déjà donné une entreprise. Pour une fiche perdue, ouvrez l’entreprise et faites « Nouvelle fiche ».",
+    "other_company": "Cette personne appartient aussi à une autre entreprise : pas de fiche depuis ici.",
     "generic": "Une erreur est survenue. Réessayez."
   },
   "onboarding": {

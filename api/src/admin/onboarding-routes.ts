@@ -87,7 +87,22 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
 
   if (port === null) return;
 
+  // QA STOP 5 S5-1: the sheet password is hashed (argon2, costly) before the database call that checks the
+  // session and role. A cheap session read first, so a bad cookie or a lecture / exploitation session is
+  // refused without any hashing; the 0209 functions still check the same again (the rule stays in the database).
+  // Thrown inside staffCall, so a wrong role is recorded (auth_events 'refused') as a database refusal is.
+  const requireAdmin = async (th: string): Promise<void> => {
+    await staffCall(pool, th, async (c) => {
+      const rows = await c.query<{ role: string; must_change_password: boolean }>('SELECT role, must_change_password FROM staff.session($1)', [th]);
+      const s = rows[0];
+      if (!s) throw new AdminError(401, 'no_session');
+      if (s.must_change_password) throw new AdminError(403, 'password_change_required');
+      if (s.role !== 'admin') throw new AdminError(403, 'forbidden_role');
+    });
+  };
+
   const create = async (th: string, b: z.output<typeof AdminCreateCompanyBody>, demoRequestId?: string) => {
+    await requireAdmin(th);
     const out = await staffCall(pool, th, (c) =>
       port.createCompany(c, {
         tokenHash: th,
@@ -117,6 +132,7 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
     const th = tokenHashOf(req);
     const b = parse(AdminIssueSheetBody, req.body);
     const companyId = idParam(req);
+    await requireAdmin(th);
     const out = await staffCall(pool, th, (c) =>
       port.issueSheet(c, { tokenHash: th, clientEventId: b.clientEventId, reason: b.reason, companyId, userId: b.userId }),
     );

@@ -26,6 +26,7 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'too_large',
   // slice A8
   'already_converted',
+  'other_company',
   'invalid_phone',
   'phone_missing',
   'phone_taken',
@@ -157,6 +158,7 @@ export function adminErrorKey(e: unknown):
   | 'error.phone_taken'
   | 'error.phone_missing'
   | 'error.already_converted'
+  | 'error.other_company'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -176,6 +178,7 @@ export function adminErrorKey(e: unknown):
     case 'phone_taken':
     case 'phone_missing':
     case 'already_converted':
+    case 'other_company':
       return `error.${e.code}`;
     default:
       return 'error.generic';

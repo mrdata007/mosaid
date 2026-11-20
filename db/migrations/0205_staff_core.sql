@@ -206,6 +206,26 @@ CREATE FUNCTION staff._clean_reason(p text) RETURNS text
     SELECT regexp_replace(p, '^[\u0009-\u000D\u0020\u0085\u00A0\u1680\u180E\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF]+|[\u0009-\u000D\u0020\u0085\u00A0\u1680\u180E\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF]+$', '', 'g')
   $$;
 
+-- Visible characters of a text: length without white space and invisible marks ANYWHERE in it (format
+-- characters: zero-width, direction marks / overrides, soft hyphen, variation selectors, filler letters).
+-- A reason needs 10 visible characters and a name at least one (QA STOP 5 N5-1). The contract's
+-- visibleLength counts the same set.
+CREATE FUNCTION staff._visible_length(p text) RETURNS integer
+  LANGUAGE sql IMMUTABLE
+  SET search_path = staff, pg_catalog, pg_temp
+  AS $$
+    SELECT length(regexp_replace(p, '[\u0009-\u000D\u0020\u0085\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0]', '', 'g'))
+  $$;
+
+-- A name staff may type: at least one visible character and no direction mark or override (they can
+-- make a name read as another one in a French / Arabic screen; QA STOP 5 N5-1).
+CREATE FUNCTION staff._name_ok(p text) RETURNS boolean
+  LANGUAGE sql IMMUTABLE
+  SET search_path = staff, pg_catalog, pg_temp
+  AS $$
+    SELECT p IS NOT NULL AND staff._visible_length(p) > 0 AND p !~ '[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]'
+  $$;
+
 CREATE FUNCTION staff._auth_event(p_staff uuid, p_email text, p_kind text, p_detail text, p_ip text) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -330,7 +350,7 @@ CREATE FUNCTION staff._audit(p_actor text, p_staff uuid, p_action text, p_compan
     v bigint;
     r text := staff._clean_reason(p_reason);
   BEGIN
-    IF r IS NULL OR length(r) < 10 OR length(r) > 500 THEN
+    IF r IS NULL OR length(r) < 10 OR length(r) > 500 OR staff._visible_length(r) < 10 THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     INSERT INTO staff.audit_log (actor, staff_id, action, company_id, target, reason, before, after, client_event_id, ip)

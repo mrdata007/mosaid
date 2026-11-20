@@ -37,6 +37,7 @@ export const ADMIN_CODES = [
   'internal',
   'no_session',
   'not_found',
+  'other_company',
   'password_change_required',
   'phone_missing',
   'phone_taken',
@@ -73,6 +74,14 @@ export const cleanReason = (s: string): string => s.replace(REASON_EDGE_RE, '');
 /** Characters (code points, as Postgres length() counts them). */
 export const reasonLength = (s: string): number => [...cleanReason(s)].length;
 
+/** White space and invisible marks anywhere in a text (the database's staff._visible_length set, 0205). */
+const INVISIBLE_RE = new RegExp('[\u0009-\u000D\u0020\u0085\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0]', 'gu');
+const BIDI_RE = new RegExp('[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]', 'u');
+/** Visible characters (QA STOP 5 N5-1): a reason needs 10, a name at least one. */
+export const visibleLength = (s: string): number => [...s.replace(INVISIBLE_RE, '')].length;
+/** A name: one visible character at least, no direction mark or override (the database's staff._name_ok). */
+export const nameOk = (s: string): boolean => visibleLength(s) > 0 && !BIDI_RE.test(s);
+
 const Reason = z
   .string()
   .max(4 * REASON_MAX)
@@ -80,7 +89,7 @@ const Reason = z
   .transform(cleanReason)
   .refine((s) => {
     const n = [...s].length;
-    return n >= REASON_MIN && n <= REASON_MAX;
+    return n >= REASON_MIN && n <= REASON_MAX && visibleLength(s) >= REASON_MIN;
   });
 
 /** POST /admin/v1/login — e-mail + password; any failure answers bad_credentials. */
@@ -412,8 +421,8 @@ export function adminPhone(raw: string): string {
 const AdminPhone = z.string().max(40).transform(adminPhone).pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/));
 // The database refuses a control character in a name (0194); refused here first.
 const NO_CONTROL = /^[^\u0000-\u001f\u007f]*$/;
-const PersonName = z.string().trim().min(1).max(80).regex(NO_CONTROL);
-const CompanyName = z.string().trim().min(1).max(120).regex(NO_CONTROL);
+const PersonName = z.string().trim().min(1).max(80).regex(NO_CONTROL).refine(nameOk);
+const CompanyName = z.string().trim().min(1).max(120).regex(NO_CONTROL).refine(nameOk);
 export const AdminSeat = z.strictObject({ name: PersonName, phone: AdminPhone });
 
 /** POST /admin/v1/companies — the company, its owner (from the signed order, never the employee's number) and the set-up person. */

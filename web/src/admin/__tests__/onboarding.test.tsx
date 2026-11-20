@@ -96,7 +96,7 @@ describe('create a company', () => {
     dialog = await screen.findByRole('dialog');
     await fill(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
-    expect(await screen.findByText('Ce numéro est déjà utilisé par un compte Mosaid.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Ce numéro est déjà utilisé par un compte Mosaid./)).toBeInTheDocument();
     expect(screen.queryByTestId('access-sheet')).toBeNull();
   });
 

@@ -2,7 +2,7 @@
 // the write is sent; it is the only confirmation (D1-bis: no code, no step-up).
 // Counted as the API and the database count it (contract cleanReason: edges stripped of whitespace AND
 // zero-width marks; characters = code points) and sent without a NUL byte.
-import { cleanReason, noNul, REASON_MAX, REASON_MIN, reasonLength } from '@erp/contract';
+import { cleanReason, noNul, REASON_MAX, REASON_MIN, reasonLength, visibleLength } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../views/dialog/Dialog';
@@ -11,7 +11,7 @@ export { REASON_MAX, REASON_MIN };
 
 export function reasonOk(r: string): boolean {
   const n = reasonLength(r);
-  return noNul(r) && n >= REASON_MIN && n <= REASON_MAX;
+  return noNul(r) && n >= REASON_MIN && n <= REASON_MAX && visibleLength(cleanReason(r)) >= REASON_MIN;
 }
 
 /**
