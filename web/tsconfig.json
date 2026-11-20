@@ -30,9 +30,11 @@
     "vite.admin.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",
-    "playwright.real-api.config.ts"
+    "playwright.real-api.config.ts",
+    "playwright.admin.config.ts"
   ],
   "exclude": [
-    "e2e/real-api/server.ts"
+    "e2e/real-api/server.ts",
+    "e2e/admin/server.ts"
   ]
 }
