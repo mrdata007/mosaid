@@ -208,7 +208,15 @@
     "sent": "Demande envoyée",
     "empty": "Écrivez ce qu'il faut, choisissez un article ou prenez une photo.",
     "tabs": {
-      "lines": "Articles"
+      "lines": "Articles",
+      "transfers": "Transferts"
+    },
+    "transfer": {
+      "item": "Article",
+      "route": "Trajet",
+      "routeValue": "{{from}} → {{to}}",
+      "open": "Ouvrir le transfert",
+      "gone": "Transfert introuvable"
     },
     "line": {
       "what": "Quoi ?",
@@ -260,6 +268,7 @@
     "submit": "Transférer",
     "from": "Depuis",
     "qty": "Quantité (unité de base)",
+    "unitHelp": "Tapez la quantité dans l'unité de stock de l'article, affichée à côté. Si le chantier a demandé dans une autre unité, la case reste vide.",
     "help": "Votre code PIN sera demandé."
   },
   "refuse": {
