@@ -4,13 +4,14 @@
 // cancelled project is read-only), the smart buttons from projects.get (a null count = no button, M-PR-61) and the
 // W8b tabs: Feuilles de temps, Bilan (costs.view), Journal (projects.manage) — those two are not drawn and never
 // fetched without their code. "Nouveau" opens the PR-11 dialog over the list (?new=1).
-import { customersList, membersPick, projectsAccept, projectsCancel, projectsClose, projectsCreate, projectsGet, projectsList, projectsReopen, projectsSetHealth, projectsUpdate, projectTagsList, type OpOutput } from '@erp/contract';
+import { chantiersGet, customersList, membersPick, projectsAccept, projectsCancel, projectsClose, projectsCreate, projectsGet, projectsList, projectsReopen, projectsSetHealth, projectsUpdate, projectTagsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
+import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
@@ -25,7 +26,8 @@ import { boardPath, formatMinutes, HEALTH_TONE, HEALTHS, healthKey, isFrozen, li
 import { ProjectLinesPanel } from './timesheets';
 import { pk, Refusal, Row } from './ui';
 
-export type Project = NonNullable<OpOutput<typeof projectsGet>>;
+/** The project as the form shows it; sitePath = its chantier (L8: a chantier IS a project, same id), null = none or not visible. */
+export type Project = NonNullable<OpOutput<typeof projectsGet>> & { sitePath?: string | null };
 type ProjectRow = RowOf<typeof projectsList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -334,6 +336,9 @@ export function projectActions(r: Project | null): FormAction<Project>[] {
 
 export function projectSmartButtons(r: Project): SmartButton[] {
   const out: SmartButton[] = [{ id: 'tasks', labelKey: pk('smart.tasks'), count: r.taskCount, icon: 'inout', to: boardPath(r.id) }];
+  // L8: the chantier of this project (the chantier form already links back to the project)
+  if (r.sitePath) out.push({ id: 'site', labelKey: pk('smart.site'), count: null, icon: 'document', to: r.sitePath, fit: true });
+  // L8 / C2 (server needed): quotes.list, orders.list and invoices.list take no project filter, so these stay inert
   if (r.quoteCount !== null) out.push({ id: 'quotes', labelKey: pk('smart.quotes'), count: r.quoteCount, icon: 'sales', inert: true });
   if (r.orderCount !== null) out.push({ id: 'orders', labelKey: pk('smart.orders'), count: r.orderCount, icon: 'sales', inert: true });
   if (r.invoiceCount !== null) out.push({ id: 'invoices', labelKey: pk('smart.invoices'), count: r.invoiceCount, icon: 'invoice', inert: true });
@@ -342,15 +347,29 @@ export function projectSmartButtons(r: Project): SmartButton[] {
   return out;
 }
 
+/** Where a chantier opens (Chantiers app, sites.view). */
+export const sitePath = (projectId: string) => `/a/chantiers/chantiers/${encodeURIComponent(projectId)}`;
+
+/**
+ * projects.get + its chantier probe (L8): chantiers.get answers null for a project that is not a chantier or a site
+ * the person may not see; asked only with sites.view, and never holds the form back (no button while it loads).
+ */
+function useProject(rid: string | null) {
+  const q = useOp(projectsGet, { projectId: rid ?? NO_ID }, { enabled: rid !== null });
+  const open = useOpenable();
+  const canSites = open(sitePath(rid ?? NO_ID)) !== null;
+  const site = useOp(chantiersGet, { projectId: rid ?? NO_ID }, { enabled: rid !== null && canSites });
+  const path = site.data && rid ? sitePath(rid) : null;
+  const data = useMemo(() => (q.data ? { ...q.data, sitePath: path } : q.data), [q.data, path]);
+  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+}
+
 const frozenOrNew = (r: Project | null) => r !== null && isFrozen(r.status);
 
 export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
   key: 'projet.project.form',
   editNeeds: ['projects.manage'],
-  useRecord(rid) {
-    const q = useOp(projectsGet, { projectId: rid ?? NO_ID }, { enabled: rid !== null });
-    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
-  },
+  useRecord: useProject,
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'project', recordId: r.id }),
   titleStar: true,
