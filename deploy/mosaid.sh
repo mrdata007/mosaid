@@ -9,6 +9,7 @@
 #   deploy/mosaid.sh backup    nightly backup (database dump + Drive copy -> backup box)
 #   deploy/mosaid.sh check-backup  dead-man check: alert when the last good backup is too old
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
+#   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
 #   deploy/mosaid.sh alert <text>  send an alert (systemd OnFailure uses it)
 #   deploy/mosaid.sh drill     restore drill into a SEPARATE project (deploy/scripts/restore-drill.sh)
@@ -54,6 +55,7 @@ case "$cmd" in
   backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
   check-backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
   purge-drive) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
+  purge-demo-requests) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
   import-notices) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
   alert) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/alert.sh "${*:-Mosaid alert}" ;;
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
