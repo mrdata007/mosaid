@@ -36,7 +36,7 @@ VITE="$HERE/../../web/vite.config.ts"
 hdr() { grep -i "^$1:" "$TMP/h" | head -n 1 | cut -d: -f2- | sed -e 's/^ *//' -e 's/\r$//'; }
 csp="$(hdr Content-Security-Policy)"
 if [[ -f "$VITE" ]]; then
-  want="$(grep -A1 "'Content-Security-Policy'" "$VITE" | tail -n 1 | sed -e 's/^ *"//' -e 's/",\{0,1\} *$//')"
+  want="$(grep -A1 "'Content-Security-Policy'" "$VITE" | tail -n 1 | sed -n -E 's/^[[:space:]]*"([^"]*)".*$/\1/p')"   # the text between the quotes; whatever follows (comma, CR, comment) is dropped
   if [[ "$csp" == "$want" ]]; then ok "CSP equals web/vite.config.ts"; else ko "CSP differs: got [$csp] want [$want]"; fi
 else
   [[ -n "$csp" ]] && ok "CSP present" || ko "CSP missing"

@@ -6,5 +6,5 @@ services:
       - fakebox:/remote
 volumes:
   fakebox:
-    name: mosaid-localtest-fakebox
+    name: ${MOSAID_FAKEBOX:-mosaid-localtest-fakebox}
     external: true   # created by localtest.sh

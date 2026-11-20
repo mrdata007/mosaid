@@ -50,6 +50,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./bootstrap.sql:/bootstrap/bootstrap.sql:ro
+      - ./roles.sql:/bootstrap/roles.sql:ro
       - ./initdb:/docker-entrypoint-initdb.d:ro
     networks: [backend]
     healthcheck:
@@ -214,6 +215,10 @@ services:
       FILES_DIR: /data/files
       FILES_MASTER_KEY: ${FILES_MASTER_KEY:?set FILES_MASTER_KEY in the env file}
       FILES_MASTER_KEY_ID: ${FILES_MASTER_KEY_ID:-k1}
+      # create-company / issue-credentials (mosaid.sh) hash the access sheet with the API's own pepper
+      # (a different one = a sheet that never logs in) and print links on the app address.
+      PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in the env file}
+      WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       # Empty values make backup.sh fail loudly (and alert), never skip a step silently.
       AGE_RECIPIENT: ${AGE_RECIPIENT:-}
       BACKUP_REMOTE: ${BACKUP_REMOTE:-}
