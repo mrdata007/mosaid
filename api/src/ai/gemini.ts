@@ -32,7 +32,7 @@ export const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/
 export const GEMINI_API_REVISION = '2026-05-20';
 
 /** The part of fetch used here (tests pass a fake). */
-export type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{
+export type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal; redirect: 'error' }) => Promise<{
   ok: boolean;
   status: number;
   body: ReadableStream<Uint8Array> | null;
@@ -52,11 +52,11 @@ export function buildInteraction(req: ModelRequest): Record<string, unknown> {
   const input: Record<string, unknown>[] = [];
   for (const d of req.documents) {
     input.push({ type: 'text', text: `Document : ${d.title || 'document'}` });
-    input.push({ type: 'document', mime_type: d.mime, data: d.data.toString('base64') });
+    input.push({ type: d.mime === 'application/pdf' ? 'document' : 'image', mime_type: d.mime, data: d.data.toString('base64') });
   }
   if (req.perCall !== '') input.push({ type: 'text', text: req.perCall });
   input.push({ type: 'text', text: req.instruction });
-  return {
+  const body: Record<string, unknown> = {
     model: req.model,
     system_instruction: system,
     input,
@@ -64,6 +64,8 @@ export function buildInteraction(req: ModelRequest): Record<string, unknown> {
     stream: true,
     store: false,
   };
+  if (req.jsonSchema) body.response_format = { type: 'text', mime_type: 'application/json', schema: req.jsonSchema };
+  return body;
 }
 
 export function usageFrom(u: GeminiUsage | undefined): ModelUsage {
@@ -93,6 +95,7 @@ export function stopReasonOf(status: unknown): string | null {
 
 interface FinalInteraction {
   status?: unknown;
+  steps?: unknown;
   usage?: GeminiUsage;
   model?: unknown;
 }
@@ -108,26 +111,50 @@ async function* sseEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<SseE
   let buf = '';
   let event = '';
   let data: string[] = [];
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let nl: number;
-    while ((nl = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, nl).replace(/\r$/, '');
-      buf = buf.slice(nl + 1);
-      if (line === '') {
-        if (data.length > 0 || event !== '') yield { event, data: data.join('\n') };
-        event = '';
-        data = [];
-      } else if (line.startsWith('event:')) {
-        event = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        data.push(line.slice(5).replace(/^ /, ''));
-      }
+  // One line: a blank one ends the event. Returns the finished event, if any.
+  const take = (line: string): SseEvent | null => {
+    if (line === '') {
+      const ev = data.length > 0 || event !== '' ? { event, data: data.join('\n') } : null;
+      event = '';
+      data = [];
+      return ev;
     }
+    if (line.startsWith('event:')) event = line.slice(6).trim();
+    else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    return null;
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buf += done ? dec.decode() : dec.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).replace(/\r$/, '');
+        buf = buf.slice(nl + 1);
+        const ev = take(line);
+        if (ev) yield ev;
+      }
+      if (done) break;
+    }
+    // A stream that ends without a final newline: its last line and event still count (QA fix).
+    if (buf !== '') take(buf.replace(/\r$/, ''));
+    const last = take('');
+    if (last) yield last;
+  } finally {
+    // Stop reading (and free the connection) whenever the caller stops early.
+    void reader.cancel().catch(() => undefined);
   }
-  if (data.length > 0 || event !== '') yield { event, data: data.join('\n') };
+}
+
+/** The answer text from a final interaction's steps (used when the stream gave no text deltas). */
+function textOfSteps(steps: unknown): string {
+  if (!Array.isArray(steps)) return '';
+  const out: string[] = [];
+  for (const s of steps as { type?: unknown; content?: unknown }[]) {
+    if (!s || s.type !== 'model_output' || !Array.isArray(s.content)) continue;
+    for (const c of s.content as { type?: unknown; text?: unknown }[]) if (c && c.type === 'text' && typeof c.text === 'string') out.push(c.text);
+  }
+  return out.join('');
 }
 
 export function geminiModelClient(fetchFn: FetchFn, apiKey: string): ModelClient {
@@ -147,6 +174,8 @@ export function geminiModelClient(fetchFn: FetchFn, apiKey: string): ModelClient
           headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey, 'api-revision': GEMINI_API_REVISION },
           body: JSON.stringify(buildInteraction(req)),
           signal,
+          // Never follow a redirect: the key header would go with it.
+          redirect: 'error',
         });
         // An HTTP error before the stream (400 / 429 / 5xx) is refused before any answer: not billed.
         if (!res.ok || !res.body) throw new ModelCallError('model_error', NO_USAGE);
@@ -180,10 +209,14 @@ export function geminiModelClient(fetchFn: FetchFn, apiKey: string): ModelClient
         cut();
       }
       if (!final) return cut();
-      const usage = usageFrom(final.usage);
+      // Started, so billed: a final interaction with no token count (missing / renamed fields) is
+      // counted at the estimate, never at zero (QA fix).
+      const reported = usageFrom(final.usage);
+      const usage = reported.inputTokens + reported.outputTokens + reported.cacheReadTokens > 0 ? reported : estimateUsage(req);
       const stopReason = stopReasonOf(final.status);
       // failed / cancelled / unknown: billed for what Google counted (never less than nothing).
       if (stopReason === null) throw new ModelCallError(signal.aborted ? 'model_timeout' : 'model_error', usage);
+      if (text === '') text = textOfSteps(final.steps);
       return { text, stopReason, model: typeof final.model === 'string' ? final.model : req.model, usage };
     },
   };

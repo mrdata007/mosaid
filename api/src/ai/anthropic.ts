@@ -20,17 +20,20 @@ const API_BASE_URL = 'https://api.anthropic.com';
 export function buildRequest(req: ModelRequest): Anthropic.MessageStreamParams {
   const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: req.system }];
   if (req.cacheable !== '') system.push({ type: 'text', text: req.cacheable, cache_control: { type: 'ephemeral' } });
-  const content: Anthropic.ContentBlockParam[] = req.documents.map((d) => ({
-    type: 'document' as const,
-    source: { type: 'base64' as const, media_type: d.mime, data: d.data.toString('base64') },
-    title: d.title || 'document',
-  }));
+  const content: Anthropic.ContentBlockParam[] = req.documents.flatMap((d): Anthropic.ContentBlockParam[] =>
+    d.mime === 'application/pdf'
+      ? [{ type: 'document', source: { type: 'base64', media_type: d.mime, data: d.data.toString('base64') }, title: d.title || 'document' }]
+      : [
+          { type: 'text', text: `Document : ${d.title || 'document'}` },
+          { type: 'image', source: { type: 'base64', media_type: d.mime, data: d.data.toString('base64') } },
+        ],
+  );
   if (req.perCall !== '') content.push({ type: 'text', text: req.perCall });
   content.push({ type: 'text', text: req.instruction });
   return {
     model: req.model,
     max_tokens: req.maxOutputTokens,
-    output_config: { effort: 'medium' },
+    output_config: req.jsonSchema ? { effort: 'medium', format: { type: 'json_schema', schema: req.jsonSchema } } : { effort: 'medium' },
     system,
     messages: [{ role: 'user', content }],
   };

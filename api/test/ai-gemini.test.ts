@@ -226,3 +226,79 @@ describe('config', () => {
     expect(loadConfig({ ...base, GEMINI_API_KEY: 'test-key-not-real' }).geminiApiKey).toBe('test-key-not-real');
   });
 });
+
+describe('QA fixes and inbox needs', () => {
+  const s = () => new AbortController().signal;
+  it('a final interaction with no usage is counted at the estimate, never at zero (completed and failed)', async () => {
+    const noUsage = (st: string) =>
+      sse([
+        ['interaction.created', { interaction: { id: 'i' } }],
+        ['interaction.completed', { interaction: { status: st } }],
+      ]);
+    const a = await geminiModelClient(fake(ok(noUsage('completed'))).f, 'k').complete(req, s());
+    expect(a.usage).toEqual(estimateUsage(req));
+    const e = await geminiModelClient(fake(ok(noUsage('failed'))).f, 'k').complete(req, s()).catch((x) => x);
+    expect(e.code).toBe('model_error');
+    expect(e.usage).toEqual(estimateUsage(req));
+  });
+
+  it('a stream with no final newline still delivers its last event; CRLF lines work', async () => {
+    const body = good.replace(/\n/g, '\r\n').replace(/(\r\n)+$/, '');
+    const cutDone = body.slice(0, body.lastIndexOf('event: done')).replace(/(\r\n)+$/, '');
+    const a = await geminiModelClient(fake(ok(cutDone)).f, 'k').complete(req, s());
+    expect(a.text).toBe('{"a":1}');
+    expect(a.stopReason).toBe('end_turn');
+  });
+
+  it('[DONE] before interaction.completed: cut, billed at the estimate', async () => {
+    const body = sse([['interaction.created', { interaction: { id: 'i' } }], ['done', '[DONE]']]);
+    const e = await geminiModelClient(fake(ok(body)).f, 'k').complete(req, s()).catch((x) => x);
+    expect(e.code).toBe('model_error');
+    expect(e.usage).toEqual(estimateUsage(req));
+  });
+
+  it('error event before interaction.created: model_error, not billed', async () => {
+    const body = sse([['error', { error: { message: 'bad', code: 'invalid' }, event_type: 'error' }]]);
+    const e = await geminiModelClient(fake(ok(body)).f, 'k').complete(req, s()).catch((x) => x);
+    expect(e.code).toBe('model_error');
+    expect(e.usage.inputTokens + e.usage.outputTokens).toBe(0);
+  });
+
+  it('no text deltas: the answer is read from the final steps (model_output only)', async () => {
+    const body = sse([
+      ['interaction.created', { interaction: { id: 'i' } }],
+      [
+        'interaction.completed',
+        {
+          interaction: {
+            status: 'completed',
+            usage: { total_input_tokens: 10, total_output_tokens: 2 },
+            steps: [
+              { type: 'thought', content: [{ type: 'text', text: 'NO' }] },
+              { type: 'model_output', content: [{ type: 'text', text: 'OK' }] },
+            ],
+          },
+        },
+      ],
+    ]);
+    expect((await geminiModelClient(fake(ok(body)).f, 'k').complete(req, s())).text).toBe('OK');
+  });
+
+  it('never follows a redirect (the key header would go with it)', async () => {
+    const { f, calls } = fake(ok(good));
+    await geminiModelClient(f, 'k').complete(req, s());
+    expect(calls[0]!.init.redirect).toBe('error');
+  });
+
+  it('images and a JSON schema (inbox): image parts and response_format on Gemini', () => {
+    const schema = { type: 'object', properties: { class: { type: 'string' } } };
+    const b = buildInteraction({
+      ...req,
+      documents: [{ mime: 'image/jpeg', data: Buffer.from('jpg'), title: 'p1.jpg' }],
+      jsonSchema: schema,
+    }) as { input: unknown[]; response_format: unknown };
+    expect(b.input[1]).toEqual({ type: 'image', mime_type: 'image/jpeg', data: Buffer.from('jpg').toString('base64') });
+    expect(b.response_format).toEqual({ type: 'text', mime_type: 'application/json', schema });
+    expect(buildInteraction(req)).not.toHaveProperty('response_format');
+  });
+});

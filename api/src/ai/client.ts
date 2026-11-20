@@ -6,9 +6,13 @@
 // every company), a per-call text (this company's examples / facts), the user's instruction, and
 // PDFs. No tool, no web access: the model can only answer text.
 
+/** What a request may carry as a document: PDFs (Marchés, inbox) and page photos (inbox). */
+export type ModelDocumentMime = 'application/pdf' | 'image/jpeg' | 'image/png';
+export const MODEL_DOCUMENT_MIMES: readonly ModelDocumentMime[] = ['application/pdf', 'image/jpeg', 'image/png'];
+
 export interface ModelDocument {
-  /** Only PDFs are sent (the begin function checks the Drive file type). */
-  mime: 'application/pdf';
+  /** The caller checks the bytes match (Marchés: the begin function and a %PDF- check; inbox: its own). */
+  mime: ModelDocumentMime;
   data: Buffer;
   title: string;
 }
@@ -23,6 +27,11 @@ export interface ModelRequest {
   instruction: string;
   documents: ModelDocument[];
   maxOutputTokens: number;
+  /**
+   * Optional JSON schema the answer must follow (structured output): Claude output_config.format,
+   * Gemini response_format. The caller still validates the answer (the model may be cut short).
+   */
+  jsonSchema?: Record<string, unknown>;
 }
 
 export interface ModelUsage {
