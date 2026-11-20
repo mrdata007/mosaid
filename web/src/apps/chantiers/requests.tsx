@@ -536,8 +536,8 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
                 </select>
               </td>
               <td>
-                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />{' '}
-                <span data-testid={`base-unit-${l.key}`}>{l.itemId ? unitCode(baseUnitOf(l.itemId)) : ''}</span>
+                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
+                <span className="o-cw-baseunit" data-testid={`base-unit-${l.key}`}>{l.itemId ? unitCode(baseUnitOf(l.itemId)) : ''}</span>
               </td>
             </tr>
           ))}
