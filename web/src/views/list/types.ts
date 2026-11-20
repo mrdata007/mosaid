@@ -1,5 +1,5 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
-import { defineOp, listPage, z, type OpDef, type OpOutput } from '@erp/contract';
+import { defineOp, listPage, z, type ImportTargetKey, type OpDef, type OpOutput } from '@erp/contract';
 import type { ComponentType } from 'react';
 import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
@@ -114,6 +114,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * A-01: the purchase KPI header; never on pivot / graph / calendar / activity).
    */
   banner?: ComponentType;
+  /**
+   * Excel / CSV import (plan 2026-11-19 §6): the gear shows "Importer" and "Imports récents" when the caller holds
+   * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.
+   */
+  importTarget?: ImportTargetKey;
   /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
   groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
 }

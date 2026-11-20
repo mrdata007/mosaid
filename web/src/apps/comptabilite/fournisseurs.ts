@@ -106,6 +106,8 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     // "Nouveau" = Créer manuellement (bills.propose, purchases.draft); "Charger" (scan reading) is the inbox step
     createStub: kind === 'credit_notes',
     createNeeds: ['purchases.draft'],
+    // opening unpaid bills (Excel import, plan T4)
+    ...(kind === 'invoices' ? { importTarget: 'supplier_open_items' as const } : {}),
   });
 }
 
@@ -443,6 +445,7 @@ export const FOURNISSEURS_LIST = defineList({
   selectionActions: [],
   actionMenu: [],
   createStub: false,
+  importTarget: 'suppliers',
   createNeeds: ['partners.edit'],
 });
 
@@ -460,6 +463,9 @@ function supplierDraft(rec: Supplier | null): CustomerDraft {
     legalName: rec?.legalName ?? '',
     ice: rec?.ice ?? '',
     taxId: rec?.taxId ?? '',
+    tradeRegister: rec?.tradeRegister ?? '',
+    tradeRegisterCity: rec?.tradeRegisterCity ?? '',
+    professionalTax: rec?.professionalTax ?? '',
     address: rec?.address ?? '',
     city: rec?.city ?? '',
     phone: rec?.phone ?? '',

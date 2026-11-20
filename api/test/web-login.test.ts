@@ -586,6 +586,22 @@ describe('review fixes (W4 review)', () => {
   // 0155 adds /v1/web/shared/faces and /v1/shared-faces/:id (REVIEW STOP): the shared device's tiles and
   // a tile's photo, device cookie only, read-only, nothing for a browser that is not the shop device
   // (face-login.test.ts); the photo with CSP sandbox, nosniff, CORP same-origin, no-store.
+  // 0195 adds /v1/imports/:id/report and /v1/imports/templates/:target (REVIEW STOP 2): read-only
+  // downloads (no write, ROLLBACK), session cookie or Bearer, the CSRF guard as every route, then
+  // data.import / author / pack in the database; attachment, CSP sandbox, nosniff, no-store.
+  it('import downloads with a cookie: cross-site -> 403 bad_origin; same-origin -> the import rules (no data.import -> 403), with the download headers', async () => {
+    const b = await signedIn(ownerA, A.userIds.magasin, keep('583061'));
+    const url = `/v1/imports/${randomUUID()}/report`;
+    expect(await b.get(url, { extra: { 'sec-fetch-site': 'cross-site' } })).toMatchObject({ status: 403, body: { code: 'bad_origin' } });
+    expect(await b.get(url, { origin: 'https://evil.example' })).toMatchObject({ status: 403 });
+    const r = await b.get(url, { extra: { 'sec-fetch-site': 'same-origin' } });
+    expect(r).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(r.headers['content-security-policy']).toBe("sandbox; default-src 'none'");
+    expect(r.headers['x-content-type-options']).toBe('nosniff');
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect((await browser().get(url)).status).toBe(401);
+  });
+
   it('GET routes are exactly the reviewed list (a new GET must be reviewed: cookies make GETs authenticated)', async () => {
     const gets: string[] = [];
     const probe = makeApp();
@@ -599,6 +615,8 @@ describe('review fixes (W4 review)', () => {
       '/healthz',
       '/v1/check-photos/:checkId/:which',
       '/v1/files/:id',
+      '/v1/imports/:id/report',
+      '/v1/imports/templates/:target',
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
       '/v1/public/mail-unsubscribe',
       '/v1/shared-faces/:id',

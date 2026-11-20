@@ -11,6 +11,18 @@ export const API_ONLY_CODES = [
   'internal',
   'rate_limited',
   'too_large',
+  // Excel / CSV import (plan 2026-11-19 D3): a file refused before any line is read (= contract
+  // imports/cells.ts IMPORT_FILE_ERRORS, too_large above; a web test keeps the two lists together)
+  'old_xls',
+  'unsupported_type',
+  'unsafe_file',
+  'too_many_rows',
+  'too_many_columns',
+  'cell_too_long',
+  'parse_timeout',
+  'parser_busy',
+  'empty_file',
+  'bad_encoding',
   // login (Task 3)
   'invalid_code',
   'invalid_login',
@@ -161,6 +173,8 @@ export const DB_CODES = [
   'unknown_permission',
   // 0080: a worker counted more than one full day on one date across sites (409)
   'worker_busy',
+  // 0195: another import of the same company and target is running a chunk right now (409)
+  'import_busy',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

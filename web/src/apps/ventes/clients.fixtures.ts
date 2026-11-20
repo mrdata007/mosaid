@@ -27,6 +27,9 @@ export function demoCustomers(count = 40): DemoCustomer[] {
       legalName: i === 0 ? 'Atelier Atlas SARL' : null,
       ice: i === 0 ? '001122334000055' : null,
       taxId: null,
+      tradeRegister: i === 0 ? '12345' : null,
+      tradeRegisterCity: i === 0 ? 'Marrakech' : null,
+      professionalTax: null,
       address: i === 0 ? '12, rue des Artisans, Quartier Industriel' : null,
       city: first ? 'Marrakech' : CITIES[i % CITIES.length]!,
       phone: i % 3 === 0 ? `06 12 34 ${String(10 + (i % 90)).padStart(2, '0')} ${String(i % 100).padStart(2, '0')}` : null,
@@ -71,7 +74,7 @@ export function answerCustomers(all: DemoCustomer[], q: Partial<Query>): OpOutpu
 
 type CheckState = NonNullable<OpOutput<typeof customersGet>>['checkStatus'];
 
-const LEGAL_KEYS = ['legalName', 'ice', 'taxId', 'address', 'city', 'isCompany'];
+const LEGAL_KEYS = ['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city', 'isCompany'];
 
 /**
  * customers.list / get / update / create over one in-memory list; `updates` and `creates` record what the
@@ -115,6 +118,9 @@ export function customersServer(all = demoCustomers()): { entries: FixtureEntry[
           legalName: legal.legalName ?? null,
           ice: legal.ice ?? null,
           taxId: legal.taxId ?? null,
+          tradeRegister: legal.tradeRegister ?? null,
+          tradeRegisterCity: legal.tradeRegisterCity ?? null,
+          professionalTax: legal.professionalTax ?? null,
           address: legal.address ?? null,
           city: legal.city ?? null,
           phone: legal.phone ?? null,

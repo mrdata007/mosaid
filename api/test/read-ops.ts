@@ -32,6 +32,8 @@ export const READ_OPS = new Set([
   // 0102 (SP1)
   'transfers.get',
   'files.get',
+  // 0198
+  'files.face_placeholder',
   // Plan 4b S1
   'customers.list',
   'checks.waiting',
@@ -161,6 +163,8 @@ export const READ_OPS = new Set([
   'workers.proposals',
   'workers.list',
   'workers.identity_check',
+  // 0198
+  'employees.missing_photo',
   // Marchés publics (0068)
   'tenders.list',
   'tenders.aggregate',
@@ -253,5 +257,11 @@ export const READ_OPS = new Set([
   'ai_proposals.get',
   'ai.budget',
   'ai.usage_summary',
+  // Imports (0195)
+  'imports.targets',
+  'imports.list',
+  'imports.get',
+  'imports.rows',
+  'partners.index',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

@@ -1,7 +1,7 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, marchesRecoDigest, projectsList, purchaseOrdersKpis, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
 import type { RecoDigest, TenderRow } from './logic';
@@ -138,6 +138,8 @@ export interface AccueilOptions {
   sites?: number;
   kpis?: OpOutput<typeof purchaseOrdersKpis>;
   lowStock?: number;
+  /** 0198: employees still on the silhouette. */
+  photos?: number;
 }
 
 function lowStock(n: number): OpOutput<typeof stockReorder> {
@@ -154,5 +156,6 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
     fixture(marchesRecoDigest, o.digest ?? DIGEST),
     fixture(stockReorder, lowStock(o.lowStock ?? 2)),
     fixture(projectsList, { rows: [], total: o.sites ?? 4, groups: [], totals: null }),
+    fixture(employeesMissingPhoto, { count: o.photos ?? 3, rows: [] }),
   ];
 }

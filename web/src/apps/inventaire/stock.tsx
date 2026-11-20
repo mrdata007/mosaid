@@ -96,6 +96,7 @@ export const STOCK_LIST = defineList({
   actionMenu: [],
   // a new product is made in Ventes / Achats (items.save needs a photo on create)
   createStub: true,
+  importTarget: 'stock_opening',
   banner: SiteScopeBanner,
 });
 

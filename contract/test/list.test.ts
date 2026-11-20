@@ -77,6 +77,7 @@ describe('verdict V4 Brief A', () => {
     const base = {
       id: '00000000-0000-4000-8000-000000000001', name: 'A', photoPath: PHOTO_PLACEHOLDER_WEB, legalName: null, ice: null, taxId: null,
       address: null, city: null, phone: null, isCompany: false, paymentTermsDays: null, active: true,
+      tradeRegister: null, tradeRegisterCity: null, professionalTax: null,
     };
     expect(row.safeParse({ ...base, activityState: 'none', salesCount: null, invoiceCount: null }).success).toBe(true);
     expect(row.safeParse({ ...base, activityState: 'none', salesCount: 2 }).success).toBe(false);

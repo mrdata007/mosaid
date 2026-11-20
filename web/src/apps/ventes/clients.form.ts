@@ -2,9 +2,9 @@
 // catalogue points to). Backed by customers.get (the row + counters + the latest Checker status),
 // customers.update (partners.edit, only the changed keys) and customers.create (no picture: the API stores
 // a placeholder; no photos of people by construction, verdict V4 §6). Legal fields (raison sociale, ICE, IF,
-// adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
+// RC + ville du RC, patente, adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
 // every change of them, exactly as from the phones; the toast says so.
-import { customersCreate, customersGet, customersUpdate, type OpOutput } from '@erp/contract';
+import { customersCreate, customersGet, customersUpdate, legalIdHint, legalIdProblem, rcCityWarning, type LegalIdKind, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
@@ -23,6 +23,9 @@ export interface CustomerDraft {
   legalName: string;
   ice: string;
   taxId: string;
+  tradeRegister: string;
+  tradeRegisterCity: string;
+  professionalTax: string;
   address: string;
   city: string;
   phone: string;
@@ -38,6 +41,9 @@ function toDraft(rec: Customer | null): CustomerDraft {
     legalName: rec?.legalName ?? '',
     ice: rec?.ice ?? '',
     taxId: rec?.taxId ?? '',
+    tradeRegister: rec?.tradeRegister ?? '',
+    tradeRegisterCity: rec?.tradeRegisterCity ?? '',
+    professionalTax: rec?.professionalTax ?? '',
     address: rec?.address ?? '',
     city: rec?.city ?? '',
     phone: rec?.phone ?? '',
@@ -45,7 +51,42 @@ function toDraft(rec: Customer | null): CustomerDraft {
   };
 }
 
-const LEGAL = ['legalName', 'ice', 'taxId', 'address', 'city'] as const;
+const LEGAL = ['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city'] as const;
+
+/** The four legal ids of the form (contract legal-ids.ts: one rule for forms, zod, SQL and the import). */
+const LEGAL_IDS = ['ice', 'taxId', 'tradeRegister', 'professionalTax'] as const satisfies readonly (keyof CustomerDraft & LegalIdKind)[];
+
+/**
+ * The line under a legal-id field: the refusal in French (the save is blocked too, validate), else the soft
+ * warning of an unusual length (saving is allowed), else for the RC city a missing court city; null = nothing.
+ */
+export function legalIdFieldHint(d: CustomerDraft, id: LegalIdKind | 'tradeRegisterCity', rec: SavedLegalIds | null = null): string | null {
+  if (id === 'tradeRegisterCity') return rcCityWarning(d.tradeRegister, d.tradeRegisterCity);
+  // a value saved before 0197 in another shape, left as it is: a soft line only (the save is not blocked)
+  if (isLegacy(d, id, rec)) return LEGACY_HINT;
+  return legalIdHint(id, d[id]);
+}
+
+/** The legal ids as saved (customers.get / suppliers.get); null for a new partner. */
+export type SavedLegalIds = Partial<Record<LegalIdKind, string | null>>;
+
+/** Soft line under an unchanged value saved before the rule (0197); the server only checks a changed value. */
+export const LEGACY_HINT = 'Numéro enregistré avant le contrôle des chiffres : corrigez-le si possible.';
+
+/** The typed value is the saved one (trimmed), and that one breaks today's rule: never blocks the save. */
+const isLegacy = (d: CustomerDraft, k: LegalIdKind, rec: SavedLegalIds | null): boolean =>
+  rec !== null && d[k].trim() === (rec[k] ?? '').trim() && legalIdProblem(k, d[k].trim()) !== null;
+
+/**
+ * Field errors of the legal ids (the hard rule only; an unusual length is a warning, not an error). A value
+ * unchanged from the saved record is not checked (a partner from before 0197 with a free-text IF can still
+ * save a phone change; the form sends only changed keys, so the server never sees it either).
+ */
+export function legalIdErrors(d: CustomerDraft, rec: SavedLegalIds | null = null): Record<string, 'invalidNumber'> {
+  const e: Record<string, 'invalidNumber'> = {};
+  for (const k of LEGAL_IDS) if (!isLegacy(d, k, rec) && legalIdProblem(k, d[k].trim()) !== null) e[k] = 'invalidNumber';
+  return e;
+}
 
 /** customers.create input from a new draft: the name, and only the legal / contact keys that were filled. */
 export function createInput(d: CustomerDraft) {
@@ -102,6 +143,12 @@ const char = (id: keyof CustomerDraft, labelKey: FieldDef<CustomerDraft, Custome
   set: (d, v) => ({ ...d, [id]: String(v) }),
 });
 
+/** A legal-id field: the shared rule's refusal or warning under it. */
+const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<CustomerDraft, Customer>['labelKey']): FieldDef<CustomerDraft, Customer> => ({
+  ...char(id, labelKey),
+  useHint: (d, rec) => legalIdFieldHint(d, id, rec),
+});
+
 const EDIT = ['partners.edit'] as const;
 
 export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
@@ -119,8 +166,8 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   chatter: (r) => ({ recordType: 'customer', recordId: r.id }),
   title: (r) => r?.name ?? null,
   toDraft,
-  validate(d) {
-    const e: Record<string, 'required' | 'invalidNumber'> = {};
+  validate(d, rec) {
+    const e: Record<string, 'required' | 'invalidNumber'> = legalIdErrors(d, rec);
     if (!d.name.trim()) e.name = 'required';
     const n = d.paymentTermsDays.trim();
     if (n !== '' && !/^\d{1,4}$/.test(n)) e.paymentTermsDays = 'invalidNumber';
@@ -156,8 +203,11 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   left: [
     char('address', 'ventes:clientForm.address'),
     char('city', 'ventes:clientForm.city'),
-    char('ice', 'ventes:clientForm.ice'),
-    char('taxId', 'ventes:clientForm.taxId'),
+    legalId('ice', 'ventes:clientForm.ice'),
+    legalId('taxId', 'ventes:clientForm.taxId'),
+    legalId('tradeRegister', 'ventes:clientForm.tradeRegister'),
+    legalId('tradeRegisterCity', 'ventes:clientForm.tradeRegisterCity'),
+    legalId('professionalTax', 'ventes:clientForm.professionalTax'),
     char('legalName', 'ventes:clientForm.legalName'),
   ],
   right: [

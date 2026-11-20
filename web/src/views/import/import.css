@@ -1,0 +1,371 @@
+/* Import screen (plan 2026-11-19 §6): Odoo's import page with the Mosaid brand. Sizes from odoo-metrics.css,
+   colours from brand-map.css (stylelint: no raw px, no colour value in views/). */
+.o-import-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-import-content {
+  overflow: auto;
+}
+
+.o-import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-group-gap);
+  padding: var(--o-sheet-bg-pad-block) var(--o-sheet-bg-pad-inline);
+}
+
+.o-import__bar {
+  margin-block-end: 0;
+}
+
+.o-import__title {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--o-title-font);
+  line-height: var(--o-title-line);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-import__file {
+  color: var(--o-color-muted);
+  font-weight: var(--o-font-weight);
+}
+
+.o-import__note,
+.o-import__muted {
+  color: var(--o-color-muted);
+}
+
+.o-import__note {
+  margin: 0;
+}
+
+.o-import__problem,
+.o-import__missing {
+  margin: 0;
+  color: var(--o-color-danger);
+}
+
+.o-import__buttons,
+.o-import__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-cp-gap);
+}
+
+/* ---------- Fichier ---------- */
+.o-import__file-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-group-gap);
+  align-items: flex-start;
+}
+
+.o-import__drop {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--o-cp-gap);
+  min-inline-size: var(--o-search-w);
+  padding: var(--o-sheet-pad);
+  border: calc(var(--o-hairline) * 2) dashed var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+}
+
+.o-import__drop[data-over] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+}
+
+.o-import__drop-text {
+  margin: 0;
+  color: var(--o-color-text);
+}
+
+.o-import__pick {
+  cursor: pointer;
+}
+
+/* the real input sits inside the label, out of sight: the label carries Mosaid's focus ring */
+.o-import__pick:focus-within {
+  outline: none;
+  box-shadow: var(--o-focus);
+}
+
+.o-import__pick[aria-disabled="true"] {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+/* the real input stays in the page (keyboard, screen readers, tests) but out of sight */
+.o-import__input,
+.o-import__sr {
+  position: absolute;
+  inline-size: var(--o-hairline);
+  block-size: var(--o-hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.o-import__help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-cp-gap);
+  flex: 0 1 auto;
+}
+
+.o-import__limits {
+  margin: 0;
+  padding-inline-start: var(--o-sheet-pad);
+  color: var(--o-color-muted);
+}
+
+/* ---------- Colonnes ---------- */
+.o-import__columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-group-gap);
+}
+
+.o-import__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  background: var(--o-color-surface);
+}
+
+.o-import__table th,
+.o-import__table td {
+  padding: var(--o-list-cell-pad-block) var(--o-list-cell-pad-inline);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.o-import__table thead th {
+  block-size: var(--o-list-head-h);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-import__header {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-import__values {
+  max-inline-size: var(--o-search-w);
+  overflow: hidden;
+  color: var(--o-color-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-import__select,
+.o-import__text {
+  min-inline-size: var(--o-dropdown-min-w);
+  block-size: var(--o-input-h);
+  border: 0;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  background: transparent;
+  color: var(--o-color-text);
+  font: inherit;
+}
+
+.o-import__select:focus,
+.o-import__text:focus {
+  border-block-end-color: var(--o-color-action);
+  outline: none;
+}
+
+.o-import__text[aria-invalid="true"] {
+  border-block-end-color: var(--o-color-danger);
+}
+
+.o-import__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-facet-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-import__field {
+  padding: var(--o-badge-pad-block) var(--o-badge-pad-inline);
+  border-radius: var(--o-badge-radius);
+  background: var(--o-color-secondary-bg);
+  color: var(--o-color-secondary-text);
+}
+
+.o-import__field[data-mapped] {
+  background: var(--o-color-action-bg);
+  color: var(--o-color-text-strong);
+}
+
+.o-import__field[data-missing] {
+  background: var(--o-color-surface);
+  box-shadow: inset 0 0 0 var(--o-hairline) var(--o-color-danger);
+  color: var(--o-color-danger);
+}
+
+.o-import__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-group-gap);
+  margin: 0;
+  padding: var(--o-sheet-pad);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+}
+
+.o-import__options legend {
+  padding: 0 var(--o-cp-gap);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-import__option {
+  display: flex;
+  align-items: center;
+  gap: var(--o-label-gap);
+}
+
+/* ---------- Test / Import ---------- */
+.o-import__progress-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-group-gap);
+}
+
+.o-import__progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--o-cp-gap);
+}
+
+.o-import__bar-track {
+  flex: 1 1 auto;
+  min-inline-size: var(--o-dropdown-min-w);
+  block-size: var(--o-badge-pad-inline);
+  overflow: hidden;
+  border-radius: var(--o-badge-radius);
+  background: var(--o-color-secondary-bg);
+}
+
+.o-import__bar-fill {
+  block-size: 100%;
+  background: var(--o-color-primary);
+  transition: inline-size 0.2s ease;
+}
+
+.o-import__progress-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-import__done {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-import__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-group-gap);
+  margin: 0;
+}
+
+.o-import__count {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: var(--o-smart-w);
+  padding: var(--o-cp-gap) var(--o-btn-pad-inline);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+}
+
+.o-import__count dt {
+  color: var(--o-color-muted);
+}
+
+.o-import__count dd {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--o-title-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.o-import__count[data-kind="error"] dd {
+  color: var(--o-color-text-danger);
+}
+
+.o-import__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-cp-gap);
+}
+
+.o-import__lines-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--o-cp-gap);
+}
+
+.o-import__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-radio-label-gap);
+  cursor: pointer;
+}
+
+.o-import__status {
+  display: inline-block;
+  padding: var(--o-badge-pad-block) var(--o-badge-pad-inline);
+  border-radius: var(--o-badge-radius);
+  background: var(--o-color-badge-neutral);
+  color: var(--o-color-badge-neutral-text);
+  font-size: var(--o-badge-font);
+  line-height: var(--o-badge-line);
+}
+
+.o-import__status[data-status="ok"],
+.o-import__status[data-status="created"],
+.o-import__status[data-status="updated"] {
+  background: var(--o-color-badge-success);
+  color: var(--o-color-badge-text);
+}
+
+.o-import__status[data-status="warning"],
+.o-import__status[data-status="exists"],
+.o-import__status[data-status="already_imported"] {
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
+}
+
+.o-import__status[data-status="error"] {
+  background: var(--o-color-badge-danger);
+  color: var(--o-color-badge-text);
+}
+
+.o-import__more {
+  display: block;
+}
+
+/* " — " before a name or a help text (drawn, so the text itself stays the translated value) */
+.o-import__dash::before {
+  content: " — ";
+}
+
+.o-import__strong {
+  font-weight: var(--o-font-weight-strong);
+}

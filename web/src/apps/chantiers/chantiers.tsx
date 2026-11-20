@@ -22,6 +22,7 @@ import { ck, formatBp, modeKey, type SiteMode } from './logic';
 import { LotsPanel, RequestsPanel, TeamPanel } from './panels';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
+import { importActions } from '../../views/import/ImportGear';
 
 export type Chantier = NonNullable<OpOutput<typeof chantiersGet>>;
 type ChantierRow = RowOf<typeof chantiersList>;
@@ -335,6 +336,8 @@ export function chantierGear(r: Chantier | null): FormAction<Chantier>[] {
           confirm: { titleKey: ck('archive.title'), bodyKey: ck('archive.body') },
           run: (c, rec) => c.callOp(chantiersUpdate, { projectId: rec.projectId, fields: { archived: true } }),
         }),
+    // Excel import of the site stores' opening stock (plan T3b, pack; drawn only with data.import + its needs)
+    ...(r.archived ? [] : importActions<Chantier>('site_opening_stock')),
   ];
 }
 

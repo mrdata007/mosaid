@@ -379,6 +379,9 @@
     "phone": "Téléphone",
     "ice": "ICE",
     "taxId": "Identifiant fiscal (IF)",
+    "tradeRegister": "RC",
+    "tradeRegisterCity": "Ville du RC (tribunal)",
+    "professionalTax": "Patente (TP)",
     "paymentTerms": "Délai de paiement (jours)",
     "savedToChecker": "Enregistré. Les informations légales sont envoyées au Contrôleur pour vérification.",
     "actions": {

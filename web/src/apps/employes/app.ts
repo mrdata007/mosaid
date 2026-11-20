@@ -19,7 +19,7 @@ export const EMPLOYES: AppDef = {
   hue: 'violet',
   needs: ['employees.view'],
   menu: [
-    { id: 'employes-menu', labelKey: m('employes-menu'), children: [{ id: 'employes', labelKey: m('employes'), action: 'employes' }, stub('organigramme'), stub('contrats')] },
+    { id: 'employes-menu', labelKey: m('employes-menu'), children: [{ id: 'employes', labelKey: m('employes'), action: 'employes' }, { id: 'photo-manquante', labelKey: m('photo-manquante'), action: 'photo-manquante' }, stub('organigramme'), stub('contrats')] },
     stub('departements'),
     {
       id: 'configuration',
@@ -37,6 +37,8 @@ export const EMPLOYES: AppDef = {
   actions: {
     // E-01 / E-02: Kanban (default) · Liste · Activité · Graphique · Pivot · Hiérarchie (only the first two built)
     employes: { titleKey: m('employes'), needs: ['employees.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list', 'activity', 'graph', 'pivot'] },
+    // 0198: employees still on the silhouette (made by an import); for who may add the photo
+    'photo-manquante': { titleKey: m('photo-manquante'), needs: ['employees.edit'], views: ['list'] },
     nouveau: { titleKey: 'employes:new.title', needs: ['employees.edit'], views: [] },
     departements: stubAction('departements'),
     'config-departements': { ...stubAction('config-departements'), titleKey: m('departements') },

@@ -5,7 +5,7 @@
 // same checks as the server, said in French under each field; a real change goes to the Checker ('company_legal'
 // check, needed before invoicing live), the banner and the toast say so. No client event: the same values again
 // change nothing (replay-safe by value).
-import { companyLegalGet, companySetLegalDetails, LEGAL_FORMS, meCompany, type OpOutput } from '@erp/contract';
+import { companyLegalGet, companySetLegalDetails, LEGAL_FORMS, LEGAL_ID_KINDS, legalIdWarning, meCompany, type LegalIdKind, type OpOutput } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -93,10 +93,12 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
   widget: 'char',
   get: (d) => d[id],
   set: (d, v) => ({ ...d, [id]: typeof v === 'string' ? v : '' }),
-  // the server's rule, in French, as soon as the typed value breaks it
+  // the server's rule, in French, as soon as the typed value breaks it; else (ICE / IF / RC / patente) the soft
+  // warning of an unusual length (legal-ids.ts: saving stays allowed)
   useHint: (d) => {
     const p = legalProblem(d, id);
-    return p ? problemText(p) : null;
+    if (p) return problemText(p);
+    return (LEGAL_ID_KINDS as readonly string[]).includes(id) ? legalIdWarning(id as LegalIdKind, d[id]) : null;
   },
   ...extra,
 });

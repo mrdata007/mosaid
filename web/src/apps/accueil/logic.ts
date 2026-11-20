@@ -10,10 +10,10 @@ export type TenderRow = OpOutput<typeof tendersList>['rows'][number];
 /** Marchés recommandés (plan 2026-11-19 marches-recommendations §3.5): the tile's one call. */
 export type RecoDigest = OpOutput<typeof marchesRecoDigest>;
 
-export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'tenders' | 'reco' | 'purchases' | 'stock' | 'sites';
-export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites'];
+export type TileId = 'owed' | 'owe' | 'cash' | 'check' | 'tenders' | 'reco' | 'purchases' | 'stock' | 'sites' | 'photos';
+export const TILE_ORDER: readonly TileId[] = ['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites', 'photos'];
 
-export type TileIcon = 'invoice' | 'bill' | 'cash' | 'check' | 'clock' | 'star' | 'truck' | 'layers' | 'building';
+export type TileIcon = 'invoice' | 'bill' | 'cash' | 'check' | 'clock' | 'star' | 'truck' | 'layers' | 'building' | 'person';
 export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
   owed: 'invoice',
   owe: 'bill',
@@ -24,11 +24,12 @@ export const TILE_ICON: Readonly<Record<TileId, TileIcon>> = {
   purchases: 'truck',
   stock: 'layers',
   sites: 'building',
+  photos: 'person',
 };
 
 /** One small line under the big figure; the page words it (accueil:line.<key>). */
 export interface TileLine {
-  key: 'invoices' | 'bills' | 'late' | 'cashRegisters' | 'bank' | 'checks' | 'orders' | 'lowStock' | 'sites' | 'papersToRenew' | 'busyWeeks' | 'cautions' | 'cautionsBlocked' | 'setProfile' | 'alertsNew';
+  key: 'invoices' | 'bills' | 'late' | 'cashRegisters' | 'bank' | 'checks' | 'orders' | 'lowStock' | 'sites' | 'photos' | 'papersToRenew' | 'busyWeeks' | 'cautions' | 'cautionsBlocked' | 'setProfile' | 'alertsNew';
   count?: number;
   centimes?: number;
   date?: string;
@@ -76,6 +77,8 @@ export interface Wanted {
   tenders: boolean;
   stock: boolean;
   sites: boolean;
+  /** 0198 employees.missing_photo: employees.edit (who may add the photo). */
+  photos: boolean;
 }
 
 /**
@@ -100,6 +103,7 @@ export function wanted(granted: ReadonlySet<string>): Wanted {
     stock: office && granted.has('stock.view_movements'),
     // projects.list: every member but the shop phone
     sites: office,
+    photos: granted.has('employees.edit'),
   };
 }
 
@@ -114,6 +118,8 @@ export interface Sources {
   /** Items below their minimum (stock.reorder rows). */
   lowStock?: number;
   sites?: number;
+  /** Active employees still on the silhouette (employees.missing_photo count). */
+  photos?: number;
 }
 
 interface Target {
@@ -135,6 +141,8 @@ export const TARGETS: Readonly<Record<TileId, Target>> = {
   purchases: { app: 'achats', action: 'bons', query: 'f=to_receive' },
   stock: { app: 'inventaire', action: 'reassort' },
   sites: { app: 'projet', action: 'projets', query: 'f=accepted' },
+  // Employés › Photo manquante (0198)
+  photos: { app: 'employes', action: 'photo-manquante' },
 };
 
 export function targetUrl(apps: readonly AppDef[], granted: ReadonlySet<string>, t: Target): string | null {
@@ -201,6 +209,8 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
   }
   if (s.lowStock !== undefined) tiles.push({ id: 'stock', big: { kind: 'count', n: s.lowStock }, danger: s.lowStock > 0, lines: [{ key: 'lowStock', count: s.lowStock }], to: to('stock') });
   if (s.sites !== undefined) tiles.push({ id: 'sites', big: { kind: 'count', n: s.sites }, lines: [{ key: 'sites', count: s.sites }], to: to('sites') });
+  // a reminder, not a figure to watch: only while some photo is still to take
+  if (s.photos !== undefined && s.photos > 0) tiles.push({ id: 'photos', big: { kind: 'count', n: s.photos }, lines: [{ key: 'photos', count: s.photos }], to: to('photos') });
   return tiles;
 }
 

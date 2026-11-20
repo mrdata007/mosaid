@@ -2,6 +2,7 @@
 import {
   employeesFaces,
   employeesList,
+  employeesMissingPhoto,
   employeesSave,
   employeesSetWage,
   peopleCreate,
@@ -227,5 +228,12 @@ export const PEOPLE_ENTRIES = [
     params: (i) => [i.employeeId, i.hourlyCostCentimes],
     guard: { permission: 'wages.edit' },
     map: ok,
+  }),
+  // 0198 "photo à prendre": active employees still on the company's silhouette (employees.edit).
+  registerOp(employeesMissingPhoto, {
+    sql: `SELECT app.employees_missing_photo() AS v`,
+    params: () => [],
+    guard: { permission: 'employees.edit' },
+    map: (rows) => rows[0]?.v as never,
   }),
 ];

@@ -110,13 +110,27 @@ export const CHECK_BY_ID_OPS: readonly string[] = Object.freeze(['checks.get', '
 export const CONSTRUCTION_PACK_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee']);
 
 /**
- * The gate's rule for one call (input already validated): a pack op, or a chatter.* op whose input names a
- * pack record type (recordType 'tender' | 'guarantee'). Chatter calls by message / activity id alone are not
- * caught (the id comes from a thread read, which the gate refuses).
+ * Import targets of the pack (0195, plan 2026-11-19 D7): an imports.* call whose input names one of
+ * them (`target`) is refused while the pack is off; the database hides their jobs (app.import_pack_targets(),
+ * api/test/construction-pack.test.ts keeps the two lists equal).
+ */
+export const CONSTRUCTION_PACK_IMPORT_TARGETS: readonly string[] = Object.freeze(['tender_lines', 'site_opening_stock']);
+
+/**
+ * The gate's rule for one call (input already validated): a pack op, a chatter.* op whose input names a
+ * pack record type (recordType 'tender' | 'guarantee'), or an imports.* op whose input names a pack import
+ * target (`target`). Chatter calls by message / activity id alone are not caught (the id comes from a
+ * thread read, which the gate refuses); imports.* calls by job id alone are not caught either (the
+ * database hides a pack job while the pack is off: not_found).
  */
 export function isConstructionPackCall(opName: string, input: unknown): boolean {
   if (isConstructionPackOp(opName)) return true;
-  if (!opName.startsWith('chatter.') || typeof input !== 'object' || input === null) return false;
+  if (typeof input !== 'object' || input === null) return false;
+  if (opName.startsWith('imports.')) {
+    const target = (input as { target?: unknown }).target;
+    return typeof target === 'string' && CONSTRUCTION_PACK_IMPORT_TARGETS.includes(target);
+  }
+  if (!opName.startsWith('chatter.')) return false;
   const t = (input as { recordType?: unknown }).recordType;
   return typeof t === 'string' && CONSTRUCTION_PACK_RECORD_TYPES.includes(t);
 }
