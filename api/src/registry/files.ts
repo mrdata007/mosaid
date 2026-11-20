@@ -26,6 +26,16 @@ export const filesGet = defineOp({
   shop: true,
 });
 
+/**
+ * 0198: true when the file is the caller's company's silhouette ("photo à prendre"; face_placeholders is under
+ * the company wall). The face routes then write its bytes once (api/src/files/silhouette.ts).
+ */
+export const filesFacePlaceholder = defineOp({
+  name: 'files.face_placeholder',
+  input: z.strictObject({ id: z.uuid() }),
+  output: z.boolean(),
+});
+
 export const FILES_INTERNAL_ENTRIES = [
   registerOp(filesRegister, {
     sql: `SELECT app.register_file($1::uuid, $2::text, $3::text, $4::integer, $5::text)::text AS id,
@@ -44,5 +54,11 @@ export const FILES_INTERNAL_ENTRIES = [
         ? { id: str(r.id), companyId: str(r.company_id), kind: str(r.kind), mime: str(r.mime), bytes: int(r.bytes), sha256: str(r.sha256), enc: str(r.enc) }
         : null;
     },
+  }),
+  registerOp(filesFacePlaceholder, {
+    sql: `SELECT EXISTS (SELECT 1 FROM public.face_placeholders ph WHERE ph.file_id = $1::uuid) AS v`,
+    params: (i) => [i.id],
+    guard: 'member',
+    map: (rows) => rows[0]?.v === true,
   }),
 ];

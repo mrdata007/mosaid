@@ -487,6 +487,7 @@
     "ai_log_view": "Voir le journal de l'IA",
     "chatter_post": "Écrire des notes et activités",
     "connectors_link": "Relier un assistant IA",
+    "data_import": "Importer des données (fichiers Excel / CSV)",
     "inbox_submit": "Envoyer des papiers à la boîte de réception",
     "inbox_view": "Ouvrir la boîte de réception",
     "inbox_process": "Traiter la boîte de réception (reclasser, brouillon, rejeter)"
@@ -537,5 +538,47 @@
     "cancelBody": "Le lien pour « {{label}} » ({{name}}) ne marchera plus. Votre code PIN est demandé.",
     "cancelBack": "Garder",
     "cancelled": "Lien annulé"
+  },
+  "mail": {
+    "section": "E-mails automatiques",
+    "companyTitle": "E-mails automatiques de la société",
+    "companyHelp": "Mosaid envoie ces e-mails tout seul, chaque jour à 8 h. Rien ne part tant que l'envoi n'est pas activé.",
+    "master": "Envoyer les e-mails automatiques",
+    "confirm": "Les e-mails partiront automatiquement aux clients et à l'équipe, sans validation. Avez-vous lu les textes ?",
+    "confirmYes": "Oui, activer",
+    "confirmNo": "Annuler",
+    "kinds": {
+      "c1_reminder": "Rappels de paiement (le lundi)",
+      "c2_quote": "Relances de devis (le lundi)",
+      "c3_statement": "Relevés de compte (le 1er du mois)",
+      "i1_owner": "Résumé quotidien du propriétaire",
+      "m1_new": "Nouveaux avis des marchés (jours ouvrés)",
+      "m2_deadlines": "Dates limites des marchés (le lundi)"
+    },
+    "cap": "Plafond d'envois par jour",
+    "capSave": "Enregistrer le plafond",
+    "capBad": "Un nombre entre 1 et 5000.",
+    "error": "L'enregistrement n'a pas abouti. Réessayez.",
+    "outboxTitle": "Derniers envois",
+    "outboxEmpty": "Aucun envoi pour l'instant.",
+    "colWhen": "Date",
+    "colWhat": "E-mail",
+    "colWho": "Destinataire",
+    "colStatus": "État",
+    "status": {
+      "queued": "En attente",
+      "sending": "En cours",
+      "sent": "Envoyé",
+      "failed": "Échec",
+      "unknown": "Résultat inconnu",
+      "skipped_optout": "Client désinscrit",
+      "skipped_max": "3 rappels atteints",
+      "preview": "Aperçu (non envoyé)"
+    },
+    "mineTitle": "Mes résumés par e-mail",
+    "mineHelp": "Envoyés à votre adresse e-mail vérifiée.",
+    "mineNone": "Aucun résumé ne vous concerne.",
+    "marchesDigest": "Recevoir le résumé des marchés",
+    "ownerSummary": "Recevoir le résumé quotidien"
   }
 }

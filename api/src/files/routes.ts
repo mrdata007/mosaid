@@ -38,6 +38,7 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
 import { DriveSniffer } from './drive-sniff.js';
 import { sniffMime } from './sniff.js';
+import { ensureSilhouette, isSilhouetteRow, SILHOUETTE_MIME, SILHOUETTE_PNG } from './silhouette.js';
 import type { FileStore } from './store.js';
 
 export interface FileDeps {
@@ -112,7 +113,9 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const inboxKeyEntry = INTERNAL_REGISTRY.get('files.inbox_key');
   const registerInboxEntry = INTERNAL_REGISTRY.get('files.register_inbox');
   const openInboxEntry = INTERNAL_REGISTRY.get('files.open_inbox');
+  const placeholderEntry = INTERNAL_REGISTRY.get('files.face_placeholder');
   if (
+    !placeholderEntry ||
     !registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !checkPhotoEntry || !usageEntry ||
     !inboxKeyEntry || !registerInboxEntry || !openInboxEntry
   ) {
@@ -386,7 +389,13 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       if (!got.keyId || !got.wrappedKey) throw new ApiError(500, 'internal');
       return sendDecrypted(req, reply, got, got.fileId, { keyId: got.keyId, wrappedKey: got.wrappedKey, name: got.name });
     }
-    const stream = await deps.files.get(got.companyId, got.fileId);
+    let stream = await deps.files.get(got.companyId, got.fileId);
+    // 0198: the company's silhouette (an imported employee's face) has no uploaded bytes: write them once.
+    if (!stream && got.mime === SILHOUETTE_MIME && got.bytes === SILHOUETTE_PNG.length
+        && (await runOp(exec, placeholderEntry, token, { id: got.fileId }, { allowWriteWhenReadOnly: true })) === true) {
+      await ensureSilhouette(deps.files, got.companyId, got.fileId);
+      stream = await deps.files.get(got.companyId, got.fileId);
+    }
     if (!stream) return reply.code(404).send({ code: 'not_found' });
     return reply
       .header('content-type', got.mime)
@@ -403,13 +412,15 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const p = FileParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
-    const row = (await runOp(exec, getEntry, token, { id: p.data.id })) as { companyId: string; mime: string; bytes: number; kind: string; enc: string } | null;
+    const row = (await runOp(exec, getEntry, token, { id: p.data.id })) as { companyId: string; mime: string; bytes: number; kind: string; enc: string; sha256: string } | null;
     if (!row) return reply.code(404).send({ code: 'not_found' });
     if (row.kind === 'inbox') {
       const opened = (await runOp(exec, openInboxEntry!, token, { id: p.data.id })) as { keyId: string; wrappedKey: string };
       return sendDecrypted(req, reply, row, p.data.id, { ...opened, name: `piece-${p.data.id.slice(0, 8)}` });
     }
     if (row.kind === 'drive' || row.enc !== 'none') return driveDownload(req, reply, token, row, p.data.id);
+    // 0198: the company's silhouette ("photo à prendre") is made by the database alone; its bytes are ours.
+    if (isSilhouetteRow(row)) await ensureSilhouette(deps.files, row.companyId, p.data.id);
     const stream = await deps.files.get(row.companyId, p.data.id);
     if (!stream) return reply.code(404).send({ code: 'not_found' });
     const viaCookie = bearerToken(req.headers.authorization) === null;

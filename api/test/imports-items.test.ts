@@ -1,0 +1,336 @@
+// Import target T2 "Articles" (plan 2026-11-19 §3 T2, §7) through the API with the real IMPORT_TARGETS.
+// Invented companies and values only; files built in the test.
+//   - pure rules: VAT cell -> bp (percent cell 0,2 = 20 %), price <-> VAT both or neither, unit unknown
+//     -> introuvable (or a new unit with the option: units.save then items.save with its id), keys
+//   - a line the form refuses -> the form's own code (table-driven, against items.save itself)
+//   - dry run writes nothing (items, units, prices, barcodes, refs, audit, the IT-nnnn numbering)
+//   - run: created with price / barcode / minimum / lot / weight; blank code -> next IT-nnnn
+//   - same file twice -> 0 created; an existing code -> exists; duplicates in the file; another
+//     company's codes never match
+//   - wrong role: no catalog.edit -> every line forbidden_role, nothing written; no sale_prices.view ->
+//     the price columns are not offered, and a forced price column is refused (403)
+//   - the template downloads and re-reads with every column auto-mapped
+import { randomUUID } from 'node:crypto';
+import { ITEMS_IMPORT_META, type ImportCell } from '@erp/contract';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCatalog, type SeededCatalog, type SeededCompany } from '../../db/src/seed.js';
+import { suggestMapping } from '../src/imports/jobs.js';
+import { parseUpload } from '../src/imports/parse.js';
+import { itemsTarget, parseVatBp, type ItemsLookups } from '../src/imports/targets/items.js';
+import { csvFile, startHarness, type Harness } from './fixtures/imports-harness.js';
+import { bearer } from './helpers.js';
+
+let h: Harness;
+let catA: SeededCatalog;
+let catB: SeededCatalog;
+
+/** A custom role with exactly these codes, given to the template user `as` of the company. */
+async function customRole(c: SeededCompany, as: 'magasin' | 'rh' | 'ventes', name: string, codes: string[]): Promise<void> {
+  const owner = { userId: c.userIds.owner, companyId: c.companyId };
+  const roleId = (await h.t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role($1)::text AS id`, [name])))[0]!.id;
+  await h.t.asUser(owner, (q) => q(`SELECT app.set_role_permissions($1, $2::text[])`, [roleId, codes]));
+  await h.t.asAdmin((q) => q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [c.companyId, c.userIds[as], roleId]));
+}
+
+beforeAll(async () => {
+  h = await startHarness(['Import Articles A', 'Import Articles B']);
+  catA = await seedCatalog(h.t, h.A.companyId);
+  catB = await seedCatalog(h.t, h.B.companyId);
+  await h.t.asAdmin(async (q) => {
+    for (const c of [h.A.companyId, h.B.companyId]) {
+      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 2000, '20 %', true), ($1, 1000, '10 %', false)`, [c]);
+    }
+    // an item only company B has: its code never matches in A
+    await q(`INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'BONLY-1', 'Article de B', 'test/b.jpg', $2)`, [h.B.companyId, catB.piece]);
+  });
+  // A: an article holding a barcode (the file's line reusing it -> code_taken, as the form)
+  const r = await h.op('items.save', h.tok(h.A, 'owner'), { code: 'BARX', name: 'Article code-barres', baseUnitId: catA.piece, barcodes: [{ code: '6110000000017' }] });
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  await customRole(h.A, 'rh', 'Import seul', ['data.import']);
+  await customRole(h.A, 'magasin', 'Catalogue sans prix', ['data.import', 'catalog.edit']);
+}, 240_000);
+afterAll(async () => {
+  await h.close();
+});
+
+const NO_LOOKUPS = (): ItemsLookups => ({
+  units: new Map([['piece', [{ id: '00000000-0000-4000-8000-000000000001', code: 'piece' }]]]),
+  byCode: new Map([['WOOD', '00000000-0000-4000-8000-0000000000aa']]),
+  byFoldCode: new Map([['wood', ['00000000-0000-4000-8000-0000000000aa']]]),
+  byName: new Map([['vis', ['00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b2']]]),
+  rates: new Map([
+    [2000, true],
+    [1000, false],
+  ]),
+});
+const parse = (cells: Record<string, ImportCell>, opts: { createMissingUnits?: boolean } = {}, l = NO_LOOKUPS()) => itemsTarget.parseRow(cells, l, opts);
+
+describe('pure line rules', () => {
+  it('VAT cell -> basis points; a percent cell 0,2 = 20 %', () => {
+    expect([parseVatBp(20), parseVatBp('20'), parseVatBp('20 %'), parseVatBp('5,5'), parseVatBp(0.2), parseVatBp(0), parseVatBp('vingt'), parseVatBp(-1)]).toEqual([
+      2000, 2000, 2000, 550, 2000, 0, null, null,
+    ]);
+  });
+
+  it('price and VAT go together; the rate must be active; unit by folded code; keys code / name', () => {
+    expect(parse({ name: 'Ciment', unit: 'PIÈCE', salePrice: '78,50', vatRate: 20 })).toMatchObject({
+      ok: true,
+      key: 'name:ciment',
+      record: { code: null, unitId: '00000000-0000-4000-8000-000000000001', salePriceCentimes: 7850, vatRateBp: 2000 },
+    });
+    expect(parse({ name: 'Ciment', unit: 'piece', salePrice: '78,50' })).toEqual({ ok: false, issues: [{ code: 'required_missing', params: { field: 'TVA %' } }] });
+    expect(parse({ name: 'Ciment', unit: 'piece', vatRate: 20 })).toEqual({ ok: false, issues: [{ code: 'required_missing', params: { field: 'Prix de vente' } }] });
+    expect(parse({ name: 'Ciment', unit: 'piece', salePrice: 10, vatRate: 10 })).toEqual({ ok: false, issues: [{ code: 'invalid_rate' }] });
+    expect(parse({ name: 'Ciment', unit: 'piece', salePrice: '1,234', vatRate: 20 })).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'Prix de vente' } }] });
+    expect(parse({ code: 'Cim-35', name: 'Ciment', unit: 'piece' })).toMatchObject({ ok: true, key: 'code:cim-35', record: { code: 'Cim-35' } });
+    expect(parse({ code: 1001, name: 'Ciment', unit: 'piece' })).toMatchObject({ ok: true, key: 'code:1001', record: { code: '1001' } });
+    expect(parse({ name: null, unit: 'piece' })).toEqual({ ok: false, issues: [{ code: 'required_missing', params: { field: 'Désignation' } }] });
+    expect(parse({ name: 'X', unit: null })).toEqual({ ok: false, issues: [{ code: 'required_missing', params: { field: 'Unité' } }] });
+    expect(parse({ name: 'X', unit: 'piece', tracksBatches: 'peut-être' })).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'Suivi par lot' } }] });
+    expect(parse({ name: 'X', unit: 'piece', tracksBatches: 'oui', minQty: '2,5', weightGrams: '50 000' })).toMatchObject({
+      ok: true,
+      record: { tracksBatches: true, minQty: 2.5, weightGrams: 50000 },
+    });
+    expect(parse({ name: 'X', unit: 'piece', weightGrams: '1,5' })).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'Poids (g)' } }] });
+    // no code and two articles of that name in the ERP -> refused
+    expect(parse({ name: 'Vis', unit: 'piece' })).toEqual({ ok: false, issues: [{ code: 'ambiguous_match', params: { count: 2 } }] });
+  });
+
+  it('unknown unit: introuvable, or (option) beforeLines asks one units.save per missing code (folded), nothing once it exists', () => {
+    expect(parse({ name: 'Sable', unit: 'm3' })).toEqual({ ok: false, issues: [{ code: 'not_found_ref', params: { field: 'Unité', value: 'm3' } }] });
+    const l = NO_LOOKUPS();
+    const opt = { createMissingUnits: true };
+    const lines = [
+      { name: 'Sable', unit: 'm3' },
+      { name: 'Gravier', unit: 'M3' },
+      { name: 'Planche', unit: 'piece' },
+      { name: 'Carton', unit: 'carton' },
+    ].flatMap((c, i) => {
+      const p = parse(c, opt, l);
+      return p.ok ? [{ line: i + 2, record: p.record, key: p.key }] : [];
+    });
+    expect(lines.map((x) => x.record.newUnit)).toEqual(['m3', 'M3', null, 'carton']);
+    expect(itemsTarget.beforeLines!(lines, l, opt)).toEqual([
+      { op: 'units.save', input: { code: 'm3' } },
+      { op: 'units.save', input: { code: 'carton' } },
+    ]);
+    // lookups read again: the units exist -> plain items.save, beforeLines asks nothing
+    const unitId = '00000000-0000-4000-8000-0000000000cc';
+    l.units.set('m3', [{ id: unitId, code: 'm3' }]);
+    l.units.set('carton', [{ id: '00000000-0000-4000-8000-0000000000ce', code: 'carton' }]);
+    const again = lines.map((x) => parse({ name: x.record.name, unit: x.record.newUnit ?? 'piece' }, opt, l));
+    expect(again[1]).toMatchObject({ ok: true, record: { unitId, newUnit: null } });
+    const recs = again.flatMap((p, i) => (p.ok ? [{ line: i + 2, record: p.record, key: p.key }] : []));
+    expect(itemsTarget.beforeLines!(recs, l, opt)).toEqual([]);
+    expect(itemsTarget.steps(recs[1]!.record, l, opt)).toEqual([{ op: 'items.save', input: { name: 'Gravier', baseUnitId: unitId } }]);
+  });
+
+  it('file: the same code (folded) or the same barcode twice -> the second refused; existing code -> its id', () => {
+    const lines = [
+      { line: 2, key: 'code:a1', record: { code: 'A1', name: 'a', barcode: '111' } },
+      { line: 3, key: 'code:a1', record: { code: 'a1', name: 'b', barcode: null } },
+      { line: 4, key: 'code:a2', record: { code: 'A2', name: 'c', barcode: '111' } },
+      { line: 5, key: 'name:d', record: { code: null, name: 'd', barcode: null } },
+    ] as never;
+    expect(itemsTarget.fileChecks(lines, {})).toEqual([
+      { line: 3, issue: { code: 'duplicate_in_file', params: { field: 'Code', firstLine: 2 } } },
+      { line: 4, issue: { code: 'duplicate_in_file', params: { field: 'Code-barres', firstLine: 2 } } },
+    ]);
+    expect(itemsTarget.existing({ code: 'wood', name: 'x' } as never, NO_LOOKUPS())).toBe('00000000-0000-4000-8000-0000000000aa');
+    expect(itemsTarget.existing({ code: null, name: 'Vis' } as never, NO_LOOKUPS())).toBeNull();
+  });
+});
+
+const HEADER = ['Code', 'Désignation', 'Unité', 'Prix de vente', 'TVA %', 'Stock minimum', 'Suivi par lot', 'Poids (g)', 'Code-barres'];
+const MAPPING = { code: 0, name: 1, unit: 2, salePrice: 3, vatRate: 4, minQty: 5, tracksBatches: 6, weightGrams: 7, barcode: 8 };
+const LONG = 'L'.repeat(130);
+const LINES: (string | number)[][] = [
+  ['CIM-35', 'Ciment CPJ 35', 'piece', '78,50', '20', '20', 'non', '50000', '6111234567890'], // 2 ok
+  ['', 'Brique rouge 8T', 'PIECE', '', '', '', '', '', ''], // 3 ok, IT-nnnn
+  ['LOT-1', 'Colle carrelage', 'piece', '', '', '', 'oui', '', ''], // 4 ok (lot-tracked article allowed)
+  ['LONG-1', LONG, 'piece', '', '', '', '', '', ''], // 5 op: name too long
+  ['MIN-1', 'Minimum négatif', 'piece', '', '', '-5', '', '', ''], // 6 op: minimum below 0
+  ['BAR-2', 'Code-barres pris', 'piece', '', '', '', '', '', '6110000000017'], // 7 op: barcode of BARX
+  ['RATE-1', 'Taux inactif', 'piece', '10', '10', '', '', '', ''], // 8 inactive rate
+  ['UNIT-1', 'Unité inconnue', 'm3', '', '', '', '', '', ''], // 9 unit unknown
+  ['cim-35', 'Ciment doublon', 'piece', '', '', '', '', '', ''], // 10 same code (folded) as line 2
+  ['WOOD', 'Planche (déjà là)', 'piece', '', '', '', '', '', ''], // 11 exists
+  ['BONLY-1', 'Code de B', 'piece', '', '', '', '', '', ''], // 12 B's code: a new article for A
+];
+const counts = async () => ({
+  items: await h.count('SELECT count(*)::int AS n FROM items'),
+  units: await h.count('SELECT count(*)::int AS n FROM units'),
+  prices: await h.count('SELECT count(*)::int AS n FROM item_sale_prices'),
+  barcodes: await h.count('SELECT count(*)::int AS n FROM item_barcodes'),
+  refs: await h.count('SELECT count(*)::int AS n FROM import_refs'),
+  audit: await h.count('SELECT count(*)::int AS n FROM audit_log'),
+  itNumber: await h.count(`SELECT coalesce(max(substring(code FROM '^IT-([0-9]{1,9})$')::int), 0) AS n FROM items WHERE company_id = $1`, [h.A.companyId]),
+});
+
+describe('check and run', () => {
+  let jobId = '';
+  let hash = '';
+
+  it('dry run writes nothing; each line has the code the form gives', async () => {
+    const owner = h.tok(h.A, 'owner');
+    jobId = randomUUID();
+    const up = await h.upload(owner, jobId, csvFile(HEADER, LINES), 'items');
+    expect(up.status, JSON.stringify(up.body)).toBe(200);
+    expect(up.body.suggested).toEqual(MAPPING);
+    hash = await h.mapJob(owner, jobId, MAPPING);
+    const before = await counts();
+    const end = await h.checkAll(owner, jobId);
+    expect(end).toMatchObject({ status: 'checked', done: true, counts: { ok: 4, warning: 1, error: 6 } });
+    expect(await counts()).toEqual(before);
+    // the form's own answers for the same values
+    const form = async (body: object) => (await h.op('items.save', owner, { baseUnitId: catA.piece, ...body })).body.code;
+    const codes = {
+      long: await form({ code: 'F-LONG', name: LONG }),
+      min: await form({ code: 'F-MIN', name: 'F', minQtyBase: -5 }),
+      barcode: await form({ code: 'F-BAR', name: 'F', barcodes: [{ code: '6110000000017' }] }),
+      rate: await form({ code: 'F-RATE', name: 'F', salePriceCentimes: 1000, saleVatRateBp: 1000 }),
+    };
+    expect(codes).toEqual({ long: 'invalid_input', min: 'invalid_quantity', barcode: 'code_taken', rate: 'invalid_rate' });
+    const rows = await h.rowsOf(owner, jobId);
+    expect(rows.rows.map((r) => [r.line, r.status, r.code])).toEqual([
+      [2, 'ok', null],
+      [3, 'ok', null],
+      [4, 'ok', null],
+      [5, 'error', codes.long],
+      [6, 'error', codes.min],
+      [7, 'error', codes.barcode],
+      [8, 'error', codes.rate],
+      [9, 'error', 'not_found_ref'],
+      [10, 'error', 'duplicate_in_file'],
+      [11, 'warning', 'exists'],
+      [12, 'ok', null],
+    ]);
+    expect(rows.rows.find((r) => r.line === 9)!.params).toEqual({ field: 'Unité', value: 'm3' });
+    expect(rows.rows.find((r) => r.line === 10)!.params).toEqual({ field: 'Code', firstLine: 2 });
+    expect(await counts()).toEqual(before);
+  });
+
+  it('run creates the valid lines with their values; blank code -> the next IT-nnnn', async () => {
+    const owner = h.tok(h.A, 'owner');
+    const before = await counts();
+    const end = await h.runAll(owner, jobId, hash);
+    expect(end).toMatchObject({ status: 'done', counts: { created: 4, exists: 1, error: 6 } });
+    const after = await counts();
+    expect(after.items).toBe(before.items + 4);
+    expect(after.itNumber).toBe(before.itNumber + 1);
+    const cim = (
+      await h.t.asAdmin((q) =>
+        q<{ name: string; min: string; weight: number; lot: boolean; price: string; rate: number; barcode: string }>(
+          `SELECT i.name, i.min_qty_base::text AS min, i.weight_grams AS weight, i.tracks_batches AS lot,
+                  sp.price_centimes::text AS price, sp.vat_rate_bp AS rate, b.code AS barcode
+             FROM items i
+             JOIN item_sale_prices sp ON sp.company_id = i.company_id AND sp.item_id = i.id
+             JOIN item_barcodes b ON b.company_id = i.company_id AND b.item_id = i.id
+            WHERE i.company_id = $1 AND i.code = 'CIM-35'`,
+          [h.A.companyId],
+        ),
+      )
+    )[0]!;
+    expect(cim).toMatchObject({ name: 'Ciment CPJ 35', weight: 50000, lot: false, rate: 2000, barcode: '6111234567890' });
+    expect(Number(cim.min)).toBe(20);
+    expect(Number(cim.price)).toBeGreaterThan(0);
+    const brique = await h.t.asAdmin((q) => q<{ code: string }>(`SELECT code FROM items WHERE company_id = $1 AND name = 'Brique rouge 8T'`, [h.A.companyId]));
+    expect(brique[0]!.code).toBe(`IT-${String(after.itNumber).padStart(4, '0')}`);
+    expect(await h.count(`SELECT count(*)::int AS n FROM items WHERE company_id = $1 AND code = 'LOT-1' AND tracks_batches`, [h.A.companyId])).toBe(1);
+  });
+
+  it('the same file again -> 0 created (already imported); B importing it never matches A', async () => {
+    const owner = h.tok(h.A, 'owner');
+    const id = randomUUID();
+    expect((await h.upload(owner, id, csvFile(HEADER, LINES), 'items')).status).toBe(200);
+    const hh = await h.mapJob(owner, id, MAPPING);
+    await h.checkAll(owner, id);
+    const before = await counts();
+    const end = await h.runAll(owner, id, hh);
+    expect(end.counts).toMatchObject({ already_imported: 5 });
+    expect(end.counts.created ?? 0).toBe(0);
+    expect((await counts()).items).toBe(before.items);
+    // B: its own BONLY-1 exists; A's imported codes are new for B
+    const b = h.tok(h.B, 'owner');
+    const idB = randomUUID();
+    expect((await h.upload(b, idB, csvFile(HEADER, [LINES[0]!, LINES[10]!]), 'items')).status).toBe(200);
+    await h.mapJob(b, idB, MAPPING);
+    await h.checkAll(b, idB);
+    expect((await h.rowsOf(b, idB)).rows.map((r) => [r.status, r.code])).toEqual([
+      ['ok', null],
+      ['warning', 'exists'],
+    ]);
+    await h.op('imports.cancel', b, { jobId: idB });
+  });
+});
+
+describe('rights', () => {
+  it('data.import without catalog.edit -> every line forbidden_role, nothing written', async () => {
+    const who = h.tok(h.A, 'rh');
+    const id = randomUUID();
+    expect((await h.upload(who, id, csvFile(['Code', 'Désignation', 'Unité'], [['R-1', 'Sans droit', 'piece'], ['R-2', 'Sans droit 2', 'piece']]), 'items')).status).toBe(200);
+    await h.mapJob(who, id, { code: 0, name: 1, unit: 2 });
+    const before = await counts();
+    expect((await h.checkAll(who, id)).counts).toEqual({ error: 2 });
+    expect((await h.rowsOf(who, id)).rows.map((r) => r.code)).toEqual(['forbidden_role', 'forbidden_role']);
+    expect(await counts()).toEqual(before);
+    await h.op('imports.cancel', who, { jobId: id });
+  });
+
+  it('catalog.edit without sale_prices.view: price columns not offered (targets, template); forced -> 403; without them the lines run', async () => {
+    const who = h.tok(h.A, 'magasin');
+    const targets = (await h.op('imports.targets', who)).body.data as { key: string; fields: { key: string }[] }[];
+    const items = targets.find((x) => x.key === 'items')!;
+    expect(items.fields.map((f) => f.key)).toEqual(['code', 'name', 'unit', 'minQty', 'tracksBatches', 'weightGrams', 'barcode']);
+    const tpl = await h.app.inject({ method: 'GET', url: '/v1/imports/templates/items', headers: bearer(who) });
+    expect((await parseUpload(tpl.rawPayload, { maxRows: 10 })).headers).not.toContain('Prix de vente');
+    const id = randomUUID();
+    expect((await h.upload(who, id, csvFile(HEADER, [['MAG-1', 'Article magasin', 'piece', '12', '20', '', '', '', '']]), 'items')).status).toBe(200);
+    await h.mapJob(who, id, MAPPING);
+    expect(await h.post(`/v1/imports/${id}/check`, who, { fromRow: 0 })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    const hh = await h.mapJob(who, id, { code: 0, name: 1, unit: 2 });
+    expect((await h.checkAll(who, id)).counts).toEqual({ ok: 1 });
+    expect((await h.runAll(who, id, hh)).counts).toEqual({ created: 1 });
+  });
+});
+
+describe('template', () => {
+  it('downloads and re-reads with every column auto-mapped', async () => {
+    const res = await h.app.inject({ method: 'GET', url: '/v1/imports/templates/items', headers: bearer(h.tok(h.A, 'owner')) });
+    expect(res.statusCode).toBe(200);
+    const sheet = await parseUpload(res.rawPayload, { maxRows: ITEMS_IMPORT_META.maxRows });
+    const s = suggestMapping(ITEMS_IMPORT_META, sheet.headers);
+    expect(s.missing).toEqual([]);
+    expect(Object.keys(s.suggested).sort()).toEqual(ITEMS_IMPORT_META.fields.map((f) => f.key).sort());
+    expect(s.unused).toEqual([]);
+    // the example line itself parses (its unit is invented: unknown here, a new unit with the option)
+    const cells = Object.fromEntries(ITEMS_IMPORT_META.fields.map((f) => [f.key, sheet.rows[0]![s.suggested[f.key]!] ?? null]));
+    expect(itemsTarget.parseRow(cells, { ...NO_LOOKUPS(), units: new Map() }, { createMissingUnits: true })).toMatchObject({ ok: true, record: { code: 'CIM-35', newUnit: 'sac' } });
+  });
+});
+
+// 'Créer les unités manquantes' through the API: beforeLines (engine round 3) makes each missing unit once.
+describe('create missing units', () => {
+  it('two lines needing the same new unit (m3 / M3): one unit made, both created; dry run writes nothing; the next file needs none', async () => {
+    const owner = h.tok(h.A, 'owner');
+    const id = randomUUID();
+    const file = csvFile(['Code', 'Désignation', 'Unité'], [['M3-1', 'Sable fin', 'm3'], ['M3-2', 'Gravier', 'M3']]);
+    expect((await h.upload(owner, id, file, 'items')).status).toBe(200);
+    const hh = await h.mapJob(owner, id, { code: 0, name: 1, unit: 2 }, { createMissingUnits: true });
+    const before = await counts();
+    expect((await h.checkAll(owner, id)).counts).toEqual({ ok: 2 });
+    expect(await counts()).toEqual(before);
+    expect((await h.runAll(owner, id, hh)).counts).toEqual({ created: 2 });
+    expect(await h.count(`SELECT count(*)::int AS n FROM units WHERE company_id = $1 AND lower(code) = 'm3'`, [h.A.companyId])).toBe(1);
+    const unit = await h.t.asAdmin((q) => q<{ n: number }>(`SELECT count(DISTINCT i.base_unit_id)::int AS n FROM items i JOIN units u ON u.id = i.base_unit_id WHERE i.company_id = $1 AND i.code IN ('M3-1', 'M3-2') AND u.code = 'm3'`, [h.A.companyId]));
+    expect(unit[0]!.n).toBe(1);
+    // without the option, a still-unknown unit is introuvable and nothing is made
+    const id2 = randomUUID();
+    expect((await h.upload(owner, id2, csvFile(['Code', 'Désignation', 'Unité'], [['KG-1', 'Clous', 'kg']]), 'items')).status).toBe(200);
+    await h.mapJob(owner, id2, { code: 0, name: 1, unit: 2 });
+    const b2 = await counts();
+    expect((await h.checkAll(owner, id2)).counts).toEqual({ error: 1 });
+    expect(await counts()).toEqual(b2);
+    await h.op('imports.cancel', owner, { jobId: id2 });
+  });
+});

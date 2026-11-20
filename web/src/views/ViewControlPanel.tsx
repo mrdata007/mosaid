@@ -6,8 +6,11 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Breadcrumbs, useAction } from '../shell/ActionPage';
+import { usePermissions } from '../shell/context';
 import { ControlPanel } from './ControlPanel';
 import { GearIcon } from './icons';
+import { canImport } from './import/access';
+import { ImportGear } from './import/ImportGear';
 import { showStubs } from './replica';
 import type { SearchDef, SearchState } from './search/model';
 import { SearchBar } from './search/SearchBar';
@@ -16,6 +19,7 @@ import { ViewSwitcher } from './ViewSwitcher';
 export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, newStub = false }: { search: SearchDef; prefsKey: string; showNew: boolean; pager?: ReactNode; newPath?: string | undefined; newStub?: boolean }) {
   const { t } = useTranslation('views');
   const a = useAction();
+  const granted = usePermissions();
   // Nouveau opens the form, as on the list (the form itself hides writes without the right)
   const canCreate = showNew && a.action.form !== undefined;
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
@@ -34,10 +38,14 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, ne
             </button>
           )}
           <Breadcrumbs crumbs={a.crumbs} />
-          {showStubs() && (
-            <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
-              <GearIcon />
-            </button>
+          {canImport(granted, a.action.list?.importTarget) ? (
+            <ImportGear target={a.action.list?.importTarget} />
+          ) : (
+            showStubs() && (
+              <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
+                <GearIcon />
+              </button>
+            )
           )}
         </>
       }

@@ -3,6 +3,7 @@
   "menu": {
     "employes-menu": "Employés",
     "employes": "Employés",
+    "photo-manquante": "Photo manquante",
     "organigramme": "Organigramme",
     "contrats": "Tous les contrats",
     "departements": "Départements",
@@ -53,11 +54,21 @@
     "kind": "Type",
     "site": "Chantier",
     "hiredOn": "Date d'embauche",
-    "cnss": "CNSS"
+    "cnss": "CNSS",
+    "photo": "Photo"
   },
   "filters": {
     "noCnss": "Sans n° CNSS",
-    "archived": "Archivé"
+    "archived": "Archivé",
+    "photoMissing": "Photo manquante"
+  },
+  "photo": {
+    "badge": "Photo à prendre",
+    "banner": "Photo à prendre : cet employé a été importé sans photo. Prenez la photo de son visage.",
+    "add": "Ajouter la photo",
+    "dialogTitle": "Photo du visage · {{name}}",
+    "help": "Prenez ou choisissez la photo du visage de la personne. Elle remplace la silhouette grise.",
+    "save": "Enregistrer la photo"
   },
   "search": {
     "name": "Employé",

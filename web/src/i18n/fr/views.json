@@ -340,5 +340,194 @@
     "notSent": "Aperçu seulement : Mosaid n'envoie pas encore d'e-mail. Ouvrez le PDF ci-dessous et envoyez-le vous-même.",
     "introOrder": "Votre commande <b>{{number}}</b> d'un montant de <b>{{amount}}</b> a été confirmée. Merci de votre confiance !",
     "signatureSep": "--"
+  },
+  "import": {
+    "gear": "Importer et imports récents",
+    "menu": "Importer des enregistrements",
+    "recent": "Imports récents",
+    "crumb": "Importer",
+    "crumbRecent": "Imports récents",
+    "title": "Importer : {{target}}",
+    "back": "Retour",
+    "backToList": "Retour à la liste",
+    "newImport": "Nouvel import",
+    "notAllowed": "Vous ne pouvez pas importer ici (droit « Importer des données » ou droit de création manquant).",
+    "test": "Tester",
+    "changeFile": "Changer de fichier",
+    "editColumns": "Modifier les colonnes",
+    "resumeTest": "Reprendre le test",
+    "resumeImport": "Reprendre l'import",
+    "stop": "Arrêter",
+    "importValid_one": "Importer la ligne valide",
+    "importValid_other": "Importer les {{count}} lignes valides",
+    "importAll_one": "Importer la ligne",
+    "importAll_other": "Importer les {{count}} lignes",
+    "downloadRefused": "Télécharger les lignes refusées",
+    "pausedPin": "Import en pause : le code PIN n'a pas été confirmé. Rien n'est perdu, reprenez quand vous voulez.",
+    "pausedStop": "En pause. Rien n'est perdu : reprenez quand vous voulez.",
+    "steps": {
+      "file": "Fichier",
+      "columns": "Colonnes",
+      "test": "Test",
+      "import": "Import"
+    },
+    "file": {
+      "drop": "Déposez ici un fichier Excel (.xlsx) ou CSV",
+      "choose": "Choisir un fichier",
+      "retry": "Choisir un autre fichier",
+      "sending": "Envoi…",
+      "sendAgain": "Renvoyer « {{name}} »",
+      "template": "Télécharger le modèle",
+      "formats": "Formats acceptés : .xlsx et .csv (pas de .xls ni de .xlsm).",
+      "limits": "5 Mo au plus, {{rows}} lignes au plus. Plus grand : coupez le fichier.",
+      "allOrNothing": "Import en bloc : si une seule ligne est refusée, rien n'est importé.",
+      "required": "Colonnes obligatoires : {{fields}}."
+    },
+    "columns": {
+      "fileColumn": "Colonne du fichier",
+      "values": "Premières valeurs",
+      "field": "Champ Mosaid",
+      "fieldFor": "Champ pour la colonne {{column}}",
+      "skip": "Ne pas importer",
+      "noHeader": "Colonne {{n}} (sans titre)",
+      "empty": "vide",
+      "missing": "Colonnes obligatoires sans correspondance : {{fields}}",
+      "fieldsList": "Champs de Mosaid",
+      "yes": "oui",
+      "no": "non"
+    },
+    "options": {
+      "title": "Options",
+      "none": "Selon le fichier",
+      "badAmount": "Montant illisible ou nul : tapez le total attendu, plus grand que 0 (exemple : 12 500,00)",
+      "defaultLocation": "Dépôt par défaut de la société",
+      "chooseSite": "Choisir le chantier",
+      "workerKinds": {
+        "permanent": "Permanent",
+        "journalier": "Journalier",
+        "tacheron": "Tâcheron"
+      },
+      "items": {
+        "createMissingUnits": "Créer les unités manquantes"
+      },
+      "stock_opening": {
+        "defaultLocationId": "Dépôt (si la colonne est vide)"
+      },
+      "site_opening_stock": {
+        "locationId": "Magasin du chantier"
+      },
+      "customer_open_items": {
+        "cutoverDate": "Date de reprise",
+        "expectedTotalCentimes": "Total attendu (DH), à taper"
+      },
+      "supplier_open_items": {
+        "cutoverDate": "Date de reprise",
+        "expectedTotalCentimes": "Total attendu (DH), à taper"
+      },
+      "employees": {
+        "workerKind": "Type par défaut"
+      },
+      "noLot": "Sans lot (le marché lui-même)",
+      "lot": "Lot {{n}} — {{object}}",
+      "tender_lines": {
+        "lotId": "Lot"
+      }
+    },
+    "progress": {
+      "test": "Test en cours (rien n'est enregistré)",
+      "import": "Import en cours"
+    },
+    "counts": {
+      "ok": "Prêtes",
+      "warning": "Avec remarque",
+      "error": "Refusées",
+      "created": "Créées",
+      "updated": "Mises à jour",
+      "exists": "Déjà dans Mosaid",
+      "already_imported": "Déjà importées"
+    },
+    "status": {
+      "ok": "Prête",
+      "warning": "Remarque",
+      "error": "Refusée",
+      "created": "Créée",
+      "updated": "Mise à jour",
+      "exists": "Existe déjà",
+      "already_imported": "Déjà importée"
+    },
+    "result": {
+      "done_one": "Import terminé : {{count}} ligne enregistrée.",
+      "done_other": "Import terminé : {{count}} lignes enregistrées.",
+      "refusedAll": "Une ligne au moins est refusée : rien n'a été importé. Corrigez le fichier puis envoyez-le de nouveau.",
+      "blockAll": "Import en bloc : corrigez les lignes refusées, rien n'est importé tant qu'une ligne est refusée."
+    },
+    "lines": {
+      "title": "Lignes du fichier",
+      "onlyErrors": "Erreurs seulement",
+      "line": "Ligne",
+      "status": "État",
+      "message": "Message",
+      "values": "Valeurs",
+      "none": "Aucune ligne.",
+      "noErrors": "Aucune ligne refusée."
+    },
+    "history": {
+      "empty": "Aucun import récent.",
+      "file": "Fichier",
+      "date": "Date",
+      "state": "État",
+      "lines": "Lignes",
+      "result": "Résultat",
+      "resume": "Reprendre",
+      "open": "Voir",
+      "cancel": "Annuler",
+      "cancelTitle": "Annuler cet import ?",
+      "cancelBody": "Les lignes déjà importées restent. Le reste du fichier est oublié.",
+      "cancelConfirm": "Annuler l'import",
+      "keep": "Garder",
+      "jobStatus": {
+        "uploaded": "Fichier reçu",
+        "mapped": "Colonnes choisies",
+        "checking": "Test en cours",
+        "checked": "Testé",
+        "importing": "Import en cours",
+        "done": "Terminé",
+        "cancelled": "Annulé",
+        "expired": "Expiré"
+      }
+    },
+    "closed": {
+      "cancelled": "Cet import a été annulé.",
+      "expired": "Cet import a expiré (les lignes du fichier sont gardées 24 heures). Envoyez le fichier de nouveau."
+    },
+    "errors": {
+      "generic": "L'opération a échoué. Réessayez.",
+      "network": "Pas de réponse du serveur. Vérifiez la connexion puis réessayez : rien n'est fait deux fois.",
+      "import_busy": "Un autre import du même type est en cours dans la société. Réessayez dans un instant.",
+      "quota_exceeded": "Limite atteinte : 20 fichiers par jour et 3 imports ouverts au plus. Terminez ou annulez un import (Imports récents).",
+      "forbidden_role": "Vous n'avez pas le droit d'importer ici.",
+      "pack_off": "Le module Chantiers et Marchés est désactivé.",
+      "account_read_only": "Compte en lecture seule : l'import est impossible.",
+      "account_blocked": "Compte bloqué : l'import est impossible.",
+      "stale": "Les colonnes ont changé entre-temps. Relancez le test.",
+      "invalid_transition": "Cet import a changé entre-temps. Rechargez la page.",
+      "not_found": "Import introuvable.",
+      "too_large": "Fichier trop gros (5 Mo au plus).",
+      "invalid_input": "Valeurs refusées : vérifiez les colonnes et les options.",
+      "totals_mismatch": "Le total du fichier ne correspond pas au total attendu : rien n'a été importé.",
+      "file": {
+        "too_large": "Fichier trop gros (5 Mo au plus).",
+        "old_xls": "Ancien format .xls : ouvrez-le dans Excel et enregistrez-le en .xlsx.",
+        "unsupported_type": "Ce n'est pas un fichier Excel (.xlsx) ni CSV.",
+        "unsafe_file": "Fichier refusé par sécurité (macros, chiffrement ou contenu suspect).",
+        "too_many_rows": "Trop de lignes pour un seul fichier : coupez-le.",
+        "too_many_columns": "Trop de colonnes (60 au plus).",
+        "cell_too_long": "Une cellule est trop longue.",
+        "parse_timeout": "Le fichier a mis trop de temps à être lu. Simplifiez-le ou coupez-le.",
+        "parser_busy": "Le serveur lit déjà d'autres fichiers. Réessayez dans un instant.",
+        "empty_file": "Le fichier est vide.",
+        "bad_encoding": "Encodage du CSV illisible : enregistrez-le en UTF-8."
+      }
+    }
   }
 }

@@ -26,6 +26,12 @@ export function isAccountRefusal(e: unknown): e is ApiFailure & { code: AccountC
 
 export interface ApiClient {
   callOp<T extends OpDef>(op: T, input: OpInput<T>): Promise<OpOutput<T>>;
+  /**
+   * A non-op route (e.g. the import upload / chunks): one request, its answer checked by `answer` (no `{ data }`
+   * envelope), with the same hooks as callOp — no_session -> signed out, account refusals -> the shell. The PIN
+   * is NOT asked here: the caller decides (a chunk loop asks and sends the same chunk again).
+   */
+  route<S extends z.ZodType>(send: () => Promise<Answer>, answer: S): Promise<z.output<S>>;
 }
 
 export function opPath(op: OpDef): string {
@@ -69,6 +75,14 @@ export function createClient(transport: Transport, hooks: ClientHooks = {}): Api
   }
 
   return {
+    async route(send, answer) {
+      try {
+        return await request(send, answer, false);
+      } catch (e) {
+        signedOutIf(e);
+        throw e;
+      }
+    },
     async callOp(op, input) {
       const parsedInput = op.input.safeParse(input);
       if (!parsedInput.success) throw new ApiFailure(0, 'invalid_input');

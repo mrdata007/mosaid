@@ -14,12 +14,12 @@ import { parseMasterKey } from '../../../api/src/files/crypto.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
-// Ports and state file can be moved (MOSAID_E2E_*) so a worktree runs its own copy beside another one; the defaults
-// are the ones of playwright.real-api.config.ts.
-const PORT = Number(process.env.MOSAID_E2E_API_PORT ?? 8080);
-const CONTROL_PORT = Number(process.env.MOSAID_E2E_CONTROL_PORT ?? 8081);
-const ORIGIN = process.env.MOSAID_E2E_WEB_ORIGIN ?? 'http://localhost:4173';
-const STATE_FILE = join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
+// Ports, origin and state file can be moved so a worktree runs its own copy beside another one; the defaults are the
+// ones of playwright.real-api.config.ts. MOSAID_E2E_* (playwright.reco-api.config.ts) first, then E2E_* (imports.spec.ts).
+const PORT = Number(process.env.MOSAID_E2E_API_PORT ?? process.env.E2E_API_PORT ?? 8080);
+const CONTROL_PORT = Number(process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081);
+const ORIGIN = process.env.MOSAID_E2E_WEB_ORIGIN ?? process.env.E2E_WEB_ORIGIN ?? 'http://localhost:4173';
+const STATE_FILE = process.env.E2E_STATE_FILE ?? join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
 
 const t = await createTestDb();
 const company = await seedCompany(t, 'Atelier Démo E2E');
@@ -170,8 +170,11 @@ const marchesCodes = {
   checker: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.checker, isShop: false, label: 'e2e marches checker' }),
 };
 
+// Excel import (plan 2026-11-19 S3): the owner (data.import, partners.edit) imports a customers file
+const importsCode = await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e imports owner' });
+
 // Marchés recommandations / Analyse: the owner's own browser
 const recoCodes = { owner: await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e reco owner' }) };
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes }));
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode }));
 console.log(`real API ready on ${PORT}`);

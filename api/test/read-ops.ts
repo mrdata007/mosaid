@@ -5,6 +5,12 @@ export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
   'people.list',
+  // 0201 (automatic e-mails)
+  'customers.get_mail',
+  // 0202
+  'mail.settings_get',
+  'mail.prefs_get',
+  'mail.outbox_list',
   // 0156
   'notices.mine',
   'recovery.get',
@@ -26,6 +32,8 @@ export const READ_OPS = new Set([
   // 0102 (SP1)
   'transfers.get',
   'files.get',
+  // 0198
+  'files.face_placeholder',
   // Plan 4b S1
   'customers.list',
   'checks.waiting',
@@ -155,6 +163,8 @@ export const READ_OPS = new Set([
   'workers.proposals',
   'workers.list',
   'workers.identity_check',
+  // 0198
+  'employees.missing_photo',
   // Marchés publics (0068)
   'tenders.list',
   'tenders.aggregate',
@@ -221,6 +231,8 @@ export const READ_OPS = new Set([
   'customers.exposure',
   'customers.credit_check',
   'customers.credit_colour',
+  'customers.credit_hold',
+  'rep.credit_holds',
   // Wholesale G4 (0166)
   'delivery_zones.list',
   'rep_scopes.list',
@@ -245,5 +257,11 @@ export const READ_OPS = new Set([
   'ai_proposals.get',
   'ai.budget',
   'ai.usage_summary',
+  // Imports (0195)
+  'imports.targets',
+  'imports.list',
+  'imports.get',
+  'imports.rows',
+  'partners.index',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

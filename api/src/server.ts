@@ -15,6 +15,9 @@ import { registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js'
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
+import { registerImportRoutes } from './imports/routes.js';
+import { IMPORT_TARGETS } from './imports/targets/index.js';
+import type { AnyImportTarget } from './imports/targets/types.js';
 import { fileURLToPath } from 'node:url';
 import { registerAiRoutes } from './ai/routes.js';
 import type { ModelClient } from './ai/client.js';
@@ -31,6 +34,7 @@ import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
+import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -57,6 +61,8 @@ export interface ServerDeps {
   aiClient?: ModelClient | null;
   /** Marchés AI: folder of the sector packs. Default: the repository's knowledge/. */
   knowledgeRoot?: string;
+  /** Excel / CSV imports (0195): the targets. Default: IMPORT_TARGETS. Tests add a test-only target. */
+  importTargets?: ReadonlyMap<string, AnyImportTarget>;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -74,6 +80,16 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ...(deps.logStream ? { stream: deps.logStream } : {}),
       // Bodies are never logged by Fastify; headers that carry a session are masked anyway.
       redact: ['req.headers.authorization', 'req.headers.cookie'],
+      // A request line's URL never carries a user's file name (imports: ?name=…): masked.
+      serializers: {
+        req: (req: { method?: string; url?: string; hostname?: string; ip?: string; socket?: { remotePort?: number } }) => ({
+          method: req.method,
+          url: typeof req.url === 'string' ? req.url.replace(/([?&]name=)[^&]*/g, '$1[masqué]') : req.url,
+          hostname: req.hostname,
+          remoteAddress: req.ip,
+          remotePort: req.socket?.remotePort,
+        }),
+      },
     },
     trustProxy: config.trustProxy,
     bodyLimit: 64 * 1024,
@@ -167,6 +183,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   });
 
+  // Excel / CSV imports (0195): raw-bytes upload in its own scope (everything checked before the body),
+  // chunks and downloads in another.
+  void app.register(async (scope) => {
+    registerImportRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      registry,
+      targets: deps.importTargets ?? IMPORT_TARGETS,
+      uploadIpMax: config.filesIpMax,
+      readIpMax: config.opIpMax,
+    });
+  });
+
   // 0155: the shared device's face photos (device cookie, no session: outside the file routes' scope).
   void app.register(async (scope) => {
     registerSharedFaceRoutes(scope, { pool: deps.db, files, cookies, readIpMax: config.opIpMax });
@@ -185,6 +216,20 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       pool: deps.db,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+    });
+  });
+
+  // Unsubscribe link of the automatic e-mails (design 2026-11-20): own scope for its form parser.
+  // No session, no cookie read; auth.mail_unsubscribe (0203) runs as app_auth.
+  void app.register(async (scope) => {
+    registerMailUnsubscribeRoute(scope, {
+      secret: config.mailUnsubscribeSecret,
+      apply: async (t) => {
+        await inTransaction(deps.db, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          await conn.query('SELECT auth.mail_unsubscribe($1, $2::uuid, $3::uuid)', [t.kind, t.company, t.id]);
+        });
+      },
     });
   });
 

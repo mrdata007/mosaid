@@ -195,6 +195,13 @@ CIN d'un ouvrier parti, les envois jamais rattachés ; jamais un papier comptabl
   manifest diff + `rclone delete`, or `rclone sync` of the Drive copy), and keep old database dumps
   only as long as the keeping periods allow.
 
+**Purge des imports / imports purge** (0195) : **à mettre en place avant la mise en service des
+imports** — toutes les heures, `npm run purge-imports` (api, connexion de migration
+`DATABASE_ADMIN_URL`). Efface les cellules des fichiers importés au plus tard 24 h après l'envoi
+(les écrans les cachent déjà après 24 h), expire les imports ouverts, supprime les imports de plus de
+90 jours. *Go-live needs an hourly timer for `purge-imports`; the repository schedules nothing (no
+unit file yet).*
+
 **Exercice de restauration / restore drill** (`deploy/scripts/restore-drill.sh`, exigé par le
 Verdict D1 : base + fichiers, sur une deuxième machine) :
 

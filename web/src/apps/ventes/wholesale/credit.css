@@ -200,3 +200,66 @@
   text-align: start;
   cursor: pointer;
 }
+
+/* 0186: the manual credit hold, Odoo's .alert.alert-danger above the sheet (light theme). Shown above / instead of
+   the orange V-46 alert; on the customer form with the "Bloqué (crédit)" badge and Débloquer (credit.manage). */
+.o-credit-hold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-inline-size: var(--o-sheet-max);
+  margin: 0 auto 8px;
+  padding: 8px 16px;
+  border: 1px solid #f1aeb5;
+  border-radius: 6px;
+  background: #f8d7da;
+  color: #58151c;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.o-credit-hold__text {
+  flex: 1 1 240px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.o-credit-hold__reason {
+  font-weight: 500;
+}
+
+.o-credit-hold__badge {
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #d44c59;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.o-credit-hold-form {
+  display: grid;
+  gap: 6px;
+}
+
+.o-credit-hold-form textarea {
+  min-block-size: 72px;
+  resize: vertical;
+}
+
+/* 0186 rep screens (M-V-40): the badge and the reason on a held customer's card */
+.o-credit-hold-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: #58151c;
+  overflow-wrap: anywhere;
+}
+
+.o-credit-hold-card__reason {
+  min-inline-size: 0;
+}

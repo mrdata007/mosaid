@@ -19,7 +19,8 @@
     "reco": "Marchés recommandés",
     "purchases": "Achats en attente",
     "stock": "Stock bas",
-    "sites": "Chantiers en cours"
+    "sites": "Chantiers en cours",
+    "photos": "Photos à prendre"
   },
   "line": {
     "invoices_one": "{{count}} facture",
@@ -38,6 +39,8 @@
     "lowStock_other": "articles sous le minimum",
     "sites_one": "chantier accepté",
     "sites_other": "chantiers acceptés",
+    "photos_one": "employé sans photo",
+    "photos_other": "employés sans photo",
     "noDeadline": "Aucune date proche.",
     "today": "Aujourd'hui",
     "daysLeft": "J-{{count}}",
