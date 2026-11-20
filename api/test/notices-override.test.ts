@@ -7,7 +7,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOT_INFO_URL, CEILINGS, casablancaHour, noticeDetailPath, userAgent, type ImportLimits } from '../src/notices/config.js';
+import { BOT_INFO_URL, CEILINGS, casablancaHour, noticeDetailPath, noticeLotsPath, userAgent, type ImportLimits } from '../src/notices/config.js';
 import { PoliteFetcher, isChallenge, type Clock, type FetchFn } from '../src/notices/fetcher.js';
 import { runImport } from '../src/notices/importer.js';
 import type { ParsedNotice } from '../src/notices/parse.js';
@@ -269,6 +269,70 @@ describe('a night of import with the override', () => {
     expect(r.s.stopped).toBe('halted');
     expect(r.calls).toHaveLength(1 + 1 + 4);
     expect(r.calls.at(-1)!.path).toBe(noticeDetailPath('org4', '900004'));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+
+describe('lot pages (0213; Ali, 2026-11-20: "read the lots")', () => {
+  const LOTS_OK: RobotsOverride = { ...OVERRIDE, lot_pages: 'Allowed by Ali on 2026-11-20' };
+  /** notices 2 and 5 have lots (their page links the lot page); every lot page answers the invented one. */
+  async function route(special: Record<string, Reply> = {}) {
+    const ok = await fixture('detail-ok.html');
+    const lotsPage = await fixture('lots-portal-layout.html');
+    const withLink = (n: number) =>
+      ok.replace('</body>', `<a href="javascript:popUp('index.php?page=commun.PopUpDetailLots&orgAccronyme=org${n}&refConsultation=${900000 + n}&lang=fr','yes')">Détail des lots</a></body>`);
+    return (p: string): Reply => {
+      if (special[p]) return special[p]!;
+      if (p.includes('PopUpDetailLots')) return { body: lotsPage };
+      for (const n of [2, 5]) if (p === noticeDetailPath(`org${n}`, String(900000 + n))) return { body: withLink(n) };
+      return portal(ROBOTS_403, ok)(p);
+    };
+  }
+  async function night(override: RobotsOverride, special: Record<string, Reply> = {}) {
+    const clock = new FakeClock(casablancaAt(1));
+    const p = fakePortal(await route(special), clock);
+    const lim: ImportLimits = { ...CEILINGS, maxListPages: 1 };
+    const m = memStore();
+    const fetcher = new PoliteFetcher(p.fn, clock, lim, AGENT, { covers: noticePages(LIST, { lots: !!override.lot_pages }), log: () => {} });
+    const s = await runImport({ store: m.store, fetcher, clock, limits: lim, listPath: LIST, rawDir: null, log: () => {}, alert: () => {}, override });
+    return { s, calls: p.calls, m };
+  }
+  const lotCalls = (calls: { path: string }[]) => calls.filter((c) => c.path.includes('PopUpDetailLots')).map((c) => c.path);
+
+  it('without lot_pages in the record: never asked, the notices have no lots', async () => {
+    const r = await night(OVERRIDE);
+    expect(lotCalls(r.calls)).toEqual([]);
+    expect(r.m.published.every((n) => n.lots.length === 0)).toBe(true);
+    // and the fetcher refuses the page even if asked
+    const clock = new FakeClock(casablancaAt(1));
+    const f = new PoliteFetcher(fakePortal(() => ({ body: 'x' }), clock).fn, clock, { ...CEILINGS }, AGENT, { covers: noticePages(LIST), log: () => {} });
+    expect(await f.get(noticeLotsPath('org2', '900002'))).toEqual({ kind: 'disallowed' });
+  });
+
+  it('with lot_pages: one lot page per notice with lots, paced, the lots published with the notice', async () => {
+    const r = await night(LOTS_OK);
+    expect(r.s.stopped).toBeNull();
+    expect(lotCalls(r.calls)).toEqual([noticeLotsPath('org2', '900002'), noticeLotsPath('org5', '900005')]);
+    for (let i = 1; i < r.calls.length; i++) expect(r.calls[i]!.at - r.calls[i - 1]!.at).toBeGreaterThanOrEqual(10_000);
+    const two = r.m.published.find((n) => n.ref === '900002')!;
+    expect(two.lots.map((l) => [l.lot_no, l.estimate_centimes])).toEqual([
+      [1, 450_000_000],
+      [2, 196_000_050],
+    ]);
+    expect(r.m.published.find((n) => n.ref === '900001')!.lots).toEqual([]);
+  });
+
+  it('a refused lot page halts the import; nothing more is asked', async () => {
+    const r = await night(LOTS_OK, { [noticeLotsPath('org2', '900002')]: { status: 403 } });
+    expect(r.s.stopped).toBe('halted');
+    expect(r.calls.at(-1)!.path).toBe(noticeLotsPath('org2', '900002'));
+  });
+
+  it('a lot page that cannot be read leaves the lots empty; the notice is still published', async () => {
+    const r = await night(LOTS_OK, { [noticeLotsPath('org2', '900002')]: { status: 500 } });
+    expect(r.s.stopped).toBeNull();
+    expect(r.m.published.find((n) => n.ref === '900002')!.lots).toEqual([]);
   });
 });
 

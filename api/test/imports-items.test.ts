@@ -11,12 +11,12 @@
 //     the price columns are not offered, and a forced price column is refused (403)
 //   - the template downloads and re-reads with every column auto-mapped
 import { randomUUID } from 'node:crypto';
-import { ITEMS_IMPORT_META, type ImportCell } from '@erp/contract';
+import { importMessage, ITEMS_IMPORT_META, type ImportCell } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, type SeededCatalog, type SeededCompany } from '../../db/src/seed.js';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
-import { itemsTarget, parseVatBp, type ItemsLookups } from '../src/imports/targets/items.js';
+import { itemsTarget, parseVatBp, UNIT_HINT, type ItemsLookups } from '../src/imports/targets/items.js';
 import { csvFile, startHarness, type Harness } from './fixtures/imports-harness.js';
 import { bearer } from './helpers.js';
 
@@ -38,7 +38,8 @@ beforeAll(async () => {
   catB = await seedCatalog(h.t, h.B.companyId);
   await h.t.asAdmin(async (q) => {
     for (const c of [h.A.companyId, h.B.companyId]) {
-      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 2000, '20 %', true), ($1, 1000, '10 %', false)`, [c]);
+      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 2000, '20 %', true), ($1, 1000, '10 %', false)
+                 ON CONFLICT (company_id, rate_bp) DO UPDATE SET label = excluded.label, active = excluded.active`, [c]);
     }
     // an item only company B has: its code never matches in A
     await q(`INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'BONLY-1', 'Article de B', 'test/b.jpg', $2)`, [h.B.companyId, catB.piece]);
@@ -80,7 +81,11 @@ describe('pure line rules', () => {
     });
     expect(parse({ name: 'Ciment', unit: 'piece', salePrice: '78,50' })).toEqual({ ok: false, issues: [{ code: 'required_missing', params: { field: 'TVA %' } }] });
     expect(parse({ name: 'Ciment', unit: 'piece', vatRate: 20 })).toEqual({ ok: false, issues: [{ code: 'required_missing', params: { field: 'Prix de vente' } }] });
-    expect(parse({ name: 'Ciment', unit: 'piece', salePrice: 10, vatRate: 10 })).toEqual({ ok: false, issues: [{ code: 'invalid_rate' }] });
+    // BUG-8: the refused rate is shown, with the company's active ones
+    expect(parse({ name: 'Ciment', unit: 'piece', salePrice: 10, vatRate: 10 })).toEqual({
+      ok: false,
+      issues: [{ code: 'invalid_rate', params: { field: 'TVA %', value: '10', reason: 'taux actifs : 20 %' } }],
+    });
     expect(parse({ name: 'Ciment', unit: 'piece', salePrice: '1,234', vatRate: 20 })).toMatchObject({ ok: false, issues: [{ code: 'invalid_value', params: { field: 'Prix de vente' } }] });
     expect(parse({ code: 'Cim-35', name: 'Ciment', unit: 'piece' })).toMatchObject({ ok: true, key: 'code:cim-35', record: { code: 'Cim-35' } });
     expect(parse({ code: 1001, name: 'Ciment', unit: 'piece' })).toMatchObject({ ok: true, key: 'code:1001', record: { code: '1001' } });
@@ -97,7 +102,11 @@ describe('pure line rules', () => {
   });
 
   it('unknown unit: introuvable, or (option) beforeLines asks one units.save per missing code (folded), nothing once it exists', () => {
-    expect(parse({ name: 'Sable', unit: 'm3' })).toEqual({ ok: false, issues: [{ code: 'not_found_ref', params: { field: 'Unité', value: 'm3' } }] });
+    // BUG-8: the unit is named and the option that creates it is pointed to
+    expect(parse({ name: 'Sable', unit: 'm3' })).toEqual({ ok: false, issues: [{ code: 'not_found_ref', params: { field: 'Unité', value: 'm3', hint: UNIT_HINT } }] });
+    expect(importMessage('not_found_ref', { field: 'Unité', value: 'm3', hint: UNIT_HINT })).toBe(
+      'Unité introuvable : « m3 » — cochez « Créer les unités manquantes » à l’étape Colonnes, ou créez-la dans Mosaid',
+    );
     const l = NO_LOOKUPS();
     const opt = { createMissingUnits: true };
     const lines = [
@@ -205,7 +214,7 @@ describe('check and run', () => {
       [11, 'warning', 'exists'],
       [12, 'ok', null],
     ]);
-    expect(rows.rows.find((r) => r.line === 9)!.params).toEqual({ field: 'Unité', value: 'm3' });
+    expect(rows.rows.find((r) => r.line === 9)!.params).toEqual({ field: 'Unité', value: 'm3', hint: UNIT_HINT });
     expect(rows.rows.find((r) => r.line === 10)!.params).toEqual({ field: 'Code', firstLine: 2 });
     expect(await counts()).toEqual(before);
   });

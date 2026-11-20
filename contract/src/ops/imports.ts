@@ -165,6 +165,18 @@ export const importsStage = defineOp({
   output: z.strictObject({ id: Id, created: z.boolean(), staged: z.number().int() }),
 });
 
+/**
+ * 0222: the same file read again (another sheet / header line) on the caller's own unrun job, in place: no
+ * new job, so no upload of the day used. Same target + same file hash, else invalid_event; another
+ * person's / company's job: not_found; ran or ended: invalid_transition. `restaged` false = the same
+ * reading as stored (a retry): nothing changed; true = lines dropped, mapping reset, status uploaded.
+ */
+export const importsRestage = defineOp({
+  name: 'imports.restage',
+  input: importsStage.input.omit({ fileName: true }),
+  output: z.strictObject({ id: Id, restaged: z.boolean() }),
+});
+
 export const importsStageRows = defineOp({
   name: 'imports.stage_rows',
   input: z.strictObject({ jobId: Id, firstLine: z.number().int().min(2), rows: z.array(z.array(ImportCellValue).max(IMPORT_MAX_COLUMNS)).min(1).max(1000) }),
@@ -192,6 +204,20 @@ export const importsHead = defineOp({ name: 'imports.head', input: z.strictObjec
 
 export const ImportLine = z.strictObject({ line: z.number().int(), cells: z.array(ImportCellValue) });
 export const importsCells = defineOp({ name: 'imports.cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
+
+/**
+ * The author's refused lines (status error) with their cells as stored, NOT masked, mapped columns only
+ * (`line` = the staged line, like imports.cells), while the cells live (24 h; else []). Only for the
+ * refused-lines file after a run (0196): the author fixes and sends them again. Anyone else: not_found.
+ */
+export const importsRefusedCells = defineOp({ name: 'imports.refused_cells', input: z.strictObject({ jobId: Id }), output: z.array(ImportLine) });
+
+/**
+ * S3-1 (0196): ends the caller's own job only while it never started importing (uploaded / mapped /
+ * checking / checked), under the job's lock; `ended` false when it has moved on (importing, done...),
+ * nothing changed. For the API's clean-up of abandoned tests; the user's cancel stays imports.cancel.
+ */
+export const importsExpireUnrun = defineOp({ name: 'imports.expire_unrun', input: z.strictObject({ jobId: Id }), output: z.strictObject({ ended: z.boolean() }) });
 
 export const ImportChunkState = z.strictObject({
   replay: z.boolean(),
@@ -257,7 +283,13 @@ export const importsRefsFind = defineOp({
 // ---- routes (api/src/imports/routes.ts) -----------------------------------------------------------
 
 /** POST /v1/imports?id=&target=&name=  (body = the file bytes). */
-export const ImportUploadQuery = z.strictObject({ id: Id, target: ImportTargetKeyText, name: z.string().max(200).optional() });
+export const ImportUploadQuery = z.strictObject({
+  id: Id,
+  target: ImportTargetKeyText,
+  name: z.string().max(200).optional(),
+  /** 0222: `1` = the same file read again (another sheet / header line) on this existing job, in place. */
+  repick: z.literal('1').optional(),
+});
 export const ImportJobParams = z.strictObject({ id: Id });
 export const ImportTemplateParams = z.strictObject({ target: ImportTargetKeyText });
 /** POST /v1/imports/:id/check */
@@ -282,5 +314,13 @@ export const ImportUploadAnswer = z.strictObject({
 });
 export type ImportUploadAnswer = z.infer<typeof ImportUploadAnswer>;
 
-export const ImportChunkAnswer = ImportChunkState.extend({ done: z.boolean() });
+/** A warning about the whole file (not a line), as a message code + params (S2-2: open_amount_is_ttc). */
+export const ImportFileNote = z.strictObject({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).nullable() });
+export type ImportFileNote = z.infer<typeof ImportFileNote>;
+
+export const ImportChunkAnswer = ImportChunkState.extend({
+  done: z.boolean(),
+  /** Check answers only: warnings about the whole file and its mapping (none: absent or empty). */
+  fileNotes: z.array(ImportFileNote).optional(),
+});
 export type ImportChunkAnswer = z.infer<typeof ImportChunkAnswer>;

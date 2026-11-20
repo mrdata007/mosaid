@@ -1163,6 +1163,17 @@
       "variantYes": "Autorisée",
       "variantNo": "Non autorisée"
     },
+    "lots": {
+      "title": "Lots",
+      "titleCount_one": "{{count}} lot",
+      "titleCount_other": "{{count}} lots",
+      "no": "Lot",
+      "object": "Objet",
+      "estimate": "Estimation",
+      "caution": "Caution provisoire",
+      "qualification": "Qualification / agréments",
+      "sum": "(somme des lots)"
+    },
     "errors": {
       "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
       "deadline_passed": "La date limite de cet avis est passée : il ne peut plus être suivi."

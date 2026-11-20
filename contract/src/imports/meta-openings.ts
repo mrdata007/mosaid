@@ -5,6 +5,7 @@
 // are typed on the screen (OpenItemsImportOptions in the API target).
 import { LEGAL_ID_HEADER_SYNONYMS } from '../legal-ids.js';
 import type { ImportFieldDef, ImportTargetMeta } from './fields.js';
+import { normHeader } from './headers.js';
 
 /** Lines per opening-invoice file (one transaction). */
 export const OPEN_ITEMS_MAX_ROWS = 1000;
@@ -67,11 +68,13 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       key: 'amount',
       labelFr: 'Reste à payer',
       labelAr: 'المبلغ المتبقي',
+      // S2-2: never "Montant TTC" / "Total TTC" / "Net à payer" (OPEN_AMOUNT_TTC_HEADERS): the full
+      // invoice, not what is still owed. Still choosable by hand in the column list.
       aliases: ['Reste dû', 'Restant dû', 'Montant dû', 'Montant restant', 'Solde', 'Solde dû', 'Reste', 'Amount due', 'Residual', 'Montant résiduel', 'الباقي'],
       required: true,
       kind: 'money',
       example: '12 500,00',
-      help: 'Montant TTC encore dû, en dirhams, plus grand que 0.',
+      help: "Montant TTC encore dû (ce qui reste à payer), en dirhams, plus grand que 0. Une colonne « Montant TTC » / « Total TTC » / « Net à payer » ne convient que si rien n'a été réglé sur ces factures.",
     },
   ];
   if (!customer) {
@@ -106,3 +109,35 @@ export const SUPPLIER_OPEN_ITEMS_IMPORT_META: ImportTargetMeta = Object.freeze({
   needs: ['purchases.post'],
   fields: Object.freeze(openItemFields('supplier')),
 });
+
+/** S2-2: headers of a full invoice amount (TTC), not of what is still owed. Never suggested as "Reste à payer". */
+export const OPEN_AMOUNT_TTC_HEADERS: readonly string[] = Object.freeze(['Montant TTC', 'Total TTC', 'Net à payer', 'Montant facture TTC', 'Total facture TTC']);
+/** S2-2: a word of these in a header = a column of what was already paid (folded by normHeader). */
+const PAID_WORDS: ReadonlySet<string> = new Set(['regle', 'reglee', 'regles', 'reglees', 'paye', 'payee', 'payes', 'payees', 'encaisse', 'encaissee', 'encaisses', 'acompte', 'acomptes', 'reglement', 'reglements', 'avance', 'avances', 'verse', 'versement', 'versements', 'paid']);
+
+/** True for a header of a column of what was already paid ("Réglé", "Montant payé", "Acompte"...). */
+export function isPaidHeader(header: string): boolean {
+  return normHeader(header).split(' ').some((w) => PAID_WORDS.has(w));
+}
+
+/**
+ * S2-2: the file-level warning of an opening-invoice file whose "Reste à payer" is mapped to a TTC
+ * column ("Montant TTC", "Total TTC", "Net à payer") while a paid column ("Réglé", "Payé", "Acompte"...)
+ * is left unmapped: the full TTC would be booked as still owed. Null otherwise (other targets too).
+ * Answers {column, paid}: the two headers, for the message `open_amount_is_ttc`.
+ */
+export function openAmountWarning(
+  target: string,
+  headers: readonly string[],
+  mapping: Readonly<Record<string, number | null | undefined>>,
+): { column: string; paid: string } | null {
+  if (target !== CUSTOMER_OPEN_ITEMS_IMPORT_META.key && target !== SUPPLIER_OPEN_ITEMS_IMPORT_META.key) return null;
+  const col = mapping.amount;
+  if (typeof col !== 'number') return null;
+  const header = headers[col] ?? '';
+  const ttc = new Set(OPEN_AMOUNT_TTC_HEADERS.map(normHeader));
+  if (!ttc.has(normHeader(header))) return null;
+  const used = new Set(Object.values(mapping).filter((c): c is number => typeof c === 'number'));
+  const paid = headers.findIndex((h, i) => !used.has(i) && isPaidHeader(h));
+  return paid < 0 ? null : { column: header, paid: headers[paid]! };
+}

@@ -47,6 +47,8 @@ export const API_ONLY_CODES = [
   'no_device',
   // 0156: owner recovery is not set up on this server (no code sender configured)
   'recovery_unavailable',
+  // 2026-11-20: e-mail only server (no SMS provider): owner recovery starts only from an e-mail (409)
+  'recovery_email_only',
   // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
   'pack_off',
   // 0193: password login refused on a browser that is the company's shared device (403, nothing counted)
@@ -191,6 +193,8 @@ export const DB_CODES = [
   'worker_busy',
   // 0195: another import of the same company and target is running a chunk right now (409)
   'import_busy',
+  // 0196: a remap to a column whose cells were not kept after the first test (unmapped then) (409)
+  'import_column_pruned',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

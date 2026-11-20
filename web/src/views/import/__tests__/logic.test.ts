@@ -1,4 +1,4 @@
-import { API_ERROR_CODES, IMPORT_FILE_ERRORS } from '@erp/contract';
+import { API_ERROR_CODES, CUSTOMER_OPEN_ITEMS_IMPORT_META, FORMULA_NO_VALUE, IMPORT_FILE_ERRORS } from '@erp/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { CUSTOMERS_META } from '../fixtures';
@@ -7,17 +7,26 @@ import {
   choicesFromMapping,
   chunkLoop,
   columnSample,
+  FileRefusal,
   importableCount,
   IMPORT_OPTIONS,
   invalidOptions,
   optionsToSend,
   mappingFromChoices,
+  mappingWarning,
   missingOptions,
   missingRequired,
   progressPercent,
+  problemKey,
   progressText,
+  refusalSentence,
+  runSkippedCount,
+  shownCells,
+  shownCounts,
   stepOfStatus,
   suggestMapping,
+  tallyLines,
+  unimportedReason,
   type ChunkAnswer,
 } from '../logic';
 import { importHref, importTargetOf } from '../route';
@@ -26,7 +35,8 @@ const answer = (nextRow: number, rowCount: number, status: ChunkAnswer['status']
 
 describe('column suggestions (the API header matching)', () => {
   it('matches labels and aliases without accents or case, one column per field', () => {
-    expect(suggestMapping(CUSTOMERS_META, ['RAISON SOCIALE', 'I.C.E', 'Localité', 'Tél', 'Notes'])).toEqual({ name: 0, city: 2, phone: 3 });
+    // "I.C.E" reads as ICE (BUG-6: dotted abbreviations)
+    expect(suggestMapping(CUSTOMERS_META, ['RAISON SOCIALE', 'I.C.E', 'Localité', 'Tél', 'Notes'])).toEqual({ name: 0, ice: 1, city: 2, phone: 3 });
     expect(suggestMapping(CUSTOMERS_META, ['Nom', 'ICE', 'Ville', 'Téléphone'])).toEqual({ name: 0, ice: 1, city: 2, phone: 3 });
     // a header serves one field only: the second "Nom" stays free
     expect(suggestMapping(CUSTOMERS_META, ['Nom', 'nom'])).toEqual({ name: 0 });
@@ -184,5 +194,59 @@ describe('chunk loop', () => {
     });
     const end = await chunkLoop({ phase: 'check', fromRow: 0, send, onChunk: () => undefined, askPin: async () => true, stopped: () => stop, sleep: noSleep });
     expect(end).toMatchObject({ kind: 'paused', nextRow: 100, reason: 'stopped' });
+  });
+});
+
+describe('fix round A (QA 2026-11-20)', () => {
+  it('BUG-10: the import count leaves out empty, footer, existing and already imported lines', () => {
+    const tally = tallyLines([
+      { status: 'ok', code: 'blank_line' },
+      { status: 'warning', code: 'footer_skipped' },
+      { status: 'warning', code: 'exists' },
+      { status: 'warning', code: 'already_imported' },
+      { status: 'warning', code: 'ice_padded' },
+      { status: 'error', code: 'invalid_ice' },
+      { status: 'ok', code: null },
+    ]);
+    expect(tally).toEqual({ blank_line: 1, footer_skipped: 1, exists: 1, already_imported: 1 });
+    expect(importableCount({ ok: 2, warning: 4, error: 1 }, 7, true, tally)).toBe(2);
+    expect(importableCount({ ok: 2, warning: 4, error: 1 }, 7, false, tally)).toBe(0);
+    expect(importableCount({ ok: 3, warning: 4 }, 7, false, tally)).toBe(3);
+    expect(shownCounts({ ok: 2, warning: 4, error: 1 }, 'check', tally)).toEqual({ ok: 1, warning: 4, error: 1 });
+    expect(runSkippedCount([{ status: 'error', code: 'blank_line' }, { status: 'error', code: 'footer_skipped' }, { status: 'error', code: 'invalid_ice' }])).toBe(2);
+    expect(shownCounts({ created: 3, error: 3 }, 'run', null, 2)).toEqual({ created: 3, error: 1 });
+  });
+
+  it('BUG-6: a column Mosaid keeps nowhere, or a personal one, says "non importée"; a column the person left does not', () => {
+    expect(unimportedReason(CUSTOMERS_META, 'Adresse e-mail', '')).toBe('notKept');
+    expect(unimportedReason(CUSTOMERS_META, 'CIN gérant', '')).toBe('personal');
+    expect(unimportedReason(CUSTOMERS_META, 'Ville', '')).toBeNull();
+    expect(unimportedReason(CUSTOMERS_META, 'Adresse e-mail', 'city')).toBeNull();
+    expect(unimportedReason(CUSTOMERS_META, 'Remarque', '')).toBeNull();
+  });
+
+  it('BUG-7: a formula with no saved value is never shown as our marker', () => {
+    expect(columnSample([[FORMULA_NO_VALUE], ['Atlas']], 0, { yes: 'oui', no: 'non', formula: 'formule sans valeur' })).toEqual(['formule sans valeur', 'Atlas']);
+    expect(shownCells([FORMULA_NO_VALUE, 'Fès', null, ''])).toEqual(['Fès']);
+  });
+
+  it('BUG-8: a too-long cell refusal says where', () => {
+    expect(refusalSentence(new FileRefusal('cell_too_long', { line: 3, column: 'Nom', max: 2000 }))).toBe('Cellule trop longue ligne 3, colonne « Nom » (2000 caractères au plus).');
+    expect(refusalSentence(new FileRefusal('cell_too_long'))).toBeNull();
+    expect(refusalSentence(new Error('x'))).toBeNull();
+    expect(problemKey(new ApiFailure(409, 'import_column_pruned'))).toBe('import_column_pruned');
+  });
+});
+
+describe('S2-2: "Montant TTC" as the open amount', () => {
+  const meta = CUSTOMER_OPEN_ITEMS_IMPORT_META;
+  const headers = ['N° facture', 'Client', 'Date', 'Montant TTC', 'Réglé'];
+  it('not suggested; chosen by hand beside an unchosen "Réglé": a warning, gone once "Réglé" is chosen elsewhere or the column is not TTC', () => {
+    expect(suggestMapping(meta, headers).amount).toBeUndefined();
+    const choices = ['reference', 'partner', 'date', 'amount', ''];
+    expect(mappingWarning(meta, headers, choices)).toMatch(/^attention : « Reste à payer » est lu dans la colonne « Montant TTC » alors que le fichier a une colonne « Réglé »/);
+    expect(mappingWarning(meta, headers, ['reference', 'partner', 'date', '', ''])).toBeNull();
+    expect(mappingWarning(meta, ['N° facture', 'Client', 'Date', 'Reste dû', 'Réglé'], choices)).toBeNull();
+    expect(mappingWarning(CUSTOMERS_META, headers, ['', '', '', '', ''])).toBeNull();
   });
 });

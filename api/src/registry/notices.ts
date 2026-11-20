@@ -114,7 +114,13 @@ export const NOTICES_ENTRIES = [
                    'publishedLocal', app.casablanca_local(n.published_at), 'noticeType', n.notice_type,
                    'activityDomains', n.activity_domains, 'agrements', n.agrements, 'meeting', n.meeting, 'variant', n.variant,
                    'plansPriceCentimes', n.plans_price_centimes, 'withdrawalAddress', n.withdrawal_address,
-                   'submissionAddress', n.submission_address, 'openingPlace', n.opening_place) AS notice
+                   'submissionAddress', n.submission_address, 'openingPlace', n.opening_place,
+                   'estimateFromLots', n.estimate_from_lots, 'cautionFromLots', n.caution_from_lots,
+                   'lots', coalesce((SELECT json_agg(json_build_object(
+                              'lotNo', l.lot_no, 'object', l.object, 'nature', l.nature, 'estimateCentimes', l.estimate_centimes,
+                              'cautionCentimes', l.caution_centimes, 'qualificationText', l.qualification_text, 'agrements', l.agrements)
+                              ORDER BY l.lot_no)
+                            FROM public.tender_notice_lots l WHERE l.notice_id = n.id), '[]'::json)) AS notice
             FROM public.tender_notices n
             CROSS JOIN LATERAL app.deadline_chip(n.submission_deadline, n.submission_deadline IS NULL OR n.submission_deadline > now()) ch
            WHERE n.id = $1 AND EXISTS (SELECT 1 FROM g)`,

@@ -122,11 +122,11 @@ describe('line hooks', () => {
     // chained: the update ran on the id the create returned
     expect(await named(C.companyId, 'Chaîne%')).toEqual([{ name: 'Chaîne Un', city: 'Fès' }]);
     expect(await named(C.companyId, 'Avert Deux')).toEqual([{ name: 'Avert Deux', city: 'Chaîne' }]);
-    // the report lists every warning of a warned line
+    // BUG-3: the refused-lines file holds refused lines only: warned (imported) lines are not in it
     const rep = await app.inject({ method: 'GET', url: `/v1/imports/${id}/report`, headers: bearer(o) });
     const xml = rep.rawPayload.toString('utf8');
-    expect(xml).toContain('zéros de tête remis');
-    expect(xml).toContain('le 0 du début a été remis');
+    expect(xml).not.toContain('zéros de tête remis');
+    expect(xml).not.toContain('Avert Deux');
   });
 
   it('lineMessages: error or first warning, then the others, "a ; b"', () => {

@@ -13,6 +13,7 @@ import {
   WebLoginBody,
   WebEmailCheckBody,
   WebPinBody,
+  WebRecoveryChannelsAnswer,
   WebRecoveryFinishBody,
   WebRecoveryStartBody,
   WebPasswordLoginAnswer,
@@ -64,6 +65,8 @@ export interface AuthApi {
   faceLogin(userId: string, pin: string): Promise<void>;
   /** 0156 owner recovery: a code to the owner's phone or e-mail (same answer for any contact). */
   recoveryStart(contact: string): Promise<void>;
+  /** The channels this server can send recovery codes on (e-mail only: no SMS provider). */
+  recoveryChannels(): Promise<{ sms: boolean; email: boolean }>;
   /** 0156 owner recovery: the code, in the same browser -> this browser must choose a new PIN. */
   recoveryFinish(code: string): Promise<void>;
   /** 0156 signed-in owner: a code to his new recovery e-mail, then the code typed back (verifies it). */
@@ -121,6 +124,7 @@ export function authApi(t: Transport): AuthApi {
       const b = body(WebRecoveryStartBody, { contact });
       await request(() => t.post('/v1/web/recovery/start', b), OkAnswer, false);
     },
+    recoveryChannels: () => request(() => t.post('/v1/web/recovery/channels', {}), WebRecoveryChannelsAnswer, false),
     recoveryFinish: async (code) => {
       const b = body(WebRecoveryFinishBody, { code });
       await request(() => t.post('/v1/web/recovery/finish', b), WebEnrolAnswer, false);

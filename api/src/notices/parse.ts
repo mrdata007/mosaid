@@ -59,6 +59,22 @@ export interface ParsedNotice {
   submission_address: string | null;
   parse_status: 'ok' | 'partiel' | 'illisible';
   missing: NoticeFieldName[];
+  /** The notice's lots, read from its lot page (empty: no lots, or the page not read). */
+  lots: NoticeLot[];
+  /** 0218: its lot page could not be read (the importer tries once more on a later night). */
+  lots_failed?: boolean;
+}
+
+/** One lot of a multi-lot notice (the portal's lot page, PopUpDetailLots). */
+export interface NoticeLot {
+  lot_no: number;
+  object: string | null;
+  nature: Nature | null;
+  estimate_centimes: number | null;
+  caution_centimes: number | null;
+  /** One per line on the page, joined with " ; ". null = none ("-") or not given. */
+  qualification_text: string | null;
+  agrements: string | null;
 }
 
 export interface NoticeKey {
@@ -137,6 +153,11 @@ export function parseListPage(html: string): NoticeKey[] {
     out.push({ org, ref });
   }
   return out;
+}
+
+/** A notice page that links its lot page (PopUpDetailLots): the notice is split into lots. */
+export function hasLotsLink(html: string): boolean {
+  return /index\.php\?page=commun\.PopUpDetailLots&(?:amp;)?orgAccronyme=/i.test(html);
 }
 
 // ---- strict values -----------------------------------------------------------------------------
@@ -444,6 +465,7 @@ export function parseNoticePage(key: NoticeKey, html: string): ParsedNotice {
     submission_address: text(EXTRA_LABELS.submission, 1000),
     parse_status: 'ok',
     missing: [],
+    lots: [],
   };
   const has: Record<NoticeFieldName, boolean> = {
     procedure: p.procedure !== null,
@@ -463,4 +485,107 @@ export function parseNoticePage(key: NoticeKey, html: string): ParsedNotice {
   p.missing = (Object.keys(has) as NoticeFieldName[]).filter((f) => !has[f]);
   p.parse_status = CORE.some((f) => !has[f]) ? 'illisible' : LIST_FIELDS.some((f) => !has[f]) ? 'partiel' : 'ok';
   return p;
+}
+
+// ---- lot page ----------------------------------------------------------------------------------
+//
+// The portal's lot page (commun.PopUpDetailLots, MI0 probe 2026-11-20): one section per lot, opened by
+// "Lot N :" with the lot's title on the next line(s); then label blocks, each label followed by a ":"
+// line (or "*" then ":"), the value on the next lines (a list one per line); "@@@@" closes a help bubble.
+// Kept per lot: number, title, category, estimate, caution, qualifications, agréments. Nothing else
+// (no contact, no CPV, no description). A page of more than 200 lots is refused whole by the database.
+
+const LOT_HEAD = /^lot\s*(?:n\s*°\s*|no\s*)?(\d{1,3})\s*:\s*(.*)$/i;
+const LOT_LABELS = {
+  nature: ['categorie', 'categorie principale'],
+  estimate: ['estimation (en dhs ttc)', 'estimation'],
+  caution: ['caution provisoire'],
+  qualification: ['qualifications', 'qualification'],
+  agrements: ['agrements', 'agrement'],
+} as const;
+
+export function parseLotsPage(html: string): NoticeLot[] {
+  const lines = htmlToLines(html);
+  type Raw = { no: number; title: string[]; blocks: Map<string, string[]> };
+  const raws: Raw[] = [];
+  let cur: Raw | null = null;
+  let into: string[] | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const head = LOT_HEAD.exec(norm(line));
+    if (head) {
+      const no = Number(head[1]);
+      // (more than 200 lots: the database refuses the whole list, never a partial sum)
+      if (no < 1 || no > 999 || raws.length >= 1000) {
+        cur = null;
+        into = null;
+        continue;
+      }
+      // the title: the rest of the header line (original case), then the lines before the first label
+      const rest = line.slice(line.indexOf(':') + 1).trim();
+      cur = { no, title: rest ? [rest] : [], blocks: new Map() };
+      raws.push(cur);
+      into = cur.title;
+      continue;
+    }
+    if (!cur) continue;
+    if (SEPARATOR.test(line)) {
+      into = null;
+      continue;
+    }
+    if (MARK.test(line)) continue;
+    // The first line after "Lot N :" is the lot's title, even when it ends with ":".
+    if (into === cur.title && cur.title.length === 0) {
+      cur.title.push(line);
+      continue;
+    }
+    const n = norm(line.replace(/\*/g, ''));
+    const isLabel = n.length >= 2 && n.length <= 120 && (lines[i + 1] === ':' || (lines[i + 1] === '*' && lines[i + 2] === ':'));
+    if (isLabel) {
+      into = [];
+      if (!cur.blocks.has(n)) cur.blocks.set(n, into);
+      i += lines[i + 1] === ':' ? 1 : 2;
+      continue;
+    }
+    // "Label :" on one line (short, no digit): a label too
+    const inline = /^(.{2,60}?)\s*:$/.exec(n);
+    if (inline && !/\d/.test(inline[1]!)) {
+      into = [];
+      if (!cur.blocks.has(inline[1]!)) cur.blocks.set(inline[1]!, into);
+      continue;
+    }
+    if (into) into.push(line);
+  }
+  const vals = (b: Raw, labels: readonly string[]): string[] => {
+    for (const l of labels) {
+      const v = b.blocks.get(l);
+      if (v) {
+        const cut = v.lastIndexOf(LIST_BREAK);
+        const out: string[] = [];
+        for (const x of cut >= 0 ? v.slice(cut + 1) : v) if (x !== LIST_BREAK && out[out.length - 1] !== x) out.push(x);
+        return out;
+      }
+    }
+    return [];
+  };
+  const text = (v: string[], sep: string, max: number) => (v.length === 0 || (v.length === 1 && NONE.test(v[0]!.trim())) ? null : cleanText(v.join(sep), max));
+  const seen = new Set<number>();
+  const out: NoticeLot[] = [];
+  for (const b of raws) {
+    if (seen.has(b.no)) continue;
+    seen.add(b.no);
+    const est = vals(b, LOT_LABELS.estimate)[0];
+    const cau = vals(b, LOT_LABELS.caution)[0];
+    const nat = vals(b, LOT_LABELS.nature)[0];
+    out.push({
+      lot_no: b.no,
+      object: text(b.title, ' ', 1000),
+      nature: nat ? parseNature(nat) : null,
+      estimate_centimes: est ? parseAmountFr(est) : null,
+      caution_centimes: cau ? parseAmountFr(cau) : null,
+      qualification_text: text(vals(b, LOT_LABELS.qualification), ' ; ', 2000),
+      agrements: text(vals(b, LOT_LABELS.agrements), ' ; ', 2000),
+    });
+  }
+  return out;
 }

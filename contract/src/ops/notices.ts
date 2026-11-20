@@ -145,6 +145,21 @@ export const NoticeDetail = NoticeRow.extend({
   withdrawalAddress: z.string().nullable(),
   submissionAddress: z.string().nullable(),
   openingPlace: z.string().nullable(),
+  /** 0213: the estimate / caution is the sum of the lots (the notice gave none of its own). */
+  estimateFromLots: z.boolean(),
+  cautionFromLots: z.boolean(),
+  /** 0213: the lots of a multi-lot notice, by number (empty: no lots, or the lot page not read). */
+  lots: z.array(
+    z.strictObject({
+      lotNo: z.number().int(),
+      object: z.string().nullable(),
+      nature: TenderNature.nullable(),
+      estimateCentimes: z.number().int().nullable(),
+      cautionCentimes: z.number().int().nullable(),
+      qualificationText: z.string().nullable(),
+      agrements: z.string().nullable(),
+    }),
+  ),
 });
 
 /** tenders.view. One notice with its details (404 not_found when unknown). */

@@ -1,0 +1,119 @@
+// Company writes (plan §5, slice A5, migration 0207): plan (trial extension, active, suspend / lift),
+// construction pack, sector, AI switch, AI budget, storage quota.
+// D1-bis: no step-up; every body carries a clientEventId (replay-safe) and a reason (10-500
+// characters, written to the journal). The rules are checked here first (admin/core, shared with the
+// server CLIs) and again by the database: staff._require (session, role: exploitation; to or from
+// 'locked', or leaving 'active' = admin, QA STOP 2 F2) -> _event_begin -> the existing app.admin_* function -> _audit -> _event_done,
+// in one transaction. A refusal for the role is recorded (staffCall -> staff.note_refused).
+import {
+  ADMIN_COOKIE,
+  AdminAddSectorBody,
+  AdminAiBudgetBody,
+  AdminAiSwitchBody,
+  AdminSetPackBody,
+  AdminSetPlanBody,
+  AdminStorageQuotaBody,
+  AdminWriteAnswer,
+  type z,
+} from '@erp/contract';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { sha256hex } from '../auth/session.js';
+import type { DbPool } from '../db.js';
+import { cookieValue } from '../http.js';
+import type { AdminConfig } from './config.js';
+import { checkBudget, checkDocSwitch } from './core/ai-switch.js';
+import { checkPlanChange } from './core/plan.js';
+import { AdminError, staffCall } from './tx.js';
+
+export interface AdminWriteDeps {
+  pool: DbPool;
+  config: AdminConfig;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parse<S extends z.ZodType>(schema: S, v: unknown): z.output<S> {
+  const r = schema.safeParse(v ?? {});
+  if (!r.success) throw new AdminError(400, 'invalid_input');
+  return r.data;
+}
+
+/** A shared rule (admin/core) refused the value: 400 invalid_input, before the database. */
+function rule(check: () => void): void {
+  try {
+    check();
+  } catch {
+    throw new AdminError(400, 'invalid_input');
+  }
+}
+
+function tokenHashOf(req: FastifyRequest): string {
+  const token = cookieValue(req, ADMIN_COOKIE);
+  if (!token) throw new AdminError(401, 'no_session');
+  return sha256hex(token);
+}
+
+function companyId(req: FastifyRequest<{ Params: { id: string } }>): string {
+  if (!UUID_RE.test(req.params.id)) throw new AdminError(404, 'not_found');
+  return req.params.id;
+}
+
+export function registerAdminWriteRoutes(app: FastifyInstance, deps: AdminWriteDeps): void {
+  const { pool, config } = deps;
+  const writeLimit = { rateLimit: { max: config.ipMax, timeWindow: 60_000 } };
+
+  /** One staff.*_once call: (token hash, event, company, ...args, reason) -> { data }. */
+  const run = async (th: string, fn: string, args: unknown[]) => {
+    const params = [th, ...args];
+    const marks = params.map((_v, i) => `$${i + 1}`).join(', ');
+    const rows = await staffCall(pool, th, (c) => c.query<{ r: Record<string, unknown> }>(`SELECT staff.${fn}(${marks}) AS r`, params));
+    return AdminWriteAnswer.parse({ data: rows[0]?.r ?? {} });
+  };
+
+  type Req = FastifyRequest<{ Params: { id: string } }>;
+
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/plan', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminSetPlanBody, req.body);
+    const id = companyId(req);
+    rule(() => checkPlanChange({ state: b.state, trialDays: b.trialDays }));
+    return run(th, 'set_plan_once', [b.clientEventId, id, b.state, b.trialDays, b.reason]);
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/pack', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminSetPackBody, req.body);
+    const id = companyId(req);
+    return run(th, 'set_construction_pack_once', [b.clientEventId, id, b.on, b.reason]);
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/sector', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminAddSectorBody, req.body);
+    const id = companyId(req);
+    return run(th, 'add_sector_once', [b.clientEventId, id, b.sector, b.reason]);
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/ai-switch', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminAiSwitchBody, req.body);
+    const id = companyId(req);
+    rule(() => checkDocSwitch({ docType: b.docType, enabled: b.enabled, model: b.model, packVersion: b.packVersion, docSector: b.docSector }));
+    return run(th, 'set_ai_switch_once', [b.clientEventId, id, b.docType, b.enabled, b.model, b.packVersion, b.docSector, b.reason]);
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/ai-budget', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminAiBudgetBody, req.body);
+    const id = companyId(req);
+    rule(() => checkBudget(b.limitMicroUsd));
+    return run(th, 'set_ai_budget_once', [b.clientEventId, id, b.limitMicroUsd, b.reason]);
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/storage-quota', { config: writeLimit }, async (req: Req) => {
+    const th = tokenHashOf(req);
+    const b = parse(AdminStorageQuotaBody, req.body);
+    const id = companyId(req);
+    return run(th, 'set_storage_quota_once', [b.clientEventId, id, b.quotaBytes, b.reason]);
+  });
+}

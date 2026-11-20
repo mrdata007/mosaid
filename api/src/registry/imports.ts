@@ -9,6 +9,7 @@ import {
   IMPORT_TARGET_METAS,
   importsCancel,
   importsCells,
+  importsExpireUnrun,
   importsChunkBegin,
   importsChunkSave,
   importsFinish,
@@ -18,6 +19,8 @@ import {
   importsPrecheck,
   importsRefClaim,
   importsRefsFind,
+  importsRefusedCells,
+  importsRestage,
   importsRows,
   importsSetMapping,
   importsStage,
@@ -178,6 +181,17 @@ export const IMPORTS_INTERNAL_ENTRIES = [
       return { id: r.id, created: r.created, staged: Number(r.staged) };
     },
   }),
+  // 0222: the same file read again (another sheet / header line) on the caller's own unrun job, in place
+  // (no new job: no upload of the day used). The database checks author, company, file hash, status.
+  registerOp(importsRestage, {
+    sql: `SELECT app.import_job_restage($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, $7::jsonb, $8::integer, $9::integer) AS v`,
+    params: (i) => [i.id, i.target, i.sha256, i.format, i.sheetName, i.encoding, JSON.stringify(i.headers), i.rowCount, i.headerRow],
+    guard: IMPORT,
+    map: (rows) => {
+      const r = v(rows) as { id: string; restaged: boolean };
+      return { id: r.id, restaged: r.restaged === true };
+    },
+  }),
   registerOp(importsStageRows, {
     sql: `SELECT app.import_job_stage_rows($1::uuid, $2::integer, $3::jsonb) AS v`,
     params: (i) => [i.jobId, i.firstLine, JSON.stringify(i.rows)],
@@ -195,6 +209,22 @@ export const IMPORTS_INTERNAL_ENTRIES = [
     params: (i) => [i.jobId],
     guard: IMPORT,
     map: v,
+  }),
+  // The refused-lines file after a run (0196, BUG-12): the author's error lines, cells NOT masked (the
+  // database answers the author only, mapped columns only, while the cells live). Never public.
+  registerOp(importsRefusedCells, {
+    sql: `SELECT app.import_job_refused_cells($1::uuid) AS v`,
+    params: (i) => [i.jobId],
+    guard: IMPORT,
+    map: v,
+  }),
+  // S3-1: the clean-up of the caller's abandoned tests (engine expireAbandoned). Ends a job only while it
+  // never started importing, under the job's lock (a run started since the list is left alone). Never public.
+  registerOp(importsExpireUnrun, {
+    sql: `SELECT app.import_job_expire_unrun($1::uuid) AS v`,
+    params: (i) => [i.jobId],
+    guard: IMPORT,
+    map: (rows) => ({ ended: rows[0]?.v === true }),
   }),
   registerOp(importsChunkBegin, {
     sql: `SELECT app.import_chunk_begin($1::uuid, $2::text, $3::text, $4::integer, $5::integer, $6::text) AS v`,

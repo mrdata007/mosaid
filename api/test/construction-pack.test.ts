@@ -7,6 +7,8 @@
 //     answers 403 pack_off (chantiers, site stock, requests, Pointage, Marchés, worker proposals) while
 //     projects / workers.list still answer; the other company is untouched
 //   - on again: the chantier, its lots and its store come back exactly as they were (nothing deleted)
+//   - Mosaid staff (admin dashboard, 0207 staff.set_construction_pack_once) turns it off: the same
+//     pack_off for the customer, the rows still there; on again: as they were
 import { randomUUID } from 'node:crypto';
 import { CONSTRUCTION_PACK_CHECK_SUBJECTS, CONSTRUCTION_PACK_CODES, CONSTRUCTION_PACK_IMPORT_TARGETS, CONSTRUCTION_PACK_OPS, CONSTRUCTION_PACK_PREFIXES, isConstructionPackCall, isConstructionPackOp } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,6 +21,7 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { testTarget } from './fixtures/import-test-target.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { adminApp, call as adminCall, login as staffLogin, newStaff } from './admin-helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -94,6 +97,9 @@ describe('the pack op list', () => {
     // imports (0195): an imports.* call naming a pack target
     for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target }), target).toBe(true);
     expect(isConstructionPackCall('imports.precheck', { id: randomUUID(), target: 'customers' })).toBe(false);
+    // 0222: the re-pick (imports.restage) names its target too
+    for (const target of CONSTRUCTION_PACK_IMPORT_TARGETS) expect(isConstructionPackCall('imports.restage', { id: randomUUID(), target }), target).toBe(true);
+    expect(isConstructionPackCall('imports.restage', { id: randomUUID(), target: 'customers' })).toBe(false);
   });
 
   it('the contract import target list = the database one (app.import_pack_targets)', async () => {
@@ -239,6 +245,47 @@ describe('switching the pack', () => {
   });
 });
 
+describe('staff switch (admin dashboard, 0207)', () => {
+  it('staff turns the pack off: a pack op answers pack_off for the customer, rows intact; on again: as they were', async () => {
+    const A = await adminApp(pool);
+    try {
+      const s = await newStaff(t, 'pack_expl', 'exploitation', { temporary: false });
+      const cookie = await staffLogin(A.app, t, s);
+      const owner = tok(C, 'owner');
+      const rows = async () =>
+        (
+          await t.asAdmin((q) =>
+            q<{ n: string }>(
+              `SELECT ((SELECT count(*) FROM public.projects WHERE company_id = $1) + (SELECT count(*) FROM public.project_lots WHERE company_id = $1)
+                     + (SELECT count(*) FROM public.text_checks WHERE company_id = $1))::text AS n`,
+              [C.co.companyId],
+            ),
+          )
+        )[0]!.n;
+      const before = await rows();
+      expect((await call('chantiers.list', owner, {})).status).toBe(200);
+      const pack = (on: boolean) =>
+        adminCall(A.app, 'POST', `/admin/v1/companies/${C.co.companyId}/pack`, {
+          cookie,
+          body: { clientEventId: randomUUID(), reason: 'le client ne fait pas de chantier', on },
+        });
+      expect((await pack(false)).body).toEqual({ data: { companyId: C.co.companyId, constructionPack: false } });
+      expect(await call('chantiers.list', owner, {})).toEqual(PACK_OFF);
+      expect(await call('tenders.list', owner, {})).toEqual(PACK_OFF);
+      expect(await data<{ constructionPack: boolean }>('me.company', owner)).toMatchObject({ constructionPack: false });
+      expect((await call('projects.list', owner, {})).status).toBe(200);
+      expect(await rows()).toBe(before);
+      expect((await pack(true)).status).toBe(200);
+      const g = await data<{ name: string; lots: { name: string }[] }>('chantiers.get', owner, { projectId: site });
+      expect(g.name).toBe('Villa Saïss');
+      expect(g.lots.map((l) => l.name)).toEqual(['Gros œuvre', 'Peinture']);
+      expect(await rows()).toBe(before);
+    } finally {
+      await A.app.close();
+    }
+  });
+});
+
 describe('checker subjects', () => {
   it('the checks.waiting SQL filter names exactly CONSTRUCTION_PACK_CHECK_SUBJECTS', () => {
     const sql = REGISTRY.get('checks.waiting')!.sql;
@@ -273,6 +320,10 @@ describe('the real bordereau import target (T7, tender_lines)', () => {
       expect((await call2('company.set_construction_pack', { on: false })).body.data).toEqual({ on: false });
       try {
         expect(codeOf(await up())).toEqual([403, 'pack_off']);
+        // 0222: a re-pick (same file, same job) while off: pack_off too
+        expect(
+          codeOf(await real.inject({ method: 'POST', url: `/v1/imports?id=${jobId}&target=tender_lines&repick=1&headerRow=1`, headers: { ...bearer(owner), 'content-type': 'text/csv' }, payload: file })),
+        ).toEqual([403, 'pack_off']);
         expect(codeOf(await real.inject({ method: 'GET', url: '/v1/imports/templates/tender_lines', headers: bearer(owner) }))).toEqual([403, 'pack_off']);
         expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/check`, headers: bearer(owner), payload: { fromRow: 0 } }))).toEqual([403, 'pack_off']);
         expect(codeOf(await real.inject({ method: 'POST', url: `/v1/imports/${jobId}/run`, headers: bearer(owner), payload: { fromRow: 0, mappingHash: hash } }))).toEqual([403, 'pack_off']);

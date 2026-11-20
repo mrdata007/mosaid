@@ -175,7 +175,8 @@ describe('contract', () => {
   it('messages: French, with params; unknown code -> generic, never a throw', () => {
     expect(importLineMessage(14, 'invalid_ice')).toBe('ligne 14 : ICE invalide (15 chiffres)');
     expect(importMessage('duplicate_in_file', { field: 'ICE', firstLine: 3 })).toBe('ICE déjà présent à la ligne 3 du fichier');
-    expect(importMessage('no_such_code')).toBe('refusé (no_such_code)');
+    // never the raw code (BUG-8): the user cannot act on it
+    expect(importMessage('no_such_code')).toBe('refusé par Mosaid (valeur non acceptée)');
   });
 
   it('file refusals: 413 too large, 429 parser busy, else 400', () => {

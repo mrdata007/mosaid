@@ -256,6 +256,8 @@ const WORKSHEET_REL = new Set([
 
 interface SheetRef {
   name: string;
+  /** state="hidden" / "veryHidden" in workbook.xml (BUG-2: never read unless the person picks it). */
+  hidden: boolean;
   /** The part read-excel-file will open for this sheet (its own rule: '/x' -> 'x', else 'xl/' + x), or null. */
   part: string | null;
 }
@@ -280,7 +282,8 @@ function listSheets(workbook: string, rels: string | undefined): SheetRef[] {
     seen.add(name!);
     const target = targets.get(rid!);
     const part = target === undefined || target === '' ? null : target.startsWith('/') ? target.slice(1) : `xl/${target}`;
-    sheets.push({ name: name!, part });
+    const state = a.get('state') ?? 'visible';
+    sheets.push({ name: name!, hidden: state === 'hidden' || state === 'veryHidden', part });
   }
   return sheets;
 }
@@ -321,12 +324,78 @@ function checkSheetSize(xml: string, maxRows: number): void {
   }
 }
 
+/** A cell holding a value (`<v>` with something in it, or inline text): the sheet is not empty. */
+const HAS_VALUE = /<(?:[A-Za-z_][\w.-]*:)?v>\s*[^<\s]|<(?:[A-Za-z_][\w.-]*:)?t(?:\s[^>]*)?>\s*[^<\s]/;
+const HAS_FORMULA = /<(?:[A-Za-z_][\w.-]*:)?f\b/;
+/** A cell's opening tag (its attributes; "/" when it closes itself). Linear: never looks past a '>'. */
+const CELL_START = /<(?:[A-Za-z_][\w.-]*:)?c\b([^>]*?)(\/?)>/g;
+const CELL_REF = /(?:^|\s)(?:[A-Za-z_][\w.-]*:)?r\s*=\s*(?:"([A-Za-z]{1,3})(\d{1,7})"|'([A-Za-z]{1,3})(\d{1,7})')/;
+const HAS_V = /<(?:[A-Za-z_][\w.-]*:)?v\b/;
+const MAX_FORMULA_CELLS = 10_000;
+
+/**
+ * BUG-7: the cells of a sheet holding a formula with NO saved value (no `<v>` at all: a file written by a
+ * program, never saved by Excel), as [row, column] 0-based. A formula whose saved result is empty keeps its
+ * `<v></v>` and is not one. The library reads such a cell as empty; parse.ts marks it.
+ */
+function formulaCellsWithoutValue(xml: string): [number, number][] {
+  if (!HAS_FORMULA.test(xml)) return [];
+  const out: [number, number][] = [];
+  // a cell's content = from its opening tag to the next cell's (one pass, no backtracking over the sheet)
+  let open: { attrs: string; from: number } | null = null;
+  const close = (to: number) => {
+    if (!open || out.length >= MAX_FORMULA_CELLS) return;
+    const body = xml.slice(open.from, to);
+    if (!HAS_FORMULA.test(body) || HAS_V.test(body)) return;
+    const ref = CELL_REF.exec(open.attrs);
+    if (ref) out.push([Number(ref[2] ?? ref[4]) - 1, columnIndex((ref[1] ?? ref[3]) as string) - 1]);
+  };
+  for (const m of xml.matchAll(CELL_START)) {
+    close(m.index);
+    open = m[2] === '/' ? null : { attrs: m[1] ?? '', from: m.index + m[0].length };
+  }
+  close(xml.length);
+  return out;
+}
+
+/** BUG-6: the hidden columns of a sheet (`<col min max hidden="1">`), 0-based, never past maxColumnIndex. */
+function hiddenColumnsOf(xml: string): number[] {
+  const cols = /<(?:[A-Za-z_][\w.-]*:)?cols\b[\s\S]*?<\/(?:[A-Za-z_][\w.-]*:)?cols>/.exec(xml);
+  if (!cols) return [];
+  const out = new Set<number>();
+  for (const a of scanTags(cols[0], 'col')) {
+    const hidden = a.get('hidden');
+    if (hidden !== '1' && hidden !== 'true') continue;
+    const min = Number(a.get('min'));
+    const max = Number(a.get('max'));
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max < min) continue;
+    for (let c = min; c <= Math.min(max, XLSX_LIMITS.maxColumnIndex); c++) out.add(c - 1);
+  }
+  return [...out].sort((x, y) => x - y);
+}
+
+export interface SheetInfo {
+  name: string;
+  hidden: boolean;
+  /** No cell with a value (or a part we cannot read): skipped unless asked for. */
+  empty: boolean;
+}
+
 export interface CleanXlsx {
   /** A fresh, uncompressed ZIP holding only the checked XML parts. */
   zip: Buffer;
-  /** The sheet to read (preferSheet when the workbook has it, else the first sheet). */
+  /**
+   * The sheet to read: preferSheet when the workbook has it (hidden or not: the person chose it), else the
+   * first sheet that is neither hidden nor empty (BUG-2), else the first one not hidden, else the first.
+   */
   sheetName: string;
   sheetNames: string[];
+  /** Every sheet in workbook order, for the screen's choice. */
+  sheets: SheetInfo[];
+  /** Hidden columns of the sheet read, 0-based. */
+  hiddenColumns: number[];
+  /** Formula cells with no saved value in the sheet read, [row, column] 0-based. */
+  formulaCells: [number, number][];
 }
 
 /** Checks an uploaded xlsx and re-packs it. Throws XlsxRefusal. `bytes` must start with "PK\x03\x04". */
@@ -363,15 +432,31 @@ export function sanitizeXlsx(bytes: Buffer, opts: { maxRows: number; preferSheet
 
   const sheets = listSheets(parts.get('xl/workbook.xml')!.toString('utf8'), parts.get('xl/_rels/workbook.xml.rels')?.toString('utf8'));
   if (sheets.length === 0) refuse('empty_file');
+  const partOf = (s: SheetRef) => (s.part === null || !/^xl\/.+\.xml$/.test(s.part) ? undefined : parts.get(s.part));
+  const infos: SheetInfo[] = sheets.map((s) => {
+    const part = partOf(s);
+    return { name: s.name, hidden: s.hidden, empty: !part || !HAS_VALUE.test(part.toString('latin1')) };
+  });
   const wanted = opts.preferSheet ? foldName(opts.preferSheet) : null;
-  const chosen = (wanted !== null ? sheets.find((s) => foldName(s.name) === wanted) : undefined) ?? sheets[0]!;
+  const usable = sheets.findIndex((_, i) => !infos[i]!.hidden && !infos[i]!.empty);
+  const visible = sheets.findIndex((_, i) => !infos[i]!.hidden);
+  const chosen =
+    (wanted !== null ? sheets.find((s) => foldName(s.name) === wanted) : undefined) ?? sheets[usable >= 0 ? usable : visible >= 0 ? visible : 0]!;
   // The exact part the library will open must be one we checked; anything else is refused.
   const chosenPart = chosen.part === null ? undefined : parts.get(chosen.part);
   if (!chosenPart || !/^xl\/.+\.xml$/.test(chosen.part ?? '')) refuse('unsafe_file');
-  checkSheetSize(chosenPart!.toString('latin1'), opts.maxRows);
+  const sheetXml = chosenPart!.toString('latin1');
+  checkSheetSize(sheetXml, opts.maxRows);
 
   const zip = writeStoredZip(kept.map((e) => ({ name: e.name, data: parts.get(e.name)! })));
-  return { zip, sheetName: chosen.name, sheetNames: sheets.map((s) => s.name) };
+  return {
+    zip,
+    sheetName: chosen.name,
+    sheetNames: sheets.map((s) => s.name),
+    sheets: infos,
+    hiddenColumns: hiddenColumnsOf(sheetXml),
+    formulaCells: formulaCellsWithoutValue(sheetXml),
+  };
 }
 
 export interface ZipInput {

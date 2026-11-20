@@ -8,20 +8,25 @@
 //   quota_exceeded — all still before the body -> 5 MB (413 at once on Content-Length, else while
 //   reading) -> parseUpload (type from the bytes; refusals 400 { code }, 413 too_large, 429
 //   parser_busy) -> staged as the caller (imports.stage + stage_rows, one transaction) -> the bytes are
-//   dropped. Same id + same file again: the same job.
+//   dropped. Same id + same file again: the same job. `&repick=1` (0222, with sheet= / headerRow=): the same
+//   file read again on the caller's existing unrun job, every file check run again, then re-staged in place
+//   (imports.restage: same file hash, else 400 invalid_event; no new job, so no upload of the day used).
 // POST /v1/imports/:id/check  { fromRow }               one dry-run chunk (engine.checkChunk)
 // POST /v1/imports/:id/run    { fromRow, mappingHash }  one run chunk, fresh PIN (401 pin_required)
-// GET  /v1/imports/:id/report                           .xlsx of the refused / warned lines
+// GET  /v1/imports/:id/report                           .xlsx of the refused lines only (cells as typed + reason)
 // GET  /v1/imports/templates/:target                    .xlsx model of the target
 // Another company's job, another person's, a hidden pack job: 404 everywhere (the database).
 import {
   FILE_MAX_BYTES,
+  fold,
   ImportCheckBody,
   ImportJobParams,
   ImportRunBody,
   ImportTemplateParams,
   ImportUploadQuery,
+  ImportUploadReparse,
   importMessage,
+  isFormulaNoValue,
   visibleTargets,
   type ImportFileErrorCode,
 } from '@erp/contract';
@@ -51,6 +56,8 @@ export interface ImportRouteDeps {
 }
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/** The upload's query: the job, plus the person's "read again" choices (BUG-1 header line, BUG-2 sheet). */
+const UploadQuery = ImportUploadQuery.extend(ImportUploadReparse.shape);
 const tooLarge = (): Error => Object.assign(new Error('too_large'), { statusCode: 413 });
 
 /** HTTP status of a refused file (D3): 413 too large, 429 parser busy, else 400. */
@@ -102,6 +109,25 @@ export function lineMessages(l: { code: string | null; params: Record<string, st
   return out.join(' ; ');
 }
 
+/** "modele-factures-clients-impayees-d-ouverture.xlsx": the target's French name, plain ASCII. */
+export function templateFileName(labelFr: string): string {
+  const slug = fold(labelFr)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return `modele-${slug || 'import'}.xlsx`;
+}
+
+/** The last column of the refused-lines file: never a header a target maps (re-sent, it stays unused). */
+export const REASON_HEADER = 'Motif du refus (Mosaid)';
+
+/** One line of the refused-lines file: its cells as typed, then "ligne N : why". */
+export function reportRow(l: { line: number; cells: (string | number | boolean | null)[] | null; code: string | null; params: Record<string, string | number | null> | null; warnings: { code: string; params?: Record<string, string | number | null> | null }[] }, width: number): WriteCell[] {
+  // a formula with no saved value went in empty (BUG-7): it goes back empty
+  const cell = (c: string | number | boolean | null | undefined) => (c === undefined || isFormulaNoValue(c) ? null : c);
+  return [...Array.from({ length: width }, (_, i) => cell(l.cells?.[i])), `ligne ${l.line} : ${lineMessages(l)}`];
+}
+
 /** The headers every answer of the import scopes carries (downloads included). */
 async function guardHeaders(_req: FastifyRequest, reply: FastifyReply, payload: unknown) {
   reply.header('content-security-policy', "sandbox; default-src 'none'");
@@ -132,7 +158,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       const token = sessionToken(req, deps.cookies);
       const session = token ? await inTransaction(deps.pool, (conn) => deps.sessions(conn, token)) : null;
       if (!session || !token) return reply.code(401).send({ code: 'no_session' });
-      const q = ImportUploadQuery.safeParse(req.query ?? {});
+      const q = UploadQuery.safeParse(req.query ?? {});
       if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
       await precheckUpload(engine, token, q.data.id, q.data.target);
       return payload;
@@ -153,20 +179,27 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
     scope.post('/v1/imports', { config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
       const token = sessionToken(req, deps.cookies);
       if (!token) return reply.code(401).send({ code: 'no_session' });
-      const q = ImportUploadQuery.safeParse(req.query ?? {});
+      const q = UploadQuery.safeParse(req.query ?? {});
       if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
       const bytes = req.body;
       if (!Buffer.isBuffer(bytes) || bytes.length === 0) return reply.code(400).send({ code: 'empty_file' });
       const target = targetOf(engine, q.data.target);
       let sheet;
       try {
-        sheet = await parseUpload(bytes, { maxRows: target.meta.maxRows });
+        sheet = await parseUpload(bytes, {
+          maxRows: target.meta.maxRows,
+          preferSheet: q.data.sheet,
+          headerRow: q.data.headerRow,
+          headerFields: target.meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases] })),
+        });
       } catch (e) {
         if (!(e instanceof ImportFileError)) throw e;
         req.log.info({ jobId: q.data.id, target: q.data.target, refused: e.code }, 'import_file_refused');
-        return reply.code(fileErrorStatus(e.code)).send({ code: e.code });
+        // params say where (cell_too_long: line, column header, max), never a cell value
+        return reply.code(fileErrorStatus(e.code)).send(e.params ? { code: e.code, params: e.params } : { code: e.code });
       }
-      return stageUpload(engine, token, q.data, bytes, sheet);
+      const answer = await stageUpload(engine, token, { id: q.data.id, target: q.data.target, name: q.data.name, repick: q.data.repick === '1' }, bytes, sheet);
+      return { ...answer, sheets: sheet.sheets, headerRow: sheet.headerRow, headerChoices: sheet.headerChoices, hiddenColumns: sheet.hiddenColumns };
     });
   });
 
@@ -200,10 +233,8 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
       const r = await reportLines(engine, token, p.data.id);
       const width = r.headers.length;
-      const rows: WriteCell[][] = [
-        [...r.headers, 'Ligne', 'Erreur'],
-        ...r.lines.map((l) => [...Array.from({ length: width }, (_, i) => l.cells?.[i] ?? null), l.line, lineMessages(l)]),
-      ];
+      // the refused lines only, the file's own (mapped) columns in its order, then why: fix and send again
+      const rows: WriteCell[][] = [[...r.headers, REASON_HEADER], ...r.lines.map((l) => reportRow(l, width))];
       const base = r.fileName.replace(/\.[A-Za-z0-9]{1,5}$/, '');
       return sendXlsx(reply, `lignes-refusees-${base}.xlsx`, writeXlsx([{ name: 'Lignes refusées', rows, textColumns: Array.from({ length: width }, (_, i) => i) }]));
     });
@@ -235,7 +266,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
       ];
       return sendXlsx(
         reply,
-        `modele-${meta.key}.xlsx`,
+        templateFileName(meta.labelFr),
         writeXlsx([
           { name: 'Modèle', rows: [meta.fields.map((f) => f.labelFr), meta.fields.map((f) => f.example)], textColumns },
           { name: 'Aide', rows: help },

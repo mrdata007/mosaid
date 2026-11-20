@@ -18,6 +18,10 @@
 -- app_mailer            : the NOLOGIN role of 0202 (the automatic e-mails job: EXECUTE on the 0203 /
 --                         0204 mail functions, no privilege on any table). Its login erp_mailer is made
 --                         by hand with deploy/mailer-login.sql when Ali switches the e-mails on.
+-- app_staff             : the NOLOGIN role of 0205 (the admin dashboard: EXECUTE on the staff.*
+--                         functions, no privilege on any table). Its login erp_admin (NOINHERIT,
+--                         member of app_staff only) is made by hand with deploy/admin-login.sql
+--                         (also the script for an existing cluster). erp_api is never a member.
 \set ON_ERROR_STOP on
 
 CREATE ROLE erp_migrator LOGIN BYPASSRLS PASSWORD :'migrator_password';

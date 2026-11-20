@@ -488,6 +488,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { checkId: r[0]!.id, approve: true };
   },
   'vat.rates': async () => ({}),
+  'vat.save_rate': async () => ({ rateBp: 1400, label: 'TVA 14 %', active: true }),
   'quotes.list': async () => ({}),
   'quotes.get': async () => ({ quoteId: await draftQuote() }),
   'quotes.create': async () => ({ customerId: customer, lines: [LINE] }),
@@ -623,6 +624,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'stock.items': async () => ({ filters: ['below_min'], sort: { field: 'value', dir: 'desc' } }),
   'stock.reorder': async () => ({}),
   'stock.moves': async () => ({ groupBy: 'type', filters: ['corrections'] }),
+  'stock.openings': async () => ({}),
   'transfers.list': async () => ({ groupBy: 'to_location' }),
   'transfers.get': async () => ({ transferId: randomUUID() }),
   'batches.list': async () => ({ filters: ['in_stock'] }),

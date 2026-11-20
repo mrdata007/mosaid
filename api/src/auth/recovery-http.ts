@@ -1,5 +1,5 @@
 // Owner recovery codes over HTTP (0157): one SMS provider and one e-mail provider, chosen by the
-// environment only. Each is "POST a JSON body to an HTTPS URL with a key in a header", which is how
+// environment only (e-mail alone is allowed: SMS / Twilio is optional, for later). Each is "POST a JSON body to an HTTPS URL with a key in a header", which is how
 // the usual SMS / e-mail APIs work; what differs between providers (URL, header, body shape) is
 // configuration, not code:
 //   RECOVERY_SMS_URL     https://… (empty = no SMS provider)
@@ -116,13 +116,14 @@ export type Fetcher = (
 ) => Promise<{ ok: boolean; status: number; body?: { cancel(): Promise<void> } | null }>;
 
 /**
- * Both providers, or neither (config.ts): every owner starts on SMS and may switch to e-mail, so a single
- * provider would leave some owners with a route that silently sends nothing. `fallback` (the dev server
- * on loopback only) answers for a channel with no provider.
+ * E-mail alone, both, or neither (config.ts; Ali 2026-11-20 "we will use email only for now"). SMS alone is
+ * refused: the e-mail check, the password reset and the e-mail recovery route all need the e-mail
+ * provider. With e-mail alone the recovery start refuses a phone contact (409 recovery_email_only) and the
+ * web hides the SMS choice (POST /v1/web/recovery/channels). `fallback` (the dev server on loopback only)
+ * answers for a channel with no provider.
  */
-export function bothOrNeither(p: RecoveryProviders): string | null {
+export function smsNeedsEmail(p: RecoveryProviders): string | null {
   if (p.sms && !p.email) return 'RECOVERY_EMAIL_URL';
-  if (p.email && !p.sms) return 'RECOVERY_SMS_URL';
   return null;
 }
 

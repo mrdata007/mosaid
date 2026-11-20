@@ -1,0 +1,117 @@
+/* Admin dashboard: the few things the app's CSS does not have. Logical properties, tokens only. */
+.mo-adm-row {
+  block-size: var(--o-list-row-h);
+}
+
+.mo-adm-row:hover {
+  background: var(--o-color-surface-2);
+}
+
+.o-list .mo-adm-grow {
+  inline-size: 40%;
+}
+
+.mo-adm-muted {
+  color: var(--o-color-muted);
+  font-weight: normal;
+}
+
+.mo-adm-readonly {
+  cursor: default;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.mo-adm-readonly:hover {
+  background: none;
+}
+
+.mo-adm-alert {
+  margin: var(--mo-s-3) var(--mo-s-4);
+  color: var(--mo-danger-ink);
+}
+
+.mo-adm-gap {
+  margin-block-start: var(--mo-s-3);
+}
+
+/* a badge and a link side by side (Health: demo requests) */
+.mo-adm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+
+.mo-adm-reason {
+  inline-size: 100%;
+  padding: var(--mo-s-3);
+  font: inherit;
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  resize: vertical;
+}
+
+.mo-adm-reason__help {
+  margin: 0;
+  color: var(--o-color-muted);
+}
+
+.mo-adm-click {
+  cursor: pointer;
+}
+
+.mo-adm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-2);
+  margin: 0;
+}
+
+.mo-adm-select {
+  block-size: var(--o-btn-h);
+  padding-inline: var(--mo-s-2);
+  font: inherit;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.mo-adm-section {
+  margin-block-start: var(--mo-s-4);
+}
+
+.mo-adm-h2 {
+  margin: 0 0 var(--mo-s-2);
+  padding-block-end: var(--mo-s-1);
+  font-size: var(--o-font-size);
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+}
+
+.mo-adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  max-inline-size: var(--o-sheet-max);
+  margin: 0 auto var(--mo-s-3);
+}
+
+.mo-adm-input {
+  inline-size: 100%;
+  block-size: var(--o-btn-h);
+  padding-inline: var(--mo-s-2);
+  font: inherit;
+  border: var(--o-hairline) solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.mo-adm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}

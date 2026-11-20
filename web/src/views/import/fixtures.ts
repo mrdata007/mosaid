@@ -31,7 +31,7 @@ export interface ImportServerOptions {
   /** File lines (2 = first data line) the check refuses. */
   errorLines?: readonly number[];
   /** The job as the server holds it when the screen opens (null: not uploaded yet). */
-  start?: { status: ImportJobStatus; nextRow: number } | null;
+  start?: { status: ImportJobStatus; nextRow: number; sheetName?: string; headerRow?: number } | null;
   /** run fromRow values that answer 401 pin_required once (the 5 minutes passed mid-import). */
   pinAt?: readonly number[];
   /** Upload answers in turn before the real one (e.g. a network failure). */
@@ -39,6 +39,12 @@ export interface ImportServerOptions {
   /** Check / run answers in turn before the real ones (e.g. no_session, forbidden_role). */
   checkFirst?: readonly Answer[];
   runFirst?: readonly Answer[];
+  /** The workbook's sheets the upload answers (default one sheet "Feuil1"). */
+  sheets?: { name: string; hidden: boolean; empty: boolean }[];
+  /** Hidden columns the upload says it left out. */
+  hiddenColumns?: string[];
+  /** Codes of some lines at the check (line -> [status, code]): empty lines, footers, records already in Mosaid. */
+  checkCodes?: Readonly<Record<number, readonly [string, string]>>;
 }
 
 type RowState = { line: number; status: string | null; code: string | null; params: Record<string, string | number | null> | null };
@@ -61,6 +67,9 @@ export function importServer(opts: ImportServerOptions = {}) {
     mapping: opts.start ? ({ name: 0, ice: 1, city: 2 } as Record<string, number | null>) : ({} as Record<string, number | null>),
     options: {} as Record<string, unknown>,
     mappingHash: opts.start && opts.start.status !== 'uploaded' ? HASH : (null as string | null),
+    /** The reading stored on the job (a re-pick on the same job changes it, 0222). */
+    sheetName: opts.start?.sheetName ?? 'Feuil1',
+    headerRow: opts.start?.headerRow ?? 1,
   };
   const rows: RowState[] = Array.from({ length: rowCount }, (_, i) => ({ line: i + 2, status: null, code: null, params: null }));
   if (opts.start) {
@@ -75,6 +84,8 @@ export function importServer(opts: ImportServerOptions = {}) {
 
   function checkLine(i: number): RowState {
     const line = i + 2;
+    const coded = opts.checkCodes?.[line];
+    if (coded) return { line, status: coded[0], code: coded[1], params: null };
     return errors.has(line) ? { line, status: 'error', code: 'invalid_ice', params: null } : { line, status: 'ok', code: null, params: null };
   }
   function runLine(i: number): RowState {
@@ -120,7 +131,7 @@ export function importServer(opts: ImportServerOptions = {}) {
       return data(importsGet, {
         ...summary(),
         format: 'xlsx',
-        sheetName: 'Feuil1',
+        sheetName: job.sheetName,
         encoding: null,
         headers,
         mapping: job.mapping,
@@ -129,7 +140,7 @@ export function importServer(opts: ImportServerOptions = {}) {
         fileIssues: [],
         sample: Array.from({ length: Math.min(5, rowCount) }, (_, i) => cells(i)),
         cellsPurged: job.status === 'done',
-        headerRow: 1,
+        headerRow: job.headerRow,
       });
     }),
     op(importsList, () => data(importsList, job.uploaded ? [summary()] : [])),
@@ -163,13 +174,19 @@ export function importServer(opts: ImportServerOptions = {}) {
       calls.uploads.push(String((body as { query?: string }).query ?? ''));
       const first = uploads.shift();
       if (first) return first;
+      const q = new URLSearchParams(String((body as { query?: string }).query ?? ''));
+      if (q.get('repick') === '1' && (q.get('id') !== jobId || !job.uploaded)) return fail(404, 'not_found');
       job.uploaded = true;
       job.status = 'uploaded';
+      job.sheetName = q.get('sheet') ?? job.sheetName;
+      job.headerRow = Number(q.get('headerRow') ?? 1);
+      job.mapping = {};
+      job.mappingHash = null;
       return ok({
         id: jobId,
         target: meta.key,
         format: 'xlsx',
-        sheetName: 'Feuil1',
+        sheetName: job.sheetName,
         encoding: null,
         headers,
         rowCount,
@@ -177,6 +194,13 @@ export function importServer(opts: ImportServerOptions = {}) {
         suggested: { name: 0, ice: 1, city: 2 },
         missing: [],
         unused: ['Remarque'],
+        sheets: opts.sheets ?? [{ name: 'Feuil1', hidden: false, empty: false }],
+        headerRow: job.headerRow,
+        headerChoices: [
+          { row: 1, text: 'Raison sociale · ICE · Ville · Remarque' },
+          { row: 2, text: 'Client 1 · 100000000000000 · Rabat' },
+        ],
+        hiddenColumns: opts.hiddenColumns ?? [],
       });
     },
     [`POST /v1/imports/${jobId}/check`]: (body) => {

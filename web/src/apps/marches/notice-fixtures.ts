@@ -55,11 +55,28 @@ function notice(k: number, o: Partial<Notice>): Notice {
     withdrawalAddress: null,
     submissionAddress: null,
     openingPlace: null,
+    estimateFromLots: false,
+    cautionFromLots: false,
+    lots: [],
     ...o,
   };
 }
-/** A list row: the notice without the sheet-only details (0212). */
-const DETAIL_KEYS = ['publishedLocal', 'noticeType', 'activityDomains', 'agrements', 'meeting', 'variant', 'plansPriceCentimes', 'withdrawalAddress', 'submissionAddress', 'openingPlace'] as const;
+/** A list row: the notice without the sheet-only details (0212, 0213). */
+const DETAIL_KEYS = [
+  'publishedLocal',
+  'noticeType',
+  'activityDomains',
+  'agrements',
+  'meeting',
+  'variant',
+  'plansPriceCentimes',
+  'withdrawalAddress',
+  'submissionAddress',
+  'openingPlace',
+  'estimateFromLots',
+  'cautionFromLots',
+  'lots',
+] as const;
 export function rowOf(n: Notice) {
   const r: Record<string, unknown> = { ...n };
   for (const k of DETAIL_KEYS) delete r[k];
@@ -116,6 +133,12 @@ export function noticesServer(opts: NoticesOptions = {}) {
           cautionCentimes: 500_000,
           qualificationText: 'Secteur B, classe 5',
           followedTenderId: tenderId(2),
+          estimateFromLots: true,
+          cautionFromLots: true,
+          lots: [
+            { lotNo: 1, object: 'Bloc sanitaire A', nature: 'fournitures', estimateCentimes: 30_000_000, cautionCentimes: 300_000, qualificationText: 'Secteur B, classe 5', agrements: null },
+            { lotNo: 2, object: 'Bloc sanitaire B', nature: 'fournitures', estimateCentimes: 18_000_000, cautionCentimes: 200_000, qualificationText: null, agrements: 'D14 ; D15' },
+          ],
           ...due('2026-12-16T10:00', 28, 'green'),
         }),
         notice(4, { parseStatus: 'illisible', missingFields: ['reference', 'object', 'buyer', 'estimate', 'caution', 'qualification', 'place', 'site_visit', 'opening'], ...due('2026-12-01T10:00', 13, 'neutral') }),

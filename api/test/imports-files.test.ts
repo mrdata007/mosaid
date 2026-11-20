@@ -1,5 +1,6 @@
 // Uploaded import files (plan D3 / §7 "Malicious and wrong files"): every fixture is built here.
 import { deflateRawSync } from 'node:zlib';
+import { FORMULA_NO_VALUE } from '@erp/contract';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ImportFileError, parseUpload, parserStats, stopParserThread, type ParsedSheet } from '../src/imports/parse.js';
 import { sanitizeXlsx, writeStoredZip } from '../src/imports/xlsx-safe.js';
@@ -51,6 +52,13 @@ describe('a good xlsx', () => {
         ['Menuiserie Fès', null, 0, false, null],
       ],
       headerRow: 1,
+      sheets: [{ name: 'Clients', hidden: false, empty: false }],
+      headerChoices: [
+        { row: 1, text: 'Nom · ICE · Montant · Société' },
+        { row: 2, text: 'Atlas Bois · 001234567000089 · 1234.5 · true' },
+        { row: 3, text: 'Menuiserie Fès · 0 · false' },
+      ],
+      hiddenColumns: [],
     });
   });
 
@@ -110,7 +118,8 @@ describe('formulas are never evaluated', () => {
       ],
     });
     const out = await parse(f);
-    expect(out.rows[0]).toEqual([...DANGER, 2, null]);
+    // a formula with no saved value: marked (BUG-7), the line will say formula_no_value on that column
+    expect(out.rows[0]).toEqual([...DANGER, 2, FORMULA_NO_VALUE]);
     expect(out.rows[1]?.[0]).toBe('=1+1');
   });
 
@@ -350,6 +359,13 @@ describe('CSV', () => {
       headers: ['Nom', 'Ville', 'Montant'],
       rows: [['Atlas Bois', 'Fès', '1 234,56'], [null, null, null], [null, null, null], ['Annasr', 'Rabat', '10']],
       headerRow: 1,
+      sheets: [],
+      headerChoices: [
+        { row: 1, text: 'Nom · Ville · Montant' },
+        { row: 2, text: 'Atlas Bois · Fès · 1 234,56' },
+        { row: 5, text: 'Annasr · Rabat · 10' },
+      ],
+      hiddenColumns: [],
     });
   });
 
@@ -568,7 +584,7 @@ describe('more review fixes', () => {
       sheets: [{ name: 'S', rows: Array.from({ length: 5000 }, (_, r) => Array.from({ length: 40 }, (_, c) => `ligne ${r} colonne ${c} ${'x'.repeat(40)}`)) }],
     });
     expect(await stopParserThread()).toBe(true);
-    process.env.IMPORT_PARSE_MEMORY_MB = '24';
+    process.env.IMPORT_PARSE_MEMORY_MB = '16'; // 24 sat on the edge for this file (flaky); 16 leaves margin
     expect((await parse(xlsxFile())).rows).toHaveLength(1); // the capped thread starts and parses a small file
     expect(await refusal(parse(wide))).toBe('unsafe_file'); // ERR_WORKER_OUT_OF_MEMORY
     expect(parserStats().threadAlive).toBe(false);

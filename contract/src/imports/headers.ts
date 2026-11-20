@@ -26,12 +26,14 @@ const ARABIC_LETTER_VARIANTS: Record<string, string> = {
 };
 
 /**
- * Folded header. Latin: accents off (NFD), œ / æ spelled out. Arabic: NFD turns أ إ آ ؤ ئ into
+ * Folded header. Dotted abbreviations first ("I.F." = "IF"). Latin: accents off (NFD), œ / æ spelled out. Arabic: NFD turns أ إ آ ؤ ئ into
  * the bare letter + a combining hamza / madda, which is dropped with the short vowels (U+064B-065F,
  * U+0670); tatweel dropped; ى ی -> ي, ک -> ك, ة -> ه, ٱ -> ا; Arabic-Indic digits -> 0-9.
  */
 export function normHeader(h: string): string {
   return h
+    // dotted abbreviations read as one word (BUG-6): "I.F." -> "IF", "R.C" -> "RC", "N° I.C.E." -> "N° ICE"
+    .replace(/(?<![\p{L}\p{N}])(\p{L})\.(?=\p{L}(?:\.|(?![\p{L}\p{N}])))/gu, '$1')
     .normalize('NFD')
     .replace(/[̀-ًͯ-ٰٟـ]/g, '')
     .replace(/[ٱىیکة]/g, (c) => ARABIC_LETTER_VARIANTS[c] ?? c)
@@ -64,4 +66,31 @@ export function resolveColumns(headers: readonly string[], fields: readonly Head
   const missing = fields.filter((f) => f.required && index[f.key] === undefined).map((f) => f.key);
   const unused = headers.filter((_, j) => !taken.has(j) && (headers[j] ?? '').trim() !== '');
   return { index, missing, unused };
+}
+
+/**
+ * BUG-6: usual columns Mosaid keeps no field for (e-mail, fax, web site). The screen says "non importée"
+ * on such a column instead of leaving it silently unmapped. Folded by normHeader.
+ */
+export const NOT_IMPORTED_HEADERS: readonly string[] = Object.freeze([
+  'E-mail',
+  'Email',
+  'Mail',
+  'Adresse e-mail',
+  'Adresse email',
+  'Adresse mail',
+  'Adresse électronique',
+  'Courriel',
+  'Fax',
+  'N° fax',
+  'Site web',
+  'Site internet',
+  'Website',
+  'البريد الإلكتروني',
+]);
+
+/** True for a header of NOT_IMPORTED_HEADERS (after folding). */
+export function isNotImportedHeader(header: string): boolean {
+  const h = normHeader(header);
+  return h !== '' && NOT_IMPORTED_HEADERS.some((x) => normHeader(x) === h);
 }

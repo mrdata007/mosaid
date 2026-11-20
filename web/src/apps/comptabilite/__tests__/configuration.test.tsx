@@ -1,7 +1,8 @@
 // W3 Configuration: the owner switches (Facturation en service, the invoice number format: owner only, PIN ops,
-// format first, its refusals in plain words), everybody else sees them disabled; VAT rates read only; Taxes list.
-import { companySetInvoiceNumberFormat, mePermissions } from '@erp/contract';
-import { render, screen, waitFor } from '@testing-library/react';
+// format first, its refusals in plain words), everybody else sees them disabled; VAT rates read only; Taxes list
+// (company.edit: Nouveau / Modifier with vat.save_rate behind the PIN; read only without it).
+import { companySetInvoiceNumberFormat, mePermissions, vatRates, vatSaveRate } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -15,16 +16,25 @@ import { ListView } from '../../../views/list/ListView';
 import { SettingsPage } from '../../../views/settings/SettingsPage';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
+import { taxesServer, type DemoVatRate } from '../fixtures';
+import { parseRatePercent } from '../taxes.dialogs';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
   settings: (p) => (p.action.settings ? <SettingsPage def={p.action.settings} /> : null),
 };
 
-function renderAt(path: string, opts: { isOwner?: boolean; live?: boolean; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string, opts: { isOwner?: boolean; live?: boolean; first?: FixtureEntry[]; permissions?: string[]; rates?: DemoVatRate[] } = {}) {
+  const taxes = taxesServer({ rates: opts.rates });
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, ['sales.view', 'company.edit']), ...companyServer({ isOwner: opts.isOwner ?? true, invoicingLive: opts.live ?? false }), ...salesServer().entries],
-    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+    [
+      ...(opts.first ?? []),
+      fixture(mePermissions, opts.permissions ?? ['sales.view', 'company.edit']),
+      ...companyServer({ isOwner: opts.isOwner ?? true, invoicingLive: opts.live ?? false }),
+      ...salesServer().entries.filter((e) => e.op.name !== vatRates.name),
+      ...taxes.entries,
+    ],
+    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } }, ...taxes.routes },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
@@ -34,7 +44,7 @@ function renderAt(path: string, opts: { isOwner?: boolean; live?: boolean; first
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { user: userEvent.setup(), taxes, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 describe('Comptabilité › Paramètres (C-60)', () => {
@@ -95,9 +105,111 @@ describe('Comptabilité › Paramètres (C-60)', () => {
 });
 
 describe('Comptabilité › Taxes (C-67)', () => {
-  it('lists vat.rates, read only', async () => {
+  const saved = (calls: (n: string) => { input: unknown }[]) => calls(vatSaveRate.name).map((c) => c.input);
+  const pin = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+  };
+  const rowOf = (name: string) => screen.getByRole('cell', { name }).closest('tr')!;
+
+  it('lists vat.rates; company.edit sees Nouveau', async () => {
     renderAt('/a/comptabilite/taxes');
-    expect(await screen.findAllByRole('row')).not.toHaveLength(0);
-    expect(screen.getAllByText(/20 %/).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('cell', { name: 'TVA 20 %' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Exonéré (0 %)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nouveau' })).toBeInTheDocument();
+  });
+
+  it('without company.edit: read only (no Nouveau, no Modifier on a selection)', async () => {
+    const { user } = renderAt('/a/comptabilite/taxes', { permissions: ['sales.view'] });
+    await screen.findByRole('cell', { name: 'TVA 20 %' });
+    expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
+    const box = within(rowOf('TVA 14 %')).queryByRole('checkbox');
+    if (box) await user.click(box);
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
+  });
+
+  it('Nouveau: "5,5" is sent as 550 basis points after the PIN, and the list shows it', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/taxes');
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '5,5');
+    await user.type(within(dialog).getByLabelText('Nom (facultatif)'), 'TVA réduite');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await pin(user);
+    await waitFor(() => expect(saved(calls).at(-1)).toEqual({ rateBp: 550, label: 'TVA réduite', active: true }));
+    expect(await screen.findByRole('cell', { name: 'TVA réduite' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Nouveau taux de TVA' })).toBeNull();
+  });
+
+  it('Nouveau: a rate already in the list is said; a blank name is sent as null', async () => {
+    const { user, calls, taxes } = renderAt('/a/comptabilite/taxes');
+    taxes.state.fresh = true;
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '14');
+    expect(within(dialog).getByText(/Le taux 14 % existe déjà/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(saved(calls)).toEqual([{ rateBp: 1400, label: null, active: true }]));
+  });
+
+  it.each(['101', 'abc', '5,555', '-2', ''])('Nouveau: "%s" is refused before any call', async (typed) => {
+    const { user, calls } = renderAt('/a/comptabilite/taxes');
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
+    if (typed) await user.type(within(dialog).getByLabelText('Taux (%)'), typed);
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Taux non valide/);
+    expect(calls(vatSaveRate.name)).toHaveLength(0);
+  });
+
+  it('Modifier: turning Active off asks a confirmation in plain words, then sends active false', async () => {
+    const { user, calls, taxes } = renderAt('/a/comptabilite/taxes');
+    taxes.state.fresh = true;
+    await screen.findByRole('cell', { name: 'TVA 7 %' });
+    await user.click(within(rowOf('TVA 7 %')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Modifier' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier le taux 7 %' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Active' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    const ask = await screen.findByRole('dialog', { name: 'Désactiver ce taux ?' });
+    expect(within(ask).getByText(/reste sur les devis et factures déjà faits.*ne pourra plus être choisi sur de nouvelles lignes/)).toBeInTheDocument();
+    expect(calls(vatSaveRate.name)).toHaveLength(0);
+    await user.click(within(ask).getByRole('button', { name: 'Désactiver' }));
+    await waitFor(() => expect(saved(calls)).toEqual([{ rateBp: 700, label: 'TVA 7 %', active: false }]));
+    await waitFor(() => expect(within(rowOf('TVA 7 %')).getByRole('cell', { name: 'Non' })).toBeInTheDocument());
+  });
+
+  it('Modifier: a name and reactivation are sent without confirmation', async () => {
+    const { user, calls, taxes } = renderAt('/a/comptabilite/taxes', { rates: [{ rateBp: 1000, label: null, active: false }] });
+    taxes.state.fresh = true;
+    await screen.findByRole('cell', { name: 'Non' });
+    await user.click(within(rowOf('Non')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Modifier' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier le taux 10 %' });
+    await user.type(within(dialog).getByLabelText('Nom (facultatif)'), 'TVA 10 %');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Active' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(saved(calls)).toEqual([{ rateBp: 1000, label: 'TVA 10 %', active: true }]));
+  });
+
+  it('a refusal of the server is said in plain words', async () => {
+    const { user, taxes } = renderAt('/a/comptabilite/taxes', { first: [failure(vatSaveRate, 403, 'forbidden_role')] });
+    taxes.state.fresh = true;
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
+    await user.type(within(dialog).getByLabelText('Taux (%)'), '12');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Vous n'avez pas le droit de changer les taxes.");
+  });
+});
+
+describe('parseRatePercent', () => {
+  it('reads French and dotted decimals into basis points, refuses the rest', () => {
+    expect(parseRatePercent('20')).toBe(2000);
+    expect(parseRatePercent('5,5')).toBe(550);
+    expect(parseRatePercent(' 5.25 % ')).toBe(525);
+    expect(parseRatePercent('0')).toBe(0);
+    expect(parseRatePercent('100')).toBe(10000);
+    for (const bad of ['100,01', '101', 'abc', '5,555', '-1', '', '1 000', ',5']) expect(parseRatePercent(bad)).toBeNull();
   });
 });

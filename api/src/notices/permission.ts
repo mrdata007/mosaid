@@ -9,7 +9,7 @@
 // configuration error, never a silent "on". Everything else stays as it is: the honest user agent, the
 // pace, the caps, the night window, and the first 403 / 429 / captcha / block page halts the import.
 import { readFileSync } from 'node:fs';
-import { DEFAULT_LIST_PATH, noticeDetailPath } from './config.js';
+import { DEFAULT_LIST_PATH, noticeDetailPath, noticeLotsPath } from './config.js';
 
 export const OVERRIDE_SCOPE = 'public tender notices';
 
@@ -25,6 +25,8 @@ export interface RobotsOverride {
    * pager.ts). Absent = list pages by GET only.
    */
   pager_form?: string;
+  /** When set: who allowed reading each notice's lot page (PopUpDetailLots), and when. Absent = never. */
+  lot_pages?: string;
 }
 
 const text = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
@@ -46,7 +48,8 @@ export function parseOverride(raw: string): RobotsOverride {
     Number.isNaN(Date.parse(`${o.date}T00:00:00Z`)) ||
     o.scope !== OVERRIDE_SCOPE ||
     !text(o.proof, 500) ||
-    (o.pager_form !== undefined && !text(o.pager_form, 300))
+    (o.pager_form !== undefined && !text(o.pager_form, 300)) ||
+    (o.lot_pages !== undefined && !text(o.lot_pages, 300))
   ) {
     throw new Error('config_invalid: NOTICE_ROBOTS_OVERRIDE (needs granted_by, date YYYY-MM-DD, scope "public tender notices", proof)');
   }
@@ -56,6 +59,7 @@ export function parseOverride(raw: string): RobotsOverride {
     scope: OVERRIDE_SCOPE,
     proof: o.proof as string,
     ...(o.pager_form !== undefined ? { pager_form: o.pager_form as string } : {}),
+    ...(o.lot_pages !== undefined ? { lot_pages: o.lot_pages as string } : {}),
   };
 }
 
@@ -73,7 +77,8 @@ export function overrideFromEnv(env: Record<string, string | undefined>, read: (
 }
 
 export function describeOverride(o: RobotsOverride): string {
-  return `robots.txt override ON: granted by ${o.granted_by} on ${o.date}, scope "${o.scope}", proof: ${o.proof}` + (o.pager_form ? `; pager form: ${o.pager_form}` : '; pager form: not allowed');
+  return `robots.txt override ON: granted by ${o.granted_by} on ${o.date}, scope "${o.scope}", proof: ${o.proof}` + (o.pager_form ? `; pager form: ${o.pager_form}` : '; pager form: not allowed') +
+    (o.lot_pages ? `; lot pages: ${o.lot_pages}` : '; lot pages: not allowed');
 }
 
 const pageParam = (pathOrUrl: string): { path: string; page: string | null } | null => {
@@ -104,11 +109,14 @@ export function isListPage(path: string): boolean {
  * their script and `page=` value are the pinned ones above. Anything else (tender files, login, search
  * forms, another list page set by NOTICE_LIST_PATH...) -> false.
  */
-export function noticePages(listPath: string): (path: string) => boolean {
+export function noticePages(listPath: string, opts: { lots?: boolean } = {}): (path: string) => boolean {
   const allowed = [pageParam(listPath.replace('{page}', '1')), pageParam(noticeDetailPath('X', '1'))].filter(
     (p): p is { path: string; page: string } =>
       p !== null && p.page !== null && NOTICE_PAGES.some((n) => n.path === p.path && n.page === p.page),
   );
+  // The lot page (a plain GET, one page per notice) only when the record allows it (lot_pages).
+  const lot = pageParam(noticeLotsPath('X', '1'));
+  if (opts.lots && lot !== null && lot.page !== null) allowed.push({ path: lot.path, page: lot.page });
   return (path) => {
     const p = pageParam(path);
     return p !== null && p.page !== null && allowed.some((a) => a.path === p.path && a.page === p.page);

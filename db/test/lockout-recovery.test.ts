@@ -302,6 +302,8 @@ describe('0156 owner recovery', () => {
     const phone = (await sql<{ p: string }>('SELECT phone_e164 AS p FROM auth.credentials WHERE user_id = $1', [id]))[0]!.p;
     const email = `owner.${phoneSeq}@example.test`;
     await sql('UPDATE auth.credentials SET email = $2, email_verified_at = now() WHERE user_id = $1', [id, email]);
+    // 0221: a verified e-mail is the route by default; these owners chose SMS (a server with SMS).
+    await sql(`UPDATE auth.credentials SET recovery_channel = 'sms' WHERE user_id = $1`, [id]);
     await fiveWrong(co, id);
     return { id, phone, email };
   }

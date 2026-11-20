@@ -5,8 +5,8 @@
 --    longer qualification text could not be followed (invalid_event).
 -- 2. app._tender_apply_fields restated from 0068 with the three keys; after filing, opening_at and opening_place
 --    may still change (a buyer postpones the opening). app.tender_create_once restated from 0068 (its key list).
--- 3. app.tender_create_from_notice_once restated from 0135: the tender takes the notice's opening place,
---    agréments and variante.
+-- 3. A tender made from a notice ("Suivre") takes the notice's opening place, agréments and variante, by a
+--    BEFORE INSERT trigger on tenders (0218 restates app.tender_create_from_notice_once for the lots).
 -- 4. app.tender_mark_won / app.tender_mark_lost restated from 0068: refused (invalid_date) while the opening
 --    date is still in the future. Everything else unchanged.
 
@@ -207,71 +207,31 @@ CREATE OR REPLACE FUNCTION app.tender_create_once(p_event uuid, p_fields jsonb) 
 -- 3. From a notice
 -- ---------------------------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION app.tender_create_from_notice_once(p_event uuid, p_notice uuid, p_nature text, OUT tender_id uuid, OUT created boolean)
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+-- A trigger, not a restatement of app.tender_create_from_notice_once: 0218 restates that function (lots), and
+-- whichever body ran last would win. A tender inserted with its notice takes the notice's opening place,
+-- agréments and variante (only where the tender has none: the insert of "Suivre" never sets them).
+CREATE FUNCTION app.tg_tender_notice_details() RETURNS trigger
+  LANGUAGE plpgsql
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    c uuid;
     n public.tender_notices%ROWTYPE;
-    h text;
-    v uuid;
-    f jsonb;
   BEGIN
-    PERFORM app.require_permission('tenders.manage');
-    c := app.current_company_id();
-    h := md5(jsonb_build_array(p_notice, p_nature)::text);
-    v := app._event_begin(p_event, 'tender_from_notice', h);
-    IF v IS NOT NULL THEN
-      tender_id := v;
-      created := false;
-      RETURN;
+    IF NEW.notice_id IS NOT NULL THEN
+      SELECT * INTO n FROM public.tender_notices x WHERE x.id = NEW.notice_id;
+      IF FOUND THEN
+        NEW.opening_place := coalesce(NEW.opening_place, n.opening_place);
+        NEW.agrements := coalesce(NEW.agrements, n.agrements);
+        NEW.variant := coalesce(NEW.variant, n.variant);
+      END IF;
     END IF;
-    SELECT * INTO n FROM public.tender_notices x WHERE x.id = p_notice;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'not_found';
-    END IF;
-    -- One follow per company and notice: two clicks at once wait here.
-    PERFORM pg_advisory_xact_lock(hashtextextended(c::text || ':notice:' || p_notice::text, 135));
-    SELECT t.id INTO v FROM public.tenders t
-     WHERE t.company_id = c AND (t.notice_id = p_notice OR (t.portal_org = n.portal_org AND t.portal_ref = n.portal_ref))
-     ORDER BY (t.notice_id = p_notice) DESC NULLS LAST, t.created_at
-     LIMIT 1;
-    IF v IS NOT NULL THEN
-      UPDATE public.tenders SET notice_id = p_notice WHERE id = v AND notice_id IS NULL
-        AND NOT EXISTS (SELECT 1 FROM public.tenders y WHERE y.company_id = c AND y.notice_id = p_notice);
-      tender_id := app._event_end(p_event, 'tender_from_notice', h, v);
-      created := false;
-      RETURN;
-    END IF;
-    IF n.parse_status = 'illisible' THEN
-      RAISE EXCEPTION 'notice_unreadable';
-    END IF;
-    IF n.submission_deadline IS NOT NULL AND n.submission_deadline <= now() THEN
-      RAISE EXCEPTION 'deadline_passed';
-    END IF;
-    IF coalesce(n.nature, p_nature) IS NULL THEN
-      RAISE EXCEPTION 'invalid_event';
-    END IF;
-    f := jsonb_strip_nulls(jsonb_build_object(
-      'reference', n.reference, 'buyer_name', n.buyer_name, 'object', n.object, 'nature', coalesce(n.nature, p_nature),
-      'procedure', n.procedure, 'portal_url', n.official_url, 'estimate_centimes', n.estimate_centimes,
-      'caution_centimes', n.caution_centimes, 'submission_deadline', app.casablanca_local(n.submission_deadline),
-      'opening_at', app.casablanca_local(n.opening_at), 'site_visit_at', app.casablanca_local(n.site_visit_at),
-      'place', n.place, 'qualification_text', n.qualification_text,
-      -- 0215: the notice details the tender can hold (0212)
-      'opening_place', n.opening_place, 'agrements', n.agrements, 'variant', n.variant));
-    INSERT INTO public.tenders (company_id, reference, buyer_name, object, nature, responsible_user_id, created_by, notice_id)
-    VALUES (c, '-', '-', '-', 'travaux', app.current_user_id(), app.current_user_id(), p_notice)
-    RETURNING id INTO v;
-    PERFORM app._tender_apply_fields(v, f);
-    PERFORM app._tender_sync_provisoire(v);
-    PERFORM app._tender_apply_template(v);
-    UPDATE public.tenders SET drive_folder_id = app._tender_make_folder(v), bid_rev = 1 WHERE id = v;
-    tender_id := app._event_end(p_event, 'tender_from_notice', h, v);
-    created := true;
+    RETURN NEW;
   END
   $$;
+ALTER FUNCTION app.tg_tender_notice_details() OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.tg_tender_notice_details() FROM PUBLIC;
+CREATE TRIGGER tenders_notice_details BEFORE INSERT ON public.tenders
+  FOR EACH ROW EXECUTE FUNCTION app.tg_tender_notice_details();
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. No result before the opening

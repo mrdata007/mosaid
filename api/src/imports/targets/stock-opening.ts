@@ -190,25 +190,20 @@ export interface Opening {
   id: string;
   milli: bigint;
 }
-type MovesPage = { rows: { id: string; type: string; itemId: string; locationId: string | null; qtyBase: string }[]; total: number };
-const MOVES_PAGE = 80;
-const MOVES_MAX_PAGES = 250;
+type OpeningRow = { itemId: string; locationId: string; id: string; qtyBase: string };
 
-/** Opening rows per item:<id>|loc:<id> (first id, summed quantity); empty without stock.view_movements. */
+/**
+ * Opening rows per item:<id>|loc:<id> (first id, summed quantity); empty without stock.view_movements.
+ * One stock.openings read (one grouped query; BUG-9: paging through stock.moves rebuilt the whole
+ * ledger per page, a dry run grew with the square of the ledger).
+ */
 export async function readOpenings(ctx: LookupContext): Promise<Map<string, Opening>> {
   const out = new Map<string, Opening>();
   if (!ctx.permissions.has('stock.view_movements')) return out;
-  for (let page = 0; page < MOVES_MAX_PAGES; page++) {
-    const r = await ctx.read<MovesPage>('stock.moves', { filters: ['receipts', 'incoming'], offset: page * MOVES_PAGE, limit: MOVES_PAGE });
-    for (const m of r.rows) {
-      if (m.type !== 'opening' || m.locationId === null) continue;
-      const q = parseQty(m.qtyBase);
-      if (!q.ok) continue;
-      const k = pairKey(m.itemId, m.locationId);
-      const seen = out.get(k);
-      out.set(k, seen ? { id: seen.id, milli: seen.milli + q.milli } : { id: m.id, milli: q.milli });
-    }
-    if ((page + 1) * MOVES_PAGE >= r.total || r.rows.length < MOVES_PAGE) break;
+  for (const m of await ctx.read<OpeningRow[]>('stock.openings', {})) {
+    const q = parseQty(m.qtyBase);
+    if (!q.ok) continue;
+    out.set(pairKey(m.itemId, m.locationId), { id: m.id, milli: q.milli });
   }
   return out;
 }

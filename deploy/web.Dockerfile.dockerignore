@@ -6,6 +6,7 @@
 .claude
 data
 web/dist
+web/dist-admin
 web/.diff
 web/test-results
 web/playwright-report

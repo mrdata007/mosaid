@@ -13,6 +13,7 @@ import {
   legalIdForHeader,
   legalIdHint,
   legalIdProblem,
+  splitTradeRegister,
   legalIdWarning,
   normalizeLegalId,
   rcCityWarning,
@@ -145,5 +146,33 @@ describe('header synonyms (Excel import)', () => {
         seen.set(f, k);
       }
     }
+  });
+});
+
+describe('splitTradeRegister (BUG-5): an RC cell with its court city', () => {
+  it.each([
+    ['1001 Rabat', '1001', 'Rabat'],
+    ['123456 Casablanca', '123456', 'Casablanca'],
+    ['RC 4567/Rabat', '4567', 'Rabat'],
+    ['4567 - Rabat', '4567', 'Rabat'],
+    ['4567 – Rabat', '4567', 'Rabat'],
+    ['RC 123456 - Tribunal de Casablanca', '123456', 'Casablanca'],
+    ['R.C. n° 98765, Fès', '98765', 'Fès'],
+    ['Registre de commerce : 1234 Tanger', '1234', 'Tanger'],
+    ['12 345 Kénitra', '12345', 'Kénitra'],
+    ['RC 4567', '4567', null],
+    ['  777  ', '777', null],
+  ])('%s -> number %s, city %s', (raw, number, city) => {
+    expect(splitTradeRegister(raw)).toEqual({ number, city });
+  });
+
+  it.each(['Rabat', 'abc 123', '1001 Rabat 12', 'RC ???', '', '1001 / ???', `1001 ${'x'.repeat(61)}`])('junk %j -> null (still refused)', (raw) => {
+    expect(splitTradeRegister(raw)).toBeNull();
+  });
+
+  it('the number is judged by the RC rule afterwards (too long stays refused)', () => {
+    const s = splitTradeRegister('12345678901 Rabat');
+    expect(s).toEqual({ number: '12345678901', city: 'Rabat' });
+    expect(legalIdProblem('tradeRegister', s!.number)).toBe('too_long');
   });
 });

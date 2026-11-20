@@ -180,8 +180,8 @@ describe('bordereau import', () => {
     expect(await lineCount()).toBe(before);
     await op('imports.cancel', owner, { jobId: id });
 
-    // 7 % is not an active rate of the company: the ONE call is refused, its code on every line
-    const bad = await prepare(owner, csv(['2.1;Béton de propreté;m3;10;900;20', '2.2;Béton armé;m3;10;1500;7']), { tenderId: tender, lotId: lot });
+    // 12 % is not a rate of the company (0217 seeds 20/14/10/7/0): the ONE call is refused, its code on every line
+    const bad = await prepare(owner, csv(['2.1;Béton de propreté;m3;10;900;20', '2.2;Béton armé;m3;10;1500;12']), { tenderId: tender, lotId: lot });
     await checkAll(owner, bad.id);
     expect((await rowsOf(owner, bad.id)).map((x) => [x.line, x.code])).toEqual([
       [2, 'invalid_rate'],

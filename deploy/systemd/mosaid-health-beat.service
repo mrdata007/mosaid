@@ -1,0 +1,13 @@
+# Health beat for the admin dashboard (0206): disk free % of / and of the backup folder, written to
+# the database (staff.record_heartbeat). Started by mosaid-health-beat.timer every 15 minutes. Reads
+# nothing else, sends nothing outside.
+[Unit]
+Description=Mosaid health beat (disk free -> admin dashboard)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh health-beat

@@ -14,6 +14,14 @@
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
+#   deploy/mosaid.sh health-beat  disk free % of / and of the backup folder -> admin dashboard (every 15 min)
+#   deploy/mosaid.sh admin-login  once, before the migration 0205: the admin dashboard's database login
+#                                 erp_admin (deploy/admin-login.sql, as the db superuser); nothing when it exists
+#   deploy/mosaid.sh admin-login --rotate  existing erp_admin gets the env file's ERP_ADMIN_PASSWORD
+#                                 (deploy/admin-password.sql); then: deploy/mosaid.sh restart
+#   deploy/mosaid.sh staff create --email <e-mail> --name "<name>" --role admin   a staff account of the
+#                                 admin dashboard; also: staff reset --email <e-mail> (forgotten password),
+#                                 staff disable|enable --email <e-mail> --reason "<why>"
 #   deploy/mosaid.sh alert <text>  send an alert (systemd OnFailure uses it)
 #   deploy/mosaid.sh drill     restore drill into a SEPARATE project (deploy/scripts/restore-drill.sh)
 #   deploy/mosaid.sh seed-demo the invented demo company (never on a real company's database)
@@ -68,8 +76,43 @@ start_stack() {
     "${COMPOSE[@]}" logs --no-log-prefix --tail=40 migrate >&2 || true
     echo "---- api ----" >&2
     "${COMPOSE[@]}" logs --no-log-prefix --tail=15 api >&2 || true
+    echo "---- admin-api (no erp_admin login? deploy/mosaid.sh admin-login) ----" >&2
+    "${COMPOSE[@]}" logs --no-log-prefix --tail=15 admin-api >&2 || true
     return 1
   fi
+}
+
+# 0206: each server job leaves a heartbeat in the database (staff.record_heartbeat, migration login)
+# for the admin dashboard's health page (the dashboard shows it, never runs a job). A beat never
+# changes the job's own result: if it cannot be written, a warning and nothing else. Values passed
+# as psql variables (quoted by psql), never pasted into the SQL.
+beat() {
+  local job="$1" ok="$2" detail="$3"
+  local sql="SELECT staff.record_heartbeat(:'job', :'ok'::boolean, :'detail');"
+  "${COMPOSE[@]}" run --rm -T ops sh -c \
+    'psql -X -q -v ON_ERROR_STOP=1 --no-password -d "$DATABASE_ADMIN_URL" -v job="$1" -v ok="$2" -v detail="$3" -f -' \
+    beat "$job" "$ok" "$detail" <<<"$sql" >/dev/null \
+    || echo "warning: heartbeat not recorded for $job" >&2
+}
+
+# Runs a job, records its heartbeat (exit code only), and keeps the job's exit status. A dry run
+# (--dry-run) leaves no beat: it changed nothing.
+with_beat() {
+  local job="$1"
+  shift
+  local rc=0
+  "$@" || rc=$?
+  local a
+  for a in "$@"; do [[ "$a" == --dry-run ]] && return "$rc"; done
+  if [[ $rc -eq 0 ]]; then beat "$job" true "exit=0"; else beat "$job" false "exit=$rc"; fi
+  return "$rc"
+}
+
+# Free space in percent of the file system holding $1, or "unknown".
+free_pct() {
+  local v
+  v="$(df -P "$1" 2>/dev/null | awk 'NR==2 { c = $(NF-1); sub("%", "", c); print 100 - c }')" || true
+  [[ "$v" =~ ^[0-9]+$ ]] && echo "$v" || echo unknown
 }
 
 cmd="${1:-help}"
@@ -87,11 +130,54 @@ case "$cmd" in
   logs) "${COMPOSE[@]}" logs --tail=200 "$@" ;;
   config) "${COMPOSE[@]}" config "$@" ;;
   smoke) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/smoke.sh" ;;
-  backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
-  check-backup) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
-  purge-drive) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
-  purge-demo-requests) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
-  import-notices) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
+  backup) with_beat backup "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
+  check-backup) with_beat backup_check "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
+  purge-drive) with_beat purge_drive "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
+  purge-demo-requests) with_beat purge_demo_requests "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
+  import-notices) with_beat import_notices "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
+  health-beat)
+    # / of this server, and the folder of the backups volume (named volume <project>_backups).
+    min="${HEALTH_MIN_FREE_PCT:-10}"
+    root_free="$(free_pct /)"
+    backup_dir="$(docker volume inspect -f '{{ .Mountpoint }}' "${PROJECT}_backups" 2>/dev/null || true)"
+    backup_free="$( [[ -n "$backup_dir" ]] && free_pct "$backup_dir" || echo unknown)"
+    ok=true
+    for v in "$root_free" "$backup_free"; do
+      if [[ ! "$v" =~ ^[0-9]+$ ]] || (( v < min )); then ok=false; fi
+    done
+    beat health_beat "$ok" "root_free=${root_free}% backup_free=${backup_free}%"
+    echo "health-beat: root_free=${root_free}% backup_free=${backup_free}% ok=${ok}"
+    ;;
+  admin-login)
+    # The admin dashboard needs the login erp_admin, which erp_migrator cannot create (no CREATEROLE);
+    # without it admin-api cannot start. Run as the db container's superuser over its local socket (no password); the
+    # password of erp_admin comes from ERP_ADMIN_PASSWORD in the env file and reaches psql on its
+    # standard input, never on a command line or in a container's environment.
+    pw="$(grep -E '^ERP_ADMIN_PASSWORD=' "$MOSAID_ENV_FILE" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//')"
+    if [[ ! "$pw" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then
+      echo "admin-login: ERP_ADMIN_PASSWORD missing in $MOSAID_ENV_FILE, or not 24+ characters of A-Z a-z 0-9 _ - (it goes in a URL; deploy/install.sh makes one)" >&2
+      exit 1
+    fi
+    # ensure_roles: waits for the REAL server (TCP; on a fresh volume the first healthy one is initdb's
+    # temporary server) and creates app_staff + erp_migrator's ADMIN OPTION first.
+    ensure_roles
+    have="$("${COMPOSE[@]}" exec -T db psql -X -tA -U postgres -d erp -c "SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'")"
+    # The SQL files log no statement text: the password never reaches the Postgres log (QA STOP 4 S4-5).
+    sql=""
+    if [[ "$have" != 1 ]]; then
+      sql="$HERE/admin-login.sql"; done_msg="erp_admin created (member of app_staff only)"
+    elif [[ "${1:-}" == --rotate ]]; then
+      sql="$HERE/admin-password.sql"; done_msg="erp_admin password changed; now: deploy/mosaid.sh restart"
+    else
+      echo "admin-login: erp_admin already exists (nothing changed). ERP_ADMIN_PASSWORD changed in the env file? deploy/mosaid.sh admin-login --rotate"
+    fi
+    if [[ -n "$sql" ]]; then
+      { printf '\\set admin_password %s\n' "'$pw'"; cat "$sql"; } \
+        | "${COMPOSE[@]}" exec -T db psql -X -q -v ON_ERROR_STOP=1 -U postgres -d erp -f -
+      echo "admin-login: $done_msg"
+    fi
+    ;;
+  staff) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
   send-notifications) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-notifications.ts "$@" ;;
   create-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/create-company.ts "$@" ;;
   issue-credentials) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/issue-credentials.ts "$@" ;;
@@ -99,7 +185,7 @@ case "$cmd" in
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
   seed-demo) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
   *)
-    sed -n '2,19p' "$0"
+    sed -n '2,28p' "$0"
     [[ "$cmd" == help ]] || exit 1
     ;;
 esac

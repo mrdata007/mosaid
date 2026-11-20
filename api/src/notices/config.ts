@@ -11,6 +11,11 @@ export function noticeDetailPath(org: string, ref: string): string {
   return `/index.php?page=entreprise.EntrepriseDetailsConsultation&refConsultation=${ref}&orgAcronyme=${org}`;
 }
 
+/** The page listing every lot of a notice (the portal's own spelling: orgAccronyme, two c). */
+export function noticeLotsPath(org: string, ref: string): string {
+  return `/index.php?page=commun.PopUpDetailLots&orgAccronyme=${org}&refConsultation=${ref}&lang=fr`;
+}
+
 /**
  * The list of current notices. [MI0] The real path and its paging parameter are to be confirmed by the
  * MI0 probe; `{page}` is replaced by 1, 2, ... Overridable with NOTICE_LIST_PATH (same host only).

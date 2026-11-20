@@ -1,6 +1,6 @@
 // The import screen in the app (shell, router, session, step-up dialog) over the invented import server
 // (fixtures.ts): the gear, suggestions, the required-field block, the test with "erreurs seulement", the
-// import with the PIN asked mid-way, resume after a reload, the same job id on an upload retry.
+// import with the PIN asked mid-way, resume after a reload, the same job id on an upload retry and on a re-pick.
 import { IMPORT_TARGET_METAS, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -281,5 +281,80 @@ describe('QA (stop 3) fixes', () => {
     await waitFor(() => expect(document.querySelector('.o-import-view')).toBeNull());
     await new Promise((r) => setTimeout(r, 300));
     expect(document.querySelector('.o-import-view')).toBeNull();
+  });
+});
+
+describe('fix round A (QA 2026-11-20)', () => {
+  it('BUG-2 / BUG-1: the sheet read is a choice; choosing another re-reads the same file on the SAME job (0219: no new upload of the day)', async () => {
+    const sheets = [
+      { name: 'Archive 2019', hidden: true, empty: false },
+      { name: 'Feuil1', hidden: false, empty: false },
+    ];
+    const { user, server, calls, router } = renderAt(IMPORT_AT, { sheets, hiddenColumns: ['Notes internes'] });
+    await uploadFile(user);
+    const sheet = screen.getByRole('combobox', { name: 'Feuille' });
+    expect(sheet).toHaveValue('Feuil1');
+    expect(within(sheet).getByRole('option', { name: 'Archive 2019 (masquée)' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Ligne des titres' })).toHaveValue('1');
+    expect(screen.getByText(/colonne masquée « Notes internes » ignorée/)).toBeInTheDocument();
+    await user.selectOptions(sheet, 'Archive 2019');
+    await waitFor(() => expect(server.calls.uploads).toHaveLength(2));
+    expect(server.calls.uploads[1]).toContain('sheet=Archive%202019');
+    expect(server.calls.uploads[1]).toContain(`id=${DEMO_JOB}`);
+    expect(server.calls.uploads[1]).toContain('repick=1');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Feuille' })).toHaveValue('Archive 2019'));
+    // another header line: the same job again, the sheet kept
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Ligne des titres' }), '2');
+    await waitFor(() => expect(server.calls.uploads).toHaveLength(3));
+    expect(server.calls.uploads[2]).toContain(`id=${DEMO_JOB}`);
+    expect(server.calls.uploads[2]).toContain('repick=1');
+    expect(server.calls.uploads[2]).toContain('sheet=Archive%202019');
+    expect(server.calls.uploads[2]).toContain('headerRow=2');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Ligne des titres' })).toHaveValue('2'));
+    // nothing cancelled, the address stays on the job
+    expect(calls('imports.cancel')).toHaveLength(0);
+    expect(router.state.location.search).toContain(DEMO_JOB);
+  });
+
+  it('0219: after a reload the chosen sheet and header line come back from the job (the file is gone: no choice offered)', async () => {
+    // a job id this tab never uploaded (as after a reload: the file is not in memory any more)
+    const reloaded = '7c1d2e3f-4a5b-4c6d-8e7f-901234567890';
+    renderAt(`/a/contacts/contacts?import=${reloaded}`, { jobId: reloaded, start: { status: 'uploaded', nextRow: 0, sheetName: 'Archive 2019', headerRow: 3 } });
+    expect(await screen.findByText('Feuille lue : Archive 2019')).toBeInTheDocument();
+    expect(screen.getByText('Titres lus à la ligne 3 du fichier')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Feuille' })).toBeNull();
+  });
+
+  it('BUG-10 / BUG-7 / BUG-8: empty, footer and existing lines are not counted as imported; the empty line is not shown; "Test terminé" at 100 %', async () => {
+    const { user } = renderAt(IMPORT_AT, {
+      rows: 20,
+      errorLines: [5],
+      checkCodes: { 4: ['ok', 'blank_line'], 6: ['warning', 'exists'], 7: ['warning', 'footer_skipped'] },
+    });
+    await uploadFile(user);
+    await user.click(screen.getByRole('button', { name: 'Tester' }));
+    // 20 lines - 1 refused - 1 empty - 1 footer - 1 already in Mosaid
+    expect(await screen.findByRole('button', { name: 'Importer les 16 lignes valides' })).toBeEnabled();
+    expect(screen.getByText("Test terminé (rien n'est enregistré)")).toBeInTheDocument();
+    expect(screen.queryByText(/Test en cours/)).toBeNull();
+    // "Prêtes" leaves the empty line out (17 ok - 1)
+    const ready = document.querySelector('.o-import__count[data-kind="ok"] dd');
+    expect(ready).toHaveTextContent('16');
+    const lines = [...document.querySelectorAll('.o-import__lines tbody tr td:first-child')].map((td) => td.textContent);
+    expect(lines).not.toContain('4');
+    expect(lines).toContain('6');
+  });
+
+  it('BUG-8: a too-long cell is refused with its line and column', async () => {
+    const { user } = renderAt(IMPORT_AT, { uploadFirst: [{ status: 400, body: { code: 'cell_too_long', params: { line: 14, column: 'Adresse', max: 2000 } } }] });
+    await user.upload(await screen.findByLabelText('Choisir un fichier'), xlsx());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cellule trop longue ligne 14, colonne « Adresse » (2000 caractères au plus).');
+  });
+
+  it('BUG-11: "Imports récents" lists every kind of import, with its name', async () => {
+    renderAt('/a/contacts/contacts?import=recent', { start: { status: 'checked', nextRow: 300 }, meta: { ...CUSTOMERS_META, key: 'suppliers', labelFr: 'Fournisseurs' } });
+    const row = (await screen.findByText('clients.xlsx')).closest('tr')!;
+    expect(within(row).getByText('Fournisseurs')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Données' })).toBeInTheDocument();
   });
 });
