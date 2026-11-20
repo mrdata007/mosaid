@@ -2,8 +2,11 @@
 // opens Contacts › Clients, gear › "Importer des enregistrements", sends a 300-line CSV made here (3 lines with
 // an unreadable ICE), keeps the suggested columns, tests (rien n'est enregistré), filters the refused lines,
 // downloads them, imports with the PIN asked by the server (clock moved past the 5 minutes), finds the 297
-// customers in the list, and sends the same file again: nothing is created twice.
+// customers in the list, and sends the same file again: nothing is created twice. Then (fix round A) a
+// workbook made here like the QA's: a hidden first sheet, a title row above the header, an empty line in the
+// middle and a total under the data, read on the right sheet and line and imported cleanly.
 import { readFileSync } from 'node:fs';
+import { crc32 } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -27,6 +30,104 @@ function customersCsv(): Buffer {
   }
   return Buffer.from(`﻿${lines.join('\r\n')}\r\n`, 'utf8');
 }
+
+/** A plain .xlsx (stored ZIP, inline strings) made here: sheets in order, `hidden` ones hidden. */
+function xlsxOf(sheets: { name: string; rows: (string | null)[][]; hidden?: boolean; merge?: string }[]): Buffer {
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const col = (i: number) => String.fromCharCode(65 + i);
+  const sheetXml = (rows: (string | null)[][], merge?: string) =>
+    '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+    rows
+      .map((r, i) => `<row r="${i + 1}">${r.map((v, j) => (v === null || v === '' ? '' : `<c r="${col(j)}${i + 1}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`)).join('')}</row>`)
+      .join('') +
+    `</sheetData>${merge ? `<mergeCells count="1"><mergeCell ref="${merge}"/></mergeCells>` : ''}</worksheet>`;
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const parts: [string, string][] = [
+    [
+      '[Content_Types].xml',
+      '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+        '</Types>',
+    ],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    [
+      'xl/workbook.xml',
+      `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets>` +
+        sheets.map((x, i) => `<sheet name="${esc(x.name)}" sheetId="${i + 1}"${x.hidden ? ' state="hidden"' : ''} r:id="rId${i + 1}"/>`).join('') +
+        '</sheets></workbook>',
+    ],
+    [
+      'xl/_rels/workbook.xml.rels',
+      '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+        '</Relationships>',
+    ],
+    ...sheets.map((x, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(x.rows, x.merge)]),
+  ];
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [name, text] of parts) {
+    const data = Buffer.from(text, 'utf8');
+    const n = Buffer.from(name, 'utf8');
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x21, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(n.length, 26);
+    locals.push(local, n, data);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x21, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(n.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, n);
+    offset += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(parts.length, 8);
+  end.writeUInt16LE(parts.length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+/** The QA-like workbook: hidden "Archive 2019" first, then "Clients" (title, empty row, header, 5 customers with an empty line among them, a total). */
+function qaWorkbook(): Buffer {
+  return xlsxOf([
+    { name: 'Archive 2019', hidden: true, rows: [['Ancien', 'Secret'], ['A', 'B']] },
+    {
+      name: 'Clients',
+      merge: 'A1:C1',
+      rows: [
+        ['Liste des clients exportés le 20/11/2026'],
+        [],
+        ['Client', 'N° ICE', 'Ville'],
+        ['Classeur Atlas', '800000000000011', 'Fès'],
+        ['Classeur Bahia', '800000000000022', 'Rabat'],
+        [],
+        ['Classeur Cèdre', '', 'Ifrane'],
+        ['Classeur Dunes', '', 'Merzouga'],
+        ['Classeur Erg', '800000000000055', 'Zagora'],
+        [],
+        ['Total clients exportés', '', ''],
+      ],
+    },
+  ]);
+}
+
+const CLASSEUR_QUERY = { ...COUNT_QUERY, search: { field: 'name', text: 'Classeur' } };
 
 function op<T = unknown>(page: Page, name: string, input: object): Promise<{ status: number; data: T }> {
   return page.evaluate(
@@ -101,17 +202,44 @@ test('real API import: Clients from a 300-line file — columns, test, refused l
   await expect(page).toHaveURL(/\/a\/contacts\/contacts\?view=list$/);
   expect((await op<{ total: number }>(page, 'customers.list', COUNT_QUERY)).data.total).toBe(297);
 
-  // 5. The same file again: every line already imported, nothing created twice
+  // 5. The same file again: every line already imported, nothing to import (BUG-10: the count says so)
   await openImport(page);
   await sendFile(page);
   await page.getByRole('button', { name: 'Tester' }).click();
-  await expect(page.getByRole('button', { name: 'Importer les 297 lignes valides' })).toBeVisible({ timeout: 90_000 });
-  await page.getByRole('button', { name: 'Importer les 297 lignes valides' }).click();
-  await expect(page.getByText(/^Import terminé : 0 ligne/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole('button', { name: 'Rien à importer' })).toBeDisabled({ timeout: 90_000 });
   expect((await op<{ total: number }>(page, 'customers.list', COUNT_QUERY)).data.total).toBe(297);
 
-  // "Imports récents": both files, done
+  // "Imports récents": both files, the first done, the second tested
   await page.goto('/a/contacts/contacts?view=list&import=recent');
   await expect(page.getByRole('cell', { name: 'clients-ouverture.csv' })).toHaveCount(2);
-  await expect(page.getByRole('cell', { name: 'Terminé' })).toHaveCount(2);
+  await expect(page.getByRole('cell', { name: 'Terminé' })).toHaveCount(1);
+  await expect(page.getByRole('cell', { name: 'Testé' })).toHaveCount(1);
+  // 6. Fix round A: the QA-like workbook (hidden first sheet, title row, empty middle line, total)
+  await openImport(page);
+  await page.getByLabel('Choisir un fichier').setInputFiles({ name: 'clients-classeur.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: qaWorkbook() });
+  await expect(page.getByRole('columnheader', { name: 'Champ Mosaid' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Feuille' })).toHaveValue('Clients');
+  await expect(page.getByRole('combobox', { name: 'Ligne des titres' })).toHaveValue('3');
+  await expect(page.getByRole('combobox', { name: 'Champ pour la colonne Client' })).toHaveValue('name');
+  await expect(page.getByRole('combobox', { name: 'Champ pour la colonne N° ICE' })).toHaveValue('ice');
+  await page.getByRole('button', { name: 'Tester' }).click();
+  await expect(page.getByRole('button', { name: 'Importer les 5 lignes valides' })).toBeEnabled({ timeout: 60_000 });
+  await expect(page.getByText("Test terminé (rien n'est enregistré)")).toBeVisible();
+  await expect(page.getByText(/est obligatoire/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Importer les 5 lignes valides' }).click();
+  const pin = page.getByRole('heading', { name: 'Confirmez avec votre code PIN' });
+  const done = page.getByText('Import terminé : 5 lignes enregistrées.');
+  await expect(pin.or(done)).toBeVisible({ timeout: 60_000 });
+  if (await pin.isVisible()) {
+    await page.getByLabel(/^Code PIN/).fill(PIN);
+    await page.getByRole('button', { name: 'Valider' }).click();
+  }
+  await expect(done).toBeVisible({ timeout: 60_000 });
+  expect((await op<{ total: number }>(page, 'customers.list', CLASSEUR_QUERY)).data.total).toBe(5);
+
+  // "Imports récents" names the kind of import
+  await page.goto('/a/contacts/contacts?view=list&import=recent');
+  await expect(page.getByRole('columnheader', { name: 'Données' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'clients-classeur.xlsx' })).toBeVisible();
 });
+
