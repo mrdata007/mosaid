@@ -14,6 +14,9 @@ import { registerAdminAiRoutes } from './ai-routes.js';
 import { registerAdminAuthRoutes } from './auth-routes.js';
 import type { AdminConfig } from './config.js';
 import { registerAdminDemoRoutes } from './demo-routes.js';
+import { onboardingFromPepper } from './onboarding-credential.js';
+import type { OnboardingPort } from './onboarding-port.js';
+import { registerAdminOnboardingRoutes } from './onboarding-routes.js';
 import { adminGuardPlugin, HEALTHZ } from './guard.js';
 import { registerAdminReadRoutes } from './read-routes.js';
 import { makeStaffHasher, type StaffHasher } from './secrets.js';
@@ -29,6 +32,11 @@ export interface AdminServerDeps {
   now?: () => Date;
   /** Where log lines go (tests capture them). Default: stdout. */
   logStream?: Writable;
+  /**
+   * Slice A8 (create a company, access sheets). Default: from config.pinPepper (null without it: the
+   * routes answer 404, the session says onboarding: false). main.ts passes one after the argon2 self-test.
+   */
+  onboarding?: OnboardingPort | null;
 }
 
 /** Same values as the web app (web/vite.config.ts SECURITY_HEADERS), plus what an API answer needs. */
@@ -60,6 +68,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
   const { config } = deps;
   const hasher = deps.hasher ?? makeStaffHasher(config.staffPepper);
   const now = deps.now ?? (() => new Date());
+  const onboarding = deps.onboarding !== undefined ? deps.onboarding : onboardingFromPepper(config.pinPepper);
 
   const app = Fastify({
     logger: {
@@ -108,11 +117,12 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
       await staffTx(deps.db, (c) => c.query('SELECT 1'));
       return { ok: true };
     });
-    registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now });
+    registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now, onboarding: onboarding !== null });
     registerAdminReadRoutes(scope, { pool: deps.db, config });
     registerAdminWriteRoutes(scope, { pool: deps.db, config });
     registerAdminDemoRoutes(scope, { pool: deps.db, config, now });
     registerAdminAiRoutes(scope, { pool: deps.db, config });
+    registerAdminOnboardingRoutes(scope, { pool: deps.db, config, port: onboarding });
   });
 
   return app;

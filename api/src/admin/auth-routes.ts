@@ -32,6 +32,8 @@ export interface AdminAuthDeps {
   hasher: StaffHasher;
   config: AdminConfig;
   now: () => Date;
+  /** The program can make access sheets (slice A8: PIN_PEPPER set). */
+  onboarding: boolean;
 }
 
 function parse<S extends z.ZodType>(schema: S, v: unknown): z.output<S> {
@@ -122,6 +124,7 @@ export function registerAdminAuthRoutes(app: FastifyInstance, deps: AdminAuthDep
       role: s.role,
       mustChangePassword: s.must_change_password,
       expiresAt: iso(s.expires_at),
+      onboarding: deps.onboarding,
     });
   });
 

@@ -2,6 +2,7 @@
 // Its own process and port (8081); only Caddy's admin site reaches it. Stops cleanly on SIGINT / SIGTERM.
 import { pgPool } from '../db.js';
 import { loadAdminConfig, type AdminConfig } from './config.js';
+import { makeCredentialOnboarding } from './onboarding-credential.js';
 import { buildAdminServer } from './server.js';
 
 let config: AdminConfig;
@@ -13,9 +14,12 @@ try {
   process.exit(1);
 }
 
+// Slice A8: with PIN_PEPPER, the argon2 self-test runs first (fail closed, as the customer API).
+const onboarding = await makeCredentialOnboarding(config.pinPepper);
 const db = pgPool(config.databaseUrl, config.dbPoolMax);
-const app = buildAdminServer({ db, config });
+const app = buildAdminServer({ db, config, onboarding });
 console.log(`admin_ip_allow_list: ${config.allowIps ? 'on' : 'off'}`);
+console.log(`admin_onboarding: ${onboarding ? 'on' : 'off'}`);
 
 const stop = async () => {
   await app.close();

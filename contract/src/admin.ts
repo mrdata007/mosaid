@@ -4,6 +4,7 @@
 // (ADMIN_COOKIE); no body ever carries a token or a password hash. Login = e-mail + password only
 // (plan D1-bis, Ali 2026-11-20): no authenticator code, no step-up; every write takes a reason.
 import { z } from 'zod';
+import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
 import { PlanAccess, PlanState } from './ops/plan.js';
 
 /** Header every /admin/v1/* request sends (lower case, as Node sees it), value '1'. */
@@ -24,6 +25,7 @@ export const StaffRole = z.enum(STAFF_ROLES);
 
 /** Codes the admin program answers besides the generic ones (invalid_input, not_found, ...). */
 export const ADMIN_CODES = [
+  'already_converted',
   'bad_credentials',
   'bad_origin',
   'busy',
@@ -31,11 +33,15 @@ export const ADMIN_CODES = [
   'forbidden_role',
   'invalid_event',
   'invalid_input',
+  'invalid_phone',
   'internal',
   'no_session',
   'not_found',
   'password_change_required',
+  'phone_missing',
+  'phone_taken',
   'rate_limited',
+  'same_phone',
   'too_large',
 ] as const;
 export type AdminCode = (typeof ADMIN_CODES)[number];
@@ -92,6 +98,8 @@ export const AdminSessionAnswer = z.strictObject({
   role: StaffRole,
   mustChangePassword: z.boolean(),
   expiresAt: z.string(),
+  /** The program can make access sheets (PIN_PEPPER set, slice A8); the buttons show for admin only. */
+  onboarding: z.boolean(),
 });
 
 /** GET /admin/v1/audit?action=&staffId=&companyId=&since=&until=&page= */
@@ -381,4 +389,74 @@ export const AdminAiUsageCompanyAnswer = z.strictObject({
     z.strictObject({ task: z.string(), model: z.string(), ...AiUsageCounts, cacheWriteTokens: z.number().int(), cacheReadTokens: z.number().int() }),
   ),
   byDay: z.array(z.strictObject({ day: Day, task: z.string(), model: z.string(), ...AiUsageCounts })),
+});
+
+// ---------------------------------------------------------------------------------------------
+// Create a company, access sheets, convert a demo request — slice A8 (0209). Role admin. The answer
+// carries the access sheet (identifier, temporary password, its end) ONCE: a replay of the same
+// clientEventId answers sheet: null (the password is stored nowhere: "déjà créé — réimprimer une fiche").
+// The owner's seat sleeps (no password) until a sheet is made for him after a call-back on his known
+// number. Plan §7.
+// ---------------------------------------------------------------------------------------------
+
+/** Days an access sheet made by staff stays valid (the credential plan's TEMP_PASSWORD_DAYS). */
+export const ADMIN_SHEET_DAYS = TEMP_PASSWORD_DAYS;
+
+/** '06 12 34 56 78', '0612345678', '00212612345678', '+212 612-345-678' -> '+212612345678'; anything else unchanged. */
+export function adminPhone(raw: string): string {
+  const s = raw.trim().replace(/[\s.()-]/g, '');
+  if (/^0[5-7][0-9]{8}$/.test(s)) return `+212${s.slice(1)}`;
+  if (/^00[1-9][0-9]{7,14}$/.test(s)) return `+${s.slice(2)}`;
+  return s;
+}
+const AdminPhone = z.string().max(40).transform(adminPhone).pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/));
+// The database refuses a control character in a name (0194); refused here first.
+const NO_CONTROL = /^[^\u0000-\u001f\u007f]*$/;
+const PersonName = z.string().trim().min(1).max(80).regex(NO_CONTROL);
+const CompanyName = z.string().trim().min(1).max(120).regex(NO_CONTROL);
+export const AdminSeat = z.strictObject({ name: PersonName, phone: AdminPhone });
+
+/** POST /admin/v1/companies — the company, its owner (from the signed order, never the employee's number) and the set-up person. */
+export const AdminCreateCompanyBody = AdminWriteBase.extend({ companyName: CompanyName, owner: AdminSeat, admin: AdminSeat });
+/** POST /admin/v1/demo-requests/:id/convert — the same, and the request becomes converted (same transaction). */
+export const AdminConvertDemoBody = AdminCreateCompanyBody;
+/** POST /admin/v1/companies/:id/sheet — a new sheet for one person (the owner seat: after a call-back). */
+export const AdminIssueSheetBody = AdminWriteBase.extend({ userId: z.uuid() });
+
+export const AdminAccessSheet = z.strictObject({
+  /** The customer app's address (WEB_APP_URL). */
+  appUrl: z.string(),
+  /** The identifier: the person's phone number. */
+  login: z.string(),
+  temporaryPassword: z.string(),
+  expiresAt: z.string(),
+});
+export const AdminCreateCompanyAnswer = z.strictObject({
+  data: z.strictObject({
+    companyId: z.uuid(),
+    ownerUserId: z.uuid(),
+    adminUserId: z.uuid(),
+    trialEndsOn: Day.nullable(),
+    demoRequestId: z.uuid().nullable(),
+    /** null on a replay. */
+    sheet: AdminAccessSheet.nullable(),
+  }),
+});
+export const AdminIssueSheetAnswer = z.strictObject({
+  data: z.strictObject({ companyId: z.uuid(), userId: z.uuid(), sheet: AdminAccessSheet.nullable() }),
+});
+
+/** GET /admin/v1/owners-not-activated?days= (lecture): owners who never activated their seat, phone masked. */
+export const AdminSleepingOwnersQuery = z.strictObject({ days: z.coerce.number().int().min(0).max(365).default(30) });
+export const AdminSleepingOwnersAnswer = z.strictObject({
+  rows: z.array(
+    z.strictObject({
+      companyId: z.uuid(),
+      companyName: z.string(),
+      ownerUserId: z.uuid(),
+      ownerName: z.string(),
+      ownerPhoneMasked: z.string().nullable(),
+      memberSince: z.string(),
+    }),
+  ),
 });

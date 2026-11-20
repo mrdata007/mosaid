@@ -24,6 +24,12 @@ const EnvSchema = z.object({
   ADMIN_TRUSTED_PROXY: z.string().default(''),
   // Mixed into every staff password hash; never in the database, a log or git.
   STAFF_PEPPER: z.string().min(32),
+  // Slice A8 (create a company, access sheets): the customer API's PIN_PEPPER, the SAME value, or a sheet
+  // made here would not log in. Optional: without it the onboarding routes answer 404 and the screens hide
+  // their buttons. Never in the database, a log or git.
+  PIN_PEPPER: z.string().optional(),
+  // The customer app's address printed on an access sheet (as the create-company CLI).
+  WEB_APP_URL: z.string().default('https://app.mosaid.ma'),
   // The dashboard's exact origin, e.g. https://admin.mosaid.ma. Its host is the only Host accepted.
   ADMIN_ORIGIN: z.string().min(1),
   // Optional IP allow-list (comma-separated CIDR or addresses). Empty = off.
@@ -48,6 +54,10 @@ export interface AdminConfig {
   /** Fastify trustProxy: false, or the proxy addresses / CIDRs whose X-Forwarded-For is believed. */
   trustProxy: boolean | string[];
   staffPepper: string;
+  /** PIN_PEPPER (slice A8); null = no onboarding (routes 404, buttons hidden). */
+  pinPepper: string | null;
+  /** The customer app's address on an access sheet. */
+  appUrl: string;
   /** e.g. 'https://admin.mosaid.ma' */
   adminOrigin: string;
   /** Host header value accepted (host[:port] of adminOrigin). */
@@ -125,6 +135,15 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
   if (!origin) bad.push('ADMIN_ORIGIN');
   const allow = parseAllowList(e.ADMIN_ALLOW_IPS);
   if (allow === 'bad') bad.push('ADMIN_ALLOW_IPS');
+  const pin = e.PIN_PEPPER === undefined || e.PIN_PEPPER === '' ? null : e.PIN_PEPPER;
+  if (pin !== null && (pin.length < 32 || pin === e.STAFF_PEPPER)) bad.push('PIN_PEPPER');
+  let appUrl: URL | null = null;
+  try {
+    appUrl = new URL(e.WEB_APP_URL.trim());
+  } catch {
+    appUrl = null;
+  }
+  if (!appUrl || (appUrl.protocol !== 'https:' && appUrl.protocol !== 'http:')) bad.push('WEB_APP_URL');
   const proxies = e.ADMIN_TRUSTED_PROXY.split(',').map((x) => x.trim()).filter((x) => x !== '');
   if (proxies.length > 0 && parseAllowList(proxies.join(',')) === 'bad') bad.push('ADMIN_TRUSTED_PROXY');
   if (bad.length > 0 || !origin || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
@@ -136,6 +155,8 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     logLevel: e.LOG_LEVEL,
     trustProxy: proxies.length > 0 ? proxies : false,
     staffPepper: e.STAFF_PEPPER,
+    pinPepper: pin,
+    appUrl: appUrl ? appUrl.origin : '',
     adminOrigin: origin.origin,
     adminDomain: origin.host,
     allowIps: allow,

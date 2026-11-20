@@ -62,7 +62,7 @@ describe('login (T10, T11, T6)', () => {
     const s = await call(A.app, 'GET', '/admin/v1/session', { cookie: sessionCookie(r)! });
     expect(s.status).toBe(200);
     expect(s.body).toMatchObject({ email: 'ali@mosaid.test', role: 'admin', mustChangePassword: false });
-    expect(Object.keys(s.body).sort()).toEqual(['displayName', 'email', 'expiresAt', 'mustChangePassword', 'role', 'staffId']);
+    expect(Object.keys(s.body).sort()).toEqual(['displayName', 'email', 'expiresAt', 'mustChangePassword', 'onboarding', 'role', 'staffId']); // A8: + onboarding (PIN_PEPPER set)
     expect(s.raw).not.toContain(token);
   });
 

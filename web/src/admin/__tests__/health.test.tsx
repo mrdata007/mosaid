@@ -8,7 +8,7 @@ const job = (j: string, state: string, at: string | null = '2026-11-20T08:00:00.
 
 const HEALTH = {
   serverTime: '2026-11-20T10:00:00.000Z',
-  lastMigration: '0208_staff_demo_and_ai',
+  lastMigration: '0209_staff_onboarding',
   databaseBytes: 52_428_800,
   flags: { sms: 'yes', email: 'no', aiClient: null, inboxReader: 'yes' },
   flagsAt: '2026-11-20T07:00:00.000Z',
@@ -30,7 +30,7 @@ const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElem
 describe('health page', () => {
   it('migration, size, flags (unknown stays unknown), jobs with honest states, inbox, notice runs', async () => {
     renderAdmin({ 'GET /session': [sessionAs('lecture')], 'GET /health': [ok(HEALTH)] }, '/sante');
-    expect(await screen.findByText('0208_staff_demo_and_ai')).toBeInTheDocument();
+    expect(await screen.findByText('0209_staff_onboarding')).toBeInTheDocument();
     expect(document.body).toHaveTextContent(/50\sMo/);
     // flags: yes / no / unknown
     const flag = (label: string) => screen.getByText(label).closest('.o-field') as HTMLElement;
@@ -77,6 +77,6 @@ describe('health page', () => {
     const { user } = renderAdmin({ 'GET /session': [sessionAs('lecture')], 'GET /health': [fail(500, 'internal'), ok(HEALTH)] }, '/sante');
     expect(await screen.findByText('Une erreur est survenue. Réessayez.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /réessayer/i }));
-    expect(await screen.findByText('0208_staff_demo_and_ai')).toBeInTheDocument();
+    expect(await screen.findByText('0209_staff_onboarding')).toBeInTheDocument();
   });
 });

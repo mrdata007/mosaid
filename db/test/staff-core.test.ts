@@ -141,6 +141,10 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.demo_export_once(text,uuid,date,text)',
         'staff.demo_list(text,text,date,integer)',
         'staff.demo_set_status_once(text,uuid,uuid,text,text)',
+        // 0209
+        'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text)',
+        'staff.issue_sheet_once(text,uuid,uuid,uuid,text,integer,text)',
+        'staff.owners_not_activated(text,integer)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -232,6 +236,8 @@ describe('T1/T2: the role wall (catalog)', () => {
         'set_plan_once', 'set_construction_pack_once', 'add_sector_once', 'set_ai_switch_once', 'set_ai_budget_once', 'set_storage_quota_once',
         // 0208
         'demo_set_status_once', 'demo_export_once',
+        // 0209
+        'create_company_once', 'issue_sheet_once',
       ]),
     );
     expect(rows.filter((r) => !r.src.includes('staff._audit')).map((r) => r.name)).toEqual([]);
@@ -249,8 +255,9 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
          AND p.proname NOT IN ('begin_login', 'finish_login') ORDER BY 1`);
     fns = rows.map((r) => ({ name: r.name, args: r.args.split(',').map((a) => a.trim().split(' ').slice(-1)[0]!) }));
     // 0205: 8; 0206: + companies_list, company_get, reveal_phone_once, health; 0207: + 6 company writes;
-    // 0208: + demo_list, demo_counts, demo_set_status_once, demo_export_once, ai_usage_by_company, ai_usage_company
-    expect(fns.length).toBe(24);
+    // 0208: + demo_list, demo_counts, demo_set_status_once, demo_export_once, ai_usage_by_company, ai_usage_company;
+    // 0209: + create_company_once, issue_sheet_once, owners_not_activated
+    expect(fns.length).toBe(27);
     await createStaff('t3admin', 'admin');
   });
 

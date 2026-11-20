@@ -22,6 +22,8 @@ export function adminTestConfig(over: Partial<AdminConfig> = {}): AdminConfig {
     logLevel: 'silent',
     trustProxy: false,
     staffPepper: STAFF_PEPPER,
+    pinPepper: null,
+    appUrl: 'https://app.test.ma',
     adminOrigin: ADMIN_ORIGIN,
     adminDomain: ADMIN_DOMAIN,
     allowIps: null,

@@ -14,7 +14,7 @@ export class AdminError extends Error {
   }
 }
 
-/** Codes raised by the staff.* functions (0205) and their HTTP status. */
+/** Codes raised by the staff.* functions (0205-0209) and their HTTP status. */
 const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode }>> = Object.freeze({
   no_session: { status: 401, code: 'no_session' },
   password_change_required: { status: 403, code: 'password_change_required' },
@@ -22,6 +22,12 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   invalid_input: { status: 400, code: 'invalid_input' },
   invalid_event: { status: 400, code: 'invalid_event' },
   not_found: { status: 404, code: 'not_found' },
+  // 0209 (create a company / an access sheet): the credential plan's codes, kept as they are
+  invalid_phone: { status: 400, code: 'invalid_phone' },
+  same_phone: { status: 400, code: 'same_phone' },
+  phone_taken: { status: 409, code: 'phone_taken' },
+  phone_missing: { status: 409, code: 'phone_missing' },
+  already_converted: { status: 409, code: 'already_converted' },
 });
 
 /**

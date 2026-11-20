@@ -1,0 +1,88 @@
+// The credential-onboarding adapter of the admin program (plan §7, slice A8): the ONE admin file that
+// imports the credential modules (makePasswordHasher, newTemporaryPassword). It makes the temporary
+// password, hashes its canonical form with argon2id and PIN_PEPPER — the customer API's pepper, or the
+// sheet would not log in — and hands only the HASH to staff.create_company_once / staff.issue_sheet_once
+// (0209). The clear password exists in the answer only (shown once); it is never logged, stored or
+// replayed. A replay (same clientEventId) answers sheet: null.
+import { ADMIN_SHEET_DAYS } from '@erp/contract';
+import { assertPasswordHashingWorks, makePasswordHasher, newTemporaryPassword, normaliseTemporary, type PasswordHasher } from '../auth/password.js';
+import type { AccessSheetOut, CreateCompanyIn, CreateCompanyOut, IssueSheetIn, OnboardingPort, StaffTx } from './onboarding-port.js';
+
+const iso = (v: unknown): string => (v instanceof Date ? v : new Date(String(v))).toISOString();
+const str = (v: unknown): string => String(v);
+const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+
+/** A new temporary password (as shown on the sheet) and the hash of its canonical form (what the login compares). */
+async function sheetPassword(hasher: PasswordHasher): Promise<{ shown: string; hash: string }> {
+  const shown = newTemporaryPassword();
+  const canonical = normaliseTemporary(shown);
+  if (!canonical) throw new Error('temporary_password_format');
+  return { shown, hash: await hasher.hash(canonical) };
+}
+
+function sheetOf(r: Record<string, unknown>, shown: string): AccessSheetOut | null {
+  if (r.replay === true || typeof r.login !== 'string') return null;
+  return { login: r.login, temporaryPassword: shown, expiresAt: iso(r.expiresAt) };
+}
+
+/** The port over a given hasher (tests pass one; the program uses makeCredentialOnboarding). */
+export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
+  return {
+    async createCompany(tx: StaffTx, a: CreateCompanyIn): Promise<CreateCompanyOut> {
+      const pw = await sheetPassword(hasher);
+      const rows = await tx.query<{ r: Record<string, unknown> }>(
+        'SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, $7, $8, $9) AS r',
+        [
+          a.tokenHash,
+          a.clientEventId,
+          a.company.name,
+          JSON.stringify({ name: a.owner.name, phone: a.owner.phone }),
+          JSON.stringify({ name: a.admin.name, phone: a.admin.phone }),
+          pw.hash,
+          ADMIN_SHEET_DAYS,
+          a.demoRequestId ?? null,
+          a.reason,
+        ],
+      );
+      const r = rows[0]?.r ?? {};
+      return {
+        companyId: str(r.companyId),
+        ownerUserId: str(r.ownerUserId),
+        adminUserId: str(r.adminUserId),
+        trialEndsOn: strOrNull(r.trialEndsOn),
+        demoRequestId: strOrNull(r.demoRequestId),
+        sheet: sheetOf(r, pw.shown),
+      };
+    },
+
+    async issueSheet(tx: StaffTx, a: IssueSheetIn) {
+      const pw = await sheetPassword(hasher);
+      const rows = await tx.query<{ r: Record<string, unknown> }>('SELECT staff.issue_sheet_once($1, $2, $3, $4, $5, $6, $7) AS r', [
+        a.tokenHash,
+        a.clientEventId,
+        a.companyId,
+        a.userId,
+        pw.hash,
+        ADMIN_SHEET_DAYS,
+        a.reason,
+      ]);
+      const r = rows[0]?.r ?? {};
+      return { companyId: str(r.companyId), userId: str(r.userId), sheet: sheetOf(r, pw.shown) };
+    },
+  };
+}
+
+/** The port for a pepper, or null without one (no self-test: buildAdminServer's default). */
+export function onboardingFromPepper(pinPepper: string | null): OnboardingPort | null {
+  return pinPepper === null ? null : credentialOnboarding(makePasswordHasher(pinPepper));
+}
+
+/**
+ * The program's port: null without PIN_PEPPER (the onboarding routes then answer 404 and the screens hide
+ * their buttons). With it, the argon2 self-test runs first (fail closed, as the customer API does).
+ */
+export async function makeCredentialOnboarding(pinPepper: string | null): Promise<OnboardingPort | null> {
+  if (pinPepper === null) return null;
+  await assertPasswordHashingWorks();
+  return onboardingFromPepper(pinPepper);
+}

@@ -91,7 +91,9 @@ describe('T17: canary — no GET answer carries business data', () => {
     // the walk sees the routes of this slice (and is not empty)
     for (const u of ['/admin/v1/companies', '/admin/v1/companies/:id', '/admin/v1/health', '/admin/v1/session', '/admin/v1/audit', '/admin/v1/staff',
                      // A6 (0208)
-                     '/admin/v1/demo-requests', '/admin/v1/ai/usage', '/admin/v1/ai/usage/:companyId']) {
+                     '/admin/v1/demo-requests', '/admin/v1/ai/usage', '/admin/v1/ai/usage/:companyId',
+                     // A8 (0209)
+                     '/admin/v1/owners-not-activated']) {
       expect(gets).toContain(u);
     }
     let checked = 0;
@@ -201,7 +203,7 @@ describe('T24: health shows yes / no flags only, never a value', () => {
     expect(h.body.flags).toEqual({ sms: 'yes', email: 'no', aiClient: 'yes', inboxReader: 'yes' });
     for (const s of SECRETS) expect(h.raw).not.toContain(s);
     for (const v of Object.values(h.body.flags as Record<string, string>)) expect(['yes', 'no']).toContain(v);
-    expect(h.body.lastMigration).toBe('0208_staff_demo_and_ai');
+    expect(h.body.lastMigration).toBe('0209_staff_onboarding');
     expect((h.body.jobs as { job: string }[]).map((j) => j.job)).toEqual(['backup', 'backup_check', 'purge_drive', 'purge_demo_requests', 'import_notices', 'health_beat']);
   });
 
