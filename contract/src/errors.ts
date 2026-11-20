@@ -99,6 +99,8 @@ export const DB_CODES = [
   'invalid_amount',
   'invalid_date',
   'invalid_event',
+  // 0201 automatic e-mails: a customer's e-mail or language that is not acceptable.
+  'invalid_input',
   'invalid_ice',
   'invalid_movement',
   'invalid_quantity',
