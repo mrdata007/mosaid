@@ -19,7 +19,7 @@ import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import type { ModelUsage } from '../ai/client.js';
 import { ReaderError } from './model-reader.js';
-import type { DocReader, ReaderPage, ReaderResult } from './reader.js';
+import type { DocReader, ReaderBilling, ReaderPage, ReaderResult } from './reader.js';
 
 export interface InboxWorkerDeps {
   pool: DbPool;
@@ -67,6 +67,8 @@ async function loadPage(deps: InboxWorkerDeps, p: PageRow): Promise<ReaderPage> 
 
 /** 0200: codes after which the item is not read again by itself (each try of a paid reader costs). */
 const NOT_READ = new Set(['too_many_pages', 'too_large', 'pdf_unreadable', 'model_refused', 'bad_answer']);
+/** 0214: codes after which the reader's backup (if any) reads the item, under its own reservation. */
+const TO_BACKUP = new Set(['model_error', 'model_timeout', 'model_refused', 'bad_answer']);
 
 /**
  * 0200: the tokens of a paid call, answer or failure -> one ai_usage row priced by the database, under
@@ -103,7 +105,6 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
   const pages = await asAuth<PageRow>(deps.pool, `SELECT * FROM intake.job_pages($1)`, [itemId]);
   // Nothing: no longer 'reading', or the sender may no longer send (the database marked it not_read).
   if (pages.length === 0) return 'skipped';
-  const billing = deps.reader.billing;
   let kind = 'read_failed';
   // Set once a paid reading came back: from then on a failure must never lead to a second paid call.
   let billedRead = false;
@@ -111,45 +112,59 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
     kind = 'file_failed';
     const loaded: ReaderPage[] = [];
     for (const p of pages) loaded.push(await loadPage(deps, p));
+    // 0214: the reader, then its backup (Opus behind Gemini) when it fails with a provider error, a
+    // timeout, a refusal or an unusable answer. Each paid call has its own reservation and usage row.
+    let reader: DocReader | undefined = deps.reader;
+    let billing: ReaderBilling | undefined;
     let reserveId: string | null = null;
-    if (billing) {
-      // Too many pages / too big / uncountable PDF: not read, no reservation, no call.
-      const blocked = billing.check(loaded);
-      if (blocked) {
-        kind = 'not_read';
-        await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, NOT_READ.has(blocked) ? blocked : 'pdf_unreadable']);
-        return 'not_read';
+    let res: ReaderResult | undefined;
+    while (reader && !res) {
+      billing = reader.billing;
+      reserveId = null;
+      if (billing) {
+        // Too many pages / too big / uncountable PDF: not read, no reservation, no call.
+        const blocked = billing.check(loaded);
+        if (blocked) {
+          kind = 'not_read';
+          await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, NOT_READ.has(blocked) ? blocked : 'pdf_unreadable']);
+          return 'not_read';
+        }
+        kind = 'reserve_failed';
+        const r = await asAuth<{ outcome: string; reserve_id: string | null }>(
+          deps.pool,
+          `SELECT outcome, reserve_id::text AS reserve_id FROM intake.read_reserve($1, $2, $3)`,
+          [itemId, billing.model, attempt],
+        );
+        const s = r[0]?.outcome ?? 'stale';
+        // ai_budget: the database set not_read 'ai_budget'; stale: the claim is no longer ours. No call.
+        if (s !== 'ok' || !r[0]?.reserve_id) return s;
+        reserveId = r[0].reserve_id;
       }
-      kind = 'reserve_failed';
-      const r = await asAuth<{ outcome: string; reserve_id: string | null }>(
-        deps.pool,
-        `SELECT outcome, reserve_id::text AS reserve_id FROM intake.read_reserve($1, $2, $3)`,
-        [itemId, billing.model, attempt],
-      );
-      const s = r[0]?.outcome ?? 'stale';
-      // ai_budget: the database set not_read 'ai_budget'; stale: the claim is no longer ours. No call.
-      if (s !== 'ok' || !r[0]?.reserve_id) return s;
-      reserveId = r[0].reserve_id;
-    }
-    kind = 'read_failed';
-    let res: ReaderResult;
-    try {
-      res = await deps.reader.read(loaded, pages[0]?.note ?? null);
-    } catch (e) {
-      // Not a ReaderError (a bug, not a provider answer): tokens unknown, so the reservation is left
-      // as it is and the next round books its worst case (never zero).
-      if (!billing || !reserveId || !(e instanceof ReaderError)) throw e;
-      // A failed call may still be billed: its tokens are recorded before anything else.
-      kind = 'usage_failed';
-      await recordUsage(deps, itemId, reserveId, e.model, e.usage, false);
-      kind = e.code;
-      if (NOT_READ.has(e.code)) {
-        deps.log?.error({ itemId, kind }, 'inbox_job_failed');
-        await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, e.code]);
-        return 'not_read';
+      kind = 'read_failed';
+      try {
+        res = await reader.read(loaded, pages[0]?.note ?? null);
+      } catch (e) {
+        // Not a ReaderError (a bug, not a provider answer): tokens unknown, so the reservation is left
+        // as it is and the next round books its worst case (never zero).
+        if (!billing || !reserveId || !(e instanceof ReaderError)) throw e;
+        // A failed call may still be billed: its tokens are recorded before anything else.
+        kind = 'usage_failed';
+        await recordUsage(deps, itemId, reserveId, e.model, e.usage, false);
+        kind = e.code;
+        if (reader.backup && TO_BACKUP.has(e.code)) {
+          deps.log?.info({ itemId, kind }, 'inbox_reader_backup');
+          reader = reader.backup;
+          continue;
+        }
+        if (NOT_READ.has(e.code)) {
+          deps.log?.error({ itemId, kind }, 'inbox_job_failed');
+          await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, e.code]);
+          return 'not_read';
+        }
+        throw e;
       }
-      throw e;
     }
+    if (!res) throw new Error('no_reading');
     billedRead = billing !== undefined;
     let cost = res.costMicroUsd;
     if (billing && reserveId) {

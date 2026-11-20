@@ -43,8 +43,10 @@ const EnvSchema = z.object({
   // Boîte de réception (0115): who reads uploaded papers. 'off' (default): items wait as 'received'.
   // 'fake': a test reader with no network and no cost (dev / demo only; refused in production).
   // 'claude' (0200): Claude Opus reads every page, a PAID call per item counted against each company's
-  // monthly AI budget (0140); needs ANTHROPIC_API_KEY. Production default stays off: on = Ali's call.
-  INBOX_READER: z.enum(['off', 'fake', 'claude']).default('off'),
+  // monthly AI budget (0140); needs ANTHROPIC_API_KEY. 'gemini' (0214): Gemini 4 Neon reads first, Claude
+  // Opus reads again when Gemini fails (each call paid and counted the same way); needs GEMINI_API_KEY and
+  // ANTHROPIC_API_KEY. Production default stays off: on = Ali's call.
+  INBOX_READER: z.enum(['off', 'fake', 'claude', 'gemini']).default('off'),
   INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
   // Voice slice 6: the ElevenLabs key for names spoken at run time (POST /v1/voice/name). Optional:
   // without it new names answer 503 voice_off and voice.status says available false; stored clips
@@ -62,6 +64,9 @@ const EnvSchema = z.object({
   // answer 503 ai_unavailable). Set = calls are possible, but only for a company whose switch is on,
   // inside its budget. Never logged, never in git.
   ANTHROPIC_API_KEY: z.string().optional(),
+  // Inbox reader 'gemini' (0214): the Google Gemini API key. Used by the inbox reader only. Never logged,
+  // never in git.
+  GEMINI_API_KEY: z.string().optional(),
   // Owner recovery codes (0157): one SMS and one e-mail provider, an HTTPS JSON API each (see
   // api/src/auth/recovery-http.ts for the templates). Empty URL = that channel off. No provider at all
   // = the recovery routes answer 503 recovery_unavailable (the dev server on loopback logs the code).
@@ -194,7 +199,9 @@ export interface Config {
   /** Marchés AI: Claude API key (ANTHROPIC_API_KEY); null or absent = no model client. */
   anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
-  inboxReader?: 'off' | 'fake' | 'claude';
+  inboxReader?: 'off' | 'fake' | 'claude' | 'gemini';
+  /** Inbox reader 'gemini' (GEMINI_API_KEY); null or absent = none. */
+  geminiApiKey?: string | null;
   inboxPollMs?: number;
   /** Origins of the public site allowed to post a demo request; absent = ['https://mosaid.ma']. */
   publicSiteOrigins?: readonly string[];
@@ -304,6 +311,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (e.INBOX_READER === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('INBOX_READER');
   // A paid reader without a key could never read: refused at start (the variable is named, never the key).
   if (e.INBOX_READER === 'claude' && !e.ANTHROPIC_API_KEY?.trim()) bad.push('INBOX_READER');
+  // 'gemini' needs both keys: Gemini reads, Opus is the backup.
+  if (e.INBOX_READER === 'gemini' && (!e.GEMINI_API_KEY?.trim() || !e.ANTHROPIC_API_KEY?.trim())) bad.push('INBOX_READER');
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
@@ -331,6 +340,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     mcp,
     recovery,
     anthropicApiKey: e.ANTHROPIC_API_KEY?.trim() ? e.ANTHROPIC_API_KEY.trim() : null,
+    geminiApiKey: e.GEMINI_API_KEY?.trim() ? e.GEMINI_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,

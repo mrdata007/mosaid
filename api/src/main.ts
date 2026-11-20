@@ -2,12 +2,13 @@
 import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
 import { realModelClient } from './ai/anthropic.js';
+import { realGeminiClient } from './ai/gemini.js';
 import { checkMasterKey } from './files/keycheck.js';
 import { assertPasswordHashingWorks } from './auth/password.js';
 import { devLogRecoverySender } from './auth/recovery.js';
 import { httpRecoverySender } from './auth/recovery-http.js';
 import { diskStore } from './files/store.js';
-import { ModelDocReader } from './inbox/model-reader.js';
+import { ModelDocReader, READER_GEMINI_MODEL } from './inbox/model-reader.js';
 import { FakeDocReader } from './inbox/reader.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
@@ -47,14 +48,20 @@ console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
 const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email: null }, undefined, config.cookieSecure ? null : devLogRecoverySender());
 const app = buildServer({ db, config, aiClient, recoverySender });
 // Inbox reader (0115 / 0200): off unless INBOX_READER says otherwise ('off': no worker at all, so no
-// model call); 'fake' is refused in production; 'claude' (paid, per-company budget) needs the key
-// (config.ts). The log says which reader, never the key.
+// model call); 'fake' is refused in production; 'claude' (paid, per-company budget) needs the key;
+// 'gemini' (0214) = Gemini first, Opus as backup, needs both keys (config.ts). The log says which
+// reader, never a key.
 const inboxReader =
   config.inboxReader === 'fake'
     ? new FakeDocReader()
     : config.inboxReader === 'claude' && config.anthropicApiKey
       ? new ModelDocReader(realModelClient(config.anthropicApiKey))
-      : null;
+      : config.inboxReader === 'gemini' && config.geminiApiKey && config.anthropicApiKey
+        ? new ModelDocReader(realGeminiClient(config.geminiApiKey), {
+            model: READER_GEMINI_MODEL,
+            backup: new ModelDocReader(realModelClient(config.anthropicApiKey)),
+          })
+        : null;
 console.log(`inbox_reader: ${inboxReader ? config.inboxReader : 'off'}`);
 // 0206: yes / no flags for the admin dashboard's health page (never a key or a value). Not awaited
 // before listening, and a failure only logs its kind: the customer API starts anyway. The inbox

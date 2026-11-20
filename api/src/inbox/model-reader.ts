@@ -11,12 +11,16 @@
 // fill fields). Nothing from the pages or the answer is logged or put in an error: codes and token
 // counts only. Page titles sent to the model are "page N", never a file name.
 import { InboxReading } from '@erp/contract';
-import { estimateUsage, NO_USAGE, PRICED_MODELS, type ModelClient, type ModelDocumentMime, type ModelRequest, type ModelUsage } from '../ai/client.js';
+import { estimateUsage, NO_USAGE, type ModelClient, type ModelDocumentMime, type ModelRequest, type ModelUsage } from '../ai/client.js';
 import { countPdfPages } from '../ai/routes.js';
 import type { DocReader, ReaderBilling, ReaderPage, ReaderResult } from './reader.js';
 
-/** The reader's model (S0: the cheapest that passed). No fallback: 0140 prices it. */
+/** Claude reader model (S0: the cheapest that passed then; since 0214 the backup of the Gemini reader). 0140 prices it. */
 export const READER_MODEL = 'claude-opus-5-5';
+/** Gemini reader model (G-doc 2026-11-20: PASS at $0.030 a document). 0214 prices it. */
+export const READER_GEMINI_MODEL = 'gemini-4-neon';
+/** Models the inbox reader may name (the database prices each: 0140 / 0214). */
+export const READER_MODELS: readonly string[] = [READER_MODEL, READER_GEMINI_MODEL];
 
 export type ReaderErrorCode =
   | 'no_pages'
@@ -45,6 +49,9 @@ export const READER_MAX_PAGES = 20;
 /** All pages together, plain bytes (the provider's request limit is 32 MB once base64-encoded). */
 export const READER_MAX_BYTES = 20 * 1024 * 1024;
 export const READER_MAX_OUTPUT_TOKENS = 4_000;
+/** Gemini counts its thinking inside the output cap (as measured by G-doc): 0214's worst case uses it. */
+export const READER_GEMINI_MAX_OUTPUT_TOKENS = 16_000;
+export const readerMaxOutput = (model: string): number => (model.startsWith('gemini-') ? READER_GEMINI_MAX_OUTPUT_TOKENS : READER_MAX_OUTPUT_TOKENS);
 /** The input part of 0200's worst case (app._ai_worst_case('inbox_read')): a timeout estimate never passes it. */
 export const READER_WORST_INPUT_TOKENS = 120_000;
 const DEFAULT_TIMEOUT_MS = 180_000;
@@ -213,40 +220,52 @@ export function readerCheck(pages: readonly ReaderPage[]): 'no_pages' | 'too_man
   return n > READER_MAX_PAGES ? 'too_many_pages' : null;
 }
 
-export function buildReaderRequest(pages: readonly ReaderPage[], maxOutputTokens = READER_MAX_OUTPUT_TOKENS): ModelRequest {
+export function buildReaderRequest(pages: readonly ReaderPage[], maxOutputTokens?: number, model = READER_MODEL): ModelRequest {
   return {
-    model: READER_MODEL,
+    model,
     system: READER_SYSTEM,
     cacheable: '',
     perCall: '',
     instruction: READER_PROMPT,
     documents: pages.map((p, i) => ({ mime: p.mime as ModelDocumentMime, data: p.bytes, title: `page ${i + 1}` })),
-    maxOutputTokens,
+    maxOutputTokens: maxOutputTokens ?? readerMaxOutput(model),
     jsonSchema: READER_SCHEMA,
   };
 }
 
 const noTokens = (u: ModelUsage) => u.inputTokens + u.outputTokens + u.cacheWriteTokens + u.cacheReadTokens === 0;
-const PRICED = new Set<string>(PRICED_MODELS);
+const PRICED = new Set<string>(READER_MODELS);
 
 export interface ModelDocReaderOptions {
   timeoutMs?: number;
   maxOutputTokens?: number;
+  /** One of READER_MODELS (default: READER_MODEL). Its output cap must match 0214's worst case. */
+  model?: string;
+  /** Read by the worker when this reader fails (0214: Opus behind Gemini), under its own reservation. */
+  backup?: DocReader;
 }
 
 export class ModelDocReader implements DocReader {
-  readonly billing: ReaderBilling = { model: READER_MODEL, check: readerCheck };
+  readonly model: string;
+  readonly billing: ReaderBilling;
+  readonly backup?: DocReader;
 
   constructor(
     private readonly client: ModelClient,
     private readonly opts: ModelDocReaderOptions = {},
-  ) {}
+  ) {
+    this.model = opts.model ?? READER_MODEL;
+    // A model the database cannot price could never be counted: refused when the server starts.
+    if (!PRICED.has(this.model)) throw new Error('reader_model_not_priced');
+    this.billing = { model: this.model, check: readerCheck };
+    if (opts.backup) this.backup = opts.backup;
+  }
 
   /** One call per item, all pages. Throws ReaderError (with the billed tokens) when nothing usable came back. */
   async read(pages: readonly ReaderPage[]): Promise<ReaderResult> {
     const blocked = readerCheck(pages);
-    if (blocked) throw new ReaderError(blocked, READER_MODEL);
-    const req = buildReaderRequest(pages, this.opts.maxOutputTokens);
+    if (blocked) throw new ReaderError(blocked, this.model);
+    const req = buildReaderRequest(pages, this.opts.maxOutputTokens, this.model);
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), this.opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let answer;
@@ -262,12 +281,12 @@ export class ModelDocReader implements DocReader {
         const est = estimateUsage(req);
         u = { ...est, inputTokens: Math.min(est.inputTokens, READER_WORST_INPUT_TOKENS) };
       }
-      throw new ReaderError(code, READER_MODEL, u);
+      throw new ReaderError(code, this.model, u);
     } finally {
       clearTimeout(timer);
     }
     // Another name from the provider is counted as the model asked for (the database prices only known ones).
-    const model = PRICED.has(answer.model) ? answer.model : READER_MODEL;
+    const model = PRICED.has(answer.model) ? answer.model : this.model;
     if (answer.stopReason === 'refusal') throw new ReaderError('model_refused', model, answer.usage);
     const reading = answer.stopReason === 'max_tokens' ? null : toInboxReading(extractJson(answer.text));
     if (!reading) throw new ReaderError('bad_answer', model, answer.usage);
