@@ -448,8 +448,8 @@ function NoticeDetails({ n }: { n: Notice }) {
                   <Money centimes={n.plansPriceCentimes!} />
                 ) : Array.isArray(v) ? (
                   <ul className="o-mp-notice__list">
-                    {v.map((x) => (
-                      <li key={x}>{x}</li>
+                    {v.map((x, i) => (
+                      <li key={`${i}-${x}`}>{x}</li>
                     ))}
                   </ul>
                 ) : (

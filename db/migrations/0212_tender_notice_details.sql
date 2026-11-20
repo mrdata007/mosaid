@@ -56,7 +56,7 @@ CREATE FUNCTION app._notice_plain(p jsonb, p_key text, p_max integer) RETURNS te
     v text := app._notice_text(p, p_key, p_max);
   BEGIN
     IF v ~ '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
-       OR v ~ '(\+212|00212|(^|[^0-9])0)[ .()-]*[5-8]([ .-]?[0-9]){8}([^0-9]|$)' THEN
+       OR v ~ '(\+212|00212|(^|[^0-9])0)[[:space:]\u00a0\u202f.()-]*[5-8]([[:space:]\u00a0\u202f.-]?[0-9]){8}([^0-9]|$)' THEN
       RETURN NULL;
     END IF;
     RETURN v;
@@ -108,7 +108,7 @@ CREATE OR REPLACE FUNCTION app.notice_import_publish(p_run uuid, p_notices jsonb
       r.place := app._notice_text(e, 'place', 200);
       r.estimate_centimes := app._notice_amount(e, 'estimate_centimes');
       r.caution_centimes := app._notice_amount(e, 'caution_centimes');
-      r.qualification_text := app._notice_text(e, 'qualification_text', 2000);
+      r.qualification_text := app._notice_plain(e, 'qualification_text', 2000);
       r.submission_deadline := app._notice_local(e, 'submission_deadline_local');
       r.site_visit_at := app._notice_local(e, 'site_visit_local');
       r.opening_at := app._notice_local(e, 'opening_local');

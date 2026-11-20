@@ -72,6 +72,12 @@ beforeAll(async () => {
     notice('2005', { variant: 'oui', plans_price_centimes: '250', published_local: 'hier', missing: 'estimate' }),
     // a long qualification list (up to 2000)
     notice('2006', { qualification_text: 'Q'.repeat(1500) }),
+    // a phone written with no-break spaces, a contact inside the qualification: refused too
+    notice('2007', {
+      withdrawal_address: 'Bureau 3, tél 06 61 23 45 67',
+      submission_address: 'Dépôt : appeler le 0522 41 29 65',
+      qualification_text: 'Secteur A, renseignements : fictif@example.invalid',
+    }),
   ]);
 });
 afterAll(async () => {
@@ -103,6 +109,20 @@ describe('0212 notice details', () => {
     const r = await row('2002');
     expect(r).toMatchObject({ withdrawal_address: null, meeting: null, opening_place: null, notice_type: null });
     expect(r.submission_address).toBe('Dépôt électronique sur le portail des marchés publics');
+    expect(await row('2007')).toMatchObject({ withdrawal_address: null, submission_address: null, qualification_text: null });
+  });
+
+  it('ordinary figures are not taken for phones', async () => {
+    await publish([
+      notice('2008', {
+        withdrawal_address: 'Bureau 3, BP 426, prix 250,00 MAD, réf 05/2026/12345678',
+        opening_place: 'Salle 2, séance du 09/12/2026 à 10:00',
+      }),
+    ]);
+    expect(await row('2008')).toMatchObject({
+      withdrawal_address: 'Bureau 3, BP 426, prix 250,00 MAD, réf 05/2026/12345678',
+      opening_place: 'Salle 2, séance du 09/12/2026 à 10:00',
+    });
   });
 
   it('the four optional fields follow the importer; the status never does', async () => {
