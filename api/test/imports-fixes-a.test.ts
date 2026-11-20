@@ -186,14 +186,14 @@ describe('BUG-8 / BUG-7 / BUG-6 details', () => {
     expect(blankLine({ name: 0, city: 1 }, [null, 'Fès'])).toBe(false);
   });
 
-  it('header synonyms: "I.F." = IF, "Raison sociale" alone = Nom (beside a Nom it stays Raison sociale), "Montant TTC" = Reste à payer', () => {
+  it('header synonyms: "I.F." = IF, "Raison sociale" alone = Nom (beside a Nom it stays Raison sociale); "Montant TTC" is never Reste à payer by itself (S2-2)', () => {
     const perms = new Set(['partners.edit', 'sales.post']);
     expect(suggestMapping(CUSTOMERS_IMPORT_META, ['Raison sociale', 'I.F.', 'R.C', 'Ville'], perms).suggested).toEqual({ name: 0, taxId: 1, tradeRegister: 2, city: 3 });
     expect(suggestMapping(CUSTOMERS_IMPORT_META, ['Nom', 'Raison sociale'], perms).suggested).toEqual({ name: 0, legalName: 1 });
     expect(suggestMapping(CUSTOMERS_IMPORT_META, ['Client', 'Raison sociale'], perms).suggested).toEqual({ name: 0, legalName: 1 });
     const open = suggestMapping(CUSTOMER_OPEN_ITEMS_IMPORT_META, ['N° facture', 'Client', 'Date', 'Montant TTC'], perms);
-    expect(open.suggested).toMatchObject({ reference: 0, partner: 1, date: 2, amount: 3 });
-    expect(open.missing).toEqual([]);
+    expect(open.suggested).toEqual({ reference: 0, partner: 1, date: 2 });
+    expect(open.missing).toEqual(['amount']);
   });
 });
 

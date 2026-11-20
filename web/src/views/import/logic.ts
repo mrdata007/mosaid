@@ -14,6 +14,7 @@ import {
   isNotImportedHeader,
   isPersonalHeader,
   normHeader,
+  openAmountWarning,
   resolveColumns,
   type ImportFileErrorCode,
   type ImportJobStatus,
@@ -91,6 +92,15 @@ export function chooseField(choices: ColumnChoice, column: number, field: string
 /** Required fields with no column (the "Tester" button stays locked while one is left). */
 export function missingRequired(meta: TargetMeta, choices: ColumnChoice): FieldMeta[] {
   return meta.fields.filter((f) => f.required && !choices.includes(f.key));
+}
+
+/**
+ * S2-2: the warning of the columns step, live with the choices: an opening-invoice file whose "Reste à
+ * payer" is on a TTC column while a paid column ("Réglé", "Payé"...) is left out. Null otherwise.
+ */
+export function mappingWarning(meta: TargetMeta, headers: readonly string[], choices: ColumnChoice): string | null {
+  const w = openAmountWarning(meta.key, headers, mappingFromChoices(meta, choices));
+  return w ? importMessage('open_amount_is_ttc', w) : null;
 }
 
 /** The first values of one column (sample = first 5 lines); a true / false cell in the screen's words, a formula with no saved value too. */

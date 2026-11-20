@@ -4,13 +4,14 @@
 //          order) + one reason column; re-sent, it maps itself again
 //   BUG-4  footer lines ("TOTAL", "Sous-total", "Total clients exportés" under an empty line) skipped
 //   S2-1   "TOTAL QUARTZ 5W30", "Total Energies 20L", "Total Maroc" are lines, not footers
+//   S2-2   "Montant TTC" never taken for "Reste à payer" by itself; a file note when mapped beside "Réglé"
 //   BUG-8  "valeur refusée" names the column, with the value and the limit
 //   BUG-11 an abandoned test no longer blocks the open-jobs quota
 //   BUG-12 a personal column no field of the target can take is never stored
 import { randomUUID } from 'node:crypto';
 import { CUSTOMERS_IMPORT_META, STOCK_OPENING_IMPORT_META, importMessage } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ABANDONED_AFTER_MS, footerLines, inputIssue } from '../src/imports/engine.js';
+import { ABANDONED_AFTER_MS, fileNotes, footerLines, inputIssue } from '../src/imports/engine.js';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
 import { REASON_HEADER, reportRow, templateFileName } from '../src/imports/routes.js';
@@ -198,6 +199,35 @@ describe('BUG-4: total and footer lines are skipped, never created', () => {
     const xml = (await report(owner, id)).bytes.toString('utf8');
     expect(xml).toContain(REASON_HEADER);
     for (const v of ['Sous-total', 'Total clients', 'Pied']) expect(xml).not.toContain(v);
+  });
+});
+
+describe('S2-2: "Montant TTC" taken for the open amount beside a paid column', () => {
+  it('upload: not suggested; mapped by hand with "Réglé" left out, the check answers a file note; on "Reste dû" none', async () => {
+    const owner = h.tok(h.A, 'owner');
+    const options = { cutoverDate: '2025-12-31', expectedTotalCentimes: 100_000 };
+    const id = randomUUID();
+    const file = csvFile(['N° facture', 'Client', 'Date', 'Montant TTC', 'Réglé', 'Reste dû'], [['TTC-1', 'Client Inconnu TTC', '2025-11-30', '1000,00', '400,00', '600,00']]);
+    const up = await h.upload(owner, id, file, 'customer_open_items', 'ouverture.csv');
+    expect(up.status, JSON.stringify(up.body)).toBe(200);
+    expect(up.body.suggested).toMatchObject({ amount: 5 });
+    // mapped by hand on the TTC column: warned
+    await h.mapJob(owner, id, { reference: 0, partner: 1, date: 2, amount: 3 }, options);
+    const checked = await h.checkAll(owner, id);
+    expect(checked.fileNotes).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Montant TTC', paid: 'Réglé' } }]);
+    expect(importMessage('open_amount_is_ttc', checked.fileNotes![0]!.params!)).toMatch(/^attention : « Reste à payer » est lu dans la colonne « Montant TTC »/);
+    // the same file mapped on the remaining column (a new upload: unmapped cells are dropped at the first test): no note
+    const id2 = randomUUID();
+    expect((await h.upload(owner, id2, file, 'customer_open_items', 'ouverture-2.csv')).status).toBe(200);
+    await h.mapJob(owner, id2, { reference: 0, partner: 1, date: 2, amount: 5 }, options);
+    expect((await h.checkAll(owner, id2)).fileNotes).toEqual([]);
+  });
+
+  it('fileNotes: only for the opening-invoice targets', () => {
+    const headers = ['N° facture', 'Client', 'Date', 'Total TTC', 'Payé'];
+    const mapping = { reference: 0, partner: 1, date: 2, amount: 3 };
+    expect(fileNotes({ target: 'customer_open_items', headers, mapping })).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Total TTC', paid: 'Payé' } }]);
+    expect(fileNotes({ target: 'customers', headers, mapping })).toEqual([]);
   });
 });
 

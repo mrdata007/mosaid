@@ -18,9 +18,11 @@ import {
   isPersonalHeader,
   maskCells,
   maskHeader,
+  openAmountWarning,
   type ImportCell,
   type ImportChunkAnswer,
   type ImportChunkState,
+  type ImportFileNote,
   type ImportJobHead,
   type ImportLineResult,
   type ImportUploadAnswer,
@@ -678,7 +680,13 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
   }
   const done = phase === 'check' ? state.status === 'checked' : state.status === 'done';
   deps.log({ jobId, target: head.target, phase, fromRow, nextRow: state.nextRow, rowCount: state.rowCount, counts: state.counts, replay: state.replay }, 'import_chunk');
-  return { ...state, done };
+  return phase === 'check' ? { ...state, done, fileNotes: fileNotes(head) } : { ...state, done };
+}
+
+/** Warnings about the whole file and its mapping, from the job head (S2-2: TTC read as the open amount). */
+export function fileNotes(head: Pick<ImportJobHead, 'target' | 'headers' | 'mapping'>): ImportFileNote[] {
+  const ttc = openAmountWarning(head.target, head.headers, head.mapping);
+  return ttc ? [{ code: 'open_amount_is_ttc', params: ttc }] : [];
 }
 
 /** One check chunk (dry run): `fromRow` 0 (re)starts the test. */

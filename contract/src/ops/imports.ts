@@ -289,5 +289,13 @@ export const ImportUploadAnswer = z.strictObject({
 });
 export type ImportUploadAnswer = z.infer<typeof ImportUploadAnswer>;
 
-export const ImportChunkAnswer = ImportChunkState.extend({ done: z.boolean() });
+/** A warning about the whole file (not a line), as a message code + params (S2-2: open_amount_is_ttc). */
+export const ImportFileNote = z.strictObject({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).nullable() });
+export type ImportFileNote = z.infer<typeof ImportFileNote>;
+
+export const ImportChunkAnswer = ImportChunkState.extend({
+  done: z.boolean(),
+  /** Check answers only: warnings about the whole file and its mapping (none: absent or empty). */
+  fileNotes: z.array(ImportFileNote).optional(),
+});
 export type ImportChunkAnswer = z.infer<typeof ImportChunkAnswer>;

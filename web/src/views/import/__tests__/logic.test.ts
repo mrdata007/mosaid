@@ -1,4 +1,4 @@
-import { API_ERROR_CODES, FORMULA_NO_VALUE, IMPORT_FILE_ERRORS } from '@erp/contract';
+import { API_ERROR_CODES, CUSTOMER_OPEN_ITEMS_IMPORT_META, FORMULA_NO_VALUE, IMPORT_FILE_ERRORS } from '@erp/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { CUSTOMERS_META } from '../fixtures';
@@ -13,6 +13,7 @@ import {
   invalidOptions,
   optionsToSend,
   mappingFromChoices,
+  mappingWarning,
   missingOptions,
   missingRequired,
   progressPercent,
@@ -234,5 +235,18 @@ describe('fix round A (QA 2026-11-20)', () => {
     expect(refusalSentence(new FileRefusal('cell_too_long'))).toBeNull();
     expect(refusalSentence(new Error('x'))).toBeNull();
     expect(problemKey(new ApiFailure(409, 'import_column_pruned'))).toBe('import_column_pruned');
+  });
+});
+
+describe('S2-2: "Montant TTC" as the open amount', () => {
+  const meta = CUSTOMER_OPEN_ITEMS_IMPORT_META;
+  const headers = ['N° facture', 'Client', 'Date', 'Montant TTC', 'Réglé'];
+  it('not suggested; chosen by hand beside an unchosen "Réglé": a warning, gone once "Réglé" is chosen elsewhere or the column is not TTC', () => {
+    expect(suggestMapping(meta, headers).amount).toBeUndefined();
+    const choices = ['reference', 'partner', 'date', 'amount', ''];
+    expect(mappingWarning(meta, headers, choices)).toMatch(/^attention : « Reste à payer » est lu dans la colonne « Montant TTC » alors que le fichier a une colonne « Réglé »/);
+    expect(mappingWarning(meta, headers, ['reference', 'partner', 'date', '', ''])).toBeNull();
+    expect(mappingWarning(meta, ['N° facture', 'Client', 'Date', 'Reste dû', 'Réglé'], choices)).toBeNull();
+    expect(mappingWarning(CUSTOMERS_META, headers, ['', '', '', '', ''])).toBeNull();
   });
 });

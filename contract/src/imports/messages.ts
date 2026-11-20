@@ -34,6 +34,9 @@ export const IMPORT_ENGINE_CODES = [
   'hidden_column_ignored',
   // an empty line inside the data (BUG-7): skipped without a word, never a refusal
   'blank_line',
+  // S2-2 (whole file, opening invoices): "Reste à payer" read from a TTC column while a paid column is
+  // left out ({column}, {paid})
+  'open_amount_is_ttc',
 ] as const;
 export type ImportEngineCode = (typeof IMPORT_ENGINE_CODES)[number];
 
@@ -85,6 +88,8 @@ const SENTENCES: Readonly<Record<string, (p: ImportMessageParams) => string>> = 
   cell_too_long: (p) =>
     `cellule trop longue${p.line ? ` ligne ${p.line}` : ''}${p.column ? `, colonne « ${p.column} »` : ''}${p.max ? ` (${p.max} caractères au plus)` : ''}`,
   blank_line: () => 'ligne vide ignorée',
+  open_amount_is_ttc: (p) =>
+    `attention : « Reste à payer » est lu dans la colonne « ${p.column ?? 'Montant TTC'} » alors que le fichier a une colonne « ${p.paid ?? 'Réglé'} » : le montant TTC entier serait repris comme encore dû. Choisissez la colonne du reste dû, ou calculez TTC moins réglé dans le fichier avant l'import`,
   hidden_column_ignored: (p) => `colonne masquée${p.column ? ` « ${p.column} »` : ''} ignorée (affichez-la dans Excel pour l'importer)`,
   // the same codes as the screens (a selection; any other code falls back to the generic sentence)
   forbidden_role: () => "vous n'avez pas le droit de créer cet élément",

@@ -31,6 +31,7 @@ import {
   lineMessage,
   mappingFromChoices,
   missingOptions,
+  mappingWarning,
   missingRequired,
   invalidOptions,
   optionsToSend,
@@ -644,12 +645,18 @@ function ColumnsStep({
   missing: string[];
 }) {
   const optionFields = (IMPORT_OPTIONS[meta.key] ?? []).filter((o) => o.kind !== 'record');
+  const warning = mappingWarning(meta, headers, choices);
   return (
     <div className="o-import__columns">
       <SourceBlock source={source} busy={busy} onReparse={onReparse} />
       {missing.length > 0 && (
         <p className="o-import__missing" role="alert">
           {tk('columns.missing', { fields: missing.join(', ') })}
+        </p>
+      )}
+      {warning && (
+        <p className="o-import__missing" role="alert" data-testid="import-mapping-warning">
+          {warning}
         </p>
       )}
       <div className="o-list__scroll">
