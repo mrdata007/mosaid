@@ -108,7 +108,10 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     const rb = await fetcher.robotsTxt();
     if (rb.kind === 'stop') stopped = rb.reason;
     else if (rb.kind === 'ok') fetcher.setRobots(parseRobots(rb.body));
-    else if (deps.override) deps.log(`robots.txt ${rb.kind}: logged; notice pages only, under the override`);
+    // Under the override (Ali, 2026-11-20): a 403 / block page on robots.txt is logged and the list is
+    // tried once (refused there too = halted); a 429 ("slow down") always stops.
+    else if (rb.kind === 'refused' && rb.why === '429') stopped = 'blocked';
+    else if (deps.override) deps.log(`robots.txt ${rb.kind === 'refused' ? `refused (${rb.why})` : rb.kind}: logged; notice pages only, under the override`);
     else if (rb.kind === 'refused') stopped = 'blocked';
     else stopped = 'robots_unreadable';
 

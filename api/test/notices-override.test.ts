@@ -131,6 +131,14 @@ describe('the permission record', () => {
     expect(covers('/index.php')).toBe(false);
     expect(covers('/robots.txt')).toBe(false);
     expect(covers('/other.php?page=entreprise.EntrepriseDetailsConsultation')).toBe(false);
+    // two page= values (PHP keeps the last one): not covered
+    expect(covers(`${noticeDetailPath('cms', '900101')}&page=entreprise.EntrepriseDownloadCompleteDce`)).toBe(false);
+  });
+
+  it('NOTICE_LIST_PATH cannot widen the override to another page', () => {
+    const covers = noticePages('/index.php?page=entreprise.EntrepriseDownloadCompleteDce&p={page}');
+    expect(covers('/index.php?page=entreprise.EntrepriseDownloadCompleteDce&p=1')).toBe(false);
+    expect(covers(noticeDetailPath('cms', '900101'))).toBe(true);
   });
 });
 
@@ -165,7 +173,10 @@ describe('the fetcher', () => {
     expect(isChallenge(200, F5_PAGE)).toBe(true);
     expect(isChallenge(200, '<html><head><title>Accès refusé</title></head><body>x</body></html>')).toBe(true);
     expect(isChallenge(500, '<html><body>Accès refusé</body></html>')).toBe(true);
-    expect(isChallenge(200, '<html><head><title>Avis</title></head><body>Accès refusé aux véhicules lourds</body></html>')).toBe(false);
+    // a short 200 page saying it in the body is a block page; a long notice that mentions it is not
+    expect(isChallenge(200, '<html><head><title>Portail</title></head><body><h1>Accès refusé</h1></body></html>')).toBe(true);
+    const longNotice = `<html><head><title>Avis</title></head><body>${'Objet : travaux de voirie. '.repeat(200)}Accès refusé aux véhicules lourds</body></html>`;
+    expect(isChallenge(200, longNotice)).toBe(false);
   });
 });
 
@@ -245,6 +256,12 @@ describe('a night of import with the override', () => {
     expect(resumed.s.stopped).toBeNull();
   });
 
+  it('override on: a 429 on robots.txt ("slow down") still stops and halts, nothing more asked', async () => {
+    const r = await night(portal({ status: 429 }, await fixture('detail-ok.html')), OVERRIDE, memStore());
+    expect(r.s.stopped).toBe('halted');
+    expect(r.calls).toHaveLength(1);
+  });
+
   it('override on: a block page in the middle of the notices halts; nothing more is asked', async () => {
     const ok = await fixture('detail-ok.html');
     const m = memStore();
@@ -281,6 +298,22 @@ describe('the probe with the override', () => {
     const { report, calls } = await probe(portal(ROBOTS_403, await fixture('detail-ok.html')), { override: null, notices: 25, listPages: 3 });
     expect(report.stopped).toBe('robots_refused');
     expect(calls).toHaveLength(1);
+  });
+
+  it('off: asking for 30 notices changes nothing, still three pages at most', async () => {
+    const { report, calls } = await probe(portal({ body: 'User-agent: *\nAllow: /\n' }, await fixture('detail-ok.html')), { override: null, notices: 30, listPages: 3 });
+    expect(report.stopped).toBeNull();
+    expect(calls).toHaveLength(3);
+  });
+
+  it('on: a 429 or a block page on robots.txt behaves as Ali decided (429 stops; block page logged, list tried)', async () => {
+    const slow = await probe(portal({ status: 429 }, await fixture('detail-ok.html')), { notices: 25, listPages: 3 });
+    expect(slow.report.stopped).toBe('robots_refused');
+    expect(slow.calls).toHaveLength(1);
+    const f5 = await probe(portal({ body: F5_PAGE }, await fixture('detail-ok.html'), { [listPath(1)]: { body: F5_PAGE } }), { notices: 25, listPages: 3 });
+    expect(f5.report.robots).toMatchObject({ status: 'refused', why: 'challenge' });
+    expect(f5.report.stopped).toBe('blocked');
+    expect(f5.calls).toHaveLength(2);
   });
 
   it('on: 25 notices over 3 list pages, cap and pace kept, notices and label report saved', async () => {

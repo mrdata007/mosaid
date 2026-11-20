@@ -64,7 +64,7 @@ export interface ProbeReport {
   requests: number;
   /** Notice pages fetched although robots.txt said no / could not be read (override only). */
   overridden: number;
-  robots: { status: 'ok' | 'refused' | 'unreadable' | 'not_asked'; listAllowed?: boolean; detailAllowed?: boolean };
+  robots: { status: 'ok' | 'refused' | 'unreadable' | 'not_asked'; why?: '403' | '429' | 'challenge'; listAllowed?: boolean; detailAllowed?: boolean };
   list?: { status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; pages?: number; keys?: number; firstKeys?: string[] };
   detail?: { key: string; status: 'ok' | 'disallowed' | 'error'; httpStatus?: number | null; parse?: string; missing?: string[] };
   notices?: { asked: number; ok: number; partiel: number; illisible: number; getError: number };
@@ -123,9 +123,10 @@ export function labelReport(pages: string[], notices: ParsedNotice[]): LabelRepo
 const clampInt = (v: number | undefined, def: number, max: number) => Math.max(1, Math.min(max, Math.floor(v ?? def)));
 
 export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
-  const maxNotices = clampInt(d.maxNotices, 1, PROBE_MAX_NOTICES);
-  const maxListPages = clampInt(d.maxListPages, 1, PROBE_MAX_LIST_PAGES);
   const override = d.override ?? null;
+  // Without the override the probe is exactly the old one: three pages, no more.
+  const maxNotices = override ? clampInt(d.maxNotices, 1, PROBE_MAX_NOTICES) : 1;
+  const maxListPages = override ? clampInt(d.maxListPages, 1, PROBE_MAX_LIST_PAGES) : 1;
   const log = d.log ?? (() => {});
   const report: ProbeReport = {
     at: d.clock.now().toISOString(),
@@ -162,7 +163,7 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
   // Under the override: the night window, and room for the list pages and notices asked for.
   const limits: ImportLimits = override
     ? { ...CEILINGS, maxRequests: 1 + maxListPages + maxNotices }
-    : { ...PROBE_LIMITS, maxRequests: 1 + Math.min(maxListPages, 1) + maxNotices };
+    : PROBE_LIMITS;
   const f = new PoliteFetcher(d.fetchFn, d.clock, limits, d.agent, override ? { covers: noticePages(d.listPath), log } : null);
   const stopOf = (reason: string, robotsCase: ProbeStop): ProbeStop =>
     reason === 'robots_disallowed' ? robotsCase : (reason as ProbeStop);
@@ -180,8 +181,10 @@ export async function runProbe(d: ProbeDeps): Promise<ProbeReport> {
     if (!report.robots.listAllowed && !override) return finish('robots_disallowed', f);
   } else {
     report.robots.status = rb.kind;
-    if (!override) return finish(rb.kind === 'refused' ? 'robots_refused' : 'robots_unreadable', f);
-    log(`robots.txt ${rb.kind}: logged; continuing to the notice pages only, under the override`);
+    if (rb.kind === 'refused') report.robots.why = rb.why;
+    // A 429 ("slow down") stops, override or not; a 403 / block page is logged and the list tried once.
+    if (!override || (rb.kind === 'refused' && rb.why === '429')) return finish(rb.kind === 'refused' ? 'robots_refused' : 'robots_unreadable', f);
+    log(`robots.txt ${rb.kind === 'refused' ? `refused (${rb.why})` : rb.kind}: logged; continuing to the notice pages only, under the override`);
   }
 
   // 2. list pages (page 2 and 3 only when more notices are wanted and the page brought new ones)

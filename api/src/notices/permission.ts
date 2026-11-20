@@ -9,7 +9,7 @@
 // configuration error, never a silent "on". Everything else stays as it is: the honest user agent, the
 // pace, the caps, the night window, and the first 403 / 429 / captcha / block page halts the import.
 import { readFileSync } from 'node:fs';
-import { noticeDetailPath } from './config.js';
+import { DEFAULT_LIST_PATH, noticeDetailPath } from './config.js';
 
 export const OVERRIDE_SCOPE = 'public tender notices';
 
@@ -67,19 +67,28 @@ export function describeOverride(o: RobotsOverride): string {
 const pageParam = (pathOrUrl: string): { path: string; page: string | null } | null => {
   try {
     const u = new URL(pathOrUrl, 'https://x.invalid');
-    return { path: u.pathname, page: u.searchParams.get('page') };
+    // Exactly one page= (PHP keeps the last of several: a second one could smuggle another page in).
+    const pages = u.searchParams.getAll('page');
+    return { path: u.pathname, page: pages.length === 1 ? pages[0]! : null };
   } catch {
     return null;
   }
 };
 
+/** The only two pages the override may ever open, pinned in code (NOTICE_LIST_PATH cannot widen them). */
+const NOTICE_PAGES = [pageParam(DEFAULT_LIST_PATH.replace('{page}', '1')), pageParam(noticeDetailPath('X', '1'))].filter(
+  (p): p is { path: string; page: string } => p !== null && p.page !== null,
+);
+
 /**
- * The pages the override may open: the same script and `page=` value as the configured list path, or as
- * the notice detail page. Anything else (tender files, login, search forms...) -> false.
+ * The pages the override may open: the configured list path and the notice detail page, and only when
+ * their script and `page=` value are the pinned ones above. Anything else (tender files, login, search
+ * forms, another list page set by NOTICE_LIST_PATH...) -> false.
  */
 export function noticePages(listPath: string): (path: string) => boolean {
   const allowed = [pageParam(listPath.replace('{page}', '1')), pageParam(noticeDetailPath('X', '1'))].filter(
-    (p): p is { path: string; page: string } => p !== null && p.page !== null,
+    (p): p is { path: string; page: string } =>
+      p !== null && p.page !== null && NOTICE_PAGES.some((n) => n.path === p.path && n.page === p.page),
   );
   return (path) => {
     const p = pageParam(path);

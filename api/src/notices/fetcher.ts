@@ -43,11 +43,21 @@ const BLOCK_PAGE = /the requested url was rejected|your support id is|request re
 // "Access refused" words: anywhere on a non-200 answer, in the <title> of a 200 one.
 const REFUSED_WORDS = /acc[eè]s\s+(refus[eé]|interdit|bloqu[eé])|access\s+denied/i;
 const TITLE = /<title[^>]*>([\s\S]{0,300}?)<\/title>/i;
-export const isChallenge = (status: number, body: string): boolean =>
-  CHALLENGE.test(body) ||
-  BLOCK_PAGE.test(body) ||
-  (status !== 200 && (CAPTCHA.test(body) || REFUSED_WORDS.test(body))) ||
-  REFUSED_WORDS.test(TITLE.exec(body)?.[1] ?? '');
+// A short page (a notice is long) whose visible text says "access refused" is a block page too.
+const SHORT_PAGE_CHARS = 3000;
+const visibleText = (body: string) =>
+  body
+    .replace(/<(script|style|noscript)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+export const isChallenge = (status: number, body: string): boolean => {
+  if (CHALLENGE.test(body) || BLOCK_PAGE.test(body)) return true;
+  if (status !== 200) return CAPTCHA.test(body) || REFUSED_WORDS.test(body);
+  if (REFUSED_WORDS.test(TITLE.exec(body)?.[1] ?? '')) return true;
+  const text = visibleText(body);
+  return text.length < SHORT_PAGE_CHARS && REFUSED_WORDS.test(text);
+};
 const MAX_REDIRECTS = 3;
 
 /** A URL on the portal from a path; anything off the host / not https -> null. */
@@ -121,13 +131,16 @@ export class PoliteFetcher {
   }
 
   /** robots.txt: the body when 200, else why not. */
-  async robotsTxt(): Promise<{ kind: 'ok'; body: string } | { kind: 'refused' } | { kind: 'unreadable' } | { kind: 'stop'; reason: StopReason }> {
+  async robotsTxt(): Promise<
+    { kind: 'ok'; body: string } | { kind: 'refused'; why: '403' | '429' | 'challenge' } | { kind: 'unreadable' } | { kind: 'stop'; reason: StopReason }
+  > {
     const r = await this.raw(new URL('/robots.txt', PORTAL_ORIGIN));
     if ('stop' in r) return { kind: 'stop', reason: r.stop };
-    if (r.status === 403 || r.status === 429) return { kind: 'refused' };
+    if (r.status === 429) return { kind: 'refused', why: '429' };
+    if (r.status === 403) return { kind: 'refused', why: '403' };
     // A web page instead of a robots file: a challenge page = refused; anything else = unreadable.
     const html = r.body !== null && /<\s*(!doctype|html|body|script)\b/i.test(r.body);
-    if (html && isChallenge(r.status, r.body!)) return { kind: 'refused' };
+    if (html && isChallenge(r.status, r.body!)) return { kind: 'refused', why: 'challenge' };
     if (r.status !== 200 || r.body === null || html) return { kind: 'unreadable' };
     return { kind: 'ok', body: r.body };
   }
