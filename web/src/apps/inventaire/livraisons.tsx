@@ -18,6 +18,7 @@ import { defineKanban } from '../../views/kanban/types';
 import { defineList } from '../../views/list/types';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
+import { DeliveryInvoiceDialog } from '../ventes/factures.dialog';
 import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
 
@@ -156,11 +157,13 @@ export const validateDeliveryAction = da('validate', {
 const cancelAction = da('cancel', { needs: ['sales.post'], dialog: CancelDeliveryDialog });
 const printAction = da('print', { pdf: 'delivery_note' });
 
-/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Imprimer (BL PDF) · Annuler (Retourner: stub); Annulé = none. */
+/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Créer une facture (when not invoiced yet) · Imprimer (BL PDF) · Annuler (Retourner: stub); Annulé = none. */
 export function deliveryActions(r: Delivery | null): FormAction<Delivery>[] {
   if (!r) return [];
   if (r.status === 'draft') return [validateDeliveryAction, da('printLabels', { stub: true }), cancelAction];
-  if (r.status === 'posted') return [da('printLabels', { stub: true }), printAction, da('return', { stub: true }), cancelAction];
+  // N2: a posted note not yet on a live invoice is invoiced from here (the draft opens; posting stays in Comptabilité)
+  const invoice: FormAction<Delivery>[] = r.toInvoice ? [{ id: 'invoice', labelKey: 'ventes:commandeForm.actions.invoice' as LabelKey, primary: true, needs: ['sales.manage'], dialog: DeliveryInvoiceDialog }] : [];
+  if (r.status === 'posted') return [...invoice, da('printLabels', { stub: true }), printAction, da('return', { stub: true }), cancelAction];
   return [da('printLabels', { stub: true })];
 }
 

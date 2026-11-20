@@ -3,7 +3,7 @@
 // internal transfers and scraps (stock.transfer / stock.scrap: one event per screen, renewed only after a refusal
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
-import { deliveriesPost, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { deliveriesPost, invoicesCreateFromDeliveries, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -219,6 +219,29 @@ describe('deliveries', () => {
     await waitFor(() => expect(calls(deliveriesPost.name)).toHaveLength(1));
     await waitFor(() => expect(inv.deliveries.get(INV_DELIVERIES.draft)!.displayNumber).toBe('BL-2026-0212'));
     expect(inv.qtyAt(invItemId(3), locId(1))).toBe(4);
+  });
+
+  it('N2: a posted note not yet invoiced offers Créer une facture (sales.manage); the draft is asked for this note with one event id', async () => {
+    const made = fixture(invoicesCreateFromDeliveries, { id: '00000000-0000-4000-8000-00000000fa02' });
+    const { user, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { permissions: [...STOREKEEPER, 'sales.manage'], first: [made] });
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await waitFor(() => expect(calls(invoicesCreateFromDeliveries.name)).toHaveLength(1));
+    expect(calls(invoicesCreateFromDeliveries.name)[0]!.input).toMatchObject({ deliveryNoteIds: [INV_DELIVERIES.posted], clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  });
+
+  it('N2: no Créer une facture without sales.manage, on a draft, or once the note is on an invoice', async () => {
+    const { inv } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
+    expect(inv.deliveries.get(INV_DELIVERIES.draft)!.toInvoice).toBe(false);
+  });
+
+  it('N2: a draft note has no Créer une facture even for sales.manage', async () => {
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { permissions: [...STOREKEEPER, 'sales.manage'] });
+    await screen.findByRole('button', { name: 'Valider' });
+    expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
   });
 
   it('list shows the printed BL number; a posted note offers Imprimer', async () => {
