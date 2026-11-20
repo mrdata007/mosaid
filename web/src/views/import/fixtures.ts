@@ -31,7 +31,7 @@ export interface ImportServerOptions {
   /** File lines (2 = first data line) the check refuses. */
   errorLines?: readonly number[];
   /** The job as the server holds it when the screen opens (null: not uploaded yet). */
-  start?: { status: ImportJobStatus; nextRow: number } | null;
+  start?: { status: ImportJobStatus; nextRow: number; sheetName?: string; headerRow?: number } | null;
   /** run fromRow values that answer 401 pin_required once (the 5 minutes passed mid-import). */
   pinAt?: readonly number[];
   /** Upload answers in turn before the real one (e.g. a network failure). */
@@ -67,6 +67,9 @@ export function importServer(opts: ImportServerOptions = {}) {
     mapping: opts.start ? ({ name: 0, ice: 1, city: 2 } as Record<string, number | null>) : ({} as Record<string, number | null>),
     options: {} as Record<string, unknown>,
     mappingHash: opts.start && opts.start.status !== 'uploaded' ? HASH : (null as string | null),
+    /** The reading stored on the job (a re-pick on the same job changes it, 0219). */
+    sheetName: opts.start?.sheetName ?? 'Feuil1',
+    headerRow: opts.start?.headerRow ?? 1,
   };
   const rows: RowState[] = Array.from({ length: rowCount }, (_, i) => ({ line: i + 2, status: null, code: null, params: null }));
   if (opts.start) {
@@ -128,7 +131,7 @@ export function importServer(opts: ImportServerOptions = {}) {
       return data(importsGet, {
         ...summary(),
         format: 'xlsx',
-        sheetName: 'Feuil1',
+        sheetName: job.sheetName,
         encoding: null,
         headers,
         mapping: job.mapping,
@@ -137,7 +140,7 @@ export function importServer(opts: ImportServerOptions = {}) {
         fileIssues: [],
         sample: Array.from({ length: Math.min(5, rowCount) }, (_, i) => cells(i)),
         cellsPurged: job.status === 'done',
-        headerRow: 1,
+        headerRow: job.headerRow,
       });
     }),
     op(importsList, () => data(importsList, job.uploaded ? [summary()] : [])),
@@ -171,13 +174,19 @@ export function importServer(opts: ImportServerOptions = {}) {
       calls.uploads.push(String((body as { query?: string }).query ?? ''));
       const first = uploads.shift();
       if (first) return first;
+      const q = new URLSearchParams(String((body as { query?: string }).query ?? ''));
+      if (q.get('repick') === '1' && (q.get('id') !== jobId || !job.uploaded)) return fail(404, 'not_found');
       job.uploaded = true;
       job.status = 'uploaded';
+      job.sheetName = q.get('sheet') ?? job.sheetName;
+      job.headerRow = Number(q.get('headerRow') ?? 1);
+      job.mapping = {};
+      job.mappingHash = null;
       return ok({
         id: jobId,
         target: meta.key,
         format: 'xlsx',
-        sheetName: 'Feuil1',
+        sheetName: job.sheetName,
         encoding: null,
         headers,
         rowCount,
@@ -186,7 +195,7 @@ export function importServer(opts: ImportServerOptions = {}) {
         missing: [],
         unused: ['Remarque'],
         sheets: opts.sheets ?? [{ name: 'Feuil1', hidden: false, empty: false }],
-        headerRow: 1,
+        headerRow: job.headerRow,
         headerChoices: [
           { row: 1, text: 'Raison sociale · ICE · Ville · Remarque' },
           { row: 2, text: 'Client 1 · 100000000000000 · Rabat' },
