@@ -1,8 +1,10 @@
 // Wholesale G3 (0165): customer credit, warn only. Reads are the app.* definer functions (they check
 // payments.view / sales.view themselves); writes are one app.* call each (credit.manage, PIN in the contract).
-import { companySetCreditWarnPct, customersCreditCheck, customersCreditColour, customersExposure, customersSetCredit } from '@erp/contract';
+import { companySetCreditWarnPct, customersCreditCheck, customersCreditColour, customersCreditHold, customersExposure, customersSetCredit, customersSetCreditHold } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, ok, str } from '../rows.js';
+
+const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
@@ -79,5 +81,21 @@ export const CREDIT_ENTRIES = [
     params: (i) => [i.pct],
     guard: { permission: 'credit.manage' },
     map: ok,
+  }),
+  // 0186: the manual credit hold. The read checks sales.view / payments.view / the rep's scope itself.
+  registerOp(customersCreditHold, {
+    sql: `SELECT h.customer_id::text AS customer_id, h.on_hold, h.reason, h.since, h.by_name FROM app.customer_credit_hold($1) h`,
+    params: (i) => [i.customerId],
+    guard: 'member',
+    map: (rows) => {
+      const r = rows[0] ?? {};
+      return { customerId: str(r.customer_id), onHold: r.on_hold === true, reason: strOrNull(r.reason), since: strOrNull(r.since), byName: strOrNull(r.by_name) };
+    },
+  }),
+  registerOp(customersSetCreditHold, {
+    sql: `SELECT app.set_customer_credit_hold_once($1, $2, $3, $4)::text AS id`,
+    params: (i) => [i.clientEventId, i.customerId, i.onHold, i.reason],
+    guard: { permission: 'credit.manage' },
+    map: idOf,
   }),
 ];
