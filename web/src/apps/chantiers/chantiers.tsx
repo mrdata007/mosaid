@@ -22,6 +22,7 @@ import { ck, formatBp, modeKey, type SiteMode } from './logic';
 import { LotsPanel, RequestsPanel, TeamPanel } from './panels';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
+import { importActions } from '../../views/import/ImportGear';
 
 export type Chantier = NonNullable<OpOutput<typeof chantiersGet>>;
 type ChantierRow = RowOf<typeof chantiersList>;
@@ -335,6 +336,8 @@ export function chantierGear(r: Chantier | null): FormAction<Chantier>[] {
           confirm: { titleKey: ck('archive.title'), bodyKey: ck('archive.body') },
           run: (c, rec) => c.callOp(chantiersUpdate, { projectId: rec.projectId, fields: { archived: true } }),
         }),
+    // Excel import of the site stores' opening stock (plan T3b, pack; drawn only with data.import + its needs)
+    ...(r.archived ? [] : importActions<Chantier>('site_opening_stock')),
   ];
 }
 
@@ -377,12 +380,16 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
   smartButtons: chantierSmartButtons,
   actions: () => [],
   gear: chantierGear,
+  // S3: a chantier IS its project (same id): the project's notes and activities. The database reads a project's
+  // chatter with projects.manage (app.chatter_require), so without it no chatter is drawn (never a refused panel).
+  chatter: (r) => ({ recordType: 'project', recordId: r.projectId }),
+  chatterNeeds: ['projects.manage'],
   left: [
     { id: 'progress', labelKey: ck('fields.progress'), widget: 'char', get: (_d, r) => formatBp(r?.progress.physicalBp ?? null), readOnly: () => true } satisfies CF,
     text('address'),
     text('city'),
     text('region'),
-    { id: 'siteChief', labelKey: ck('fields.siteChief'), widget: 'many2one', source: employeeSource, get: (d) => d.siteChief, set: (d, v) => ({ ...d, siteChief: (v as Option | null) ?? null }) } satisfies CF,
+    { id: 'siteChief', labelKey: ck('fields.siteChief'), widget: 'many2one', opens: 'employee', source: employeeSource, get: (d) => d.siteChief, set: (d, v) => ({ ...d, siteChief: (v as Option | null) ?? null }) } satisfies CF,
     text('clientContact'),
   ],
   right: [

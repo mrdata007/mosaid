@@ -69,6 +69,9 @@ export const REFUSALS = [
   'not_found',
   'invalid_amount',
   'invalid_input',
+  'check_required',
+  'empty_document',
+  'batch_required',
   'other',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
@@ -90,7 +93,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -111,8 +114,8 @@ export class MoneyEvent {
 }
 
 /** Busy flag, refusal and the one-request guard of a money dialog. */
-export function useMoneyWrite() {
-  const [event] = useState(() => new MoneyEvent());
+export function useMoneyWrite(shared?: MoneyEvent) {
+  const [event] = useState(() => shared ?? new MoneyEvent());
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -145,7 +148,7 @@ export function useMoneyWrite() {
   return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
 }
 
-function RefusalLine({ refusal }: { refusal: Refusal | null }) {
+export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
   const label = useLabel();
   return refusal ? (
     <p className="o-money__refusal" role="alert">
@@ -194,17 +197,25 @@ export function recordInput(t: PaymentTarget, f: { method: Method; amountCentime
   return t.direction === 'in' ? { ...base, customerId: t.partnerId } : { ...base, supplierId: t.partnerId };
 }
 
-export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarget; onClose: () => void }) {
-  const label = useLabel();
-  const client = useApiClient();
+/** The typed payment, checked: what the record ops take (the amount is the person's, never computed). */
+export interface PaymentFieldValues {
+  method: Method;
+  amountCentimes: number;
+  paidOn: string;
+  number: string;
+  bank: string;
+  dueDate: string | null;
+  cashRegisterId: string | null;
+}
+
+/** The fields every "record a payment" dialog shares: method, cash register, amount, date, cheque / LCN details. */
+export function usePaymentFields(initialAmount: string) {
   const granted = usePermissions();
-  const w = useMoneyWrite();
-  const ids = useId();
   const mayCash = grants(granted, ['cash.view']);
   const registers = useOp(cashRegisters, {}, { enabled: mayCash });
   const active = (registers.data ?? []).filter((r) => r.active);
   const [method, setMethod] = useState<Method>('transfer');
-  const [amount, setAmount] = useState(target.openCentimes === null ? '' : moneyInput(target.openCentimes));
+  const [amount, setAmount] = useState(initialAmount);
   const [paidOn, setPaidOn] = useState<string | null>(todayIso());
   const [number, setNumber] = useState('');
   const [bank, setBank] = useState('');
@@ -213,13 +224,81 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const [invalid, setInvalid] = useState<string | null>(null);
   const instrument = method === 'cheque' || method === 'lcn';
 
-  function submit() {
+  /** The checked values, or null (the first missing one is said under the fields). */
+  function validate(): PaymentFieldValues | null {
     const cents = parseMoney(amount);
     const missing =
       cents === null || cents < 1 ? 'amount' : !paidOn ? 'paidOn' : instrument && !number.trim() ? 'number' : method === 'lcn' && !dueDate ? 'dueDate' : method === 'cash' && !(register ?? active[0]?.id) ? 'register' : null;
     setInvalid(missing);
-    if (missing || cents === null || !paidOn) return;
-    const fields = { method, amountCentimes: cents, paidOn, number, bank, dueDate, cashRegisterId: register ?? active[0]?.id ?? null };
+    if (missing || cents === null || !paidOn) return null;
+    return { method, amountCentimes: cents, paidOn, number, bank, dueDate, cashRegisterId: register ?? active[0]?.id ?? null };
+  }
+  return { mayCash, active, method, setMethod, amount, setAmount, paidOn, setPaidOn, number, setNumber, bank, setBank, dueDate, setDueDate, register, setRegister, invalid, instrument, validate };
+}
+export type PaymentFieldsState = ReturnType<typeof usePaymentFields>;
+
+export function PaymentFields({ f, ids }: { f: PaymentFieldsState; ids: string }) {
+  const label = useLabel();
+  return (
+    <>
+      <Row labelKey={k('register.method')} id={`${ids}-m`}>
+        <select id={`${ids}-m`} className="o-field__input" value={f.method} onChange={(e) => f.setMethod(e.target.value as Method)}>
+          {methodOptions(f.mayCash && f.active.length > 0).map((m) => (
+            <option key={m} value={m}>
+              {label(k(`method.${m}`))}
+            </option>
+          ))}
+        </select>
+      </Row>
+      {f.method === 'cash' && (
+        <Row labelKey={k('register.register')} id={`${ids}-r`}>
+          <select id={`${ids}-r`} className="o-field__input" aria-invalid={f.invalid === 'register' || undefined} value={f.register ?? f.active[0]?.id ?? ''} onChange={(e) => f.setRegister(e.target.value)}>
+            {f.active.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
+      <Row labelKey={k('register.amount')} id={`${ids}-a`}>
+        <input id={`${ids}-a`} className="o-field__input" inputMode="decimal" aria-invalid={f.invalid === 'amount' || undefined} value={f.amount} onChange={(e) => f.setAmount(e.target.value)} />
+      </Row>
+      <Row labelKey={k('register.date')} id={`${ids}-d`}>
+        <DateInput id={`${ids}-d`} value={f.paidOn} onChange={f.setPaidOn} invalid={f.invalid === 'paidOn'} required />
+      </Row>
+      {f.instrument && (
+        <>
+          <Row labelKey={k('register.number')} id={`${ids}-n`}>
+            <input id={`${ids}-n`} className="o-field__input" aria-invalid={f.invalid === 'number' || undefined} value={f.number} onChange={(e) => f.setNumber(e.target.value)} />
+          </Row>
+          <Row labelKey={k('register.bank')} id={`${ids}-b`}>
+            <input id={`${ids}-b`} className="o-field__input" value={f.bank} onChange={(e) => f.setBank(e.target.value)} />
+          </Row>
+          <Row labelKey={k('register.dueDate')} id={`${ids}-e`}>
+            <DateInput id={`${ids}-e`} value={f.dueDate} onChange={f.setDueDate} invalid={f.invalid === 'dueDate'} required={f.method === 'lcn'} />
+          </Row>
+        </>
+      )}
+      {f.invalid && (
+        <p className="o-money__refusal" role="alert">
+          {label(k(`invalid.${f.invalid}`))}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarget; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useMoneyWrite();
+  const ids = useId();
+  const f = usePaymentFields(target.openCentimes === null ? '' : moneyInput(target.openCentimes));
+
+  function submit() {
+    const fields = f.validate();
+    if (!fields) return;
     void w.run(
       (eventId) => {
         const input = recordInput(target, fields, eventId);
@@ -242,50 +321,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
       ]}
     >
       <div className="o-money">
-        <Row labelKey={k('register.method')} id={`${ids}-m`}>
-          <select id={`${ids}-m`} className="o-field__input" value={method} onChange={(e) => setMethod(e.target.value as Method)}>
-            {methodOptions(mayCash && active.length > 0).map((m) => (
-              <option key={m} value={m}>
-                {label(k(`method.${m}`))}
-              </option>
-            ))}
-          </select>
-        </Row>
-        {method === 'cash' && (
-          <Row labelKey={k('register.register')} id={`${ids}-r`}>
-            <select id={`${ids}-r`} className="o-field__input" aria-invalid={invalid === 'register' || undefined} value={register ?? active[0]?.id ?? ''} onChange={(e) => setRegister(e.target.value)}>
-              {active.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </Row>
-        )}
-        <Row labelKey={k('register.amount')} id={`${ids}-a`}>
-          <input id={`${ids}-a`} className="o-field__input" inputMode="decimal" aria-invalid={invalid === 'amount' || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </Row>
-        <Row labelKey={k('register.date')} id={`${ids}-d`}>
-          <DateInput id={`${ids}-d`} value={paidOn} onChange={setPaidOn} invalid={invalid === 'paidOn'} required />
-        </Row>
-        {instrument && (
-          <>
-            <Row labelKey={k('register.number')} id={`${ids}-n`}>
-              <input id={`${ids}-n`} className="o-field__input" aria-invalid={invalid === 'number' || undefined} value={number} onChange={(e) => setNumber(e.target.value)} />
-            </Row>
-            <Row labelKey={k('register.bank')} id={`${ids}-b`}>
-              <input id={`${ids}-b`} className="o-field__input" value={bank} onChange={(e) => setBank(e.target.value)} />
-            </Row>
-            <Row labelKey={k('register.dueDate')} id={`${ids}-e`}>
-              <DateInput id={`${ids}-e`} value={dueDate} onChange={setDueDate} invalid={invalid === 'dueDate'} required={method === 'lcn'} />
-            </Row>
-          </>
-        )}
-        {invalid && (
-          <p className="o-money__refusal" role="alert">
-            {label(k(`invalid.${invalid}`))}
-          </p>
-        )}
+        <PaymentFields f={f} ids={ids} />
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </div>
@@ -349,14 +385,14 @@ export function billNumber(r: { number: number | null; year: number | null }): s
   return r.number === null ? i18n.t('bills.draft', { ns: 'compta' }) : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
 }
 
-function useOpenDocuments(direction: Direction, partnerId: string, partnerName: string) {
+export function useOpenDocuments(direction: Direction, partnerId: string, partnerName: string, enabled = true) {
   const search = partnerName.trim() ? { field: 'customer' as const, text: partnerName.trim().slice(0, 100) } : null;
   const common = { groupBy: null, offset: 0, limit: 80, groupKey: null } as const;
-  const inv = useOp(invoicesList, { ...common, filters: ['posted', 'invoices', 'unpaid'], search, sort: { field: 'due', dir: 'asc' } }, { enabled: direction === 'in' });
+  const inv = useOp(invoicesList, { ...common, filters: ['posted', 'invoices', 'unpaid'], search, sort: { field: 'due', dir: 'asc' } }, { enabled: enabled && direction === 'in' });
   const bills = useOp(
     billsList,
     { ...common, filters: ['confirmed', 'invoices', 'unpaid'], search: search ? { field: 'supplier', text: search.text } : null, sort: { field: 'due', dir: 'asc' } },
-    { enabled: direction === 'out' },
+    { enabled: enabled && direction === 'out' },
   );
   const q = direction === 'in' ? inv : bills;
   const docs = direction === 'in' ? openInvoicesOf(inv.data?.rows ?? [], partnerId) : openBillsOf(bills.data?.rows ?? [], partnerId);

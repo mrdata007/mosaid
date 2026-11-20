@@ -2,8 +2,26 @@
 // company_qualifications.*, each checked by the Checker against the certificate) and the paper templates per nature
 // (tender_templates.list / save; a template shipped by Mosaid carries "à vérifier" until the company edits it).
 // Writes need tenders.manage (the action's right); refusals are said in plain words.
-import { companyQualificationsDelete, companyQualificationsList, companyQualificationsRequestCheck, companyQualificationsSave, tenderTemplatesList, tenderTemplatesSave, VAULT_DOC_TYPES, type OpInput, type OpOutput } from '@erp/contract';
+// First section: Profil de recherche (M-MP-91, plan 2026-11-19 marches-recommendations §3.2): natures, usual size,
+// caution ceiling, days, deadlines per week, Domaines / Mots à éviter / Zones as word chips (a region drops its
+// préfectures and provinces in), importance per criterion. The whole profile is saved at once with the rev read;
+// 409 stale = "Le profil a changé — rechargez" (the draft is kept until Recharger).
+import {
+  companyQualificationsDelete,
+  companyQualificationsList,
+  companyQualificationsRequestCheck,
+  companyQualificationsSave,
+  marchesRecoProfileGet,
+  marchesRecoProfileSave,
+  RECO_REGIONS,
+  tenderTemplatesList,
+  tenderTemplatesSave,
+  VAULT_DOC_TYPES,
+  type OpInput,
+  type OpOutput,
+} from '@erp/contract';
 import { useState } from 'react';
+import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -12,7 +30,11 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseDateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
+import { PublicBuyers } from './buyers';
+import { addWords, CRITERIA, draftOf, profileInput, regionTerm, WEIGHTS, type ProfileDraft, type ProfileError, type TermDraft } from './reco-logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
+
+const QUALIFICATIONS_ID = 'mp-qualifications';
 
 type Qualification = OpOutput<typeof companyQualificationsList>[number];
 type Template = OpOutput<typeof tenderTemplatesList>[number];
@@ -162,7 +184,7 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
       </div>
     );
   return (
-    <section className="o-mp-config__block" aria-label={label(mk('qualifications.title'))}>
+    <section id={QUALIFICATIONS_ID} className="o-mp-config__block" aria-label={label(mk('qualifications.title'))}>
       <header className="o-mp-config__head">
         <h2 className="o-mp-config__title">{label(mk('qualifications.title'))}</h2>
         {canWrite && (
@@ -337,7 +359,272 @@ function Templates({ canWrite }: { canWrite: boolean }) {
   );
 }
 
-/** M-MP-90 Configuration: qualifications, then paper templates. */
+// ---- M-MP-91 Profil de recherche (marches_reco.profile_get / profile_save) --------------------------------
+
+const pk = (s: string) => mk(`reco.profile.${s}`);
+
+/** A list of words as chips: × removes one, the box adds several (comma between them), 3–60 characters each. */
+function WordList({ name, words, onChange, disabled }: { name: string; words: readonly string[]; onChange: (w: string[]) => void; disabled: boolean }) {
+  const label = useLabel();
+  const [text, setText] = useState('');
+  const [refused, setRefused] = useState<string[]>([]);
+  const add = () => {
+    const r = addWords(words, text);
+    setRefused(r.refused);
+    setText('');
+    if (r.words.length !== words.length) onChange(r.words);
+  };
+  return (
+    <div className="o-mp-profile__wordlist">
+      {words.length > 0 && (
+        <ul className="o-mp-profile__words" aria-label={name}>
+          {words.map((w) => (
+            <li key={w} className="o-mp-profile__word">
+              <span>{w}</span>
+              {!disabled && (
+                <button type="button" aria-label={mt('reco.profile.removeWord', { word: w })} onClick={() => onChange(words.filter((x) => x !== w))}>
+                  {mt('reco.sign.contre')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!disabled && (
+        <div className="o-mp-profile__add">
+          <input
+            className="o-field__input"
+            aria-label={mt('reco.profile.addWord', { name })}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+          <button type="button" className="o-btn o-btn--secondary" disabled={!text.trim()} onClick={add}>
+            {label(pk('add'))}
+          </button>
+        </div>
+      )}
+      {refused.length > 0 && (
+        <p className="o-field__error" role="alert">
+          {mt('reco.profile.wordRefused', { words: refused.join(', ') })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TermBlock({ t, kind, onChange, onRemove, disabled }: { t: TermDraft; kind: 'domaine' | 'zone'; onChange: (t: TermDraft) => void; onRemove: () => void; disabled: boolean }) {
+  const label = useLabel();
+  const name = t.label || label(pk(kind === 'domaine' ? 'newDomaine' : 'ownZone'));
+  return (
+    <div className="o-mp-profile__term" data-kind={kind}>
+      <div className="o-mp-profile__term-head">
+        <input className="o-field__input" aria-label={label(pk(kind === 'domaine' ? 'domaineLabel' : 'zoneLabel'))} maxLength={80} value={t.label} disabled={disabled} onChange={(e) => onChange({ ...t, label: e.target.value })} />
+        {!disabled && (
+          <button type="button" className="o-btn o-btn--link" aria-label={mt(kind === 'domaine' ? 'reco.profile.removeDomaine' : 'reco.profile.removeZone', { name })} onClick={onRemove}>
+            {label(mk('delete'))}
+          </button>
+        )}
+      </div>
+      <WordList name={name} words={t.words} disabled={disabled} onChange={(words) => onChange({ ...t, words })} />
+    </div>
+  );
+}
+
+function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileGet>; onReload: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const [d, setD] = useState<ProfileDraft>(() => draftOf(pg));
+  const [baseRev, setBaseRev] = useState(pg.profile?.rev ?? 0);
+  const [errors, setErrors] = useState<ProfileError[]>([]);
+  const [region, setRegion] = useState('');
+  const disabled = !pg.canManage;
+  const set = <K extends keyof ProfileDraft>(k: K, v: ProfileDraft[K]) => (setD((x) => ({ ...x, [k]: v })), setErrors([]));
+  const stale = w.error instanceof ApiFailure && w.error.code === 'stale';
+  const save = () => {
+    const r = profileInput(d, baseRev);
+    if (!r.ok) {
+      setErrors(r.errors);
+      return;
+    }
+    void w.run(
+      async () => setBaseRev((await client.callOp(marchesRecoProfileSave, r.input)).rev),
+      () => undefined,
+      pk('saved'),
+    );
+  };
+  const text = (k: 'estMin' | 'estMax' | 'ceiling' | 'minDays' | 'maxSameWeek', labelKey: string, numeric: 'decimal' | 'numeric', hint?: string) => (
+    <Row labelKey={pk(labelKey)} hint={hint ? pk(hint) : undefined}>
+      {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode={numeric} disabled={disabled} aria-invalid={errors.includes(k) || (errors.includes('range') && (k === 'estMin' || k === 'estMax')) || undefined} value={d[k]} onChange={(e) => set(k, e.target.value)} />}
+    </Row>
+  );
+  const addRegion = () => {
+    const t = regionTerm(region);
+    if (t && !d.zones.some((z) => z.regionCode === t.regionCode)) set('zones', [...d.zones, t]);
+    setRegion('');
+  };
+  return (
+    <div className="o-mp-profile">
+      {pg.profile === null && <p className="o-mp-muted">{label(pk('suggested'))}</p>}
+      {pg.profile !== null && !pg.complete && (
+        <p className="o-mp-chip o-mp-profile__incomplete" data-tone="orange">
+          {label(pk('incomplete'))}
+        </p>
+      )}
+      {disabled && <p className="o-mp-muted">{label(pk('readOnly'))}</p>}
+      <div className="o-mp-profile__grid">
+        <div className="o-field">
+          <span className="o-field__label">{label(pk('natures'))}</span>
+          <div className="o-field__value o-mp-profile__natures" role="group" aria-label={label(pk('natures'))}>
+            {NATURES.map((n) => (
+              <label key={n} className="o-mp-profile__check">
+                <input type="checkbox" disabled={disabled} checked={d.natures.includes(n)} onChange={(e) => set('natures', e.target.checked ? [...d.natures, n] : d.natures.filter((x) => x !== n))} />
+                {mt(`nature.${n}`)}
+              </label>
+            ))}
+          </div>
+        </div>
+        {text('estMin', 'estMin', 'decimal', 'sizeHint')}
+        {text('estMax', 'estMax', 'decimal')}
+        {text('ceiling', 'ceiling', 'decimal')}
+        {text('minDays', 'minDays', 'numeric')}
+        {text('maxSameWeek', 'maxSameWeek', 'numeric')}
+      </div>
+
+      <section className="o-mp-profile__group" aria-label={label(pk('domaines'))}>
+        <div className="o-mp-profile__group-head">
+          <h3 className="o-mp-profile__group-title">{label(pk('domaines'))}</h3>
+          {!disabled && (
+            <button type="button" className="o-btn o-btn--secondary" onClick={() => set('domaines', [...d.domaines, { label: '', words: [], regionCode: null }])}>
+              {label(pk('addDomaine'))}
+            </button>
+          )}
+        </div>
+        <p className="o-mp-muted">{label(pk('domainesHelp'))}</p>
+        {d.domaines.map((t, i) => (
+          <TermBlock key={i} t={t} kind="domaine" disabled={disabled} onChange={(x) => set('domaines', d.domaines.map((y, j) => (j === i ? x : y)))} onRemove={() => set('domaines', d.domaines.filter((_, j) => j !== i))} />
+        ))}
+      </section>
+
+      <section className="o-mp-profile__group" aria-label={label(pk('exclusion'))}>
+        <h3 className="o-mp-profile__group-title">{label(pk('exclusion'))}</h3>
+        <p className="o-mp-muted">{label(pk('exclusionHelp'))}</p>
+        <WordList name={label(pk('exclusion'))} words={d.exclusion} disabled={disabled} onChange={(x) => set('exclusion', x)} />
+      </section>
+
+      <section className="o-mp-profile__group" aria-label={label(pk('zones'))}>
+        <h3 className="o-mp-profile__group-title">{label(pk('zones'))}</h3>
+        <p className="o-mp-muted">{label(pk('zonesHelp'))}</p>
+        {!disabled && (
+          <div className="o-mp-profile__add">
+            <select className="o-field__input" aria-label={label(pk('region'))} value={region} onChange={(e) => setRegion(e.target.value)}>
+              <option value="">{label(pk('pickRegion'))}</option>
+              {RECO_REGIONS.map((r) => (
+                <option key={r.code} value={r.code} disabled={d.zones.some((z) => z.regionCode === r.code)}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="o-btn o-btn--secondary" disabled={!region} onClick={addRegion}>
+              {label(pk('addRegion'))}
+            </button>
+            <button type="button" className="o-btn o-btn--secondary" onClick={() => set('zones', [...d.zones, { label: mt('reco.profile.ownZone'), words: [], regionCode: null }])}>
+              {label(pk('addOwnZone'))}
+            </button>
+          </div>
+        )}
+        {d.zones.map((t, i) => (
+          <TermBlock key={i} t={t} kind="zone" disabled={disabled} onChange={(x) => set('zones', d.zones.map((y, j) => (j === i ? x : y)))} onRemove={() => set('zones', d.zones.filter((_, j) => j !== i))} />
+        ))}
+      </section>
+
+      <section className="o-mp-profile__group" aria-label={label(pk('importance'))}>
+        <h3 className="o-mp-profile__group-title">{label(pk('importance'))}</h3>
+        <table className="o-mp-profile__weights">
+          <tbody>
+            {CRITERIA.map((c) => (
+              <tr key={c}>
+                <th scope="row">{mt(`reco.criterion.${c}`)}</th>
+                {WEIGHTS.map((v) => (
+                  <td key={v}>
+                    <label className="o-mp-profile__check">
+                      <input type="radio" name={`weight-${c}`} disabled={disabled} checked={d.weights[c] === v} onChange={() => set('weights', { ...d.weights, [c]: v })} />
+                      {mt(`reco.profile.weight.${v}`)}
+                    </label>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="o-mp-profile__group" aria-label={label(pk('qualifications'))}>
+        <h3 className="o-mp-profile__group-title">{label(pk('qualifications'))}</h3>
+        <p className="o-mp-muted">{label(pk('qualificationsHelp'))}</p>
+        <div>
+          <button type="button" className="o-btn o-btn--link" onClick={() => document.getElementById(QUALIFICATIONS_ID)?.scrollIntoView?.({ block: 'start' })}>
+            {label(pk('goQualifications'))}
+          </button>
+        </div>
+      </section>
+
+      {errors.length > 0 && (
+        <ul className="o-field__error o-mp-profile__errors" role="alert">
+          {errors.map((e) => (
+            <li key={e}>{mt(`reco.profile.error.${e}`)}</li>
+          ))}
+        </ul>
+      )}
+      {stale ? (
+        <p className="o-mp-refusal" role="alert">
+          {label(pk('stale'))}
+        </p>
+      ) : (
+        <Refusal error={w.error} />
+      )}
+      {!disabled && (
+        <div className="o-mp-profile__actions">
+          <button type="button" className="o-btn o-btn--primary" disabled={w.busy} onClick={save}>
+            {label(pk('save'))}
+          </button>
+          {stale && (
+            <button type="button" className="o-btn o-btn--secondary" onClick={onReload}>
+              {label(pk('reload'))}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfileSection() {
+  const label = useLabel();
+  const q = useOp(marchesRecoProfileGet, {});
+  const [version, setVersion] = useState(0);
+  let body;
+  if (q.isPending) body = <Loading rows={4} />;
+  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else body = <ProfileForm key={version} pg={q.data} onReload={() => void q.refetch().then(() => setVersion((v) => v + 1))} />;
+  return (
+    <section className="o-mp-config__block" aria-label={label(pk('title'))}>
+      <header className="o-mp-config__head">
+        <h2 className="o-mp-config__title">{label(pk('title'))}</h2>
+      </header>
+      <p className="o-mp-muted">{label(pk('help'))}</p>
+      {body}
+    </section>
+  );
+}
+
+/** M-MP-90 Configuration: Profil de recherche (M-MP-91), qualifications, public buyers (C1a), then paper templates. */
 export function ConfigurationPage() {
   const a = useAction();
   const label = useLabel();
@@ -346,7 +633,9 @@ export function ConfigurationPage() {
     <div className="o-list-view o-mp-page">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content o-mp-config">
+        <ProfileSection />
         <Qualifications canWrite={canWrite} />
+        <PublicBuyers />
         <Templates canWrite={canWrite} />
       </div>
     </div>

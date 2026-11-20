@@ -29,6 +29,7 @@ import { tenderActions } from '../tenders';
 import { contentKey, TenderEvent, withTenderEvent } from '../events';
 import { guaranteeId, lotId, marchesServer, ROLE_CODES, tenderId, type MarchesOptions, type MarchesServer } from '../fixtures';
 import { allReady, byDay, cautionsAsked, checkWordKey, chipWords, deadlinePassed, dropRefusal, guaranteeButtons, guaranteeFields, importFields, localText, monthRange, noteOk, parseLocalText, parseMonth, parsePasted, parsePercentBp, parseWhole, readiness, readyKey, shiftMonth, tenderButtons, vaultTone, type Guarantee } from '../logic';
+import { tenderCautionsPath } from '../tenders';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -71,9 +72,9 @@ describe('Marchés app by right', () => {
     expect(visibleApps([MARCHES], new Set(ROLE_CODES.checker))).toHaveLength(1);
     expect(visibleApps([MARCHES], new Set(ROLE_CODES.achats))).toHaveLength(0);
     const owner = JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.owner)));
-    for (const live of ['"appels-offres"', '"cautions"', '"echeances"', '"configuration"']) expect(owner).toContain(live);
-    for (const stub of ['"avis"', '"contrats"', '"decomptes"', '"paiements"', '"analyse"']) expect(owner).not.toContain(stub);
-    expect(JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.owner), true))).toContain('"decomptes"');
+    for (const live of ['"appels-offres"', '"recommandes"', '"avis"', '"cautions"', '"echeances"', '"analyse"', '"configuration"']) expect(owner).toContain(live);
+    // MP3: Marchés / Décomptes / Paiements need contracts.view (contracts.test.tsx)
+    for (const stub of ['"contrats"', '"decomptes"', '"paiements"']) expect(owner).not.toContain(stub);
     expect(JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.checker)))).not.toContain('"configuration"');
   });
 });
@@ -311,6 +312,21 @@ describe('M-MP-10 form', () => {
     noRawKeys();
   });
 
+  it('L11: the Caution button opens the cautions of this tender only (search facet on its reference)', async () => {
+    const { user, router, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
+    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    expect(tenderCautionsPath('AO 14/2026')).toBe('/a/marches/cautions?q=tender%3AAO%2014%2F2026');
+    const button = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.startsWith('/a/marches/cautions?'));
+    expect(button).toHaveAttribute('href', tenderCautionsPath('AO 14/2026'));
+    await user.click(button!);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/marches/cautions'));
+    expect(new URLSearchParams(router.state.location.search).getAll('q')).toEqual(['tender:AO 14/2026']);
+    await waitFor(() => expect(calls('guarantees.list').some((c) => (c.input as { search: { field: string; text: string } | null }).search?.text === 'AO 14/2026')).toBe(true));
+    const rows = await screen.findAllByRole('row', { name: /AO 14\/2026/ });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(screen.queryByRole('row', { name: /AO 09\/2026|AO 21\/2026/ })).toBeNull();
+  });
+
   it('ventes: no Go, no Marquer déposé, no cost column, no estimate request; can ask the check', async () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(2)}`, { role: 'ventes' });
     await screen.findByRole('button', { name: 'Demander la vérification' });
@@ -418,7 +434,7 @@ describe('M-MP-10 form', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
     await within(dialog).findByText('Offre vérifiée par le vérificateur');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le dépôt' }));
-    expect(within(dialog).getByText(/Tapez l'heure du dépôt/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Saisissez l'heure du dépôt/)).toBeInTheDocument();
     expect(within(dialog).getByText('La note doit faire de 10 à 500 caractères.')).toBeInTheDocument();
     expect(within(dialog).getByText('Joignez le reçu de dépôt du portail.')).toBeInTheDocument();
     expect(calls(tendersMarkSubmitted.name)).toHaveLength(0);

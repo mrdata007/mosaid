@@ -103,7 +103,7 @@ describe('quotes with HT prices', () => {
   });
 
   it('a rate the company does not have -> 400 invalid_rate (from the database)', async () => {
-    const r = await op('quotes.create', tok(A, 'ventes'), { customerId: A.p.customer, lines: [{ ...line(1, 100), vatRateBp: 1400 }] });
+    const r = await op('quotes.create', tok(A, 'ventes'), { customerId: A.p.customer, lines: [{ ...line(1, 100), vatRateBp: 1234 }] }); // 0217 seeds 1400
     expect(r).toMatchObject({ status: 400, body: { code: 'invalid_rate' } });
   });
 });

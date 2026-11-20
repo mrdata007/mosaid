@@ -19,6 +19,11 @@
 // (one 'download' log line; allowed when the company is read-only, refused when blocked), decrypted
 // chunk by chunk (each chunk checked before it is sent; the first one before any header), served
 // inline for images / PDF and as an attachment otherwise, never cached.
+// kind inbox (0115): a page for the Boîte de réception (jpeg / png / webp / pdf, 5 MB, collected like a
+// photo), ENCRYPTED with the company's key (fetched as the caller: inbox.submit) before it touches the
+// disk; registered by app.register_inbox_file. Download: the row as the caller (files_select: the
+// uploader, who sees the item, purchases.view for the bill / receipt it became), then the wrapped key
+// from app.inbox_open_file, decrypted like a Drive file, never cached.
 // Raw bytes rather than multipart: no extra parser or dependency; the phone sends the file as the
 // body (the plan named @fastify/multipart — deviation reported, see the commit).
 import { createHash, randomUUID } from 'node:crypto';
@@ -33,6 +38,7 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
 import { DriveSniffer } from './drive-sniff.js';
 import { sniffMime } from './sniff.js';
+import { ensureSilhouette, isSilhouetteRow, SILHOUETTE_MIME, SILHOUETTE_PNG } from './silhouette.js';
 import type { FileStore } from './store.js';
 
 export interface FileDeps {
@@ -104,7 +110,15 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
   const openDriveEntry = INTERNAL_REGISTRY.get('files.open_drive');
   const checkPhotoEntry = INTERNAL_REGISTRY.get('files.open_check_photo');
   const usageEntry = REGISTRY.get('drive.usage');
-  if (!registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !checkPhotoEntry || !usageEntry) {
+  const inboxKeyEntry = INTERNAL_REGISTRY.get('files.inbox_key');
+  const registerInboxEntry = INTERNAL_REGISTRY.get('files.register_inbox');
+  const openInboxEntry = INTERNAL_REGISTRY.get('files.open_inbox');
+  const placeholderEntry = INTERNAL_REGISTRY.get('files.face_placeholder');
+  if (
+    !placeholderEntry ||
+    !registerEntry || !getEntry || !driveKeyEntry || !registerDriveEntry || !openDriveEntry || !checkPhotoEntry || !usageEntry ||
+    !inboxKeyEntry || !registerInboxEntry || !openInboxEntry
+  ) {
     throw new Error('files ops missing');
   }
   const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
@@ -234,12 +248,49 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     }
   }
 
+  /** An inbox page: type from the bytes, then encrypted with the company's key before the disk. */
+  async function inboxUpload(req: FastifyRequest, token: string, id: string): Promise<{ id: string; mime: string; bytes: number }> {
+    const data = req.body;
+    if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
+    const mime = sniffMime(data);
+    if (!mime) throw new ApiError(400, 'invalid_file');
+    const m = master(req);
+    const session = await inTransaction(deps.pool, (conn) => deps.sessions(conn, token));
+    if (!session) throw new ApiError(401, 'no_session');
+    const candidateId = randomUUID();
+    const candidate = wrapKey(m, session.companyId, candidateId, newDataKey());
+    const key = (await runOp(exec, inboxKeyEntry!, token, { candidateId, candidateWrapped: candidate })) as {
+      keyId: string;
+      wrappedKey: string;
+      companyId: string;
+    };
+    if (key.companyId !== session.companyId) throw new ApiError(500, 'internal');
+    const dk = dataKey(req, key.companyId, key.keyId, key.wrappedKey);
+    const sha256 = createHash('sha256').update(data).digest('hex');
+    async function* once(): AsyncGenerator<Buffer> {
+      yield data as Buffer;
+    }
+    const staged = await deps.files.stageStream(encryptStream(once(), dk, id));
+    try {
+      const row = (await runOp(exec, registerInboxEntry!, token, { id, mime, bytes: data.length, sha256, keyId: key.keyId })) as {
+        id: string;
+        companyId: string;
+      };
+      await staged.commit(row.companyId, row.id);
+    } catch (e) {
+      await staged.discard();
+      throw e;
+    }
+    return { id, mime, bytes: data.length };
+  }
+
   app.post('/v1/files', { config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const q = FileUploadQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
     if (q.data.kind === 'drive') return driveUpload(req, token, q.data.id);
+    if (q.data.kind === 'inbox') return inboxUpload(req, token, q.data.id);
     const data = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw new ApiError(400, 'invalid_file');
     const mime = sniffMime(data);
@@ -338,7 +389,13 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
       if (!got.keyId || !got.wrappedKey) throw new ApiError(500, 'internal');
       return sendDecrypted(req, reply, got, got.fileId, { keyId: got.keyId, wrappedKey: got.wrappedKey, name: got.name });
     }
-    const stream = await deps.files.get(got.companyId, got.fileId);
+    let stream = await deps.files.get(got.companyId, got.fileId);
+    // 0198: the company's silhouette (an imported employee's face) has no uploaded bytes: write them once.
+    if (!stream && got.mime === SILHOUETTE_MIME && got.bytes === SILHOUETTE_PNG.length
+        && (await runOp(exec, placeholderEntry, token, { id: got.fileId }, { allowWriteWhenReadOnly: true })) === true) {
+      await ensureSilhouette(deps.files, got.companyId, got.fileId);
+      stream = await deps.files.get(got.companyId, got.fileId);
+    }
     if (!stream) return reply.code(404).send({ code: 'not_found' });
     return reply
       .header('content-type', got.mime)
@@ -355,9 +412,15 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const p = FileParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
-    const row = (await runOp(exec, getEntry, token, { id: p.data.id })) as { companyId: string; mime: string; bytes: number; kind: string; enc: string } | null;
+    const row = (await runOp(exec, getEntry, token, { id: p.data.id })) as { companyId: string; mime: string; bytes: number; kind: string; enc: string; sha256: string } | null;
     if (!row) return reply.code(404).send({ code: 'not_found' });
+    if (row.kind === 'inbox') {
+      const opened = (await runOp(exec, openInboxEntry!, token, { id: p.data.id })) as { keyId: string; wrappedKey: string };
+      return sendDecrypted(req, reply, row, p.data.id, { ...opened, name: `piece-${p.data.id.slice(0, 8)}` });
+    }
     if (row.kind === 'drive' || row.enc !== 'none') return driveDownload(req, reply, token, row, p.data.id);
+    // 0198: the company's silhouette ("photo à prendre") is made by the database alone; its bytes are ours.
+    if (isSilhouetteRow(row)) await ensureSilhouette(deps.files, row.companyId, p.data.id);
     const stream = await deps.files.get(row.companyId, p.data.id);
     if (!stream) return reply.code(404).send({ code: 'not_found' });
     const viaCookie = bearerToken(req.headers.authorization) === null;

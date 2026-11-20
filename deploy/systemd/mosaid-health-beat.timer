@@ -1,0 +1,10 @@
+# Every 15 minutes (the dashboard shows the beat as late after 30 minutes without one).
+[Unit]
+Description=Mosaid health beat every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

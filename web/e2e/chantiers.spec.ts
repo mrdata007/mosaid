@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mePermissions, siteRequestsToTransfer, siteStockUse } from '@erp/contract';
 import { failure, fixture, type Answer, type FixtureEntry } from '../src/api/transport';
 import { chantiersServer, ROLE_CODES, reqId, siteId, type ChantiersOptions } from '../src/apps/chantiers/fixtures';
+import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
@@ -20,9 +21,11 @@ function materialUpload(body: unknown): Answer {
 
 function chantiers(page: Page, o: { role?: Role; first?: FixtureEntry[]; server?: ChantiersOptions } = {}): Promise<SeenRequest[]> {
   const codes = ROLE_CODES[o.role ?? 'owner'];
+  const own = [...(o.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...chantiersServer({ codes, ...o.server }).entries];
   return mockApi(page, {
     routes: { ...signedIn, 'POST /v1/files': materialUpload, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
-    ops: [...(o.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...chantiersServer({ codes, ...o.server }).entries],
+    // S3: the project's chatter under the site form (the ops this server does not answer itself)
+    ops: [...own, ...chatterServer({ items: [] }).entries.filter((e) => !own.some((x) => x.op === e.op))],
   });
 }
 
@@ -139,6 +142,8 @@ test.describe('M-CW-20 / M-CW-21 the office answers a request', () => {
     await page.getByRole('button', { name: 'Transférer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Transférer du dépôt au chantier' });
     await dialog.getByRole('combobox', { name: 'Article Treillis soudé' }).selectOption({ label: 'Fer à béton HA12' });
+    // B2: a free-text line (no item, no unit) has no unit to trust: the office types the quantity
+    await dialog.getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }).fill('5');
     await dialog.getByRole('button', { name: 'Transférer' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider', exact: true }).click();

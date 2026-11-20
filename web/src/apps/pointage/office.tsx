@@ -1,6 +1,7 @@
 // The office's Pointage screens (attendance.approve; plan-construction M-CH-21 / M-CH-22, C-6 / C-7):
 //   M-PT-10 Feuilles à valider: attendance.list (signed sheets by default), ?s=<sheet> opens one (sheet_get):
-//           Valider (sheet_validate) / Refuser with a reason (sheet_reject). The signer cannot validate his own
+//           Valider (sheet_validate) / Refuser with a reason (sheet_reject); on a validated sheet "Corriger" a day
+//           (C4: attendance.day_correct with a reason and the PIN, correct.tsx; corrections listed with their mark). The signer cannot validate his own
 //           sheet (403 said in plain words: four eyes; the owner may). A sheet with a worker still proposed waits.
 //   M-PT-11 Nouveaux journaliers: workers.proposals; Accepter (workers.accept: CIN read from the ID card, needs
 //           employees.edit; day rate only with wages.edit) / Refuser with a reason; "Voir la carte" opens the ID
@@ -28,7 +29,9 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { photoUrl } from '../ventes/produits.values';
 import { withEvent } from './events';
 import { useSites } from './rollcall';
+import { DayCorrectDialog } from './correct';
 import {
+  correctable,
   dayLabel,
   dayTotal,
   formatDays,
@@ -37,10 +40,12 @@ import {
   monthParam,
   normalizeIdRef,
   normalizeSiteCin,
+  officeRows,
   parseMonth,
   refusalOf,
   rollCallRows,
   shiftMonth,
+  type DayRow,
   type Refusal,
   wallClock,
 } from './logic';
@@ -184,6 +189,8 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
   const q = useOp(attendanceSheetGet, { projectId: row.projectId, workDate: row.workDate });
   const d = useDecision(true);
   const [rejecting, setRejecting] = useState(false);
+  // C4: a day of a validated sheet corrected (attendance.day_correct, PIN)
+  const [correcting, setCorrecting] = useState<DayRow | null>(null);
   const crumbs = useCrumbs(`${row.projectName} · ${dayLabel(row.workDate)}`, ['s', 'p', 'd']);
 
   let body;
@@ -193,6 +200,8 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
   else {
     const sheet = q.data.sheet;
     const days = rollCallRows(q.data.days);
+    const rows = officeRows(q.data.days);
+    const canCorrect = sheet.status === 'valide';
     const waiting = days.filter((x) => x.proposalStatus === 'propose').length;
     body = (
       <div className="o-pt-detail">
@@ -215,10 +224,11 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
                 <th className="o-list__head">{t('col.worker')}</th>
                 <th className="o-list__head">{t('col.state')}</th>
                 <th className="o-list__head">{t('col.overtime')}</th>
+                {canCorrect && <th className="o-list__head" aria-label={t('correct.column')} />}
               </tr>
             </thead>
             <tbody>
-              {days.map((x) => (
+              {rows.map((x) => (
                 <tr key={x.id} className="o-list__row">
                   <td className="o-list__cell">
                     <span className="o-pt-who">
@@ -234,6 +244,16 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
                           {t('office.refusedWorker')}
                         </span>
                       )}
+                      {x.entry === 'correction' && (
+                        <span className="o-pt-chip" data-tone="info" title={x.reason ?? undefined}>
+                          {t('correct.chip')}
+                        </span>
+                      )}
+                      {x.reversed && (
+                        <span className="o-pt-chip" data-tone="danger" title={x.reason ?? undefined}>
+                          {t('correct.reversed')}
+                        </span>
+                      )}
                     </span>
                   </td>
                   <td className="o-list__cell">
@@ -243,6 +263,15 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
                     </span>
                   </td>
                   <td className="o-list__cell">{x.overtimeMinutes > 0 ? formatMinutes(x.overtimeMinutes) : ''}</td>
+                  {canCorrect && (
+                    <td className="o-list__cell">
+                      {correctable(x) && (
+                        <button type="button" className="o-btn o-btn--link" aria-label={t('correct.one', { name: x.displayName })} onClick={() => setCorrecting(x)}>
+                          {t('correct.action')}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -278,6 +307,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
     <div className="o-form-view o-pt">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
       <div className="o-content">{body}</div>
+      {correcting && <DayCorrectDialog day={correcting} onClose={() => setCorrecting(null)} />}
       {rejecting && q.data?.sheet && (
         <ReasonDialog
           title={t('office.refuseSheet')}

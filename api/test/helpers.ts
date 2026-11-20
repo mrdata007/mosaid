@@ -18,6 +18,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     authIpMax: 10_000,
     authDeviceMax: 10_000,
     enrolIpMax: 10_000,
+    resetIpMaxPerHour: 10_000,
     opIpMax: 10_000,
     filesIpMax: 10_000,
     healthIpMax: 10_000,

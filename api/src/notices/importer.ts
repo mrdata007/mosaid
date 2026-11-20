@@ -1,0 +1,252 @@
+// One night of the notice import (plan §6.10). Order:
+//   1. halted?  the last three nights were refused (403 / 429 / captcha, robots unreadable, off-host
+//      redirect), or the last run was 'halted' -> record a 'halted' run and stop, until a person runs
+//      it once with --resume.
+//   2. outside 01:00-05:00 Casablanca -> nothing at all (no request, no run row).
+//   3. robots.txt: refused -> 'blocked'; anything but a readable file -> 'robots_unreadable'; the list
+//      path disallowed -> 'robots_disallowed'.
+//   4. list pages (until one brings no new key); the keys already in the table are never asked again.
+//   5. one detail page per new notice; a page we cannot READ = an unreadable notice (flagged row), never
+//      a crash or a guess; a page we cannot GET counts as unreadable but is not published (asked again).
+//   6. more than 20 % unreadable (checked as we go once 10 are read, and at the end) -> 'portal_changed':
+//      NOTHING of this run is published. Else everything read is published in one transaction (also
+//      when the night stopped early for budget / window / refusal: what was fully read is good).
+// With the TGR permission override (permission.ts, NOTICE_ROBOTS_OVERRIDE): step 3 still asks robots.txt
+// and logs it, but a refused / unreadable robots.txt or a "Disallow" no longer stops the notice pages (list
+// + detail only); and the FIRST refusal (403 / 429 / captcha / block page) halts the import at once, until
+// a person looks and runs it with --resume (no waiting for three nights).
+// Raw pages are kept NOTICE_RAW_DIR/<day>/<org>_<ref>.html for 30 days (parser repair), then removed.
+// Every stop is an alert line on stderr; the exit code stays 0 (the scheduler is not a pager).
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { casablancaDay, inWindow, noticeDetailPath, noticeLotsPath, REFUSAL_REASONS, type ImportLimits } from './config.js';
+import type { Clock, PoliteFetcher, StopReason } from './fetcher.js';
+import { readNoticeList } from './list.js';
+import { hasLotsLink, parseLotsPage, parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
+import { parseRobots } from './robots.js';
+import { describeOverride, type RobotsOverride } from './permission.js';
+import type { NoticeStore, RefreshItem } from './store.js';
+
+export type RunStop = StopReason | 'robots_unreadable' | 'portal_changed' | 'halted' | 'error';
+
+export interface ImportDeps {
+  store: NoticeStore;
+  fetcher: PoliteFetcher;
+  clock: Clock;
+  limits: ImportLimits;
+  /** The list path with '{page}' (config DEFAULT_LIST_PATH or NOTICE_LIST_PATH). */
+  listPath: string;
+  /** Keep raw pages here; null = keep nothing. */
+  rawDir: string | null;
+  log: (line: string) => void;
+  alert: (line: string) => void;
+  /** The recorded TGR permission (the fetcher must have been built with it too); absent = off. */
+  override?: RobotsOverride | null;
+}
+
+export interface ImportSummary {
+  ran: boolean;
+  stopped: RunStop | null;
+  requests: number;
+  listed: number;
+  knownBefore: number;
+  read: number;
+  unreadable: number;
+  published: { new: number; known: number } | null;
+  /** 0218: notices refreshed (details read once more, or a lot page tried again). */
+  refreshed?: number;
+}
+
+export async function purgeRaw(rawDir: string, today: string, keepDays: number): Promise<number> {
+  let removed = 0;
+  let names: string[];
+  try {
+    names = await readdir(rawDir);
+  } catch {
+    return 0;
+  }
+  const cutoff = new Date(`${today}T00:00:00Z`).getTime() - keepDays * 86_400_000;
+  for (const name of names) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(name)) continue;
+    if (new Date(`${name}T00:00:00Z`).getTime() < cutoff) {
+      await rm(join(rawDir, name), { recursive: true, force: true });
+      removed++;
+    }
+  }
+  return removed;
+}
+
+export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {}): Promise<ImportSummary> {
+  const { store, fetcher, clock, limits } = deps;
+  const summary: ImportSummary = { ran: false, stopped: null, requests: 0, listed: 0, knownBefore: 0, read: 0, unreadable: 0, published: null };
+
+  // 1. halted
+  if (!opts.resume) {
+    const h = await store.history(3);
+    const refused = (r: string) => (REFUSAL_REASONS as readonly string[]).includes(r);
+    if (h[0] === 'halted' || (h.length === 3 && h.every(refused))) {
+      const run = await store.begin();
+      await store.end(run, 0, 0, 0, 'halted');
+      deps.alert('ALERT notice import halted: refused three nights in a row; a person must look, then run once with --resume');
+      return { ...summary, ran: true, stopped: 'halted' };
+    }
+  }
+
+  // 2. window
+  if (!inWindow(clock.now(), limits)) {
+    deps.log(`notice import: outside the ${limits.windowStartHour}:00-${limits.windowEndHour}:00 Casablanca window, nothing done`);
+    return summary;
+  }
+
+  const today = casablancaDay(clock.now());
+  if (deps.rawDir) await purgeRaw(deps.rawDir, today, limits.rawKeepDays);
+
+  const run = await store.begin();
+  summary.ran = true;
+  const notices: ParsedNotice[] = [];
+  let stopped: RunStop | null = null;
+  try {
+    // 3. robots.txt
+    if (deps.override) deps.log(describeOverride(deps.override));
+    const rb = await fetcher.robotsTxt();
+    if (rb.kind === 'stop') stopped = rb.reason;
+    else if (rb.kind === 'ok') fetcher.setRobots(parseRobots(rb.body));
+    // Under the override (Ali, 2026-11-20): a 403 / block page on robots.txt is logged and the list is
+    // tried once (refused there too = halted); a 429 ("slow down") always stops.
+    else if (rb.kind === 'refused' && rb.why === '429') stopped = 'blocked';
+    else if (deps.override) deps.log(`robots.txt ${rb.kind === 'refused' ? `refused (${rb.why})` : rb.kind}: logged; notice pages only, under the override`);
+    else if (rb.kind === 'refused') stopped = 'blocked';
+    else stopped = 'robots_unreadable';
+
+    // 4. list pages
+    //    (with the pager form allowed in the permission record: "50 per page" / "next page", list.ts)
+    let keys: NoticeKey[] = [];
+    if (stopped === null) {
+      const lr = await readNoticeList(fetcher, deps.listPath, { maxRequests: limits.maxListPages, wanted: Infinity, pager: !!deps.override?.pager_form });
+      keys = lr.keys;
+      if (lr.firstPage === 'disallowed') stopped = 'robots_disallowed';
+      else if (lr.firstPage === 'error') stopped = 'error';
+      else if (lr.stop) stopped = lr.stop;
+    }
+    summary.listed = keys.length;
+
+    // 5. detail pages of the new notices
+    const known = new Set(stopped === null ? await store.known(keys.map((k) => `${k.org}/${k.ref}`)) : []);
+    summary.knownBefore = known.size;
+    for (const k of keys) {
+      if (stopped !== null) break;
+      if (known.has(`${k.org}/${k.ref}`)) continue;
+      const r = await fetcher.get(noticeDetailPath(k.org, k.ref));
+      if (r.kind === 'stop') {
+        stopped = r.reason;
+        break;
+      }
+      if (r.kind === 'disallowed') continue;
+      summary.read++;
+      if (r.kind === 'error') {
+        // A page we could not GET (404, 500, timeout, too big) counts as unreadable for the 20 % rule
+        // but is NOT published: its key stays unknown and is asked again another night.
+        summary.unreadable++;
+      } else {
+        const n = parseNoticePage(k, r.body);
+        if (deps.rawDir) {
+          const dir = join(deps.rawDir, today);
+          await mkdir(dir, { recursive: true });
+          await writeFile(join(dir, `${k.org}_${k.ref}.html`), r.body, 'utf8');
+        }
+        if (n.parse_status === 'illisible') summary.unreadable++;
+        notices.push(n);
+        // Its lot page (one plain GET), when it has lots and the permission record allows lot pages. A page
+        // we cannot get leaves the lots empty (the notice is still published); a refusal stops the night.
+        if (deps.override?.lot_pages && hasLotsLink(r.body)) {
+          const lr = await fetcher.get(noticeLotsPath(k.org, k.ref));
+          if (lr.kind === 'stop') {
+            stopped = lr.reason;
+            break;
+          }
+          if (lr.kind === 'ok') n.lots = parseLotsPage(lr.body);
+          // 0218: not readable now (404, 500, timeout...): tried once more on a later night
+          else if (lr.kind === 'error') n.lots_failed = true;
+        }
+      }
+      if (summary.read >= 10 && summary.unreadable / summary.read > limits.unreadableRatio) {
+        stopped = 'portal_changed';
+        break;
+      }
+    }
+
+    // 6. publish (or not)
+    if (stopped !== 'portal_changed' && summary.read > 0 && summary.unreadable / summary.read > limits.unreadableRatio) {
+      stopped = 'portal_changed';
+    }
+    if (stopped !== 'portal_changed' && notices.length > 0) {
+      summary.published = await store.publish(run, notices);
+    }
+
+    // 7. 0218: with what is left of the night's budget, refresh once the open notices read before the
+    //    details / lots, and try again a lot page that failed. Same fetcher: same pace, caps, window, stops.
+    if (stopped === null && store.refreshDue && store.refresh) {
+      const left = limits.maxRequests - fetcher.requests;
+      // a notice may take two pages (its page + its lot page)
+      const due = left >= 2 ? await store.refreshDue(Math.floor(left / 2)) : [];
+      const items: RefreshItem[] = [];
+      for (const d of due) {
+        if (d.what === 'lots') {
+          if (!deps.override?.lot_pages) continue; // not allowed: left for a night when it is
+          const lr = await fetcher.get(noticeLotsPath(d.org, d.ref));
+          if (lr.kind === 'stop') {
+            stopped = lr.reason;
+            break;
+          }
+          if (lr.kind === 'disallowed') continue;
+          items.push({ what: 'lots', org: d.org, ref: d.ref, failed: lr.kind !== 'ok', lots: lr.kind === 'ok' ? parseLotsPage(lr.body) : [] });
+          continue;
+        }
+        const r = await fetcher.get(noticeDetailPath(d.org, d.ref));
+        if (r.kind === 'stop') {
+          stopped = r.reason;
+          break;
+        }
+        if (r.kind === 'disallowed') continue;
+        if (r.kind === 'error') {
+          items.push({ what: 'details', org: d.org, ref: d.ref, failed: true });
+          continue;
+        }
+        const n = parseNoticePage({ org: d.org, ref: d.ref }, r.body);
+        if (deps.override?.lot_pages && hasLotsLink(r.body)) {
+          const lr = await fetcher.get(noticeLotsPath(d.org, d.ref));
+          if (lr.kind === 'stop') {
+            items.push({ what: 'details', org: d.org, ref: d.ref, notice: n }); // what was read is kept
+            stopped = lr.reason;
+            break;
+          }
+          if (lr.kind === 'ok') n.lots = parseLotsPage(lr.body);
+          else if (lr.kind === 'error') n.lots_failed = true;
+        }
+        items.push({ what: 'details', org: d.org, ref: d.ref, notice: n });
+      }
+      if (items.length > 0) summary.refreshed = (await store.refresh(run, items)).refreshed;
+    }
+  } catch (err) {
+    stopped = 'error';
+    deps.alert(`ALERT notice import failed: ${err instanceof Error ? err.message : 'unknown'}`);
+  }
+  summary.requests = fetcher.requests;
+  // Under the override the first refusal halts at once (Ali, 2026-11-20): no second try another night.
+  if (deps.override && stopped === 'blocked') {
+    deps.alert('ALERT notice import HALTED: the portal refused us (403 / 429 / captcha / block page) while under the TGR permission override; a person must look, then run once with --resume');
+    stopped = 'halted';
+  }
+  summary.stopped = stopped;
+  await store.end(run, summary.requests, summary.knownBefore, summary.unreadable, stopped);
+  if (stopped !== null) {
+    deps.alert(`ALERT notice import stopped: ${stopped} (requests ${summary.requests}, read ${summary.read}, unreadable ${summary.unreadable})`);
+  } else if (summary.unreadable > 0) {
+    deps.alert(`ALERT notice import: ${summary.unreadable} unreadable notice(s) flagged`);
+  }
+  deps.log(
+    `notice import: requests ${summary.requests}, listed ${summary.listed}, already known ${summary.knownBefore}, read ${summary.read}, ` +
+      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, refreshed ${summary.refreshed ?? 0}, under override ${fetcher.overridden}, stopped ${stopped ?? 'no'}`,
+  );
+  return summary;
+}

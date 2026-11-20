@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Comptabilité"><path d="M6 12v20c0 3 4.500 5.500 10 5.500s10-2.500 10-5.500V12" fill="#CDEBF2" stroke="#0E7490"/><ellipse cx="16" cy="12" rx="10" ry="5" fill="#fff" stroke="#0E7490"/><path d="M6 18.700c0 3 4.500 5.500 10 5.500s10-2.500 10-5.500M6 25.400c0 3 4.500 5.500 10 5.500s10-2.500 10-5.500" stroke="#0E7490"/><circle cx="33" cy="31" r="9.500" fill="#0E7490" stroke="#0E7490"/><circle cx="33" cy="31" r="4.600" stroke="#fff" stroke-width="2.6"/></svg>
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="48" height="48">
+  <title>Accounting calculator and coin</title>
+  <g stroke="#3B2BF5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="104" y="109" width="665" height="818" rx="116" fill="#D9D5FD" stroke-width="46" />
+    <rect x="181" y="203" width="503" height="179" rx="48" fill="#FFFFFF" stroke-width="38" />
+    <g fill="#FFFFFF" stroke-width="27">
+      <rect x="181" y="457" width="194" height="164" rx="45" />
+      <rect x="421" y="457" width="193" height="164" rx="45" />
+      <rect x="181" y="670" width="184" height="170" rx="43" />
+      <rect x="406" y="670" width="177" height="170" rx="43" />
+    </g>
+    <g fill="none" stroke-width="31">
+      <path d="M278 499V579M236 539H321" />
+      <path d="M475 539H561" />
+      <path d="M249 726L304 781M304 726L249 781" />
+      <path d="M461 729H527M461 774H527" />
+    </g>
+    <circle cx="755" cy="775" r="173" fill="#FFFFFF" stroke-width="40" />
+    <path d="M820 705C766 660 687 700 687 775C687 850 767 889 821 845M665 754H780M665 797H770" fill="none" stroke-width="31" />
+  </g>
+</svg>

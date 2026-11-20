@@ -26,14 +26,15 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { defineKanban } from '../../views/kanban/types';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
-import type { FieldDef, FormAction, FormDef, Many2OneSource, Option } from '../../views/form/types';
+import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
+import { BILL_PATH, listWith, NEEDS, paymentsButton, PURCHASE_ORDER_LIST_PATH, SUPPLIER_PAYMENT_PATH } from '../ventes/links';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
-import { AttachFileDialog } from './bills.dialogs';
+import { AttachFileDialog, ConfirmBillDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
@@ -106,6 +107,8 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     // "Nouveau" = Créer manuellement (bills.propose, purchases.draft); "Charger" (scan reading) is the inbox step
     createStub: kind === 'credit_notes',
     createNeeds: ['purchases.draft'],
+    // opening unpaid bills (Excel import, plan T4)
+    ...(kind === 'invoices' ? { importTarget: 'supplier_open_items' as const } : {}),
   });
 }
 
@@ -121,6 +124,10 @@ export interface BillLine {
   total: string;
   vatRateBp: string | null;
   vat: string;
+  /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
+  itemId?: string | null;
+  /** B1: every line of a bill that has item lines is read-only (a mixed bill is refused as a whole on save). */
+  locked?: boolean;
 }
 
 export interface BillDraft {
@@ -154,6 +161,8 @@ export function billDraft(rec: Bill | null, seed: () => string = () => crypto.ra
       total: money(l.lineTotalCentimes),
       vatRateBp: l.vatRateBp === null ? null : String(l.vatRateBp),
       vat: money(l.vatCentimes),
+      itemId: l.itemId,
+      locked: rec!.lines.some((x) => x.itemId !== null),
     })),
   };
 }
@@ -211,10 +220,40 @@ const confirmEvent = (id: string) => {
   return e;
 };
 
+/**
+ * B1: a bill's lines carry what the form cannot show or send back: the item, its unit and the receipt line it
+ * matches (bills.get gives the item only; never the unit nor the receipt line). Rewriting them from the form
+ * would drop that match, and confirming would then receive the goods a second time or fail. So:
+ * - lines as they were read (the same bills.update content) -> `lines: null` (contract: null keeps them);
+ * - a bill with an item line whose lines were changed -> refused here, nothing sent (BillLinesLockedError);
+ * - a bill of typed lines only (no item) -> the typed lines, as before.
+ */
+export class BillLinesLockedError extends Error {
+  constructor() {
+    super('bill lines with an item cannot be rewritten from the form');
+    this.name = 'BillLinesLockedError';
+  }
+}
+
+/** The bill holds a line with an item (made from a purchase order or a receipt). */
+export const billHasItemLines = (rec: Bill) => rec.lines.some((l) => l.itemId !== null);
+
+/** The lines are what bills.get gave (compared as bills.update would receive them). */
+export function billLinesUnchanged(lines: BillLine[], rec: Bill): boolean {
+  return JSON.stringify(billLinesInput(lines)) === JSON.stringify(billLinesInput(billDraft(rec).lines));
+}
+
+/** bills.update `lines`: null = unchanged (kept by the server with their item and receipt match). */
+export function billUpdateLines(lines: BillLine[], rec: Bill): ReturnType<typeof billLinesInput> | null {
+  if (billLinesUnchanged(lines, rec)) return null;
+  if (billHasItemLines(rec)) throw new BillLinesLockedError();
+  return billLinesInput(lines);
+}
+
 export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null, kind: 'invoice' | 'credit_note' = 'invoice'): Promise<string> {
   const header = billHeaderInput(d);
-  const lines = billLinesInput(d.lines);
   if (!rec) {
+    const lines = billLinesInput(d.lines);
     const event = proposeEvent(d.seed);
     try {
       return (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines })).id;
@@ -224,6 +263,7 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
     }
   }
   const { correctsId: _c, ...h } = header;
+  const lines = billUpdateLines(d.lines, rec);
   await client.callOp(billsUpdate, { billId: rec.id, header: h, lines });
   return rec.id;
 }
@@ -276,6 +316,12 @@ const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
 
+/**
+ * N7: a bill that brings items asks where the stock goes (the dialog); one without items confirms at once, as before.
+ * The PIN is asked either way.
+ */
+export const confirmBillWithStoreAction = a('confirm', { primary: true, needs: ['purchases.post'], dialog: ConfirmBillDialog });
+
 /** The buttons of a bill by its state (C-21: Confirmer · Annuler on a draft). */
 export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (!r) return [];
@@ -283,7 +329,7 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   if (open) {
     // a bill made without a file needs the Checker for its current content (also after a file is attached)
     const ask = r.madeWithoutFile && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
-    return [...(r.status === 'proposed' ? [confirmBillAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
+    return [...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []), ...(ask ? [requestCheckAction] : []), ...(r.photoPath === null ? [attachAction] : []), rejectAction];
   }
   if (r.status === 'confirmed') {
     const owed = r.kind !== 'credit_note' && r.openCentimes !== null && r.openCentimes > 0;
@@ -335,6 +381,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     },
     save: (client, d, rec) => saveBill(client, d, rec, kind),
     saveErrorKeys: { invalid_event: b('errors.maybeSaved') },
+    saveErrorText: (e) => (e instanceof BillLinesLockedError ? i18n.t('bills.errors.linesLocked', { ns: 'compta' }) : null),
     savedKey: (_d, rec) => (rec ? null : b('createdSansPiece')),
     canEdit: (r) => r === null || r.status === 'proposed' || r.status === 'needs_check',
     status: (r) => (r === null || r.status === 'proposed' || r.status === 'needs_check' ? 'draft' : r.status),
@@ -347,10 +394,13 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       { id: 'cancelled', labelKey: b('steps.cancelled') },
     ],
     banner: billBanner,
+    // L6: the supplier payments that pay this bill
+    smartButtons: (r) =>
+      paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),
     actions: billActions,
     gear: (r) => (r && r.payments.some((p) => !p.released) ? [releaseAction] : []),
     left: [
-      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
+      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
       field('supplierRef', b('fields.reference'), 'char'),
       {
         id: 'file',
@@ -386,6 +436,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       key: (l) => l.key,
       newLine: () => ({ key: `new-${++lineSeq}`, description: '', qty: '', total: '', vatRateBp: null, vat: '' }),
       stubLinks: [],
+      // B1: a line with an item (from a purchase order / receipt) is not edited in place: its match would be lost
+      lineReadOnly: (l) => Boolean(l.itemId) || l.locked === true,
       columns: [
         { id: 'description', labelKey: b('line.description'), widget: 'char', get: (l) => l.description, set: (l, v) => editLine(l, { description: String(v ?? '') }) },
         { id: 'qty', labelKey: b('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => editLine(l, { qty: String(v ?? '') }) },
@@ -443,6 +495,7 @@ export const FOURNISSEURS_LIST = defineList({
   selectionActions: [],
   actionMenu: [],
   createStub: false,
+  importTarget: 'suppliers',
   createNeeds: ['partners.edit'],
 });
 
@@ -460,6 +513,9 @@ function supplierDraft(rec: Supplier | null): CustomerDraft {
     legalName: rec?.legalName ?? '',
     ice: rec?.ice ?? '',
     taxId: rec?.taxId ?? '',
+    tradeRegister: rec?.tradeRegister ?? '',
+    tradeRegisterCity: rec?.tradeRegisterCity ?? '',
+    professionalTax: rec?.professionalTax ?? '',
     address: rec?.address ?? '',
     city: rec?.city ?? '',
     phone: rec?.phone ?? '',
@@ -477,6 +533,18 @@ export async function saveSupplier(client: ApiClient, d: CustomerDraft, rec: Sup
   return rec.id;
 }
 
+/**
+ * "Achats N" / "Factures N" from the server (null without purchases.view: not drawn). L7: Achats opens the
+ * purchase orders of every state (Achats › Demandes de prix) on purchase_orders.list's supplier search;
+ * Factures the supplier's bills (bills.list supplier search).
+ */
+export function supplierSmartButtons(r: Supplier): SmartButton[] {
+  return [
+    ...(r.purchaseOrderCount !== null ? [{ id: 'purchases', labelKey: b('smart.purchases'), count: r.purchaseOrderCount, icon: 'sales' as const, to: listWith(PURCHASE_ORDER_LIST_PATH, 'supplier', r.name), needs: NEEDS.purchases }] : []),
+    ...(r.billCount !== null ? [{ id: 'bills', labelKey: b('smart.bills'), count: r.billCount, icon: 'invoice' as const, to: listWith(BILL_PATH, 'supplier', r.name), needs: NEEDS.purchases }] : []),
+  ];
+}
+
 export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Supplier, CustomerDraft> {
   return {
     ...(base as unknown as FormDef<Supplier, CustomerDraft>),
@@ -486,11 +554,7 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
       return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
     },
     banner: (r) => (r.checkStatus === 'waiting' ? { tone: 'warning', labelKey: 'ventes:clientForm.check.waiting' } : r.checkStatus === 'rejected' ? { tone: 'danger', labelKey: 'ventes:clientForm.check.rejected' } : null),
-    // "Achats N" / "Factures N" from the server (null without purchases.view: not drawn); their screens are W4
-    smartButtons: (r) => [
-      ...(r.purchaseOrderCount !== null ? [{ id: 'purchases', labelKey: b('smart.purchases'), count: r.purchaseOrderCount, icon: 'sales' as const, inert: true }] : []),
-      ...(r.billCount !== null ? [{ id: 'bills', labelKey: b('smart.bills'), count: r.billCount, icon: 'invoice' as const, to: `/a/comptabilite/factures-fournisseurs?q=supplier:${encodeURIComponent(r.name)}` }] : []),
-    ],
+    smartButtons: supplierSmartButtons,
     chatter: (r) => ({ recordType: 'supplier', recordId: r.id }),
     toDraft: supplierDraft,
     save: saveSupplier,

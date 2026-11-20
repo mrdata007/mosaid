@@ -454,6 +454,11 @@ export const WorkerRow = z.strictObject({
   siteId: Id.nullable().optional(),
   siteName: z.string().nullable().optional(),
   siteLastDay: IsoDate.nullable().optional(),
+  /**
+   * 0198: the face is the company's neutral silhouette ("photo à prendre"): made without a photo (Excel
+   * import). Cleared by saving a real face. Optional: servers before 0198 do not send it.
+   */
+  photoMissing: z.boolean().optional(),
 });
 
 /** employees.view. Every employee with the "Chantier" group (E-10). */
@@ -464,8 +469,16 @@ export const workersList = defineOp({
 });
 
 /**
+ * 0198 "photo à prendre": on CREATE only, facePhotoPath = PHOTO_PLACEHOLDER_FACE gives the employee the
+ * company's neutral grey silhouette (a real face file made by the server on first use; no upload). It is
+ * never a login face and is listed by employees.missing_photo until a real face is saved. On an update it
+ * is refused (400 invalid_event): a real photo is never put back to the silhouette.
+ */
+export const PHOTO_PLACEHOLDER_FACE = 'placeholder:face';
+
+/**
  * employees.edit. The "Chantier" group of an employee (id null = a new one: displayName and
- * facePhotoPath required). dayRateCentimes sent (even null) needs wages.edit. idDocumentId: a Drive
+ * facePhotoPath required; PHOTO_PLACEHOLDER_FACE = the silhouette, see above). dayRateCentimes sent (even null) needs wages.edit. idDocumentId: a Drive
  * document of the RH folder. A CIN / CNSS change opens the Checker's identity check.
  */
 export const workersSave = defineOp({
@@ -473,7 +486,7 @@ export const workersSave = defineOp({
   input: z.strictObject({
     id: Id.nullable().default(null),
     displayName: z.string().trim().min(1).max(80).optional(),
-    facePhotoPath: PhotoPath.optional(),
+    facePhotoPath: z.union([PhotoPath, z.literal(PHOTO_PLACEHOLDER_FACE)]).optional(),
     active: z.boolean().optional(),
     workerKind: WorkerKind.optional(),
     trade: Trade.optional(),

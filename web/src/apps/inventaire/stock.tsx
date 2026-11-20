@@ -15,8 +15,10 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
+import { usePermissions } from '../../shell/context';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, useProduct, type Product, type ProductDraft } from '../ventes/produits.form';
+import { ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 
 const k = (s: string) => `inventaire:stock.${s}` as LabelKey;
@@ -29,6 +31,25 @@ type ReorderRow = OpOutput<typeof stockReorder>[number];
 
 /** A list filtered on one item: the search facet "Produit: <code>" (the op's item search matches code or name). */
 export const itemSearch = (code: string) => `q=${encodeURIComponent(`item:${code}`)}`;
+
+/**
+ * 0170 (Ali 2026-11-19): a site person (site codes, no sites.view_all; the server's app.stock_site_scoped
+ * from the same codes) reads the stores of its own sites and the depot only, so its totals and "under the
+ * minimum" count those stores only: the lists say so. Owner and office roles: no label.
+ */
+export function isStockSiteScoped(granted: ReadonlySet<string>): boolean {
+  return !granted.has('sites.view_all') && (granted.has('sites.view') || granted.has('site_requests.draft') || granted.has('attendance.draft'));
+}
+
+export function SiteScopeBanner() {
+  const granted = usePermissions();
+  if (!isStockSiteScoped(granted)) return null;
+  return (
+    <p className="o-form-banner o-stock-site-scope" role="status" data-tone="info">
+      {i18n.t('stock.siteScoped', { ns: 'inventaire' })}
+    </p>
+  );
+}
 
 // ---- Analyse › Stock (I-40) ----------------------------------------------------------------------------
 
@@ -76,6 +97,8 @@ export const STOCK_LIST = defineList({
   actionMenu: [],
   // a new product is made in Ventes / Achats (items.save needs a photo on create)
   createStub: true,
+  importTarget: 'stock_opening',
+  banner: SiteScopeBanner,
 });
 
 // ---- Analyse › Emplacements (I-41) ---------------------------------------------------------------------
@@ -132,6 +155,17 @@ export const EMPLACEMENTS_LIST = defineList({
 
 // ---- Analyse › Historique des déplacements (I-42) ------------------------------------------------------
 
+/**
+ * Where a ledger row opens (pure, L10): its transfer (Interne, or Rebut for a scrap: the to_damaged leg or a leg with
+ * the scrap's reason), else the receipt it traces back to, else nothing. The list follows it only when the person may
+ * open the target (receipts need purchases.view).
+ */
+export function movePath(r: Pick<MoveRow, 'type' | 'transferId' | 'receiptId' | 'reason'>): string | null {
+  if (r.transferId) return `/a/inventaire/${r.type === 'to_damaged' || r.reason !== null ? 'rebut' : 'interne'}/${encodeURIComponent(r.transferId)}`;
+  if (r.receiptId) return `/a/inventaire/receptions/${encodeURIComponent(r.receiptId)}`;
+  return null;
+}
+
 export const MOVES_LIST = defineList({
   op: stockMoves,
   key: 'inventaire.moves.list',
@@ -178,8 +212,8 @@ export const MOVES_LIST = defineList({
   actionMenu: [],
   noCreate: true,
   createStub: true,
-  // no movement form: a row says everything (reversals of manual movements: gaps)
-  rowOpens: false,
+  // no movement form (reversals of manual movements: gaps): a row opens its transfer / scrap or its receipt (L10)
+  rowPath: movePath,
 });
 
 // ---- Opérations › Réassort (I-22) -----------------------------------------------------------------------
@@ -208,10 +242,12 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   sortFields: ['name', 'qty'],
   defaultSort: { field: 'name', dir: 'asc' },
   pageSize: 80,
-  selectionActions: [{ id: 'orderOnce', labelKey: k('actions.orderOnce'), stub: true }],
+  // N5: opens a new Demande de prix already filled in (reassort.dialog.tsx); the buyer types the prices and saves
+  selectionActions: [{ id: 'orderOnce', labelKey: k('actions.orderOnce'), stub: false, dialog: ReorderOrderDialog, needs: ['purchases.manage'] }],
   actionMenu: [],
   noCreate: true,
   createStub: true,
+  banner: SiteScopeBanner,
 });
 
 // ---- Produits: the Ventes product form with the stock smart buttons (I-31) ------------------------------

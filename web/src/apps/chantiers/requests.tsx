@@ -17,12 +17,13 @@ import {
   siteRequestsToPurchaseOrder,
   siteRequestsToTransfer,
   suppliersList,
+  transfersGet,
   unitsList,
   vatRates,
   type OpOutput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { request } from '../../api/client';
 import { useApiClient, useOp } from '../../api/query';
@@ -38,14 +39,16 @@ import type { FieldDef, FormAction, FormDef, SmartButton } from '../../views/for
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { photoUrl } from '../ventes/produits.values';
 import { withSiteEvent } from './events';
-import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requestErrors, requestLinesInput, statusKey, type OrderLineDraft, type RequestLineDraft, type TransferLineDraft } from './logic';
+import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requestErrors, requestLinesInput, statusKey, transferQtyFor, type OrderLineDraft, type RequestLineDraft, type TransferLineDraft } from './logic';
 import { useWrite } from './panels';
 import { BigButton, Refusal, Row } from './ui';
 
-export type SiteRequest = NonNullable<OpOutput<typeof siteRequestsGet>>;
+/** The request as the form shows it; transferPath = where its transfers open (null: none, or no right to open them). */
+export type SiteRequest = NonNullable<OpOutput<typeof siteRequestsGet>> & { transferPath?: string | null };
 type RequestRow = RowOf<typeof siteRequestsList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const requestPath = (id: string) => `/a/chantiers/demandes/${id}`;
@@ -127,18 +130,89 @@ export function requestActions(r: SiteRequest | null): FormAction<SiteRequest>[]
 
 export function requestSmartButtons(r: SiteRequest): SmartButton[] {
   const out: SmartButton[] = [{ id: 'site', labelKey: ck('request.smart.site'), count: null, icon: 'document', to: `/a/chantiers/chantiers/${r.projectId}`, fit: true }];
-  if (r.purchaseOrderId) out.push({ id: 'po', labelKey: ck('request.smart.po'), count: null, icon: 'sales', to: `/a/achats/bons/${r.purchaseOrderId}`, fit: true });
-  if (r.transferIds.length > 0) out.push({ id: 'transfers', labelKey: ck('request.smart.transfers'), count: r.transferIds.length, icon: 'truck', inert: true });
+  if (r.purchaseOrderId) out.push({ id: 'po', labelKey: ck('request.smart.po'), count: null, icon: 'sales', to: `/a/achats/bons/${r.purchaseOrderId}`, fit: true, needs: ['purchases.view'] });
+  // one transfer: opens it in Inventaire (stock.view_movements); several: the Transferts tab lists each with its link
+  if (r.transferIds.length > 0) out.push({ id: 'transfers', labelKey: ck('request.smart.transfers'), count: r.transferIds.length, icon: 'truck', ...(r.transferPath ? { to: r.transferPath } : { inert: true }) });
   return out;
+}
+
+/** A transfer made from a request opens in Inventaire › Interne (transfers.get). */
+export const transferPath = (id: string) => `/a/inventaire/interne/${encodeURIComponent(id)}`;
+
+function useRequest(rid: string | null) {
+  const q = useOp(siteRequestsGet, { requestId: rid ?? NO_ID }, { enabled: rid !== null });
+  const open = useOpenable();
+  const only = q.data && q.data.transferIds.length === 1 ? open(transferPath(q.data.transferIds[0]!)) : null;
+  const data = useMemo(() => (q.data ? { ...q.data, transferPath: only } : q.data), [q.data, only]);
+  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+}
+
+/** Transferts tab (stock.view_movements): each transfer the request made (transfers.get), opening in Inventaire. */
+function RequestTransfers({ rec }: { rec: SiteRequest }) {
+  const label = useLabel();
+  return (
+    <div className="o-cw-tab">
+      <table className="o-cw-table" aria-label={label(ck('request.tabs.transfers'))}>
+        <thead>
+          <tr>
+            <th>{label(ck('request.transfer.item'))}</th>
+            <th className="o-cw-num">{label(ck('request.line.qty'))}</th>
+            <th>{label(ck('request.transfer.route'))}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rec.transferIds.map((id) => (
+            <TransferRowOf key={id} id={id} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function TransferRowOf({ id }: { id: string }) {
+  const label = useLabel();
+  const open = useOpenable();
+  const q = useOp(transfersGet, { transferId: id });
+  if (q.isPending)
+    return (
+      <tr>
+        <td colSpan={4}>
+          <Loading rows={1} />
+        </td>
+      </tr>
+    );
+  if (q.isError || !q.data)
+    return (
+      <tr>
+        <td colSpan={4}>{q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : label(ck('request.transfer.gone'))}</td>
+      </tr>
+    );
+  const t = q.data;
+  const to = open(transferPath(t.id));
+  return (
+    <tr>
+      <td>{t.itemName}</td>
+      <td className="o-cw-num" dir="ltr">
+        {formatQty(t.qtyBase)} {t.unitCode}
+      </td>
+      <td>{i18n.t('request.transfer.routeValue', { ns: 'chantiers', from: t.fromLocationName, to: t.toLocationName })}</td>
+      <td>
+        {to && (
+          <Link className="o-link" to={to}>
+            {label(ck('request.transfer.open'))}
+          </Link>
+        )}
+      </td>
+    </tr>
+  );
 }
 
 export const REQUEST_FORM: FormDef<SiteRequest, Record<string, never>> = {
   key: 'chantiers.demande.form',
   newPath: '/a/chantiers/demande',
-  useRecord(rid) {
-    const q = useOp(siteRequestsGet, { requestId: rid ?? NO_ID }, { enabled: rid !== null });
-    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
-  },
+  useRecord: useRequest,
   recordId: (r) => r.id,
   title: (r) => r?.displayNumber ?? null,
   titleLabelKey: ck('request.titleLabel'),
@@ -160,7 +234,10 @@ export const REQUEST_FORM: FormDef<SiteRequest, Record<string, never>> = {
   actions: (r) => requestActions(r),
   left: [ro('project', (r) => r.projectName), ro('askedBy', (r) => r.askedByName ?? ''), ro('neededOn', (r) => r.neededOn, 'date'), ro('note', (r) => r.note, 'text', (r) => !r?.note)],
   right: [ro('createdAt', (r) => r.createdAt, 'date'), ro('decidedAt', (r) => r.decidedAt, 'date', (r) => !r?.decidedAt), ro('decidedBy', (r) => r.decidedByName ?? '', 'char', (r) => !r?.decidedByName)],
-  tabs: [{ id: 'lines', labelKey: ck('request.tabs.lines'), panel: RequestLines }],
+  tabs: [
+    { id: 'lines', labelKey: ck('request.tabs.lines'), panel: RequestLines },
+    { id: 'transfers', labelKey: ck('request.tabs.transfers'), panel: RequestTransfers, needs: ['stock.view_movements'], when: (r) => (r?.transferIds.length ?? 0) > 0 },
+  ],
 };
 
 function RequestLines({ rec }: { rec: SiteRequest }) {
@@ -201,9 +278,33 @@ const lineLabel = (l: SiteRequest['lines'][number]) => [l.itemName, l.text].filt
 export function orderLinesOf(r: SiteRequest, defaultVatBp: number): OrderLineDraft[] {
   return r.lines.map((l) => ({ key: String(l.position), label: lineLabel(l), itemId: l.itemId, unitId: l.unitId, qty: qtyInput(l.qty), price: '', vatRateBp: defaultVatBp }));
 }
-export function transferLinesOf(r: SiteRequest): TransferLineDraft[] {
-  return r.lines.map((l) => ({ key: String(l.position), label: lineLabel(l), itemId: l.itemId, qty: qtyInput(l.qty) }));
+/**
+ * Transfer lines seeded from the request (pure, B2): site_requests.to_transfer takes qtyBase only, so the quantity
+ * asked is copied only when its unit is the item's base unit (baseUnitOf: item id -> base unit id); a line asked in
+ * another unit (e.g. 2 palettes of an item kept in sacs) starts empty and the office types it in the base unit.
+ */
+export function transferLinesOf(r: SiteRequest, baseUnitOf: (itemId: string) => string | null): TransferLineDraft[] {
+  return r.lines.map((l) => {
+    const askedQty = qtyInput(l.qty);
+    return {
+      key: String(l.position),
+      label: lineLabel(l),
+      itemId: l.itemId,
+      qty: transferQtyFor({ qty: askedQty, unitId: l.unitId }, l.itemId ? baseUnitOf(l.itemId) : null, l.itemId !== null),
+      askedQty,
+      askedUnitId: l.unitId,
+      askedHadItem: l.itemId !== null,
+    };
+  });
 }
+
+/** The line after the office picks another item: its quantity starts again from what was asked, in the new base unit (pure). */
+export function transferItemChange(l: TransferLineDraft, itemId: string | null, baseUnitOf: (itemId: string) => string | null): TransferLineDraft {
+  return { ...l, itemId, qty: transferQtyFor({ qty: l.askedQty, unitId: l.askedUnitId }, itemId ? baseUnitOf(itemId) : null, l.askedHadItem) };
+}
+
+/** What the site asked, as it asked it ("20 sac"), shown beside each transfer line. */
+const askedText = (l: SiteRequest['lines'][number]) => `${formatQty(l.qty)} ${l.unitCode ?? ''}`.trim();
 
 function useItems() {
   const q = useOp(itemsList, {});
@@ -338,20 +439,41 @@ function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }
   );
 }
 
-/** Transférer: from a depot to the site store, one transfer per line (site_requests.to_transfer, PIN). */
+/**
+ * Transférer: from a depot to the site store, one transfer per line (site_requests.to_transfer, PIN). The quantity is
+ * sent as qtyBase, so the lines wait for the items and units: each quantity is typed in the item's base unit, shown
+ * beside it, and what the site asked stays in view (B2).
+ */
 function TransferDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }) {
+  const label = useLabel();
+  const items = useOp(itemsList, {});
+  const units = useOp(unitsList, {});
+  const failed = items.isError ? items : units.isError ? units : null;
+  if (!items.data || !units.data)
+    return (
+      <Dialog title={label(ck('transfer.title'))} onClose={onClose} buttons={[{ label: label('views:dialog.cancel'), onClick: onClose }]}>
+        {failed ? <ErrorState error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading rows={3} />}
+      </Dialog>
+    );
+  return <TransferForm rec={rec} items={items.data} units={units.data} onClose={onClose} />;
+}
+
+function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; items: OpOutput<typeof itemsList>; units: OpOutput<typeof unitsList>; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const w = useWrite();
-  const items = useItems();
+  const items = all.filter((i) => i.active);
+  const baseUnitOf = (itemId: string) => all.find((i) => i.id === itemId)?.baseUnitId ?? null;
+  const unitCode = (unitId: string | null) => (unitId ? (units.find((u) => u.id === unitId)?.code ?? '') : '');
   const locations = useOp(locationsList, {});
   const depots = (locations.data ?? []).filter((l) => l.active && (l.kind === 'warehouse' || l.kind === 'vehicle'));
   const [from, setFrom] = useState('');
-  const [lines, setLines] = useState<TransferLineDraft[]>(() => transferLinesOf(rec));
+  const [lines, setLines] = useState<TransferLineDraft[]>(() => transferLinesOf(rec, baseUnitOf));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [eventKey] = useState(() => `site.transfer:${rec.id}:${crypto.randomUUID()}`);
   const fromValue = from || depots.find((l) => l.isDefault)?.id || '';
   const set = (key: string, patch: Partial<TransferLineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const asked = new Map(rec.lines.map((l) => [String(l.position), askedText(l)]));
   const submit = () => {
     const e: Record<string, string> = officeLineErrors(lines);
     if (!fromValue) e.from = 'from';
@@ -392,9 +514,20 @@ function TransferDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => voi
         <tbody>
           {lines.map((l) => (
             <tr key={l.key} data-error={errors[l.key] || undefined}>
-              <td>{l.label}</td>
               <td>
-                <select className="o-field__input" aria-label={`${label(ck('order.item'))} ${l.label}`} value={l.itemId ?? ''} onChange={(e) => set(l.key, { itemId: e.target.value || null })}>
+                {l.label}
+                <br />
+                <span className="o-cw-muted" dir="ltr" data-testid={`asked-${l.key}`}>
+                  {asked.get(l.key)}
+                </span>
+              </td>
+              <td>
+                <select
+                  className="o-field__input"
+                  aria-label={`${label(ck('order.item'))} ${l.label}`}
+                  value={l.itemId ?? ''}
+                  onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? transferItemChange(x, e.target.value || null, baseUnitOf) : x)))}
+                >
                   <option value="" />
                   {items.map((i) => (
                     <option key={i.id} value={i.id}>
@@ -405,11 +538,13 @@ function TransferDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => voi
               </td>
               <td>
                 <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
+                <span className="o-cw-baseunit" data-testid={`base-unit-${l.key}`}>{l.itemId ? unitCode(baseUnitOf(l.itemId)) : ''}</span>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      <p className="o-cw-muted">{label(ck('transfer.unitHelp'))}</p>
       <p className="o-cw-muted">{label(ck('transfer.help'))}</p>
       {Object.keys(errors).length > 0 && (
         <p className="o-field__error" role="alert">

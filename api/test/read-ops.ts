@@ -5,6 +5,19 @@ export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
   'people.list',
+  // 0201 (automatic e-mails)
+  'customers.get_mail',
+  // 0202
+  'mail.settings_get',
+  'mail.prefs_get',
+  'mail.outbox_list',
+  // 0156
+  'notices.mine',
+  'recovery.get',
+  // 0194 S4
+  'notices.owner_admins',
+  'notices.owner_not_activated',
+  'account.get',
   // 0106
   'company.legal_get',
   'enrolments.list',
@@ -17,10 +30,14 @@ export const READ_OPS = new Set([
   'locations.list',
   'products.list',
   'runs.open',
+  // 0150 (shop floor)
+  'shopfloor.board',
   'usages.to_confirm',
   // 0102 (SP1)
   'transfers.get',
   'files.get',
+  // 0198
+  'files.face_placeholder',
   // Plan 4b S1
   'customers.list',
   'checks.waiting',
@@ -32,6 +49,9 @@ export const READ_OPS = new Set([
   // Plan 4b S2 + aggregates
   'deliveries.list',
   'deliveries.get',
+  // 0168 bon de retour
+  'delivery_returns.list',
+  'delivery_returns.get',
   'invoices.list',
   'invoices.get',
   'quotes.aggregate',
@@ -74,6 +94,7 @@ export const READ_OPS = new Set([
   'stock.items',
   'stock.reorder',
   'stock.moves',
+  'stock.openings',
   'transfers.list',
   'batches.list',
   'batches.suggest',
@@ -130,6 +151,13 @@ export const READ_OPS = new Set([
   'tasks.get',
   'timesheets.list',
   'timesheets.aggregate',
+  // CRM (0145)
+  'opportunities.list',
+  'opportunities.aggregate',
+  'opportunities.get',
+  'crm_stages.list',
+  'crm_lost_reasons.list',
+  'crm_tags.list',
   // Pointage (0080)
   'attendance.sheet_get',
   'attendance.list',
@@ -140,6 +168,8 @@ export const READ_OPS = new Set([
   'workers.proposals',
   'workers.list',
   'workers.identity_check',
+  // 0198
+  'employees.missing_photo',
   // Marchés publics (0068)
   'tenders.list',
   'tenders.aggregate',
@@ -151,8 +181,40 @@ export const READ_OPS = new Set([
   'tender_lines.list',
   'guarantees.list',
   'guarantees.get',
+  // MP3 (0130-0134): contracts and décomptes
+  'contracts.list',
+  'contracts.get',
+  'contract_term_sets.list',
+  'contract_lines.list',
+  'service_orders.list',
+  'amendments.list',
+  'receptions.list',
+  'attachements.list',
+  'attachements.get',
+  'decomptes.list',
+  'decomptes.get',
+  'holdbacks.list',
+  'public_payments.list',
   'company_qualifications.list',
   'vault.expiring',
+  // 0135
+  'tender_notices.list',
+  'tender_notices.get',
+  'tender_notices.match_link',
+  'tender_notices.status',
+  // 0180 (Marchés recommendations R1)
+  'marches_reco.profile_get',
+  'marches_reco.list',
+  'marches_reco.get',
+  'marches_reco.paper_alerts',
+  'marches_reco.capacity',
+  'marches_reco.digest',
+  'marches_reco.similar',
+  'marches_reco.alerts_list',
+  // 0181 (R3)
+  'marches_reco.history_list',
+  'marches_reco.patterns',
+  'marches_reco.price_position',
   // Wholesale (0088 / 0089)
   'items.packaging',
   'packagings.list',
@@ -164,6 +226,25 @@ export const READ_OPS = new Set([
   'customer_prices.list',
   'prices.for_line',
   'discount_limits.list',
+  // Wholesale G5 (0167)
+  'instruments.list',
+  'bank_deposits.list',
+  'bank_deposits.get',
+  'customers.statement',
+  'bills.late_list',
+  // Wholesale G3 (0165)
+  'customers.exposure',
+  'customers.credit_check',
+  'customers.credit_colour',
+  'customers.credit_hold',
+  'rep.credit_holds',
+  // Wholesale G4 (0166)
+  'delivery_zones.list',
+  'rep_scopes.list',
+  'rep.customers',
+  'rep.quotes',
+  'rep.orders',
+  'rep.quote_get',
   // Voice (0110)
   'voice.status',
   // AI connectors (0098)
@@ -171,5 +252,21 @@ export const READ_OPS = new Set([
   'ai_connections.list',
   'ai_connections.mine',
   'ai_tool_calls.list',
+  // Boîte de réception (0115)
+  'inbox.list',
+  'inbox.counts',
+  'inbox.get',
+  'inbox.bin_list',
+  // Marchés AI (0140 / 0141)
+  'ai_proposals.list',
+  'ai_proposals.get',
+  'ai.budget',
+  'ai.usage_summary',
+  // Imports (0195)
+  'imports.targets',
+  'imports.list',
+  'imports.get',
+  'imports.rows',
+  'partners.index',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

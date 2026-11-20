@@ -67,8 +67,8 @@ export const ORDRES_LIST = defineList({
     { id: 'start', labelKey: k('columns.start'), widget: 'date', value: (r) => r.createdAt, sort: 'date', width: 100 },
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => r.productName, sort: 'product', grow: true },
     { id: 'activity', labelKey: k('columns.activity'), widget: 'text', value: () => null, width: 121, stub: true },
-    // runs.list has the project id only (gaps F-00: + projectName)
-    { id: 'source', labelKey: k('columns.source'), widget: 'text', value: () => null, width: 118, stub: true },
+    // the run's project (runs.list projectName; null = none, or a project the caller may not read)
+    { id: 'source', labelKey: k('columns.source'), widget: 'text', value: (r) => r.projectName, width: 118 },
     { id: 'check', labelKey: k('columns.check'), widget: 'text', value: (r) => (r.needsCheck ? i18n.t('runs.toCheck', { ns: 'fabrication' }) : null), width: 164 },
     { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.quantity, width: 97 },
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: () => null, width: 56, stub: true },
@@ -234,8 +234,15 @@ export function runActions(r: Run | null): FormAction<Run>[] {
   ];
 }
 
+/** The project a run is made for opens in Projet (L10). */
+export const runProjectPath = (projectId: string) => `/a/projet/projets/${encodeURIComponent(projectId)}`;
+
 export function runSmartButtons(r: Run): SmartButton[] {
-  return [{ id: 'overview', labelKey: k('smart.overview'), count: null, icon: 'document', fit: true, to: `/a/fabrication/vue-ensemble?run=${encodeURIComponent(r.id)}` }];
+  return [
+    { id: 'overview', labelKey: k('smart.overview'), count: null, icon: 'document', fit: true, to: `/a/fabrication/vue-ensemble?run=${encodeURIComponent(r.id)}` },
+    // only a project the caller may read (projects.get gave its name)
+    ...(r.projectId && r.projectName !== null ? [{ id: 'project', labelKey: k('smart.project'), count: null, icon: 'document' as const, fit: true, to: runProjectPath(r.projectId) }] : []),
+  ];
 }
 
 type RF = FieldDef<RunDraft, Run>;
@@ -303,6 +310,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
       id: 'project',
       labelKey: k('fields.project'),
       widget: 'many2one',
+      opens: 'project',
       source: projectSource,
       get: (d, r) => (r ? (r.projectId ? { value: r.projectId, label: r.projectName ?? '' } : null) : d.project),
       set: (d, v) => ({ ...d, project: (v as Option | null) ?? null }),

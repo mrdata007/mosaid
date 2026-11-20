@@ -38,7 +38,7 @@ test('Analyse › Ventes: graph with the reference facets; pivot total = the SQL
   await page.getByRole('menuitem', { name: 'Ventes', exact: true }).click();
   await expect(page).toHaveURL(/\/a\/ventes\/analyse-ventes$/);
   await expect(page.locator('.o-breadcrumbs')).toHaveText('Analyse des ventes');
-  await expect(page.locator('.o-facet')).toHaveText(['Bons de commandes', 'Date de la commande : 365 derniers jours']);
+  await expect(page.locator('.o-facet')).toHaveText(['Bons de commande', 'Date de la commande : 365 derniers jours']);
   await expect(page.locator('.o-graph canvas')).toBeVisible();
   expect(aggregates(seen)[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18', dateTo: '2026-11-18' });
   // the pivot: grand total and the one month = the SQL sum (Total hors taxes)

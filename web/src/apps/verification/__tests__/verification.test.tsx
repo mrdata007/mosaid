@@ -4,7 +4,7 @@
 // server's self-approval refusal said in French, the owner's own approval flagged, network retry = same decision,
 // already_decided, the session history and the systray counter.
 import { checksDecide, checksWaiting, mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +37,7 @@ import {
   rememberDecided,
   requesters,
   subjectOf,
+  subjectPath,
   typesIn,
   type WaitingRow,
 } from '../logic';
@@ -325,16 +326,44 @@ describe('review and decide', () => {
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
   });
 
-  it('customer: legal fields now, ICE 15 digits, RC not in Mosaid; approve', async () => {
+  it('customer: legal fields now, ICE 15 digits, RC with its city and patente (0197); approve', async () => {
     const { user, calls } = renderAt(at(CK.customer));
     expect(await screen.findByText('Riad Essaouira SARL')).toBeInTheDocument();
     expect(screen.getByText('001234567000089')).toBeInTheDocument();
     expect(screen.getByText('15 chiffres')).toBeInTheDocument();
-    expect(screen.getByText('Pas encore enregistré dans Mosaid')).toBeInTheDocument();
+    expect(screen.getByText('4567 Essaouira')).toBeInTheDocument();
+    expect(screen.getByText('50123456')).toBeInTheDocument();
     expect(screen.getByText('40211876')).toBeInTheDocument();
     expect(screen.getByText('12 rue du Port')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
+  });
+
+  it('L11 subjectPath: each subject to its record screen; none for company papers or unknown types', () => {
+    expect(subjectPath('supplier_invoice', 'b1')).toBe('/a/comptabilite/factures-fournisseurs/b1');
+    expect(subjectPath('customer', 'c1')).toBe('/a/ventes/clients/c1');
+    expect(subjectPath('supplier', 's1')).toBe('/a/comptabilite/fournisseurs/s1');
+    expect(subjectPath('invoice', 'i1')).toBe('/a/comptabilite/factures/i1');
+    expect(subjectPath('tender_bid', 't1')).toBe('/a/marches/appels-offres/t1');
+    expect(subjectPath('guarantee', 'g1')).toBe('/a/marches/cautions/g1');
+    expect(subjectPath('worker_identity', 'e1')).toBe('/a/employes/employes/e1');
+    expect(subjectPath('company_legal', 'x')).toBeNull();
+    expect(subjectPath('company_qualification', 'x')).toBeNull();
+    expect(subjectPath('future_subject', 'x')).toBeNull();
+  });
+
+  it('L11: the review links to the customer card the Checker may open', async () => {
+    renderAt(at(CK.customer));
+    expect(await screen.findByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', expect.stringMatching(/^\/a\/ventes\/clients\/.+/));
+  });
+
+  it('L11: no link to a bill for the Checker (no purchases.view); the link with purchases.view', async () => {
+    renderAt(at(CK.bill));
+    await screen.findByRole('button', { name: 'Approuver' });
+    expect(screen.queryByRole('link', { name: 'Ouvrir la fiche' })).toBeNull();
+    cleanup();
+    renderAt(at(CK.bill), { permissions: [...CHECKER, 'purchases.view'] });
+    expect(await screen.findByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', expect.stringMatching(/^\/a\/comptabilite\/factures-fournisseurs\/.+/));
   });
 
   it('supplier with a 14-digit ICE: the warning', async () => {

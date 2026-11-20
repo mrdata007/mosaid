@@ -14,9 +14,12 @@ import { parseMasterKey } from '../../../api/src/files/crypto.js';
 import { seedCatalog, seedCompany, seedPartners } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
-const PORT = 8080;
-const ORIGIN = 'http://localhost:4173';
-const STATE_FILE = join(tmpdir(), 'mosaid-real-api-e2e.json');
+// Ports, origin and state file can be moved so a worktree runs its own copy beside another one; the defaults are the
+// ones of playwright.real-api.config.ts. MOSAID_E2E_* (playwright.reco-api.config.ts) first, then E2E_* (imports.spec.ts).
+const PORT = Number(process.env.MOSAID_E2E_API_PORT ?? process.env.E2E_API_PORT ?? 8080);
+const CONTROL_PORT = Number(process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081);
+const ORIGIN = process.env.MOSAID_E2E_WEB_ORIGIN ?? process.env.E2E_WEB_ORIGIN ?? 'http://localhost:4173';
+const STATE_FILE = process.env.E2E_STATE_FILE ?? join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
 
 const t = await createTestDb();
 const company = await seedCompany(t, 'Atelier Démo E2E');
@@ -67,8 +70,34 @@ createServer((req, res) => {
     );
     return;
   }
+  // Marchés recommandations: invented public notices (the importer never runs here), open for 20 days
+  if (req.method === 'POST' && req.url === '/sql/reco-notices') {
+    t.asAdmin(async (q) => {
+      const notices: [string, string, string, string, string, number, number][] = [
+        ['910001', 'AO 52/2026', 'Réfection de la voirie et des trottoirs du quartier Hay Riad', 'Commune de Rabat', 'Rabat', 140_400_000, 1_500_000],
+        ['910002', 'AO 90/2026', 'Réfection de la voirie du centre de Salé', 'Commune de Salé', 'Salé', 210_000_000, 2_500_000],
+        ['910003', 'AO 61/2026', 'Aménagement d’un jardin public', 'Commune de Kénitra', 'Kénitra', 90_000_000, 900_000],
+      ];
+      for (const [ref, reference, object, buyer, place, est, caution] of notices)
+        await q(
+          `INSERT INTO tender_notices (portal_ref, portal_org, official_url, procedure, nature, reference, object, buyer_name, place,
+                                       estimate_centimes, caution_centimes, submission_deadline, parse_status)
+           VALUES ($1, 'e2e', 'https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseDetailsConsultation&refConsultation=' || $1 || '&orgAcronyme=e2e',
+                   'aoo', 'travaux', $2, $3, $4, $5, $6, $7, date_trunc('hour', now() + interval '20 days'), 'ok')
+           ON CONFLICT DO NOTHING`,
+          [ref, reference, object, buyer, place, est, caution],
+        );
+    }).then(
+      () => res.end('ok'),
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   res.end(String(shiftMs));
-}).listen(8081, '127.0.0.1');
+}).listen(CONTROL_PORT, '127.0.0.1');
 
 const app = buildServer({
   now,
@@ -141,5 +170,11 @@ const marchesCodes = {
   checker: await adminEnrolment(t.db, { companyId: company.companyId, userId: company.userIds.checker, isShop: false, label: 'e2e marches checker' }),
 };
 
-writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes }));
+// Excel import (plan 2026-11-19 S3): the owner (data.import, partners.edit) imports a customers file
+const importsCode = await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e imports owner' });
+
+// Marchés recommandations / Analyse: the owner's own browser
+const recoCodes = { owner: await adminEnrolment(t.db, { companyId: company.companyId, userId: owner, isShop: false, label: 'e2e reco owner' }) };
+
+writeFileSync(STATE_FILE, JSON.stringify({ webCode, phoneDeviceId, customerId: partners.customer, driveCodes, projetCodes, marchesCodes, recoCodes, importsCode }));
 console.log(`real API ready on ${PORT}`);

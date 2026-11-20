@@ -64,6 +64,18 @@ async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
           IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_auth') THEN
             CREATE ROLE app_auth NOLOGIN NOBYPASSRLS;
           END IF;
+          -- 0135's importer role, same reason.
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_notice_importer') THEN
+            CREATE ROLE app_notice_importer NOLOGIN NOBYPASSRLS;
+          END IF;
+          -- 0202's automatic e-mails role, same reason.
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_mailer') THEN
+            CREATE ROLE app_mailer NOLOGIN NOBYPASSRLS;
+          END IF;
+          -- 0205's staff role (admin dashboard), same reason.
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_staff') THEN
+            CREATE ROLE app_staff NOLOGIN NOBYPASSRLS;
+          END IF;
         END $$;
       `);
     } finally {

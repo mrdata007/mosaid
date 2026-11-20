@@ -2,7 +2,7 @@
 // existing list (Stock bas: the reorder list). Only the ops this person may call are asked (logic.wanted); a null section or a figure not asked
 // has no tile (never a 0). Loading: one skeleton; a failed figure: its tile is left out and one line offers
 // Réessayer; no tile at all: the empty state. "Ouvrir cette page à la connexion" = a browser screen preference.
-import { accountingDashboard, projectsList, purchaseOrdersKpis, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -11,11 +11,11 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, StackIcon, TruckIcon } from '../../views/icons';
+import { BuildingIcon, CheckIcon, ClockIcon, InOutIcon, InvoiceIcon, LayersIcon, PaperclipIcon, PersonIcon, StackIcon, StarIcon, TruckIcon } from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { checksWaitingAny } from '../verification/logic';
-import { homeTiles, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
+import { dueActivities, homeTiles, SHEETS_CAP, markAccueilSeen, readHomeStart, TARGETS, targetUrl, TILE_ICON, wanted, writeHomeStart, type Deadline, type Pick, type Sources, type Tile, type TileIcon, type TileLine } from './logic';
 import './accueil.css';
 
 const ICONS: Record<TileIcon, (p: { className?: string }) => ReactNode> = {
@@ -24,9 +24,12 @@ const ICONS: Record<TileIcon, (p: { className?: string }) => ReactNode> = {
   cash: StackIcon,
   check: CheckIcon,
   clock: ClockIcon,
+  star: StarIcon,
   truck: TruckIcon,
   layers: LayersIcon,
   building: BuildingIcon,
+  person: PersonIcon,
+  paperclip: PaperclipIcon,
 };
 
 /** Tenders still being prepared (repère … préparation), soonest deadline first (the server's sort). */
@@ -41,6 +44,14 @@ const TENDERS_INPUT = {
 };
 /** Jobs accepted (en cours): the list's total only. */
 const SITES_INPUT = { filters: ['accepted'] as 'accepted'[], groupBy: null, search: null, sort: { field: 'created' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, tagId: null };
+/** Signed sheets waiting for validation: the same call as Pointage › À valider (one cache). At most 200 come back. */
+const SHEETS_INPUT = { projectId: null, statuses: ['signe' as const], from: null, to: null, limit: SHEETS_CAP };
+/** Material requests still 'demande': the list's total only. */
+const REQUESTS_INPUT = { filters: ['demande'] as 'demande'[], groupBy: null, search: null, sort: { field: 'date' as const, dir: 'desc' as const }, offset: 0, limit: 1, groupKey: null, projectId: null };
+/** Papers expiring within 30 days or expired (Pièces de la société, same filters): the total only. */
+const PAPERS_INPUT = { filters: ['expiring', 'expired'] as ('expiring' | 'expired')[], groupBy: null, search: null, sort: { field: 'expires' as const, dir: 'asc' as const }, offset: 0, limit: 1, groupKey: null, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false };
+/** The same papers, already expired only: the tile's red. */
+const EXPIRED_INPUT = { ...PAPERS_INPUT, filters: ['expired'] as ('expiring' | 'expired')[] };
 
 function Line({ line }: { line: TileLine }) {
   const { t } = useTranslation('accueil');
@@ -50,6 +61,12 @@ function Line({ line }: { line: TileLine }) {
         return t('line.bank', { date: line.date ? formatDateValue(line.date) : '' });
       case 'cashRegisters':
         return t('line.cashRegisters');
+      case 'cautions':
+        return t('line.cautions');
+      case 'cautionsBlocked':
+        return t('line.cautionsBlocked');
+      case 'setProfile':
+        return t('line.setProfile');
       default:
         return t(`line.${line.key}`, { count: line.count ?? 0 });
     }
@@ -60,9 +77,34 @@ function Line({ line }: { line: TileLine }) {
       {line.centimes !== undefined && (
         <span className="o-accueil__amount">
           <Money centimes={line.centimes} />
+          {line.ceilingCentimes !== undefined && (
+            <>
+              <span aria-hidden="true">{SLASH}</span>
+              <Money centimes={line.ceilingCentimes} />
+            </>
+          )}
         </span>
       )}
     </li>
+  );
+}
+
+const SLASH = ' / ';
+
+/** Marchés recommandés: the picks of the week, J-n · score · object. */
+function Picks({ picks }: { picks: Pick[] }) {
+  const { t } = useTranslation('accueil');
+  if (picks.length === 0) return <span className="o-accueil__none">{t('line.noPick')}</span>;
+  return (
+    <ul className="o-accueil__dates" data-picks="">
+      {picks.map((p) => (
+        <li key={p.id} className="o-accueil__date">
+          {p.daysLeft !== null && p.daysLeft >= 0 ? <Chip d={{ id: p.id, reference: '', buyerName: '', daysLeft: p.daysLeft, chip: p.chip }} /> : <span />}
+          <span className="o-accueil__ref">{t('line.score', { score: p.score })}</span>
+          <span className="o-accueil__buyer">{p.object}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -89,7 +131,7 @@ function TileView({ tile }: { tile: Tile }) {
       </span>
       {tile.big && (
         <span className="o-accueil__big" data-danger={tile.danger || undefined}>
-          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.n}
+          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : tile.big.n}
         </span>
       )}
       {tile.deadlines &&
@@ -106,6 +148,7 @@ function TileView({ tile }: { tile: Tile }) {
             ))}
           </ul>
         ))}
+      {tile.picks && <Picks picks={tile.picks} />}
       {tile.lines.length > 0 && (
         <ul className="o-accueil__lines">
           {tile.lines.map((l) => (
@@ -161,12 +204,35 @@ export function AccueilPage() {
   const checks = useOp(checksWaitingAny, {}, { enabled: w.checks });
   const kpis = useOp(purchaseOrdersKpis, {}, { enabled: w.kpis });
   const tenders = useOp(tendersList, TENDERS_INPUT, { enabled: w.tenders });
+  // Marchés recommandés: same right as the tender dates (tenders.view), one call (marches_reco.digest). A refusal
+  // (e.g. 403 pack_off) only leaves its tile out: it never raises the "Réessayer" line nor the error state.
+  const reco = useOp(marchesRecoDigest, {}, { enabled: w.tenders });
   const stock = useOp(stockReorder, {}, { enabled: w.stock });
   const sites = useOp(projectsList, SITES_INPUT, { enabled: w.sites });
-  const asked = [w.dashboard && dash, w.checks && checks, w.kpis && kpis, w.tenders && tenders, w.stock && stock, w.sites && sites].filter((q) => q !== false);
+  const photos = useOp(employeesMissingPhoto, {}, { enabled: w.photos });
+  const activities = useOp(activitiesMySummary, {}, { enabled: w.activities });
+  const sheets = useOp(attendanceList, SHEETS_INPUT, { enabled: w.attendance });
+  const requests = useOp(siteRequestsList, REQUESTS_INPUT, { enabled: w.requests });
+  const papers = useOp(driveDocumentsList, PAPERS_INPUT, { enabled: w.papers });
+  // red only when one is already expired (its own total); "expiring" alone stays neutral
+  const expired = useOp(driveDocumentsList, EXPIRED_INPUT, { enabled: w.papers });
+  const asked = [
+    w.dashboard && dash,
+    w.checks && checks,
+    w.kpis && kpis,
+    w.tenders && tenders,
+    w.stock && stock,
+    w.sites && sites,
+    w.photos && photos,
+    w.activities && activities,
+    w.attendance && sheets,
+    w.requests && requests,
+    w.papers && papers,
+    w.papers && expired,
+  ].filter((q) => q !== false);
 
   const body = () => {
-    if (asked.some((q) => q.isPending)) return <Loading rows={4} />;
+    if (asked.some((q) => q.isPending) || (w.tenders && reco.isPending)) return <Loading rows={4} />;
     const failed = asked.filter((q) => q.isError);
     const s: Sources = {
       // a figure not asked stays undefined even if another screen cached it (no tile)
@@ -174,8 +240,15 @@ export function AccueilPage() {
       checks: w.checks ? checks.data?.length : undefined,
       kpis: w.kpis ? kpis.data : undefined,
       tenders: w.tenders ? tenders.data?.rows : undefined,
+      reco: w.tenders ? reco.data : undefined,
       lowStock: w.stock ? stock.data?.length : undefined,
       sites: w.sites ? sites.data?.total : undefined,
+      photos: w.photos ? photos.data?.count : undefined,
+      activities: w.activities && activities.data ? dueActivities(activities.data) : undefined,
+      sheets: w.attendance ? sheets.data?.length : undefined,
+      requests: w.requests ? requests.data?.total : undefined,
+      papers: w.papers ? papers.data?.total : undefined,
+      papersExpired: w.papers ? expired.data?.total : undefined,
     };
     const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
     const retry = () => failed.forEach((q) => void q.refetch());

@@ -34,6 +34,15 @@ const Lines = z.array(QuoteLineInput).min(1).max(200);
 
 export const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'refused', 'expired', 'cancelled']);
 
+/**
+ * 0166 (GW3): the document's salesperson (Vendeur) and his name. Always sent by the API; optional only so
+ * older fixtures still parse.
+ */
+const Salesperson = {
+  salespersonUserId: Id.nullable().optional(),
+  salespersonName: z.string().nullable().optional(),
+};
+
 export const QuoteRow = z.strictObject({
   id: Id,
   number: z.number().int().nullable(),
@@ -66,6 +75,23 @@ export const vatRates = defineOp({
   name: 'vat.rates',
   input: z.strictObject({}),
   output: z.array(z.strictObject({ rateBp: z.number().int(), label: z.string().nullable(), active: z.boolean() })),
+});
+
+/**
+ * company.edit, fresh PIN (0217 app.set_vat_rate). Adds a rate, or changes the label / active flag of the
+ * company's rate with this value (the rate is the key: a rate's value never changes). No delete: a rate used
+ * on lines stays; inactive only hides it from new lines (invalid_rate on a new line). Every company starts
+ * with 20, 14, 10, 7 and 0 % (0217). Label: at most 60 characters; null or blank = none.
+ */
+export const vatSaveRate = defineOp({
+  name: 'vat.save_rate',
+  input: z.strictObject({
+    rateBp: z.number().int().min(0).max(10000),
+    label: z.string().trim().max(60).regex(/^[^\p{Cc}]*$/u).nullable(),
+    active: z.boolean(),
+  }),
+  output: IdAnswer,
+  stepUp: true,
 });
 
 /**
@@ -112,6 +138,10 @@ export const quotesGet = defineOp({
     orderDisplayNumber: z.string().nullable(),
     cancelledAt: Timestamp.nullable(),
     lines: z.array(QuoteLine),
+    ...Salesperson,
+    /** 0166: who wrote it ('rep' = drafted on the rep's phone) and when the rep submitted it to the office. */
+    source: z.enum(['office', 'rep']).optional(),
+    submittedAt: Timestamp.nullable().optional(),
   }).nullable(),
 });
 
@@ -201,6 +231,7 @@ export const ordersGet = defineOp({
   output: OrderRow.extend({
     /** 0059: locked beside the status (badge "Verrouillé"); cancel / close refused while true. */
     locked: z.boolean(),
+    ...Salesperson,
     quoteDisplayNumber: z.string().nullable(),
     projectId: Id.nullable(),
     createdAt: Timestamp,
@@ -340,6 +371,7 @@ export const SALES_OPS = [
   quotesConfirm,
   quotesCancel,
   vatRates,
+  vatSaveRate,
   quotesList,
   quotesGet,
   quotesCreate,

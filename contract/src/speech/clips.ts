@@ -1,6 +1,6 @@
 // Spoken words for the speaker button (voice design §6.2–6.3). Each spoken number is a list of
 // pre-made clip ids; its text is always made from those ids, so text and audio cannot disagree.
-// All Darija words are drafts "à vérifier" until Ali confirms the check tables.
+// Ali confirmed the check tables (numbers-ary.csv, numbers-fr.csv) and phrases.csv on 2026-11-19.
 
 export type SpeechLang = 'ary' | 'fr';
 export interface Spoken { text: string; clips: string[] }

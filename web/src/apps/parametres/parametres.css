@@ -126,3 +126,123 @@
 .mo-admin__app-link {
   text-decoration: none;
 }
+
+/* 0156: the owner's recovery e-mail (Paramètres généraux) */
+.mo-admin__recovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  align-items: center;
+  margin-block-start: var(--mo-s-2);
+}
+
+.mo-admin__recovery label {
+  flex-basis: 100%;
+}
+
+.mo-admin__recovery .o-field__input {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
+/* 0157: SMS or e-mail for the owner's recovery code; the SMS warning on its own line */
+.mo-admin__recovery-channel {
+  margin-block-start: var(--mo-s-3);
+}
+
+.mo-admin__warn {
+  display: block;
+  color: var(--mo-text-2);
+}
+
+/* Automatic e-mails (2026-11-20): the master switch's confirmation, the two buttons spaced by the gap */
+.mo-mail__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mo-mail__confirm > .o-settings__desc {
+  flex-basis: 100%;
+}
+
+/* Types d'activités (audit S5): own classes (the chatter / list / documents styles are not loaded on this page) */
+.mo-activity-types {
+  inline-size: 100%;
+  margin-block-start: var(--mo-s-3);
+  border-collapse: collapse;
+}
+
+.mo-activity-types th,
+.mo-activity-types td {
+  padding: var(--o-field-pad-block) var(--mo-s-3);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  text-align: start;
+}
+
+.mo-activity-types th {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.mo-activity-types td:last-child {
+  text-align: end;
+}
+
+.mo-activity-types__off {
+  color: var(--o-color-muted);
+}
+
+.mo-activity-types__edit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mo-activity-types__add {
+  margin-block-start: var(--mo-s-3);
+}
+
+.mo-activity-types__form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--o-activity-row-gap) var(--o-activity-label-gap);
+}
+
+.mo-activity-types__label {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.mo-activity-types__input {
+  min-block-size: var(--o-field-h);
+  padding: var(--o-field-pad-block) 0;
+  border: 0;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  background: none;
+  color: var(--o-color-text);
+  font: inherit;
+}
+
+.mo-activity-types__input:focus-visible {
+  border-block-end-color: var(--o-color-action);
+  outline: none;
+}
+
+.mo-activity-types__check {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--mo-s-3);
+}
+
+@media (width < 40em) {
+  .mo-activity-types__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

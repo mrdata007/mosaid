@@ -93,12 +93,22 @@ export function workerCreateInput(d: { displayName: string; trade: string; worke
   return { id: null, displayName: d.displayName.trim(), trade: d.trade.trim(), workerKind: d.workerKind as Worker['workerKind'], facePhotoPath: d.facePhotoPath };
 }
 
+/** 0198 "photo à prendre": the face is still the company's neutral silhouette (made by an import). */
+export const isPhotoMissing = (w: Pick<Worker, 'photoMissing'>): boolean => w.photoMissing === true;
+
 /** The list's filters (OR inside a group, AND across groups); archived employees only with "Archivé". */
 export function filterWorkers(all: readonly Worker[], filters: readonly string[]): Worker[] {
   const kinds = filters.filter((f) => (WORKER_KINDS as readonly string[]).includes(f));
   const archived = filters.includes('archived');
   const noCnss = filters.includes('no_cnss');
-  return all.filter((w) => (archived ? !w.active : w.active) && (kinds.length === 0 || kinds.includes(w.workerKind)) && (!noCnss || w.cnssState === 'a_immatriculer'));
+  const noPhoto = filters.includes('photo_missing');
+  return all.filter(
+    (w) =>
+      (archived ? !w.active : w.active) &&
+      (kinds.length === 0 || kinds.includes(w.workerKind)) &&
+      (!noCnss || w.cnssState === 'a_immatriculer') &&
+      (!noPhoto || isPhotoMissing(w)),
+  );
 }
 
 /** workers.list answers the whole set: filters, search, sort and the page are cut here. */
@@ -114,4 +124,17 @@ export function identityBanner(w: Pick<Worker, 'identityStatus'>): { tone: 'info
   if (w.identityStatus === 'waiting') return { tone: 'info', key: 'waiting' };
   if (w.identityStatus === 'rejected') return { tone: 'danger', key: 'rejected' };
   return null;
+}
+
+/**
+ * The form's banner: a refused identity first (it needs fixing), then "photo à prendre", then an identity
+ * waiting for the Checker. Keys of employes:*.
+ */
+export function employeeBanner(
+  w: Pick<Worker, 'identityStatus' | 'photoMissing'>,
+): { tone: 'info' | 'danger' | 'warning'; key: 'identity.waiting' | 'identity.rejected' | 'photo.banner' } | null {
+  const b = identityBanner(w);
+  if (b?.key === 'rejected') return { tone: 'danger', key: 'identity.rejected' };
+  if (isPhotoMissing(w)) return { tone: 'warning', key: 'photo.banner' };
+  return b ? { tone: 'info', key: 'identity.waiting' } : null;
 }

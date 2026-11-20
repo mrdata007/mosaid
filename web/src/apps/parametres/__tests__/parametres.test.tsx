@@ -5,7 +5,7 @@
 // PIN), the company and the general page; a new person (phone, face, role) and the shop phone account.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename } from '@erp/contract';
+import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename, recoveryGet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -22,7 +22,7 @@ import { ListView } from '../../../views/list/ListView';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { PARAMETRES } from '../app';
-import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, tickable, toggleCode, withRequired } from '../catalogue';
+import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode, withRequired } from '../catalogue';
 import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, uid, type AdminOptions } from '../fixtures';
 import { deviceKind, enrolLink, filterDevices, filterPeople, maskedPhone, normalizePhone, personState, pinDevicesOf, roleChoices, type Device } from '../logic';
 import { chooseVersion, dataCodewords, qrMatrix } from '../qr';
@@ -38,10 +38,11 @@ const VIEWS: ViewRenderers = {
 
 const OWNER_CODES = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage'];
 
-function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOptions; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOptions; first?: FixtureEntry[]; recoveryEmail?: string; recoveryChannels?: { sms: boolean; email: boolean } } = {}) {
   const admin = adminServer(opts.admin);
-  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? OWNER_CODES), ...companyServer({ isOwner: opts.admin?.owner ?? true }), ...admin.entries], {
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? OWNER_CODES), ...companyServer({ isOwner: opts.admin?.owner ?? true, recoveryEmail: opts.recoveryEmail ?? null }), ...admin.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+    ...(opts.recoveryChannels ? { 'POST /v1/web/recovery/channels': { status: 200, body: opts.recoveryChannels } } : {}),
     'POST /v1/files': (b) => ({ status: 200, body: { id: new URLSearchParams((b as { query: string }).query).get('id'), mime: 'image/png', bytes: 10 } }),
     ...admin.routes,
   });
@@ -95,6 +96,12 @@ describe('permission catalogue', () => {
     expect(tickable('stock.post', false)).toBe(true);
     expect(shopViolations(['production.draft', 'sales.view'], true)).toEqual(['sales.view']);
     expect(shopViolations(['sales.view'], false)).toEqual([]);
+    // 0170: site rights + price rights -> a warning (never a block); sites.view_all or no site code -> none
+    expect(sitePriceMix(['sites.view', 'purchase_prices.view', 'purchases.view'])).toEqual(['purchase_prices.view']);
+    expect(sitePriceMix(['attendance.draft', 'sale_prices.view', 'purchase_prices.view'])).toEqual(['purchase_prices.view', 'sale_prices.view']);
+    expect(sitePriceMix(['sites.view', 'sites.view_all', 'purchase_prices.view'])).toEqual([]);
+    expect(sitePriceMix(['purchase_prices.view', 'sale_prices.view'])).toEqual([]);
+    expect(sitePriceMix(['sites.view', 'stock.view_movements'])).toEqual([]);
   });
 });
 
@@ -187,9 +194,10 @@ describe('tile and menus', () => {
     const owner = new Set(OWNER_CODES);
     expect(visibleApps(APPS, owner).map((a) => a.id)).toContain('parametres');
     const ids = (g: Set<string>) => visibleMenu(PARAMETRES, g).flatMap((n) => [n.id, ...(n.children ?? []).map((c) => c.id)]);
-    expect(ids(owner)).toEqual(['general', 'utilisateurs-societes', 'utilisateurs', 'roles', 'appareils', 'inscriptions', 'societes']);
+    // audit S4: Assistants IA › Mes connexions IA for every member (OWNER_CODES has no ai_log.view)
+    expect(ids(owner)).toEqual(['general', 'utilisateurs-societes', 'utilisateurs', 'roles', 'appareils', 'inscriptions', 'societes', 'assistants-ia', 'mes-connexions-ia']);
     expect(ids(new Set(['users.manage']))).not.toContain('societes');
-    expect(visibleApps(APPS, new Set(['sales.view'])).map((a) => a.id)).not.toContain('parametres');
+    expect(visibleMenu(PARAMETRES, new Set(['sales.view'])).map((n) => n.id)).toEqual(['assistants-ia']);
   });
 });
 
@@ -215,7 +223,7 @@ describe('Utilisateurs', () => {
 
   it('an owner (not manageable): role read only, no button, a plain note', async () => {
     renderAt(`/a/parametres/utilisateurs/${PERSON.otherOwner}`);
-    expect(await screen.findByText('Propriétaire du compte : personne d\'autre ne le modifie.')).toBeInTheDocument();
+    expect(await screen.findByText('Propriétaire du compte : personne d\'autre ne peut le modifier.')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Rôle' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajouter un appareil' })).toBeNull();
   });
@@ -229,6 +237,39 @@ describe('Utilisateurs', () => {
     await waitFor(() => expect(calls('people.unlock')).toHaveLength(1));
     expect(calls('people.unlock')[0]!.input).toEqual({ userId: PERSON.locked, deviceId: DEVICE.lockedPhone });
     await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
+  });
+
+  it('0156 a timed lock: minutes left, "Débloquer maintenant" (confirm, PIN kept: no phone to choose)', async () => {
+    const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.locked}`, { admin: { fresh: true, timedLock: true } });
+    expect(await screen.findByText(/il pourra réessayer dans 12 minutes/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Débloquer' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Débloquer maintenant' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Débloquer Youssef Bloqué maintenant' });
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: /Confirmer|Débloquer|OK/ }));
+    await waitFor(() => expect(calls('people.unlock_now')).toHaveLength(1));
+    expect(calls('people.unlock_now')[0]!.input).toEqual({ userId: PERSON.locked });
+    expect(calls('people.unlock')).toHaveLength(0);
+    await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.locked)!.locked).toBe(false));
+  });
+
+  it('0210 a password lock: minutes left, "Débloquer le mot de passe" (confirm), PIN untouched', async () => {
+    const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true, pwLock: true } });
+    expect(await screen.findByText(/nouveau navigateur possible dans 9 minutes/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Débloquer le mot de passe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Débloquer le mot de passe de Karim Exemple' });
+    await user.click(within(dialog).getByRole('button', { name: /Confirmer|Débloquer|OK/ }));
+    await waitFor(() => expect(calls('people.unlock_password')).toHaveLength(1));
+    expect(calls('people.unlock_password')[0]!.input).toEqual({ userId: PERSON.karim });
+    expect(calls('people.unlock_now')).toHaveLength(0);
+    await waitFor(() => expect(admin.state.people.find((p) => p.userId === PERSON.karim)!.pwLockMinutesLeft).toBeNull());
+    expect(admin.state.people.find((p) => p.userId === PERSON.karim)!.hasPin).toBe(true);
+  });
+
+  it('no password lock: no "Débloquer le mot de passe"', async () => {
+    renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { admin: { fresh: true } });
+    expect(await screen.findByRole('heading', { name: 'Karim Exemple' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Débloquer le mot de passe' })).toBeNull();
   });
 
   it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
@@ -362,6 +403,15 @@ describe('Rôles', () => {
     expect(await screen.findByText('Droits enregistrés')).toBeInTheDocument();
   });
 
+  it('0170: site rights + a price right -> a warning (save still allowed); no warning on a role without site rights', async () => {
+    const { user } = renderAt(`/a/parametres/roles/${ROLE.chef}`);
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    expect(screen.queryByText(/droits de chantier et droits de prix/)).toBeNull();
+    await user.click(await screen.findByRole('checkbox', { name: /Voir les prix d'achat/ }));
+    expect(await screen.findByText(/droits de chantier et droits de prix ensemble.*Voir les prix d'achat/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enregistrer les droits' })).toBeEnabled();
+  });
+
   it('a shop phone role: only the shop-safe codes can be ticked', async () => {
     const { user } = renderAt(`/a/parametres/roles/${ROLE.atelier}`);
     await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
@@ -420,9 +470,68 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(screen.getByRole('link', { name: 'Ventes' })).toHaveAttribute('href', '/a/ventes/parametres');
     expect(screen.getByRole('link', { name: 'Comptabilité' })).toHaveAttribute('href', '/a/comptabilite/parametres');
     expect(screen.queryByRole('button', { name: 'Inviter' })).toBeNull();
-    expect(screen.queryByRole('textbox', { name: /mail/i })).toBeNull();
+    // The only e-mail field is the owner's own recovery e-mail (0156), not an invitation.
+    expect(await screen.findAllByRole('textbox', { name: /mail/i })).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'E-mail de récupération' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
     expect(await screen.findByText('Atelier Démo')).toBeInTheDocument();
+  });
+
+  it('0157 recovery channel: SMS chosen, with "e-mail is safer"; e-mail locked until verified, then chosen (PIN)', async () => {
+    const { calls } = renderAt('/a/parametres/general');
+    const sms = await screen.findByRole('radio', { name: /SMS au téléphone …5678/ });
+    expect(sms).toBeChecked();
+    expect(screen.getByText("L'e-mail est plus sûr que le SMS.")).toBeInTheDocument();
+    const mail = screen.getByRole('radio', { name: /^E-mail/ });
+    expect(mail).toBeDisabled();
+    expect(calls('recovery.set_channel')).toHaveLength(0);
+  });
+
+  it('0157 recovery channel with a verified e-mail: picking e-mail calls recovery.set_channel', async () => {
+    const { user, calls } = renderAt('/a/parametres/general', { recoveryEmail: 'patron@example.test' });
+    const mail = await screen.findByRole('radio', { name: /^E-mail/ });
+    expect(mail).toBeEnabled();
+    await user.click(mail);
+    await waitFor(() => expect(calls('recovery.set_channel').map((c) => c.input)).toContainEqual({ channel: 'email' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^E-mail/ })).toBeChecked());
+  });
+
+  it('e-mail only server, no verified e-mail: SMS choice off, no "safer" line, "add and verify an e-mail"', async () => {
+    const { calls } = renderAt('/a/parametres/general', { recoveryChannels: { sms: false, email: true } });
+    const sms = await screen.findByRole('radio', { name: /SMS \(pas disponible pour le moment\)/ });
+    expect(sms).toBeDisabled();
+    expect(screen.queryByRole('radio', { name: /SMS au téléphone/ })).toBeNull();
+    expect(screen.queryByText("L'e-mail est plus sûr que le SMS.")).toBeNull();
+    expect(screen.getByText(/Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^E-mail/ })).toBeDisabled();
+    expect(calls('POST /v1/web/recovery/channels')).toHaveLength(1);
+    expect(calls('recovery.set_channel')).toHaveLength(0);
+  });
+
+  it('e-mail only server, verified e-mail but SMS once stored: the e-mail is shown as the route (0221), no set_channel needed', async () => {
+    const { calls } = renderAt('/a/parametres/general', { recoveryEmail: 'patron@example.test', recoveryChannels: { sms: false, email: true } });
+    const mail = await screen.findByRole('radio', { name: /^E-mail/ });
+    await waitFor(() => expect(mail).toBeChecked());
+    expect(screen.getByRole('radio', { name: /SMS \(pas disponible/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /SMS \(pas disponible/ })).not.toBeChecked();
+    expect(screen.queryByText(/Ajoutez et vérifiez un e-mail/)).toBeNull();
+    expect(calls('recovery.set_channel')).toHaveLength(0);
+  });
+
+  it('0221: e-mail chosen but the new address not verified yet -> "no code can be sent" until it is', async () => {
+    renderAt('/a/parametres/general', {
+      recoveryChannels: { sms: true, email: true },
+      first: [fixture(recoveryGet, { phoneTail: '5678', email: 'neuf@example.test', emailVerified: false, channel: 'email' })],
+    });
+    expect(await screen.findByText(/aucun code de récupération ne peut être envoyé/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /SMS au téléphone …5678/ })).toBeEnabled();
+  });
+
+  it('a server with both providers: the SMS choice stays as before', async () => {
+    renderAt('/a/parametres/general', { recoveryChannels: { sms: true, email: true } });
+    expect(await screen.findByRole('radio', { name: /SMS au téléphone …5678/ })).toBeEnabled();
+    expect(screen.getByText("L'e-mail est plus sûr que le SMS.")).toBeInTheDocument();
+    expect(screen.queryByText(/Ajoutez et vérifiez un e-mail/)).toBeNull();
   });
 
   it('company.edit only (no users.manage): the company box, no people section', async () => {
@@ -438,7 +547,7 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(await screen.findByRole('textbox', { name: 'ICE' })).toHaveValue('001234567000089');
     expect(screen.getByRole('textbox', { name: 'Capital' })).toHaveValue('100000');
     expect(screen.getByRole('combobox', { name: 'Forme juridique' })).toHaveValue('SARL');
-    expect(screen.getByText(/Toute modification des informations légales part au Vérificateur/)).toBeInTheDocument();
+    expect(screen.getByText(/Toute modification des informations légales est soumise au Vérificateur/)).toBeInTheDocument();
   });
 });
 
@@ -493,10 +602,10 @@ describe('0106 company legal details', () => {
     expect(screen.queryByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await typePin(user);
-    expect(await screen.findByText('Enregistré. Les informations légales partent au Vérificateur.')).toBeInTheDocument();
+    expect(await screen.findByText('Enregistré. Les informations légales sont soumises au Vérificateur.')).toBeInTheDocument();
     expect(calls('company.set_legal_details').map((c) => c.input)).toEqual([{ ice: '001234567000090' }, { ice: '001234567000090' }]);
     expect(admin.state.legal.checkStatus).toBe('waiting');
-    expect(await screen.findByText(/attendent le Vérificateur/)).toBeInTheDocument();
+    expect(await screen.findByText(/en attente de validation par le Vérificateur/)).toBeInTheDocument();
   });
 
   it('the server\'s refusal of a shape is said plainly', async () => {

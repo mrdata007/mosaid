@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Ok } from './common.js';
+import { legalIdSchema } from '../legal-ids.js';
 
 export const mePermissions = defineOp({
   name: 'me.permissions',
@@ -24,6 +25,8 @@ export const meCompany = defineOp({
     invoiceNumberFormat: z.string(),
     /** The caller holds the owner role: only then show the owner switches (invoicing live, number format). */
     isOwner: z.boolean(),
+    /** 0175: the construction pack (Chantiers, Pointage, site stores, Marchés) is on. */
+    constructionPack: z.boolean(),
   }),
   shop: true,
 });
@@ -96,18 +99,21 @@ const text = (max: number) =>
     // eslint-disable-next-line no-control-regex
     .regex(/^[^\u0000-\u001f]*$/);
 
-/** ICE: 15 digits. IF 6-10, RC 1-10 (with its city), CNSS 7-10, patente / TP 5-12, RIB 24 digits. [Verify with the accountant.] */
+/**
+ * ICE / IF / RC / patente: the shared rule of legal-ids.ts (0197; spaces, dots, dashes removed: ICE 15 digits,
+ * IF 6-10, RC 1-10 with its city, TP 5-12). CNSS 7-10, RIB 24 digits (spaces removed). [Verify with the accountant.]
+ */
 export const CompanyLegalInput = z.strictObject({
   legalName: text(200).nullable().optional(),
   legalForm: LegalForm.nullable().optional(),
   /** The share capital in centimes; printed by the server as "100 000 DH". */
   capitalCentimes: z.number().int().min(0).max(1_000_000_000_000_000).nullable().optional(),
-  ice: digits(15, 15).nullable().optional(),
-  taxId: digits(6, 10).nullable().optional(),
-  tradeRegister: digits(1, 10).nullable().optional(),
+  ice: legalIdSchema('ice').nullable().optional(),
+  taxId: legalIdSchema('taxId').nullable().optional(),
+  tradeRegister: legalIdSchema('tradeRegister').nullable().optional(),
   /** The court city of the RC (required by the server when an RC is set). */
   tradeRegisterCity: text(60).nullable().optional(),
-  professionalTax: digits(5, 12).nullable().optional(),
+  professionalTax: legalIdSchema('professionalTax').nullable().optional(),
   cnssNumber: digits(7, 10).nullable().optional(),
   address: text(300).nullable().optional(),
   city: text(80).nullable().optional(),

@@ -7,6 +7,7 @@
 // "Nouveau" opens the create dialog over the board or list (?new=1) with one event id per dialog (rule 10).
 // MP1b: list rows / cards carry the activity clock (activityState), the late-filing mark and the site visit (server
 // text); the form prints the bordereau (the server's PDF, kind tender) and tells "vérification à refaire" (checkRedo).
+// Marchés AI: the IA tab (ai.tsx) holds "Lire le dossier (IA)", "Avis IA (go / no-go)" and the tender's proposals.
 import { membersPick, PortalUrl, publicBuyersList, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersMarkWon, tendersRequestCheck, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -25,16 +26,23 @@ import { toListQuery } from '../../views/search/model';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { ActivityClock } from '../../views/list/ActivityClock';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
+import { useOpenable } from '../links';
 import { grants } from '../permissions';
+import { AiPanel } from './ai';
 import { withTenderEvent } from './events';
 import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, type Stage, type Tender } from './logic';
+import { importActions } from '../../views/import/ImportGear';
 import { FileDialog, LostDialog } from './dialogs';
+import { NewContractDialog } from './contracts';
+import { CreateProjectDialog, CreateQuoteDialog } from './next';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
 import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
 
 type TenderRow = RowOf<typeof tendersList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const BASE = '/a/marches/appels-offres';
+const CONFIG_PATH = '/a/marches/configuration';
+const SP = ' ';
 
 export const stageKey = (s: Stage) => mk(`stage.${s}`);
 const STAGE_TONE: Record<Stage, BadgeTone> = { repere: 'neutral', etude: 'info', preparation: 'primary', depose: 'warning', gagne: 'success', perdu: 'danger', annule: 'neutral' };
@@ -287,6 +295,8 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
   const sending = useRef(false);
   const [eventKey] = useState(() => `tender.new:${crypto.randomUUID()}`);
   const buyers = useOp(publicBuyersList, {}, { enabled: grants(granted, ['partners.view']) });
+  // C1a: no public buyer yet -> where to mark some (Configuration, when this person may open it and may mark)
+  const configPath = useOpenable()(grants(granted, ['partners.edit']) ? CONFIG_PATH : null);
   const set = (k: keyof typeof f) => (v: string) => (setF((x) => ({ ...x, [k]: v })), setBad((b) => ({ ...b, [k === 'buyerId' ? 'buyer' : k]: undefined })));
   const create = async () => {
     const deadline = parseLocalText(f.deadline);
@@ -350,6 +360,15 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
       {err('url', mk('create.urlInvalid'))}
       <Row labelKey={mk('fields.reference')}>{(id) => <input id={id} className="o-field__input" aria-invalid={bad.reference || undefined} value={f.reference} onChange={(e) => set('reference')(e.target.value)} />}</Row>
       {err('reference')}
+      {buyers.data?.length === 0 && configPath && (
+        <p className="o-mp-hint">
+          {label(mk('buyers.noneYet'))}
+          {SP}
+          <Link to={configPath} onClick={onClose}>
+            {label(mk('buyers.goConfig'))}
+          </Link>
+        </p>
+      )}
       {(buyers.data?.length ?? 0) > 0 && (
         <Row labelKey={mk('fields.buyerCustomer')}>
           {(id) => (
@@ -514,6 +533,11 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
   if (which.includes('file')) out.push(fa('file', { primary: true, dialog: FileDialog }));
   if (which.includes('won')) out.push(fa('won', { primary: true, confirm: { titleKey: mk('won.title'), bodyKey: mk('won.body') }, run: (c, rec) => c.callOp(tendersMarkWon, { tenderId: rec.id, lotIds: null, winningAmountCentimes: null }), reloadOn: ['invalid_transition'] }));
   if (which.includes('lost')) out.push(fa('lost', { dialog: LostDialog }));
+  // MP3: a won tender becomes a contract (its won lines frozen, the project, the prepared definitive caution)
+  if (r.stage === 'gagne' && r.canManage) out.push(fa('createContract', { primary: true, needs: ['contracts.manage'], dialog: NewContractDialog }));
+  // C1b: the next steps of a won tender open the new project / quote form filled from it (nothing written before Enregistrer)
+  if (r.stage === 'gagne' && r.projectId === null) out.push(fa('createProject', { needs: ['projects.manage'], dialog: CreateProjectDialog }));
+  if (r.stage === 'gagne') out.push(fa('createQuote', { needs: ['sales.manage'], dialog: CreateQuoteDialog }));
   // MP1b: the server's bordereau des prix / détail estimatif (kind tender, tenders.view: every reader may print;
   // the draft / ANNULÉ marks, figures and amounts in words are the server's). Opens in a new tab to read or print.
   out.push(fa('printBordereau', { pdf: 'tender', needs: ['tenders.view'] }));
@@ -521,10 +545,14 @@ export function tenderActions(r: Tender | null): FormAction<Tender>[] {
   return out;
 }
 
+/** Cautions filtered to one tender: guarantees.list search field 'tender' (its reference). */
+export const tenderCautionsPath = (reference: string) => `/a/marches/cautions?q=${encodeURIComponent(`tender:${reference}`)}`;
+
 export function tenderSmartButtons(r: Tender): SmartButton[] {
   return [
-    { id: 'documents', labelKey: mk('smart.documents'), count: r.documentCount, icon: 'document', ...(r.driveFolderId ? { to: `/a/documents/documents?ws=${r.driveFolderId}` } : { inert: true }) },
-    { id: 'caution', labelKey: mk('smart.caution'), count: r.guaranteeCount, icon: 'invoice', to: '/a/marches/cautions' },
+    { id: 'documents', labelKey: mk('smart.documents'), count: r.documentCount, icon: 'document', ...(r.driveFolderId ? { to: `/a/documents/documents?ws=${r.driveFolderId}`, needs: ['drive.view'] as const } : { inert: true }) },
+    // L11: the cautions of this tender (the list's "Appel d'offres" search facet: the reference, removable)
+    { id: 'caution', labelKey: mk('smart.caution'), count: r.guaranteeCount, icon: 'invoice', to: tenderCautionsPath(r.reference) },
   ];
 }
 
@@ -581,6 +609,8 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
   },
   smartButtons: tenderSmartButtons,
   actions: (r) => tenderActions(r),
+  // Excel import of the bordereau des prix (plan T7: tender_lines.import, pack)
+  gear: (r) => (r && r.canManage && !isReadOnly(r.stage) ? importActions<Tender>('tender_lines') : []),
   left: [
     char('buyerName', 'fields.buyer', { required: true, readOnly: locked }),
     char('object', 'fields.object', { required: true, readOnly: locked, widget: 'text' }),
@@ -600,6 +630,8 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
     { id: 'lots', labelKey: mk('tabs.lots'), panel: LotsPanel },
     { id: 'dossier', labelKey: mk('tabs.papers'), panel: PapersPanel },
     { id: 'bordereau', labelKey: mk('tabs.lines'), panel: BordereauPanel },
+    // Marchés AI (0141): read the tender file, go / no-go advice, the AI proposals of the tender
+    { id: 'ia', labelKey: mk('tabs.ai'), panel: AiPanel },
     { id: 'resultat', labelKey: mk('tabs.result'), panel: ResultPanel, when: (r) => r !== null && (r.stage === 'depose' || r.stage === 'gagne' || r.stage === 'perdu' || r.stage === 'annule') },
   ],
 };

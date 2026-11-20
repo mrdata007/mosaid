@@ -4,11 +4,12 @@
 // and the AI assistants (connectors: switches come with the MCP web step, drawn disabled with a plain note). The
 // sidebar links to the app settings that already exist (Ventes V-20, Comptabilité C-60): no second copy of them.
 // Every other P-01 section (langues, discussion, intégrations …) has nothing behind it: not drawn.
-import { devicesList, meCompany, peopleList } from '@erp/contract';
+import { companySetConstructionPack, devicesList, meCompany, mePermissions, peopleList } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useOp } from '../../api/query';
+import { opKey, useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -16,6 +17,9 @@ import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading } from '../../views/states/states';
 import '../../views/settings/settings.css';
+import { ActivityTypesBox } from './activity-types';
+import { MailSection } from './notifications';
+import { RecoveryBox } from './recovery';
 import { VoiceSection } from './voice';
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
@@ -93,11 +97,89 @@ function CompanySection({ canEdit }: { canEdit: boolean }) {
   if (company.isPending) return <Loading rows={2} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
   return (
-    <Section id="companies" title={t('general.companies')}>
-      <Box title={company.data.name} desc={t('general.companyHelp')}>
-        {canEdit && <Go to={`/a/parametres/societes/${encodeURIComponent(company.data.id)}`}>{t('general.updateInfo')}</Go>}
+    <>
+      <Section id="companies" title={t('general.companies')}>
+        <Box title={company.data.name} desc={t('general.companyHelp')}>
+          {canEdit && <Go to={`/a/parametres/societes/${encodeURIComponent(company.data.id)}`}>{t('general.updateInfo')}</Go>}
+        </Box>
+        <Box title={t('general.oneCompany')}>{canEdit && <Go to="/a/parametres/societes">{t('general.manageCompanies')}</Go>}</Box>
+      </Section>
+      {/* 0156: the owner's own recovery code (phone or e-mail), no other admin needed */}
+      {company.data.isOwner && (
+        <Section id="recovery" title={t('recovery.section')}>
+          <RecoveryBox wrap={(title, desc, body) => <Box title={title} desc={desc}>{body}</Box>} />
+        </Section>
+      )}
+      {/* Automatic e-mails (2026-11-20): the company's switches for the owner, everyone's own digests */}
+      <Section id="mail" title={t('mail.section')}>
+        <MailSection isOwner={company.data.isOwner} />
+      </Section>
+    </>
+  );
+}
+
+/**
+ * Métiers (0175): the construction pack switch. Owner only (the database refuses anyone else) with the PIN asked
+ * by the client's step-up dialog. Off hides Chantiers, Pointage, the site stores and Marchés (me.permissions then
+ * leaves their codes out, so tiles and menus go); nothing is deleted. Others see the state, the box disabled.
+ */
+export function PackSection() {
+  const { t } = useTranslation('parametres');
+  const company = useOp(meCompany, {});
+  const set = useOpMutation(companySetConstructionPack);
+  const qc = useQueryClient();
+  if (company.isPending) return <Loading rows={1} />;
+  if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
+  const owner = company.data.isOwner;
+  const on = company.data.constructionPack;
+  const toggle = () =>
+    set.mutate(
+      { on: !on },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({ queryKey: opKey(meCompany, {}) });
+          void qc.invalidateQueries({ queryKey: opKey(mePermissions, {}) });
+        },
+      },
+    );
+  return (
+    <Section id="packs" title={t('general.packs')}>
+      <div className="o-settings__box">
+        <div className="o-settings__left">
+          <input
+            type="checkbox"
+            className="o-check o-settings__check"
+            id="pack-construction"
+            checked={on}
+            disabled={!owner || set.isPending}
+            onChange={toggle}
+          />
+        </div>
+        <div className="o-settings__right">
+          <label className="o-settings__title" htmlFor="pack-construction">
+            {t('general.constructionPack')}
+          </label>
+          <div className="o-settings__desc">{t('general.constructionPackHelp')}</div>
+          <div className="o-settings__desc o-settings__note">{t(owner ? 'general.constructionPackOffNote' : 'general.constructionPackOwner')}</div>
+          {set.isError && set.error.code !== 'pin_required' && (
+            <div className="o-field__error" role="alert">
+              {t('general.constructionPackError')}
+            </div>
+          )}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/** Types d'activités (company.edit, the code activity_types.save asks): the list, add, rename, switch off. */
+function ActivityTypesSection() {
+  const { t } = useTranslation('parametres');
+  return (
+    <Section id="activity-types" title={t('activityTypes.section')}>
+      <Box title={t('activityTypes.title')} desc={t('activityTypes.help')}>
+        <ActivityTypesBox />
       </Box>
-      <Box title={t('general.oneCompany')}>{canEdit && <Go to="/a/parametres/societes">{t('general.manageCompanies')}</Go>}</Box>
     </Section>
   );
 }
@@ -178,6 +260,8 @@ export function GeneralSettingsPage() {
         <div className="o-settings__main">
           {manage && <UsersSection />}
           <CompanySection canEdit={companyEdit} />
+          <PackSection />
+          {companyEdit && <ActivityTypesSection />}
           <VoiceSection />
           {manage && <ConnectorsSection />}
         </div>

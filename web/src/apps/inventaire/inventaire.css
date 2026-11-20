@@ -130,8 +130,55 @@
   color: var(--o-color-danger);
 }
 
+/* GW5 Retourner (M-I-60): the header fields side by side, the note's lines scroll sideways on a phone */
+.o-br-head {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.o-br-lines {
+  overflow-x: auto;
+  margin-block: 8px 12px;
+}
+
+.o-br-lines .o-field__input {
+  min-inline-size: 72px;
+}
+
+/* small grey help: "2 déjà sur un retour en brouillon", "Vide = aujourd'hui" */
+.o-br-hint {
+  color: var(--o-color-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 @media (width <= 767px) {
   .o-opcards {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .o-br-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* N5 Réassort › Commander une fois: one row per item (name, quantity to buy, unit). */
+.o-reorder-lines {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-reorder-lines__row {
+  display: grid;
+  grid-template-columns: 1fr 7rem 4rem;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+
+.o-reorder-lines__qty {
+  text-align: end;
 }

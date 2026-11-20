@@ -1,14 +1,32 @@
 // Process entry: read config, open the pool, listen. Stops cleanly on SIGINT / SIGTERM.
 import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
+import { realModelClient } from './ai/anthropic.js';
+import { realGeminiClient } from './ai/gemini.js';
 import { checkMasterKey } from './files/keycheck.js';
+import { assertPasswordHashingWorks } from './auth/password.js';
+import { devLogRecoverySender } from './auth/recovery.js';
+import { httpRecoverySender } from './auth/recovery-http.js';
+import { diskStore } from './files/store.js';
+import { ModelDocReader, READER_GEMINI_MODEL } from './inbox/model-reader.js';
+import { FakeDocReader } from './inbox/reader.js';
+import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
+import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
 
 let config: Config;
 try {
   config = loadConfig(process.env);
 } catch (e) {
   // The message names variables only (config.ts), never values.
+  console.error((e as Error).message);
+  process.exit(1);
+}
+
+// 0193: passwords are argon2id (node:crypto, Node >= 24.7). A Node without a working argon2 never serves.
+try {
+  await assertPasswordHashingWorks();
+} catch (e) {
   console.error((e as Error).message);
   process.exit(1);
 }
@@ -22,9 +40,42 @@ try {
   await db.end();
   process.exit(1);
 }
-const app = buildServer({ db, config });
+// Marchés AI: a real (paid) model client only when the key is set; the log says on / off, never the key.
+const aiClient = config.anthropicApiKey ? realModelClient(config.anthropicApiKey) : null;
+console.log(`marches_ai_model_client: ${aiClient ? 'on' : 'off'}`);
+// 0157: the providers of the env file (RECOVERY_SMS_* / RECOVERY_EMAIL_*); none = the dev server on
+// loopback logs the code, any other server answers 503 recovery_unavailable.
+const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email: null }, undefined, config.cookieSecure ? null : devLogRecoverySender());
+const app = buildServer({ db, config, aiClient, recoverySender });
+// Inbox reader (0115 / 0200): off unless INBOX_READER says otherwise ('off': no worker at all, so no
+// model call); 'fake' is refused in production; 'claude' (paid, per-company budget) needs the key;
+// 'gemini' (0219) = Gemini first, Opus as backup, needs both keys (config.ts). The log says which
+// reader, never a key.
+const inboxReader =
+  config.inboxReader === 'fake'
+    ? new FakeDocReader()
+    : config.inboxReader === 'claude' && config.anthropicApiKey
+      ? new ModelDocReader(realModelClient(config.anthropicApiKey))
+      : config.inboxReader === 'gemini' && config.geminiApiKey && config.anthropicApiKey
+        ? new ModelDocReader(realGeminiClient(config.geminiApiKey), {
+            model: READER_GEMINI_MODEL,
+            backup: new ModelDocReader(realModelClient(config.anthropicApiKey)),
+          })
+        : null;
+console.log(`inbox_reader: ${inboxReader ? config.inboxReader : 'off'}`);
+// 0206: yes / no flags for the admin dashboard's health page (never a key or a value). Not awaited
+// before listening, and a failure only logs its kind: the customer API starts anyway. The inbox
+// flag is the reader actually running ('claude' without a key runs no reader -> 'off').
+void reportServerFlagsSafely(db, serverFlagsOf({ recovery: config.recovery, aiClient, inboxReader: inboxReader ? config.inboxReader : 'off' }), (m) => app.log.warn(m));
+const stopInbox = inboxReader
+  ? startInboxWorker(
+      { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: inboxReader, log: app.log },
+      config.inboxPollMs ?? 5000,
+    )
+  : null;
 
 const stop = async () => {
+  if (stopInbox) await stopInbox();
   await app.close();
   await db.end();
   process.exit(0);

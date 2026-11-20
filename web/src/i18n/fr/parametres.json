@@ -7,7 +7,38 @@
     "roles": "Rôles",
     "appareils": "Appareils",
     "societes": "Sociétés",
-    "inscriptions": "Codes d'inscription"
+    "inscriptions": "Codes d'inscription",
+    "assistants-ia": "Assistants IA",
+    "mes-connexions-ia": "Mes connexions IA",
+    "connexions-ia": "Connexions IA",
+    "journal-ia": "Journal IA"
+  },
+  "recovery": {
+    "section": "Récupération du compte",
+    "title": "Code de récupération du propriétaire",
+    "help": "Si vous oubliez votre code PIN ou si votre compte est bloqué, un code à 6 chiffres est envoyé par SMS à votre téléphone (…{{tail}}) ou à votre e-mail, selon votre choix ci-dessous.",
+    "helpNoPhone": "Si vous oubliez votre code PIN ou si votre compte est bloqué, un code à 6 chiffres est envoyé à cet e-mail.",
+    "email": "E-mail de récupération",
+    "save": "Enregistrer",
+    "invalid": "Cette adresse e-mail n'est pas valide.",
+    "taken": "Cette adresse est déjà utilisée par une autre personne.",
+    "error": "L'e-mail n'a pas été enregistré. Réessayez.",
+    "unverified": "Pas encore vérifié : cet e-mail ne sert pas tant que vous n'avez pas tapé le code qui y est envoyé.",
+    "verified": "E-mail vérifié.",
+    "sendCheck": "Envoyer un code de vérification",
+    "checkCode": "Code reçu par e-mail",
+    "checkConfirm": "Vérifier",
+    "checkBad": "Code faux ou expiré.",
+    "checkUnavailable": "L'envoi de codes n'est pas encore en service.",
+    "channel": "Envoyer le code de récupération par",
+    "channelSms": "SMS au téléphone …{{tail}}",
+    "channelSmsNoPhone": "SMS (aucun téléphone enregistré)",
+    "channelEmail": "E-mail",
+    "channelEmailFirst": "Enregistrez et vérifiez d'abord votre e-mail.",
+    "smsWarning": "L'e-mail est plus sûr que le SMS.",
+    "channelSmsOff": "SMS (pas disponible pour le moment)",
+    "emailNeeded": "Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte : la récupération se fait par e-mail uniquement.",
+    "emailPending": "Votre e-mail n'est pas encore vérifié : tant qu'il ne l'est pas, aucun code de récupération ne peut être envoyé. Vérifiez-le ci-dessus."
   },
   "general": {
     "title": "Paramètres",
@@ -42,7 +73,13 @@
       "chatgpt": "ChatGPT"
     },
     "connectorHelp": "Relier un assistant IA au compte (lecture et brouillons seulement, avec votre accord).",
-    "connectorLater": "Bientôt disponible."
+    "connectorLater": "Bientôt disponible.",
+    "packs": "Métiers",
+    "constructionPack": "Pack construction",
+    "constructionPackHelp": "Chantiers, Pointage, stocks de chantier et Marchés publics. Pour une entreprise de construction ou d'aménagement.",
+    "constructionPackOffNote": "Désactiver masque ces applications et leurs menus. Rien n'est supprimé : en le réactivant, tout revient comme avant.",
+    "constructionPackOwner": "Seul le propriétaire peut changer ce réglage (code PIN demandé).",
+    "constructionPackError": "Le réglage n'a pas été changé. Réessayez."
   },
   "users": {
     "columns": {
@@ -50,7 +87,8 @@
       "role": "Rôle",
       "kind": "Type",
       "phone": "Téléphone",
-      "state": "Statut"
+      "state": "Statut",
+      "access": "Identifiants"
     },
     "filters": {
       "internal": "Personnes",
@@ -85,7 +123,8 @@
       "kind": "Type",
       "phone": "Téléphone",
       "state": "Statut",
-      "pin": "Code PIN"
+      "pin": "Code PIN",
+      "access": "Identifiants"
     },
     "tabs": {
       "appareils": "Appareils",
@@ -93,7 +132,12 @@
     },
     "banner": {
       "locked": "Bloqué après trop de codes PIN faux. Débloquez-le : il choisira un nouveau code sur un de ses téléphones.",
-      "owner": "Propriétaire du compte : personne d'autre ne le modifie.",
+      "lockedFor_one": "Bloqué après 5 codes PIN faux : il pourra réessayer dans {{count}} minute. Vous pouvez le débloquer maintenant.",
+      "lockedFor_other": "Bloqué après 5 codes PIN faux : il pourra réessayer dans {{count}} minutes. Vous pouvez le débloquer maintenant.",
+      "pwLocked": "Mot de passe bloqué après trop d'essais faux.",
+      "pwLockedFor_one": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minute. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
+      "pwLockedFor_other": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minutes. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
+      "owner": "Propriétaire du compte : personne d'autre ne peut le modifier.",
       "notManageable": "Vous ne pouvez pas modifier cette personne : elle a des droits que vous n'avez pas.",
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
     },
@@ -101,16 +145,23 @@
       "enrol": "Ajouter un appareil",
       "reset": "Réinitialiser le PIN",
       "unlock": "Débloquer",
+      "unlockNow": "Débloquer maintenant",
+      "unlockNowTitle": "Débloquer {{name}} maintenant",
+      "unlockNowBody": "{{name}} pourra se connecter tout de suite avec son code PIN actuel.",
+      "unlockPassword": "Débloquer le mot de passe",
+      "unlockPasswordTitle": "Débloquer le mot de passe de {{name}}",
+      "unlockPasswordBody": "{{name}} pourra de nouveau se connecter sur un nouveau navigateur avec son mot de passe actuel (ou sa fiche d'accès). Si les essais faux venaient de quelqu'un d'autre, le prochain blocage sera plus long.",
       "archive": "Archiver",
       "archiveTitle": "Archiver la personne",
-      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se ferment. Vous pourrez le réactiver.",
+      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se fermeront. Vous pourrez le réactiver.",
       "unarchive": "Réactiver",
       "rename": "Corriger le nom",
-      "face": "Changer le visage"
+      "face": "Changer le visage",
+      "credentials": "Générer des identifiants"
     },
     "errors": {
       "forbidden": "Vous ne pouvez pas donner ce rôle.",
-      "draftOnly": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "draftOnly": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "lastOwner": "Il faut toujours au moins un propriétaire actif.",
       "roleInactive": "Ce rôle est archivé.",
       "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support peut la modifier.",
@@ -135,6 +186,10 @@
       "cancel": "Annuler",
       "required": "Choisissez la photo du visage.",
       "done": "Visage changé"
+    },
+    "access": {
+      "invited": "Invité · expire le {{date}}",
+      "active": "Actif"
     }
   },
   "newPerson": {
@@ -155,7 +210,7 @@
     "refused": {
       "phone_taken": "Ce numéro est déjà celui d'une autre personne.",
       "forbidden_role": "Vous ne pouvez pas donner ce rôle.",
-      "draft_only_role": "Un téléphone d'atelier ne prend qu'un rôle « brouillons seulement ».",
+      "draft_only_role": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "role_inactive": "Ce rôle est archivé."
     }
   },
@@ -169,7 +224,7 @@
     "create": "Créer le lien",
     "retry": "Réessayer",
     "cancel": "Annuler",
-    "pinHelp": "Pour créer ce lien, tapez votre code PIN.",
+    "pinHelp": "Pour créer ce lien, saisissez votre code PIN.",
     "confirmPin": "Valider",
     "doneTitle": "Lien pour {{name}}",
     "scan": "Faites scanner ce QR avec l'appareil, ou ouvrez le lien sur l'appareil.",
@@ -304,6 +359,7 @@
       "saved": "Droits enregistrés",
       "shopHint": "Brouillons seulement : les autres droits sont grisés.",
       "shopBad": "Un téléphone d'atelier ne peut pas avoir : {{codes}}.",
+      "sitePrices": "Attention : droits de chantier et droits de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (par exemple les réceptions du dépôt).",
       "later": "arrive avec les assistants IA",
       "refused": {
         "forbidden_role": "Seul le propriétaire modifie les rôles.",
@@ -334,17 +390,17 @@
       "address": "Adresse",
       "city": "Ville",
       "phone": "Téléphone",
-      "email": "Email",
+      "email": "E-mail",
       "bankName": "Banque",
       "bankAccount": "RIB"
     },
     "tabs": {
       "general": "Informations générales",
-      "branches": "Branches"
+      "branches": "Succursales"
     },
     "banner": {
-      "toChecker": "Toute modification des informations légales part au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
-      "waiting": "Les informations légales attendent le Vérificateur. Les factures officielles attendent son accord.",
+      "toChecker": "Toute modification des informations légales est soumise au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
+      "waiting": "Les informations légales sont en attente de validation par le Vérificateur. Les factures officielles attendent son accord.",
       "rejected": "Le Vérificateur a refusé les informations légales : corrigez-les et enregistrez à nouveau."
     },
     "problems": {
@@ -362,7 +418,7 @@
       "invalidEvent": "Une information n'a pas la forme attendue (par exemple un RC sans la ville du tribunal). Vérifiez les champs.",
       "forbidden": "Vous n'avez pas le droit de modifier la société."
     },
-    "savedToChecker": "Enregistré. Les informations légales partent au Vérificateur."
+    "savedToChecker": "Enregistré. Les informations légales sont soumises au Vérificateur."
   },
   "groups": {
     "ventes": "Ventes",
@@ -373,8 +429,10 @@
     "fabrication": "Fabrication et coûts",
     "projets": "Projets et chantiers",
     "employes": "Employés et présences",
+    "crm": "CRM",
     "marches": "Marchés publics",
     "documents": "Documents",
+    "inbox": "Boîte de réception",
     "administration": "Administration"
   },
   "codes": {
@@ -383,6 +441,7 @@
     "sales_post": "Valider livraisons et factures",
     "sale_prices_view": "Voir les prix de vente",
     "pricelists_manage": "Gérer les listes de prix",
+    "sales_own": "Vendeur : ses propres clients",
     "purchases_draft": "Proposer un achat (brouillon)",
     "purchases_view": "Voir les achats",
     "purchases_manage": "Faire les commandes d'achat",
@@ -390,6 +449,7 @@
     "purchase_prices_view": "Voir les prix d'achat",
     "payments_view": "Voir les paiements clients",
     "payments_record": "Enregistrer un paiement client",
+    "credit_manage": "Fixer la limite de crédit client",
     "supplier_payments_view": "Voir les paiements fournisseurs",
     "supplier_payments_record": "Enregistrer un paiement fournisseur",
     "cash_view": "Voir les caisses",
@@ -428,9 +488,16 @@
     "wages_edit": "Modifier les salaires",
     "attendance_draft": "Faire l'appel (brouillon)",
     "attendance_approve": "Valider les présences",
+    "crm_view": "Ouvrir le CRM (ses opportunités)",
+    "crm_view_all": "Voir toutes les opportunités",
+    "crm_manage": "Gérer les opportunités",
+    "crm_configure": "Configurer le CRM (étapes, motifs de la perte)",
     "tenders_view": "Voir les marchés",
     "tenders_manage": "Préparer les marchés",
     "tenders_submit": "Déposer une offre",
+    "contracts_view": "Voir les marchés signés et décomptes",
+    "contracts_manage": "Gérer les marchés signés et décomptes",
+    "contracts_post": "Facturer un décompte",
     "drive_view": "Ouvrir les documents",
     "drive_upload": "Ajouter des documents",
     "drive_manage": "Gérer dossiers et droits",
@@ -439,7 +506,11 @@
     "audit_view": "Voir le journal d'audit",
     "ai_log_view": "Voir le journal de l'IA",
     "chatter_post": "Écrire des notes et activités",
-    "connectors_link": "Relier un assistant IA"
+    "connectors_link": "Relier un assistant IA",
+    "data_import": "Importer des données (fichiers Excel / CSV)",
+    "inbox_submit": "Envoyer des papiers à la boîte de réception",
+    "inbox_view": "Ouvrir la boîte de réception",
+    "inbox_process": "Traiter la boîte de réception (reclasser, brouillon, rejeter)"
   },
   "voice": {
     "title": "Voix",
@@ -455,8 +526,8 @@
     "languageHelp": "La langue dans laquelle l'application vous parle.",
     "ary": "Darija",
     "fr": "Français",
-    "spendTitle": "Dépense voix ce mois-ci",
-    "spendLabel": "Dépense voix du mois",
+    "spendTitle": "Dépense vocale ce mois-ci",
+    "spendLabel": "Dépense vocale du mois",
     "spendAmount": "{{spent}} $ sur {{cap}} $",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
   },
@@ -487,5 +558,172 @@
     "cancelBody": "Le lien pour « {{label}} » ({{name}}) ne marchera plus. Votre code PIN est demandé.",
     "cancelBack": "Garder",
     "cancelled": "Lien annulé"
+  },
+  "accessSheet": {
+    "generate": "Générer des identifiants",
+    "help": "Une fiche d'accès pour {{name}} : son identifiant et un mot de passe provisoire, valable 7 jours et une seule fois. À la première connexion, il choisira son e-mail, son mot de passe et son code PIN.",
+    "replaces": "Une fiche encore valable pour cette personne ne marchera plus. Votre code PIN est demandé.",
+    "create": "Générer la fiche",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "pinHelp": "Pour générer la fiche, tapez votre code PIN.",
+    "confirmPin": "Valider",
+    "title": "Fiche d'accès",
+    "for": "Pour {{name}}",
+    "address": "Adresse de l'application",
+    "login": "Identifiant",
+    "password": "Mot de passe provisoire",
+    "until": "Valable jusqu'au {{date}}",
+    "once": "À usage unique : vous choisirez votre mot de passe à la première connexion.",
+    "shownOnce": "Ce mot de passe ne sera plus affiché. Imprimez ou copiez la fiche maintenant.",
+    "handOver": "Remettez-la en main propre ou lisez-la au téléphone. Jamais dans une discussion de groupe.",
+    "print": "Imprimer",
+    "copy": "Copier",
+    "copied": "Fiche copiée",
+    "copyByHand": "Copie impossible : recopiez la fiche à la main avant de fermer",
+    "close": "Fermer",
+    "forbidden": "Vous ne pouvez pas générer d'identifiants pour cette personne.",
+    "copyByHandNote": "La copie n'a pas marché. Imprimez la fiche, ou recopiez le mot de passe à la main avant de fermer : il ne sera plus affiché.",
+    "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support Mosaid peut lui donner des identifiants."
+  },
+  "activityTypes": {
+    "section": "Activités",
+    "title": "Types d'activités",
+    "help": "Les types proposés quand on planifie une activité (Discussion), avec leur délai par défaut.",
+    "name": "Nom",
+    "defaultDays": "Délai par défaut (jours)",
+    "state": "État",
+    "on": "Actif",
+    "off": "Désactivé",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "edit": "Modifier",
+    "editOne": "Modifier {{name}}",
+    "add": "Ajouter un type",
+    "addTitle": "Nouveau type d'activité",
+    "editTitle": "Modifier le type d'activité",
+    "active": "Actif (proposé à la planification)",
+    "save": "Enregistrer",
+    "daysBad": "Le délai est un nombre de jours, de 0 à 365.",
+    "empty": "Aucun type d'activité."
+  },
+  "mail": {
+    "section": "E-mails automatiques",
+    "companyTitle": "E-mails automatiques de la société",
+    "companyHelp": "Mosaid envoie ces e-mails tout seul, chaque jour à 8 h. Rien ne part tant que l'envoi n'est pas activé.",
+    "master": "Envoyer les e-mails automatiques",
+    "confirm": "Les e-mails partiront automatiquement aux clients et à l'équipe, sans validation. Avez-vous lu les textes ?",
+    "confirmYes": "Oui, activer",
+    "confirmNo": "Annuler",
+    "kinds": {
+      "c1_reminder": "Rappels de paiement (le lundi)",
+      "c2_quote": "Relances de devis (le lundi)",
+      "c3_statement": "Relevés de compte (le 1er du mois)",
+      "i1_owner": "Résumé quotidien du propriétaire",
+      "m1_new": "Nouveaux avis des marchés (jours ouvrés)",
+      "m2_deadlines": "Dates limites des marchés (le lundi)"
+    },
+    "cap": "Plafond d'envois par jour",
+    "capSave": "Enregistrer le plafond",
+    "capBad": "Un nombre entre 1 et 5000.",
+    "error": "L'enregistrement n'a pas abouti. Réessayez.",
+    "outboxTitle": "Derniers envois",
+    "outboxEmpty": "Aucun envoi pour l'instant.",
+    "colWhen": "Date",
+    "colWhat": "E-mail",
+    "colWho": "Destinataire",
+    "colStatus": "État",
+    "status": {
+      "queued": "En attente",
+      "sending": "En cours",
+      "sent": "Envoyé",
+      "failed": "Échec",
+      "unknown": "Résultat inconnu",
+      "skipped_optout": "Client désinscrit",
+      "skipped_max": "3 rappels atteints",
+      "preview": "Aperçu (non envoyé)"
+    },
+    "mineTitle": "Mes résumés par e-mail",
+    "mineHelp": "Envoyés à votre adresse e-mail vérifiée.",
+    "mineNone": "Aucun résumé ne vous concerne.",
+    "marchesDigest": "Recevoir le résumé des marchés",
+    "ownerSummary": "Recevoir le résumé quotidien"
+  },
+  "ai": {
+    "vendor": {
+      "claude": "Claude",
+      "chatgpt": "ChatGPT",
+      "inspector": "MCP Inspector"
+    },
+    "scope": {
+      "read": "Lecture",
+      "draft": "Brouillons"
+    },
+    "state": {
+      "active": "Active",
+      "expired": "Expirée",
+      "revoked": "Coupée"
+    },
+    "columns": {
+      "label": "Connexion",
+      "person": "Personne",
+      "assistant": "Assistant",
+      "scopes": "Accès",
+      "createdAt": "Reliée le",
+      "lastUsedAt": "Dernière utilisation",
+      "expiresAt": "Expire le",
+      "state": "Statut"
+    },
+    "fields": {
+      "assistant": "Assistant",
+      "scopes": "Accès",
+      "state": "Statut",
+      "createdAt": "Reliée le",
+      "lastUsedAt": "Dernière utilisation",
+      "expiresAt": "Expire le"
+    },
+    "search": {
+      "label": "Connexion",
+      "person": "Personne",
+      "tool": "Outil"
+    },
+    "banner": {
+      "revoked": "Cette connexion est coupée : l'assistant ne peut plus accéder à vos données."
+    },
+    "revoke": "Couper la connexion",
+    "revokeTitle": "Couper la connexion IA",
+    "revokeBody": "« {{label}} » ({{assistant}}) ne pourra plus accéder à vos données. Pour le relier de nouveau, il faudra refaire l'accord depuis l'assistant.",
+    "revokeBack": "Garder",
+    "revoked": "Connexion coupée",
+    "revokeForbidden": "Ce compte ne peut pas couper de connexion IA (téléphone d'atelier).",
+    "revokeNetwork": "Pas de réponse du serveur : la connexion n'a peut-être pas été coupée. Réessayez.",
+    "result": {
+      "ok": "Réussi",
+      "pending": "En cours",
+      "approved": "Accordé",
+      "denied": "Refusé",
+      "rate_limited": "Limite atteinte",
+      "internal": "Erreur",
+      "forbidden_role": "Droit manquant",
+      "not_found": "Introuvable"
+    },
+    "event": {
+      "tool_call": "Appel d'outil",
+      "linked": "Reliée",
+      "revoked": "Coupée",
+      "replay": "Rejeu refusé"
+    },
+    "log": {
+      "at": "Date",
+      "person": "Personne",
+      "assistant": "Assistant",
+      "event": "Événement",
+      "tool": "Outil",
+      "args": "Paramètres",
+      "rows": "Lignes",
+      "duration": "Durée",
+      "result": "Résultat",
+      "ms": "{{value}} ms"
+    }
   }
 }

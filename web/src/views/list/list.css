@@ -458,6 +458,17 @@
   text-overflow: ellipsis;
 }
 
+/* Odoo's table gutter: a table without the checkbox (or optional-columns) column still keeps its text 16 px
+   from the screen edge, as the reference's first / last cells (verification, pointage, report tables).
+   Only a table that fills the page: one inside a sheet, card or section already has that inset. */
+.o-content > .o-list__scroll > .o-list:not(:has(.o-list__check)) tr > :first-child {
+  padding-inline-start: var(--o-list-edge-pad);
+}
+
+.o-content > .o-list__scroll > .o-list:not(:has(.o-list__opt)) tr > :last-child {
+  padding-inline-end: var(--o-list-edge-pad);
+}
+
 .o-list thead th {
   block-size: var(--o-list-head-h);
   font-weight: var(--o-font-weight-strong);
@@ -656,6 +667,17 @@
   display: inline-flex;
   align-items: center;
   gap: var(--mo-s-3);
+}
+
+/* Audit L5: a record the cell names (e.g. a delivery note's order and invoice), a link when it may be opened */
+.o-cell__link {
+  color: var(--o-color-link);
+  text-decoration: none;
+}
+
+.o-cell__link:hover,
+.o-cell__link:focus-visible {
+  text-decoration: underline;
 }
 
 .o-cell__handle {

@@ -18,11 +18,25 @@ export const NOTHING_WRITTEN: readonly string[] = [
   'invalid_input',
   'invalid_transition',
   'already_decided',
+  // MP3 (0130-0133): refused before any write
+  'terms_incomplete',
+  'cumulative_decrease',
+  'totals_mismatch',
+  'negative_instalment',
+  // Marchés AI (0141): the begin of a run raises before its insert; ai_unavailable answers before any write.
+  'ai_unavailable',
+  'ai_disabled',
+  'ai_budget_exceeded',
+  'ai_busy',
+  // marches_reco.alert_save past 20 alerts: refused before any write
+  'too_many',
 ];
 
 /** One word for a failure: network (or a 5xx), the cancelled PIN, forbidden (403 but the self-approval), else the code. */
 export function refusalOf(e: unknown): string {
   if (!(e instanceof ApiFailure)) return 'other';
+  // 503 from the AI routes: not a lost answer, the AI is not available on this server (nothing was written)
+  if (e.code === 'ai_unavailable') return 'ai_unavailable';
   if (e.code === 'network' || e.status >= 500) return 'network';
   if (e.code === 'pin_required') return 'pin';
   if (e.code === 'forbidden_role') return 'forbidden_role';
@@ -96,6 +110,16 @@ export const TENDER_CODES = [
   'not_found',
   'too_large',
   'closed_stage',
+  'terms_incomplete',
+  'cumulative_decrease',
+  'totals_mismatch',
+  'negative_instalment',
+  'ai_unavailable',
+  'ai_disabled',
+  'ai_budget_exceeded',
+  'ai_busy',
+  // marches_reco.alert_save: 20 saved searches per person
+  'too_many',
 ] as const;
 export type TenderCode = (typeof TENDER_CODES)[number] | 'other';
 

@@ -28,7 +28,7 @@ beforeAll(async () => {
     await q('UPDATE companies SET prices_include_vat = true WHERE id = $1', [T.co.companyId]);
     for (const c of [L, T, B]) {
       await q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, 'dix') ON CONFLICT DO NOTHING`, [c.co.companyId]);
-      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 700, 'sept', false) ON CONFLICT DO NOTHING`, [c.co.companyId]);
+      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 700, 'sept', false) ON CONFLICT (company_id, rate_bp) DO UPDATE SET label = excluded.label, active = false`, [c.co.companyId]);
     }
   });
 });

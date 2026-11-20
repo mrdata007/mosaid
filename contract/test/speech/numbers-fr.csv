@@ -1,155 +1,155 @@
 ﻿kind;value;digits;words;clips;statut
-amount;0;0 DH;zéro dirham;fr.n.0 fr.dirham;à vérifier
-amount;1;0,01 DH;un centime;fr.n.1 fr.centime;à vérifier
-amount;50;0,50 DH;cinquante centimes;fr.n.50 fr.centimes;à vérifier
-amount;100;1 DH;un dirham;fr.n.1 fr.dirham;à vérifier
-amount;150;1,50 DH;un dirham et cinquante centimes;fr.n.1 fr.dirham fr.et fr.n.50 fr.centimes;à vérifier
-amount;205;2,05 DH;deux dirhams et cinq centimes;fr.n.2 fr.dirhams fr.et fr.n.5 fr.centimes;à vérifier
-amount;9950;99,50 DH;quatre-vingt-dix-neuf dirhams et cinquante centimes;fr.n.99 fr.dirhams fr.et fr.n.50 fr.centimes;à vérifier
-amount;45000;450 DH;quatre cent cinquante dirhams;fr.n.4 fr.cent fr.n.50 fr.dirhams;à vérifier
-amount;125000;1 250 DH;mille deux cent cinquante dirhams;fr.mille fr.n.2 fr.cent fr.n.50 fr.dirhams;à vérifier
-amount;1240000;12 400 DH;douze mille quatre cents dirhams;fr.n.12 fr.mille fr.n.4 fr.cents fr.dirhams;à vérifier
-amount;18200000;182 000 DH;cent quatre-vingt-deux mille dirhams;fr.cent fr.n.82 fr.mille fr.dirhams;à vérifier
-amount;350000000;3 500 000 DH;trois millions cinq cent mille dirhams;fr.n.3 fr.millions fr.n.5 fr.cent fr.mille fr.dirhams;à vérifier
-amount;7500;75 DH;soixante-quinze dirhams;fr.n.75 fr.dirhams;à vérifier
-amount;280000;2 800 DH;deux mille huit cents dirhams;fr.n.2 fr.mille fr.n.8 fr.cents fr.dirhams;à vérifier
-amount;4500000;45 000 DH;quarante-cinq mille dirhams;fr.n.45 fr.mille fr.dirhams;à vérifier
-amount;65000000;650 000 DH;six cent cinquante mille dirhams;fr.n.6 fr.cent fr.n.50 fr.mille fr.dirhams;à vérifier
-amount;860000;8 600 DH;huit mille six cents dirhams;fr.n.8 fr.mille fr.n.6 fr.cents fr.dirhams;à vérifier
-amount;1800000;18 000 DH;dix-huit mille dirhams;fr.n.18 fr.mille fr.dirhams;à vérifier
-amount;100;1 DH;un dirham;fr.n.1 fr.dirham;à vérifier
-amount;200;2 DH;deux dirhams;fr.n.2 fr.dirhams;à vérifier
-amount;500;5 DH;cinq dirhams;fr.n.5 fr.dirhams;à vérifier
-amount;1000;10 DH;dix dirhams;fr.n.10 fr.dirhams;à vérifier
-amount;1100;11 DH;onze dirhams;fr.n.11 fr.dirhams;à vérifier
-amount;10000;100 DH;cent dirhams;fr.cent fr.dirhams;à vérifier
-amount;100000;1 000 DH;mille dirhams;fr.mille fr.dirhams;à vérifier
-amount;100000000;1 000 000 DH;un million de dirhams;fr.n.1 fr.million fr.de fr.dirhams;à vérifier
-integer;0;0;zéro;fr.n.0;à vérifier
-integer;1;1;un;fr.n.1;à vérifier
-integer;2;2;deux;fr.n.2;à vérifier
-integer;3;3;trois;fr.n.3;à vérifier
-integer;4;4;quatre;fr.n.4;à vérifier
-integer;5;5;cinq;fr.n.5;à vérifier
-integer;6;6;six;fr.n.6;à vérifier
-integer;7;7;sept;fr.n.7;à vérifier
-integer;8;8;huit;fr.n.8;à vérifier
-integer;9;9;neuf;fr.n.9;à vérifier
-integer;10;10;dix;fr.n.10;à vérifier
-integer;11;11;onze;fr.n.11;à vérifier
-integer;12;12;douze;fr.n.12;à vérifier
-integer;13;13;treize;fr.n.13;à vérifier
-integer;14;14;quatorze;fr.n.14;à vérifier
-integer;15;15;quinze;fr.n.15;à vérifier
-integer;16;16;seize;fr.n.16;à vérifier
-integer;17;17;dix-sept;fr.n.17;à vérifier
-integer;18;18;dix-huit;fr.n.18;à vérifier
-integer;19;19;dix-neuf;fr.n.19;à vérifier
-integer;20;20;vingt;fr.n.20;à vérifier
-integer;21;21;vingt et un;fr.n.21;à vérifier
-integer;22;22;vingt-deux;fr.n.22;à vérifier
-integer;23;23;vingt-trois;fr.n.23;à vérifier
-integer;24;24;vingt-quatre;fr.n.24;à vérifier
-integer;25;25;vingt-cinq;fr.n.25;à vérifier
-integer;26;26;vingt-six;fr.n.26;à vérifier
-integer;27;27;vingt-sept;fr.n.27;à vérifier
-integer;28;28;vingt-huit;fr.n.28;à vérifier
-integer;29;29;vingt-neuf;fr.n.29;à vérifier
-integer;30;30;trente;fr.n.30;à vérifier
-integer;40;40;quarante;fr.n.40;à vérifier
-integer;50;50;cinquante;fr.n.50;à vérifier
-integer;60;60;soixante;fr.n.60;à vérifier
-integer;70;70;soixante-dix;fr.n.70;à vérifier
-integer;80;80;quatre-vingts;fr.n.80;à vérifier
-integer;90;90;quatre-vingt-dix;fr.n.90;à vérifier
-integer;100;100;cent;fr.cent;à vérifier
-integer;99;99;quatre-vingt-dix-neuf;fr.n.99;à vérifier
-integer;101;101;cent un;fr.cent fr.n.1;à vérifier
-integer;102;102;cent deux;fr.cent fr.n.2;à vérifier
-integer;103;103;cent trois;fr.cent fr.n.3;à vérifier
-integer;104;104;cent quatre;fr.cent fr.n.4;à vérifier
-integer;105;105;cent cinq;fr.cent fr.n.5;à vérifier
-integer;106;106;cent six;fr.cent fr.n.6;à vérifier
-integer;107;107;cent sept;fr.cent fr.n.7;à vérifier
-integer;108;108;cent huit;fr.cent fr.n.8;à vérifier
-integer;109;109;cent neuf;fr.cent fr.n.9;à vérifier
-integer;110;110;cent dix;fr.cent fr.n.10;à vérifier
-integer;111;111;cent onze;fr.cent fr.n.11;à vérifier
-integer;112;112;cent douze;fr.cent fr.n.12;à vérifier
-integer;113;113;cent treize;fr.cent fr.n.13;à vérifier
-integer;114;114;cent quatorze;fr.cent fr.n.14;à vérifier
-integer;115;115;cent quinze;fr.cent fr.n.15;à vérifier
-integer;116;116;cent seize;fr.cent fr.n.16;à vérifier
-integer;117;117;cent dix-sept;fr.cent fr.n.17;à vérifier
-integer;118;118;cent dix-huit;fr.cent fr.n.18;à vérifier
-integer;119;119;cent dix-neuf;fr.cent fr.n.19;à vérifier
-integer;120;120;cent vingt;fr.cent fr.n.20;à vérifier
-integer;200;200;deux cents;fr.n.2 fr.cents;à vérifier
-integer;300;300;trois cents;fr.n.3 fr.cents;à vérifier
-integer;400;400;quatre cents;fr.n.4 fr.cents;à vérifier
-integer;500;500;cinq cents;fr.n.5 fr.cents;à vérifier
-integer;600;600;six cents;fr.n.6 fr.cents;à vérifier
-integer;700;700;sept cents;fr.n.7 fr.cents;à vérifier
-integer;800;800;huit cents;fr.n.8 fr.cents;à vérifier
-integer;900;900;neuf cents;fr.n.9 fr.cents;à vérifier
-integer;1000;1 000;mille;fr.mille;à vérifier
-integer;1001;1 001;mille un;fr.mille fr.n.1;à vérifier
-integer;1002;1 002;mille deux;fr.mille fr.n.2;à vérifier
-integer;1003;1 003;mille trois;fr.mille fr.n.3;à vérifier
-integer;1004;1 004;mille quatre;fr.mille fr.n.4;à vérifier
-integer;1005;1 005;mille cinq;fr.mille fr.n.5;à vérifier
-integer;1006;1 006;mille six;fr.mille fr.n.6;à vérifier
-integer;1007;1 007;mille sept;fr.mille fr.n.7;à vérifier
-integer;1008;1 008;mille huit;fr.mille fr.n.8;à vérifier
-integer;1009;1 009;mille neuf;fr.mille fr.n.9;à vérifier
-integer;1010;1 010;mille dix;fr.mille fr.n.10;à vérifier
-integer;1011;1 011;mille onze;fr.mille fr.n.11;à vérifier
-integer;1012;1 012;mille douze;fr.mille fr.n.12;à vérifier
-integer;2000;2 000;deux mille;fr.n.2 fr.mille;à vérifier
-integer;2001;2 001;deux mille un;fr.n.2 fr.mille fr.n.1;à vérifier
-integer;2002;2 002;deux mille deux;fr.n.2 fr.mille fr.n.2;à vérifier
-integer;2003;2 003;deux mille trois;fr.n.2 fr.mille fr.n.3;à vérifier
-integer;2004;2 004;deux mille quatre;fr.n.2 fr.mille fr.n.4;à vérifier
-integer;2005;2 005;deux mille cinq;fr.n.2 fr.mille fr.n.5;à vérifier
-integer;2006;2 006;deux mille six;fr.n.2 fr.mille fr.n.6;à vérifier
-integer;2007;2 007;deux mille sept;fr.n.2 fr.mille fr.n.7;à vérifier
-integer;2008;2 008;deux mille huit;fr.n.2 fr.mille fr.n.8;à vérifier
-integer;2009;2 009;deux mille neuf;fr.n.2 fr.mille fr.n.9;à vérifier
-integer;2010;2 010;deux mille dix;fr.n.2 fr.mille fr.n.10;à vérifier
-integer;2011;2 011;deux mille onze;fr.n.2 fr.mille fr.n.11;à vérifier
-integer;3000;3 000;trois mille;fr.n.3 fr.mille;à vérifier
-integer;10000;10 000;dix mille;fr.n.10 fr.mille;à vérifier
-integer;11000;11 000;onze mille;fr.n.11 fr.mille;à vérifier
-integer;12400;12 400;douze mille quatre cents;fr.n.12 fr.mille fr.n.4 fr.cents;à vérifier
-integer;100000;100 000;cent mille;fr.cent fr.mille;à vérifier
-integer;100001;100 001;cent mille un;fr.cent fr.mille fr.n.1;à vérifier
-integer;100002;100 002;cent mille deux;fr.cent fr.mille fr.n.2;à vérifier
-integer;100003;100 003;cent mille trois;fr.cent fr.mille fr.n.3;à vérifier
-integer;100004;100 004;cent mille quatre;fr.cent fr.mille fr.n.4;à vérifier
-integer;100005;100 005;cent mille cinq;fr.cent fr.mille fr.n.5;à vérifier
-integer;182000;182 000;cent quatre-vingt-deux mille;fr.cent fr.n.82 fr.mille;à vérifier
-integer;999999;999 999;neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf;fr.n.9 fr.cent fr.n.99 fr.mille fr.n.9 fr.cent fr.n.99;à vérifier
-integer;1000000;1 000 000;un million;fr.n.1 fr.million;à vérifier
-integer;1001000;1 001 000;un million mille;fr.n.1 fr.million fr.mille;à vérifier
-integer;1000050;1 000 050;un million cinquante;fr.n.1 fr.million fr.n.50;à vérifier
-integer;2000000;2 000 000;deux millions;fr.n.2 fr.millions;à vérifier
-integer;2000050;2 000 050;deux millions cinquante;fr.n.2 fr.millions fr.n.50;à vérifier
-integer;3500000;3 500 000;trois millions cinq cent mille;fr.n.3 fr.millions fr.n.5 fr.cent fr.mille;à vérifier
-integer;10000000;10 000 000;dix millions;fr.n.10 fr.millions;à vérifier
-integer;999999999;999 999 999;neuf cent quatre-vingt-dix-neuf millions neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf;fr.n.9 fr.cent fr.n.99 fr.millions fr.n.9 fr.cent fr.n.99 fr.mille fr.n.9 fr.cent fr.n.99;à vérifier
-days;1;1 j;un jour;fr.n.1 fr.jour;à vérifier
-days;2;2 j;deux jours;fr.n.2 fr.jours;à vérifier
-days;3;3 j;trois jours;fr.n.3 fr.jours;à vérifier
-days;4;4 j;quatre jours;fr.n.4 fr.jours;à vérifier
-days;5;5 j;cinq jours;fr.n.5 fr.jours;à vérifier
-days;6;6 j;six jours;fr.n.6 fr.jours;à vérifier
-days;7;7 j;sept jours;fr.n.7 fr.jours;à vérifier
-days;8;8 j;huit jours;fr.n.8 fr.jours;à vérifier
-days;9;9 j;neuf jours;fr.n.9 fr.jours;à vérifier
-days;10;10 j;dix jours;fr.n.10 fr.jours;à vérifier
-days;11;11 j;onze jours;fr.n.11 fr.jours;à vérifier
-days;12;12 j;douze jours;fr.n.12 fr.jours;à vérifier
-days;30;30 j;trente jours;fr.n.30 fr.jours;à vérifier
-days;31;31 j;trente et un jours;fr.n.31 fr.jours;à vérifier
-days;60;60 j;soixante jours;fr.n.60 fr.jours;à vérifier
-days;90;90 j;quatre-vingt-dix jours;fr.n.90 fr.jours;à vérifier
+amount;0;0 DH;zéro dirham;fr.n.0 fr.dirham;confirmé
+amount;1;0,01 DH;un centime;fr.n.1 fr.centime;confirmé
+amount;50;0,50 DH;cinquante centimes;fr.n.50 fr.centimes;confirmé
+amount;100;1 DH;un dirham;fr.n.1 fr.dirham;confirmé
+amount;150;1,50 DH;un dirham et cinquante centimes;fr.n.1 fr.dirham fr.et fr.n.50 fr.centimes;confirmé
+amount;205;2,05 DH;deux dirhams et cinq centimes;fr.n.2 fr.dirhams fr.et fr.n.5 fr.centimes;confirmé
+amount;9950;99,50 DH;quatre-vingt-dix-neuf dirhams et cinquante centimes;fr.n.99 fr.dirhams fr.et fr.n.50 fr.centimes;confirmé
+amount;45000;450 DH;quatre cent cinquante dirhams;fr.n.4 fr.cent fr.n.50 fr.dirhams;confirmé
+amount;125000;1 250 DH;mille deux cent cinquante dirhams;fr.mille fr.n.2 fr.cent fr.n.50 fr.dirhams;confirmé
+amount;1240000;12 400 DH;douze mille quatre cents dirhams;fr.n.12 fr.mille fr.n.4 fr.cents fr.dirhams;confirmé
+amount;18200000;182 000 DH;cent quatre-vingt-deux mille dirhams;fr.cent fr.n.82 fr.mille fr.dirhams;confirmé
+amount;350000000;3 500 000 DH;trois millions cinq cent mille dirhams;fr.n.3 fr.millions fr.n.5 fr.cent fr.mille fr.dirhams;confirmé
+amount;7500;75 DH;soixante-quinze dirhams;fr.n.75 fr.dirhams;confirmé
+amount;280000;2 800 DH;deux mille huit cents dirhams;fr.n.2 fr.mille fr.n.8 fr.cents fr.dirhams;confirmé
+amount;4500000;45 000 DH;quarante-cinq mille dirhams;fr.n.45 fr.mille fr.dirhams;confirmé
+amount;65000000;650 000 DH;six cent cinquante mille dirhams;fr.n.6 fr.cent fr.n.50 fr.mille fr.dirhams;confirmé
+amount;860000;8 600 DH;huit mille six cents dirhams;fr.n.8 fr.mille fr.n.6 fr.cents fr.dirhams;confirmé
+amount;1800000;18 000 DH;dix-huit mille dirhams;fr.n.18 fr.mille fr.dirhams;confirmé
+amount;100;1 DH;un dirham;fr.n.1 fr.dirham;confirmé
+amount;200;2 DH;deux dirhams;fr.n.2 fr.dirhams;confirmé
+amount;500;5 DH;cinq dirhams;fr.n.5 fr.dirhams;confirmé
+amount;1000;10 DH;dix dirhams;fr.n.10 fr.dirhams;confirmé
+amount;1100;11 DH;onze dirhams;fr.n.11 fr.dirhams;confirmé
+amount;10000;100 DH;cent dirhams;fr.cent fr.dirhams;confirmé
+amount;100000;1 000 DH;mille dirhams;fr.mille fr.dirhams;confirmé
+amount;100000000;1 000 000 DH;un million de dirhams;fr.n.1 fr.million fr.de fr.dirhams;confirmé
+integer;0;0;zéro;fr.n.0;confirmé
+integer;1;1;un;fr.n.1;confirmé
+integer;2;2;deux;fr.n.2;confirmé
+integer;3;3;trois;fr.n.3;confirmé
+integer;4;4;quatre;fr.n.4;confirmé
+integer;5;5;cinq;fr.n.5;confirmé
+integer;6;6;six;fr.n.6;confirmé
+integer;7;7;sept;fr.n.7;confirmé
+integer;8;8;huit;fr.n.8;confirmé
+integer;9;9;neuf;fr.n.9;confirmé
+integer;10;10;dix;fr.n.10;confirmé
+integer;11;11;onze;fr.n.11;confirmé
+integer;12;12;douze;fr.n.12;confirmé
+integer;13;13;treize;fr.n.13;confirmé
+integer;14;14;quatorze;fr.n.14;confirmé
+integer;15;15;quinze;fr.n.15;confirmé
+integer;16;16;seize;fr.n.16;confirmé
+integer;17;17;dix-sept;fr.n.17;confirmé
+integer;18;18;dix-huit;fr.n.18;confirmé
+integer;19;19;dix-neuf;fr.n.19;confirmé
+integer;20;20;vingt;fr.n.20;confirmé
+integer;21;21;vingt et un;fr.n.21;confirmé
+integer;22;22;vingt-deux;fr.n.22;confirmé
+integer;23;23;vingt-trois;fr.n.23;confirmé
+integer;24;24;vingt-quatre;fr.n.24;confirmé
+integer;25;25;vingt-cinq;fr.n.25;confirmé
+integer;26;26;vingt-six;fr.n.26;confirmé
+integer;27;27;vingt-sept;fr.n.27;confirmé
+integer;28;28;vingt-huit;fr.n.28;confirmé
+integer;29;29;vingt-neuf;fr.n.29;confirmé
+integer;30;30;trente;fr.n.30;confirmé
+integer;40;40;quarante;fr.n.40;confirmé
+integer;50;50;cinquante;fr.n.50;confirmé
+integer;60;60;soixante;fr.n.60;confirmé
+integer;70;70;soixante-dix;fr.n.70;confirmé
+integer;80;80;quatre-vingts;fr.n.80;confirmé
+integer;90;90;quatre-vingt-dix;fr.n.90;confirmé
+integer;100;100;cent;fr.cent;confirmé
+integer;99;99;quatre-vingt-dix-neuf;fr.n.99;confirmé
+integer;101;101;cent un;fr.cent fr.n.1;confirmé
+integer;102;102;cent deux;fr.cent fr.n.2;confirmé
+integer;103;103;cent trois;fr.cent fr.n.3;confirmé
+integer;104;104;cent quatre;fr.cent fr.n.4;confirmé
+integer;105;105;cent cinq;fr.cent fr.n.5;confirmé
+integer;106;106;cent six;fr.cent fr.n.6;confirmé
+integer;107;107;cent sept;fr.cent fr.n.7;confirmé
+integer;108;108;cent huit;fr.cent fr.n.8;confirmé
+integer;109;109;cent neuf;fr.cent fr.n.9;confirmé
+integer;110;110;cent dix;fr.cent fr.n.10;confirmé
+integer;111;111;cent onze;fr.cent fr.n.11;confirmé
+integer;112;112;cent douze;fr.cent fr.n.12;confirmé
+integer;113;113;cent treize;fr.cent fr.n.13;confirmé
+integer;114;114;cent quatorze;fr.cent fr.n.14;confirmé
+integer;115;115;cent quinze;fr.cent fr.n.15;confirmé
+integer;116;116;cent seize;fr.cent fr.n.16;confirmé
+integer;117;117;cent dix-sept;fr.cent fr.n.17;confirmé
+integer;118;118;cent dix-huit;fr.cent fr.n.18;confirmé
+integer;119;119;cent dix-neuf;fr.cent fr.n.19;confirmé
+integer;120;120;cent vingt;fr.cent fr.n.20;confirmé
+integer;200;200;deux cents;fr.n.2 fr.cents;confirmé
+integer;300;300;trois cents;fr.n.3 fr.cents;confirmé
+integer;400;400;quatre cents;fr.n.4 fr.cents;confirmé
+integer;500;500;cinq cents;fr.n.5 fr.cents;confirmé
+integer;600;600;six cents;fr.n.6 fr.cents;confirmé
+integer;700;700;sept cents;fr.n.7 fr.cents;confirmé
+integer;800;800;huit cents;fr.n.8 fr.cents;confirmé
+integer;900;900;neuf cents;fr.n.9 fr.cents;confirmé
+integer;1000;1 000;mille;fr.mille;confirmé
+integer;1001;1 001;mille un;fr.mille fr.n.1;confirmé
+integer;1002;1 002;mille deux;fr.mille fr.n.2;confirmé
+integer;1003;1 003;mille trois;fr.mille fr.n.3;confirmé
+integer;1004;1 004;mille quatre;fr.mille fr.n.4;confirmé
+integer;1005;1 005;mille cinq;fr.mille fr.n.5;confirmé
+integer;1006;1 006;mille six;fr.mille fr.n.6;confirmé
+integer;1007;1 007;mille sept;fr.mille fr.n.7;confirmé
+integer;1008;1 008;mille huit;fr.mille fr.n.8;confirmé
+integer;1009;1 009;mille neuf;fr.mille fr.n.9;confirmé
+integer;1010;1 010;mille dix;fr.mille fr.n.10;confirmé
+integer;1011;1 011;mille onze;fr.mille fr.n.11;confirmé
+integer;1012;1 012;mille douze;fr.mille fr.n.12;confirmé
+integer;2000;2 000;deux mille;fr.n.2 fr.mille;confirmé
+integer;2001;2 001;deux mille un;fr.n.2 fr.mille fr.n.1;confirmé
+integer;2002;2 002;deux mille deux;fr.n.2 fr.mille fr.n.2;confirmé
+integer;2003;2 003;deux mille trois;fr.n.2 fr.mille fr.n.3;confirmé
+integer;2004;2 004;deux mille quatre;fr.n.2 fr.mille fr.n.4;confirmé
+integer;2005;2 005;deux mille cinq;fr.n.2 fr.mille fr.n.5;confirmé
+integer;2006;2 006;deux mille six;fr.n.2 fr.mille fr.n.6;confirmé
+integer;2007;2 007;deux mille sept;fr.n.2 fr.mille fr.n.7;confirmé
+integer;2008;2 008;deux mille huit;fr.n.2 fr.mille fr.n.8;confirmé
+integer;2009;2 009;deux mille neuf;fr.n.2 fr.mille fr.n.9;confirmé
+integer;2010;2 010;deux mille dix;fr.n.2 fr.mille fr.n.10;confirmé
+integer;2011;2 011;deux mille onze;fr.n.2 fr.mille fr.n.11;confirmé
+integer;3000;3 000;trois mille;fr.n.3 fr.mille;confirmé
+integer;10000;10 000;dix mille;fr.n.10 fr.mille;confirmé
+integer;11000;11 000;onze mille;fr.n.11 fr.mille;confirmé
+integer;12400;12 400;douze mille quatre cents;fr.n.12 fr.mille fr.n.4 fr.cents;confirmé
+integer;100000;100 000;cent mille;fr.cent fr.mille;confirmé
+integer;100001;100 001;cent mille un;fr.cent fr.mille fr.n.1;confirmé
+integer;100002;100 002;cent mille deux;fr.cent fr.mille fr.n.2;confirmé
+integer;100003;100 003;cent mille trois;fr.cent fr.mille fr.n.3;confirmé
+integer;100004;100 004;cent mille quatre;fr.cent fr.mille fr.n.4;confirmé
+integer;100005;100 005;cent mille cinq;fr.cent fr.mille fr.n.5;confirmé
+integer;182000;182 000;cent quatre-vingt-deux mille;fr.cent fr.n.82 fr.mille;confirmé
+integer;999999;999 999;neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf;fr.n.9 fr.cent fr.n.99 fr.mille fr.n.9 fr.cent fr.n.99;confirmé
+integer;1000000;1 000 000;un million;fr.n.1 fr.million;confirmé
+integer;1001000;1 001 000;un million mille;fr.n.1 fr.million fr.mille;confirmé
+integer;1000050;1 000 050;un million cinquante;fr.n.1 fr.million fr.n.50;confirmé
+integer;2000000;2 000 000;deux millions;fr.n.2 fr.millions;confirmé
+integer;2000050;2 000 050;deux millions cinquante;fr.n.2 fr.millions fr.n.50;confirmé
+integer;3500000;3 500 000;trois millions cinq cent mille;fr.n.3 fr.millions fr.n.5 fr.cent fr.mille;confirmé
+integer;10000000;10 000 000;dix millions;fr.n.10 fr.millions;confirmé
+integer;999999999;999 999 999;neuf cent quatre-vingt-dix-neuf millions neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf;fr.n.9 fr.cent fr.n.99 fr.millions fr.n.9 fr.cent fr.n.99 fr.mille fr.n.9 fr.cent fr.n.99;confirmé
+days;1;1 j;un jour;fr.n.1 fr.jour;confirmé
+days;2;2 j;deux jours;fr.n.2 fr.jours;confirmé
+days;3;3 j;trois jours;fr.n.3 fr.jours;confirmé
+days;4;4 j;quatre jours;fr.n.4 fr.jours;confirmé
+days;5;5 j;cinq jours;fr.n.5 fr.jours;confirmé
+days;6;6 j;six jours;fr.n.6 fr.jours;confirmé
+days;7;7 j;sept jours;fr.n.7 fr.jours;confirmé
+days;8;8 j;huit jours;fr.n.8 fr.jours;confirmé
+days;9;9 j;neuf jours;fr.n.9 fr.jours;confirmé
+days;10;10 j;dix jours;fr.n.10 fr.jours;confirmé
+days;11;11 j;onze jours;fr.n.11 fr.jours;confirmé
+days;12;12 j;douze jours;fr.n.12 fr.jours;confirmé
+days;30;30 j;trente jours;fr.n.30 fr.jours;confirmé
+days;31;31 j;trente et un jours;fr.n.31 fr.jours;confirmé
+days;60;60 j;soixante jours;fr.n.60 fr.jours;confirmé
+days;90;90 j;quatre-vingt-dix jours;fr.n.90 fr.jours;confirmé

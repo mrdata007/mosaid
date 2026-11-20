@@ -3,8 +3,9 @@
 // internal transfers and scraps (stock.transfer / stock.scrap: one event per screen, renewed only after a refusal
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
-import { deliveriesPost, mePermissions, receiptsDraft, receiptsPost, stockScrap, stockTransfer, type OpInput } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
+import { batchesSuggest, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -27,9 +28,9 @@ import { locationSaveInput, locationDraft } from '../configuration';
 import { StockEvent, withStockEvent } from '../events';
 import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
-import { receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
-import { stockSmartButtons, type StockProduct } from '../stock';
-import { moveDraft, saveMove, validateMove } from '../transferts';
+import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
+import { isStockSiteScoped, movePath, stockSmartButtons, type StockProduct } from '../stock';
+import { batchLabel, moveDraft, saveMove, validateMove } from '../transferts';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -40,7 +41,7 @@ const VIEWS: ViewRenderers = {
 const STOREKEEPER = ['stock.view_movements', 'stock.post', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'sales.view', 'sales.post', 'partners.view'];
 const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: InventaireOptions; apps?: typeof apps } = {}) {
   const inv = inventaireServer(opts.server);
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(), ...inv.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
@@ -48,7 +49,7 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
-      <ShellConfigProvider apps={apps} views={VIEWS}>
+      <ShellConfigProvider apps={opts.apps ?? apps} views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
@@ -89,7 +90,7 @@ describe('overview cards', () => {
     const cards = overviewCards({ receiptsDraft: 2, receiptsCheck: 1, deliveriesDraft: null, internal: true });
     expect(cards.map((c) => c.id)).toEqual(['receipts', 'internal']);
     expect(cards[0]!.todo).toEqual({ count: 2, to: '/a/inventaire/receptions?f=draft' });
-    expect(cards[0]!.links).toEqual([{ id: 'check', text: '1 À vérifier', to: '/a/inventaire/receptions?f=needs_check' }]);
+    expect(cards[0]!.links).toEqual([{ id: 'check', text: '1 à vérifier', to: '/a/inventaire/receptions?f=needs_check' }]);
     // nothing ever waits: a transfer is done when it is saved
     expect(cards[1]!.todo).toEqual({ count: 0, to: '/a/inventaire/interne' });
     expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
@@ -98,9 +99,9 @@ describe('overview cards', () => {
   it('renders the server totals', async () => {
     renderAt('/a/inventaire/apercu');
     const receipts = await screen.findByRole('article', { name: 'Réceptions' });
-    await waitFor(() => expect(within(receipts).getByRole('link', { name: '2 À traiter' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft'));
+    await waitFor(() => expect(within(receipts).getByRole('link', { name: '2 à traiter' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft'));
     expect(within(receipts).getByText('Dépôt principal')).toBeInTheDocument();
-    expect(within(screen.getByRole('article', { name: 'Livraisons' })).getByRole('link', { name: '1 À traiter' })).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'Livraisons' })).getByRole('link', { name: '1 à traiter' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Transferts internes' })).toBeInTheDocument();
   });
 
@@ -158,7 +159,7 @@ describe('receipts', () => {
   it('new receipt: validation, one receipts.draft event per form even after an edited retry (no second receipt)', async () => {
     const d = receiptDraft(null, () => 'seed-1');
     expect(validateReceipt(d)).toEqual({ lines: 'noLines' });
-    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '12,5', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null };
+    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '12,5', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '' };
     expect(validateReceipt({ ...d, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
     const { client, calls, inv } = clientOn([failure(receiptsDraft, 503, 'internal')]);
     await expect(saveReceipt(client, { ...d, lines: [line] }, null)).rejects.toThrow();
@@ -200,7 +201,8 @@ describe('receipts', () => {
 
   it('a person without purchases.view is sent home from Réceptions', async () => {
     const { router } = renderAt('/a/inventaire/receptions', { permissions: ['stock.view_movements'] });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument(); // B6: said, not sent home
+    expect(router.state.location.pathname).not.toBe('/');
   });
 });
 
@@ -220,9 +222,73 @@ describe('deliveries', () => {
     expect(inv.qtyAt(invItemId(3), locId(1))).toBe(4);
   });
 
+  it('N2: a posted note not yet invoiced offers Créer une facture (sales.manage); the draft is asked for this note with one event id', async () => {
+    const made = fixture(invoicesCreateFromDeliveries, { id: '00000000-0000-4000-8000-00000000fa02' });
+    const { user, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { permissions: [...STOREKEEPER, 'sales.manage'], first: [made] });
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await waitFor(() => expect(calls(invoicesCreateFromDeliveries.name)).toHaveLength(1));
+    expect(calls(invoicesCreateFromDeliveries.name)[0]!.input).toMatchObject({ deliveryNoteIds: [INV_DELIVERIES.posted], clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  });
+
+  it('N2: no Créer une facture without sales.manage, on a draft, or once the note is on an invoice', async () => {
+    const { inv } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
+    expect(inv.deliveries.get(INV_DELIVERIES.draft)!.toInvoice).toBe(false);
+  });
+
+  it('N2: a posted note already on an invoice (toInvoice false) has no Créer une facture, even for sales.manage', async () => {
+    const note = inventaireServer().deliveries.get(INV_DELIVERIES.posted)!;
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { permissions: [...STOREKEEPER, 'sales.manage'], first: [fixture(deliveriesGet, { ...note, toInvoice: false })] });
+    await screen.findByRole('button', { name: 'Annuler' });
+    expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
+  });
+
+  it('N2: a draft note has no Créer une facture even for sales.manage', async () => {
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { permissions: [...STOREKEEPER, 'sales.manage'] });
+    await screen.findByRole('button', { name: 'Valider' });
+    expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
+  });
+
   it('list shows the printed BL number; a posted note offers Imprimer', async () => {
     renderAt('/a/inventaire/livraisons');
     expect(await screen.findByRole('row', { name: /BL-2026-0211/ })).toBeInTheDocument();
+  });
+
+  // audit L5 (0220): the note names its order and its live invoice, each a link to its own screen.
+  const INVOICE_ID = '00000000-0000-4000-8000-00000000fa12';
+  const invoicedNote = () => ({ ...inventaireServer().deliveries.get(INV_DELIVERIES.posted)!, toInvoice: false, invoices: [{ id: INVOICE_ID, displayNumber: 'FA-2026-0012', status: 'posted' as const }] });
+
+  it("L5 form: Document d'origine opens the order, Facture opens the invoice", async () => {
+    const note = invoicedNote();
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { first: [fixture(deliveriesGet, note)] });
+    expect(await screen.findByRole('link', { name: 'FA-2026-0012' })).toHaveAttribute('href', `/a/comptabilite/factures/${INVOICE_ID}`);
+    expect(screen.getByRole('link', { name: 'BC-2026-0002' })).toHaveAttribute('href', `/a/ventes/commandes/${note.salesOrderId!}`);
+  });
+
+  it("L5 form: a note on no invoice shows no Facture field; a note without order no Document d'origine", async () => {
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`);
+    await screen.findByRole('button', { name: 'Annuler' });
+    expect(screen.queryByText('Facture')).toBeNull();
+    expect(screen.queryByText("Document d'origine")).toBeNull();
+  });
+
+  it('L5 list: the invoice cell is a link to the invoice (a draft says "Facture brouillon"); a click opens the invoice, not the note', async () => {
+    const { locationId: _l, lines: _x, returns: _r, ...row } = { ...invoicedNote(), invoices: [{ id: INVOICE_ID, displayNumber: null, status: 'draft' as const }] };
+    const page = { rows: [row], total: 1, groups: [], totals: null };
+    const { router, user } = renderAt('/a/inventaire/livraisons', { first: [fixture(deliveriesList, page)] });
+    const tr = await screen.findByRole('row', { name: /BL-2026-0211/ });
+    expect(within(tr).getByRole('link', { name: 'BC-2026-0002' })).toHaveAttribute('href', `/a/ventes/commandes/${row.salesOrderId!}`);
+    await user.click(within(tr).getByRole('link', { name: 'Facture brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/comptabilite/factures/${INVOICE_ID}`));
+  });
+
+  it('L5: no screen for the invoice in this build -> the number as plain text, no link', async () => {
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { first: [fixture(deliveriesGet, invoicedNote())], apps: apps.filter((a) => a.id !== 'comptabilite') });
+    expect(await screen.findByText('FA-2026-0012')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'FA-2026-0012' })).toBeNull();
   });
 });
 
@@ -281,6 +347,42 @@ describe('stock on hand, ledger, products', () => {
     expect(row.querySelector('td[data-col="qty"]')).toHaveAttribute('data-danger');
   });
 
+  it('L10 movePath: a ledger row opens its transfer (Rebut for a scrap), else its receipt, else nothing', () => {
+    const row = { type: 'transfer_in' as const, transferId: 't1', receiptId: null, reason: null };
+    expect(movePath(row)).toBe('/a/inventaire/interne/t1');
+    expect(movePath({ ...row, type: 'to_damaged' })).toBe('/a/inventaire/rebut/t1');
+    expect(movePath({ ...row, type: 'transfer_out', reason: 'Sac percé' })).toBe('/a/inventaire/rebut/t1');
+    expect(movePath({ ...row, type: 'receipt', transferId: null, receiptId: 'r1' })).toBe('/a/inventaire/receptions/r1');
+    expect(movePath({ ...row, type: 'adjustment', transferId: null })).toBeNull();
+  });
+
+  it('L10 Historique: a transfer row opens the transfer (transfers.get), a receipt row its receipt', async () => {
+    const { router, user, calls } = renderAt('/a/inventaire/historique?f=transfers');
+    await user.click(await screen.findByRole('row', { name: /Camion 1/ }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/inventaire\/interne\/00000000-0000-4000-8066-/));
+    await waitFor(() => expect(calls(transfersGet.name)).toHaveLength(1));
+    cleanup();
+    const second = renderAt('/a/inventaire/historique?f=receipts');
+    const rows = await screen.findAllByRole('row', { name: /Réception|Ciment|Fer|Sable/ });
+    await second.user.click(rows[0]!);
+    await waitFor(() => expect(second.router.state.location.pathname).toMatch(/^\/a\/inventaire\/receptions\/.+/));
+  });
+
+  it('L10 Historique: without purchases.view a receipt row opens nothing (the link would send home)', async () => {
+    const { router, user } = renderAt('/a/inventaire/historique?f=receipts', { permissions: ['stock.view_movements'] });
+    const rows = await screen.findAllByRole('row', { name: /Réception|Ciment|Fer|Sable/ });
+    await user.click(rows[0]!);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.state.location.pathname).toBe('/a/inventaire/historique');
+  });
+
+  it('L10 Interne: a row opens its transfer, read with transfers.get', async () => {
+    const { router, user, calls } = renderAt('/a/inventaire/interne');
+    await user.click(await screen.findByRole('row', { name: /Camion 1/ }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/inventaire\/interne\/.+/));
+    await waitFor(() => expect(calls(transfersGet.name)).toHaveLength(1));
+  });
+
   it('product smart buttons: Disponible and Entrée / Sortie open the lists on this item; no counts = no buttons', () => {
     const p = { code: 'IT-0101', qtyBase: '514.000', movesIn: 3, movesOut: 2 } as StockProduct;
     const live = stockSmartButtons(p).filter((b) => !b.stub);
@@ -314,5 +416,152 @@ describe('fixtures', () => {
     const kept = onlyMissing(inv.entries, [fixture(mePermissions, [])]);
     expect(kept).toHaveLength(inv.entries.length);
     expect(onlyMissing(inv.entries, inv.entries)).toEqual([]);
+  });
+});
+
+describe('0170 site-scope label on Réassort / Stock (Ali 2026-11-19)', () => {
+  it('a site code without sites.view_all -> scoped; sites.view_all, owner-like or office codes -> not', () => {
+    expect(isStockSiteScoped(new Set(['sites.view', 'stock.view_movements']))).toBe(true);
+    expect(isStockSiteScoped(new Set(['site_requests.draft']))).toBe(true);
+    expect(isStockSiteScoped(new Set(['attendance.draft']))).toBe(true);
+    expect(isStockSiteScoped(new Set(['sites.view', 'sites.view_all']))).toBe(false);
+    expect(isStockSiteScoped(new Set(STOREKEEPER))).toBe(false);
+  });
+
+  it('the site chief sees the label above the Réassort rows; the storekeeper does not', async () => {
+    renderAt('/a/inventaire/reassort', { permissions: ['stock.view_movements', 'sites.view'] });
+    expect(await screen.findByText(/Totaux de vos chantiers et du dépôt seulement/)).toBeInTheDocument();
+  });
+
+  it('no label for the storekeeper', async () => {
+    renderAt('/a/inventaire/reassort', { permissions: ['stock.view_movements'] });
+    await waitFor(() => expect(document.body.textContent).toContain('Aucun enregistrement trouvé'));
+    expect(screen.queryByText(/Totaux de vos chantiers/)).toBeNull();
+  });
+});
+
+/** One item under its minimum (the default fixtures have none). */
+const LOW = fixture(stockReorder, [{ itemId: invItemId(1), code: 'IT-0101', name: 'Carreau 60x60 gris', unitCode: 'm²', qtyBase: '4.000', minQtyBase: '50.000' }]);
+// a fixture entry answers once, in order: the list, the dialog and their refetches each take one
+const SUPPLIER_NAMES = ['Céramique du Souss'];
+const LOWS = [LOW, LOW, LOW, LOW, LOW, LOW];
+
+describe('Réassort › Commander une fois (N5)', () => {
+  it('pure: what is missing, the typed quantities in the item base unit, blank or 0 skipped, the URL carries the supplier and lines', () => {
+    expect(missingQty({ qtyBase: '4.000', minQtyBase: '10.000' })).toBe(6);
+    expect(missingQty({ qtyBase: '12.000', minQtyBase: '10.000' })).toBe(0);
+    const rows = [
+      { itemId: 'i1', code: 'A', name: 'Un', unitCode: 'u', qtyBase: '4.000', minQtyBase: '10.000' },
+      { itemId: 'i2', code: 'B', name: 'Deux', unitCode: 'u', qtyBase: '0.000', minQtyBase: '5.000' },
+    ];
+    const units = new Map([['i1', 'u1'], ['i2', 'u2']]);
+    expect(checkReorder(rows, units, { i1: '6', i2: '' })).toEqual({ lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+    expect(checkReorder(rows, units, { i1: '0', i2: '0' })).toEqual({ error: 'nothing' });
+    expect(checkReorder(rows, units, { i1: 'x' })).toEqual({ error: 'invalid' });
+    expect(checkReorder(rows, new Map(), { i1: '1' })).toEqual({ error: 'invalid' });
+    const state = reorderState({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+    expect(JSON.parse(state.prefill)).toEqual({ supplier: { id: 's1', name: 'F' }, lines: [{ itemId: 'i1', name: 'Un', unitId: 'u1', qty: '6' }] });
+  });
+
+  it('a selection opens the dialog: the missing quantity is proposed, a supplier is needed, then the filled-in request opens (nothing is written)', async () => {
+    const { user, router, calls } = renderAt('/a/inventaire/reassort', { first: LOWS });
+    const rows = await screen.findAllByRole('row');
+    const row = rows.find((r) => r.classList.contains('o-list__row'))!;
+    await user.click(within(row).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Commander une fois' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Commander une fois' });
+    const qty = await within(dialog).findByRole('textbox', { name: /Quantité à acheter/ });
+    expect(qty).not.toHaveValue('');
+    await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la demande de prix' }));
+    await within(dialog).findByText("Choisissez d'abord le fournisseur.");
+    await user.type(within(dialog).getByRole('searchbox'), SUPPLIER_NAMES[0]!.slice(0, 3));
+    await user.click(await within(dialog).findByRole('button', { name: SUPPLIER_NAMES[0]! }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la demande de prix' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/achats/demandes/new'));
+    expect(router.state.location.search).toBe('');
+    expect(JSON.parse((router.state.location.state as { prefill: string }).prefill).lines).toHaveLength(1);
+    expect(calls('purchase_orders.create')).toHaveLength(0);
+  });
+
+  it('no Commander une fois without purchases.manage', async () => {
+    renderAt('/a/inventaire/reassort', { permissions: STOREKEEPER.filter((c) => c !== 'purchases.manage'), first: LOWS });
+    const rows = await screen.findAllByRole('row');
+    const row = rows.find((r) => r.classList.contains('o-list__row'))!;
+    await userEvent.setup().click(within(row).getByRole('checkbox'));
+    expect(screen.queryByRole('button', { name: 'Commander une fois' })).toBeNull();
+  });
+});
+
+describe('Réception: store, batch and expiry (N6)', () => {
+  it('a draft receipt sends its new store (header) and each line batch and expiry as typed; the default depot is null', async () => {
+    const { client, calls, inv } = clientOn();
+    const rec = inv.receipts.get(INV_RECEIPTS.draftNoPo)!;
+    const d = { ...receiptDraft(rec as never), location: locId(5) };
+    const line = d.lines[0]!;
+    await saveReceipt(client, { ...d, lines: [{ ...line, batchNumber: ' LOT-7 ', expiryText: '31/12/2027' }] }, rec as never);
+    const sent = calls(receiptsUpdate.name)[0]!.input as OpInput<typeof receiptsUpdate>;
+    expect(sent.header).toMatchObject({ locationId: locId(5) });
+    expect(sent.lines![0]).toMatchObject({ batchNumber: 'LOT-7', expiryDate: '2027-12-31' });
+    expect(inv.receipts.get(INV_RECEIPTS.draftNoPo)!.locationId).toBe(locId(5));
+    // back to the default depot: null, as the database reads it
+    const rec2 = inv.receipts.get(INV_RECEIPTS.draftNoPo)!;
+    await saveReceipt(client, { ...receiptDraft(rec2 as never), location: DEFAULT_LOCATION }, rec2 as never);
+    expect((calls(receiptsUpdate.name)[1]!.input as OpInput<typeof receiptsUpdate>).header).toMatchObject({ locationId: null });
+    // nothing changed: no store in the header
+    const rec3 = inv.receipts.get(INV_RECEIPTS.draftNoPo)!;
+    await saveReceipt(client, receiptDraft(rec3 as never), rec3 as never);
+    expect((calls(receiptsUpdate.name)[2]!.input as OpInput<typeof receiptsUpdate>).header).not.toHaveProperty('locationId');
+  });
+
+  it('a new receipt carries the typed batch and expiry; a wrong expiry date is refused before anything is sent', () => {
+    const base = receiptDraft(null, () => 's');
+    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '2', unitId: null, description: null, batchNumber: ' B1 ', expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '1/2/2028' };
+    expect(newReceiptLines([line])[0]).toMatchObject({ batchNumber: 'B1', expiryDate: '2028-02-01' });
+    expect(newReceiptLines([{ ...line, batchNumber: '', expiryText: '' }])[0]).toMatchObject({ batchNumber: null, expiryDate: null });
+    expect(validateReceipt({ ...base, lines: [{ ...line, expiryText: '31/02/2028' }] })).toEqual({ lines: 'invalidDate' });
+    expect(validateReceipt({ ...base, lines: [line] })).toEqual({});
+  });
+
+  it('the store field is editable on a draft receipt, not on a posted one', async () => {
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draftNoPo}`);
+    expect(await screen.findByRole('combobox', { name: /Emplacement/ })).toBeEnabled();
+    cleanup();
+    renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('combobox', { name: /Emplacement/ })).toBeNull();
+  });
+});
+
+describe('Transfert: the batch taken (N6)', () => {
+  const lot = { batchId: '00000000-0000-4000-8000-0000000fd001', batchNumber: 'LOT-7', expiryDate: '2027-12-31', qtyBase: '40.000' };
+
+  it('batchLabel: number, expiry and what the batch holds', () => {
+    expect(batchLabel(lot)).toBe('LOT-7 · exp. 31/12/2027 · 40');
+    expect(batchLabel({ ...lot, expiryDate: null })).toBe('LOT-7 · 40');
+  });
+
+  it('the move sends the chosen batch id (null when none is chosen)', async () => {
+    const { client, calls } = clientOn();
+    const d = { ...moveDraft(() => 'seed-b1'), item: { value: invItemId(1), label: 'Carreau' }, from: locId(1), to: locId(2), qty: '5', batch: lot.batchId };
+    await saveMove(client, d, false);
+    expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lot.batchId });
+    await saveMove(client, { ...d, seed: 'seed-b2', batch: null }, false);
+    expect(calls(stockTransfer.name)[1]!.input).toMatchObject({ batchId: null });
+  });
+
+  it('the Lot field appears once item, place and quantity are typed, and only when the item has batches here', async () => {
+    const { user, calls } = renderAt('/a/inventaire/interne/new', { first: [fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot]), fixture(batchesSuggest, [lot])] });
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.click(await screen.findByRole('option', { name: /Carreau/ }));
+    expect(screen.queryByRole('combobox', { name: 'Lot' })).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '5');
+    const select = await screen.findByRole('combobox', { name: 'Lot' });
+    await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
+    expect(calls(batchesSuggest.name).at(-1)!.input).toMatchObject({ itemId: invItemId(1), locationId: locId(1), qtyBase: 5 });
+    // a new quantity forgets the batch picked for the old one
+    await user.clear(screen.getByRole('textbox', { name: 'Quantité' }));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '6');
+    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot' }) as HTMLSelectElement).value).toBe(''));
   });
 });

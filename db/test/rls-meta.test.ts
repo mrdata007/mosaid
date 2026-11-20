@@ -12,7 +12,19 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // `invoice_mention_rules` (Plan 3, 0029) is the global, provisional list of required invoice
 // mentions [Verify]; RLS on, no policy, no grant (read through app.invoice_missing_mentions).
 // chatter_tracked_fields (0045): global read-only reference, no company, no app_user privilege.
-const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields']);
+// tender_notices / notice_import_runs (0135): the public tender notices, one shared list for every
+// company (no company column by design, plan §6.10): RLS on, read policy tenders.view, written only by
+// the importer's role through definer functions; no app_user grant on the runs. tender_notice_lots (0213):
+// the lots of those notices, same rule (read policy tenders.view, written only by the importer's function).
+// demo_requests (0190): requests from the public site, people with no company yet; RLS forced,
+// owner policy only, no app_user / app_auth privilege (written and read by definer functions).
+const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields',
+  'tender_notices', 'tender_notice_lots', 'notice_import_runs', 'moratory_rates', 'demo_requests']);
+// moratory_rates (0134): the national quarterly late-payment rate; RLS on, read by any signed-in
+// member, no app_user write (admin CLI only).
+// Schema staff (0205, Mosaid staff accounts / sessions / journal): not in `public`, so not listed
+// here; db/test/staff-core.test.ts checks every staff table (owner app_owner, RLS enabled + forced,
+// one policy TO app_owner, no privilege for PUBLIC / app_user / app_auth / app_staff).
 
 let t: TestDb;
 
@@ -110,7 +122,7 @@ describe('RLS meta', () => {
   // definer functions); web-login / chatter tests probe that app_user cannot touch them.
   // company_file_keys (0064): the wrapped Drive keys, same rule (definer functions only).
   // worker_proposal_ids (0105): the CIN typed on the site, same rule.
-  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids']);
+  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids', 'demo_requests']);
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

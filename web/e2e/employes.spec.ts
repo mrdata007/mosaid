@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mePermissions } from '@erp/contract';
 import { fixture } from '../src/api/transport';
+import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures } from '../src/apps/fixtures';
 import { demoWorkers, drawnAvatarSvg, workerId, workersServer } from '../src/apps/employes/fixtures';
 import { faceUploadRoute } from '../src/apps/parametres/fixtures';
@@ -14,7 +15,9 @@ const NAMES = new Map(demoWorkers().map((w, i) => [w.facePhotoPath.slice(5), { n
 
 async function open(page: Page, path: string, permissions = RH): Promise<SeenRequest[]> {
   const w = workersServer({ permissions });
-  const seen = await mockApi(page, { ops: [fixture(mePermissions, permissions), ...demoFixtures().filter((f) => f.op !== mePermissions), ...w.entries], routes: { ...signedIn, 'POST /v1/files': faceUploadRoute } });
+  const own = [fixture(mePermissions, permissions), ...demoFixtures().filter((f) => f.op !== mePermissions), ...w.entries];
+  // S3: the chatter under the employee form (the ops these servers do not answer themselves)
+  const seen = await mockApi(page, { ops: [...own, ...chatterServer({ items: [] }).entries.filter((e) => !own.some((x) => x.op === e.op))], routes: { ...signedIn, 'POST /v1/files': faceUploadRoute } });
   // every face is a drawn avatar (no photo of anybody); registered after mockApi so it answers first
   await page.route('**/v1/files/*', (r) => {
     const id = new URL(r.request().url()).pathname.split('/').pop() ?? '';

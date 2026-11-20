@@ -1,14 +1,17 @@
 // Field widgets (plan W11): char, text, many2one, date, money, selection, boolean, tags.
 // Each one: label + value; read-only shows text; invalid shows the reason under the field.
 import { useId } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
-import { useLabel } from '../../shell/context';
-import { CloseIcon } from '../icons';
+import { grantedRecordPath } from '../../apps/record-links';
+import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
+import { ArrowRightIcon, CloseIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
 import { DateInput } from './DateInput';
 import { Many2One } from './Many2One';
 import type { FieldDef, Option } from './types';
+import './m2o-link.css';
 
 export function FieldRow<D, R>({
   def,
@@ -35,16 +38,18 @@ export function FieldRow<D, R>({
   const readOnly = !editable || !def.set || (def.readOnly?.(rec) ?? false) || def.stub === true;
   const set = (v: unknown) => def.set && onChange(def.set(draft, v));
   const hint = def.useHint?.(draft, rec);
+  const gone = def.useHidden?.(draft, rec) ?? false;
   const suffix = def.suffix?.(draft, rec) ?? null;
   const name = label(def.labelKey);
 
+  if (gone) return null;
   return (
     <div className="o-field" data-field={def.id} data-readonly={readOnly || undefined} data-stub={def.stub || undefined}>
       <label className="o-field__label" htmlFor={id}>
         {name}
       </label>
       <div className="o-field__value">
-        <Widget def={def} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
+        <Widget def={def} draft={draft} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
         {suffix && <span className="o-field__suffix">{suffix}</span>}
         {hint && <div className={def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'}>{hint}</div>}
         {error && (
@@ -59,6 +64,8 @@ export function FieldRow<D, R>({
 
 function Widget<D, R>({
   def,
+  draft,
+  rec,
   id,
   name,
   value,
@@ -69,6 +76,8 @@ function Widget<D, R>({
   focusOnArrival,
 }: {
   def: FieldDef<D, R>;
+  draft: D;
+  rec: R | null;
   id: string;
   name: string;
   value: unknown;
@@ -81,21 +90,13 @@ function Widget<D, R>({
 }) {
   const label = useLabel();
   const { t } = useTranslation('views');
-  const options = def.useOptions?.() ?? [];
+  const options = def.useOptions?.(draft) ?? [];
   const placeholder = def.placeholderKey ? label(def.placeholderKey) : undefined;
   const common = { id, 'aria-invalid': invalid || undefined, 'aria-required': def.required || undefined };
 
   switch (def.widget) {
-    case 'many2one': {
-      const v = (value as Option | null) ?? null;
-      if (readOnly || !def.source)
-        return (
-          <span className={locked ? 'o-field__text o-field__text--link' : 'o-field__text'} id={id}>
-            {v?.label ?? ''}
-          </span>
-        );
-      return <Many2One id={id} label={name} value={v} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} required={def.required} focusOnArrival={focusOnArrival} />;
-    }
+    case 'many2one':
+      return <Many2OneField def={def} rec={rec} id={id} name={name} value={(value as Option | null) ?? null} readOnly={readOnly} locked={locked} invalid={invalid} onChange={onChange} placeholder={placeholder} focusOnArrival={focusOnArrival} />;
     case 'date': {
       const v = typeof value === 'string' ? value : '';
       if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : ''}</span>;
@@ -161,4 +162,67 @@ function Widget<D, R>({
       return <input {...common} className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
     }
   }
+}
+
+/**
+ * The path a many2one value opens (FieldDef.opens, audit L1): a record kind goes through the central map and the
+ * person's rights (no link when the target app or action is not granted); a path function is taken as given.
+ */
+export function useOpensPath<D, R>(def: FieldDef<D, R>, value: Option | null, rec: R | null): string | null {
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  if (!def.opens || !value || !value.value) return null;
+  return typeof def.opens === 'function' ? def.opens(value, rec) : grantedRecordPath(apps, granted, def.opens, value.value);
+}
+
+function Many2OneField<D, R>({
+  def,
+  rec,
+  id,
+  name,
+  value,
+  readOnly,
+  locked,
+  invalid,
+  onChange,
+  placeholder,
+  focusOnArrival,
+}: {
+  def: FieldDef<D, R>;
+  rec: R | null;
+  id: string;
+  name: string;
+  value: Option | null;
+  readOnly: boolean;
+  locked: boolean;
+  invalid: boolean;
+  onChange: (v: unknown) => void;
+  placeholder: string | undefined;
+  focusOnArrival: boolean;
+}) {
+  const { t } = useTranslation('views');
+  const to = useOpensPath(def, value, rec);
+  if (readOnly || !def.source) {
+    if (to)
+      return (
+        <Link className="o-field__text o-field__text--link" id={id} to={to}>
+          {value?.label ?? ''}
+        </Link>
+      );
+    return (
+      <span className={locked ? 'o-field__text o-field__text--link' : 'o-field__text'} id={id}>
+        {value?.label ?? ''}
+      </span>
+    );
+  }
+  return (
+    <div className="o-m2o-row">
+      <Many2One id={id} label={name} value={value} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} required={def.required} focusOnArrival={focusOnArrival} />
+      {to && (
+        <Link className="o-m2o__open" to={to} aria-label={t('form.openRecord', { name: value?.label ?? '' })} title={t('form.openRecord', { name: value?.label ?? '' })}>
+          <ArrowRightIcon />
+        </Link>
+      )}
+    </div>
+  );
 }

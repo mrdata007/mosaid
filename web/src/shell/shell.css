@@ -488,3 +488,80 @@
 .o-pivot-view > .o-content {
   scrollbar-gutter: stable; /* these references show their scrollbar (1265 wide content) */
 }
+
+/* 0156: the systray notices (rows of the activity menu, a link each; unread in bold) */
+.o-notice {
+  color: inherit;
+  text-decoration: none;
+}
+
+.o-notice[data-unread="true"] .o-activity-menu__title {
+  font-weight: var(--o-font-weight-strong);
+}
+
+/* 0194: the owner's first-connection notice and the sleeping-owner reminder, above the page */
+.mo-owner-notice {
+  margin: var(--mo-s-3) var(--mo-s-5) 0;
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.mo-owner-notice__title {
+  margin: 0 0 var(--mo-s-2);
+  font-size: inherit;
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.mo-owner-notice__help {
+  margin: 0 0 var(--mo-s-2);
+  color: var(--o-color-muted);
+}
+
+.mo-owner-notice__list {
+  margin: 0 0 var(--mo-s-3);
+  padding-inline-start: var(--mo-s-5);
+}
+
+/* 0194: Mon profil */
+.mo-profile {
+  padding: var(--mo-s-5);
+  max-inline-size: var(--o-home-w);
+}
+
+.mo-profile__title {
+  margin: 0 0 var(--mo-s-4);
+  font-size: 1.25rem;
+  color: var(--o-color-text-strong);
+}
+
+.mo-profile__boxes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-5);
+}
+
+.mo-profile__box {
+  display: block;
+}
+
+.mo-profile__current {
+  margin: var(--mo-s-2) 0;
+  color: var(--o-color-text-strong);
+}
+
+.mo-profile__confirm {
+  margin: var(--mo-s-3) 0;
+  padding: var(--mo-s-3);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+}
+
+.mo-profile__h3 {
+  margin: 0 0 var(--mo-s-2);
+  font-size: inherit;
+  font-weight: var(--o-font-weight-strong);
+}

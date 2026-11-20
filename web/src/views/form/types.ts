@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { FailureCode } from '../../api/errors';
 import type { PermissionCode } from '../../apps/permissions';
+import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
 
@@ -28,10 +29,15 @@ export interface FieldDef<D, R> {
   required?: boolean;
   readOnly?: (rec: R | null) => boolean;
   placeholderKey?: LabelKey;
-  /** selection / tags */
-  useOptions?: () => Option[];
+  /** selection / tags (the draft lets the choices depend on what is typed: e.g. the batches of the chosen item) */
+  useOptions?: (draft: D) => Option[];
   /** many2one */
   source?: Many2OneSource;
+  /**
+   * many2one: what its value opens (audit L1), a record kind of the central map (apps/record-links.ts) or the path
+   * itself. Drawn as a link (read-only) or an arrow after the picker (editable), only when the person may open it.
+   */
+  opens?: RecordKind | ((value: Option, rec: R | null) => string | null);
   /** Drawn to match the reference, inert, replica build only (the database has no such field yet). */
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
@@ -42,6 +48,8 @@ export interface FieldDef<D, R> {
   suffix?: (draft: D, rec: R | null) => string | null;
   /** Permissions the field needs (me.permissions); without them it is not drawn (e.g. Coût without costs.view). */
   needs?: readonly PermissionCode[];
+  /** Hook: not drawn at all while the typed draft says so (e.g. the batch of an item that has none). Hooks allowed. */
+  useHidden?: (draft: D, rec: R | null) => boolean;
   /** Not drawn at all for this record (e.g. "Montant dû" when the server sends null: nothing, never 0). */
   hidden?: (rec: R | null) => boolean;
 }
@@ -52,6 +60,8 @@ export interface LineColumn<L> {
   widget: 'many2one' | 'char' | 'number' | 'money' | 'selection' | 'amount';
   get: (line: L) => unknown;
   set?: (line: L, value: unknown) => L;
+  /** This cell is read-only on this line (e.g. the item of an invoice line made from an order line: the server keeps it). */
+  readOnlyFor?: (line: L) => boolean;
   width?: number;
   required?: boolean;
   useOptions?: () => Option[];
@@ -81,6 +91,8 @@ export interface LinesDef<D, L> {
   stubLinks: LabelKey[];
   /** The add link's words when the lines are not products (e.g. DO-11 "Ajouter une ligne"); default "Ajouter un produit". */
   addKey?: LabelKey;
+  /** The rows are given (e.g. GW5: one per delivery note line of a bon de retour): no add link, no trash. A function: per record (e.g. N2: an invoice made from delivery notes). */
+  fixed?: boolean | ((draft: D) => boolean);
   /** This line's cells are not edited in place (e.g. an older PO line typed as printed, A3d); it can still be removed. */
   lineReadOnly?: (line: L) => boolean;
   /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */
@@ -90,6 +102,8 @@ export interface LinesDef<D, L> {
 export interface FormAction<R> {
   id: string;
   labelKey: LabelKey;
+  /** Draws the words itself when they depend on live data (e.g. 0186 gear: Bloquer / Débloquer le client); labelKey stays the fallback. */
+  labelAs?: ComponentType<{ rec: R }>;
   primary?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
   stub?: boolean;
@@ -135,7 +149,7 @@ export interface ErrorDialog<R> {
 }
 
 /** Kinds of the server's document PDF route (contract PDF_DOCUMENT_KINDS). */
-export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq' | 'tender';
+export type PdfKind = 'quote' | 'delivery_note' | 'invoice' | 'order' | 'purchase_order' | 'rfq' | 'tender' | 'delivery_return';
 
 /** One line of the previewed document, as the database gives it. */
 export interface PreviewLine {
@@ -173,6 +187,8 @@ export interface PreviewDef<R> {
 export interface Step {
   id: string;
   labelKey: LabelKey;
+  /** The step's name as the server gives it (e.g. a CRM stage), shown instead of labelKey. */
+  text?: string;
 }
 
 /** A smart button of the control panel (catalogue V-03: "Livraison 1", "Factures 1"): a count from the record. */
@@ -190,6 +206,8 @@ export interface SmartButton {
   label2Key?: LabelKey;
   /** Opens this path (in the app), e.g. "Factures 1" -> the invoice. */
   to?: string;
+  /** The rights `to` needs (its action's and app's); without them the button is drawn inert (apps/permissions linkAllowed). */
+  needs?: readonly PermissionCode[];
   /** As wide as its label (e.g. C-11 "Bons de commande 1", 154 wide), never wrapped. */
   fit?: boolean;
 }
@@ -226,6 +244,11 @@ export interface FormDef<R, D, L = unknown> {
   picture?: (draft: D) => 'company' | 'person';
   /** A line above the sheet about the record's state (e.g. a customer's Checker status), or null. */
   banner?: (rec: R, ctx: FormContext) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null;
+  /**
+   * A block of its own above the sheet, under the banner (e.g. GW2c: Odoo's orange credit alert V-46, read
+   * from its own op): rendered for a saved record only.
+   */
+  notice?: ComponentType<{ rec: R }>;
   /** The ribbon across the sheet's top end corner (catalogue C-11: PARTIEL, EN PAIEMENT, PAYÉ), or null. */
   ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */
@@ -245,8 +268,15 @@ export interface FormDef<R, D, L = unknown> {
   recordId: (rec: R) => string;
   title: (rec: R | null) => string | null;
   toDraft: (rec: R | null) => D;
+  /**
+   * A NEW record may start from what the previous screen handed over in the navigation state (`navigate(path, { state })`,
+   * never from the URL: nobody can craft a link that fills a form): e.g. a purchase order prepared from the reorder list. Returns
+   * the draft to start from (typed by the person, saved with the usual Enregistrer) or null to start empty. Never read for
+   * an existing record.
+   */
+  prefill?: (state: unknown, base: D) => D | null;
   /** Field errors before saving: field id -> message key (views:form.*). */
-  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'>;
+  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
   save: (client: ApiClient, draft: D, rec: R | null) => Promise<string>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
   saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;
@@ -255,6 +285,13 @@ export interface FormDef<R, D, L = unknown> {
   canEdit: (rec: R | null) => boolean;
   status: (rec: R | null) => string;
   steps: Step[];
+  /** Hook: the steps from the server (e.g. the company's CRM stages), replacing `steps`; called on every render. */
+  useSteps?: (rec: R | null) => Step[];
+  /**
+   * A click on a step moves the record there (e.g. CR-10: opportunities.set_stage); null / absent = steps are
+   * not clickable for this record. The record is read again after; a refusal shows as the action errors do.
+   */
+  stepTo?: (rec: R) => ((client: ApiClient, stepId: string) => Promise<unknown>) | null;
   /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
   extraSteps: Step[];
   actions: (rec: R | null, ctx: FormContext) => FormAction<R>[];
@@ -287,6 +324,8 @@ export interface FormDef<R, D, L = unknown> {
   totals?: (rec: R | null) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
+  /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */
+  chatterNeeds?: readonly PermissionCode[];
   /** The customer's view of the document (Aperçu) and the e-mail preview (V9). */
   preview?: PreviewDef<R>;
 }

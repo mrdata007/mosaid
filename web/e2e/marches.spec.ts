@@ -13,6 +13,7 @@ import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { lotId, marchesServer, ROLE_CODES, tenderId, type MarchesServer } from '../src/apps/marches/fixtures';
+import { recoServer } from '../src/apps/marches/reco-fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 type Role = keyof typeof ROLE_CODES;
@@ -22,7 +23,8 @@ function marches(page: Page, o: { role?: Role; mp?: MarchesServer; first?: Fixtu
   const mp = o.mp ?? marchesServer({ codes });
   return mockApi(page, {
     routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
-    ops: [...(o.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...mp.entries, ...chatterServer().entries],
+    // Configuration opens with the Profil de recherche (marches_reco.profile_get, reco-fixtures.ts)
+    ops: [...(o.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...mp.entries, ...recoServer({ codes }).entries, ...chatterServer().entries],
   });
 }
 

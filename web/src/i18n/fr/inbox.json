@@ -1,0 +1,235 @@
+{
+  "app": "Boîte de réception",
+  "menu": {
+    "boite": "Boîte de réception"
+  },
+  "title": "Boîte de réception",
+  "mine": "Mes envois",
+  "empty": {
+    "title": "Aucun document ici.",
+    "help": "Téléversez une photo ou un PDF de facture, de bon de livraison ou de reçu : Mosaid le lit et prépare le brouillon.",
+    "filter": "Aucun document dans ce filtre."
+  },
+  "panel": {
+    "title": "Classement",
+    "all": "Tous",
+    "unread": "Non lus",
+    "supplier_invoice": "Factures fournisseurs",
+    "delivery_slip": "Bons de livraison",
+    "payment_proof": "Paiements",
+    "customer_order": "Commandes clients",
+    "other": "Autres",
+    "needs_check": "À vérifier"
+  },
+  "col": {
+    "receivedAt": "Reçu le",
+    "sender": "Envoyé par",
+    "class": "Type",
+    "partner": "Partenaire",
+    "reference": "Référence",
+    "total": "Montant TTC",
+    "status": "Statut"
+  },
+  "none": "—",
+  "pager": {
+    "label": "Pages de la liste",
+    "page": "Page {{n}}",
+    "prev": "Page précédente",
+    "next": "Page suivante"
+  },
+  "pages_one": "{{count}} page",
+  "pages_other": "{{count}} pages",
+  "class": {
+    "supplier_invoice": "Facture fournisseur",
+    "delivery_slip": "Bon de livraison",
+    "payment_proof": "Paiement",
+    "customer_order": "Commande client",
+    "other": "Autre",
+    "unreadable": "Illisible",
+    "unknown": "Pas encore lu"
+  },
+  "status": {
+    "received": "Reçu",
+    "reading": "En lecture",
+    "proposed": "Lu",
+    "needs_check": "À vérifier",
+    "drafted": "Brouillon",
+    "done": "Terminé",
+    "rejected": "Rejeté",
+    "failed": "Échec de lecture",
+    "not_read": "Non lu"
+  },
+  "steps": {
+    "received": "Reçu",
+    "read": "Lu",
+    "check": "À vérifier",
+    "draft": "Brouillon",
+    "done": "Terminé"
+  },
+  "reason": {
+    "duplicate": "Ce document a déjà été envoyé (même page).",
+    "bad_reading": "La lecture est douteuse : vérifiez les champs.",
+    "unreadable": "Document illisible : demandez une nouvelle photo.",
+    "no_supplier": "Fournisseur inconnu : choisissez-le ou créez-le dans Achats.",
+    "partner_suggested": "Fournisseur reconnu par son nom seulement : vérifiez-le.",
+    "no_draft_right": "L'expéditeur ne peut pas faire de brouillon : à faire au bureau.",
+    "duplicate_ref": "Une facture de ce fournisseur porte déjà cette référence.",
+    "low_confidence": "Certains champs sont incertains (encadrés en orange).",
+    "reclassified": "Type changé à la main : vérifiez avant le brouillon.",
+    "sender_no_right": "L'expéditeur n'a pas le droit pour ce type de document.",
+    "too_many_attempts": "Lecture abandonnée après plusieurs essais : relancez-la.",
+    "read_failed": "La lecture a échoué : relancez-la.",
+    "draft_failed": "Le brouillon n'a pas pu être créé : réessayez.",
+    "ai_budget": "Budget IA du mois atteint : document non lu, à saisir à la main.",
+    "too_many_pages": "Trop de pages pour une lecture automatique : à saisir à la main.",
+    "too_large": "Fichier trop lourd pour une lecture automatique : à saisir à la main.",
+    "pdf_unreadable": "PDF impossible à ouvrir (protégé ou abîmé) : demandez une photo ou un autre PDF.",
+    "model_refused": "La lecture automatique a refusé ce document : à saisir à la main.",
+    "bad_answer": "La lecture automatique n'a rien donné d'utilisable : à saisir à la main.",
+    "apply_failed": "Document lu, mais le résultat n'a pas pu être enregistré : à saisir à la main.",
+    "unknown": "À vérifier ({{code}})."
+  },
+  "upload": {
+    "button": "Téléverser",
+    "title": "Téléverser des documents",
+    "help": "Photos (JPEG, PNG, WebP) ou PDF, 5 Mo au plus par fichier, 10 pages au plus. Toutes les pages forment un seul document.",
+    "choose": "Choisir les fichiers",
+    "files": "Pages choisies",
+    "remove": "Retirer {{name}}",
+    "removeShort": "Retirer",
+    "note": "Note (facultative)",
+    "send": "Envoyer",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "sending": "Envoi en cours…",
+    "sent": "Document envoyé : il sera lu dans un instant.",
+    "noFile": "Choisissez au moins un fichier.",
+    "tooMany": "10 pages au plus par document.",
+    "fileTooLarge": "Trop lourd (plus de 5 Mo).",
+    "fileInvalid": "Type non accepté (photo JPEG, PNG, WebP ou PDF).",
+    "fileFailed": "Pas envoyé."
+  },
+  "errors": {
+    "network": "Pas de connexion : rien n'est perdu, réessayez.",
+    "forbidden": "Vous n'avez pas le droit de faire cela.",
+    "not_found": "Ce document n'existe plus ou ne vous est pas visible.",
+    "not_ready": "En cours de lecture, réessayez dans un instant.",
+    "already_decided": "Ce document a déjà été traité : la page est mise à jour.",
+    "too_large": "Fichier trop lourd : 5 Mo au plus.",
+    "invalid_file": "Fichier refusé : seules les photos (JPEG, PNG, WebP) et les PDF sont acceptés.",
+    "quota_exceeded": "Limite d'envoi du jour atteinte. Réessayez demain ou demandez au responsable.",
+    "invalid_event": "Envoi déjà reçu avec un autre contenu : rechargez la page et vérifiez.",
+    "invalid_input": "Les données sont incomplètes.",
+    "read_only": "Le compte de la société est en lecture seule.",
+    "unsupported": "Cet appareil ne peut pas envoyer de fichiers.",
+    "other": "Une erreur est survenue. Réessayez."
+  },
+  "item": {
+    "untitled": "Document du {{date}}",
+    "receivedAt": "Reçu le",
+    "sender": "Envoyé par",
+    "channel": "Canal",
+    "channels": {
+      "upload": "Téléversé",
+      "whatsapp": "WhatsApp"
+    },
+    "note": "Note",
+    "decidedAt": "Traité le",
+    "own": "Vous voyez vos envois : le contenu lu et les montants sont réservés au bureau.",
+    "notRead": "Pas encore lu : les champs apparaîtront après la lecture.",
+    "duplicateOf": "Doublon d'un document déjà reçu.",
+    "openDuplicate": "Ouvrir l'original",
+    "pages": "Pages",
+    "page": "Page {{n}} / {{total}}",
+    "prev": "Page précédente",
+    "next": "Page suivante",
+    "noPages": "Aucune page.",
+    "noPreview": "Aperçu indisponible.",
+    "openFile": "Ouvrir le fichier",
+    "pdfTitle": "Page {{n}} (PDF)",
+    "imageAlt": "Page {{n}} du document",
+    "lowConfidence": "Lecture incertaine",
+    "read": "Lu sur le document",
+    "fields": {
+      "readPartner": "Partenaire (imprimé)",
+      "partner": "Fournisseur Mosaid",
+      "ice": "ICE",
+      "reference": "Référence",
+      "documentDate": "Date",
+      "dueDate": "Échéance",
+      "total": "Total TTC",
+      "vat": "TVA",
+      "lines": "Lignes"
+    },
+    "newPartner": "Nouveau fournisseur ?",
+    "match": {
+      "ice": "par l'ICE",
+      "name": "par le nom",
+      "manual": "choisi à la main"
+    },
+    "lines": {
+      "description": "Description",
+      "qty": "Quantité",
+      "total": "Total"
+    },
+    "noLines": "Aucune ligne lue."
+  },
+  "actions": {
+    "createDraft": "Créer le brouillon",
+    "openBill": "Ouvrir la facture",
+    "openReceipt": "Ouvrir la réception",
+    "reclassify": "Reclasser",
+    "retry": "Relire",
+    "reject": "Rejeter",
+    "bin": "Supprimer",
+    "binned": "Mis à la corbeille",
+    "restored": "Document restauré.",
+    "working": "En cours…",
+    "draftDone": "Brouillon créé.",
+    "reclassified": "Type changé.",
+    "retried": "Le document sera relu dans un instant.",
+    "rejected": "Document rejeté."
+  },
+  "draftDialog": {
+    "title": "Créer le brouillon",
+    "bill": "Mosaid crée une facture fournisseur en brouillon avec ce document. Rien n'est validé : elle se confirme dans Achats avec le code PIN.",
+    "receipt": "Mosaid crée une réception en brouillon avec ce document. Aucun stock ne bouge avant sa validation dans Achats.",
+    "supplier": "Fournisseur",
+    "matched": "Fournisseur reconnu : {{name}}",
+    "keepMatched": "Garder le fournisseur reconnu",
+    "choose": "Choisir un fournisseur",
+    "needSupplier": "Choisissez le fournisseur.",
+    "noSuppliers": "Aucun fournisseur à choisir : créez-le d'abord dans Achats.",
+    "loading": "Chargement des fournisseurs…",
+    "confirm": "Créer le brouillon",
+    "cancel": "Annuler"
+  },
+  "reclassDialog": {
+    "title": "Reclasser le document",
+    "label": "Type de document",
+    "confirm": "Reclasser",
+    "cancel": "Annuler"
+  },
+  "rejectDialog": {
+    "title": "Rejeter le document",
+    "body": "Le document reste dans la boîte, marqué Rejeté. Aucun brouillon ne sera fait.",
+    "confirm": "Rejeter",
+    "cancel": "Annuler"
+  },
+  "binDialog": {
+    "title": "Supprimer le document",
+    "body": "Le document va dans la corbeille. Vous pouvez le restaurer pendant 30 jours, puis il est effacé pour de bon, avec ses pages.",
+    "confirm": "Supprimer",
+    "cancel": "Annuler"
+  },
+  "bin": {
+    "title": "Corbeille",
+    "help": "Les documents supprimés restent 30 jours ici. Passé ce délai, ils sont effacés pour de bon.",
+    "empty": "La corbeille est vide.",
+    "binnedAt": "Supprimé le",
+    "binnedBy": "par",
+    "purgeOn": "Effacé définitivement le",
+    "restore": "Restaurer",
+    "restoreRow": "Restaurer le document du {{date}}"
+  }
+}

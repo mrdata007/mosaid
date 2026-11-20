@@ -226,7 +226,7 @@ describe('login', () => {
       if (i < 4) await screen.findByText('Code PIN incorrect.');
     }
     expect(await screen.findByRole('heading', { name: "Trop d'essais" })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Demandez à votre administrateur');
+    expect(screen.getByRole('alert')).toHaveTextContent('Réessayez dans 15 minutes');
   });
 
   it('new_pin_required -> choose a new PIN', async () => {
@@ -261,7 +261,8 @@ describe('login', () => {
 
 describe('signed in', () => {
   it('an op answering 401 no_session -> "session expired" -> login', async () => {
-    const { user } = setup({ 'GET /v1/web/session': session('signed_in', 'Samir') }, [failure(mePermissions, 401, 'no_session')]);
+    // "Se reconnecter" reads the session again (0155: a shared device goes back to its faces); expired -> signed_out
+    const { user } = setup({ 'GET /v1/web/session': [session('signed_in', 'Samir'), session('signed_out', 'Samir')] }, [failure(mePermissions, 401, 'no_session')]);
     await screen.findByText('signed-in-app');
     await user.click(screen.getByRole('button', { name: 'load' }));
     expect(await screen.findByRole('heading', { name: 'Session expirée' })).toBeInTheDocument();
@@ -300,12 +301,218 @@ describe('signed in', () => {
   });
 
   it('logout -> POST /v1/web/logout, back to login', async () => {
-    const { user, transport } = setup({ 'GET /v1/web/session': session('signed_in', 'Samir'), 'POST /v1/web/logout': ok }, [fixture(mePermissions, DEMO_PERMISSIONS)]);
+    const { user, transport } = setup({ 'GET /v1/web/session': [session('signed_in', 'Samir'), session('signed_out', 'Samir')], 'POST /v1/web/logout': ok }, [fixture(mePermissions, DEMO_PERMISSIONS)]);
     await screen.findByText('signed-in-app');
     await act(async () => {
       await user.click(screen.getByRole('button', { name: 'logout' }));
     });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Connexion' })).toBeInTheDocument());
     expect(transport.calls.map((c) => c.name)).toContain('POST /v1/web/logout');
+  });
+});
+
+// ---- 0155: the shared shop / site device (face tiles + the person's own PIN) -----------------------
+
+const U1 = '00000000-0000-4000-8000-0000000000a1';
+const U2 = '00000000-0000-4000-8000-0000000000a2';
+const F1 = '00000000-0000-4000-8000-0000000000f1';
+const F2 = '00000000-0000-4000-8000-0000000000f2';
+const FACES: Answer = {
+  status: 200,
+  body: {
+    faces: [
+      { userId: U1, displayName: 'Karim Placeholder', faceFileId: F1 },
+      { userId: U2, displayName: 'Samira Placeholder', faceFileId: F2 },
+    ],
+  },
+};
+const loginOk: Answer = { status: 200, body: { expiresInSeconds: 1800 } };
+
+describe('shared device', () => {
+  it('shows the faces (photo from /v1/shared-faces/:id), tap -> PIN -> signed in as that person', async () => {
+    const { user, transport } = setup(
+      {
+        'GET /v1/web/session': [session('shared', 'Tablette'), session('signed_in', 'Samira Placeholder')],
+        'GET /v1/web/shared/faces': FACES,
+        'POST /v1/web/shared/login': loginOk,
+      },
+      [fixture(mePermissions, DEMO_PERMISSIONS)],
+    );
+    expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+    const tile = await screen.findByRole('button', { name: 'Samira Placeholder' });
+    expect(tile.querySelector('img')?.getAttribute('src')).toContain(`/v1/shared-faces/${F2}`);
+    await user.click(tile);
+    expect(screen.getByText('Bonjour Samira Placeholder')).toBeInTheDocument();
+    await typePin(user, /Code PIN/, PIN);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
+    expect(transport.calls.find((c) => c.name === 'POST /v1/web/shared/login')?.input).toEqual({ userId: U2, pin: PIN });
+  });
+
+  it('"Not me" (Ce n’est pas moi) goes back to the faces; 5 wrong PINs -> blocked message, no more PIN field', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': session('shared', 'Tablette'),
+      'GET /v1/web/shared/faces': FACES,
+      'POST /v1/web/shared/login': fail(401, 'invalid_login'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Karim Placeholder' }));
+    await user.click(screen.getByRole('button', { name: "Ce n'est pas moi" }));
+    await user.click(await screen.findByRole('button', { name: 'Karim Placeholder' }));
+    for (let i = 0; i < 5; i++) {
+      await typePin(user, /Code PIN/, PIN);
+      await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+      if (i < 4) expect(await screen.findByText('Code PIN incorrect.')).toBeInTheDocument();
+    }
+    expect(await screen.findByText(/Votre accès est bloqué/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Code PIN/)).not.toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/shared/login')).toHaveLength(5);
+  });
+
+  it('nobody on the device -> a plain sentence', async () => {
+    setup({ 'GET /v1/web/session': session('shared', 'Tablette'), 'GET /v1/web/shared/faces': { status: 200, body: { faces: [] } } });
+    expect(await screen.findByText(/Personne n'est encore prévu/)).toBeInTheDocument();
+  });
+
+  it('tiles refused (device revoked) -> back to "not registered"', async () => {
+    setup({ 'GET /v1/web/session': [session('shared', 'Tablette'), session('no_device')], 'GET /v1/web/shared/faces': fail(401, 'no_device') });
+    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+  });
+
+  it('logout on the shared device -> back to the faces', async () => {
+    const { user } = setup(
+      {
+        'GET /v1/web/session': [session('signed_in', 'Samira Placeholder'), session('shared', 'Tablette')],
+        'GET /v1/web/shared/faces': FACES,
+        'POST /v1/web/logout': ok,
+      },
+      [fixture(mePermissions, DEMO_PERMISSIONS)],
+    );
+    await screen.findByText('signed-in-app');
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: 'logout' }));
+    });
+    expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+  });
+
+  it('signed in on the shared device: 2 minutes without a tap -> signed out, back to the faces', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { transport } = setup(
+        {
+          'GET /v1/web/session': [{ status: 200, body: { state: 'signed_in', displayName: 'Samira Placeholder', shared: true } }, session('shared', 'Tablette')],
+          'GET /v1/web/shared/faces': FACES,
+          'POST /v1/web/logout': ok,
+        },
+        [fixture(mePermissions, DEMO_PERMISSIONS)],
+      );
+      await screen.findByText('signed-in-app');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2 * 60 * 1000 + 10);
+      });
+      expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+      expect(transport.calls.map((c) => c.name)).toContain('POST /v1/web/logout');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a personal browser is never signed out for being idle', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { transport } = setup({ 'GET /v1/web/session': session('signed_in', 'Samir'), 'POST /v1/web/logout': ok }, [fixture(mePermissions, DEMO_PERMISSIONS)]);
+      await screen.findByText('signed-in-app');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+      });
+      expect(screen.getByText('signed-in-app')).toBeInTheDocument();
+      expect(transport.calls.map((c) => c.name)).not.toContain('POST /v1/web/logout');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('0156 owner recovery', () => {
+  const CODE6 = '640218';
+
+  it('login -> "Propriétaire : code oublié" -> contact -> code -> choose a new PIN', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('signed_out', 'Samir'), session('needs_pin')],
+      'POST /v1/web/recovery/start': ok,
+      'POST /v1/web/recovery/finish': { status: 200, body: { needsPin: true } },
+    });
+    await screen.findByRole('heading', { name: 'Connexion' });
+    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await screen.findByRole('heading', { name: 'Récupérer le compte du propriétaire' });
+    await user.type(screen.getByLabelText('Téléphone ou e-mail'), '06 12 34 56 78');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/Si ce contact est celui d'un propriétaire/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Code reçu/), CODE6);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+    expect(transport.calls.map((c) => c.name)).toEqual([
+      'GET /v1/web/session',
+      'POST /v1/web/recovery/channels',
+      'POST /v1/web/recovery/start',
+      'POST /v1/web/recovery/finish',
+      'GET /v1/web/session',
+    ]);
+    expect(transport.calls[2]!.input).toEqual({ contact: '06 12 34 56 78' });
+    expect(transport.calls[3]!.input).toEqual({ code: CODE6 });
+  });
+
+  it('wrong code -> said so, field emptied; "Retour" goes back to the login', async () => {
+    const { user } = setup({
+      'GET /v1/web/session': session('no_device'),
+      'POST /v1/web/recovery/start': ok,
+      'POST /v1/web/recovery/finish': fail(401, 'invalid_code'),
+    });
+    await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" });
+    await user.click(screen.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.type(await screen.findByLabelText('Téléphone ou e-mail'), 'patron@example.test');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    await user.type(await screen.findByLabelText(/Code reçu/), CODE6);
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText(/Code faux ou expiré/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Code reçu/)).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Retour' }));
+    expect(await screen.findByRole('heading', { name: "Ce navigateur n'est pas enregistré" })).toBeInTheDocument();
+  });
+
+  it('e-mail only server: asks for the e-mail; a phone number gets "add and verify an e-mail" and is never sent', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': session('signed_out'),
+      'POST /v1/web/recovery/channels': { status: 200, body: { sms: false, email: true } },
+      'POST /v1/web/recovery/start': ok,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    expect(await screen.findByText(/La récupération se fait par e-mail uniquement\.$/)).toBeInTheDocument();
+    const field = await screen.findByLabelText('E-mail');
+    await user.type(field, '06 12 34 56 78');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte/)).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/recovery/start')).toHaveLength(0);
+    await user.clear(field);
+    await user.type(field, 'patron@example.test');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    // Same sentence for any e-mail (known or not), with the hint for an owner who has none verified.
+    expect(await screen.findByText(/Si cet e-mail est l'e-mail vérifié d'un propriétaire/)).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === 'POST /v1/web/recovery/start').map((c) => c.input)).toEqual([{ contact: 'patron@example.test' }]);
+  });
+
+  it('the server refuses a phone (409 recovery_email_only) -> the same plain sentence', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/recovery/start': fail(409, 'recovery_email_only') });
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.type(await screen.findByLabelText('Téléphone ou e-mail'), '+212612345678');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte/)).toBeInTheDocument();
+  });
+
+  it('server without a code sender -> a plain sentence', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('signed_out'), 'POST /v1/web/recovery/start': fail(503, 'recovery_unavailable') });
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await user.type(await screen.findByLabelText('Téléphone ou e-mail'), '+212612345678');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    expect(await screen.findByText(/pas encore en service/)).toBeInTheDocument();
   });
 });

@@ -613,3 +613,27 @@ describe('injection fixture, leaks, audit', () => {
     }
   });
 });
+
+// ---- 0175 construction pack off ------------------------------------------------------------------
+
+describe('construction pack off (0175)', () => {
+  it('search skips the chantiers (no error); the Marchés and Chantiers tools answer the plain pack sentence; on again as before', async () => {
+    const pack = (on: boolean) => t.asAdmin((q) => q('UPDATE companies SET construction_pack = $2 WHERE id = $1', [C.co.companyId, on]));
+    await pack(false);
+    try {
+      const s = await callTool('owner', 'search', { query: 'Villa' });
+      expect(s.isError).toBe(false);
+      expect((s.structured as { results: { id: string }[] }).results.filter((x) => x.id.startsWith('chantiers:'))).toEqual([]);
+      for (const tool of ['marches', 'chantiers']) {
+        const r = await callTool('owner', tool, {});
+        expect(r.isError).toBe(true);
+        expect(r.text).toMatch(/^Le pack construction .* est désactivé/);
+      }
+      expect((await callTool('owner', 'search', { query: 'Client 1' })).isError).toBe(false);
+    } finally {
+      await pack(true);
+    }
+    const back = await callTool('owner', 'search', { query: 'Villa' });
+    expect((back.structured as { results: { id: string }[] }).results.some((x) => x.id === `chantiers:${siteA}`)).toBe(true);
+  });
+});

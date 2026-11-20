@@ -20,7 +20,7 @@
     "configuration": "Configuration",
     "parametres": "Paramètres",
     "configEquipes": "Équipes commerciales",
-    "bonsDeCommandes": "Bons de commandes",
+    "bonsDeCommandes": "Bons de commande",
     "modesExpedition": "Modes d'expédition",
     "etiquettes": "Étiquettes",
     "configProduits": "Produits",
@@ -35,7 +35,11 @@
     "listesPrix": "Listes de prix",
     "limitesRemise": "Limites de remise",
     "conditionnements": "Conditionnements",
-    "codesBarres": "Codes-barres d'emballage"
+    "codesBarres": "Codes-barres d'emballage",
+    "mesClients": "Mes clients",
+    "porteeVendeurs": "Portée des vendeurs",
+    "zonesLivraison": "Zones de livraison",
+    "alerteCredit": "Alerte de crédit"
   },
   "devis": {
     "columns": {
@@ -54,7 +58,7 @@
       "mine": "Mes devis",
       "draft": "Devis",
       "sent": "Devis envoyé",
-      "accepted": "Bons de commandes",
+      "accepted": "Bons de commande",
       "refused": "Refusés",
       "expired": "Expirés"
     },
@@ -79,7 +83,7 @@
       "accrual": "Saisie des revenus courus",
       "cancel": "Annuler les devis",
       "createInvoicesMenu": "Créer les factures",
-      "markSent": "Marquer le devis comme Envoyé"
+      "markSent": "Marquer le devis comme envoyé"
     },
     "draftNumber": "Brouillon",
     "kanbanSub": "{{number}} {{date}}",
@@ -119,7 +123,7 @@
       "qty": "Quantité",
       "unit": "UdM",
       "price": "Prix unitaire",
-      "vat": "Taxes",
+      "vat": "TVA",
       "ht": "Hors taxes"
     },
     "totals": {
@@ -136,8 +140,8 @@
       "cancelled": "Annulé"
     },
     "actions": {
-      "email": "Envoyer par email",
-      "proforma": "Envoyer la facture PRO FORMA",
+      "email": "Envoyer par e-mail",
+      "proforma": "Envoyer la facture pro forma",
       "confirm": "Confirmer",
       "preview": "Aperçu",
       "cancel": "Annuler",
@@ -158,10 +162,14 @@
     },
     "preview": {
       "doc": "Devis"
-    }
+    },
+    "smart": {
+      "order": "Bon de commande"
+    },
+    "project": "Projet"
   },
   "commandes": {
-    "title": "Bons de commandes",
+    "title": "Bons de commande",
     "columns": {
       "number": "Numéro",
       "orderDate": "Date de la commande",
@@ -205,7 +213,8 @@
         "customer": "Client",
         "status": "Statut",
         "month": "Date de la commande : Mois",
-        "year": "Date de la commande : Année"
+        "year": "Date de la commande : Année",
+        "salesperson": "Vendeur"
       }
     }
   },
@@ -225,7 +234,7 @@
       "invoiced": "Facturé",
       "unit": "UdM",
       "price": "Prix unitaire",
-      "vat": "Taxes",
+      "vat": "TVA",
       "ht": "Hors taxes"
     },
     "totals": {
@@ -241,9 +250,10 @@
       "closed": "Clôturée"
     },
     "actions": {
+      "deliver": "Créer une livraison",
       "invoice": "Créer une facture",
-      "proforma": "Envoyer la facture PRO FORMA",
-      "email": "Envoyer par email",
+      "proforma": "Envoyer la facture pro forma",
+      "email": "Envoyer par e-mail",
       "preview": "Aperçu",
       "cancel": "Annuler",
       "lock": "Verrouiller",
@@ -252,7 +262,8 @@
     },
     "smart": {
       "deliveries": "Livraison",
-      "invoices": "Factures"
+      "invoices": "Factures",
+      "quote": "Devis"
     },
     "gear": {
       "print": "Imprimer",
@@ -286,19 +297,19 @@
     },
     "boxes": {
       "variants": "Variantes",
-      "variantGrid": "Grille d'entrée des variantes",
+      "variantGrid": "Grille de saisie des variantes",
       "uom": "Unités de mesure",
-      "emailContent": "Envoyer le contenu par email.",
+      "emailContent": "Envoyer le contenu par e-mail.",
       "packaging": "Conditionnements de produits",
       "discounts": "Remises",
-      "loyalty": "Remises, Fidélité & Cartes-Cadeaux",
+      "loyalty": "Remises, fidélité & cartes cadeaux",
       "pricelists": "Listes de prix",
       "customerAccount": "Compte client",
       "margins": "Marges",
       "defaults": "Valeurs par défaut",
       "templates": "Modèles de devis",
       "warnings": "Avertissements de vente",
-      "pdfBuilder": "Constructeur de devis en PDF",
+      "pdfBuilder": "Générateur de devis en PDF",
       "lockConfirmedOrders": "Verrouiller les ventes confirmées",
       "proforma": "Facture pro forma",
       "deliveryMethods": "Modes de livraison",
@@ -318,11 +329,11 @@
       "vatRates": "Taux de TVA"
     },
     "desc": {
-      "variants": "Vendre les variantes d'un produit en utilisant les attributs (taille, couleur, ect.)",
+      "variants": "Vendre les variantes d'un produit en utilisant les attributs (taille, couleur, etc.)",
       "variantGrid": "Ajouter plusieurs variantes à une commande à partir d'une grille",
       "uom": "Acheter et vendre des produits dans des unités de mesure différentes",
-      "emailContent": "Envoyer un email spécifique quand la facture est validée",
-      "packaging": "Vendre les produits par multiple du # d'unités par paquet",
+      "emailContent": "Envoyer un e-mail spécifique quand la facture est validée",
+      "packaging": "Vendre les produits par multiple du nombre d'unités par paquet",
       "lockConfirmedOrders": "Ne plus modifier les commandes une fois confirmées",
       "pricesIncludeVat": "Les prix des devis, des commandes et des factures sont saisis TVA comprise.",
       "invoicingLive": "Les factures reçoivent leur numéro légal. Le propriétaire la met en service après la vérification des mentions légales."
@@ -337,7 +348,7 @@
     "columns": {
       "name": "Nom",
       "phone": "Téléphone",
-      "email": "Email",
+      "email": "E-mail",
       "salesperson": "Vendeur",
       "activity": "Activités",
       "city": "Ville",
@@ -374,6 +385,9 @@
     "phone": "Téléphone",
     "ice": "ICE",
     "taxId": "Identifiant fiscal (IF)",
+    "tradeRegister": "RC",
+    "tradeRegisterCity": "Ville du RC (tribunal)",
+    "professionalTax": "Patente (TP)",
     "paymentTerms": "Délai de paiement (jours)",
     "savedToChecker": "Enregistré. Les informations légales sont envoyées au Contrôleur pour vérification.",
     "actions": {
@@ -389,7 +403,9 @@
     },
     "smart": {
       "sales": "Ventes",
-      "invoices": "Factures"
+      "invoices": "Factures",
+      "quotes": "Devis",
+      "projects": "Projets"
     }
   },
   "produits": {
@@ -429,13 +445,13 @@
     },
     "tabs": {
       "general": "Informations générales",
-      "variants": "Attributs & Variantes",
+      "variants": "Attributs et variantes",
       "sale": "Vente",
       "inventory": "Inventaire",
       "accounting": "Comptabilité"
     },
     "fields": {
-      "type": "Product Type",
+      "type": "Type de produit",
       "invoicePolicy": "Politique de facturation",
       "unit": "Unité de mesure",
       "purchaseUnit": "UdM achat",
@@ -480,13 +496,13 @@
   "analyse": {
     "title": {
       "ventes": "Analyse des ventes",
-      "vendeurs": "Analyse des ventes par vendeurs",
+      "vendeurs": "Analyse des ventes par vendeur",
       "produits": "Analyse des produits de la vente",
-      "clients": "Analyse des ventes par clients"
+      "clients": "Analyse des ventes par client"
     },
     "filters": {
       "quotes": "Devis",
-      "orders": "Bons de commandes",
+      "orders": "Bons de commande",
       "date": "Date de la commande",
       "last365": "365 derniers jours",
       "toInvoice": "À facturer",
@@ -505,7 +521,7 @@
       "date": "Date de la commande"
     },
     "measures": {
-      "lines": "# de lignes",
+      "lines": "Nombre de lignes",
       "discount": "Montant de la remise",
       "toInvoiceHt": "Montant hors taxes à facturer",
       "invoicedHt": "Montant hors taxes facturé",
@@ -613,6 +629,95 @@
       "p2": "Par exemple, si vous vendez des heures de services prépayées, Mosaid vous recommande de vendre des heures supplémentaires lorsque toutes les heures commandées ont été consommées."
     }
   },
+  "deliveryDialog": {
+    "title": "Créer une livraison",
+    "intro": "Choisissez ce qui part : un bon de livraison brouillon est créé. Le stock ne sort qu'à la validation du bon, dans Inventaire.",
+    "draftExists": "Un bon de livraison brouillon existe déjà pour cette commande : vérifiez-le avant d'en créer un autre.",
+    "qty": "Quantité à livrer :",
+    "left": "Reste",
+    "create": "Créer le bon de livraison",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "working": "Création en cours…",
+    "made": "Bon de livraison brouillon créé",
+    "refusal": {
+      "nothing": "Aucune quantité à livrer : tapez une quantité sur au moins une ligne.",
+      "invalid": "Une quantité n'est pas un nombre valide.",
+      "too_much": "Une quantité dépasse ce qui reste à livrer.",
+      "network": "Pas de réponse du serveur : réessayez (aucun bon ne sera fait en double).",
+      "changed": "La commande a changé entre-temps : fermez et recommencez.",
+      "forbidden": "Vous n'avez pas le droit de créer des bons de livraison.",
+      "notfound": "Cette commande n'est plus visible pour vous.",
+      "other": "Refusé par le serveur : rechargez la page et vérifiez."
+    }
+  },
+  "newInvoice": {
+    "title": "Nouvelle facture",
+    "intro": "Une facture brouillon est créée, sans numéro. Elle se confirme ensuite depuis la facture (Confirmer). Les montants sont calculés par le serveur.",
+    "customer": "Client",
+    "search": "Nom, 2 lettres min.",
+    "loading": "Chargement…",
+    "none": "Aucun client trouvé.",
+    "failed": "La recherche n'a pas abouti : réessayez.",
+    "change": "Changer",
+    "invoiceDate": "Date de facturation",
+    "dueDate": "Date d'échéance",
+    "datesHint": "Dates facultatives : sans date de facturation, le jour de la confirmation est pris.",
+    "lines": "Lignes",
+    "head": {
+      "item": "Article",
+      "description": "Libellé",
+      "qty": "Quantité",
+      "unit": "Unité",
+      "price": "Prix unitaire",
+      "vat": "TVA"
+    },
+    "line": {
+      "item": "Article, ligne",
+      "description": "Libellé, ligne",
+      "qty": "Quantité, ligne",
+      "unit": "Unité, ligne",
+      "price": "Prix unitaire, ligne",
+      "vat": "TVA, ligne",
+      "remove": "Retirer la ligne"
+    },
+    "noItem": "Sans article",
+    "defaultUnit": "Unité de base",
+    "addLine": "Ajouter une ligne",
+    "remove": "Retirer",
+    "create": "Créer la facture brouillon",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "working": "Création en cours…",
+    "made": "Facture brouillon créée",
+    "problem": {
+      "customer": "Choisissez le client.",
+      "noLines": "Ajoutez au moins une ligne.",
+      "tooMany": "Trop de lignes (200 au plus).",
+      "description": "Chaque ligne sans article a besoin d'un libellé (300 caractères au plus).",
+      "qty": "Une quantité n'est pas un nombre plus grand que 0 avec 3 décimales au plus (99 999 999 999 au maximum).",
+      "price": "Un prix unitaire manque ou n'est pas un montant valable (ex. 1 250,50).",
+      "vat": "Choisissez le taux de TVA de chaque ligne.",
+      "dates": "L'échéance est avant la date de facturation.",
+      "priceDot": "Un prix comme « 12.500 » est ambigu : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500)."
+    },
+    "refusal": {
+      "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
+      "forbidden": "Vous n'avez pas le droit de créer des factures. Rien n'a été créé.",
+      "not_found": "Le client, un article ou une unité n'existe plus pour vous. Rien n'a été créé : corrigez et recommencez.",
+      "partner_mismatch": "Le client ne correspond pas. Rien n'a été créé.",
+      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été créé.",
+      "invalid_quantity": "Une quantité n'est pas valable. Rien n'a été créé.",
+      "invalid_amount": "Un prix n'est pas valable. Rien n'a été créé.",
+      "invalid_rate": "Un taux de TVA n'est plus actif pour votre société. Rien n'a été créé : choisissez-en un autre.",
+      "price_required": "Il manque un prix sur une ligne. Rien n'a été créé.",
+      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
+      "invalid_event": "Le serveur a refusé cette demande et une facture a peut-être déjà été créée : fermez, vérifiez la liste des factures, puis recommencez si besoin.",
+      "other": "Réponse inattendue du serveur : réessayez (aucune facture ne sera faite en double), ou fermez et vérifiez la liste des factures."
+    },
+    "closeToList": "Fermer et revoir la liste",
+    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le."
+  },
   "invoiceDialog": {
     "title": "Créer les factures",
     "field": "Créer une facture",
@@ -649,15 +754,26 @@
   },
   "creditNoteDialog": {
     "title": "Avoir",
-    "body": "Une note de crédit brouillon reprend toutes les lignes de la facture {{number}}, datée d'aujourd'hui. Vous la confirmez ensuite.",
+    "body": "Une note de crédit brouillon reprend les lignes de la facture {{number}}, datée d'aujourd'hui. Baissez une quantité (ou videz-la) pour un avoir partiel ; pour un article, dites s'il revient en stock. Vous confirmez ensuite la note de crédit.",
     "reverse": "Extourner",
     "reverseAndInvoice": "Extourner et créer une facture",
     "ignore": "Ignorer",
     "retry": "Réessayer",
     "close": "Fermer",
     "working": "Création en cours…",
+    "qty": "Quantité à créditer :",
+    "invoiced": "Facturé",
+    "return": {
+      "label": "Retour en stock :",
+      "none": "Pas de retour en stock",
+      "stock": "Retour en stock",
+      "damaged": "Retour en stock (abîmé)"
+    },
     "refusal": {
-      "over": "Cette facture est déjà couverte par des notes de crédit.",
+      "nothing": "Aucune quantité à créditer : gardez au moins une ligne.",
+      "invalid": "Une quantité n'est pas un nombre valide.",
+      "too_much": "Une quantité dépasse celle de la facture.",
+      "over": "Cette facture est déjà couverte par des notes de crédit, ou la quantité dépasse ce qui reste à créditer.",
       "network": "Pas de réponse du serveur : réessayez (aucune note de crédit ne sera faite en double).",
       "forbidden": "Vous n'avez pas le droit de créer des notes de crédit.",
       "other": "Refusé par le serveur."
@@ -708,9 +824,9 @@
     "draftTitle": "Brouillon",
     "customer": "Client",
     "deliveryAddress": "Adresse de livraison",
-    "amountWords": "Arrêter la présente facture à la somme de",
-    "orderRef": "N° Commande",
-    "deliveryRef": "Bon Livraison N° :",
+    "amountWords": "Arrêtée la présente facture à la somme de",
+    "orderRef": "N° de commande",
+    "deliveryRef": "Bon de livraison N° :",
     "invoiceDate": "Date de facturation",
     "paymentRef": "Référence du paiement",
     "dueDate": "Date d'échéance",
@@ -728,7 +844,7 @@
       "qty": "Quantité",
       "unit": "UdM",
       "price": "Prix",
-      "vat": "Taxes",
+      "vat": "TVA",
       "ht": "Hors taxes"
     },
     "totals": {
@@ -761,7 +877,9 @@
       "share": "Partager"
     },
     "smart": {
-      "orders": "Bons de commande"
+      "orders": "Bons de commande",
+      "payments": "Paiements",
+      "payment": "Paiement"
     },
     "cancelConfirm": {
       "title": "Annuler la facture brouillon de {{customer}} ?",
@@ -794,8 +912,29 @@
       "invalid_date": "La date de facturation n'est pas valable.",
       "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
       "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture.",
+      "credit_batch_required": "Un article repris en stock suit des lots : cette note de crédit ne peut pas le remettre en stock d'ici. Annulez ce brouillon et refaites l'avoir sans retour en stock pour cet article.",
+      "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les articles abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez."
-    }
+    },
+    "addLine": "Ajouter une ligne",
+    "saveErrors": {
+      "already_decided": "Cette facture n'est plus un brouillon (confirmée ou annulée entre-temps) : rechargez la page, rien n'a été modifié.",
+      "document_linked": "Les lignes d'une facture faite depuis des bons de livraison ne se modifient pas : seules les dates peuvent changer. Rien n'a été modifié.",
+      "over_invoiced": "Une ligne dépasse ce qui reste à facturer sur la commande. Rien n'a été modifié.",
+      "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été modifié.",
+      "invalid_quantity": "Une quantité n'est pas valable (elle doit être plus grande que 0). Rien n'a été modifié.",
+      "invalid_amount": "Un prix n'est pas valable. Rien n'a été modifié.",
+      "invalid_rate": "Un taux de TVA n'est plus actif pour votre société : choisissez-en un autre. Rien n'a été modifié.",
+      "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié.",
+      "invalid_event": "Une ligne ne va pas avec sa commande (article changé) ou n'a pas de libellé. Rien n'a été modifié.",
+      "not_found": "La facture, un article ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
+      "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé."
+    },
+    "priceDot": "Prix ambigu (« 12.500 ») : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
+    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
+    "savedRecheck": "Enregistré. Un libellé ou un taux de TVA a changé : le Vérificateur devra peut-être approuver la facture à nouveau (Confirmer proposera « Demander la vérification »).",
+    "descriptionKeptLines_one": "Ligne {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-le avant d'enregistrer.",
+    "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer."
   },
   "wholesale": {
     "line": {
@@ -828,7 +967,7 @@
       "allLines": "Sur toutes les lignes de commande",
       "apply": "Appliquer",
       "ignore": "Ignorer",
-      "invalid": "Tapez un pourcentage entre 0 et 100."
+      "invalid": "Saisissez un pourcentage entre 0 et 100."
     },
     "validity": {
       "between": "du {{from}} au {{to}}",
@@ -839,7 +978,7 @@
       "document_linked": "Refusé : un document utilise déjà cette unité (on ne peut ni la retirer ni changer son contenu).",
       "code_taken": "Ce code-barres est déjà utilisé par un autre produit.",
       "no_conversion": "Cette unité n’est pas une unité de ce produit.",
-      "invalid_event": "Refusé : vérifiez les champs (un prix fixe doit nommer un produit).",
+      "invalid_event": "Refusé : vérifiez les champs (un prix fixe doit désigner un produit).",
       "invalid_date": "La date de début est après la date de fin.",
       "invalid_amount": "Montant ou pourcentage invalide.",
       "duplicate_rule": "Une règle identique existe déjà (même produit, unité, quantité et période).",
@@ -847,7 +986,7 @@
       "discount_over_limit": "Remise au-delà de votre limite.",
       "not_found": "Introuvable : il a peut-être été supprimé. Rechargez la page.",
       "network": "Pas de connexion. Réessayez.",
-      "forbidden": "Vous n’avez pas le droit de faire ce changement (votre propre limite ou votre rôle se changent par quelqu’un d’autre).",
+      "forbidden": "Vous n’avez pas le droit de faire ce changement (votre propre limite ou votre rôle ne peut être modifié que par quelqu’un d’autre).",
       "generic": "Le changement n’a pas pu être enregistré. Réessayez.",
       "archivedDefault": "Une liste archivée ne peut pas être la liste par défaut."
     },
@@ -928,7 +1067,7 @@
         "noSalePrice": "Pas de prix de vente"
       },
       "dialog": {
-        "title": "Créer Règles de liste de prix",
+        "title": "Créer des règles de liste de prix",
         "editTitle": "Modifier la règle",
         "apply": "Appliquer",
         "discount": "Remise",
@@ -940,20 +1079,20 @@
         "minQty": "Quantité minimum",
         "validFrom": "Valable du",
         "validTo": "Valable jusqu’au",
-        "saveClose": "Enregistrer & Fermer",
-        "saveNew": "Enregistrer & Créer",
+        "saveClose": "Enregistrer & fermer",
+        "saveNew": "Enregistrer & créer",
         "ignore": "Ignorer"
       },
       "problems": {
-        "price": "Tapez le prix fixe.",
-        "discount": "Tapez une remise entre 0 et 100 %.",
+        "price": "Saisissez le prix fixe.",
+        "discount": "Saisissez une remise entre 0 et 100 %.",
         "item": "Un prix fixe doit nommer un produit.",
-        "minQty": "Tapez une quantité minimum (0 ou plus).",
+        "minQty": "Saisissez une quantité minimum (0 ou plus).",
         "dates": "La date de début est après la date de fin."
       }
     },
     "customer": {
-      "tab": "Ventes & Achats",
+      "tab": "Ventes & achats",
       "section": "Ventes",
       "priceList": "Liste de prix",
       "companyDefault": "Liste par défaut de la société",
@@ -971,7 +1110,7 @@
     },
     "limits": {
       "title": "Limites de remise",
-      "help": "Combien chacun peut descendre sous le prix proposé. Un rôle sans valeur = 0 %. Une personne sans valeur suit son rôle. Le propriétaire n’a pas de limite.",
+      "help": "De combien chacun peut descendre sous le prix proposé. Un rôle sans valeur = 0 %. Une personne sans valeur suit son rôle. Le propriétaire n’a pas de limite.",
       "roles": "Rôles",
       "people": "Personnes",
       "columns": {
@@ -1006,5 +1145,204 @@
     "percentSign": "%",
     "grams": "g",
     "gramsValue": "{{g}} g"
+  },
+  "credit": {
+    "tab": "Comptabilité",
+    "section": "Limites de crédit",
+    "limit": "Limite de crédit",
+    "maxDays": "Jours de retard max.",
+    "noLimit": "Aucune limite",
+    "noCheck": "Pas de contrôle",
+    "limitHelp": "Avertissement seulement : au-delà, le devis affiche une alerte orange et reste confirmable. Pour arrêter les commandes, bloquez le client.",
+    "save": "Enregistrer",
+    "saved": "Enregistré",
+    "daysValue_one": "{{count}} jour",
+    "daysValue_other": "{{count}} jours",
+    "termsNote": "Délai de plus de {{days}} jours : voir le comptable.",
+    "colour": {
+      "green": "Dans la limite",
+      "orange": "Proche de la limite",
+      "red": "Limite atteinte ou retard"
+    },
+    "alert": {
+      "limit": "{{name}} a atteint sa limite de crédit de : {{limit}}",
+      "total": "Montant total dû (y compris ce document) : {{total}}",
+      "days": "{{name}} a une facture en retard de {{days}} jours (maximum : {{max}} jours).",
+      "bounced": "Un chèque ou une LCN impayé n’est pas encore réglé.",
+      "colourOnly": "{{name}} a atteint sa limite de crédit ou a un retard de paiement."
+    },
+    "card": {
+      "title": "Crédit du client",
+      "bar": "Encours du client par rapport à sa limite",
+      "invoices": "Factures ouvertes",
+      "instruments": "Chèques et LCN en attente",
+      "delivered": "Livré non facturé",
+      "orders": "Commandes ouvertes",
+      "onAccount": "Acomptes et avoirs",
+      "exposure": "Encours total",
+      "noneLate": "Aucune facture en retard",
+      "oldestLate": "Plus ancien retard : {{days}} jours",
+      "warnPct": "orange à partir de {{pct}} % de la limite",
+      "bounced_one": "{{count}} impayé ({{amount}}), compté dans la facture rouverte.",
+      "bounced_other": "{{count}} impayés ({{amount}}), comptés dans les factures rouvertes.",
+      "unsettled": "Pas encore réglé."
+    },
+    "settings": {
+      "title": "Alerte de crédit",
+      "help": "Un client passe à l’orange à partir de ce pourcentage de sa limite de crédit. Au-delà de la limite, le devis affiche une alerte : rien n’est bloqué. Le changement demande votre code PIN.",
+      "label": "Orange à partir de",
+      "suffix": "% de la limite",
+      "save": "Enregistrer",
+      "saved": "Enregistré",
+      "invalid": "Un nombre entier de 1 à 100.",
+      "default": "Aucun client encore : la valeur par défaut est {{pct}} %."
+    },
+    "hold": {
+      "badge": "Bloqué (crédit)",
+      "strip": "Client bloqué pour crédit : {{reason}}",
+      "since": "Depuis le {{since}} · par {{name}}",
+      "sinceOnly": "Depuis le {{since}}",
+      "help": "Tant que le client est bloqué, ses commandes ne peuvent pas être confirmées ni livrées. Les devis, la facturation de ce qui est livré et les paiements restent possibles.",
+      "hold": "Bloquer le client",
+      "lift": "Débloquer",
+      "holdTitle": "Bloquer le client",
+      "liftTitle": "Débloquer le client",
+      "reason": "Motif",
+      "holdPlaceholder": "Ex. : chèque impayé, en attente de règlement",
+      "liftPlaceholder": "Ex. : règlement reçu",
+      "required": "Le motif est obligatoire.",
+      "pinNote": "Votre code PIN sera demandé.",
+      "confirmHold": "Bloquer",
+      "confirmLift": "Débloquer",
+      "retry": "Réessayer",
+      "cancel": "Annuler",
+      "held": "Client bloqué pour crédit",
+      "lifted": "Client débloqué",
+      "errors": {
+        "pin": "Code PIN non confirmé : rien n’a été changé.",
+        "network": "Pas de connexion. Réessayez : le même envoi sera reconnu.",
+        "forbidden": "Seuls le gérant et le responsable crédit peuvent bloquer ou débloquer un client.",
+        "not_found": "Client introuvable : rechargez la page.",
+        "invalid_event": "Le blocage a peut-être déjà été enregistré : rechargez la page et vérifiez.",
+        "generic": "Le changement n’a pas pu être enregistré. Réessayez."
+      },
+      "repStrip": "Client bloqué pour crédit : {{reason}} — la commande ne pourra pas être confirmée ni livrée",
+      "repStripNoReason": "Client bloqué pour crédit — la commande ne pourra pas être confirmée ni livrée"
+    }
+  },
+  "reps": {
+    "salesperson": "Vendeur",
+    "errors": {
+      "already_decided": "Ce devis est déjà envoyé au bureau.",
+      "empty_document": "Ajoutez au moins un produit.",
+      "owner_role_locked": "Le rôle du propriétaire voit tous les clients : il ne se change pas."
+    },
+    "customer": {
+      "section": "Vendeur et tournée",
+      "salesperson": "Vendeur",
+      "nobody": "Aucun vendeur",
+      "zone": "Zone",
+      "noZone": "Aucune zone",
+      "visitNote": "Note de visite",
+      "save": "Enregistrer"
+    },
+    "scopes": {
+      "title": "Portée des vendeurs",
+      "help": "Quels clients un vendeur voit sur son téléphone : seulement les siens (par défaut) ou tous. Une personne sans réglage suit son rôle. Le bureau des ventes voit toujours tous les clients.",
+      "roles": "Rôles",
+      "people": "Personnes",
+      "columns": {
+        "role": "Rôle",
+        "scope": "Clients vus",
+        "person": "Personne",
+        "own": "Réglage propre",
+        "effective": "Effectif"
+      },
+      "scope": {
+        "own": "Ses clients",
+        "all": "Tous les clients"
+      },
+      "notSet": "Non réglé",
+      "fromRole": "Comme son rôle",
+      "emptyRoles": "Aucun rôle.",
+      "emptyPeople": "Aucune personne."
+    },
+    "zones": {
+      "title": "Zones de livraison",
+      "help": "Les zones servent à classer les clients par tournée de visite et de livraison.",
+      "columns": {
+        "position": "Ordre",
+        "name": "Zone",
+        "active": "Active"
+      },
+      "empty": "Aucune zone pour l’instant.",
+      "newName": "Nouvelle zone",
+      "add": "Ajouter",
+      "save": "Enregistrer"
+    },
+    "mine": {
+      "title": "Mes clients",
+      "online": "Connexion nécessaire : la commande part au bureau quand vous l’envoyez.",
+      "search": "Rechercher un client",
+      "empty": "Aucun client",
+      "emptyHelp": "Le bureau vous attribue vos clients.",
+      "noMatch": "Aucun client ne correspond.",
+      "notMine": "Ce client ou ce devis n’est pas dans votre liste.",
+      "balance": "Solde ouvert : {{amount}}",
+      "newOrder": "Nouvelle commande",
+      "quotes": "Devis",
+      "orders": "Commandes",
+      "noQuote": "Aucun devis.",
+      "noOrder": "Aucune commande.",
+      "draftName": "Brouillon",
+      "state": {
+        "draft": "Brouillon",
+        "submitted": "Envoyé au bureau",
+        "sent": "Envoyé au client",
+        "confirmed": "Confirmé",
+        "closed": "Clos"
+      },
+      "orderState": {
+        "open": "En cours",
+        "closed": "Terminée",
+        "cancelled": "Annulée"
+      },
+      "readOnly": "Lecture seule",
+      "noLine": "Aucun produit pour l’instant.",
+      "addProduct": "Ajouter un produit",
+      "product": "Rechercher un produit",
+      "noProduct": "Aucun produit ne correspond.",
+      "unit": "Unité",
+      "qty": "Quantité",
+      "less": "Moins",
+      "more": "Plus",
+      "remove": "Retirer",
+      "noPrice": "Pas de prix : voir le bureau",
+      "overLimit": "Remise au-delà de votre limite (maximum {{max}} % sous le prix proposé).",
+      "cannotSend": "Une ligne n’a pas de prix ou une quantité invalide.",
+      "totals": "Total HT {{ht}} · TTC {{ttc}}",
+      "save": "Enregistrer le brouillon",
+      "submit": "Envoyer au bureau",
+      "savedDone": "Brouillon enregistré",
+      "submittedDone": "Envoyé au bureau : il le confirmera.",
+      "back": "Mes clients",
+      "backCustomer": "Retour au client",
+      "minusSign": "−",
+      "plusSign": "+",
+      "removeSign": "×"
+    }
+  },
+  "mail": {
+    "tab": "E-mails",
+    "email": "E-mail",
+    "language": "Langue",
+    "fr": "Français",
+    "ar": "العربية",
+    "optout": "Ne pas envoyer d'e-mails automatiques",
+    "help": "Rappels de paiement, relances de devis et relevés de compte, quand l'envoi automatique est activé dans Paramètres.",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "bad": "Cette adresse e-mail n'est pas acceptée.",
+    "error": "L'enregistrement n'a pas abouti. Réessayez."
   }
 }

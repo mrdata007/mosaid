@@ -79,7 +79,8 @@ export const PARTNERS_ENTRIES = [
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'name', r.name, 'photoPath', r.photo_path, 'legalName', r.legal_name, 'ice', r.ice,
-                           'taxId', r.tax_id, 'address', r.address, 'city', r.city, 'phone', r.phone, 'isCompany', r.is_company,
+                           'taxId', r.tax_id, 'tradeRegister', r.trade_register,
+                           'tradeRegisterCity', r.trade_register_city, 'professionalTax', r.professional_tax, 'address', r.address, 'city', r.city, 'phone', r.phone, 'isCompany', r.is_company,
                            'paymentTermsDays', r.payment_terms_days, 'active', r.active,
                            'activityState', coalesce(st.activity_state, 'none'),
                            'salesCount', CASE WHEN (SELECT ok FROM sv) THEN coalesce(so.n, 0) END,
@@ -110,7 +111,8 @@ export const PARTNERS_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
                            'id', c.id, 'name', c.name, 'photoPath', c.photo_path, 'legalName', c.legal_name, 'ice', c.ice,
-                           'taxId', c.tax_id, 'address', c.address, 'city', c.city, 'phone', c.phone, 'isCompany', c.is_company,
+                           'taxId', c.tax_id, 'tradeRegister', c.trade_register,
+                           'tradeRegisterCity', c.trade_register_city, 'professionalTax', c.professional_tax, 'address', c.address, 'city', c.city, 'phone', c.phone, 'isCompany', c.is_company,
                            'paymentTermsDays', c.payment_terms_days, 'active', c.active,
                            'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
                            'salesCount', CASE WHEN (SELECT ok FROM sv) THEN (
@@ -120,7 +122,13 @@ export const PARTNERS_ENTRIES = [
                              SELECT count(*)::int FROM public.invoices i
                               WHERE i.company_id = c.company_id AND i.customer_id = c.id AND i.kind = 'invoice' AND i.status = 'posted') END,
                            -- 0024 definer (partners.view): text_checks itself is readable with text.check only.
-                           'checkStatus', app.text_check_status('customer', c.id))
+                           'checkStatus', app.text_check_status('customer', c.id),
+                           -- 0166 (GW3): rep, zone, visit note
+                           'salespersonUserId', c.salesperson_user_id,
+                           'salespersonName', (SELECT u.display_name FROM public.users u WHERE u.id = c.salesperson_user_id),
+                           'zoneId', c.zone_id,
+                           'zoneName', (SELECT z.name FROM public.delivery_zones z WHERE z.company_id = c.company_id AND z.id = c.zone_id),
+                           'visitNote', c.visit_note)
                     FROM c) AS customer
             FROM g`,
     params: (i) => [i.customerId],
@@ -158,6 +166,9 @@ export const PARTNERS_ENTRIES = [
             FROM app.waiting_checks() w
             JOIN public.text_checks c ON c.id = w.id
             LEFT JOIN public.users u ON u.id = c.requested_by
+           -- 0175: the construction pack's subjects (contract CONSTRUCTION_PACK_CHECK_SUBJECTS) only while it is on
+           WHERE app.construction_pack_on()
+              OR w.subject_type NOT IN ('tender_bid', 'guarantee', 'company_qualification', 'contract_terms', 'decompte_approved')
            ORDER BY w.requested_at, w.id`,
     params: () => [],
     guard: { permission: 'text.check' },
@@ -202,7 +213,8 @@ export const PARTNERS_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
                            'id', s.id, 'name', s.name, 'photoPath', s.photo_path, 'legalName', s.legal_name, 'ice', s.ice,
-                           'taxId', s.tax_id, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
+                           'taxId', s.tax_id, 'tradeRegister', s.trade_register,
+                           'tradeRegisterCity', s.trade_register_city, 'professionalTax', s.professional_tax, 'address', s.address, 'city', s.city, 'phone', s.phone, 'isCompany', s.is_company,
                            'paymentTermsDays', s.payment_terms_days, 'active', s.active,
                            'activityState', coalesce((SELECT st.activity_state FROM st), 'none'),
                            'checkStatus', app.text_check_status('supplier', s.id),

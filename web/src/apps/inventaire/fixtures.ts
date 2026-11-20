@@ -6,6 +6,12 @@
 // (0052 / 0054: same id + same content -> the first answer; same id + other content -> invalid_event).
 import {
   deliveriesCancel,
+  deliveryReturnsCancel,
+  deliveryReturnsCreate,
+  deliveryReturnsGet,
+  deliveryReturnsList,
+  deliveryReturnsPost,
+  deliveryReturnsUpdate,
   deliveriesGet,
   deliveriesList,
   deliveriesPost,
@@ -26,6 +32,7 @@ import {
   stockScrap,
   stockTransfer,
   suppliersList,
+  transfersGet,
   transfersList,
   unitsList,
   type OpInput,
@@ -43,10 +50,13 @@ export const moveId = (n: number) => id('8065', n);
 export const transferId = (n: number) => id('8066', n);
 export const invSupplierId = (n: number) => id('8067', n);
 export const invCustomerId = (n: number) => id('8068', n);
+export const invDeliveryLineId = (note: number, position: number) => id('8069', note * 100 + position);
+export const invReturnId = (n: number) => id('8070', n);
 
 export type Location = OpOutput<typeof locationsList>[number];
 export type Receipt = NonNullable<OpOutput<typeof receiptsGet>>;
 export type Delivery = NonNullable<OpOutput<typeof deliveriesGet>>;
+export type DeliveryReturn = NonNullable<OpOutput<typeof deliveryReturnsGet>>;
 type Move = OpOutput<typeof stockMoves>['rows'][number];
 type Transfer = OpOutput<typeof transfersList>['rows'][number];
 
@@ -77,7 +87,9 @@ const CUSTOMERS = ['Promotion Al Amal', 'Riad Tamesna', 'Atelier Hay Hassani'];
 
 /** The receipts the screens open (one per state). */
 export const INV_RECEIPTS = { draft: invReceiptId(1), posted: invReceiptId(2), cancelled: invReceiptId(3), draftNoPo: invReceiptId(4) } as const;
-export const INV_DELIVERIES = { draft: invDeliveryId(1), posted: invDeliveryId(2), cancelled: invDeliveryId(3) } as const;
+export const INV_DELIVERIES = { draft: invDeliveryId(1), posted: invDeliveryId(2), cancelled: invDeliveryId(3), postedTen: invDeliveryId(4) } as const;
+/** GW5 bons de retour of the demo: a posted one and a draft one, both on BL-2026-0211 (INV_DELIVERIES.posted). */
+export const INV_RETURNS = { posted: invReturnId(1), draft: invReturnId(2) } as const;
 
 const dec = (n: number) => n.toFixed(3);
 const data = (d: unknown): Answer => ({ status: 200, body: { data: d } });
@@ -159,10 +171,25 @@ function delivery(n: number, s: { status: Delivery['status']; customer: number; 
     customerId: invCustomerId(s.customer),
     customerName: CUSTOMERS[s.customer - 1]!,
     salesOrderId: s.order ? id('8020', n) : null,
+    salesOrderDisplayNumber: s.order ? `BC-2026-${String(n).padStart(4, '0')}` : null,
     toInvoice: s.status === 'posted',
     createdAt: `${s.date}T09:00:00Z`,
+    // 0220: no note of these fixtures is on an invoice yet (posted ones are "à facturer")
+    invoices: [],
     locationId: locId(s.location ?? 1),
-    lines: s.lines.map(([item, qty], i) => ({ position: i + 1, itemId: invItemId(item), description: INV_ITEMS[item - 1]!.name, unitId: invUnitId(INV_ITEMS[item - 1]!.unit), qty: dec(qty), salesOrderLineId: null })),
+    lines: s.lines.map(([item, qty], i) => ({
+      id: invDeliveryLineId(n, i + 1),
+      position: i + 1,
+      itemId: invItemId(item),
+      description: INV_ITEMS[item - 1]!.name,
+      unitId: invUnitId(INV_ITEMS[item - 1]!.unit),
+      qty: dec(qty),
+      salesOrderLineId: null,
+      // the server's figures from the returns (inventaireServer's deliveries.get answers them live)
+      returnedQty: dec(0),
+      draftReturnQty: dec(0),
+    })),
+    returns: [],
   };
 }
 
@@ -181,6 +208,31 @@ export function demoDeliveries(): Delivery[] {
     delivery(1, { status: 'draft', customer: 1, date: '2026-11-18', order: true, lines: [[1, 40], [3, 4]] }),
     delivery(2, { status: 'posted', customer: 2, number: 211, date: '2026-11-14', order: true, lines: [[2, 50]] }),
     delivery(3, { status: 'cancelled', customer: 3, number: 210, date: '2026-11-11', lines: [[4, 10]] }),
+    // GW5: a posted note of 10 + 4 with no return yet (the e2e "Retourner 3 of 10")
+    delivery(4, { status: 'posted', customer: 1, number: 209, date: '2026-11-10', lines: [[1, 10], [3, 4]] }),
+  ];
+}
+
+/** A bon de retour as the database keeps it (the delivered / returned figures are derived in delivery_returns.get). */
+export interface StoredReturn {
+  id: string;
+  number: number | null;
+  status: DeliveryReturn['status'];
+  reason: DeliveryReturn['reason'];
+  returnDate: string;
+  deliveryNoteId: string;
+  locationId: string;
+  note: string | null;
+  createdAt: string;
+  createdBy: 'me' | 'other';
+  lines: { deliveryNoteLineId: string; qty: number; returnTo: 'stock' | 'damaged'; batchId: string | null }[];
+}
+
+export function demoReturns(): StoredReturn[] {
+  const note = invDeliveryId(2);
+  return [
+    { id: invReturnId(1), number: 7, status: 'posted', reason: 'refus', returnDate: '2026-11-15', deliveryNoteId: note, locationId: locId(1), note: null, createdAt: '2026-11-15T10:00:00Z', createdBy: 'other', lines: [{ deliveryNoteLineId: invDeliveryLineId(2, 1), qty: 5, returnTo: 'stock', batchId: null }] },
+    { id: invReturnId(2), number: null, status: 'draft', reason: 'abime', returnDate: '2026-11-17', deliveryNoteId: note, locationId: locId(1), note: 'Deux cartons écrasés', createdAt: '2026-11-17T11:00:00Z', createdBy: 'me', lines: [{ deliveryNoteLineId: invDeliveryLineId(2, 1), qty: 2, returnTo: 'damaged', batchId: null }] },
   ];
 }
 
@@ -204,6 +256,8 @@ export interface InventaireOptions {
   hideSites?: boolean;
   /** stock_value.view: values in stock.items; else null. */
   valueView?: boolean;
+  /** GW5: notes whose lines are on an invoice already (delivery_returns.post answers return_invoiced). */
+  invoicedNotes?: string[];
 }
 
 export function inventaireServer(opts: InventaireOptions = {}) {
@@ -214,6 +268,9 @@ export function inventaireServer(opts: InventaireOptions = {}) {
   const levels = demoLevels();
   const receipts = new Map(demoReceipts().map((r) => [r.id, r]));
   const deliveries = new Map(demoDeliveries().map((d) => [d.id, d]));
+  const returns = new Map(demoReturns().map((r) => [r.id, r]));
+  let nextReturn = 50;
+  let nextReturnNumber = 8;
   const moves: Move[] = [];
   const transfers: Transfer[] = [];
   const events = new Map<string, { content: string; answer: unknown }>();
@@ -253,7 +310,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
     });
   }
   // the ledger of the posted demo documents (older first)
-  for (const r of [...receipts.values()].filter((x) => x.status === 'posted')) for (const l of r.lines) ledger('receipt', l.itemId!, r.locationId!, Number(l.qty), { sourceType: 'receipt', sourceId: r.id });
+  for (const r of [...receipts.values()].filter((x) => x.status === 'posted')) for (const l of r.lines) ledger('receipt', l.itemId!, r.locationId!, Number(l.qty), { sourceType: 'receipt', sourceId: r.id, receiptId: r.id });
   for (const d of [...deliveries.values()].filter((x) => x.status === 'posted')) for (const l of d.lines) ledger('delivery', l.itemId, d.locationId, -Number(l.qty), { sourceType: 'delivery_note', sourceId: d.id });
 
   /** Replay as the database: the same id with the same content -> the first answer; other content -> invalid_event. */
@@ -341,9 +398,72 @@ export function inventaireServer(opts: InventaireOptions = {}) {
     return row;
   };
   const deliveryRow = (d: Delivery) => {
-    const { locationId: _l, lines: _x, ...row } = d;
+    const { locationId: _l, lines: _x, returns: _r, ...row } = d;
     return row;
   };
+
+  // ---- GW5 bons de retour: the figures the database derives (0168) -----------------------------------
+  const brNumber = (r: StoredReturn) => (r.number === null ? null : `BR-2026-${String(r.number).padStart(4, '0')}`);
+  const noteLineOf = (lineId: string) => {
+    for (const d of deliveries.values()) {
+      const l = d.lines.find((x) => x.id === lineId);
+      if (l) return { note: d, line: l };
+    }
+    return null;
+  };
+  const returnedOf = (lineId: string, status: 'posted' | 'draft') =>
+    [...returns.values()].filter((r) => r.status === status).reduce((a, r) => a + r.lines.filter((l) => l.deliveryNoteLineId === lineId).reduce((b, l) => b + l.qty, 0), 0);
+  const noteOut = (d: Delivery): Delivery => ({
+    ...structuredClone(d),
+    lines: d.lines.map((l) => ({ ...l, returnedQty: dec(returnedOf(l.id, 'posted')), draftReturnQty: dec(returnedOf(l.id, 'draft')) })),
+    returns: [...returns.values()]
+      .filter((r) => r.deliveryNoteId === d.id)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((r) => ({ id: r.id, displayNumber: brNumber(r), status: r.status, returnDate: r.returnDate })),
+  });
+  const returnRow = (r: StoredReturn) => {
+    const d = deliveries.get(r.deliveryNoteId)!;
+    return {
+      id: r.id,
+      number: r.number,
+      year: r.number === null ? null : 2026,
+      displayNumber: brNumber(r),
+      status: r.status,
+      reason: r.reason,
+      returnDate: r.returnDate,
+      deliveryNoteId: d.id,
+      deliveryNoteNumber: d.displayNumber,
+      customerId: d.customerId,
+      customerName: d.customerName,
+      createdAt: r.createdAt,
+    };
+  };
+  const returnOut = (r: StoredReturn): DeliveryReturn => ({
+    ...returnRow(r),
+    locationId: r.locationId,
+    note: r.note,
+    lines: r.lines.map((l, k) => {
+      const nl = noteLineOf(l.deliveryNoteLineId)!.line;
+      return { position: k + 1, deliveryNoteLineId: l.deliveryNoteLineId, itemId: nl.itemId, description: nl.description, unitId: nl.unitId, qty: dec(l.qty), returnTo: l.returnTo, batchId: l.batchId, deliveredQty: nl.qty, returnedQty: dec(returnedOf(nl.id, 'posted')) };
+    }),
+  });
+  type ReturnIn = OpInput<typeof deliveryReturnsCreate>;
+  type ReturnContent = Pick<StoredReturn, 'reason' | 'returnDate' | 'locationId' | 'note' | 'lines'>;
+  /** The header and lines of a create / update, checked as 0168 does (a line of another note, more than the note line). */
+  function returnContent(noteId: string, i: Omit<ReturnIn, 'clientEventId' | 'deliveryNoteId'>): { refused: Answer } | { content: ReturnContent } {
+    const d = deliveries.get(noteId)!;
+    const lines: StoredReturn['lines'] = [];
+    for (const l of i.lines) {
+      const nl = d.lines.find((x) => x.id === l.deliveryNoteLineId);
+      if (!nl) return { refused: fail(400, 'invalid_event') };
+      if (l.qty > Number(nl.qty)) return { refused: fail(400, 'over_returned') };
+      lines.push({ deliveryNoteLineId: nl.id, qty: l.qty, returnTo: l.returnTo, batchId: l.batchId ?? null });
+    }
+    if (i.locationId && locKind(i.locationId) === 'damaged') return { refused: fail(400, 'invalid_event') };
+    const date = i.returnDate ?? '2026-11-18';
+    if (date > '2026-11-18' || date < d.deliveryDate) return { refused: fail(400, 'invalid_date') };
+    return { content: { reason: i.reason, returnDate: date, locationId: i.locationId ?? d.locationId, note: i.note ?? null, lines } };
+  }
 
   const entries: FixtureEntry[] = [
     fixture(unitsList, INV_UNITS),
@@ -435,6 +555,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
         groupOf: (r, by) => (by === 'from_location' ? { key: r.fromLocationId, label: r.fromLocationName } : by === 'to_location' ? { key: r.toLocationId, label: r.toLocationName } : { key: r.itemId, label: r.itemName }),
       }),
     ),
+    fixture(transfersGet, (q) => transfers.find((t) => t.id === q.transferId && visible(t.fromLocationId) && visible(t.toLocationId)) ?? null),
     fixture(receiptsList, (q) =>
       pageOf([...receipts.values()].map(receiptRow), q as ListIn, {
         keep: (r, f) => {
@@ -458,7 +579,30 @@ export function inventaireServer(opts: InventaireOptions = {}) {
         groupOf: (r, by) => (by === 'status' ? { key: r.status, label: r.status } : { key: r.customerId, label: r.customerName }),
       }),
     ),
-    fixture(deliveriesGet, (q) => structuredClone(deliveries.get(q.deliveryNoteId) ?? null)),
+    fixture(deliveriesGet, (q) => {
+      const d = deliveries.get(q.deliveryNoteId);
+      return d ? noteOut(d) : null;
+    }),
+    fixture(deliveryReturnsList, (q) => {
+      const page = pageOf(
+        [...returns.values()].map((r) => ({ row: returnRow(r), mine: r.createdBy === 'me' })),
+        q as ListIn,
+        {
+          keep: (r, f) => {
+            const st = f.filter((x) => ['draft', 'posted', 'cancelled'].includes(x));
+            return (st.length === 0 || st.includes(r.row.status)) && (!f.includes('mine') || r.mine);
+          },
+          searchOf: (r, field) => (field === 'number' ? (r.row.displayNumber ?? '') : r.row.customerName),
+          sortOf: (r, field) => (field === 'number' ? (r.row.number ?? 0) : field === 'customer' ? r.row.customerName : field === 'status' ? r.row.status : r.row.returnDate),
+          groupOf: (r, by) => (by === 'status' ? { key: r.row.status, label: r.row.status } : by === 'reason' ? { key: r.row.reason, label: r.row.reason } : { key: r.row.customerId, label: r.row.customerName }),
+        },
+      );
+      return { ...page, rows: page.rows.map((r) => r.row) };
+    }),
+    fixture(deliveryReturnsGet, (q) => {
+      const r = returns.get(q.deliveryReturnId);
+      return r ? returnOut(r) : null;
+    }),
     // ---- writes ------------------------------------------------------------------------------------
     {
       op: receiptsDraft,
@@ -485,7 +629,8 @@ export function inventaireServer(opts: InventaireOptions = {}) {
           const r = receipts.get(i.receiptId);
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
-          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty) }));
+          if (i.header?.locationId !== undefined) r.locationId = i.header.locationId ?? INV_LOCATIONS.find((l) => l.isDefault)!.id;
+          if (i.lines) r.lines = i.lines.map((l, k) => ({ ...r.lines[k]!, position: k + 1, itemId: l.itemId, unitId: l.unitId, qty: dec(l.qty), batchNumber: l.batchNumber ?? null, expiryDate: l.expiryDate ?? null }));
           r.needsCheck = false;
           return data({ ok: true });
         });
@@ -558,6 +703,8 @@ export function inventaireServer(opts: InventaireOptions = {}) {
         const d = deliveries.get(i.deliveryNoteId);
         if (!d) return fail(404, 'not_found');
         if (d.status === 'cancelled') return fail(409, 'already_decided');
+        // 0168: a note with a posted bon de retour cannot be cancelled
+        if ([...returns.values()].some((r) => r.deliveryNoteId === d.id && r.status === 'posted')) return fail(409, 'document_linked');
         if (d.status === 'posted') {
           for (const l of d.lines) {
             add(l.itemId, d.locationId, Number(l.qty));
@@ -567,6 +714,76 @@ export function inventaireServer(opts: InventaireOptions = {}) {
         d.status = 'cancelled';
         d.toInvoice = false;
         return data({ ok: true });
+      },
+    },
+    // ---- GW5 bons de retour (0168) -------------------------------------------------------------------
+    {
+      op: deliveryReturnsCreate,
+      answer: (raw) => {
+        const i = raw as ReturnIn;
+        const { clientEventId: _e, ...input } = i;
+        return once(i.clientEventId, { k: 'return-create', ...input }, () => {
+          const d = deliveries.get(i.deliveryNoteId);
+          if (!d) return fail(404, 'not_found');
+          if (d.status !== 'posted') return fail(409, 'invalid_transition');
+          const c = returnContent(d.id, i);
+          if ('refused' in c) return c.refused;
+          const r: StoredReturn = { id: invReturnId(nextReturn++), number: null, status: 'draft', deliveryNoteId: d.id, createdAt: new Date((clock += 60_000)).toISOString(), createdBy: 'me', ...c.content };
+          returns.set(r.id, r);
+          return data({ id: r.id });
+        });
+      },
+    },
+    {
+      op: deliveryReturnsUpdate,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof deliveryReturnsUpdate>;
+        const r = returns.get(i.deliveryReturnId);
+        if (!r) return fail(404, 'not_found');
+        if (r.status !== 'draft') return fail(409, 'invalid_transition');
+        const c = returnContent(r.deliveryNoteId, i);
+        if ('refused' in c) return c.refused;
+        Object.assign(r, c.content);
+        return data({ ok: true });
+      },
+    },
+    {
+      op: deliveryReturnsPost,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof deliveryReturnsPost>;
+        return once(i.clientEventId, { k: 'return-post', id: i.deliveryReturnId }, () => {
+          const r = returns.get(i.deliveryReturnId);
+          if (!r) return fail(404, 'not_found');
+          if (r.status !== 'draft') return fail(409, 'invalid_transition');
+          for (const l of r.lines) {
+            const nl = noteLineOf(l.deliveryNoteLineId)!.line;
+            if (returnedOf(nl.id, 'posted') + l.qty > Number(nl.qty)) return fail(400, 'over_returned');
+          }
+          if (opts.invoicedNotes?.includes(r.deliveryNoteId)) return fail(409, 'return_invoiced');
+          const damaged = locations.find((x) => x.kind === 'damaged');
+          for (const l of r.lines) {
+            const nl = noteLineOf(l.deliveryNoteLineId)!.line;
+            const to = l.returnTo === 'damaged' && damaged ? damaged.id : r.locationId;
+            add(nl.itemId, to, l.qty);
+            ledger('customer_return', nl.itemId, to, l.qty, { sourceType: 'delivery_return', sourceId: r.id });
+          }
+          r.status = 'posted';
+          r.number = nextReturnNumber++;
+          return data({ number: r.number });
+        });
+      },
+    },
+    {
+      op: deliveryReturnsCancel,
+      answer: (raw) => {
+        const i = raw as OpInput<typeof deliveryReturnsCancel>;
+        return once(i.clientEventId, { k: 'return-cancel', id: i.deliveryReturnId }, () => {
+          const r = returns.get(i.deliveryReturnId);
+          if (!r) return fail(404, 'not_found');
+          if (r.status !== 'draft') return fail(409, 'invalid_transition');
+          r.status = 'cancelled';
+          return data({ ok: true });
+        });
       },
     },
     {
@@ -588,7 +805,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       },
     },
   ];
-  return { entries, receipts, deliveries, levels, moves, transfers, locations, qtyAt };
+  return { entries, receipts, deliveries, returns, levels, moves, transfers, locations, qtyAt };
 }
 
 /** The entries of `mine` whose op no entry of `existing` answers (a shared fixture list keeps its own answers). */

@@ -1,9 +1,15 @@
-# Mosaid front door (A11). Three sites, names from the environment (deploy/docker-compose.prod.yml):
+# Mosaid front door (A11). Four sites, names from the environment (deploy/docker-compose.prod.yml):
+#   SITE_DOMAIN mosaid.ma      the public site (landing/: marketing page, /bot/ page of the notice
+#                              reader); www.<SITE_DOMAIN> sends visitors to it
 #   APP_DOMAIN  app.mosaid.ma  the web app (static files) + /v1 and /healthz forwarded to the API,
 #                              so the browser talks to ONE origin (plan W-D3; WEB_ORIGINS = this site)
 #   API_DOMAIN  api.mosaid.ma  the API for the phone app (VITE_API_BASE of the phone build)
 #   MCP_DOMAIN  mcp.mosaid.ma  the MCP connector (plan-mcp: /mcp, /.well-known/*, /oauth/*); the
 #                              API registers these routes only when MCP_PUBLIC_URL is set (M4)
+#   ADMIN_DOMAIN admin.mosaid.ma the Mosaid staff dashboard (plan 2026-11-20-admin-dashboard D2): its
+#                              static files + /admin/v1/* forwarded to the admin program (admin-api,
+#                              port 8081). No other site reaches the admin program: each answers 404
+#                              for /admin/v1 (snippet no_admin).
 # HTTPS is automatic: Caddy gets and renews Let's Encrypt certificates for real names (ports 80 and
 # 443 must reach it). Names ending in .localhost (local test) get certificates from Caddy's own
 # local authority instead; nothing is asked from Let's Encrypt.
@@ -11,6 +17,14 @@
 	email {$ACME_EMAIL}
 	# The API's logs carry the client address from X-Forwarded-For (TRUST_PROXY=true); only Caddy
 	# can reach the API, so the header is always Caddy's.
+}
+
+# The admin program's routes are served on ADMIN_DOMAIN only (plan D2). Path matching is
+# case-insensitive in Caddy, so /ADMIN/v1/... is caught too.
+(no_admin) {
+	handle /admin/v1* {
+		respond "not found" 404
+	}
 }
 
 # Same values as web/vite.config.ts SECURITY_HEADERS (the e2e tests run under those). Change both
@@ -26,8 +40,37 @@
 	}
 }
 
+# The public site: plain static files, no API. Its own CSP: the pages carry inline style attributes and
+# one inline script (hash below = landing/index.html `document.documentElement.classList.add('js')`;
+# change the hash if that line changes; ar.html carries the same line). The "Parlez à notre équipe" form
+# posts to https://{$API_DOMAIN}/v1/public/demo-request: with fetch (connect-src) or, without JavaScript, as
+# a plain form (form-action). Referrer-Policy strict-origin-when-cross-origin, not no-referrer: with
+# no-referrer a browser may send "Origin: null" and the API refuses the request (it checks the Origin).
+{$SITE_DOMAIN} {
+	header {
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; font-src 'self'; connect-src 'self' https://{$API_DOMAIN}; form-action 'self' https://{$API_DOMAIN}; frame-ancestors 'none'; base-uri 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	import no_admin
+	encode zstd gzip
+	root * /srv/site
+	@html path / *.html */
+	header @html Cache-Control "no-cache"
+	@files not path / *.html */
+	header @files Cache-Control "public, max-age=86400"
+	file_server
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
 {$APP_DOMAIN} {
 	import security_headers
+	import no_admin
 	encode zstd gzip
 
 	handle /v1/* {
@@ -51,17 +94,66 @@
 
 {$API_DOMAIN} {
 	import security_headers
+	import no_admin
 	encode zstd gzip
 	reverse_proxy api:8080
 }
 
 {$MCP_DOMAIN} {
 	import security_headers
+	import no_admin
 	@mcp path /mcp /mcp/* /.well-known/* /oauth/*
 	handle @mcp {
 		reverse_proxy api:8080
 	}
 	handle {
 		respond "not found" 404
+	}
+}
+
+# The Mosaid staff dashboard (plan D2). Everything here, in this order (`route` keeps it literal):
+#   1. optional IP allow-list: ADMIN_CADDY_ALLOW is made by deploy/caddy/env.sh from ADMIN_ALLOW_IPS
+#      (commas -> spaces; empty = every address, i.e. off). The admin program checks it again.
+#   2. GET /admin/v1/healthz is the container health check only (from loopback inside admin-api):
+#      never routed from outside.
+#   3. /admin/v1/* -> admin-api on the `admin` network (alias admin-api-edge, so Caddy connects from its
+#      fixed address there = ADMIN_TRUSTED_PROXY of the admin program). X-Forwarded-For is OVERWRITTEN
+#      with the address that connected to Caddy, never appended to: a client cannot choose the IP the
+#      rate limits, the allow-list and the journal see.
+#   4. the customer API's paths (/v1/*, /healthz) answer 404 here: the customer API is not on this name.
+#   5. the dashboard's static files (web/dist-admin -> /srv/admin); its own routes load index.html.
+# Headers on every answer: the same security headers as the app, Cache-Control no-store (no page or
+# API answer of the dashboard is kept by a browser or a proxy), X-Robots-Tag noindex.
+{$ADMIN_DOMAIN} {
+	import security_headers
+	header {
+		defer
+		Cache-Control "no-store"
+		X-Robots-Tag "noindex"
+	}
+	route {
+		@outside not remote_ip {$ADMIN_CADDY_ALLOW}
+		respond @outside "forbidden" 403
+		@healthz path /admin/v1/healthz /admin/v1/healthz/*
+		respond @healthz "not found" 404
+		@admin_api path /admin/v1/*
+		reverse_proxy @admin_api admin-api-edge:8081 {
+			header_up X-Forwarded-For {remote_host}
+		}
+		@customer_api path /v1 /v1/* /healthz
+		respond @customer_api "not found" 404
+		encode zstd gzip
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+	# Errors (admin program down: 502, ...) keep the same headers and say nothing more than the code.
+	handle_errors {
+		import security_headers
+		header {
+			Cache-Control "no-store"
+			X-Robots-Tag "noindex"
+		}
+		respond "{err.status_code}" {err.status_code}
 	}
 }

@@ -38,6 +38,9 @@ export const PERMISSION_CODES = [
   'tenders.view',
   'tenders.manage',
   'tenders.submit',
+  'contracts.view',
+  'contracts.manage',
+  'contracts.post',
   'projects.close',
   'partners.view',
   'partners.edit',
@@ -62,11 +65,33 @@ export const PERMISSION_CODES = [
   'users.manage',
   'chatter.post',
   'pricelists.manage',
+  'credit.manage',
+  'sales.own',
   'connectors.link',
+  // 0115 Boîte de réception: send papers, open the inbox, process its items
+  'inbox.submit',
+  'inbox.view',
+  'inbox.process',
+  'crm.view',
+  'crm.view_all',
+  'crm.manage',
+  'crm.configure',
+  // 0195 Imports Excel / CSV (the "Importer" button)
+  'data.import',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
 /** All of `needs` granted. */
 export function grants(granted: ReadonlySet<string>, needs: readonly PermissionCode[]): boolean {
   return needs.every((n) => granted.has(n));
+}
+
+/**
+ * A link (e.g. a smart button's `to`) to a screen the person may not open: drawn without its link (inert),
+ * never a click that lands on a refused page. `needs` = the target action's rights.
+ */
+export function linkAllowed<T extends { to?: string; needs?: readonly PermissionCode[]; inert?: boolean }>(b: T, granted: ReadonlySet<string>): T {
+  if (!b.to || grants(granted, b.needs ?? [])) return b;
+  const { to: _to, ...rest } = b;
+  return { ...rest, inert: true } as T;
 }

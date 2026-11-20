@@ -43,6 +43,24 @@ export function personState(p: Pick<Person, 'active' | 'locked' | 'hasPin' | 'is
   return 'active';
 }
 
+/**
+ * 0193 the password access: an access sheet not used yet (Invité, until its end), a password of his own (Actif),
+ * or none (signs in with a device link only). A shop account never has one.
+ */
+export function accessState(p: Pick<Person, 'isShopAccount' | 'hasPassword' | 'invitedUntil'>): 'invited' | 'active' | null {
+  if (p.isShopAccount) return null;
+  if (p.invitedUntil !== null) return 'invited';
+  return p.hasPassword ? 'active' : null;
+}
+
+/**
+ * "Générer des identifiants" is offered on an active person the caller may manage, never on an owner (his sheet
+ * comes from Mosaid after a call-back) nor a shop account (no password). The server refuses the rest anyway.
+ */
+export function canIssueCredentials(p: Pick<Person, 'manageable' | 'active' | 'isOwner' | 'isShopAccount'>): boolean {
+  return p.manageable && p.active && !p.isOwner && !p.isShopAccount;
+}
+
 /** "•• •• •• 78" from the last digits the server lets us see (never the whole number). */
 export function maskedPhone(tail: string | null): string {
   return tail ? `•• •• •• ${tail}` : '';
@@ -158,6 +176,43 @@ export function rolesPage(all: readonly RoleRec[], query: ListQueryLike): LocalP
  * Roles a person may be given: the assignable ones (the server's list for the caller); a shop phone account takes
  * the draft-only roles, a person the others (the database's shop-phone guard, 0016).
  */
+/** The template role of the construction pack (0079): hidden while the pack is off (0175), never deleted. */
+export const PACK_ROLE_TEMPLATES: readonly string[] = ['chef_chantier'];
+
+/** Rows without the construction pack's template roles while the pack is off; all of them otherwise. */
+export function withoutPackRoles<T extends { templateKey: string | null }>(rows: readonly T[], packOn: boolean): T[] {
+  return packOn ? [...rows] : rows.filter((r) => r.templateKey === null || !PACK_ROLE_TEMPLATES.includes(r.templateKey));
+}
+
 export function roleChoices(roles: readonly AssignableRole[], shopAccount: boolean): AssignableRole[] {
   return roles.filter((r) => r.draftOnly === shopAccount);
+}
+
+// ---- Types d'activités (activity_types.save, audit S5) ---------------------------------------------------------
+
+/**
+ * The key of a new activity type (the op wants ^[a-z_]{1,40}$): the name without accents, lower case, every
+ * other sign an underscore; a key already taken gets _b, _c … (letters only). Never shown to anyone.
+ */
+export function activityTypeKey(name: string, taken: readonly string[]): string {
+  const base =
+    name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 36) || 'type';
+  if (!taken.includes(base)) return base;
+  for (let i = 1; i < 26 * 26; i++) {
+    const tail = i < 26 ? String.fromCharCode(97 + i) : String.fromCharCode(97 + Math.floor(i / 26)) + String.fromCharCode(97 + (i % 26));
+    const k = `${base}_${tail}`;
+    if (!taken.includes(k)) return k;
+  }
+  return base;
+}
+
+/** A new type goes after the others (sort steps of 10, as the seeded six; the op caps sort at 1000). */
+export function nextSort(types: readonly { sort: number }[]): number {
+  return Math.min(1000, types.reduce((m, x) => Math.max(m, x.sort), 0) + 10);
 }

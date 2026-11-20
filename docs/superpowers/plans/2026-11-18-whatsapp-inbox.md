@@ -207,6 +207,77 @@ Costs, margins and stock value stay owner-only as decided on 2026-11-17; the inb
 - **Web:** vitest + e2e for upload -> item -> draft -> confirm with PIN; replica gates on the kanban and form against the Documents catalogue.
 - **Live smoke test with Meta's test number** (slice 3): Ali sends the messages himself.
 
+## S0 result (G-doc run 2026-11-19, Ali's OK, cap $10)
+
+Run: `npm --prefix tools/gate-tests run g-doc -- --confirm-spend --max-usd 10` on the 56 redacted documents (133 pages; 111 sent, row 37 capped at 20 of 42 pages). **Spent: $3.83 in total.** Report (scores, tokens and cost only): `tools/gate-tests/out/g-doc-report-2026-11-19T19-12-07-121Z.md` (git-ignored).
+
+| Model | Result | Cost per document | Cost per page | Type | TTC exact | ICE exact | Date | Number |
+|---|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | FAIL | $0.001 | $0.001 | 96.4 % | **91.5 %** | **92.0 %** | 94.5 % | 92.0 % |
+| claude-sonnet-5-5 | FAIL | $0.022 | $0.011 | **92.9 %** | 95.7 % | 96.0 % | 94.5 % | 92.0 % |
+| claude-opus-5-5 | **PASS** | **$0.045** | $0.023 | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+
+Pass marks used: type, TTC, ICE >= 95 %; date, number >= 90 %. Bold = below the mark (or the pass).
+
+- **Cheapest model that passes: Opus, about $0.045 per document** (a one-page invoice ~$0.024; long bundles $0.10-$0.40). 1,000 documents a month ≈ $45 of reading per company at today's prices.
+- **Labels checked, result final (2026-11-19):** Ali checked all 56 rows of `labels.csv` by eye and found them correct; `checked_by_ali` is now set on every row, with no value changed (checked against the backup `labels.before-checked-2026-11-19.csv`: 0 differences). Re-scored offline from the saved run, no new AI call, no spend: the scores above are unchanged, now on 56/56 checked rows (type n=56, TTC n=47, ICE n=25, date n=55, number n=50). **Opus PASS is confirmed, no longer provisional.**
+- Sonnet is close (misses only on document type, 52/56); a Sonnet classifier pass + Opus on hard pages could be measured later if cost matters.
+- Next: the real `DocReader` (Claude API, Opus) behind `INBOX_READER=claude`, with the monthly AI cap per company (plan D4), is a slice of its own (spend in production = Ali's call).
+
+### S0b: Mistral as a cheaper reader (run 2026-11-19, Ali's OK, cap $5)
+
+Same 56 documents, same checked labels, same prompt and answer schema, same pass marks. Mistral's official HTTP API (plain `fetch`, no new dependency), **EU endpoint `api.eu.mistral.ai`** (EU / EFTA data centers, billed at 1.1x list price). Ladder Small 4 -> Large 4. Run: `npm --prefix tools/gate-tests run g-doc -- --models mistral --confirm-spend --max-usd 5 --max-pages 8 --compare <earlier report .json>` (Large 4 was re-run alone, see below). Key read from the Windows User environment, never printed or written.
+
+Models and prices checked on docs.mistral.ai and `GET /v1/models` on 2026-11-19: Small 4 = `mistral-small-2603` ($0.15 / $0.60 per M tokens), Large 4 = `mistral-large-4-0` ($0.70 / $2.10). Medium 3.5 left out (deprecated 2026-10-31, no longer priced). Mistral OCR not tried: one image per call (needs a PDF for a multi-page document), $4 per 1,000 pages, and the price of field extraction ("annotations") is not published.
+
+| Model | Result | Cost per document | Type | TTC exact | ICE exact | Date | Number |
+|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | FAIL | $0.001 | 96.4 % | **91.5 %** | **92.0 %** | 94.5 % | 92.0 % |
+| claude-sonnet-5-5 | FAIL | $0.022 | **92.9 %** | 95.7 % | 96.0 % | 94.5 % | 92.0 % |
+| claude-opus-5-5 | **PASS** | $0.045 | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+| mistral-small-2603 | FAIL | $0.001 | **94.6 %** | **91.5 %** | **64.0 %** | 90.9 % | 90.0 % |
+| mistral-large-4-0 | FAIL (1 doc not read) | $0.010 | **80.0 %** | **78.7 %** | **84.0 %** | **77.8 %** | **77.6 %** |
+
+Bold = below the mark. Mistral spent **$0.65 in total** ($0.034 + $0.040 + $0.576).
+
+- **No Mistral model passes. Opus stays the reader.**
+- Small 4: reads every document but misses the supplier ICE often (16/25) and the total (43/47).
+- Large 4: 10 of 56 answers ran to the 8,000-token output cap without valid JSON (counted wrong, as for Claude), plus 1 network error. Even counting only the 45 good answers it still fails on ICE (21/24 = 87.5 %); the other fields would pass (type 97.8 %, TTC 97.4 %, date 95.5 %, number 95.0 %).
+- Mistral takes at most **8 images per call**, so rows 36 and 37 were sent 8 pages (Claude got 15 and 20). Large 4 refuses `temperature 0` unless `top_p` is 1 (fixed in the tool). Two first tries were refused at no cost.
+- Option A (Sonnet first, Opus on hard pages) **not run**: waits for Ali's OK.
+
+### S0c: option A, Sonnet first and Opus when unsure (run 2026-11-20, Ali's OK, cap $3)
+
+**The rule, fixed before the run and not tuned on the 56 labels** (`tools/gate-tests/src/doc/cascade.ts`): Sonnet reads every document and also returns the printed title, total HT, TVA and its own confidence. The document goes to Opus, whose answer then replaces Sonnet's, when any of these holds:
+- confidence is not "high";
+- the type is "other";
+- the printed title names another type;
+- a BC, BL, facture or devis has no number or no date;
+- a facture, devis, règlement or reçu has no total TTC;
+- HT + TVA is more than 0.05 DH away from TTC;
+- the ICE is not 15 digits or fails the python-stdnum ICE check (the number mod 97 must be 0; all 25 labelled ICEs pass it, so the check itself is right).
+
+Because nothing was tuned, the 56 documents score the rule fairly; no held-out split was needed.
+
+Run: `npm --prefix tools/gate-tests run g-doc -- --cascade --confirm-spend --max-usd 3`.
+- **Step 1:** Sonnet on all 56 cost **$1.31**. The rule flagged **25/56 (45 %)**: low confidence 22, missing total 3, VAT mismatch 2, missing date 2, type "other" 1.
+- **Step 2 was not run:** Opus on those 25 was estimated at $2.17, and $1.31 + $2.17 passes the $3 cap. The tool stopped, as agreed. **Spent: $1.31.**
+
+Stand-in for step 2, no extra spend: Opus already read the same 25 documents in the S0 run (same scoring), so its saved per-document scores fill in for them.
+
+| Reader | Result | Cost per document | Sent to Opus | Type | TTC exact | ICE exact | Date | Number |
+|---|---|---|---|---|---|---|---|---|
+| Opus alone (S0) | **PASS** | **$0.045** | 100 % | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+| Sonnet alone (step 1, cascade prompt) | FAIL | $0.023 | 0 % | **92.9 %** | **93.6 %** | 96.0 % | 94.5 % | 92.0 % |
+| Sonnet -> Opus (step 1 real + S0 Opus scores on the 25) | PASS (stand-in) | $0.051 | 45 % | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+
+- On the 31 documents the rule left with Sonnet, Sonnet was right on every field (31/31 type, 28/28 TTC, 20/20 ICE, 31/31 date, 30/30 number). The rule picks well.
+- **It does not save money:** Sonnet reads everything ($0.023) and Opus still re-reads 45 % of the documents, the long and hard ones. That comes to about $0.051 per document, against $0.045 for Opus alone. Accuracy is the same.
+- Option A would only pay if far fewer documents were flagged. Most flags come from Sonnet's own confidence (22/25), and dropping that signal would mean tuning the rule on these 56. The "real" Opus step was not run, so the PASS above is a stand-in, not a measured result.
+- **Recommendation: Opus alone as the production reader.** It is cheaper and simpler, with the same accuracy.
+
+**CNDP (law 09-08):** Mistral AI (France) would be a data processor, like Anthropic (USA). Sending the pages to either one is a **transfer of personal data abroad** (names, phone numbers and signatures on supplier papers, even with bank numbers masked), so the CNDP file must list it. The EU is not automatically "adequate": add Mistral to the lawyer's CNDP brief next to Anthropic and Meta. Production would use the EU endpoint only, with Mistral's DPA (legal.mistral.ai) and zero data retention to be checked. Not needed while Opus is the reader; this test sent only the redacted set, with Ali's OK.
+
 ## Order of work
 
 | Slice | What | Needs | Gate |
@@ -256,7 +327,7 @@ Place in Plan 4b: S1-S2 are a new **Block 4 layer L7**, built after Block 3 Acha
 - Meta: per-message charges above 1,000 free replies a month at the Morocco rate — read the current rate card at sign-up.
 - AI cost per document in production (figure from S0) × expected documents per company.
 - Voice (S4): transcription provider or a bigger server.
-- Lawyer: add Meta and the AI provider to the CNDP brief.
+- Lawyer: add Meta and the AI provider to the CNDP brief (Anthropic; Mistral too if it is ever used, see S0b).
 - No new monthly service is added by this plan itself.
 
 ## Sources checked 2026-11-18

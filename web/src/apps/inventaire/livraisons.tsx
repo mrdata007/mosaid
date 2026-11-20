@@ -2,9 +2,14 @@
 // (deliveries.list / get, sales.view). States: draft "Brouillon", posted "Fait" (stock out), cancelled "Annulé".
 // Writes: Valider = deliveries.post, Annuler = deliveries.cancel with a reason (sales.post, PIN). Neither takes a
 // clientEventId: the state stops a replay (a second post answers already_decided: the screen reloads and shows
-// the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub:
-// deliveries.create has no clientEventId (a double click makes two drafts; gaps I-00). A note's lines are read
-// only (no deliveries.update op). Columns without data in deliveries.list (De, Vers, Document d'origine) are stubs.
+// the note as it now is). Imprimer = the server's BL PDF (route kind delivery_note). Nouveau is a replica stub
+// (a note is made from its order: Ventes › Commandes › Créer une livraison). A note's lines are read
+// only (no deliveries.update op). Columns without data in deliveries.list (De, Vers) are stubs.
+// Audit L5 (0220): Document d'origine = the note's order and Facture = its live invoice(s), each a link only when the
+// person may open the target screen (apps/record-links.ts: the target app's and action's codes).
+// GW5: Fait = Retourner (sales.manage) opens the bon de retour dialog (retours.tsx); the lines show "Retourné" (the
+// server's posted returns) and the smart button "Retours" leads to the note's bons de retour. A note with a posted
+// return cannot be cancelled (document_linked, said in plain words by the cancel dialog).
 import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -15,11 +20,15 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
-import { defineList } from '../../views/list/types';
+import { defineList, type CellLink } from '../../views/list/types';
 import { useToast } from '../../views/states/states';
+import type { RecordKind } from '../record-links';
 import type { LabelKey } from '../registry';
+import { DeliveryHoldNotice } from '../ventes/wholesale/CreditHold';
+import { DeliveryInvoiceDialog } from '../ventes/factures.dialog';
 import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
+import { noteReturnsButton, ReturnDialog } from './retours';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -29,6 +38,16 @@ const NO_ID = '00000000-0000-4000-8000-000000000000';
 
 /** The database's printed number (BL-YYYY-NNNN, 0056); "Brouillon" before posting. */
 export const deliveryNumber = (r: { displayNumber: string | null }) => r.displayNumber ?? i18n.t('picking.status.draft', { ns: 'inventaire' });
+
+type NoteInvoice = DeliveryRow['invoices'][number];
+/** A live invoice of the note (0220): its printed number, "Facture brouillon" before posting. */
+export const noteInvoiceText = (v: NoteInvoice) => v.displayNumber ?? i18n.t('deliveries.invoiceDraft', { ns: 'inventaire' });
+/** The note's order (Document d'origine): its printed number (BC-YYYY-NNNN), "Commande" if the server sent none. */
+const orderText = (r: { salesOrderDisplayNumber: string | null }) => r.salesOrderDisplayNumber ?? i18n.t('deliveries.smart.order', { ns: 'inventaire' });
+
+const link = (kind: RecordKind, id: string, text: string): CellLink => ({ kind, id, text });
+export const noteOriginLinks = (r: DeliveryRow): CellLink[] => (r.salesOrderId ? [link('sales_order', r.salesOrderId, orderText(r))] : []);
+export const noteInvoiceLinks = (r: DeliveryRow): CellLink[] => r.invoices.map((v) => link('invoice', v.id, noteInvoiceText(v)));
 
 export const LIVRAISONS_LIST = defineList({
   op: deliveriesList,
@@ -41,7 +60,8 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'to', labelKey: p('columns.to'), widget: 'text', value: () => null, width: 165, stub: true },
     { id: 'contact', labelKey: p('columns.contact'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.deliveryDate, sort: 'date', width: 137 },
-    { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 187, stub: true },
+    { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: (r) => (r.salesOrderId ? orderText(r) : null), links: noteOriginLinks, width: 187 },
+    { id: 'invoice', labelKey: k('columns.invoice'), widget: 'text', value: (r) => r.invoices.map(noteInvoiceText).join(', ') || null, links: noteInvoiceLinks, width: 140, optional: 'show' },
     { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 85 },
   ],
   search: {
@@ -75,7 +95,7 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'print', labelKey: p('actions.print'), stub: true },
   ],
   actionMenu: [],
-  // deliveries.create has no clientEventId yet (gaps): Nouveau drawn in the replica build only
+  // a note is made from its order (Créer une livraison): Nouveau drawn in the replica build only
   createStub: true,
 });
 
@@ -155,19 +175,25 @@ export const validateDeliveryAction = da('validate', {
 });
 const cancelAction = da('cancel', { needs: ['sales.post'], dialog: CancelDeliveryDialog });
 const printAction = da('print', { pdf: 'delivery_note' });
+/** GW5: the bon de retour dialog (a draft BR; Valider with the PIN is on the BR form). */
+export const returnDeliveryAction = da('return', { needs: ['sales.manage'], dialog: ReturnDialog });
 
-/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Imprimer (BL PDF) · Annuler (Retourner: stub); Annulé = none. */
+/** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Créer une facture (when not invoiced yet) · Imprimer (BL PDF) · Retourner · Annuler; Annulé = none. */
 export function deliveryActions(r: Delivery | null): FormAction<Delivery>[] {
   if (!r) return [];
   if (r.status === 'draft') return [validateDeliveryAction, da('printLabels', { stub: true }), cancelAction];
-  if (r.status === 'posted') return [da('printLabels', { stub: true }), printAction, da('return', { stub: true }), cancelAction];
+  // N2: a posted note not yet on a live invoice is invoiced from here (the draft opens; posting stays in Comptabilité)
+  const invoice: FormAction<Delivery>[] = r.toInvoice ? [{ id: 'invoice', labelKey: 'ventes:commandeForm.actions.invoice' as LabelKey, primary: true, needs: ['sales.manage'], dialog: DeliveryInvoiceDialog }] : [];
+  if (r.status === 'posted') return [...invoice, da('printLabels', { stub: true }), printAction, returnDeliveryAction, cancelAction];
   return [da('printLabels', { stub: true })];
 }
 
 export function deliverySmartButtons(r: Delivery): SmartButton[] {
+  const returns = noteReturnsButton(r);
   return [
     { id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document', stub: true },
     ...(r.salesOrderId ? [{ id: 'order', labelKey: k('smart.order'), count: null, icon: 'sales' as const, fit: true, to: `/a/ventes/commandes/${r.salesOrderId}` }] : []),
+    ...(returns ? [returns] : []),
   ];
 }
 
@@ -177,6 +203,8 @@ interface DeliveryLine {
   description: string;
   qty: string;
   unitId: string;
+  /** GW5: taken back by posted bons de retour (the server's figure). */
+  returned: string;
 }
 interface DeliveryDraft {
   lines: DeliveryLine[];
@@ -187,6 +215,8 @@ const ro = () => true;
 export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   key: 'inventaire.delivery.form',
   createStub: true,
+  // 0186: a draft note of a customer on manual credit hold: the red strip (Valider is refused, 409 credit_hold)
+  notice: DeliveryHoldNotice,
   editNeeds: ['sales.manage'],
   useRecord(rid) {
     const q = useOp(deliveriesGet, { deliveryNoteId: rid ?? NO_ID }, { enabled: rid !== null });
@@ -197,7 +227,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   titleStar: true,
   title: (r) => (r ? deliveryNumber(r) : null),
   // the lines as the database has them (read only)
-  toDraft: (r) => ({ lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId })) }),
+  toDraft: (r) => ({ lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId, returned: qtyInput(l.returnedQty) })) }),
   validate: () => ({}),
   save: (_c, _d, r) => Promise.resolve(r!.id),
   // no deliveries.update: a note is changed by cancelling it (its order makes a new one)
@@ -213,14 +243,18 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   actions: (r) => deliveryActions(r),
   gear: (r) => (r ? [da('duplicate', { stub: true }), da('unreserve', { stub: true }), da('scrap', { stub: true })] : []),
   left: [
-    { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
+    { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', opens: 'customer', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
     { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t('menu.livraisons', { ns: 'inventaire' }), readOnly: ro } satisfies DF,
     { id: 'location', labelKey: k('fields.location'), widget: 'selection', get: (_d, r) => r?.locationId ?? null, useOptions: useLocationOptions, readOnly: ro } satisfies DF,
   ],
   right: [
     { id: 'date', labelKey: p('fields.scheduled'), widget: 'date', get: (_d, r) => r?.deliveryDate ?? null, readOnly: ro, hidden: (r) => r?.status === 'posted' } satisfies DF,
     { id: 'doneDate', labelKey: p('fields.effective'), widget: 'date', get: (_d, r) => r?.deliveryDate ?? null, readOnly: ro, hidden: (r) => r?.status !== 'posted' } satisfies DF,
-    { id: 'origin', labelKey: p('columns.origin'), widget: 'char', get: () => null, stub: true } satisfies DF,
+    // audit L5: the order and the live invoice open their screens (a link only when the person may open it)
+    { id: 'origin', labelKey: p('columns.origin'), widget: 'many2one', opens: 'sales_order', get: (_d, r) => (r?.salesOrderId ? ({ value: r.salesOrderId, label: orderText(r) } satisfies Option) : null), readOnly: ro, hidden: (r) => !r?.salesOrderId } satisfies DF,
+    // 0220: a note is invoiced whole by one invoice (invoices.create_from_deliveries refuses a note already on a live
+    // one), so there is one at most; should there ever be more, the link opens the oldest and the label names them all.
+    { id: 'invoice', labelKey: k('fields.invoice'), widget: 'many2one', opens: 'invoice', get: (_d, r) => (r && r.invoices[0] ? ({ value: r.invoices[0].id, label: r.invoices.map(noteInvoiceText).join(', ') } satisfies Option) : null), readOnly: ro, hidden: (r) => !r?.invoices.length } satisfies DF,
   ],
   tabs: [
     { id: 'operations', labelKey: p('tabs.operations') },
@@ -231,12 +265,14 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: '', itemId: '', description: '', qty: '', unitId: '' }),
+    newLine: () => ({ key: '', itemId: '', description: '', qty: '', unitId: '', returned: '' }),
     stubLinks: [],
     columns: [
       { id: 'product', labelKey: p('lines.product'), widget: 'many2one', get: (l) => ({ value: l.itemId, label: l.description }), useDisplay: (l) => useItemName(l.itemId) || l.description },
       { id: 'qty', labelKey: p('lines.qty'), widget: 'number', width: 120, get: (l) => l.qty },
       { id: 'unit', labelKey: p('lines.unit'), widget: 'many2one', width: 110, get: (l) => ({ value: l.unitId, label: '' }), useDisplay: (l) => useUnitCode(l.unitId) },
+      // GW5: what posted bons de retour took back (0 when none)
+      { id: 'returned', labelKey: k('lines.returned'), widget: 'number', width: 110, get: (l) => l.returned },
     ],
   },
 };

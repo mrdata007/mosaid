@@ -2,14 +2,19 @@
 // catalogue points to). Backed by customers.get (the row + counters + the latest Checker status),
 // customers.update (partners.edit, only the changed keys) and customers.create (no picture: the API stores
 // a placeholder; no photos of people by construction, verdict V4 §6). Legal fields (raison sociale, ICE, IF,
-// adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
+// RC + ville du RC, patente, adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
 // every change of them, exactly as from the phones; the toast says so.
-import { customersCreate, customersGet, customersUpdate, type OpOutput } from '@erp/contract';
+import { customersCreate, customersGet, customersUpdate, legalIdHint, legalIdProblem, rcCityWarning, type LegalIdKind, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
-import { CustomerPricesPanel } from './wholesale/CustomerPricesPanel';
+import { termsNote } from './wholesale/credit';
+import { CustomerMailPanel } from './CustomerMailPanel';
+import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
+import { CustomerHoldAction, CustomerHoldLabel, CustomerHoldNotice } from './wholesale/CreditHold';
+import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
+import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH, PROJECT_LIST_PATH, QUOTE_PATH } from './links';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
@@ -19,6 +24,9 @@ export interface CustomerDraft {
   legalName: string;
   ice: string;
   taxId: string;
+  tradeRegister: string;
+  tradeRegisterCity: string;
+  professionalTax: string;
   address: string;
   city: string;
   phone: string;
@@ -34,6 +42,9 @@ function toDraft(rec: Customer | null): CustomerDraft {
     legalName: rec?.legalName ?? '',
     ice: rec?.ice ?? '',
     taxId: rec?.taxId ?? '',
+    tradeRegister: rec?.tradeRegister ?? '',
+    tradeRegisterCity: rec?.tradeRegisterCity ?? '',
+    professionalTax: rec?.professionalTax ?? '',
     address: rec?.address ?? '',
     city: rec?.city ?? '',
     phone: rec?.phone ?? '',
@@ -41,7 +52,42 @@ function toDraft(rec: Customer | null): CustomerDraft {
   };
 }
 
-const LEGAL = ['legalName', 'ice', 'taxId', 'address', 'city'] as const;
+const LEGAL = ['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'address', 'city'] as const;
+
+/** The four legal ids of the form (contract legal-ids.ts: one rule for forms, zod, SQL and the import). */
+const LEGAL_IDS = ['ice', 'taxId', 'tradeRegister', 'professionalTax'] as const satisfies readonly (keyof CustomerDraft & LegalIdKind)[];
+
+/**
+ * The line under a legal-id field: the refusal in French (the save is blocked too, validate), else the soft
+ * warning of an unusual length (saving is allowed), else for the RC city a missing court city; null = nothing.
+ */
+export function legalIdFieldHint(d: CustomerDraft, id: LegalIdKind | 'tradeRegisterCity', rec: SavedLegalIds | null = null): string | null {
+  if (id === 'tradeRegisterCity') return rcCityWarning(d.tradeRegister, d.tradeRegisterCity);
+  // a value saved before 0197 in another shape, left as it is: a soft line only (the save is not blocked)
+  if (isLegacy(d, id, rec)) return LEGACY_HINT;
+  return legalIdHint(id, d[id]);
+}
+
+/** The legal ids as saved (customers.get / suppliers.get); null for a new partner. */
+export type SavedLegalIds = Partial<Record<LegalIdKind, string | null>>;
+
+/** Soft line under an unchanged value saved before the rule (0197); the server only checks a changed value. */
+export const LEGACY_HINT = 'Numéro enregistré avant le contrôle des chiffres : corrigez-le si possible.';
+
+/** The typed value is the saved one (trimmed), and that one breaks today's rule: never blocks the save. */
+const isLegacy = (d: CustomerDraft, k: LegalIdKind, rec: SavedLegalIds | null): boolean =>
+  rec !== null && d[k].trim() === (rec[k] ?? '').trim() && legalIdProblem(k, d[k].trim()) !== null;
+
+/**
+ * Field errors of the legal ids (the hard rule only; an unusual length is a warning, not an error). A value
+ * unchanged from the saved record is not checked (a partner from before 0197 with a free-text IF can still
+ * save a phone change; the form sends only changed keys, so the server never sees it either).
+ */
+export function legalIdErrors(d: CustomerDraft, rec: SavedLegalIds | null = null): Record<string, 'invalidNumber'> {
+  const e: Record<string, 'invalidNumber'> = {};
+  for (const k of LEGAL_IDS) if (!isLegacy(d, k, rec) && legalIdProblem(k, d[k].trim()) !== null) e[k] = 'invalidNumber';
+  return e;
+}
 
 /** customers.create input from a new draft: the name, and only the legal / contact keys that were filled. */
 export function createInput(d: CustomerDraft) {
@@ -61,11 +107,19 @@ export function checkBanner(r: Customer): { tone: 'warning' | 'danger'; labelKey
   return null;
 }
 
-/** "Ventes N" / "Factures N" (K-10), from the server's counts; null (no sales.view) = not drawn. Inert until their screens exist. */
+/**
+ * "Ventes N" / "Factures N" (K-10), from the server's counts; null (no sales.view) = not drawn. L7: each opens
+ * its list on this customer (q=customer:<name>: the lists' customer search, a "contains" on the server), and
+ * "Devis" / "Projets" (no count in customers.get: the label alone) open the quotes (every quote, not only
+ * "Mes devis") and the projects (projects.list searches a customer too).
+ */
 export function customerSmartButtons(r: Customer): SmartButton[] {
+  const sales = r.salesCount !== null;
   return [
-    ...(r.salesCount !== null ? [{ id: 'sales', labelKey: 'ventes:clientForm.smart.sales' as const, count: r.salesCount, icon: 'sales' as const, inert: true }] : []),
-    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, inert: true }] : []),
+    ...(sales ? [{ id: 'quotes', labelKey: 'ventes:clientForm.smart.quotes' as const, count: null, icon: 'document' as const, fit: true, to: listWith(QUOTE_PATH, 'customer', r.name, true), needs: NEEDS.sales }] : []),
+    ...(sales ? [{ id: 'sales', labelKey: 'ventes:clientForm.smart.sales' as const, count: r.salesCount, icon: 'sales' as const, to: listWith(ORDER_PATH, 'customer', r.name), needs: NEEDS.sales }] : []),
+    ...(r.invoiceCount !== null ? [{ id: 'invoices', labelKey: 'ventes:clientForm.smart.invoices' as const, count: r.invoiceCount, icon: 'invoice' as const, to: listWith(INVOICE_PATH, 'customer', r.name), needs: NEEDS.sales }] : []),
+    { id: 'projects', labelKey: 'ventes:clientForm.smart.projects', count: null, icon: 'document', fit: true, to: listWith(PROJECT_LIST_PATH, 'customer', r.name), needs: NEEDS.projects },
   ];
 }
 const text = (s: string): string | null => (s.trim() === '' ? null : s.trim());
@@ -98,6 +152,12 @@ const char = (id: keyof CustomerDraft, labelKey: FieldDef<CustomerDraft, Custome
   set: (d, v) => ({ ...d, [id]: String(v) }),
 });
 
+/** A legal-id field: the shared rule's refusal or warning under it. */
+const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<CustomerDraft, Customer>['labelKey']): FieldDef<CustomerDraft, Customer> => ({
+  ...char(id, labelKey),
+  useHint: (d, rec) => legalIdFieldHint(d, id, rec),
+});
+
 const EDIT = ['partners.edit'] as const;
 
 export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
@@ -108,13 +168,15 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   banner: checkBanner,
+  // 0186: the red "Bloqué (crédit)" strip (reason, since, who; Débloquer for credit.manage)
+  notice: CustomerHoldNotice,
   smartButtons: customerSmartButtons,
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'customer', recordId: r.id }),
   title: (r) => r?.name ?? null,
   toDraft,
-  validate(d) {
-    const e: Record<string, 'required' | 'invalidNumber'> = {};
+  validate(d, rec) {
+    const e: Record<string, 'required' | 'invalidNumber'> = legalIdErrors(d, rec);
     if (!d.name.trim()) e.name = 'required';
     const n = d.paymentTermsDays.trim();
     if (n !== '' && !/^\d{1,4}$/.test(n)) e.paymentTermsDays = 'invalidNumber';
@@ -133,14 +195,16 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   steps: [],
   extraSteps: [],
   actions: () => [],
-  // K-10 gear: Archiver (live, customers.update active) · Dupliquer · Supprimer · … (stubs)
+  // K-10 gear: Archiver (live, customers.update active) · Bloquer le client (0186) · Dupliquer · Supprimer · … (stubs)
   gear(r) {
     if (!r) return [];
     const stub = (id: string): FormAction<Customer> => ({ id, labelKey: `ventes:clientForm.actions.${id}` as FormAction<Customer>['labelKey'], stub: true });
     const archive: FormAction<Customer> = r.active
       ? { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: false } }) }
       : { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: true } }) };
-    return [archive, stub('duplicate'), stub('delete')];
+    // 0186: Bloquer le client, or Débloquer le client while on hold (reason, then the PIN); credit.manage only
+    const hold: FormAction<Customer> = { id: 'creditHold', labelKey: 'ventes:credit.hold.hold', labelAs: CustomerHoldLabel, needs: ['credit.manage'], dialog: CustomerHoldAction };
+    return [archive, hold, stub('duplicate'), stub('delete')];
   },
   topRadio: { id: 'kind', labelKey: 'ventes:clientForm.kind', widget: 'selection', get: (d) => d.kind, set: (d, v) => ({ ...d, kind: v === 'individual' ? 'individual' : 'company' }), useOptions: kindOptions },
   titleField: { id: 'name', labelKey: 'ventes:clientForm.name', widget: 'char', required: true, placeholderKey: 'ventes:clientForm.namePlaceholder', get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) },
@@ -148,11 +212,24 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   left: [
     char('address', 'ventes:clientForm.address'),
     char('city', 'ventes:clientForm.city'),
-    char('ice', 'ventes:clientForm.ice'),
-    char('taxId', 'ventes:clientForm.taxId'),
+    legalId('ice', 'ventes:clientForm.ice'),
+    legalId('taxId', 'ventes:clientForm.taxId'),
+    legalId('tradeRegister', 'ventes:clientForm.tradeRegister'),
+    legalId('tradeRegisterCity', 'ventes:clientForm.tradeRegisterCity'),
+    legalId('professionalTax', 'ventes:clientForm.professionalTax'),
     char('legalName', 'ventes:clientForm.legalName'),
   ],
-  right: [char('phone', 'ventes:clientForm.phone'), char('paymentTermsDays', 'ventes:clientForm.paymentTerms')],
-  // GW2 (V-45): tab Ventes & Achats = the customer's price list + its own prices (sale_prices.view; saved customers)
-  tabs: [{ id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, needs: ['sale_prices.view'], panel: CustomerPricesPanel }],
+  right: [
+    char('phone', 'ventes:clientForm.phone'),
+    // GW2c: terms over 120 days -> a note sending the person to the accountant (no rule of law in the code)
+    { ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'), useHint: (d) => termsNote(d.paymentTermsDays), hintStyle: 'note' },
+  ],
+  // GW2 (V-45) + GW3: tab Ventes & Achats = Vendeur, Zone, Note de visite, then the customer's price list and
+  // prices (sale_prices.view); GW2c: tab Comptabilité = the credit limits and the credit card (payments.view)
+  tabs: [
+    { id: 'sales', labelKey: 'ventes:wholesale.customer.tab', when: (r) => r !== null, panel: CustomerSalesPanel },
+    { id: 'accounting', labelKey: 'ventes:credit.tab', when: (r) => r !== null, needs: ['payments.view'], panel: CustomerCreditPanel },
+    // Automatic e-mails (2026-11-20): the address, language and opt-out (customers.get_mail / set_mail).
+    { id: 'mail', labelKey: 'ventes:mail.tab', when: (r) => r !== null, needs: ['partners.view'], panel: CustomerMailPanel },
+  ],
 };

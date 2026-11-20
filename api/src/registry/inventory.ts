@@ -14,6 +14,7 @@ import {
   stockItems,
   stockMoves,
   stockOnHand,
+  stockOpenings,
   stockReorder,
   transfersGet,
   transfersList,
@@ -102,7 +103,7 @@ export const INVENTORY_ENTRIES = [
   }),
 
   // belowMin = the item is in app.low_stock_items() (the database's reorder rule). The value is the
-  // item_costs total: that table's policy shows it with stock_value.view only, and the CASE keeps it
+  // item_costs total: that table's policy shows it with stock_value.view only, never to a site-scoped caller (app.can_see_stock_value, 0170), and the CASE keeps it
   // null (not 0) for everyone else. unitCostCentimes: see the note above INVENTORY_ENTRIES.
   registerOp(stockItems, {
     sql: `WITH low AS (SELECT s.item_id FROM app.low_stock_items() s),
@@ -114,10 +115,10 @@ export const INVENTORY_ENTRIES = [
                               JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
                               WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3) AS usable,
                    EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id) AS below_min,
-                   CASE WHEN (SELECT app.has_permission('stock_value.view'))
+                   CASE WHEN (SELECT app.can_see_stock_value())
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
                                         WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END AS value,
-                   CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.has_permission('stock_value.view'))
+                   CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.can_see_stock_value())
                         THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
                                WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END AS unit_cost,
                    CASE WHEN (SELECT app.has_permission('sale_prices.view'))
@@ -202,10 +203,10 @@ export const INVENTORY_ENTRIES = [
                                                 JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
                                                WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3)::text,
                     'belowMin', EXISTS (SELECT 1 FROM app.low_stock_items() s WHERE s.item_id = i.id),
-                    'valueCentimes', CASE WHEN (SELECT app.has_permission('stock_value.view'))
+                    'valueCentimes', CASE WHEN (SELECT app.can_see_stock_value())
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
                                         WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END,
-                    'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.has_permission('stock_value.view'))
+                    'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.can_see_stock_value())
                         THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
                                WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END,
                     'salePriceCentimes', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
@@ -323,6 +324,27 @@ export const INVENTORY_ENTRIES = [
     params: (i) => [...listParams(i), i.locationId ?? null],
     guard: { permission: 'stock.view_movements' },
     map: pageOf,
+  }),
+
+  // Openings already in the ledger, one grouped read (the stock-opening imports): stock.view_movements
+  // as stock.moves (the CTE turns "no rows" into forbidden_role), RLS and the site-store wall in force.
+  // The id = the row stock.moves lists first for the pair (date desc, seq desc).
+  registerOp(stockOpenings, {
+    sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok)
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT json_agg(json_build_object('itemId', o.item_id, 'locationId', o.location_id, 'id', o.id,
+                                                    'qtyBase', o.qty_base::text) ORDER BY o.item_id, o.location_id)
+                    FROM (SELECT m.item_id, m.location_id,
+                                 (array_agg(m.id ORDER BY m.occurred_at DESC, m.seq DESC))[1] AS id,
+                                 sum(m.qty_base) AS qty_base
+                            FROM public.stock_movements m
+                           WHERE m.company_id = app.current_company_id()
+                             AND m.movement_type = 'opening' AND m.qty_base > 0 AND m.location_id IS NOT NULL
+                           GROUP BY m.item_id, m.location_id) o) AS openings
+            FROM g`,
+    params: () => [],
+    guard: { permission: 'stock.view_movements' },
+    map: (rows) => (col(rows, 'openings') ?? []) as never,
   }),
 
   // A transfer = the two legs app.transfer_stock writes under one transfer_id (out: qty < 0, in: qty > 0).

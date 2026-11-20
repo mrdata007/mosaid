@@ -700,6 +700,9 @@ export function marchesServer(opts: MarchesOptions = {}) {
     }),
     entry(guaranteesList, (q: OpInput<typeof guaranteesList>) => {
       let rows = gs.filter((g) => !q.tenderId || g.tenderId === q.tenderId);
+      // search: tender reference or bank (contains, any case), as the server
+      const text = q.search?.text.toLocaleLowerCase('fr') ?? '';
+      if (text) rows = rows.filter((g) => (q.search!.field === 'bank' ? (g.bank ?? '') : (gRow(g).tenderReference ?? '')).toLocaleLowerCase('fr').includes(text));
       const f = q.filters ?? [];
       if (f.length) rows = rows.filter((g) => (f.includes('to_set_up') && g.status === 'a_constituer') || (f.includes('active') && g.status === 'active') || (f.includes('to_release') && ['a_liberer', 'mainlevee_demandee'].includes(g.status)) || (f.includes('released') && g.status === 'liberee') || (f.includes('called') && g.status === 'saisie'));
       return ok({ rows: rows.map(gRow), total: rows.length, groups: [], totals: { count: rows.length, htCentimes: null, ttcCentimes: rows.reduce((s, g) => s + g.amountCentimes, 0) } });
@@ -849,6 +852,13 @@ export function marchesServer(opts: MarchesOptions = {}) {
     templates,
     reqs,
     expiringDoc,
+    /** A tender at stage repere made from a notice (notice-fixtures.ts, tenders.create_from_notice); its id. */
+    addTender(fields: Partial<T> & { reference: string; object: string }): string {
+      const t = tender(n++, fields.reference, fields.object, 'repere', { ...fields, createdAt: stamp() });
+      tenders.push(t);
+      applyTemplate(t.id);
+      return t.id;
+    },
     /** Moves the Casablanca wall clock (e.g. past a deadline). */
     setNow(local: string) {
       nowLocal = local;

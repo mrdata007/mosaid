@@ -1,7 +1,8 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
-import { defineOp, listPage, z, type OpDef, type OpOutput } from '@erp/contract';
+import { defineOp, listPage, z, type ImportTargetKey, type OpDef, type OpOutput } from '@erp/contract';
 import type { ComponentType } from 'react';
 import type { PermissionCode } from '../../apps/permissions';
+import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
 import type { ListQueryLike, SearchDef } from '../search/model';
@@ -11,6 +12,13 @@ export type BadgeTone = 'success' | 'info' | 'primary' | 'danger' | 'warning' | 
 
 /** number = a quantity (decimal string from the server), right-aligned, 2 decimals as the reference. */
 export type Widget = 'text' | 'date' | 'money' | 'number' | 'badge' | 'avatar' | 'activity' | 'handle' | 'star';
+
+/** One record a cell names (audit L5): drawn as a link only when the person may open its screen (apps/record-links.ts). */
+export interface CellLink {
+  kind: RecordKind;
+  id: string;
+  text: string;
+}
 
 /** The rows of a ListPage answer. */
 export type RowOf<T extends OpDef> = OpOutput<T> extends { rows: (infer R)[] } ? R : never;
@@ -25,7 +33,8 @@ export interface ColumnDef<Row> {
   /** The value shown (text / date ISO string / centimes / avatar name). */
   value: (row: Row) => string | number | null;
   /** Badge: the reference pill's fill (tone) + label; s = the Mosaid status shape (layer off until Block 4). */
-  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey } | null;
+  /** `text` (already translated, e.g. with a date) replaces the label of `labelKey` when given. */
+  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string } | null;
   /** Sort field of the op when the header is clicked. */
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */
@@ -48,6 +57,11 @@ export interface ColumnDef<Row> {
   stub?: boolean;
   /** Permissions the column needs (me.permissions); without them it is not drawn, not even in the optional menu. */
   needs?: readonly PermissionCode[];
+  /**
+   * text: the records the cell names, each a link to its screen when the person holds the target app's and action's
+   * codes (registry grantsApp / grantsAction), plain text otherwise; a click on a link does not open the row.
+   */
+  links?: (row: Row) => readonly CellLink[];
 }
 
 /** What a live selection action's dialog gets: the chosen rows' ids (in the list's order) and a way to close. */
@@ -87,6 +101,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** Permissions "Nouveau" needs (me.permissions); without them it is not drawn (e.g. units.save: catalog.edit). */
   createNeeds?: readonly PermissionCode[];
   /**
+   * "Nouveau" opens this dialog on the list instead of a form (a record made by a short dialog, e.g. a payment: no
+   * form screen). Needs `createNeeds` like the form's "Nouveau"; the list is reloaded when the dialog has written.
+   */
+  createDialog?: ComponentType<{ onClose: () => void }>;
+  /**
    * Where the rows come from when the op does not take the ListQuery (default: the server cuts the page).
    * 'local': the op answers the whole small set as an array (e.g. units.list); search, sort and paging are
    * done in the page by `page` (see localPage). 'none': a stub of a table the database lacks (replica build
@@ -103,6 +122,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** false: a row opens nothing (no form screen for these records yet). Default true. */
   rowOpens?: boolean;
   /**
+   * A row opens this path instead of the action's own record (e.g. a stock move opens its receipt or transfer);
+   * null = this row opens nothing. Followed only when the person may open the target (apps/links.ts canOpenPath).
+   */
+  rowPath?: (row: RowOf<T>) => string | null;
+  /**
    * Hook: more op input beside the ListQuery, from the page address (e.g. A3d Réceptions of one order:
    * `?po=<id>` -> receipts.list purchaseOrderId). Called on every render of the list.
    */
@@ -114,6 +138,13 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * A-01: the purchase KPI header; never on pivot / graph / calendar / activity).
    */
   banner?: ComponentType;
+  /**
+   * Excel / CSV import (plan 2026-11-19 §6): the gear shows "Importer" and "Imports récents" when the caller holds
+   * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.
+   */
+  importTarget?: ImportTargetKey;
+  /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
+  groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
 }
 
 /** A page cut in the web from a small whole set (ListViewDef.source 'local'). */

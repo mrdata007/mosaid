@@ -13,12 +13,14 @@ describe('app icons (W10c-5)', () => {
     expect(appIconUrl('crm')).toBeNull();
   });
 
-  it('each is the designer file as drawn (48 box, our own drawing, no foreign name)', () => {
+  it('each is the designer file as drawn (square, shown at 48 px, no script, no foreign name)', () => {
     for (const f of readdirSync(dir)) {
       const svg = readFileSync(join(dir, f), 'utf8');
       const original = readFileSync(join(process.cwd(), '..', 'design/icons/apps', f), 'utf8');
       expect(svg).toBe(original);
-      expect(svg).toContain('viewBox="0 0 48 48"');
+      expect(svg).toMatch(/viewBox="0 0 (\d+) \1"/);
+      expect(svg).toContain('width="48" height="48"');
+      expect(svg.toLowerCase()).not.toContain('<script');
       expect(svg.toLowerCase()).not.toContain('odoo');
     }
   });

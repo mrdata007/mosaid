@@ -1,0 +1,208 @@
+// Comptabilité › Configuration › Taxes (C-67): the two short dialogs of the VAT rates list, company.edit only.
+// "Nouveau": a rate in % ("20", "5,5": converted to basis points, 0..100, 2 decimals at most) and an optional
+// name; a rate already in the list is said (saving it only changes its name and makes it active again).
+// "Modifier" (one selected rate): its name and its Active box; turning it off asks a confirmation first (the rate
+// stays on documents already made, it can no longer be chosen on new lines). Both call vat.save_rate (stepUp: the
+// API client asks the PIN on pin_required and sends again), then read vat.rates again. No delete, on purpose.
+import { vatRates, vatSaveRate, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useState, type ReactNode } from 'react';
+import { ApiFailure } from '../../api/errors';
+import { useApiClient, useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import { useLabel } from '../../shell/context';
+import { Dialog } from '../../views/dialog/Dialog';
+import type { SelectionDialogProps } from '../../views/list/types';
+import type { LabelKey } from '../registry';
+
+type Rate = OpOutput<typeof vatRates>[number];
+const k = (s: string) => `compta:parametres.taxes.${s}` as LabelKey;
+export const LABEL_MAX = 60;
+
+/** 2000 -> "20 %", 550 -> "5,5 %". */
+export const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
+
+/** "20", "5,5", "5.50", "7 %" -> basis points (2000, 550, 550, 700); null when not a rate 0..100 with 2 decimals at most. */
+export function parseRatePercent(text: string): number | null {
+  const s = text.replace(/[\s  ]/g, '').replace(/%$/, '');
+  const m = /^(\d{1,3})(?:[,.](\d{1,2}))?$/.exec(s);
+  if (!m) return null;
+  const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return bp <= 10000 ? bp : null;
+}
+
+/** A typed name: trimmed, blank = none (null); undefined when too long. */
+export function cleanLabel(text: string): string | null | undefined {
+  const t = text.trim();
+  if (t === '') return null;
+  return t.length > LABEL_MAX ? undefined : t;
+}
+
+export type TaxRefusal = 'rate' | 'label' | 'amount' | 'forbidden' | 'pin' | 'network' | 'other';
+
+/** A refusal of vat.save_rate in the words of the screen (compta:parametres.taxes.refusal.*). */
+export function taxRefusalOf(e: unknown): TaxRefusal {
+  if (!(e instanceof ApiFailure)) return 'other';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  if (e.code === 'pin_required') return 'pin';
+  if (e.code === 'invalid_amount') return 'amount';
+  if (e.code === 'invalid_event' || e.code === 'invalid_input') return 'label';
+  if (e.code === 'forbidden_role' || e.status === 403) return 'forbidden';
+  return 'other';
+}
+
+/** One vat.save_rate: busy guard, the refusal kept for the dialog, vat.rates read again, closed after a success. */
+function useSaveRate(onClose: () => void) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<TaxRefusal | null>(null);
+  const save = async (input: { rateBp: number; label: string | null; active: boolean }) => {
+    if (busy) return;
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await client.callOp(vatSaveRate, input);
+      await queryClient.invalidateQueries({ queryKey: [vatRates.name] });
+      onClose();
+    } catch (e) {
+      setRefusal(taxRefusalOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, refusal, setRefusal, save };
+}
+
+function Field({ labelKey, children }: { labelKey: LabelKey; children: (id: string) => ReactNode }) {
+  const label = useLabel();
+  const id = useId();
+  return (
+    <div className="o-field">
+      <label className="o-field__label" htmlFor={id}>
+        {label(labelKey)}
+      </label>
+      <div className="o-field__value">{children(id)}</div>
+    </div>
+  );
+}
+
+function RefusalLine({ refusal }: { refusal: TaxRefusal | null }) {
+  const label = useLabel();
+  if (!refusal) return null;
+  return (
+    <p className="o-dialog__text" role="alert">
+      {label(k(`refusal.${refusal}`))}
+    </p>
+  );
+}
+
+/** "Nouveau" of the Taxes list (ListViewDef.createDialog). */
+export function NewTaxDialog({ onClose }: { onClose: () => void }) {
+  const label = useLabel();
+  const rates = useOp(vatRates, {});
+  const w = useSaveRate(onClose);
+  const [rateText, setRateText] = useState('');
+  const [labelText, setLabelText] = useState('');
+  const typed = parseRatePercent(rateText);
+  const existing = typed === null ? undefined : (rates.data ?? []).find((r) => r.rateBp === typed);
+
+  function submit() {
+    const rateBp = parseRatePercent(rateText);
+    if (rateBp === null) return w.setRefusal('rate');
+    const name = cleanLabel(labelText);
+    if (name === undefined) return w.setRefusal('label');
+    void w.save({ rateBp, label: name, active: true });
+  }
+
+  return (
+    <Dialog
+      title={label(k('dialog.newTitle'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(k('dialog.save')), primary: true, disabled: w.busy, onClick: submit },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <Field labelKey={k('dialog.rate')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} />}</Field>
+      <p className="o-dialog__text">{label(k('dialog.rateHelp'))}</p>
+      <Field labelKey={k('dialog.label')}>{(id) => <input id={id} className="o-field__input" maxLength={LABEL_MAX} value={labelText} onChange={(e) => setLabelText(e.target.value)} />}</Field>
+      {existing && <p className="o-dialog__text">{i18n.t('parametres.taxes.dialog.exists', { ns: 'compta', rate: pct(existing.rateBp) })}</p>}
+      <RefusalLine refusal={w.refusal} />
+    </Dialog>
+  );
+}
+
+/** "Modifier" on the selected rate (one at a time): its name and Active; off asks a confirmation first. */
+export function EditTaxDialog({ ids, onClose }: SelectionDialogProps) {
+  const label = useLabel();
+  const rates = useOp(vatRates, {});
+  const rate: Rate | undefined = ids.length === 1 ? (rates.data ?? []).find((r) => String(r.rateBp) === ids[0]) : undefined;
+  if (ids.length !== 1 || (!rate && !rates.isPending)) {
+    return (
+      <Dialog title={label(k('actions.edit'))} onClose={onClose} buttons={[{ label: label('views:dialog.close'), primary: true, onClick: onClose }]}>
+        <p className="o-dialog__text">{label(k(ids.length === 1 ? 'dialog.gone' : 'dialog.oneOnly'))}</p>
+      </Dialog>
+    );
+  }
+  if (!rate) return null;
+  return <EditTaxForm rate={rate} onClose={onClose} />;
+}
+
+function EditTaxForm({ rate, onClose }: { rate: Rate; onClose: () => void }) {
+  const label = useLabel();
+  const w = useSaveRate(onClose);
+  const [labelText, setLabelText] = useState(rate.label ?? '');
+  const [active, setActive] = useState(rate.active);
+  const [confirming, setConfirming] = useState(false);
+  const title = i18n.t('parametres.taxes.dialog.editTitle', { ns: 'compta', rate: pct(rate.rateBp) });
+
+  function input() {
+    const name = cleanLabel(labelText);
+    if (name === undefined) {
+      w.setRefusal('label');
+      return null;
+    }
+    return { rateBp: rate.rateBp, label: name, active };
+  }
+  function submit() {
+    const i = input();
+    if (!i) return;
+    if (rate.active && !active) return setConfirming(true);
+    void w.save(i);
+  }
+  function confirm() {
+    const i = input();
+    if (i) void w.save(i);
+  }
+
+  if (confirming) {
+    return (
+      <Dialog
+        title={label(k('dialog.confirmTitle'))}
+        onClose={onClose}
+        buttons={[
+          { label: label(k('dialog.confirm')), primary: true, disabled: w.busy, onClick: confirm },
+          { label: label('views:dialog.cancel'), onClick: onClose },
+        ]}
+      >
+        <p className="o-dialog__text">{i18n.t('parametres.taxes.dialog.confirmText', { ns: 'compta', rate: pct(rate.rateBp) })}</p>
+        <RefusalLine refusal={w.refusal} />
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog
+      title={title}
+      onClose={onClose}
+      buttons={[
+        { label: label(k('dialog.save')), primary: true, disabled: w.busy, onClick: submit },
+        { label: label('views:dialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <Field labelKey={k('dialog.label')}>{(id) => <input id={id} className="o-field__input" maxLength={LABEL_MAX} value={labelText} onChange={(e) => setLabelText(e.target.value)} />}</Field>
+      <Field labelKey={k('active')}>{(id) => <input id={id} type="checkbox" className="o-check" checked={active} onChange={(e) => setActive(e.target.checked)} />}</Field>
+      <RefusalLine refusal={w.refusal} />
+    </Dialog>
+  );
+}

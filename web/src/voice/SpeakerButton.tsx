@@ -1,6 +1,7 @@
 // The speaker button (voice design §0, §6.4, §6.5): one big button, tap = say the pieces aloud in the
 // company voice and the user's language, tap while speaking = stop. Nothing plays without a tap.
-// Pack not reachable: crossed-out orange speaker, disabled, the title says why. Never throws.
+// Pack not reachable: crossed-out orange speaker, disabled, the title says why. Voice off on the server
+// (voice.status available: false, §6.5): no speaker at all. Never throws.
 import type { SpeechLang } from '@erp/contract';
 import { useEffect, useRef } from 'react';
 import type { VoiceKey } from './pack';
@@ -37,7 +38,7 @@ export function SpeakerButton({ pieces, label, voice, language, className, onInd
   const opts: { voice?: VoiceKey; language?: SpeechLang } = {};
   if (voice) opts.voice = voice;
   if (language) opts.language = language;
-  const { speak, stop, speaking, index, available } = useSpeak(opts);
+  const { speak, stop, speaking, index, available, hidden } = useSpeak(opts);
   const off = available === false;
   const state = off ? 'off' : speaking ? 'speaking' : available === null ? 'loading' : 'idle';
 
@@ -47,6 +48,8 @@ export function SpeakerButton({ pieces, label, voice, language, className, onInd
   useEffect(() => {
     try { report.current?.(index); } catch { /* the parent's problem, not the speaker's */ }
   }, [index]);
+
+  if (hidden) return null;
 
   const onClick = () => {
     if (off) return;

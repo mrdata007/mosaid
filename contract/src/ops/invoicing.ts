@@ -19,9 +19,16 @@ export const DeliveryRow = z.strictObject({
   customerId: Id,
   customerName: z.string(),
   salesOrderId: Id.nullable(),
+  /** The order's printed number (0056: BC-YYYY-NNNN), the note's "Document d'origine"; null without an order. */
+  salesOrderDisplayNumber: z.string().nullable(),
   /** Posted, no line on a live (not cancelled) invoice yet, and (0077) at least one line without an order line or whose order line still has something to invoice by its item invoicePolicy (orders.get toInvoiceQty > 0). */
   toInvoice: z.boolean(),
   createdAt: Timestamp,
+  /**
+   * 0220 app.delivery_note_invoices: the live (not cancelled, drafts included) invoices holding at least
+   * one line of this note, oldest first; empty when none. displayNumber is null for a draft.
+   */
+  invoices: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted']) })),
 });
 
 /**
@@ -46,14 +53,22 @@ export const deliveriesGet = defineOp({
     locationId: Id,
     lines: z.array(
       z.strictObject({
+        /** The note line id (0168: a bon de retour names it). */
+        id: Id,
         position: z.number().int(),
         itemId: Id,
         description: z.string(),
         unitId: Id,
         qty: Decimal,
         salesOrderLineId: Id.nullable(),
+        /** 0168: taken back by POSTED bons de retour, in the line unit ("0.000" when none). */
+        returnedQty: Decimal,
+        /** 0168: on DRAFT bons de retour (not counted anywhere yet), in the line unit. */
+        draftReturnQty: Decimal,
       }),
     ),
+    /** 0168: the bons de retour of this note (drafts, posted, cancelled), oldest first. */
+    returns: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted', 'cancelled']), returnDate: IsoDate })),
   }).nullable(),
 });
 

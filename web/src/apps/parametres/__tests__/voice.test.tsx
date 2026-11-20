@@ -17,7 +17,7 @@ import { adminServer } from '../fixtures';
 import { spendLevel, VoiceSection, type VoiceDeps } from '../voice';
 
 type Status = OpOutput<typeof voiceStatus>;
-const BASE = { voice: 'badr', language: 'ary', packVersion: 'v1', names: false, listening: false, consented: false } as const;
+const BASE = { voice: 'badr', language: 'ary', packVersion: 'v1', names: false, listening: false, consented: false, available: true } as const;
 const OWNER_STATUS: Status = { ...BASE, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 };
 const OWNER_CODES = ['users.manage', 'company.edit', 'sales.view'];
 const SESSION = { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } };
@@ -98,7 +98,7 @@ describe('Voix card', () => {
     const ghalia = screen.getByRole('button', { name: /^Ghalia/ });
     expect(badr).toHaveAttribute('aria-pressed', 'true');
     expect(ghalia).toHaveAttribute('aria-pressed', 'false');
-    const bar = screen.getByRole('meter', { name: /dépense voix/i });
+    const bar = screen.getByRole('meter', { name: /dépense vocale/i });
     expect(bar).toHaveAttribute('aria-valuenow', '20');
     expect(bar).toHaveAttribute('data-level', 'ok');
     expect(screen.getByText(/0,40 \$ sur 2,00 \$/)).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe('Voix card', () => {
 
   it('owner: the bar turns orange from 80 % and red at the cap', async () => {
     renderCard({ status: { ...OWNER_STATUS, spentMicroUsd: 2_500_000 } });
-    const bar = await screen.findByRole('meter', { name: /dépense voix/i });
+    const bar = await screen.findByRole('meter', { name: /dépense vocale/i });
     expect(bar).toHaveAttribute('data-level', 'over');
     expect(bar).toHaveAttribute('aria-valuenow', '100');
   });

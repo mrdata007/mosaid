@@ -209,7 +209,7 @@ export const GUARANTEE_FORM: FormDef<Guarantee, GuaranteeDraft> = {
   },
   smartButtons: (r) => [
     ...(r.tenderId ? [{ id: 'tender', labelKey: mk('guarantees.tender'), count: null, icon: 'document' as const, to: `/a/marches/appels-offres/${r.tenderId}` }] : []),
-    ...(r.documentId ? [{ id: 'paper', labelKey: mk('gPaper.open'), count: null, icon: 'document' as const, to: `/a/documents/documents?doc=${r.documentId}` }] : []),
+    ...(r.documentId ? [{ id: 'paper', labelKey: mk('gPaper.open'), count: null, icon: 'document' as const, to: `/a/documents/documents?doc=${r.documentId}`, needs: ['drive.view'] as const }] : []),
   ],
   actions: (r) => guaranteeActions(r),
   left: [

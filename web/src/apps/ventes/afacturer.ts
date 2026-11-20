@@ -5,7 +5,8 @@
 //   Selection "Créer des factures" opens the V5 dialog; a row opens the order (its "Créer une facture").
 // - Bons de livraison à facturer (Mosaid, no reference screen): deliveries.list filter to_invoice (posted
 //   notes not on a live invoice yet); selection "Créer une facture" = one draft from the chosen notes
-//   (invoices.create_from_deliveries; one customer, the database checks it).
+//   (invoices.create_from_deliveries; one customer, the database checks it). A row opens the note (the
+//   Inventaire delivery form, screens.ts).
 // - Commandes faisant l'objet d'une vente incitative (V-09): no upsell rule in the database, so the list is
 //   always empty: the header and the reference's help box (verdict A3 V5-15).
 import { deliveriesList } from '@erp/contract';
@@ -80,8 +81,7 @@ export const LIVRAISONS_A_FACTURER_LIST = defineList({
   actionMenu: [],
   createStub: false,
   noCreate: true,
-  // no delivery-note screen yet (Inventaire)
-  rowOpens: false,
+  // L5: a row opens the delivery note (Inventaire's form, here under Ventes: sales.view as deliveries.get)
 });
 
 // ---- V-09 Ventes incitatives ------------------------------------------------------------------

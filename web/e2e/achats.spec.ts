@@ -165,7 +165,7 @@ test.describe('Fournisseurs, Produits, Analyse', () => {
     await page.getByRole('button', { name: 'Actions' }).click();
     await page.getByRole('menuitem', { name: 'Historique des achats' }).click();
     const dialog = page.getByRole('dialog', { name: /Historique des achats/ });
-    await expect(dialog.getByRole('row', { name: /2026\/0044/ })).toContainText('200,00');
+    await expect(dialog.getByRole('row', { name: /BCF-2026-0044/ })).toContainText('200,00');
   });
 
   test('Analyse des achats: graph by default, the "Bons de commande" facet', async ({ page }) => {

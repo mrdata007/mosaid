@@ -2,7 +2,11 @@
  * G-doc: which model reads Moroccan supplier documents well enough, and what one document costs.
  *
  * npm run g-doc -- [--set <dir>] [--models a,b,c] [--max-pages 20] [--limit N]
- *                  [--confirm-spend] [--max-usd 10]
+ *                  [--confirm-spend] [--max-usd 10] [--compare <earlier report .json>[,<another>]]
+ *
+ * --models mistral: the Mistral ladder (Small 4 -> Large 4) on the EU endpoint, needs MISTRAL_API_KEY.
+ * --cascade: option A, Sonnet reads all, Opus re-reads only what the fixed rule in cascade.ts flags (see cascade-run.ts).
+ * --compare: puts an earlier run's models in a side-by-side table in the report (scores re-used, nothing re-run).
  *
  * The set comes from --set, else env MOSAID_DOC_SET, else C:\dev\erp-data\training\real_moroccan_docs.
  * Only <set>/pages/*.png and <set>/labels.csv are read; originals/ is never opened.
@@ -13,7 +17,7 @@
  * worst case of the next call go over --max-usd, and writes out/g-doc-report-<time>.md and .json
  * (scores, tokens, cost; no document content).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -26,18 +30,24 @@ import {
   EST_PROMPT_TOKENS_PER_DOC,
   formatUSD,
   LADDER,
+  MISTRAL_LADDER,
   PRICES,
+  providerOf,
   targetSize,
   worstCaseCallUSD,
 } from './cost.js';
 import { DEFAULT_DOC_SET, loadDocSet, pagesDir, type DocWithPages } from './labels.js';
 import { DEFAULT_PYTHON, pillowLoader, readDoc, type LoadImage } from './reader.js';
-import { renderReport, verdictOf, type DocRow, type ModelResult } from './report.js';
+import { cascadeEstimate, FIRST, runCascade, SECOND } from './cascade-run.js';
+import { readDocMistral, type FetchFn } from './mistral.js';
+import { renderReport, totalSpent, verdictOf, type DocRow, type ModelResult } from './report.js';
 import { scoreDoc, summarize } from './score.js';
 
 export interface RunDeps {
-  /** Called only after --confirm-spend and the key check. */
+  /** Called only after --confirm-spend and the key check, and only when a Claude model is in the run. */
   createClient: () => Anthropic;
+  /** Mistral HTTP calls. Default: global fetch. */
+  fetch?: FetchFn;
   /** Default: Pillow through MOSAID_PYTHON (or the set's venv). */
   loadImage?: LoadImage;
   env: Record<string, string | undefined>;
@@ -82,10 +92,20 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
       limit: { type: 'string' },
       'max-usd': { type: 'string', default: '10' },
       'confirm-spend': { type: 'boolean', default: false },
+      compare: { type: 'string' },
+      cascade: { type: 'boolean', default: false },
     },
   });
   const setDir = values.set ?? deps.env.MOSAID_DOC_SET ?? DEFAULT_DOC_SET;
-  const models = values.models === undefined ? [...LADDER] : values.models.split(',').map((m) => m.trim());
+  const cascade = values.cascade === true;
+  if (cascade && values.models !== undefined) throw new Error('--cascade picks its own models; drop --models');
+  const models = cascade
+    ? [FIRST, SECOND]
+    : values.models === undefined
+      ? [...LADDER]
+      : values.models === 'mistral'
+        ? [...MISTRAL_LADDER]
+        : values.models.split(',').map((m) => m.trim());
   for (const m of models) {
     if (PRICES[m] === undefined) throw new Error(`Unknown model "${m}". Known: ${Object.keys(PRICES).join(', ')}`);
   }
@@ -94,6 +114,12 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   const limit = positiveInt('limit', values.limit);
   const maxUsd = Number(values['max-usd']);
   if (!Number.isFinite(maxUsd) || maxUsd <= 0) throw new Error(`--max-usd must be a number > 0, got "${values['max-usd']}"`);
+  const earlier: ModelResult[] = (values.compare ?? '')
+    .split(',')
+    .filter((p) => p.trim() !== '')
+    .flatMap((p) => (JSON.parse(readFileSync(p.trim(), 'utf8')) as { results: ModelResult[] }).results);
+  const usesClaude = models.some((m) => providerOf(m) === 'anthropic');
+  const usesMistral = models.some((m) => providerOf(m) === 'mistral');
 
   const loaded = loadDocSet(setDir);
   let docs: DocWithPages[] = loaded.docs.map((d) => ({ label: d.label, pages: d.pages.slice(0, maxPages) }));
@@ -128,15 +154,27 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   deps.log(
     `  Image tokens are exact for the size sent (long edge <= 2576 px, <= 4784 tokens per page); text assumed ~${n(EST_PROMPT_TOKENS_PER_DOC)} in + ~${n(EST_OUTPUT_TOKENS_PER_DOC)} out per document.`,
   );
+  if (cascade) {
+    const c = cascadeEstimate(docs);
+    deps.log(`  --cascade: step 1 ${FIRST} on all documents about ${formatUSD(c.first)}; step 2 ${SECOND} only on flagged documents,`);
+    deps.log(`  between $0 and ${formatUSD(c.secondAll)} (all flagged). Step 2 starts only if its own estimate fits under --max-usd.`);
+  }
+  if (usesMistral) {
+    deps.log('  Mistral: EU endpoint, prices x1.1; image tokens are an upper bound (16 px patches), the API returns the real count.');
+  }
 
   if (!values['confirm-spend']) {
     deps.log('');
-    deps.log('No API call made. To run: set ANTHROPIC_API_KEY, then npm run g-doc -- --confirm-spend [--max-usd 10]');
+    const keys = [usesClaude ? 'ANTHROPIC_API_KEY' : null, usesMistral ? 'MISTRAL_API_KEY' : null].filter(Boolean).join(' and ');
+    deps.log(`No API call made. To run: set ${keys}, then npm run g-doc -- --confirm-spend [--max-usd 10]`);
     return 0;
   }
-  if (!deps.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set. Nothing was sent.');
+  if (usesClaude && !deps.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set. Nothing was sent.');
+  const mistralKey = deps.env.MISTRAL_API_KEY;
+  if (usesMistral && !mistralKey) throw new Error('MISTRAL_API_KEY is not set. Nothing was sent.');
 
-  const client = deps.createClient();
+  const client = usesClaude ? deps.createClient() : null;
+  const fetchFn: FetchFn = deps.fetch ?? (fetch as unknown as FetchFn);
   const loadImage = deps.loadImage ?? pillowLoader(deps.env.MOSAID_PYTHON ?? DEFAULT_PYTHON);
   const dir = pagesDir(setDir);
   /** Real cost when the API reports tokens, worst case otherwise: what the budget guard counts. */
@@ -145,21 +183,32 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   let winner: string | null = null;
   let stopReason = 'every model tried';
 
-  ladder: for (const model of models) {
+  if (cascade) {
+    const out = await runCascade({ client: client!, docs, pagesDir: dir, loadImage, maxUsd, log: deps.log, error: deps.error ?? ((s: string) => console.error(s)) });
+    results.push(...out.results);
+    winner = out.winner;
+    stopReason = out.stopReason;
+  }
+
+  ladder: for (const model of cascade ? [] : models) {
     deps.log('');
     deps.log(`== ${model} ==`);
     const rows: DocRow[] = [];
     const cutShort: string[] = [];
+    let apiErrorsInARow = 0;
     if (limit !== undefined) cutShort.push(`--limit ${limit}`);
     for (const [i, d] of docs.entries()) {
-      const est = estimateDoc(d.pages);
+      const est = estimateDoc(d.pages, model);
       const worst = worstCaseCallUSD(model, est);
       if (spentBound + worst > maxUsd) {
         cutShort.push(`budget: next call could pass --max-usd ${formatUSD(maxUsd)} (spent up to ${formatUSD(spentBound)})`);
         break;
       }
       const pages = d.pages.map((p) => ({ path: join(dir, p.name), ...targetSize(p.width, p.height) }));
-      const r = await readDoc(client, model, pages, loadImage);
+      const r =
+        providerOf(model) === 'mistral'
+          ? await readDocMistral(fetchFn, mistralKey!, model, pages, loadImage)
+          : await readDoc(client!, model, pages, loadImage);
       const billed = r.inputTokens + r.outputTokens > 0;
       const cost = callCostUSD(model, r.inputTokens, r.outputTokens);
       // A failure without token counts may still have been billed: count its worst case.
@@ -181,6 +230,11 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
       });
       deps.log(`[${i + 1}/${docs.length}] row ${d.label.row}: ${r.ok ? 'ok' : r.reason} (${formatUSD(cost)})`);
       if (infra) deps.error?.(`row ${d.label.row}: ${r.ok ? '' : r.detail}`);
+      apiErrorsInARow = !r.ok && r.reason === 'api_error' ? apiErrorsInARow + 1 : 0;
+      if (apiErrorsInARow >= 3) {
+        cutShort.push('stopped after 3 API errors in a row');
+        break;
+      }
     }
 
     const all = summarize(rows.map((r) => r.score));
@@ -218,11 +272,11 @@ async function run(argv: string[], deps: RunDeps): Promise<number> {
   mkdirSync(deps.outDir, { recursive: true });
   const mdPath = join(deps.outDir, `g-doc-report-${stamp}.md`);
   const jsonPath = join(deps.outDir, `g-doc-report-${stamp}.json`);
-  writeFileSync(mdPath, renderReport(results, winner, stopReason));
-  writeFileSync(jsonPath, JSON.stringify({ winner, stopReason, maxPages, results }, null, 2));
+  writeFileSync(mdPath, renderReport(results, winner, stopReason, earlier));
+  writeFileSync(jsonPath, JSON.stringify({ winner, stopReason, maxPages, results, compare: values.compare ?? null }, null, 2));
   deps.log('');
   deps.log(winner === null ? `No model passed (${stopReason}).` : `Cheapest model that passes: ${winner}`);
-  deps.log(`Total cost: ${formatUSD(results.reduce((s, r) => s + r.costUSD, 0))}`);
+  deps.log(`Total cost: ${formatUSD(totalSpent(results))}`);
   deps.log(`Wrote ${mdPath}`);
   deps.log(`Wrote ${jsonPath}`);
   return 0;

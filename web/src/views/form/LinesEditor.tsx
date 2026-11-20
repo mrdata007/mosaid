@@ -27,7 +27,7 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
   const v = col.get(line);
   const name = `${label(col.labelKey)} ${rowLabel}`;
   const set = (x: unknown) => col.set && onChange(col.set(line, x));
-  const ro = !editable || !col.set;
+  const ro = !editable || !col.set || (col.readOnlyFor?.(line) ?? false);
 
   switch (col.widget) {
     case 'amount':
@@ -109,6 +109,8 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
   const columns = def.columns.filter((c) => !c.optional || shown.has(c.id));
   const toggle = (id: string) => setShown((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
   const Extra = def.extra;
+  // given rows (no add link, no trash): always, or for this record only (e.g. an invoice made from delivery notes)
+  const fixed = typeof def.fixed === 'function' ? def.fixed(draft) : (def.fixed ?? false);
 
   return (
     <div className="o-lines">
@@ -156,7 +158,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
                 </Td>
               ))}
               <td className="o-lines__trash">
-                {editable && (
+                {editable && !fixed && (
                   <button type="button" className="o-lines__delete" aria-label={`${t('form.deleteLine')} ${i + 1}`} onClick={() => onChange(def.set(draft, lines.filter((_, j) => j !== i)))}>
                     <CloseIcon />
                   </button>
@@ -166,7 +168,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
           ))}
         </tbody>
       </table>
-      {editable && (
+      {editable && !fixed && (
         <div className="o-lines__add">
           <button type="button" className="o-link" onClick={() => onChange(def.set(draft, [...lines, def.newLine()]))}>
             {def.addKey ? label(def.addKey) : t('form.addLine')}

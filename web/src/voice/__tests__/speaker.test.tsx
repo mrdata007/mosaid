@@ -13,7 +13,7 @@ import { SpeakerButton } from '../SpeakerButton';
 import { resetVoicePacks, useSpeak, useVoice } from '../useVoice';
 
 const STATUS: OpOutput<typeof voiceStatus> = {
-  voice: 'ghalia', language: 'fr', packVersion: 'v1', names: false, listening: false, consented: false,
+  voice: 'ghalia', language: 'fr', packVersion: 'v1', names: false, listening: false, consented: false, available: true,
 };
 const PIECES: SpeechPiece[] = [{ kind: 'amount', centimes: 45_000 }, { kind: 'days', n: 12 }];
 const CLIPS = buildScript(PIECES, 'fr', loadCatalogue()).clips;

@@ -94,8 +94,9 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(name).toHaveValue(FIRST.name);
     expect(calls('customers.get')[0]!.input).toEqual({ customerId: FIRST.id });
     expect(calls('customers.list')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: new RegExp(`Ventes\\s*${FIRST.salesCount}`) })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: new RegExp(`Factures\\s*${FIRST.invoiceCount}`) })).toBeInTheDocument();
+    // L7: the counts open the customer's orders / invoices (links, no longer inert)
+    expect(screen.getByRole('link', { name: new RegExp(`Ventes\\s*${FIRST.salesCount}`) }).getAttribute('href')).toMatch(/^\/a\/ventes\/commandes\?q=customer/);
+    expect(screen.getByRole('link', { name: new RegExp(`Factures\\s*${FIRST.invoiceCount}`) }).getAttribute('href')).toMatch(/^\/a\/ventes\/factures\?q=customer/);
     // approved: no Checker line
     expect(document.querySelector('.o-form-banner')).toBeNull();
     expect(screen.getByRole('radio', { name: 'Société' })).toBeChecked();
@@ -163,7 +164,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
 
 describe('customer helpers', () => {
   it('createInput: isCompany always, other keys only when filled, terms as a number', () => {
-    const d = { kind: 'company' as const, name: ' Atlas ', legalName: '', ice: ' 001122334000055 ', taxId: '', address: '', city: '', phone: '', paymentTermsDays: '45' };
+    const d = { kind: 'company' as const, name: ' Atlas ', legalName: '', ice: ' 001122334000055 ', taxId: '', tradeRegister: '', tradeRegisterCity: '', professionalTax: '', address: '', city: '', phone: '', paymentTermsDays: '45' };
     expect(createInput(d)).toEqual({ name: 'Atlas', legal: { isCompany: true, ice: '001122334000055', paymentTermsDays: 45 } });
   });
 
@@ -175,17 +176,20 @@ describe('customer helpers', () => {
   });
 
   it('smart buttons: hidden on null counts (no sales.view), shown with 0', () => {
-    expect(customerSmartButtons({ ...FIRST_REC, salesCount: null, invoiceCount: null })).toEqual([]);
+    // the projects button has no count (customers.get has none) and needs no sales right
+    expect(customerSmartButtons({ ...FIRST_REC, salesCount: null, invoiceCount: null }).map((b) => b.id)).toEqual(['projects']);
     expect(customerSmartButtons({ ...FIRST_REC, salesCount: 0, invoiceCount: 2 }).map((b) => [b.id, b.count])).toEqual([
+      ['quotes', null],
       ['sales', 0],
       ['invoices', 2],
+      ['projects', null],
     ]);
   });
 });
 
 describe('changedFields', () => {
   it('sends only changed keys, blanks as null; legal keys are the database list', () => {
-    const base = { kind: 'company' as const, name: FIRST.name, legalName: 'Atelier Atlas SARL', ice: '001122334000055', taxId: '', address: FIRST.address!, city: 'Marrakech', phone: FIRST.phone ?? '', paymentTermsDays: '30' };
+    const base = { kind: 'company' as const, name: FIRST.name, legalName: 'Atelier Atlas SARL', ice: '001122334000055', taxId: '', tradeRegister: '12345', tradeRegisterCity: 'Marrakech', professionalTax: '', address: FIRST.address!, city: 'Marrakech', phone: FIRST.phone ?? '', paymentTermsDays: '30' };
     expect(changedFields(base, FIRST_REC)).toEqual({});
     expect(changedFields({ ...base, legalName: '  ' }, FIRST_REC)).toEqual({ legalName: null });
     expect(changedFields({ ...base, kind: 'individual', paymentTermsDays: '60' }, FIRST_REC)).toEqual({ isCompany: false, paymentTermsDays: 60 });

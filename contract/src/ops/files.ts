@@ -11,7 +11,9 @@ import { z } from 'zod';
 // 'face' (0106): a person's or a worker's face (images, 5 MB). Readable only by that person and by
 // employees.view / users.manage holders and the company's shop / site phone (its face picker); never a
 // member with catalogue rights only, never another company; served no-store.
-export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face'] as const;
+// 'inbox' (0115): a page sent to the Boîte de réception (jpeg / png / webp / pdf, 5 MB), encrypted at
+// rest like Drive; readable by its uploader and by who sees its inbox item (or the bill it became).
+export const FILE_KINDS = ['catalog', 'material', 'document', 'drive', 'face', 'inbox'] as const;
 export const FileKind = z.enum(FILE_KINDS);
 export const FILE_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -52,7 +54,8 @@ export const CheckPhotoParams = z.strictObject({ checkId: z.uuid(), which: z.enu
 // draft by nature), its BCF number once confirmed; printed in every state, as Odoo (review A3d: kept). Both: ANNULÉ when cancelled; the same content asked
 // again gives the same file id.
 /** 'tender' (MP1b): the bordereau des prix / détail estimatif of a tender (tenders.view). */
-export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender'] as const;
+/** 'delivery_return' (0168): the "Bon de retour" (delivery_returns.get: sales.view), quantities only, BR number once posted. */
+export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender', 'delivery_return'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';

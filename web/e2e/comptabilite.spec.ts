@@ -45,7 +45,7 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
     await page.goto('/a/comptabilite/factures');
     const late = page.getByRole('row', { name: /FA-2026-0005/ });
-    await expect(late.getByText('Non payées')).toBeVisible();
+    await expect(late.getByText('Non payée')).toBeVisible();
     await expect(late.getByText('il y a 29 jours')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('factures-clients.png');
@@ -100,11 +100,11 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await settle(page);
     await expect(page).toHaveScreenshot('paiements.png');
     await page.getByRole('row', { name: /2026\/0007/ }).getByText('Virement').click();
-    await page.getByRole('button', { name: 'Allouer' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Allouer le paiement' });
+    await page.getByRole('button', { name: 'Affecter' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Affecter le paiement' });
     await dialog.getByRole('radio', { name: /FA-2026-0005/ }).check();
-    await dialog.getByRole('button', { name: 'Allouer' }).click();
-    await expect(page.getByRole('button', { name: 'Allouer' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Affecter' }).click();
+    await expect(page.getByRole('button', { name: 'Affecter' })).toHaveCount(0);
     await expect(page.locator('.o-lines')).toContainText('FA-2026-0005');
   });
 });

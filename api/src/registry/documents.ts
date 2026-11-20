@@ -85,6 +85,9 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
                                             'address', d.address, 'city', d.city, 'phone', d.phone, 'email', d.email)
                     FROM public.company_legal_details d WHERE d.company_id = app.current_company_id()) AS seller,
                  (SELECT jsonb_build_object('name', x.name, 'legal_name', x.legal_name, 'ice', x.ice, 'if', x.tax_id,
+                                            -- 0197: the partner's RC (with its court city) and patente
+                                            'rc', CASE WHEN x.trade_register IS NOT NULL THEN concat_ws(' ', x.trade_register, x.trade_register_city) END,
+                                            'patente', x.professional_tax,
                                             'address', x.address, 'city', x.city, 'phone', x.phone)
                     FROM public.customers x WHERE x.company_id = app.current_company_id() AND x.id = $1) AS buyer,
                  (SELECT i.seller_legal FROM public.invoices i WHERE i.company_id = app.current_company_id() AND i.id = $2) AS seller_snapshot,
@@ -112,6 +115,9 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
                                             'address', d.address, 'city', d.city, 'phone', d.phone, 'email', d.email)
                     FROM public.company_legal_details d WHERE d.company_id = app.current_company_id()) AS company,
                  (SELECT jsonb_build_object('name', x.name, 'legal_name', x.legal_name, 'ice', x.ice, 'if', x.tax_id,
+                                            -- 0197: the partner's RC (with its court city) and patente
+                                            'rc', CASE WHEN x.trade_register IS NOT NULL THEN concat_ws(' ', x.trade_register, x.trade_register_city) END,
+                                            'patente', x.professional_tax,
                                             'address', x.address, 'city', x.city, 'phone', x.phone)
                     FROM public.suppliers x WHERE x.company_id = app.current_company_id() AND x.id = $1) AS supplier
             FROM g`,

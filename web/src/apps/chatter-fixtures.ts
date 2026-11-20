@@ -9,6 +9,7 @@ import {
   activitiesMine,
   activitiesMySummary,
   activitiesPlan,
+  activitiesReschedule,
   activityTypesList,
   chatterSummary,
   chatterThread,
@@ -18,6 +19,7 @@ import {
   followersRemove,
   followersUnfollow,
   membersPick,
+  notesDelete,
   notesPost,
   type OpOutput,
 } from '@erp/contract';
@@ -144,6 +146,13 @@ export function chatterServer(opts: { canPost?: boolean; items?: Item[]; followe
       s.items.push({ id, cursorAt: at, kind: 'note', at, authorId: DEMO_USER_ID, authorName: 'Samir Démo', authorFace: null, body: q.body.trim(), labelKey: null, valueKind: null, oldValue: null, newValue: null });
       return { id };
     }),
+    fixture(notesDelete, (q) => {
+      if (!canPost) forbidden();
+      const i = s.items.findIndex((x) => x.id === q.noteId && x.kind === 'note');
+      if (i < 0) throw new Error('not a note');
+      s.items.splice(i, 1);
+      return { ok: true as const };
+    }),
     fixture(activitiesForRecord, (q) => planned().filter((a) => a.recordId === q.recordId).map(({ recordId: _r, state: _s, ...a }) => a)),
     fixture(activitiesPlan, (q) => {
       if (!canPost) forbidden();
@@ -181,6 +190,17 @@ export function chatterServer(opts: { canPost?: boolean; items?: Item[]; followe
       const a = s.activities.find((x) => x.id === q.activityId && x.state === 'planned');
       if (!a) throw new Error('not planned');
       a.state = 'cancelled';
+      return { ok: true as const };
+    }),
+    fixture(activitiesReschedule, (q) => {
+      if (!canPost) forbidden();
+      const a = s.activities.find((x) => x.id === q.activityId && x.state === 'planned');
+      if (!a) throw new Error('not planned');
+      if (q.dueDate) {
+        a.dueDate = q.dueDate;
+        a.dueState = dueState(q.dueDate);
+      }
+      if (q.summary !== null && q.summary !== undefined) a.summary = q.summary;
       return { ok: true as const };
     }),
     fixture(activitiesMySummary, () => {

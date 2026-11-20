@@ -8,6 +8,9 @@
 //   2. Without --dry-run: the bytes of every queued file are removed from FILES_DIR, then its queue
 //      row is deleted. A file that cannot be removed stays queued (retried the next night) and the
 //      command ends with code 2. A file already missing on disk counts as removed.
+// 0116: the same run also purges the inbox bin (app.purge_inbox: items binned more than 30 days ago,
+// and inbox pages never put in an item after 24 h), through the same queue (reasons inbox_bin,
+// inbox_unattached).
 // --dry-run changes nothing (database and disk) and prints what would go.
 // Prints counts per reason only: never a name, a key or file content. Run by the deploy timer
 // (deploy/systemd/mosaid-purge-drive.timer).
@@ -16,7 +19,7 @@ import type { Db } from '../../../db/src/db.js';
 import { diskStore, type FileStore } from '../files/store.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
-export const PURGE_REASONS = ['refused_id', 'refused_face', 'left_worker', 'bin', 'unattached'] as const;
+export const PURGE_REASONS = ['refused_id', 'refused_face', 'left_worker', 'bin', 'unattached', 'deleted', 'inbox_bin', 'inbox_unattached'] as const;
 export type PurgeReason = (typeof PURGE_REASONS)[number];
 
 export interface PurgeSummary {
@@ -27,13 +30,20 @@ export interface PurgeSummary {
   /** Bytes removed from the store this run (queue rows emptied), and files still queued after it. */
   removed: number;
   stillQueued: number;
+  /** 0116: app.purge_inbox failed this run (the Drive part and the byte removal still ran). */
+  inboxFailed: boolean;
 }
 
 export async function purgeDrive(db: Db, store: FileStore, opts: { dryRun: boolean; now?: Date }): Promise<PurgeSummary> {
-  const rows = await db.query<{ reason: string; bytes: number }>(
-    'SELECT reason, bytes FROM app.purge_drive($1, coalesce($2::timestamptz, now()))',
-    [opts.dryRun, opts.now ? opts.now.toISOString() : null],
-  );
+  const at = opts.now ? opts.now.toISOString() : null;
+  const rows = await db.query<{ reason: string; bytes: number }>('SELECT reason, bytes FROM app.purge_drive($1, coalesce($2::timestamptz, now()))', [opts.dryRun, at]);
+  // The inbox part on its own: a failure there never stops the Drive part nor the byte removal below.
+  let inboxFailed = false;
+  try {
+    rows.push(...(await db.query<{ reason: string; bytes: number }>('SELECT reason, bytes FROM app.purge_inbox($1, coalesce($2::timestamptz, now()))', [opts.dryRun, at])));
+  } catch {
+    inboxFailed = true;
+  }
   const files = Object.fromEntries(PURGE_REASONS.map((r) => [r, 0])) as Record<PurgeReason, number>;
   let bytes = 0;
   for (const r of rows) {
@@ -57,7 +67,7 @@ export async function purgeDrive(db: Db, store: FileStore, opts: { dryRun: boole
     }
   }
   const left = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.drive_purge_queue');
-  return { dryRun: opts.dryRun, files, bytes, removed, stillQueued: Number(left[0]?.n ?? 0) };
+  return { dryRun: opts.dryRun, files, bytes, removed, stillQueued: Number(left[0]?.n ?? 0), inboxFailed };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -72,7 +82,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const s = await purgeDrive(db, diskStore(process.env.FILES_DIR ?? './data/files'), { dryRun });
     const per = PURGE_REASONS.map((r) => `${r} ${s.files[r]}`).join(', ');
     console.log(`drive purge${dryRun ? ' (dry run, nothing changed)' : ''}: ${per}; ${s.bytes} bytes${dryRun ? '' : `; ${s.removed} removed from disk, ${s.stillQueued} still queued`}`);
-    if (!dryRun && s.stillQueued > 0) process.exitCode = 2;
+    if (s.inboxFailed) console.error('inbox purge failed (Drive purge and byte removal ran)');
+    if ((!dryRun && s.stillQueued > 0) || s.inboxFailed) process.exitCode = 2;
   } finally {
     await db.close();
   }

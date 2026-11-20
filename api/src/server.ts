@@ -6,13 +6,24 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
 import { makePinHasher, type PinHasher } from './auth/pin.js';
+import { registerAccountRoutes } from './auth/account-routes.js';
+import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
+import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions } from './auth/session.js';
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
+import { registerSharedFaceRoutes } from './auth/shared.js';
+import { opRefusedByServer, registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerFileRoutes } from './files/routes.js';
+import { registerImportRoutes } from './imports/routes.js';
+import { IMPORT_TARGETS } from './imports/targets/index.js';
+import type { AnyImportTarget } from './imports/targets/types.js';
+import { fileURLToPath } from 'node:url';
+import { registerAiRoutes } from './ai/routes.js';
+import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
@@ -20,11 +31,16 @@ import { inTransaction, runOp, type SessionResolver } from './executor.js';
 import { sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
+import { speechFromConfig, type SpeechProvider } from './voice/provider.js';
+import { registerVoiceRoutes, withVoiceAvailable } from './voice/routes.js';
+import { diskVoiceClips, type VoiceClipStore } from './voice/store.js';
 import { registerMcpRoute } from './mcp/route.js';
 import type { ToolDeps } from './mcp/tools.js';
 import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
+import { registerDemoRequestRoute } from './public/demo-request.js';
+import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -35,24 +51,44 @@ export interface ServerDeps {
   registry?: ReadonlyMap<string, RegistryEntry>;
   /** PIN hashing. Default: scrypt with the configured pepper. */
   pins?: PinHasher;
+  /** 0193: password hashing. Default: argon2id with the configured pepper (main.ts self-tests it first). */
+  passwords?: PasswordHasher;
   /** Clock for step-up checks. Default: the system clock. */
   now?: () => Date;
   /** Where log lines go (tests capture them). Default: stdout. */
   logStream?: Writable;
   /** Where file bytes live. Default: a disk store at config.filesDir. */
   files?: FileStore;
+  /**
+   * Speech engine for names (voice slice 6). Default: from config.elevenLabsApiKey (none without a
+   * key; the fake under NODE_ENV=test). null: voice off. Tests pass the fake.
+   */
+  speech?: SpeechProvider | null;
+  /** Where name clips live. Default: <config.filesDir>/voice/. */
+  voiceClips?: VoiceClipStore;
   /** AI connectors: how a CIMD document is fetched. Default: https with the limits of oauth/clients.ts. Tests: a fake. */
   cimdFetch?: CimdFetcher;
   /** AI connectors: the AI log writer (tests make it fail). Default: the database. */
   mcpAudit?: ToolDeps['audit'];
+  /** 0156: sends the owner's recovery code. Absent = owner recovery answers 503 recovery_unavailable. */
+  recoverySender?: RecoverySender | null;
+  /** Marchés AI (0141): the model client. Default null = AI off on this server (503 ai_unavailable). Tests: a fake. */
+  aiClient?: ModelClient | null;
+  /** Marchés AI: folder of the sector packs. Default: the repository's knowledge/. */
+  knowledgeRoot?: string;
+  /** Excel / CSV imports (0195): the targets. Default: IMPORT_TARGETS. Tests add a test-only target. */
+  importTargets?: ReadonlyMap<string, AnyImportTarget>;
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const { config } = deps;
-  const registry = deps.registry ?? REGISTRY;
+  const speech = deps.speech === undefined ? speechFromConfig(config.elevenLabsApiKey ?? null) : deps.speech;
+  // voice.status tells the web whether new names can be spoken (spec §6.5: no key -> speaker hidden).
+  const registry = withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null);
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);
+  const passwords = deps.passwords ?? makePasswordHasher(config.pinPepper);
   const files = deps.files ?? diskStore(config.filesDir);
   const cookies = webCookies(config.cookieSecure);
 
@@ -62,6 +98,16 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ...(deps.logStream ? { stream: deps.logStream } : {}),
       // Bodies are never logged by Fastify; headers that carry a session are masked anyway.
       redact: ['req.headers.authorization', 'req.headers.cookie'],
+      // A request line's URL never carries a user's file name (imports: ?name=…): masked.
+      serializers: {
+        req: (req: { method?: string; url?: string; hostname?: string; ip?: string; socket?: { remotePort?: number } }) => ({
+          method: req.method,
+          url: typeof req.url === 'string' ? req.url.replace(/([?&]name=)[^&]*/g, '$1[masqué]') : req.url,
+          hostname: req.hostname,
+          remoteAddress: req.ip,
+          remotePort: req.socket?.remotePort,
+        }),
+      },
     },
     trustProxy: config.trustProxy,
     bodyLimit: 64 * 1024,
@@ -123,6 +169,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       if (!token) return reply.code(401).send({ code: 'no_session' });
       const input = entry.op.input.safeParse(req.body ?? {});
       if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
+      // 0221: what this server cannot send refuses the op before its SQL (no SMS: no SMS route).
+      const refused = opRefusedByServer(entry.op.name, input.data, deps.recoverySender ?? null);
+      if (refused) return reply.code(409).send({ code: refused });
       const data = await runOp({ pool: deps.db, sessions, now }, entry, token, input.data);
       return { data };
     });
@@ -132,6 +181,27 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now, cookies });
     registerWebRoutes(scope, { pool: deps.db, pins, config, cookies });
+    registerPasswordRoutes(scope, { pool: deps.db, passwords, config, cookies, sessions, now });
+    registerRecoveryRoutes(scope, {
+      pool: deps.db,
+      config,
+      cookies,
+      sender: deps.recoverySender ?? null,
+      logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
+      sessions,
+      now,
+    });
+    // 0194 S4: own e-mail / password, password reset (same code sender: none -> 503 recovery_unavailable).
+    registerAccountRoutes(scope, {
+      pool: deps.db,
+      passwords,
+      config,
+      cookies,
+      sessions,
+      now,
+      sender: deps.recoverySender ?? null,
+      logError: (msg) => scope.log.error({ code: msg }, 'recovery'),
+    });
   });
 
   // Own scope: its raw-bytes body parser applies to the file routes only.
@@ -148,10 +218,82 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   });
 
+  // Excel / CSV imports (0195): raw-bytes upload in its own scope (everything checked before the body),
+  // chunks and downloads in another.
+  void app.register(async (scope) => {
+    registerImportRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      registry,
+      targets: deps.importTargets ?? IMPORT_TARGETS,
+      uploadIpMax: config.filesIpMax,
+      readIpMax: config.opIpMax,
+    });
+  });
+
+  // 0155: the shared device's face photos (device cookie, no session: outside the file routes' scope).
+  void app.register(async (scope) => {
+    registerSharedFaceRoutes(scope, { pool: deps.db, files, cookies, readIpMax: config.opIpMax });
+  });
+
+  // Names spoken at run time (voice slice 6): own scope, JSON body of 4 KB at most.
+  void app.register(async (scope) => {
+    registerVoiceRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      ipMax: config.filesIpMax,
+      speech,
+      clips: deps.voiceClips ?? diskVoiceClips(config.filesDir),
+    });
+  });
+
   // PDFs of sales documents (Plan 4b V9): POST makes the file, GET /v1/files/:id serves it.
   void app.register(async (scope) => {
     const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
+  });
+
+  // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and
+  // error shapes. No session, no cookie read.
+  void app.register(async (scope) => {
+    registerDemoRequestRoute(scope, {
+      pool: deps.db,
+      origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+    });
+  });
+
+  // Unsubscribe link of the automatic e-mails (design 2026-11-20): own scope for its form parser.
+  // No session, no cookie read; auth.mail_unsubscribe (0203) runs as app_auth.
+  void app.register(async (scope) => {
+    registerMailUnsubscribeRoute(scope, {
+      secret: config.mailUnsubscribeSecret,
+      apply: async (t) => {
+        await inTransaction(deps.db, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          await conn.query('SELECT auth.mail_unsubscribe($1, $2::uuid, $3::uuid)', [t.kind, t.company, t.id]);
+        });
+      },
+    });
+  });
+
+  // Marchés AI (0140 / 0141): reading of a tender file and go / no-go advice, as proposals only.
+  void app.register(async (scope) => {
+    registerAiRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      client: deps.aiClient ?? null,
+      knowledgeRoot: deps.knowledgeRoot ?? fileURLToPath(new URL('../../knowledge', import.meta.url)),
+      ipMax: config.filesIpMax,
+    });
   });
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp

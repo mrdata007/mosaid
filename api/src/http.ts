@@ -19,13 +19,17 @@ export function bearerToken(header: unknown): string | null {
 export interface WebCookies {
   device: string;
   session: string;
+  /** 0156: the owner recovery request (10 minutes). */
+  recovery: string;
+  /** 0194: the password reset request (10 minutes; its own cookie, so it never mixes with a recovery). */
+  reset: string;
   secure: boolean;
 }
 
 export function webCookies(secure: boolean): WebCookies {
   return secure
-    ? { device: '__Host-mo_dev', session: '__Host-mo_sess', secure: true }
-    : { device: 'mo_dev', session: 'mo_sess', secure: false };
+    ? { device: '__Host-mo_dev', session: '__Host-mo_sess', recovery: '__Host-mo_rec', reset: '__Host-mo_pwr', secure: true }
+    : { device: 'mo_dev', session: 'mo_sess', recovery: 'mo_rec', reset: 'mo_pwr', secure: false };
 }
 
 /** Device secrets and session tokens are 32 random bytes, base64url (43 characters). */

@@ -195,7 +195,9 @@ describe('enrol by link', () => {
     expect(again.cookies).toEqual([]);
   });
 
-  it("a shop phone's code -> 401 invalid_code and the code still works for the shop phone", async () => {
+  // 0155: a browser may now become the company's shared device with the shop account's code
+  // (face tiles + each person's own PIN, face-login.test.ts). Single use like every code.
+  it("a shop account's code -> this browser is the shared device (no PIN to choose); the code is then used", async () => {
     let shopUser = '';
     await t.asAdmin(async (q) => {
       const u = await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('shop A', true) RETURNING id::text AS id`);
@@ -203,8 +205,10 @@ describe('enrol by link', () => {
       await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, shopUser, A.roleIds.worker]);
     });
     const code = await codeFor(ownerA, shopUser, true);
-    expect(await browser().post('/v1/web/enrol', { code })).toMatchObject({ status: 401, body: { code: 'invalid_code' } });
-    expect((await post(app, '/v1/auth/enrol', { code, deviceSecret: newSecret() })).status).toBe(200);
+    const b = browser();
+    expect(await b.post('/v1/web/enrol', { code })).toMatchObject({ status: 200, body: { needsPin: false } });
+    expect((await b.get('/v1/web/session')).body).toEqual({ state: 'shared', displayName: 'shop A' });
+    expect((await post(app, '/v1/auth/enrol', { code, deviceSecret: newSecret() })).status).toBe(401);
   });
 
   it('a device secret in the body, or an 8-digit code -> 400 invalid_input', async () => {
@@ -579,7 +583,26 @@ describe('review fixes (W4 review)', () => {
 
   // 0101 adds /v1/check-photos/:checkId/:which (REVIEW STOP): same scope and headers as /v1/files/:id
   // (session first, CSP sandbox, nosniff, CORP same-origin, no-store); text.check + a waiting check.
-  it('GET routes are exactly /healthz, /v1/files/:id, /v1/check-photos/:checkId/:which, /v1/web/session (a new GET must be reviewed: cookies make GETs authenticated)', async () => {
+  // 0155 adds /v1/web/shared/faces and /v1/shared-faces/:id (REVIEW STOP): the shared device's tiles and
+  // a tile's photo, device cookie only, read-only, nothing for a browser that is not the shop device
+  // (face-login.test.ts); the photo with CSP sandbox, nosniff, CORP same-origin, no-store.
+  // 0195 adds /v1/imports/:id/report and /v1/imports/templates/:target (REVIEW STOP 2): read-only
+  // downloads (no write, ROLLBACK), session cookie or Bearer, the CSRF guard as every route, then
+  // data.import / author / pack in the database; attachment, CSP sandbox, nosniff, no-store.
+  it('import downloads with a cookie: cross-site -> 403 bad_origin; same-origin -> the import rules (no data.import -> 403), with the download headers', async () => {
+    const b = await signedIn(ownerA, A.userIds.magasin, keep('583061'));
+    const url = `/v1/imports/${randomUUID()}/report`;
+    expect(await b.get(url, { extra: { 'sec-fetch-site': 'cross-site' } })).toMatchObject({ status: 403, body: { code: 'bad_origin' } });
+    expect(await b.get(url, { origin: 'https://evil.example' })).toMatchObject({ status: 403 });
+    const r = await b.get(url, { extra: { 'sec-fetch-site': 'same-origin' } });
+    expect(r).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(r.headers['content-security-policy']).toBe("sandbox; default-src 'none'");
+    expect(r.headers['x-content-type-options']).toBe('nosniff');
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect((await browser().get(url)).status).toBe(401);
+  });
+
+  it('GET routes are exactly the reviewed list (a new GET must be reviewed: cookies make GETs authenticated)', async () => {
     const gets: string[] = [];
     const probe = makeApp();
     probe.addHook('onRoute', (r) => {
@@ -588,7 +611,18 @@ describe('review fixes (W4 review)', () => {
     });
     await probe.ready();
     await probe.close();
-    expect([...new Set(gets)].sort()).toEqual(['/healthz', '/v1/check-photos/:checkId/:which', '/v1/files/:id', '/v1/web/session']);
+    expect([...new Set(gets)].sort()).toEqual([
+      '/healthz',
+      '/v1/check-photos/:checkId/:which',
+      '/v1/files/:id',
+      '/v1/imports/:id/report',
+      '/v1/imports/templates/:target',
+      // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
+      '/v1/public/mail-unsubscribe',
+      '/v1/shared-faces/:id',
+      '/v1/web/session',
+      '/v1/web/shared/faces',
+    ]);
   });
 });
 

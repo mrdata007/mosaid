@@ -5,10 +5,11 @@ import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { isStringArray, readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useOpenable } from '../../apps/links';
 import { grants } from '../../apps/permissions';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ControlPanel } from '../ControlPanel';
@@ -20,6 +21,8 @@ import { toListQuery, type SearchState } from '../search/model';
 import { SearchBar } from '../search/SearchBar';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewSwitcher } from '../ViewSwitcher';
+import { canImport } from '../import/access';
+import { ImportGear } from '../import/ImportGear';
 import { ListTable, type ListGroupData } from './ListTable';
 import type { ListViewDef, SelectionAction } from './types';
 
@@ -90,13 +93,15 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const source = def.source;
   // 'local': the op answers the whole set once (one cache entry), the page is cut here; 'none': no op at all
   const noOp = source?.kind === 'none' || source?.kind === 'empty';
-  const q = useOp(def.op, (source ? {} : query) as OpInput<typeof def.op>, { keepPrevious: true, enabled: !noOp });
+  // a 'local' op may still take more input beside the ListQuery (useInput, e.g. M-C-80 Portefeuille: direction / due)
+  const q = useOp(def.op, (source ? { ...def.useInput?.() } : query) as OpInput<typeof def.op>, { keepPrevious: true, enabled: !noOp });
   const page = (
     noOp ? NO_ROWS : source?.kind === 'local' ? (q.data === undefined ? undefined : { ...source.page(q.data, query), groups: [], totals: null }) : q.data
   ) as Page<never> | undefined; // rows typed by the definition (defineList)
   const pending = noOp ? false : q.isPending;
   // a live selection action's dialog (e.g. V5 "Créer des factures"), on the ids chosen when it was clicked
   const [acting, setActing] = useState<{ action: SelectionAction; ids: string[] } | null>(null);
+  const [creating, setCreating] = useState(false);
   const queryKey = JSON.stringify(query);
 
   // selection belongs to one query: a new page / filter starts empty
@@ -106,6 +111,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const granted = usePermissions();
+  const openable = useOpenable();
+  const navigate = useNavigate();
+  const location = useLocation();
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
   const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
   const optional = allowed.filter((c) => c.optional);
@@ -255,7 +263,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           onToggleOptional={toggleOptional}
           rows={rows}
           rowId={def.rowId}
-          groups={groupBy ? page.groups : null}
+          groups={groupBy ? (def.groupLabel ? page.groups.map((g) => ({ ...g, label: def.groupLabel!(groupBy, g.key, g.label) })) : page.groups) : null}
           GroupRows={GroupRows}
           totals={page.totals}
           expanded={expanded}
@@ -279,7 +287,12 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             const ids = rows.map(def.rowId);
             setSelected(ids.every((id) => selected.has(id)) ? new Set() : new Set(ids));
           }}
-          onOpen={def.rowOpens === false ? () => undefined : (id) => a.openRecord(id, rows.map(def.rowId))}
+          onOpen={(id, row) => {
+            if (def.rowOpens === false) return;
+            if (!def.rowPath) return a.openRecord(id, rows.map(def.rowId));
+            const to = openable(def.rowPath(row));
+            if (to) void navigate(to, { state: { from: `${location.pathname}${location.search}` } });
+          }}
           minRows={def.minRows}
         />
       </div>
@@ -290,7 +303,13 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <ControlPanel
         start={
           <>
-            {def.noCreate ? null : !def.createStub ? (
+            {def.noCreate ? null : def.createDialog ? (
+              grants(granted, def.createNeeds ?? []) && (
+                <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
+                  {t('new')}
+                </button>
+              )
+            ) : !def.createStub ? (
               grants(granted, def.createNeeds ?? []) && (
               <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
                 {t('new')}
@@ -304,10 +323,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
               )
             )}
             <Breadcrumbs crumbs={a.crumbs} />
-            {showStubs() && (
-              <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
-                <GearIcon />
-              </button>
+            {canImport(granted, def.importTarget) ? (
+              <ImportGear target={def.importTarget} />
+            ) : (
+              showStubs() && (
+                <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
+                  <GearIcon />
+                </button>
+              )
             )}
           </>
         }
@@ -322,6 +345,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       {def.banner && <def.banner />}
       <div className="o-content">{body}</div>
       {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
+      {creating && def.createDialog && <def.createDialog onClose={() => setCreating(false)} />}
     </div>
   );
 }

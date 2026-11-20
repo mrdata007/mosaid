@@ -53,7 +53,7 @@ test('each W14 view switches from the list and keeps the search facets', async (
     await page.getByRole('button', { name, exact: true }).click();
     await settle(page);
     await expect(page.locator('.o-searchview__box')).toContainText('Mes devis');
-    await expect(page.locator('.o-searchview__box')).toContainText('Bons de commandes');
+    await expect(page.locator('.o-searchview__box')).toContainText('Bons de commande');
   }
   await expect(page).toHaveURL(/view=activity/);
   await expect(page).toHaveURL(/f=mine%2Caccepted|f=mine,accepted/);
@@ -70,7 +70,7 @@ test('search + filter kept across six views: list -> kanban -> calendar -> pivot
   let view = 'list';
   const facetsKept = async () => {
     await expect(box).toContainText('Mes devis');
-    await expect(box).toContainText('Bons de commandes');
+    await expect(box).toContainText('Bons de commande');
     await expect(box).toContainText('Zitoune');
     await expect(page.locator('.o-not-applied[role="note"]')).toHaveCount(view === 'activity' ? 1 : 0);
   };

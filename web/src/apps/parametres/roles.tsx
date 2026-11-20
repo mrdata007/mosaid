@@ -4,7 +4,7 @@
 // grouped by app with French labels. A users.manage holder sees the roles he may give (roles.assignable), read
 // only. A shop phone role ("brouillons seulement", draft_only) takes the shop-safe codes only; the owner role holds
 // every code and is never edited. Every change asks the PIN again (stepUp ops).
-import { meCompany, rolesAssignable, rolesCreate, rolesList, rolesRename, rolesSetActive, rolesSetPermissions } from '@erp/contract';
+import { CONSTRUCTION_PACK_CODES, meCompany, rolesAssignable, rolesCreate, rolesList, rolesRename, rolesSetActive, rolesSetPermissions } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,16 +20,16 @@ import type { SearchDef } from '../../views/search/model';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
-import { CODE_GROUPS, LATER_CODES, shopViolations, tickable, toggleCode } from './catalogue';
-import { roleRecs, rolesPage, type RoleRec } from './logic';
+import { CODE_GROUPS, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode } from './catalogue';
+import { roleRecs, rolesPage, withoutPackRoles, type RoleRec } from './logic';
 
 const k = (s: string) => `parametres:roles.${s}` as LabelKey;
 const MANAGE = ['users.manage'] as const;
 
-/** Is the caller the owner (me.company)? undefined while loading. */
-export function useIsOwner(): { owner: boolean | undefined; error: unknown; refetch: () => void } {
+/** Is the caller the owner (me.company)? undefined while loading. `pack`: the construction pack is on (0175). */
+export function useIsOwner(): { owner: boolean | undefined; pack: boolean; error: unknown; refetch: () => void } {
   const q = useOp(meCompany, {});
-  return { owner: q.data?.isOwner, error: q.error, refetch: () => void q.refetch() };
+  return { owner: q.data?.isOwner, pack: q.data?.constructionPack ?? true, error: q.error, refetch: () => void q.refetch() };
 }
 
 /** The roles the caller may read: every role for the owner (roles.list), the ones he may give for the others. */
@@ -38,7 +38,10 @@ export function useRoles() {
   const all = useOp(rolesList, {}, { enabled: me.owner === true });
   const mine = useOp(rolesAssignable, {}, { enabled: me.owner === false });
   const q = me.owner ? all : mine;
-  const data = useMemo(() => (me.owner === undefined || q.data === undefined ? undefined : roleRecs(me.owner, q.data)), [me.owner, q.data]);
+  const data = useMemo(
+    () => (me.owner === undefined || q.data === undefined ? undefined : withoutPackRoles(roleRecs(me.owner, q.data), me.pack)),
+    [me.owner, me.pack, q.data],
+  );
   return { data, owner: me.owner, isPending: me.owner === undefined ? !me.error : q.isPending, error: me.error ?? q.error, refetch: () => (me.error ? me.refetch() : void q.refetch()) };
 }
 
@@ -64,17 +67,18 @@ const columns = [
   { id: 'codes', labelKey: k('columns.codes'), widget: 'text' as const, value: (r: RoleRec) => i18n.t('roles.codeCount', { ns: 'parametres', count: r.permissions.length }), width: 140 },
 ];
 
-/** Owner: every role (roles.list), with members and the archived ones. */
-export const ROLES_LIST = defineLocalList({
+/** Owner: every role (roles.list), with members and the archived ones; without the pack's roles while it is off. */
+const ownerRolesList = (pack: boolean) =>
+  defineLocalList({
   op: rolesList,
-  key: 'parametres.roles.list',
+  key: pack ? 'parametres.roles.list' : 'parametres.roles.list.nopack',
   rowId: (r: RoleRec) => r.id,
   columns: [
     ...columns,
     { id: 'members', labelKey: k('columns.members'), widget: 'text', value: (r: RoleRec) => (r.members === null ? null : String(r.members)), sort: 'members', width: 110 },
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (r: RoleRec) => (r.active ? 'active' : 'archived'), badge: (r: RoleRec) => STATE[r.active ? 'active' : 'archived'], width: 110 },
   ],
-  page: (all, query) => rolesPage(roleRecs(true, all), query),
+  page: (all, query) => rolesPage(withoutPackRoles(roleRecs(true, all), pack), query),
   search: SEARCH,
   sortFields: ['name', 'members'],
   defaultSort: { field: 'name', dir: 'asc' },
@@ -83,15 +87,18 @@ export const ROLES_LIST = defineLocalList({
   actionMenu: [],
   createStub: false,
   createNeeds: MANAGE,
-});
+  });
+export const ROLES_LIST = ownerRolesList(true);
+export const ROLES_LIST_NO_PACK = ownerRolesList(false);
 
 /** Anyone else with users.manage: the roles he may give (roles.assignable), read only, no "Nouveau". */
-export const ROLES_ASSIGNABLE_LIST = defineLocalList({
+const assignableRolesList = (pack: boolean) =>
+  defineLocalList({
   op: rolesAssignable,
-  key: 'parametres.roles.assignable',
+  key: pack ? 'parametres.roles.assignable' : 'parametres.roles.assignable.nopack',
   rowId: (r: RoleRec) => r.id,
   columns,
-  page: (all, query) => rolesPage(roleRecs(false, all), query),
+  page: (all, query) => rolesPage(withoutPackRoles(roleRecs(false, all), pack), query),
   search: { ...SEARCH, filters: SEARCH.filters.filter((f) => f.id !== 'archived') },
   sortFields: ['name'],
   defaultSort: { field: 'name', dir: 'asc' },
@@ -100,7 +107,9 @@ export const ROLES_ASSIGNABLE_LIST = defineLocalList({
   actionMenu: [],
   createStub: false,
   noCreate: true,
-});
+  });
+export const ROLES_ASSIGNABLE_LIST = assignableRolesList(true);
+export const ROLES_ASSIGNABLE_LIST_NO_PACK = assignableRolesList(false);
 
 /** The Rôles screen: the owner's list, or the read-only list with a plain note for everybody else. */
 export function RolesPage() {
@@ -109,7 +118,7 @@ export function RolesPage() {
   const me = useIsOwner();
   if (me.error) return <ErrorState error={me.error} onRetry={me.refetch} />;
   if (me.owner === undefined) return <Loading rows={4} />;
-  const list: ListViewDef = me.owner ? ROLES_LIST : ROLES_ASSIGNABLE_LIST;
+  const list: ListViewDef = me.owner ? (me.pack ? ROLES_LIST : ROLES_LIST_NO_PACK) : me.pack ? ROLES_ASSIGNABLE_LIST : ROLES_ASSIGNABLE_LIST_NO_PACK;
   return (
     <>
       {!me.owner && (
@@ -210,7 +219,14 @@ export function PermissionGrid({ rec }: { rec: RoleRec }) {
   const editable = rec.editable && rec.active;
   const dirty = codes.size !== rec.permissions.length || rec.permissions.some((x) => !codes.has(x));
   const bad = shopViolations(codes, rec.draftOnly);
+  const priceMix = sitePriceMix(codes);
   const refusal = gridRefusal(failure);
+  // 0175: the construction pack's codes are not drawn while it is off (a role keeps them: saving sends them back)
+  const pack = useIsOwner().pack;
+  const groups = useMemo(
+    () => (pack ? CODE_GROUPS : CODE_GROUPS.map((g) => ({ ...g, codes: g.codes.filter((x) => !CONSTRUCTION_PACK_CODES.includes(x.code)) })).filter((g) => g.codes.length > 0)),
+    [pack],
+  );
 
   async function save() {
     if (!dirty || busy || bad.length > 0) return;
@@ -247,8 +263,13 @@ export function PermissionGrid({ rec }: { rec: RoleRec }) {
           {t('roles.grid.shopBad', { codes: bad.join(', ') })}
         </p>
       )}
+      {priceMix.length > 0 && (
+        <p className="o-form-banner mo-admin__site-prices" role="status" data-tone="warning">
+          {t('roles.grid.sitePrices', { codes: priceMix.map((x) => label(`parametres:codes.${x.replace('.', '_')}` as LabelKey)).join(', ') })}
+        </p>
+      )}
       <div className="mo-admin__groups">
-        {CODE_GROUPS.map((g) => (
+        {groups.map((g) => (
           <fieldset key={g.id} className="mo-admin__group">
             <legend className="o-form-separator mo-admin__legend">{label(`parametres:groups.${g.id}` as LabelKey)}</legend>
             {g.codes.map((x) => {

@@ -1,0 +1,38 @@
+/* Audit L1: a many2one value that opens its record. Editable: the picker and a small arrow at its end. */
+.o-m2o-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--o-icon) / 4);
+}
+
+.o-m2o-row > .o-m2o {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.o-m2o__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--o-icon) * 1.25);
+  block-size: calc(var(--o-icon) * 1.25);
+  color: var(--o-color-action);
+}
+
+.o-m2o__open:hover,
+.o-m2o__open:focus-visible {
+  color: var(--o-color-link);
+}
+
+a.o-field__text--link {
+  text-decoration: none;
+}
+
+a.o-field__text--link:hover {
+  text-decoration: underline;
+}
+
+[dir='rtl'] .o-m2o__open svg {
+  transform: scaleX(-1);
+}

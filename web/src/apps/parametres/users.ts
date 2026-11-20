@@ -3,9 +3,10 @@
 // on that person (manageable: never on an owner, never on someone holding a code the caller lacks). The form changes
 // the role (people.set_role, roles from roles.assignable), archives / reactivates (people.set_active), adds a device
 // (enrolment link + QR, never sent by us), resets a forgotten PIN and unlocks (people.reset_pin / people.unlock, on
-// one of the person's phones), corrects the name and changes the face (0106 people.rename / people.set_face, gear).
+// one of the person's phones), corrects the name and changes the face (0106 people.rename / people.set_face, gear),
+// 0193: generates an access sheet (identifier + one-time password, AccessSheetDialog) and shows its badge.
 // Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
-import { peopleList, peopleSetActive, peopleSetRole, rolesAssignable } from '@erp/contract';
+import { peopleList, peopleSetActive, peopleSetRole, peopleUnlockNow, peopleUnlockPassword, rolesAssignable } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -15,7 +16,8 @@ import { defineLocalList, type BadgeTone } from '../../views/list/types';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { photoUrl } from '../ventes/produits.values';
-import { maskedPhone, peoplePage, personState, type Person } from './logic';
+import { AccessSheetDialog, sheetUntil } from '../../auth/AccessSheetDialog';
+import { accessState, canIssueCredentials, maskedPhone, peoplePage, personState, type Person } from './logic';
 import { EnrolDialog, PersonDevices, ResetPinDialog, UnlockDialog } from './people-dialogs';
 import { FaceDialog, RenameDialog } from './person-edit';
 import { PersonRights } from './rights';
@@ -30,6 +32,14 @@ export const PERSON_STATE: Record<ReturnType<typeof personState>, { tone: BadgeT
   archived: { tone: 'neutral', s: 'danger', labelKey: k('state.archived') },
 };
 
+/** 0193 badge: "Invité · expire le …" (an access sheet not used yet) / "Actif" (his own password). */
+export function accessBadge(p: Person): { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string } | null {
+  const a = accessState(p);
+  if (a === 'invited') return { tone: 'info', s: 'info', labelKey: k('access.invited'), text: i18n.t('users.access.invited', { ns: 'parametres', date: sheetUntil(p.invitedUntil ?? '') }) };
+  if (a === 'active') return { tone: 'success', s: 'ok', labelKey: k('access.active') };
+  return null;
+}
+
 const kindText = (p: Person) => i18n.t(p.isShopAccount ? 'users.kind.shop' : 'users.kind.person', { ns: 'parametres' });
 
 export const USERS_LIST = defineLocalList({
@@ -43,6 +53,7 @@ export const USERS_LIST = defineLocalList({
     { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: 180 },
     { id: 'phone', labelKey: k('columns.phone'), widget: 'text', value: (p: Person) => maskedPhone(p.phoneTail), optional: 'show', width: 150 },
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (p: Person) => personState(p), badge: (p: Person) => PERSON_STATE[personState(p)], width: 130 },
+    { id: 'access', labelKey: k('columns.access'), widget: 'badge', value: (p: Person) => accessState(p), badge: accessBadge, optional: 'show', width: 230 },
   ],
   page: (all, query) => peoplePage(all, query),
   search: {
@@ -113,9 +124,31 @@ const readOnly = (id: string, get: (p: Person) => string | null): F => ({ id, la
 export function personActions(p: Person | null): FormAction<Person>[] {
   if (!p || !p.manageable || !p.active) return [];
   const out: FormAction<Person>[] = [{ id: 'enrol', labelKey: k('actions.enrol'), needs: MANAGE, dialog: EnrolDialog, primary: !p.isShopAccount && !p.hasPin }];
+  // 0193: an access sheet (identifier + one-time password), never for an owner or a shop account
+  if (canIssueCredentials(p)) out.push({ id: 'credentials', labelKey: k('actions.credentials'), needs: MANAGE, dialog: AccessSheetDialog });
   if (!p.isShopAccount) {
-    if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
+    // 0156: a worker's timed lock ends by itself; "Débloquer maintenant" ends it early, the PIN is kept.
+    if (p.locked && p.lockMinutesLeft !== null)
+      out.push({
+        id: 'unlockNow',
+        labelKey: k('actions.unlockNow'),
+        needs: MANAGE,
+        primary: true,
+        confirm: { titleKey: k('actions.unlockNowTitle'), bodyKey: k('actions.unlockNowBody'), values: (x) => ({ name: x.displayName }) },
+        run: (c, x) => c.callOp(peopleUnlockNow, { userId: x.userId }),
+      });
+    else if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
     else if (p.hasPin) out.push({ id: 'reset', labelKey: k('actions.reset'), needs: MANAGE, dialog: ResetPinDialog });
+    // 0210: wrong passwords on a new browser (a stranger's too): "Débloquer le mot de passe" ends it early.
+    if (p.pwLockMinutesLeft !== null)
+      out.push({
+        id: 'unlockPassword',
+        labelKey: k('actions.unlockPassword'),
+        needs: MANAGE,
+        primary: !p.locked,
+        confirm: { titleKey: k('actions.unlockPasswordTitle'), bodyKey: k('actions.unlockPasswordBody'), values: (x) => ({ name: x.displayName }) },
+        run: (c, x) => c.callOp(peopleUnlockPassword, { userId: x.userId }),
+      });
   }
   return out;
 }
@@ -141,7 +174,11 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
   extraSteps: [],
   actions: (p) => personActions(p),
   banner(p) {
+    if (p.locked && p.lockMinutesLeft !== null)
+      return { tone: 'warning', labelKey: k('banner.locked'), text: i18n.t('users.banner.lockedFor', { ns: 'parametres', count: p.lockMinutesLeft }) };
     if (p.locked) return { tone: 'danger', labelKey: k('banner.locked') };
+    if (p.pwLockMinutesLeft !== null)
+      return { tone: 'warning', labelKey: k('banner.pwLocked'), text: i18n.t('users.banner.pwLockedFor', { ns: 'parametres', count: p.pwLockMinutesLeft }) };
     if (!p.manageable) return { tone: 'info', labelKey: k(p.isOwner ? 'banner.owner' : 'banner.notManageable') };
     if (!p.isShopAccount && !p.hasPin && p.active) return { tone: 'info', labelKey: k('banner.noPin') };
     return null;
@@ -169,7 +206,11 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
     readOnly('kind', kindText),
     readOnly('phone', (p) => maskedPhone(p.phoneTail) || null),
   ],
-  right: [readOnly('state', (p) => i18n.t(`users.state.${personState(p)}`, { ns: 'parametres' })), readOnly('pin', (p) => (p.isShopAccount ? null : i18n.t(p.hasPin ? 'users.pin.set' : 'users.pin.unset', { ns: 'parametres' })))],
+  right: [
+    readOnly('state', (p) => i18n.t(`users.state.${personState(p)}`, { ns: 'parametres' })),
+    readOnly('pin', (p) => (p.isShopAccount ? null : i18n.t(p.hasPin ? 'users.pin.set' : 'users.pin.unset', { ns: 'parametres' }))),
+    readOnly('access', (p) => accessBadge(p)?.text ?? (accessState(p) === 'active' ? i18n.t('users.access.active', { ns: 'parametres' }) : null)),
+  ],
   tabs: [
     { id: 'appareils', labelKey: k('tabs.appareils'), panel: PersonDevices, left: [], right: [] },
     { id: 'droits', labelKey: k('tabs.droits'), panel: PersonRights, left: [], right: [] },

@@ -1,0 +1,266 @@
+/* Boîte de réception (Mosaid only): the Odoo list look with a search panel on the left (as Documents DO-01), and
+   the item form split "paper left, fields right" (Odoo's vendor bill with its PDF). */
+.o-inbox {
+  --o-inbox-panel: 220px;
+  --o-inbox-low: var(--o-color-badge-warning);
+
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-inbox__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.o-inbox__body {
+  display: grid;
+  grid-template-columns: var(--o-inbox-panel) minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-inbox__panel {
+  overflow: auto;
+  padding: 0 4px 48px 16px;
+  border-inline-end: 1px solid var(--o-color-border);
+  background: var(--o-color-surface);
+  font-size: 14px;
+}
+
+.o-inbox__panel-title {
+  margin: 0;
+  padding: 24px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 21px;
+}
+
+.o-inbox__filters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-inbox__filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  inline-size: 100%;
+  min-block-size: 24px;
+  padding: 0 8px 0 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-inbox__filter:hover {
+  background: var(--o-color-hover, var(--o-color-action-bg));
+}
+
+.o-inbox__filter[aria-current] {
+  background: var(--o-color-action-bg);
+  font-weight: 500;
+}
+
+.o-inbox__filter-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-inbox__count {
+  color: var(--o-color-muted);
+  font-size: 13px;
+}
+
+.o-inbox__main {
+  overflow: auto;
+  min-inline-size: 0;
+  background: var(--o-color-surface);
+}
+
+.o-inbox__list .o-list__row {
+  cursor: pointer;
+}
+
+.o-inbox__list .o-list__row[data-unread] {
+  font-weight: 600;
+}
+
+.o-inbox__pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.o-inbox__prev {
+  transform: scaleX(-1);
+}
+
+.o-inbox__muted {
+  color: var(--o-color-muted);
+}
+
+.o-inbox__refusal {
+  margin: 8px 0 0;
+  color: var(--o-color-danger);
+}
+
+/* ---------- upload dialog ---------- */
+.o-inbox-upload__pick {
+  margin-block: 8px;
+}
+
+.o-inbox-upload__pages {
+  margin: 0 0 8px;
+  padding-inline-start: 20px;
+}
+
+.o-inbox-upload__page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 2px;
+}
+
+.o-inbox-upload__name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-inbox-upload__page[data-state='failed'] .o-inbox-upload__state {
+  color: var(--o-color-danger);
+}
+
+.o-inbox-upload__note {
+  inline-size: 100%;
+}
+
+/* ---------- item form ---------- */
+.o-inbox-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 0 16px 16px;
+}
+
+.o-inbox-item__paper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.o-inbox-item__pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.o-inbox-item__view {
+  display: flex;
+  justify-content: center;
+  min-block-size: 320px;
+  border: 1px solid var(--o-color-border);
+  background: var(--o-color-page);
+}
+
+.o-inbox-item__img {
+  max-inline-size: 100%;
+  max-block-size: 75vh;
+  object-fit: contain;
+}
+
+.o-inbox-item__pdf {
+  inline-size: 100%;
+  block-size: 75vh;
+  border: 0;
+}
+
+.o-inbox-item__sheet {
+  padding: var(--o-sheet-pad, 16px);
+}
+
+.o-inbox-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 12px;
+}
+
+.o-inbox-item__subtitle {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.o-inbox-item__field[data-low] .o-field__value {
+  outline: 2px solid var(--o-inbox-low);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.o-inbox-item__low,
+.o-inbox-item__new {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+  font-size: 12px;
+}
+
+.o-inbox-item__new {
+  margin-inline-start: 0;
+}
+
+.o-inbox-item__note {
+  white-space: pre-wrap;
+}
+
+.o-inbox-item__lines {
+  margin-block-start: 12px;
+}
+
+.o-inbox-item__caption {
+  padding-block-end: 4px;
+  font-weight: 700;
+  text-align: start;
+}
+
+.o-inbox-item__banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (width < 48em) {
+  .o-inbox__body,
+  .o-inbox-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .o-inbox__panel {
+    padding: 0 8px 8px;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--o-color-border);
+  }
+}

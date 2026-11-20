@@ -5,6 +5,10 @@
   "logout": "Se déconnecter",
   "notBuilt": "Cet écran arrive bientôt.",
   "backHome": "Retour à l'accueil",
+  "noAccess": {
+    "title": "Vous n'avez pas accès à cet écran.",
+    "help": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
+  },
   "crashed": "Cet écran a rencontré un problème.",
   "toastClose": "Fermer",
   "views": {
@@ -17,13 +21,39 @@
   },
   "systray": {
     "activities": "Activités",
-    "messages": "Messages"
+    "moreRecords": "{{count}} de plus",
+    "messages": "Messages",
+    "notices": "Alertes des comptes"
+  },
+  "notices": {
+    "lockedFor_one": "{{name}} est bloqué {{count}} minute (5 codes PIN faux)",
+    "lockedFor_other": "{{name}} est bloqué {{count}} minutes (5 codes PIN faux)",
+    "lockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (5 codes PIN faux)",
+    "recovered": "{{name}} a récupéré son compte avec un code",
+    "emailSet": "{{name}} a changé son e-mail de récupération",
+    "channelSet": "{{name}} a changé l'envoi de son code de récupération (SMS / e-mail)",
+    "activated": "{{name}} a activé son compte (fiche d'accès)",
+    "newBrowser": "Nouveau navigateur pour {{name}} (mot de passe et code PIN)",
+    "passwordLockedFor_one": "{{name}} est bloqué {{count}} minute (5 mots de passe faux)",
+    "passwordLockedFor_other": "{{name}} est bloqué {{count}} minutes (5 mots de passe faux)",
+    "passwordLockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (mots de passe faux)",
+    "passwordChanged": "{{name}} a changé son mot de passe",
+    "emailCleared": "Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil"
+  },
+  "search": {
+    "menu": "Rechercher une fiche (Ctrl+K)",
+    "title": "Rechercher une fiche",
+    "placeholder": "Un numéro (DV-2026-0211) ou un nom…",
+    "hint": "Tapez au moins {{count}} caractères : le numéro d'un devis, d'une commande ou d'une facture, ou le nom d'un client, d'un fournisseur, d'un article, d'un projet ou d'un appel d'offres.",
+    "none": "Aucune fiche trouvée. Essayez un autre numéro ou un autre nom.",
+    "failed": "La recherche n'a pas abouti (réseau ou droits). Réessayez.",
+    "close": "Fermer"
   },
   "sections": "Menus de l'application",
   "catalogueApps": {
     "discussion": "Discussion",
     "calendrier": "Calendrier",
-    "todo": "To-do",
+    "todo": "À faire",
     "rendezVous": "Rendez-vous",
     "connaissances": "Connaissances",
     "contacts": "Contacts",
@@ -54,5 +84,14 @@
     "iot": "IoT",
     "applications": "Applications",
     "parametres": "Paramètres"
+  },
+  "profile": "Mon profil",
+  "owner": {
+    "adminsTitle": "Qui a un rôle d'administrateur et depuis quand",
+    "adminsHelp": "Votre compte est activé. Ces personnes peuvent gérer les utilisateurs de la société. Vous pouvez changer leur rôle dans Paramètres › Utilisateurs.",
+    "adminsRow": "{{name}} : {{role}}, depuis le {{date}}",
+    "dismiss": "J'ai compris",
+    "notActivated": "{{name}} : le propriétaire n'a pas encore activé son compte.",
+    "notActivatedHelp": "Mosaid lui remettra sa fiche d'accès après l'avoir rappelé sur son numéro."
   }
 }

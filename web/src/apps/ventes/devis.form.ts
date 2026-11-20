@@ -1,6 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
+import { QuoteCreditAlert } from './wholesale/CreditAlert';
 import {
   customersList,
   itemsList,
@@ -19,7 +20,8 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import { titleNumber } from './display-number';
-import type { FormAction, FormDef, Many2OneSource, Option } from '../../views/form/types';
+import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
+import { NEEDS, ORDER_PATH, recordPath } from './links';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
 import { lineMoney, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
@@ -47,6 +49,42 @@ export interface QuoteDraft {
   customer: Option | null;
   validUntil: string | null;
   lines: LineDraft[];
+  /** The project the quote is for (quotes.create projectId): set only by a prefill (C1b, a won tender's project); kept by the database. */
+  project?: Option | null;
+}
+
+/** What a won tender hands to a new quote (navigation state `{ prefill }`, Marchés next.tsx): its customer and project, if any. */
+export interface QuotePrefill {
+  customer: { id: string; name: string } | null;
+  project: { id: string; name: string } | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function refOf(v: unknown): { id: string; name: string } | null | 'bad' {
+  if (v === null || v === undefined) return null;
+  const r = v as { id?: unknown; name?: unknown };
+  if (typeof r.id !== 'string' || !UUID.test(r.id) || typeof r.name !== 'string' || r.name.trim() === '' || r.name.length > 200) return 'bad';
+  return { id: r.id, name: r.name };
+}
+
+/** The prefill of a new quote from the navigation state, or null when it is not what a won tender writes (every field is checked). */
+export function parseQuotePrefill(state: unknown): QuotePrefill | null {
+  const raw = state && typeof state === 'object' ? (state as { prefill?: unknown }).prefill : null;
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 2_000) return null;
+  try {
+    const v = JSON.parse(raw) as { customer?: unknown; project?: unknown };
+    const customer = refOf(v.customer);
+    const project = refOf(v.project);
+    if (customer === 'bad' || project === 'bad' || (customer === null && project === null)) return null;
+    return { customer, project };
+  } catch {
+    return null;
+  }
+}
+
+/** A new quote started from a won tender: its customer and project; the lines are typed by the person. */
+export function quoteFromPrefill(base: QuoteDraft, p: QuotePrefill): QuoteDraft {
+  return { ...base, customer: p.customer ? { value: p.customer.id, label: p.customer.name } : base.customer, project: p.project ? { value: p.project.id, label: p.project.name } : null };
 }
 
 /** Writes on a quote need sales.manage; without it the buttons are not drawn. */
@@ -126,9 +164,10 @@ export function useItemName(id: string | null): string {
 // ---- record <-> draft ---------------------------------------------------------------------------
 
 function toDraft(rec: Quote | null): QuoteDraft {
-  if (!rec) return { customer: null, validUntil: null, lines: [] };
+  if (!rec) return { customer: null, validUntil: null, lines: [], project: null };
   return {
     customer: { value: rec.customerId, label: rec.customerName },
+    project: rec.projectId ? { value: rec.projectId, label: '' } : null,
     validUntil: rec.validUntil,
     lines: rec.lines.map((l) => {
       // V-47: a line kept with its list price and Rem.% shows them; else its net
@@ -178,8 +217,16 @@ const typed = (l: LineDraft, patch: Partial<LineDraft>): LineDraft => edited(l, 
 /** A new item (picked or scanned): its own unit and a fresh proposal. */
 const newItem = (l: LineDraft, item: Option | null, unitId: string | null = null): LineDraft => edited(l, { item, unitId, typed: false, pricedKey: null, proposal: null, priceRuleId: null });
 
+/** L3: the sales order the quote became (quotes.get orderId), by its BC number. */
+export function quoteSmartButtons(r: Quote): SmartButton[] {
+  return r.orderId ? [{ id: 'order', labelKey: 'ventes:devisForm.smart.order', count: null, icon: 'sales', fit: true, to: recordPath(ORDER_PATH, r.orderId), needs: NEEDS.sales }] : [];
+}
+
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   key: 'ventes.devis.form',
+  // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
+  notice: QuoteCreditAlert,
+  smartButtons: quoteSmartButtons,
   useRecord(id) {
     const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
@@ -188,6 +235,11 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   chatter: (r) => ({ recordType: 'quote', recordId: r.id }),
   title: (r) => (r ? titleNumber(r) : null),
   toDraft,
+  // C1b: "Créer le devis" on a won tender (navigation state, never the URL)
+  prefill: (state, base) => {
+    const p = parseQuotePrefill(state);
+    return p ? quoteFromPrefill(base, p) : null;
+  },
   validate(d) {
     const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
     if (!d.customer) e.customer = 'required';
@@ -202,7 +254,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     const lines = linesInput(d);
     try {
       if (!rec) {
-        const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: null, validUntil: d.validUntil });
+        const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
         return r.id;
       }
       await client.callOp(quotesUpdate, { quoteId: rec.id, lines, validUntil: d.validUntil });
@@ -290,6 +342,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       widget: 'many2one',
       required: true,
       placeholderKey: 'ventes:devisForm.customerPlaceholder',
+      opens: 'customer',
       get: (d) => d.customer,
       set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }),
       // the database keeps the customer of a saved quote (quotes.update has no customer)
@@ -297,6 +350,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       source: customers,
       useHint: (d) => useCustomerBlock(d.customer),
     },
+    // C1b: the project of a quote made from a won tender (read-only; shown on the new quote only, quotes.get gives no name)
+    { id: 'project', labelKey: 'ventes:devisForm.project', widget: 'char', get: (d) => d.project?.label ?? '', readOnly: () => true, useHidden: (d, r) => r !== null || !d.project },
     { id: 'billingAddress', labelKey: 'ventes:devisForm.billingAddress', widget: 'many2one', get: () => null, stub: true },
     { id: 'deliveryAddress', labelKey: 'ventes:devisForm.deliveryAddress', widget: 'many2one', get: () => null, stub: true },
   ],
@@ -309,6 +364,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       set: (d, v) => ({ ...d, validUntil: (v as string | null) ?? null }),
     },
     { id: 'quoteDate', labelKey: 'ventes:devisForm.quoteDate', widget: 'date', get: (_d, r) => r?.quoteDate ?? null },
+    // GW3: the quote's Vendeur (0166; the customer's rep, else the author), read-only, once the server sends it
+    { id: 'salesperson', labelKey: 'ventes:reps.salesperson', widget: 'char', get: (_d, r) => r?.salespersonName ?? '', readOnly: () => true, hidden: (r) => !r?.salespersonName },
     { id: 'paymentTerms', labelKey: 'ventes:devisForm.paymentTerms', widget: 'many2one', get: () => null, stub: true },
   ],
   tabs: [

@@ -72,7 +72,10 @@ describe('customers: create, ICE, duplicates', () => {
     const cs = await checks('customer', cafe);
     expect(cs.length).toBe(1);
     expect(cs[0]).toMatchObject({ rev: 1, status: 'waiting', requested_by: A.userIds.office, decided_by: null });
-    expect(Object.keys(cs[0]!.snapshot).sort()).toEqual(['address', 'city', 'ice', 'is_company', 'legal_name', 'tax_id']);
+    // 0197: + trade_register (RC), its court city, professional_tax (patente)
+    expect(Object.keys(cs[0]!.snapshot).sort()).toEqual(
+      ['address', 'city', 'ice', 'is_company', 'legal_name', 'professional_tax', 'tax_id', 'trade_register', 'trade_register_city'],
+    );
     expect(cs[0]!.snapshot).toMatchObject({ legal_name: 'Café Atlas SARL', ice: '001234567000089', is_company: true });
     expect(await status(as(A, 'office'), 'customer', cafe)).toBe('waiting');
   });
@@ -182,7 +185,7 @@ describe('suppliers', () => {
     ).rejects.toThrow('duplicate_partner');
     // A customer and a supplier may share an ICE (the same firm both buys and sells).
     await createCustomer(as(A, 'office'), 'Bois du Nord', 'test/s.jpg', { ice: '002345678000012' });
-    await t.asUser(as(A, 'admin'), (q) => q(`SELECT app.update_supplier($1, '{"tax_id":"IF-1"}')`, [s]));
+    await t.asUser(as(A, 'admin'), (q) => q(`SELECT app.update_supplier($1, '{"tax_id":"1234567"}')`, [s]) /* 0197: IF digits only */);
     expect(await rev('suppliers', s)).toBe(2);
     expect(await status(as(A, 'admin'), 'supplier', s)).toBe('waiting');
     expect((await t.asUser(as(A, 'worker'), (q) => q('SELECT id FROM suppliers'))).length).toBe(0);
@@ -226,20 +229,72 @@ describe('company legal details', () => {
 });
 
 describe('VAT rates', () => {
-  it('a new company has 0 rates; set_vat_rate(2000) -> 1 row; 10001 -> invalid_amount; office -> forbidden_role', async () => {
+  const MOROCCO = [
+    { rate_bp: 0, label: 'Exonéré (0 %)', active: true },
+    { rate_bp: 700, label: 'TVA 7 %', active: true },
+    { rate_bp: 1000, label: 'TVA 10 %', active: true },
+    { rate_bp: 1400, label: 'TVA 14 %', active: true },
+    { rate_bp: 2000, label: 'TVA 20 %', active: true },
+  ];
+  const ratesOf = (u: ReturnType<typeof as>) =>
+    t.asUser(u, (q) => q<{ rate_bp: number; label: string; active: boolean }>('SELECT rate_bp, label, active FROM vat_rates ORDER BY rate_bp'));
+
+  it('0217: a new company starts with the five Moroccan rates, only its own', async () => {
     const C = await seedCompany(t, 'Atelier C');
+    expect(await ratesOf(as(C, 'worker'))).toEqual(MOROCCO);
+    expect((await t.asAdmin((q) => q('SELECT id FROM vat_rates WHERE company_id = $1', [C.companyId]))).length).toBe(5);
+    // A rate of C never shows in A (RLS) and A's own list is unchanged by C's creation.
+    expect((await ratesOf(as(A, 'worker'))).length).toBe((await t.asAdmin((q) => q('SELECT id FROM vat_rates WHERE company_id = $1', [A.companyId]))).length);
+  });
+
+  it('set_vat_rate: same rate updates it (no second row); 10001 / -1 -> invalid_amount; long or control label -> invalid_event; office -> forbidden_role', async () => {
+    const C = await seedCompany(t, 'Atelier C2');
     const owner = as(C, 'owner');
-    expect((await t.asUser(owner, (q) => q('SELECT id FROM vat_rates'))).length).toBe(0);
-    expect((await t.asAdmin((q) => q('SELECT id FROM vat_rates WHERE company_id = $1', [C.companyId]))).length).toBe(0);
-    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(2000, 'test')`));
-    const rows = await t.asUser(as(C, 'worker'), (q) => q<{ rate_bp: number; label: string; active: boolean }>('SELECT rate_bp, label, active FROM vat_rates'));
-    expect(rows).toEqual([{ rate_bp: 2000, label: 'test', active: true }]);
-    // Same rate again updates it (no second row).
     await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(2000, 'test', false)`));
-    expect((await t.asUser(owner, (q) => q<{ active: boolean }>('SELECT active FROM vat_rates'))).map((r) => r.active)).toEqual([false]);
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(550, ' TVA 5,5 % ')`));
+    const rows = await ratesOf(as(C, 'worker'));
+    expect(rows.length).toBe(6);
+    expect(rows.find((r) => r.rate_bp === 2000)).toEqual({ rate_bp: 2000, label: 'test', active: false });
+    expect(rows.find((r) => r.rate_bp === 550)).toEqual({ rate_bp: 550, label: 'TVA 5,5 %', active: true });
+    // Blank label = none.
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(550, '   ')`));
+    expect((await ratesOf(owner)).find((r) => r.rate_bp === 550)?.label).toBeNull();
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(10001, 'x')`))).rejects.toThrow('invalid_amount');
     await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(-1, 'x')`))).rejects.toThrow('invalid_amount');
+    await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(900, $1)`, ['x'.repeat(61)]))).rejects.toThrow('invalid_event');
+    await expect(t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(900, $1)`, ['a\nb']))).rejects.toThrow('invalid_event');
+    await t.asUser(owner, (q) => q(`SELECT app.set_vat_rate(900, $1)`, ['x'.repeat(60)]));
     await expect(t.asUser(as(C, 'office'), (q) => q(`SELECT app.set_vat_rate(1000, 'x')`))).rejects.toThrow('forbidden_role');
+    // Nobody can delete a rate (no DELETE grant; no function).
+    await expect(t.asUser(owner, (q) => q(`DELETE FROM vat_rates WHERE rate_bp = 2000`))).rejects.toThrow();
+  });
+
+  it('0217 back-fill: a company with no rate gets the five; one with rates is left as it is', async () => {
+    const E = await seedCompany(t, 'Atelier E');
+    const F = await seedCompany(t, 'Atelier F');
+    await t.asAdmin((q) => q('DELETE FROM vat_rates WHERE company_id = ANY($1::uuid[])', [[E.companyId, F.companyId]]));
+    await t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 2000, 'à la main')`, [F.companyId]));
+    // The migration's back-fill statement, as written in 0217.
+    await t.asAdmin((q) =>
+      q(`SELECT app._seed_vat_rates(c.id) FROM public.companies c WHERE NOT EXISTS (SELECT 1 FROM public.vat_rates v WHERE v.company_id = c.id)`),
+    );
+    expect(await ratesOf(as(E, 'worker'))).toEqual(MOROCCO);
+    expect(await ratesOf(as(F, 'worker'))).toEqual([{ rate_bp: 2000, label: 'à la main', active: true }]);
+  });
+
+  it('0217 grants: seed functions owned by app_owner and granted to nobody; set_vat_rate to app_user', async () => {
+    const rows = await t.asAdmin((q) =>
+      q<{ name: string; owner: string; users: boolean }>(
+        `SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('app_user', p.oid, 'EXECUTE') AS users
+           FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace
+            AND p.proname IN ('_seed_vat_rates', '_seed_vat_rates_on_company', 'set_vat_rate') ORDER BY 1`,
+      ),
+    );
+    expect(rows).toEqual([
+      { name: '_seed_vat_rates', owner: 'app_owner', users: false },
+      { name: '_seed_vat_rates_on_company', owner: 'app_owner', users: false },
+      { name: 'set_vat_rate', owner: 'app_owner', users: true },
+    ]);
   });
 });
 
@@ -281,13 +336,13 @@ describe('audit', () => {
 });
 
 describe('seedPartners', () => {
-  it('one approved customer, one supplier, approved company legal details, test rate 2000', async () => {
+  it('one approved customer, one supplier, approved company legal details, rate 2000 among the seeded ones', async () => {
     const D = await seedCompany(t, 'Atelier D');
     const p = await seedPartners(t, D);
     const office = as(D, 'office');
     expect(await status(office, 'customer', p.customer)).toBe('approved');
     expect(await status(office, 'company_legal', D.companyId)).toBe('approved');
     expect((await t.asUser(office, (q) => q('SELECT id FROM suppliers'))).length).toBe(1);
-    expect((await t.asUser(office, (q) => q<{ rate_bp: number }>('SELECT rate_bp FROM vat_rates'))).map((r) => r.rate_bp)).toEqual([2000]);
+    expect((await t.asUser(office, (q) => q<{ rate_bp: number }>('SELECT rate_bp FROM vat_rates ORDER BY rate_bp'))).map((r) => r.rate_bp)).toEqual([0, 700, 1000, 1400, 2000]);
   });
 });

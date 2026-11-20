@@ -9,6 +9,8 @@ import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type Seed
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 export const AUDITED_TABLES = [
+  // CRM (0145): cards carry an expected revenue.
+  'opportunities',
   'companies',
   'memberships',
   'enrolled_devices',
@@ -88,14 +90,53 @@ export const AUDITED_TABLES = [
   'price_list_rules',
   'customer_item_prices',
   'discount_limits',
+  // 0167: bank deposit slips and their lines (money: which cheques / LCN went to the bank, the total)
+  'bank_deposits',
+  'bank_deposit_lines',
+  // Wholesale G4 (0166): delivery zones, the reps' customer scope
+  'delivery_zones',
+  'rep_scopes',
   // 0101: the keeping periods of personal photos and the bin (who changed them, when)
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
   'voice_consents',
+  // 0115 inbox_items: audited by its own masked trigger since 0116 (app.tg_inbox_audit: note and
+  // read fields never in clear), so not in this app.audit_row list (db/test/inbox-bin.test.ts).
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
   'company_sectors',
   'ai_doc_switches',
+  // 0140: the company's monthly AI budget (set by us).
+  'ai_budgets',
+  // 0180 (Marchés recommendations): the search profile (caution ceiling, size), its words, the marks on notices
+  'tender_reco_profiles',
+  'tender_reco_terms',
+  'tender_notice_marks',
+  // 0181: old results typed or pasted (amounts, result)
+  'tender_history_entries',
+  // 0182: saved searches (per person; tender_reco_visits is not audited: a visit cursor, no money)
+  'tender_reco_alerts',
+  // Automatic e-mails (0202): the company's switches and each person's own digests.
+  'mail_settings',
+  'mail_member_prefs',
   'ai_corrections',
+  // 0168: bon de retour (every write: draft, lines, post, cancel)
+  'delivery_returns',
+  'delivery_return_lines',
+  // Marchés contracts and décomptes (0130-0134): every table (money, deadlines, the buyer's figures)
+  'contract_term_sets',
+  'contracts',
+  'contract_price_lines',
+  'service_orders',
+  'contract_amendments',
+  'contract_receptions',
+  'attachements',
+  'attachement_lines',
+  'decomptes',
+  'decompte_lines',
+  'decompte_adjustments',
+  'invoice_holdbacks',
+  'payment_clocks',
+  'payment_clock_suspensions',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
@@ -103,6 +144,9 @@ const NOT_AUDITED: Record<string, string> = {
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
   run_step_totals: 'written once at close; the close is an audited production_runs row',
+  tender_notices:
+    'public notices (no company data), written by the importer role only: once, then at most one refresh that fills what was empty (0218); each night is a notice_import_runs row',
+  tender_notice_lots: 'the lots of those public notices (no company data), written once by the importer role and never updated (0213, 0218)',
 };
 
 let t: TestDb;

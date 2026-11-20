@@ -69,6 +69,8 @@ interface Header {
   quoteDate?: string | null;
   validUntil?: string | null;
   deliveryDate?: string;
+  returnDate?: string;
+  deliveryNoteNumber?: string | null;
   invoiceDate?: string | null;
   dueDate?: string | null;
   orderDate?: string;
@@ -106,6 +108,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
   const ops = {
     quote: get('quotes.get'),
     delivery_note: get('deliveries.get'),
+    delivery_return: get('delivery_returns.get'),
     invoice: get('invoices.get'),
     order: get('orders.get'),
     purchase: get('purchase_orders.get'),
@@ -204,7 +207,15 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       return saveFixed(token, orderFileId(id, sha256, deps.idKey, kind), bytes, sha256);
     }
     const input =
-      kind === 'quote' ? { quoteId: id } : kind === 'delivery_note' ? { deliveryNoteId: id } : kind === 'order' ? { orderId: id } : { invoiceId: id };
+      kind === 'quote'
+        ? { quoteId: id }
+        : kind === 'delivery_note'
+          ? { deliveryNoteId: id }
+          : kind === 'delivery_return'
+            ? { deliveryReturnId: id }
+            : kind === 'order'
+              ? { orderId: id }
+              : { invoiceId: id };
     const h = (await runOp(exec, ops[kind], token, input)) as Header | null;
     if (!h) return reply.code(404).send({ code: 'not_found' });
 
@@ -226,6 +237,8 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
         ? 'Devis'
         : kind === 'delivery_note'
           ? 'Bon de livraison'
+          : kind === 'delivery_return'
+            ? 'Bon de retour'
           : kind === 'order'
             ? 'Bon de commande'
             : h.kind === 'credit_note'
@@ -239,7 +252,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       const f = frDate(v);
       if (f) dates.push([k, f]);
     };
-    add('Date', h.quoteDate ?? h.deliveryDate ?? h.invoiceDate ?? h.orderDate);
+    add('Date', h.quoteDate ?? h.deliveryDate ?? h.returnDate ?? h.invoiceDate ?? h.orderDate);
+    // 0168: a bon de retour names the delivery note it comes from (BL-YYYY-NNNN).
+    if (kind === 'delivery_return' && h.deliveryNoteNumber) dates.push(['Bon de livraison', h.deliveryNoteNumber]);
     add("Valable jusqu'au", h.validUntil);
     add('Échéance', h.dueDate);
 
@@ -254,7 +269,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
       lines: h.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
       totals:
-        kind === 'delivery_note' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
+        kind === 'delivery_note' || kind === 'delivery_return' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
       // Fixed for a posted invoice and for an order, so the same content gives the same bytes.
       creationDate:
         posted && h.invoiceDate

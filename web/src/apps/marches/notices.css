@@ -1,0 +1,147 @@
+/* Avis publiés (M-MP-05 cards, M-MP-06 sheet): the cards reuse .o-mp-card; only the notice parts are here. */
+
+.o-mp-notices__banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-mp-notices__status {
+  margin: 0;
+}
+
+.o-mp-notices__status--stopped {
+  color: var(--o-color-danger);
+}
+
+.o-mp-notices__amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.o-mp-notices__amount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.o-mp-notices__amount .o-field__input {
+  inline-size: 130px;
+}
+
+.o-mp-notices__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.o-mp-notices__group-title {
+  margin: 12px 16px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.o-mp-notice-card__procedure {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-mp-missing {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--o-color-muted);
+}
+
+.o-mp-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.o-mp-notice__read {
+  margin: 0 0 12px;
+}
+
+.o-mp-notice__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 6px 24px;
+  margin: 0;
+}
+
+.o-mp-notice__field {
+  display: flex;
+  gap: 12px;
+}
+
+.o-mp-notice__field dt {
+  flex: none;
+  inline-size: 160px;
+  font-weight: 600;
+  color: var(--o-color-text);
+}
+
+.o-mp-notice__field dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 0212: the notice's extra details, under the main fields */
+.o-mp-notice__details {
+  margin-block-start: 16px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.o-mp-notice__details-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.o-mp-notice__lots-scroll {
+  overflow-x: auto;
+}
+
+.o-mp-notice__lots-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.o-mp-notice__lots-table th,
+.o-mp-notice__lots-table td {
+  padding: 4px 8px;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-mp-notice__lots-table .o-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.o-mp-notice__list {
+  margin: 0;
+  padding-inline-start: 18px;
+  white-space: normal;
+}
+
+.o-mp-notices__status--stopped,
+.o-mp-notices__group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}

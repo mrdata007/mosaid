@@ -6,6 +6,7 @@
     "h-transferts": "Transferts",
     "receptions": "Réceptions",
     "livraisons": "Livraisons",
+    "retours": "Retours",
     "interne": "Interne",
     "fabrications": "Fabrications",
     "h-ajustements": "Ajustements",
@@ -44,11 +45,31 @@
     "receipts": "Réceptions",
     "internal": "Transferts internes",
     "deliveries": "Livraisons",
-    "empty": "Aucune opération de stock à afficher pour vos droits.",
-    "todo_one": "{{count}} À traiter",
-    "todo_other": "{{count}} À traiter",
-    "toCheck_one": "{{count}} À vérifier",
-    "toCheck_other": "{{count}} À vérifier"
+    "returns": "Retours",
+    "empty": "Aucune opération de stock à afficher selon vos droits.",
+    "todo_one": "{{count}} à traiter",
+    "todo_other": "{{count}} à traiter",
+    "toCheck_one": "{{count}} à vérifier",
+    "toCheck_other": "{{count}} à vérifier"
+  },
+  "reorder": {
+    "title": "Commander une fois",
+    "intro": "Choisissez le fournisseur et les quantités à acheter : une demande de prix s'ouvre, déjà remplie. Vous tapez les prix puis vous l'enregistrez.",
+    "supplier": "Fournisseur",
+    "search": "Tapez au moins 2 lettres du nom…",
+    "loading": "Chargement…",
+    "none": "Aucun fournisseur trouvé.",
+    "failed": "La recherche n'a pas abouti. Réessayez.",
+    "change": "Changer",
+    "qty": "Quantité à acheter :",
+    "open": "Ouvrir la demande de prix",
+    "cancel": "Annuler",
+    "refusal": {
+      "supplier": "Choisissez d'abord le fournisseur.",
+      "nothing": "Aucune quantité à acheter : tapez une quantité sur au moins une ligne.",
+      "invalid": "Une quantité n'est pas valable.",
+      "forbidden": "Vous n'avez pas le droit de préparer une demande de prix."
+    }
   },
   "picking": {
     "status": {
@@ -101,13 +122,15 @@
     },
     "tabs": {
       "operations": "Opérations",
-      "info": "Info complémentaire",
+      "info": "Informations complémentaires",
       "note": "Note"
     },
     "lines": {
       "product": "Produit",
       "qty": "Quantité",
-      "unit": "Unité"
+      "unit": "Unité",
+      "batch": "Lot",
+      "expiry": "Péremption (jj/mm/aaaa)"
     }
   },
   "receipts": {
@@ -140,15 +163,83 @@
     },
     "fields": {
       "customer": "Adresse de livraison",
-      "location": "Emplacement d'origine"
+      "location": "Emplacement d'origine",
+      "invoice": "Facture"
     },
+    "columns": {
+      "invoice": "Facture"
+    },
+    "invoiceDraft": "Facture brouillon",
     "cancel": {
       "bodyDraft": "Ce bon de livraison n'a encore rien fait sortir du stock : il sera simplement annulé.",
       "bodyPosted": "Les produits reviendront en stock. Impossible si une facture en cours y est liée."
     },
     "posted": "Livraison validée : les produits sont sortis du stock",
     "smart": {
-      "order": "Commande"
+      "order": "Commande",
+      "returns": "Retours"
+    },
+    "lines": {
+      "returned": "Retourné"
+    }
+  },
+  "returns": {
+    "columns": {
+      "note": "Bon de livraison",
+      "date": "Date de retour",
+      "reason": "Motif"
+    },
+    "reason": {
+      "refus": "Refus",
+      "erreur": "Erreur",
+      "abime": "Abîmé",
+      "perime": "Périmé",
+      "autre": "Autre"
+    },
+    "returnTo": {
+      "stock": "Stock",
+      "damaged": "Abîmé"
+    },
+    "filters": {
+      "mine": "Mes retours"
+    },
+    "fields": {
+      "customer": "Client",
+      "note": "Bon de livraison",
+      "reason": "Motif",
+      "date": "Date de retour",
+      "location": "Emplacement de retour",
+      "comment": "Note"
+    },
+    "lines": {
+      "delivered": "Livré",
+      "returned": "Déjà retourné",
+      "qty": "Qté à retourner",
+      "returnTo": "Destination",
+      "returnedPosted": "Retourné (validé)",
+      "qtyForm": "Qté retournée"
+    },
+    "dialog": {
+      "title": "Retourner des produits",
+      "body": "Indiquez ce que le client rend. Le bon de retour est créé en brouillon : rien n'entre en stock avant Valider.",
+      "save": "Créer le retour",
+      "back": "Annuler",
+      "noLine": "Indiquez au moins une quantité à retourner.",
+      "badQty": "Quantité invalide : un nombre au-dessus de 0.",
+      "inDrafts": "{{qty}} déjà sur un retour en brouillon",
+      "today": "Vide = aujourd'hui"
+    },
+    "created": "Bon de retour créé (brouillon)",
+    "posted": "Retour validé : les produits sont revenus en stock",
+    "cancelled": "Bon de retour annulé",
+    "cancel": {
+      "title": "Annuler ce bon de retour ?",
+      "body": "Le brouillon sera annulé : rien n'est entré en stock.",
+      "confirm": "Annuler le retour",
+      "back": "Retour"
+    },
+    "smart": {
+      "note": "Bon de livraison"
     }
   },
   "transfers": {
@@ -167,7 +258,8 @@
     },
     "fields": {
       "from": "Emplacement d'origine",
-      "to": "Emplacement de destination"
+      "to": "Emplacement de destination",
+      "batch": "Lot"
     }
   },
   "scrap": {
@@ -193,16 +285,19 @@
     "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
     "insufficient_stock": "Pas assez de stock à cet emplacement pour cette quantité.",
     "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
-    "batch_required": "Ce produit est suivi par lots : choisissez un lot.",
+    "batch_required": "Ce produit est suivi par lots : indiquez le lot (colonnes Lot et Péremption, menu des colonnes de la ligne) ou choisissez-le.",
     "expired_only": "Il ne reste que des lots périmés pour ce produit.",
     "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus ou ne vous est pas visible.",
     "invalid_event": "Ce mouvement a peut-être déjà été enregistré — rechargez la page et vérifiez avant de recommencer.",
     "already_decided": "Ce document a déjà été validé ou annulé par quelqu'un d'autre : voici son état actuel.",
-    "document_linked": "Impossible : un document confirmé (facture) est lié à celui-ci.",
+    "document_linked": "Impossible : un document validé (facture ou bon de retour) est lié à celui-ci.",
     "empty_document": "Ce document n'a aucune ligne.",
     "over_delivered": "Plus que la quantité commandée : vérifiez le bon de livraison.",
     "invalid_transition": "Ce document n'est plus dans un état qui permet cette action.",
     "invalid_input": "Vérifiez les champs saisis.",
+    "over_returned": "Plus que ce qui reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).",
+    "return_invoiced": "Déjà facturé : faites un avoir.",
+    "invalid_date": "Date impossible : ni dans le futur, ni avant la date du bon de livraison.",
     "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez."
   },
   "locationKind": {
@@ -212,6 +307,7 @@
     "site": "Chantier"
   },
   "stock": {
+    "siteScoped": "Totaux de vos chantiers et du dépôt seulement : les stocks des autres chantiers ne sont pas comptés.",
     "columns": {
       "product": "Produit",
       "unitCost": "Coût unitaire",

@@ -35,12 +35,12 @@ test.describe('I-01 Vue d’ensemble', () => {
     await page.getByRole('link', { name: 'Inventaire' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/apercu$/);
     const receipts = page.getByRole('article', { name: 'Réceptions' });
-    await expect(receipts.getByRole('link', { name: '2 À traiter' })).toBeVisible();
-    await expect(page.getByRole('article', { name: 'Livraisons' }).getByRole('link', { name: '1 À traiter' })).toBeVisible();
+    await expect(receipts.getByRole('link', { name: '2 à traiter' })).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Livraisons' }).getByRole('link', { name: '1 à traiter' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Transferts internes' })).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('apercu.png');
-    await receipts.getByRole('link', { name: '2 À traiter' }).click();
+    await receipts.getByRole('link', { name: '2 à traiter' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/receptions\?f=draft$/);
     await expect(page.getByRole('row', { name: /Brouillon/ })).toHaveCount(2);
   });

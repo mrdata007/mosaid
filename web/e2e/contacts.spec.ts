@@ -37,6 +37,8 @@ test.describe('K-01 / K-02 Contacts', () => {
     await expect(page.locator('.o-kanban__card').first()).toBeVisible();
     if (!isMobile) await expect(page.getByRole('link', { name: 'Fournisseurs' })).toHaveCount(0);
     await page.goto('/a/contacts/fournisseurs');
-    await expect(page).toHaveURL(/\/$/);
+    // B6: a screen the person has no right to says so (same address), with the way back home; no silent redirect
+    await expect(page.getByText(/Vous n.avez pas accès à cet écran/)).toBeVisible();
+    await expect(page.getByRole('link', { name: /Retour à l.accueil/ })).toBeVisible();
   });
 });

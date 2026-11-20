@@ -3,8 +3,9 @@
 // link + QR shown on screen), roles (ticks pull in what they require, a shop phone role takes draft codes only),
 // devices (kind, revoke with the PIN) and a new person.
 import { expect, test, type Page } from '@playwright/test';
-import { devicesList, meCompany, mePermissions } from '@erp/contract';
-import { fixture } from '../src/api/transport';
+import { activityTypesList, companySetConstructionPack, CONSTRUCTION_PACK_CODES, devicesList, meCompany, mePermissions } from '@erp/contract';
+import { failure, fixture } from '../src/api/transport';
+import { DEMO_ACTIVITY_TYPES } from '../src/apps/chatter-fixtures';
 import { companyServer, demoFixtures } from '../src/apps/fixtures';
 import { adminServer, DEVICE, ENROLMENT, GOOD_PIN, PERSON, ROLE, type AdminOptions } from '../src/apps/parametres/fixtures';
 import { drawnAvatarSvg } from '../src/apps/employes/fixtures';
@@ -16,7 +17,7 @@ async function open(page: Page, path: string, admin: AdminOptions = {}): Promise
   const s = adminServer(admin);
   // the demo company's me.company / devices.list give way to the admin server's (the owner flag, the devices)
   const demo = demoFixtures().filter((f) => f.op !== mePermissions && f.op !== devicesList && f.op !== meCompany);
-  const seen = await mockApi(page, { ops: [fixture(mePermissions, OWNER), ...companyServer({ isOwner: admin.owner ?? true }), ...demo, ...s.entries], routes: { ...signedIn, ...s.routes } });
+  const seen = await mockApi(page, { ops: [fixture(mePermissions, OWNER), ...companyServer({ isOwner: admin.owner ?? true }), ...demo, ...s.entries, fixture(activityTypesList, DEMO_ACTIVITY_TYPES)], routes: { ...signedIn, ...s.routes } });
   // faces: drawn avatars only (registered after mockApi: this route answers first)
   await page.route('**/v1/files/*', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: drawnAvatarSvg('Démo', 2) }));
   await page.goto(path);
@@ -47,6 +48,37 @@ test.describe('P-01 Paramètres généraux', () => {
     await expect(page.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
     await settle(page);
     await expect(page).toHaveScreenshot('parametres-general.png');
+  });
+});
+
+test.describe('0175 Pack construction', () => {
+  test('owner unticks it (PIN): Chantiers, Pointage and Marchés leave the home grid; ticked again they are back', async ({ page }) => {
+    const s = adminServer({});
+    const codes = [...OWNER, ...CONSTRUCTION_PACK_CODES];
+    // one company server only (demoFixtures has its own me.company / switch answers)
+    const demo = demoFixtures().filter((f) => f.op !== mePermissions && f.op !== devicesList && f.op !== meCompany && f.op !== companySetConstructionPack);
+    const seen = await mockApi(page, {
+      ops: [failure(companySetConstructionPack, 401, 'pin_required'), ...companyServer({ isOwner: true, permissions: codes }), ...demo, ...s.entries.filter((e) => e.op !== mePermissions)],
+      routes: { ...signedIn, ...s.routes },
+    });
+    await page.goto('/');
+    const grid = page.getByRole('main');
+    for (const name of ['Chantiers', 'Pointage', 'Marchés publics']) await expect(grid.getByRole('link', { name, exact: true })).toBeVisible();
+    await page.goto('/a/parametres/general');
+    const box = page.getByRole('checkbox', { name: 'Pack construction' });
+    await expect(box).toBeChecked();
+    await box.click();
+    await typePin(page);
+    await expect(box).not.toBeChecked();
+    expect(bodies(seen, '/v1/op/company.set_construction_pack')).toEqual([{ on: false }, { on: false }]);
+    await page.goto('/');
+    await expect(grid.getByRole('link', { name: 'Paramètres', exact: true })).toBeVisible();
+    for (const name of ['Chantiers', 'Pointage', 'Marchés publics']) await expect(grid.getByRole('link', { name, exact: true })).toHaveCount(0);
+    await page.goto('/a/parametres/general');
+    await page.getByRole('checkbox', { name: 'Pack construction' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Pack construction' })).toBeChecked();
+    await page.goto('/');
+    await expect(grid.getByRole('link', { name: 'Chantiers', exact: true })).toBeVisible();
   });
 });
 

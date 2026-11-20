@@ -1,10 +1,12 @@
-// The login screens: enrol (from the admin's link), choose PIN, login, no device, expired, locked.
+// The login screens: enrol (from the admin's link), choose PIN, login, no device (with the 0193 password form), expired, locked.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
+import { PasswordLoginForm } from './PasswordLoginPage';
 import { PIN_LENGTH, PinField } from './PinField';
+import { RecoverLink } from './RecoveryPage';
 import { MAX_TRIES, useSession } from './session';
 
 export function LoginPage() {
@@ -47,6 +49,7 @@ export function LoginPage() {
           {t('pin.submit')}
         </button>
       </form>
+      <RecoverLink />
     </AuthCard>
   );
 }
@@ -117,7 +120,8 @@ export function EnrolPage() {
     sent.current = true;
     setPhase('sending');
     s.auth.enrol(code).then(
-      (r) => s.go(r.needsPin ? 'choose_pin' : 'login'),
+      // no PIN to choose: a personal browser asks its PIN, a shared device shows its faces (0155)
+      (r) => (r.needsPin ? s.go('choose_pin') : void s.refresh()),
       (err: unknown) => {
         setPhase('send_failed');
         setError(t(authErrorKey(err instanceof ApiFailure && err.code === 'invalid_input' ? new ApiFailure(401, 'invalid_code') : err)));
@@ -186,6 +190,10 @@ export function NoDevicePage() {
   return (
     <AuthCard title={t('noDevice.title')}>
       <p className="mo-auth__help">{t('noDevice.help')}</p>
+      {/* 0193: the access sheet (first connection) or the person's own password (a new computer) */}
+      <PasswordLoginForm />
+      <p className="mo-auth__hint mo-auth__hint--center">{t('noDevice.linkHelp')}</p>
+      <RecoverLink />
     </AuthCard>
   );
 }
@@ -196,7 +204,7 @@ export function SessionExpiredPage() {
   return (
     <AuthCard title={t('expired.title')}>
       <p className="mo-auth__help">{t('expired.help')}</p>
-      <button className="mo-auth__submit" type="button" onClick={() => s.go('login')}>
+      <button className="mo-auth__submit" type="button" onClick={() => void s.refresh()}>
         {t('expired.again')}
       </button>
     </AuthCard>
@@ -210,6 +218,7 @@ export function LockedPage() {
       <p className="mo-auth__help" role="alert">
         {t('locked.help')}
       </p>
+      <RecoverLink />
     </AuthCard>
   );
 }

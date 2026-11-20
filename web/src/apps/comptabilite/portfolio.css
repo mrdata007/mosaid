@@ -1,0 +1,128 @@
+/* Comptabilité M-C-82 Relevé client and M-C-83 Factures hors délai (Mosaid screens): a filter bar of fields,
+   the server's figures in the list table look, the accountant's note. Our own sizes (no reference screen). */
+.o-pf-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.o-pf-content {
+  padding: var(--mo-s-5) var(--mo-s-7);
+  overflow: auto;
+}
+
+.o-pf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mo-s-3) var(--mo-s-7);
+  margin-block-end: var(--mo-s-5);
+}
+
+.o-pf-bar .o-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-2);
+  min-inline-size: 160px;
+}
+
+.o-pf-bar__customer {
+  flex: 1 1 280px;
+  max-inline-size: 420px;
+}
+
+.o-pf-days {
+  inline-size: 96px;
+}
+
+.o-pf-settings .o-money__refusal {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.o-pf-scroll {
+  overflow-x: auto;
+}
+
+.o-pf-table {
+  min-inline-size: 760px;
+}
+
+.o-pf-table thead th {
+  border-block-end-width: 2px;
+}
+
+.o-pf-col-date {
+  inline-size: 120px;
+}
+
+.o-pf-col-money {
+  inline-size: 130px;
+}
+
+.o-pf-col-days {
+  inline-size: 72px;
+}
+
+.o-pf-badge {
+  margin-inline-start: var(--mo-s-3);
+}
+
+.o-pf-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mo-s-5);
+  max-inline-size: 760px;
+  margin: 0 0 var(--mo-s-4);
+  font-size: var(--mo-text-md);
+}
+
+.o-pf-summary--total {
+  margin-block-start: var(--mo-s-4);
+  padding-block-start: var(--mo-s-3);
+  border-block-start: 2px solid var(--o-color-border);
+}
+
+.o-pf-note {
+  margin: 0 0 var(--mo-s-5);
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-sm);
+}
+
+.o-pf-legal {
+  margin: 0 0 var(--mo-s-5);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border-inline-start: 3px solid var(--o-color-badge-warning);
+  background: var(--o-color-surface-2);
+  font-size: var(--mo-text-sm);
+}
+
+.o-pf-band {
+  margin-block-end: var(--mo-s-7);
+}
+
+.o-pf-band__title {
+  margin: 0 0 var(--mo-s-3);
+  font-size: var(--mo-text-lg);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-pf-band__count {
+  color: var(--o-color-muted);
+  font-weight: normal;
+}
+
+.o-kanban__sub[data-danger] {
+  color: var(--o-color-text-danger);
+}
+
+/* Balance âgée (audit S6): a partner column and nine amounts */
+.o-rp-aging {
+  min-inline-size: 1280px;
+}
+
+/* the previous day's / month's figures while the next ones load */
+.o-rp-body[aria-busy='true'] {
+  opacity: 0.6;
+}
