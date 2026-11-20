@@ -952,6 +952,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customers.credit_check': async () => ({ customerId: customer, extraCentimes: 100 }),
   'customers.credit_colour': async () => ({ customerId: customer }),
   'customers.set_credit': async () => ({ clientEventId: randomUUID(), customerId: customer, creditLimitCentimes: null, maxOverdueDays: null }),
+  'customers.credit_hold': async () => ({ customerId: customer }),
+  'customers.set_credit_hold': async () => ({ clientEventId: randomUUID(), customerId: customer, onHold: false, reason: 'Test' }),
   'company.set_credit_warn_pct': async () => ({ pct: 80 }),
   // Wholesale G4 (0166). Rep writes on an unknown customer / quote: not_found past the guard.
   'customers.set_salesperson': async () => ({ customerId: customer, userId: null }),

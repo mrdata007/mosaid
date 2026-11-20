@@ -82,11 +82,11 @@ export const CREDIT_ENTRIES = [
     guard: { permission: 'credit.manage' },
     map: ok,
   }),
-  // 0186: the manual credit hold. The read checks sales.view / payments.view / the rep's scope itself.
+  // 0186: the manual credit hold (sales.view; the database function also checks).
   registerOp(customersCreditHold, {
     sql: `SELECT h.customer_id::text AS customer_id, h.on_hold, h.reason, h.since, h.by_name FROM app.customer_credit_hold($1) h`,
     params: (i) => [i.customerId],
-    guard: 'member',
+    guard: { permission: 'sales.view' },
     map: (rows) => {
       const r = rows[0] ?? {};
       return { customerId: str(r.customer_id), onHold: r.on_hold === true, reason: strOrNull(r.reason), since: strOrNull(r.since), byName: strOrNull(r.by_name) };

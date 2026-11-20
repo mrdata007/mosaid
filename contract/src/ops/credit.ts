@@ -109,7 +109,7 @@ export const companySetCreditWarnPct = defineOp({
 });
 
 /**
- * 0186. sales.view or payments.view; a rep (sales.own) for a customer of his scope. The manual credit hold:
+ * 0186. sales.view. The manual credit hold:
  * reason / since (Casablanca text) / byName only while on hold (null otherwise).
  */
 export const customersCreditHold = defineOp({
