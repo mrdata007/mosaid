@@ -1,4 +1,4 @@
--- 0214: the inbox reader on Gemini 4 Neon first, Claude Opus as backup (Ali, 2026-11-20, after the
+-- 0219: the inbox reader on Gemini 4 Neon first, Claude Opus as backup (Ali, 2026-11-20, after the
 -- G-doc gate: Neon PASS at $0.030 a document vs Opus $0.045).
 -- REVIEW STOP: AI path (paid calls), budget.
 --

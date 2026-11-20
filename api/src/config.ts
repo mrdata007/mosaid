@@ -43,7 +43,7 @@ const EnvSchema = z.object({
   // Boîte de réception (0115): who reads uploaded papers. 'off' (default): items wait as 'received'.
   // 'fake': a test reader with no network and no cost (dev / demo only; refused in production).
   // 'claude' (0200): Claude Opus reads every page, a PAID call per item counted against each company's
-  // monthly AI budget (0140); needs ANTHROPIC_API_KEY. 'gemini' (0214): Gemini 4 Neon reads first, Claude
+  // monthly AI budget (0140); needs ANTHROPIC_API_KEY. 'gemini' (0219): Gemini 4 Neon reads first, Claude
   // Opus reads again when Gemini fails (each call paid and counted the same way); needs GEMINI_API_KEY and
   // ANTHROPIC_API_KEY. Production default stays off: on = Ali's call.
   INBOX_READER: z.enum(['off', 'fake', 'claude', 'gemini']).default('off'),
@@ -64,7 +64,7 @@ const EnvSchema = z.object({
   // answer 503 ai_unavailable). Set = calls are possible, but only for a company whose switch is on,
   // inside its budget. Never logged, never in git.
   ANTHROPIC_API_KEY: z.string().optional(),
-  // Inbox reader 'gemini' (0214): the Google Gemini API key. Used by the inbox reader only. Never logged,
+  // Inbox reader 'gemini' (0219): the Google Gemini API key. Used by the inbox reader only. Never logged,
   // never in git.
   GEMINI_API_KEY: z.string().optional(),
   // Owner recovery codes (0157): one SMS and one e-mail provider, an HTTPS JSON API each (see

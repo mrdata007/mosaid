@@ -49,7 +49,7 @@ const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email:
 const app = buildServer({ db, config, aiClient, recoverySender });
 // Inbox reader (0115 / 0200): off unless INBOX_READER says otherwise ('off': no worker at all, so no
 // model call); 'fake' is refused in production; 'claude' (paid, per-company budget) needs the key;
-// 'gemini' (0214) = Gemini first, Opus as backup, needs both keys (config.ts). The log says which
+// 'gemini' (0219) = Gemini first, Opus as backup, needs both keys (config.ts). The log says which
 // reader, never a key.
 const inboxReader =
   config.inboxReader === 'fake'

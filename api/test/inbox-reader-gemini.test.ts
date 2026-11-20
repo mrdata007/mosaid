@@ -1,4 +1,4 @@
-// 0214: the inbox reader on Gemini 4 Neon first, Claude Opus as backup. FAKE fetch and FAKE SDK
+// 0219: the inbox reader on Gemini 4 Neon first, Claude Opus as backup. FAKE fetch and FAKE SDK
 // `messages` (no network, no key, no cost):
 //   - the Gemini request (system text, pages, schema, store false, output cap) and its answer mapping;
 //   - Gemini reads: one ai_usage row priced at Gemini's price, no Opus call;

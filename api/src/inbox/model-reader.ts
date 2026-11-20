@@ -15,11 +15,11 @@ import { estimateUsage, NO_USAGE, type ModelClient, type ModelDocumentMime, type
 import { countPdfPages } from '../ai/routes.js';
 import type { DocReader, ReaderBilling, ReaderPage, ReaderResult } from './reader.js';
 
-/** Claude reader model (S0: the cheapest that passed then; since 0214 the backup of the Gemini reader). 0140 prices it. */
+/** Claude reader model (S0: the cheapest that passed then; since 0219 the backup of the Gemini reader). 0140 prices it. */
 export const READER_MODEL = 'claude-opus-5-5';
-/** Gemini reader model (G-doc 2026-11-20: PASS at $0.030 a document). 0214 prices it. */
+/** Gemini reader model (G-doc 2026-11-20: PASS at $0.030 a document). 0219 prices it. */
 export const READER_GEMINI_MODEL = 'gemini-4-neon';
-/** Models the inbox reader may name (the database prices each: 0140 / 0214). */
+/** Models the inbox reader may name (the database prices each: 0140 / 0219). */
 export const READER_MODELS: readonly string[] = [READER_MODEL, READER_GEMINI_MODEL];
 
 export type ReaderErrorCode =
@@ -49,7 +49,7 @@ export const READER_MAX_PAGES = 20;
 /** All pages together, plain bytes (the provider's request limit is 32 MB once base64-encoded). */
 export const READER_MAX_BYTES = 20 * 1024 * 1024;
 export const READER_MAX_OUTPUT_TOKENS = 4_000;
-/** Gemini counts its thinking inside the output cap (as measured by G-doc): 0214's worst case uses it. */
+/** Gemini counts its thinking inside the output cap (as measured by G-doc): 0219's worst case uses it. */
 export const READER_GEMINI_MAX_OUTPUT_TOKENS = 16_000;
 export const readerMaxOutput = (model: string): number => (model.startsWith('gemini-') ? READER_GEMINI_MAX_OUTPUT_TOKENS : READER_MAX_OUTPUT_TOKENS);
 /** The input part of 0200's worst case (app._ai_worst_case('inbox_read')): a timeout estimate never passes it. */
@@ -239,9 +239,9 @@ const PRICED = new Set<string>(READER_MODELS);
 export interface ModelDocReaderOptions {
   timeoutMs?: number;
   maxOutputTokens?: number;
-  /** One of READER_MODELS (default: READER_MODEL). Its output cap must match 0214's worst case. */
+  /** One of READER_MODELS (default: READER_MODEL). Its output cap must match 0219's worst case. */
   model?: string;
-  /** Read by the worker when this reader fails (0214: Opus behind Gemini), under its own reservation. */
+  /** Read by the worker when this reader fails (0219: Opus behind Gemini), under its own reservation. */
   backup?: DocReader;
 }
 

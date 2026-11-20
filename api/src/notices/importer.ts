@@ -25,7 +25,7 @@ import { readNoticeList } from './list.js';
 import { hasLotsLink, parseLotsPage, parseNoticePage, type NoticeKey, type ParsedNotice } from './parse.js';
 import { parseRobots } from './robots.js';
 import { describeOverride, type RobotsOverride } from './permission.js';
-import type { NoticeStore } from './store.js';
+import type { NoticeStore, RefreshItem } from './store.js';
 
 export type RunStop = StopReason | 'robots_unreadable' | 'portal_changed' | 'halted' | 'error';
 
@@ -53,6 +53,8 @@ export interface ImportSummary {
   read: number;
   unreadable: number;
   published: { new: number; known: number } | null;
+  /** 0218: notices refreshed (details read once more, or a lot page tried again). */
+  refreshed?: number;
 }
 
 export async function purgeRaw(rawDir: string, today: string, keepDays: number): Promise<number> {
@@ -163,6 +165,8 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
             break;
           }
           if (lr.kind === 'ok') n.lots = parseLotsPage(lr.body);
+          // 0218: not readable now (404, 500, timeout...): tried once more on a later night
+          else if (lr.kind === 'error') n.lots_failed = true;
         }
       }
       if (summary.read >= 10 && summary.unreadable / summary.read > limits.unreadableRatio) {
@@ -177,6 +181,51 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
     }
     if (stopped !== 'portal_changed' && notices.length > 0) {
       summary.published = await store.publish(run, notices);
+    }
+
+    // 7. 0218: with what is left of the night's budget, refresh once the open notices read before the
+    //    details / lots, and try again a lot page that failed. Same fetcher: same pace, caps, window, stops.
+    if (stopped === null && store.refreshDue && store.refresh) {
+      const left = limits.maxRequests - fetcher.requests;
+      // a notice may take two pages (its page + its lot page)
+      const due = left >= 2 ? await store.refreshDue(Math.floor(left / 2)) : [];
+      const items: RefreshItem[] = [];
+      for (const d of due) {
+        if (d.what === 'lots') {
+          if (!deps.override?.lot_pages) continue; // not allowed: left for a night when it is
+          const lr = await fetcher.get(noticeLotsPath(d.org, d.ref));
+          if (lr.kind === 'stop') {
+            stopped = lr.reason;
+            break;
+          }
+          if (lr.kind === 'disallowed') continue;
+          items.push({ what: 'lots', org: d.org, ref: d.ref, failed: lr.kind !== 'ok', lots: lr.kind === 'ok' ? parseLotsPage(lr.body) : [] });
+          continue;
+        }
+        const r = await fetcher.get(noticeDetailPath(d.org, d.ref));
+        if (r.kind === 'stop') {
+          stopped = r.reason;
+          break;
+        }
+        if (r.kind === 'disallowed') continue;
+        if (r.kind === 'error') {
+          items.push({ what: 'details', org: d.org, ref: d.ref, failed: true });
+          continue;
+        }
+        const n = parseNoticePage({ org: d.org, ref: d.ref }, r.body);
+        if (deps.override?.lot_pages && hasLotsLink(r.body)) {
+          const lr = await fetcher.get(noticeLotsPath(d.org, d.ref));
+          if (lr.kind === 'stop') {
+            items.push({ what: 'details', org: d.org, ref: d.ref, notice: n }); // what was read is kept
+            stopped = lr.reason;
+            break;
+          }
+          if (lr.kind === 'ok') n.lots = parseLotsPage(lr.body);
+          else if (lr.kind === 'error') n.lots_failed = true;
+        }
+        items.push({ what: 'details', org: d.org, ref: d.ref, notice: n });
+      }
+      if (items.length > 0) summary.refreshed = (await store.refresh(run, items)).refreshed;
     }
   } catch (err) {
     stopped = 'error';
@@ -197,7 +246,7 @@ export async function runImport(deps: ImportDeps, opts: { resume?: boolean } = {
   }
   deps.log(
     `notice import: requests ${summary.requests}, listed ${summary.listed}, already known ${summary.knownBefore}, read ${summary.read}, ` +
-      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, under override ${fetcher.overridden}, stopped ${stopped ?? 'no'}`,
+      `unreadable ${summary.unreadable}, new ${summary.published?.new ?? 0}, refreshed ${summary.refreshed ?? 0}, under override ${fetcher.overridden}, stopped ${stopped ?? 'no'}`,
   );
   return summary;
 }

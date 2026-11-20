@@ -169,8 +169,8 @@ describe('CSV export (admin)', () => {
   it('saveCsv: the saved file starts with the UTF-8 BOM bytes, once (S3-1)', async () => {
     for (const text of ['Reçue;é\r\n', BOM + 'Reçue;é\r\n']) {
       const bytes = new Uint8Array(await saveCsv(text, 'x.csv').arrayBuffer());
-      expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-      expect([...bytes.slice(3, 6)]).not.toEqual([0xef, 0xbb, 0xbf]);
+      expect(Array.from(bytes.subarray(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+      expect(Array.from(bytes.subarray(3, 6))).not.toEqual([0xef, 0xbb, 0xbf]);
     }
   });
 

@@ -1,6 +1,7 @@
 // 0206: staff reads — companies, phone reveal, heartbeats, server flags, health (plan T18, T19, T24
 // and the wall for the new functions). Routes and the canary (T17) are in api/test/admin-reads.test.ts.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
@@ -296,7 +297,9 @@ describe('heartbeats, server flags, T24 health', () => {
     const h = (await asStaff((q) => q<{ r: Record<string, unknown> }>('SELECT staff.health($1) AS r', [lect])))[0]!.r;
     expect(h.flags).toEqual({ sms: null, email: null, ai_client: null, inbox_reader: null });
     expect((h.jobs as { state: string }[]).every((j) => j.state === 'unknown')).toBe(true);
-    expect(h.lastMigration).toBe('0212_tender_notice_details');
+    // The highest migration file (any order is allowed, so the last name sorted): not pinned here, health.test pins it.
+    const lastMigration = readdirSync(new URL('../migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort().at(-1)!.replace(/\.sql$/, '');
+    expect(h.lastMigration).toBe(lastMigration);
   });
 
   it('record_heartbeat (migration login): ok / failed / late; last_ok_at kept on a failure; detail alphabet checked', async () => {

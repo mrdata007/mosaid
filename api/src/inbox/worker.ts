@@ -67,7 +67,7 @@ async function loadPage(deps: InboxWorkerDeps, p: PageRow): Promise<ReaderPage> 
 
 /** 0200: codes after which the item is not read again by itself (each try of a paid reader costs). */
 const NOT_READ = new Set(['too_many_pages', 'too_large', 'pdf_unreadable', 'model_refused', 'bad_answer']);
-/** 0214: codes after which the reader's backup (if any) reads the item, under its own reservation. */
+/** 0219: codes after which the reader's backup (if any) reads the item, under its own reservation. */
 const TO_BACKUP = new Set(['model_error', 'model_timeout', 'model_refused', 'bad_answer']);
 
 /**
@@ -112,7 +112,7 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
     kind = 'file_failed';
     const loaded: ReaderPage[] = [];
     for (const p of pages) loaded.push(await loadPage(deps, p));
-    // 0214: the reader, then its backup (Opus behind Gemini) when it fails with a provider error, a
+    // 0219: the reader, then its backup (Opus behind Gemini) when it fails with a provider error, a
     // timeout, a refusal or an unusable answer. Each paid call has its own reservation and usage row.
     let reader: DocReader | undefined = deps.reader;
     let billing: ReaderBilling | undefined;
