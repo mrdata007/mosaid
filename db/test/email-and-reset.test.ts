@@ -516,8 +516,11 @@ describe('REVIEW STOP 3 fixes', () => {
     for (let i = 0; i < 29; i++) {
       await sql(`INSERT INTO auth.events (company_id, user_id, kind) VALUES ($1, $2, 'recovery_email_code')`, [C.companyId, C.userIds.worker]);
     }
+    // The owner already had a code today (his e-mail check): capped.
     expect(await resetStart(mail, rnd(), '111111')).toEqual([]);
-    expect(await startCheck(ws.token, '222222')).toEqual([]);
+    // 0210: w had no code today: his FIRST one is never blocked by the cap; his second is.
+    expect(await startCheck(ws.token, '222222')).toHaveLength(1);
+    expect(await startCheck(ws.token, '333333')).toEqual([]);
     // Owner recovery is never blocked by the cap (nor counted in it).
     expect(await ownerStart(o.phone, rnd(), '111111')).toHaveLength(1);
     expect(await resetStart(mail, rnd(), '111111')).toEqual([]);
@@ -525,6 +528,23 @@ describe('REVIEW STOP 3 fixes', () => {
     const a = await person(A);
     const am = await confirmed(a);
     expect(await resetStart(am, rnd(), '111111')).toHaveLength(1);
+  });
+
+  it('0210: a stranger who used up the cap cannot block the first reset code of a person of the day', async () => {
+    const C = await seedCompany(t, 'Atelier Premier Code');
+    const v = await person(C);
+    // His e-mail was confirmed days ago (no code of today).
+    const vm = newMail('premier');
+    await sql(`UPDATE auth.credentials SET email = $2, email_verified_at = now() - interval '2 days' WHERE user_id = $1`, [v.id, vm]);
+    // The company's 30 codes of the day are used up (codes asked for other people).
+    for (let i = 0; i < 30; i++) {
+      await sql(`INSERT INTO auth.events (company_id, user_id, kind) VALUES ($1, $2, 'recovery_email_code')`, [C.companyId, C.userIds.worker]);
+    }
+    expect(await sql(`SELECT auth._company_code_cap($1) AS c`, [C.companyId])).toEqual([{ c: true }]);
+    // He still gets his first code ...
+    expect(await resetStart(vm, rnd(), '111111')).toHaveLength(1);
+    // ... but not a second one while the company is at its cap.
+    expect(await resetStart(vm, rnd(), '111111')).toEqual([]);
   });
 
   it('fix 3: set-up with an address held UNCONFIRMED elsewhere -> a claim on his own row, set-up done; CONFIRMED elsewhere -> email_taken', async () => {
