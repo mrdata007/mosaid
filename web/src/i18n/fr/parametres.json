@@ -7,7 +7,11 @@
     "roles": "Rôles",
     "appareils": "Appareils",
     "societes": "Sociétés",
-    "inscriptions": "Codes d'inscription"
+    "inscriptions": "Codes d'inscription",
+    "assistants-ia": "Assistants IA",
+    "mes-connexions-ia": "Mes connexions IA",
+    "connexions-ia": "Connexions IA",
+    "journal-ia": "Journal IA"
   },
   "recovery": {
     "section": "Récupération du compte",
@@ -620,5 +624,69 @@
     "mineNone": "Aucun résumé ne vous concerne.",
     "marchesDigest": "Recevoir le résumé des marchés",
     "ownerSummary": "Recevoir le résumé quotidien"
+  },
+  "ai": {
+    "vendor": {
+      "claude": "Claude",
+      "chatgpt": "ChatGPT",
+      "inspector": "MCP Inspector"
+    },
+    "scope": {
+      "read": "Lecture",
+      "draft": "Brouillons"
+    },
+    "state": {
+      "active": "Active",
+      "expired": "Expirée",
+      "revoked": "Coupée"
+    },
+    "columns": {
+      "label": "Connexion",
+      "person": "Personne",
+      "assistant": "Assistant",
+      "scopes": "Accès",
+      "createdAt": "Reliée le",
+      "lastUsedAt": "Dernière utilisation",
+      "expiresAt": "Expire le",
+      "state": "Statut"
+    },
+    "fields": {
+      "assistant": "Assistant",
+      "scopes": "Accès",
+      "state": "Statut",
+      "createdAt": "Reliée le",
+      "lastUsedAt": "Dernière utilisation",
+      "expiresAt": "Expire le"
+    },
+    "search": {
+      "label": "Connexion",
+      "person": "Personne",
+      "tool": "Outil"
+    },
+    "banner": {
+      "revoked": "Cette connexion est coupée : l'assistant ne peut plus rien lire."
+    },
+    "revoke": "Couper la connexion",
+    "revokeTitle": "Couper la connexion IA",
+    "revokeBody": "« {{label}} » ({{assistant}}) ne pourra plus lire vos données. Pour le relier de nouveau, il faudra refaire l'accord depuis l'assistant.",
+    "revokeBack": "Garder",
+    "revoked": "Connexion coupée",
+    "event": {
+      "tool_call": "Appel d'outil",
+      "linked": "Reliée",
+      "revoked": "Coupée",
+      "replay": "Rejeu refusé"
+    },
+    "log": {
+      "at": "Date",
+      "person": "Personne",
+      "assistant": "Assistant",
+      "event": "Événement",
+      "tool": "Outil",
+      "args": "Paramètres",
+      "rows": "Lignes",
+      "duration": "Durée",
+      "result": "Résultat"
+    }
   }
 }

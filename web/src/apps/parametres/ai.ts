@@ -1,0 +1,204 @@
+// Paramètres › Assistants IA (audit 2026-11-20 row S4; MCP plan M1, migration 0098). Three screens over the server's
+// ops, in the list look of Appareils:
+// - Mes connexions IA (ai_connections.mine, any member but the shop phone: the server refuses the shop phone): the
+//   person's own assistant connections; one opens to "Couper la connexion" (ai_connections.revoke_mine, no PIN:
+//   removing access), asked first in a dialog.
+// - Connexions IA (ai_connections.list, ai_log.view): every connection of the company, read only here (an admin cuts
+//   one from Appareils with devices.revoke and the PIN).
+// - Journal IA (ai_tool_calls.list, ai_log.view): who, which assistant, which tool, the result; the newest 200.
+// The company switches (company.set_ai_connectors / set_ai_drafts, owner + PIN + consent text version) stay drawn
+// disabled on the general page: the consent text the owner must read is not in the web yet.
+import { aiConnectionsList, aiConnectionsMine, aiConnectionsRevokeMine, aiToolCallsList, type OpOutput } from '@erp/contract';
+import { useOp } from '../../api/query';
+import { i18n } from '../../i18n';
+import type { FieldDef, FormDef } from '../../views/form/types';
+import { defineLocalList, localPage, type BadgeTone, type ColumnDef } from '../../views/list/types';
+import type { Status } from '../../mosaid/Shape';
+import type { LabelKey } from '../registry';
+
+const k = (s: string) => `parametres:ai.${s}` as LabelKey;
+export type AiConnection = OpOutput<typeof aiConnectionsMine>[number];
+export type AiToolCall = OpOutput<typeof aiToolCallsList>[number];
+export type ConnectionState = 'active' | 'expired' | 'revoked';
+
+/** Cut, past its end, or live (pure; the server's timestamps). */
+export function connectionState(c: Pick<AiConnection, 'revokedAt' | 'expiresAt'>, now = Date.now()): ConnectionState {
+  if (c.revokedAt) return 'revoked';
+  return Date.parse(c.expiresAt) <= now ? 'expired' : 'active';
+}
+
+/** The assistant's name: the vendor word, then the client the person approved (e.g. "Claude (Claude Desktop)"). */
+export function assistantText(c: Pick<AiConnection, 'vendor' | 'clientName'>): string {
+  const v = i18n.t(`ai.vendor.${c.vendor}`, { ns: 'parametres' });
+  return c.clientName && c.clientName !== v ? `${v} (${c.clientName})` : v;
+}
+
+const scopesText = (c: AiConnection) => c.scopes.map((s) => i18n.t(`ai.scope.${s === 'mosaid.read' ? 'read' : 'draft'}`, { ns: 'parametres' })).join(', ');
+
+const STATE: Record<ConnectionState, { tone: BadgeTone; s: Status; labelKey: LabelKey }> = {
+  active: { tone: 'success', s: 'ok', labelKey: k('state.active') },
+  expired: { tone: 'neutral', s: 'warn', labelKey: k('state.expired') },
+  revoked: { tone: 'neutral', s: 'danger', labelKey: k('state.revoked') },
+};
+
+const connectionColumns = (withPerson: boolean): ColumnDef<AiConnection>[] => [
+  { id: 'label', labelKey: k('columns.label'), widget: 'text', value: (c) => c.label, sort: 'label', grow: true },
+  ...(withPerson ? [{ id: 'person', labelKey: k('columns.person'), widget: 'text', value: (c: AiConnection) => c.displayName, sort: 'person', width: 200 } satisfies ColumnDef<AiConnection>] : []),
+  { id: 'assistant', labelKey: k('columns.assistant'), widget: 'text', value: assistantText, width: 220 },
+  { id: 'scopes', labelKey: k('columns.scopes'), widget: 'text', value: scopesText, optional: 'show', width: 180 },
+  { id: 'createdAt', labelKey: k('columns.createdAt'), widget: 'date', value: (c) => c.createdAt, sort: 'createdAt', optional: 'show', width: 170 },
+  { id: 'lastUsedAt', labelKey: k('columns.lastUsedAt'), widget: 'date', value: (c) => c.lastUsedAt, sort: 'lastUsedAt', width: 170 },
+  { id: 'expiresAt', labelKey: k('columns.expiresAt'), widget: 'date', value: (c) => c.expiresAt, optional: 'hide', width: 170 },
+  { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (c) => connectionState(c), badge: (c) => STATE[connectionState(c)], width: 110 },
+];
+
+const connectionPage = (all: readonly AiConnection[], q: Parameters<typeof localPage>[1]) =>
+  localPage([...all], q, {
+    search: { label: (c) => c.label, person: (c) => c.displayName ?? '' },
+    sort: { label: (c) => c.label, person: (c) => c.displayName ?? '', createdAt: (c) => c.createdAt, lastUsedAt: (c) => c.lastUsedAt ?? '' },
+  });
+
+const common = {
+  sortFields: ['label', 'createdAt', 'lastUsedAt'],
+  defaultSort: { field: 'createdAt', dir: 'desc' as const },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  // a connection is made by the assistant's consent page, never here
+  noCreate: true,
+};
+
+export const MY_CONNECTIONS_LIST = defineLocalList({
+  op: aiConnectionsMine,
+  key: 'parametres.ai.mine',
+  rowId: (c: AiConnection) => c.deviceId,
+  columns: connectionColumns(false),
+  page: (all, q) => connectionPage(all, q),
+  search: { filters: [], groupBys: [], searchFields: [{ id: 'label', labelKey: k('search.label') }], defaultFilters: [], maxGroupBys: 1 },
+  ...common,
+});
+
+export const AI_CONNECTIONS_LIST = defineLocalList({
+  op: aiConnectionsList,
+  key: 'parametres.ai.connections',
+  rowId: (c: AiConnection) => c.deviceId,
+  columns: connectionColumns(true),
+  page: (all, q) => connectionPage(all, q),
+  search: {
+    filters: [],
+    groupBys: [],
+    searchFields: [
+      { id: 'label', labelKey: k('search.label') },
+      { id: 'person', labelKey: k('search.person') },
+    ],
+    defaultFilters: [],
+    maxGroupBys: 1,
+  },
+  ...common,
+  sortFields: ['label', 'person', 'createdAt', 'lastUsedAt'],
+  // read only here: an admin cuts a connection from Appareils (devices.revoke, PIN)
+  rowOpens: false,
+});
+
+const RESULT_TONE: Record<string, BadgeTone> = { ok: 'success', denied: 'danger', error: 'danger' };
+const eventText = (r: AiToolCall) => i18n.t(`ai.event.${r.event}`, { ns: 'parametres' });
+
+export const AI_LOG_LIST = defineLocalList({
+  op: aiToolCallsList,
+  key: 'parametres.ai.log',
+  rowId: (r: AiToolCall) => String(r.id),
+  columns: [
+    { id: 'at', labelKey: k('log.at'), widget: 'date', value: (r) => r.at, sort: 'at', width: 170 },
+    { id: 'person', labelKey: k('log.person'), widget: 'text', value: (r) => r.displayName, sort: 'person', width: 180 },
+    { id: 'assistant', labelKey: k('log.assistant'), widget: 'text', value: (r) => r.clientName ?? r.vendor, width: 180 },
+    { id: 'event', labelKey: k('log.event'), widget: 'text', value: eventText, width: 150 },
+    { id: 'tool', labelKey: k('log.tool'), widget: 'text', value: (r) => r.tool, sort: 'tool', grow: true },
+    { id: 'args', labelKey: k('log.args'), widget: 'text', value: (r) => r.argsSummary, optional: 'hide', width: 220 },
+    { id: 'rows', labelKey: k('log.rows'), widget: 'text', value: (r) => (r.rowCount === null ? null : String(r.rowCount)), optional: 'show', width: 90 },
+    { id: 'duration', labelKey: k('log.duration'), widget: 'text', value: (r) => (r.durationMs === null ? null : `${r.durationMs} ms`), optional: 'hide', width: 100 },
+    {
+      id: 'result',
+      labelKey: k('log.result'),
+      widget: 'badge',
+      value: (r) => r.result,
+      // the server's word as it is (ok, denied, error, ...)
+      badge: (r) => ({ tone: RESULT_TONE[r.result] ?? 'neutral', s: r.result === 'ok' ? 'ok' : 'warn', labelKey: k('log.result'), text: r.result }),
+      width: 120,
+    },
+  ],
+  // the newest 200 (the op's most; older pages are not drawn here)
+  useInput: () => ({ limit: 200 }),
+  page: (all, q) =>
+    localPage([...all], q, {
+      search: { person: (r) => r.displayName ?? '', tool: (r) => r.tool ?? '' },
+      sort: { at: (r) => r.at, person: (r) => r.displayName ?? '', tool: (r) => r.tool ?? '' },
+    }),
+  search: {
+    filters: [],
+    groupBys: [],
+    searchFields: [
+      { id: 'person', labelKey: k('search.person') },
+      { id: 'tool', labelKey: k('search.tool') },
+    ],
+    defaultFilters: [],
+    maxGroupBys: 1,
+  },
+  sortFields: ['at', 'person', 'tool'],
+  defaultSort: { field: 'at', dir: 'desc' },
+  pageSize: 80,
+  selectionActions: [],
+  actionMenu: [],
+  createStub: false,
+  noCreate: true,
+  rowOpens: false,
+});
+
+function useMyConnection(id: string | null) {
+  const q = useOp(aiConnectionsMine, {}, { enabled: id !== null });
+  const data = id === null || q.data === undefined ? undefined : (q.data.find((c) => c.deviceId === id) ?? null);
+  return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+}
+
+const ro = (id: string, get: (c: AiConnection) => string | null, widget: 'char' | 'date' = 'char'): FieldDef<Record<string, never>, AiConnection> => ({
+  id,
+  labelKey: k(`fields.${id}`),
+  widget,
+  get: (_x, c) => (c ? get(c) : null),
+  readOnly: () => true,
+});
+
+export const MY_CONNECTION_FORM: FormDef<AiConnection, Record<string, never>> = {
+  key: 'parametres.ai.mine.form',
+  createStub: true,
+  editNeeds: [],
+  useRecord: useMyConnection,
+  recordId: (c) => c.deviceId,
+  title: (c) => c?.label ?? null,
+  toDraft: () => ({}),
+  validate: () => ({}),
+  save: (_c, _d, rec) => Promise.resolve(rec?.deviceId ?? ''),
+  canEdit: () => false,
+  status: () => '',
+  steps: [],
+  extraSteps: [],
+  banner: (c) => (connectionState(c) === 'revoked' ? { tone: 'info', labelKey: k('banner.revoked') } : null),
+  actions: (c) =>
+    c && !c.revokedAt
+      ? [
+          {
+            id: 'revoke',
+            labelKey: k('revoke'),
+            confirm: { titleKey: k('revokeTitle'), bodyKey: k('revokeBody'), values: (x) => ({ label: x.label, assistant: assistantText(x) }), confirmKey: k('revoke'), backKey: k('revokeBack') },
+            run: (cl, x) => cl.callOp(aiConnectionsRevokeMine, { deviceId: x.deviceId }),
+            // cut meanwhile (another tab, an admin): read again
+            reloadOn: ['not_found'],
+            doneKey: k('revoked'),
+          },
+        ]
+      : [],
+  left: [ro('assistant', assistantText), ro('scopes', scopesText), ro('state', (c) => i18n.t(`ai.state.${connectionState(c)}`, { ns: 'parametres' }))],
+  right: [ro('createdAt', (c) => c.createdAt, 'date'), ro('lastUsedAt', (c) => c.lastUsedAt, 'date'), ro('expiresAt', (c) => c.expiresAt, 'date')],
+  tabs: [],
+};
+
