@@ -3,8 +3,9 @@
 // servers' list totals (receipts.list / deliveries.list with the draft filter, limit 1): "N À traiter" = drafts
 // waiting to be validated, each a link to the list with that filter. A card the person may not see is not drawn
 // (never a 0). Odoo's per-warehouse cards: our operation types are not per depot (gaps I-00); the subtitle is
-// the company's default depot. The ⋮ menu, Retours / Manufacturing / PdV cards and the search are stubs.
-import { deliveriesList, locationsList, receiptsList } from '@erp/contract';
+// the company's default depot. The ⋮ menu, Manufacturing / PdV cards and the search are stubs.
+// GW5: the Retours card (after Livraisons, as the reference's): the bons de retour, "N À traiter" = drafts.
+import { deliveriesList, deliveryReturnsList, locationsList, receiptsList } from '@erp/contract';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -20,7 +21,7 @@ const k = (s: string) => `inventaire:overview.${s}` as LabelKey;
 const BASE = '/a/inventaire';
 
 export interface OpCard {
-  id: 'receipts' | 'internal' | 'deliveries';
+  id: 'receipts' | 'internal' | 'deliveries' | 'returns';
   titleKey: LabelKey;
   to: string;
   /** "N À traiter" (internal transfers are done at once: always 0, as the reference's card with nothing waiting). */
@@ -35,6 +36,8 @@ export interface OverviewCounts {
   deliveriesDraft: number | null;
   /** stock.view_movements: the internal transfers card. */
   internal: boolean;
+  /** GW5: draft bons de retour (sales.view); null or absent = no card. */
+  returnsDraft?: number | null;
 }
 
 /** The cards, in the reference's order; pure (the figures are the server's totals). */
@@ -50,6 +53,7 @@ export function overviewCards(c: OverviewCounts): OpCard[] {
     });
   if (c.internal) cards.push({ id: 'internal', titleKey: k('internal'), to: `${BASE}/interne`, todo: { count: 0, to: `${BASE}/interne` }, links: [] });
   if (c.deliveriesDraft !== null) cards.push({ id: 'deliveries', titleKey: k('deliveries'), to: `${BASE}/livraisons`, todo: { count: c.deliveriesDraft, to: `${BASE}/livraisons?f=draft` }, links: [] });
+  if (c.returnsDraft !== undefined && c.returnsDraft !== null) cards.push({ id: 'returns', titleKey: k('returns'), to: `${BASE}/retours`, todo: { count: c.returnsDraft, to: `${BASE}/retours?f=draft` }, links: [] });
   return cards;
 }
 
@@ -105,8 +109,9 @@ export function InventaireOverview() {
   const receipts = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
   const toCheck = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft', 'needs_check'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
   const deliveries = useOp(deliveriesList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
+  const returns = useOp(deliveryReturnsList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
   const locations = useOp(locationsList, {});
-  const used = [...(seeReceipts ? [receipts, toCheck] : []), ...(seeDeliveries ? [deliveries] : []), locations];
+  const used = [...(seeReceipts ? [receipts, toCheck] : []), ...(seeDeliveries ? [deliveries, returns] : []), locations];
   const body = () => {
     if (used.some((q) => q.isPending)) return <Loading rows={4} />;
     const failed = used.find((q) => q.error);
@@ -116,6 +121,7 @@ export function InventaireOverview() {
       receiptsCheck: seeReceipts ? (toCheck.data?.total ?? 0) : null,
       deliveriesDraft: seeDeliveries ? (deliveries.data?.total ?? 0) : null,
       internal: grants(granted, ['stock.view_movements']),
+      returnsDraft: seeDeliveries ? (returns.data?.total ?? 0) : null,
     });
     if (cards.length === 0) return <Empty help={label(k('empty'))} />;
     const depot = locations.data?.find((l) => l.isDefault && l.active)?.name ?? '';

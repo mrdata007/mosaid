@@ -47,6 +47,10 @@ const EnvSchema = z.object({
   // production, TRUST_PROXY is off and every WEB_ORIGINS entry is http on loopback.
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
   NODE_ENV: z.string().optional(),
+  // Marchés AI (0140/0141): the Claude API key. Absent or empty = no model client (the AI routes
+  // answer 503 ai_unavailable). Set = calls are possible, but only for a company whose switch is on,
+  // inside its budget. Never logged, never in git.
+  ANTHROPIC_API_KEY: z.string().optional(),
   // AI connectors (MCP plan M1). MCP_PUBLIC_URL = the issuer origin, e.g. https://mcp.mosaid.ma (the
   // connector URL people paste is <it>/mcp). Empty = no MCP or OAuth route is registered at all.
   MCP_PUBLIC_URL: z.string().default(''),
@@ -76,6 +80,11 @@ const EnvSchema = z.object({
   MCP_DRAFTS_PER_MIN: z.coerce.number().int().min(1).default(10),
   MCP_DRAFTS_PER_DAY: z.coerce.number().int().min(1).default(100),
   MCP_REGISTER_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
+  // Public site (mosaid.ma): exact origins allowed to send POST /v1/public/demo-request (CORS on that
+  // route only), comma-separated. https, or http on loopback for a local test.
+  PUBLIC_SITE_ORIGINS: z.string().default('https://mosaid.ma'),
+  // Demo requests: tries per IP address and hour (good, bad and honeypot all count).
+  DEMO_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(10),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -145,9 +154,15 @@ export interface Config {
   cookieSecure: boolean;
   /** AI connectors; absent or null = off. */
   mcp?: McpConfig | null;
+  /** Marchés AI: Claude API key (ANTHROPIC_API_KEY); null or absent = no model client. */
+  anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
   inboxReader?: 'off' | 'fake';
   inboxPollMs?: number;
+  /** Origins of the public site allowed to post a demo request; absent = ['https://mosaid.ma']. */
+  publicSiteOrigins?: readonly string[];
+  /** Demo requests per IP and hour; absent = 10. */
+  demoIpMaxPerHour?: number;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -232,6 +247,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // the Drive key; dev / tests on loopback keep "starts, Drive answers 500".
   if (!filesMasterKey && !bad.includes('FILES_MASTER_KEY') && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('FILES_MASTER_KEY');
   const mcp = mcpConfig(e, webOrigins, bad);
+  const publicSiteOrigins = e.PUBLIC_SITE_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  // https only in production (the 303 of a no-JS post goes there); http on loopback for a local test.
+  if (publicSiteOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) bad.push('PUBLIC_SITE_ORIGINS');
   if (e.INBOX_READER === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('INBOX_READER');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
@@ -253,7 +271,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     webOrigins,
     cookieSecure,
     mcp,
+    anthropicApiKey: e.ANTHROPIC_API_KEY?.trim() ? e.ANTHROPIC_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,
     inboxPollMs: e.INBOX_POLL_MS,
+    publicSiteOrigins,
+    demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,
   };
 }

@@ -7,6 +7,9 @@
     "avoirs": "Notes de crédit",
     "montants-a-regler": "Montants à régler",
     "paiements": "Paiements",
+    "portefeuille": "Portefeuille",
+    "remises": "Remises en banque",
+    "releve-client": "Relevé client",
     "relances": "Rapports de relance",
     "produits": "Produits",
     "clients": "Clients",
@@ -15,6 +18,7 @@
     "remboursements": "Remboursements",
     "montants-fournisseurs": "Montants à régler",
     "paiements-fournisseurs": "Paiements",
+    "factures-hors-delai": "Factures hors délai",
     "notes-de-frais": "Notes de frais de l'employé",
     "comptes-bancaires": "Comptes bancaires",
     "produits-fournisseurs": "Produits",
@@ -472,6 +476,164 @@
       "active": "Active",
       "yes": "Oui",
       "no": "Non"
+    }
+  },
+  "portefeuille": {
+    "columns": {
+      "dueDate": "Date d'encaissement convenue",
+      "method": "Type",
+      "number": "Numéro",
+      "partner": "Client / Fournisseur",
+      "bank": "Banque",
+      "paidOn": "Reçu le",
+      "late": "Retard",
+      "slip": "Remise",
+      "amount": "Montant",
+      "status": "Statut"
+    },
+    "filters": {
+      "week": "À déposer cette semaine",
+      "late": "En retard",
+      "bounced": "Impayés",
+      "suppliers": "Fournisseurs"
+    },
+    "search": {
+      "partner": "Client / Fournisseur",
+      "number": "Numéro"
+    },
+    "lateDays_one": "{{count}} jour de retard",
+    "lateDays_other": "{{count}} jours de retard",
+    "board": {
+      "empty": "Aucun chèque ni LCN pour ce filtre."
+    },
+    "status": {
+      "recorded": "En portefeuille",
+      "deposited": "Déposé",
+      "cleared": "Encaissé",
+      "bounced": "Impayé",
+      "cancelled": "Annulé"
+    }
+  },
+  "remises": {
+    "draftTitle": "Brouillon",
+    "columns": {
+      "number": "Numéro",
+      "depositedOn": "Date du dépôt",
+      "bank": "Banque",
+      "account": "Compte",
+      "lines": "Chèques / LCN",
+      "total": "Total",
+      "status": "Statut"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "done": "Déposée",
+      "cancelled": "Annulée"
+    },
+    "search": {
+      "number": "Numéro",
+      "bank": "Banque"
+    },
+    "fields": {
+      "bank": "Banque",
+      "account": "Compte",
+      "depositedOn": "Date du dépôt",
+      "note": "Note",
+      "createdAt": "Créée le",
+      "doneAt": "Validée le"
+    },
+    "tabLines": "Chèques et LCN",
+    "addLine": "Ajouter un chèque ou une LCN",
+    "line": {
+      "instrument": "Chèque / LCN",
+      "customer": "Client",
+      "dueDate": "Date d'encaissement convenue",
+      "bank": "Banque",
+      "amount": "Montant"
+    },
+    "total": "Total de la remise",
+    "actions": {
+      "done": "Valider",
+      "cancel": "Annuler la remise"
+    },
+    "cancel": {
+      "title": "Annuler la remise",
+      "body": "Les chèques de ce brouillon redeviennent disponibles. Rien n'a été déposé.",
+      "confirm": "Annuler la remise",
+      "back": "Retour"
+    },
+    "done": {
+      "title": "Valider la remise",
+      "body": "La remise reçoit son numéro REM- et chaque chèque passe à « Déposé ». Le code PIN est demandé.",
+      "date": "Date du dépôt",
+      "confirm": "Valider",
+      "cancel": "Annuler",
+      "retry": "Réessayer",
+      "working": "Envoi…",
+      "done": "Remise validée"
+    },
+    "errors": {
+      "instrument_unavailable": "Un chèque n'est plus disponible (déjà sur une autre remise ou déjà changé). Rechargez la remise.",
+      "invalid_transition": "Cette remise n'est plus un brouillon.",
+      "empty_document": "Ajoutez au moins un chèque ou une LCN avant de valider.",
+      "invalid_date": "Date refusée : pas dans le futur, ni avant le dernier changement d'un chèque.",
+      "already_decided": "C'est déjà fait : la page montre l'état actuel."
+    }
+  },
+  "releve": {
+    "customer": "Client",
+    "from": "Du",
+    "to": "Au",
+    "pick": "Choisissez un client pour voir son relevé.",
+    "badRange": "La date de début doit être avant la date de fin.",
+    "opening": "Solde d'ouverture au {{date}}",
+    "closing": "Solde de clôture au {{date}}",
+    "noLines": "Aucun mouvement sur la période.",
+    "owes": "Solde positif : le client doit ce montant.",
+    "columns": {
+      "date": "Date",
+      "document": "Pièce",
+      "payment": "Règlement",
+      "dueDate": "Échéance",
+      "debit": "Débit",
+      "credit": "Crédit",
+      "balance": "Solde"
+    },
+    "kind": {
+      "invoice": "Facture",
+      "opening": "Solde d'ouverture",
+      "credit_note": "Note de crédit",
+      "payment": "Paiement",
+      "payment_bounced": "Paiement rejeté",
+      "payment_cancelled": "Paiement annulé"
+    }
+  },
+  "horsDelai": {
+    "note": "Liste pour le comptable — aucune pénalité calculée, voir le comptable.",
+    "asOf": "Au",
+    "empty": "Aucune facture fournisseur au-delà de {{days}} jours.",
+    "bandSecond": "Plus de {{days}} jours",
+    "bandFirst": "De {{from}} à {{to}} jours",
+    "open": "Ouverte",
+    "settings": {
+      "title": "Seuils",
+      "first": "Premier seuil (jours)",
+      "second": "Second seuil (jours)",
+      "save": "Enregistrer",
+      "saved": "Seuils enregistrés",
+      "invalid": "Le premier seuil doit être plus petit que le second (entre 1 et 3650 jours).",
+      "readOnly": "Seuils : {{first}} et {{second}} jours."
+    },
+    "columns": {
+      "supplier": "Fournisseur",
+      "ref": "Référence fournisseur",
+      "number": "Numéro",
+      "invoiceDate": "Date de facturation",
+      "dueDate": "Échéance",
+      "total": "Total",
+      "open": "Reste à payer",
+      "settledOn": "Réglée le",
+      "days": "Jours"
     }
   }
 }

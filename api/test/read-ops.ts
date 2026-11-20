@@ -5,6 +5,9 @@ export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
   'people.list',
+  // 0156
+  'notices.mine',
+  'recovery.get',
   // 0106
   'company.legal_get',
   'enrolments.list',
@@ -34,6 +37,9 @@ export const READ_OPS = new Set([
   // Plan 4b S2 + aggregates
   'deliveries.list',
   'deliveries.get',
+  // 0168 bon de retour
+  'delivery_returns.list',
+  'delivery_returns.get',
   'invoices.list',
   'invoices.get',
   'quotes.aggregate',
@@ -132,6 +138,13 @@ export const READ_OPS = new Set([
   'tasks.get',
   'timesheets.list',
   'timesheets.aggregate',
+  // CRM (0145)
+  'opportunities.list',
+  'opportunities.aggregate',
+  'opportunities.get',
+  'crm_stages.list',
+  'crm_lost_reasons.list',
+  'crm_tags.list',
   // Pointage (0080)
   'attendance.sheet_get',
   'attendance.list',
@@ -153,6 +166,20 @@ export const READ_OPS = new Set([
   'tender_lines.list',
   'guarantees.list',
   'guarantees.get',
+  // MP3 (0130-0134): contracts and décomptes
+  'contracts.list',
+  'contracts.get',
+  'contract_term_sets.list',
+  'contract_lines.list',
+  'service_orders.list',
+  'amendments.list',
+  'receptions.list',
+  'attachements.list',
+  'attachements.get',
+  'decomptes.list',
+  'decomptes.get',
+  'holdbacks.list',
+  'public_payments.list',
   'company_qualifications.list',
   'vault.expiring',
   // 0135
@@ -184,6 +211,23 @@ export const READ_OPS = new Set([
   'customer_prices.list',
   'prices.for_line',
   'discount_limits.list',
+  // Wholesale G5 (0167)
+  'instruments.list',
+  'bank_deposits.list',
+  'bank_deposits.get',
+  'customers.statement',
+  'bills.late_list',
+  // Wholesale G3 (0165)
+  'customers.exposure',
+  'customers.credit_check',
+  'customers.credit_colour',
+  // Wholesale G4 (0166)
+  'delivery_zones.list',
+  'rep_scopes.list',
+  'rep.customers',
+  'rep.quotes',
+  'rep.orders',
+  'rep.quote_get',
   // Voice (0110)
   'voice.status',
   // AI connectors (0098)

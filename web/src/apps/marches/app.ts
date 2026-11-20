@@ -2,8 +2,11 @@
 // screens load on first use (screens.ts, one lazy chunk). Live: Appels d'offres (M-MP-01 board with drag, M-MP-02
 // list, M-MP-10 form, create dialog, M-MP-11 lost dialog), Cautions (W10b: M-MP-40 list / board / form with "Argent
 // bloqué en banque"), Échéances (M-MP-03), Pièces à renouveler (vault.expiring, drive.view), Configuration (M-MP-90).
-// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Recommandés (M-MP-07 / 08, reco.tsx; plan 2026-11-19 marches-recommendations). Replica build only (not built): Marchés, Décomptes, Paiements (MP3a / b,
-// MP4). No Odoo reference: our own M- ids. Every right is the server's (tenders.view / manage / submit, costs.view).
+// MP3 (contracts and décomptes, contracts.view): Marchés (M-MP-20 list / board by status, M-MP-21 form), Décomptes
+// (list, M-MP-31 form), Paiements (M-MP-50), and the attachement form (M-MP-30, no menu: opened from its contract).
+// Dossier du marché (M-MP-22, 0185 contracts.dossier, no menu: the contract's smart button).
+// Avis publiés (§6.10 M-MP-05 / 06, notices.tsx). Recommandés (M-MP-07 / 08, reco.tsx) and Analyse (M-MP-60, analyse.tsx;
+// plan 2026-11-19 marches-recommendations). No Odoo reference: our own M- ids. Every right is the server's (tenders.view / manage / submit, contracts.view / manage / post, costs.view).
 // Marchés AI (0140 / 0141): the review of an AI proposal (ia, opened from the tender's IA tab, not in the menu) and
 // Configuration › Coûts IA (ai.usage_summary, owner only: the menu needs ai_log.view, which no template role holds,
 // and the page itself shows nothing to anyone but the owner).
@@ -24,10 +27,10 @@ export const MARCHES: AppDef = {
   needs: ['tenders.view'],
   menu: [
     head('ao-menu', [leaf('appels-offres'), { ...leaf('recommandes'), badge: AlertsBadge }, leaf('avis')]),
-    leaf('contrats', true),
+    leaf('contrats'),
     leaf('cautions'),
-    leaf('decomptes', true),
-    leaf('paiements', true),
+    leaf('decomptes'),
+    leaf('paiements'),
     leaf('echeances'),
     leaf('pieces'),
     leaf('analyse'),
@@ -47,9 +50,14 @@ export const MARCHES: AppDef = {
     avis: act('avis', [], ['kanban', 'list']),
     // M-MP-07 Recommandés (marches_reco.list; the board above stays the opening screen); M-MP-08 its side panel (reco.tsx)
     recommandes: act('recommandes', []),
-    contrats: act('contrats', []),
-    decomptes: act('decomptes', []),
-    paiements: act('paiements', []),
+    // M-MP-20 list (default) · board by status
+    contrats: act('contrats', ['contracts.view'], ['list', 'kanban'], ['list', 'kanban']),
+    decomptes: act('decomptes', ['contracts.view'], ['list'], ['list']),
+    paiements: act('paiements', ['contracts.view']),
+    // M-MP-30: the attachement form, opened from its contract (no menu entry)
+    attachements: act('attachements', ['contracts.view']),
+    // M-MP-22: the Dossier du marché of one contract, opened from its smart button (no menu entry)
+    dossier: act('dossier', ['contracts.view']),
     analyse: act('analyse', []),
   },
 };

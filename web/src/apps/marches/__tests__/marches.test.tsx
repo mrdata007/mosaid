@@ -72,8 +72,8 @@ describe('Marchés app by right', () => {
     expect(visibleApps([MARCHES], new Set(ROLE_CODES.achats))).toHaveLength(0);
     const owner = JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.owner)));
     for (const live of ['"appels-offres"', '"recommandes"', '"avis"', '"cautions"', '"echeances"', '"analyse"', '"configuration"']) expect(owner).toContain(live);
+    // MP3: Marchés / Décomptes / Paiements need contracts.view (contracts.test.tsx)
     for (const stub of ['"contrats"', '"decomptes"', '"paiements"']) expect(owner).not.toContain(stub);
-    expect(JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.owner), true))).toContain('"decomptes"');
     expect(JSON.stringify(visibleMenu(MARCHES, new Set(ROLE_CODES.checker)))).not.toContain('"configuration"');
   });
 });

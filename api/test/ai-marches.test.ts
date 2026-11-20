@@ -33,7 +33,7 @@ let noAi: ReturnType<typeof buildServer>;
 
 const KROOT = fileURLToPath(new URL('../../knowledge', import.meta.url));
 const PACKS = packVersionString(loadPacksFor(KROOT, ['btp']));
-const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\nRC test AO 7/2030\n%%EOF\n');
+const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n2 0 obj\n<< /Type /Page >>\nendobj\nRC test AO 7/2030\n%%EOF\n');
 
 /** The fake model: answers from a queue, keeps every request it got. */
 const seen: ModelRequest[] = [];
@@ -331,5 +331,27 @@ describe('cost ops', () => {
     expect(s.spentMicroUsd).toBe(14780);
     expect(s.recent).toHaveLength(4);
     expect((await data<{ spentMicroUsd: number }>('ai.usage_summary', key(B, 'owner'))).spentMicroUsd).toBe(0);
+  });
+});
+
+describe('construction pack off (0175)', () => {
+  it('tender-read / tender-go -> 403 pack_off before any model call or row; ai_proposals.* refused; ai.budget still answers', async () => {
+    const pack = (on: boolean) => admin('UPDATE companies SET construction_pack = $2 WHERE id = $1', [A.companyId, on]);
+    const rows = async () => (await admin<{ n: number }>('SELECT count(*)::int AS n FROM tender_ai_proposals'))[0]!.n;
+    const before = { calls: seen.length, rows: await rows() };
+    await pack(false);
+    try {
+      const r = await read(key(A, 'ventes'), { clientEventId: randomUUID(), tenderId: T, documentIds: [DOC] });
+      expect({ status: r.statusCode, body: r.json() as unknown }).toEqual({ status: 403, body: { code: 'pack_off' } });
+      const g = await go(key(A, 'ventes'), { clientEventId: randomUUID(), tenderId: T });
+      expect({ status: g.statusCode, body: g.json() as unknown }).toEqual({ status: 403, body: { code: 'pack_off' } });
+      expect(seen.length).toBe(before.calls);
+      expect(await rows()).toBe(before.rows);
+      expect(await op('ai_proposals.list', key(A, 'owner'), { tenderId: T })).toEqual({ status: 403, body: { code: 'pack_off' } });
+      expect((await op('ai.budget', key(A, 'owner'))).status).toBe(200);
+    } finally {
+      await pack(true);
+    }
+    expect((await op('ai_proposals.list', key(A, 'owner'), { tenderId: T })).status).toBe(200);
   });
 });

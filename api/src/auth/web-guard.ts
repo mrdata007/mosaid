@@ -28,6 +28,10 @@ const SAFE = new Set(['GET', 'HEAD']);
 /** True when the request is allowed by the guard. Exported for unit tests. */
 export function webGuardAllows(req: FastifyRequest, o: WebGuardOptions, allowed: ReadonlySet<string>): boolean {
   const route = req.routeOptions.url ?? '';
+  // /v1/public/* (the public site's form) never reads a session or a cookie: a browser sending our
+  // cookies along (mosaid.ma and app.mosaid.ma are the same site) must not be refused there. Those
+  // routes check their own Origin list (public/demo-request.ts).
+  if (route.startsWith('/v1/public/')) return true;
   const isWeb = route.startsWith('/v1/web/');
   const usesCookie = bearerToken(req.headers.authorization) === null && (hasCookie(req, o.cookies.session) || hasCookie(req, o.cookies.device));
   if (!isWeb && !usesCookie) return true;

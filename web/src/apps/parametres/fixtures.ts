@@ -19,6 +19,7 @@ import {
   peopleSetFace,
   peopleSetRole,
   peopleUnlock,
+  peopleUnlockNow,
   rolesAssignable,
   rolesCreate,
   rolesList,
@@ -62,7 +63,7 @@ export function demoRoles(): Role[] {
 export function demoPeople(): Person[] {
   const p = (userId: string, displayName: string, roleId: string, extra: Partial<Person> = {}): Person => {
     const role = demoRoles().find((x) => x.id === roleId)!;
-    return { userId, displayName, facePhotoPath: `file:${userId.replace('-8000-', '-9000-')}`, isShopAccount: false, roleId, roleName: role.name, isOwner: role.isOwner, active: true, hasPin: true, locked: false, phoneTail: userId.slice(-2), manageable: true, ...extra };
+    return { userId, displayName, facePhotoPath: `file:${userId.replace('-8000-', '-9000-')}`, isShopAccount: false, roleId, roleName: role.name, isOwner: role.isOwner, active: true, hasPin: true, locked: false, phoneTail: userId.slice(-2), manageable: true, lockMinutesLeft: null, ...extra };
   };
   return [
     p(PERSON.owner, 'Samir Démo', ROLE.owner, { manageable: false }),
@@ -134,6 +135,8 @@ export interface AdminOptions {
   owner?: boolean;
   /** The PIN was typed recently: no step-up asked. Default false (the first change asks it). */
   fresh?: boolean;
+  /** 0156: the locked person's lock is a worker's timed lock (12 minutes left) instead of until unlocked. */
+  timedLock?: boolean;
 }
 
 /** POST /v1/files for a face photo (kind face since 0106, contract files.ts FileUploadAnswer): the id the page made. */
@@ -151,6 +154,7 @@ const fail = (status: number, code: string): Answer => ({ status, body: { code }
 export function adminServer(opts: AdminOptions = {}) {
   const owner = opts.owner ?? true;
   const state = { roles: demoRoles(), people: demoPeople(), devices: demoDevices(), enrolments: demoEnrolments(), legal: demoLegal(), fresh: opts.fresh ?? false, codes: [] as string[], made: 0 };
+  if (opts.timedLock) Object.assign(state.people.find((p) => p.userId === PERSON.locked)!, { lockMinutesLeft: 12 });
   const role = (id: string) => state.roles.find((r) => r.id === id);
   const person = (id: string) => state.people.find((p) => p.userId === id);
   const counted = () => state.roles.map((r) => ({ ...r, members: state.people.filter((p) => p.roleId === r.id && p.active).length }));
@@ -205,7 +209,14 @@ export function adminServer(opts: AdminOptions = {}) {
       const d = state.devices.find((x) => x.id === i.deviceId && x.userId === i.userId && !x.revokedAt);
       if (!p || !d) return fail(404, 'not_found');
       const wasLocked = p.locked;
-      Object.assign(p, { locked: false, hasPin: false });
+      Object.assign(p, { locked: false, hasPin: false, lockMinutesLeft: null });
+      return ok({ wasLocked });
+    }),
+    guarded(peopleUnlockNow, (i) => {
+      const p = manageable(i.userId);
+      if (!p) return fail(404, 'not_found');
+      const wasLocked = p.locked && p.lockMinutesLeft !== null;
+      if (wasLocked) Object.assign(p, { locked: false, lockMinutesLeft: null });
       return ok({ wasLocked });
     }),
     guarded(peopleCreate, (i) => {
@@ -215,7 +226,7 @@ export function adminServer(opts: AdminOptions = {}) {
       if (String(i.phone).endsWith('99')) return fail(409, 'phone_taken');
       state.made += 1;
       const userId = uid(100 + state.made);
-      state.people.push({ userId, displayName: String(i.displayName), facePhotoPath: String(i.facePhotoPath), isShopAccount: false, roleId: r.id, roleName: r.name, isOwner: r.isOwner, active: true, hasPin: false, locked: false, phoneTail: String(i.phone).slice(-2), manageable: true });
+      state.people.push({ userId, displayName: String(i.displayName), facePhotoPath: String(i.facePhotoPath), isShopAccount: false, roleId: r.id, roleName: r.name, isOwner: r.isOwner, active: true, hasPin: false, locked: false, phoneTail: String(i.phone).slice(-2), manageable: true, lockMinutesLeft: null });
       return ok({ id: userId });
     }),
     guarded(peopleCreateShop, (i) => {
@@ -223,7 +234,7 @@ export function adminServer(opts: AdminOptions = {}) {
       if (!r || !r.draftOnly) return fail(409, 'draft_only_role');
       state.made += 1;
       const userId = uid(100 + state.made);
-      state.people.push({ userId, displayName: String(i.label), facePhotoPath: null, isShopAccount: true, roleId: r.id, roleName: r.name, isOwner: false, active: true, hasPin: false, locked: false, phoneTail: null, manageable: true });
+      state.people.push({ userId, displayName: String(i.label), facePhotoPath: null, isShopAccount: true, roleId: r.id, roleName: r.name, isOwner: false, active: true, hasPin: false, locked: false, phoneTail: null, manageable: true, lockMinutesLeft: null });
       return ok({ id: userId });
     }),
     guarded(

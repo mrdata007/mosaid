@@ -8,6 +8,8 @@ import { Id } from './common.js';
 import { IsoDate, QuoteStatus } from './sales.js';
 
 export const AggDimension = z.enum(['status', 'customer', 'month', 'year']);
+/** orders.aggregate only (0166, V-14 Analyse par vendeurs): + the order's salesperson. */
+export const OrderAggDimension = z.enum(['status', 'customer', 'month', 'year', 'salesperson']);
 /** Cells returned at most; `truncated` says more existed. */
 export const AGG_MAX_CELLS = 2000;
 
@@ -82,7 +84,15 @@ export const quotesAggregate = defineOp({
  */
 export const ordersAggregate = defineOp({
   name: 'orders.aggregate',
-  input: aggInput(ORDER_FILTERS),
+  input: z
+    .strictObject({
+      rows: OrderAggDimension,
+      cols: OrderAggDimension.nullable().default(null),
+      filters: z.array(z.enum(ORDER_FILTERS)).max(ORDER_FILTERS.length).default([]),
+      search: ListSearch,
+      ...Period,
+    })
+    .refine((v) => v.cols === null || v.cols !== v.rows, { message: 'same dimension twice' }),
   output: AggAnswer,
 });
 

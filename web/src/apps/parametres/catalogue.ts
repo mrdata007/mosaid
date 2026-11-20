@@ -21,7 +21,7 @@ export interface CodeGroup {
 const c = (code: string, requires: readonly string[] = [], shopSafe = false): CodeInfo => ({ code, requires, shopSafe });
 
 export const CODE_GROUPS: readonly CodeGroup[] = [
-  { id: 'ventes', codes: [c('sales.view', ['sale_prices.view', 'partners.view']), c('sales.manage', ['sales.view']), c('sales.post', ['sales.manage', 'stock.post']), c('sale_prices.view'), c('pricelists.manage', ['sale_prices.view'])] },
+  { id: 'ventes', codes: [c('sales.view', ['sale_prices.view', 'partners.view']), c('sales.manage', ['sales.view']), c('sales.post', ['sales.manage', 'stock.post']), c('sale_prices.view'), c('pricelists.manage', ['sale_prices.view']), c('sales.own', ['sale_prices.view'])] },
   {
     id: 'achats',
     codes: [c('purchases.draft', [], true), c('purchases.view', ['purchase_prices.view', 'partners.view']), c('purchases.manage', ['purchases.view']), c('purchases.post', ['purchases.manage', 'stock.post']), c('purchase_prices.view')],
@@ -31,6 +31,7 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
     codes: [
       c('payments.view', ['sales.view']),
       c('payments.record', ['payments.view']),
+      c('credit.manage', ['payments.view']),
       c('supplier_payments.view', ['purchases.view']),
       c('supplier_payments.record', ['supplier_payments.view']),
       c('cash.view'),
@@ -81,7 +82,9 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('attendance.approve', ['employees.view', 'sites.view_all']),
     ],
   },
-  { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage'])] },
+  // 0145 CRM: own cards, every card, write cards and tags, configure stages and lost reasons
+  { id: 'crm', codes: [c('crm.view'), c('crm.view_all', ['crm.view']), c('crm.manage', ['crm.view']), c('crm.configure', ['crm.manage'])] },
+  { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage']), c('contracts.view'), c('contracts.manage', ['contracts.view']), c('contracts.post', ['contracts.manage'])] },
   { id: 'documents', codes: [c('drive.view'), c('drive.upload', ['drive.view']), c('drive.manage', ['drive.view'])] },
   // 0115 Boîte de réception: inbox.submit is shop-safe (the shop phone sends papers)
   { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view'])] },
@@ -131,6 +134,20 @@ export function toggleCode(set: ReadonlySet<string>, code: string, on: boolean):
 export function tickable(code: string, draftOnly: boolean): boolean {
   if (!draftOnly) return true;
   return withRequired(code).every((x) => BY_CODE.get(x)?.shopSafe === true);
+}
+
+/** Price codes that are not limited to the person's own sites (0170). */
+export const SITE_PRICE_CODES = ['purchase_prices.view', 'sale_prices.view'] as const;
+
+/**
+ * 0170 (Ali 2026-11-19): a role with a site code and no sites.view_all is limited to its own sites for stock
+ * (the server's app.stock_site_scoped), but an explicit price right still wins: it shows prices outside those
+ * sites (e.g. depot receipts). The ticked price codes of such a role, for a warning; [] otherwise. Never blocks.
+ */
+export function sitePriceMix(codes: Iterable<string>): string[] {
+  const set = new Set(codes);
+  const siteScoped = !set.has('sites.view_all') && (set.has('sites.view') || set.has('site_requests.draft') || set.has('attendance.draft'));
+  return siteScoped ? SITE_PRICE_CODES.filter((x) => set.has(x)) : [];
 }
 
 /** Codes of a draft-only role that break the shop rule (the database refuses them). */

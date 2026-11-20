@@ -127,6 +127,10 @@ export const SALES_ENTRIES = [
                            'orderDisplayNumber', (SELECT app._doc_display_number('sales_order', o.year, o.number)
                                                     FROM public.sales_orders o WHERE o.company_id = q.company_id AND o.quote_id = q.id),
                            'cancelledAt', q.cancelled_at,
+                           -- 0166 (GW3): the Vendeur, the rep source and submission
+                           'salespersonUserId', q.salesperson_user_id,
+                           'salespersonName', (SELECT u.display_name FROM public.users u WHERE u.id = q.salesperson_user_id),
+                           'source', q.source, 'submittedAt', q.submitted_at,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
@@ -332,6 +336,9 @@ export const SALES_ENTRIES = [
                            'quoteDisplayNumber', (SELECT app._doc_display_number('quote', q.year, q.number) FROM public.quotes q
                                                    WHERE q.company_id = o.company_id AND q.id = o.quote_id),
                            'projectId', o.project_id, 'createdAt', o.created_at,
+                           -- 0166 (GW3): the Vendeur
+                           'salespersonUserId', o.salesperson_user_id,
+                           'salespersonName', (SELECT u.display_name FROM public.users u WHERE u.id = o.salesperson_user_id),
                            'htCentimes', o.ht_centimes, 'vatCentimes', o.vat_centimes, 'ttcCentimes', o.ttc_centimes,
                            'invoiceStatus', CASE WHEN o.status = 'cancelled' THEN 'nothing_to_invoice'
                                                  WHEN coalesce(p.any_left, false) THEN 'to_invoice'

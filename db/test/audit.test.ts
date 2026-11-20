@@ -9,6 +9,8 @@ import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type Seed
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 export const AUDITED_TABLES = [
+  // CRM (0145): cards carry an expected revenue.
+  'opportunities',
   'companies',
   'memberships',
   'enrolled_devices',
@@ -88,6 +90,12 @@ export const AUDITED_TABLES = [
   'price_list_rules',
   'customer_item_prices',
   'discount_limits',
+  // 0167: bank deposit slips and their lines (money: which cheques / LCN went to the bank, the total)
+  'bank_deposits',
+  'bank_deposit_lines',
+  // Wholesale G4 (0166): delivery zones, the reps' customer scope
+  'delivery_zones',
+  'rep_scopes',
   // 0101: the keeping periods of personal photos and the bin (who changed them, when)
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
@@ -108,6 +116,24 @@ export const AUDITED_TABLES = [
   // 0182: saved searches (per person; tender_reco_visits is not audited: a visit cursor, no money)
   'tender_reco_alerts',
   'ai_corrections',
+  // 0168: bon de retour (every write: draft, lines, post, cancel)
+  'delivery_returns',
+  'delivery_return_lines',
+  // Marchés contracts and décomptes (0130-0134): every table (money, deadlines, the buyer's figures)
+  'contract_term_sets',
+  'contracts',
+  'contract_price_lines',
+  'service_orders',
+  'contract_amendments',
+  'contract_receptions',
+  'attachements',
+  'attachement_lines',
+  'decomptes',
+  'decompte_lines',
+  'decompte_adjustments',
+  'invoice_holdbacks',
+  'payment_clocks',
+  'payment_clock_suspensions',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

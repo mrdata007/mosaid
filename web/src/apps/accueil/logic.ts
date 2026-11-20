@@ -3,7 +3,7 @@
 // a figure not asked = no tile, never a 0), the list each tile opens, and the "page d'accueil" preference.
 import type { accountingDashboard, marchesRecoDigest, OpOutput, purchaseOrdersKpis, tendersList } from '@erp/contract';
 import { grants } from '../permissions';
-import { findAction, grantsAction, type AppDef } from '../registry';
+import { findAction, grantsAction, grantsApp, type AppDef } from '../registry';
 
 export type Dashboard = OpOutput<typeof accountingDashboard>;
 export type PoKpis = OpOutput<typeof purchaseOrdersKpis>;
@@ -141,7 +141,7 @@ export const TARGETS: Readonly<Record<TileId, Target>> = {
 export function targetUrl(apps: readonly AppDef[], granted: ReadonlySet<string>, t: Target): string | null {
   const found = findAction(apps, t.app, t.action);
   // the app's own right too (e.g. Marchés needs tenders.view, its actions need nothing more)
-  if (!found || !grants(granted, found.app.needs) || !grantsAction(granted, found.action)) return null;
+  if (!found || !grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return null;
   return `/a/${t.app}/${t.action}${t.query ? `?${t.query}` : ''}`;
 }
 

@@ -18,6 +18,11 @@ export const NOTHING_WRITTEN: readonly string[] = [
   'invalid_input',
   'invalid_transition',
   'already_decided',
+  // MP3 (0130-0133): refused before any write
+  'terms_incomplete',
+  'cumulative_decrease',
+  'totals_mismatch',
+  'negative_instalment',
   // Marchés AI (0141): the begin of a run raises before its insert; ai_unavailable answers before any write.
   'ai_unavailable',
   'ai_disabled',
@@ -105,6 +110,10 @@ export const TENDER_CODES = [
   'not_found',
   'too_large',
   'closed_stage',
+  'terms_incomplete',
+  'cumulative_decrease',
+  'totals_mismatch',
+  'negative_instalment',
   'ai_unavailable',
   'ai_disabled',
   'ai_budget_exceeded',

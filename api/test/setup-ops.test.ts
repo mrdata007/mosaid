@@ -174,6 +174,17 @@ const postedDn = async () => {
   await asOwner('SELECT app.post_delivery_note($1)::text AS id', [d]);
   return d;
 };
+// 0168: a posted note and its line; a draft bon de retour of 1 on it.
+const dnForReturn = async () => {
+  const dn = await postedDn();
+  const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM delivery_note_lines WHERE delivery_note_id = $1', [dn])))[0]!.id;
+  return { dn, line };
+};
+const draftBr = async () => {
+  const { dn, line } = await dnForReturn();
+  const id = await asOwner(`SELECT app.create_delivery_return($1, $2::jsonb, 'refus')::text AS id`, [dn, JSON.stringify([{ delivery_note_line_id: line, qty: 1 }])]);
+  return { id, line };
+};
 
 // Plan 4b W12a: chatter on an item (every member may see it; writes need chatter.post).
 const ITEM = () => ({ recordType: 'item', recordId: cat.wood });
@@ -235,6 +246,14 @@ const siteRequest = async () =>
   asOwner(`SELECT app.draft_site_request_once(gen_random_uuid(), $1, NULL, '', '[{"text": "Ciment", "qty": 1}]'::jsonb)::text AS id`, [await site()]);
 // Projets (0066) fixtures: one open project for reads and task / line writes; fresh projects, tasks and
 // draft lines where a call changes their state (accept, close, cancel, reopen, drag, validate, delete).
+// CRM (0145): a fresh card of the owner (salesperson and author) with the customer; the company's stages.
+const crmCard = () =>
+  asOwner(`SELECT app.opportunity_create_once(gen_random_uuid(), $1, NULL, jsonb_build_object('customer_id', $2::text))::text AS id`, [`Carte ${uniq()}`, customer]);
+const crmStageIds = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM crm_stages WHERE company_id = $1 ORDER BY position', [A.companyId]))).map((r) => r.id);
+const crmReason = async () =>
+  (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM crm_lost_reasons WHERE company_id = $1 AND active ORDER BY name LIMIT 1', [A.companyId])))[0]!.id;
+
 let pjProjectId = '';
 let pjTagId = '';
 const newProject = () => asOwner(`SELECT app.create_project($1, 'test/p.jpg')::text AS id`, [`Projet ${uniq()}`]);
@@ -331,6 +350,8 @@ const newRule = async () =>
   asOwner('SELECT app.save_price_list_rule($1::jsonb)::text AS id', [
     JSON.stringify({ price_list_id: await newPriceList(), item_id: cat.wood, fixed_price_centimes: 100 }),
   ]);
+// Wholesale G5 (0167): a fresh draft deposit slip (cancel probes need a draft each time).
+const newSlip = () => asOwner('SELECT app.save_bank_deposit($1::jsonb)::text AS id', ['{}']);
 const newCustomerPrice = async () =>
   asOwner('SELECT app.save_customer_price($1::jsonb)::text AS id', [JSON.stringify({ customer_id: await newCustomer(), item_id: cat.wood, price_centimes: 100 })]);
 
@@ -358,6 +379,12 @@ const BODIES: Record<string, () => Promise<object>> = {
   'people.set_role': async () => ({ userId: await member(), roleId: A.roleIds.rep }),
   'people.reset_pin': async () => memberWithPhone(),
   'people.unlock': async () => memberWithPhone(),
+  // 0156
+  'people.unlock_now': async () => ({ userId: await member() }),
+  'notices.mine': async () => ({}),
+  'notices.read': async () => ({}),
+  'recovery.get': async () => ({}),
+  'recovery.set_email': async () => ({ email: `r-${uniq()}@example.test` }),
   // Admin ops (0106)
   'people.rename': async () => ({ userId: await member(), displayName: `N ${uniq()}` }),
   'people.set_face': async () => {
@@ -781,6 +808,55 @@ const BODIES: Record<string, () => Promise<object>> = {
   'guarantees.mark_released': async () => ({ guaranteeId: await mpGuarantee(true) }),
   'guarantees.mark_called': async () => ({ guaranteeId: await mpGuarantee(true), note: 'Probe' }),
   'guarantees.request_check': async () => ({ guaranteeId: await mpGuarantee(true) }),
+  // MP3 contracts (0130-0134): unknown ids where the permission check is all that matters (a role
+  // with the code gets 404 / a business answer); contracts.create makes a real contract.
+  'contracts.list': async () => ({ filters: ['en_cours', 'public', 'late'], groupBy: 'status', search: { field: 'number', text: 'm' } }),
+  'contracts.get': async () => ({ contractId: randomUUID() }),
+  'contracts.dossier': async () => ({ contractId: randomUUID() }),
+  'contracts.create_from_tender': async () => ({ clientEventId: randomUUID(), tenderId: randomUUID(), number: `M ${uniq()}`, approvalNotifiedOn: '2026-01-05', executionDays: 90 }),
+  'contracts.create': async () => ({
+    clientEventId: randomUUID(),
+    number: `M ${uniq()}`,
+    object: 'Probe',
+    nature: 'travaux',
+    clientKind: 'public',
+    customerId: customer,
+    approvalNotifiedOn: '2026-01-05',
+    executionDays: 90,
+    lines: [{ kind: 'prix', priceNo: '1', designation: 'Probe', unit: 'm3', quantity: 10, unitPriceCentimes: 5000, vatRateBp: 2000 }],
+  }),
+  'contracts.update': async () => ({ contractId: randomUUID(), fields: { object: 'Probe' } }),
+  'contracts.update_terms': async () => ({ contractId: randomUUID(), terms: { paymentDays: 60 } }),
+  'contracts.request_terms_check': async () => ({ contractId: randomUUID() }),
+  'contracts.set_status': async () => ({ contractId: randomUUID(), status: 'resilie', note: 'Probe' }),
+  'contract_term_sets.list': async () => ({}),
+  'contract_term_sets.save': async () => ({ termSetId: randomUUID(), terms: { paymentDays: 60 } }),
+  'contract_lines.list': async () => ({ contractId: randomUUID() }),
+  'service_orders.list': async () => ({ contractId: randomUUID() }),
+  'service_orders.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), fields: { kind: 'autre', notifiedOn: '2026-01-05' } }),
+  'service_orders.delete': async () => ({ serviceOrderId: randomUUID() }),
+  'amendments.list': async () => ({ contractId: randomUUID() }),
+  'amendments.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), fields: { reason: 'Probe', amountChangeHtCentimes: 100 } }),
+  'amendments.approve': async () => ({ amendmentId: randomUUID() }),
+  'receptions.list': async () => ({ contractId: randomUUID() }),
+  'receptions.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), kind: 'provisoire', fields: { receivedOn: '2026-06-01' } }),
+  'contract_guarantees.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), kind: 'autre', fields: { amountCentimes: 100 } }),
+  'attachements.list': async () => ({ contractId: randomUUID() }),
+  'attachements.get': async () => ({ attachementId: randomUUID() }),
+  'attachements.save': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), fields: { periodFrom: '2026-02-01', periodTo: '2026-02-28' } }),
+  'attachements.file': async () => ({ attachementId: randomUUID() }),
+  'attachements.accept': async () => ({ attachementId: randomUUID() }),
+  'decomptes.list': async () => ({ filters: ['brouillon', 'public'], groupBy: 'contract', search: { field: 'contract', text: 'm' } }),
+  'decomptes.get': async () => ({ decompteId: randomUUID() }),
+  'decomptes.create': async () => ({ clientEventId: randomUUID(), contractId: randomUUID(), periodTo: '2026-02-28' }),
+  'decomptes.save': async () => ({ decompteId: randomUUID(), fields: { penaltyDaysOurs: 0 } }),
+  'decomptes.propose': async () => ({ decompteId: randomUUID() }),
+  'decomptes.record_approved': async () => ({ decompteId: randomUUID(), approvedOn: '2026-03-10', buyerNetCumCentimes: 100 }),
+  'decomptes.request_check': async () => ({ decompteId: randomUUID() }),
+  'decomptes.create_invoice': async () => ({ clientEventId: randomUUID(), decompteId: randomUUID() }),
+  'holdbacks.list': async () => ({ state: 'open' }),
+  'public_payments.list': async () => ({ state: 'late' }),
+  'payment_clocks.save': async () => ({ decompteId: randomUUID(), filedOn: '2026-03-01' }),
   'company_qualifications.list': async () => ({}),
   'company_qualifications.save': async () => ({ fields: { sectorCode: 'A', class: '3' } }),
   'company_qualifications.delete': async () => ({ qualificationId: await mpQual() }),
@@ -847,6 +923,50 @@ const BODIES: Record<string, () => Promise<object>> = {
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
+  // Wholesale G5 (0167)
+  'instruments.list': async () => ({}),
+  'bank_deposits.list': async () => ({}),
+  'bank_deposits.get': async () => ({ id: await newSlip() }),
+  'bank_deposits.save': async () => ({ note: 'Probe' }),
+  'bank_deposits.cancel': async () => ({ id: await newSlip() }),
+  // Unknown slip -> not_found, past the permission check.
+  'bank_deposits.done': async () => ({ clientEventId: randomUUID(), id: randomUUID(), depositedOn: '2026-01-15' }),
+  'customers.statement': async () => ({ customerId: customer, from: '2026-01-01', to: '2026-01-31' }),
+  'bills.late_list': async () => ({}),
+  'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
+  // Bon de retour (0168)
+  'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
+  'delivery_returns.get': async () => ({ deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.create': async () => {
+    const { dn, line } = await dnForReturn();
+    return { clientEventId: randomUUID(), deliveryNoteId: dn, reason: 'refus', lines: [{ deliveryNoteLineId: line, qty: 1 }] };
+  },
+  'delivery_returns.update': async () => {
+    const { id, line } = await draftBr();
+    return { deliveryReturnId: id, reason: 'erreur', lines: [{ deliveryNoteLineId: line, qty: 1, returnTo: 'damaged' }] };
+  },
+  'delivery_returns.post': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
+  'delivery_returns.cancel': async () => ({ clientEventId: randomUUID(), deliveryReturnId: (await draftBr()).id }),
+  // Wholesale G3 (0165)
+  'customers.exposure': async () => ({ customerId: customer }),
+  'customers.credit_check': async () => ({ customerId: customer, extraCentimes: 100 }),
+  'customers.credit_colour': async () => ({ customerId: customer }),
+  'customers.set_credit': async () => ({ clientEventId: randomUUID(), customerId: customer, creditLimitCentimes: null, maxOverdueDays: null }),
+  'company.set_credit_warn_pct': async () => ({ pct: 80 }),
+  // Wholesale G4 (0166). Rep writes on an unknown customer / quote: not_found past the guard.
+  'customers.set_salesperson': async () => ({ customerId: customer, userId: null }),
+  'customers.set_visit': async () => ({ customerId: customer, zoneId: null, visitNote: null }),
+  'delivery_zones.list': async () => ({}),
+  'delivery_zones.save': async () => ({ name: `Zone ${uniq()}` }),
+  'rep_scopes.list': async () => ({}),
+  'rep_scopes.set': async () => ({ userId: A.userIds.rep, scope: 'own' }),
+  'rep.customers': async () => ({}),
+  'rep.quotes': async () => ({}),
+  'rep.orders': async () => ({}),
+  'rep.quote_get': async () => ({ quoteId: randomUUID() }),
+  'rep.quote_create': async () => ({ clientEventId: randomUUID(), customerId: randomUUID(), lines: [] }),
+  'rep.quote_update': async () => ({ clientEventId: randomUUID(), quoteId: randomUUID(), lines: [] }),
+  'rep.quote_submit': async () => ({ clientEventId: randomUUID(), quoteId: randomUUID() }),
   // Voice (0110)
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
@@ -879,6 +999,26 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ai_proposals.reject': async () => ({ proposalId: randomUUID() }),
   'ai.budget': async () => ({}),
   'ai.usage_summary': async () => ({}),
+  // CRM (0145). Writes on the owner's card: a role with crm.manage but not crm.view_all gets not_found
+  // past the guard (the row rule), which the matrix counts as allowed by the guard.
+  'opportunities.list': async () => ({ filters: ['open', 'mine'], groupBy: 'stage', search: { field: 'contact', text: 'probe' } }),
+  'opportunities.aggregate': async () => ({ filters: ['overdue'] }),
+  'opportunities.get': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.create': async () => ({ clientEventId: randomUUID(), name: 'Probe', contactName: 'Contact', expectedRevenueCentimes: 100_00, priority: 2 }),
+  'opportunities.update': async () => ({ opportunityId: await crmCard(), fields: { probabilityBp: 5000, city: 'Fès' } }),
+  'opportunities.set_stage': async () => ({ opportunityId: await crmCard(), stageId: (await crmStageIds())[1]!, afterId: null }),
+  'opportunities.mark_won': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.mark_lost': async () => ({ opportunityId: await crmCard(), lostReasonId: await crmReason(), note: 'probe' }),
+  'opportunities.reopen': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.archive': async () => ({ opportunityId: await crmCard(), archived: true }),
+  'opportunities.create_quote': async () => ({ clientEventId: randomUUID(), opportunityId: await crmCard() }),
+  'crm_stages.list': async () => ({}),
+  'crm_stages.save': async () => ({ id: (await crmStageIds())[0]!, name: 'Nouveau' }),
+  'crm_stages.reorder': async () => ({ stageIds: await crmStageIds() }),
+  'crm_lost_reasons.list': async () => ({}),
+  'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
+  'crm_tags.list': async () => ({}),
+  'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {
@@ -1103,6 +1243,8 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
     'site_requests.draft': 'site_requests',
     'tenders.create': 'tenders',
     'price_lists.save': 'price_lists',
+    'bank_deposits.save': 'bank_deposits',
+    'delivery_returns.create': 'delivery_returns',
   };
   const count = async (table: string) => (await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
 

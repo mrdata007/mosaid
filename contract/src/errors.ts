@@ -33,6 +33,8 @@ export const API_ONLY_CODES = [
   'account_blocked',
   // 0155: a shared-device route (face tiles / photo) from a browser that is not the company's shared device
   'no_device',
+  // 0156: owner recovery is not set up on this server (no code sender configured)
+  'recovery_unavailable',
   // 0175: an op of the construction pack while the company has the pack off (403; nothing deleted)
   'pack_off',
 ] as const;
@@ -54,10 +56,14 @@ export const DB_CODES = [
   'budget_frozen',
   'check_required',
   'code_taken',
+  // 0145: "Nouveau devis" on a CRM card without a customer (409)
+  'customer_required',
   // 0068: the bid's filing deadline is past (request a check, mark filed)
   'deadline_passed',
   // 0098: the company's "Connecteurs IA autorisés" switch is off, or the assistant is not ticked (409)
   'connectors_off',
+  // 0132: decomptes.save, a cumulative quantity below the previous décompte's (409)
+  'cumulative_decrease',
   'delivery_required',
   // 0089: a quote / order line under the proposed price by more than the writer's discount limit (400)
   'discount_over_limit',
@@ -68,6 +74,8 @@ export const DB_CODES = [
   'duplicate_document',
   // 0080: workers.save / workers.accept, a CIN already used by another employee of the company (409)
   'duplicate_id_number',
+  // 0156: recovery.set_email, the address is another person's (409)
+  'email_taken',
   'duplicate_partner',
   // 0089: a price-list rule / customer price that already exists for the same key (409)
   'duplicate_rule',
@@ -82,6 +90,8 @@ export const DB_CODES = [
   'immutable_row',
   'insufficient_cash',
   'insufficient_stock',
+  // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)
+  'instrument_unavailable',
   'invalid_amount',
   'invalid_date',
   'invalid_event',
@@ -93,6 +103,8 @@ export const DB_CODES = [
   'last_owner',
   'mentions_unverified',
   'missing_mentions',
+  // 0133: decomptes.create_invoice, a negative instalment at a VAT rate (credit note path = Left) (409)
+  'negative_instalment',
   'no_conversion',
   'no_estimate',
   'no_stock_item',
@@ -106,6 +118,8 @@ export const DB_CODES = [
   'over_credit',
   'over_delivered',
   'over_invoiced',
+  // 0168: a bon de retour above delivered - already returned - already credited (400)
+  'over_returned',
   'owner_role_locked',
   'partner_mismatch',
   'phone_taken',
@@ -115,6 +129,8 @@ export const DB_CODES = [
   // 0080: attendance.sheet_validate while a worker on the sheet is still proposed (409)
   'proposal_pending',
   'quota_exceeded',
+  // 0168: a bon de retour on a line already invoiced: use a credit note (409)
+  'return_invoiced',
   'reversal_not_possible',
   'role_in_use',
   'role_inactive',
@@ -129,6 +145,8 @@ export const DB_CODES = [
   'tender_not_ready',
   // 0182: a 21st saved search (Marchés alerts are capped at 20 per person) (409)
   'too_many',
+  // 0130-0133: a contract term is empty (request a terms check, create / propose a décompte, invoice) (409)
+  'terms_incomplete',
   // 0115: an inbox item that is still being read (reclassify, draft, reject wait for the reader) (409)
   'not_ready',
   'totals_mismatch',

@@ -220,9 +220,33 @@ Run: `npm --prefix tools/gate-tests run g-doc -- --confirm-spend --max-usd 10` o
 Pass marks used: type, TTC, ICE >= 95 %; date, number >= 90 %. Bold = below the mark (or the pass).
 
 - **Cheapest model that passes: Opus, about $0.045 per document** (a one-page invoice ~$0.024; long bundles $0.10-$0.40). 1,000 documents a month ≈ $45 of reading per company at today's prices.
-- **Caveat: none of the 56 labels is checked by Ali yet** (`checked_by_ali` empty), so these scores compare the model with unchecked labels. The PASS is provisional until Ali checks at least the rows the models disagree on; the per-document table in the report shows them (X marks).
+- **Labels checked, result final (2026-11-19):** Ali checked all 56 rows of `labels.csv` by eye and found them correct; `checked_by_ali` is now set on every row, with no value changed (checked against the backup `labels.before-checked-2026-11-19.csv`: 0 differences). Re-scored offline from the saved run, no new AI call, no spend: the scores above are unchanged, now on 56/56 checked rows (type n=56, TTC n=47, ICE n=25, date n=55, number n=50). **Opus PASS is confirmed, no longer provisional.**
 - Sonnet is close (misses only on document type, 52/56); a Sonnet classifier pass + Opus on hard pages could be measured later if cost matters.
 - Next: the real `DocReader` (Claude API, Opus) behind `INBOX_READER=claude`, with the monthly AI cap per company (plan D4), is a slice of its own (spend in production = Ali's call).
+
+### S0b: Mistral as a cheaper reader (run 2026-11-19, Ali's OK, cap $5)
+
+Same 56 documents, same checked labels, same prompt and answer schema, same pass marks. Mistral's official HTTP API (plain `fetch`, no new dependency), **EU endpoint `api.eu.mistral.ai`** (EU / EFTA data centers, billed at 1.1x list price). Ladder Small 4 -> Large 4. Run: `npm --prefix tools/gate-tests run g-doc -- --models mistral --confirm-spend --max-usd 5 --max-pages 8 --compare <earlier report .json>` (Large 4 was re-run alone, see below). Key read from the Windows User environment, never printed or written.
+
+Models and prices checked on docs.mistral.ai and `GET /v1/models` on 2026-11-19: Small 4 = `mistral-small-2603` ($0.15 / $0.60 per M tokens), Large 4 = `mistral-large-4-0` ($0.70 / $2.10). Medium 3.5 left out (deprecated 2026-10-31, no longer priced). Mistral OCR not tried: one image per call (needs a PDF for a multi-page document), $4 per 1,000 pages, and the price of field extraction ("annotations") is not published.
+
+| Model | Result | Cost per document | Type | TTC exact | ICE exact | Date | Number |
+|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | FAIL | $0.001 | 96.4 % | **91.5 %** | **92.0 %** | 94.5 % | 92.0 % |
+| claude-sonnet-5-5 | FAIL | $0.022 | **92.9 %** | 95.7 % | 96.0 % | 94.5 % | 92.0 % |
+| claude-opus-5-5 | **PASS** | $0.045 | 96.4 % | 97.9 % | 96.0 % | 94.5 % | 94.0 % |
+| mistral-small-2603 | FAIL | $0.001 | **94.6 %** | **91.5 %** | **64.0 %** | 90.9 % | 90.0 % |
+| mistral-large-4-0 | FAIL (1 doc not read) | $0.010 | **80.0 %** | **78.7 %** | **84.0 %** | **77.8 %** | **77.6 %** |
+
+Bold = below the mark. Mistral spent **$0.65 in total** ($0.034 + $0.040 + $0.576).
+
+- **No Mistral model passes. Opus stays the reader.**
+- Small 4: reads every document but misses the supplier ICE often (16/25) and the total (43/47).
+- Large 4: 10 of 56 answers ran to the 8,000-token output cap without valid JSON (counted wrong, as for Claude), plus 1 network error. Even counting only the 45 good answers it still fails on ICE (21/24 = 87.5 %); the other fields would pass (type 97.8 %, TTC 97.4 %, date 95.5 %, number 95.0 %).
+- Mistral takes at most **8 images per call**, so rows 36 and 37 were sent 8 pages (Claude got 15 and 20). Large 4 refuses `temperature 0` unless `top_p` is 1 (fixed in the tool). Two first tries were refused at no cost.
+- Option A (Sonnet first, Opus on hard pages) **not run**: waits for Ali's OK.
+
+**CNDP (law 09-08):** Mistral AI (France) would be a data processor, like Anthropic (USA). Sending the pages to either one is a **transfer of personal data abroad** (names, phone numbers and signatures on supplier papers, even with bank numbers masked), so the CNDP file must list it. The EU is not automatically "adequate": add Mistral to the lawyer's CNDP brief next to Anthropic and Meta. Production would use the EU endpoint only, with Mistral's DPA (legal.mistral.ai) and zero data retention to be checked. Not needed while Opus is the reader; this test sent only the redacted set, with Ali's OK.
 
 ## Order of work
 
@@ -273,7 +297,7 @@ Place in Plan 4b: S1-S2 are a new **Block 4 layer L7**, built after Block 3 Acha
 - Meta: per-message charges above 1,000 free replies a month at the Morocco rate — read the current rate card at sign-up.
 - AI cost per document in production (figure from S0) × expected documents per company.
 - Voice (S4): transcription provider or a bigger server.
-- Lawyer: add Meta and the AI provider to the CNDP brief.
+- Lawyer: add Meta and the AI provider to the CNDP brief (Anthropic; Mistral too if it is ever used, see S0b).
 - No new monthly service is added by this plan itself.
 
 ## Sources checked 2026-11-18

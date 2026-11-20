@@ -9,7 +9,7 @@
 // SET LOCAL and set_config(..., true) end with the transaction, so nothing reaches the next request
 // on the same connection. No SQL text, table or column name ever comes from the client.
 import type { DbConn, DbPool } from './db.js';
-import { isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed } from '@erp/contract';
+import { CHECK_BY_ID_OPS, CONSTRUCTION_PACK_CHECK_SUBJECTS, isConstructionPackCall, PLAN_BLOCKED_ALLOW, planReadOnlyWriteAllowed } from '@erp/contract';
 import { ApiError } from './errors.js';
 import type { RegistryEntry } from './op-registry.js';
 
@@ -112,9 +112,17 @@ export async function applyPlanGate(conn: DbConn, opName: string, opts: RunOpOpt
  * before its SQL runs. Other calls: no query. Exported for the tests.
  */
 export async function applyPackGate(conn: DbConn, opName: string, input: unknown = undefined): Promise<void> {
-  if (!isConstructionPackCall(opName, input)) return;
+  const byCheck = CHECK_BY_ID_OPS.includes(opName);
+  if (!byCheck && !isConstructionPackCall(opName, input)) return;
   const r = await conn.query<{ pack_on: boolean }>('SELECT app.construction_pack_on() AS pack_on');
-  if (r[0]?.pack_on !== true) throw new ApiError(403, 'pack_off');
+  if (r[0]?.pack_on === true) return;
+  if (!byCheck) throw new ApiError(403, 'pack_off');
+  // a Checker check on a pack subject (tender bid, guarantee, qualification): refused; other checks run.
+  // text_checks is company-scoped by its policy; an unknown id finds nothing and goes on (the op answers).
+  const id = (input as { checkId?: unknown } | null)?.checkId;
+  if (typeof id !== 'string') return;
+  const s = await conn.query<{ subject_type: string }>('SELECT c.subject_type FROM public.text_checks c WHERE c.id = $1', [id]);
+  if (s[0] && CONSTRUCTION_PACK_CHECK_SUBJECTS.includes(s[0].subject_type)) throw new ApiError(403, 'pack_off');
 }
 
 /** Runs a registry entry for a bearer token. `input` is already validated by the entry's schema. */

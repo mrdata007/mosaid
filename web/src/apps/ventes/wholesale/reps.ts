@@ -1,0 +1,104 @@
+// GW3 — the rep's phone screens (M-V-40 Mes clients / Ma commande), pure part. A rep (sales.own) sees his own
+// customers' colour and open balance, never an exposure amount or a cost; he drafts quotes priced by the
+// server (prices.for_line) and submits them to the office (rep.quote_submit: no number, the office sends and
+// confirms). Every price is the server's proposal; the only figure made here is the net of the list price and
+// a Rem.% the rep typed, with the database's rounding (netOf), so the line sends what the server re-checks.
+import type { OpInput, OpOutput, repCustomers, repQuoteCreate, repQuotes } from '@erp/contract';
+import { parseQty } from '../../../views/form/parse';
+import { netOf, NO_LIMIT_BP, parsePercentBp, percentInput, type Proposal } from './pricing';
+
+export type RepCustomer = OpOutput<typeof repCustomers>[number];
+export type RepQuoteRow = OpOutput<typeof repQuotes>[number];
+
+/** One line of the rep's draft. */
+export interface RepLine {
+  key: string;
+  itemId: string;
+  name: string;
+  /** null = the item's base unit (the server answers it). */
+  unitId: string | null;
+  /** As typed ("3", "2,5"). */
+  qty: string;
+  /** Rem.% as typed; '' = none. Filled from the proposal until the rep types one. */
+  discount: string;
+  typed: boolean;
+}
+
+/** Customers matching the typed text (name, city, zone, any case); all when empty. */
+export function filterCustomers(rows: readonly RepCustomer[], text: string): RepCustomer[] {
+  const s = text.trim().toLocaleLowerCase('fr');
+  if (!s) return [...rows];
+  return rows.filter((r) => [r.name, r.city, r.zoneName].some((v) => v?.toLocaleLowerCase('fr').includes(s)));
+}
+
+/** +1 / −1 on the quantity (never under 1 with the buttons; the field takes any positive figure). */
+export function stepQty(qty: string, by: 1 | -1): string {
+  const n = parseQty(qty) ?? 0;
+  const next = Math.max(1, Math.floor(n) + by);
+  return String(next);
+}
+
+/** The line's figures once the server's proposal is in: list price, Rem.%, net; null = no price (not sendable). */
+export function lineFigures(l: RepLine, p: Proposal | undefined): { list: number; bp: number | null; net: number; vatRateBp: number; priceRuleId: string | null } | null {
+  if (!p || p.priceCentimes === null) return null;
+  const list = p.listPriceCentimes ?? p.priceCentimes;
+  const typedBp = parsePercentBp(l.discount);
+  const bp = l.typed ? (typedBp === 'invalid' ? null : typedBp) : p.discountBp;
+  return { list, bp, net: netOf(list, bp), vatRateBp: p.vatRateBp ?? 0, priceRuleId: p.priceRuleId };
+}
+
+/** The Rem.% shown on a line: the rep's, else the proposal's. */
+export const discountShown = (l: RepLine, p: Proposal | undefined): string => (l.typed ? l.discount : percentInput(p?.discountBp ?? null));
+
+/**
+ * The rep's limit (prices.for_line maxDiscountBp, the G2 rule): a net under the proposed net by more than the
+ * limit is refused by the server (discount_over_limit). Said before sending; the server still judges.
+ */
+export function overLimit(net: number, proposedNet: number | null, maxBp: number): boolean {
+  if (proposedNet === null || maxBp >= NO_LIMIT_BP) return false;
+  return net * 10000 < proposedNet * (10000 - maxBp);
+}
+
+type LineInput = OpInput<typeof repQuoteCreate>['lines'][number];
+
+/** rep.quote_create / update lines; null when a line has no price or a bad quantity / Rem.%. */
+export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<string, Proposal>): LineInput[] | null {
+  const out: LineInput[] = [];
+  for (const l of lines) {
+    const qty = parseQty(l.qty);
+    if (qty === null || qty <= 0) return null;
+    if (l.typed && parsePercentBp(l.discount) === 'invalid') return null;
+    const f = lineFigures(l, proposals.get(l.key));
+    if (!f) return null;
+    out.push({
+      itemId: l.itemId,
+      ...(l.unitId ? { unitId: l.unitId } : {}),
+      qty,
+      unitPriceCentimes: f.net,
+      vatRateBp: f.vatRateBp,
+      listPriceCentimes: f.bp === null ? null : f.list,
+      discountBp: f.bp,
+      priceRuleId: f.priceRuleId,
+    });
+  }
+  return out;
+}
+
+/** The same content is the same write: a resend after a lost answer reuses its clientEventId (replay-safe). */
+export function contentKey(kind: string, target: string, lines: readonly LineInput[] | null): string {
+  return JSON.stringify([kind, target, lines]);
+}
+
+/** The words of a quote's state for the rep. */
+export function repQuoteState(q: Pick<RepQuoteRow, 'status' | 'submittedAt'>): 'draft' | 'submitted' | 'sent' | 'confirmed' | 'closed' {
+  if (q.status === 'draft') return q.submittedAt ? 'submitted' : 'draft';
+  if (q.status === 'sent') return 'sent';
+  if (q.status === 'accepted') return 'confirmed';
+  return 'closed';
+}
+
+/** The rep may still change it: his own draft, not yet submitted. */
+export const repCanEdit = (q: { status: string; source: string; submittedAt: string | null }): boolean => q.status === 'draft' && q.source === 'rep' && q.submittedAt === null;
+
+/** The phone's own clock, kept as given by the server (deviceAt). */
+export const deviceNow = (): string => new Date().toISOString();

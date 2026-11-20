@@ -9,12 +9,15 @@ export function Statusbar<R>({
   current,
   busy,
   onAction,
+  onStep,
 }: {
   actions: FormAction<R>[];
   steps: Step[];
   current: string;
   busy: boolean;
   onAction: (a: FormAction<R>) => void;
+  /** Steps are buttons (e.g. CRM stages): a click moves the record there. */
+  onStep?: ((stepId: string) => void) | undefined;
 }) {
   const label = useLabel();
   return (
@@ -34,10 +37,16 @@ export function Statusbar<R>({
           </button>
         ))}
       </div>
-      <ol className="o-statusbar__steps" aria-label={steps.map((s) => label(s.labelKey)).join(' / ')}>
+      <ol className="o-statusbar__steps" aria-label={steps.map((s) => s.text ?? label(s.labelKey)).join(' / ')}>
         {steps.map((s) => (
           <li key={s.id} className="o-statusbar__step" aria-current={s.id === current ? 'step' : undefined}>
-            {label(s.labelKey)}
+            {onStep && s.id !== current ? (
+              <button type="button" className="o-statusbar__step-btn" disabled={busy} onClick={() => onStep(s.id)}>
+                {s.text ?? label(s.labelKey)}
+              </button>
+            ) : (
+              (s.text ?? label(s.labelKey))
+            )}
           </li>
         ))}
       </ol>

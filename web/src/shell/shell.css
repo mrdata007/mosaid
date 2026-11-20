@@ -488,3 +488,13 @@
 .o-pivot-view > .o-content {
   scrollbar-gutter: stable; /* these references show their scrollbar (1265 wide content) */
 }
+
+/* 0156: the systray notices (rows of the activity menu, a link each; unread in bold) */
+.o-notice {
+  color: inherit;
+  text-decoration: none;
+}
+
+.o-notice[data-unread="true"] .o-activity-menu__title {
+  font-weight: var(--o-font-weight-strong);
+}

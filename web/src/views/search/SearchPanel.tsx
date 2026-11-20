@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { CaretDownIcon, CheckIcon, CloseIcon, FilterIcon, LayersIcon, StarIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { ViewState } from '../url-state';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { activeFilters, toggleFilter, toggleGroupBy, type SearchDef, type SearchState } from './model';
 
 export interface Favorite {
@@ -32,11 +32,13 @@ export function SearchPanel({
 }) {
   const { t } = useTranslation('views');
   const label = useLabel();
+  const granted = usePermissions();
   const active = activeFilters(def, state);
   const [openOptions, setOpenOptions] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(defaultFavoriteName);
-  const groups = [...new Set(def.filters.map((f) => f.group))];
+  // a group whose filters all need a right the person lacks is not drawn (no lone separator)
+  const groups = [...new Set(def.filters.filter((f) => (f.needs ?? []).every((c) => granted.has(c))).map((f) => f.group))];
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -55,7 +57,7 @@ export function SearchPanel({
           <Fragment key={g}>
             {gi > 0 && <hr className="o-search-panel__sep" />}
             {def.filters
-              .filter((f) => f.group === g && (!f.stub || showStubs()))
+              .filter((f) => f.group === g && (!f.stub || showStubs()) && (f.needs ?? []).every((c) => granted.has(c)))
               .map((f) =>
                 f.stub ? (
                   <button key={f.id} type="button" role="menuitemcheckbox" aria-checked="false" aria-disabled="true" className="o-search-panel__item">

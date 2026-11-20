@@ -3,7 +3,6 @@
   "menu": {
     "ao-menu": "Appels d'offres",
     "appels-offres": "Appels d'offres",
-    "recommandes": "Recommandés",
     "avis": "Avis publiés",
     "contrats": "Marchés",
     "cautions": "Cautions",
@@ -13,10 +12,13 @@
     "analyse": "Analyse",
     "configuration": "Configuration",
     "pieces": "Pièces à renouveler",
+    "attachements": "Attachements",
     "config-menu": "Configuration",
     "parametres": "Qualifications et modèles",
     "couts-ia": "Coûts IA",
-    "ia": "Proposition IA"
+    "ia": "Proposition IA",
+    "dossier": "Dossier du marché",
+    "recommandes": "Recommandés"
   },
   "stage": {
     "repere": "Repéré",
@@ -186,7 +188,8 @@
     "won": "Gagné",
     "lost": "Perdu",
     "cancel": "Annuler l'appel d'offres",
-    "printBordereau": "Imprimer le bordereau"
+    "printBordereau": "Imprimer le bordereau",
+    "createContract": "Créer le marché"
   },
   "go": {
     "title": "On répond à cet appel d'offres ?",
@@ -445,6 +448,12 @@
     "activate_missing": "Pour activer : la banque, la référence et la date d'émission doivent être enregistrées.",
     "invalid_amount_caution": "Le montant n'est pas celui demandé par l'avis : écrivez la raison.",
     "guarantee_decided": "Cette caution ne peut plus être modifiée.",
+    "terms_incomplete": "Les conditions du marché ne sont pas toutes remplies (onglet Conditions).",
+    "cumulative_decrease": "Une quantité cumulée est plus petite que celle du décompte précédent.",
+    "totals_mismatch": "Le net saisi ne correspond pas aux chiffres du maître d'ouvrage saisis : rien n'a été enregistré. Vérifiez le papier et les quantités.",
+    "negative_instalment": "Le montant de la période est négatif à un taux de TVA : la facture ne peut pas être créée (il faut un avoir).",
+    "contract_number_taken": "Ce numéro de marché est déjà pris.",
+    "invalid_date_contract": "Date refusée.",
     "ai_unavailable": "L'IA n'est pas disponible sur ce serveur pour le moment. Réessayez plus tard.",
     "ai_disabled": "L'IA n'est pas activée pour votre société.",
     "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
@@ -604,6 +613,430 @@
     "editOne": "Modifier : {{name}}",
     "empty": "Aucune pièce dans ce modèle.",
     "mark": "Modèle"
+  },
+  "dates": {
+    "hint": "Tapez la date ainsi : 15/03/2026.",
+    "invalid": "Tapez une date valide ainsi : 15/03/2026.",
+    "placeholder": "jj/mm/aaaa"
+  },
+  "save": "Enregistrer",
+  "saved": "Enregistré.",
+  "clientKind": {
+    "public": "Public",
+    "private": "Privé"
+  },
+  "party": {
+    "public": "Maître d'ouvrage",
+    "private": "Client"
+  },
+  "contractStatus": {
+    "notifie": "Notifié",
+    "en_cours": "En cours",
+    "ajourne": "Ajourné",
+    "recu_provisoire": "Réception provisoire",
+    "recu_definitif": "Réception définitive",
+    "solde": "Soldé",
+    "resilie": "Résilié"
+  },
+  "decompteStatus": {
+    "brouillon": "Brouillon",
+    "propose": "Proposé",
+    "approuve": "Approuvé",
+    "facture": "Facturé"
+  },
+  "decompteKind": {
+    "provisoire": "Provisoire",
+    "dernier_provisoire": "Dernier provisoire",
+    "definitif": "Définitif"
+  },
+  "attachementStatus": {
+    "brouillon": "Brouillon",
+    "remis": "Déposé",
+    "accepte": "Accepté"
+  },
+  "soKind": {
+    "approbation": "Approbation",
+    "commencement": "Commencement des travaux",
+    "arret": "Arrêt des travaux",
+    "reprise": "Reprise des travaux",
+    "prolongation": "Prolongation de délai",
+    "travaux_supplementaires": "Travaux supplémentaires",
+    "augmentation_masse": "Augmentation dans la masse",
+    "autre": "Autre"
+  },
+  "amendmentStatus": {
+    "projet": "Projet",
+    "signe": "Signé",
+    "approuve": "Approuvé"
+  },
+  "receptionKind": {
+    "provisoire": "Réception provisoire",
+    "definitive": "Réception définitive"
+  },
+  "adjustment": {
+    "retenue_garantie": "Retenue de garantie",
+    "penalite": "Pénalités de retard",
+    "avance_remboursement": "Remboursement de l'avance",
+    "revision_prix": "Révision des prix",
+    "retenue_source": "Retenue à la source",
+    "autre": "Autre"
+  },
+  "termSet": {
+    "travaux_ccag_t_2016": "Travaux — CCAG-T 2016",
+    "fournitures": "Fournitures",
+    "services": "Services",
+    "prive": "Marché privé"
+  },
+  "retenueBasis": {
+    "ttc": "Montant TTC",
+    "ht": "Montant HT"
+  },
+  "contract": {
+    "title": "Marché",
+    "number": "N° du marché",
+    "customer": "Maître d'ouvrage / client",
+    "clientKind": "Type de marché",
+    "status": "État",
+    "approvalNotifiedOn": "Approbation notifiée le",
+    "executionDays": "Délai d'exécution",
+    "termSet": "Jeu de conditions",
+    "initialTtc": "Montant initial TTC",
+    "currentTtc": "Montant actuel TTC",
+    "invoicedTtc": "Facturé TTC",
+    "plannedEndOn": "Fin prévue",
+    "daysLate": "Retard",
+    "lateDays_one": "{{count}} jour de retard",
+    "lateDays_other": "{{count}} jours de retard",
+    "noStart": "Pas encore d'ordre de commencement",
+    "filterLate": "En retard",
+    "emptyTitle": "Aucun marché",
+    "emptyHelp": "Un marché naît d'un appel d'offres gagné : ouvrez-le et cliquez « Créer le marché »."
+  },
+  "createContract": {
+    "title": "Créer le marché",
+    "submit": "Créer le marché",
+    "body": "Le bordereau gagné de {{reference}} est recopié dans le marché ; le projet et la caution définitive à constituer sont préparés.",
+    "termSetDefault": "Celui de la nature (par défaut)",
+    "termSetHint": "Les taux et délais du marché ; vous pourrez les corriger d'après le CPS."
+  },
+  "cTabs": {
+    "conditions": "Conditions",
+    "lines": "Bordereau",
+    "serviceOrders": "Ordres de service",
+    "attachements": "Attachements",
+    "decomptes": "Décomptes",
+    "situations": "Situations",
+    "amendments": "Avenants",
+    "guarantees": "Cautions",
+    "receptions": "Réceptions",
+    "payments": "Paiements"
+  },
+  "cActions": {
+    "requestTermsCheck": "Demander la vérification",
+    "newDecompte": "Nouveau décompte",
+    "solde": "Marquer soldé",
+    "resilie": "Résilier"
+  },
+  "cSmart": {
+    "project": "Projet",
+    "decomptes": "Décomptes",
+    "situations": "Situations",
+    "invoices": "Factures",
+    "guarantees": "Cautions",
+    "dossier": "Dossier"
+  },
+  "cBanner": {
+    "none": "Conditions du marché pas encore vérifiées : demandez la vérification avant la première facture.",
+    "redo": "Conditions modifiées depuis la vérification : demandez-la à nouveau.",
+    "waiting": "Conditions en attente du vérificateur.",
+    "rejected": "Conditions refusées par le vérificateur : corrigez-les puis redemandez.",
+    "late_one": "Délai dépassé de {{count}} jour.",
+    "late_other": "Délai dépassé de {{count}} jours.",
+    "resilie": "Marché résilié : {{note}}"
+  },
+  "cSolde": {
+    "title": "Marquer le marché soldé ?",
+    "body": "Tout est réglé et les cautions libérées : le marché passe à l'état Soldé."
+  },
+  "cResilie": {
+    "title": "Résilier le marché",
+    "body": "Le marché s'arrête. Écrivez la raison (décision de résiliation).",
+    "note": "Raison"
+  },
+  "terms": {
+    "cautionDefinitiveBp": "Caution définitive",
+    "cautionDefinitiveDays": "À constituer sous",
+    "retenueBp": "Retenue de garantie",
+    "retenueCapBp": "Plafond de la retenue",
+    "retenueBasis": "Retenue calculée sur",
+    "retenueReplacedByCaution": "Retenue remplacée par une caution",
+    "penaltyPerDay": "Pénalité de retard",
+    "perMillePerDay": "‰ par jour",
+    "penaltyCapBp": "Plafond des pénalités",
+    "paymentDays": "Délai de paiement",
+    "paymentDecree": "Délais et intérêts du décret 2-16-344",
+    "guaranteeMonths": "Délai de garantie",
+    "months": "mois",
+    "revisable": "Prix révisables",
+    "revisionFormula": "Formule de révision",
+    "revisionVatRateBp": "TVA de la révision",
+    "advanceTerms": "Avance",
+    "check": "Vérification des conditions",
+    "summary": "En bref",
+    "summaryText": "Retenue {{retenue}} (plafond {{cap}}), pénalité {{penalty}} par jour (plafond {{penaltyCap}})"
+  },
+  "cLines": {
+    "planned": "Qté prévue",
+    "done": "Réalisé (cumul)",
+    "percent": "%",
+    "none": "Pas de ligne dans ce marché.",
+    "amounts": "Montant initial",
+    "initialHt": "Montant initial HT",
+    "initialVat": "TVA",
+    "initialTtc": "Montant initial TTC"
+  },
+  "cDeadline": {
+    "title": "Délai",
+    "start": "Début des travaux",
+    "stopped": "Jours d'arrêt",
+    "extension": "Prolongations",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours"
+  },
+  "so": {
+    "add": "Ajouter un ordre de service",
+    "none": "Aucun ordre de service.",
+    "number": "N°",
+    "kind": "Type",
+    "notifiedOn": "Notifié le",
+    "effectiveOn": "Prend effet le",
+    "effectiveHint": "Vide = le jour de la notification.",
+    "days": "Jours",
+    "note": "Note"
+  },
+  "att": {
+    "label": "Attachement",
+    "title": "Attachement n° {{no}}",
+    "add": "Nouvel attachement",
+    "create": "Créer",
+    "none": "Aucun attachement.",
+    "number": "N°",
+    "period": "Période",
+    "periodText": "du {{from}} au {{to}}",
+    "periodFrom": "Du",
+    "periodTo": "Au",
+    "status": "État",
+    "filedOn": "Déposé le",
+    "signedOn": "Accepté le",
+    "lineCount": "Lignes",
+    "linesTitle": "Quantités de la période",
+    "previous": "Cumul précédent",
+    "qtyPeriod": "Qté de la période",
+    "cumulative": "Cumul",
+    "qtyOf": "Quantité de la période — {{line}}",
+    "saveQty": "Enregistrer les quantités",
+    "option": "Attachement n° {{no}} — du {{from}} au {{to}}"
+  },
+  "aActions": {
+    "file": "Déposer",
+    "accept": "Accepter",
+    "decompte": "Créer le décompte"
+  },
+  "aFile": {
+    "title": "Déposer l'attachement ?",
+    "body": "Il est remis au maître d'ouvrage : ses quantités ne pourront plus être modifiées."
+  },
+  "aAccept": {
+    "title": "Attachement accepté ?",
+    "body": "Le maître d'ouvrage a signé l'attachement."
+  },
+  "dec": {
+    "add": "Nouveau décompte",
+    "addPrivate": "Nouvelle situation",
+    "create": "Créer",
+    "none": "Aucun décompte.",
+    "number": "N°",
+    "kind": "Type",
+    "periodTo": "Arrêté au",
+    "netCum": "Net cumulé",
+    "netPeriod": "Net de la période",
+    "buyerNet": "Net approuvé",
+    "check": "Vérification",
+    "status": "État",
+    "attachement": "Attachement",
+    "attachementHint": "Les quantités partent de l'attachement accepté.",
+    "noAttachement": "Aucun (quantités du décompte précédent)",
+    "periodFromAttachement": "Vide = la fin de l'attachement."
+  },
+  "decompte": {
+    "noPublic": "Décompte n° {{no}}",
+    "noPrivate": "Situation n° {{no}}",
+    "labelPublic": "Décompte",
+    "labelPrivate": "Situation de travaux",
+    "tab": "Décompte",
+    "linesTitle": "Lignes du décompte",
+    "totalsTitle": "Totaux",
+    "ours": "Nous",
+    "qtyCum": "Qté cumulée",
+    "qtyOursOf": "Notre quantité cumulée — {{line}}",
+    "qtyBuyerOf": "Quantité cumulée ({{party}}) — {{line}}",
+    "gap": "Écart",
+    "cumulative": "Cumulé",
+    "period": "Période",
+    "capReached": "plafond atteint",
+    "penaltyDays": "Jours de retard retenus",
+    "penaltyDaysHint": "Suit le délai du marché (arrêts, prolongations, réception provisoire) tant que vous ne le changez pas.",
+    "saveQty": "Enregistrer les quantités",
+    "badQty": "Tapez des quantités positives (3 décimales au plus) et un nombre de jours.",
+    "editHelp": "Tapez nos quantités cumulées. Celles du {{party}} se saisissent avec « Saisir les chiffres approuvés ».",
+    "noBuyer": "Chiffres du {{party}} pas encore saisis.",
+    "adjustments": "Autres retenues et ajouts",
+    "adjustment": "Ligne",
+    "approvedOn": "Approuvé le",
+    "buyerNet": "Net approuvé (imprimé)",
+    "adjustmentText": "{{label}} ({{code}}, {{sign}})"
+  },
+  "totals": {
+    "worksHt": "Travaux HT",
+    "revisionHt": "Révision des prix HT",
+    "ht": "Total HT",
+    "vat": "TVA",
+    "ttc": "Total TTC",
+    "retenue": "Retenue de garantie (−)",
+    "penalty": "Pénalités de retard (−)",
+    "advance": "Remboursement de l'avance (−)",
+    "withholding": "Retenue à la source (−)",
+    "other": "Autres (±)",
+    "net": "Net à payer"
+  },
+  "dActions": {
+    "propose": "Proposer",
+    "recordApproved": "Saisir les chiffres approuvés",
+    "requestCheck": "Demander la vérification",
+    "createInvoice": "Créer la facture",
+    "clock": "Date de dépôt"
+  },
+  "dSmart": {
+    "contract": "Marché",
+    "attachement": "Attachement",
+    "invoice": "Facture"
+  },
+  "dPropose": {
+    "title": "Proposer ce décompte ?",
+    "body": "Il est envoyé pour approbation ; ses quantités ne pourront plus être modifiées."
+  },
+  "dBanner": {
+    "mismatch": "Le net approuvé saisi ne correspond pas aux chiffres enregistrés.",
+    "terms": "Les conditions du marché ne sont pas toutes remplies : le décompte ne peut pas être proposé.",
+    "none": "Décompte approuvé : demandez la vérification avant de créer la facture.",
+    "redo": "Décompte modifié depuis la vérification : demandez-la à nouveau.",
+    "waiting": "En attente du vérificateur.",
+    "rejected": "Refusé par le vérificateur.",
+    "approved": "Vérifié : la facture peut être créée."
+  },
+  "dApproved": {
+    "title": "Chiffres approuvés par le {{party}}",
+    "body": "Recopiez les quantités cumulées, la date et le net cumulé imprimés sur le décompte approuvé par le {{party}}. Le serveur calcule ses chiffres et compare le net.",
+    "on": "Approuvé le",
+    "net": "Net cumulé imprimé",
+    "netHint": "Le net à payer cumulé, tel qu'il est écrit sur le papier.",
+    "submit": "Enregistrer",
+    "done": "Chiffres approuvés enregistrés.",
+    "linesTitle": "Chiffres du {{party}}",
+    "amountOf": "Montant cumulé ({{party}}) — {{label}}"
+  },
+  "dInvoice": {
+    "title": "Créer la facture du décompte",
+    "body": "Une facture brouillon est créée avec ces montants de la période (une ligne par taux de TVA). La retenue est notée à part.",
+    "figures": "Montants de la période",
+    "date": "Date de la facture",
+    "dateHint": "Vide = aujourd'hui.",
+    "pin": "Votre code PIN vous sera demandé.",
+    "done": "Facture brouillon créée."
+  },
+  "dClock": {
+    "title": "Dépôt chez le maître d'ouvrage",
+    "body": "Le délai de paiement court à partir du service fait (31e jour après le dépôt s'il n'est pas noté).",
+    "filedOn": "Déposé le",
+    "serviceFaitOn": "Service fait le",
+    "serviceFaitHint": "Vide = 31e jour après le dépôt."
+  },
+  "cg": {
+    "add": "Ajouter une caution",
+    "all": "Toutes les cautions",
+    "none": "Aucune caution liée à l'appel d'offres.",
+    "count_one": "{{count}} caution pour ce marché.",
+    "count_other": "{{count}} cautions pour ce marché."
+  },
+  "amd": {
+    "add": "Ajouter un avenant",
+    "none": "Aucun avenant.",
+    "help": "Seuls les avenants approuvés changent le montant du marché.",
+    "number": "N°",
+    "reason": "Objet",
+    "ht": "Variation HT",
+    "htHint": "Négatif pour une diminution (ex. -12 000).",
+    "ttc": "Variation TTC",
+    "days": "Variation du délai (jours)",
+    "status": "État",
+    "approve": "Approuver",
+    "approvedOn": "Approuvé le {{date}}",
+    "vatHint": "La TVA est calculée par le serveur au taux de la révision ({{rate}})."
+  },
+  "rec": {
+    "addProvisoire": "Réception provisoire",
+    "addDefinitive": "Réception définitive",
+    "none": "Aucune réception.",
+    "kind": "Réception",
+    "receivedOn": "Date",
+    "reservations": "Réserves",
+    "deadline": "Réserves à lever avant",
+    "liftedOn": "Levées le",
+    "definitiveBody": "Les cautions du marché passeront « à libérer »."
+  },
+  "pay": {
+    "title": "Paiements",
+    "help": "Délai légal des marchés publics : retard compté par le serveur après l'échéance, intérêts moratoires estimés au taux de chaque trimestre.",
+    "show": "Afficher",
+    "filter": {
+      "all": "Tous",
+      "waiting": "Non payés",
+      "late": "En retard",
+      "paid": "Payés"
+    },
+    "contract": "Marché",
+    "decompte": "Décompte",
+    "invoice": "Facture",
+    "draftInvoice": "Brouillon",
+    "base": "Base des intérêts",
+    "filedOn": "Déposé le",
+    "serviceFaitOn": "Service fait",
+    "dueOn": "Échéance",
+    "paidOn": "Payé le",
+    "daysLate": "Jours de retard",
+    "interest": "Intérêts moratoires (estimation)",
+    "missingRate": "Taux du trimestre manquant",
+    "private": "Marché privé",
+    "state": "État",
+    "states": {
+      "paid": "Payé",
+      "late": "En retard",
+      "waiting": "En attente"
+    },
+    "emptyTitle": "Aucun décompte en attente de paiement",
+    "emptyHelp": "Un décompte facturé apparaît ici dès que sa date de dépôt est notée.",
+    "clockTitle": "Délai de paiement",
+    "privateNote": "Marché privé : pas de délai légal ni d'intérêts moratoires ; l'échéance est celle de la facture."
+  },
+  "hb": {
+    "title": "Retenues sur factures",
+    "none": "Aucune retenue.",
+    "open": "Retenues non libérées :",
+    "kind": "Type",
+    "amount": "Montant",
+    "expected": "Libération prévue",
+    "released": "Libérée le",
+    "atDefinitive": "À la réception définitive"
   },
   "notices": {
     "missing": "à vérifier sur le portail",
@@ -882,6 +1315,86 @@
         "echec": "Échec"
       },
       "empty": "Aucun appel IA pour le moment."
+    }
+  },
+  "dossier": {
+    "heading": "Marché {{number}}",
+    "notFound": "Ouvrez le dossier depuis la fiche du marché.",
+    "daysLate_one": "{{count}} jour de retard",
+    "daysLate_other": "{{count}} jours de retard",
+    "cards": {
+      "amount": "Montant du marché (TTC)",
+      "amountSub": "Initial + avenants approuvés",
+      "billed": "Facturé (TTC)",
+      "billedSub": "{{pct}} du marché",
+      "paid": "Encaissé",
+      "outstanding": "Reste à encaisser :",
+      "blocked": "Argent bloqué",
+      "margin": "Marge à ce jour"
+    },
+    "amount": {
+      "title": "Montant",
+      "initialHt": "Montant initial HT",
+      "initialTtc": "Montant initial TTC",
+      "avenants": "Avenants approuvés (TTC)",
+      "currentHt": "Montant actuel HT",
+      "currentTtc": "Montant actuel TTC"
+    },
+    "billing": {
+      "title": "Facturation et encaissements",
+      "billedHt": "Facturé HT (factures validées)",
+      "billedTtc": "Facturé TTC (factures validées)",
+      "draft": "Factures en brouillon (TTC, non comptées)",
+      "paid": "Encaissé",
+      "outstanding": "Reste à encaisser (net des retenues)"
+    },
+    "blocked": {
+      "title": "Argent bloqué",
+      "retenue": "Retenue de garantie retenue",
+      "cautions": "Cautions en banque",
+      "total": "Total bloqué",
+      "releaseOn": "libération prévue le {{date}}"
+    },
+    "cautionKind": {
+      "provisoire": "Caution provisoire",
+      "definitive": "Caution définitive",
+      "retenue": "Caution de retenue de garantie",
+      "avance": "Caution d'avance",
+      "autre": "Autre caution"
+    },
+    "costs": {
+      "title": "Coûts et marge",
+      "labour": "Main-d'œuvre (feuilles de temps)",
+      "materials": "Matériaux (magasin de chantier, achats affectés)",
+      "supplierBills": "Factures fournisseurs",
+      "subcontracting": "Sous-traitance",
+      "total": "Total des coûts",
+      "billedHt": "Facturé HT",
+      "marginToday": "Marge à ce jour",
+      "contractHt": "Montant du marché HT",
+      "plannedCost": "Coût prévu (budget du projet)",
+      "expectedMargin": "Marge prévue",
+      "noBudget": "Pas de budget sur le projet : la marge prévue n'est pas calculée.",
+      "basis": {
+        "ht": "Coûts comptés hors TVA.",
+        "ttc": "Coûts comptés TVA comprise."
+      }
+    },
+    "events": {
+      "title": "Prochaines échéances",
+      "none": "Aucune échéance à venir.",
+      "late": "En retard",
+      "works_end": "Fin des travaux prévue",
+      "payment_due": "Paiement du décompte n° {{no}} attendu",
+      "retenue_release": "Libération de la retenue (décompte n° {{no}})",
+      "caution_setup": "Caution à constituer",
+      "caution_release": "Libération de la caution"
+    },
+    "links": {
+      "contract": "Ouvrir la fiche du marché",
+      "decomptes": "Voir les décomptes du marché",
+      "payments": "Voir les paiements du marché",
+      "costs": "Voir le bilan du projet"
     }
   },
   "reco": {

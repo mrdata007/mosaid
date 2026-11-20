@@ -189,7 +189,9 @@ describe('meta', () => {
          ORDER BY 1`),
     );
     const body = (await t.asAdmin((q) => q<{ src: string }>(`SELECT prosrc AS src FROM pg_proc WHERE proname = '_item_unit_in_use'`)))[0]!.src;
-    const ignored = new Set(['item_unit_conversions', 'item_barcodes']);
+    // delivery_return_lines (0168) copy the item and unit of the delivery note line they name (FK), and
+    // delivery_note_lines is already in the body: the pair is in use whenever a return line exists.
+    const ignored = new Set(['item_unit_conversions', 'item_barcodes', 'delivery_return_lines']);
     for (const { t: name } of tables) {
       if (ignored.has(name)) continue;
       expect(body, name).toContain(`public.${name} `);
