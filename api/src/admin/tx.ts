@@ -24,6 +24,13 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   not_found: { status: 404, code: 'not_found' },
 });
 
+/**
+ * A value Postgres refuses as such: bad text form (22P02), out of range (22003), bad date / time
+ * (22007, 22008), and a byte it cannot store — a NUL (U+0000) in a text (22021) or a character the
+ * encoding lacks (22P05). Staff input, so 400 invalid_input, never a 500 (QA STOP 2 F1).
+ */
+const BAD_VALUE = new Set(['22P02', '22003', '22007', '22008', '22021', '22P05']);
+
 /** Maps an error thrown by a query or a route. null = unknown (500 internal). */
 export function mapStaffError(err: unknown): { status: number; code: AdminCode } | null {
   if (err instanceof AdminError) return { status: err.status, code: err.code };
@@ -31,7 +38,7 @@ export function mapStaffError(err: unknown): { status: number; code: AdminCode }
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(STAFF_DB_CODES, message)) return STAFF_DB_CODES[message] ?? null;
-  if (sqlstate === '22P02' || sqlstate === '22003' || sqlstate === '22007' || sqlstate === '22008') return { status: 400, code: 'invalid_input' };
+  if (BAD_VALUE.has(sqlstate)) return { status: 400, code: 'invalid_input' };
   // Two transactions on the same rows (two logins of the same staff member at once): retried once by staffTx; a second
   // conflict answers a clean, retryable 503 (QA STOP 1 leftover), never a 500.
   if (RETRYABLE.has(sqlstate)) return { status: 503, code: 'busy' };

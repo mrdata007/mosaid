@@ -183,10 +183,11 @@ describe('reason handling over HTTP', () => {
     expect((await post('ai-budget', explC, body('ai-budget', { reason: '😀'.repeat(501) }))).status).toBe(400);
   });
 
-  it('10 zero-width spaces are accepted as a "reason" (nothing readable in the journal)', async () => {
+  // FLIPPED after QA STOP 2 F5: zero-width marks are trimmed (contract cleanReason = staff._clean_reason), so
+  // 10 of them leave an empty reason: 400 (this test first only logged that they were accepted).
+  it('10 zero-width spaces are NOT a reason: 400 invalid_input', async () => {
     const r = await post('ai-budget', explC, body('ai-budget', { reason: '​'.repeat(10) }));
-    console.log('10 x U+200B ->', r.status);
-    expect([200, 400]).toContain(r.status);
+    expect(r).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
   });
 });
 

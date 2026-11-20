@@ -149,7 +149,7 @@ CREATE FUNCTION staff.demo_set_status_once(p_token_hash text, p_event uuid, p_re
       RAISE EXCEPTION 'invalid_input';
     END IF;
     UPDATE public.demo_requests d
-       SET status = p_status, status_at = v_at, status_by = v, status_note = left(btrim(coalesce(p_reason, '')), 300)
+       SET status = p_status, status_at = v_at, status_by = v, status_note = left(coalesce(staff._clean_reason(p_reason), ''), 300)
      WHERE d.id = p_request;
     PERFORM staff._audit('staff', v, 'demo.set_status', NULL, p_request::text, p_reason,
                          jsonb_build_object('status', was), jsonb_build_object('status', p_status), p_event);

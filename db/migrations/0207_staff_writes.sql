@@ -21,8 +21,11 @@
 --   5. staff._event_done(...).
 -- D1-bis: no step-up, no code; a written reason on every write.
 --
--- Roles: exploitation for everything, EXCEPT a plan move TO 'locked' or FROM 'locked' (suspend /
--- unsuspend a company): admin (checked after the company row is locked FOR UPDATE).
+-- Roles: exploitation for everything, EXCEPT these plan moves (admin, checked after the company row is
+-- locked FOR UPDATE): TO or FROM 'locked' (suspend / unsuspend), and any move that LEAVES 'active'
+-- (active -> trial puts a paying company on a countdown to read-only / blocked: a delayed suspension;
+-- decided by the lead and Ali after QA STOP 2 F2). Exploitation keeps: extend a trial (trial -> trial)
+-- and trial -> active.
 -- AI switch: a Marches document type (doc_type 'marches_*', 0141) is refused with a model the
 -- database cannot price (app._ai_price -> invalid_input), as the CLI does: otherwise every run fails
 -- later. The model checked is the one in force after the change (given now, or kept from before).
@@ -39,7 +42,13 @@
 -- ---------------------------------------------------------------------------------------------
 
 -- trial: a new trial ending Casablanca-today + p_trial_days (1-365, default 30); active / locked:
--- p_trial_days must be NULL (app.admin_set_plan's rules). To or from 'locked': admin.
+-- p_trial_days must be NULL (app.admin_set_plan's rules). To or from 'locked', or leaving 'active': admin.
+--
+-- Plan events are read newest first by their time (staff.company_get, 0206); now() is the transaction
+-- START, so of two writes on the same company (the second waits on FOR UPDATE) the later one could
+-- show first. The column default becomes clock_timestamp(): the moment the row is written (QA STOP 2
+-- F3). Only the default changes; no row, no other column.
+ALTER TABLE public.company_plan_events ALTER COLUMN at SET DEFAULT clock_timestamp();
 CREATE FUNCTION staff.set_plan_once(p_token_hash text, p_event uuid, p_company uuid, p_state text, p_trial_days integer, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -62,11 +71,11 @@ CREATE FUNCTION staff.set_plan_once(p_token_hash text, p_event uuid, p_company u
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    IF p_state = 'locked' OR c.plan_state = 'locked' THEN
+    IF p_state = 'locked' OR c.plan_state = 'locked' OR (c.plan_state = 'active' AND p_state <> 'active') THEN
       PERFORM staff._require(p_token_hash, 'admin');
     END IF;
     -- the note is cut to its 500-character column; a reason that long is refused by staff._audit anyway
-    v_end := app.admin_set_plan(p_company, p_state, p_trial_days, left(btrim(coalesce(p_reason, '')), 500));
+    v_end := app.admin_set_plan(p_company, p_state, p_trial_days, left(coalesce(staff._clean_reason(p_reason), ''), 500));
     PERFORM staff._audit('staff', v, 'company.set_plan', p_company, NULL, p_reason,
                          jsonb_build_object('planState', c.plan_state::text, 'trialEndsOn', c.trial_ends_on),
                          jsonb_build_object('planState', p_state, 'trialEndsOn', v_end), p_event);
@@ -231,6 +240,7 @@ CREATE FUNCTION staff.set_ai_budget_once(p_token_hash text, p_event uuid, p_comp
 -- 5. Storage quota (bytes)
 -- ---------------------------------------------------------------------------------------------
 
+-- 0 .. 1 TB (1 099 511 627 776 bytes), the API's cap, checked here too (QA STOP 2 F4).
 CREATE FUNCTION staff.set_storage_quota_once(p_token_hash text, p_event uuid, p_company uuid, p_quota_bytes bigint, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -245,7 +255,7 @@ CREATE FUNCTION staff.set_storage_quota_once(p_token_hash text, p_event uuid, p_
     IF r IS NOT NULL THEN
       RETURN r;
     END IF;
-    IF p_company IS NULL THEN
+    IF p_company IS NULL OR p_quota_bytes IS NULL OR p_quota_bytes < 0 OR p_quota_bytes > 1099511627776 THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     PERFORM 1 FROM public.companies x WHERE x.id = p_company FOR UPDATE;

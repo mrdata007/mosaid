@@ -8,6 +8,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { parseSetAiSwitchArgs, setAiSwitch } from '../src/cli/set-ai-switch.js';
 import { parseSetPlanArgs, setPlan } from '../src/cli/set-plan.js';
 import type { DbPool } from '../src/db.js';
+import { mapStaffError } from '../src/admin/tx.js';
 import { poolFor } from './helpers.js';
 import { adminApp, call, login, newStaff, type AdminApp, type Staff } from './admin-helpers.js';
 
@@ -140,6 +141,19 @@ describe('plan', () => {
     expect(await planState(C.companyId)).toBe('active');
   });
 
+  it('QA STOP 2 F2: leaving active (trial or locked) is admin only, recorded; exploitation keeps trial -> trial / active', async () => {
+    const C = await seedCompany(t, 'Abonnée HTTP');
+    expect((await post('plan', explCookie, body('plan', { trialDays: 15 }), C.companyId)).status).toBe(200);
+    expect((await post('plan', explCookie, body('plan', { state: 'active', trialDays: null }), C.companyId)).status).toBe(200);
+    for (const over of [{ state: 'trial', trialDays: 1 }, { state: 'locked', trialDays: null }]) {
+      const b = body('plan', over);
+      expect(await post('plan', explCookie, b, C.companyId), JSON.stringify(over)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+      expect(await journal(b.clientEventId as string)).toHaveLength(0);
+    }
+    expect(await planState(C.companyId)).toBe('active');
+    expect(await post('plan', admCookie, body('plan', { state: 'trial', trialDays: 7 }), C.companyId)).toMatchObject({ status: 200, body: { data: { planState: 'trial' } } });
+  });
+
   it('trial days only with trial and 1..365; an unknown state -> 400', async () => {
     for (const over of [{ state: 'active', trialDays: 5 }, { state: 'trial', trialDays: 0 }, { state: 'trial', trialDays: 366 }, { state: 'suspended' }]) {
       expect(await post('plan', explCookie, body('plan', over)), JSON.stringify(over)).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
@@ -170,6 +184,39 @@ describe('T25: AI switch and pack', () => {
     const r = await post('ai-budget', explCookie, body('ai-budget', { limitMicroUsd: null }));
     expect(r.body).toEqual({ data: { companyId: co.companyId, limitMicroUsd: 10_000_000 } });
     expect(await post('storage-quota', explCookie, body('storage-quota', { quotaBytes: -1 }))).toMatchObject({ status: 400 });
+    // QA STOP 2 F4: 1 TB is the cap (form, API, database)
+    expect(await post('storage-quota', explCookie, body('storage-quota', { quotaBytes: 1_099_511_627_777 }))).toMatchObject({ status: 400 });
+    expect((await post('storage-quota', explCookie, body('storage-quota', { quotaBytes: 1_099_511_627_776 }))).status).toBe(200);
+  });
+
+  it('QA STOP 2 F1: a NUL byte in any free text is a clean 400 invalid_input, never a 500, nothing written', async () => {
+    const cases: [string, Record<string, unknown>][] = [
+      ['ai-budget', { reason: 'une raison\u0000 assez longue' }],
+      ['ai-switch', { model: 'claude\u0000x' }],
+      ['ai-switch', { packVersion: '1.0\u0000' }],
+      ['plan', { reason: `\u0000${REASON}` }],
+    ];
+    for (const [route, over] of cases) {
+      const b = body(route, over);
+      expect(await post(route, explCookie, b), JSON.stringify(over)).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+      expect(await journal(b.clientEventId as string)).toHaveLength(0);
+    }
+    const q = await call(A.app, 'GET', `/admin/v1/companies?search=${encodeURIComponent('ab\u0000c')}`, { cookie: lectCookie });
+    expect(q).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+  });
+
+  it('QA STOP 2 F1: Postgres 22021 / 22P05 (a byte it cannot store) map to 400 invalid_input', () => {
+    expect(mapStaffError({ code: '22021', message: 'invalid byte sequence for encoding "UTF8": 0x00' })).toEqual({ status: 400, code: 'invalid_input' });
+    expect(mapStaffError({ code: '22P05', message: 'unsupported Unicode escape sequence' })).toEqual({ status: 400, code: 'invalid_input' });
+  });
+
+  it('QA STOP 2 F5: the reason is cleaned of tabs and zero-width marks at both ends, as the database does', async () => {
+    for (const reason of ['​'.repeat(12), '﻿⁠‍'.repeat(4), `​ neuf car ​`]) {
+      expect(await post('ai-budget', explCookie, body('ai-budget', { reason })), JSON.stringify(reason)).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
+    }
+    const b = body('ai-budget', { reason: `​\t${REASON} ﻿` });
+    expect((await post('ai-budget', explCookie, b)).status).toBe(200);
+    expect((await journal(b.clientEventId as string))[0]!.reason).toBe(REASON);
   });
 
   it('the journal shows the writes (GET /audit, filter by company)', async () => {

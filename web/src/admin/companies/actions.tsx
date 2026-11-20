@@ -1,7 +1,8 @@
 // Company actions (plan slice A5, 0207): trial extension, active plan, suspend / lift (admin), construction
 // pack, sector, AI switch, AI budget, storage quota. Each one opens the reason dialog with its own fields; the
-// write carries a clientEventId and the reason (D1-bis: no code). Hidden for role lecture; suspend / lift are
-// shown to admin only (the server refuses them to anyone else anyway). The page reloads after a write.
+// write carries a clientEventId and the reason (D1-bis: no code). Hidden for role lecture; suspend / lift, and a
+// trial on an active (paying) company, are shown to admin only (QA STOP 2 F2: any move leaving 'active' is
+// admin; the server refuses them to anyone else anyway). The page reloads after a write.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../views/states/states';
@@ -18,6 +19,8 @@ const PACK_SECTORS = ['commun', ...SECTORS] as const;
 const DOC_TYPE_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const USD_RE = /^\d{1,6}([.,]\d{1,2})?$/;
 const GO_RE = /^\d{1,4}([.,]\d)?$/;
+/** The API's cap (AdminStorageQuotaBody) and the database's: 1 TB = 1024 Go. */
+export const QUOTA_MAX_GO = 1024;
 
 type Kind = 'trial' | 'active' | 'locked' | 'lift' | 'pack' | 'sector' | 'ai' | 'budget' | 'quota';
 
@@ -28,11 +31,13 @@ export function usdToMicro(raw: string): number | null {
   return Math.round(Number(v.replace(',', '.')) * 100) * 10_000;
 }
 
-/** '2' -> 2 GiB in bytes; null when not a valid size (0 to 9999.9 Go). */
+/** '2' -> 2 GiB in bytes; null when not a valid size (0 to 1024 Go, one decimal). */
 export function goToBytes(raw: string): number | null {
   const v = raw.trim();
   if (!GO_RE.test(v)) return null;
-  return Math.round(Number(v.replace(',', '.')) * GIB);
+  const go = Number(v.replace(',', '.'));
+  if (go > QUOTA_MAX_GO) return null;
+  return Math.round(go * GIB);
 }
 
 function Field({ id, label, children, hint }: { id: string; label: string; children: ReactNode; hint?: string }) {
@@ -238,7 +243,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
       title: t('actions.quotaTitle'),
       ready: quotaOk,
       fields: (
-        <Field id="mo-adm-go" label={t('actions.quotaGo')}>
+        <Field id="mo-adm-go" label={t('actions.quotaGo')} hint={t('actions.quotaHint', { max: QUOTA_MAX_GO })}>
           <input id="mo-adm-go" className="mo-adm-input" inputMode="decimal" value={go} onChange={(e) => setGo(e.target.value)} />
         </Field>
       ),
@@ -255,7 +260,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   return (
     <>
       <div className="mo-adm-actions" role="toolbar" aria-label={t('actions.label')}>
-        {(!locked || s.isAdmin) && btn('trial', t('actions.trial'))}
+        {(s.isAdmin || c.planState === 'trial') && btn('trial', t('actions.trial'))}
         {!locked && c.planState !== 'active' && btn('active', t('actions.active'))}
         {s.isAdmin && !locked && btn('locked', t('actions.lock'))}
         {s.isAdmin && locked && btn('lift', t('actions.lift'))}

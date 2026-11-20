@@ -48,6 +48,20 @@ describe('who sees what', () => {
     expect(within(bar).queryByRole('button', { name: 'Passer en abonnement actif' })).toBeNull();
   });
 
+  it('exploitation on an active (paying) company: no trial (leaving active is admin, QA STOP 2 F2); admin sees it', async () => {
+    setup('exploitation', {}, companyPage({ planState: 'active', status: 'active', access: 'full', trialEndsOn: null }));
+    const bar = await toolbar();
+    expect(within(bar).queryByRole('button', { name: "Prolonger l'essai" })).toBeNull();
+    expect(within(bar).queryByRole('button', { name: 'Suspendre' })).toBeNull();
+  });
+
+  it('admin on an active company: trial and suspend', async () => {
+    setup('admin', {}, companyPage({ planState: 'active', status: 'active', access: 'full', trialEndsOn: null }));
+    const bar = await toolbar();
+    expect(within(bar).getByRole('button', { name: "Prolonger l'essai" })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Suspendre' })).toBeInTheDocument();
+  });
+
   it('admin: suspend, and on a suspended company lift', async () => {
     setup('admin', {}, companyPage({ planState: 'locked', status: 'locked', access: 'blocked' }));
     const bar = await toolbar();
@@ -169,5 +183,10 @@ describe('amount parsing', () => {
     expect(usdToMicro('-1')).toBeNull();
     expect(goToBytes('1,5')).toBe(1.5 * 1024 ** 3);
     expect(goToBytes('abc')).toBeNull();
+    // the form's cap = the API's and the database's: 1 TB (QA STOP 2 F4)
+    expect(goToBytes('1024')).toBe(1024 * 1024 ** 3);
+    expect(goToBytes('1024,1')).toBeNull();
+    expect(goToBytes('1025')).toBeNull();
+    expect(goToBytes('9999')).toBeNull();
   });
 });

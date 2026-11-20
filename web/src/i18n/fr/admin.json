@@ -264,7 +264,8 @@
     "budgetDefault": "Revenir au budget par défaut (10 USD)",
     "quota": "Quota de stockage",
     "quotaTitle": "Quota de stockage",
-    "quotaGo": "Quota (Go)"
+    "quotaGo": "Quota (Go)",
+    "quotaHint": "De 0 à {{max}} Go (1 To au plus)."
   },
   "demo": {
     "statusFilter": "Filtrer par suivi",

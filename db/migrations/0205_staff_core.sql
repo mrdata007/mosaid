@@ -112,15 +112,18 @@ CREATE TABLE staff.auth_events (
 );
 CREATE INDEX auth_events_at_idx ON staff.auth_events (at DESC);
 
+-- at = clock_timestamp() (the moment of the row, not the transaction start): two writes on the same
+-- company wait for each other (FOR UPDATE), so their journal times follow the real order (QA STOP 2 F3).
 CREATE TABLE staff.audit_log (
   id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  at              timestamptz NOT NULL DEFAULT now(),
+  at              timestamptz NOT NULL DEFAULT clock_timestamp(),
   actor           text NOT NULL CHECK (actor IN ('staff', 'cli')),
   staff_id        uuid REFERENCES staff.staff_users (id),
   action          text NOT NULL CHECK (action ~ '^[a-z_]+(\.[a-z_]+)*$' AND length(action) <= 60),
   company_id      uuid,
   target          text CHECK (length(target) <= 200),
-  reason          text NOT NULL CHECK (length(btrim(reason)) BETWEEN 10 AND 500),
+  -- the same edge set as staff._clean_reason and the contract's cleanReason (whitespace + zero-width marks)
+  reason          text NOT NULL CHECK (length(regexp_replace(reason, '^[\u0009-\u000D\u0020\u0085\u00A0\u1680\u180E\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF]+|[\u0009-\u000D\u0020\u0085\u00A0\u1680\u180E\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF]+$', '', 'g')) BETWEEN 10 AND 500),
   before          jsonb,
   after           jsonb,
   client_event_id uuid,
@@ -137,7 +140,7 @@ CREATE TABLE staff.admin_events (
   request_hash    text NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
   result          jsonb NOT NULL,
   staff_id        uuid NOT NULL REFERENCES staff.staff_users (id),
-  at              timestamptz NOT NULL DEFAULT now()
+  at              timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
 DO $$
@@ -190,6 +193,17 @@ CREATE FUNCTION staff._sha256(p text) RETURNS text
   SET search_path = staff, pg_catalog, pg_temp
   AS $$
     SELECT encode(sha256(convert_to(p, 'UTF8')), 'hex')
+  $$;
+
+-- A reason as stored: both ends stripped of whitespace (spaces, tabs, new lines, no-break and wide
+-- spaces) AND invisible marks (zero-width space / joiners, word joiner, BOM, U+180E). btrim strips
+-- spaces only; the contract's cleanReason strips this same set, so the API and the database agree
+-- (QA STOP 2 F5).
+CREATE FUNCTION staff._clean_reason(p text) RETURNS text
+  LANGUAGE sql IMMUTABLE
+  SET search_path = staff, pg_catalog, pg_temp
+  AS $$
+    SELECT regexp_replace(p, '^[\u0009-\u000D\u0020\u0085\u00A0\u1680\u180E\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF]+|[\u0009-\u000D\u0020\u0085\u00A0\u1680\u180E\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF]+$', '', 'g')
   $$;
 
 CREATE FUNCTION staff._auth_event(p_staff uuid, p_email text, p_kind text, p_detail text, p_ip text) RETURNS void
@@ -314,12 +328,13 @@ CREATE FUNCTION staff._audit(p_actor text, p_staff uuid, p_action text, p_compan
   AS $$
   DECLARE
     v bigint;
+    r text := staff._clean_reason(p_reason);
   BEGIN
-    IF p_reason IS NULL OR length(btrim(p_reason)) < 10 OR length(btrim(p_reason)) > 500 THEN
+    IF r IS NULL OR length(r) < 10 OR length(r) > 500 THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     INSERT INTO staff.audit_log (actor, staff_id, action, company_id, target, reason, before, after, client_event_id, ip)
-    VALUES (p_actor, p_staff, p_action, p_company, p_target, btrim(p_reason), p_before, p_after, p_event,
+    VALUES (p_actor, p_staff, p_action, p_company, p_target, r, p_before, p_after, p_event,
             CASE WHEN p_actor = 'staff' THEN nullif(current_setting('staff.ip', true), '') END)
     RETURNING id INTO v;
     RETURN v;

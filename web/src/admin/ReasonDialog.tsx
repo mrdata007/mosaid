@@ -1,15 +1,17 @@
 // The reason every admin write carries (plan D6: 10 to 500 characters, written to the journal). Asked before
 // the write is sent; it is the only confirmation (D1-bis: no code, no step-up).
+// Counted as the API and the database count it (contract cleanReason: edges stripped of whitespace AND
+// zero-width marks; characters = code points) and sent without a NUL byte.
+import { cleanReason, noNul, REASON_MAX, REASON_MIN, reasonLength } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../views/dialog/Dialog';
 
-export const REASON_MIN = 10;
-export const REASON_MAX = 500;
+export { REASON_MAX, REASON_MIN };
 
 export function reasonOk(r: string): boolean {
-  const n = r.trim().length;
-  return n >= REASON_MIN && n <= REASON_MAX;
+  const n = reasonLength(r);
+  return noNul(r) && n >= REASON_MIN && n <= REASON_MAX;
 }
 
 /**
@@ -39,7 +41,7 @@ export function ReasonDialog({
       onClose={onClose}
       centered
       buttons={[
-        { label: t('reason.confirm'), primary: true, disabled: !ok, onClick: () => ok && onConfirm(reason.trim()) },
+        { label: t('reason.confirm'), primary: true, disabled: !ok, onClick: () => ok && onConfirm(cleanReason(reason)) },
         { label: t('reason.cancel'), onClick: onClose },
       ]}
     >
@@ -50,13 +52,13 @@ export function ReasonDialog({
           id={id}
           className="mo-adm-reason"
           rows={4}
-          maxLength={REASON_MAX}
+          maxLength={2 * REASON_MAX}
           aria-describedby={`${id}-help`}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
         <p id={`${id}-help`} className="mo-adm-reason__help">
-          {t('reason.help', { min: REASON_MIN, max: REASON_MAX })} {t('reason.count', { n: reason.trim().length, max: REASON_MAX })}
+          {t('reason.help', { min: REASON_MIN, max: REASON_MAX })} {t('reason.count', { n: reasonLength(reason), max: REASON_MAX })}
         </p>
       </div>
     </Dialog>

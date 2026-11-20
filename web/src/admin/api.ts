@@ -3,7 +3,7 @@
 // same-origin; the browser keeps it, no script can read it) and JSON. A refusal is `{ code }` -> AdminFailure.
 // write(): every admin write carries a clientEventId (uuid, replay-safe) and a reason (plan D1-bis: no code,
 // no step-up). A replay of the same write (same clientEventId and body) gets the first answer.
-import type { AdminCode } from '@erp/contract';
+import { cleanReason, type AdminCode } from '@erp/contract';
 
 export const ADMIN_BASE = '/admin/v1';
 
@@ -126,10 +126,10 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
       return request<T>('POST', path, body ?? {});
     },
     write<T>(path: string, body: Record<string, unknown>, o: WriteOptions) {
-      return request<T>('POST', path, { ...body, clientEventId: newId(), reason: o.reason.trim() });
+      return request<T>('POST', path, { ...body, clientEventId: newId(), reason: cleanReason(o.reason) });
     },
     writeText(path: string, body: Record<string, unknown>, o: WriteOptions) {
-      return request<string>('POST', path, { ...body, clientEventId: newId(), reason: o.reason.trim() }, true);
+      return request<string>('POST', path, { ...body, clientEventId: newId(), reason: cleanReason(o.reason) }, true);
     },
   };
 }

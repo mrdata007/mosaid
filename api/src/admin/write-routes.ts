@@ -3,7 +3,7 @@
 // D1-bis: no step-up; every body carries a clientEventId (replay-safe) and a reason (10-500
 // characters, written to the journal). The rules are checked here first (admin/core, shared with the
 // server CLIs) and again by the database: staff._require (session, role: exploitation; to or from
-// 'locked' = admin) -> _event_begin -> the existing app.admin_* function -> _audit -> _event_done,
+// 'locked', or leaving 'active' = admin, QA STOP 2 F2) -> _event_begin -> the existing app.admin_* function -> _audit -> _event_done,
 // in one transaction. A refusal for the role is recorded (staffCall -> staff.note_refused).
 import {
   ADMIN_COOKIE,

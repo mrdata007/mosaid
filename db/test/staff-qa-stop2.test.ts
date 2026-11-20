@@ -130,10 +130,14 @@ describe('role wall on every write', () => {
     for (const op of ['pack', 'sector', 'ai', 'budget', 'quota'] as Op[]) expect(await codeOf(w(op, expl, randomUUID(), C.companyId)), op).toBe('ok');
   });
 
-  it('FINDING: exploitation can turn a paying (active) company into a 1-day trial, i.e. read-only after tomorrow and blocked ~32 days later, without the admin role that a lock needs', async () => {
+  // FLIPPED after QA STOP 2 F2 (lead + Ali): any plan move that leaves 'active' is admin only. This test first
+  // proved the finding (exploitation could do active -> trial 1 day); it now proves the fix.
+  it('FIXED (F2): exploitation can NOT turn a paying (active) company into a 1-day trial; admin can', async () => {
     const C = await seedCompany(t, 'QA2 active->trial');
     await w('plan', adm, randomUUID(), C.companyId, ['active', null]);
-    expect(await codeOf(w('plan', expl, randomUUID(), C.companyId, ['trial', 1]))).toBe('ok');
+    expect(await codeOf(w('plan', expl, randomUUID(), C.companyId, ['trial', 1]))).toBe('forbidden_role');
+    expect((await companyRow(C.companyId)).plan_state).toBe('active');
+    expect(await codeOf(w('plan', adm, randomUUID(), C.companyId, ['trial', 1]))).toBe('ok');
     expect((await companyRow(C.companyId)).plan_state).toBe('trial');
   });
 
@@ -203,9 +207,12 @@ describe('reason', () => {
     expect(lim[0]!.m).toBe('1000001');
   });
 
-  it('DB-level note: tabs / newlines are NOT trimmed by btrim, so 10 tabs pass in SQL (the API trims them first)', async () => {
+  // FLIPPED after QA STOP 2 F5: the database now trims tabs / new lines / zero-width marks as the API does
+  // (staff._clean_reason), so 10 tabs are refused in SQL too (this test only logged them passing).
+  it('DB-level: tabs / zero-width marks are trimmed, so 10 tabs or 10 U+200B are refused in SQL too', async () => {
     const C = await seedCompany(t, 'QA2 tabs');
-    console.log('10 tabs as reason (SQL):', await codeOf(w('budget', expl, randomUUID(), C.companyId, [1_000_000], '\t'.repeat(10))));
+    expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [1_000_000], '\t'.repeat(10)))).toBe('invalid_input');
+    expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [1_000_000], '​'.repeat(10)))).toBe('invalid_input');
   });
 
   it('NUL byte in the reason: what the database answers (code recorded)', async () => {

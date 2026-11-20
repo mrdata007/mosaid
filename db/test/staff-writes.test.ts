@@ -275,6 +275,20 @@ describe('T23: reason', () => {
     const sw = await t.db.query('SELECT 1 FROM public.ai_doc_switches WHERE company_id = $1', [C.companyId]);
     expect(sw).toHaveLength(0);
   });
+  it('QA STOP 2 F5: tabs, new lines, no-break and zero-width marks are trimmed as the API trims them; only visible text counts', async () => {
+    const C = await seedCompany(t, 'Motif invisible SARL');
+    const ZW = ['\u200b', '\u200c', '\u200d', '\u2060', '\ufeff', '\u180e'];
+    for (const reason of ['\t'.repeat(10), '\n'.repeat(10), '\u00a0'.repeat(10), '\u3000'.repeat(10), ...ZW.map((z) => z.repeat(10)), `\u200b\t neuf car \u200b\t`]) {
+      const e = randomUUID();
+      expect(await codeOf(write('set_ai_budget_once', expl, e, C.companyId, [1_000_000], reason)), JSON.stringify(reason)).toBe('invalid_input');
+      expect(await eventRows(e)).toHaveLength(0);
+    }
+    const e = randomUUID();
+    await write('set_ai_budget_once', expl, e, C.companyId, [1_000_000], `\u200b\t ${REASON} \ufeff\n`);
+    expect((await auditRows(e))[0]!.reason).toBe(REASON);
+    // the table check agrees with staff._audit (a row written by the owner directly)
+    expect(await codeOf(t.db.query(`INSERT INTO staff.audit_log (actor, action, reason) VALUES ('cli', 'a.b', $1)`, ['\u200b'.repeat(12)]))).toMatch(/check/i);
+  });
 });
 
 describe('plan: roles for lock / unlock, the rules of app.admin_set_plan', () => {
@@ -297,6 +311,50 @@ describe('plan: roles for lock / unlock, the rules of app.admin_set_plan', () =>
     await write('set_plan_once', adm, randomUUID(), id, ['active', null]);
     expect(await company(id)).toMatchObject({ plan_state: 'active' });
     expect((await planEvents(id)).map((e) => e.to_state)).toEqual(['trial', 'active', 'locked', 'active']);
+  });
+
+  it('QA STOP 2 F2: leaving active (to trial or locked) is admin only; exploitation keeps trial -> trial and trial -> active', async () => {
+    const C = await seedCompany(t, 'Payante SARL');
+    const id = C.companyId;
+    await write('set_plan_once', expl, randomUUID(), id, ['trial', 10]);
+    await write('set_plan_once', expl, randomUUID(), id, ['active', null]);
+    for (const args of [['trial', 1], ['trial', null], ['locked', null]]) {
+      const e = randomUUID();
+      expect(await codeOf(write('set_plan_once', expl, e, id, args)), JSON.stringify(args)).toBe('forbidden_role');
+      expect(await auditRows(e)).toHaveLength(0);
+      expect(await eventRows(e)).toHaveLength(0);
+    }
+    // active -> active by exploitation: no move out of active, allowed (a no-op event)
+    await write('set_plan_once', expl, randomUUID(), id, ['active', null]);
+    expect(await company(id)).toMatchObject({ plan_state: 'active' });
+    expect((await write('set_plan_once', adm, randomUUID(), id, ['trial', 5])).planState).toBe('trial');
+    expect((await planEvents(id)).map((e) => e.to_state)).toEqual(['trial', 'active', 'active', 'trial']);
+  });
+
+  it('QA STOP 2 F3: journal and plan-event times are the moment of the row (clock_timestamp), so they follow the real order', async () => {
+    const defaults = await t.db.query<{ tbl: string; d: string }>(`
+      SELECT c.table_schema || '.' || c.table_name AS tbl, c.column_default AS d FROM information_schema.columns c
+       WHERE c.column_name = 'at' AND (c.table_schema, c.table_name) IN (('staff', 'audit_log'), ('staff', 'admin_events'), ('public', 'company_plan_events'))
+       ORDER BY 1`);
+    expect(defaults).toEqual([
+      { tbl: 'public.company_plan_events', d: 'clock_timestamp()' },
+      { tbl: 'staff.admin_events', d: 'clock_timestamp()' },
+      { tbl: 'staff.audit_log', d: 'clock_timestamp()' },
+    ]);
+    // two writes in ONE transaction (now() would give both the same time): the second is later
+    const C = await seedCompany(t, 'Ordre SARL');
+    const [e1, e2] = [randomUUID(), randomUUID()];
+    await asStaff(async (q) => {
+      await q(WRITES.set_plan_once!.sql, [expl, e1, C.companyId, 'trial', 40, REASON]);
+      await q('SELECT pg_sleep(0.01)');
+      await q(WRITES.set_plan_once!.sql, [expl, e2, C.companyId, 'trial', 41, REASON]);
+    });
+    const a1 = (await auditRows(e1))[0]!.at.getTime();
+    const a2 = (await auditRows(e2))[0]!.at.getTime();
+    expect(a2).toBeGreaterThan(a1);
+    const pe = await t.db.query<{ e: string }>('SELECT trial_ends_on::text AS e FROM public.company_plan_events WHERE company_id = $1 ORDER BY at DESC', [C.companyId]);
+    expect(pe).toHaveLength(2);
+    expect(pe[0]!.e > pe[1]!.e).toBe(true); // newest first = the 41-day trial
   });
 
   it('bad values -> invalid_input; unknown company -> not_found', async () => {
@@ -349,6 +407,10 @@ describe('sector, AI, quota rules', () => {
     expect(await codeOf(write('set_ai_budget_once', expl, randomUUID(), C.companyId, [-1]))).toBe('invalid_input');
     expect(await codeOf(write('set_storage_quota_once', expl, randomUUID(), C.companyId, [-1]))).toBe('invalid_input');
     expect(await codeOf(write('set_storage_quota_once', expl, randomUUID(), C.companyId, [null]))).toBe('invalid_input');
+    // QA STOP 2 F4: the database bounds the quota as the API does (1 TB)
+    expect(await codeOf(write('set_storage_quota_once', expl, randomUUID(), C.companyId, [1_099_511_627_777]))).toBe('invalid_input');
+    expect(await codeOf(write('set_storage_quota_once', expl, randomUUID(), C.companyId, ['4611686018427387904']))).toBe('invalid_input');
+    expect(await write('set_storage_quota_once', expl, randomUUID(), C.companyId, [1_099_511_627_776])).toMatchObject({ quotaBytes: 1_099_511_627_776 });
   });
 });
 

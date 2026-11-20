@@ -49,7 +49,33 @@ export const StaffEmail = z
   .regex(/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/);
 // Any typed password is compared (the 12-128 rule applies to a new one, after NFKC, in the program).
 const TypedPassword = z.string().min(1).max(512);
-const Reason = z.string().trim().min(10).max(500);
+/** A NUL byte (U+0000) is refused in every free text: Postgres cannot store it (22021). */
+export const noNul = (s: string): boolean => !s.includes('\u0000');
+
+/**
+ * Characters removed from both ends of a reason: whitespace (tabs, new lines, no-break and wide
+ * spaces...) AND invisible marks (zero-width space / joiners, word joiner, BOM, Mongolian vowel
+ * separator). The database strips the same set (staff._clean_reason, 0205), so both agree.
+ */
+export const REASON_EDGE_CLASS =
+  '\t\n\u000b\f\r \u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff';
+const REASON_EDGE_RE = new RegExp(`^[${REASON_EDGE_CLASS}]+|[${REASON_EDGE_CLASS}]+$`, 'gu');
+export const REASON_MIN = 10;
+export const REASON_MAX = 500;
+/** The reason as stored: edges cleaned. */
+export const cleanReason = (s: string): string => s.replace(REASON_EDGE_RE, '');
+/** Characters (code points, as Postgres length() counts them). */
+export const reasonLength = (s: string): number => [...cleanReason(s)].length;
+
+const Reason = z
+  .string()
+  .max(4 * REASON_MAX)
+  .refine(noNul)
+  .transform(cleanReason)
+  .refine((s) => {
+    const n = [...s].length;
+    return n >= REASON_MIN && n <= REASON_MAX;
+  });
 
 /** POST /admin/v1/login — e-mail + password; any failure answers bad_credentials. */
 export const AdminLoginBody = z.strictObject({ email: StaffEmail, password: TypedPassword });
@@ -129,7 +155,7 @@ const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** GET /admin/v1/companies?search=&status=&page= (50 per page, newest first). */
 export const AdminCompaniesQuery = z.strictObject({
-  search: z.string().trim().max(100).optional(),
+  search: z.string().trim().max(100).refine(noNul).optional(),
   status: CompanyStatus.optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
@@ -229,7 +255,7 @@ export const AdminHealthAnswer = z.strictObject({
 
 // ---------------------------------------------------------------------------------------------
 // Company writes — slice A5 (0207). Each body = clientEventId + reason (AdminWriteBase) + the
-// change. Role exploitation; a plan move to or from 'locked' (suspend / lift) needs admin. The
+// change. Role exploitation; a plan move to or from 'locked' (suspend / lift), or leaving 'active', needs admin. The
 // answer is { data } with the database's result (company id + the value in force).
 // ---------------------------------------------------------------------------------------------
 
@@ -253,8 +279,8 @@ export const AdminAddSectorBody = AdminWriteBase.extend({ sector: z.enum(ADMIN_C
 export const AdminAiSwitchBody = AdminWriteBase.extend({
   docType: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
   enabled: z.boolean(),
-  model: z.string().trim().min(1).max(100).nullable().default(null),
-  packVersion: z.string().trim().min(1).max(32).nullable().default(null),
+  model: z.string().trim().min(1).max(100).refine(noNul).nullable().default(null),
+  packVersion: z.string().trim().min(1).max(32).refine(noNul).nullable().default(null),
   docSector: z.enum(ADMIN_PACK_SECTORS).nullable().default(null),
 });
 
