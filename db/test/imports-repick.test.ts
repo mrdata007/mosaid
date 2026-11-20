@@ -1,4 +1,4 @@
-// 0219 imports re-pick: another sheet / header line of the SAME file re-stages the same job in place.
+// 0222 imports re-pick: another sheet / header line of the SAME file re-stages the same job in place.
 // - same file (same sha-256), the author's own unrun job: lines replaced, mapping reset, no new job, so the
 //   20-a-day limit is not used (works even at 20)
 // - the same reading again (an upload retry): nothing changes, the mapping stays
@@ -71,7 +71,7 @@ afterAll(async () => {
   await t.db.close();
 });
 
-describe('0219 import_job_restage', () => {
+describe('0222 import_job_restage', () => {
   it('same file, own tested job: re-staged in place, mapping and results reset, no new job', async () => {
     const c = as(A, 'owner');
     const id = await stagedJob(c);

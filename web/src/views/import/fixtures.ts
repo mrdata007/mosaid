@@ -67,7 +67,7 @@ export function importServer(opts: ImportServerOptions = {}) {
     mapping: opts.start ? ({ name: 0, ice: 1, city: 2 } as Record<string, number | null>) : ({} as Record<string, number | null>),
     options: {} as Record<string, unknown>,
     mappingHash: opts.start && opts.start.status !== 'uploaded' ? HASH : (null as string | null),
-    /** The reading stored on the job (a re-pick on the same job changes it, 0219). */
+    /** The reading stored on the job (a re-pick on the same job changes it, 0222). */
     sheetName: opts.start?.sheetName ?? 'Feuil1',
     headerRow: opts.start?.headerRow ?? 1,
   };

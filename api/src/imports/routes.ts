@@ -8,7 +8,7 @@
 //   quota_exceeded — all still before the body -> 5 MB (413 at once on Content-Length, else while
 //   reading) -> parseUpload (type from the bytes; refusals 400 { code }, 413 too_large, 429
 //   parser_busy) -> staged as the caller (imports.stage + stage_rows, one transaction) -> the bytes are
-//   dropped. Same id + same file again: the same job. `&repick=1` (0219, with sheet= / headerRow=): the same
+//   dropped. Same id + same file again: the same job. `&repick=1` (0222, with sheet= / headerRow=): the same
 //   file read again on the caller's existing unrun job, every file check run again, then re-staged in place
 //   (imports.restage: same file hash, else 400 invalid_event; no new job, so no upload of the day used).
 // POST /v1/imports/:id/check  { fromRow }               one dry-run chunk (engine.checkChunk)

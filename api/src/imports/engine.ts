@@ -149,7 +149,7 @@ export function droppedColumns(target: AnyImportTarget, headers: readonly string
 
 /**
  * Stages a parsed file as job `id` (an upload retry with the same id and file answers the same job).
- * `repick` (0219): the same file read again (another sheet / header line) on the caller's existing unrun
+ * `repick` (0222): the same file read again (another sheet / header line) on the caller's existing unrun
  * job: re-staged in place through imports.restage (same file hash, else invalid_event), no new job.
  */
 export async function stageUpload(

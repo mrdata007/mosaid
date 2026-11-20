@@ -166,7 +166,7 @@ export const importsStage = defineOp({
 });
 
 /**
- * 0219: the same file read again (another sheet / header line) on the caller's own unrun job, in place: no
+ * 0222: the same file read again (another sheet / header line) on the caller's own unrun job, in place: no
  * new job, so no upload of the day used. Same target + same file hash, else invalid_event; another
  * person's / company's job: not_found; ran or ended: invalid_transition. `restaged` false = the same
  * reading as stored (a retry): nothing changed; true = lines dropped, mapping reset, status uploaded.
@@ -287,7 +287,7 @@ export const ImportUploadQuery = z.strictObject({
   id: Id,
   target: ImportTargetKeyText,
   name: z.string().max(200).optional(),
-  /** 0219: `1` = the same file read again (another sheet / header line) on this existing job, in place. */
+  /** 0222: `1` = the same file read again (another sheet / header line) on this existing job, in place. */
   repick: z.literal('1').optional(),
 });
 export const ImportJobParams = z.strictObject({ id: Id });

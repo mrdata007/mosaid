@@ -334,7 +334,7 @@ export interface Reparse {
 
 /**
  * POST /v1/imports?id=&target=&name=[&repick=1][&sheet=&headerRow=] with the file's bytes; the same id + the same
- * file = the same job. `repick` (0219): the same file read again (another sheet / header line) on this same job,
+ * file = the same job. `repick` (0222): the same file read again (another sheet / header line) on this same job,
  * in place: no new job, so none of the 20 uploads of the day is used. Sent through the client (no_session -> the
  * login, account refusals -> the shell); a file refusal comes back as FileRefusal (its own French sentence,
  * and where when the server says).

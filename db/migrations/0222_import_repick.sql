@@ -1,4 +1,4 @@
--- 0219: imports, another sheet / header line of the SAME file without a new job (Ali, 2026-11-20).
+-- 0222: imports, another sheet / header line of the SAME file without a new job (Ali, 2026-11-20).
 --
 -- Before: choosing another "Feuille" or "Ligne des titres" on the import screen sent the file again as a
 -- NEW job (and cancelled the old one), so each re-pick used one of the company's 20 daily uploads.
