@@ -143,3 +143,17 @@ describe('images and JSON schema (shared ModelRequest, inbox)', () => {
     expect(buildRequest(req).output_config).toEqual({ effort: 'medium' });
   });
 });
+
+describe('document type guard', () => {
+  it('a document type outside the interface is refused before any call (not billed)', async () => {
+    const { api, calls } = fake(async () => {
+      throw new Error('must not be called');
+    });
+    const bad = { ...req, documents: [{ mime: 'image/gif', data: Buffer.from('x'), title: 'x.gif' }] } as unknown as ModelRequest;
+    const e = await anthropicModelClient(api).complete(bad, new AbortController().signal).catch((x) => x);
+    expect(e).toBeInstanceOf(ModelCallError);
+    expect(e.code).toBe('model_error');
+    expect(e.usage.inputTokens + e.usage.outputTokens).toBe(0);
+    expect(calls).toHaveLength(0);
+  });
+});
