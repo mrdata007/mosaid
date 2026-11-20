@@ -9,8 +9,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const PIN = '482913';
-const STATE = process.env.E2E_STATE_FILE ?? join(tmpdir(), 'mosaid-real-api-e2e.json');
-const CONTROL = `http://127.0.0.1:${process.env.E2E_CONTROL_PORT ?? 8081}`;
+const STATE = process.env.E2E_STATE_FILE ?? join(tmpdir(), process.env.MOSAID_E2E_STATE ?? 'mosaid-real-api-e2e.json');
+const CONTROL = `http://127.0.0.1:${process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? 8081}`;
 const state = () => JSON.parse(readFileSync(STATE, 'utf8')) as { importsCode: string };
 
 test.use({ timezoneId: 'Africa/Casablanca' });
