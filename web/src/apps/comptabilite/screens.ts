@@ -16,6 +16,7 @@ import './money.css';
 import { FacturesHorsDelai } from './hors-delai';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
+import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
 import { ReleveClient } from './releve';
 import { REMISE_FORM, REMISES_LIST } from './remises';
 
@@ -34,5 +35,8 @@ export const SCREENS: AppScreens = {
   remises: { list: REMISES_LIST, form: REMISE_FORM },
   'releve-client': { page: ReleveClient },
   'factures-hors-delai': { page: FacturesHorsDelai },
+  'balance-clients': { page: BalanceClients },
+  'balance-fournisseurs': { page: BalanceFournisseurs },
+  'rapport-taxes': { page: RapportTaxes },
   fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: supplierFormDef(CLIENT_FORM as never) },
 };
